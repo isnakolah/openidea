@@ -331,11 +331,12 @@ it("offers recovery for a Codex writer conflict and keeps the failed message in 
   backend.entries.set("A", entries);
   useAgents.setState({ tasks: new Map([["A", failed]]), entries: new Map(backend.entries) });
   render(<SessionEditor input={input("A")} />);
-  fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+  // The conversation's error entry offers it; the failed task's recovery card above the composer has its own Retry.
+  fireEvent.click(await waitFor(() => within(stream()).getByRole("button", { name: "Retry" })));
   await waitFor(() =>
     expect(backend.retryPrompt).toHaveBeenCalledWith("A", expect.objectContaining({ text: "Please continue" }), false),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Fork" }));
+  fireEvent.click(within(stream()).getByRole("button", { name: "Fork" }));
   await waitFor(() => expect(backend.forkTask).toHaveBeenCalledWith("A", null));
   await waitFor(() => expect(useAgents.getState().composers.get("forked")?.text).toBe("Please continue"));
 });
@@ -1317,14 +1318,29 @@ describe("tool calls", () => {
     expect(warning.closest("pre")?.textContent).toBe("warning: 未使用的字段\n12 | authors");
   });
 
-  it.each(["pending", "running"] as const)("keeps %s tools in their run, named on its summary", async (status) => {
-    backend.entries.set("A", [tool("done one"), tool("done two"), tool("live", { status, output: "Reading files…" })]);
-    useAgents.setState({ entries: new Map(backend.entries) });
+  it.each(["pending", "running"] as const)("keeps %s tools in their run, named on a line under it", async (status) => {
+    backend.entries.set("A", [
+      tool("done one"),
+      tool("done two"),
+      tool("live", { status, output: "Reading files…", locations: ["/project/src/live.ts"] }),
+    ]);
+    useAgents.setState({
+      entries: new Map(backend.entries),
+      tasks: new Map(useAgents.getState().tasks).set("A", {
+        ...useAgents.getState().tasks.get("A")!,
+        status: "running",
+      }),
+    });
     render(<SessionEditor input={input("A")} />);
     const summary = (await screen.findByText("Read 3 files")).closest("summary")!;
-    expect(summary.closest("details")!).toHaveClass(styles.processRun!);
-    expect(summary.closest("details")!.open).toBe(false);
-    expect(summary.querySelector(`.${styles.processCurrent}`)).toHaveTextContent("live");
+    const run = summary.closest("details")!;
+    expect(run).toHaveClass(styles.processRun!);
+    expect(run.open).toBe(false);
+    // The counts stay on the summary; the call in progress is the line after the folded run.
+    expect(summary).toHaveTextContent(/^Read 3 files$/);
+    const step = screen.getByRole("button", { name: "live.ts" }).closest("div")!;
+    expect(run.nextElementSibling).toBe(step);
+    expect(step).toHaveTextContent("Reading live.ts");
     expect(screen.queryByText("Reading files…")).toBeNull();
   });
 
@@ -1385,7 +1401,7 @@ describe("a pending question", () => {
     expect(within(card).getByText(question.replaceAll("\n", " "))).toBeInTheDocument();
     expect(screen.getAllByText(question.replaceAll("\n", " "))).toHaveLength(1);
     const answers = within(card).getAllByRole("button");
-    expect(answers.map((b) => b.textContent)).toEqual([
+    expect(answers.map((b) => b.getAttribute("aria-label"))).toEqual([
       "Ship it as is and record it (Recommended)",
       "Detect the request in code",
       "Skip",
@@ -1942,8 +1958,15 @@ describe("a pending permission request above the composer", () => {
       "Decline and Stop",
     ]);
     expect(buttons.every((b) => b.tabIndex === 0)).toBe(true);
-    expect(buttons[1]?.textContent).toBe("Always Allow");
+    // A list of rows on 1, 2, 3 with Allow Once primary; the always row says what it covers.
+    expect(buttons.slice(0, 3).map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3"]);
+    expect(buttons[0]?.className).toMatch(/approvalPrimary/);
+    expect(buttons[1]?.textContent).toBe("2Always AllowCommands like python3 …");
+    expect(buttons[1]).toHaveAccessibleDescription("Commands like python3 …");
     expect(buttons[1]?.title).toBe(options[1]?.name);
+    // Decline and Stop is the quiet line under the list, on Esc.
+    expect(buttons[3]?.className).toMatch(/approvalStop/);
+    expect(buttons[3]?.textContent).toBe("EscDecline and Stop");
   });
 
   it.each(options)("sends the original $kind option id, then records it in the conversation", async (option) => {
@@ -2009,6 +2032,26 @@ describe("a pending permission request above the composer", () => {
     await waitFor(() => expect(backend.answers).toEqual([["A", 12, "opaque-no"]]));
   });
 
+  it("declines and stops with Esc when the focus isn't in a text field", async () => {
+    const pending: AgentEntry = {
+      type: "permission",
+      id: 12,
+      title: `Run ${command}`,
+      command,
+      options,
+      chosen: null,
+    };
+    backend.answers = [];
+    backend.entries.set("A", [pending]);
+    useAgents.setState({ entries: new Map(backend.entries) });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByRole("region", { name: "codex wants to run a command" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Escape" });
+    expect(backend.answers).toEqual([]);
+    fireEvent.keyDown(stream(), { key: "Escape" });
+    await waitFor(() => expect(backend.answers).toEqual([["A", 12, "opaque-stop"]]));
+  });
+
   it("is answered from its line too, and one without options can be cancelled", async () => {
     backend.entries.set("A", [
       {
@@ -2038,8 +2081,8 @@ describe("a pending permission request above the composer", () => {
     const line = await screen.findByRole("region", {
       name: "codex wants to run a command",
     });
-    const answers = within(line.querySelector<HTMLElement>(`.${styles.permissionAnswers}`)!).getAllByRole("button");
-    expect(answers.map((b) => b.textContent)).toEqual(["Allow Once", "Decline"]);
+    const answers = within(line.querySelector<HTMLElement>(`.${styles.approvalOptions}`)!).getAllByRole("button");
+    expect(answers.map((b) => b.getAttribute("aria-label"))).toEqual(["Allow Once", "Decline"]);
     fireEvent.click(answers[0]!);
     await waitFor(() => expect(backend.answers).toEqual([["A", 3, "once"]]));
     unmount();

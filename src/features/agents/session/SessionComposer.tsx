@@ -14,10 +14,21 @@ import { tx, useTx } from "@/platform/i18n";
 import { isMacHost } from "@/platform/keymap";
 import { isErrorKind } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { Button, Icon, IconButton, Select, T, type IconName, type MenuItem, type SelectOption } from "@/ui";
+import {
+  Button,
+  Icon,
+  IconButton,
+  ProgressBar,
+  SegmentedControl,
+  Select,
+  T,
+  type IconName,
+  type MenuItem,
+  type SelectOption,
+} from "@/ui";
 import { notifications, useEditorShown } from "@/workbench/contributions";
 import clsx from "clsx";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
 import { ConfigPickers } from "../ConfigPickers";
 import { HermesProfilePicker } from "../HermesProfilePicker";
@@ -40,10 +51,18 @@ import {
   useAutomationsSync,
 } from "../automationsModel";
 import { canSend, emptyDraft, retryParts } from "../composerModel";
-import { formatDuration } from "../conversation";
+import { formatDuration, formatSentAt } from "../conversation";
 import { useEffortFocus } from "../effortFocus";
-import { age, interruptionBannerText, isBusy, isInterrupted, isWaitingForNetwork } from "../model";
-import { asksInCard, type PermissionEntry } from "../permission";
+import { useAgentErrorText } from "../loginHint";
+import { age, canForkTask, interruptionBannerText, isBusy, isInterrupted, isWaitingForNetwork } from "../model";
+import {
+  alwaysAllowScope,
+  asksInCard,
+  permissionDetails,
+  permissionOption,
+  trayOptions,
+  type PermissionEntry,
+} from "../permission";
 import {
   cancelQueuedEdit,
   clearQueuedEdit,
@@ -52,7 +71,9 @@ import {
   editQueued,
   refreshTaskModels,
   removeQueued,
+  respond,
   resumeTask,
+  retrySubmittedDraft,
   sendMessage,
   sendQueuedNow,
   setTaskConfig,
@@ -61,15 +82,14 @@ import {
   setTaskRecoveryWindow,
   setTaskSkillOverrides,
   stopBackgroundTask,
+  submittedDraft,
   updateComposer,
   useAgentCommands,
   useAgents,
 } from "../store";
-import { ContextMeter } from "./ContextMeter";
-import { PermissionLine } from "./QuestionForm";
-import { SessionStatus } from "./SessionStatus";
+import { SessionStatus, shortDuration } from "./SessionStatus";
 import { Elapsed } from "./WorkingRow";
-import { useNow } from "./shared";
+import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
 import { WorkingSubagents } from "./toolEntries";
 
 const STOP_PENDING_MAX_MS = 10_000;
@@ -169,87 +189,268 @@ function RecoveryWindowPicker({ task }: { task: AgentTask }) {
   );
 }
 
-function InterruptedBanner({ task }: { task: AgentTask }) {
-  const tx = useTx();
-  const [resuming, setResuming] = useState(false);
-  const intr = task.interrupted!;
+const RETRY_WINDOW_MINS: Record<string, number> = { off: 0, "15m": 15, "1h": 60, "4h": 240, "24h": 1440 };
+
+type RecoveryTone = "warning" | "danger";
+
+/**
+ * What stopped the task and how to go on, in one card shape for every cause: what happened and
+ * when, one line of detail, what is safe, then one primary action and the others.
+ */
+function RecoveryCard({
+  tone = "warning",
+  icon,
+  title,
+  meta,
+  detail,
+  detailTitle,
+  safety,
+  progress,
+  progressLabel,
+  actions,
+}: {
+  tone?: RecoveryTone;
+  icon: IconName;
+  title: string;
+  meta?: string | null;
+  detail?: string | null;
+  detailTitle?: string;
+  safety?: string | null;
+  progress?: number | null;
+  progressLabel?: string;
+  actions: ReactNode;
+}) {
   return (
-    <div className={styles.banner} role="status">
-      <Icon name="pause" size={14} className={styles.bannerIcon} />
-      <span className={styles.bannerText}>
-        {tx(interruptionBannerText(intr.reason, intr.wasWaitingForInput))}{" "}
-        <span className={styles.bannerMeta}>{age(intr.atMs ?? 0)}</span>
-      </span>
-      <div className={styles.bannerActions}>
-        {intr.reason !== "cursorCapacity" && <RecoveryWindowPicker task={task} />}
-        <Button
-          size="small"
-          variant="primary"
-          icon="agent-resume"
-          disabled={resuming}
-          onClick={() => {
-            setResuming(true);
-            void resumeTask(task.id)
-              .catch((e: unknown) =>
-                notifications().notify({
-                  level: "error",
-                  title: tx("Couldn't resume agent tasks"),
-                  body: String(e),
-                }),
-              )
-              .finally(() => setResuming(false));
-          }}
-        >
-          {intr.reason === "cursorCapacity" ? <T>Retry</T> : <T>Resume</T>}
-        </Button>
-        <IconButton
-          icon="close"
-          size="small"
-          title="Dismiss"
-          onClick={() => void dismissInterruptedTask(task.id).catch(() => {})}
-        />
+    <div
+      className={clsx(styles.banner, styles.recovery, tone === "danger" && styles.recoveryDanger)}
+      role={tone === "danger" ? "alert" : "status"}
+    >
+      <div className={styles.recoveryHead}>
+        <Icon name={icon} size={14} className={styles.bannerIcon} />
+        <span className={styles.recoveryTitle}>{title}</span>
+        {meta && <span className={styles.bannerMeta}>{meta}</span>}
       </div>
+      {progress != null && (
+        <ProgressBar value={progress} className={styles.recoveryProgress} aria-label={progressLabel} />
+      )}
+      {detail && (
+        <span className={styles.recoveryDetail} title={detailTitle ?? detail}>
+          {detail}
+        </span>
+      )}
+      {safety && (
+        <span className={styles.recoverySafety}>
+          <Icon name="check" size={12} />
+          {safety}
+        </span>
+      )}
+      <div className={styles.bannerActions}>{actions}</div>
     </div>
   );
 }
 
-function WaitingForNetworkBanner({ task }: { task: AgentTask }) {
+/** "3 changed files are kept": what a recovery can't lose, when the task has changes. */
+function useSafetyLine(task: AgentTask, changes: readonly AgentChange[] | null): string | null {
+  const tx = useTx();
+  const count = changes?.length ?? 0;
+  if (!count) return null;
+  if (task.isolation === "worktree")
+    return count === 1
+      ? tx("1 changed file is kept in the worktree")
+      : tx("{count} changed files are kept in the worktree").replace("{count}", String(count));
+  return count === 1
+    ? tx("1 changed file is kept")
+    : tx("{count} changed files are kept").replace("{count}", String(count));
+}
+
+const notifyResumeError = (e: unknown) =>
+  notifications().notify({ level: "error", title: tx("Couldn't resume agent tasks"), body: String(e) });
+
+function InterruptedCard({ task, safety }: { task: AgentTask; safety: string | null }) {
+  const tx = useTx();
+  const [resuming, setResuming] = useState(false);
+  const intr = task.interrupted!;
+  return (
+    <RecoveryCard
+      icon="pause"
+      title={tx(interruptionBannerText(intr.reason, intr.wasWaitingForInput))}
+      meta={intr.atMs ? age(intr.atMs) : null}
+      safety={safety}
+      actions={
+        <>
+          <Button
+            size="small"
+            variant="primary"
+            icon="agent-resume"
+            disabled={resuming}
+            onClick={() => {
+              setResuming(true);
+              void resumeTask(task.id)
+                .catch(notifyResumeError)
+                .finally(() => setResuming(false));
+            }}
+          >
+            {intr.reason === "cursorCapacity" ? <T>Retry</T> : <T>Resume</T>}
+          </Button>
+          {intr.reason !== "cursorCapacity" && <RecoveryWindowPicker task={task} />}
+          <Button size="small" variant="ghost" onClick={() => void dismissInterruptedTask(task.id).catch(() => {})}>
+            <T>Dismiss</T>
+          </Button>
+        </>
+      }
+    />
+  );
+}
+
+function WaitingForNetworkCard({ task }: { task: AgentTask }) {
   const tx = useTx();
   const now = useNow(1000);
+  const { networkRetryWindow } = useAgentSettings();
   const retry = task.retry!;
   const { wait } = retryParts(retry, now);
-  const remaining = formatDuration(Math.max(0, (retry.deadlineMs ?? now) - now));
+  const left = Math.max(0, (retry.deadlineMs ?? now) - now);
+  const remaining = formatDuration(left);
+  const windowMs = (task.recoveryWindowMins ?? RETRY_WINDOW_MINS[networkRetryWindow] ?? 60) * 60_000;
   return (
-    <div className={styles.banner} role="status">
-      <Icon name="clock" size={14} className={styles.bannerIcon} />
-      <span className={styles.bannerText} title={retry.error ?? undefined}>
-        {wait > 0
-          ? tx`Connection lost — probing in ${wait}s (auto-retry window: ${remaining})`
-          : tx`Connection lost — checking connectivity (auto-retry window: ${remaining})`}
-      </span>
-      <div className={styles.bannerActions}>
-        <RecoveryWindowPicker task={task} />
-        <Button
-          size="small"
-          variant="primary"
-          icon="agent-resume"
-          onClick={() =>
-            void resumeTask(task.id).catch((e: unknown) =>
-              notifications().notify({
-                level: "error",
-                title: tx("Couldn't resume agent tasks"),
-                body: String(e),
-              }),
-            )
-          }
-        >
-          <T>Resume Now</T>
-        </Button>
-        <Button size="small" icon="stop" onClick={() => void stopTask(task.id).catch(() => {})}>
-          <T>Stop</T>
-        </Button>
-      </div>
-    </div>
+    <RecoveryCard
+      icon="clock"
+      title={tx("Connection lost")}
+      meta={wait > 0 ? tx`retrying in ${wait}s` : tx("checking connectivity")}
+      progress={windowMs > 0 ? Math.min(1, left / windowMs) : null}
+      progressLabel={tx("Automatic retry window")}
+      detail={tx`Automatic retries stop in ${remaining}. The turn continues where it left off.`}
+      detailTitle={retry.error ?? undefined}
+      actions={
+        <>
+          <Button
+            size="small"
+            variant="primary"
+            icon="agent-resume"
+            onClick={() => void resumeTask(task.id).catch(notifyResumeError)}
+          >
+            <T>Retry Now</T>
+          </Button>
+          <Button size="small" icon="stop" onClick={() => void stopTask(task.id).catch(() => {})}>
+            <T>Stop</T>
+          </Button>
+          <RecoveryWindowPicker task={task} />
+        </>
+      }
+    />
+  );
+}
+
+/** Sends the turn's message again, as the error entry's Retry does. */
+function useRetryLastMessage(task: AgentTask, entries: AgentEntry[] | null) {
+  const [retrying, setRetrying] = useState(false);
+  const lastUser = entries?.findLast((e): e is UserEntry => e.type === "user" && !e.steered && !e.recovery);
+  const retry = lastUser
+    ? () => {
+        setRetrying(true);
+        const draft = submittedDraft(task.id, lastUser.text) ?? {
+          text: lastUser.text,
+          images: lastUser.images ?? [],
+          files: [],
+        };
+        void retrySubmittedDraft(task.id, draft)
+          .catch((e: unknown) =>
+            notifications().notify({ level: "error", title: tx("Couldn't retry the message"), body: String(e) }),
+          )
+          .finally(() => setRetrying(false));
+      }
+    : null;
+  return { retry, retrying };
+}
+
+function FailedCard({
+  task,
+  entries,
+  safety,
+}: {
+  task: AgentTask;
+  entries: AgentEntry[] | null;
+  safety: string | null;
+}) {
+  const tx = useTx();
+  const agentName = useAgents((s) => s.providers.find((p) => p.id === task.provider)?.name ?? task.provider);
+  const error =
+    task.error ?? entries?.findLast((e): e is Extract<AgentEntry, { type: "error" }> => e.type === "error")?.message;
+  const errorText = useAgentErrorText(error ?? "");
+  const { retry, retrying } = useRetryLastMessage(task, entries);
+  const firstLine =
+    errorText
+      .split("\n")
+      .find((l) => l.trim())
+      ?.trim() ?? null;
+  return (
+    <RecoveryCard
+      tone="danger"
+      icon="error"
+      title={tx`${agentName} stopped with an error`}
+      meta={task.updatedMs ? age(task.updatedMs) : null}
+      detail={firstLine}
+      detailTitle={errorText}
+      safety={safety}
+      actions={
+        <>
+          {retry && (
+            <Button size="small" variant="primary" icon="refresh" disabled={retrying} onClick={retry}>
+              <T>Retry</T>
+            </Button>
+          )}
+          {canForkTask(task) && (
+            <Button size="small" icon="branch" onClick={() => void executeAction("agents.forkTask", task.id)}>
+              <T>Fork</T>
+            </Button>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+function UsageLimitCard({
+  task,
+  entries,
+  safety,
+  onSwitchModel,
+}: {
+  task: AgentTask;
+  entries: AgentEntry[] | null;
+  safety: string | null;
+  onSwitchModel: (() => void) | null;
+}) {
+  const tx = useTx();
+  const now = useNow(60_000);
+  const agentName = useAgents((s) => s.providers.find((p) => p.id === task.provider)?.name ?? task.provider);
+  const { retry, retrying } = useRetryLastMessage(task, entries);
+  const resets = task.resetsMs ?? null;
+  const time = resets != null ? formatSentAt(resets, now) : "";
+  const wait = resets != null ? shortDuration(resets - now) : "";
+  const detail =
+    resets == null ? null : resets > now ? tx`Your limit resets at ${time}, in ${wait}.` : tx("Your limit has reset.");
+  const canRetry = !!retry && (resets == null || resets <= now);
+  return (
+    <RecoveryCard
+      icon="clock"
+      title={tx`${agentName} usage limit reached`}
+      detail={detail}
+      safety={safety}
+      actions={
+        <>
+          {canRetry && (
+            <Button size="small" variant="primary" icon="refresh" disabled={retrying} onClick={retry}>
+              <T>Retry</T>
+            </Button>
+          )}
+          {onSwitchModel && (
+            <Button size="small" variant={canRetry ? "secondary" : "primary"} onClick={onSwitchModel}>
+              <T>Switch Model…</T>
+            </Button>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -307,10 +508,47 @@ function Tray({ task, entries, children }: { task: AgentTask; entries: AgentEntr
   );
 }
 
-/** The approval the agent waits for, with its answers on 1, 2, 3… */
+/** "Commands like `dotnet …`", with the command prefix set as code. */
+function ScopeLine({ id, prefix }: { id: string; prefix: string }) {
+  const tx = useTx();
+  const [before, after = ""] = tx("Commands like {command}").split("{command}");
+  return (
+    <span id={id} className={styles.approvalScope}>
+      {before}
+      <code className={styles.approvalCode}>{prefix}</code>
+      {after}
+    </span>
+  );
+}
+
+/**
+ * The approval the agent waits for: its answers as a list on 1, 2, 3…, the first "allow once"
+ * one primary, and Decline and Stop on Esc under it (keys work while the focus isn't in a text
+ * field of this session).
+ */
 function PendingPermission({ task, entry }: { task: AgentTask; entry: PermissionEntry }) {
+  const tx = useTx();
   const ref = useRef<HTMLDivElement>(null);
   const shown = useEditorShown();
+  const scopeId = useId();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const pending = useRef(false);
+  const { title, detail, command } = permissionDetails(entry, providerName(task.provider));
+  const { numbered, stop } = trayOptions(entry.options);
+  const primary = numbered.find((o) => o.kind === "allow_once");
+  const answer = (option: string | null) => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    setError(null);
+    void respond(task.id, entry.id, option)
+      .catch((e: unknown) => setError(String(e)))
+      .finally(() => {
+        pending.current = false;
+        setBusy(false);
+      });
+  };
   useEffect(() => {
     if (!shown) return;
     const onKey = (e: KeyboardEvent) => {
@@ -320,9 +558,12 @@ function PendingPermission({ task, entry }: { task: AgentTask; entry: Permission
       // Only while this session holds the focus: keys typed elsewhere never answer for it.
       if (!target || !el.closest(`.${styles.session}`)?.contains(target)) return;
       if (target.closest("input, textarea, [contenteditable='true'], .cm-editor")) return;
-      const n = Number(e.key);
-      if (!Number.isInteger(n) || n < 1) return;
-      const button = el.querySelectorAll<HTMLButtonElement>(`.${styles.permissionOption}`)[n - 1];
+      const button =
+        e.key === "Escape"
+          ? el.querySelector<HTMLButtonElement>(`.${styles.approvalStop}`)
+          : Number.isInteger(Number(e.key)) && Number(e.key) >= 1
+            ? el.querySelectorAll<HTMLButtonElement>(`.${styles.approvalOption}`)[Number(e.key) - 1]
+            : undefined;
       if (!button || button.disabled) return;
       e.preventDefault();
       button.click();
@@ -342,9 +583,77 @@ function PendingPermission({ task, entry }: { task: AgentTask; entry: Permission
       });
     };
   }, []);
+  const stopLabel = stop ? permissionOption(stop, !!command).label : "";
   return (
-    <div ref={ref} className={styles.trayAsk}>
-      <PermissionLine task={task} entry={entry} />
+    <div ref={ref} role="region" aria-label={title} className={clsx(styles.trayAsk, styles.approval)}>
+      <div className={styles.approvalHead}>
+        <Icon name="warning" size={14} className={styles.approvalIcon} />
+        <span className={styles.permissionTitle}>{title}</span>
+      </div>
+      {command ? (
+        <pre className={styles.permissionCommand} tabIndex={0} aria-label={tx("Command")}>
+          <code>{command}</code>
+        </pre>
+      ) : (
+        <span className={styles.permissionDetail}>{shortTitle(task, detail)}</span>
+      )}
+      {entry.options.length ? (
+        <div className={styles.approvalOptions}>
+          {numbered.map((o, i) => {
+            const { label } = permissionOption(o, !!command);
+            const scope = alwaysAllowScope(o, command);
+            const describedBy = scope ? `${scopeId}-${i}` : undefined;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                className={clsx(styles.approvalOption, o === primary && styles.approvalPrimary)}
+                aria-label={label}
+                aria-describedby={describedBy}
+                title={o.name}
+                disabled={busy}
+                onClick={() => answer(o.id)}
+              >
+                {i < 9 && (
+                  <kbd className={styles.keyBadge} aria-hidden>
+                    {i + 1}
+                  </kbd>
+                )}
+                <span className={styles.approvalText}>
+                  <span className={styles.approvalLabel}>{label}</span>
+                  {scope && describedBy && <ScopeLine id={describedBy} prefix={scope} />}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className={styles.approvalOptions}>
+          <Button variant="ghost" size="small" disabled={busy} onClick={() => answer(null)}>
+            <T>Cancel</T>
+          </Button>
+        </div>
+      )}
+      {stop && (
+        <button
+          type="button"
+          className={styles.approvalStop}
+          aria-label={stopLabel}
+          title={stop.name}
+          disabled={busy}
+          onClick={() => answer(stop.id)}
+        >
+          <kbd className={styles.keyBadge} aria-hidden>
+            Esc
+          </kbd>
+          {stopLabel}
+        </button>
+      )}
+      {error && (
+        <span className={styles.error} role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }
@@ -459,17 +768,22 @@ export function SessionComposer({
     [entries],
   );
   // Only a running turn of an agent that takes messages mid-turn can be steered: otherwise
-  // "now" would cancel the turn, so the message waits for it instead.
-  const steers =
-    whileRunning === "steer" &&
+  // "now" cancels the turn and sends the message next.
+  const canSteer =
     !!task.capabilities?.steer &&
     task.status === "running" &&
     (composer.images.length === 0 || !!task.capabilities.images);
+  const steers = whileRunning === "steer" && canSteer;
+  // With "While the agent works: steer" and an agent that can't take the message mid-turn, it
+  // waits for the turn rather than cancelling it.
   const canAlternate = busy && (whileRunning === "queue" || steers);
+  // Queue or Steer, as chosen beside Stop for this task; the setting decides until then.
+  const [chosenMode, setChosenMode] = useState<{ taskId: string; now: boolean } | null>(null);
+  const modeNow = canAlternate && (chosenMode?.taskId === task.id ? chosenMode.now : steers);
   const altHeld = useAlternateModifier(canAlternate && hasDraft, sendWith);
-  const defaultNow = steers;
-  const effectiveNow = busy && canAlternate ? defaultNow !== altHeld : false;
-  const submitLabel = !busy ? "Send" : effectiveNow ? (steers ? "Steer" : "Send now") : "Queue";
+  const effectiveNow = canAlternate ? modeNow !== altHeld : false;
+  const nowLabel = canSteer ? "Steer" : "Send now";
+  const submitLabel = !busy ? "Send" : effectiveNow ? nowLabel : "Queue";
   const primaryKey = sendWith === "enter" ? "↵" : isMacHost() ? "⌘↵" : "Ctrl+↵";
   const alternateKey = sendWith === "enter" ? (isMacHost() ? "⌘↵" : "Ctrl+↵") : isMacHost() ? "⌘⇧↵" : "Ctrl+Shift+↵";
   // When holding the alternate modifier, the other action is triggered by releasing back to the primary shortcut.
@@ -479,12 +793,15 @@ export function SessionComposer({
     : !canAlternate
       ? tx("Queue")
       : effectiveNow
-        ? steers
+        ? canSteer
           ? tx`Steer (${altShortcut} to queue)`
           : tx`Send now (${altShortcut} to queue)`
-        : steers
+        : canSteer
           ? tx`Queue (${altShortcut} to steer)`
           : tx`Queue (${altShortcut} to send now)`;
+  // Each mode's key: the chosen one is on the primary shortcut, the other on the alternate.
+  const queueKey = modeNow ? alternateKey : primaryKey;
+  const nowKey = modeNow ? primaryKey : alternateKey;
   const onStop = () => {
     if (stopPhase === "pending") return;
     setStopPhase("pending");
@@ -538,7 +855,7 @@ export function SessionComposer({
       return;
     }
     setSending(true);
-    sendMessage(task.id, now && (whileRunning !== "steer" || steers))
+    sendMessage(task.id, now)
       .catch((e: unknown) =>
         notifications().notify({
           level: "error",
@@ -578,9 +895,24 @@ export function SessionComposer({
   const openMemory = () => setMemoryOpenRequest((n) => n + 1);
   const shown = useEditorShown();
   const effortAnnouncement = useEffortFocus(focusRoot, shown && task.status !== "archived", task.config, setOption);
-  const hasBanners = task.status === "archived" || isWaitingForNetwork(task) || isInterrupted(task) || !!queuedEdit;
+  const areaRef = useRef<HTMLDivElement>(null);
+  const safety = useSafetyLine(task, changes);
+  const hasModelPicker = pickerConfig.some((o) => o.category === "model");
+  const switchModel = hasModelPicker
+    ? () => areaRef.current?.querySelector<HTMLButtonElement>("[data-model-picker] button")?.click()
+    : null;
+  const failed = task.status === "failed";
+  const limited = task.status === "limited";
+  const hasBanners =
+    task.status === "archived" || isWaitingForNetwork(task) || isInterrupted(task) || failed || limited || !!queuedEdit;
+  // The composer reports Enter as the setting's mode and ⌘↵ (or ⌘⇧↵) as the other one; the mode
+  // chosen beside Stop takes the setting's place.
+  const submitFromKeys = (settingNow: boolean) => {
+    const alternate = settingNow !== (whileRunning === "steer");
+    send(canAlternate ? modeNow !== alternate : false);
+  };
   return (
-    <div className={styles.composerArea}>
+    <div ref={areaRef} className={styles.composerArea}>
       <Tray task={task} entries={entries}>
         <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
         <BackgroundTasks task={task} />
@@ -602,34 +934,24 @@ export function SessionComposer({
               />
             </div>
           )}
-          {isWaitingForNetwork(task) && <WaitingForNetworkBanner task={task} />}
-          {isInterrupted(task) && <InterruptedBanner task={task} />}
+          {isWaitingForNetwork(task) && <WaitingForNetworkCard task={task} />}
+          {isInterrupted(task) && <InterruptedCard task={task} safety={safety} />}
+          {failed && <FailedCard task={task} entries={entries} safety={safety} />}
+          {limited && <UsageLimitCard task={task} entries={entries} safety={safety} onSwitchModel={switchModel} />}
           {queuedEdit && <QueuedEditBanner taskId={task.id} hasStashed={!!queuedEdit.stashed} />}
         </div>
       )}
       <Composer
         id={task.id}
         focusRequest={focusRequest + assetFocus}
-        placeholder={
-          queuedEdit
-            ? "Edit queued message"
-            : !busy
-              ? "Reply to the agent"
-              : steers
-                ? "Send into the agent's turn"
-                : whileRunning === "steer"
-                  ? "Queue a message for when the agent is done"
-                  : sendWith === "enter"
-                    ? "Queue a message for when the agent is done (⌘↵ sends it now)"
-                    : "Queue a message for when the agent is done (⌘⇧↵ sends it now)"
-        }
+        placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
         root={task.cwd}
         projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
         commands={agentCommands}
         history={history}
         config={task.config}
         onConfig={setOption}
-        onSubmit={send}
+        onSubmit={submitFromKeys}
         onEditLastQueued={task.queue.length > 0 ? onEditLastQueued : undefined}
         onOpenMcp={openMcp}
         onOpenSkills={openSkills}
@@ -723,7 +1045,24 @@ export function SessionComposer({
         }
         actions={
           <>
-            <ComposerContextMeter task={task} onOpenMemory={task.status === "archived" ? undefined : openMemory} />
+            {canAlternate && !queuedEdit && (
+              <SegmentedControl
+                aria-label={tx("When to send")}
+                className={styles.sendMode}
+                value={modeNow ? "now" : "queue"}
+                options={[
+                  { value: "queue", label: "Queue", detail: tx`Send when the agent is done (${queueKey})` },
+                  {
+                    value: "now",
+                    label: nowLabel,
+                    detail: canSteer
+                      ? tx`Send into the agent's turn (${nowKey})`
+                      : tx`Stop the turn and send (${nowKey})`,
+                  },
+                ]}
+                onChange={(mode) => setChosenMode({ taskId: task.id, now: mode === "now" })}
+              />
+            )}
             {showSubmitButton && (
               <SubmitButton
                 label={submitLabel}
@@ -754,7 +1093,9 @@ export function SessionComposer({
         head={head}
         changes={changes}
         commits={commits}
+        entries={entries}
         onOpenChanges={onOpenChanges}
+        onOpenMemory={task.status === "archived" ? undefined : openMemory}
         effortAnnouncement={effortAnnouncement}
       />
     </div>
@@ -886,38 +1227,6 @@ function QueueRow({ task, item }: { task: string; item: AgentQueued }) {
         <IconButton icon="close" title="Remove" disabled={pending} onClick={() => void run(removeQueued)} />
       </span>
     </div>
-  );
-}
-
-/**
- * Compact context-window meter tucked into the composer's right rail; clicking it opens
- * the unified Session Info popover with cost, context breakdown, turn tokens and limits.
- */
-function ComposerContextMeter({ task, onOpenMemory }: { task: AgentTask; onOpenMemory?: () => void }) {
-  const show = useProject((s) => s.settings?.agents);
-  const busy = isBusy(task.status);
-  const now = useNow(60_000);
-  const usage = show?.showContextUsage !== false ? task.usage : null;
-  const reported = useAgents((s) => s.limits.get(task.provider));
-  const limits = show?.showUsageLimits !== false ? (reported ?? []) : [];
-  const cost = show?.showCost === true ? (task.usage?.cost ?? null) : null;
-  const turnTokens = show?.showContextUsage !== false && !busy ? (task.stats?.tokens ?? null) : null;
-
-  if (!usage && limits.length === 0 && !cost && !turnTokens) return null;
-
-  return (
-    <span className={styles.meters} data-composer-meters="">
-      <ContextMeter
-        key={task.id}
-        task={task}
-        usage={usage}
-        limits={limits}
-        cost={cost}
-        turnTokens={turnTokens}
-        now={now}
-        onOpenMemory={onOpenMemory}
-      />
-    </span>
   );
 }
 

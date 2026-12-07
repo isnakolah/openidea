@@ -11,6 +11,7 @@ import { Spinner } from "@/ui/Spinner";
 import { isContextOption, mainOptions, modelConfigOptions, modeIcon } from "./composerModel";
 import { togglePinnedModel, useAgents } from "./store";
 import styles from "./Composer.module.css";
+import pickerStyles from "./ConfigPickers.module.css";
 
 export function configPickerOptions(
   option: AgentConfigOption,
@@ -193,6 +194,15 @@ export function computeOverflowLayout({
 const selected = (option: AgentConfigOption, value: string | null) =>
   option.values.find((v) => v.value === value) ?? null;
 
+/** Whether `value` of `option` lets the agent act without asking: a bypass mode, permissions on, or approvals bypassed. */
+function isBypassValue(option: AgentConfigOption, value: string | null): boolean {
+  if (!value) return false;
+  if (option.category === "mode") return modeIcon(value) === "unlock";
+  if (option.category === "approval") return value.toLowerCase() === "bypass";
+  if (option.category === "permissions") return switchValues(option)?.on === value;
+  return false;
+}
+
 type ChangeOption = (option: string, value: string) => void;
 
 interface ModelRefresh {
@@ -332,6 +342,9 @@ export function ConfigPickers({
   const modeIndex = mode ? collapsible.indexOf(mode) : -1;
   const modeVisible = modeIndex >= 0 && modeIndex < collapsible.length - collapsedCount;
   const approval = secondary.find((o) => o.category === "approval" || o.category === "mode");
+  // Approving everything is never shown like an ordinary setting: the picker, or the settings
+  // button that holds it in a narrow composer, takes the warning tone and the unlocked icon.
+  const bypass = secondary.some((o) => isBypassValue(o, valueOf(o)));
   const summary = secondary.map((o) => `${tx(o.name)}: ${selected(o, valueOf(o))?.name ?? tx("Default")}`).join(" · ");
   return (
     <>
@@ -343,6 +356,7 @@ export function ConfigPickers({
           <span
             key={o.id}
             data-config-secondary={isSecondary ? "" : undefined}
+            data-model-picker={o === model ? "" : undefined}
             className={clsx(styles.configPicker, isSecondary && styles.inlineSetting, collapsed && styles.collapsed)}
           >
             {o === model && combinedModel ? (
@@ -379,7 +393,8 @@ export function ConfigPickers({
         >
           <IconButton
             ref={anchor}
-            icon={!modeVisible && approval ? modeIcon(valueOf(approval) ?? "") : "settings"}
+            icon={bypass ? "unlock" : !modeVisible && approval ? modeIcon(valueOf(approval) ?? "") : "settings"}
+            className={clsx(bypass && pickerStyles.bypass)}
             title={`${tx("Agent settings")}: ${summary}`}
             aria-label={tx("Agent settings")}
             aria-haspopup="dialog"
@@ -438,10 +453,11 @@ function ConfigPicker({
     !!value &&
     ((option.category === "collaboration_mode" && value.toLowerCase().includes("plan")) ||
       (option.category === "mode" && modeIcon(value) === "todo"));
+  const bypass = !framed && isBypassValue(option, value);
   return (
     <Select
       variant={framed ? "framed" : "ghost"}
-      className={clsx(planActive && styles.chipActive)}
+      className={clsx(planActive && styles.chipActive, bypass && pickerStyles.bypass)}
       aria-label={option.name}
       value={value}
       placeholder={tx(option.name)}
@@ -773,7 +789,8 @@ function ModePicker({
   const switchLabel = toggle.verbatimLabel ? toggle.label : tx(toggle.label);
   const current = selected(mode, modeValue);
   const on = allowAllValue === toggle.on;
-  const isPlan = !on && !!current?.value && modeIcon(current.value) === "todo";
+  const bypass = on || (!!current?.value && modeIcon(current.value) === "unlock");
+  const isPlan = !bypass && !!current?.value && modeIcon(current.value) === "todo";
   const approvalText =
     allowAll.category === "approval"
       ? (selected(allowAll, allowAllValue)?.name ?? (on ? tx("On") : tx("Off")))
@@ -786,17 +803,20 @@ function ModePicker({
       <button
         ref={anchor}
         type="button"
-        className={clsx(styles.chip, isPlan && styles.chipActive)}
+        className={clsx(styles.chip, isPlan && styles.chipActive, bypass && pickerStyles.bypass)}
         aria-label={tx(mode.name)}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={summary}
         onClick={() => setOpen((v) => !v)}
       >
-        <Icon name={on ? "unlock" : modeIcon(current?.value ?? "")} size={13} />
-        <span className={styles.chipValue}>{current?.name ?? tx("Default")}</span>
+        <Icon name={bypass ? "unlock" : modeIcon(current?.value ?? "")} size={13} />
+        <span className={clsx(styles.chipValue, pickerStyles.modeValue)}>{current?.name ?? tx("Default")}</span>
         {on && (
-          <span className={clsx(styles.chipDetail, compactDetail && styles.compactDetail)} data-chip-detail="">
+          <span
+            className={clsx(styles.chipDetail, compactDetail && styles.compactDetail, pickerStyles.modeValue)}
+            data-chip-detail=""
+          >
             {tx(toggle.chipLabel)}
           </span>
         )}

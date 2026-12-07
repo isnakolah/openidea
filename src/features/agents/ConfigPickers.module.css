@@ -1,0 +1,20 @@
+/* A mode or approval setting that lets the agent act without asking: always in the warning tone. */
+.bypass,
+.bypass:hover,
+.bypass[aria-expanded="true"] {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
+  --icon-color: currentColor;
+}
+.bypass:hover,
+.bypass[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
+}
+
+/* The narrowest composer: the mode picker keeps its icon (and the warning tone) and drops its name. */
+@container agent-composer (max-width: 340px) {
+  .modeValue {
+    display: none;
+  }
+}

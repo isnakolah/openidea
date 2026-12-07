@@ -1,4 +1,4 @@
-/* Agent panel header over a docked conversation, and the session's metrics strip under it. */
+/* Agent panel header over a docked conversation. */
 .header {
   flex: none;
   display: flex;
@@ -63,63 +63,4 @@
 }
 .others:hover {
   color: var(--link-hover);
-}
-
-.metrics {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  padding: 2px 12px 6px;
-  border-bottom: 1px solid var(--border);
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-.metric {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  --icon-color: currentColor;
-}
-.warning {
-  color: var(--warning);
-}
-.danger {
-  color: var(--danger);
-}
-.bar {
-  display: flex;
-  width: 36px;
-  height: 4px;
-  border-radius: 2px;
-  background: var(--bg-hover);
-  overflow: hidden;
-}
-.fill {
-  background: currentColor;
-  border-radius: 2px;
-}
-.changes {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-}
-.changes:hover {
-  color: var(--fg-strong);
-}
-.changes:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-  border-radius: var(--radius-small);
-}
-.added {
-  color: var(--vcs-added);
-}
-.removed {
-  color: var(--danger);
 }

@@ -4,9 +4,9 @@ import clsx from "clsx";
 import { memo } from "react";
 import styles from "../Session.module.css";
 import { summarizeWork, workParts, type WorkSummary } from "../timeline";
-import { liveTool, sameRow, type IndexedEntry, type ProcessRow, type ToolEntryData } from "./conversationRows";
+import { liveStepOf, sameRow, type IndexedEntry, type ProcessRow, type ToolEntryData } from "./conversationRows";
 import { Fold } from "./Folds";
-import { commandTitle, type RowTask, samePropsExcept, shortTitle } from "./shared";
+import { type RowTask, samePropsExcept } from "./shared";
 import { ThoughtEntry, ToolEntry } from "./toolEntries";
 
 /** "Edited 2 files · Ran 3 commands": what a run of work did; "Reasoning" when it only thought. */
@@ -59,16 +59,9 @@ export const ProcessRun = memo(function ProcessRun({
   const { added, removed } = work;
   const working = busy && row.entries.some(({ index }) => index === lastIndex);
   const parts = workSummaryText(work, tx, tools.length);
-  // What the run is doing now: the call still running, or the reasoning it ends with.
-  const live = [...tools].reverse().find(({ entry }) => liveTool(entry))?.entry;
-  const last = row.entries.at(-1)!.entry;
-  const current = live
-    ? live.kind === "execute"
-      ? commandTitle(task, live.title || live.kind).title
-      : shortTitle(task, live.title || live.kind)
-    : working && last.type === "thought"
-      ? tx("Thinking")
-      : null;
+  // What the run is doing now shows on a line of its own under the summary (`LiveStep`);
+  // between steps, the counts shimmer.
+  const stepping = working && liveStepOf(row, lastIndex, busy) !== null;
   return (
     <Fold
       id={`run:${row.index}`}
@@ -76,12 +69,9 @@ export const ProcessRun = memo(function ProcessRun({
       summary={
         <summary className={styles.processSummary}>
           <Icon name="chevron-right" size={12} className={styles.processChevron} />
-          <span className={clsx(styles.processParts, (working || live) && !current && styles.shimmer)}>
-            {parts.join(" · ")}
-          </span>
+          <span className={clsx(styles.processParts, working && !stepping && styles.shimmer)}>{parts.join(" · ")}</span>
           {added > 0 && <span className={styles.added}>+{added}</span>}
           {removed > 0 && <span className={styles.removed}>−{removed}</span>}
-          {current && <span className={clsx(styles.processCurrent, styles.shimmer)}>{current}</span>}
         </summary>
       }
     >

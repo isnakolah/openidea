@@ -20,9 +20,13 @@ export function permissionDetails(entry: PermissionEntry, provider = "Codex") {
   };
 }
 
+/** The answer that declines and ends the turn: kept out of the numbered answers, on Esc. */
+export const isStopOption = (option: AgentPermissionOption) =>
+  option.id === "cancel" || /decline and stop/i.test(option.name);
+
 /** Keep the permission scope explicit; the option id is sent back unchanged. */
 export function permissionOption(option: AgentPermissionOption, command: boolean) {
-  const stop = option.id === "cancel" || /decline and stop/i.test(option.name);
+  const stop = isStopOption(option);
   let label = option.name;
   if (option.id === "codex-trust-project") label = tx("Trust Project in Codex");
   else if (option.id === "codex-keep-untrusted") label = tx("Keep Untrusted");
@@ -63,6 +67,25 @@ export function permissionResult(entry: PermissionEntry) {
     reject_always: tx("Always declined"),
   };
   return { label: option ? (labels[option.kind] ?? entry.chosen) : entry.chosen, allowed };
+}
+
+/**
+ * The numbered answers of a pending request (1, 2, 3… in the agent's order) and the one that
+ * declines and stops, answered with Esc.
+ */
+export function trayOptions(options: readonly AgentPermissionOption[]) {
+  const stop = options.find(isStopOption) ?? null;
+  return { numbered: options.filter((o) => o !== stop), stop };
+}
+
+/**
+ * What an "always" answer covers, for the line under it: the commands that start like this one.
+ * Session-scoped and non-command answers say it in their label already.
+ */
+export function alwaysAllowScope(option: AgentPermissionOption, command: string | undefined) {
+  if (!command?.trim() || option.kind !== "allow_always" || option.id === "codex-trust-project") return null;
+  if (/for (this |the )?session/i.test(option.name)) return null;
+  return commandPrefix(command);
 }
 
 export function commandPrefix(command: string) {

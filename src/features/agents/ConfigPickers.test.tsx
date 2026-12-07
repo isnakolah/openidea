@@ -171,8 +171,30 @@ it("tucks Cursor approvals into the mode popup as a switch and sends the choice"
   fireEvent.click(screen.getByRole("switch", { name: "Bypass approvals" }));
   expect(onChange).toHaveBeenCalledWith("openidea.cursor.approval", "bypass");
 
+  expect(screen.getByRole("button", { name: "Mode" }).className).not.toMatch(/bypass/);
+
   rerender(<ConfigPickers config={cfg} values={{ "openidea.cursor.approval": "bypass" }} onChange={onChange} />);
   expect(screen.getByRole("button", { name: "Mode" })).toHaveTextContent("AgentBypass");
+  // Approving everything never looks like an ordinary picker: the warning tone, even in the narrow settings button.
+  expect(screen.getByRole("button", { name: "Mode" }).className).toMatch(/bypass/);
+  expect(screen.getByRole("button", { name: "Agent settings" }).className).toMatch(/bypass/);
+});
+
+it("tints a bypass permission mode with the warning tone", () => {
+  const mode = (current: string): AgentConfigOption => ({
+    id: "mode",
+    name: "Mode",
+    category: "mode",
+    description: null,
+    current,
+    via: "option",
+    values: [value("default", "Default"), value("bypassPermissions", "Bypass permissions")],
+  });
+  const { rerender } = render(<ConfigPickers config={[mode("default")]} onChange={() => {}} />);
+  expect(screen.getByRole("button", { name: "Mode" }).className).not.toMatch(/bypass/);
+  rerender(<ConfigPickers config={[mode("bypassPermissions")]} onChange={() => {}} />);
+  expect(screen.getByRole("button", { name: "Mode" }).className).toMatch(/bypass/);
+  expect(screen.getByRole("button", { name: "Agent settings" }).className).toMatch(/bypass/);
 });
 
 it("shows Allow All as a switch and sends on/off values", () => {

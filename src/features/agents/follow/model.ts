@@ -2,6 +2,7 @@
 import type { AgentEntry, AgentTask } from "@/bindings";
 import { ipcPath } from "@/platform/paths";
 import { isBusy } from "../model";
+import type { EditText } from "./ranges";
 
 export type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
 
@@ -132,6 +133,54 @@ export function lastEditLocation(entries: readonly AgentEntry[]): { path: string
     }
   }
   return null;
+}
+
+/** The texts an edit tool replaced and wrote in `path`, as its diffs carry them. */
+export function editTexts(e: ToolEntry, path: string): EditText[] {
+  return e.diffs
+    .filter((d) => ipcPath(d.path) === path && d.newText != null)
+    .map((d) => ({ oldText: d.oldText ?? "", newText: d.newText! }));
+}
+
+/** One edit the agent made in the current turn: where it landed, and its texts to find the line by. */
+export interface TurnChange {
+  /** The edit tool call's id. */
+  id: string;
+  path: string;
+  /** 0-based; null when the tool doesn't say. */
+  line: number | null;
+  edits: EditText[];
+}
+
+/** The current turn's edits, in order: what "change N of M" counts and steps through. */
+export function turnChanges(entries: readonly AgentEntry[]): TurnChange[] {
+  const out: TurnChange[] = [];
+  for (const e of lastTurn(entries)) {
+    if (e.type !== "tool" || !isEditTool(e) || e.status === "failed") continue;
+    const t = toolTarget(e);
+    if (t) out.push({ id: e.id, path: t.path, line: t.line, edits: editTexts(e, t.path) });
+  }
+  return out;
+}
+
+/**
+ * Where "change N of M" stands: the change the user moved to (`at`, a tool call id), else the
+ * latest. -1 when the turn changed nothing.
+ */
+export function changeIndex(changes: readonly TurnChange[], at: string | null): number {
+  const i = at === null ? -1 : changes.findIndex((c) => c.id === at);
+  return i >= 0 ? i : changes.length - 1;
+}
+
+/** The change `delta` steps from the current one, or null past either end. */
+export function steppedChange(changes: readonly TurnChange[], at: string | null, delta: number): TurnChange | null {
+  const i = changeIndex(changes, at);
+  return i < 0 ? null : (changes[i + delta] ?? null);
+}
+
+/** `Foo.cs:358` (1-based line), or the file's name alone. */
+export function locationLabel(path: string, line: number | null): string {
+  return line === null ? fileName(path) : `${fileName(path)}:${line + 1}`;
 }
 
 /** The latest turn: the entries after the last user message. */

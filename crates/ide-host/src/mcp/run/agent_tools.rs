@@ -6,7 +6,7 @@ use super::output::RUN_PREVIEW_MAX_LENGTH;
 use crate::mcp::page::{OFFSET, Page};
 use crate::mcp::run::timeout;
 use crate::mcp::tool::{Call, Output, Param, ParamType, Tool};
-use ide_core::{IdeError, IdeResult};
+use ide_core::{IdeError, IdeEvent, IdeResult};
 use serde_json::{Map, Value};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -53,6 +53,13 @@ fn find(call: &Call) -> IdeResult<Arc<AgentRun>> {
         .mcp_agent_runs
         .get(call.root(), &name)
         .ok_or_else(|| IdeError::not_found(format!("no agent tab named `{name}` (see list_runs)")))
+}
+
+/// Tells the tab's window which line the wait's `pattern` matched, so the console marks it.
+fn announce_ready(call: &Call, run: &AgentRun) {
+    if let Some(line) = run.take_ready_line() {
+        call.host().window_sink(&run.window()).emit(IdeEvent::McpAgentRunReady { name: run.name.clone(), line });
+    }
 }
 
 /// `status` of `run`, with interventions not told yet.
@@ -150,6 +157,7 @@ pub(crate) async fn start_in_tab(call: &Call, mut tab: Tab, default_timeout_ms: 
     let run = launch_tab(call, tab, true).await?;
     let from = run.process_offset();
     let end = run.wait(deadline, ready.as_ref(), from, &call.cancel).await?;
+    announce_ready(call, &run);
     let mut out = output_view(call, &run, from)?;
     out.insert("waitEnded".into(), end.as_str().into());
     out.extend(extra);
@@ -294,6 +302,7 @@ pub fn wait_for_run() -> Tool {
             let pattern = pattern(&call)?;
             let from = offset(&call, "offset")?.unwrap_or_else(|| run.process_offset());
             let end = run.wait(deadline, pattern.as_ref(), from, &call.cancel).await?;
+            announce_ready(&call, &run);
             let mut extra = output_view(&call, &run, from)?;
             extra.insert("waitEnded".into(), end.as_str().into());
             result(&run, extra)

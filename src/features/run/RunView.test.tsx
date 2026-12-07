@@ -1,7 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { RunConfig } from "@/platform/ipc";
 import { debugSession, resetRuns, useRun, type RunSession } from "./store";
-import { sessionIcon, testsRun } from "./RunView";
+import { AgentRunHeader, RunTabs, sessionIcon, testsRun } from "./RunView";
+import { agentConfig, withAgentStart } from "./agentConfig";
+import { resetAgentTabs, runAgent, useAgentTabs } from "./agentRuns";
 
 const actions = vi.hoisted(() => ({ executeAction: vi.fn() }));
 vi.mock("@/platform/actions", async (orig) => ({ ...(await orig<object>()), executeAction: actions.executeAction }));
@@ -88,5 +91,92 @@ describe("testsRun", () => {
     expect(testsRun({ ...live, watching: true }, { finished: true })).toBe("done");
     expect(testsRun(live, { finished: true })).toBe("running");
     expect(testsRun({ ...live, status: "finished" }, { finished: false })).toBe("done");
+  });
+});
+
+describe("agent tabs", () => {
+  const agent = {
+    taskId: "t1",
+    title: "Check the cache",
+    provider: "Claude Code",
+    branch: null,
+  };
+  const api = session({
+    id: "api",
+    config: withAgentStart(config({ id: "api", name: "Api" }), agent),
+    status: "running",
+  });
+  const curl = session({
+    id: "curl",
+    config: agentConfig("_agent_curl", "curl -si localhost:5080", "/p", {}, { kind: "host" }, agent),
+    status: "finished",
+    startedAt: new Date(2026, 11, 7, 12, 44, 4).getTime(),
+  });
+  const user = session({
+    id: "user",
+    config: config({ id: "user", name: "Tests" }),
+    status: "running",
+  });
+
+  beforeEach(() => {
+    resetRuns(false);
+    resetAgentTabs();
+  });
+  afterEach(cleanup);
+
+  it("carry the agent's logo, their state and an unread dot; the user's tabs keep theirs", () => {
+    useRun.setState({ sessions: [api, curl, user], activeSession: "curl" });
+    useAgentTabs.setState({ unread: new Set(["api"]) });
+    render(<RunTabs />);
+    expect(screen.getAllByRole("img", { name: "Started by Claude Code" })).toHaveLength(2);
+    expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Finished" })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "New output" })).toHaveLength(1);
+    expect(screen.getByRole("tab", { name: /Tests/ }).querySelector("[role=img]")).toBeNull();
+  });
+
+  it("show Stopped by you for a process the user stopped", () => {
+    useRun.setState({
+      sessions: [{ ...api, status: "finished", stopped: true }],
+    });
+    render(<RunTabs />);
+    expect(screen.getByRole("img", { name: "Stopped by you" })).toBeTruthy();
+  });
+
+  it("offer Follow the agent's tabs; picking another tab pauses it", () => {
+    useRun.setState({ sessions: [api, curl], activeSession: "curl" });
+    render(<RunTabs />);
+    const follow = screen.getByRole("checkbox", {
+      name: "Follow the agent's tabs",
+    });
+    expect(follow).toBeChecked();
+    fireEvent.click(screen.getByRole("tab", { name: /Api/ }));
+    expect(useRun.getState().activeSession).toBe("api");
+    expect(follow).not.toBeChecked();
+    fireEvent.click(follow);
+    expect(useAgentTabs.getState().follow).toBe(true);
+  });
+
+  it("show no follow toggle without agent tabs", () => {
+    useRun.setState({ sessions: [user] });
+    render(<RunTabs />);
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("say above the console what the agent started and how it is doing", () => {
+    const { rerender } = render(<AgentRunHeader session={api} agent={runAgent(api.config)!} ready />);
+    expect(screen.getByText(/^Run configuration Api · started by Claude Code at /)).toBeTruthy();
+    expect(screen.getByText("Running · ready")).toBeTruthy();
+    rerender(<AgentRunHeader session={curl} agent={runAgent(curl.config)!} ready={false} />);
+    expect(screen.getByText(/^Command from Claude Code · 12:44:04/)).toBeTruthy();
+    expect(screen.getByText("Finished · exit 0")).toBeTruthy();
+    const stopped = {
+      ...api,
+      status: "finished" as const,
+      stopped: true,
+      exitCode: 143,
+    };
+    rerender(<AgentRunHeader session={stopped} agent={runAgent(api.config)!} ready />);
+    expect(screen.getByText("Stopped by you")).toBeTruthy();
   });
 });

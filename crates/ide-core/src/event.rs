@@ -123,6 +123,12 @@ pub enum IdeEvent {
     McpRequestClosed {
         id: u32,
     },
+    /// The `pattern` an agent waited for (`run_command`, `wait_for_run`) matched the output of
+    /// agent tab `name`: `line` is the matched line, cleaned of escape sequences.
+    McpAgentRunReady {
+        name: String,
+        line: String,
+    },
     /// Project window membership or selection changed.
     WindowGroupsChanged,
     /// A project was loaded or unloaded for the MCP server without a window of its own.

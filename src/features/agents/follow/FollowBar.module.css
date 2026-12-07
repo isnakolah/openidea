@@ -1,16 +1,32 @@
-/* Follow mode bar: an editor banner tinted with the followed agent's colour (`--agent-color`). */
+/* Follow mode bar: an editor banner tinted with the followed agent's colour (`--agent-color`).
+   One line of one height in every state, so swapping states never moves the code below. */
 .bar {
   flex: none;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
+  gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  height: calc(var(--h-control) + 2 * var(--space-1) + 1px);
+  overflow: hidden;
+  padding: 0 var(--space-2) 0 var(--space-3);
   background: color-mix(in srgb, var(--agent-color) 9%, var(--bg-editor, var(--bg-island)));
   border-bottom: 1px solid color-mix(in srgb, var(--agent-color) 30%, var(--border-editor-tabs, var(--border)));
   color: var(--fg);
   font-size: var(--fs-small);
+  animation: swapIn 160ms ease-out;
+}
+
+@keyframes swapIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
 }
 
 .paused {
@@ -29,15 +45,18 @@
 }
 
 .title {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--fg-strong);
   font-weight: 600;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .activity,
-.detail,
-.hint {
+.location,
+.detail {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -63,13 +82,27 @@
   color: var(--danger);
 }
 
-.spacer {
-  flex: 1 1 0;
-}
-
-.hint {
+.location {
   flex: 0 1 auto;
   color: var(--fg-muted);
+  font-family: var(--font-mono);
+}
+
+.stepper {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1 1 0;
 }
 
 .link {

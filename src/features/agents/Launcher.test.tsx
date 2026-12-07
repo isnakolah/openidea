@@ -1,5 +1,4 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { createRef } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { AgentProvider, AgentTask, Diagnostic } from "@/bindings";
 import { useProject } from "@/platform/project";
@@ -68,7 +67,7 @@ beforeEach(() => {
 
 it("lists what waits on the user with its one action", () => {
   const onClose = vi.fn();
-  render(<Launcher anchor={createRef()} onClose={onClose} />);
+  render(<Launcher onClose={onClose} />);
   fireEvent.click(screen.getByRole("button", { name: /#8447.*Answer/ }));
   expect(onClose).toHaveBeenCalled();
   expect(mocks.openRequest).toHaveBeenCalledWith("8447");
@@ -87,12 +86,12 @@ it("turns the active file's problems into a prompt, and starts with ⌘↩", () 
     },
   ] as Diagnostic[];
   const onClose = vi.fn();
-  render(<Launcher anchor={createRef()} onClose={onClose} />);
+  render(<Launcher onClose={onClose} />);
   fireEvent.click(screen.getByRole("button", { name: /Fix the problem in main\.rs/ }));
   expect(useAgents.getState().composers.get(HOME)?.text).toBe(
     "Fix these problems in @src/main.rs:\n- @src/main.rs:5: E0308",
   );
-  fireEvent.keyDown(screen.getByRole("dialog", { name: "New Task" }).firstElementChild!, {
+  fireEvent.keyDown(screen.getByText("What should the agent do?").closest("header")!.parentElement!, {
     key: "Enter",
     metaKey: true,
   });
@@ -101,7 +100,7 @@ it("turns the active file's problems into a prompt, and starts with ⌘↩", () 
 
 it("expands to the full page", () => {
   const onClose = vi.fn();
-  render(<Launcher anchor={createRef()} onClose={onClose} />);
+  render(<Launcher onClose={onClose} />);
   fireEvent.click(screen.getByRole("button", { name: "Open Full Page" }));
   expect(onClose).toHaveBeenCalled();
   expect(mocks.openHome).toHaveBeenCalledOnce();

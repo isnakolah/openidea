@@ -145,3 +145,166 @@ export function thoughtDurations(entries: readonly AgentEntry[]): Map<number, nu
   close(turnEnd);
   return out;
 }
+
+/** What a command checks, read from its text: tests, or a build/lint/type check. */
+export type CheckKind = "test" | "check";
+
+/** Runners whose subcommand says what they do (`cargo test`, `go vet`, `dotnet build`). */
+const SUBCOMMAND_TOOLS = new Set(["cargo", "dotnet", "go", "swift", "flutter", "dart", "mix", "zig", "deno"]);
+const SUBCOMMAND_KIND: Record<string, CheckKind> = {
+  test: "test",
+  nextest: "test",
+  build: "check",
+  check: "check",
+  clippy: "check",
+  vet: "check",
+  lint: "check",
+};
+/** Package managers that run a project's scripts (`pnpm test`, `npm run build`, `pnpm docs:build`). */
+const SCRIPT_TOOLS = new Set(["npm", "pnpm", "yarn", "bun"]);
+/** Build tools that run tasks (`gradle test`, `./mvnw verify`, `make check`). */
+const TASK_TOOLS = new Set(["gradle", "gradlew", "mvn", "mvnw", "make", "just"]);
+const TEST_RUNNERS = new Set(["pytest", "unittest", "vitest", "jest", "mocha", "rspec", "phpunit", "ctest"]);
+const CHECKERS = new Set(["tsc", "eslint", "oxlint", "biome", "ruff", "mypy", "golangci-lint"]);
+/** Flags of a package manager that take a value: `pnpm -C web test`. */
+const VALUE_FLAGS = new Set(["-C", "--dir", "--prefix", "--cwd", "--filter", "-F", "-w", "--workspace"]);
+/** Wrappers that run the command after them: `npx vitest`, `uv run pytest`, `python -m pytest`. */
+const WRAPPERS = /^(?:(?:npx|bunx|pnpx)\s+|(?:pnpm|yarn)\s+(?:exec|dlx)\s+|(?:uv|poetry)\s+run\s+|python3?\s+-m\s+)/;
+
+const TEST_NAME = /(?:^|[:_-])(?:test|tests|spec|e2e)(?:[:_-]|$)/;
+const CHECK_NAME = /(?:^|[:_-])(?:build|lint|typecheck|check|tsc|compile)(?:[:_-]|$)/;
+const TASK_TEST_NAME = /(?:^|[:_-])(?:test|tests|check|verify)$/;
+const TASK_CHECK_NAME = /(?:^|[:_-])(?:build|compile|lint|assemble|package)$/;
+
+const nameKind = (name: string): CheckKind | null =>
+  TEST_NAME.test(name) ? "test" : CHECK_NAME.test(name) ? "check" : null;
+
+function segmentKind(segment: string): CheckKind | null {
+  let text = segment.trim().replace(/^(?:\w+=\S*\s+)+/, "");
+  for (let unwrapped = text.replace(WRAPPERS, ""); unwrapped !== text; unwrapped = text.replace(WRAPPERS, ""))
+    text = unwrapped;
+  const words = text.split(/\s+/).filter(Boolean);
+  const tool = (words[0] ?? "").replace(/^.*\//, "");
+  const args = words.slice(1);
+  if (TEST_RUNNERS.has(tool)) return "test";
+  if (CHECKERS.has(tool)) return "check";
+  if (SUBCOMMAND_TOOLS.has(tool)) return SUBCOMMAND_KIND[args.find((a) => !a.startsWith("-")) ?? ""] ?? null;
+  if (SCRIPT_TOOLS.has(tool)) {
+    const rest: string[] = [];
+    for (let i = 0; i < args.length; i++) {
+      if (VALUE_FLAGS.has(args[i]!)) i++;
+      else if (!args[i]!.startsWith("-")) rest.push(args[i]!);
+    }
+    const script = rest[0] === "run" ? rest[1] : rest[0];
+    if (!script) return null;
+    return TEST_RUNNERS.has(script) ? "test" : CHECKERS.has(script) ? "check" : nameKind(script);
+  }
+  if (TASK_TOOLS.has(tool)) {
+    const tasks = args.filter((a) => !a.startsWith("-"));
+    if (tasks.some((t) => TASK_TEST_NAME.test(t))) return "test";
+    if (tasks.some((t) => TASK_CHECK_NAME.test(t))) return "check";
+  }
+  return null;
+}
+
+/**
+ * Whether a shell command runs the project's tests or checks its build: `cargo test`,
+ * `pnpm lint`, `./gradlew check`… `null` for anything else. A chain counts as tests when
+ * any of its commands runs them.
+ */
+export function checkKind(command: string): CheckKind | null {
+  let kind: CheckKind | null = null;
+  for (const segment of command.split(/&&|\|\||;|\|/)) {
+    const k = segmentKind(segment);
+    if (k === "test") return "test";
+    kind ??= k;
+  }
+  return kind;
+}
+
+/** How a file changed in a turn, as the summary card marks it. */
+export type FileChange = "added" | "modified" | "deleted";
+
+export interface TurnFile {
+  path: string;
+  change: FileChange;
+  added: number;
+  removed: number;
+}
+
+export interface TurnCheck {
+  command: string;
+  kind: CheckKind;
+  passed: boolean;
+}
+
+/** What the latest turn did, for the card at its end. */
+export interface TurnReport {
+  /** The turn's prompt index in the conversation. */
+  prompt: number;
+  /** Changed files, the most changed first. */
+  files: TurnFile[];
+  added: number;
+  removed: number;
+  /** Commands the turn ran. */
+  commands: number;
+  /** The build, lint and test commands it ran, the last run of each. */
+  checks: TurnCheck[];
+  /** From the prompt to the end of the turn; `null` when not known. */
+  tookMs: number | null;
+}
+
+/** What a command a tool ran is called: its structured command, else the one its output names, else its title. */
+export function toolCommand(entry: ToolEntry): string {
+  return entry.command?.trim() || toolRun(entry).command || entry.title || entry.kind;
+}
+
+/**
+ * What the latest turn (from the last message the user sent, steering included) changed and
+ * checked; `null` without a prompt. Failed calls changed nothing.
+ */
+export function turnReport(entries: readonly AgentEntry[]): TurnReport | null {
+  const prompt = entries.findLastIndex((e) => e.type === "user" && !e.steered);
+  if (prompt < 0) return null;
+  const asked = entries[prompt] as Extract<AgentEntry, { type: "user" }>;
+  const files = new Map<string, TurnFile>();
+  const file = (path: string, change: FileChange) => {
+    let f = files.get(path);
+    if (!f) files.set(path, (f = { path, change, added: 0, removed: 0 }));
+    return f;
+  };
+  const checks = new Map<string, TurnCheck>();
+  let commands = 0;
+  for (const e of entries.slice(prompt + 1)) {
+    if (e.type !== "tool") continue;
+    if (e.kind === "execute") {
+      commands++;
+      const command = toolCommand(e);
+      const kind = checkKind(command);
+      if (kind && e.status !== "pending" && e.status !== "running") {
+        const { exitCode } = toolRun(e);
+        checks.delete(command);
+        checks.set(command, { command, kind, passed: exitCode != null ? exitCode === 0 : e.status === "completed" });
+      }
+    }
+    if (e.status === "failed") continue;
+    for (const d of e.diffs) {
+      const f = file(d.path, d.oldText === "" && !!d.newText ? "added" : "modified");
+      f.added += d.added;
+      f.removed += d.removed;
+    }
+    if (e.kind === "delete") for (const path of e.locations) file(path, "deleted").change = "deleted";
+    else if ((e.kind === "edit" || e.kind === "move") && !e.diffs.length)
+      for (const path of e.locations) file(path, "modified");
+  }
+  const list = [...files.values()].sort((a, b) => b.added + b.removed - (a.added + a.removed));
+  return {
+    prompt,
+    files: list,
+    added: list.reduce((n, f) => n + f.added, 0),
+    removed: list.reduce((n, f) => n + f.removed, 0),
+    commands,
+    checks: [...checks.values()],
+    tookMs: asked.sentMs != null && asked.doneMs != null ? Math.max(0, asked.doneMs - asked.sentMs) : null,
+  };
+}

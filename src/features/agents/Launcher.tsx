@@ -4,7 +4,7 @@
  * IDE suggests, what waits on the user, and saved prompts. ⇧⌘I again opens the full page.
  */
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { AgentCommand, Branch } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { diagnosticsFor } from "@/editor/lsp/diagnostics";
@@ -14,7 +14,7 @@ import { useTx, type tx as Tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { formatBinding, isMacHost, shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
-import { Icon, IconButton, Popup, Select, tooltipAttrs, type SelectOption } from "@/ui";
+import { Dialog, Icon, IconButton, Select, tooltipAttrs, type SelectOption } from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { AgentBranchPicker } from "./AgentBranchPicker";
 import { useProbe } from "./useProbe";
@@ -115,7 +115,7 @@ function useBranches(repo: string | null, wanted: boolean) {
   return state;
 }
 
-export function Launcher({ anchor, onClose }: { anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
+export function Launcher({ onClose }: { onClose: () => void }) {
   const tx = useTx();
   const draft = useAgents((s) => s.draft);
   const providers = useAgents((s) => s.providers);
@@ -214,20 +214,11 @@ export function Launcher({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
   const startKey = formatBinding(isMacHost() ? "Meta+Enter" : "Ctrl+Enter");
 
   return (
-    <Popup
-      open
-      anchor={anchor}
-      placement="bottom-end"
-      offset={4}
-      role="dialog"
-      aria-label={tx("New Task")}
-      autoFocus={false}
-      restoreFocus
-      className={styles.launcher}
-      onClose={onClose}
-    >
+    // Search Everywhere's dialog: the same width, place near the top and chrome, so a new task
+    // opens where a quick search does.
+    <Dialog open onClose={onClose} width={700} position="top" aria-label={tx("New Task")} className={styles.launcher}>
       <div className={styles.body} onKeyDown={onKeyDown}>
-        <header className={styles.header}>
+        <header className={styles.header} data-dialog-drag="">
           <span className={styles.title}>{tx("What should the agent do?")}</span>
           <IconButton
             icon="maximize"
@@ -373,6 +364,6 @@ export function Launcher({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
           </span>
         </div>
       </div>
-    </Popup>
+    </Dialog>
   );
 }

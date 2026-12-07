@@ -1,12 +1,14 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
-import { BarButton, Icon, IconButton, Menu, Spinner, type MenuItem } from "@/ui";
+import { BarButton, Chip, Icon, IconButton, Menu, Spinner, type MenuItem } from "@/ui";
 import { executeAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { runExecutors, useRunExecutors, useDebugRunSessions } from "@/workbench/contributions";
 import { configIcon } from "./configs";
+import { agentTask, startedByAgent } from "./agentConfig";
+import { runAgent } from "./agentRuns";
 import { CMakeProfileChooser } from "./CMakeProfileChooser";
 import { FlutterDeviceChooser } from "./FlutterDeviceChooser";
 import { IosSimulatorChooser } from "./IosSimulatorChooser";
@@ -36,6 +38,12 @@ export function RunWidget() {
   const compoundRunning = compoundTargets(selected, running, debug);
   const target = selectedTarget(selectedId, running, debug);
   const { active, debugging, showLoading, launch } = useLaunchFeedback(selectedId, target, compoundRunning);
+  // The selected configuration's process an agent started (`execute_run_configuration`).
+  const agentSession = running
+    .filter((s) => s.config.id === selectedId && startedByAgent(s.config))
+    .sort((a, b) => b.startedAt - a.startedAt)[0];
+  const agent = agentSession ? runAgent(agentSession.config) : null;
+  const agentTitle = agentSession && agentTask(agentSession.config)?.title;
   // A build (Build Project, or a CMake build configuration) runs in the Build window: Stop
   // reaches it too, as in CLion.
   const building = useContextKeys((s) => !!s["build.running"]);
@@ -88,7 +96,11 @@ export function RunWidget() {
           <span className={styles.widgetConfigIcon}>
             <Icon name={configIcon(selected)} size={16} />
             {active && !showLoading && (
-              <span className={styles.widgetStatusDot} aria-label={debugging ? "Debugging" : "Running"} role="img" />
+              <span
+                className={clsx(styles.widgetStatusDot, agent && !debugging && styles.widgetStatusPulse)}
+                aria-label={debugging ? "Debugging" : "Running"}
+                role="img"
+              />
             )}
           </span>
         )}
@@ -97,6 +109,19 @@ export function RunWidget() {
         </span>
         <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
       </BarButton>
+      {agent && (
+        <span className={styles.widgetAgent} style={{ "--agent-color": agent.color } as CSSProperties}>
+          <Chip
+            icon={agent.icon}
+            className={styles.widgetAgentChip}
+            title={[agent.name ? tx`Started by ${agent.name}` : tx("Started by an agent"), agentTitle]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            {agent.name ? tx`started by ${agent.name}` : tx("started by an agent")}
+          </Chip>
+        </span>
+      )}
       <DeviceChooser config={selected} />
       <span className={styles.widgetButtons}>
         {showLoading ? (

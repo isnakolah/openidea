@@ -1,7 +1,8 @@
 /**
- * The Follow mode bar above the active editor: what the followed agent does now and Pause;
- * once the user took over, where the agent is and Resume Following; when it is done, what
- * it changed and Review.
+ * The Follow mode bar above the active editor: what the followed agent does now, where, its
+ * changes of this turn to step through, and Take Over; once the user has control, where the
+ * agent is and Follow Again; when it is done, what it changed and Review. All three keep one
+ * height, so the code below never jumps.
  */
 import type { CSSProperties } from "react";
 import type { AgentEntry } from "@/bindings";
@@ -13,18 +14,22 @@ import { CHANGES_KIND, changesKey } from "../model";
 import { agentIcon, useAgents } from "../store";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import { isFollowing } from "./followState";
-import { pauseFollow, resumeFollow, setFollowView, useFollow } from "./followStore";
+import { resumeFollow, setFollowView, useFollow } from "./followStore";
 import {
   agentColor,
-  fileName,
+  changeIndex,
   isEditTool,
   isReadTool,
   lastEditLocation,
   lastTurn,
+  locationLabel,
+  fileName,
   toolRunning,
   toolTarget,
+  turnChanges,
   turnSummary,
 } from "./model";
+import { takeOver } from "./navigate";
 import styles from "./FollowBar.module.css";
 
 const NO_ENTRIES: AgentEntry[] = [];
@@ -58,32 +63,72 @@ export function useFollowBanner(path: string): EditorBanner | null {
   return state ? { text: state } : null;
 }
 
-/** The live activity of the turn: "Editing Foo.cs", "Reading Bar.cs", or the working status. */
-function useActivity(entries: readonly AgentEntry[], waiting: boolean): string {
+/** The followed agent's latest change, with its line from the tool or from the caret an editor draws. */
+function useAgentLocation(task: string | undefined, entries: readonly AgentEntry[]) {
+  const where = lastEditLocation(entries);
+  const caretLine = useFollow((s) =>
+    where && task && s.caretLine?.path === where.path && s.caretLine.task === task ? s.caretLine.line : null,
+  );
+  return where ? { path: where.path, line: where.line ?? caretLine } : null;
+}
+
+/**
+ * The live activity of the turn: "Editing Foo.cs:358", "Reading Bar.cs" or the working
+ * status; `writing` when it names the latest change itself.
+ */
+function useActivity(
+  entries: readonly AgentEntry[],
+  waiting: boolean,
+  where: { path: string; line: number | null } | null,
+): { text: string; writing: boolean } {
   const tx = useTx();
-  if (waiting) return tx("Waiting for your answer");
+  if (waiting) return { text: tx("Waiting for your answer"), writing: false };
   const turn = lastTurn(entries);
   const last = turn.at(-1);
   if (last?.type === "tool" && toolRunning(last)) {
     const target = toolTarget(last);
-    if (target && isEditTool(last)) return tx`Editing ${fileName(target.path)}`;
-    if (target && isReadTool(last)) return tx`Reading ${fileName(target.path)}`;
+    if (target && isEditTool(last)) {
+      const line = target.line ?? (where?.path === target.path ? where.line : null);
+      return { text: tx`Editing ${locationLabel(target.path, line)}`, writing: true };
+    }
+    if (target && isReadTool(last)) return { text: tx`Reading ${fileName(target.path)}`, writing: false };
   }
-  return tx(ACTIVITY_STATUS[activityOf(turn) ?? "working"]);
+  return { text: tx(ACTIVITY_STATUS[activityOf(turn) ?? "working"]), writing: false };
+}
+
+/** "Change 2 of 5" between buttons that open the previous and next change of this turn. */
+function ChangeStepper({ entries }: { entries: readonly AgentEntry[] }) {
+  const tx = useTx();
+  const at = useFollow((s) => s.changeAt);
+  const changes = turnChanges(entries);
+  const index = changeIndex(changes, at);
+  if (index < 0) return null;
+  return (
+    <span className={styles.stepper} role="group" aria-label={tx("Agent changes")}>
+      <IconButton icon="arrow-up" size="small" action="agents.followPreviousChange" disabled={index <= 0} />
+      <span className={styles.count}>{tx`Change ${index + 1} of ${changes.length}`}</span>
+      <IconButton
+        icon="arrow-down"
+        size="small"
+        action="agents.followNextChange"
+        disabled={index >= changes.length - 1}
+      />
+    </span>
+  );
 }
 
 export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   const tx = useTx();
   const state = useBarState(path);
   const taskId = useFollow((s) => s.task);
-  const pausedByUser = useFollow((s) => s.follow.mode === "paused" && s.follow.by === "user");
   const view = useFollow((s) => s.view);
   const task = useAgents((s) => (taskId ? s.tasks.get(taskId) : undefined));
   const entries = useAgents((s) => (taskId ? s.entries.get(taskId) : undefined)) ?? NO_ENTRIES;
   const agent = useAgents((s) =>
     task ? (s.providers.find((p) => p.id === task.provider)?.name ?? task.provider) : "",
   );
-  const activity = useActivity(entries, task?.status === "needsInput");
+  const where = useAgentLocation(task?.id, entries);
+  const activity = useActivity(entries, task?.status === "needsInput", where);
   if (!state || !task) return null;
   const style = { "--agent-color": agentColor(task.provider) } as CSSProperties;
 
@@ -91,7 +136,7 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
     const { files, added, removed } = turnSummary(entries);
     const count = files === 1 ? tx("1 file") : tx`${files} files`;
     return (
-      <div className={styles.bar} style={style} role="status">
+      <div key={state} className={styles.bar} style={style} role="status">
         <Icon name={agentIcon(task.provider)} size={14} className={styles.icon} />
         <strong className={styles.title}>{tx("Done")}</strong>
         {files > 0 && (
@@ -124,13 +169,11 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   }
 
   if (state === "paused") {
-    const where = lastEditLocation(entries);
-    const location = where ? `${fileName(where.path)}${where.line !== null ? `:${where.line + 1}` : ""}` : null;
     return (
-      <div className={`${styles.bar} ${styles.paused}`} style={style} role="status">
-        <Icon name="pause" size={14} className={styles.pausedIcon} />
-        <strong className={styles.title}>{pausedByUser ? tx("Following paused") : tx("Paused, you're editing")}</strong>
-        {where && location && (
+      <div key={state} className={`${styles.bar} ${styles.paused}`} style={style} role="status">
+        <Icon name="edit" size={14} className={styles.pausedIcon} />
+        <strong className={styles.title}>{tx("You have control")}</strong>
+        {where && (
           <button
             type="button"
             className={styles.link}
@@ -142,13 +185,19 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
               })
             }
           >
-            {tx`${agent} last changed ${location}`}
+            {tx`${agent} last changed ${locationLabel(where.path, where.line)}`}
           </button>
         )}
+        <ChangeStepper entries={entries} />
         <span className={styles.spacer} />
         <div className={styles.actions}>
-          <Button size="small" variant="primary" onClick={resumeFollow}>
-            Resume Following
+          <Button
+            size="small"
+            variant="primary"
+            title={tx("Show what the agent does again, from where it is now")}
+            onClick={resumeFollow}
+          >
+            Follow Again
           </Button>
         </div>
       </div>
@@ -156,14 +205,19 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   }
 
   return (
-    <div className={styles.bar} style={style} role="status">
+    <div key={state} className={styles.bar} style={style} role="status">
       <Icon name={agentIcon(task.provider)} size={14} className={styles.icon} />
       <strong className={styles.title}>{tx`Following ${agent}`}</strong>
       <span className={styles.activity} aria-live="off">
-        {activity}
+        {activity.text}
       </span>
+      {!activity.writing && where && (
+        <span className={styles.location} title={where.path}>
+          {locationLabel(where.path, where.line)}
+        </span>
+      )}
+      <ChangeStepper entries={entries} />
       <span className={styles.spacer} />
-      <span className={styles.hint}>{tx("Type or click to take over")}</span>
       <div className={styles.actions}>
         <Button
           size="small"
@@ -173,8 +227,13 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
         >
           {view === "diff" ? tx("Show in Editor") : tx("Show as Diff")}
         </Button>
-        <Button size="small" onClick={() => pauseFollow()}>
-          Pause
+        <Button
+          size="small"
+          variant="primary"
+          title={tx("Stop following and edit here; typing or clicking in the editor also takes over")}
+          onClick={takeOver}
+        >
+          Take Over
         </Button>
       </div>
     </div>

@@ -1,14 +1,14 @@
 /**
  * Follow mode's pause / resume state machine. Following pauses at once on input in an
- * editor and resumes after `IDLE_RESUME_MS` without input; the Pause button pauses
- * until the user resumes.
+ * editor and resumes after `IDLE_RESUME_MS` without input; Take Over (or the Follow Agent
+ * toggle) pauses until Follow Again.
  */
 
 export const IDLE_RESUME_MS = 20_000;
 
 export type FollowState =
   | { mode: "following" }
-  /** `input`: the user typed, clicked, scrolled or opened a file; `user`: Pause was pressed. */
+  /** `input`: the user typed, clicked, scrolled or opened a file; `user`: Take Over or a change step. */
   | { mode: "paused"; by: "input" | "user"; lastInput: number };
 
 export const FOLLOWING: FollowState = { mode: "following" };
@@ -21,7 +21,7 @@ export function onInput(s: FollowState, now: number): FollowState {
   return s.by === "input" ? { ...s, lastInput: now } : s;
 }
 
-/** Pause in the bar: stays paused until the user resumes. */
+/** Take Over in the bar: stays paused until Follow Again. */
 export function onPause(s: FollowState, now: number): FollowState {
   return s.mode === "paused" && s.by === "user" ? s : { mode: "paused", by: "user", lastInput: now };
 }

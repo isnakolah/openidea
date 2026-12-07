@@ -267,16 +267,43 @@
 .actions > button {
   flex: none;
 }
-@container agent-composer (max-width: 420px) {
-  .actions [data-composer-meters] {
-    display: none;
-  }
-}
 /* Attach/reference buttons share the send button's 24px footprint and chrome. */
 /* Plain toolbar icons, framed only on hover like the rest of the IDE's toolbars. */
 .composerButton {
   width: var(--h-control);
   height: var(--h-control);
+}
+/* The `/` button: an icon button whose glyph is the key it stands for. */
+.commandButton {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--h-control);
+  height: var(--h-control);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-ui);
+  line-height: 1;
+  transition:
+    background var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+.commandButton:not(:disabled):hover,
+.commandButton[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.commandButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.commandButton:disabled {
+  opacity: 0.4;
 }
 .spacer {
   display: none;
@@ -722,6 +749,29 @@
   width: min(560px, var(--composer-popup-width, 560px), calc(100vw - 12px));
   border-radius: var(--radius-popup);
   cursor: default;
+}
+/* Opens rising from the message (it sits above it); closes at once. */
+.popup.popup[data-positioned] {
+  animation: composerPopupIn 120ms var(--ease);
+}
+@keyframes composerPopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .popup.popup[data-positioned] {
+    animation: none;
+  }
+  .commandButton {
+    transition: none;
+  }
+}
+.popupEmpty {
+  padding: 6px 12px;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
 }
 .items {
   max-height: 300px;

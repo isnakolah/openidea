@@ -227,7 +227,7 @@ export function NewTaskTitleItem() {
           }}
         />
       )}
-      {launcher && <Launcher anchor={root} onClose={() => useWidgetPopups.setState({ launcher: false })} />}
+      {launcher && <Launcher onClose={() => useWidgetPopups.setState({ launcher: false })} />}
     </div>
   );
 }

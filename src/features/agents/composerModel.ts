@@ -161,6 +161,12 @@ export function applyCompletion(text: string, c: Completion, insert: string): { 
  * name), then substrings, then names holding its letters in order ("trig" → "triage").
  */
 export function matchCommands(commands: readonly AgentCommand[], query: string): AgentCommand[] {
+  return rankCommands(commands, query)
+    .sort((a, b) => Number(a.command.source === "skill") - Number(b.command.source === "skill") || a.rank - b.rank)
+    .map((m) => m.command);
+}
+
+function rankCommands(commands: readonly AgentCommand[], query: string): { command: AgentCommand; rank: number }[] {
   const q = query.toLowerCase();
   const rank = (name: string) => {
     const n = name.toLowerCase();
@@ -168,11 +174,52 @@ export function matchCommands(commands: readonly AgentCommand[], query: string):
     if (n.includes(q)) return 1;
     return inOrder(n, q) ? 2 : -1;
   };
-  return commands
-    .map((command) => ({ command, rank: rank(command.name) }))
-    .filter((m) => m.rank >= 0)
-    .sort((a, b) => Number(a.command.source === "skill") - Number(b.command.source === "skill") || a.rank - b.rank)
-    .map((m) => m.command);
+  return commands.map((command) => ({ command, rank: rank(command.name) })).filter((m) => m.rank >= 0);
+}
+
+/** Where a `/` command comes from: the agent's own commands, skills, or OpenIDEA's commands. */
+export type CommandGroup = "command" | "skill" | "openidea";
+
+const COMMAND_GROUPS: readonly CommandGroup[] = ["command", "skill", "openidea"];
+
+/** The agent reports every command with its `source`; OpenIDEA's own commands have none. */
+export function commandGroup(command: AgentCommand): CommandGroup {
+  return command.source === "skill" ? "skill" : command.source === undefined ? "openidea" : "command";
+}
+
+/**
+ * The `/` menu: the commands matching `query` in one section per group, each in match order.
+ * The section holding the best match comes first; ties keep agent, skills, OpenIDEA.
+ */
+export function commandMenu(
+  commands: readonly AgentCommand[],
+  query: string,
+): { group: CommandGroup; commands: AgentCommand[] }[] {
+  const ranked = rankCommands(commands, query).sort((a, b) => a.rank - b.rank);
+  return COMMAND_GROUPS.map((group) => {
+    const members = ranked.filter((m) => commandGroup(m.command) === group);
+    return { group, best: members[0]?.rank ?? Infinity, commands: members.map((m) => m.command) };
+  })
+    .filter((s) => s.commands.length > 0)
+    .sort((a, b) => a.best - b.best)
+    .map(({ group, commands }) => ({ group, commands }));
+}
+
+/**
+ * Where a `/` button press puts the `/`: at the caret when it starts the message or follows a
+ * space, else after a space. `from`/`to` is the selection it replaces.
+ */
+export function slashInsertion(text: string, from: number, to: number): { from: number; to: number; insert: string } {
+  const before = text.slice(0, from);
+  return { from, to, insert: before === "" || /\s$/.test(before) ? "/" : " /" };
+}
+
+/**
+ * Whether a `/` completion with nothing to offer still shows the menu (to say so): only for a
+ * command name typed at the start of the message, not a path such as `/usr/bin` in a sentence.
+ */
+export function showsEmptyCommandMenu(text: string, c: Completion): boolean {
+  return c.kind === "command" && text.slice(0, c.from).trim() === "" && /^[\w:.-]*$/.test(c.query);
 }
 
 function inOrder(text: string, query: string): boolean {

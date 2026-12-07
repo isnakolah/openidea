@@ -55,6 +55,27 @@ export function agentTaskLabel(config: Pick<RunConfig, "params">, name: string):
   return agentRunLabel(name.startsWith(AGENT_TAB_PREFIX) ? name.slice(AGENT_TAB_PREFIX.length) : name, task.label);
 }
 
+/** Marks a run configuration an agent started through the MCP server (`execute_run_configuration`). */
+const AGENT_STARTED_PARAM = "mcp.agentStarted";
+
+/** `config` marked as started by an agent, and tagged with its task when it has one. */
+export function withAgentStart<T extends Pick<RunConfig, "params">>(
+  config: T,
+  agent: McpRunAgent | null | undefined,
+): T {
+  const tagged = withAgentTask(config, agent);
+  return {
+    ...tagged,
+    params: { ...tagged.params, [AGENT_STARTED_PARAM]: "1" },
+  };
+}
+
+/** Whether an agent started the run: its `run_command` tab or a configuration it ran. */
+export function startedByAgent(config: Pick<RunConfig, "params">): boolean {
+  const params = config.params;
+  return !!params && (!!params[AGENT_PARAM] || !!params[AGENT_STARTED_PARAM] || !!params[AGENT_TASK_PARAM]);
+}
+
 /** What the backend prefixes every agent tab's name with. */
 const AGENT_TAB_PREFIX = "_agent_";
 

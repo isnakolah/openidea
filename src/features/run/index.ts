@@ -8,7 +8,7 @@ import { useBuildModel } from "@/platform/buildModel";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { call, commands, onIdeEvent, type RunConfig } from "@/platform/ipc";
 import type { McpRunAgent } from "@/bindings";
-import { withAgentTask } from "./agentConfig";
+import { withAgentStart } from "./agentConfig";
 import { projectFolder, useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
@@ -140,7 +140,7 @@ import {
 } from "./store";
 import { rerunFailedConfigs } from "./testing/rerun";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
-import { startAgentRun, trimAgentArchive, type AgentRunRequest } from "./agentRuns";
+import { agentStarted, startAgentRun, trimAgentArchive, watchAgentTabs, type AgentRunRequest } from "./agentRuns";
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import { onDevice } from "./devices";
 import { tx } from "@/platform/i18n";
@@ -1063,10 +1063,12 @@ export function activate(): () => void {
         when: "projectOpen",
         run: async ({ arg }) => {
           const { config, agent } = arg as { config: RunConfig; agent: McpRunAgent | null };
-          const session = await startRun(withAgentTask(config, agent), undefined, undefined, {
+          const before = useRun.getState().activeSession;
+          const session = await startRun(withAgentStart(config, agent), undefined, undefined, {
             prepared: true,
           });
           if (!session || session.status === "failed") throw new Error("The run did not start");
+          agentStarted(session.id, before);
         },
       },
       {
@@ -1315,6 +1317,8 @@ export function activate(): () => void {
       if (s.sessions !== prev.sessions) trimAgentArchive();
     }),
     onWorkflowSettingsChange(() => agentRunSettings(), trimAgentArchive),
+    // Unread marks, the ready line the agent waited for, and following the agent's tabs.
+    watchAgentTabs(),
     (() => {
       let prevLocation = projectLocation(useProject.getState().project?.root);
       return useProject.subscribe((s, prev) => {

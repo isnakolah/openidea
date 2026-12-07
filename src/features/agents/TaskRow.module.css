@@ -1,0 +1,138 @@
+/* A task row with a second line (and, waiting on the user, its actions): the row's first line on top. */
+.block {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+/* Waiting on the user: a quiet card inside the row, its frame in the row's height. */
+.card {
+  margin: 2px var(--space-2) 2px 0;
+  padding: 0 0 var(--space-1-5) var(--space-1-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-elev);
+}
+/* A permission the card can answer: the warning surface of the agent widget's request. */
+.cardWarning {
+  border-color: var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+}
+/* Selected, the row's selection shows through the card. */
+[aria-selected="true"] .card {
+  background: transparent;
+}
+.detail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 16px;
+  margin-bottom: 2px;
+  /* Under the title: past the agent icon (16px) and the gap after it. */
+  padding-left: 22px;
+  padding-right: var(--space-2);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 16px;
+}
+.detailText {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command {
+  font-family: var(--font-mono);
+  color: var(--fg);
+}
+.added {
+  color: var(--success);
+}
+.removed {
+  color: var(--danger);
+}
+.plan {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.planBar {
+  flex: none;
+  width: 40px;
+  min-width: 40px;
+  height: 3px;
+}
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 2px;
+  padding-left: 22px;
+  min-width: 0;
+  overflow: hidden;
+}
+.actions > * {
+  flex: none;
+}
+.agentIcon {
+  flex: none;
+  display: inline-flex;
+}
+
+/* For you · Running · Review · All, above the search. */
+.filters {
+  flex: none;
+  margin: 0 var(--tree-inset, 12px);
+}
+.count {
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Collapsed Automations and Archived: quiet links under the list. */
+.footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  min-height: 28px;
+  padding: 0 var(--tree-inset, 12px);
+  border-top: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.footerItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.footerLink {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+}
+.footerLink:hover {
+  color: var(--fg-strong);
+}
+.footerLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}

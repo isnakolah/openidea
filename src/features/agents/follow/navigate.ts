@@ -1,0 +1,51 @@
+/**
+ * The Follow bar's own moves: Take Over (the user has the editor; following stops until
+ * Follow Again) and stepping through the changes the followed agent made in this turn.
+ */
+import { commands } from "@/bindings";
+import { activeEditor } from "@/editor/api";
+import { call } from "@/platform/ipc";
+import { maybeEditorService } from "@/workbench/contributions";
+import { useAgents } from "../store";
+import { pauseFollow, useFollow } from "./followStore";
+import { steppedChange, turnChanges, type TurnChange } from "./model";
+import { editLine } from "./ranges";
+
+/** The followed task's changes in this turn. */
+export function followedChanges(): TurnChange[] {
+  const { task } = useFollow.getState();
+  const entries = task ? useAgents.getState().entries.get(task) : undefined;
+  return entries ? turnChanges(entries) : [];
+}
+
+/** What typing or clicking in the editor does, kept until Follow Again; the editor gets the focus. */
+export function takeOver() {
+  pauseFollow();
+  activeEditor()?.view.focus();
+}
+
+/** The 0-based line `change` landed on: the tool's, else found by the text it wrote. */
+async function changeLine(change: TurnChange): Promise<number | null> {
+  if (change.line !== null || !change.edits.length) return change.line;
+  const text = await call(commands.fsReadText(change.path)).catch(() => null);
+  return text === null ? null : editLine(text, change.edits);
+}
+
+/**
+ * Opens the change `delta` steps from the current one (the latest while following). The user
+ * moved the view, so following stops there, as with Take Over.
+ */
+export async function stepChange(delta: -1 | 1) {
+  const change = steppedChange(followedChanges(), useFollow.getState().changeAt, delta);
+  if (!change) return;
+  pauseFollow();
+  useFollow.setState({ changeAt: change.id });
+  const line = await changeLine(change);
+  if (useFollow.getState().changeAt !== change.id) return;
+  await maybeEditorService()
+    ?.openFile(change.path, {
+      ...(line === null ? {} : { selection: { line, col: 0 }, scroll: "center" as const }),
+      focus: false,
+    })
+    .catch((e: unknown) => console.warn("follow: could not open", change.path, e));
+}

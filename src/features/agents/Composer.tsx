@@ -68,6 +68,7 @@ import {
   fileIconName,
   registerDropTarget,
   showContextMenu,
+  tooltipAttrs,
 } from "@/ui";
 import {
   IMAGE_EXTENSIONS,
@@ -86,13 +87,15 @@ import {
   referenceOf,
   resolveTyped,
   completionAt,
+  showsEmptyCommandMenu,
+  slashInsertion,
   fenced,
   LONG_PASTE_LINES,
   looksLikeTrace,
   pastedPaths,
   placesInText,
   imageFromDataUrl,
-  matchCommands,
+  commandMenu,
   mentionOf,
   modeOption,
   nextValue,
@@ -134,7 +137,7 @@ const MAX_ITEMS = 12;
 const MAX_OPEN_EDITORS = 5;
 const NO_IMAGES: AgentImage[] = [];
 
-type Section = "command" | "skill" | "open" | "project" | "context" | "files" | "sessions" | "prs";
+type Section = "command" | "skill" | "openidea" | "open" | "project" | "context" | "files" | "sessions" | "prs";
 
 type Item =
   | {
@@ -169,8 +172,9 @@ const tabFilePath = (payload: string): string | null => {
 };
 
 const SECTION_TITLES: Record<Section, string> = {
-  command: "Commands",
+  command: "Agent",
   skill: "Skills",
+  openidea: "OpenIDEA",
   open: "Open Editors",
   project: "Project",
   context: "Context",
@@ -400,6 +404,9 @@ export function Composer(props: ComposerProps) {
           placeholderSlot.current.of([]),
           readOnlySlot.current.of([]),
           EditorView.contentAttributes.of({
+            // A field to focus, as an input is: activating the Agents tool window (a conversation
+            // or the New Task page docked there) puts the caret here, so typing goes in at once.
+            tabindex: "0",
             "aria-multiline": "true",
             spellcheck: "false",
             autocorrect: "off",
@@ -765,7 +772,6 @@ export function Composer(props: ComposerProps) {
         name: "mcp",
         description: tx("Configure MCP servers for this session"),
         hint: null,
-        source: "command" as const,
       });
     }
     if (props.onOpenSkills && !props.commands.some((c) => c.name === "skills")) {
@@ -773,7 +779,6 @@ export function Composer(props: ComposerProps) {
         name: "skills",
         description: tx("Configure skills for this session"),
         hint: null,
-        source: "command" as const,
         choices: [],
       });
     }
@@ -782,25 +787,14 @@ export function Composer(props: ComposerProps) {
         name: "memory",
         description: tx("Configure memory and instructions for this session"),
         hint: null,
-        source: "command" as const,
         choices: [],
       });
     }
-    const availableCommands =
-      openPickerCommands.length > 0
-        ? completion.query.length > 0
-          ? [...openPickerCommands, ...props.commands]
-          : [...props.commands, ...openPickerCommands]
-        : props.commands;
+    // By source: the agent's commands, its skills, then OpenIDEA's own (which carry no source).
     const out: Item[] = [];
-    let source: "command" | "skill" | undefined;
-    for (const command of matchCommands(availableCommands, completion.query)) {
-      const next = command.source ?? "command";
-      if (source !== next) {
-        source = next;
-        out.push({ kind: "section", source });
-      }
-      out.push({ kind: "command", command });
+    for (const section of commandMenu([...props.commands, ...openPickerCommands], completion.query)) {
+      out.push({ kind: "section", source: section.group });
+      for (const command of section.commands) out.push({ kind: "command", command });
     }
     return out;
   }, [
@@ -829,12 +823,15 @@ export function Composer(props: ComposerProps) {
       ((activeItem.command.name === "memory" || activeItem.command.name === "memories") && !!props.onOpenMemory)) &&
     commandChoices(activeItem.command).length > 0;
   const open = !!completion && items.some((item) => !isSection(item));
+  // A `/` with nothing to offer still answers, so the key never seems to do nothing.
+  const emptyCommands = !open && !!completion && showsEmptyCommandMenu(text, completion);
+  const popupShown = open || emptyCommands;
   const [popupWidth, setPopupWidth] = useState<number | null>(null);
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!popupShown) return;
     const width = boxRef.current?.getBoundingClientRect().width ?? 0;
     setPopupWidth(width > 0 ? Math.round(width) : null);
-  }, [open]);
+  }, [popupShown]);
 
   /** Enter or a click references the item; Tab on a folder keeps completing inside it. */
   const accept = (item: Item | undefined, descend = false) => {
@@ -1538,6 +1535,12 @@ export function Composer(props: ComposerProps) {
         return handled();
       }
     }
+    // The empty `/` menu has nothing to choose: Escape closes it and leaves the text as typed.
+    if (emptyCommands && e.key === "Escape") {
+      e.stopPropagation();
+      setCompletion(null);
+      return handled();
+    }
     // Cmd/Ctrl+Shift+V arms raw plain-text paste, bypassing smart link/path/code-card conversion.
     if ((isMacHost() ? e.metaKey : e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "v") {
       pasteRawUntilRef.current = Date.now() + 1000;
@@ -1735,6 +1738,15 @@ export function Composer(props: ComposerProps) {
     replace(from, to, before && !/\s/.test(before) ? " @" : "@");
     view.focus();
   };
+  /** The `/` button: starts a command where it can run, then the menu lists them. */
+  const insertCommand = () => {
+    const view = viewRef.current;
+    if (!view || view.state.readOnly) return;
+    const end = view.state.doc.length;
+    const { from, to } = view.hasFocus ? view.state.selection.main : { from: end, to: end };
+    const at = slashInsertion(view.state.doc.toString(), from, to);
+    replace(at.from, at.to, at.insert);
+  };
   const showContext = unplacedImages.length > 0 || attached.length > 0 || !!suggested;
   const showExpand = expanded || text.includes("\n") || text.length >= 120;
 
@@ -1748,7 +1760,7 @@ export function Composer(props: ComposerProps) {
         fileOver && styles.fileOver,
         props.className,
       )}
-      data-completing={open ? "" : undefined}
+      data-completing={popupShown ? "" : undefined}
       data-expanded={expanded ? "" : undefined}
       data-escape-owner={props.onEscape ? "" : undefined}
       {...OWNS_FILE_DROP}
@@ -1773,7 +1785,7 @@ export function Composer(props: ComposerProps) {
         }
       }}
     >
-      {open && (
+      {popupShown && (
         <Popup
           open
           anchor={boxRef}
@@ -1814,6 +1826,15 @@ export function Composer(props: ComposerProps) {
             onActivate={(item) => accept(item)}
             focusable={false}
             hoverSelects
+            empty={
+              emptyCommands && (
+                <div className={styles.popupEmpty} role="status">
+                  {completion.query
+                    ? tx`No command matches “/${completion.query}”. Esc keeps it as text.`
+                    : tx("No commands yet. Esc keeps the / as text.")}
+                </div>
+              )
+            }
             aria-label={tx(
               completion.kind === "pr" ? "Pull Requests" : completion.kind === "file" ? "Files" : "Commands",
             )}
@@ -1917,11 +1938,14 @@ export function Composer(props: ComposerProps) {
             }}
           />
           <div className={styles.popupFooter} aria-hidden="true">
-            <span>
-              <kbd>↑</kbd>
-              <kbd>↓</kbd> {tx("Navigate")}
-            </span>
-            {completion.kind === "shell" ? (
+            {open && (
+              <span>
+                <kbd>↑</kbd>
+                <kbd>↓</kbd>{" "}
+                {tx(completion.kind === "command" || completion.kind === "commandArg" ? "Choose" : "Navigate")}
+              </span>
+            )}
+            {!open ? null : completion.kind === "shell" ? (
               <span>
                 <kbd>⇥</kbd> {tx("Insert")}
               </span>
@@ -2066,6 +2090,20 @@ export function Composer(props: ComposerProps) {
             className={styles.composerButton}
             onClick={() => setAddOpen((v) => !v)}
           />
+          <button
+            type="button"
+            className={styles.commandButton}
+            aria-label={tx("Commands")}
+            aria-haspopup="listbox"
+            aria-expanded={popupShown && (completion?.kind === "command" || completion?.kind === "commandArg")}
+            disabled={props.readOnly}
+            {...tooltipAttrs(tx("Commands (/)"), undefined, true)}
+            // The message keeps the focus, so the menu it opens stays open.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={insertCommand}
+          >
+            <span aria-hidden="true">/</span>
+          </button>
           <Menu
             open={addOpen}
             anchor={addAnchor}

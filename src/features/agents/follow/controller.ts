@@ -9,7 +9,6 @@ import type { AgentEntry, AgentTask } from "@/bindings";
 import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { call } from "@/platform/ipc";
-import { ipcPath } from "@/platform/paths";
 import { tx } from "@/platform/i18n";
 import { maybeEditorService, setFileDecorations, type FileDecoration } from "@/workbench/contributions";
 import { SESSION_KIND, isBusy } from "../model";
@@ -29,6 +28,7 @@ import {
 import {
   agentColor,
   editTargets,
+  editTexts,
   fileName,
   isEditTool,
   knownTools,
@@ -104,6 +104,12 @@ function fileMarks(
 const marksKey = (m: ReadonlyMap<string, FileDecoration>) =>
   [...m].map(([p, d]) => `${p}\u0000${d.tooltip}\u0000${d.dot}`).join("\u0001");
 
+/** The file the followed agent changed last in this turn while it works and is followed: its caret rests there. */
+function caretPathOf(task: string | null, busy: boolean, entries: readonly AgentEntry[] | undefined): string | null {
+  if (!task || !busy || !entries || !isFollowing(useFollow.getState().follow)) return null;
+  return lastEditLocation(entries)?.path ?? null;
+}
+
 export function activateFollowController(): () => void {
   /** Tool calls already handled, by task. */
   const known = new Map<string, Set<string>>();
@@ -170,11 +176,6 @@ export function activateFollowController(): () => void {
     else pendingEdits.set(ev.entry.id, { task: ev.task, path: target.path });
   };
 
-  const editsOf = (entry: ToolEntry, path: string): EditText[] =>
-    entry.diffs
-      .filter((d) => ipcPath(d.path) === path && d.newText != null)
-      .map((d) => ({ oldText: d.oldText ?? "", newText: d.newText! }));
-
   /**
    * The file as a unified diff against the turn's start, in the preview tab, scrolled to the
    * edit just made; never taking focus.
@@ -218,7 +219,7 @@ export function activateFollowController(): () => void {
    * the agent's tool call carries), or without them every line the turn changed so far.
    */
   const markEdit = async (task: string, path: string, entry: ToolEntry) => {
-    const edits = editsOf(entry, path);
+    const edits = editTexts(entry, path);
     if (useFollow.getState().view === "diff") void showDiff(task, path, edits);
     if (edits.length) return markInEditor(path, task, { edits });
     const base = await call(commands.agentBaseText(task, path, "lastTurn")).catch(() => undefined);
@@ -237,7 +238,7 @@ export function activateFollowController(): () => void {
     }
   };
 
-  /** Resume Following: jump to the file the agent changed last in this turn, if any. */
+  /** Follow Again: jump to the file the agent changed last in this turn, if any. */
   const jump = () => {
     const { task } = useFollow.getState();
     const s = useAgents.getState();
@@ -278,7 +279,10 @@ export function activateFollowController(): () => void {
     if (task && entries && !known.has(task)) known.set(task, knownTools(entries));
 
     const patch: Partial<ReturnType<typeof useFollow.getState>> = {};
-    if (task !== f.task) patch.task = task;
+    if (task !== f.task) {
+      patch.task = task;
+      patch.changeAt = null;
+    }
     if (busy !== f.active) patch.active = busy;
     const worked = !!task && sawRunning.has(task);
     if (worked !== f.worked) patch.worked = worked;
@@ -325,6 +329,8 @@ export function activateFollowController(): () => void {
         setFileDecorations("agents", files);
       }
     }
+    const caretPath = caretPathOf(task, busy, entries);
+    if (caretPath !== f.caretPath) patch.caretPath = caretPath;
     if (Object.keys(patch).length) useFollow.setState(patch);
 
     if (task && entries) {
@@ -344,8 +350,15 @@ export function activateFollowController(): () => void {
       clearInterval(idle);
       idle = null;
     }
+    const s = useAgents.getState();
+    const followed = next.task ? s.tasks.get(next.task) : undefined;
+    const caretPath = caretPathOf(next.task, !!followed && isBusy(followed.status), s.entries.get(next.task ?? ""));
+    if (caretPath !== next.caretPath) useFollow.setState({ caretPath });
     if (next.follow.mode === "paused") reads.cancel();
-    else if (prev.follow.mode === "paused") jump();
+    else if (prev.follow.mode === "paused") {
+      if (next.changeAt !== null) useFollow.setState({ changeAt: null });
+      jump();
+    }
   };
 
   const unsubscribeAgents = useAgents.subscribe(sync);

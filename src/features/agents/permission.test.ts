@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  alwaysAllowScope,
   commandPrefix,
   permissionDetails,
   permissionOption,
   permissionResult,
+  trayOptions,
   type PermissionEntry,
 } from "./permission";
 
@@ -148,5 +150,28 @@ describe("permission choices", () => {
     };
     expect(permissionResult(formEntry)).toEqual({ label: "Name: acme-api", allowed: true });
     expect(permissionResult({ ...formEntry, chosen: "Decline" })).toEqual({ label: "Declined", allowed: false });
+  });
+});
+
+describe("the tray's answers", () => {
+  const once = { id: "once", kind: "allow_once", name: "Allow Once" };
+  const always = { id: "always", kind: "allow_always", name: "Always Allow `dotnet ef migrations add X`" };
+  const session = { id: "session", kind: "allow_always", name: "Allow for This Session" };
+  const decline = { id: "no", kind: "reject_once", name: "Decline" };
+  const stop = { id: "stop", kind: "reject_always", name: "Decline and Stop" };
+
+  it("numbers every answer but Decline and Stop, which goes on Esc", () => {
+    expect(trayOptions([once, always, decline, stop])).toEqual({ numbered: [once, always, decline], stop });
+    expect(trayOptions([once, decline])).toEqual({ numbered: [once, decline], stop: null });
+    const cancel = { id: "cancel", kind: "reject_once", name: "No" };
+    expect(trayOptions([once, cancel]).stop).toBe(cancel);
+  });
+
+  it("says which commands an always answer covers, from the command's prefix", () => {
+    expect(alwaysAllowScope(always, "dotnet ef migrations add X")).toBe("dotnet …");
+    expect(alwaysAllowScope(once, "dotnet ef")).toBeNull();
+    expect(alwaysAllowScope(session, "dotnet ef")).toBeNull();
+    expect(alwaysAllowScope(always, undefined)).toBeNull();
+    expect(alwaysAllowScope({ id: "codex-trust-project", kind: "allow_always", name: "Trust" }, "ls")).toBeNull();
   });
 });

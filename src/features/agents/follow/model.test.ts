@@ -2,12 +2,16 @@ import { describe, expect, it } from "vitest";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import {
   attributeChange,
+  changeIndex,
   editTargets,
   knownTools,
   lastEditLocation,
+  locationLabel,
   newToolEvents,
   pickFollowedTask,
   readLines,
+  steppedChange,
+  turnChanges,
   turnSummary,
   type ToolEntry,
 } from "./model";
@@ -165,5 +169,52 @@ describe("turnSummary", () => {
       tool("f", { status: "failed", diffs: [{ path: "/w/c.ts", added: 5, removed: 5 }] }),
     ];
     expect(turnSummary(entries)).toEqual({ files: 2, added: 6, removed: 5 });
+  });
+});
+
+describe("turn changes", () => {
+  const entries: AgentEntry[] = [
+    tool("old", { status: "completed", locations: ["/w/x.ts"] }),
+    user(),
+    tool("a", { status: "completed", focus: { path: "/w/a.ts", line: 9 } }),
+    tool("r", { kind: "read", status: "completed", locations: ["/w/r.ts"] }),
+    tool("f", { status: "failed", locations: ["/w/f.ts"] }),
+    tool("b", {
+      status: "completed",
+      locations: ["/w/b.ts"],
+      diffs: [
+        { path: "/w/b.ts", added: 1, removed: 1, oldText: "x", newText: "y" },
+        { path: "/w/other.ts", added: 1, removed: 0, newText: "z" },
+      ],
+    }),
+    tool("c", { status: "running", locations: ["/w/a.ts"] }),
+  ];
+  const changes = turnChanges(entries);
+
+  it("lists the current turn's edits in order, skipping reads, failures and earlier turns", () => {
+    expect(changes.map((c) => c.id)).toEqual(["a", "b", "c"]);
+    expect(changes[0]).toMatchObject({ path: "/w/a.ts", line: 9, edits: [] });
+    expect(changes[1]).toMatchObject({ path: "/w/b.ts", line: null, edits: [{ oldText: "x", newText: "y" }] });
+  });
+
+  it("stands on the latest change until the user steps to another", () => {
+    expect(changeIndex(changes, null)).toBe(2);
+    expect(changeIndex(changes, "a")).toBe(0);
+    // A change of an earlier turn: back to the latest.
+    expect(changeIndex(changes, "old")).toBe(2);
+    expect(changeIndex([], null)).toBe(-1);
+  });
+
+  it("steps to the previous and next change, not past either end", () => {
+    expect(steppedChange(changes, null, -1)?.id).toBe("b");
+    expect(steppedChange(changes, null, 1)).toBeNull();
+    expect(steppedChange(changes, "b", 1)?.id).toBe("c");
+    expect(steppedChange(changes, "a", -1)).toBeNull();
+    expect(steppedChange([], null, -1)).toBeNull();
+  });
+
+  it("labels a location by file and 1-based line", () => {
+    expect(locationLabel("/w/Foo.cs", 357)).toBe("Foo.cs:358");
+    expect(locationLabel("/w/Foo.cs", null)).toBe("Foo.cs");
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
@@ -545,11 +545,11 @@ describe("session composer submission", () => {
     expect(queue).toBeEnabled();
     expect(screen.getByRole("button", { name: "Stop" })).toBe(stop);
 
-    // Holding Cmd/Ctrl flips Queue to Send now live, and tooltip points back to ↵ to queue (not inverted).
+    // Holding Cmd/Ctrl flips Queue to Steer live, and tooltip points back to ↵ to queue (not inverted).
     fireEvent.keyDown(window, { key: "Meta", metaKey: true, ctrlKey: true });
-    const sendNow = screen.getByRole("button", { name: "Send now" });
+    const sendNow = screen.getByRole("button", { name: "Steer" });
     expect(sendNow).toBeEnabled();
-    expect(sendNow).toHaveAttribute("data-tooltip", "Send now (↵ to queue)");
+    expect(sendNow).toHaveAttribute("data-tooltip", "Steer (↵ to queue)");
     fireEvent.keyUp(window, { key: "Meta", metaKey: false, ctrlKey: false });
     expect(screen.getByRole("button", { name: "Queue" })).toBeEnabled();
 
@@ -559,6 +559,38 @@ describe("session composer submission", () => {
     expect(screen.getByRole("button", { name: "Stopping…" })).toBeDisabled();
     expect(textOf(box)).toBe("Follow up");
     await screen.findByText("Original message");
+  });
+
+  it("chooses Queue or Steer beside Stop, and Enter sends the chosen way", async () => {
+    useAgents.setState({
+      tasks: new Map([
+        [task.id, { ...task, status: "running", capabilities: { steer: true, images: true, backgroundTasks: false } }],
+      ]),
+    });
+    ipc.prompt.mockResolvedValue({ status: "ok", data: null });
+    render(<SessionEditor input={{ kind: "agent-session", key: task.id, data: { task: task.id } }} />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    expect(box.closest(".cm-editor")?.textContent).toContain("Message the agent");
+    const mode = screen.getByRole("radiogroup", { name: "When to send" });
+    const queue = within(mode).getByRole("radio", { name: "Queue" });
+    const steer = within(mode).getByRole("radio", { name: "Steer" });
+    expect(queue).toHaveAttribute("aria-checked", "true");
+    expect(queue).toHaveAttribute("data-tooltip", "Send when the agent is done (↵)");
+    expect(steer).toHaveAttribute("data-tooltip", "Send into the agent's turn (⌘↵)");
+
+    fireEvent.click(steer);
+    expect(steer).toHaveAttribute("aria-checked", "true");
+    expect(steer).toHaveAttribute("data-tooltip", "Send into the agent's turn (↵)");
+    typeIn(box, "Look at the tests first");
+    expect(screen.getByRole("button", { name: "Steer" })).toBeEnabled();
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() =>
+      expect(ipc.prompt).toHaveBeenCalledExactlyOnceWith(
+        task.id,
+        { text: "Look at the tests first", files: [], images: [] },
+        true,
+      ),
+    );
   });
 
   it("preserves in-progress inline message edits when parent re-renders", async () => {
@@ -591,14 +623,14 @@ describe("session composer submission", () => {
       typeIn(box, "Draft");
       expect(screen.getByRole("button", { name: "Queue" })).toBeEnabled();
 
-      // Bare Shift (typing capitals/symbols) must NOT flip Queue to Send now in modEnter mode.
+      // Bare Shift (typing capitals/symbols) must NOT flip Queue to Steer in modEnter mode.
       fireEvent.keyDown(window, { key: "Shift", shiftKey: true, metaKey: false, ctrlKey: false });
       expect(screen.getByRole("button", { name: "Queue" })).toBeEnabled();
-      expect(screen.queryByRole("button", { name: "Send now" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Steer" })).toBeNull();
 
-      // Mod+Shift DOES flip Queue to Send now.
+      // Mod+Shift DOES flip Queue to Steer.
       fireEvent.keyDown(window, { key: "Shift", shiftKey: true, metaKey: true, ctrlKey: true });
-      expect(screen.getByRole("button", { name: "Send now" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Steer" })).toBeEnabled();
 
       // Transitioning to idle and back to running without a keyup must NOT keep altHeld stuck true.
       act(() => {

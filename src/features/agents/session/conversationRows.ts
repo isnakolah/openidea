@@ -71,3 +71,24 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
       );
   }
 }
+
+export type ThoughtEntryData = Extract<AgentEntry, { type: "thought" }>;
+
+/**
+ * What a run of work is doing right now, while its turn is busy and the run ends the
+ * conversation: the call still running (the latest, when several run), or the reasoning it
+ * ends with. `null` between steps and in a run that is over.
+ */
+export function liveStepOf(
+  row: ConversationRow | undefined,
+  lastIndex: number,
+  busy: boolean,
+): ToolEntryData | ThoughtEntryData | null {
+  if (!busy || row?.kind !== "process" || row.entries.at(-1)!.index !== lastIndex) return null;
+  for (let i = row.entries.length - 1; i >= 0; i--) {
+    const { entry } = row.entries[i]!;
+    if (liveTool(entry)) return entry as ToolEntryData;
+  }
+  const last = row.entries.at(-1)!.entry;
+  return last.type === "thought" ? last : null;
+}

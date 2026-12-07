@@ -5,6 +5,7 @@ import { call, commands, isTauri, type RunConfig } from "@/platform/ipc";
 import type { RunTargetValid } from "@/platform/remoteSettings";
 import { setConsoleSoftWrap, useAgentRunSettings, useWorkflowSettings } from "@/platform/workflowSettings";
 import {
+  Checkbox,
   EmptyState,
   Icon,
   IconButton,
@@ -63,8 +64,19 @@ import { isUpdatable } from "./updatePolicies";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
 import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutterHotReload";
 import { configIcon } from "./configs";
-import { agentName, agentTask, agentTaskLabel } from "./agentConfig";
-import { archivedAgentSessions, closeAgentArchive } from "./agentRuns";
+import { agentName, agentTask, agentTaskLabel, startedByAgent } from "./agentConfig";
+import {
+  agentTabState,
+  archivedAgentSessions,
+  closeAgentArchive,
+  pickRunTab,
+  readyLineOf,
+  runAgent,
+  setFollowAgentTabs,
+  useAgentTabs,
+  type AgentTabState,
+  type RunAgent,
+} from "./agentRuns";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
 import { SERVICES_WINDOW, parsePluginLogFiles, pluginOwnerFromConfig } from "@/workbench/contributions";
@@ -198,6 +210,8 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
     return m;
   }, [selectedTest, rt, version]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const agent = useMemo(() => runAgent(session.config), [session.config]);
+  const readyLine = useAgentTabs((s) => readyLineOf(session, s.ready));
   const logFiles = useMemo(() => parsePluginLogFiles(session.config), [session.config]);
   const logOwner = useMemo(() => pluginOwnerFromConfig(session.config), [session.config]);
 
@@ -235,6 +249,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
 
   const consoleColumn = (
     <div className={styles.consoleColumn}>
+      {agent && showLifecycle && <AgentRunHeader session={session} agent={agent} ready={readyLine !== null} />}
       {logOwner && logFiles.length > 0 && (
         <Tabs
           variant="compact"
@@ -310,6 +325,8 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
               onClear={() => clearConsole(session.id)}
               // A test run's Previous / Next Occurrence go through its failed tests.
               occurrences={rt.tests ? undefined : showLifecycle ? "run" : SERVICES_WINDOW}
+              readyLineId={testModel ? null : readyLine}
+              animateNew={!!agent}
               input={
                 !testModel && acceptsInput(session)
                   ? {
@@ -525,7 +542,42 @@ export function testsRun(session: RunSession, tests: { finished: boolean } | nul
   return isLive(session) && !(session.watching && tests?.finished) ? "running" : "done";
 }
 
-function sessionItems(sessions: readonly RunSession[], targets: readonly RunTargetValid[]): TabItem[] {
+const AGENT_STATE_LABELS: Record<AgentTabState, string> = {
+  running: "Running",
+  stopped: "Stopped by you",
+  finished: "Finished",
+};
+
+const startedByLabel = (agent: RunAgent) => (agent.name ? tx`Started by ${agent.name}` : tx("Started by an agent"));
+
+/** An agent tab's label: its state dot and the agent's logo before the name. */
+function AgentTabLabel({
+  session,
+  agent,
+  label,
+  fresh,
+}: {
+  session: RunSession;
+  agent: RunAgent;
+  label: string;
+  fresh: boolean;
+}) {
+  const state = agentTabState(session);
+  return (
+    <span className={clsx(styles.agentTab, fresh && styles.fadeIn)}>
+      <span className={styles.agentTabState} data-state={state} role="img" aria-label={tx(AGENT_STATE_LABELS[state])} />
+      <Icon name={agent.icon} size={12} label={startedByLabel(agent)} className={styles.agentTabIcon} />
+      {label}
+    </span>
+  );
+}
+
+function sessionItems(
+  sessions: readonly RunSession[],
+  targets: readonly RunTargetValid[],
+  unread: ReadonlySet<string> = new Set(),
+  freshSince = Infinity,
+): TabItem[] {
   return sessions.map((s) => {
     const label = remoteLabel({ ...s.config, name: agentTaskLabel(s.config, s.config.name) }, targets);
     const outcome =
@@ -534,12 +586,16 @@ function sessionItems(sessions: readonly RunSession[], targets: readonly RunTarg
         : undefined;
     const task = agentTask(s.config);
     const startedBy = task ? tx`Started by ${task.provider} · ${task.title}` : undefined;
+    const agent = runAgent(s.config);
     return {
       id: s.id,
-      label,
+      label: agent ? <AgentTabLabel session={s} agent={agent} label={label} fresh={s.startedAt > freshSince} /> : label,
       text: label,
       verbatim: true,
-      icon: sessionIcon(s),
+      icon: agent ? undefined : sessionIcon(s),
+      trailing: agent && unread.has(s.id) && (
+        <span className={styles.agentTabUnread} role="img" aria-label={tx("New output")} />
+      ),
       color: failed(s) ? "var(--danger)" : undefined,
       // An agent's command that ended, however it ended.
       dimmed: agentName(s.config) !== null && !isLive(s),
@@ -571,12 +627,17 @@ export function RunTabs() {
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const active = useRun((s) => s.activeSession);
   const { tabLimit } = useAgentRunSettings();
+  const unread = useAgentTabs((s) => s.unread);
+  const follow = useAgentTabs((s) => s.follow);
+  // Tabs started after the strip appeared fade in; the ones it opens with are already there.
+  const [mountedAt] = useState(() => Date.now());
   const current = currentTab(sessions, traces, active);
   if (!current) return null;
   const archived = archivedAgentSessions(sessions, tabLimit);
   const shown = archived.length ? sessions.filter((s) => !archived.includes(s)) : sessions;
+  const hasAgentTabs = sessions.some((s) => startedByAgent(s.config));
   const items: TabItem[] = [
-    ...sessionItems(shown, runTargets),
+    ...sessionItems(shown, runTargets, unread, mountedAt),
     ...traces.map((t) => ({ id: t.id, label: t.title, text: t.title, closable: true, tooltip: t.title })),
   ];
   const activeId = "session" in current ? current.session.id : current.trace.id;
@@ -588,7 +649,7 @@ export function RunTabs() {
       aria-label="Run sessions"
       items={items}
       activeId={activeId}
-      onSelect={(id) => useRun.setState({ activeSession: id })}
+      onSelect={pickRunTab}
       onClose={(id) => void closeRunTab(id)}
       onTogglePin={(id) => {
         const s = sessions.find((x) => x.id === id);
@@ -599,8 +660,66 @@ export function RunTabs() {
         showContextMenu(e, runTabMenu(id), { owner: e.currentTarget });
       }}
       panelIdPrefix="openidea-run"
-      trailing={archived.length > 0 && <AgentArchive sessions={archived} activeId={activeId} />}
+      trailing={
+        (archived.length > 0 || hasAgentTabs) && (
+          <>
+            {archived.length > 0 && <AgentArchive sessions={archived} activeId={activeId} />}
+            {hasAgentTabs && (
+              <Checkbox
+                className={styles.followAgent}
+                checked={follow}
+                onChange={setFollowAgentTabs}
+                label="Follow the agent's tabs"
+              />
+            )}
+          </>
+        )
+      }
     />
+  );
+}
+
+/** `12:43:58`: when an agent started a run. */
+const clock = (ms: number) =>
+  new Date(ms).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+
+/** What an agent tab shows above its console: what the agent started, when, and how it is doing. */
+export function AgentRunHeader({ session, agent, ready }: { session: RunSession; agent: RunAgent; ready: boolean }) {
+  const command = agentName(session.config) !== null;
+  const name = agentTaskLabel(session.config, session.config.name);
+  const who = agent.name;
+  const at = clock(session.startedAt);
+  const meta = command
+    ? who
+      ? tx`Command from ${who} · ${at}`
+      : tx`Command from an agent · ${at}`
+    : who
+      ? tx`Run configuration ${name} · started by ${who} at ${at}`
+      : tx`Run configuration ${name} · started by an agent at ${at}`;
+  const state = agentTabState(session);
+  const status =
+    state === "running"
+      ? ready
+        ? tx("Running · ready")
+        : tx("Running")
+      : state === "stopped"
+        ? tx("Stopped by you")
+        : session.status === "failed"
+          ? tx("Did not start")
+          : tx`Finished · exit ${session.exitCode ?? "?"}`;
+  return (
+    <div className={styles.agentRunHeader}>
+      <span className={styles.agentRunMeta} title={meta}>
+        {meta}
+      </span>
+      <span className={styles.agentRunStatus} data-state={state}>
+        {status}
+      </span>
+    </div>
   );
 }
 
@@ -637,7 +756,7 @@ function AgentArchive({ sessions, activeId }: { sessions: RunSession[]; activeId
             verbatim: true,
             icon: sessionIcon(s),
             checked: s.id === activeId,
-            run: () => useRun.setState({ activeSession: s.id }),
+            run: () => pickRunTab(s.id),
           })),
           { kind: "separator" as const },
           { label: "Close All Archived Tabs", run: () => closeAgentArchive() },

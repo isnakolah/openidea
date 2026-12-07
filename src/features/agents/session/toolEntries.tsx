@@ -20,7 +20,8 @@ import { liveTool } from "./conversationRows";
 import { commandTitle, type RowTask, shortTitle, useNow } from "./shared";
 
 /** A location as the agent reported it: absolute on any platform, or relative to the task's folder. */
-const isAbsolute = (path: string) => path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
+export const isAbsolute = (path: string) =>
+  path.startsWith("/") || /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\");
 
 const TOOL_ICONS: Record<string, string> = {
   read: "file",

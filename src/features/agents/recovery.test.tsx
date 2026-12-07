@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { AgentEntry, AgentEvent, AgentRecoveryReport, AgentTask } from "@/bindings";
+import type { AgentChange, AgentEntry, AgentEvent, AgentRecoveryReport, AgentTask } from "@/bindings";
 import { disableRemote, enableRemote } from "@/platform/remote";
 import { useProject } from "@/platform/project";
 import { useContributions, type EditorInput, type OpenEditorTab } from "@/workbench/contributions";
@@ -39,6 +39,7 @@ const backend = vi.hoisted(() => ({
   setRecoveryWindow: vi.fn(async (_task: string, _minutes: number | null) => ({ status: "ok" as const, data: null })),
   pokeNetwork: vi.fn(async () => ({ status: "ok" as const, data: null })),
   cancel: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
+  prompt: vi.fn(async (_task: string, _prompt: unknown, _now: boolean) => ({ status: "ok" as const, data: null })),
 }));
 
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -79,6 +80,7 @@ vi.mock("@/platform/ipc", async (original) => {
       agentSetRecoveryWindow: (task: string, minutes: number | null) => backend.setRecoveryWindow(task, minutes),
       agentPokeNetwork: () => backend.pokeNetwork(),
       agentCancel: (task: string) => backend.cancel(task),
+      agentPrompt: (task: string, prompt: unknown, now: boolean) => backend.prompt(task, prompt, now),
     },
   };
 });
@@ -313,7 +315,23 @@ describe("reopen balloons, remote daemon restart detection, and browser online w
   });
 });
 
-describe("inline Interrupted banner, Waiting for network banner, and RecoveryTurnDivider pill", () => {
+function renderComposer(task: AgentTask, entries: AgentEntry[] = [], changes: AgentChange[] | null = null) {
+  return render(
+    <SessionComposer
+      task={task}
+      focusRequest={0}
+      focusRoot={{ current: null }}
+      entries={entries}
+      head={null}
+      changes={changes}
+      commits={[]}
+      onOpenChanges={() => {}}
+      onOpenSubagent={() => {}}
+    />,
+  );
+}
+
+describe("inline recovery cards and RecoveryTurnDivider pill", () => {
   it("renders InterruptedBanner with Resume, Dismiss, and per-session recovery window picker", async () => {
     const intr = makeTask("b1", {
       interrupted: { reason: "quit", atMs: Date.now() - 120_000 },
@@ -377,9 +395,13 @@ describe("inline Interrupted banner, Waiting for network banner, and RecoveryTur
     );
 
     expect(screen.getByText("Waiting for network connection…")).toBeInTheDocument();
-    expect(screen.getByText(/Connection lost — probing in/)).toBeInTheDocument();
+    const card = screen.getByText("Connection lost").closest('[role="status"]');
+    expect(screen.getByText(/^retrying in \d+s$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Automatic retries stop in 4\dm/)).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: "Automatic retry window" })).toHaveAttribute("aria-valuenow", "83");
+    expect(card).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Resume Now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Retry Now" }));
     await vi.waitFor(() => expect(backend.resumeTask).toHaveBeenCalledWith("n1"));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Stop" })[0]!);
@@ -417,6 +439,84 @@ describe("inline Interrupted banner, Waiting for network banner, and RecoveryTur
     expect(screen.getByText("Cursor is still at capacity. Automatic retries have stopped.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await vi.waitFor(() => expect(backend.resumeTask).toHaveBeenCalledWith(paused.id));
+  });
+
+  it("says what an interruption kept safe", () => {
+    const intr = makeTask("safe", {
+      isolation: "worktree",
+      cwd: "/wt/safe",
+      interrupted: { reason: "restart", atMs: Date.now() - 3_600_000 },
+    });
+    useAgents.setState({ tasks: new Map([[intr.id, intr]]) });
+    const change: AgentChange = {
+      path: "/wt/safe/a.ts",
+      relPath: "a.ts",
+      kind: "modified",
+      added: 1,
+      removed: 0,
+      oldPath: null,
+      repo: null,
+    };
+    renderComposer(intr, [], [change, { ...change, path: "/wt/safe/b.ts" }, { ...change, path: "/wt/safe/c.ts" }]);
+    const card = screen.getByText("Interrupted when OpenIDEA restarted.").closest('[role="status"]');
+    expect(card).toHaveTextContent("1h");
+    expect(card).toHaveTextContent("3 changed files are kept in the worktree");
+  });
+
+  it("shows a failed task's error as an alert and retries its last message", async () => {
+    const failed = makeTask("f1", { status: "failed", error: "ENOENT: open '~/.gemini/settings.json'\nat line 2" });
+    useAgents.setState({ tasks: new Map([[failed.id, failed]]) });
+    const entries: AgentEntry[] = [
+      {
+        type: "user",
+        text: "Upgrade EF Core",
+        attachments: [],
+        images: [],
+        sentMs: 1,
+        doneMs: 2,
+        steered: false,
+      } as AgentEntry,
+      { type: "error", message: "ENOENT: open '~/.gemini/settings.json'\nat line 2" },
+    ];
+    renderComposer(failed, entries);
+    const card = screen.getAllByRole("alert").find((el) => el.textContent?.includes("stopped with an error"))!;
+    expect(card).toHaveTextContent("claude stopped with an error");
+    expect(card).toHaveTextContent("ENOENT: open '~/.gemini/settings.json'");
+    expect(card).not.toHaveTextContent("at line 2");
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await vi.waitFor(() =>
+      expect(backend.prompt).toHaveBeenCalledWith("f1", { text: "Upgrade EF Core", files: [], images: [] }, false),
+    );
+  });
+
+  it("tells when a usage limit resets and opens the model picker to switch", () => {
+    const resetsMs = Date.now() + 2 * 3_600_000 + 10 * 60_000;
+    const limited = makeTask("l1", {
+      status: "limited",
+      resetsMs,
+      model: "opus",
+      config: [
+        {
+          id: "model",
+          name: "Model",
+          description: null,
+          category: "model",
+          current: "opus",
+          values: [
+            { value: "opus", name: "Opus", description: null },
+            { value: "sonnet", name: "Sonnet", description: null },
+          ],
+          via: "option",
+        },
+      ],
+    });
+    useAgents.setState({ tasks: new Map([[limited.id, limited]]) });
+    renderComposer(limited);
+    expect(screen.getByText("claude usage limit reached")).toBeInTheDocument();
+    expect(screen.getByText(/^Your limit resets at .+, in 2h \d\dm\.$/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Switch Model…" }));
+    expect(screen.getByRole("button", { name: "Model" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("renders synthetic recovery User entries as a compact separator pill instead of a chat bubble", () => {

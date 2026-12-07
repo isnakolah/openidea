@@ -8,6 +8,8 @@ import type { AgentEntry, AgentEvent, AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
 import { SessionEditor } from "./SessionEditor";
 import { SESSION_KIND, sessionKey } from "./model";
+import styles from "./Session.module.css";
+import streamStyles from "./session/Stream.module.css";
 import { connect, disconnect, useAgents } from "./store";
 
 const harness = vi.hoisted(() => ({
@@ -18,6 +20,7 @@ const harness = vi.hoisted(() => ({
   /** Renders of each agent message by its text, and of each fold by its id. */
   replies: new Map<string, number>(),
   folds: new Map<string, number>(),
+  opened: [] as unknown[][],
 }));
 
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -55,7 +58,11 @@ vi.mock("@/platform/ipc", async (original) => ({
 }));
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
-  editorService: () => ({ closeInput: vi.fn(), openInput: vi.fn() }),
+  editorService: () => ({
+    closeInput: vi.fn(),
+    openInput: vi.fn(),
+    openFile: (...args: unknown[]) => harness.opened.push(args),
+  }),
   maybeEditorService: () => ({ activePath: () => null }),
   toolWindowService: () => ({ show: vi.fn() }),
 }));
@@ -192,6 +199,7 @@ async function openStreaming(turns: number): Promise<{ stream: (chunks: number) 
 }
 
 beforeEach(() => {
+  harness.opened = [];
   harness.replies.clear();
   harness.folds.clear();
   harness.channel = null;
@@ -304,5 +312,73 @@ describe("streaming into a long conversation", () => {
     expect(await screen.findByText("Reply 2, revised")).toBeInTheDocument();
     expect(added()).toBe(1);
     expect(screen.getByText("Reply 1")).toBeInTheDocument();
+  });
+});
+
+describe("what the conversation adds as it goes", () => {
+  const rowsOf = () => [...document.querySelectorAll<HTMLElement>("[data-process], [data-message]")];
+
+  it("fades in the rows the agent adds, not those it opened with", async () => {
+    const { stream } = await openStreaming(3);
+    stream(2);
+    const rows = rowsOf();
+    const reply = rows.at(-1)!;
+    expect(reply).toHaveTextContent("word1");
+    expect(reply).toHaveClass(streamStyles.rowEnter!);
+    expect(rows.slice(0, -1).filter((row) => row.classList.contains(streamStyles.rowEnter!))).toEqual([]);
+  });
+
+  it("shows the step a run is on under its summary, in place of the working row's label", async () => {
+    const { at } = await openStreaming(1);
+    const tool = (id: string, extra: Partial<Extract<AgentEntry, { type: "tool" }>>): AgentEntry => ({
+      type: "tool",
+      id,
+      title: id,
+      kind: "read",
+      status: "completed",
+      locations: [],
+      output: null,
+      diffs: [],
+      ...extra,
+    });
+    send({ type: "entry", task: task.id, subagent: null, index: at + 1, entry: tool("Read a.ts", {}) });
+    send({
+      type: "entry",
+      task: task.id,
+      subagent: null,
+      index: at + 2,
+      entry: tool("Edit Main.java", {
+        kind: "edit",
+        status: "running",
+        startedMs: Date.now() - 5000,
+        focus: { path: "/project/src/Main.java", line: 41 },
+      }),
+    });
+    const summary = screen.getByText("Read 1 file").closest("summary")!;
+    // The counts say what is done; the step in progress has its own line, and only there.
+    expect(summary).not.toHaveTextContent("Edit");
+    const step = screen.getByRole("button", { name: "Main.java" }).parentElement!.parentElement!;
+    expect(step).toHaveTextContent(/^Editing Main\.java\d+s$/);
+    expect(document.querySelector(`.${styles.working}`)).toBeNull();
+    act(() => screen.getByRole("button", { name: "Main.java" }).click());
+    expect(harness.opened).toEqual([["/project/src/Main.java", { selection: { line: 41, col: 0 }, focus: true }]]);
+  });
+
+  it("ends the latest finished turn with what it changed", async () => {
+    harness.tasks = [{ ...task, status: "ready" }];
+    harness.tauri = true;
+    await connect();
+    harness.tauri = false;
+    useAgents.setState({ entries: new Map([[task.id, history(2)]]) });
+    render(<SessionEditor input={input} />);
+    const card = await screen.findByRole("region", { name: "Turn summary" });
+    expect(screen.getAllByRole("region", { name: "Turn summary" })).toHaveLength(1);
+    expect(card).toHaveTextContent("Finished in 4s");
+    expect(card).toHaveTextContent("1 file +2 −1");
+    expect(within(card).getByTitle("/project/src/file1.ts")).toHaveTextContent("src/file1.ts+2−1");
+    expect(within(card).getByText("No tests were run")).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: "Review Changes" })).toBeInTheDocument();
+    // It follows the turn's reply, at the end of the conversation.
+    expect(card.parentElement!.previousElementSibling).toHaveTextContent("Reply 1");
   });
 });

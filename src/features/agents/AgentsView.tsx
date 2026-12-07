@@ -13,6 +13,7 @@ import {
   SegmentedControl,
   Spinner,
   T,
+  Tabs,
   Tree,
   registerDropTarget,
   showContextMenu,
@@ -48,7 +49,14 @@ import {
   statusSection,
   type OrganizeGroup,
 } from "./organize";
-import { setTaskListOptions, useTaskListOptions } from "./taskListOptions";
+import {
+  filterCounts,
+  filterShows,
+  setTaskListOptions,
+  useTaskListOptions,
+  type TaskListFilter,
+} from "./taskListOptions";
+import { TaskRowBlock, taskRowHeight, taskRowShape, useTaskRowData } from "./TaskRowDetail";
 import {
   agentIcon,
   externalKey,
@@ -78,10 +86,11 @@ import {
   useAutomations,
   useAutomationsSync,
 } from "./automationsModel";
-import { MetricsStrip, PanelHeader } from "./PanelHeader";
+import { PanelHeader } from "./PanelHeader";
 import { WorkView } from "./WorkView";
 import { setAgentsListView, useAgentsListView, type AgentsListView } from "./workItemState";
 import styles from "./Agents.module.css";
+import rowStyles from "./TaskRow.module.css";
 import { basename, useProject } from "@/platform/project";
 import { useTx } from "@/platform/i18n";
 import { executeAction } from "@/platform/actions";
@@ -90,6 +99,17 @@ const LIST_VIEWS: { value: AgentsListView; label: string }[] = [
   { value: "work", label: "Work" },
   { value: "status", label: "Status" },
 ];
+
+/** The list's filters, each with what the list says when it leaves nothing to show. */
+const FILTERS: { id: TaskListFilter; label: string; emptyLabel: string }[] = [
+  { id: "forYou", label: "For you", emptyLabel: "Nothing waits for you" },
+  { id: "running", label: "Running", emptyLabel: "No running tasks" },
+  { id: "review", label: "Review", emptyLabel: "Nothing to review" },
+  { id: "all", label: "All", emptyLabel: "No agent tasks yet" },
+];
+
+/** Groups that sit as links under the list while collapsed, rather than as rows. */
+const FOOTER_GROUPS: ReadonlySet<TaskGroup["status"]> = new Set(["automated", "archived"]);
 
 /** The window's projects when it holds several (a workspace), else none. */
 function useWorkspaceProjects(): readonly string[] {
@@ -258,6 +278,9 @@ export function AgentsView() {
   const pinned = useMemo(() => new Set(organize.pinned), [organize.pinned]);
   const workspaceProjects = useWorkspaceProjects();
   const groupByProject = useTaskListOptions((s) => s.groupByProject);
+  const filter = useTaskListOptions((s) => s.filter);
+  const changes = useAgents((s) => s.changes);
+  useTaskRowData(tasks, unread);
   // Tasks list under their project only while the window holds several.
   const rootOf = useMemo(
     () =>
@@ -297,16 +320,29 @@ export function AgentsView() {
     return found;
   }, [tasks, query]);
   const latestAutomated = useMemo(() => latestAutomatedTaskIds(tasks.values()), [tasks]);
-  const roots = useMemo<Node[]>(() => {
-    const all = [...tasks.values()].filter((t) =>
-      matches ? matches.has(t.id) : automatedTaskVisible(t, unread, automatedRunFilter, latestAutomated),
-    );
+  const visible = useMemo(
+    () =>
+      [...tasks.values()].filter((t) =>
+        matches ? matches.has(t.id) : automatedTaskVisible(t, unread, automatedRunFilter, latestAutomated),
+      ),
+    [tasks, matches, unread, automatedRunFilter, latestAutomated],
+  );
+  const counts = useMemo(
+    () =>
+      filterCounts(
+        [...tasks.values()].filter((t) => automatedTaskVisible(t, unread, automatedRunFilter, latestAutomated)),
+      ),
+    [tasks, unread, automatedRunFilter, latestAutomated],
+  );
+  const { roots, footer } = useMemo(() => {
+    const filtering = filter !== "all";
+    const all = filtering ? visible.filter((t) => filterShows(filter, t)) : visible;
     const pinned = pinnedMembers(all, organize);
-    return [
+    const nodes: Node[] = [
       ...(pinned.length ? [{ kind: "pinned", tasks: pinned } as Node] : []),
       ...organize.groups.flatMap((group): Node[] => {
         const members = groupMembers(all, organize, group.id);
-        return matches && !members.length ? [] : [{ kind: "custom", group, tasks: members }];
+        return (matches || filtering) && !members.length ? [] : [{ kind: "custom", group, tasks: members }];
       }),
       ...(() => {
         const groups = statusGroups(all, organize);
@@ -318,7 +354,14 @@ export function AgentsView() {
         ];
       })(),
     ];
-  }, [tasks, organize, matches, unread, automatedRunFilter, latestAutomated, rootOf, workspaceProjects]);
+    // Collapsed Automations and Archived leave the tree for links under it; a search shows them as rows.
+    const folded = (n: Node): boolean =>
+      !matches && n.kind === "group" && FOOTER_GROUPS.has(n.group.status) && collapsed.has(nodeKey(n));
+    return {
+      roots: nodes.filter((n) => !folded(n)),
+      footer: nodes.flatMap((n) => (n.kind === "group" && folded(n) ? [n.group] : [])),
+    };
+  }, [visible, filter, organize, matches, rootOf, workspaceProjects, collapsed]);
   const expanded = useMemo(
     () => new Set(roots.map(nodeKey).filter((k) => matches || !collapsed.has(k))),
     [roots, collapsed, matches],
@@ -639,6 +682,33 @@ export function AgentsView() {
       }}
     >
       {tasks.size > 0 && (
+        <Tabs
+          variant="compact"
+          layout="squeeze"
+          className={rowStyles.filters}
+          aria-label="Show tasks"
+          items={FILTERS.map(({ id, label }) => ({
+            id,
+            text: label,
+            label:
+              id === "all" ? (
+                tx(label)
+              ) : (
+                <>
+                  {tx(label)} <span className={rowStyles.count}>{counts[id]}</span>
+                </>
+              ),
+          }))}
+          activeId={filter}
+          onSelect={(id) => setTaskListOptions({ filter: id as TaskListFilter })}
+          keepFocusOnClick
+          focusContent={() => {
+            treeRef.current?.focus();
+            return true;
+          }}
+        />
+      )}
+      {tasks.size > 0 && (
         <SearchField
           className={styles.taskSearch}
           variant="bare"
@@ -687,6 +757,9 @@ export function AgentsView() {
             : (n.kind === "group" ? n.group.tasks : n.tasks).map((task) => ({ kind: "task", task }) as Node)
         }
         isExpandable={(n) => n.kind !== "task"}
+        getRowHeight={(n, height) =>
+          n.kind === "task" ? taskRowHeight(taskRowShape(n.task, changes.get(n.task.id)), height) : height
+        }
         expanded={expanded}
         onExpandedChange={(_next, node, open) =>
           setCollapsed((c) => {
@@ -784,9 +857,13 @@ export function AgentsView() {
                 }
               }
               const tooltip = tooltipParts.join(" · ");
-              return (
+              const agentName = providerName(n.task.provider);
+              const shape = taskRowShape(n.task, changes.get(n.task.id));
+              const line = (
                 <span className={styles.row} title={tooltip}>
-                  <Icon name={agentIcon(n.task.provider, providers)} size={16} label={providerName(n.task.provider)} />
+                  <span className={rowStyles.agentIcon} title={agentName}>
+                    <Icon name={agentIcon(n.task.provider, providers)} size={16} label={agentName} />
+                  </span>
                   <span className={styles.title} data-unread={unread.has(n.task.id) || undefined}>
                     {matches?.get(n.task.id)?.length ? (
                       <HighlightedText text={displayTitle} indices={matches.get(n.task.id)!} />
@@ -815,7 +892,8 @@ export function AgentsView() {
                     <span className={styles.detail}>{branchLabel(n.task.branch)}</span>
                   )}
                   <span className={styles.rowActions}>
-                    {(interrupted || isWaitingForNetwork(n.task)) &&
+                    {/* A card has its own Resume. */}
+                    {((interrupted && shape !== "card") || isWaitingForNetwork(n.task)) &&
                       rowButton("Resume", "agent-resume", () => void executeAction("agents.resumeTasks", [n.task.id]))}
                     {pinned.has(n.task.id)
                       ? rowButton("Unpin", "pin", () => pinTasks([n.task.id], false))
@@ -833,6 +911,16 @@ export function AgentsView() {
                   <span className={styles.age}>{age(n.task.updatedMs ?? 0)}</span>
                 </span>
               );
+              return (
+                <TaskRowBlock
+                  task={n.task}
+                  shape={shape}
+                  agentName={agentName}
+                  onAnswered={() => treeRef.current?.focus()}
+                >
+                  {line}
+                </TaskRowBlock>
+              );
             }
           }
         }}
@@ -841,7 +929,14 @@ export function AgentsView() {
             <div className={styles.empty}>
               <T>No matching tasks</T>
             </div>
-          ) : (
+          ) : filter !== "all" && tasks.size > 0 ? (
+            <div className={styles.empty}>
+              {tx(FILTERS.find((f) => f.id === filter)!.emptyLabel)}
+              <button type="button" className={styles.link} onClick={() => setTaskListOptions({ filter: "all" })}>
+                <T>Show All</T>
+              </button>
+            </div>
+          ) : footer.length ? null : (
             <div className={styles.empty}>
               <T>No agent tasks yet</T>
               <button type="button" className={styles.link} onClick={() => openHome()}>
@@ -857,6 +952,31 @@ export function AgentsView() {
           )
         }
       />
+      {footer.length > 0 && (
+        <div className={rowStyles.footer}>
+          {footer.map((group, i) => (
+            <span key={group.status} className={rowStyles.footerItem}>
+              {i > 0 && <span aria-hidden>·</span>}
+              <button
+                type="button"
+                className={rowStyles.footerLink}
+                aria-expanded={false}
+                onClick={() => {
+                  const key = statusSection(group.status);
+                  setCollapsed((c) => new Set([...c].filter((k) => k !== key)));
+                }}
+                onContextMenu={(e) => {
+                  if (group.status !== "automated") return;
+                  e.preventDefault();
+                  showContextMenu(e, automationsGroupMenu());
+                }}
+              >
+                {tx(group.label)} <span className={rowStyles.count}>{group.tasks.length}</span>
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 
@@ -870,7 +990,6 @@ export function AgentsView() {
                 <PanelHeader task={dockedTask} onTitlePointerDown={(e) => dragTask(e, docked)}>
                   {historyButton}
                 </PanelHeader>
-                <MetricsStrip task={dockedTask} />
               </>
             ) : (
               <div className={styles.dockedBar}>

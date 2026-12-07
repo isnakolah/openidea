@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEntry } from "@/bindings";
-import { summarizeWork, thoughtDurations, toolDuration, toolRun, workParts } from "./timeline";
+import { checkKind, summarizeWork, thoughtDurations, toolDuration, toolRun, turnReport, workParts } from "./timeline";
 
 const user = (text: string, extra: Partial<Extract<AgentEntry, { type: "user" }>> = {}): AgentEntry => ({
   type: "user",
@@ -96,5 +96,116 @@ describe("Hermes tool calls", () => {
       [1, 1500],
       [3, 3000],
     ]);
+  });
+});
+
+describe("checkKind", () => {
+  it.each([
+    "cargo test -p ide-agent",
+    "cargo nextest run --workspace",
+    "dotnet test",
+    "go test ./...",
+    "pnpm test",
+    "pnpm vitest run src/features/agents",
+    "npm run test:unit",
+    "npm test",
+    "yarn e2e",
+    "pnpm -C web test",
+    "npx jest --watch=false",
+    "pytest -q tests/",
+    "python -m pytest",
+    "uv run pytest",
+    "./gradlew :app:test",
+    "gradle test",
+    "mvn -q verify",
+    "make check",
+    "cd web && pnpm test 2>&1 | tail -20",
+    "RUST_LOG=debug cargo test",
+    "pnpm build && pnpm test",
+  ])("reads `%s` as running tests", (command) => {
+    expect(checkKind(command)).toBe("test");
+  });
+
+  it.each([
+    "cargo build --release",
+    "cargo clippy --workspace --all-targets -- -D warnings",
+    "dotnet build",
+    "go vet ./...",
+    "pnpm build",
+    "pnpm lint",
+    "pnpm typecheck",
+    "pnpm docs:build",
+    "npm run build",
+    "pnpm exec tsc --noEmit",
+    "npx eslint src",
+    "ruff check .",
+    "mvn compile",
+    "./gradlew build",
+  ])("reads `%s` as a check", (command) => {
+    expect(checkKind(command)).toBe("check");
+  });
+
+  it.each(["ls -la", "git status", "pnpm install", "pnpm dev:app", "cargo run", "cat test.txt", "make", "rg test src"])(
+    "ignores `%s`",
+    (command) => {
+      expect(checkKind(command)).toBeNull();
+    },
+  );
+});
+
+describe("turnReport", () => {
+  const diff = (path: string, added: number, removed: number, texts: { oldText?: string; newText?: string } = {}) => ({
+    path,
+    added,
+    removed,
+    ...texts,
+  });
+
+  it("is null without a prompt", () => {
+    expect(turnReport([tool("edit", { diffs: [diff("/p/a.ts", 1, 0)] })])).toBeNull();
+  });
+
+  it("sums the latest turn's files, most changed first, and keeps how each changed", () => {
+    const report = turnReport([
+      user("earlier", { sentMs: 0, doneMs: 10 }),
+      tool("edit", { diffs: [diff("/p/old.ts", 50, 0)] }),
+      user("now", { sentMs: 1000, doneMs: 1_921_000 }),
+      tool("edit", { diffs: [diff("/p/a.ts", 3, 1)] }),
+      tool("edit", { diffs: [diff("/p/new.ts", 40, 0, { oldText: "", newText: "x" })] }),
+      user("steer", { steered: true }),
+      tool("edit", { diffs: [diff("/p/a.ts", 2, 2)] }),
+      tool("edit", { status: "failed", diffs: [diff("/p/b.ts", 9, 9)] }),
+      tool("delete", { locations: ["/p/gone.ts"] }),
+      { type: "agent", text: "Done" },
+    ])!;
+    expect(report.prompt).toBe(2);
+    expect(report.files).toEqual([
+      { path: "/p/new.ts", change: "added", added: 40, removed: 0 },
+      { path: "/p/a.ts", change: "modified", added: 5, removed: 3 },
+      { path: "/p/gone.ts", change: "deleted", added: 0, removed: 0 },
+    ]);
+    expect(report).toMatchObject({ added: 45, removed: 3, commands: 0, checks: [], tookMs: 1_920_000 });
+  });
+
+  it("lists the last run of each check with its result, from the exit code where the output names it", () => {
+    const report = turnReport([
+      user("go"),
+      tool("execute", { id: "1", command: "pnpm test", status: "failed" }),
+      tool("execute", { id: "2", command: "git status" }),
+      tool("execute", { id: "3", command: "pnpm lint" }),
+      tool("execute", { id: "4", command: "pnpm test" }),
+      tool("execute", {
+        id: "5",
+        title: "terminal",
+        output: "$ cargo build\nterminal result\n- **output:** error\n- **exit_code:** 101",
+      }),
+    ])!;
+    expect(report.commands).toBe(5);
+    expect(report.checks).toEqual([
+      { command: "pnpm lint", kind: "check", passed: true },
+      { command: "pnpm test", kind: "test", passed: true },
+      { command: "cargo build", kind: "check", passed: false },
+    ]);
+    expect(report.tookMs).toBe(4000);
   });
 });

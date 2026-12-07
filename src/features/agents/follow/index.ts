@@ -12,6 +12,7 @@ import { followEditorExtensions } from "./editor";
 import { FollowBar, useFollowBanner } from "./FollowBar";
 import { isFollowing } from "./followState";
 import { toggleFollow, useFollow } from "./followStore";
+import { stepChange } from "./navigate";
 
 export function activateFollow(): () => void {
   // A lightweight window shows a conversation, not the project's editors.
@@ -37,6 +38,28 @@ export function activateFollow(): () => void {
         keywords: ["agent", "follow", "pause", "resume", "watch"],
         toggled: () => isFollowing(useFollow.getState().follow),
         run: () => toggleFollow(),
+      },
+      {
+        id: "agents.followPreviousChange",
+        title: "Previous Agent Change",
+        description:
+          "Opens the change the followed agent made before this one in its current turn, and stops following.",
+        category: "Agents",
+        icon: "arrow-up",
+        when: "projectOpen",
+        keywords: ["agent", "follow", "change", "previous"],
+        run: () => stepChange(-1),
+      },
+      {
+        id: "agents.followNextChange",
+        title: "Next Agent Change",
+        description:
+          "Opens the change the followed agent made after this one in its current turn, and stops following.",
+        category: "Agents",
+        icon: "arrow-down",
+        when: "projectOpen",
+        keywords: ["agent", "follow", "change", "next"],
+        run: () => stepChange(1),
       },
     ]),
   ];

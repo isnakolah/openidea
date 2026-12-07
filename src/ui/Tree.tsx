@@ -156,6 +156,8 @@ export interface TreeProps<T> {
    */
   speedSearchField?: boolean;
   rowHeight?: number;
+  /** A row's own height, for rows taller than the others (`rowHeight` is the tree's row height). */
+  getRowHeight?: (node: T, rowHeight: number) => number;
   indent?: number;
   /** CSS length limiting the leading inset of deeply nested rows. */
   maxRowInset?: string;
@@ -421,12 +423,18 @@ export function Tree<T>(props: TreeProps<T>) {
   const defaultRowHeight = useRowHeight();
   const rowHeight = fixedRowHeight ?? themedRowHeight ?? defaultRowHeight;
   const getItemKey = useCallback((i: number) => rows[i]!.key, [rows]);
+  const { getRowHeight } = props;
+  const heights = useMemo(
+    () => (getRowHeight ? rows.map((r) => (r.loading ? rowHeight : getRowHeight(r.node, rowHeight))) : null),
+    [rows, getRowHeight, rowHeight],
+  );
+  const heightsKey = heights?.join(",") ?? "";
   // Tree.border top/bottom 4 (2 in compact); padding the virtual list keeps scrollToIndex exact.
   const padY = useCompactMode() ? 2 : 4;
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (i) => heights?.[i] ?? rowHeight,
     paddingStart: padY,
     paddingEnd: padY,
     overscan: 12,
@@ -434,7 +442,7 @@ export function Tree<T>(props: TreeProps<T>) {
     observeElementRect: observeVisibleViewport,
     observeElementOffset: observeVisibleOffset,
   });
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, heightsKey]);
   const contentHeight = virtualizer.getTotalSize();
 
   useEffect(() => {

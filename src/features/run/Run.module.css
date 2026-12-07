@@ -1851,3 +1851,143 @@ html[data-os="linux"] .formSettings {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Runs an agent started (MCP `run_command`, `execute_run_configuration`). Motion shows the
+   process is alive or a line just arrived, and stops under Reduce Motion. */
+
+/* Title bar: the running dot pulses (ring 0 → 4px) while the agent's process runs. */
+.widgetStatusPulse {
+  animation: agentRunPulse 1.6s ease-in-out infinite;
+}
+@keyframes agentRunPulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 18%, transparent);
+  }
+}
+.widgetAgent {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 180px;
+  animation: agentFadeIn 200ms ease-out;
+}
+.widgetAgentChip {
+  height: 18px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--agent-color) 16%, transparent);
+  color: var(--agent-color);
+  font-size: var(--fs-tiny);
+}
+
+/* Run tabs: state dot, the agent's logo, and a dot for output not seen yet. */
+.agentTab {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.agentTabState {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-faint);
+}
+.agentTabState[data-state="running"] {
+  background: var(--success);
+  animation: agentRunPulse 1.6s ease-in-out infinite;
+}
+.agentTabState[data-state="stopped"] {
+  background: var(--danger);
+}
+.agentTabIcon {
+  flex: none;
+}
+.agentTabUnread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: var(--space-1);
+  border-radius: 50%;
+  background: var(--accent);
+}
+.followAgent {
+  flex: none;
+  margin: 0 var(--space-2);
+  white-space: nowrap;
+  font-size: var(--fs-small);
+  color: var(--fg-muted);
+}
+
+/* The selected agent tab's sub-header: what the agent started, when, and its state. */
+.agentRunHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-small);
+  color: var(--fg-subtle);
+  white-space: nowrap;
+}
+.agentRunMeta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agentRunStatus {
+  flex: none;
+}
+.agentRunStatus[data-state="running"] {
+  color: var(--success);
+}
+
+/* New tabs and console lines: opacity 0 → 1, y 4px → 0 over 200ms. `translate` composes with
+   the row's positioning transform. */
+.fadeIn,
+.freshLine {
+  animation: agentFadeIn 200ms ease-out;
+}
+@keyframes agentFadeIn {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: none;
+  }
+}
+
+/* The line the agent waited for (`pattern`): a faint success wash and a label. */
+.readyLine {
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+.readyLabel {
+  margin-inline-start: var(--space-2);
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  font-style: normal;
+  user-select: none;
+}
+.readyLabel::after {
+  content: attr(data-label);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widgetStatusPulse,
+  .widgetAgent,
+  .agentTabState[data-state="running"],
+  .fadeIn,
+  .freshLine {
+    animation: none;
+  }
+}

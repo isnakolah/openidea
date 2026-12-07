@@ -1,0 +1,178 @@
+/* In the stream like a row: the card itself keeps to the start, as replies do. */
+.row {
+  display: flex;
+  min-width: 0;
+}
+/* The end of the latest finished turn, a card like a subagent's: header, files, checks, actions. */
+.card {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  max-width: min(var(--session-card-width, 100%), 560px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  font-size: var(--agent-fs-ui, var(--fs-ui));
+}
+.card > * + * {
+  border-top: 1px solid var(--border);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+}
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.totals {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  white-space: nowrap;
+}
+.done {
+  flex: none;
+  color: var(--success);
+}
+.failed {
+  flex: none;
+  color: var(--danger);
+}
+.muted {
+  flex: none;
+  color: var(--fg-muted);
+}
+.added {
+  color: var(--vcs-added);
+}
+.removed {
+  color: var(--danger);
+}
+
+.files {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1-5) var(--space-2);
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: var(--h-row);
+  padding: 0 var(--space-1);
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.file:hover {
+  background: var(--bg-tree-hover);
+}
+.file:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.more {
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.dot.added {
+  background: var(--vcs-added);
+}
+.dot.modified {
+  background: var(--vcs-modified);
+}
+.dot.deleted {
+  background: var(--vcs-deleted);
+}
+/* The folder gives way first, then the file name. */
+.path {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+}
+.dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  list-style: none;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.command {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-small);
+  background: var(--bg-control);
+  font-family: var(--font-mono);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.result {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+.spacer {
+  flex: 1 1 0;
+}

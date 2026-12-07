@@ -1,9 +1,10 @@
 import { EditorState, RangeSet, type Text } from "@codemirror/state";
 import { EditorView, type GutterMarker } from "@codemirror/view";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { gutterLaneMarkers, remoteChange } from "@/editor/api";
 import { followEditorExtensions } from "./editor";
 import { clearTasks, resetFollow, savedMarks, useFollow } from "./followStore";
+import { FRESH_MS } from "./ranges";
 
 const PATH = "/w/a.ts";
 
@@ -37,6 +38,25 @@ function writing(task: string | null) {
     styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)" }]]),
   });
 }
+
+/** Classes of the line decorations on 1-based line `n`, and whether the agent's caret is drawn. */
+function looks(state: EditorState, n: number) {
+  const classes: string[] = [];
+  let caret = false;
+  const line = state.doc.line(n);
+  for (const source of state.facet(EditorView.decorations)) {
+    if (typeof source === "function") continue;
+    source.between(0, state.doc.length, (from, _to, deco) => {
+      const spec = deco.spec as { class?: string; widget?: unknown };
+      if (spec.widget) caret = true;
+      else if (from === line.from && spec.class) classes.push(spec.class);
+    });
+  }
+  return { classes, caret };
+}
+
+/** Any later transaction that maps the marks rebuilds what they look like. */
+const touch = (state: EditorState) => state.update({ changes: { from: 0, insert: "x" }, userEvent: "input" }).state;
 
 describe("agent change marks", () => {
   afterEach(resetFollow);
@@ -83,5 +103,38 @@ describe("agent change marks", () => {
     state = state.update({ changes: { from: 1, insert: "\nnew" }, annotations: remoteChange.of(true) }).state;
     clearTasks(["t1"]);
     expect(stripLines(stateFor(state.doc.toString()))).toEqual([]);
+  });
+
+  it("tints lines being written, flashes them once done, then keeps a faint wash", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(10_000);
+      writing("t1");
+      let state = stateFor("a\nb\nc");
+      state = state.update({ changes: { from: 3, insert: "\nnew" }, annotations: remoteChange.of(true) }).state;
+      expect(looks(state, 3)).toEqual({ classes: ["cm-openidea-agentWriting"], caret: true });
+
+      useFollow.setState({ targets: new Map([[PATH, { task: "t1", running: false, endedAt: 10_000 }]]) });
+      state = touch(state);
+      expect(looks(state, 3)).toEqual({ classes: ["cm-openidea-agentFlash"], caret: false });
+
+      vi.setSystemTime(10_000 + FRESH_MS);
+      state = touch(state);
+      expect(looks(state, 3).classes).toEqual(["cm-openidea-agentWash"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the followed agent's caret on its latest change between writes while following", () => {
+    writing("t1");
+    let state = stateFor("a\nb");
+    state = state.update({ changes: { from: 1, insert: "\nnew" }, annotations: remoteChange.of(true) }).state;
+    useFollow.setState({ targets: new Map(), task: "t1", caretPath: PATH });
+    state = touch(state);
+    expect(looks(state, 2).caret).toBe(true);
+    useFollow.setState({ caretPath: null });
+    state = touch(state);
+    expect(looks(state, 2).caret).toBe(false);
   });
 });

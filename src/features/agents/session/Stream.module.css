@@ -1,0 +1,73 @@
+/* A row the agent just added fades in where it lands; rows painted on opening or scrolling back don't. */
+.rowEnter {
+  animation: rowEnter 200ms ease-out;
+}
+@keyframes rowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* The card of a turn that just finished. */
+.cardEnter {
+  animation: cardEnter 200ms ease-out;
+}
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The step a run of work is on, under its summary: the spinner under the chevron, the text under the counts. */
+.liveStep {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: var(--h-row);
+  padding: 0 calc(var(--space-2) / 2);
+  color: var(--fg);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.liveStep > svg {
+  flex: none;
+  color: var(--fg-muted);
+}
+.liveLabel {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.liveFile {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.liveFile:hover {
+  text-decoration: underline;
+}
+.liveFile:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.liveDetail {
+  color: var(--fg-muted);
+}
+.liveElapsed {
+  flex: none;
+  margin-left: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowEnter,
+  .cardEnter {
+    animation: none;
+  }
+}

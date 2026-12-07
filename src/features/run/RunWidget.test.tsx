@@ -16,6 +16,7 @@ import { activate } from "./index";
 import { RunWidget } from "./RunWidget";
 import { resetRuns, useRun, type RunSession } from "./store";
 import { selectedTarget } from "./sessionTargets";
+import { withAgentStart } from "./agentConfig";
 
 const config = (id: string): RunConfig => ({
   id,
@@ -114,6 +115,29 @@ it("reruns and stops the selected configuration among several running sessions",
   expect(screen.getByRole("button", { name: `Rerun '${app.name}'` })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
+});
+
+it("says which agent started the selected configuration's process, and keeps Stop", () => {
+  const agent = {
+    taskId: "t1",
+    title: "Check the cache",
+    provider: "Claude Code",
+    branch: null,
+  };
+  useRun.setState({ sessions: [run(withAgentStart(app, agent))] });
+  render(<RunWidget />);
+  const chip = screen.getByText("started by Claude Code");
+  expect(chip.closest("[title]")?.getAttribute("title")).toBe("Started by Claude Code · Check the cache");
+  expect(screen.getByRole("img", { name: "Running" }).className).toMatch(/widgetStatusPulse/);
+  fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
+  expect(useRun.getState().sessions[0]?.stopped).toBe(true);
+});
+
+it("shows no agent chip for a process the user started", () => {
+  useRun.setState({ sessions: [run(app)] });
+  render(<RunWidget />);
+  expect(screen.queryByText(/started by/)).toBeNull();
+  expect(screen.getByRole("img", { name: "Running" }).className).not.toMatch(/widgetStatusPulse/);
 });
 
 it("offers Run for another instance of a running configuration that allows multiple instances", () => {

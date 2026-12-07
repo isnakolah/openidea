@@ -306,8 +306,15 @@ export interface ConsoleViewProps {
   onFindOpenChange?: (open: boolean) => void;
   /** Tool window whose Previous / Next Occurrence step through the file links in the output. */
   occurrences?: string;
+  /** Id of the line an agent waited for (its `pattern` matched): marked as the ready line. */
+  readyLineId?: number | null;
+  /** New lines fade in (an agent's tab). */
+  animateNew?: boolean;
   "aria-label"?: string;
 }
+
+/** How long a new line keeps its fade-in class: past the 200 ms animation, so a re-render doesn't cut it. */
+const FRESH_MS = 250;
 
 export function ConsoleView({
   model,
@@ -323,6 +330,8 @@ export function ConsoleView({
   findOpen: controlledFindOpen,
   onFindOpenChange,
   occurrences,
+  readyLineId = null,
+  animateNew = false,
   ...aria
 }: ConsoleViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -348,6 +357,26 @@ export function ConsoleView({
     minHeight: rowHeight,
   });
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
+  // Lines after `fresh.after` arrived since the console opened and fade in; it catches up once they did.
+  const lastId = model.lines[model.lines.length - 1]?.id ?? 0;
+  const [fresh, setFresh] = useState({ model, after: lastId });
+  // Another model (a rerun's): what it already holds is not new.
+  if (fresh.model !== model) setFresh({ model, after: lastId });
+  const freshAfter = fresh.model === model ? fresh.after : lastId;
+  const freshTimers = useRef(new Set<ReturnType<typeof setTimeout>>());
+  useEffect(() => {
+    if (!animateNew || lastId <= freshAfter) return;
+    // Not cancelled by the next batch: fast output still catches up every FRESH_MS.
+    const timer = setTimeout(() => {
+      freshTimers.current.delete(timer);
+      setFresh((f) => (f.model === model ? { model, after: Math.max(f.after, lastId) } : f));
+    }, FRESH_MS);
+    freshTimers.current.add(timer);
+  }, [animateNew, lastId, freshAfter, model]);
+  useEffect(() => {
+    const timers = freshTimers.current;
+    return () => timers.forEach(clearTimeout);
+  }, []);
   const [internalFindOpen, setInternalFindOpen] = useState(false);
   const findOpen = controlledFindOpen ?? internalFindOpen;
   const setFindOpen = (open: boolean) => {
@@ -891,7 +920,12 @@ export function ConsoleView({
                 key={item.key}
                 data-index={item.index}
                 ref={softWrap ? virtualizer.measureElement : undefined}
-                className={clsx(styles.line, styles[line.kind])}
+                className={clsx(
+                  styles.line,
+                  styles[line.kind],
+                  animateNew && line.id > freshAfter && styles.freshLine,
+                  line.id === readyLineId && styles.readyLine,
+                )}
                 style={{ ...rowStyle(item.start), color, background: ruled?.line?.bg }}
               >
                 {row.fold?.expanded && foldButton(row.fold, false)}
@@ -907,6 +941,15 @@ export function ConsoleView({
                   currentLink={currentLink?.lineId === line.id ? currentLink.start : undefined}
                 />
                 {row.fold && !row.fold.expanded && foldButton(row.fold, true)}
+                {line.id === readyLineId && (
+                  // The label is CSS content: never part of a copied selection.
+                  <span
+                    className={styles.readyLabel}
+                    data-label={tx("ready line the agent waited for")}
+                    role="img"
+                    aria-label={tx("ready line the agent waited for")}
+                  />
+                )}
                 {inputInline && item.index === rows.length - 1 && pendingInput}
                 {/* A row cut at MAX_LINE_LENGTH continues on the next: no line break in a copied selection. */}
                 {!line.continues && "\n"}

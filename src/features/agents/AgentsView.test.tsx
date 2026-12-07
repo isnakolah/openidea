@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import type { AgentTask } from "@/bindings";
+import type { AgentEntry, AgentTask } from "@/bindings";
 import * as actions from "@/platform/actions";
 import { registerActions } from "@/platform/actions";
 import { getContext } from "@/platform/context";
@@ -12,7 +12,8 @@ import { AgentsHeaderActions, AgentsView } from "./AgentsView";
 import { GROUP_DRAG, REGISTRY_PAGE, SESSION_KIND, TASK_DRAG } from "./model";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-import { archiveTask, unarchiveTask, deleteTask, dockTask, openTask, showTaskList, useAgents } from "./store";
+import { archiveTask, unarchiveTask, deleteTask, dockTask, openTask, respond, showTaskList, useAgents } from "./store";
+import { setTaskListOptions, useTaskListOptions } from "./taskListOptions";
 import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
 import { EMPTY_AUTOMATION_SNAPSHOT, useAutomations } from "./automationsModel";
 import { setAgentsListView, useWorkItemUi } from "./workItemState";
@@ -47,6 +48,9 @@ vi.mock("./store", async (original) => ({
   dockTask: vi.fn(),
   setSessionLocation: vi.fn(),
   showTaskList: vi.fn(),
+  respond: vi.fn(async () => {}),
+  loadEntries: vi.fn(async () => {}),
+  refreshChanges: vi.fn(async () => {}),
 }));
 
 vi.mock("./SessionEditor", () => ({ SessionEditor: () => <div data-testid="docked-session" /> }));
@@ -129,7 +133,11 @@ beforeEach(() => {
     docked: null,
     homeOpen: false,
     sessionLocation: "editor",
+    entries: new Map(),
+    changes: new Map(),
+    unread: new Set(),
   });
+  setTaskListOptions({ filter: "all" });
   // Most of these tests drive the Status view's tree; the Work view has its own block below.
   setAgentsListView("status");
   dispose = registerActions(taskActions);
@@ -439,7 +447,7 @@ describe("Agents bulk actions", () => {
     const tasks = [task("one", "running"), task("two"), task("three", "archived")];
     useAgents.setState({ tasks: new Map(tasks.map((t) => [t.id, t])) });
     setup();
-    fireEvent.doubleClick(screen.getByText("Archived"));
+    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
     select("one");
     select("three", { shiftKey: true });
     context("two");
@@ -451,7 +459,7 @@ describe("Agents bulk actions", () => {
     const tasks = [task("one"), task("two", "archived"), task("three", "archived")];
     useAgents.setState({ tasks: new Map(tasks.map((t) => [t.id, t])) });
     setup();
-    fireEvent.doubleClick(screen.getByText("Archived"));
+    fireEvent.click(screen.getByRole("button", { name: /^Archived/ }));
     select("one");
     select("three", { shiftKey: true });
     context("two");
@@ -1130,7 +1138,7 @@ describe("Agents Work view", () => {
     expect(screen.getByRole("list", { name: "Work items" })).toBeTruthy();
   });
 
-  it("heads a docked conversation with its work item, the switcher and its metrics", () => {
+  it("heads a docked conversation with its work item and the switcher, leaving metrics to the status line", () => {
     useAgents.setState((s) => {
       const tasks = new Map(s.tasks);
       const t = tasks.get("Review PR")!;
@@ -1141,9 +1149,171 @@ describe("Agents Work view", () => {
     const switcher = screen.getByRole("button", { name: "Switch Work Item: #8423 Review PR" });
     fireEvent.click(switcher);
     expect(useWorkItemUi.getState().switcher).toEqual({ open: true, anchor: switcher });
-    const metrics = screen.getByRole("group", { name: "Session metrics" });
-    expect(within(metrics).getByText("85% context").className).toMatch(/warning/);
+    expect(screen.queryByRole("group", { name: "Session metrics" })).toBeNull();
+    expect(screen.queryByText("85% context")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(showTaskList).toHaveBeenCalled();
+  });
+});
+
+describe("Agents task list filters and inline actions", () => {
+  const permission = {
+    type: "permission",
+    id: 7,
+    title: "Run migrations",
+    command: "dotnet ef migrations add Ef10IndexNames",
+    options: [
+      { id: "allow", name: "Allow", kind: "allow_once" },
+      { id: "always", name: "Always Allow", kind: "allow_always" },
+      { id: "reject", name: "Reject", kind: "reject_once" },
+    ],
+    chosen: null,
+  } as unknown as AgentEntry;
+  const question = {
+    type: "question",
+    id: 1,
+    title: "Which Azure region should preview environments run in?",
+    questions: [],
+    chosen: null,
+  } as unknown as AgentEntry;
+  const working = [
+    { type: "user", text: "Go", attachments: [], sentMs: null },
+    {
+      type: "plan",
+      items: [
+        ...Array.from({ length: 5 }, () => ({ content: "done", status: "completed" })),
+        { content: "next", status: "in_progress" },
+        { content: "last", status: "pending" },
+      ],
+    },
+    { type: "tool", id: "t1", kind: "edit", title: "Edit FeatureRegistrySyncTests.cs", status: "running" },
+  ] as unknown as AgentEntry[];
+
+  beforeEach(() => {
+    const tasks = [
+      { ...task("Upgrade EF Core", "needsInput"), provider: "claude" },
+      task("Pick a region", "needsInput"),
+      { ...task("Flaky tests", "failed"), error: "the agent can't read settings.json" },
+      { ...task("PR comments"), interrupted: { reason: "restart", wasWaitingForInput: false } },
+      task("Caching roadmap", "running"),
+      task("Document the layout"),
+      task("Old work", "archived"),
+    ] as AgentTask[];
+    useAgents.setState({
+      tasks: new Map(tasks.map((t) => [t.id, t])),
+      entries: new Map([
+        ["Upgrade EF Core", [permission]],
+        ["Pick a region", [question]],
+        ["Caching roadmap", working],
+      ]),
+      changes: new Map([
+        [
+          "Document the layout",
+          [
+            { relPath: "a.md", added: 150, removed: 30 },
+            { relPath: "b.md", added: 32, removed: 10 },
+          ] as never,
+        ],
+      ]),
+      unread: new Set(["Document the layout"]),
+      providers: [{ id: "claude", name: "Claude Code" }] as never,
+    });
+  });
+  const tree = () => screen.getByRole("tree", { name: "Agent tasks" });
+
+  it("counts what waits for the user, runs and is ready, and filters the list to it", () => {
+    setup();
+    const tabs = within(screen.getByRole("tablist", { name: "Show tasks" }));
+    expect(tabs.getByRole("tab", { name: "For you 4" })).toHaveAttribute("aria-selected", "false");
+    expect(tabs.getByRole("tab", { name: "Running 1" })).toBeTruthy();
+    expect(tabs.getByRole("tab", { name: "Review 1" })).toBeTruthy();
+    expect(tabs.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(tabs.getByRole("tab", { name: "For you 4" }));
+    expect(useTaskListOptions.getState().filter).toBe("forYou");
+    const rows = treeRows();
+    for (const title of ["Upgrade EF Core", "Pick a region", "Flaky tests", "PR comments"])
+      expect(rows.some((text) => text.includes(title))).toBe(true);
+    expect(rows.some((text) => text.includes("Caching roadmap") || text.includes("Document the layout"))).toBe(false);
+
+    fireEvent.click(tabs.getByRole("tab", { name: "Review 1" }));
+    expect(within(tree()).getByText("Document the layout")).toBeTruthy();
+    expect(within(tree()).queryByText("Upgrade EF Core")).toBeNull();
+  });
+
+  it("says when a filter leaves nothing, with a way back to All", () => {
+    useAgents.setState({ tasks: new Map([["one", task("one")]]) });
+    setTaskListOptions({ filter: "running" });
+    setup();
+    expect(screen.getByText("No running tasks")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show All" }));
+    expect(useTaskListOptions.getState().filter).toBe("all");
+    expect(within(tree()).getByText("one")).toBeTruthy();
+  });
+
+  it("answers a pending command from its card without opening or selecting the task", async () => {
+    setup();
+    const card = row("Upgrade EF Core") as HTMLElement;
+    expect(within(card).getByText("dotnet ef migrations add Ef10IndexNames")).toBeTruthy();
+    vi.mocked(openTask).mockClear();
+    const allow = within(card).getByRole("button", { name: "Allow Once" });
+    fireEvent.mouseDown(allow, { button: 0 });
+    fireEvent.click(allow);
+    await waitFor(() => expect(respond).toHaveBeenCalledWith("Upgrade EF Core", 7, "allow"));
+    fireEvent.click(within(card).getByRole("button", { name: "Decline" }));
+    await waitFor(() => expect(respond).toHaveBeenCalledWith("Upgrade EF Core", 7, "reject"));
+    expect(openTask).not.toHaveBeenCalled();
+    expect(selectedTasks()).toEqual([]);
+    fireEvent.click(within(card).getByRole("button", { name: "Open" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.openTask", "Upgrade EF Core");
+  });
+
+  it("opens a question to answer it, and resumes or dismisses an interrupted task", () => {
+    setup();
+    const asking = within(row("Pick a region") as HTMLElement);
+    expect(asking.getByText("Which Azure region should preview environments run in?")).toBeTruthy();
+    fireEvent.click(asking.getByRole("button", { name: "Answer" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.openTask", "Pick a region");
+
+    const interrupted = within(row("PR comments") as HTMLElement);
+    expect(interrupted.getByText("Interrupted when OpenIDEA restarted.")).toBeTruthy();
+    fireEvent.click(interrupted.getByRole("button", { name: "Resume" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.resumeTasks", ["PR comments"]);
+    fireEvent.click(interrupted.getByRole("button", { name: "Dismiss" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.dismissInterrupted", ["PR comments"]);
+  });
+
+  it("shows why a task failed, with Open as there is no retry", () => {
+    setup();
+    const failed = within(row("Flaky tests") as HTMLElement);
+    expect(failed.getByText("the agent can't read settings.json")).toBeTruthy();
+    expect(failed.queryByRole("button", { name: "Retry" })).toBeNull();
+    fireEvent.click(failed.getByRole("button", { name: "Open" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.openTask", "Flaky tests");
+  });
+
+  it("shows a running task's step and plan, and a ready task's diff", () => {
+    setup();
+    const running = row("Caching roadmap") as HTMLElement;
+    expect(within(running).getByText("Edit FeatureRegistrySyncTests.cs")).toBeTruthy();
+    expect(within(running).getByRole("progressbar", { name: "Plan 5/7" })).toHaveAttribute("aria-valuenow", "71");
+    const ready = row("Document the layout") as HTMLElement;
+    expect(ready.textContent).toContain("2 files +182 −40");
+    expect(within(ready).getByText("Document the layout")).toHaveAttribute("data-unread");
+  });
+
+  it("shows the agent by its icon, its name only in the tooltip", () => {
+    setup();
+    const card = row("Upgrade EF Core") as HTMLElement;
+    expect(within(card).getByTitle("Claude Code")).toBeTruthy();
+    expect(card.textContent).not.toContain("Claude Code");
+  });
+
+  it("lists collapsed Archived as a link under the list, which expands it in place", () => {
+    setup();
+    expect(within(tree()).queryByText("Old work")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Archived 1" }));
+    expect(within(tree()).getByText("Old work")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Archived 1" })).toBeNull();
   });
 });

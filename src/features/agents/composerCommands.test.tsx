@@ -77,7 +77,8 @@ import chipStyles from "./ReferenceChip.module.css";
 import { setCaret, textOf, typeIn } from "./composerTesting";
 import { composerDraft, HOME, setDraftSkillOverrides, updateComposer, useAgents } from "./store";
 import { useSkillsCatalog } from "./skillsModel";
-import { emptyDraft } from "./composerModel";
+import { commandMenu, emptyDraft, showsEmptyCommandMenu, slashInsertion } from "./composerModel";
+import { FOCUSABLE } from "@/ui/popupState";
 
 const command = (name: string, description: string, source: "command" | "skill" = "command"): AgentCommand => ({
   name,
@@ -159,7 +160,7 @@ describe("New Task composer commands", () => {
     expect(textOf(box)).toBe("/command-29 ");
   });
 
-  it("groups commands before skills, skips headers, wraps and hides empty groups", async () => {
+  it("groups the agent's commands, its skills and OpenIDEA's, skips headers, wraps and hides empty groups", async () => {
     agentCommands.mockResolvedValue({
       status: "ok",
       data: [command("triage", "", "skill"), command("compact", ""), command("review", "", "skill")],
@@ -175,18 +176,19 @@ describe("New Task composer commands", () => {
         .map((o) => o.textContent),
     ).toEqual([
       "/compact",
+      "/triage",
+      "/review",
       "/mcpConfigure MCP servers for this session",
       "/skillsConfigure skills for this session",
       "/memoryConfigure memory and instructions for this session",
-      "/triage",
-      "/review",
     ]);
+    expect(list.textContent).toMatch(/^Agent\/compactSkills\/triage\/reviewOpenIDEA\/mcp/);
     expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/compact");
     fireEvent.keyDown(box, { key: "ArrowDown" });
-    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/mcp");
+    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/triage");
     fireEvent.keyDown(box, { key: "ArrowUp" });
     fireEvent.keyDown(box, { key: "ArrowUp" });
-    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/review");
+    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/memory");
     fireEvent.keyDown(box, { key: "ArrowDown" });
     expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/compact");
     typeIn(box, "/tri");
@@ -194,7 +196,7 @@ describe("New Task composer commands", () => {
     fireEvent.keyDown(box, { key: "Tab" });
     expect(textOf(box)).toBe("/triage ");
     typeIn(box, "/com");
-    expect((await screen.findByRole("listbox", { name: "Commands" })).textContent).toBe("Commands/compact");
+    expect((await screen.findByRole("listbox", { name: "Commands" })).textContent).toBe("Agent/compact");
   });
 
   it("opens the per-session MCP picker when /mcp is completed in the composer", async () => {
@@ -308,7 +310,7 @@ describe("New Task composer commands", () => {
     expect(within(box).getByText("/triage")).toHaveClass(chipStyles.command!);
   });
 
-  it("offers nothing the project does not have", async () => {
+  it("offers only what the project has, and says when nothing matches", async () => {
     agentCommands.mockResolvedValue({
       status: "ok",
       data: [command("compact", "Free up context")],
@@ -317,7 +319,8 @@ describe("New Task composer commands", () => {
     await waitFor(() => expect(agentCommands).toHaveBeenCalled());
     const box = screen.getByRole("textbox");
     typeIn(box, "/trig");
-    expect(screen.queryByRole("listbox", { name: "Commands" })).toBeNull();
+    expect(screen.queryByRole("option")).toBeNull();
+    expect(await screen.findByText(/No command matches/)).toBeInTheDocument();
     typeIn(box, "/com");
     expect(await screen.findByRole("option")).toHaveTextContent("/compact");
   });
@@ -614,6 +617,87 @@ describe("New Task composer commands", () => {
     typeIn(box, "/review check auth");
     expect(textOf(box)).toBe("/review check auth");
     expect(box.querySelector(`.${chipStyles.argHint!}`)).toBeNull();
+  });
+});
+
+describe("the / command menu", () => {
+  it("is a field the Agents tool window focuses when it opens, like an input", () => {
+    agentCommands.mockResolvedValue({ status: "ok", data: [] });
+    render(<HomeEditor />);
+    // Tool window activation focuses the first visible FOCUSABLE field; without it the window body
+    // took the focus and a typed `/` went nowhere.
+    expect(screen.getByRole("textbox", { name: "Message" }).matches(FOCUSABLE)).toBe(true);
+  });
+
+  it("opens from the / button in an empty message", async () => {
+    agentCommands.mockResolvedValue({ status: "ok", data: [command("compact", "Free up context")] });
+    render(<HomeEditor />);
+    await waitFor(() => expect(agentCommands).toHaveBeenCalled());
+    const button = screen.getByRole("button", { name: "Commands" });
+    expect(button).toHaveAttribute("data-tooltip", "Commands (/)");
+    fireEvent.click(button);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    expect(textOf(box)).toBe("/");
+    const list = await screen.findByRole("listbox", { name: "Commands" });
+    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/compact");
+  });
+
+  it("starts a command after a space when the message has text", async () => {
+    agentCommands.mockResolvedValue({ status: "ok", data: [command("compact", "")] });
+    render(<HomeEditor />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    typeIn(box, "then");
+    fireEvent.click(screen.getByRole("button", { name: "Commands" }));
+    expect(textOf(box)).toBe("then /");
+  });
+
+  it("says when nothing matches, and Escape keeps the text", async () => {
+    agentCommands.mockResolvedValue({ status: "ok", data: [] });
+    render(<HomeEditor />);
+    const box = screen.getByRole("textbox", { name: "Message" });
+    typeIn(box, "/zzz");
+    expect(await screen.findByText("No command matches “/zzz”. Esc keeps it as text.")).toBeInTheDocument();
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.queryByText(/No command matches/)).toBeNull();
+    expect(textOf(box)).toBe("/zzz");
+  });
+
+  it("stays closed for a path in a sentence", async () => {
+    agentCommands.mockResolvedValue({ status: "ok", data: [] });
+    render(<HomeEditor />);
+    typeIn(screen.getByRole("textbox", { name: "Message" }), "look in /usr/bin");
+    await act(async () => {});
+    expect(screen.queryByText(/No command matches/)).toBeNull();
+    expect(screen.queryByRole("listbox", { name: "Commands" })).toBeNull();
+  });
+
+  it("groups by source, the section with the best match first", () => {
+    const openidea: AgentCommand = { name: "loop", description: "", hint: null };
+    const all = [command("review", "", "skill"), command("compact", ""), openidea, command("triage", "", "skill")];
+    const groups = (q: string) => commandMenu(all, q).map((s) => [s.group, s.commands.map((c) => c.name)]);
+    expect(groups("")).toEqual([
+      ["command", ["compact"]],
+      ["skill", ["review", "triage"]],
+      ["openidea", ["loop"]],
+    ]);
+    expect(groups("lo")).toEqual([["openidea", ["loop"]]]);
+    // `tri` starts `triage` (a skill) but is only inside `strict`: the skills come first.
+    expect(commandMenu([command("strict", ""), command("triage", "", "skill")], "tri")[0]!.group).toBe("skill");
+  });
+
+  it("puts the button's / where a command can start", () => {
+    expect(slashInsertion("", 0, 0)).toEqual({ from: 0, to: 0, insert: "/" });
+    expect(slashInsertion("fix it ", 7, 7)).toEqual({ from: 7, to: 7, insert: "/" });
+    expect(slashInsertion("fix it", 6, 6)).toEqual({ from: 6, to: 6, insert: " /" });
+    expect(slashInsertion("fix it", 0, 3)).toEqual({ from: 0, to: 3, insert: "/" });
+  });
+
+  it("shows the empty menu only for a command name at the start", () => {
+    expect(showsEmptyCommandMenu("/zzz", { kind: "command", query: "zzz", from: 0, to: 4 })).toBe(true);
+    expect(showsEmptyCommandMenu("  /", { kind: "command", query: "", from: 2, to: 3 })).toBe(true);
+    expect(showsEmptyCommandMenu("see /usr", { kind: "command", query: "usr", from: 4, to: 8 })).toBe(false);
+    expect(showsEmptyCommandMenu("/usr/bin", { kind: "command", query: "usr/bin", from: 0, to: 8 })).toBe(false);
+    expect(showsEmptyCommandMenu("@a", { kind: "file", query: "a", from: 0, to: 2 })).toBe(false);
   });
 });
 

@@ -29,19 +29,37 @@ import {
 import { useAgentSettings } from "../agentSettings";
 import { clampSelectionToRow } from "./clampSelection";
 import { ImageStrip } from "../ImageStrip";
-import { entriesKey, isBusy, replyTimes, replyTurns, subagentWorking, turnNumbers, type SubagentEntry } from "../model";
+import {
+  entriesKey,
+  isBusy,
+  replyOperations,
+  replyTimes,
+  replyTurns,
+  subagentWorking,
+  turnNumbers,
+  type SubagentEntry,
+} from "../model";
 import { selectionIn } from "../selection";
 import styles from "../Session.module.css";
 import { agentIcon, useAgents } from "../store";
-import { thoughtDurations } from "../timeline";
-import { conversationRows, isProcessEntry, rowEntries, type ConversationRow, type EntryRow } from "./conversationRows";
+import { thoughtDurations, turnReport } from "../timeline";
+import {
+  conversationRows,
+  isProcessEntry,
+  liveStepOf,
+  rowEntries,
+  type ConversationRow,
+  type EntryRow,
+} from "./conversationRows";
 import { FindBar } from "./FindBar";
 import { KeepFoldHeader, OpenFolds } from "./Folds";
 import { Entry } from "./messages";
 import { ProcessRun } from "./ProcessRows";
 import { type QuestionAnswer } from "./QuestionForm";
 import { useRowTask } from "./shared";
-import { WorkingRow } from "./WorkingRow";
+import streamStyles from "./Stream.module.css";
+import { TurnSummary } from "./TurnSummary";
+import { LiveStep, WorkingRow } from "./WorkingRow";
 
 /**
  * Lets the rows of a long conversation skip rendering while off screen (`data-measured`, see
@@ -802,21 +820,26 @@ export function Stream({
     ),
     [rowTask, turns, replies, times, thinking, lastIndex, busy, drafts, onOpenSubagent, onDiagramDrawn],
   );
+  // The step the run at the end is on shows under its summary, in place of the working row's label.
+  const liveStep = liveStepOf(rows.at(-1), lastIndex, busy);
   const renderConversationRow = useCallback(
     (row: ConversationRow): ReactNode =>
       row.kind === "process" ? (
-        <ProcessRun
-          row={row}
-          task={rowTask}
-          lastIndex={lastIndex}
-          busy={busy}
-          thinking={thinking}
-          onDiagramDrawn={onDiagramDrawn}
-        />
+        <>
+          <ProcessRun
+            row={row}
+            task={rowTask}
+            lastIndex={lastIndex}
+            busy={busy}
+            thinking={thinking}
+            onDiagramDrawn={onDiagramDrawn}
+          />
+          {liveStep && row === rows.at(-1) && <LiveStep task={rowTask} entry={liveStep} />}
+        </>
       ) : (
         renderRow(row)
       ),
-    [rowTask, lastIndex, busy, thinking, onDiagramDrawn, renderRow],
+    [rowTask, lastIndex, busy, thinking, onDiagramDrawn, renderRow, liveStep, rows],
   );
   const icon = useAgents((s) => agentIcon(task.provider, s.providers));
   const agentName = useAgents((s) => s.providers.find((p) => p.id === task.provider)?.name ?? task.provider);
@@ -854,6 +877,55 @@ export function Stream({
       }),
     [rows, authorHeaders, icon, agentName, renderConversationRow],
   );
+  // The latest turn's card, once it finished having changed files or run commands.
+  const report = useMemo(
+    () => (entries && !subagent && task.status === "ready" ? turnReport(entries) : null),
+    [entries, subagent, task.status],
+  );
+  const reportTurn = report ? (turns?.get(report.prompt) ?? null) : null;
+  const reply = reportTurn === null ? undefined : [...(replies?.values() ?? [])].find((r) => r.turn === reportTurn);
+  const summary =
+    report && reportTurn !== null && (report.files.length > 0 || report.commands > 0) ? (
+      <TurnSummary
+        key={`${task.id}:${report.prompt}`}
+        task={rowTask}
+        report={report}
+        turn={reportTurn}
+        canRollBack={!!rowTask.capabilities?.rollback}
+        canFork={replyOperations(rowTask, reply, turns?.size ?? 0).fork}
+      />
+    ) : null;
+  /**
+   * What the agent adds while the conversation is open fades in, before it paints: new rows,
+   * and the card of a turn that just finished. Nothing does on opening it or loading earlier
+   * history. `painted`: the last entry index and whether the card showed, as last painted.
+   */
+  const painted = useRef<{ key: string; last: number; card: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !entries) return;
+    const before = painted.current?.key === key ? painted.current : null;
+    const card = el.querySelector<HTMLElement>(":scope > [data-turn-summary]");
+    painted.current = { key, last: entries.length - 1, card: !!card };
+    if (!before) return;
+    const enter: Array<readonly [HTMLElement, string]> = [];
+    const added = rows.filter((row) => row.index > before.last).length;
+    if (added > 0) {
+      const shown = el.querySelectorAll<HTMLElement>(`:scope > .${styles.conversationRow}`);
+      for (let i = Math.max(0, shown.length - added); i < shown.length; i++)
+        enter.push([shown[i]!, streamStyles.rowEnter!]);
+    }
+    if (card && !before.card) enter.push([card, streamStyles.cardEnter!]);
+    for (const [node, className] of enter) {
+      node.classList.add(className);
+      const done = (e: AnimationEvent) => {
+        if (e.target !== node) return;
+        node.classList.remove(className);
+        node.removeEventListener("animationend", done);
+      };
+      node.addEventListener("animationend", done);
+    }
+  });
   return (
     <OpenFolds.Provider value={openFolds}>
       <KeepFoldHeader.Provider value={keepFoldHeader}>
@@ -971,7 +1043,8 @@ export function Stream({
             ) : (
               renderedRows
             )}
-            <WorkingRow task={task} entries={entries} subagent={subagent} />
+            {summary}
+            <WorkingRow task={task} entries={entries} subagent={subagent} stepShown={liveStep !== null} />
           </div>
           {away && !!entries?.length && <JumpToLatest onJump={jumpToLatest} />}
         </div>

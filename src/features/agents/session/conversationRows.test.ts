@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEntry } from "@/bindings";
 import { summarizeWork } from "../timeline";
-import { conversationRows, rowEntries, sameRow } from "./conversationRows";
+import { conversationRows, liveStepOf, rowEntries, sameRow } from "./conversationRows";
 
 const user = (text: string): AgentEntry => ({
   type: "user",
@@ -99,5 +99,33 @@ describe("rowEntries", () => {
     const entries = [user("a"), tool("t1"), tool("t2"), agent("done")];
     const [, run] = conversationRows(entries, 0);
     expect(rowEntries(run!)).toEqual([entries[1], entries[2]]);
+  });
+});
+
+describe("liveStepOf", () => {
+  const running = (id: string, kind = "edit"): AgentEntry => ({ ...tool(id, kind), status: "running" }) as AgentEntry;
+  const thought: AgentEntry = { type: "thought", text: "hmm" };
+  const last = (entries: AgentEntry[]) => conversationRows(entries, 0).at(-1);
+
+  it("is the call still running at the end of a busy turn, the latest when several run", () => {
+    const entries = [user("a"), running("first"), tool("r1"), running("second", "execute")];
+    expect(liveStepOf(last(entries), entries.length - 1, true)).toBe(entries[3]);
+  });
+
+  it("is the reasoning a run ends with when no call runs", () => {
+    const entries = [user("a"), tool("r1"), thought];
+    expect(liveStepOf(last(entries), entries.length - 1, true)).toBe(thought);
+  });
+
+  it("is nothing between steps, once the turn ends, or when the run is not the end", () => {
+    const between = [user("a"), tool("r1"), tool("r2")];
+    expect(liveStepOf(last(between), between.length - 1, true)).toBeNull();
+    const live = [user("a"), tool("r1"), running("e1")];
+    expect(liveStepOf(last(live), live.length - 1, false)).toBeNull();
+    const rows = conversationRows([...live, agent("note")], 0);
+    expect(liveStepOf(rows[1], live.length, true)).toBeNull();
+    // A lone call has its own row, which shows that it runs.
+    const lone = [user("a"), running("e1")];
+    expect(liveStepOf(last(lone), 1, true)).toBeNull();
   });
 });

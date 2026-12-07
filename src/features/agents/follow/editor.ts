@@ -1,10 +1,10 @@
 /**
- * Agent changes in the editor: lines an agent writes get the inserted-line background while
- * fresh, a softer tint until the user has seen them (the caret enters them, or they stay in
- * view for a second), and the agent's strip in the change lane until VCS no longer reports
- * them. While its edit tool runs, the agent's caret and name flag sit at the end of its
- * latest write. Lines it just read are banded for a moment. Input in any editor pauses
- * Follow mode.
+ * Agent changes in the editor: lines an agent writes are tinted in its colour while it writes
+ * them, flash in the inserted colour once done and keep a faint wash of it, with the agent's
+ * strip in the change lane, until VCS no longer reports them. The agent's caret and name flag
+ * sit at the end of its latest write while its edit tool runs, and between writes while it
+ * works on the file and is followed. Lines it just read are banded for a moment. Input in any
+ * editor pauses Follow mode.
  */
 import {
   RangeSet,
@@ -28,7 +28,7 @@ import {
 import { LaneMarker, gutterLaneMarkers, lineChanges, remoteChange, type EditorDocContext } from "@/editor/api";
 import { tx } from "@/platform/i18n";
 import { isFollowing } from "./followState";
-import { editingTask, noteUserInput, saveMarks, savedMarks, taskStyle, useFollow } from "./followStore";
+import { editingTask, noteUserInput, saveMarks, savedMarks, setCaretLine, taskStyle, useFollow } from "./followStore";
 import { attributeChange } from "./model";
 import {
   FRESH_MS,
@@ -107,9 +107,17 @@ interface Shown {
   next: number;
   /** Some mark waits to be seen. */
   unseen: boolean;
+  /** Where the agent's caret is drawn: its task and 0-based line. */
+  caret: { task: string; line: number } | null;
 }
 
-const EMPTY: Omit<Shown, "marks"> = { deco: Decoration.none, lanes: RangeSet.empty, next: Infinity, unseen: false };
+const EMPTY: Omit<Shown, "marks"> = {
+  deco: Decoration.none,
+  lanes: RangeSet.empty,
+  next: Infinity,
+  unseen: false,
+  caret: null,
+};
 
 class AgentCaret extends WidgetType {
   constructor(
@@ -138,20 +146,40 @@ class AgentCaret extends WidgetType {
 }
 
 const lineClass = (cls: string) => Decoration.line({ class: cls });
-const FRESH = lineClass("cm-openidea-agentFresh");
-const UNSEEN = lineClass("cm-openidea-agentUnseen");
-const WRITING = lineClass("cm-openidea-agentWriting");
+/** Just finished: flashes, then settles on the wash. */
+const FLASH = lineClass("cm-openidea-agentFlash");
+const WASH = lineClass("cm-openidea-agentWash");
 const READ = lineClass("cm-openidea-agentRead");
+
+const writingLines = new Map<string, Decoration>();
+/** Lines the agent is writing now, tinted in its colour. */
+function writingLine(color: string): Decoration {
+  let d = writingLines.get(color);
+  if (!d) {
+    d = Decoration.line({ class: "cm-openidea-agentWriting", attributes: { style: `--agent-color: ${color}` } });
+    writingLines.set(color, d);
+  }
+  return d;
+}
+
+/** The task whose caret `path` shows: the one writing it, else the followed one resting there. */
+function caretTask(path: string, writing: string | null): string | null {
+  if (writing) return writing;
+  const { caretPath, task } = useFollow.getState();
+  return caretPath === path ? task : null;
+}
 
 function build(state: EditorState, path: string, marks: readonly AgentMark[], now: number): Shown {
   const { bands, cleared } = useFollow.getState();
   const band = bands.get(path);
   const shownBand = band && band.until > now ? band : null;
   if (!marks.length && !shownBand) return { marks, ...EMPTY };
+  let caret: Shown["caret"] = null;
   const doc = state.doc;
   const deco: Range<Decoration>[] = [];
   const lanes: Range<GutterMarker>[] = [];
   const writing = editingTask(path);
+  const caretOf = caretTask(path, writing);
   let next = Infinity;
   let unseen = false;
   for (const m of marks) {
@@ -163,11 +191,12 @@ function build(state: EditorState, path: string, marks: readonly AgentMark[], no
       continue;
     }
     const last = doc.lineAt(Math.min(m.to, doc.length));
-    const phase = phaseOf(m, now, writing === m.task);
-    if (phase === "fresh" && writing !== m.task) next = Math.min(next, m.writtenAt + FRESH_MS);
+    const isWriting = writing === m.task;
+    const phase = phaseOf(m, now, isWriting);
+    if (phase === "fresh" && !isWriting) next = Math.min(next, m.writtenAt + FRESH_MS);
     if (phase === "unseen") unseen = true;
     const marker = new LaneMarker(style.color, "bar", tx`Changed by ${style.label}`);
-    const background = phase === "fresh" ? FRESH : phase === "unseen" ? UNSEEN : null;
+    const background = isWriting ? writingLine(style.color) : phase === "fresh" ? FLASH : WASH;
     const lines = last.number - first.number + 1;
     for (let n = first.number; n <= last.number; n++) {
       const from = doc.line(n).from;
@@ -175,13 +204,13 @@ function build(state: EditorState, path: string, marks: readonly AgentMark[], no
       if (background && lines <= MAX_LINES_PER_MARK) deco.push(background.range(from));
     }
   }
-  if (writing && !cleared.has(writing)) {
-    const latest = latestMark(marks, writing);
-    if (latest) {
-      const style = taskStyle(writing);
-      const caret = Math.min(latest.caret, doc.length);
-      deco.push(WRITING.range(doc.lineAt(caret).from));
-      deco.push(Decoration.widget({ widget: new AgentCaret(style.label, style.color), side: 1 }).range(caret));
+  if (caretOf && !cleared.has(caretOf)) {
+    const latest = latestMark(marks, caretOf);
+    if (latest && !latest.deleted) {
+      const style = taskStyle(caretOf);
+      const at = Math.min(latest.caret, doc.length);
+      deco.push(Decoration.widget({ widget: new AgentCaret(style.label, style.color), side: 1 }).range(at));
+      caret = { task: caretOf, line: doc.lineAt(at).number - 1 };
     }
   }
   if (shownBand) {
@@ -189,7 +218,7 @@ function build(state: EditorState, path: string, marks: readonly AgentMark[], no
     const to = Math.min(shownBand.toLine + 1, doc.lines);
     for (let n = Math.max(1, shownBand.fromLine + 1); n <= to; n++) deco.push(READ.range(doc.line(n).from));
   }
-  return { marks, deco: Decoration.set(deco, true), lanes: RangeSet.of(lanes, true), next, unseen };
+  return { marks, deco: Decoration.set(deco, true), lanes: RangeSet.of(lanes, true), next, unseen, caret };
 }
 
 function initialMarks(path: string, state: EditorState): readonly AgentMark[] {
@@ -315,7 +344,9 @@ class FollowView {
         s.targets !== prev.targets ||
         s.bands !== prev.bands ||
         s.cleared !== prev.cleared ||
-        s.styles !== prev.styles
+        s.styles !== prev.styles ||
+        s.caretPath !== prev.caretPath ||
+        s.task !== prev.task
       )
         this.later(() => this.refresh());
     });
@@ -323,6 +354,7 @@ class FollowView {
     if (!views.has(path)) views.set(path, new Set());
     views.get(path)!.add(view);
     this.later(() => this.refresh());
+    this.later(() => this.publishCaret());
     if (bases.has(path)) this.later(() => this.reveal(true));
   }
 
@@ -338,6 +370,14 @@ class FollowView {
       if (fromBase || u.transactions.some((tr) => tr.annotation(remoteChange))) this.later(() => this.reveal(fromBase));
     }
     if (u.selectionSet || u.viewportChanged || u.geometryChanged || after !== before) this.later(() => this.check());
+    if (after.caret?.task !== before.caret?.task || after.caret?.line !== before.caret?.line)
+      this.later(() => this.publishCaret());
+  }
+
+  /** Tells the bar the line of the followed agent's caret in this file. */
+  private publishCaret() {
+    const caret = this.shown.caret;
+    setCaretLine(this.pathOf(), caret?.task ?? null, caret?.line ?? null);
   }
 
   private later(fn: () => void) {
@@ -415,6 +455,7 @@ class FollowView {
     const open = views.get(this.pathOf());
     open?.delete(this.view);
     if (open && !open.size) views.delete(this.pathOf());
+    if (this.shown.caret) setCaretLine(this.pathOf(), null, null);
     this.unsubscribe();
     if (this.timer !== null) clearTimeout(this.timer);
   }
@@ -422,10 +463,22 @@ class FollowView {
 
 const paths = new WeakMap<StateField<Shown>, string>();
 
+const WASH_BG = "color-mix(in srgb, var(--gutter-added) 10%, transparent)";
+
 const theme = EditorView.baseTheme({
-  ".cm-openidea-agentFresh": { backgroundColor: "var(--diff-inserted)" },
-  ".cm-openidea-agentUnseen": { backgroundColor: "color-mix(in srgb, var(--diff-inserted) 45%, transparent)" },
-  ".cm-openidea-agentWriting": { backgroundColor: "var(--diff-inserted-stripe)" },
+  "@keyframes cm-openidea-agentFlash": {
+    from: { backgroundColor: "color-mix(in srgb, var(--gutter-added) 32%, transparent)" },
+    to: { backgroundColor: WASH_BG },
+  },
+  "@keyframes cm-openidea-agentBlink": {
+    "50%": { borderInlineStartColor: "transparent" },
+  },
+  ".cm-openidea-agentFlash": {
+    backgroundColor: WASH_BG,
+    animation: `cm-openidea-agentFlash ${FRESH_MS}ms ease-out both`,
+  },
+  ".cm-openidea-agentWash": { backgroundColor: WASH_BG },
+  ".cm-openidea-agentWriting": { backgroundColor: "color-mix(in srgb, var(--agent-color) 10%, transparent)" },
   ".cm-openidea-agentRead": {
     backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
     boxShadow: "inset 3px 0 0 var(--gutter-modified)",
@@ -439,6 +492,7 @@ const theme = EditorView.baseTheme({
     borderInlineStart: "2px solid var(--agent-color)",
     verticalAlign: "text-bottom",
     pointerEvents: "none",
+    animation: "cm-openidea-agentBlink 1s steps(1) infinite",
   },
   ".cm-openidea-agentFlag": {
     position: "absolute",
@@ -450,6 +504,9 @@ const theme = EditorView.baseTheme({
     color: "var(--fg-on-agent)",
     font: "600 var(--fs-tiny) / 1.3 var(--font-ui)",
     whiteSpace: "nowrap",
+  },
+  "@media (prefers-reduced-motion: reduce)": {
+    ".cm-openidea-agentFlash, .cm-openidea-agentCaret": { animation: "none" },
   },
 });
 

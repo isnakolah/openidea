@@ -337,6 +337,8 @@ struct State {
     escape: Escape,
     closed_at: Option<SystemTime>,
     last_output_at: Option<SystemTime>,
+    /// The line the last wait's `pattern` matched, until [`AgentRun::take_ready_line`].
+    ready_line: Option<String>,
 }
 
 impl State {
@@ -430,6 +432,7 @@ impl AgentRun {
                 escape: Escape::None,
                 closed_at: None,
                 last_output_at: None,
+                ready_line: None,
             }),
             changed: tokio::sync::Notify::new(),
         }
@@ -658,7 +661,8 @@ impl AgentRun {
             }
             if let Some(pattern) = pattern {
                 let (text, start, end) = self.read(scanned, SCAN_CHUNK)?;
-                if pattern.is_match(&text) {
+                if let Some(m) = pattern.find(&text) {
+                    self.state.lock().ready_line = Some(matched_line(&text, m.start()));
                     return Ok(WaitEnd::Matched);
                 }
                 // Lines can arrive in pieces: the last one is scanned again with the rest.
@@ -682,6 +686,11 @@ impl AgentRun {
                 _ = cancel.cancelled() => return Err(ide_core::IdeError::cancelled()),
             }
         }
+    }
+
+    /// The line the last wait's `pattern` matched, once.
+    pub fn take_ready_line(&self) -> Option<String> {
+        self.state.lock().ready_line.take()
     }
 
     /// The tab's state for the agent.
@@ -869,6 +878,13 @@ pub fn clean_output(raw: &str) -> String {
     lines.join("\n")
 }
 
+/// The line of `text` that holds byte `at`, cleaned as the console shows it.
+fn matched_line(text: &str, at: usize) -> String {
+    let start = text[..at].rfind('\n').map_or(0, |i| i + 1);
+    let end = text[at..].find('\n').map_or(text.len(), |i| at + i);
+    clean_output(&text[start..end])
+}
+
 /// Which lines [`truncate_lines`] drops, as in JetBrains' MCP tools.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TruncateMode {
@@ -1048,6 +1064,21 @@ mod tests {
         let mut rerun = agent_config("in the container: ls", target);
         runs.launch(root, "main", &mut rerun).unwrap().unwrap();
         assert_eq!(rerun.command, "devcontainer");
+    }
+
+    #[test]
+    fn a_matched_wait_keeps_the_ready_line_once() {
+        let run = run();
+        run.output("building\n\x1b[32minfo\x1b[0m: Now listening on: http://localhost:5080\nmore\n");
+        let pattern = regex_lite::Regex::new("listening on").unwrap();
+        let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
+        let wait = run.wait(deadline, Some(&pattern), 0, &ide_core::CancellationToken::new());
+        let end = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(wait).unwrap();
+        assert_eq!(end, WaitEnd::Matched);
+        assert_eq!(run.take_ready_line().as_deref(), Some("info: Now listening on: http://localhost:5080"));
+        assert_eq!(run.take_ready_line(), None);
+        assert_eq!(matched_line("only", 1), "only");
+        assert_eq!(matched_line("a\nlast", 3), "last");
     }
 
     #[test]

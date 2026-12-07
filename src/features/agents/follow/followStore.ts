@@ -63,6 +63,12 @@ interface FollowStore {
   cleared: ReadonlySet<string>;
   /** The Done bar dismissed, as `task:updatedMs`. */
   dismissedDone: string | null;
+  /** The turn change the user stepped to (its tool call id); null: the latest. */
+  changeAt: string | null;
+  /** The file whose latest change shows the followed agent's caret between its writes, while following. */
+  caretPath: string | null;
+  /** Where an editor draws the followed agent's caret: the 0-based line, for the bar. */
+  caretLine: { path: string; task: string; line: number } | null;
 }
 
 export const useFollow = create<FollowStore>(() => ({
@@ -76,6 +82,9 @@ export const useFollow = create<FollowStore>(() => ({
   styles: new Map(),
   cleared: new Set(),
   dismissedDone: null,
+  changeAt: null,
+  caretPath: null,
+  caretLine: null,
 }));
 
 const setFollow = (next: FollowState) => {
@@ -95,6 +104,15 @@ export const tickFollow = (now = Date.now()) => setFollow(onTick(useFollow.getSt
 
 export const taskStyle = (task: string): TaskStyle =>
   useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)" };
+
+/** An editor of `path` draws the caret of `task` on `line` (0-based), or none (`line` null). */
+export function setCaretLine(path: string, task: string | null, line: number | null) {
+  const have = useFollow.getState().caretLine;
+  if (task === null || line === null) {
+    if (have?.path === path) useFollow.setState({ caretLine: null });
+  } else if (have?.path !== path || have.task !== task || have.line !== line)
+    useFollow.setState({ caretLine: { path, task, line } });
+}
 
 /** The task whose running edit tool writes `path`. */
 export function editingTask(path: string): string | null {
@@ -142,5 +160,8 @@ export function resetFollow() {
     styles: new Map(),
     cleared: new Set(),
     dismissedDone: null,
+    changeAt: null,
+    caretPath: null,
+    caretLine: null,
   });
 }
