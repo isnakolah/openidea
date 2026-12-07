@@ -1517,6 +1517,7 @@ fn the_ide_prompt_comes_with_the_builtin_server_only() {
     assert!(!builtin_mcp_on(&json!({ "mcpServers": [{ "name": "github", "command": "x" }] })));
     assert!(!builtin_mcp_on(&json!({})));
     assert!(IDE_PROMPT.contains("mcp__OpenIDEA__execute_run_configuration"));
+    assert!(IDE_PROMPT.contains("mcp__OpenIDEA__open_file_in_editor"));
 }
 
 #[test]

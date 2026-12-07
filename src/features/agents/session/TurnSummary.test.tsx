@@ -63,10 +63,10 @@ beforeEach(() => {
 });
 
 describe("TurnSummary", () => {
-  it("sums up the turn: time, totals, the most changed files and what it checked", () => {
-    render(<TurnSummary task={task} report={report()} turn={2} canRollBack canFork />);
-    expect(within(card()).getByText("Finished in 32m 00s")).toBeInTheDocument();
-    expect(card()).toHaveTextContent("5 files +169 −40");
+  it("sums up the turn: totals, the most changed files and what it checked", () => {
+    render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
+    expect(card()).toHaveTextContent("5 files+169 −40");
+    expect(screen.queryByText(/Finished/)).toBeNull();
     const files = within(card())
       .getAllByRole("button")
       .filter((b) => b.title.startsWith("/project/"));
@@ -86,7 +86,7 @@ describe("TurnSummary", () => {
   });
 
   it("opens a file's diff of this turn, and the task's changes for the rest", () => {
-    render(<TurnSummary task={task} report={report()} turn={2} canRollBack canFork />);
+    render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
     fireEvent.click(screen.getByTitle("/project/README.md"));
     expect(calls.diffs).toEqual([["/project/README.md", "turn"]]);
     fireEvent.click(screen.getByRole("button", { name: "2 more files" }));
@@ -94,14 +94,11 @@ describe("TurnSummary", () => {
     expect(calls.changes).toEqual(["T", "T"]);
   });
 
-  it("rolls the turn back and forks after it through the conversation's own actions", () => {
-    render(<TurnSummary task={task} report={report()} turn={2} canRollBack canFork />);
+  it("rolls the turn back through the conversation's own action; Fork stays on the reply's line", () => {
+    render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
     fireEvent.click(screen.getByRole("button", { name: "Roll Back This Turn" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fork" }));
-    expect(calls.actions).toEqual([
-      ["agents.rollBackToMessage", { task: "T", turn: 2 }],
-      ["agents.forkReply", { task: "T", turn: 2 }],
-    ]);
+    expect(screen.queryByRole("button", { name: "Fork" })).toBeNull();
+    expect(calls.actions).toEqual([["agents.rollBackToMessage", { task: "T", turn: 2 }]]);
   });
 
   it("says how tests went when they ran, and leaves out what the agent can't do", () => {
@@ -115,11 +112,9 @@ describe("TurnSummary", () => {
         })}
         turn={0}
         canRollBack={false}
-        canFork={false}
       />,
     );
-    expect(within(card()).getByText("Finished")).toBeInTheDocument();
-    expect(card()).toHaveTextContent("1 file +169 −40");
+    expect(card()).toHaveTextContent("1 file+169 −40");
     expect(within(card()).getByRole("listitem")).toHaveTextContent("cargo testfailed");
     expect(screen.queryByText("No tests were run")).toBeNull();
     expect(screen.queryByRole("button", { name: /more file/ })).toBeNull();
@@ -129,13 +124,7 @@ describe("TurnSummary", () => {
 
   it("without changed files, lists the checks only", () => {
     render(
-      <TurnSummary
-        task={task}
-        report={report({ files: [], added: 0, removed: 0 })}
-        turn={0}
-        canRollBack={false}
-        canFork={false}
-      />,
+      <TurnSummary task={task} report={report({ files: [], added: 0, removed: 0 })} turn={0} canRollBack={false} />,
     );
     expect(screen.queryByRole("button", { name: "Review Changes" })).toBeNull();
     expect(screen.queryByText("No tests were run")).toBeNull();

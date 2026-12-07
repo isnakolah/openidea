@@ -1675,7 +1675,11 @@ the project, do it the way the user would: list the IDE's run configurations wit
 mcp__OpenIDEA__get_run_configurations and start the one that fits with mcp__OpenIDEA__execute_run_configuration \
 (waitForExit false for a server or an app that keeps running). It runs in the IDE's Run tool window, where the \
 user watches, stops and reruns it, and in your worktree when you work in one. Use your own shell for it only \
-when no configuration fits; the builds, tests and runs you type there open in the Run tool window too.";
+when no configuration fits; the builds, tests and runs you type there open in the Run tool window too. \
+When the work produces something for the user to read or keep (a plan, proposal, design note, report or \
+checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
+code it is about, and open it with mcp__OpenIDEA__open_file_in_editor so it shows in the IDE. Don't publish it \
+to an outside service, such as a hosted document or artifact, unless the user asks for that.";
 
 /// Whether the session has OpenIDEA's own MCP server, switched on.
 fn builtin_mcp_on(params: &Value) -> bool {

@@ -29,16 +29,7 @@ import {
 import { useAgentSettings } from "../agentSettings";
 import { clampSelectionToRow } from "./clampSelection";
 import { ImageStrip } from "../ImageStrip";
-import {
-  entriesKey,
-  isBusy,
-  replyOperations,
-  replyTimes,
-  replyTurns,
-  subagentWorking,
-  turnNumbers,
-  type SubagentEntry,
-} from "../model";
+import { entriesKey, isBusy, replyTimes, replyTurns, subagentWorking, turnNumbers, type SubagentEntry } from "../model";
 import { selectionIn } from "../selection";
 import styles from "../Session.module.css";
 import { agentIcon, useAgents } from "../store";
@@ -877,22 +868,20 @@ export function Stream({
       }),
     [rows, authorHeaders, icon, agentName, renderConversationRow],
   );
-  // The latest turn's card, once it finished having changed files or run commands.
+  // The latest turn's card, once it finished having changed files or run builds and tests.
   const report = useMemo(
     () => (entries && !subagent && task.status === "ready" ? turnReport(entries) : null),
     [entries, subagent, task.status],
   );
   const reportTurn = report ? (turns?.get(report.prompt) ?? null) : null;
-  const reply = reportTurn === null ? undefined : [...(replies?.values() ?? [])].find((r) => r.turn === reportTurn);
   const summary =
-    report && reportTurn !== null && (report.files.length > 0 || report.commands > 0) ? (
+    report && reportTurn !== null && (report.files.length > 0 || report.checks.length > 0) ? (
       <TurnSummary
         key={`${task.id}:${report.prompt}`}
         task={rowTask}
         report={report}
         turn={reportTurn}
         canRollBack={!!rowTask.capabilities?.rollback}
-        canFork={replyOperations(rowTask, reply, turns?.size ?? 0).fork}
       />
     ) : null;
   /**

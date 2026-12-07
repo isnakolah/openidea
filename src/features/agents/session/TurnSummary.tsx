@@ -2,7 +2,6 @@ import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { Button, Icon, IconButton } from "@/ui";
 import clsx from "clsx";
-import { formatDuration } from "../conversation";
 import type { FileChange, TurnReport } from "../timeline";
 import { openChangeDiff, openTaskChanges } from "./ChangesTab";
 import { commandTitle, type RowTask } from "./shared";
@@ -25,22 +24,20 @@ function pathParts(cwd: string, path: string): { dir: string; name: string } {
 }
 
 /**
- * The end of the latest finished turn: how long it took, the files it changed, the builds and
- * tests it ran, and what to do next (review, roll back, fork).
+ * The end of the latest finished turn: the files it changed, the builds and tests it ran, and
+ * what to do next (review, roll back). Its time and Fork are on the reply's own line above.
  */
 export function TurnSummary({
   task,
   report,
   turn,
   canRollBack,
-  canFork,
 }: {
   task: RowTask;
   report: TurnReport;
   /** The turn's number, for rolling it back and forking after it. */
   turn: number;
   canRollBack: boolean;
-  canFork: boolean;
 }) {
   const tx = useTx();
   const { files, checks } = report;
@@ -52,13 +49,11 @@ export function TurnSummary({
     <div className={styles.row} data-turn-summary="">
       <section className={styles.card} aria-label={tx("Turn summary")}>
         <div className={styles.head}>
-          <Icon name="check" size={14} className={styles.done} />
           <span className={styles.title}>
-            {report.tookMs != null ? tx`Finished in ${formatDuration(report.tookMs)}` : tx("Finished")}
+            {files.length === 0 ? tx("Checks") : files.length === 1 ? tx("1 file") : tx`${files.length} files`}
           </span>
           {files.length > 0 && (
             <span className={styles.totals}>
-              {files.length === 1 ? tx("1 file") : tx`${files.length} files`}{" "}
               <span className={styles.added}>+{report.added}</span>{" "}
               <span className={styles.removed}>−{report.removed}</span>
             </span>
@@ -122,13 +117,11 @@ export function TurnSummary({
             )}
           </ul>
         )}
-        {(files.length > 0 || canRollBack || canFork) && (
+        {files.length > 0 && (
           <div className={styles.actions}>
-            {files.length > 0 && (
-              <Button variant="primary" onClick={() => openTaskChanges(task.id)}>
-                Review Changes
-              </Button>
-            )}
+            <Button variant="primary" onClick={() => openTaskChanges(task.id)}>
+              Review Changes
+            </Button>
             <span className={styles.spacer} />
             {canRollBack && (
               <IconButton
@@ -136,15 +129,6 @@ export function TurnSummary({
                 iconSize={14}
                 title="Roll Back This Turn"
                 action="agents.rollBackToMessage"
-                actionArg={{ task: task.id, turn }}
-              />
-            )}
-            {canFork && (
-              <IconButton
-                icon="branch"
-                iconSize={14}
-                title="Fork"
-                action="agents.forkReply"
                 actionArg={{ task: task.id, turn }}
               />
             )}

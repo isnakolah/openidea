@@ -373,8 +373,7 @@ describe("what the conversation adds as it goes", () => {
     render(<SessionEditor input={input} />);
     const card = await screen.findByRole("region", { name: "Turn summary" });
     expect(screen.getAllByRole("region", { name: "Turn summary" })).toHaveLength(1);
-    expect(card).toHaveTextContent("Finished in 4s");
-    expect(card).toHaveTextContent("1 file +2 −1");
+    expect(card).toHaveTextContent("1 file+2 −1");
     expect(within(card).getByTitle("/project/src/file1.ts")).toHaveTextContent("src/file1.ts+2−1");
     expect(within(card).getByText("No tests were run")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Review Changes" })).toBeInTheDocument();
