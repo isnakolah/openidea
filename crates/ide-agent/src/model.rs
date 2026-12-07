@@ -94,7 +94,7 @@ pub struct AgentInterrupted {
     pub at_ms: f64,
     #[serde(default, skip_serializing_if = "is_false")]
     pub was_waiting_for_input: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub approval_mode: Option<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub auto_resume_once: bool,
@@ -183,7 +183,7 @@ pub struct AgentTask {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub skill_overrides: BTreeMap<String, AgentSkillMode>,
     /// Per-session memory overrides (auto-memory mode and per-entry modes), boxed to keep `AgentEvent::Task` small.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub memory_overrides: Option<Box<AgentMemoryOverrides>>,
     /// Token counts of the last turn and context compressions, when the agent reports them.
@@ -192,16 +192,16 @@ pub struct AgentTask {
     pub stats: Box<AgentSessionStats>,
     /// Set when the task's last active turn was interrupted (window close, restart, crash, or
     /// expired network retry window) and has not been resumed or dismissed yet.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub interrupted: Option<Box<AgentInterrupted>>,
     /// Persisted unseen reply / input / failure state across window closes and remote reattaches.
     #[serde(default, skip_serializing_if = "is_false")]
     pub unread: bool,
     /// Per-session recovery / network auto-retry window override in minutes (`0` = Off; `None` = inherit global).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub recovery_window_mins: Option<u32>,
     /// Provenance metadata when this task was created or continued by an [`crate::automation::AgentAutomation`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub automation: Option<Box<crate::automation::AgentTaskAutomation>>,
     /// Ephemeral next-prompt suggestions from ACP `prompt_suggestions_update`.
@@ -251,7 +251,7 @@ pub struct AgentRetry {
     pub retry_at_ms: f64,
     pub error: Option<String>,
     /// Set when OpenIDEA holds an active turn in `Waiting for network` until `deadline_ms`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub deadline_ms: Option<f64>,
 }
 
@@ -471,13 +471,13 @@ pub struct AgentPrompt {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduledTurnMeta {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub permissions: Option<crate::automation::AutomationPermissionMode>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub extra_choices: Vec<AgentConfigChoice>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub automation_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub session_schedule_id: Option<String>,
 }
 
@@ -486,7 +486,7 @@ pub struct ScheduledTurnMeta {
 pub struct AgentQueued {
     pub id: String,
     pub prompt: AgentPrompt,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(skip)]
     pub scheduled: Option<ScheduledTurnMeta>,
 }
@@ -522,6 +522,31 @@ pub struct AgentToolDiff {
     pub path: IpcPath,
     pub added: u32,
     pub removed: u32,
+    /// The text the edit replaced and what it wrote (Claude Code's `old_string` / `new_string`,
+    /// or a whole file it rewrote): what Follow marks and shows. `None` past
+    /// [`AgentToolDiff::MAX_TEXT`] and in tasks saved before.
+    #[serde(default)]
+    pub old_text: Option<String>,
+    #[serde(default)]
+    pub new_text: Option<String>,
+}
+
+impl AgentToolDiff {
+    /// Longest edit text kept: enough for any hand-made edit, not a generated file.
+    pub const MAX_TEXT: usize = 32 * 1024;
+
+    pub fn new(path: IpcPath, added: u32, removed: u32) -> Self {
+        Self { path, added, removed, old_text: None, new_text: None }
+    }
+
+    /// With the edit's texts, when both are short enough to keep.
+    pub fn with_texts(mut self, old: &str, new: &str) -> Self {
+        if old.len() <= Self::MAX_TEXT && new.len() <= Self::MAX_TEXT {
+            self.old_text = Some(old.to_owned());
+            self.new_text = Some(new.to_owned());
+        }
+        self
+    }
 }
 
 /// What a subagent is doing, as its parent reports it.
@@ -765,7 +790,7 @@ pub struct AgentProvider {
     pub program: String,
     pub args: Vec<String>,
     /// Settings-managed suffix of `args`; absent for launches that cannot be edited.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub additional_args: Option<Vec<String>>,
     pub default_program: Option<String>,
     pub default_args: Vec<String>,
@@ -776,7 +801,7 @@ pub struct AgentProvider {
     /// Whether the command was found (on `PATH`).
     pub installed: bool,
     /// Command the project host can run to install this missing built-in CLI.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub cli_install_command: Option<String>,
     /// Whether OpenIDEA can run this agent's sign-in flow directly in an embedded terminal.
     #[serde(default)]
@@ -785,7 +810,7 @@ pub struct AgentProvider {
     #[serde(default)]
     pub can_check_cli_update: bool,
     /// The built-in agent this one is an instance of.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub base: Option<String>,
     /// A built-in agent, of which another instance can be added.
     #[serde(default)]
@@ -1076,19 +1101,19 @@ pub struct McpServer {
     #[serde(default)]
     pub unapproved: bool,
     /// Parent agent plugin ID when this server is live-projected from an enabled agent plugin bundle.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_id: Option<String>,
     /// Display name of the parent agent plugin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_name: Option<String>,
     /// Canonical MCP registry server identifier when installed from an MCP registry.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub registry_name: Option<String>,
     /// Normalized MCP registry base URL when installed from an MCP registry.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub registry_url: Option<String>,
 }
@@ -1231,14 +1256,14 @@ pub struct AgentMemoryEntry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub paths: Vec<String>,
     /// Optional memory category (`user`, `feedback`, `project`, `reference`, `profile`).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub category: Option<String>,
     /// Approximate prompt token cost (~4 chars/token).
     pub approx_tokens: u32,
     pub line_count: u32,
     pub byte_len: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub modified_ms: Option<f64>,
     /// True when OpenIDEA allows deleting or promoting-and-removing this file (auto-memory notes).
@@ -1247,11 +1272,11 @@ pub struct AgentMemoryEntry {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub warnings: Vec<String>,
     /// Parent agent plugin ID when this rule/instruction is live-projected from an enabled agent plugin bundle.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_id: Option<String>,
     /// Display name of the parent agent plugin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_name: Option<String>,
 }
@@ -1274,7 +1299,7 @@ pub struct AgentAutoMemoryStatus {
     pub note_count: u32,
     pub rollout_count: u32,
     pub approx_tokens: u32,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub storage_path: Option<IpcPath>,
     pub supports_reset: bool,
@@ -1293,7 +1318,7 @@ pub struct AgentMemoryCatalog {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
 pub struct AgentMemoryOverrides {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub auto_memory: Option<AutoMemoryMode>,
 }
@@ -1392,7 +1417,7 @@ pub struct AgentSkill {
     pub name: String,
     pub description: String,
     /// Optional `argument-hint` from frontmatter, completed in the `/` menu.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     pub hint: Option<String>,
     /// Canonical folder holding `SKILL.md` (symlinks resolved, so duplicates collapse).
     pub path: IpcPath,
@@ -1417,11 +1442,11 @@ pub struct AgentSkill {
     /// What validation found (`name` mismatch, missing or over-long description…).
     pub warnings: Vec<String>,
     /// Parent agent plugin ID when this skill comes from an agent plugin bundle.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_id: Option<String>,
     /// Display name of the parent agent plugin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub plugin_name: Option<String>,
 }
@@ -1552,12 +1577,12 @@ pub struct AgentPluginConfigField {
     #[serde(default)]
     pub description: String,
     pub kind: AgentPluginConfigFieldKind,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub default_value: Option<String>,
     #[serde(default)]
     pub required: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub env_var: Option<String>,
     /// Current non-sensitive value (always empty when `kind == Secret`).
@@ -1596,7 +1621,7 @@ pub struct AgentPluginCapabilities {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub native_harnesses: Vec<String>,
     /// Deterministic BLAKE3 hex digest of executable capabilities (`stdio_commands`, `lsp_commands` and `hook_files` contents).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub capability_hash: Option<String>,
     #[serde(default)]
@@ -1610,23 +1635,23 @@ pub struct AgentPlugin {
     pub id: String,
     pub name: String,
     pub display_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub version: Option<String>,
     pub description: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub author: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub homepage: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub repository: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub license: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub marketplace: Option<String>,
     pub source: AgentPluginSource,
@@ -1634,17 +1659,17 @@ pub struct AgentPlugin {
     /// resolved relative to this scope.
     pub scope: McpScope,
     /// Workspace whose native configuration owns this row's enablement (workspace scope only).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub workspace_root: Option<IpcPath>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also_in: Vec<AgentPluginSource>,
     pub formats: Vec<AgentPluginFormat>,
     pub root_path: IpcPath,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub manifest_path: Option<IpcPath>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub readme_path: Option<IpcPath>,
     pub default_enabled: bool,
@@ -1697,20 +1722,20 @@ pub struct AgentPluginCatalog {
 pub struct AgentMarketplaceCandidate {
     pub name: String,
     pub display_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub version: Option<String>,
     pub description: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub author: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub marketplace: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub icon_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub icon_dark_url: Option<String>,
     /// Source spec to pass to preview (`"owner/repo[/subpath][@ref]"` or local directory path).
@@ -1728,16 +1753,16 @@ pub struct AgentMarketplaceCandidate {
 pub struct AgentMarketplaceBrowseResult {
     pub source: String,
     pub marketplace_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub owner: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub repo: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub git_ref: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub tree_sha: Option<String>,
     pub candidates: Vec<AgentMarketplaceCandidate>,
@@ -1750,7 +1775,7 @@ pub struct AgentPluginInstallTarget {
     pub harness: String,
     pub supported: bool,
     /// Why the harness cannot install this plugin.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub reason: Option<String>,
     /// Whether this harness can enable the plugin for just one workspace.
@@ -1768,43 +1793,43 @@ pub struct AgentPluginInstallTarget {
 pub struct AgentPluginPreview {
     /// `"github"` or `"local"`.
     pub source_kind: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub owner: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub repo: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub git_ref: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub tree_sha: Option<String>,
     /// Pinned commit SHA from preview when `source_kind == "github"`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub commit_sha: Option<String>,
     #[serde(default)]
     pub subpath: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub local_path: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub marketplace: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub marketplace_source: Option<String>,
     pub name: String,
     pub display_name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub version: Option<String>,
     pub description: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub icon_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
     #[specta(optional)]
     pub icon_dark_url: Option<String>,
     pub formats: Vec<AgentPluginFormat>,

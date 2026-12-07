@@ -13,13 +13,13 @@ import { CHANGES_KIND, changesKey } from "../model";
 import { agentIcon, useAgents } from "../store";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import { isFollowing } from "./followState";
-import { pauseFollow, resumeFollow, useFollow } from "./followStore";
+import { pauseFollow, resumeFollow, setFollowView, useFollow } from "./followStore";
 import {
   agentColor,
   fileName,
   isEditTool,
   isReadTool,
-  lastLocation,
+  lastEditLocation,
   lastTurn,
   toolRunning,
   toolTarget,
@@ -41,7 +41,13 @@ function useBarState(path: string): BarState | null {
   const dismissedDone = useFollow((s) => s.dismissedDone);
   const status = useAgents((s) => (task ? s.tasks.get(task)?.status : undefined));
   const updated = useAgents((s) => (task ? s.tasks.get(task)?.updatedMs : undefined));
+  const changed = useAgents((s) => {
+    const entries = task ? s.entries.get(task) : undefined;
+    return !!entries && lastEditLocation(entries) !== null;
+  });
   if (!task || path !== activePath) return null;
+  // Nothing to follow yet (the agent thinks, reads or runs commands): no bar over the user's editor.
+  if (!changed) return null;
   if (active) return following ? "following" : "paused";
   return worked && status === "ready" && dismissedDone !== `${task}:${updated ?? 0}` ? "done" : null;
 }
@@ -71,6 +77,7 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   const state = useBarState(path);
   const taskId = useFollow((s) => s.task);
   const pausedByUser = useFollow((s) => s.follow.mode === "paused" && s.follow.by === "user");
+  const view = useFollow((s) => s.view);
   const task = useAgents((s) => (taskId ? s.tasks.get(taskId) : undefined));
   const entries = useAgents((s) => (taskId ? s.entries.get(taskId) : undefined)) ?? NO_ENTRIES;
   const agent = useAgents((s) =>
@@ -117,7 +124,7 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   }
 
   if (state === "paused") {
-    const where = lastLocation(entries);
+    const where = lastEditLocation(entries);
     const location = where ? `${fileName(where.path)}${where.line !== null ? `:${where.line + 1}` : ""}` : null;
     return (
       <div className={`${styles.bar} ${styles.paused}`} style={style} role="status">
@@ -135,7 +142,7 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
               })
             }
           >
-            {tx`${agent} is now in ${location}`}
+            {tx`${agent} last changed ${location}`}
           </button>
         )}
         <span className={styles.spacer} />
@@ -158,6 +165,14 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
       <span className={styles.spacer} />
       <span className={styles.hint}>{tx("Type or click to take over")}</span>
       <div className={styles.actions}>
+        <Button
+          size="small"
+          variant="ghost"
+          title={view === "diff" ? tx("Show each change in the file") : tx("Show each change as a diff")}
+          onClick={() => setFollowView(view === "diff" ? "editor" : "diff")}
+        >
+          {view === "diff" ? tx("Show in Editor") : tx("Show as Diff")}
+        </Button>
         <Button size="small" onClick={() => pauseFollow()}>
           Pause
         </Button>

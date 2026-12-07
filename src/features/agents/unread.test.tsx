@@ -198,30 +198,35 @@ describe("in-flight change reads", () => {
 });
 
 describe("agent unread activity", () => {
-  it.each([false, true])("waits for completion before marking a streaming reply unread (cached: %s)", (cached) => {
-    if (cached) useAgents.setState({ entries: new Map([["one", []]]) });
-    reply("one", "Working");
-    emit({ type: "append", task: "one", subagent: null, index: 0, from: 7, text: " on it" });
-    if (cached) expect(useAgents.getState().entries.get("one")).toEqual([{ type: "agent", text: "Working on it" }]);
-    else expect(useAgents.getState().entries.has("one")).toBe(false);
-    expect(useAgents.getState().unread.size).toBe(0);
-    expect(backend.notify).not.toHaveBeenCalled();
+  it.each([false, true])(
+    "waits for completion before marking a streaming reply unread (cached: %s)",
+    async (cached) => {
+      if (cached) useAgents.setState({ entries: new Map([["one", []]]) });
+      reply("one", "Working");
+      emit({ type: "append", task: "one", subagent: null, index: 0, from: 7, text: " on it" });
+      if (cached) expect(useAgents.getState().entries.get("one")).toEqual([{ type: "agent", text: "Working on it" }]);
+      else expect(useAgents.getState().entries.has("one")).toBe(false);
+      expect(useAgents.getState().unread.size).toBe(0);
+      expect(backend.notify).not.toHaveBeenCalled();
 
-    finished();
-    expect([...useAgents.getState().unread]).toEqual(["one"]);
-    expect(backend.notify).toHaveBeenCalledTimes(1);
-  });
+      finished();
+      expect([...useAgents.getState().unread]).toEqual(["one"]);
+      // The balloon waits for the task's changes: they decide whether it offers Review.
+      await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(1));
+      expect(backend.notify.mock.calls[0]![0].actions[0].label).toBe("Open");
+    },
+  );
 
   it.each([
     ["finished", "ready"],
     ["input", "needsInput"],
     ["failed", "failed"],
     ["failed", "limited"],
-  ] as const)("marks background attention %s unread", (reason, status) => {
+  ] as const)("marks background attention %s unread", async (reason, status) => {
     emit({ type: "task", task: task("one", status) });
     emit({ type: "attention", task: "one", eventId: `one:${reason}:1`, reason });
     expect(useAgents.getState().unread.has("one")).toBe(true);
-    expect(backend.notify).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(1));
     show();
     emit({ type: "attention", task: "one", eventId: `one:${reason}:2`, reason });
     expect(useAgents.getState().unread.size).toBe(0);
@@ -258,9 +263,10 @@ describe("agent unread activity", () => {
     expect(useAgents.getState().unread.size).toBe(0);
   });
 
-  it("clears only the viewed task and keeps reading while either split shows it", () => {
+  it("clears only the viewed task and keeps reading while either split shows it", async () => {
     finished();
     finished("two");
+    await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(2));
     const hide = show();
     show();
     hide();

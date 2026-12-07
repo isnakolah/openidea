@@ -40,6 +40,8 @@ import { useToolbarCenter } from "./toolbarCenter";
 import { useProjectGradientAnchor } from "./projectGradient";
 import { useToolbarLabelWidth } from "./toolbarLabelWidth";
 import { useGitEnabled } from "@/platform/gitEnabled";
+import { useTx } from "@/platform/i18n";
+import { useWorktreeOf } from "./worktreeOf";
 
 export function orderTitleItems(items: Iterable<TitleItemContribution>) {
   const all = [...items];
@@ -65,7 +67,11 @@ function ProjectButton() {
     s.openingPath ? openingDisplayName(s.openingPath) : s.project?.displayName || s.project?.name,
   );
   const root = useProject((s) => s.openingPath ?? s.project?.root);
-  const tooltip = root ? openingDisplayPath(root) : undefined;
+  const tx = useTx();
+  // A linked worktree is still its repository's project: its name, and a worktree tag.
+  const worktree = useWorktreeOf(root);
+  const path = root ? openingDisplayPath(root) : undefined;
+  const tooltip = worktree && path ? `${tx`Worktree of ${worktree.repo}`}\n${path}` : path;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   const actions = useActions((s) => s.actions);
@@ -78,7 +84,7 @@ function ProjectButton() {
     list.push({ kind: "separator" }, { kind: "action", action: "file.closeProject" });
     return list;
   }, [actions]);
-  const label = name ?? "OpenIDEA";
+  const label = worktree?.repo ?? name ?? "OpenIDEA";
   return (
     <>
       <BarButton
@@ -87,7 +93,7 @@ function ProjectButton() {
         className={styles.widget}
         tooltip={tooltip}
         data-toolbar-icon-dropdown=""
-        aria-label={label}
+        aria-label={worktree ? tx`${label}, worktree` : label}
         aria-haspopup={Popup ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -98,6 +104,11 @@ function ProjectButton() {
         <span className={styles.widgetText} data-toolbar-label="">
           {label}
         </span>
+        {worktree && (
+          <span className={styles.worktreeTag} aria-hidden="true">
+            {tx("worktree")}
+          </span>
+        )}
         <Icon name="chevron-down" size={16} className={styles.chevron} />
       </BarButton>
       {Popup ? (

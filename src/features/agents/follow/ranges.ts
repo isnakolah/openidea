@@ -2,7 +2,8 @@
  * The lines an agent changed in a document, kept as whole-line offset ranges and mapped
  * through later edits. Pure: the editor contribution and tests drive it.
  */
-import type { ChangeSet, Text } from "@codemirror/state";
+import { diff } from "@codemirror/merge";
+import { ChangeSet, type Text } from "@codemirror/state";
 
 /** How long written lines stay on the bright inserted-line background after the last write. */
 export const FRESH_MS = 2_000;
@@ -55,6 +56,104 @@ export function changedSpans(changes: ChangeSet, doc: Text): ChangedSpan[] {
     }
   });
   return out;
+}
+
+/** Longer documents are not diffed against their base: too slow to do on every edit. */
+const MAX_DIFF_CHARS = 2_000_000;
+
+/** The whole lines of `doc` that differ from `base` (the file as the agent's turn found it). */
+export function spansFromBase(base: string, doc: Text): ChangedSpan[] {
+  const text = doc.toString();
+  if (text === base || text.length + base.length > MAX_DIFF_CHARS) return [];
+  const changes = ChangeSet.of(
+    diff(base, text, { scanLimit: 10_000 }).map((c) => ({
+      from: c.fromA,
+      to: c.toA,
+      insert: text.slice(c.fromB, c.toB),
+    })),
+    base.length,
+  );
+  return changedSpans(changes, doc);
+}
+
+/** One edit an agent made: the text it replaced and the text it wrote. */
+export interface EditText {
+  oldText: string;
+  newText: string;
+}
+
+/**
+ * The lines of `doc` exactly the `edits` wrote, found by their new text (the occurrence
+ * nearest `near`, an offset); null while `doc` doesn't hold one yet (the file not reloaded).
+ */
+export function spansOfEdits(edits: readonly EditText[], doc: Text, near = 0): ChangedSpan[] | null {
+  const text = doc.toString();
+  const out: ChangedSpan[] = [];
+  for (const edit of edits) {
+    if (!edit.newText) continue;
+    let at = -1;
+    for (let i = text.indexOf(edit.newText); i >= 0; i = text.indexOf(edit.newText, i + 1)) {
+      if (at < 0 || Math.abs(i - near) < Math.abs(at - near)) at = i;
+    }
+    if (at < 0) return null;
+    // What changed between the edit's old and new text, placed where the new text now is.
+    for (const c of diff(edit.oldText, edit.newText)) {
+      if (c.toB > c.fromB) {
+        const first = doc.lineAt(at + c.fromB);
+        const last = doc.lineAt(at + c.toB - 1);
+        out.push({ from: first.from, to: last.to, deleted: false, caret: at + c.toB });
+      } else if (c.toA > c.fromA) {
+        const line = doc.lineAt(at + c.fromB);
+        out.push({ from: line.from, to: line.from, deleted: true, caret: at + c.fromB });
+      }
+    }
+  }
+  return mergeSpans(out);
+}
+
+/** The 0-based line of `text` where the last of `edits` begins to differ, or null when `text` lacks it. */
+export function editLine(text: string, edits: readonly EditText[]): number | null {
+  const edit = edits.findLast((e) => e.newText);
+  if (!edit) return null;
+  const at = text.indexOf(edit.newText);
+  if (at < 0) return null;
+  const first = diff(edit.oldText, edit.newText).find((c) => c.toB > c.fromB || c.toA > c.fromA);
+  const offset = at + (first?.fromB ?? 0);
+  let line = 0;
+  for (let i = text.indexOf("\n"); i >= 0 && i < offset; i = text.indexOf("\n", i + 1)) line++;
+  return line;
+}
+
+/** `spans` sorted, overlapping or adjacent line spans joined. */
+function mergeSpans(spans: ChangedSpan[]): ChangedSpan[] {
+  const sorted = [...spans].sort((a, b) => a.from - b.from || a.to - b.to);
+  const out: ChangedSpan[] = [];
+  for (const s of sorted) {
+    const last = out.at(-1);
+    if (last && !s.deleted && !last.deleted && s.from <= last.to + 1) {
+      last.to = Math.max(last.to, s.to);
+      last.caret = Math.max(last.caret, s.caret);
+    } else if (!(last && s.deleted && s.from >= last.from && s.from <= last.to)) out.push({ ...s });
+  }
+  return out;
+}
+
+/** `spans` that the marks of `task` don't already cover: marking them again would flash seen lines. */
+export function uncoveredSpans(
+  marks: readonly AgentMark[],
+  spans: readonly ChangedSpan[],
+  task: string,
+): ChangedSpan[] {
+  return spans.filter(
+    (s) =>
+      !marks.some((m) =>
+        m.task !== task
+          ? false
+          : s.deleted
+            ? s.from >= m.from && s.from <= m.to
+            : !m.deleted && m.from <= s.from && m.to >= s.to,
+      ),
+  );
 }
 
 const touches = (a: { from: number; to: number }, b: { from: number; to: number }) =>

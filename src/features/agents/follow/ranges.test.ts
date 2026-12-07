@@ -11,6 +11,10 @@ import {
   phaseOf,
   pruneUnchanged,
   restoreMarks,
+  spansFromBase,
+  spansOfEdits,
+  editLine,
+  uncoveredSpans,
   type AgentMark,
 } from "./ranges";
 
@@ -181,5 +185,67 @@ describe("restoreMarks", () => {
     const [moved] = restoreMarks([m], old, changed);
     expect(changed.sliceString(moved!.from, moved!.to)).toBe("bb\ncc");
     expect(restoreMarks([m], old, doc("a"))).toEqual([]);
+  });
+});
+
+describe("marks from the turn's base text", () => {
+  const lines = (d: Text, spans: { from: number; to: number; deleted: boolean }[]) =>
+    spans.map((s) => [d.lineAt(s.from).number, d.lineAt(s.to).number, s.deleted]);
+
+  it("finds the lines that differ from the base, however the file reached the editor", () => {
+    const now = doc("a", "B changed", "c", "new line", "e");
+    expect(lines(now, spansFromBase("a\nb\nc\ne", now))).toEqual([
+      [2, 2, false],
+      [4, 4, false],
+    ]);
+    expect(spansFromBase("a\nb", doc("a", "b"))).toEqual([]);
+    const removed = doc("a", "c");
+    expect(lines(removed, spansFromBase("a\nb\nc", removed))).toEqual([[2, 2, true]]);
+  });
+
+  it("marks a file the turn created whole", () => {
+    const created = doc("one", "two");
+    expect(lines(created, spansFromBase("", created))).toEqual([[1, 2, false]]);
+  });
+
+  it("leaves out what the task's marks already cover, so seen lines don't flash again", () => {
+    const d = doc("a", "b", "c", "d");
+    const marks = addSpans([], [{ from: d.line(2).from, to: d.line(3).to, deleted: false, caret: 0 }], "t", 0);
+    const spans = [
+      { from: d.line(2).from, to: d.line(2).to, deleted: false, caret: 0 },
+      { from: d.line(4).from, to: d.line(4).to, deleted: false, caret: 0 },
+    ];
+    expect(uncoveredSpans(marks, spans, "t")).toEqual([spans[1]]);
+    expect(uncoveredSpans(marks, spans, "other")).toEqual(spans);
+  });
+});
+
+describe("marks of one edit", () => {
+  const lines = (d: Text, spans: { from: number; to: number; deleted: boolean }[] | null) =>
+    spans?.map((s) => [d.lineAt(s.from).number, d.lineAt(s.to).number, s.deleted]) ?? null;
+
+  it("marks only what the edit wrote, not the turn's other changes", () => {
+    // Line 1 changed earlier in the turn; the edit wrote lines 3-4.
+    const d = doc("EARLIER", "b", "new c", "extra", "e");
+    expect(lines(d, spansOfEdits([{ oldText: "c", newText: "new c\nextra" }], d))).toEqual([[3, 4, false]]);
+  });
+
+  it("waits while the editor doesn't hold the edit yet", () => {
+    expect(spansOfEdits([{ oldText: "a", newText: "zzz" }], doc("a", "b"))).toBeNull();
+  });
+
+  it("takes the occurrence nearest where the agent wrote", () => {
+    const d = doc("x = 1", "y", "x = 1");
+    const near = d.line(3).from;
+    expect(lines(d, spansOfEdits([{ oldText: "x = 0", newText: "x = 1" }], d, near))).toEqual([[3, 3, false]]);
+  });
+});
+
+describe("the line a diff opens at", () => {
+  it("is where the last edit starts to differ, past the context it repeats", () => {
+    const text = "a\nb\nkeep\nchanged\nz";
+    expect(editLine(text, [{ oldText: "keep\nold", newText: "keep\nchanged" }])).toBe(3);
+    expect(editLine(text, [{ oldText: "", newText: "missing" }])).toBeNull();
+    expect(editLine(text, [])).toBeNull();
   });
 });

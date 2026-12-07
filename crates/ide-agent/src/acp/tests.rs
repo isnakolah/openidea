@@ -328,7 +328,8 @@ fn a_captured_v2_turn_folds_into_the_timeline() {
         (title.as_str(), *status, kind.as_str()),
         ("Write /work/proj/note.txt", AgentToolStatus::Completed, "edit")
     );
-    assert_eq!(diffs, &[AgentToolDiff { path: IpcPath("/work/proj/note.txt".into()), added: 1, removed: 0 }]);
+    assert_eq!(diffs.len(), 1);
+    assert_eq!((&diffs[0].path, diffs[0].added, diffs[0].removed), (&IpcPath("/work/proj/note.txt".into()), 1, 0));
     assert_eq!(e[3], AgentEntry::Agent { text: "done".into() });
 }
 

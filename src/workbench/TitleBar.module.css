@@ -96,6 +96,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* A window on a linked worktree: the tag after its repository's name. */
+.worktreeTag {
+  flex: none;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  line-height: 1.4;
+}
 .chevron {
   flex: none;
   margin-inline-start: calc(var(--toolbar-dropdown-chevron-gap) - var(--toolbar-dropdown-gap));

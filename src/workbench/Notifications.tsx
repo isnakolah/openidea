@@ -102,6 +102,39 @@ function Balloon({ n }: { n: IdeNotification }) {
   );
 }
 
+/** Space between the balloons and the editor island's corner. */
+const BALLOON_INSET = 16;
+
+/**
+ * Where the balloon stack sits: the editor island's bottom-right corner, so a tool window
+ * docked on the right or at the bottom (an agent's composer) stays uncovered. Without an
+ * editor area the stylesheet's window corner applies.
+ */
+function useBalloonInsets(active: boolean): { right: number; bottom: number } | null {
+  const [insets, setInsets] = useState<{ right: number; bottom: number } | null>(null);
+  useEffect(() => {
+    if (!active) return;
+    const area = document.querySelector<HTMLElement>("[data-editor-area]");
+    if (!area) return;
+    const measure = () => {
+      const rect = area.getBoundingClientRect();
+      if (!rect.width || !rect.height) return setInsets(null);
+      const right = Math.max(BALLOON_INSET, Math.round(window.innerWidth - rect.right + BALLOON_INSET));
+      const bottom = Math.max(BALLOON_INSET, Math.round(window.innerHeight - rect.bottom + BALLOON_INSET));
+      setInsets((prev) => (prev?.right === right && prev.bottom === bottom ? prev : { right, bottom }));
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(area);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [active]);
+  return active ? insets : null;
+}
+
 /** Bottom-right balloon stack (newest at the bottom); listed entries defer to the visible tool window. */
 export function Balloons() {
   const items = useNotifications((s) => s.items);
@@ -110,9 +143,10 @@ export function Balloons() {
     .filter((n) => n.balloon && (!listOpen || !n.logged))
     .slice(0, MAX_BALLOONS)
     .reverse();
+  const insets = useBalloonInsets(balloons.length > 0);
   if (!balloons.length) return null;
   return (
-    <div className={styles.stack} aria-live="polite">
+    <div className={styles.stack} style={insets ?? undefined} aria-live="polite">
       {balloons.map((n) => (
         <Balloon key={n.id} n={n} />
       ))}

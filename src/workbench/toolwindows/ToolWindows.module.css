@@ -139,6 +139,30 @@
   width: var(--undock-size);
   height: calc(var(--undock-share) * 100% - var(--undock-gap));
 }
+/* A peeked window slides in from its stripe. */
+.undocked[data-peek][data-slot^="left"] {
+  animation: peekFromLeft var(--dur-fast) var(--ease);
+}
+.undocked[data-peek][data-slot^="right"] {
+  animation: peekFromRight var(--dur-fast) var(--ease);
+}
+@keyframes peekFromLeft {
+  from {
+    opacity: 0;
+    translate: -12px 0;
+  }
+}
+@keyframes peekFromRight {
+  from {
+    opacity: 0;
+    translate: 12px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .undocked[data-peek] {
+    animation: none;
+  }
+}
 /* The inner edge keeps the resize handle off the content (a tree's scrollbar). */
 .undocked[data-slot^="left"] {
   left: 0;

@@ -121,12 +121,12 @@ export function knownTools(entries: readonly AgentEntry[]): Set<string> {
   return known;
 }
 
-/** The latest file the task's tools named: where the agent is now. */
-export function lastLocation(entries: readonly AgentEntry[]): { path: string; line: number | null } | null {
+/** The latest file the task changed in this turn: what Follow shows (reads open nothing). */
+export function lastEditLocation(entries: readonly AgentEntry[]): { path: string; line: number | null } | null {
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i]!;
     if (e.type === "user") return null;
-    if (e.type === "tool" && (isEditTool(e) || isReadTool(e))) {
+    if (e.type === "tool" && isEditTool(e) && e.status !== "failed") {
       const t = toolTarget(e);
       if (t) return t;
     }

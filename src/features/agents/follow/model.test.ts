@@ -4,7 +4,7 @@ import {
   attributeChange,
   editTargets,
   knownTools,
-  lastLocation,
+  lastEditLocation,
   newToolEvents,
   pickFollowedTask,
   readLines,
@@ -105,15 +105,18 @@ describe("tool events", () => {
     expect(newToolEvents("t", entries, known).map((e) => e.entry.id)).toEqual(["now"]);
   });
 
-  it("finds where the agent is now, within the current turn", () => {
+  it("finds the file the agent changed last, within the current turn, ignoring reads", () => {
     const entries = [
       tool("a", { locations: ["/w/a.ts"] }),
       user(),
-      tool("b", { kind: "read", focus: { path: "/w/b.ts", line: 51 } }),
+      tool("b", { focus: { path: "/w/b.ts", line: 51 } }),
+      tool("x", { status: "failed", locations: ["/w/x.ts"] }),
+      tool("r", { kind: "read", focus: { path: "/w/r.ts", line: 3 } }),
       tool("c", { kind: "execute" }),
     ];
-    expect(lastLocation(entries)).toEqual({ path: "/w/b.ts", line: 51 });
-    expect(lastLocation([...entries, user()])).toBeNull();
+    expect(lastEditLocation(entries)).toEqual({ path: "/w/b.ts", line: 51 });
+    expect(lastEditLocation([user(), tool("r", { kind: "read", locations: ["/w/r.ts"] })])).toBeNull();
+    expect(lastEditLocation([...entries, user()])).toBeNull();
   });
 
   it("reads the line range of a read from its focus and title", () => {

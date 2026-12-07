@@ -12875,6 +12875,7 @@
   "{agent} reached its usage limit": "{agent} 已达到使用限额",
   "Agent task {item} failed": "Agent 任务 {item} 失败",
   "Review {item}": "审查 {item}",
+  "{item} finished": "{item} 已完成",
   "{step}, {running} running": "{step}，{running} 个运行中",
   "Opens the New Task launcher under the agent widget; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.": "在 Agent 小组件下打开新建任务启动器；启动器打开时再次执行则以同一草稿打开完整的新建任务页面。字符串 `arg` 会以预填内容打开该页面。",
   "Shows the agent widget's activity card: what waits on you, what runs and what is ready to review.": "显示 Agent 小组件的活动卡片：等待你处理的、正在运行的以及待审查的任务。",
@@ -12889,7 +12890,7 @@
   "Type or click to take over": "输入或点击即可接管",
   "Following paused": "已暂停跟随",
   "Paused, you're editing": "已暂停，你正在编辑",
-  "{agent} is now in {location}": "{agent} 当前位于 {location}",
+  "{agent} last changed {location}": "{agent} 最近修改了 {location}",
   "Resume Following": "恢复跟随",
   "Work": "工作",
   "Group agent tasks by": "Agent 任务分组方式",
@@ -12930,5 +12931,15 @@
   "Switched to {key} · {branch}": "已切换到 {key} · {branch}",
   "Switched to {key}": "已切换到 {key}",
   "Back to {back}": "返回 {back}",
-  "Draft": "草稿"
+  "Draft": "草稿",
+  "Worktree of {repo}": "{repo} 的工作树",
+  "{label}, worktree": "{label}，工作树",
+  "worktree": "工作树",
+  "Before this turn": "本轮之前",
+  "Now": "现在",
+  "{name}: agent changes": "{name}：代理的修改",
+  "Show each change in the file": "在文件中显示每处修改",
+  "Show each change as a diff": "以差异显示每处修改",
+  "Show in Editor": "在编辑器中显示",
+  "Show as Diff": "以差异显示"
 }

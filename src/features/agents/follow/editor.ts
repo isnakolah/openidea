@@ -13,6 +13,7 @@ import {
   type EditorState,
   type Extension,
   type Range,
+  type Text,
   type Transaction,
 } from "@codemirror/state";
 import {
@@ -41,13 +42,61 @@ import {
   phaseOf,
   pruneUnchanged,
   restoreMarks,
+  spansFromBase,
+  spansOfEdits,
+  uncoveredSpans,
   type AgentMark,
+  type EditText,
 } from "./ranges";
 
 /** Marks spanning more lines get only their strip, not a background per line. */
 const MAX_LINES_PER_MARK = 5_000;
 
 const refreshEffect = StateEffect.define<null>();
+/** The file's base text was set: mark what differs from it. */
+const baseEffect = StateEffect.define<null>();
+
+/** How long a base text marks what reaches the editor late (the file reloading after the write). */
+const BASE_KEEP_MS = 10_000;
+
+/**
+ * What the followed agent's latest edit of a file changed, by path: the edit's own texts when
+ * the agent gave them (exactly what it just did), else the file as its turn found it.
+ */
+const bases = new Map<string, { task: string; base: string | null; edits: readonly EditText[]; until: number }>();
+const views = new Map<string, Set<EditorView>>();
+
+/**
+ * An edit of `task` to `path` finished: its editors mark the lines it wrote, found by its
+ * `edits` texts, or without them every line that differs from `base` (the file as the turn
+ * started; "" for a file the turn created), in an editor opened later too. Unlike the marks of
+ * a reload, this doesn't depend on the editor being open in time.
+ */
+export function markEdit(
+  path: string,
+  task: string,
+  change: { edits: readonly EditText[]; base?: undefined } | { base: string; edits?: undefined },
+  now = Date.now(),
+) {
+  bases.set(path, { task, base: change.base ?? null, edits: change.edits ?? [], until: now + BASE_KEEP_MS });
+  for (const view of views.get(path) ?? []) view.dispatch({ effects: baseEffect.of(null) });
+}
+
+/** `marks` with the lines of `doc` that differ from the base text of `path`, if it has a fresh one. */
+function withBase(path: string, doc: Text, marks: readonly AgentMark[], now: number): readonly AgentMark[] {
+  const b = bases.get(path);
+  if (!b) return marks;
+  if (b.until < now) {
+    bases.delete(path);
+    return marks;
+  }
+  if (useFollow.getState().cleared.has(b.task)) return marks;
+  // The edit's text isn't in the editor yet (the file reloads after the write): wait for it.
+  const found = b.edits.length ? spansOfEdits(b.edits, doc) : spansFromBase(b.base ?? "", doc);
+  if (!found) return marks;
+  const spans = uncoveredSpans(marks, found, b.task);
+  return spans.length ? addSpans(marks, spans, b.task, now) : marks;
+}
 const seenEffect = StateEffect.define<ReadonlySet<number>>();
 
 interface Shown {
@@ -152,7 +201,10 @@ function initialMarks(path: string, state: EditorState): readonly AgentMark[] {
 
 function marksField(path: string) {
   return StateField.define<Shown>({
-    create: (state) => build(state, path, initialMarks(path, state), Date.now()),
+    create: (state) => {
+      const now = Date.now();
+      return build(state, path, withBase(path, state.doc, initialMarks(path, state), now), now);
+    },
     update(value, tr) {
       const now = Date.now();
       let marks = value.marks;
@@ -162,10 +214,16 @@ function marksField(path: string) {
           marks = mapMarks(marks, tr.changes, tr.state.doc);
           changed = true;
         }
-        const task = tr.annotation(remoteChange) ? attributeChange(path, useFollow.getState().targets, now) : null;
+        const remote = !!tr.annotation(remoteChange);
+        const task = remote ? attributeChange(path, useFollow.getState().targets, now) : null;
         if (task) {
           marks = addSpans(marks, changedSpans(tr.changes, tr.state.doc), task, now);
           changed = true;
+        }
+        if (remote) {
+          const next = withBase(path, tr.state.doc, marks, now);
+          changed ||= next !== marks;
+          marks = next;
         }
       } else if (marks.length && !tr.reconfigured) {
         // A VCS refresh: drop what it no longer reports as changed.
@@ -184,6 +242,11 @@ function marksField(path: string) {
           changed ||= next !== marks;
           marks = next;
         } else if (e.is(refreshEffect)) refresh = true;
+        else if (e.is(baseEffect)) {
+          const next = withBase(path, tr.state.doc, marks, now);
+          changed ||= next !== marks;
+          marks = next;
+        }
       }
       if (changed) {
         const { cleared } = useFollow.getState();
@@ -256,7 +319,11 @@ class FollowView {
       )
         this.later(() => this.refresh());
     });
+    const path = this.pathOf();
+    if (!views.has(path)) views.set(path, new Set());
+    views.get(path)!.add(view);
     this.later(() => this.refresh());
+    if (bases.has(path)) this.later(() => this.reveal(true));
   }
 
   private get shown() {
@@ -266,8 +333,10 @@ class FollowView {
   update(u: ViewUpdate) {
     const before = u.startState.field(this.field);
     const after = u.state.field(this.field);
-    if (after.marks !== before.marks && u.transactions.some((tr) => tr.annotation(remoteChange)))
-      this.later(() => this.reveal());
+    if (after.marks !== before.marks) {
+      const fromBase = u.transactions.some((tr) => tr.effects.some((e) => e.is(baseEffect)));
+      if (fromBase || u.transactions.some((tr) => tr.annotation(remoteChange))) this.later(() => this.reveal(fromBase));
+    }
     if (u.selectionSet || u.viewportChanged || u.geometryChanged || after !== before) this.later(() => this.check());
   }
 
@@ -282,10 +351,14 @@ class FollowView {
     this.check();
   }
 
-  /** Scrolls a change of the followed agent into view, a third from the top, while following. */
-  private reveal() {
+  /**
+   * Scrolls a change of the followed agent into view, a third from the top, while following:
+   * while it writes, or (`finished`) once its edit is done.
+   */
+  private reveal(finished = false) {
     const { follow, task } = useFollow.getState();
-    if (!task || !isFollowing(follow) || editingTask(this.pathOf()) !== task) return;
+    if (!task || !isFollowing(follow)) return;
+    if (finished ? bases.get(this.pathOf())?.task !== task : editingTask(this.pathOf()) !== task) return;
     const latest = latestMark(this.shown.marks, task);
     if (!latest) return;
     const screen = onScreen(this.view);
@@ -339,6 +412,9 @@ class FollowView {
 
   destroy() {
     this.destroyed = true;
+    const open = views.get(this.pathOf());
+    open?.delete(this.view);
+    if (open && !open.size) views.delete(this.pathOf());
     this.unsubscribe();
     if (this.timer !== null) clearTimeout(this.timer);
   }

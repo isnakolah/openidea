@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import type { AgentEntry, AgentProvider, AgentStatus, AgentTask } from "@/bindings";
+import type { AgentChange, AgentEntry, AgentProvider, AgentStatus, AgentTask } from "@/bindings";
 import { NewTaskTitleItem } from "./NewTaskTitleItem";
 import { useAgents } from "./store";
 import { newTask, useWidgetPopups } from "./widgetPopups";
@@ -108,9 +108,21 @@ describe("NewTaskTitleItem", () => {
 
   it("offers ready work for review", () => {
     setTasks([task("8423", "ready")], { unread: ["8423"] });
+    useAgents.setState({
+      changes: new Map([["8423", [{ path: "/p/a.ts", added: 2, removed: 1 } as AgentChange]]]),
+    });
     render(<NewTaskTitleItem />);
-    fireEvent.click(screen.getByRole("button", { name: "Review #8423" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Review #8423/ }));
     expect(mocks.openReview).toHaveBeenCalledWith("8423");
+  });
+
+  it("offers no review when the finished task changed nothing", () => {
+    setTasks([task("8423", "ready")], { unread: ["8423"] });
+    useAgents.setState({ changes: new Map([["8423", []]]) });
+    render(<NewTaskTitleItem />);
+    fireEvent.click(screen.getByRole("button", { name: "#8423 finished" }));
+    expect(mocks.openReview).not.toHaveBeenCalled();
+    expect(mocks.openChat).toHaveBeenCalledWith("8423");
   });
 
   it("shows the activity card while agents work, and Escape closes it", () => {

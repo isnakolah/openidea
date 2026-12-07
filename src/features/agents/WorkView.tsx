@@ -1,7 +1,7 @@
 /**
  * The Agent panel's Work view: sessions grouped by work item, what waits on the user on top
- * ("Needs you"), and a work item's page. Clicking a session switches the window to its item
- * (§14); Alt-click opens only its chat.
+ * ("Needs you"), and a work item's page. Clicking a session opens its chat where the window
+ * is; Alt-click or Switch to also moves the window to its item (§14).
  */
 import { useCallback, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import clsx from "clsx";
@@ -78,9 +78,12 @@ function ItemKey({ item }: { item: WorkItem }) {
 
 export type OpenSession = (item: WorkItem, task: AgentTask, e: MouseEvent | KeyboardEvent | null) => void;
 
-/** Click: switch the window to the item; Alt-click: only its chat. */
+/**
+ * Click: the conversation, where the window is; Alt-click: the window moves to the item too.
+ * Moving reopens the window on another folder, which redraws everything: not for a click.
+ */
 export const openSession: OpenSession = (item, task, e) =>
-  void switchToWorkItem(item, e?.altKey ? "chat" : "workspace", task);
+  void switchToWorkItem(item, e?.altKey ? "workspace" : "chat", task);
 
 function rowAction(label: string, icon: "pin" | "archive" | "agent-resume", run: () => void) {
   return (

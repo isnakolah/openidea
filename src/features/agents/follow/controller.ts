@@ -1,15 +1,21 @@
 /**
- * Follow mode's driver: watches the followed task's conversation and shows its work in the
- * editor (reads in the preview tab with a band, edits in a real tab, never taking focus),
+ * Follow mode's driver: watches the followed task's conversation and shows what it changes in
+ * the editor (each file it edits in a real tab, never taking focus, the changed lines marked
+ * once the edit is done; what it reads opens nothing, but is banded in the active editor),
  * publishes who edits which file for the editor marks, and marks the files agents changed
  * in the Project view and the editor tabs.
  */
 import type { AgentEntry, AgentTask } from "@/bindings";
+import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
+import { call } from "@/platform/ipc";
+import { ipcPath } from "@/platform/paths";
 import { tx } from "@/platform/i18n";
 import { maybeEditorService, setFileDecorations, type FileDecoration } from "@/workbench/contributions";
 import { SESSION_KIND, isBusy } from "../model";
 import { loadEntries, useAgents } from "../store";
+import { markEdit as markInEditor } from "./editor";
+import { editLine, type EditText } from "./ranges";
 import { isFollowing } from "./followState";
 import {
   clearTasks,
@@ -23,9 +29,10 @@ import {
 import {
   agentColor,
   editTargets,
+  fileName,
   isEditTool,
   knownTools,
-  lastLocation,
+  lastEditLocation,
   newToolEvents,
   pickFollowedTask,
   readLines,
@@ -33,6 +40,7 @@ import {
   toolRunning,
   toolTarget,
   type EditTarget,
+  type ToolEntry,
   type ToolEvent,
 } from "./model";
 import { ReadBatcher } from "./readBatch";
@@ -104,7 +112,8 @@ export function activateFollowController(): () => void {
   /** Tasks seen working while followed: the bar says Done when they stop. */
   const sawRunning = new Set<string>();
   let navigating: { path: string; until: number } | null = null;
-  let lastShown: "read" | "edit" = "edit";
+  /** Edit calls of the followed task shown while they ran: their lines are marked once they finish. */
+  const pendingEdits = new Map<string, { task: string; path: string }>();
   let marks = "";
   let unwatchTabs: (() => void) | null = null;
   let last: {
@@ -133,11 +142,10 @@ export function activateFollowController(): () => void {
       });
   };
 
+  /** A read opens nothing: only the file already in front of the user bands the lines read. */
   const showRead = (r: Read) => {
     const f = useFollow.getState();
-    if (!isFollowing(f.follow) || f.task !== r.task) return;
-    lastShown = "read";
-    open(r.path, r.lines?.line ?? null, true);
+    if (!isFollowing(f.follow) || f.task !== r.task || activeEditor()?.ctx.path !== r.path) return;
     if (r.lines)
       showReadBand(r.path, {
         task: r.task,
@@ -156,19 +164,90 @@ export function activateFollowController(): () => void {
       return;
     }
     reads.cancel();
-    lastShown = "edit";
-    open(target.path, target.line, false);
+    // As a diff, an edit shows once it is done; in the editor, from its start.
+    if (useFollow.getState().view === "editor") open(target.path, target.line, false);
+    if (ev.entry.status === "completed") void markEdit(ev.task, target.path, ev.entry);
+    else pendingEdits.set(ev.entry.id, { task: ev.task, path: target.path });
   };
 
-  /** Resume Following: jump to where the agent is now. */
+  const editsOf = (entry: ToolEntry, path: string): EditText[] =>
+    entry.diffs
+      .filter((d) => ipcPath(d.path) === path && d.newText != null)
+      .map((d) => ({ oldText: d.oldText ?? "", newText: d.newText! }));
+
+  /**
+   * The file as a unified diff against the turn's start, in the preview tab, scrolled to the
+   * edit just made; never taking focus.
+   */
+  const showDiff = async (task: string, path: string, edits: readonly EditText[]) => {
+    const editors = maybeEditorService();
+    if (!editors) return;
+    const [base, now] = await Promise.all([
+      call(commands.agentBaseText(task, path, "lastTurn")).catch(() => undefined),
+      call(commands.fsReadText(path)).catch(() => null),
+    ]);
+    const f = useFollow.getState();
+    if (base === undefined || !isFollowing(f.follow) || f.task !== task) return;
+    // The followed conversation is on screen in this tab: don't replace it.
+    if (editors.activeInput?.()?.kind === SESSION_KIND) return;
+    const line = now === null ? null : editLine(now, edits);
+    const name = fileName(path);
+    void editors
+      .openInput(
+        {
+          kind: "diff",
+          key: `agent-follow:${path}`,
+          path,
+          data: {
+            path,
+            // `null`: the turn created the file.
+            left: { type: "text", text: base ?? "", label: tx("Before this turn"), absent: base === null },
+            right: { type: "file", path, label: tx("Now") },
+            mode: "unified",
+            ...(line === null ? {} : { line }),
+            title: tx`${name}: agent changes`,
+          },
+        },
+        { preview: true, focus: false },
+      )
+      .catch((e: unknown) => console.warn("follow: could not show the diff of", path, e));
+  };
+
+  /**
+   * The edit to `path` is done: its editor marks exactly the lines it wrote (from the texts
+   * the agent's tool call carries), or without them every line the turn changed so far.
+   */
+  const markEdit = async (task: string, path: string, entry: ToolEntry) => {
+    const edits = editsOf(entry, path);
+    if (useFollow.getState().view === "diff") void showDiff(task, path, edits);
+    if (edits.length) return markInEditor(path, task, { edits });
+    const base = await call(commands.agentBaseText(task, path, "lastTurn")).catch(() => undefined);
+    // `null`: the turn created the file, so all of it is new.
+    if (base !== undefined) markInEditor(path, task, { base: base ?? "" });
+  };
+
+  /** Marks the edits shown while running that have finished since. */
+  const finishEdits = (entries: readonly AgentEntry[]) => {
+    if (!pendingEdits.size) return;
+    for (const e of entries) {
+      const pending = e.type === "tool" ? pendingEdits.get(e.id) : undefined;
+      if (!pending || e.type !== "tool" || toolRunning(e)) continue;
+      pendingEdits.delete(e.id);
+      if (e.status === "completed") void markEdit(pending.task, pending.path, e);
+    }
+  };
+
+  /** Resume Following: jump to the file the agent changed last in this turn, if any. */
   const jump = () => {
     const { task } = useFollow.getState();
     const s = useAgents.getState();
     const t = task ? s.tasks.get(task) : undefined;
     const entries = task ? s.entries.get(task) : undefined;
     if (!t || !entries || !isBusy(t.status)) return;
-    const where = lastLocation(entries);
-    if (where) open(where.path, where.line, lastShown === "read");
+    const where = lastEditLocation(entries);
+    if (!where) return;
+    if (useFollow.getState().view === "diff") void showDiff(task!, where.path, []);
+    else open(where.path, where.line, false);
   };
 
   const watchTabs = () => {
@@ -187,7 +266,10 @@ export function activateFollowController(): () => void {
     const s = useAgents.getState();
     const f = useFollow.getState();
     const task = pickFollowedTask(s.tasks.values(), s.docked, f.task);
-    if (task !== f.task) reads.cancel();
+    if (task !== f.task) {
+      reads.cancel();
+      pendingEdits.clear();
+    }
     const followed = task ? s.tasks.get(task) : undefined;
     const busy = !!followed && isBusy(followed.status);
     if (task && busy) sawRunning.add(task);
@@ -249,6 +331,7 @@ export function activateFollowController(): () => void {
       const set = known.get(task)!;
       const events = newToolEvents(task, entries, set);
       if (busy && isFollowing(useFollow.getState().follow)) for (const ev of events) handle(ev);
+      finishEdits(entries);
     }
   };
 

@@ -62,6 +62,7 @@ import {
   type ToolWindowViewMode,
 } from "./store";
 import { contentTabRegistry } from "./content";
+import { endPeek, peekEnter, peekHold, peekLeave, usePeek } from "./peek";
 import { resetStripeNames, setStripe, STRIPE_MAX, STRIPE_MIN, useStripes, type StripeSide } from "./stripes";
 import { toolWindowTitle } from "./title";
 import styles from "./ToolWindows.module.css";
@@ -103,6 +104,7 @@ export function useEffectiveMaximized(windows: ToolWindowContribution[]): ToolWi
 export function useEffectiveVisible(windows: ToolWindowContribution[]): SlotRecord {
   const visible = useToolWindowLayout((s) => s.visible);
   const effectiveMaximized = useEffectiveMaximized(windows);
+  const peek = usePeek((s) => s.id);
   return useMemo(() => {
     const out = {} as SlotRecord;
     for (const slot of SLOTS) {
@@ -115,9 +117,15 @@ export function useEffectiveVisible(windows: ToolWindowContribution[]): SlotReco
           ? id
           : null;
     }
+    // A peeked window shows in its area while that area shows nothing else.
+    const peeked = peek && !effectiveMaximized ? windows.find((w) => w.id === peek) : undefined;
+    if (peeked && isPeekSlot(slotOf(peeked)) && !out[slotOf(peeked)]) out[slotOf(peeked)] = peeked.id;
     return out;
-  }, [visible, windows, effectiveMaximized]);
+  }, [visible, windows, effectiveMaximized, peek]);
 }
+
+/** Side areas peek; the bottom one would cover the editor's lower half. */
+const isPeekSlot = (slot: ToolWindowSlot) => slot !== "bottom" && slot !== "bottom-split";
 
 // ---------------------------------------------------------------------------
 // Stripes
@@ -433,7 +441,13 @@ function StripeButton({
       aria-keyshortcuts={shortcut}
       data-stripe-button={tw.id}
       onPointerDown={(e) => startStripeDrag(e, tw.id)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse" && !active && isPeekSlot(slotOf(tw))) peekEnter(tw.id);
+      }}
+      onPointerLeave={() => peekLeave()}
       onClick={() => {
+        // A click opens the window for good, peeked or not.
+        endPeek();
         if (!dragEnded) toggleToolWindow(tw.id);
       }}
       onContextMenu={(e) => {
@@ -1070,7 +1084,8 @@ function undockedIn(
   viewModes: Readonly<Record<string, ToolWindowViewMode>>,
 ) {
   const id = visible[slot];
-  return !!id && viewModeOf(id, viewModes) === "undock";
+  // A peeked window lies over the editor: peeking never reflows it.
+  return !!id && (viewModeOf(id, viewModes) === "undock" || id === usePeek.getState().id);
 }
 
 /**
@@ -1090,6 +1105,7 @@ function SidePanel({
 }) {
   const mounted = useToolWindowLayout((s) => s.mounted);
   const viewModes = useToolWindowLayout((s) => s.viewModes);
+  const peek = usePeek((s) => s.id);
   const size = useToolWindowLayout((s) => s.sizes[anchor]);
   const maximized = useEffectiveMaximized(windows) === anchor;
   const undocked = (slot: ToolWindowSlot) => undockedIn(visible, slot, viewModes);
@@ -1104,6 +1120,7 @@ function SidePanel({
     const list = windows.filter((w) => slotOf(w) === slot && (mounted.has(w.id) || w.id === visibleId));
     if (!list.length) return null;
     const over = undocked(slot);
+    const peeked = !!visibleId && visibleId === peek;
     const share = bothUndocked ? (slot === anchor ? ratio : 1 - ratio) : 1;
     return (
       <div
@@ -1119,7 +1136,17 @@ function SidePanel({
             : { flexGrow: grow }
         }
         data-slot={slot}
+        data-peek={peeked ? "" : undefined}
         hidden={!visibleId}
+        onPointerEnter={peeked ? peekHold : undefined}
+        onPointerLeave={peeked ? peekLeave : undefined}
+        onKeyDown={
+          peeked
+            ? (e) => {
+                if (e.key === "Escape" && !e.defaultPrevented) endPeek();
+              }
+            : undefined
+        }
       >
         {list.map((w) => (
           <ToolWindowView key={w.id} tw={w} hidden={w.id !== visibleId} />

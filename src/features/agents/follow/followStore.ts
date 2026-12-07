@@ -24,8 +24,31 @@ export interface ReadBand {
   until: number;
 }
 
+/** How Follow shows an edit: a unified diff of the file against the turn's start, or the file. */
+export type FollowView = "diff" | "editor";
+
+const VIEW_KEY = "openidea.agents.follow.view";
+
+function storedView(): FollowView {
+  try {
+    return localStorage.getItem(VIEW_KEY) === "editor" ? "editor" : "diff";
+  } catch {
+    return "diff";
+  }
+}
+
+export function setFollowView(view: FollowView) {
+  try {
+    localStorage.setItem(VIEW_KEY, view);
+  } catch {
+    // Not kept: the choice lasts this session.
+  }
+  useFollow.setState({ view });
+}
+
 interface FollowStore {
   follow: FollowState;
+  view: FollowView;
   /** The task followed. */
   task: string | null;
   /** The followed task works now: input pauses following only then. */
@@ -44,6 +67,7 @@ interface FollowStore {
 
 export const useFollow = create<FollowStore>(() => ({
   follow: FOLLOWING,
+  view: storedView(),
   task: null,
   active: false,
   worked: false,

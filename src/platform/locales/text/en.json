@@ -5987,6 +5987,7 @@
   "{agent} reached its usage limit": "{agent} reached its usage limit",
   "Agent task {item} failed": "Agent task {item} failed",
   "Review {item}": "Review {item}",
+  "{item} finished": "{item} finished",
   "{step}, {running} running": "{step}, {running} running",
   "Opens the New Task launcher under the agent widget; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.": "Opens the New Task launcher under the agent widget; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.",
   "Shows the agent widget's activity card: what waits on you, what runs and what is ready to review.": "Shows the agent widget's activity card: what waits on you, what runs and what is ready to review.",
@@ -6001,7 +6002,7 @@
   "Type or click to take over": "Type or click to take over",
   "Following paused": "Following paused",
   "Paused, you're editing": "Paused, you're editing",
-  "{agent} is now in {location}": "{agent} is now in {location}",
+  "{agent} last changed {location}": "{agent} last changed {location}",
   "Resume Following": "Resume Following",
   "Work": "Work",
   "Group agent tasks by": "Group agent tasks by",
@@ -6054,5 +6055,15 @@
   "Worktree": "Worktree",
   "Back": "Back",
   "Waiting for your answer": "Waiting for your answer",
-  "Review": "Review"
+  "Review": "Review",
+  "Worktree of {repo}": "Worktree of {repo}",
+  "{label}, worktree": "{label}, worktree",
+  "worktree": "worktree",
+  "Before this turn": "Before this turn",
+  "Now": "Now",
+  "{name}: agent changes": "{name}: agent changes",
+  "Show each change in the file": "Show each change in the file",
+  "Show each change as a diff": "Show each change as a diff",
+  "Show in Editor": "Show in Editor",
+  "Show as Diff": "Show as Diff"
 }

@@ -409,7 +409,9 @@ fn merge_content(
                 let old = item.get("oldText").and_then(Value::as_str).unwrap_or_default();
                 let new = item.get("newText").and_then(Value::as_str).unwrap_or_default();
                 let (added, removed) = line_stats(old, new);
-                new_diffs.push(AgentToolDiff { path: IpcPath(str_field(item, "path").into()), added, removed });
+                new_diffs.push(
+                    AgentToolDiff::new(IpcPath(str_field(item, "path").into()), added, removed).with_texts(old, new),
+                );
             }
             _ => {}
         }
@@ -645,7 +647,7 @@ mod tests {
         assert_eq!(applied.changed, vec![0]);
         let AgentEntry::Tool { status, diffs, output, locations, .. } = &t.entries[0] else { panic!() };
         assert_eq!(*status, AgentToolStatus::Completed);
-        assert_eq!(diffs, &vec![AgentToolDiff { path: IpcPath("/p/a.rs".into()), added: 2, removed: 1 }]);
+        assert_eq!(diffs, &vec![AgentToolDiff::new(IpcPath("/p/a.rs".into()), 2, 1).with_texts("a\nb\n", "a\nB\nc\n")]);
         assert_eq!(output.as_deref(), Some("done"));
         assert_eq!(locations, &vec![IpcPath("/p/a.rs".into())]);
         // Unknown calls are ignored.

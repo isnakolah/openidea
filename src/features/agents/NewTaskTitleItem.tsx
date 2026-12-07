@@ -135,7 +135,7 @@ export function NewTaskTitleItem() {
       case "failed":
         return openChat(state.task.id);
       case "ready":
-        return openReview(state.task.id);
+        return state.changed ? openReview(state.task.id) : openChat(state.task.id);
       case "working":
         return toggleActivity();
       case "quiet":

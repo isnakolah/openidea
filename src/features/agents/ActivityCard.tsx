@@ -14,6 +14,7 @@ import {
   costToday,
   currentStep,
   diffSize,
+  hasChangesToReview,
   limitRows,
   pendingRequest,
   planProgress,
@@ -219,7 +220,8 @@ function RunningRow({
 
 function ReadyRow({ task, close }: { task: AgentTask; close: () => void }) {
   const tx = useTx();
-  const size = diffSize(useAgents((s) => s.changes.get(task.id)));
+  const changes = useAgents((s) => s.changes.get(task.id));
+  const size = hasChangesToReview(changes) ? diffSize(changes) : null;
   return (
     <button
       type="button"
@@ -228,7 +230,9 @@ function ReadyRow({ task, close }: { task: AgentTask; close: () => void }) {
       onKeyDown={rowKeys(task.id, close)}
       onClick={() => {
         close();
-        openReview(task.id);
+        // Without changes there is nothing to review: the row opens its answer.
+        if (hasChangesToReview(changes)) openReview(task.id);
+        else openChat(task.id);
       }}
     >
       <span className={styles.rowLine}>
@@ -372,8 +376,8 @@ export function ActivityCard({
           </section>
         )}
         {ready.length > 0 && (
-          <section className={styles.section} aria-label={tx("Ready to Review")}>
-            <h3 className={styles.sectionTitle}>{tx("Ready to Review")}</h3>
+          <section className={styles.section} aria-label={tx("Finished")}>
+            <h3 className={styles.sectionTitle}>{tx("Finished")}</h3>
             {ready.slice(0, LIST_MAX).map((t) => (
               <ReadyRow key={t.id} task={t} close={close} />
             ))}

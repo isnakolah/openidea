@@ -75,7 +75,7 @@ export const commands = {
 	agentContextUsage: (task: string) => typedError<AgentContextUsage, IdeError>(__TAURI_INVOKE("agent_context_usage", { task })),
 	/**  Default Copilot CLI sign-in status alongside authenticated `github.com` accounts in `gh`. */
 	agentCopilotAuthStatus: () => typedError<CopilotAuthStatus, IdeError>(__TAURI_INVOKE("agent_copilot_auth_status")),
-	agentCreate: (request: NewAgentTask_Deserialize) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_create", { request })),
+	agentCreate: (request: NewAgentTask) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_create", { request })),
 	/**  Imports a JetBrains `acp.json` file's `agent_servers` entries as custom agents. */
 	agentCustomImport: (text: string) => typedError<AcpImportOutcome[], IdeError>(__TAURI_INVOKE("agent_custom_import", { text })),
 	/**  Removes a custom agent's file (registry installs go through `agent_registry_remove`). */
@@ -121,27 +121,27 @@ export const commands = {
 	/**  Discovers external MCP configuration files on disk (CLI user configs + workspace `.mcp.json`). */
 	agentMcpDiscoverSources: () => typedError<McpExternalSource[], IdeError>(__TAURI_INVOKE("agent_mcp_discover_sources")),
 	/**  Copies MCP servers from `.mcp.json` and `.vscode/mcp.json` into the workspace settings once. */
-	agentMcpImport: () => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_import")),
+	agentMcpImport: () => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_import")),
 	/**  Imports selected servers from discovered external MCP configuration files into User or Workspace scope. */
-	agentMcpImportSelected: (scope: McpScope, selections: McpImportSelection[], overwrite: boolean) => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_import_selected", { scope, selections, overwrite })),
+	agentMcpImportSelected: (scope: McpScope, selections: McpImportSelection[], overwrite: boolean) => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_import_selected", { scope, selections, overwrite })),
 	/**  Lists configured and discovered MCP servers across User, Workspace, Plugin, and Built-In scopes. */
-	agentMcpList: () => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_list")),
+	agentMcpList: () => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_list")),
 	/**
 	 *  Searches or lists MCP servers from an open MCP Registry (`v0.1` / `v0`).
 	 *  When `registry_url` is omitted or blank, uses `agents.mcpRegistryUrl` or GitHub's MCP Registry.
 	 */
 	agentMcpRegistrySearch: (registryUrl: string | null, query: string | null, cursor: string | null, limit: number | null, request: RequestId) => typedError<McpRegistryPage, IdeError>(__TAURI_INVOKE("agent_mcp_registry_search", { registryUrl, query, cursor, limit, request })),
 	/**  Removes a User or Workspace MCP server and returns the updated list. */
-	agentMcpRemove: (id: string) => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_remove", { id })),
+	agentMcpRemove: (id: string) => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_remove", { id })),
 	/**  Creates or updates a User or Workspace MCP server and returns the updated list. */
-	agentMcpSave: (input: McpServerInput) => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_save", { input })),
+	agentMcpSave: (input: McpServerInput) => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_save", { input })),
 	/**
 	 *  Parses and saves one or more MCP servers from a pasted JSON snippet (`{"mcpServers": {...}}` or
 	 *  single server object).
 	 */
-	agentMcpSaveJson: (scope: McpScope, rawJson: string, fallbackName: string | null, agents: string[]) => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_save_json", { scope, rawJson, fallbackName, agents })),
+	agentMcpSaveJson: (scope: McpScope, rawJson: string, fallbackName: string | null, agents: string[]) => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_save_json", { scope, rawJson, fallbackName, agents })),
 	/**  Enables or disables an MCP server and returns the updated list. */
-	agentMcpSetEnabled: (id: string, enabled: boolean) => typedError<McpServer_Serialize[], IdeError>(__TAURI_INVOKE("agent_mcp_set_enabled", { id, enabled })),
+	agentMcpSetEnabled: (id: string, enabled: boolean) => typedError<McpServer[], IdeError>(__TAURI_INVOKE("agent_mcp_set_enabled", { id, enabled })),
 	/**  Tests an MCP server by connecting (`initialize`) and listing its tools (`tools/list`). */
 	agentMcpTest: (id: string) => typedError<McpProbeResult, IdeError>(__TAURI_INVOKE("agent_mcp_test", { id })),
 	/**  Creates a new instruction or path-scoped rule file on disk. */
@@ -196,7 +196,7 @@ export const commands = {
 	 *  Reads the ACP registry's install state for every provider from disk, so it runs on the
 	 *  blocking pool.
 	 */
-	agentProviders: () => typedError<AgentProvider_Serialize[], IdeError>(__TAURI_INVOKE("agent_providers")),
+	agentProviders: () => typedError<AgentProvider[], IdeError>(__TAURI_INVOKE("agent_providers")),
 	/**
 	 *  Reconciles interrupted tasks once per `AgentManager` incarnation according to the user's
 	 *  recovery policy and safety guardrails.
@@ -276,7 +276,7 @@ export const commands = {
 	/**  Updates per-session MCP server enable/disable overrides on `task`. */
 	agentSetMcpOverrides: (task: string, overrides: { [key in string]: boolean }) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_set_mcp_overrides", { task, overrides })),
 	/**  Updates per-session memory overrides (auto-memory mode and per-entry modes) on `task`. */
-	agentSetMemoryOverrides: (task: string, overrides: AgentMemoryOverrides_Deserialize) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_set_memory_overrides", { task, overrides })),
+	agentSetMemoryOverrides: (task: string, overrides: AgentMemoryOverrides) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_set_memory_overrides", { task, overrides })),
 	/**
 	 *  Overrides the recovery / network auto-retry window (`None` = global default,
 	 *  `Some(0)` = Off / Ask, `Some(minutes)` = override) for `task`.
@@ -314,7 +314,7 @@ export const commands = {
 	agentSubscribe: (onEvent: Channel<AgentEvent_Deserialize>, subscriber: string) => typedError<AgentTask_Serialize[], IdeError>(__TAURI_INVOKE("agent_subscribe", { onEvent, subscriber })),
 	agentUnarchive: (task: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_unarchive", { task })),
 	/**  Drops a queued message and returns it (to edit it). */
-	agentUnqueue: (task: string, queued: string) => typedError<AgentQueued_Serialize, IdeError>(__TAURI_INVOKE("agent_unqueue", { task, queued })),
+	agentUnqueue: (task: string, queued: string) => typedError<AgentQueued, IdeError>(__TAURI_INVOKE("agent_unqueue", { task, queued })),
 	/**  Stops the events of a window that closed. */
 	agentUnsubscribe: (subscriber: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_unsubscribe", { subscriber })),
 	/**  Locate Duplicates over the files of `scope`. */
@@ -3468,7 +3468,7 @@ export type AgentAutomation_Deserialize = {
 	permissions?: AutomationPermissionMode,
 	mcpOverrides?: { [key in string]: boolean },
 	skillOverrides?: { [key in string]: AgentSkillMode },
-	memoryOverrides?: AgentMemoryOverrides_Deserialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	trigger: AutomationTrigger,
 	/**
 	 *  When `true`, runs of this automation may call the `schedule_next_run` MCP tool to set
@@ -3510,7 +3510,7 @@ export type AgentAutomation_Serialize = {
 	permissions: AutomationPermissionMode,
 	mcpOverrides?: { [key in string]: boolean },
 	skillOverrides?: { [key in string]: AgentSkillMode },
-	memoryOverrides?: AgentMemoryOverrides_Serialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	trigger: AutomationTrigger,
 	/**
 	 *  When `true`, runs of this automation may call the `schedule_next_run` MCP tool to set
@@ -3905,7 +3905,7 @@ export type AgentInterrupted_Serialize = {
 	reason: InterruptionReason,
 	atMs: number | null,
 	wasWaitingForInput?: boolean,
-	approvalMode?: string | null,
+	approvalMode: string | null,
 	autoResumeOnce?: boolean,
 };
 
@@ -4147,15 +4147,7 @@ export type AgentMemoryOrigin = "none" | "session" | "workspace" | "user" |
 "native";
 
 /**  Per-session auto-memory override stored on an [`AgentTask`] or automation. */
-export type AgentMemoryOverrides = AgentMemoryOverrides_Serialize | AgentMemoryOverrides_Deserialize;
-
-/**  Per-session auto-memory override stored on an [`AgentTask`] or automation. */
-export type AgentMemoryOverrides_Deserialize = {
-	autoMemory?: AutoMemoryMode | null,
-};
-
-/**  Per-session auto-memory override stored on an [`AgentTask`] or automation. */
-export type AgentMemoryOverrides_Serialize = {
+export type AgentMemoryOverrides = {
 	autoMemory?: AutoMemoryMode | null,
 };
 
@@ -4307,13 +4299,7 @@ export type AgentPluginCatalog_Serialize = {
 };
 
 /**  One configurable option declared by an agent plugin (`userConfig`, `variables`, or Gemini `settings`). */
-export type AgentPluginConfigField = AgentPluginConfigField_Serialize | AgentPluginConfigField_Deserialize;
-
-/**  Data type of a plugin `userConfig` / `variables` / `settings` option. */
-export type AgentPluginConfigFieldKind = "string" | "number" | "boolean" | "secret";
-
-/**  One configurable option declared by an agent plugin (`userConfig`, `variables`, or Gemini `settings`). */
-export type AgentPluginConfigField_Deserialize = {
+export type AgentPluginConfigField = {
 	key: string,
 	title: string,
 	description?: string,
@@ -4327,20 +4313,8 @@ export type AgentPluginConfigField_Deserialize = {
 	hasSecret?: boolean,
 };
 
-/**  One configurable option declared by an agent plugin (`userConfig`, `variables`, or Gemini `settings`). */
-export type AgentPluginConfigField_Serialize = {
-	key: string,
-	title: string,
-	description: string,
-	kind: AgentPluginConfigFieldKind,
-	defaultValue?: string | null,
-	required: boolean,
-	envVar?: string | null,
-	/**  Current non-sensitive value (always empty when `kind == Secret`). */
-	value: string,
-	/**  True when a secret is stored in OS Keychain for this field. */
-	hasSecret: boolean,
-};
+/**  Data type of a plugin `userConfig` / `variables` / `settings` option. */
+export type AgentPluginConfigFieldKind = "string" | "number" | "boolean" | "secret";
 
 /**
  *  One agent plugin bundle's policy in Settings › Agents › Plugins
@@ -4382,25 +4356,7 @@ export type AgentPluginFormat =
 "geminiExtension";
 
 /**  Whether a previewed plugin can be installed for one harness, and where it is already installed. */
-export type AgentPluginInstallTarget = AgentPluginInstallTarget_Serialize | AgentPluginInstallTarget_Deserialize;
-
-/**  Whether a previewed plugin can be installed for one harness, and where it is already installed. */
-export type AgentPluginInstallTarget_Deserialize = {
-	harness: string,
-	supported: boolean,
-	/**  Why the harness cannot install this plugin. */
-	reason?: string | null,
-	/**  Whether this harness can enable the plugin for just one workspace. */
-	workspaceSupported: boolean,
-	/**  This harness already records the plugin for the user / for the current workspace. */
-	installedUser: boolean,
-	installedWorkspace: boolean,
-	/**  The harness store already holds this plugin version's folder, so installing replaces it. */
-	overwriteRequired: boolean,
-};
-
-/**  Whether a previewed plugin can be installed for one harness, and where it is already installed. */
-export type AgentPluginInstallTarget_Serialize = {
+export type AgentPluginInstallTarget = {
 	harness: string,
 	supported: boolean,
 	/**  Why the harness cannot install this plugin. */
@@ -4451,7 +4407,7 @@ export type AgentPluginPreview_Deserialize = {
 	files: RemoteSkillFile[],
 	scanWarnings: SkillScanWarning[],
 	/**  Per-harness install eligibility and existing installs for this plugin and marketplace. */
-	targets: AgentPluginInstallTarget_Deserialize[],
+	targets: AgentPluginInstallTarget[],
 };
 
 /**  Security and capability preview of an agent plugin bundle before installation. */
@@ -4479,7 +4435,7 @@ export type AgentPluginPreview_Serialize = {
 	files: RemoteSkillFile[],
 	scanWarnings: SkillScanWarning[],
 	/**  Per-harness install eligibility and existing installs for this plugin and marketplace. */
-	targets: AgentPluginInstallTarget_Serialize[],
+	targets: AgentPluginInstallTarget[],
 };
 
 /**  Agent plugin bundle settings (`[agents.plugins]`). */
@@ -4561,7 +4517,7 @@ export type AgentPlugin_Deserialize = {
 	defaultEnabled: boolean,
 	approxTokens: number,
 	capabilities: AgentPluginCapabilities_Deserialize,
-	configFields?: AgentPluginConfigField_Deserialize[],
+	configFields?: AgentPluginConfigField[],
 	valid: boolean,
 	warnings?: string[],
 };
@@ -4594,7 +4550,7 @@ export type AgentPlugin_Serialize = {
 	defaultEnabled: boolean,
 	approxTokens: number,
 	capabilities: AgentPluginCapabilities_Serialize,
-	configFields?: AgentPluginConfigField_Serialize[],
+	configFields?: AgentPluginConfigField[],
 	valid: boolean,
 	warnings?: string[],
 };
@@ -4624,22 +4580,7 @@ export type AgentPrompt = {
 	images: AgentImage[],
 };
 
-export type AgentProvider = AgentProvider_Serialize | AgentProvider_Deserialize;
-
-/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
-export type AgentProviderMemoryPolicy = AgentProviderMemoryPolicy_Serialize | AgentProviderMemoryPolicy_Deserialize;
-
-/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
-export type AgentProviderMemoryPolicy_Deserialize = {
-	autoMemory?: AutoMemoryMode,
-};
-
-/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
-export type AgentProviderMemoryPolicy_Serialize = {
-	autoMemory: AutoMemoryMode,
-};
-
-export type AgentProvider_Deserialize = {
+export type AgentProvider = {
 	id: string,
 	name: string,
 	/**  The command line that starts its ACP server. */
@@ -4678,43 +4619,17 @@ export type AgentProvider_Deserialize = {
 	source: AgentSource,
 };
 
-export type AgentProvider_Serialize = {
-	id: string,
-	name: string,
-	/**  The command line that starts its ACP server. */
-	command: string,
-	/**  Executable and arguments actually launched, without flattening paths containing spaces. */
-	program: string,
-	args: string[],
-	/**  Settings-managed suffix of `args`; absent for launches that cannot be edited. */
-	additionalArgs?: string[] | null,
-	defaultProgram: string | null,
-	defaultArgs: string[],
-	loginHint: string | null,
-	commandOverridden: boolean,
-	commandEditable: boolean,
-	commandReadOnlyReason: AgentCommandReadOnlyReason | null,
-	/**  Whether the command was found (on `PATH`). */
-	installed: boolean,
-	/**  Command the project host can run to install this missing built-in CLI. */
-	cliInstallCommand?: string | null,
-	/**  Whether OpenIDEA can run this agent's sign-in flow directly in an embedded terminal. */
-	canSignIn: boolean,
-	/**  The built-in command can be owned by a global npm package. */
-	canCheckCliUpdate: boolean,
-	/**  The built-in agent this one is an instance of. */
-	base?: string | null,
-	/**  A built-in agent, of which another instance can be added. */
-	canDuplicate: boolean,
-	/**  Environment variables it starts with (from its agent file). */
-	env: { [key in string]: string },
-	/**  Settings (models, modes…) the agent offered last time it ran; empty before its first session. */
-	config: AgentConfigOption[],
-	/**  Thinking-level options by model value; absent models have not reported their levels. */
-	thoughtLevels: { [key in string]: AgentConfigOption[] },
-	/**  Slash commands it offered last time. */
-	commands: AgentCommand[],
-	source: AgentSource,
+/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
+export type AgentProviderMemoryPolicy = AgentProviderMemoryPolicy_Serialize | AgentProviderMemoryPolicy_Deserialize;
+
+/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
+export type AgentProviderMemoryPolicy_Deserialize = {
+	autoMemory?: AutoMemoryMode,
+};
+
+/**  Per-provider auto-memory policy (`[agents.memory.providers.<id>]`). */
+export type AgentProviderMemoryPolicy_Serialize = {
+	autoMemory: AutoMemoryMode,
 };
 
 /**  A question the agent asks with `AskUserQuestion`, answered by picking options or typing. */
@@ -4733,14 +4648,7 @@ export type AgentQuestionOption = {
 	preview?: string | null,
 };
 
-export type AgentQueued = AgentQueued_Serialize | AgentQueued_Deserialize;
-
-export type AgentQueued_Deserialize = {
-	id: string,
-	prompt: AgentPrompt,
-};
-
-export type AgentQueued_Serialize = {
+export type AgentQueued = {
 	id: string,
 	prompt: AgentPrompt,
 };
@@ -4764,21 +4672,7 @@ export type AgentRegistry = {
 };
 
 /**  An API request the agent is about to retry. */
-export type AgentRetry = AgentRetry_Serialize | AgentRetry_Deserialize;
-
-/**  An API request the agent is about to retry. */
-export type AgentRetry_Deserialize = {
-	attempt: number,
-	maxRetries: number | null,
-	/**  When the next attempt starts (ms since the epoch). */
-	retryAtMs: number | null,
-	error: string | null,
-	/**  Set when OpenIDEA holds an active turn in `Waiting for network` until `deadline_ms`. */
-	deadlineMs?: number | null,
-};
-
-/**  An API request the agent is about to retry. */
-export type AgentRetry_Serialize = {
+export type AgentRetry = {
 	attempt: number,
 	maxRetries: number | null,
 	/**  When the next attempt starts (ms since the epoch). */
@@ -5115,7 +5009,7 @@ export type AgentSkill_Serialize = {
 	name: string,
 	description: string,
 	/**  Optional `argument-hint` from frontmatter, completed in the `/` menu. */
-	hint?: string | null,
+	hint: string | null,
 	/**  Canonical folder holding `SKILL.md` (symlinks resolved, so duplicates collapse). */
 	path: IpcPath,
 	source: AgentSkillSource,
@@ -5225,7 +5119,7 @@ export type AgentTask_Deserialize = {
 	/**  Context window use, when the agent reports it. */
 	usage: AgentUsage | null,
 	/**  Messages waiting for the current turn to end, oldest first. */
-	queue: AgentQueued_Deserialize[],
+	queue: AgentQueued[],
 	capabilities?: AgentCapabilities,
 	/**  When a [`AgentStatus::Limited`] task's limit resets (ms since the epoch), if the agent said. */
 	resetsMs?: number | null,
@@ -5233,7 +5127,7 @@ export type AgentTask_Deserialize = {
 	 *  The agent is retrying a failed API request (connection lost, overloaded…); cleared
 	 *  by its next output or any status change.
 	 */
-	retry?: AgentRetry_Deserialize | null,
+	retry?: AgentRetry | null,
 	/**  What the agent runs in the background (shells, subagents, monitors), oldest first. */
 	background?: AgentBackgroundTask[],
 	/**  Per-session MCP server enable/disable overrides (`server_name` -> `enabled`), including `"openidea"`. */
@@ -5241,7 +5135,7 @@ export type AgentTask_Deserialize = {
 	/**  Per-session skill modes (`skill name` -> mode), on top of the settings' policies. */
 	skillOverrides?: { [key in string]: AgentSkillMode },
 	/**  Per-session memory overrides (auto-memory mode and per-entry modes), boxed to keep `AgentEvent::Task` small. */
-	memoryOverrides?: AgentMemoryOverrides_Deserialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	/**  Token counts of the last turn and context compressions, when the agent reports them. */
 	stats?: AgentSessionStats,
 	/**
@@ -5292,7 +5186,7 @@ export type AgentTask_Serialize = {
 	/**  Context window use, when the agent reports it. */
 	usage: AgentUsage | null,
 	/**  Messages waiting for the current turn to end, oldest first. */
-	queue: AgentQueued_Serialize[],
+	queue: AgentQueued[],
 	capabilities: AgentCapabilities,
 	/**  When a [`AgentStatus::Limited`] task's limit resets (ms since the epoch), if the agent said. */
 	resetsMs: number | null,
@@ -5300,7 +5194,7 @@ export type AgentTask_Serialize = {
 	 *  The agent is retrying a failed API request (connection lost, overloaded…); cleared
 	 *  by its next output or any status change.
 	 */
-	retry: AgentRetry_Serialize | null,
+	retry: AgentRetry | null,
 	/**  What the agent runs in the background (shells, subagents, monitors), oldest first. */
 	background: AgentBackgroundTask[],
 	/**  Per-session MCP server enable/disable overrides (`server_name` -> `enabled`), including `"openidea"`. */
@@ -5308,18 +5202,18 @@ export type AgentTask_Serialize = {
 	/**  Per-session skill modes (`skill name` -> mode), on top of the settings' policies. */
 	skillOverrides?: { [key in string]: AgentSkillMode },
 	/**  Per-session memory overrides (auto-memory mode and per-entry modes), boxed to keep `AgentEvent::Task` small. */
-	memoryOverrides?: AgentMemoryOverrides_Serialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	/**  Token counts of the last turn and context compressions, when the agent reports them. */
 	stats: AgentSessionStats,
 	/**
 	 *  Set when the task's last active turn was interrupted (window close, restart, crash, or
 	 *  expired network retry window) and has not been resumed or dismissed yet.
 	 */
-	interrupted?: AgentInterrupted_Serialize | null,
+	interrupted: AgentInterrupted_Serialize | null,
 	/**  Persisted unseen reply / input / failure state across window closes and remote reattaches. */
 	unread?: boolean,
 	/**  Per-session recovery / network auto-retry window override in minutes (`0` = Off; `None` = inherit global). */
-	recoveryWindowMins?: number | null,
+	recoveryWindowMins: number | null,
 	/**  Provenance metadata when this task was created or continued by an [`crate::automation::AgentAutomation`]. */
 	automation?: AgentTaskAutomation_Serialize | null,
 	/**  Ephemeral next-prompt suggestions from ACP `prompt_suggestions_update`. */
@@ -5345,6 +5239,13 @@ export type AgentToolDiff = {
 	path: IpcPath,
 	added: number,
 	removed: number,
+	/**
+	 *  The text the edit replaced and what it wrote (Claude Code's `old_string` / `new_string`,
+	 *  or a whole file it rewrote): what Follow marks and shows. `None` past
+	 *  [`AgentToolDiff::MAX_TEXT`] and in tasks saved before.
+	 */
+	oldText?: string | null,
+	newText?: string | null,
 };
 
 export type AgentToolFocus = {
@@ -13512,7 +13413,30 @@ export type McpRunAgent = {
 export type McpScope = "user" | "workspace";
 
 /**  One configured Model Context Protocol (MCP) server. */
-export type McpServer = McpServer_Serialize | McpServer_Deserialize;
+export type McpServer = {
+	id: string,
+	name: string,
+	scope: McpScope,
+	transport: McpTransport,
+	enabled: boolean,
+	command: string | null,
+	args: string[],
+	env: McpKeyValue[],
+	url: string | null,
+	headers: McpKeyValue[],
+	/**  Agent provider ids this server is enabled for; empty means enabled for all agents. */
+	agents?: string[],
+	/**  True when this Workspace server was added outside OpenIDEA and has not been approved yet. */
+	unapproved?: boolean,
+	/**  Parent agent plugin ID when this server is live-projected from an enabled agent plugin bundle. */
+	pluginId?: string | null,
+	/**  Display name of the parent agent plugin. */
+	pluginName?: string | null,
+	/**  Canonical MCP registry server identifier when installed from an MCP registry. */
+	registryName?: string | null,
+	/**  Normalized MCP registry base URL when installed from an MCP registry. */
+	registryUrl?: string | null,
+};
 
 /**  Payload for creating or updating a user or workspace MCP server. */
 export type McpServerInput = {
@@ -13656,58 +13580,6 @@ export type McpServerStatus = {
 	token: string | null,
 	/**  The stdio bridge: this host's executable and its arguments. */
 	stdioCommand: string[],
-};
-
-/**  One configured Model Context Protocol (MCP) server. */
-export type McpServer_Deserialize = {
-	id: string,
-	name: string,
-	scope: McpScope,
-	transport: McpTransport,
-	enabled: boolean,
-	command: string | null,
-	args: string[],
-	env: McpKeyValue[],
-	url: string | null,
-	headers: McpKeyValue[],
-	/**  Agent provider ids this server is enabled for; empty means enabled for all agents. */
-	agents?: string[],
-	/**  True when this Workspace server was added outside OpenIDEA and has not been approved yet. */
-	unapproved?: boolean,
-	/**  Parent agent plugin ID when this server is live-projected from an enabled agent plugin bundle. */
-	pluginId?: string | null,
-	/**  Display name of the parent agent plugin. */
-	pluginName?: string | null,
-	/**  Canonical MCP registry server identifier when installed from an MCP registry. */
-	registryName?: string | null,
-	/**  Normalized MCP registry base URL when installed from an MCP registry. */
-	registryUrl?: string | null,
-};
-
-/**  One configured Model Context Protocol (MCP) server. */
-export type McpServer_Serialize = {
-	id: string,
-	name: string,
-	scope: McpScope,
-	transport: McpTransport,
-	enabled: boolean,
-	command: string | null,
-	args: string[],
-	env: McpKeyValue[],
-	url: string | null,
-	headers: McpKeyValue[],
-	/**  Agent provider ids this server is enabled for; empty means enabled for all agents. */
-	agents: string[],
-	/**  True when this Workspace server was added outside OpenIDEA and has not been approved yet. */
-	unapproved: boolean,
-	/**  Parent agent plugin ID when this server is live-projected from an enabled agent plugin bundle. */
-	pluginId?: string | null,
-	/**  Display name of the parent agent plugin. */
-	pluginName?: string | null,
-	/**  Canonical MCP registry server identifier when installed from an MCP registry. */
-	registryName?: string | null,
-	/**  Normalized MCP registry base URL when installed from an MCP registry. */
-	registryUrl?: string | null,
 };
 
 /**  One tool advertised by an MCP server during `tools/list`. */
@@ -14059,9 +13931,7 @@ export type NavigationResult = {
 /**  Default auto-retry window for transient network outages during an active agent turn. */
 export type NetworkRetryWindow = "off" | "15m" | "1h" | "4h" | "24h";
 
-export type NewAgentTask = NewAgentTask_Serialize | NewAgentTask_Deserialize;
-
-export type NewAgentTask_Deserialize = {
+export type NewAgentTask = {
 	/**  Validated by the host; defaults to the window project root. */
 	projectRoot?: IpcPath | null,
 	prompt: AgentPrompt,
@@ -14078,7 +13948,7 @@ export type NewAgentTask_Deserialize = {
 	/**  Per-session skill modes (`skill name` -> mode). */
 	skillOverrides?: { [key in string]: AgentSkillMode },
 	/**  Per-session memory overrides (auto-memory mode and per-entry modes). */
-	memoryOverrides?: AgentMemoryOverrides_Deserialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	/**
 	 *  Creates the task without sending `prompt` (it only names the task): the composer's
 	 *  `!` command runs in it first.
@@ -14089,36 +13959,6 @@ export type NewAgentTask_Deserialize = {
 	 *  restart, and the agent keeps no session history of its own for it.
 	 */
 	ephemeral?: boolean,
-};
-
-export type NewAgentTask_Serialize = {
-	/**  Validated by the host; defaults to the window project root. */
-	projectRoot: IpcPath | null,
-	prompt: AgentPrompt,
-	provider: string,
-	/**  Settings for the new session (model, mode…). */
-	config: AgentConfigChoice[],
-	isolation: Isolation,
-	/**  Branch to start the worktree from; the current branch when `None`. */
-	base: string | null,
-	/**  Reuse an existing managed worktree directory instead of creating a new one (`Isolation::Worktree` only). */
-	worktreePath?: IpcPath | null,
-	/**  Per-session MCP server enable/disable overrides (`server_name` -> `enabled`). */
-	mcpOverrides: { [key in string]: boolean },
-	/**  Per-session skill modes (`skill name` -> mode). */
-	skillOverrides: { [key in string]: AgentSkillMode },
-	/**  Per-session memory overrides (auto-memory mode and per-entry modes). */
-	memoryOverrides?: AgentMemoryOverrides_Serialize | null,
-	/**
-	 *  Creates the task without sending `prompt` (it only names the task): the composer's
-	 *  `!` command runs in it first.
-	 */
-	idle: boolean,
-	/**
-	 *  A throwaway task (Generate Commit Message): it isn't saved, so it doesn't outlive a
-	 *  restart, and the agent keeps no session history of its own for it.
-	 */
-	ephemeral: boolean,
 };
 
 /**  The approvals new agent tasks start with. */
@@ -16891,7 +16731,7 @@ export type SaveAutomationInput_Deserialize = {
 	permissions?: AutomationPermissionMode,
 	mcpOverrides?: { [key in string]: boolean },
 	skillOverrides?: { [key in string]: AgentSkillMode },
-	memoryOverrides?: AgentMemoryOverrides_Deserialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	trigger: AutomationTrigger,
 	allowAgentSchedule?: boolean,
 	/**
@@ -16917,7 +16757,7 @@ export type SaveAutomationInput_Serialize = {
 	permissions: AutomationPermissionMode,
 	mcpOverrides: { [key in string]: boolean },
 	skillOverrides: { [key in string]: AgentSkillMode },
-	memoryOverrides?: AgentMemoryOverrides_Serialize | null,
+	memoryOverrides?: AgentMemoryOverrides | null,
 	trigger: AutomationTrigger,
 	allowAgentSchedule: boolean,
 	/**

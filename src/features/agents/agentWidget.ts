@@ -19,7 +19,8 @@ export type RequestKind = "question" | "command" | "tool" | "unknown";
 export type WidgetState =
   | { kind: "needs"; task: AgentTask; request: RequestKind; item: string; more: number }
   | { kind: "failed"; task: AgentTask; limited: boolean; item: string }
-  | { kind: "ready"; task: AgentTask; item: string; added: number | null; removed: number | null }
+  /** `changed`: it changed files, so there is something to review (else only its answer to read). */
+  | { kind: "ready"; task: AgentTask; item: string; added: number | null; removed: number | null; changed: boolean }
   | { kind: "working"; task: AgentTask; step: Step | null; running: number }
   | { kind: "quiet" };
 
@@ -91,6 +92,9 @@ export const failedTasks = (input: Pick<WidgetInput, "tasks" | "unread">): Agent
     .sort(newestFirst);
 
 /** Lines added and removed across the task's changed files; null until they are read. */
+/** Whether a task left changes to review: none until its changes are known. */
+export const hasChangesToReview = (changes: readonly AgentChange[] | undefined): boolean => !!changes?.length;
+
 export function diffSize(changes: readonly AgentChange[] | undefined): { added: number; removed: number } | null {
   if (!changes) return null;
   return changes.reduce((sum, c) => ({ added: sum.added + c.added, removed: sum.removed + c.removed }), {
@@ -145,13 +149,15 @@ export function widgetState(input: WidgetInput): WidgetState {
   if (failed) return { kind: "failed", task: failed, limited: failed.status === "limited", item: workItemKey(failed) };
   const ready = readyTasks(scoped)[0];
   if (ready) {
-    const size = diffSize(input.changes.get(ready.id));
+    const changes = input.changes.get(ready.id);
+    const size = diffSize(changes);
     return {
       kind: "ready",
       task: ready,
       item: workItemKey(ready),
       added: size?.added ?? null,
       removed: size?.removed ?? null,
+      changed: hasChangesToReview(changes),
     };
   }
   const active = runningTasks(tasks);
@@ -170,7 +176,7 @@ export function widgetKey(state: WidgetState): string {
     case "failed":
       return `failed:${state.task.id}:${state.limited}`;
     case "ready":
-      return `ready:${state.task.id}:${state.added}:${state.removed}`;
+      return `ready:${state.task.id}:${state.added}:${state.removed}:${state.changed}`;
     case "working": {
       const step = state.step ? ("title" in state.step ? state.step.title : state.step.status) : "";
       return `working:${state.task.id}:${step}:${state.running}`;
@@ -235,6 +241,9 @@ export function widgetLabel(
       return { verb: tx("Failed"), item: state.item, badge: null, sentence: tx`Agent task ${state.item} failed` };
     }
     case "ready": {
+      // Nothing changed: there is nothing to review, only the answer to read.
+      if (!state.changed)
+        return { verb: tx("Done"), item: state.item, badge: null, sentence: tx`${state.item} finished` };
       const diff = state.added !== null && state.removed !== null ? diffLabel(state.added, state.removed) : null;
       const sentence = tx`Review ${state.item}`;
       return { verb: tx("Review"), item: state.item, badge: diff, sentence: diff ? `${sentence} ${diff}` : sentence };

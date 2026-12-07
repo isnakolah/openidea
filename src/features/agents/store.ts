@@ -1195,10 +1195,17 @@ function onEvent(e: AgentEvent) {
 }
 
 /** In-app balloon for an Attention event; OS delivery goes through the general balloon path. */
-function notifyAttention(taskId: string, reason: "finished" | "input" | "failed") {
+function notifyAttention(taskId: string, reason: "finished" | "input" | "failed", changesLoaded = false) {
   // The project window remains responsible for task notifications.
   if (auxiliaryWindow()) return;
   if (viewing(taskId) || quietTasks.has(taskId)) return;
+  // Whether it offers Review depends on what the task changed: know that first.
+  if (reason === "finished" && !changesLoaded && !useAgents.getState().changes.has(taskId)) {
+    void refreshChanges(taskId)
+      .catch(() => {})
+      .finally(() => notifyAttention(taskId, reason, true));
+    return;
+  }
   const task = useAgents.getState().tasks.get(taskId);
   const title = task?.title ?? "Agent";
   const body =
@@ -1214,11 +1221,20 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
     key: `agent:${taskId}`,
     group: "tools",
     sticky: reason !== "finished",
+    // Review only when the task changed files: otherwise there is nothing to review.
     actions: [
-      {
-        label: reason === "finished" ? "Review" : "Open",
-        run: () => openTask(taskId),
-      },
+      reason === "finished" && useAgents.getState().changes.get(taskId)?.length
+        ? {
+            label: "Review",
+            run: () => {
+              setTasksUnread([taskId], false);
+              void editorService().openInput(
+                { kind: CHANGES_KIND, key: changesKey(taskId), data: { task: taskId } },
+                { focus: true },
+              );
+            },
+          }
+        : { label: "Open", run: () => openTask(taskId) },
     ],
   });
 }
