@@ -29,9 +29,23 @@ struct WorktreeOwnership {
     repo_root: PathBuf,
 }
 
-/// The repository an OpenIDEA agent worktree at `root` was created from, read from the
-/// ownership marker in the worktree's own git directory; `None` for any other folder.
+/// The project an OpenIDEA agent worktree at `root` belongs to, read from the ownership marker
+/// in the worktree's own git directory; `None` for any other folder. A worktree started from a
+/// window on another agent worktree belongs to that worktree's project, so the chain is followed
+/// to the end: conversations belong to the project as a whole, not to one of its worktrees.
 pub fn worktree_owner_root(root: &Path) -> Option<PathBuf> {
+    let mut owner = direct_owner_root(root)?;
+    for _ in 0..8 {
+        match direct_owner_root(&owner) {
+            Some(next) if next != owner => owner = next,
+            _ => break,
+        }
+    }
+    Some(owner)
+}
+
+/// The folder the marker of the agent worktree at `root` names as its repository.
+fn direct_owner_root(root: &Path) -> Option<PathBuf> {
     let dot_git = std::fs::read_to_string(root.join(".git")).ok()?;
     let git_dir = PathBuf::from(dot_git.trim().strip_prefix("gitdir:")?.trim());
     let git_dir = if git_dir.is_absolute() { git_dir } else { root.join(git_dir) };
@@ -272,7 +286,8 @@ pub(crate) fn create_for_task(
         owner: OWNERSHIP_TAG.to_owned(),
         task_id: task_id.to_owned(),
         worktree_root: canon_wt.clone(),
-        repo_root: canon_repo,
+        // Started from a window on another agent worktree: the task belongs to that one's project.
+        repo_root: worktree_owner_root(&canon_repo).unwrap_or(canon_repo),
     };
     if let Err(e) = serde_json::to_vec_pretty(&marker)
         .map_err(|e| IdeError::internal(e.to_string()))
@@ -1584,6 +1599,35 @@ fn unique_slug(base: &str, taken: impl Fn(&str) -> bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_worktree_started_from_another_worktree_belongs_to_the_main_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let main = root.join("app");
+        std::fs::create_dir_all(&main).unwrap();
+        // An agent worktree at `wt`, its marker naming `owner` as its repository.
+        let worktree = |name: &str, owner: &Path| {
+            let wt = root.join("app.worktrees").join(name);
+            let git_dir = main.join(".git/worktrees").join(name);
+            std::fs::create_dir_all(&wt).unwrap();
+            std::fs::create_dir_all(&git_dir).unwrap();
+            std::fs::write(wt.join(".git"), format!("gitdir: {}\n", git_dir.display())).unwrap();
+            let marker = WorktreeOwnership {
+                owner: OWNERSHIP_TAG.to_owned(),
+                task_id: name.to_owned(),
+                worktree_root: wt.clone(),
+                repo_root: owner.to_path_buf(),
+            };
+            std::fs::write(git_dir.join(OWNERSHIP_MARKER), serde_json::to_vec(&marker).unwrap()).unwrap();
+            wt
+        };
+        let caching = worktree("caching", &main);
+        let login = worktree("login", &caching);
+        assert_eq!(worktree_owner_root(&caching), Some(main.clone()));
+        assert_eq!(worktree_owner_root(&login), Some(main.clone()));
+        assert_eq!(worktree_owner_root(&main), None);
+    }
 
     #[test]
     fn removing_is_retried_while_a_file_is_still_in_use() {
