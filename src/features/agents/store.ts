@@ -380,7 +380,8 @@ export const useAgents = create<AgentsState>(() => ({
   importing: new Set(),
   focus: null,
   docked: null,
-  sessionLocation: load<unknown>(SESSION_LOCATION_KEY, null) === "toolWindow" ? "toolWindow" : "editor",
+  // Conversations dock beside the editor unless the user chose editor tabs.
+  sessionLocation: load<unknown>(SESSION_LOCATION_KEY, null) === "editor" ? "editor" : "toolWindow",
   lastTask: null,
   homeOpen: false,
   pinnedModels: load<string[]>(PINNED_MODELS_KEY, []),
@@ -1530,6 +1531,13 @@ export function setSessionLocation(location: SessionLocation) {
   } else if (location === "toolWindow") {
     openHome();
   }
+}
+
+/** Leaves the docked conversation (or the docked New Task page) for the tool window's task list; the task keeps running. */
+export function showTaskList() {
+  const previousDocked = useAgents.getState().docked;
+  useAgents.setState({ docked: null, homeOpen: false });
+  if (previousDocked) releaseClosedTaskCache(previousDocked);
 }
 
 /** Dragging a session into the tool window selects the same placement for other tasks. */

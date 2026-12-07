@@ -72,6 +72,10 @@ export const vscodeWindows: Record<string, string[]> = {
   "agents.newTask": ["Ctrl+Shift+I"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
+  // Follow mode: Ctrl+Alt is AltGr on many Windows layouts.
+  "agents.toggleFollow": [],
+  "agents.askAboutSelection": [],
+  "agents.switchWorkItem": ["Alt+Shift+N"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
 };

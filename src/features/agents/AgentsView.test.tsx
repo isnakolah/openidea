@@ -11,9 +11,11 @@ import { ContextMenuHost, dragSession, hideContextMenu } from "@/ui";
 import { AgentsHeaderActions, AgentsView } from "./AgentsView";
 import { GROUP_DRAG, REGISTRY_PAGE, SESSION_KIND, TASK_DRAG } from "./model";
 import { usePlatform } from "@/platform/platformInfo";
-import { archiveTask, unarchiveTask, deleteTask, dockTask, openTask, useAgents } from "./store";
+import { useProject } from "@/platform/project";
+import { archiveTask, unarchiveTask, deleteTask, dockTask, openTask, showTaskList, useAgents } from "./store";
 import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
 import { EMPTY_AUTOMATION_SNAPSHOT, useAutomations } from "./automationsModel";
+import { setAgentsListView, useWorkItemUi } from "./workItemState";
 import styles from "./Agents.module.css";
 
 const editor = vi.hoisted(() => ({
@@ -44,6 +46,7 @@ vi.mock("./store", async (original) => ({
   deleteTask: vi.fn(async () => {}),
   dockTask: vi.fn(),
   setSessionLocation: vi.fn(),
+  showTaskList: vi.fn(),
 }));
 
 vi.mock("./SessionEditor", () => ({ SessionEditor: () => <div data-testid="docked-session" /> }));
@@ -127,6 +130,8 @@ beforeEach(() => {
     homeOpen: false,
     sessionLocation: "editor",
   });
+  // Most of these tests drive the Status view's tree; the Work view has its own block below.
+  setAgentsListView("status");
   dispose = registerActions(taskActions);
 });
 afterEach(() => {
@@ -1048,5 +1053,97 @@ describe("Agents Automations group", () => {
     expect(farmMenu).toContainEqual(expect.objectContaining({ id: "automation:toggle", label: "Pause Schedule" }));
     const detachedMenu = taskMenu([autoDetached]);
     expect(detachedMenu).not.toContainEqual(expect.objectContaining({ id: "automation:open" }));
+  });
+});
+
+describe("Agents Work view", () => {
+  beforeEach(() => {
+    useWorkItemUi.setState({ views: {}, page: null, switcher: { open: false, anchor: null }, previous: null });
+    useAgents.setState({
+      tasks: new Map(
+        [
+          task("Fix the recompile check", "ready", "worktree"),
+          task("Review PR", "running"),
+          task("Pick a stack", "needsInput"),
+          task("Loose idea"),
+        ].map((t, i) => {
+          const branch = ["agent/8423-recompile", "agent/8423-review", "eng-212-stack", null][i]!;
+          return [t.id, { ...t, branch, createdMs: i, updatedMs: 10 - i }] as const;
+        }),
+      ),
+    });
+    useProject.setState({ project: { root: "/project" } as never });
+  });
+  afterEach(() => useProject.setState({ project: null }));
+  const workItems = () => [
+    ...screen.getByRole("list", { name: "Work items" }).querySelectorAll<HTMLElement>(":scope > section"),
+  ];
+
+  it("is the default view, grouping sessions by work item with Not linked yet last", () => {
+    setup();
+    expect(screen.getByRole("radio", { name: "Work" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("tree", { name: "Agent tasks" })).toBeNull();
+    const items = workItems();
+    expect(items.map((i) => i.getAttribute("aria-label"))).toEqual(["ENG-212", "#8423", "Loose idea"]);
+    const recompile = within(items[1]!);
+    expect(recompile.getByTitle("Fix the recompile check")).toBeTruthy();
+    expect(recompile.getByTitle("Review PR")).toBeTruthy();
+    expect(within(items[2]!).getByText("Not linked yet")).toBeTruthy();
+  });
+
+  it("keeps today's list as the Status view and remembers the choice", () => {
+    setup();
+    fireEvent.click(screen.getByRole("radio", { name: "Status" }));
+    expect(screen.getByRole("tree", { name: "Agent tasks" })).toBeTruthy();
+    expect(useWorkItemUi.getState().views["/project"]).toBe("status");
+  });
+
+  it("puts what waits on the user on top, with the action that answers it", () => {
+    setup();
+    const strip = screen.getByRole("region", { name: "Needs you" });
+    expect(strip.textContent).toContain("ENG-212 · Waiting for your answer");
+    fireEvent.click(within(strip).getByRole("button", { name: "Answer" }));
+    expect(actions.executeAction).toHaveBeenCalledWith("agents.openTask", "Pick a stack");
+  });
+
+  it("opens a session of the window's own folder in place", async () => {
+    setup();
+    fireEvent.click(within(workItems()[1]!).getByTitle("Review PR"));
+    await waitFor(() => expect(openTask).toHaveBeenCalledWith("Review PR"));
+    expect(actions.executeAction).not.toHaveBeenCalledWith("file.openProjectPath", expect.anything());
+  });
+
+  it("filters work items by key, title and session", () => {
+    setup();
+    fireEvent.change(screen.getByLabelText("Search work and tasks"), { target: { value: "eng-212" } });
+    expect(workItems().map((i) => i.getAttribute("aria-label"))).toEqual(["ENG-212"]);
+  });
+
+  it("opens a work item's page from its header and goes back", () => {
+    setup();
+    fireEvent.click(within(workItems()[1]!).getAllByRole("button")[0]!);
+    expect(screen.getByText("Sessions")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New Session for #8423" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Switch to #8423" })).toBeTruthy();
+    expect(screen.getByText("/project")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(screen.getByRole("list", { name: "Work items" })).toBeTruthy();
+  });
+
+  it("heads a docked conversation with its work item, the switcher and its metrics", () => {
+    useAgents.setState((s) => {
+      const tasks = new Map(s.tasks);
+      const t = tasks.get("Review PR")!;
+      tasks.set(t.id, { ...t, usage: { used: 85_000, size: 100_000 } });
+      return { tasks, docked: "Review PR" };
+    });
+    setup();
+    const switcher = screen.getByRole("button", { name: "Switch Work Item: #8423 Review PR" });
+    fireEvent.click(switcher);
+    expect(useWorkItemUi.getState().switcher).toEqual({ open: true, anchor: switcher });
+    const metrics = screen.getByRole("group", { name: "Session metrics" });
+    expect(within(metrics).getByText("85% context").className).toMatch(/warning/);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(showTaskList).toHaveBeenCalled();
   });
 });

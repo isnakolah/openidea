@@ -86,7 +86,11 @@ describe("a `!` command from the new task composer", () => {
   it("creates the task without a turn and runs the command in it", async () => {
     backend.create.mockResolvedValue({ status: "ok", data: { id: "n", status: "ready" } as AgentTask });
     backend.shell.mockResolvedValue(ok);
-    useAgents.setState({ providers: [], draft: { provider: "codex", config: {}, isolation: "local", base: null } });
+    useAgents.setState({
+      providers: [],
+      sessionLocation: "editor",
+      draft: { provider: "codex", config: {}, isolation: "local", base: null },
+    });
     updateComposer(HOME, { text: "!ls -la" });
     await startTask("local");
     expect(backend.create.mock.calls[0]![0]).toMatchObject({ idle: true, prompt: { text: "!ls -la" } });
@@ -97,7 +101,11 @@ describe("a `!` command from the new task composer", () => {
 
   it("leaves a message to start a turn", async () => {
     backend.create.mockResolvedValue({ status: "ok", data: { id: "m", status: "starting" } as AgentTask });
-    useAgents.setState({ providers: [], draft: { provider: "codex", config: {}, isolation: "local", base: null } });
+    useAgents.setState({
+      providers: [],
+      sessionLocation: "editor",
+      draft: { provider: "codex", config: {}, isolation: "local", base: null },
+    });
     updateComposer(HOME, { text: "list the files" });
     await startTask("local");
     expect(backend.create.mock.calls[0]![0]).toMatchObject({ idle: false });

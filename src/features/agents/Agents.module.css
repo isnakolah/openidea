@@ -381,3 +381,18 @@
   color: var(--warning);
   font-size: var(--fs-small);
 }
+
+/* The task list with its Work · Status switch. */
+.list {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.viewBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 4px var(--tree-inset) 2px;
+}

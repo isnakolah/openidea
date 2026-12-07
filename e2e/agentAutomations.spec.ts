@@ -70,6 +70,9 @@ async function installAutomationDesktopHarness(page: import("@playwright/test").
   await page.evaluate(
     async ({ claudeProvider, manualSession }) => {
       const storeModule = "/src/features/agents/store.ts";
+      // These cases use the status tree ("Agent tasks"), not the default Work view.
+      const workItemStatePath = "/src/features/agents/workItemState.ts";
+      (await import(workItemStatePath)).setAgentsListView("status");
       const autoModule = "/src/features/agents/automationsModel.ts";
       const store = await import(/* @vite-ignore */ storeModule);
       const autoMod = await import(/* @vite-ignore */ autoModule);
@@ -672,6 +675,9 @@ test("running composer keeps Stop dedicated alongside Queue and keeps the Agents
   await installAutomationDesktopHarness(page);
   await page.evaluate(async () => {
     const storeModule = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const actionsModule = "/src/platform/actions.ts";
     const { executeAction } = await import(/* @vite-ignore */ actionsModule);
     const store = await import(/* @vite-ignore */ storeModule);
@@ -705,6 +711,9 @@ test("opens persistent automation scheduling directly from a new agent task", as
 
   await page.evaluate(async () => {
     const storeModule = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const store = await import(/* @vite-ignore */ storeModule);
     store.openHome();
   });
@@ -732,6 +741,9 @@ test("schedules in-session Send Later, /loop recurring prompts, and /automate fr
 
   await page.evaluate(async () => {
     const storeModule = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const store = await import(/* @vite-ignore */ storeModule);
     store.openTask("manual-session-1");
   });

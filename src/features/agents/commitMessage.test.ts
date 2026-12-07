@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask } from "@/bindings";
 import {
+  withClosingLine,
   askingChoices,
   commitMessageOf,
   commitMessagePrompt,
@@ -480,5 +481,15 @@ describe("generateCommitMessage", () => {
     await Promise.all([generateCommitMessage(), generateCommitMessage()]);
     expect(backend.create).toHaveBeenCalledOnce();
     expect(backend.setMessage).toHaveBeenCalledOnce();
+  });
+});
+
+describe("withClosingLine", () => {
+  it("closes the session's issue unless the message already names it", () => {
+    expect(withClosingLine("Add the helper", "#8447")).toBe("Add the helper\n\nCloses #8447");
+    expect(withClosingLine("Add the helper (#8447)", "#8447")).toBe("Add the helper (#8447)");
+    expect(withClosingLine("Fix #84470", "#8447")).toBe("Fix #84470\n\nCloses #8447");
+    expect(withClosingLine("Add the helper", "ENG-212")).toBe("Add the helper");
+    expect(withClosingLine("Add the helper", null)).toBe("Add the helper");
   });
 });

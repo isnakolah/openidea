@@ -10,6 +10,7 @@ import {
   IconButton,
   Popup,
   SearchField,
+  SegmentedControl,
   Spinner,
   T,
   Tree,
@@ -61,6 +62,7 @@ import {
   reorderTaskGroup,
   reorderTasks,
   showImportSessions,
+  showTaskList,
   useAgents,
 } from "./store";
 import { automationsGroupMenu, canArchive, groupMenu, taskMenu } from "./taskActions";
@@ -76,10 +78,18 @@ import {
   useAutomations,
   useAutomationsSync,
 } from "./automationsModel";
+import { MetricsStrip, PanelHeader } from "./PanelHeader";
+import { WorkView } from "./WorkView";
+import { setAgentsListView, useAgentsListView, type AgentsListView } from "./workItemState";
 import styles from "./Agents.module.css";
 import { basename, useProject } from "@/platform/project";
 import { useTx } from "@/platform/i18n";
 import { executeAction } from "@/platform/actions";
+
+const LIST_VIEWS: { value: AgentsListView; label: string }[] = [
+  { value: "work", label: "Work" },
+  { value: "status", label: "Status" },
+];
 
 /** The window's projects when it holds several (a workspace), else none. */
 function useWorkspaceProjects(): readonly string[] {
@@ -91,6 +101,8 @@ const NO_PROJECTS: readonly string[] = [];
 export function AgentsHeaderActions() {
   const several = useWorkspaceProjects().length > 1;
   const byProject = useTaskListOptions((s) => s.groupByProject);
+  // A docked conversation's own header has New Task beside its title.
+  const conversationShown = useAgents((s) => s.docked !== null && !s.homeOpen);
   return (
     <>
       {several && (
@@ -101,7 +113,7 @@ export function AgentsHeaderActions() {
           onClick={() => setTaskListOptions({ groupByProject: !byProject })}
         />
       )}
-      <IconButton icon="plus" action="agents.newTask" />
+      {!conversationShown && <IconButton icon="plus" action="agents.newTask" />}
       <IconButton icon="settings" title="Agent Settings" action="file.settings" actionArg={REGISTRY_PAGE} />
     </>
   );
@@ -223,6 +235,7 @@ export function AgentsView() {
   const automationsList = useAutomations((s) => s.snapshot.automations);
   const automationsById = useMemo(() => new Map(automationsList.map((a) => [a.id, a])), [automationsList]);
   const inline = docked !== null || homeOpen;
+  const listView = useAgentsListView();
   const historyRef = useRef<HTMLButtonElement>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const external = useAgents((s) => s.external);
@@ -498,7 +511,8 @@ export function AgentsView() {
     if (inline) showTask(task);
     else void executeAction("agents.openTask", { task, focus: false });
   };
-  const dockedTitle = docked ? (tasks.get(docked)?.title ?? docked) : null;
+  const dockedTask = docked ? tasks.get(docked) : undefined;
+  const dockedTitle = docked ? (dockedTask?.title ?? docked) : null;
   const dragTask = (e: ReactPointerEvent<HTMLElement>, task: string, source: HTMLElement = e.currentTarget) => {
     suppressClickRef.current = false;
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -565,6 +579,20 @@ export function AgentsView() {
     >
       <Icon name={icon} size={14} />
     </button>
+  );
+
+  const historyButton = (
+    <IconButton
+      ref={historyRef}
+      icon="history"
+      title="Agent sessions"
+      aria-haspopup="dialog"
+      aria-expanded={historyOpen}
+      onClick={() => {
+        setSelected(new Set(docked ? [docked] : []));
+        setHistoryOpen((open) => !open);
+      }}
+    />
   );
 
   const taskList = (
@@ -837,26 +865,26 @@ export function AgentsView() {
       <div className={styles.content}>
         {inline && (
           <div className={styles.docked}>
-            <div className={styles.dockedBar}>
-              <IconButton
-                ref={historyRef}
-                icon="history"
-                title="Agent sessions"
-                aria-haspopup="dialog"
-                aria-expanded={historyOpen}
-                onClick={() => {
-                  setSelected(new Set(docked ? [docked] : []));
-                  setHistoryOpen((open) => !open);
-                }}
-              />
-              <span
-                className={styles.dockedTitle}
-                title={dockedTitle ?? undefined}
-                onPointerDown={(e) => docked && dragTask(e, docked)}
-              >
-                {homeOpen ? <T>New Agent Task</T> : dockedTitle}
-              </span>
-            </div>
+            {!homeOpen && docked && dockedTask ? (
+              <>
+                <PanelHeader task={dockedTask} onTitlePointerDown={(e) => dragTask(e, docked)}>
+                  {historyButton}
+                </PanelHeader>
+                <MetricsStrip task={dockedTask} />
+              </>
+            ) : (
+              <div className={styles.dockedBar}>
+                <IconButton icon="chevron-left" title="Back" onClick={showTaskList} />
+                {historyButton}
+                <span
+                  className={styles.dockedTitle}
+                  title={dockedTitle ?? undefined}
+                  onPointerDown={(e) => docked && dragTask(e, docked)}
+                >
+                  {homeOpen ? <T>New Agent Task</T> : dockedTitle}
+                </span>
+              </div>
+            )}
             <div className={styles.dockedSession}>
               {homeOpen ? (
                 <HomeEditor docked />
@@ -875,7 +903,19 @@ export function AgentsView() {
             </div>
           </div>
         )}
-        {!inline && taskList}
+        {!inline && (
+          <div className={styles.list}>
+            <div className={styles.viewBar}>
+              <SegmentedControl
+                aria-label="Group agent tasks by"
+                value={listView}
+                options={LIST_VIEWS}
+                onChange={setAgentsListView}
+              />
+            </div>
+            {listView === "work" ? <WorkView /> : taskList}
+          </div>
+        )}
         {inline && (
           <Popup
             open={historyOpen}

@@ -1,0 +1,88 @@
+/* Switch Work Item: a chooser popup like IDEA's Open Task. */
+.popup {
+  width: min(480px, calc(100vw - 24px));
+  height: min(420px, 70vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 12px 6px;
+}
+.title {
+  font-weight: 600;
+  color: var(--fg-strong);
+}
+.shortcut {
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.search {
+  flex: none;
+  padding: 0 8px 6px;
+  border-bottom: 1px solid var(--border);
+}
+.list {
+  flex: 1;
+  min-height: 0;
+}
+.row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  height: 100%;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.key {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.itemTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tag {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+}
+.detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.empty {
+  padding: 16px 12px;
+  color: var(--fg-muted);
+  text-align: center;
+}
+.footer {
+  flex: none;
+  padding: 6px 12px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

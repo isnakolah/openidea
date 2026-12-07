@@ -1423,6 +1423,8 @@ export interface FileDecoration {
   /** Short badge text, e.g. a problem count. */
   badge?: string;
   tooltip?: string;
+  /** CSS colour of a dot at the end of the file's editor tab (an agent changed it); `tooltip` is its title. */
+  dot?: string;
   /** Wavy-underline style emphasis for files with errors (IDEA red underline). */
   error?: boolean;
   /** Dim the entry (ignored/excluded). */
@@ -2443,6 +2445,8 @@ export interface EditorBannerContribution {
   order?: number;
   /** A React hook (may read stores), called for each open text editor's file. */
   useBanner(path: string): EditorBanner | null;
+  /** Renders the banner `useBanner` answered with, instead of the standard text-and-links row. */
+  component?: ComponentType<{ path: string; banner: EditorBanner }>;
 }
 
 export const useEditorBanners = create<{ banners: Map<string, EditorBannerContribution> }>(() => ({

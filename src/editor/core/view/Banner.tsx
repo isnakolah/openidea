@@ -116,6 +116,8 @@ function Banner({ icon, level, actions, children }: Omit<EditorBanner, "text"> &
 
 function ContributedBanner({ banner, path }: { banner: EditorBannerContribution; path: string }) {
   const notice = banner.useBanner(path);
+  const Custom = banner.component;
+  if (notice && Custom) return <Custom path={path} banner={notice} />;
   return notice ? (
     <Banner icon={notice.icon} level={notice.level} actions={notice.actions}>
       <T>{notice.text}</T>

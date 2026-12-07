@@ -523,6 +523,10 @@ export const intellijWindows: Record<string, string[]> = {
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
+  // Follow mode: Ctrl+Alt+F is Introduce Field here.
+  "agents.toggleFollow": [],
+  "agents.askAboutSelection": [],
+  "agents.switchWorkItem": ["Alt+Shift+N"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
   // Agents task list (when it has focus)

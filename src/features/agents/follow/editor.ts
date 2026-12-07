@@ -1,0 +1,386 @@
+/**
+ * Agent changes in the editor: lines an agent writes get the inserted-line background while
+ * fresh, a softer tint until the user has seen them (the caret enters them, or they stay in
+ * view for a second), and the agent's strip in the change lane until VCS no longer reports
+ * them. While its edit tool runs, the agent's caret and name flag sit at the end of its
+ * latest write. Lines it just read are banded for a moment. Input in any editor pauses
+ * Follow mode.
+ */
+import {
+  RangeSet,
+  StateEffect,
+  StateField,
+  type EditorState,
+  type Extension,
+  type Range,
+  type Transaction,
+} from "@codemirror/state";
+import {
+  Decoration,
+  EditorView,
+  ViewPlugin,
+  WidgetType,
+  type DecorationSet,
+  type GutterMarker,
+  type ViewUpdate,
+} from "@codemirror/view";
+import { LaneMarker, gutterLaneMarkers, lineChanges, remoteChange, type EditorDocContext } from "@/editor/api";
+import { tx } from "@/platform/i18n";
+import { isFollowing } from "./followState";
+import { editingTask, noteUserInput, saveMarks, savedMarks, taskStyle, useFollow } from "./followStore";
+import { attributeChange } from "./model";
+import {
+  FRESH_MS,
+  SEEN_AFTER_MS,
+  addSpans,
+  changedSpans,
+  latestMark,
+  mapMarks,
+  markSeen,
+  marksAt,
+  phaseOf,
+  pruneUnchanged,
+  restoreMarks,
+  type AgentMark,
+} from "./ranges";
+
+/** Marks spanning more lines get only their strip, not a background per line. */
+const MAX_LINES_PER_MARK = 5_000;
+
+const refreshEffect = StateEffect.define<null>();
+const seenEffect = StateEffect.define<ReadonlySet<number>>();
+
+interface Shown {
+  marks: readonly AgentMark[];
+  deco: DecorationSet;
+  lanes: RangeSet<GutterMarker>;
+  /** When the marks look different next without an edit (a fade, a band ending); Infinity if never. */
+  next: number;
+  /** Some mark waits to be seen. */
+  unseen: boolean;
+}
+
+const EMPTY: Omit<Shown, "marks"> = { deco: Decoration.none, lanes: RangeSet.empty, next: Infinity, unseen: false };
+
+class AgentCaret extends WidgetType {
+  constructor(
+    readonly label: string,
+    readonly color: string,
+  ) {
+    super();
+  }
+  override eq(other: AgentCaret) {
+    return other.label === this.label && other.color === this.color;
+  }
+  override toDOM() {
+    const caret = document.createElement("span");
+    caret.className = "cm-openidea-agentCaret";
+    caret.style.setProperty("--agent-color", this.color);
+    caret.setAttribute("aria-hidden", "true");
+    const flag = document.createElement("span");
+    flag.className = "cm-openidea-agentFlag";
+    flag.textContent = this.label;
+    caret.appendChild(flag);
+    return caret;
+  }
+  override ignoreEvent() {
+    return true;
+  }
+}
+
+const lineClass = (cls: string) => Decoration.line({ class: cls });
+const FRESH = lineClass("cm-openidea-agentFresh");
+const UNSEEN = lineClass("cm-openidea-agentUnseen");
+const WRITING = lineClass("cm-openidea-agentWriting");
+const READ = lineClass("cm-openidea-agentRead");
+
+function build(state: EditorState, path: string, marks: readonly AgentMark[], now: number): Shown {
+  const { bands, cleared } = useFollow.getState();
+  const band = bands.get(path);
+  const shownBand = band && band.until > now ? band : null;
+  if (!marks.length && !shownBand) return { marks, ...EMPTY };
+  const doc = state.doc;
+  const deco: Range<Decoration>[] = [];
+  const lanes: Range<GutterMarker>[] = [];
+  const writing = editingTask(path);
+  let next = Infinity;
+  let unseen = false;
+  for (const m of marks) {
+    if (cleared.has(m.task)) continue;
+    const style = taskStyle(m.task);
+    const first = doc.lineAt(Math.min(m.from, doc.length));
+    if (m.deleted) {
+      lanes.push(new LaneMarker(style.color, "deleted", tx`Changed by ${style.label}`).range(first.from));
+      continue;
+    }
+    const last = doc.lineAt(Math.min(m.to, doc.length));
+    const phase = phaseOf(m, now, writing === m.task);
+    if (phase === "fresh" && writing !== m.task) next = Math.min(next, m.writtenAt + FRESH_MS);
+    if (phase === "unseen") unseen = true;
+    const marker = new LaneMarker(style.color, "bar", tx`Changed by ${style.label}`);
+    const background = phase === "fresh" ? FRESH : phase === "unseen" ? UNSEEN : null;
+    const lines = last.number - first.number + 1;
+    for (let n = first.number; n <= last.number; n++) {
+      const from = doc.line(n).from;
+      lanes.push(marker.range(from));
+      if (background && lines <= MAX_LINES_PER_MARK) deco.push(background.range(from));
+    }
+  }
+  if (writing && !cleared.has(writing)) {
+    const latest = latestMark(marks, writing);
+    if (latest) {
+      const style = taskStyle(writing);
+      const caret = Math.min(latest.caret, doc.length);
+      deco.push(WRITING.range(doc.lineAt(caret).from));
+      deco.push(Decoration.widget({ widget: new AgentCaret(style.label, style.color), side: 1 }).range(caret));
+    }
+  }
+  if (shownBand) {
+    next = Math.min(next, shownBand.until);
+    const to = Math.min(shownBand.toLine + 1, doc.lines);
+    for (let n = Math.max(1, shownBand.fromLine + 1); n <= to; n++) deco.push(READ.range(doc.line(n).from));
+  }
+  return { marks, deco: Decoration.set(deco, true), lanes: RangeSet.of(lanes, true), next, unseen };
+}
+
+function initialMarks(path: string, state: EditorState): readonly AgentMark[] {
+  const s = savedMarks(path);
+  if (!s) return [];
+  const { cleared } = useFollow.getState();
+  return restoreMarks(s.marks, s.doc, state.doc).filter((m) => !cleared.has(m.task));
+}
+
+function marksField(path: string) {
+  return StateField.define<Shown>({
+    create: (state) => build(state, path, initialMarks(path, state), Date.now()),
+    update(value, tr) {
+      const now = Date.now();
+      let marks = value.marks;
+      let changed = false;
+      if (tr.docChanged) {
+        if (marks.length) {
+          marks = mapMarks(marks, tr.changes, tr.state.doc);
+          changed = true;
+        }
+        const task = tr.annotation(remoteChange) ? attributeChange(path, useFollow.getState().targets, now) : null;
+        if (task) {
+          marks = addSpans(marks, changedSpans(tr.changes, tr.state.doc), task, now);
+          changed = true;
+        }
+      } else if (marks.length && !tr.reconfigured) {
+        // A VCS refresh: drop what it no longer reports as changed.
+        const before = tr.startState.facet(lineChanges);
+        const after = tr.state.facet(lineChanges);
+        if (before !== after && (before.length || after.length)) {
+          const pruned = pruneUnchanged(marks, after, now);
+          changed ||= pruned !== marks;
+          marks = pruned;
+        }
+      }
+      let refresh = false;
+      for (const e of tr.effects) {
+        if (e.is(seenEffect)) {
+          const next = markSeen(marks, e.value);
+          changed ||= next !== marks;
+          marks = next;
+        } else if (e.is(refreshEffect)) refresh = true;
+      }
+      if (changed) {
+        const { cleared } = useFollow.getState();
+        if (marks.some((m) => cleared.has(m.task))) marks = marks.filter((m) => !cleared.has(m.task));
+        saveMarks(path, tr.state.doc, marks);
+      }
+      if (!changed && !refresh) {
+        if (!tr.docChanged || value.deco === Decoration.none) return value;
+        return { ...value, deco: value.deco.map(tr.changes), lanes: value.lanes.map(tr.changes) };
+      }
+      return build(tr.state, path, marks, now);
+    },
+    provide: (f) => [EditorView.decorations.from(f, (v) => v.deco), gutterLaneMarkers.from(f, (v) => v.lanes)],
+  });
+}
+
+/** Typing, keyboard navigation, undo and pointer selection; not the selection Follow itself reveals. */
+function isUserInput(tr: Transaction): boolean {
+  if (tr.annotation(remoteChange)) return false;
+  return (
+    tr.isUserEvent("input") ||
+    tr.isUserEvent("delete") ||
+    tr.isUserEvent("undo") ||
+    tr.isUserEvent("redo") ||
+    (tr.isUserEvent("select") && !tr.isUserEvent("select.reveal"))
+  );
+}
+
+const inputWatch: Extension = [
+  EditorView.domEventHandlers({
+    mousedown: () => {
+      noteUserInput();
+      return false;
+    },
+    wheel: () => {
+      noteUserInput();
+      return false;
+    },
+  }),
+  EditorView.updateListener.of((u) => {
+    if (u.transactions.some(isUserInput)) noteUserInput();
+  }),
+];
+
+/** The document lines on screen, as offsets; null while the editor is hidden. */
+function onScreen(view: EditorView): { from: number; to: number } | null {
+  const rect = view.scrollDOM.getBoundingClientRect();
+  if (rect.height <= 0 || document.visibilityState !== "visible") return null;
+  const top = view.lineBlockAtHeight(rect.top - view.documentTop);
+  const bottom = view.lineBlockAtHeight(rect.bottom - view.documentTop);
+  return { from: top.from, to: bottom.to };
+}
+
+class FollowView {
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private readonly visibleSince = new Map<number, number>();
+  private readonly unsubscribe: () => void;
+  private destroyed = false;
+
+  constructor(
+    private readonly view: EditorView,
+    private readonly field: StateField<Shown>,
+  ) {
+    this.unsubscribe = useFollow.subscribe((s, prev) => {
+      if (
+        s.targets !== prev.targets ||
+        s.bands !== prev.bands ||
+        s.cleared !== prev.cleared ||
+        s.styles !== prev.styles
+      )
+        this.later(() => this.refresh());
+    });
+    this.later(() => this.refresh());
+  }
+
+  private get shown() {
+    return this.view.state.field(this.field);
+  }
+
+  update(u: ViewUpdate) {
+    const before = u.startState.field(this.field);
+    const after = u.state.field(this.field);
+    if (after.marks !== before.marks && u.transactions.some((tr) => tr.annotation(remoteChange)))
+      this.later(() => this.reveal());
+    if (u.selectionSet || u.viewportChanged || u.geometryChanged || after !== before) this.later(() => this.check());
+  }
+
+  private later(fn: () => void) {
+    queueMicrotask(() => {
+      if (!this.destroyed) fn();
+    });
+  }
+
+  private refresh() {
+    this.view.dispatch({ effects: refreshEffect.of(null) });
+    this.check();
+  }
+
+  /** Scrolls a change of the followed agent into view, a third from the top, while following. */
+  private reveal() {
+    const { follow, task } = useFollow.getState();
+    if (!task || !isFollowing(follow) || editingTask(this.pathOf()) !== task) return;
+    const latest = latestMark(this.shown.marks, task);
+    if (!latest) return;
+    const screen = onScreen(this.view);
+    if (screen && latest.caret >= screen.from && latest.caret <= screen.to) return;
+    this.view.dispatch({
+      effects: EditorView.scrollIntoView(latest.caret, {
+        y: "start",
+        yMargin: Math.round(this.view.scrollDOM.clientHeight / 3),
+      }),
+    });
+  }
+
+  private pathOf(): string {
+    return paths.get(this.field) ?? "";
+  }
+
+  /** Marks unseen lines as seen (caret in them, or in view long enough) and schedules the next look. */
+  private check() {
+    const shown = this.shown;
+    const now = Date.now();
+    const seen = new Set<number>();
+    if (shown.unseen) {
+      const writing = editingTask(this.pathOf());
+      for (const id of marksAt(shown.marks, this.view.state.selection.main.head)) seen.add(id);
+      const screen = onScreen(this.view);
+      for (const m of shown.marks) {
+        if (m.seen || phaseOf(m, now, writing === m.task) !== "unseen") {
+          this.visibleSince.delete(m.id);
+          continue;
+        }
+        const visible = !!screen && m.from <= screen.to && m.to >= screen.from;
+        if (!visible) this.visibleSince.delete(m.id);
+        else if (!this.visibleSince.has(m.id)) this.visibleSince.set(m.id, now);
+        else if (now - this.visibleSince.get(m.id)! >= SEEN_AFTER_MS) seen.add(m.id);
+      }
+    } else this.visibleSince.clear();
+    if (seen.size) {
+      for (const id of seen) this.visibleSince.delete(id);
+      this.view.dispatch({ effects: seenEffect.of(seen) });
+      return;
+    }
+    let wake = shown.next;
+    if (this.visibleSince.size) wake = Math.min(wake, Math.min(...this.visibleSince.values()) + SEEN_AFTER_MS);
+    this.schedule(wake === Infinity ? null : Math.max(16, wake - now));
+  }
+
+  private schedule(ms: number | null) {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = ms === null ? null : setTimeout(() => this.refresh(), ms);
+  }
+
+  destroy() {
+    this.destroyed = true;
+    this.unsubscribe();
+    if (this.timer !== null) clearTimeout(this.timer);
+  }
+}
+
+const paths = new WeakMap<StateField<Shown>, string>();
+
+const theme = EditorView.baseTheme({
+  ".cm-openidea-agentFresh": { backgroundColor: "var(--diff-inserted)" },
+  ".cm-openidea-agentUnseen": { backgroundColor: "color-mix(in srgb, var(--diff-inserted) 45%, transparent)" },
+  ".cm-openidea-agentWriting": { backgroundColor: "var(--diff-inserted-stripe)" },
+  ".cm-openidea-agentRead": {
+    backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
+    boxShadow: "inset 3px 0 0 var(--gutter-modified)",
+  },
+  ".cm-openidea-agentCaret": {
+    position: "relative",
+    display: "inline-block",
+    width: "0",
+    height: "1.2em",
+    marginInlineEnd: "-2px",
+    borderInlineStart: "2px solid var(--agent-color)",
+    verticalAlign: "text-bottom",
+    pointerEvents: "none",
+  },
+  ".cm-openidea-agentFlag": {
+    position: "absolute",
+    insetInlineStart: "-2px",
+    bottom: "100%",
+    padding: "0 var(--space-1)",
+    borderRadius: "var(--radius-small) var(--radius-small) var(--radius-small) 0",
+    background: "var(--agent-color)",
+    color: "var(--fg-on-agent)",
+    font: "600 var(--fs-tiny) / 1.3 var(--font-ui)",
+    whiteSpace: "nowrap",
+  },
+});
+
+/** Extensions for one text editor. */
+export function followEditorExtensions(ctx: EditorDocContext): Extension {
+  if (ctx.virtual) return inputWatch;
+  const field = marksField(ctx.path);
+  paths.set(field, ctx.path);
+  return [field, theme, inputWatch, ViewPlugin.define((view) => new FollowView(view, field))];
+}

@@ -20,6 +20,7 @@ import { maybeCommitService, notifications, type NotificationService } from "@/w
 import { REGISTRY_PAGE, isBusy } from "./model";
 import { modeIcon, modeOption } from "./composerModel";
 import { cancelTask, deleteTask, draftConfig, runQuietly, useAgents, type Draft } from "./store";
+import { branchIssueKey } from "@/platform/agentWorkItem";
 
 const PATCH_BUDGET = 48_000;
 const FILE_BUDGET = 8_000;
@@ -50,6 +51,27 @@ export function fitPatch(patch: string, budget = PATCH_BUDGET, perFile = FILE_BU
     }
   }
   return omitted.length ? `${out}\nDiff omitted for: ${omitted.join(", ")}\n` : out;
+}
+
+/**
+ * The message with "Closes #n" as its last paragraph when the commit belongs to GitHub issue `key`
+ * (`#8447`, from the session's branch) and the message doesn't mention it yet.
+ */
+export function withClosingLine(message: string, key: string | null): string {
+  if (!key || !/^#\d+$/.test(key)) return message;
+  const mentioned = new RegExp(`(^|[^\\w])${key}(?!\\d)`).test(message);
+  return mentioned ? message : `${message.trimEnd()}\n\nCloses ${key}`;
+}
+
+/** The issue of the agent session working in `root` (a worktree, or the checkout), if its branch names one. */
+function issueKeyFor(root: string | undefined, tasks: Iterable<AgentTask>): string | null {
+  if (!root) return null;
+  for (const t of tasks) {
+    if (t.cwd !== root) continue;
+    const key = branchIssueKey(t.branch);
+    if (key?.startsWith("#")) return key;
+  }
+  return null;
 }
 
 export function commitMessagePrompt(
@@ -338,8 +360,9 @@ async function generate(): Promise<void> {
       tasks: s.tasks.has(created.id) ? s.tasks : new Map(s.tasks).set(created.id, created),
     }));
     await turnEnd(created.id);
-    const message = commitMessageOf(replyOf(await call(commands.agentEntries(created.id, null))));
-    if (!message) throw new Error(tx("The agent did not reply with a commit message"));
+    const reply = commitMessageOf(replyOf(await call(commands.agentEntries(created.id, null))));
+    if (!reply) throw new Error(tx("The agent did not reply with a commit message"));
+    const message = withClosingLine(reply, issueKeyFor(changes.roots[0], useAgents.getState().tasks.values()));
     // The files may have been edited since without touching the draft: the message must
     // still describe what would be committed.
     const unchanged = async () => {

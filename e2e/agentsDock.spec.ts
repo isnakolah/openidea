@@ -26,6 +26,9 @@ async function seedAndDock(page: Page) {
   await page.evaluate(async (task) => {
     // Paths go through variables: knip can't resolve these browser-absolute URLs.
     const storePath = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const store = await import(storePath);
     store.useAgents.setState({
       loaded: true,
@@ -86,6 +89,9 @@ test("docks a session tab dropped on the tool window", async ({ page }) => {
   await page.getByRole("tab", { name: "README.md" }).waitFor();
   await page.evaluate(async (task) => {
     const storePath = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const modelPath = "/src/features/agents/model.ts";
     const contributionsPath = "/src/workbench/contributions.ts";
     const store = await import(storePath);
@@ -125,6 +131,9 @@ test("Delete edits the file after opening a conversation in the tool window", as
   await page.getByRole("tab", { name: "README.md" }).waitFor();
   await page.evaluate(async (task) => {
     const storePath = "/src/features/agents/store.ts";
+    // These cases use the status tree ("Agent tasks"), not the default Work view.
+    const workItemStatePath = "/src/features/agents/workItemState.ts";
+    (await import(workItemStatePath)).setAgentsListView("status");
     const modelPath = "/src/features/agents/model.ts";
     const contributionsPath = "/src/workbench/contributions.ts";
     const store = await import(storePath);

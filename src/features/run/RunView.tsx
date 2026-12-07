@@ -63,7 +63,7 @@ import { isUpdatable } from "./updatePolicies";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
 import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutterHotReload";
 import { configIcon } from "./configs";
-import { agentName } from "./agentConfig";
+import { agentName, agentTask, agentTaskLabel } from "./agentConfig";
 import { archivedAgentSessions, closeAgentArchive } from "./agentRuns";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
@@ -527,11 +527,13 @@ export function testsRun(session: RunSession, tests: { finished: boolean } | nul
 
 function sessionItems(sessions: readonly RunSession[], targets: readonly RunTargetValid[]): TabItem[] {
   return sessions.map((s) => {
-    const label = remoteLabel(s.config, targets);
+    const label = remoteLabel({ ...s.config, name: agentTaskLabel(s.config, s.config.name) }, targets);
     const outcome =
       s.status === "finished"
         ? tx`Finished in ${formatDuration((s.endedAt ?? s.startedAt) - s.startedAt)}, exit code ${s.exitCode ?? "?"}`
         : undefined;
+    const task = agentTask(s.config);
+    const startedBy = task ? tx`Started by ${task.provider} · ${task.title}` : undefined;
     return {
       id: s.id,
       label,
@@ -543,7 +545,7 @@ function sessionItems(sessions: readonly RunSession[], targets: readonly RunTarg
       dimmed: agentName(s.config) !== null && !isLive(s),
       closable: true,
       pinned: s.pinned,
-      tooltip: outcome ? `${label} · ${outcome}` : label,
+      tooltip: [label, outcome, startedBy].filter(Boolean).join(" · "),
     };
   });
 }

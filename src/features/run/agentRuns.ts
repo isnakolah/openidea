@@ -8,7 +8,7 @@ export type AgentRunRequest = Omit<Extract<McpUiRequest, { type: "agentRun" }>, 
 
 /** Starts an agent's command in its tab (reused once its last command finished). */
 export async function startAgentRun(request: AgentRunRequest): Promise<void> {
-  const config = agentConfig(request.name, request.command, request.cwd, request.env, request.target);
+  const config = agentConfig(request.name, request.command, request.cwd, request.env, request.target, request.agent);
   const existing = useRun.getState().sessions.find((s) => s.config.id === config.id);
   // The backend refuses a running name first; nothing here stops a run on the agent's behalf.
   if (existing && isLive(existing)) throw new Error(`${request.name} is still running`);

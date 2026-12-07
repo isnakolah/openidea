@@ -9,6 +9,7 @@ import { canApplyCommits, commitKey, commitRepo } from "./multiRoot";
  */
 import type { Branch, Commit } from "@/bindings";
 import { getContext, setContext } from "@/platform/context";
+import { useProject } from "@/platform/project";
 import { call, commands } from "@/platform/ipc";
 import { notifications, toolWindowService } from "@/workbench/contributions";
 import { executeAction, registerActions, type Action } from "@/platform/actions";
@@ -24,7 +25,7 @@ import {
   setActiveChangelist,
   showMoveToChangelist,
 } from "./changelistsUi";
-import { useChangelists } from "./changelists";
+import { collectIntoList, updateChangelists, useChangelists } from "./changelists";
 import { commitWindowFocused, currentChangeTree } from "./actions";
 import { selectedChangeNodes, stagingPatchEntries } from "./changes";
 import { stagingAreaOn } from "./staging";
@@ -713,6 +714,22 @@ export function registerHistoryActions(): () => void {
       run: ({ arg }) => {
         const id = listArg(arg);
         if (id) setActiveChangelist(id);
+      },
+    },
+    {
+      // Agent sessions in the project checkout: one changelist per session (`{ name, paths, comment }`).
+      id: "vcs.changelist.collect",
+      title: "Collect Files into Changelist",
+      category: "Git",
+      when: VCS,
+      hidden: true,
+      run: ({ arg }) => {
+        const { name, paths, comment } = (arg ?? {}) as { name?: string; paths?: string[]; comment?: string };
+        const root = useProject.getState().project?.root;
+        if (!name?.trim() || !paths?.length || !root) return;
+        const prefix = root.endsWith("/") ? root : `${root}/`;
+        const rels = paths.filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length));
+        if (rels.length) updateChangelists((state) => collectIntoList(state, name, rels, comment).state);
       },
     },
     {

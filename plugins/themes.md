@@ -334,7 +334,7 @@ a token.
 
 <!-- BEGIN GENERATED TOKEN REFERENCE: pnpm gen:theme-docs -->
 
-280 themeable tokens: 130 in the UI theme file, 150 in the editor colour scheme file.
+283 themeable tokens: 133 in the UI theme file, 150 in the editor colour scheme file.
 
 ### Surfaces (UI theme)
 
@@ -424,6 +424,14 @@ a token.
 | `--diff-conflict-stripe` | `#8f5247` | `#ffc8bd` |
 | `--diff-separator-wave` | `var(--fg-subtle)` | `var(--fg-subtle)` |
 | `--bg-log-current-branch` | `color-mix(in srgb, var(--accent) 8%, var(--bg-app))` | `color-mix(in srgb, var(--accent) 8%, var(--bg-app))` |
+
+### Agents (UI theme)
+
+| Token | Islands Dark | Islands Light |
+|---|---|---|
+| `--agent-claude` | `#d97757` | `#c15f3c` |
+| `--agent-default` | `#dfe1e5` | `#494b57` |
+| `--fg-on-agent` | `#191a1c` | `#ffffff` |
 
 ### Syntax (editor scheme)
 

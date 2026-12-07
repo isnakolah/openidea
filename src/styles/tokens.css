@@ -136,6 +136,10 @@ html[data-os="windows"] {
   --coverage-covered: var(--gutter-added);
   --coverage-partial: var(--warning);
   --coverage-uncovered: var(--danger);
+  /* agents: an agent's caret, name flag, change strip and file marks (Claude Code orange, others neutral) */
+  --agent-claude: #d97757;
+  --agent-default: #dfe1e5;
+  --fg-on-agent: #191a1c;
   /* profiler flame graph: warm, low-contrast frames; search matches in the accent */
   --flame-1: color-mix(in srgb, var(--warning) 45%, var(--bg-elev));
   --flame-2: color-mix(in srgb, var(--warning) 32%, var(--bg-elev));
@@ -666,6 +670,11 @@ html[data-os="windows"] {
   --diff-separator-wave: var(--fg-subtle);
   --bg-log-current-branch: color-mix(in srgb, var(--accent) 8%, var(--bg-app));
 
+  /* agents (caret, name flag, change strip and file marks of a coding agent) */
+  --agent-claude: #c15f3c;
+  --agent-default: #494b57;
+  --fg-on-agent: #ffffff;
+
   /* syntax (Light scheme + Default / Python defaults) */
   --syn-keyword: #0033b3;
   --syn-string: #067d17;
@@ -977,6 +986,9 @@ html[data-os="windows"] {
   --diff-deleted-stripe: #a66a32;
   --diff-conflict-stripe: #ff0d25;
   --diff-separator-wave: var(--fg-subtle);
+  --agent-claude: #ff9a70;
+  --agent-default: #ffffff;
+  --fg-on-agent: #000000;
 
   --syn-keyword: #e8a885;
   --syn-string: #8ccc94;
@@ -1316,6 +1328,9 @@ html[data-os="windows"] {
   --diff-deleted-stripe: color-mix(in srgb, var(--palette-fg) 35%, var(--palette-bg));
   --diff-conflict-stripe: color-mix(in srgb, var(--palette-red) 50%, var(--palette-bg));
   --diff-separator-wave: var(--fg-subtle);
+  --agent-claude: var(--palette-orange);
+  --agent-default: var(--palette-fg);
+  --fg-on-agent: var(--palette-bg);
   --syn-link: var(--palette-blue);
   --link-hover: var(--palette-cyan);
   --danger: var(--palette-red);

@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from "react";
@@ -238,6 +239,10 @@ function PaneView({ paneId }: { paneId: string }) {
   const tabLabels = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabTitle)));
   const tabIcons = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabIcon)));
   const errors = useFileDecorations(useShallow(() => paths.map((p) => !!p && !!getFileDecoration(p)?.error)));
+  const dots = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.dot ?? "") : ""))));
+  const dotTitles = useFileDecorations(
+    useShallow(() => paths.map((p) => (p ? getFileDecoration(p)?.tooltip : undefined))),
+  );
   const fileColors = useFileColors("editorTabs");
   const origins = useLibrarySourceOrigins(useShallow((s) => paths.map((p) => (p ? (s.byPath[p] ?? null) : null))));
   const originVersion = useLibrarySourceOrigins((s) => s.version);
@@ -329,7 +334,17 @@ function PaneView({ paneId }: { paneId: string }) {
         // colour drops to `--file-tint-strength`, so a table matches its console.
         tintStrength: tints[i] || kindTint ? undefined : "var(--file-tint-strength)",
         tooltip: originTooltip ?? virtualTooltip(t.input) ?? (showFullPathOnHover ? (t.input.path ?? name) : undefined),
-        trailing: kindMark,
+        trailing:
+          kindMark ??
+          (t.input.kind === "file" && dots[i] ? (
+            <span
+              className={styles.tabDot}
+              style={{ "--tab-dot": dots[i] } as CSSProperties}
+              title={dotTitles[i]}
+              aria-label={dotTitles[i]}
+              role="img"
+            />
+          ) : undefined),
       };
     });
   }, [
@@ -341,6 +356,8 @@ function PaneView({ paneId }: { paneId: string }) {
     dirty,
     colors,
     errors,
+    dots,
+    dotTitles,
     tints,
     tabLabels,
     tabIcons,

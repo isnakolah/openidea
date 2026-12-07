@@ -1,0 +1,125 @@
+/* Agent panel header over a docked conversation, and the session's metrics strip under it. */
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 2px 6px 2px 4px;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: var(--h-button);
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  --icon-color: currentColor;
+  transition: background var(--dur-fast) var(--ease);
+}
+.switch:hover,
+.switch[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+.switch:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.key {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--fg-secondary);
+}
+.title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spacer {
+  flex: 1;
+  min-width: 0;
+}
+.others {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.others:hover {
+  color: var(--link-hover);
+}
+
+.metrics {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: 2px 12px 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.metric {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  --icon-color: currentColor;
+}
+.warning {
+  color: var(--warning);
+}
+.danger {
+  color: var(--danger);
+}
+.bar {
+  display: flex;
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-hover);
+  overflow: hidden;
+}
+.fill {
+  background: currentColor;
+  border-radius: 2px;
+}
+.changes {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.changes:hover {
+  color: var(--fg-strong);
+}
+.changes:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-small);
+}
+.added {
+  color: var(--vcs-added);
+}
+.removed {
+  color: var(--danger);
+}

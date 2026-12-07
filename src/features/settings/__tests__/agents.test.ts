@@ -19,6 +19,7 @@ describe("agent chat settings", () => {
       networkRetryWindow: "1h",
       resumeInterrupted: "ask",
       confirmTerminateOnClose: true,
+      routeCommands: true,
       chatUseUiFont: true,
       chatFontFamily: "Inter",
       chatFontFallback: "",
@@ -76,6 +77,7 @@ describe("agent chat settings", () => {
         networkRetryWindow: "4h",
         resumeInterrupted: "window",
         confirmTerminateOnClose: false,
+        routeCommands: false,
         defaults: { claude: { model: "opus", effort: 3 }, codex: "x" },
       },
     }).agents;
@@ -87,6 +89,7 @@ describe("agent chat settings", () => {
       networkRetryWindow: "4h",
       resumeInterrupted: "window",
       confirmTerminateOnClose: false,
+      routeCommands: false,
       defaults: { claude: { model: "opus" }, codex: {} },
     });
     expect(validateSettings({ agents: { newTaskApprovals: "never" } }).agents.newTaskApprovals).toBe("bypass");

@@ -41,6 +41,9 @@ async function showFailure(page: Page) {
   await page.evaluate(
     async ({ task, entries }) => {
       const storePath = "/src/features/agents/store.ts";
+      // These cases use the status tree ("Agent tasks"), not the default Work view.
+      const workItemStatePath = "/src/features/agents/workItemState.ts";
+      (await import(workItemStatePath)).setAgentsListView("status");
       const ipcPath = "/src/platform/ipc.ts";
       const store = await import(storePath);
       const { commands } = await import(ipcPath);

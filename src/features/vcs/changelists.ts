@@ -99,6 +99,27 @@ export function removeList(state: ChangelistState, id: string): ChangelistState 
   return { ...state, lists: state.lists.filter((l) => l.id !== id), files };
 }
 
+/**
+ * Moves `rels` into the list named `name`, made (not active) when there is none. Files a person
+ * already moved to a list other than the active one stay where they are.
+ */
+export function collectIntoList(
+  state: ChangelistState,
+  name: string,
+  rels: readonly string[],
+  comment = "",
+): { state: ChangelistState; id: string } {
+  const existing = state.lists.find((l) => l.name.toLowerCase() === name.trim().toLowerCase());
+  const made = existing ? { state, id: existing.id } : addList(state, name, { comment });
+  const free = rels.filter((rel) => {
+    const list = made.state.files?.[rel];
+    return !list || list === made.state.active || list === made.id;
+  });
+  const fresh = free.filter((rel) => made.state.files?.[rel] !== made.id);
+  if (!existing && !fresh.length) return { state, id: made.id };
+  return { id: made.id, state: fresh.length ? moveFiles(made.state, fresh, made.id) : made.state };
+}
+
 export function moveFiles(state: ChangelistState, rels: readonly string[], id: string): ChangelistState {
   if (!state.lists.some((l) => l.id === id)) return state;
   const files = { ...state.files };

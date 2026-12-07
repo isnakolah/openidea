@@ -521,10 +521,14 @@ export const intellijMacos: Record<string, string[]> = {
   "db.editCell": [],
   "db.showToolWindow": [],
   "agents.newTask": ["Meta+Shift+I"],
+  "agents.askAboutSelection": ["Meta+Alt+I"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
+  // Follow mode: pause / Resume Following.
+  "agents.toggleFollow": ["Ctrl+Alt+F"],
+  "agents.switchWorkItem": ["Alt+Shift+N"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
   // Agents task list (when it has focus)

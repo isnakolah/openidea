@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RunConfig } from "@/platform/ipc";
-import { agentConfig, agentName } from "./agentConfig";
+import { agentConfig, agentName, agentTask, agentTaskLabel, withAgentTask } from "./agentConfig";
 import { archivedAgentSessions } from "./agentRuns";
 import type { RunSession } from "./store";
 
@@ -45,6 +45,19 @@ describe("agent tabs", () => {
     const target = { kind: "container", id: "a".repeat(64) } as const;
     const config = agentConfig("_agent_build", "in dev container app: cargo build", "/project", {}, target);
     expect(config.params?.["mcp.agentTarget"]).toBe(JSON.stringify(target));
+  });
+
+  it("are labelled with the work item of the agent task that started them", () => {
+    const agent = { taskId: "t1", title: "Fix the crash", provider: "Claude Code", branch: "agent/8447-crash" };
+    const config = agentConfig("_agent_cargo nextest", "cargo nextest run", "/p", {}, { kind: "host" }, agent);
+    expect(agentTask(config)).toEqual({ provider: "Claude Code", title: "Fix the crash", label: "#8447" });
+    expect(agentTaskLabel(config, config.name)).toBe("#8447 · cargo nextest");
+    const saved = withAgentTask(plain, { ...agent, branch: null });
+    expect(agentTaskLabel(saved, saved.name)).toBe("dev");
+    expect(agentTask(saved)?.label).toBeNull();
+    expect(agentTask(plain)).toBeNull();
+    expect(agentTaskLabel(plain, "dev")).toBe("dev");
+    expect(withAgentTask(plain, null)).toBe(plain);
   });
 
   it("archive the oldest finished ones beyond the limit, never a running one or another run", () => {

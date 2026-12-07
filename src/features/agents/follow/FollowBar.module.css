@@ -1,0 +1,105 @@
+/* Follow mode bar: an editor banner tinted with the followed agent's colour (`--agent-color`). */
+.bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  background: color-mix(in srgb, var(--agent-color) 9%, var(--bg-editor, var(--bg-island)));
+  border-bottom: 1px solid color-mix(in srgb, var(--agent-color) 30%, var(--border-editor-tabs, var(--border)));
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+
+.paused {
+  background: color-mix(in srgb, var(--fg-muted) 7%, var(--bg-editor, var(--bg-island)));
+  border-bottom-color: var(--border-editor-tabs, var(--border));
+}
+
+.icon {
+  flex: none;
+  color: var(--agent-color);
+}
+
+.pausedIcon {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.title {
+  flex: none;
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.activity,
+.detail,
+.hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activity {
+  flex: 0 1 auto;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+}
+
+.detail {
+  flex: 0 1 auto;
+  color: var(--fg-secondary);
+}
+
+.added {
+  color: var(--vcs-added);
+}
+
+.removed {
+  color: var(--danger);
+}
+
+.spacer {
+  flex: 1 1 0;
+}
+
+.hint {
+  flex: 0 1 auto;
+  color: var(--fg-muted);
+}
+
+.link {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.link:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  border-radius: var(--radius-small);
+  outline: 2px solid var(--focus-ring);
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}

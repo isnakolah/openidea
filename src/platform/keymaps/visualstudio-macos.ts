@@ -132,6 +132,8 @@ export const visualStudioMacos: Record<string, string[]> = {
   "toolwindow.project": ["Alt+Meta+L", "Meta+1"],
   "toolwindow.services": [],
   "toolwindow.structure": ["Alt+Meta+F", "Ctrl+Alt+F"],
+  // ⌃⌥F is Structure here: Follow mode stays unbound.
+  "agents.toggleFollow": [],
   "toolwindow.terminal": ["Ctrl+Meta+1"],
   "vcs.commit": ["Alt+Shift+Meta+K"],
   "vcs.nextChange": ["Alt+Shift+Meta+N"],

@@ -7,6 +7,8 @@ import { executeAction, executeActionOrThrow, getAction, registerActions } from 
 import { useBuildModel } from "@/platform/buildModel";
 import { getContext, setContext, useContextKeys } from "@/platform/context";
 import { call, commands, onIdeEvent, type RunConfig } from "@/platform/ipc";
+import type { McpRunAgent } from "@/bindings";
+import { withAgentTask } from "./agentConfig";
 import { projectFolder, useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
@@ -1060,7 +1062,8 @@ export function activate(): () => void {
         hidden: true,
         when: "projectOpen",
         run: async ({ arg }) => {
-          const session = await startRun(arg as import("@/bindings").RunConfig, undefined, undefined, {
+          const { config, agent } = arg as { config: RunConfig; agent: McpRunAgent | null };
+          const session = await startRun(withAgentTask(config, agent), undefined, undefined, {
             prepared: true,
           });
           if (!session || session.status === "failed") throw new Error("The run did not start");

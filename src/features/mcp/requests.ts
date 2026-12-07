@@ -54,7 +54,7 @@ export async function handleMcpRequest(
   if (request.type === "runConfiguration") {
     // A run configuration an agent started: a Run tool window tab, as if the user pressed Run.
     try {
-      await executeActionOrThrow("run.mcpStart", request.config);
+      await executeActionOrThrow("run.mcpStart", { config: request.config, agent: request.agent ?? null });
       await send(id, true);
     } catch (error) {
       await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
@@ -105,8 +105,8 @@ export async function handleMcpRequest(
   if (request.type === "agentRun") {
     // The Run tool window starts it in the agent tab; the answer says whether it started.
     try {
-      const { name, command, cwd, env, target } = request;
-      await executeActionOrThrow("run.agentStart", { name, command, cwd, env, target });
+      const { name, command, cwd, env, target, agent } = request;
+      await executeActionOrThrow("run.agentStart", { name, command, cwd, env, target, agent });
       await send(id, true);
     } catch (error) {
       await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});

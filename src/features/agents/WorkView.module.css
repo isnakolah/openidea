@@ -1,0 +1,329 @@
+/* The Work view: work items with their sessions, IDEA list density. */
+.work {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.items {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 8px;
+}
+.item {
+  padding: 4px 0;
+}
+.item + .item {
+  border-top: 1px solid var(--border);
+}
+.itemHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-0-5);
+  width: calc(100% - 2 * var(--tree-inset));
+  margin: 0 var(--tree-inset);
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  transition: background var(--dur-fast) var(--ease);
+}
+.itemHeader:hover {
+  background: var(--bg-hover);
+}
+.itemHeader:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.itemLine {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.key {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  color: var(--fg-secondary);
+}
+.keyIcon {
+  flex: none;
+  color: var(--fg-muted);
+  --icon-color: currentColor;
+}
+.itemTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.count {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--fs-tiny);
+}
+.itemMeta {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.itemMeta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.itemMeta > span:first-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.itemMeta > span:not(:first-child) {
+  flex: none;
+}
+
+.sessions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.session {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: var(--h-list-row);
+  margin: 0 var(--tree-inset);
+  padding: 0 6px 0 22px;
+  border-radius: var(--radius-selection);
+}
+.session:hover {
+  background: var(--bg-hover);
+}
+.sessionMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.sessionMain:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-small);
+}
+.sessionTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sessionTitle[data-unread] {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+/* Pin and Archive take the age's place while the pointer is on the row, as in the Status view. */
+.sessionActions {
+  display: none;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.session:hover .sessionActions,
+.sessionActions:focus-within {
+  display: flex;
+}
+.session:hover .age,
+.session:has(.sessionActions:focus-within) .age {
+  display: none;
+}
+.age {
+  flex: none;
+  min-width: 3ch;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  --icon-color: currentColor;
+}
+.stateLabel {
+  white-space: nowrap;
+}
+.state-needsInput,
+.state-interrupted {
+  color: var(--warning);
+}
+.state-ready {
+  color: var(--success);
+}
+.state-failed,
+.state-limited {
+  color: var(--danger);
+}
+.state-merged {
+  color: var(--accent);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Needs you: always on top, so a request is never buried inside a group. */
+.needsYou {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 2px var(--tree-inset) 4px;
+}
+.request {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-button);
+  padding: 2px 4px 2px 8px;
+  border-radius: var(--radius-control);
+  background: var(--bg-hover);
+}
+.requestMark {
+  flex: none;
+  color: var(--warning);
+  --icon-color: currentColor;
+}
+.requestText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A work item's page. */
+.page {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.pageHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.pageTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.pageBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.pageBody .session {
+  padding-left: 6px;
+}
+.links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--tree-inset);
+}
+.badge {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+.sectionTitle {
+  padding: 4px var(--tree-inset) 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.fields {
+  margin: 0;
+  padding: 0 var(--tree-inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.field {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.field dt {
+  flex: none;
+  width: 96px;
+  color: var(--fg-muted);
+}
+.field dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field dd > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 4px var(--tree-inset) 0;
+}

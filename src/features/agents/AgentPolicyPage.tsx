@@ -7,7 +7,7 @@ import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { validateAgentSecurity } from "@/platform/workflowSettings";
-import { FormGroup, GlobListEditor, Row, Section, Select } from "@/features/settings/components/Form";
+import { FormGroup, GlobListEditor, Row, Section, Select, Toggle } from "@/features/settings/components/Form";
 import { Icon, T, type SelectOption } from "@/ui";
 import { useSettingsForm } from "@/workbench/contributions";
 import { IDE_MCP_SETTINGS_PAGE } from "./mcpModel";
@@ -25,6 +25,7 @@ export function AgentPolicyPage() {
   const rawSecurity = form.useValue("agentSecurity");
   const policy = useMemo(() => validateAgentSecurity(rawSecurity), [rawSecurity]);
   const bypassed = newTaskApprovals === "bypass";
+  const routeCommands = form.useValue("agents.routeCommands") !== false;
 
   return (
     <div className={styles.body} role="region" aria-label={tx("Permissions")}>
@@ -41,6 +42,15 @@ export function AgentPolicyPage() {
               onChange={(value) => form.set("agents.newTaskApprovals", value)}
             />
           </Row>
+        </Section>
+
+        <Section title="Builds and Tests" stackFields>
+          <Toggle
+            label="Run builds and tests in the IDE"
+            hint="Builds, tests and runs an agent starts in its shell open in the Run tool window, through the matching run configuration when there is one. The agent still gets their output and exit code. Applies to tasks started after the change."
+            checked={routeCommands}
+            onChange={(on) => form.set("agents.routeCommands", on)}
+          />
         </Section>
 
         <Section title="Command Rules" stackFields>

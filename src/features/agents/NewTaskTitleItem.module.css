@@ -4,15 +4,7 @@
   min-width: 0;
   gap: var(--space-0-5);
   margin-inline-start: var(--space-3);
-}
-/* Splits the button from its ▾, as the toolbar's split buttons do. */
-.root::after {
-  content: "";
-  order: 1;
-  flex: none;
-  width: 1px;
-  height: var(--space-4);
-  background: var(--border-strong);
+  border-radius: var(--radius-toolbar-button);
 }
 .main {
   min-width: 0;
@@ -21,16 +13,92 @@
   font-size: var(--fs-chrome);
 }
 .label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  animation: slideIn var(--dur-slow) var(--ease);
+}
+.verb,
+.item {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.item {
+  flex-shrink: 2;
+}
+.badge {
+  flex: none;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.icon {
+  flex: none;
+}
 .chevron {
-  order: 2;
   width: var(--space-4);
   height: var(--h-toolbar-widget);
   border-radius: var(--radius-toolbar-button);
   color: var(--fg-muted);
+}
+.plus {
+  height: var(--h-toolbar-widget);
+  border-radius: var(--radius-toolbar-button);
+}
+/* A new label slides in rather than flashing. */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    translate: 0 25%;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .label {
+    animation: none;
+  }
+}
+/* State tints: the label is tinted, the + and ▾ keep the toolbar look. */
+.needs .main {
+  background: var(--bg-feedback-warning);
+}
+.needs .icon {
+  color: var(--warning);
+}
+.failed .main {
+  background: var(--bg-feedback-error);
+}
+.failed .icon {
+  color: var(--danger);
+}
+.ready .main {
+  background: var(--bg-feedback-success);
+}
+.ready .icon {
+  color: var(--success);
+}
+.needs .main:hover,
+.failed .main:hover,
+.ready .main:hover {
+  box-shadow: inset 0 0 0 100vmax var(--bg-toolbar-hover);
+}
+/* Narrow windows shorten the label: the item goes first, then the words; the tooltip keeps the sentence. */
+@media (max-width: 1100px) {
+  .root:not(.quiet) .item {
+    display: none;
+  }
+}
+@media (max-width: 860px) {
+  .root:not(.quiet) .label {
+    display: none;
+  }
 }
 /* A narrow window keeps the toolbar's existing widgets; New Agent Task stays on ⇧⌘I and the Agents tool window. */
 @media (max-width: 560px) {

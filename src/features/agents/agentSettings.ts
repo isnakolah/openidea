@@ -29,6 +29,7 @@ export const AGENT_SETTINGS_DEFAULTS: ResolvedAgentSettings = {
   networkRetryWindow: "1h",
   resumeInterrupted: "ask",
   confirmTerminateOnClose: true,
+  routeCommands: true,
   defaults: {},
   mcpServers: {},
   mcpRegistryUrl: "",

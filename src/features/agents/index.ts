@@ -30,7 +30,9 @@ import {
 } from "@/workbench/contributions";
 import { AgentsStatus } from "./AgentsStatus";
 import { NewTaskTitleItem } from "./NewTaskTitleItem";
+import { closeWidgetPopups, newTask, toggleActivity, useWidgetPopups } from "./widgetPopups";
 import { activateSettingsPages } from "./settingsPages";
+import { activateFollow } from "./follow";
 import {
   AUTOMATIONS_KIND,
   CHANGES_KIND,
@@ -62,7 +64,6 @@ import {
   closeAndNewTask,
   connect,
   disconnect,
-  openHome,
   openTaskWithPrompt,
   refreshModels,
   refreshProviders,
@@ -79,6 +80,11 @@ import { replyActions } from "./replyActions";
 import { copyImageAction } from "./imageActions";
 import { activateTaskWindows, moveTaskToWindow, prepareTaskWindowInput, taskTabClosed } from "./taskWindows";
 import { auxiliaryWindow } from "@/platform/auxWindow";
+import { activateWorkItems } from "./workItemsActivate";
+
+import { activateDeepLinks } from "./deepLinks";
+import { activateInlineAsk } from "./inlineAsk";
+import { trackTaskChangelists } from "./taskChangelists";
 
 export { activateSettingsPages } from "./settingsPages";
 
@@ -106,6 +112,8 @@ export function activate(): () => void {
   sync(useProject.getState().project?.root);
   const disposers = [
     activateTaskWindows(),
+    activateFollow(),
+    activateWorkItems(),
     trackPromptHistory(),
     trackNetworkOnline(),
     registerRunningAgentTasksProvider({
@@ -113,6 +121,9 @@ export function activate(): () => void {
       setAutoResumeOnce,
     }),
     activateSettingsPages(),
+    activateDeepLinks(),
+    activateInlineAsk(),
+    trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),
     registerCopyAgentReference(),
@@ -349,12 +360,24 @@ export function activate(): () => void {
       {
         id: "agents.newTask",
         title: "New Agent Task",
-        description: "Opens the New Task page; a string `arg` pre-fills the task description.",
+        description:
+          "Opens the New Task launcher under the agent widget; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.",
         category: "Agents",
         icon: "plus",
         when: "projectOpen",
         keywords: ["agent", "claude", "codex", "gemini", "ai"],
-        run: ({ arg }) => openHome(typeof arg === "string" ? arg : undefined),
+        run: ({ arg }) => newTask(typeof arg === "string" ? arg : undefined),
+      },
+      {
+        id: "agents.openActivity",
+        title: "Agent Activity",
+        description:
+          "Shows the agent widget's activity card: what waits on you, what runs and what is ready to review.",
+        category: "Agents",
+        icon: "toolwindow-agents",
+        when: "projectOpen",
+        keywords: ["agent", "running", "waiting", "ready", "usage"],
+        run: () => (useWidgetPopups.getState().card ? closeWidgetPopups() : toggleActivity()),
       },
       {
         id: "agents.refreshModels",

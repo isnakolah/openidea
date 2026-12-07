@@ -75,6 +75,11 @@
     "--diff-separator-wave": "var(--fg-subtle)",
     "--bg-log-current-branch": "color-mix(in srgb, var(--accent) 8%, var(--bg-app))",
 
+    // Agents
+    "--agent-claude": "#d97757",
+    "--agent-default": "#dfe1e5",
+    "--fg-on-agent": "#191a1c",
+
     // Shadows and window controls
     "--shadow-popup": "0 6px 20px rgba(0, 0, 0, 0.45)",
     "--shadow-dialog": "0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 10px 24px rgba(0, 0, 0, 0.35), 0 24px 72px rgba(0, 0, 0, 0.45)",
