@@ -33,6 +33,7 @@
 }
 .badge {
   flex: none;
+  margin-inline-start: auto;
   color: var(--fg-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -48,6 +49,12 @@
 .plus {
   height: var(--h-toolbar-widget);
   border-radius: var(--radius-toolbar-button);
+}
+/* While agents are active the label keeps one width, so a long step (a shell command) is clipped
+   instead of resizing the widget and moving the run widget beside it on every step. */
+.root:not(.quiet) .label {
+  --toolbar-label-max: 220px;
+  inline-size: min(220px, var(--toolbar-label-width, 100vw));
 }
 /* A new label slides in rather than flashing. */
 @keyframes slideIn {
