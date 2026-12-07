@@ -180,6 +180,8 @@ struct Session {
     cli_settings: Option<String>,
     /// `_meta.openidea.ephemeral`: `--no-session-persistence`, nothing saved under `~/.claude`.
     ephemeral: bool,
+    /// The built-in MCP server is on: [`IDE_PROMPT`] goes into the system prompt.
+    ide_prompt: bool,
     shim: Weak<Shim>,
     st: Mutex<State>,
     /// Serializes (re)starting the process.
@@ -399,6 +401,7 @@ impl Shim {
             additional_dirs: additional_dirs(params),
             cli_settings,
             ephemeral: params.pointer("/_meta/openidea/ephemeral").and_then(Value::as_bool).unwrap_or(false),
+            ide_prompt: builtin_mcp_on(params),
             shim: Arc::downgrade(self),
             st: Mutex::new(State {
                 proc: None,
@@ -773,6 +776,9 @@ impl Session {
         }
         if self.ephemeral {
             args.push("--no-session-persistence".to_owned());
+        }
+        if self.ide_prompt {
+            args.extend(["--append-system-prompt".to_owned(), IDE_PROMPT.to_owned()]);
         }
         args.extend(start.args());
         let env = shim.config.env.clone();
@@ -1658,6 +1664,26 @@ fn build_cli_settings(skills: Option<&Value>, memory: Option<&Value>) -> Option<
 fn additional_dirs(params: &Value) -> Vec<String> {
     let dirs = params.get("additionalDirectories").and_then(Value::as_array);
     dirs.into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect()
+}
+
+/// What a session of OpenIDEA's learns about the IDE it works in: run the project the way the
+/// user does, through its run configurations, so it opens in the Run tool window. Without it the
+/// agent starts servers in its own shell, out of the user's sight.
+pub(crate) const IDE_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open, \
+and its built-in MCP server (OpenIDEA) is connected. When the user asks you to run, start, serve, debug or test \
+the project, do it the way the user would: list the IDE's run configurations with \
+mcp__OpenIDEA__get_run_configurations and start the one that fits with mcp__OpenIDEA__execute_run_configuration \
+(waitForExit false for a server or an app that keeps running). It runs in the IDE's Run tool window, where the \
+user watches, stops and reruns it, and in your worktree when you work in one. Use your own shell for it only \
+when no configuration fits; the builds, tests and runs you type there open in the Run tool window too.";
+
+/// Whether the session has OpenIDEA's own MCP server, switched on.
+fn builtin_mcp_on(params: &Value) -> bool {
+    let listed = params
+        .get("mcpServers")
+        .and_then(Value::as_array)
+        .is_some_and(|s| s.iter().any(|s| s.get("name").and_then(Value::as_str) == Some(crate::BUILTIN_SERVER)));
+    listed && !mcp_off(params).iter().any(|off| *off == format!("mcp__{}", crate::BUILTIN_SERVER))
 }
 
 fn mcp_off(params: &Value) -> Vec<String> {

@@ -122,6 +122,32 @@ fn config_dir(config: &RunConfig, roots: &[&Path], base: &Path) -> PathBuf {
     }
 }
 
+/// The worktree the calling agent session works in, when it is not the project's own checkout.
+pub(crate) fn caller_worktree(call: &Call) -> Option<PathBuf> {
+    let task = canonical(&call.caller_session.as_ref()?.cwd);
+    let root = canonical(call.root());
+    (task != root && (!task.starts_with(&root) || task.join(".git").is_file())).then_some(task)
+}
+
+/// `config` run from `worktree` instead of the project `root`: its directory, and the paths
+/// into the root its command and arguments name (`--project <root>/api/Api.csproj`).
+pub(crate) fn into_worktree(config: &mut RunConfig, root: &Path, worktree: &Path) {
+    let dir = config_dir(config, &[root], worktree);
+    config.cwd = Some(dir.into());
+    let (from, to) = (root.to_string_lossy().into_owned(), worktree.to_string_lossy().into_owned());
+    let sep = std::path::MAIN_SEPARATOR;
+    let moved = |s: &str| -> String {
+        if s == from {
+            return to.clone();
+        }
+        s.replace(&format!("{from}{sep}"), &format!("{to}{sep}"))
+    };
+    config.command = moved(&config.command);
+    for arg in &mut config.args {
+        *arg = moved(arg);
+    }
+}
+
 /// The configuration that runs exactly `argv` in `cwd`, and the directory it runs in there.
 fn matching_config<'a>(
     configs: &'a [RunConfig],
@@ -509,6 +535,26 @@ mod tests {
         assert_eq!(found("npm run build", &root), None);
         assert_eq!(found("cargo test --workspace", &root).as_deref(), Some("test all"));
         assert_eq!(found("cargo test", &root), None);
+    }
+
+    #[test]
+    fn a_configuration_moved_into_a_worktree_runs_its_copy() {
+        let (root, worktree) = (Path::new("/repo"), Path::new("/repo.worktrees/fix"));
+        let mut c = config(
+            "Api: https",
+            "dotnet",
+            &["run", "--project", "/repo/api/Api.csproj", "--launch-profile", "https"],
+            Some("/repo/api"),
+        );
+        into_worktree(&mut c, root, worktree);
+        assert_eq!(c.cwd.as_deref().map(|p| p.to_path_buf()), Some(PathBuf::from("/repo.worktrees/fix/api")));
+        assert_eq!(c.args, ["run", "--project", "/repo.worktrees/fix/api/Api.csproj", "--launch-profile", "https"]);
+        // A sibling whose name starts like the root's is not under it.
+        let mut c = config("x", "/repo-tools/run.sh", &["/repo"], None);
+        into_worktree(&mut c, root, worktree);
+        assert_eq!(c.command, "/repo-tools/run.sh");
+        assert_eq!(c.args, ["/repo.worktrees/fix"]);
+        assert_eq!(c.cwd.as_deref().map(|p| p.to_path_buf()), Some(PathBuf::from("/repo.worktrees/fix")));
     }
 
     #[test]

@@ -831,7 +831,8 @@ Behavior:
 - `fullOutputPath` points to a temp file with the full raw output and may continue growing while the process is alive.
 
 Returns the execution result including current output snapshot, optional exit code, and optional `fullOutputPath`.
-In OpenIDEA the user is asked first for every call; `programArguments` replace the configuration's \
+In OpenIDEA the user is asked first, except by OpenIDEA's own agent sessions, whose agent asked already; a session \
+working in a worktree runs the configuration there; `programArguments` replace the configuration's \
 arguments (appended to a command that is one shell line, such as `npm run dev`); the run appears in the Run tool \
 window like a run the user started, with its console and Stop; while it is still running, the result carries `runId`, \
 which `stop_run` stops; output files are private and deleted after a day.",
@@ -873,12 +874,26 @@ one by one",
                     config.extras.compound.join(", ")
                 )));
             }
+            // An agent session in a worktree runs the configuration on its copy of the code; the
+            // before-launch tasks name the root's configurations, so they are left out.
+            if let Some(worktree) = super::exec::caller_worktree(&call) {
+                super::exec::into_worktree(&mut config, call.root(), &worktree);
+                config.extras.before_launch.clear();
+            }
             let cwd = match config.cwd.as_deref() {
                 Some(p) => call.root().join(p),
                 None => call.root().to_path_buf(),
             };
-            let detail = confirmation_detail(&config, &call.display(&cwd), &stored_env, &overrides, &configs);
-            call.confirm(&config.name, Some(detail)).await?;
+            // OpenIDEA's own agent session already asked through the agent's permissions, as for
+            // the commands it types (`agent_exec`); an unattended turn and other clients still ask.
+            let interactive_agent =
+                call.caller_session.as_ref().is_some_and(|c| !c.in_scheduled_turn && !c.is_automation_session);
+            if interactive_agent {
+                call.project().require_trust()?;
+            } else {
+                let detail = confirmation_detail(&config, &call.display(&cwd), &stored_env, &overrides, &configs);
+                call.confirm(&config.name, Some(detail)).await?;
+            }
 
             let mut errors = BuildErrors::default();
             if let Some(reason) = before_launch(&call, &config, &configs, &mut Vec::new(), &mut errors).await? {

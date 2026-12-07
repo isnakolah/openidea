@@ -1507,6 +1507,19 @@ fn servers_switched_off_become_disallowed_tools() {
 }
 
 #[test]
+fn the_ide_prompt_comes_with_the_builtin_server_only() {
+    let with = |off: &[&str]| {
+        json!({ "mcpServers": [{ "name": crate::BUILTIN_SERVER, "command": "x" }],
+                "_meta": { "openidea": { "mcpServersOff": off } } })
+    };
+    assert!(builtin_mcp_on(&with(&[])));
+    assert!(!builtin_mcp_on(&with(&[crate::BUILTIN_SERVER])));
+    assert!(!builtin_mcp_on(&json!({ "mcpServers": [{ "name": "github", "command": "x" }] })));
+    assert!(!builtin_mcp_on(&json!({})));
+    assert!(IDE_PROMPT.contains("mcp__OpenIDEA__execute_run_configuration"));
+}
+
+#[test]
 fn mcp_servers_become_an_mcp_config() {
     assert_eq!(mcp_config(&json!({ "mcpServers": [] })), None);
     assert_eq!(mcp_config(&json!({})), None);

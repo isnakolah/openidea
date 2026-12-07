@@ -521,7 +521,8 @@ impl Shared {
             return;
         }
         let inherited = ide_core::process::host_var_os_in(cwd, "PATH").unwrap_or_default();
-        command_routing::apply(env, &exe, &shims, &inherited, &self.paths.project_root, nonce);
+        let env_file = ide_core::process::host_var_os_in(cwd, "CLAUDE_ENV_FILE");
+        command_routing::apply(env, &exe, &shims, &inherited, env_file.as_deref(), &self.paths.project_root, nonce);
     }
 
     fn mcp_servers_off_for_session(&self, provider: &str, overrides: &BTreeMap<String, bool>) -> Vec<String> {
