@@ -19,6 +19,18 @@ pub enum McpAgentRunTarget {
     Container { id: String },
 }
 
+/// The agent session a run was started for: an OpenIDEA agent task calling the IDE's MCP server.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct McpRunAgent {
+    pub task_id: String,
+    pub title: String,
+    /// The agent's display name (Claude Code, Codex…).
+    pub provider: String,
+    /// Branch of the task's worktree, when it has one.
+    pub branch: Option<String>,
+}
+
 /// What a built-in MCP tool asks the project window for. `AgentRun` runs `command` (a shell
 /// line) in the Run tool window's agent tab `name`, on pipes, answered once the process
 /// started or failed to. `RunConfiguration` starts a run configuration (a serialized
@@ -51,10 +63,17 @@ pub enum McpUiRequest {
         cwd: crate::IpcPath,
         env: BTreeMap<String, String>,
         target: McpAgentRunTarget,
+        /// The agent session that started it, when an OpenIDEA agent task did.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional)]
+        agent: Option<McpRunAgent>,
     },
     RunConfiguration {
         #[specta(type = specta_typescript::Unknown)]
         config: serde_json::Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional)]
+        agent: Option<McpRunAgent>,
     },
     /// Start a run configuration in Debug mode as the IDE's Debug action would.
     DebugConfiguration {

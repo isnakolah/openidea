@@ -24,6 +24,9 @@ use peer::{OwnerEndpoint, OwnerNode, RoutedAgentEvent};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+
+/// How long a window switch keeps its agents for the folder it opens (the Trust Project prompt can take a while).
+const SWITCH_HANDOFF_TTL: std::time::Duration = std::time::Duration::from_secs(120);
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -126,6 +129,9 @@ pub struct AutomationService {
     in_flight: Mutex<InFlightClaims>,
     lease_file: Mutex<Option<std::fs::File>>,
     headless_agents: Mutex<HashMap<PathBuf, Arc<AgentManager>>>,
+    /// Agent project roots whose window is about to open another checkout of the same project.
+    /// Roots whose window is about to open another folder in place, and when that was asked.
+    switch_handoffs: Mutex<HashMap<PathBuf, std::time::Instant>>,
     chat_agents: Mutex<Option<Arc<AgentManager>>>,
     owner: Arc<OwnerNode>,
     pub boot: BootServiceManager,
@@ -159,6 +165,7 @@ impl AutomationService {
             in_flight: Mutex::new(InFlightClaims::default()),
             lease_file: Mutex::new(None),
             headless_agents: Mutex::new(HashMap::new()),
+            switch_handoffs: Mutex::new(HashMap::new()),
             chat_agents: Mutex::new(None),
             owner: Arc::new(OwnerNode::new(instance_id)),
             boot: BootServiceManager::with_override_dir(boot_override_dir),
@@ -457,6 +464,12 @@ impl AutomationService {
         host.create_agent_manager(root, project_key, settings, sink, None)
     }
 
+    /// Keeps the agents of `root` running when its window next closes, for the project the window
+    /// switches to; [`Self::take_or_build_project_agents`] hands them over.
+    pub(crate) fn prepare_switch(&self, root: &Path) {
+        self.switch_handoffs.lock().insert(canonical(root), std::time::Instant::now());
+    }
+
     /// Retains a closing window's [`AgentManager`] headlessly when an automation run or session loop is active.
     pub(crate) fn retain_on_window_close(
         &self,
@@ -467,6 +480,14 @@ impl AutomationService {
     ) -> bool {
         if reason != ide_agent::AgentShutdownReason::WindowClose {
             return false;
+        }
+        // The window is switching to another checkout of the same project (Switch Work Item):
+        // the next project picks the manager up, so its sessions keep running.
+        // A switch the user cancelled (unsaved files, Trust Project) leaves its entry: it lapses.
+        let handoff = self.switch_handoffs.lock().remove(&canonical(root));
+        if handoff.is_some_and(|at| at.elapsed() < SWITCH_HANDOFF_TTL) {
+            self.headless_agents.lock().insert(canonical(root), agents.clone());
+            return true;
         }
         if !host.global_settings.effective().agents.automations.keep_alive_in_background {
             return false;

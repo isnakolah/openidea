@@ -1124,7 +1124,18 @@ impl Host {
             .with_local_external_tunnels(self.local_database_tunnels),
         );
         let http_history = Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)));
-        let agents = self.automations.take_or_build_project_agents(self, root, project_key, settings, sink);
+        // A window on an agent worktree shows the tasks of the project the worktree belongs to,
+        // through the same manager when that project is open too.
+        let agent_root = ide_agent::worktree_owner_root(root).unwrap_or_else(|| root.to_path_buf());
+        let shared = self
+            .projects()
+            .into_iter()
+            .find(|p| !p.light && same_dir(p.agents.project_root(), &agent_root))
+            .map(|p| p.agents.clone());
+        let agents = shared.unwrap_or_else(|| {
+            let key = if agent_root == root { project_key.to_owned() } else { self::project_key(&agent_root) };
+            self.automations.take_or_build_project_agents(self, &agent_root, &key, settings, sink)
+        });
         (db, http_history, agents)
     }
 
@@ -1261,6 +1272,10 @@ impl Host {
                 approved_capabilities: plug_approvals.snapshot(),
             }
         }));
+        {
+            let settings = settings.clone();
+            agents.set_command_routing_hook(Arc::new(move || settings.effective().agents.route_commands));
+        }
         agents.set_mcp_servers_hook(Box::new(move || {
             crate::ops::agent::session_mcp_servers(&settings, &approvals, &secrets, &root)
         }));
@@ -3031,6 +3046,10 @@ fn exclude_globs(
     globs.extend(linked_roots(root, settings, detected).excluded_globs());
     globs.extend(nested_member_globs(root, members));
     globs
+}
+
+fn same_dir(a: &Path, b: &Path) -> bool {
+    a == b || dunce::canonicalize(a).ok().is_some_and(|a| dunce::canonicalize(b).ok().is_some_and(|b| a == b))
 }
 
 pub(crate) fn project_key(root: &Path) -> String {

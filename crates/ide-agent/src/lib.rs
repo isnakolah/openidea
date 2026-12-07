@@ -12,6 +12,7 @@ mod async_questions;
 pub mod automation;
 mod catalogs;
 mod cli_update;
+mod command_routing;
 mod config;
 mod conversation;
 mod elicitation;
@@ -32,6 +33,7 @@ pub mod skill_installer;
 pub mod skills;
 mod timeline;
 mod worktree;
+pub use worktree::worktree_owner_root;
 
 pub use automation::*;
 pub use catalogs::AgentCatalogs;
@@ -125,6 +127,10 @@ pub type SecurityHook = Arc<dyn Fn() -> ide_core::settings::AgentSecuritySetting
 
 /// Returns the user's choice of the approvals new tasks start with.
 pub type NewTaskApprovalsHook = Arc<dyn Fn() -> ide_core::settings::NewTaskApprovals + Send + Sync>;
+
+/// Whether the builds, tests and runs agents start in their shells run in the IDE
+/// (`agents.routeCommands`).
+pub type CommandRoutingHook = Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// Checks whether a canonical Git repository root is trusted before creating a worktree in it.
 pub type RepoTrustHook = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
@@ -365,6 +371,7 @@ struct Shared {
     idle_release_ms: AtomicU64,
     mcp_servers_hook: RwLock<Option<Arc<McpServersFn>>>,
     mcp_executable_hook: RwLock<Option<Arc<McpExecutableFn>>>,
+    command_routing_hook: RwLock<Option<CommandRoutingHook>>,
     skills_policy_hook: RwLock<Option<Arc<SkillsPolicyFn>>>,
     memory_policy_hook: RwLock<Option<Arc<MemoryPolicyFn>>>,
     plugins_policy_hook: RwLock<Option<Arc<PluginsPolicyFn>>>,
@@ -500,6 +507,21 @@ impl Shared {
         servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));
         let off = Self::mcp_off(&configured, provider, overrides);
         McpForSession { servers, off }
+    }
+
+    /// Puts the command shims first on an agent's `PATH` when `agents.routeCommands` is on and
+    /// the built-in MCP server runs (Unix only).
+    fn route_commands(&self, env: &mut Vec<(String, String)>, cwd: &Path, nonce: &str) {
+        if cfg!(windows) || !self.command_routing_hook.read().as_ref().is_some_and(|on| on()) {
+            return;
+        }
+        let Some(exe) = self.mcp_executable_hook.read().as_ref().and_then(|hook| hook()) else { return };
+        let shims = command_routing::shim_dir(self.paths.home_dir.as_deref(), &self.paths.cli_dir);
+        if !command_routing::ensure_shims(&shims) {
+            return;
+        }
+        let inherited = ide_core::process::host_var_os_in(cwd, "PATH").unwrap_or_default();
+        command_routing::apply(env, &exe, &shims, &inherited, &self.paths.project_root, nonce);
     }
 
     fn mcp_servers_off_for_session(&self, provider: &str, overrides: &BTreeMap<String, bool>) -> Vec<String> {
@@ -994,6 +1016,13 @@ pub struct McpCallerSession {
     /// Set ONLY while the task is actively executing a scheduled turn of an [`AgentAutomation`].
     /// `None` during interactive user turns, idle sessions, forks, or `Send Later` / `/loop` turns.
     pub active_automation_id: Option<String>,
+    /// The calling task: its id, title, agent display name, worktree branch and the directory
+    /// the agent works in (its worktree, or the project root).
+    pub task_id: String,
+    pub title: String,
+    pub provider: String,
+    pub branch: Option<String>,
+    pub cwd: PathBuf,
 }
 
 struct McpNonceOwner {
@@ -1199,6 +1228,7 @@ impl AgentManager {
             idle_release_ms: AtomicU64::new(IDLE_RELEASE.as_millis() as u64),
             mcp_servers_hook: RwLock::new(None),
             mcp_executable_hook: RwLock::new(None),
+            command_routing_hook: RwLock::new(None),
             skills_policy_hook: RwLock::new(None),
             memory_policy_hook: RwLock::new(None),
             plugins_policy_hook: RwLock::new(None),
@@ -1475,6 +1505,11 @@ impl AgentManager {
     /// Provides the executable of the running built-in MCP server for this host.
     pub fn set_mcp_executable_hook(&self, hook: Box<McpExecutableFn>) {
         *self.shared.mcp_executable_hook.write() = Some(Arc::from(hook));
+    }
+
+    /// Sets the callback that reads whether agents' builds, tests and runs go to the Run tool window.
+    pub fn set_command_routing_hook(&self, hook: CommandRoutingHook) {
+        *self.shared.command_routing_hook.write() = Some(hook);
     }
 
     /// Provides the user and workspace skill policies and the workspace's trust.
@@ -3218,7 +3253,23 @@ impl AgentManager {
         let in_scheduled_turn = s.active_scheduled_turn.is_some();
         let active_automation_id =
             if ready { s.active_scheduled_turn.as_ref().and_then(|m| m.automation_id.clone()) } else { None };
-        Some(McpCallerSession { is_automation_session, in_scheduled_turn, active_automation_id })
+        let provider = self
+            .shared
+            .providers
+            .read()
+            .iter()
+            .find(|p| p.id == s.task.provider)
+            .map_or_else(|| s.task.provider.clone(), |p| p.name.clone());
+        Some(McpCallerSession {
+            is_automation_session,
+            in_scheduled_turn,
+            active_automation_id,
+            task_id: task_id.clone(),
+            title: s.task.title.clone(),
+            provider,
+            branch: s.task.branch.clone(),
+            cwd: s.task.cwd.0.clone(),
+        })
     }
 
     /// Returns `true` if task `id` has an active in-memory turn, live session peer, or pending
@@ -3955,6 +4006,11 @@ impl AgentManager {
                 task.recycle_resumable_session();
             }
         }
+    }
+
+    /// The project whose tasks this manager holds (the repository an agent worktree belongs to).
+    pub fn project_root(&self) -> &Path {
+        &self.shared.paths.project_root
     }
 
     /// Stops sending events to UI sinks (project closing).
@@ -5911,6 +5967,12 @@ impl Task {
                 buf.push_back(line);
             }
         });
+        // Minted before the agent starts, so the commands it runs carry it too.
+        let builtin_mcp_off = self.state.lock().task.mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
+        let early_nonce = if builtin_mcp_off { None } else { ide_mcp::mint_session_nonce().ok() };
+        if let Some(nonce) = &early_nonce {
+            self.shared.route_commands(&mut spec.env, cwd, nonce);
+        }
         // Speaks ACP v1 or v2, whichever the agent chooses; the task sees v1 either way.
         let client = Client::new(self, epoch, saved.as_deref().filter(|_| pending_model.is_some()));
         let handler = acp::Dialect::wrap(client.clone());
@@ -5947,7 +6009,7 @@ impl Task {
         let mcp_nonce = if mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false) {
             None
         } else {
-            ide_mcp::mint_session_nonce().ok().map(|nonce| {
+            early_nonce.map(|nonce| {
                 self.shared
                     .mcp_session_nonces
                     .lock()
@@ -7907,8 +7969,20 @@ fn tool_event(
     i: usize,
     entry: &AgentEntry,
 ) -> Option<AgentEvent> {
-    let AgentEntry::Tool { id, title, kind, status, locations, images, output, diffs, started_ms, ended_ms, command } =
-        entry
+    let AgentEntry::Tool {
+        id,
+        title,
+        kind,
+        status,
+        locations,
+        images,
+        output,
+        diffs,
+        started_ms,
+        ended_ms,
+        command,
+        focus,
+    } = entry
     else {
         return None;
     };
@@ -7924,6 +7998,7 @@ fn tool_event(
         started_ms: *started_ms,
         ended_ms: *ended_ms,
         command: command.clone(),
+        focus: focus.clone(),
     };
     let text = output.as_deref().unwrap_or_default();
     let key = (subagent, i);

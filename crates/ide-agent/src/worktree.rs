@@ -29,6 +29,20 @@ struct WorktreeOwnership {
     repo_root: PathBuf,
 }
 
+/// The repository an OpenIDEA agent worktree at `root` was created from, read from the
+/// ownership marker in the worktree's own git directory; `None` for any other folder.
+pub fn worktree_owner_root(root: &Path) -> Option<PathBuf> {
+    let dot_git = std::fs::read_to_string(root.join(".git")).ok()?;
+    let git_dir = PathBuf::from(dot_git.trim().strip_prefix("gitdir:")?.trim());
+    let git_dir = if git_dir.is_absolute() { git_dir } else { root.join(git_dir) };
+    let marker: WorktreeOwnership =
+        serde_json::from_slice(&std::fs::read(git_dir.join(OWNERSHIP_MARKER)).ok()?).ok()?;
+    let canon_root = dunce::canonicalize(root).ok()?;
+    let marker_root = dunce::canonicalize(&marker.worktree_root).unwrap_or(marker.worktree_root);
+    (marker.owner == OWNERSHIP_TAG && marker_root == canon_root && marker.repo_root.is_dir())
+        .then_some(marker.repo_root)
+}
+
 /// Returns the canonical root of the Git repository containing `project_root`, if any.
 pub fn canonical_repo_root(project_root: &Path) -> IdeResult<Option<PathBuf>> {
     match Repo::discover(project_root)? {

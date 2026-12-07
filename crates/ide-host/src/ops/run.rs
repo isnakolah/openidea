@@ -929,6 +929,7 @@ pub fn run_stop(host: &Host, window: &str, id: RunId) -> IdeResult<()> {
         plugins.run_operation_stopped(id);
     }
     host.mcp_agent_runs.stopping(id);
+    crate::mcp::run::exec::stopping(id);
     let settings = match host.project(window) {
         Ok(p) => p.settings.effective(),
         Err(_) => host.global_settings.effective(),

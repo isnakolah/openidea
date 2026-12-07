@@ -143,16 +143,33 @@ pub(crate) struct Tab {
 
 /// The rest of `run_command`: asks the user, starts `tab` in the Run tool window and waits as
 /// the `timeout` and `pattern` arguments say. Refused while the tab's command runs.
-pub(crate) async fn start_in_tab(call: &Call, tab: Tab, default_timeout_ms: usize) -> IdeResult<Output> {
-    let name = tab.name.clone();
+pub(crate) async fn start_in_tab(call: &Call, mut tab: Tab, default_timeout_ms: usize) -> IdeResult<Output> {
     let deadline = deadline(call, default_timeout_ms)?;
     let ready = pattern(call)?;
+    let extra = std::mem::take(&mut tab.extra);
+    let run = launch_tab(call, tab, true).await?;
+    let from = run.process_offset();
+    let end = run.wait(deadline, ready.as_ref(), from, &call.cancel).await?;
+    let mut out = output_view(call, &run, from)?;
+    out.insert("waitEnded".into(), end.as_str().into());
+    out.extend(extra);
+    result(&run, out)
+}
+
+/// Starts `tab` in the Run tool window, asking the user first when `confirm` says so; returns
+/// once its process started. Refused while the tab's command runs.
+pub(crate) async fn launch_tab(call: &Call, tab: Tab, confirm: bool) -> IdeResult<Arc<AgentRun>> {
+    let name = tab.name.clone();
     let host = call.host();
     let runs = &host.mcp_agent_runs;
     if let Some(run) = runs.get(call.root(), &name).filter(|r| r.running()) {
         return Err(busy(&run));
     }
-    call.confirm(&tab.subject, Some(tab.detail)).await?;
+    if confirm {
+        call.confirm(&tab.subject, Some(tab.detail)).await?;
+    } else {
+        call.project().require_trust()?;
+    }
     let shown_cwd = call.display(&tab.cwd);
     let target = tab.execution.target();
     let run = runs
@@ -164,6 +181,7 @@ pub(crate) async fn start_in_tab(call: &Call, tab: Tab, default_timeout_ms: usiz
         cwd: tab.cwd.into(),
         env: tab.env.into_iter().collect(),
         target,
+        agent: super::exec::run_agent(call),
     };
     if let Err(e) = call.ask(request).await {
         let error = run.start_error();
@@ -176,12 +194,7 @@ pub(crate) async fn start_in_tab(call: &Call, tab: Tab, default_timeout_ms: usiz
     if let Some(error) = run.start_error() {
         return Err(IdeError::invalid(format!("`{name}` did not start: {error}")));
     }
-    let from = run.process_offset();
-    let end = run.wait(deadline, ready.as_ref(), from, &call.cancel).await?;
-    let mut extra = output_view(call, &run, from)?;
-    extra.insert("waitEnded".into(), end.as_str().into());
-    extra.extend(tab.extra);
-    result(&run, extra)
+    Ok(run)
 }
 
 pub fn run_command() -> Tool {

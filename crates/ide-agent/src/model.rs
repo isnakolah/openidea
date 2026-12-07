@@ -510,6 +510,14 @@ pub enum AgentToolStatus {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
+pub struct AgentToolFocus {
+    pub path: IpcPath,
+    /// 0-based.
+    pub line: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
 pub struct AgentToolDiff {
     pub path: IpcPath,
     pub added: u32,
@@ -688,6 +696,9 @@ pub enum AgentEntry {
         /// The command an `execute` call runs, from its structured input; `None` when the agent gave none.
         #[serde(default)]
         command: Option<String>,
+        /// Where the call is looking: its first location, with the line when the agent gave one.
+        #[serde(default)]
+        focus: Option<AgentToolFocus>,
     },
     Plan {
         items: Vec<AgentPlanItem>,

@@ -4,6 +4,7 @@
 //! * `--attach <project>`: persistent per-project remote development daemon.
 //! * `--web`: HTTP + WebSocket server exposing the full OpenIDEA web interface on a configurable port.
 //! * `--mcp-stdio`: MCP stdio bridge.
+//! * `--agent-exec <tool> [args…]`: runs an agent's build, test or run command in the IDE.
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
@@ -146,6 +147,11 @@ fn parse_web_args(args: &[String]) -> Result<ParsedWebArgs, String> {
 
 fn main() {
     let raw_args: Vec<String> = std::env::args().collect();
+    // First: the command it forwards may hold any argument.
+    if let Some(command) = ide_mcp::agent_exec::request(&raw_args) {
+        let base = server_home();
+        std::process::exit(ide_mcp::agent_exec::run(&ide_mcp::discovery_path(&base.join("data")), command));
+    }
     if let Some(project) = ide_mcp::stdio_request(&raw_args) {
         let base = server_home();
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&base.join("data")), project));

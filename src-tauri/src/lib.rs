@@ -101,7 +101,13 @@ pub fn run() {
     let context = tauri::generate_context!();
     #[cfg(debug_assertions)]
     let context = dev::configure(context);
-    if let Some(project) = ide_mcp::stdio_request(&std::env::args().collect::<Vec<_>>()) {
+    let args: Vec<String> = std::env::args().collect();
+    // First: the command it forwards may hold any argument.
+    if let Some(command) = ide_mcp::agent_exec::request(&args) {
+        let app_data = ide_host::data_dirs::data_dir(&context.config().identifier).unwrap_or_default();
+        std::process::exit(ide_mcp::agent_exec::run(&ide_mcp::discovery_path(&app_data), command));
+    }
+    if let Some(project) = ide_mcp::stdio_request(&args) {
         let app_data = ide_host::data_dirs::data_dir(&context.config().identifier).unwrap_or_default();
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&app_data), project));
     }
@@ -391,6 +397,7 @@ pub fn run() {
         }
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = &event {
+            windows::open_links(app, urls);
             let paths = windows::opened_paths(urls);
             if app.try_state::<AppState>().is_some() {
                 windows::open_paths(app, paths);

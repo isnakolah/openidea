@@ -153,6 +153,10 @@ pub struct AgentSettings {
     /// Warn before closing a local window whose project still has running agent tasks.
     /// User settings only.
     pub confirm_terminate_on_close: bool,
+    /// Builds, tests and runs an agent starts in its own shell run in the Run tool window
+    /// (through a matching run configuration when there is one), the agent still getting their
+    /// output and exit code.
+    pub route_commands: bool,
     /// Settings new tasks of an agent start with: agent id → option id → value.
     #[serde(deserialize_with = "agent_defaults")]
     #[specta(type = BTreeMap<String, BTreeMap<String, String>>)]
@@ -212,6 +216,7 @@ impl Default for AgentSettings {
             network_retry_window: NetworkRetryWindow::Hour1,
             resume_interrupted: ResumeInterruptedPolicy::Ask,
             confirm_terminate_on_close: true,
+            route_commands: true,
             defaults: BTreeMap::new(),
             mcp_servers: BTreeMap::new(),
             mcp_registry_url: String::new(),

@@ -67,6 +67,15 @@ pub fn agent_subscribe(
     Ok(list)
 }
 
+/// The window is about to open another checkout of its project (an agent worktree, or back to the
+/// main one): its agents keep running and the next project shows them.
+#[command(trust = trusted)]
+pub fn agent_prepare_switch(host: &Host, window: &str) -> IdeResult<()> {
+    let project = host.project(window)?;
+    host.automations.prepare_switch(project.agents.project_root());
+    Ok(())
+}
+
 /// Stops the events of a window that closed.
 #[command(trust = always)]
 pub fn agent_unsubscribe(host: &Host, window: &str, subscriber: String) -> IdeResult<()> {
@@ -3038,4 +3047,5 @@ ide_command::domain!(
     agent_unarchive,
     agent_unqueue,
     agent_unsubscribe,
+    agent_prepare_switch,
 );

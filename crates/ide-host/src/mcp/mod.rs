@@ -71,7 +71,12 @@ fn allowed(tool: &ide_mcp::Tool, trusted: bool) -> bool {
 }
 
 fn tools_for(host: &Host, root: &Path, trusted: bool) -> Vec<ide_mcp::Tool> {
-    let mut all: Vec<_> = tools(host.local_desktop).into_iter().map(|t| t.metadata).collect();
+    let mut all: Vec<_> = tools(host.local_desktop)
+        .into_iter()
+        .map(|t| t.metadata)
+        // Only OpenIDEA's command forwarder calls them.
+        .filter(|t| !run::exec::UNLISTED.contains(&t.name.as_str()))
+        .collect();
     if let Some(plugins) = host.plugin_host() {
         all.extend(plugins.mcp_tools(root).into_iter().map(|(_, _, tool)| with_project_path(tool)));
     }

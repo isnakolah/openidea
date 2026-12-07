@@ -10,5 +10,17 @@
   <string>A program started in OpenIDEA wants to use the camera.</string>
   <key>NSMicrophoneUsageDescription</key>
   <string>A program started in OpenIDEA wants to use the microphone.</string>
+  <!-- openidea:// links to agent sessions, work items and files (Agent Workbench deep links). -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>OpenIDEA link</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>openidea</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>

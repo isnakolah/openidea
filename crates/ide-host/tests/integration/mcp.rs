@@ -842,11 +842,10 @@ fn config_run_window(h: &Harness) -> Arc<std::sync::Mutex<Vec<ide_run::RunConfig
         let mut handled = std::collections::HashSet::new();
         loop {
             let request = events.lock().unwrap().iter().find_map(|(_, e)| match e {
-                IdeEvent::McpRequest { id, request: ide_core::event::McpUiRequest::RunConfiguration { config } }
-                    if !handled.contains(id) =>
-                {
-                    Some((*id, config.clone()))
-                }
+                IdeEvent::McpRequest {
+                    id,
+                    request: ide_core::event::McpUiRequest::RunConfiguration { config, .. },
+                } if !handled.contains(id) => Some((*id, config.clone())),
                 _ => None,
             });
             let Some((id, config)) = request else {
@@ -1126,7 +1125,7 @@ fn run_tool_window(h: &Harness) -> Arc<std::sync::Mutex<Vec<ide_run::RunConfig>>
             let request = events.lock().unwrap().iter().find_map(|(_, e)| match e {
                 IdeEvent::McpRequest {
                     id,
-                    request: ide_core::event::McpUiRequest::AgentRun { name, command, cwd, env, target },
+                    request: ide_core::event::McpUiRequest::AgentRun { name, command, cwd, env, target, .. },
                 } if !handled.contains(id) => {
                     Some((*id, name.clone(), command.clone(), cwd.clone(), env.clone(), target.clone()))
                 }

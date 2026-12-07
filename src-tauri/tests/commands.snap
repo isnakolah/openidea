@@ -64,6 +64,7 @@ agent_plugins_preview                        always             project_host bin
 agent_plugins_remove_marketplace             always             project_host bindings async
 agent_plugins_set_enabled                    always             project_host bindings async
 agent_poke_network                           always             project_host bindings sync
+agent_prepare_switch                         trusted            project_host bindings sync
 agent_preview_copilot_models                 trusted            project_host bindings async
 agent_probe                                  trusted            project_host bindings async
 agent_prompt                                 trusted            project_host bindings async

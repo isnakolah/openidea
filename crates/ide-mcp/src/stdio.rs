@@ -147,7 +147,7 @@ fn requests(message: &Value) -> Vec<Value> {
     }
 }
 
-enum Answer {
+pub(crate) enum Answer {
     Body(StatusCode, Bytes),
     /// The messages of an event stream went to the channel; `answered`: one was a response.
     Streamed {
@@ -340,7 +340,7 @@ fn is_not_open_reply(answer: &Answer) -> bool {
         .is_some_and(|code| code == NOT_OPEN)
 }
 
-async fn post_one(
+pub(crate) async fn post_one(
     info: &Discovery,
     project: &Path,
     message: &Value,

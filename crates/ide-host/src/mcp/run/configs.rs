@@ -338,7 +338,7 @@ impl ConfigRunLaunch {
 
 /// Starts `config` in the Run tool window, as the user's Run would: a tab with its console and
 /// Stop. Its before launch tasks already ran.
-async fn start_in_run_window(
+pub(crate) async fn start_in_run_window(
     call: &Call,
     mut config: RunConfig,
     output: Arc<Mutex<OutputCollector>>,
@@ -354,7 +354,8 @@ async fn start_in_run_window(
     let _forget = Forget(token);
     config.extras.params.insert(CONFIG_RUN_PARAM.into(), token.to_string());
     let config = serde_json::to_value(&config).map_err(|e| IdeError::invalid(e.to_string()))?;
-    let asked = call.ask(ide_core::event::McpUiRequest::RunConfiguration { config }).await;
+    let agent = super::exec::run_agent(call);
+    let asked = call.ask(ide_core::event::McpUiRequest::RunConfiguration { config, agent }).await;
     let started = LAUNCHES.lock().get_mut(&token).and_then(|l| l.started.take());
     match (asked, started) {
         (_, Some(Ok(info))) => Ok(info),
@@ -372,7 +373,7 @@ pub(super) fn forget_started(id: RunId) {
     STARTED.lock().remove(&id);
 }
 
-pub(super) fn run_exit(host: &crate::Host, id: RunId) -> Option<Option<i32>> {
+pub(crate) fn run_exit(host: &crate::Host, id: RunId) -> Option<Option<i32>> {
     match host.processes.exit_code(id) {
         Ok(exit) => exit,
         // Remote (SSH) runs, or a finished run already forgotten: the run list knows whether it runs.
@@ -406,7 +407,7 @@ pub(super) async fn wait_exit(call: &Call, id: RunId, deadline: Option<Instant>)
 
 /// An output callback that skips the IDE's own lines (`Process finished…`), as JetBrains
 /// skips `ProcessOutputType.SYSTEM`.
-fn process_output(mut f: impl FnMut(&str) + Send + 'static) -> crate::ops::Channel<OutputChunk> {
+pub(crate) fn process_output(mut f: impl FnMut(&str) + Send + 'static) -> crate::ops::Channel<OutputChunk> {
     let f = Mutex::new(move |t: &str| f(t));
     crate::ops::Channel::new(move |chunk: OutputChunk| match &chunk {
         OutputChunk::Stdout { text } | OutputChunk::Stderr { text } => (f.lock())(text),
@@ -468,7 +469,7 @@ async fn run_to_end(call: &Call, config: RunConfig, errors: &mut BuildErrors) ->
 }
 
 /// Run configuration kinds launched as a JVM main class (`JVM_APPLICATION_KINDS` in the UI).
-const JVM_APPLICATION_KINDS: [&str; 2] = ["application", "spring-boot"];
+pub(crate) const JVM_APPLICATION_KINDS: [&str; 2] = ["application", "spring-boot"];
 const CLASSPATH: &str = "${classpath}";
 const TEST_CLASSPATH: &str = "${testClasspath}";
 

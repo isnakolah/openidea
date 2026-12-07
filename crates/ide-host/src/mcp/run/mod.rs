@@ -4,6 +4,7 @@ pub(crate) mod agent;
 pub(crate) mod agent_tools;
 mod build;
 pub(crate) mod configs;
+pub(crate) mod exec;
 mod output;
 mod process;
 mod targets;
@@ -16,6 +17,7 @@ pub fn tools() -> Vec<Tool> {
     let mut tools =
         vec![configs::get_run_configurations(), configs::execute_run_configuration(), build::build_project()];
     tools.extend(agent_tools::tools());
+    tools.extend(exec::tools());
     tools
 }
 

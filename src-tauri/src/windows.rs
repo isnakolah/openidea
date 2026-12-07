@@ -1897,6 +1897,35 @@ pub(crate) fn run_open_at(
 
 /// Local files and folders of the URLs macOS asks the app to open (Finder's Open With, the Dock).
 #[cfg(target_os = "macos")]
+/// The action that `openidea://` links run in the window in front, which reads the link itself.
+#[cfg(target_os = "macos")]
+const LINK_ACTION: &str = "agents.openLink";
+
+/// Hands `openidea://` links to the window in front, waiting briefly for one while the app starts.
+#[cfg(target_os = "macos")]
+pub fn open_links(app: &AppHandle, urls: &[tauri::Url]) {
+    let links: Vec<String> = urls.iter().filter(|u| u.scheme() == "openidea").map(|u| u.to_string()).collect();
+    if links.is_empty() {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        for _ in 0..50 {
+            if let Some(window) = target_window(&app) {
+                for link in &links {
+                    let route = serde_json::json!({ "action": LINK_ACTION, "arg": link });
+                    if let Err(e) = window.emit(crate::menu::MENU_EVENT, route) {
+                        tracing::warn!("cannot open {link}: {e}");
+                    }
+                }
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        tracing::warn!("no window for openidea links");
+    });
+}
+
 pub fn opened_paths(urls: &[tauri::Url]) -> Vec<PathBuf> {
     urls.iter().filter_map(|u| u.to_file_path().ok()).collect()
 }

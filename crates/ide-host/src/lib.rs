@@ -526,8 +526,19 @@ impl Host {
         let processes = self.processes.detach_project_kills(&project.root);
         let terminals = self.terminals.detach_key(self.owner_window(window));
         let root = (!project.light).then(|| project.root.clone());
-        let shutdown_agents = if !project.light
-            && self.automations.retain_on_window_close(self, &project.root, &project.agents, agent_reason)
+        let shared_agents = !project.light
+            && self.projects().iter().any(|p| !Arc::ptr_eq(p, &project) && Arc::ptr_eq(&p.agents, &project.agents));
+        let shutdown_agents = if shared_agents {
+            // Another window shows the same project's tasks: only this window stops listening.
+            project.agents.unsubscribe(window);
+            Vec::new()
+        } else if !project.light
+            && self.automations.retain_on_window_close(
+                self,
+                project.agents.project_root(),
+                &project.agents,
+                agent_reason,
+            )
         {
             // Keep internal automation watchers/peer bridges subscribed while dropping UI sinks.
             project.agents.detach_ui_sinks();

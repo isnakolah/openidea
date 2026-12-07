@@ -1,6 +1,8 @@
 //! Folds ACP `session/update` notifications into a task's entries.
 
-use crate::model::{AgentEntry, AgentImage, AgentPlanItem, AgentSubagentStatus, AgentToolDiff, AgentToolStatus};
+use crate::model::{
+    AgentEntry, AgentImage, AgentPlanItem, AgentSubagentStatus, AgentToolDiff, AgentToolFocus, AgentToolStatus,
+};
 use ide_core::IpcPath;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -88,6 +90,7 @@ impl Timeline {
                     kind: update.get("kind").and_then(Value::as_str).unwrap_or("other").to_owned(),
                     status: tool_status(update.get("status")).unwrap_or(AgentToolStatus::Pending),
                     locations: locations(update.get("locations")),
+                    focus: focus(update.get("locations")),
                     output: None,
                     images: Vec::new(),
                     diffs: Vec::new(),
@@ -164,8 +167,19 @@ impl Timeline {
     }
 
     fn merge_tool(&mut self, index: usize, update: &Value) {
-        let AgentEntry::Tool { title, kind, status, locations: locs, output, images, diffs, ended_ms, command, .. } =
-            &mut self.entries[index]
+        let AgentEntry::Tool {
+            title,
+            kind,
+            status,
+            locations: locs,
+            output,
+            images,
+            diffs,
+            ended_ms,
+            command,
+            focus: at,
+            ..
+        } = &mut self.entries[index]
         else {
             return;
         };
@@ -188,6 +202,7 @@ impl Timeline {
         }
         if update.get("locations").is_some_and(Value::is_array) {
             *locs = locations(update.get("locations"));
+            *at = focus(update.get("locations"));
         }
         if let Some(content) = update.get("content").and_then(Value::as_array) {
             merge_content(content, output, images, diffs);
@@ -441,6 +456,15 @@ fn locations(v: Option<&Value>) -> Vec<IpcPath> {
         .unwrap_or_default()
 }
 
+/// The first location, preferring one with a line; ACP lines are 1-based.
+fn focus(v: Option<&Value>) -> Option<AgentToolFocus> {
+    let all = v?.as_array()?;
+    let pick = all.iter().find(|l| l.get("line").is_some_and(Value::is_u64)).or_else(|| all.first())?;
+    let path = pick.get("path")?.as_str()?;
+    let line = pick.get("line").and_then(Value::as_u64).map(|l| l.saturating_sub(1) as u32);
+    Some(AgentToolFocus { path: IpcPath(path.into()), line })
+}
+
 fn line_stats(old: &str, new: &str) -> (u32, u32) {
     ide_vcs::diff_hunks(old, new).iter().fold((0, 0), |(a, r), h| (a + h.lines, r + h.old_lines))
 }
@@ -594,6 +618,18 @@ mod tests {
                 AgentEntry::Agent { text: "again".into() },
             ]
         );
+    }
+
+    #[test]
+    fn a_tool_call_focuses_its_first_location_with_a_line() {
+        let mut t = Timeline::default();
+        t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "Read", "kind": "read",
+            "status": "pending", "locations": [{"path": "/p/a.rs"}, {"path": "/p/b.rs", "line": 10}]}));
+        let AgentEntry::Tool { focus, .. } = &t.entries[0] else { panic!() };
+        assert_eq!(focus, &Some(AgentToolFocus { path: IpcPath("/p/b.rs".into()), line: Some(9) }));
+        t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "c1", "locations": [{"path": "/p/c.rs"}]}));
+        let AgentEntry::Tool { focus, .. } = &t.entries[0] else { panic!() };
+        assert_eq!(focus, &Some(AgentToolFocus { path: IpcPath("/p/c.rs".into()), line: None }));
     }
 
     #[test]

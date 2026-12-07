@@ -23,6 +23,7 @@
 //! The tools themselves come from a [`ToolRegistry`] (the IDE host); this
 //! crate knows nothing about plugins.
 
+pub mod agent_exec;
 mod discovery;
 mod protocol;
 mod server;
