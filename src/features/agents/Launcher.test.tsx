@@ -18,6 +18,8 @@ vi.mock("@/platform/ipc", async (original) => ({
   ...(await original<typeof import("@/platform/ipc")>()),
   commands: {
     agentProviders: () => ok([]),
+    agentProbe: (provider: string) =>
+      ok({ provider, name: provider, version: "1.0.0", protocol: "ACP v1", error: null }),
     agentRefreshModels: (provider: string) =>
       ok({
         provider,

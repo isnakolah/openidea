@@ -1,7 +1,7 @@
 /** New Task page: one prompt box with the agent and its settings; where it works in a quiet line under it. */
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AgentProbe, AgentTask, Branch, Worktree } from "@/bindings";
+import type { AgentTask, Branch, Worktree } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { useTx, useTxTemplate } from "@/platform/i18n";
@@ -11,6 +11,7 @@ import { defaultTaskProject } from "./project";
 import { maybeEditorService, useEditorShown, type EditorInput } from "@/workbench/contributions";
 import { AgentBranchPicker } from "./AgentBranchPicker";
 import { Composer } from "./Composer";
+import { useProbe } from "./useProbe";
 import { SubmitButton } from "./SubmitButton";
 import { canSend, emptyDraft } from "./composerModel";
 import { ConfigPickers } from "./ConfigPickers";
@@ -571,31 +572,4 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
       </div>
     </div>
   );
-}
-
-/** Rechecks the installed agent when this page is shown or its window regains focus; opens no session. */
-function useProbe(provider: string | null, command: string | undefined, shown: boolean): AgentProbe | null {
-  const [probe, setProbe] = useState<AgentProbe | null>(null);
-  useEffect(() => {
-    if (!provider || !shown) return;
-    let live = true;
-    let pending = false;
-    const refresh = () => {
-      if (pending) return;
-      pending = true;
-      call(commands.agentProbe(provider, true))
-        .then((p) => live && setProbe(p))
-        .catch(() => {})
-        .finally(() => {
-          pending = false;
-        });
-    };
-    refresh();
-    window.addEventListener("focus", refresh);
-    return () => {
-      live = false;
-      window.removeEventListener("focus", refresh);
-    };
-  }, [provider, command, shown]);
-  return probe?.provider === provider ? probe : null;
 }

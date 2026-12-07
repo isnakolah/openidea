@@ -18,6 +18,7 @@ describe("workItemKey", () => {
     expect(workItemKey("feat/hover-card")).toBe("feat/hover-card");
     expect(workItemKey("main")).toBe("main");
     expect(workItemKey(" release/v2 ")).toBe("release/v2");
+    expect(workItemKey("agent/auto-3")).toBe("agent/auto-3");
   });
 });
 

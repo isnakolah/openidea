@@ -50,8 +50,9 @@ done
     let (send, mut events) = tokio::sync::mpsc::unbounded_channel();
     for window in ["first", "second"] {
         let send = send.clone();
+        // Windows on one root share their agents: each subscribes under its own name, as the UI does.
         host.project(window).unwrap().agents.subscribe_as(
-            "",
+            window,
             Arc::new(move |event| {
                 if let AgentEvent::ModelCatalog { catalog } = event {
                     let _ = send.send((window, catalog));

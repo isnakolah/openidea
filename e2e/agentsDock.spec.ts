@@ -21,6 +21,11 @@ const TASK = {
   queue: [],
 };
 
+/** The docked conversation's title in the panel header; dragging it moves the conversation. */
+function dockedTitle(page: Page) {
+  return page.getByRole("button", { name: /^Switch Work Item: .*Repro task$/ });
+}
+
 /** Seeds one task in the agents store (no backend in plain-browser mode) and docks it. */
 async function seedAndDock(page: Page) {
   await page.evaluate(async (task) => {
@@ -40,7 +45,7 @@ async function seedAndDock(page: Page) {
     });
     store.dockTask(task.id);
   }, TASK);
-  await page.locator("span[title='Repro task']").first().waitFor();
+  await dockedTitle(page).waitFor();
 }
 
 test("drags the docked conversation back onto the editor", async ({ page }) => {
@@ -51,7 +56,7 @@ test("drags the docked conversation back onto the editor", async ({ page }) => {
   await page.getByRole("tab", { name: "README.md" }).waitFor();
   await seedAndDock(page);
 
-  const title = page.locator("span[title='Repro task']").first();
+  const title = dockedTitle(page);
   const to = await page.getByRole("tabpanel").first().boundingBox();
   const from = await title.boundingBox();
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -71,7 +76,7 @@ test("drags the docked conversation back onto the empty editor", async ({ page }
   await seedAndDock(page);
   await expect(page.locator("[data-editor-area] [role='tabpanel']")).toHaveCount(0);
 
-  const title = page.locator("span[title='Repro task']").first();
+  const title = dockedTitle(page);
   const to = await page.getByText("Drop files here to open them").boundingBox();
   const from = await title.boundingBox();
   await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
@@ -104,6 +109,8 @@ test("docks a session tab dropped on the tool window", async ({ page }) => {
       tasks: new Map([[task.id, task]]),
       unread: new Set(),
       docked: null,
+      // Opens as an editor tab, to be dropped on the tool window.
+      sessionLocation: "editor",
     });
     toolWindowService().show(TOOL_WINDOW, true);
     store.openTask(task.id);
@@ -121,7 +128,7 @@ test("docks a session tab dropped on the tool window", async ({ page }) => {
   // Docked: the tab closes and the tool window gives itself to the conversation.
   await expect(page.getByRole("tab", { name: "Repro task" })).toHaveCount(0);
   await expect(page.getByRole("tree", { name: "Agent tasks" })).toHaveCount(0);
-  await expect(page.locator("span[title='Repro task']").first()).toBeVisible();
+  await expect(dockedTitle(page)).toBeVisible();
 });
 
 test("Delete edits the file after opening a conversation in the tool window", async ({ page }) => {
@@ -151,7 +158,7 @@ test("Delete edits the file after opening a conversation in the tool window", as
     toolWindowService().show(TOOL_WINDOW, true);
   }, TASK);
   await page.getByRole("tree", { name: "Agent tasks" }).getByText("Repro task").click();
-  await expect(page.locator("span[title='Repro task']").first()).toBeVisible();
+  await expect(dockedTitle(page)).toBeVisible();
   await expect(page.getByRole("tree", { name: "Agent tasks" })).toHaveCount(0);
 
   const line = page

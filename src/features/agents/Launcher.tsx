@@ -17,6 +17,7 @@ import { basename, useProject } from "@/platform/project";
 import { Icon, IconButton, Popup, Select, tooltipAttrs, type SelectOption } from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { AgentBranchPicker } from "./AgentBranchPicker";
+import { useProbe } from "./useProbe";
 import { Composer } from "./Composer";
 import { ConfigPickers } from "./ConfigPickers";
 import { SubmitButton } from "./SubmitButton";
@@ -207,7 +208,9 @@ export function Launcher({ anchor, onClose }: { anchor: RefObject<HTMLElement | 
     }
   };
   const providerChoices: SelectOption[] = agentOptions(providers, tx, providerIcon);
-  const agentTitle = provider?.name ?? tx("Agent");
+  // As on the New Task page: the agent shows as its icon; its name and version are in the tooltip.
+  const probe = useProbe(provider?.installed ? provider.id : null, provider?.command, true);
+  const agentTitle = [provider?.name ?? tx("Agent"), probe?.version].filter(Boolean).join(" ");
   const startKey = formatBinding(isMacHost() ? "Meta+Enter" : "Ctrl+Enter");
 
   return (

@@ -38,6 +38,7 @@ const NOT_KEYS = new Set([
   "sprint",
   "day",
   "wip",
+  "auto",
 ]);
 
 /** The issue key a branch name carries: `agent/8447-…` → `#8447`, `eng-212-…` → `ENG-212`; null when none. */

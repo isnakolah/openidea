@@ -76,6 +76,8 @@ async function installAutomationDesktopHarness(page: import("@playwright/test").
       const autoModule = "/src/features/agents/automationsModel.ts";
       const store = await import(/* @vite-ignore */ storeModule);
       const autoMod = await import(/* @vite-ignore */ autoModule);
+      // Conversations open as editor tabs here, so the task tree stays in the tool window.
+      store.useAgents.setState({ sessionLocation: "editor" });
 
       let seq = 1;
       let autoStartService = false;
