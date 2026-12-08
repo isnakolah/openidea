@@ -1,36 +1,28 @@
+/**
+ * Compact session header at the top of a conversation: agent identity, workspace/branch/worktree,
+ * PR & Resources popovers, the context used and the turn's time, and terminal shortcut. Keeps
+ * environment metadata out of the composer.
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AgentChange, AgentCommit, AgentEntry, AgentTask, Branch } from "@/bindings";
+import type { AgentEntry, AgentTask, Branch } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
-import clsx from "clsx";
 import { Icon, IconButton, showContextMenu, T, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
+import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import styles from "../Session.module.css";
+import { SessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "../agentSettings";
-import { branchLabel, hasTaskTerminal, isBusy, statusLabel } from "../model";
+import { branchLabel, hasTaskTerminal, isBusy } from "../model";
 import { agentIcon, useAgents } from "../store";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
 import { useNow } from "./shared";
 
-/** The task's terminal, at the end of its status line. */
-function StatusActions({ task }: { task: AgentTask }) {
-  return (
-    <span className={styles.statusActions}>
-      <IconButton
-        size="small"
-        icon="terminal"
-        title="Terminal"
-        onClick={() => void executeAction("terminal.openAt", task.cwd)}
-      />
-    </span>
-  );
-}
-
-/** `2540` → `2.5k`, `12400` → `12k`: a count that keeps its size in a narrow status line. */
+/** `2540` → `2.5k`, `12400` → `12k`: a count that keeps its size in a narrow row. */
 export function abbreviateCount(n: number): string {
   if (n < 1000) return String(n);
   if (n < 10_000) return `${(Math.floor(n / 100) / 10).toFixed(1).replace(/\.0$/, "")}k`;
@@ -45,18 +37,6 @@ export function shortDuration(ms: number): string {
   const m = Math.floor(s / 60);
   if (m < 60) return `${m}m`;
   return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
-}
-
-/** A line count, in full where there is room and abbreviated in a narrow session. */
-function LineCount({ sign, n, className }: { sign: string; n: number; className?: string }) {
-  const short = abbreviateCount(n);
-  if (short === String(n)) return <span className={className}>{`${sign}${n}`}</span>;
-  return (
-    <span className={className}>
-      <span className={styles.countFull}>{`${sign}${n}`}</span>
-      <span className={styles.countShort} aria-hidden>{`${sign}${short}`}</span>
-    </span>
-  );
 }
 
 /** When the running turn started: its message's send time, while no reply has ended it. */
@@ -106,31 +86,17 @@ function StatusMeter({ task, onOpenMemory }: { task: AgentTask; onOpenMemory?: (
   );
 }
 
-/**
- * The task's agent, checkout and what it has done so far, under the composer: the one place that
- * shows the turn's time and the context used. It degrades by priority instead of clipping text: the
- * provider shows its icon alone and the changes their count, then the local branch (the IDE shows it
- * elsewhere) and the model leave and Worktree becomes an icon; the changes keep both counts,
- * abbreviated. Whole items give way; the only text that shortens is the branch name, with an
- * ellipsis. Tooltips keep the full text.
- */
-export function SessionStatus({
+export function SessionHeader({
   task,
-  head,
-  changes,
-  commits,
   entries,
-  effortAnnouncement,
-  onOpenChanges,
+  head,
+  onFocusComposer,
   onOpenMemory,
 }: {
   task: AgentTask;
-  head: string | null;
-  changes: AgentChange[] | null;
-  commits: readonly AgentCommit[];
   entries: readonly AgentEntry[] | null;
-  effortAnnouncement: string | null;
-  onOpenChanges: () => void;
+  head: string | null;
+  onFocusComposer: () => void;
   onOpenMemory?: () => void;
 }) {
   const tx = useTx();
@@ -166,47 +132,32 @@ export function SessionStatus({
       })
       .catch(() => undefined);
   }, [currentRepo]);
+
   const running = task.status === "running" || task.status === "starting";
   const since = useMemo(() => (showWorkTime ? turnStart(entries, running) : null), [entries, running, showWorkTime]);
   const pickedModel = task.status !== "archived" && task.config.some((o) => o.category === "model");
-  const added = changes?.reduce((n, c) => n + c.added, 0) ?? 0;
-  const removed = changes?.reduce((n, c) => n + c.removed, 0) ?? 0;
-  const filesLabel = changes?.length
-    ? tx(changes.length === 1 ? "1 changed file" : "{count} changed files").replace("{count}", String(changes.length))
-    : "";
-  const changesTitle = [filesLabel, added > 0 ? `+${added}` : "", removed > 0 ? `−${removed}` : ""]
-    .filter(Boolean)
-    .join(" ");
-  const commitsLabel = tx(commits.length === 1 ? "1 commit" : "{count} commits").replace(
-    "{count}",
-    String(commits.length),
-  );
-  // Failed and usage-limited tasks say so in their recovery card above the composer.
-  const showState = task.status !== "ready" && task.status !== "failed" && task.status !== "limited";
   return (
     <div
-      className={styles.statusBar}
+      className={styles.sessionHeader}
+      data-testid="session-header"
       onContextMenu={(e) => {
         e.preventDefault();
         showContextMenu(e, taskMenu([task]));
       }}
     >
-      {/* Where the task works, in one quiet line like the new-task page: project (in a workspace), branch, worktree. */}
-      <span className={styles.where} title={task.cwd}>
-        {/* Which agent runs the task: with several tasks side by side, this tells their answers apart. */}
-        <span className={clsx(styles.fact, styles.factFixed)} title={agentName}>
+      <div className={styles.sessionHeaderLeft} title={task.cwd}>
+        <span className={styles.fact} title={agentName}>
           <Icon name={icon} size={13} />
           <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>
         </span>
         {project?.workspace && projectName && (
-          <span className={clsx(styles.fact, styles.factFixed, styles.projectFact)} title={projectName}>
+          <span className={clsx(styles.fact, styles.projectFact)} title={projectName}>
             <Icon name="folder" size={13} />
             <span className={styles.factText}>{projectName}</span>
           </span>
         )}
         {branch && (
-          // A local task's branch is the project's; both local and worktree sessions can switch branches when idle.
-          <span className={clsx(styles.fact, styles.branchFact, local && styles.shownElsewhere)}>
+          <span className={clsx(styles.fact, local && styles.shownElsewhere)}>
             <AgentBranchPicker
               mode="checkout"
               branches={branches}
@@ -243,65 +194,33 @@ export function SessionStatus({
             </span>
           </button>
         )}
-        {task.model && !pickedModel && (
-          <span className={clsx(styles.fact, styles.factFixed, styles.factOptional)}>{task.model}</span>
-        )}
+        {task.model && !pickedModel && <span className={styles.fact}>{task.model}</span>}
         {!!task.stats?.compressions && (
-          <span
-            className={clsx(styles.fact, styles.factFixed, styles.factOptional)}
-            title={tx("The agent compressed the conversation to fit its context")}
-          >
+          <span className={styles.fact} title={tx("The agent compressed the conversation to fit its context")}>
             {tx("compressed ×{count}").replace("{count}", String(task.stats.compressions))}
           </span>
         )}
-      </span>
-      {/* Ready is the usual state: only the others are worth a word, and the composer shows a running or waiting task. */}
-      {showState && (
-        <span className={clsx(styles.state, styles.shownElsewhere)}>
-          <T>{statusLabel(task.status)}</T>
-        </span>
-      )}
-      <span className={styles.state} role="status" aria-live="polite" aria-atomic="true">
-        {effortAnnouncement ? tx("Effort: {level}").replace("{level}", effortAnnouncement) : ""}
-      </span>
-      {/* What changed, then the context and the turn's time, then the terminal: whole items that never shrink. */}
-      <span className={styles.statusEnd}>
-        {!!changes?.length && (
-          <button
-            type="button"
-            className={styles.statusChip}
-            aria-label={changesTitle}
-            {...tooltipAttrs(changesTitle)}
-            onClick={onOpenChanges}
-          >
-            <Icon name="edit" size={12} />
-            <span className={styles.statusChipLabel}>{filesLabel}</span>
-            <span className={styles.statusChipCount} aria-hidden>
-              {changes.length}
-            </span>
-            {added > 0 && <LineCount sign="+" n={added} className={styles.added} />}
-            {removed > 0 && <LineCount sign="−" n={removed} className={styles.removed} />}
-          </button>
-        )}
-        {!!commits.length && (
-          <button
-            type="button"
-            className={styles.statusChip}
-            aria-label={commitsLabel}
-            {...tooltipAttrs(commitsLabel)}
-            onClick={onOpenChanges}
-          >
-            <Icon name="commit" size={12} />
-            <span className={styles.statusChipLabel}>{commitsLabel}</span>
-            <span className={styles.statusChipCount} aria-hidden>
-              {commits.length}
-            </span>
-          </button>
-        )}
+      </div>
+
+      <div className={styles.sessionHeaderRight}>
         <StatusMeter task={task} onOpenMemory={onOpenMemory} />
         {since != null && <TurnTime since={since} />}
-        {hasTaskTerminal(task, projectRoot) && <StatusActions task={task} />}
-      </span>
+        <SessionAssets
+          task={task}
+          entries={entries}
+          head={head}
+          placement="bottom-end"
+          onFocusComposer={onFocusComposer}
+        />
+        {hasTaskTerminal(task, projectRoot) && (
+          <IconButton
+            size="small"
+            icon="terminal"
+            title="Terminal"
+            onClick={() => void executeAction("terminal.openAt", task.cwd)}
+          />
+        )}
+      </div>
     </div>
   );
 }

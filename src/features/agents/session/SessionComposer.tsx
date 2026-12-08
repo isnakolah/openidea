@@ -13,7 +13,7 @@ import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import { isMacHost } from "@/platform/keymap";
 import { isErrorKind } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
+import { basename, useProject } from "@/platform/project";
 import {
   Button,
   Icon,
@@ -22,11 +22,12 @@ import {
   SegmentedControl,
   Select,
   T,
+  fileIconName,
   type IconName,
   type MenuItem,
   type SelectOption,
 } from "@/ui";
-import { notifications, useEditorShown } from "@/workbench/contributions";
+import { notifications, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
@@ -37,7 +38,6 @@ import { MemoryPicker } from "../MemoryPicker";
 import { SkillsPicker } from "../SkillsPicker";
 import styles from "../Session.module.css";
 import autoStyles from "../Automations.module.css";
-import { SessionAssets } from "../SessionAssets";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "../agentSettings";
 import {
@@ -87,7 +87,8 @@ import {
   useAgentCommands,
   useAgents,
 } from "../store";
-import { SessionStatus, shortDuration } from "./SessionStatus";
+import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
+import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
 import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
 import { WorkingSubagents } from "./toolEntries";
@@ -455,35 +456,128 @@ function UsageLimitCard({
 }
 
 /**
- * What needs the user or tells where the agent is, above the composer: an approval it
- * waits for (answered with 1, 2, 3… when the focus isn't in a text field), the plan,
- * then what runs and what is queued, and a line saying what it does now.
+ * Unified Activity bar attached flush above the composer: priority-ordered live state only
+ * (1. pending approval, 2. plan + edits summary with inline drawers, 3. running subagents,
+ * background tasks, schedules, and queued messages). Disappears completely when empty.
  */
-function Tray({ task, entries, children }: { task: AgentTask; entries: AgentEntry[] | null; children: ReactNode }) {
+function ActivityBar({
+  task,
+  entries,
+  changes,
+  commits,
+  schedules,
+  onOpenChanges,
+  onOpenSubagent,
+}: {
+  task: AgentTask;
+  entries: AgentEntry[] | null;
+  changes: AgentChange[] | null;
+  commits: readonly AgentCommit[];
+  schedules: readonly SessionSchedule[];
+  onOpenChanges: () => void;
+  onOpenSubagent: (id: string) => void;
+}) {
   const tx = useTx();
   const pending = entries?.find((e): e is PermissionEntry => e.type === "permission" && !e.chosen && !asksInCard(e));
   const plan = entries?.findLast((e): e is Extract<AgentEntry, { type: "plan" }> => e.type === "plan");
-  const [planOpen, setPlanOpen] = useState(false);
+  const [drawer, setDrawer] = useState<"plan" | "edits" | null>(null);
   const done = plan?.items.filter((i) => i.status === "completed").length ?? 0;
-  const planShown = plan && plan.items.length > 0 && done < plan.items.length;
+  const planShown = !!plan && plan.items.length > 0 && done < plan.items.length;
+  const activeStep = plan?.items.find((i) => i.status === "in_progress")?.content ?? null;
+
+  const changeCount = changes?.length ?? 0;
+  const commitCount = commits.length;
+  const added = changes?.reduce((n, c) => n + c.added, 0) ?? 0;
+  const removed = changes?.reduce((n, c) => n + c.removed, 0) ?? 0;
+  const hasEdits = changeCount > 0 || commitCount > 0;
+
+  const workingSubagents = (entries ?? []).some(
+    (e) => e.type === "subagent" && (e.status === "running" || e.status === "needsInput"),
+  );
+  const hasBackground = (task.background ?? []).some((b) => b.kind !== "local_agent");
+  const hasSummaryRow = planShown || hasEdits;
+  const hasAnything =
+    !!pending || hasSummaryRow || workingSubagents || hasBackground || schedules.length > 0 || task.queue.length > 0;
+
+  if (!hasAnything) return null;
+
+  const openDrawer = (drawer === "plan" && planShown) || (drawer === "edits" && changeCount > 0) ? drawer : null;
+  const filesLabel =
+    changeCount > 0
+      ? tx(changeCount === 1 ? "1 changed file" : "{count} changed files").replace("{count}", String(changeCount))
+      : "";
+  const commitsLabel =
+    commitCount > 0
+      ? tx(commitCount === 1 ? "1 commit" : "{count} commits").replace("{count}", String(commitCount))
+      : "";
+
   return (
-    <div className={styles.tray}>
+    <div className={styles.activityBar} data-testid="activity-bar">
       {pending && <PendingPermission task={task} entry={pending} />}
-      {planShown && (
-        <div className={styles.trayStrip}>
-          <button
-            type="button"
-            className={styles.trayChip}
-            aria-expanded={planOpen}
-            onClick={() => setPlanOpen(!planOpen)}
-          >
-            <Icon name="todo" size={13} />
-            {tx`Plan ${done}/${plan.items.length}`}
-          </button>
+      {hasSummaryRow && (
+        <div className={styles.activityStrip}>
+          <div className={styles.activityStripMain}>
+            {planShown && (
+              <button
+                type="button"
+                className={styles.activityChip}
+                aria-expanded={openDrawer === "plan"}
+                onClick={() => setDrawer((d) => (d === "plan" ? null : "plan"))}
+              >
+                <Icon
+                  name="chevron-right"
+                  size={11}
+                  className={clsx(styles.activityChevron, openDrawer === "plan" && styles.activityChevronOpen)}
+                />
+                <Icon name="todo" size={12} />
+                <span className={styles.activityChipText}>
+                  {activeStep ? activeStep : tx`Plan ${done}/${plan.items.length}`}
+                </span>
+                {activeStep && (
+                  <span className={styles.muted}>
+                    {done}/{plan.items.length}
+                  </span>
+                )}
+              </button>
+            )}
+            {planShown && hasEdits && <span className={styles.activitySep} aria-hidden="true" />}
+            {changeCount > 0 && (
+              <button
+                type="button"
+                className={styles.activityChip}
+                aria-expanded={openDrawer === "edits"}
+                title={filesLabel}
+                onClick={() => setDrawer((d) => (d === "edits" ? null : "edits"))}
+              >
+                <Icon
+                  name="chevron-right"
+                  size={11}
+                  className={clsx(styles.activityChevron, openDrawer === "edits" && styles.activityChevronOpen)}
+                />
+                <Icon name="edit" size={12} />
+                <span className={styles.activityChipText}>{filesLabel}</span>
+                {added > 0 && <span className={styles.added}>+{added}</span>}
+                {removed > 0 && <span className={styles.removed}>−{removed}</span>}
+              </button>
+            )}
+            {commitCount > 0 && (
+              <button type="button" className={styles.activityChip} title={commitsLabel} onClick={onOpenChanges}>
+                <Icon name="commit" size={12} />
+                <span className={styles.activityChipText}>{commitsLabel}</span>
+              </button>
+            )}
+          </div>
+          {hasEdits && (
+            <div className={styles.activityStripActions}>
+              <button type="button" className={styles.activityAction} onClick={onOpenChanges}>
+                <T>Review</T>
+              </button>
+            </div>
+          )}
         </div>
       )}
-      {planShown && planOpen && (
-        <div className={styles.trayPlan}>
+      {openDrawer === "plan" && plan && (
+        <div className={styles.activityDrawer}>
           {plan.items.map((item, i) => (
             <div
               // oxlint-disable-next-line react/no-array-index-key -- plan items can repeat; position is the identity
@@ -503,7 +597,54 @@ function Tray({ task, entries, children }: { task: AgentTask; entries: AgentEntr
           ))}
         </div>
       )}
-      {children}
+      {openDrawer === "edits" && changes && changes.length > 0 && (
+        <div className={styles.activityDrawer}>
+          {changes.map((c) => {
+            const rel = c.relPath || c.path;
+            const name = basename(rel);
+            const slash = rel.lastIndexOf("/");
+            const dir = slash > 0 ? rel.slice(0, slash) : "";
+            return (
+              <div key={c.path} className={styles.activityFileRow}>
+                <button
+                  type="button"
+                  className={styles.activityFileMain}
+                  title={rel}
+                  onClick={() => void openChangeDiff(task, c.path)}
+                >
+                  <Icon name={fileIconName(name, c.path)} size={13} className={styles.activityFileIcon} />
+                  <span className={styles.activityFileName}>{name}</span>
+                  {dir && <span className={styles.activityFileDir}>{dir}</span>}
+                  <span className={styles.activityFileStats}>
+                    {c.added > 0 && <span className={styles.added}>+{c.added}</span>}
+                    {c.removed > 0 && <span className={styles.removed}>−{c.removed}</span>}
+                  </span>
+                </button>
+                <span className={styles.activityFileActions}>
+                  {task.isolation === "worktree" && (
+                    <IconButton
+                      size="small"
+                      icon="check"
+                      title="Accept Changes"
+                      onClick={() => void acceptTaskFile(task, c.relPath)}
+                    />
+                  )}
+                  <IconButton
+                    size="small"
+                    icon="revert"
+                    title="Rollback Changes"
+                    onClick={() => void rollbackTaskFile(task, c.relPath)}
+                  />
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
+      <BackgroundTasks task={task} />
+      {schedules.length > 0 && <SessionScheduleStrip schedules={schedules} />}
+      {task.queue.length > 0 && <Queue task={task} />}
     </div>
   );
 }
@@ -529,7 +670,7 @@ function ScopeLine({ id, prefix }: { id: string; prefix: string }) {
 function PendingPermission({ task, entry }: { task: AgentTask; entry: PermissionEntry }) {
   const tx = useTx();
   const ref = useRef<HTMLDivElement>(null);
-  const shown = useEditorShown();
+  const shown = usePaneShown();
   const scopeId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -663,7 +804,6 @@ export function SessionComposer({
   focusRequest,
   focusRoot,
   entries,
-  head,
   changes,
   commits,
   onOpenChanges,
@@ -673,7 +813,6 @@ export function SessionComposer({
   focusRequest: number;
   focusRoot: RefObject<HTMLDivElement | null>;
   entries: AgentEntry[] | null;
-  head: string | null;
   changes: AgentChange[] | null;
   commits: readonly AgentCommit[];
   onOpenChanges: () => void;
@@ -724,7 +863,6 @@ export function SessionComposer({
   const [mcpOpenRequest, setMcpOpenRequest] = useState(0);
   const [skillsOpenRequest, setSkillsOpenRequest] = useState(0);
   const [memoryOpenRequest, setMemoryOpenRequest] = useState(0);
-  const [assetFocus, setAssetFocus] = useState(0);
   useAutomationsSync();
   const sessionSchedules = useAutomations((s) => s.snapshot.sessionSchedules);
   const taskSchedules = useMemo(
@@ -893,7 +1031,7 @@ export function SessionComposer({
   const openMcp = () => setMcpOpenRequest((n) => n + 1);
   const openSkills = () => setSkillsOpenRequest((n) => n + 1);
   const openMemory = () => setMemoryOpenRequest((n) => n + 1);
-  const shown = useEditorShown();
+  const shown = usePaneShown();
   const effortAnnouncement = useEffortFocus(focusRoot, shown && task.status !== "archived", task.config, setOption);
   const areaRef = useRef<HTMLDivElement>(null);
   const safety = useSafetyLine(task, changes);
@@ -913,13 +1051,15 @@ export function SessionComposer({
   };
   return (
     <div ref={areaRef} className={styles.composerArea}>
-      <Tray task={task} entries={entries}>
-        <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
-        <BackgroundTasks task={task} />
-        {task.queue.length > 0 && <Queue task={task} />}
-      </Tray>
-      <SessionAssets task={task} entries={entries} head={head} onFocusComposer={() => setAssetFocus((n) => n + 1)} />
-      {taskSchedules.length > 0 && <SessionScheduleStrip schedules={taskSchedules} />}
+      <ActivityBar
+        task={task}
+        entries={entries}
+        changes={changes}
+        commits={commits}
+        schedules={taskSchedules}
+        onOpenChanges={onOpenChanges}
+        onOpenSubagent={onOpenSubagent}
+      />
       {hasBanners && (
         <div className={styles.bannerStack} data-composer-banner-stack="">
           {task.status === "archived" && (
@@ -943,7 +1083,7 @@ export function SessionComposer({
       )}
       <Composer
         id={task.id}
-        focusRequest={focusRequest + assetFocus}
+        focusRequest={focusRequest}
         placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
         root={task.cwd}
         projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
@@ -961,7 +1101,7 @@ export function SessionComposer({
         addMenu={[
           { id: "mcp", label: "MCP Servers…", icon: "plugin", disabled: task.status === "archived", run: openMcp },
           { id: "skills", label: "Skills…", icon: "skills", disabled: task.status === "archived", run: openSkills },
-          { id: "memory", label: "Memory…", icon: "history", disabled: task.status === "archived", run: openMemory },
+          { id: "memory", label: "Memory…", icon: "memory", disabled: task.status === "archived", run: openMemory },
           { kind: "separator" },
           {
             id: "schedule",
@@ -976,6 +1116,7 @@ export function SessionComposer({
             <HermesProfilePicker provider={task.provider} />
             <ConfigPickers
               config={pickerConfig}
+              provider={task.provider}
               onChange={setOption}
               modelRefresh={
                 canRefreshModels
@@ -1088,16 +1229,9 @@ export function SessionComposer({
           </>
         }
       />
-      <SessionStatus
-        task={task}
-        head={head}
-        changes={changes}
-        commits={commits}
-        entries={entries}
-        onOpenChanges={onOpenChanges}
-        onOpenMemory={task.status === "archived" ? undefined : openMemory}
-        effortAnnouncement={effortAnnouncement}
-      />
+      <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
+        {effortAnnouncement ? tx("Effort: {level}").replace("{level}", effortAnnouncement) : ""}
+      </span>
     </div>
   );
 }

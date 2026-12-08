@@ -1359,6 +1359,11 @@ pub struct MainToolbarSettings {
     pub hidden: Vec<String>,
 }
 
+/// IDEA's antialiasing default: Subpixel (ClearType) on Windows, Greyscale elsewhere.
+fn default_antialiasing() -> String {
+    if cfg!(target_os = "windows") { "subpixel".into() } else { "greyscale".into() }
+}
+
 impl Default for AppearanceSettings {
     fn default() -> Self {
         Self {
@@ -1390,8 +1395,8 @@ impl Default for AppearanceSettings {
             main_menu_style: "hamburger".into(),
             main_menu_alt: true,
             settings_in_separate_window: true,
-            ide_antialiasing: "greyscale".into(),
-            editor_antialiasing: "greyscale".into(),
+            ide_antialiasing: default_antialiasing(),
+            editor_antialiasing: default_antialiasing(),
             show_tool_window_bars: true,
             show_tool_window_names: false,
             show_tool_window_badges: true,
@@ -2741,6 +2746,17 @@ mod tests {
             let restored: Settings = serde_json::from_value(json).unwrap();
             assert_eq!(restored.appearance.toggle_tool_windows_on_shortcut, enabled);
         }
+    }
+
+    #[test]
+    fn antialiasing_defaults_match_os_and_round_trip() {
+        let expected = if cfg!(target_os = "windows") { "subpixel" } else { "greyscale" };
+        let defaults = AppearanceSettings::default();
+        assert_eq!(defaults.ide_antialiasing, expected);
+        assert_eq!(defaults.editor_antialiasing, expected);
+        let old: Settings = serde_json::from_str(r#"{"appearance":{}}"#).unwrap();
+        assert_eq!(old.appearance.ide_antialiasing, expected);
+        assert_eq!(old.appearance.editor_antialiasing, expected);
     }
 
     #[test]

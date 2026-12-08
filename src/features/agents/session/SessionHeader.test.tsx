@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { AgentChange, AgentEntry, AgentTask } from "@/bindings";
+import type { AgentEntry, AgentTask } from "@/bindings";
 import styles from "../Session.module.css";
-import { SessionStatus, abbreviateCount, shortDuration } from "./SessionStatus";
+import { SessionHeader, abbreviateCount, shortDuration } from "./SessionHeader";
 
 const task: AgentTask = {
   id: "s1",
@@ -24,7 +24,7 @@ const task: AgentTask = {
   queue: [],
 };
 
-describe("the session status line", () => {
+describe("the session header", () => {
   it("abbreviates large counts and keeps small ones whole", () => {
     expect(abbreviateCount(312)).toBe("312");
     expect(abbreviateCount(2540)).toBe("2.5k");
@@ -39,16 +39,7 @@ describe("the session status line", () => {
     expect(shortDuration(65 * 60_000)).toBe("1h 05m");
   });
 
-  it("holds the context and the turn's time once, and both change counts", () => {
-    const change: AgentChange = {
-      path: "/wt/caching/a.cs",
-      relPath: "a.cs",
-      kind: "modified",
-      added: 2540,
-      removed: 312,
-      oldPath: null,
-      repo: null,
-    };
+  it("holds the context and the turn's time once, and names the worktree", () => {
     const entries: AgentEntry[] = [
       {
         type: "user",
@@ -60,21 +51,7 @@ describe("the session status line", () => {
         steered: false,
       } as AgentEntry,
     ];
-    render(
-      <SessionStatus
-        task={task}
-        head={null}
-        changes={[change]}
-        commits={[]}
-        entries={entries}
-        effortAnnouncement={null}
-        onOpenChanges={() => {}}
-      />,
-    );
-    const chip = screen.getByRole("button", { name: "1 changed file +2540 −312" });
-    expect(chip.querySelector(`.${styles.countFull}`)).toHaveTextContent("+2540");
-    expect(chip.querySelector(`.${styles.countShort}`)).toHaveTextContent("+2.5k");
-    expect(chip).toHaveTextContent("−312");
+    render(<SessionHeader task={task} head={null} entries={entries} onFocusComposer={() => {}} />);
     expect(screen.getAllByRole("button", { name: /^Context window/ })).toHaveLength(1);
     expect(screen.getByText("21m")).toHaveAttribute("data-tooltip", "Time working");
     const worktree = screen.getByRole("button", { name: "Worktree" });

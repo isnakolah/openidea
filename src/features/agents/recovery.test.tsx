@@ -322,7 +322,6 @@ function renderComposer(task: AgentTask, entries: AgentEntry[] = [], changes: Ag
       focusRequest={0}
       focusRoot={{ current: null }}
       entries={entries}
-      head={null}
       changes={changes}
       commits={[]}
       onOpenChanges={() => {}}
@@ -345,7 +344,6 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         focusRequest={0}
         focusRoot={focusRoot}
         entries={[]}
-        head={null}
         changes={null}
         commits={[]}
         onOpenChanges={() => {}}
@@ -385,7 +383,6 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
           focusRequest={0}
           focusRoot={focusRoot}
           entries={[]}
-          head={null}
           changes={null}
           commits={[]}
           onOpenChanges={() => {}}
@@ -429,7 +426,6 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         focusRequest={0}
         focusRoot={{ current: null }}
         entries={[]}
-        head={null}
         changes={null}
         commits={[]}
         onOpenChanges={() => {}}
