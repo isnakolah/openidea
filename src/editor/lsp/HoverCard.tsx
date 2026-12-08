@@ -14,7 +14,7 @@ import { useStore } from "zustand";
 import { Icon, IconButton, Kbd, selectableText } from "@/ui";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { dateFormatOptions, formatDay } from "@/platform/dateFormat";
+import { executeAction } from "@/platform/actions";
 import { openExternalUrl } from "@/platform/openUrl";
 import { editorPrefs, hoverCardSizes, type HoverCardStyle } from "@/platform/editorSettings";
 import { useProject } from "@/platform/project";
@@ -487,12 +487,28 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
           )}
           {latest && (
             <MetaRow label={tx("Changed")}>
-              <span className={styles.commit} title={latest.summary}>
-                <span className={styles.sha}>{latest.commit.slice(0, 7)}</span>
-                <span className={styles.summary}>{latest.summary}</span>
-                <span className={styles.muted}>
-                  {latest.author}
-                  {latest.timeMs > 0 ? ` · ${formatDay(new Date(latest.timeMs), dateFormatOptions(), true)}` : ""}
+              <span className={styles.blame}>
+                <Icon name="commit" size={14} className={styles.blameIcon} />
+                <span className={styles.author}>{latest.author}</span>
+                {latest.timeMs > 0 && (
+                  <span className={styles.muted} title={new Date(latest.timeMs).toLocaleString()}>
+                    {new Date(latest.timeMs).toLocaleDateString(undefined, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className={clsx(styles.link, styles.sha)}
+                  title={tx("Show Commit in Git Log")}
+                  onClick={() => void executeAction("vcs.showCommit", latest.commit)}
+                >
+                  {latest.commit.slice(0, 7)}
+                </button>
+                <span className={styles.summary} title={latest.summary}>
+                  {latest.summary}
                 </span>
               </span>
             </MetaRow>
