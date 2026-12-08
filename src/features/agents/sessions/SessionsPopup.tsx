@@ -42,6 +42,7 @@ import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
 import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
 import { awaitingMap, useAttention } from "./attention";
+import { activateExternalSession, useExternalRows } from "./externalSessions";
 import { SessionRowView } from "./SessionRow";
 import { suggestionsFor, useBranches } from "./sessionSources";
 import { initialRow, sessionGroups, similarSession, type SessionGroup, type SessionRow } from "./sessionsModel";
@@ -54,6 +55,7 @@ const GROUP_TITLE: Record<SessionGroup, string> = {
   ready: "Ready",
   suggestions: "Start from what the IDE sees",
   removed: "Worktree removed",
+  external: "Not imported",
   new: "New",
   matching: "Matching sessions",
 };
@@ -125,9 +127,10 @@ function SessionsPopup() {
   const awaiting = useMemo(() => awaitingMap({ awaitingCommit, awaitingPush }), [awaitingCommit, awaitingPush]);
   const newPlace =
     isolation === "worktree" ? (base ? tx`new worktree from ${base}` : tx("new worktree")) : tx("main checkout");
+  const external = useExternalRows(composer.text);
   const groups = useMemo(
-    () =>
-      sessionGroups({
+    () => [
+      ...sessionGroups({
         tasks: [...tasks.values()],
         status,
         items,
@@ -139,7 +142,22 @@ function SessionsPopup() {
         suggestions,
         newPlace,
       }),
-    [tasks, status, items, waiting, awaiting, currentTask, previousTask, composer.text, suggestions, newPlace],
+      // After the sessions of the IDE, or the ones matching the typed text.
+      ...(external.length ? [{ group: "external" as const, rows: external }] : []),
+    ],
+    [
+      tasks,
+      status,
+      items,
+      waiting,
+      awaiting,
+      currentTask,
+      previousTask,
+      composer.text,
+      suggestions,
+      newPlace,
+      external,
+    ],
   );
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const typing = composer.text.trim() !== "";
@@ -182,6 +200,12 @@ function SessionsPopup() {
     if (!row) return;
     if (row.kind === "new") return start();
     if (row.kind === "suggestion") return start(row.suggestion!.prompt);
+    if (row.external) {
+      // It opens once imported; the Agents tool window shows it importing meanwhile.
+      closeSessions();
+      void activateExternalSession(row, project?.root);
+      return;
+    }
     const task = row.task!;
     const item = itemOfTask(items, task.id);
     closeSessions();

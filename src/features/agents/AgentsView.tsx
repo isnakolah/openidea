@@ -1,6 +1,7 @@
 /**
  * Agents tool window: the sessions in the groups and rows of Sessions (⌥⇧N): what needs the
- * user, what runs, what is ready, sessions whose worktree was removed, then the archived ones.
+ * user, what runs, what is ready, sessions whose worktree was removed, the project's sessions
+ * other apps recorded (opening one imports it), then the archived ones.
  * A docked session or the New Task page takes the window's place.
  */
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -31,6 +32,7 @@ import { PanelHeader } from "./PanelHeader";
 import { useWorkItemUi, useWorkItems } from "./workItemState";
 import { pendingRequest } from "./workItems";
 import { awaitingMap, useAttention } from "./sessions/attention";
+import { activateExternalSession, externalMenu, useExternalRows } from "./sessions/externalSessions";
 import { SessionRowBody } from "./sessions/SessionRow";
 import {
   matchesSession,
@@ -44,6 +46,7 @@ import { useWorkStatusSync, useSessionsUi } from "./sessions/sessionsState";
 import styles from "./Agents.module.css";
 import { useTx } from "@/platform/i18n";
 import { executeAction } from "@/platform/actions";
+import { useProject } from "@/platform/project";
 import { ToolWindowHeader, useInToolWindow, useOwnToolWindowHeader } from "@/workbench/toolwindows/ToolWindows";
 
 /** The docked session's header, in the tool window's header row (in place of its title). */
@@ -69,6 +72,7 @@ const GROUP_LABEL: Record<PanelGroup, string> = {
   running: "Running",
   ready: "Ready",
   removed: "Worktree removed",
+  external: "Not imported",
   archived: "Archived",
 };
 
@@ -164,6 +168,9 @@ export function AgentsView() {
   );
   const latestAutomated = useMemo(() => latestAutomatedTaskIds(tasks.values()), [tasks]);
   const searching = query.trim() !== "";
+  const root = useProject((s) => s.project?.root);
+  const external = useExternalRows(query);
+  const externalById = useMemo(() => new Map(external.map((r) => [r.id, r])), [external]);
   const roots = useMemo((): Node[] => {
     const waiting = new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id));
     const awaiting = awaitingMap({ awaitingCommit, awaitingPush });
@@ -193,9 +200,11 @@ export function AgentsView() {
       .filter((t) => t.status === "archived")
       .sort((a, b) => (b.updatedMs ?? 0) - (a.updatedMs ?? 0))
       .map((t) => taskRow(t, input));
+    if (external.length) groups.push({ kind: "group", group: "external", rows: external });
     if (archived.length) groups.push({ kind: "group", group: "archived", rows: archived });
     return groups;
   }, [
+    external,
     tasks,
     entries,
     awaitingCommit,
@@ -264,8 +273,12 @@ export function AgentsView() {
       </div>
     );
   if (error) return <EmptyState title="Cannot load agent tasks">{error}</EmptyState>;
-  // Opening any session follows the global placement preference.
-  const showTask = (task: string) => void executeAction("agents.openTask", task);
+  // Opening any session follows the global placement preference; an external one is imported first.
+  const showTask = (id: string) => {
+    const ext = externalById.get(id);
+    if (ext) void activateExternalSession(ext, root);
+    else void executeAction("agents.openTask", id);
+  };
   // A click or arrow key in the list opens the session but keeps focus in the list, so its
   // shortcuts (Delete) still act on the selection; Enter and double-click focus the session.
   const previewTask = (task: string) => {
@@ -334,6 +347,7 @@ export function AgentsView() {
         if ((e.target as Element).closest("button, input, textarea, [data-tree-toggle]")) return;
         const key = (e.target as Element).closest<HTMLElement>("[data-tree-key]")?.dataset.treeKey;
         if (key && tasks.has(key)) previewTask(key);
+        else if (key && externalById.has(key)) showTask(key);
       }}
       onFocus={() => setFocusedTaskList(() => [...selectedRef.current].filter((id) => tasks.has(id)))}
       onBlur={(e) => {
@@ -341,7 +355,7 @@ export function AgentsView() {
           setFocusedTaskList(null);
       }}
     >
-      {tasks.size > 0 && (
+      {(tasks.size > 0 || external.length > 0 || searching) && (
         <SearchField
           className={styles.taskSearch}
           variant="bare"
@@ -356,7 +370,7 @@ export function AgentsView() {
               treeRef.current?.moveSelection(e.key === "ArrowDown" ? 1 : -1);
             } else if (e.key === "Enter") {
               const lead = treeRef.current?.leadKey();
-              if (lead && tasks.has(lead)) {
+              if (lead && (tasks.has(lead) || externalById.has(lead))) {
                 e.preventDefault();
                 showTask(lead);
               }
@@ -397,6 +411,7 @@ export function AgentsView() {
             !inline &&
             sel.size === 1 &&
             lead?.kind === "row" &&
+            lead.row.task &&
             sel.has(lead.row.id)
           )
             previewTask(lead.row.id);
@@ -404,6 +419,10 @@ export function AgentsView() {
         onActivate={(n) => n.kind === "row" && showTask(n.row.id)}
         onContextMenu={(n, sel, e) => {
           if (n?.kind !== "row") return;
+          if (n.row.external) {
+            showContextMenu(e, externalMenu(n.row, root));
+            return;
+          }
           const selection = [...sel].flatMap((id) => {
             const task = tasks.get(id);
             return task ? [task] : [];
@@ -414,7 +433,10 @@ export function AgentsView() {
           n.kind === "group" ? (
             <GroupRow label={tx(GROUP_LABEL[n.group])} count={n.rows.length} />
           ) : (
-            <span className={styles.sessionRow} title={n.row.task?.error ?? n.row.title}>
+            <span
+              className={styles.sessionRow}
+              title={n.row.task?.error ?? (n.row.external?.cwd ? `${n.row.title}\n${n.row.external.cwd}` : n.row.title)}
+            >
               <SessionRowBody
                 row={n.row}
                 dot={dotted.has(n.row.id)}

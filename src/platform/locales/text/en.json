@@ -6713,6 +6713,7 @@
   "Kept when the IDE restarts.": "Kept when the IDE restarts.",
   "Network": "Network",
   "No site has kept anything in this project yet": "No site has kept anything in this project yet",
+  "No site data": "No site data",
   "Not secure": "Not secure",
   "Open handler": "Open handler",
   "Open in Safari": "Open in Safari",
@@ -6783,5 +6784,12 @@
   "{count} checks passed": "{count} checks passed",
   "Ask {agent} about the selected output…": "Ask {agent} about the selected output…",
   "Ask {agent} about this output…": "Ask {agent} about this output…",
-  "Output of {name}:": "Output of {name}:"
+  "Output of {name}:": "Output of {name}:",
+  "Not imported": "Not imported",
+  "Importing…": "Importing…",
+  "Forking…": "Forking…",
+  "Import and Open": "Import and Open",
+  "Fork and Open": "Fork and Open",
+  "Not imported · updated {ago}": "Not imported · updated {ago}",
+  "Open in another app · updated {ago}": "Open in another app · updated {ago}"
 }

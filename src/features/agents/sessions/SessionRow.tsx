@@ -3,7 +3,7 @@ import clsx from "clsx";
 import type { MouseEvent, ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { Icon, Spinner } from "@/ui";
-import { age, taskAttentionTone, taskStatusLabel } from "../model";
+import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
 import styles from "./Sessions.module.css";
 
@@ -31,7 +31,29 @@ export function StateMark({ kind }: { kind: RowKind }) {
       return <Icon name="plus" size={14} className={styles.markNew} />;
     case "suggestion":
       return <Icon name="bulb" size={14} className={styles.markSuggestion} />;
+    case "external":
+      return null;
   }
+}
+
+/** An external row's mark: its agent, as Import Sessions… shows it, or a spinner while it imports. */
+function ExternalMark({ row }: { row: SessionRow }) {
+  const ext = row.external!;
+  if (ext.importing) return <Spinner size={12} />;
+  return <Icon name={providerIcon(ext.provider)} size={14} />;
+}
+
+/** The chip of a row: where it works, or for an external row the agent other than Claude that recorded it. */
+function Chip({ row }: { row: SessionRow }) {
+  const tx = useTx();
+  if (row.chip === "external")
+    return row.external?.providerName ? <span className={styles.chip}>{row.external.providerName}</span> : null;
+  return (
+    <span className={clsx(styles.chip, styles[`chip_${row.chip}`])}>
+      <Icon name="folder" size={10} />
+      {tx(CHIP_LABEL[row.chip])}
+    </span>
+  );
 }
 
 /**
@@ -40,7 +62,7 @@ export function StateMark({ kind }: { kind: RowKind }) {
  */
 export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boolean; title?: ReactNode }) {
   const tx = useTx();
-  const stamp = row.kind === "new" ? 0 : (row.task?.updatedMs ?? row.task?.createdMs ?? 0);
+  const stamp = row.kind === "new" ? 0 : (row.task?.updatedMs ?? row.task?.createdMs ?? row.external?.updatedMs ?? 0);
   // A session that failed, stopped or waits says so; a plain finished one is just unread.
   const outcome = row.task && taskAttentionTone(row.task, true) !== "success" ? taskStatusLabel(row.task) : null;
   const dotLabel = tx(outcome ?? "Unread");
@@ -48,7 +70,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
   return (
     <span className={styles.rowBody}>
       <span className={styles.rowMark} data-row-mark="">
-        <StateMark kind={row.kind} />
+        {row.external ? <ExternalMark row={row} /> : <StateMark kind={row.kind} />}
       </span>
       <span className={styles.rowName}>
         <span className={clsx(styles.rowTitle, row.kind === "removed" && styles.rowTitleDim)}>
@@ -61,10 +83,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
         {when}
       </span>
       <span className={styles.rowLine}>
-        <span className={clsx(styles.chip, styles[`chip_${row.chip}`])}>
-          <Icon name="folder" size={10} />
-          {tx(CHIP_LABEL[row.chip])}
-        </span>
+        <Chip row={row} />
         {row.issue && <span className={styles.issue}>{row.issue}</span>}
         <span className={styles.place}>{row.place}</span>
         <span className={styles.spacer} />

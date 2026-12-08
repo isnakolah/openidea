@@ -1753,6 +1753,26 @@ export async function refreshExternalSessions() {
   }
 }
 
+/** How long a listing of external sessions counts as current for {@link ensureExternalSessions}. */
+const EXTERNAL_FRESH_MS = 30_000;
+let externalLoad: { generation: number; at: number; flight: Promise<void> | null } | null = null;
+
+/**
+ * Lists external sessions for the Not imported group unless this project's listing is in flight
+ * or recent, so views that mount together or remount share one scan of the transcripts.
+ */
+export function ensureExternalSessions(): Promise<void> {
+  const last = externalLoad;
+  if (last?.generation === generation && (last.flight || Date.now() - last.at < EXTERNAL_FRESH_MS))
+    return last.flight ?? Promise.resolve();
+  const started = generation;
+  const flight: Promise<void> = refreshExternalSessions().finally(() => {
+    if (externalLoad?.flight === flight) externalLoad = { generation: started, at: Date.now(), flight: null };
+  });
+  externalLoad = { generation: started, at: Date.now(), flight };
+  return flight;
+}
+
 export const showImportSessions = () => useAgents.setState({ importOpen: true });
 export const hideImportSessions = () => useAgents.setState({ importOpen: false });
 

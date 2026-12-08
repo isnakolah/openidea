@@ -1,7 +1,8 @@
 /**
  * Sessions' right side for the selected row. A session waiting on a question is answered
  * here; a running one shows what it does and takes a reply; the others show where they work
- * and what they haven't landed. A new session or a suggestion shows what starting it does.
+ * and what they haven't landed. A new session or a suggestion shows what starting it does; a
+ * session another app recorded shows where it ran and imports (or forks) when opened.
  */
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -86,6 +87,10 @@ function statusLine(
   if (row.kind === "new") return tx("New session");
   if (row.kind === "suggestion")
     return row.suggestion?.id === "todo" ? tx("Suggested from a TODO") : tx("Suggested from the Problems tool window");
+  if (row.external) {
+    const ago = relative(row.external.updatedMs || now, now, tx);
+    return row.external.inUse ? tx`Open in another app · updated ${ago}` : tx`Not imported · updated ${ago}`;
+  }
   if (!task) return "";
   switch (row.kind) {
     case "waiting": {
@@ -139,6 +144,7 @@ const TONE: Record<SessionRow["kind"], string> = {
   running: styles.pillBlue!,
   ready: styles.pillGreen!,
   removed: styles.pillGrey!,
+  external: styles.pillGrey!,
   new: styles.pillBlue!,
   suggestion: styles.pillOrange!,
 };
@@ -225,6 +231,8 @@ export function SessionDetails({
           onStart={onStart}
           onContinue={onContinue}
         />
+      ) : row.external ? (
+        <External row={row} onOpen={() => onOpen(false)} />
       ) : task && row.kind === "running" ? (
         <Running task={task} status={status} entries={entries} onOpen={() => onOpen(false)} />
       ) : task && asking && pending ? (
@@ -498,6 +506,38 @@ function Running({
           onClick={onOpen}
         >
           {tx("Open Session")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+/** A session another app recorded: where it ran, and the import (or the fork, while that app has it open). */
+function External({ row, onOpen }: { row: SessionRow; onOpen: () => void }) {
+  const tx = useTx();
+  const ext = row.external!;
+  const agent = useAgents((s) => s.providers.find((p) => p.id === ext.provider)?.name) ?? ext.provider;
+  const folder = ext.cwd ? home(ext.cwd, homeDir()) : mainCheckout(tx);
+  const busy = ext.importing ? (ext.inUse ? tx("Forking…") : tx("Importing…")) : null;
+  return (
+    <>
+      <div className={styles.facts}>
+        <span className={styles.factKey}>{tx("Agent")}</span>
+        <span className={styles.factValue}>{agent}</span>
+        <span className={styles.factKey}>{tx("Folder")}</span>
+        <span className={clsx(styles.factValue, styles.mono, styles.factMuted)} title={folder}>
+          {middle(folder, 44)}
+        </span>
+      </div>
+      <span className={styles.spacer} />
+      {ext.inUse && (
+        <span className={styles.factMuted}>
+          {tx("Another app has this session open. Fork copies it so both can continue.")}
+        </span>
+      )}
+      <div className={styles.buttons}>
+        <Button size="small" variant="primary" disabled={!!busy} onClick={onOpen}>
+          {busy ?? (ext.inUse ? tx("Fork and Open") : tx("Import and Open"))}
         </Button>
       </div>
     </>

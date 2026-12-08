@@ -3,17 +3,18 @@
  * ones, what the IDE suggests starting, then sessions whose worktree was removed; while the
  * user types, the new session first and the sessions matching the text below it.
  */
-import type { AgentTask, AgentWorkStatus } from "@/bindings";
+import type { AgentTask, AgentWorkStatus, ExternalSession } from "@/bindings";
+import { relativePath } from "@/platform/project";
 import { isInterrupted, taskDisplayTitle } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
 import type { Awaiting } from "./attention";
 
-export type SessionGroup = "needs" | "running" | "ready" | "suggestions" | "removed" | "new" | "matching";
+export type SessionGroup = "needs" | "running" | "ready" | "suggestions" | "removed" | "external" | "new" | "matching";
 
-export type RowKind = "waiting" | "failed" | "running" | "ready" | "removed" | "new" | "suggestion";
+export type RowKind = "waiting" | "failed" | "running" | "ready" | "removed" | "external" | "new" | "suggestion";
 
-/** The chip before the branch: where the session works. */
-export type PlaceChip = "worktree" | "local" | "removed" | "new" | "suggestion";
+/** The chip before the branch: where the session works. An external row names its agent instead. */
+export type PlaceChip = "worktree" | "local" | "removed" | "new" | "suggestion" | "external";
 
 export type Tone = "orange" | "green" | "grey";
 
@@ -39,6 +40,21 @@ export interface SessionRow {
   /** The branch, "main checkout", or where a new session or a suggestion comes from. */
   place: string;
   work: { label: string; tone: Tone } | null;
+  /** A session of this project that another app recorded and no task holds yet. */
+  external?: ExternalRow;
+}
+
+/** What a Not imported row needs to show, import and fork its session. */
+export interface ExternalRow {
+  provider: string;
+  sessionId: string;
+  cwd: string | null;
+  updatedMs: number;
+  /** Open in another app: importing would let both write to it, so activating forks a copy. */
+  inUse: boolean;
+  /** The agent's name, shown on the row; null for Claude, the usual case. */
+  providerName: string | null;
+  importing: boolean;
 }
 
 export interface RowGroup {
@@ -134,6 +150,7 @@ const GROUP_OF: Record<Exclude<RowKind, "new" | "suggestion">, SessionGroup> = {
   running: "running",
   ready: "ready",
   removed: "removed",
+  external: "external",
 };
 
 const byRecent = (a: SessionRow, b: SessionRow) => (b.task?.updatedMs ?? 0) - (a.task?.updatedMs ?? 0);
@@ -224,4 +241,67 @@ export function initialRow(groups: readonly RowGroup[], wanted: string | null, p
 export function similarSession(groups: readonly RowGroup[], status: ReadonlyMap<string, AgentWorkStatus>) {
   const matching = groups.find((g) => g.group === "matching")?.rows ?? [];
   return matching.find((r) => r.task && (status.get(r.task.id)?.unmerged ?? 0) > 0) ?? null;
+}
+
+/** The row id of an external session; never a task id (those are bare uuids). */
+export const externalRowId = (provider: string, sessionId: string) => `external:${provider}:${sessionId}`;
+
+/** Whether an external session's title has every word of `query`, as the session rows match. */
+export function matchesExternal(session: Pick<ExternalSession, "title">, query: string): boolean {
+  const title = session.title.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => title.includes(w));
+}
+
+export interface ExternalInput {
+  /** The project's external sessions as the backend listed them (it leaves out those tasks hold). */
+  external: readonly ExternalSession[];
+  /** `provider:sessionId` keys being imported or forked. */
+  importing: ReadonlySet<string>;
+  query: string;
+  root: string | undefined;
+  providerName: (provider: string) => string;
+}
+
+/**
+ * The Not imported group's rows, newest first. The backend lists only sessions no task holds and
+ * an import drops its session from the list, so every row is one the IDE has not adopted yet.
+ */
+export function externalRows(input: ExternalInput): SessionRow[] {
+  const query = input.query.trim();
+  return input.external
+    .filter((s) => !query || matchesExternal(s, query))
+    .map((s) => {
+      const importing = input.importing.has(`${s.provider}:${s.sessionId}`);
+      const cwd = s.cwd ?? null;
+      return {
+        id: externalRowId(s.provider, s.sessionId),
+        kind: "external" as const,
+        task: null,
+        suggestion: null,
+        title: s.title.trim() || s.sessionId,
+        tag: null,
+        chip: "external" as const,
+        issue: null,
+        place: !cwd || cwd === input.root ? "" : input.root ? relativePath(input.root, cwd) : cwd,
+        work: importing
+          ? { label: s.inUse ? "Forking…" : "Importing…", tone: "grey" as const }
+          : s.inUse
+            ? { label: "In use", tone: "orange" as const }
+            : null,
+        external: {
+          provider: s.provider,
+          sessionId: s.sessionId,
+          cwd,
+          updatedMs: s.updatedMs ?? 0,
+          inUse: s.inUse,
+          providerName: s.provider === "claude" ? null : input.providerName(s.provider),
+          importing,
+        },
+      };
+    })
+    .sort((a, b) => b.external.updatedMs - a.external.updatedMs);
 }

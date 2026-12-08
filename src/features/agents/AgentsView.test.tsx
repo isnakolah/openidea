@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import type { AgentTask } from "@/bindings";
+import type { AgentTask, ExternalSession } from "@/bindings";
 import * as actions from "@/platform/actions";
 import { registerActions } from "@/platform/actions";
 import { getContext } from "@/platform/context";
@@ -11,7 +11,19 @@ import { AgentsHeaderActions, AgentsView } from "./AgentsView";
 import { REGISTRY_PAGE, SESSION_KIND } from "./model";
 import { usePlatform } from "@/platform/platformInfo";
 import { useProject } from "@/platform/project";
-import { archiveTask, unarchiveTask, deleteTask, dockTask, openTask, showTaskList, useAgents } from "./store";
+import {
+  archiveTask,
+  unarchiveTask,
+  deleteTask,
+  dockTask,
+  ensureExternalSessions,
+  forkExternalSessions,
+  importExternalSessions,
+  openTask,
+  showTaskList,
+  useAgents,
+} from "./store";
+import { useSessionsUi } from "./sessions/sessionsState";
 import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
 import styles from "./Agents.module.css";
 import { activateDeepLinks } from "./deepLinks";
@@ -47,6 +59,10 @@ vi.mock("./store", async (original) => ({
   showTaskList: vi.fn(),
   loadEntries: vi.fn(async () => {}),
   refreshChanges: vi.fn(async () => {}),
+  ensureExternalSessions: vi.fn(async () => {}),
+  refreshExternalSessions: vi.fn(async () => {}),
+  importExternalSessions: vi.fn(async () => {}),
+  forkExternalSessions: vi.fn(async () => {}),
 }));
 
 vi.mock("./SessionEditor", () => ({ SessionEditor: () => <div data-testid="docked-session" /> }));
@@ -627,5 +643,129 @@ describe("Agents session list", () => {
     expect(screen.queryByText("85% context")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(showTaskList).toHaveBeenCalled();
+  });
+});
+
+describe("Agents Not imported group", () => {
+  const external = (sessionId: string, over: Partial<ExternalSession> = {}): ExternalSession => ({
+    provider: "claude",
+    sessionId,
+    title: sessionId,
+    cwd: null,
+    updatedMs: 0,
+    inUse: false,
+    ...over,
+  });
+  const titles = () =>
+    within(tree())
+      .getAllByRole("treeitem")
+      .map((item) => item.querySelector("[title]")?.getAttribute("title") ?? item.textContent);
+
+  beforeEach(() => {
+    useAgents.setState({
+      tasks: new Map(
+        [
+          { ...task("Kept"), updatedMs: 2 },
+          { ...task("Gone", "ready", "worktree"), updatedMs: 1 },
+          { ...task("Shelved", "archived"), updatedMs: 9 },
+        ].map((t) => [t.id, t]),
+      ),
+      external: [
+        external("From terminal", { updatedMs: 5 }),
+        external("Codex run", { provider: "codex", updatedMs: 3 }),
+      ],
+      importing: new Set(),
+    });
+    useSessionsUi.setState({
+      status: new Map([
+        [
+          "Gone",
+          {
+            task: "Gone",
+            worktree: true,
+            worktreeRemoved: true,
+            branchExists: true,
+            unmerged: 0,
+            commits: 0,
+            target: "main",
+            uncommitted: 0,
+          },
+        ],
+      ]),
+    });
+  });
+  afterEach(() => {
+    useAgents.setState({ external: [], importing: new Set() });
+    useSessionsUi.setState({ status: new Map() });
+  });
+
+  it("lists sessions not imported yet after Worktree removed and before Archived, and loads them on mount", () => {
+    setup();
+    expect(titles()).toEqual([
+      expect.stringContaining("Ready"),
+      "Kept",
+      expect.stringContaining("Worktree removed"),
+      "Gone",
+      expect.stringContaining("Not imported"),
+      "From terminal",
+      "Codex run",
+      expect.stringContaining("Archived"),
+    ]);
+    expect(ensureExternalSessions).toHaveBeenCalled();
+    // Claude is the usual agent; another one is named on the row.
+    expect(within(row("Codex run") as HTMLElement).getByText("codex")).toBeTruthy();
+    expect(within(row("From terminal") as HTMLElement).queryByText("claude")).toBeNull();
+  });
+
+  it("imports and opens a session on click, but not when the keyboard only selects it", () => {
+    setup();
+    tree().focus();
+    fireEvent.keyDown(tree(), { key: "End" });
+    expect(importExternalSessions).not.toHaveBeenCalled();
+    select("From terminal");
+    expect(importExternalSessions).toHaveBeenCalledExactlyOnceWith([
+      { provider: "claude", sessionId: "From terminal", title: "From terminal" },
+    ]);
+    expect(openTask).not.toHaveBeenCalled();
+    expect(actions.executeAction).not.toHaveBeenCalledWith("agents.openTask", expect.anything());
+  });
+
+  it("forks a session another app has open when activated with Enter", () => {
+    useAgents.setState({ external: [external("Shared", { inUse: true, cwd: "/elsewhere" })] });
+    setup();
+    select("Shared");
+    vi.mocked(forkExternalSessions).mockClear();
+    fireEvent.keyDown(row("Shared"), { key: "Enter" });
+    expect(forkExternalSessions).toHaveBeenCalledWith([
+      { provider: "claude", sessionId: "Shared", cwd: "/elsewhere", title: "Shared" },
+    ]);
+    expect(importExternalSessions).not.toHaveBeenCalled();
+  });
+
+  it("shows a session being imported as busy and doesn't import it again", () => {
+    useAgents.setState({ importing: new Set(["claude:From terminal"]) });
+    setup();
+    expect(within(row("From terminal") as HTMLElement).getByText("Importing…")).toBeTruthy();
+    select("From terminal");
+    expect(importExternalSessions).not.toHaveBeenCalled();
+  });
+
+  it("filters the group by the search and hides it when nothing matches", () => {
+    setup();
+    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "codex" } });
+    expect(titles()).toEqual([expect.stringContaining("Not imported"), "Codex run"]);
+    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "kept" } });
+    expect(titles()).toEqual([expect.stringContaining("Ready"), "Kept"]);
+  });
+
+  it("offers only importing in the row's context menu", () => {
+    setup();
+    context("From terminal");
+    expect(screen.getByRole("menuitem", { name: /^Import and Open/ })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Import Sessions…/ })).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /^Delete/ })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /^Archive/ })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Import and Open/ }));
+    expect(importExternalSessions).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentEntry, AgentProvider, AgentStatus, AgentTask, AgentWorkStatus } from "@/bindings";
-import { useAgents } from "../store";
+import { forkExternalSessions, importExternalSessions, useAgents } from "../store";
 import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
 import { newSession, openSessions, useSessionsUi } from "./sessionsState";
@@ -12,6 +12,10 @@ vi.mock("../store", async (original) => ({
   openHome: mocks.openHome,
   refreshProviders: vi.fn(async () => {}),
   refreshModels: vi.fn(async () => {}),
+  ensureExternalSessions: vi.fn(async () => {}),
+  refreshExternalSessions: vi.fn(async () => {}),
+  importExternalSessions: vi.fn(async () => {}),
+  forkExternalSessions: vi.fn(async () => {}),
 }));
 vi.mock("../workItemSwitch", () => ({ switchToWorkItem: mocks.switchToWorkItem }));
 vi.mock("@/platform/actions", async (original) => ({
@@ -80,7 +84,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.clearAllMocks();
-  useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set() });
+  useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set(), external: [], importing: new Set() });
 });
 
 describe("session widget", () => {
@@ -195,6 +199,46 @@ describe("Sessions", () => {
       "chat",
       expect.objectContaining({ id: "one" }),
     );
+  });
+
+  it("lists sessions not imported yet last, and imports one from its details", () => {
+    seed([task("done", "ready")]);
+    useAgents.setState({
+      external: [
+        { provider: "claude", sessionId: "s1", title: "From terminal", cwd: null, updatedMs: 1, inUse: false },
+        { provider: "claude", sessionId: "s2", title: "Open elsewhere", cwd: "/elsewhere", updatedMs: 0, inUse: true },
+      ],
+    });
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    const list = screen.getByRole("listbox", { name: "Sessions" });
+    const groups = within(list)
+      .getAllByRole("group")
+      .map((g) => g.getAttribute("aria-label"));
+    expect(groups).toEqual(["Ready", "Not imported"]);
+    fireEvent.click(within(list).getByRole("option", { name: /From terminal/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Import and Open" }));
+    expect(importExternalSessions).toHaveBeenCalledWith([
+      { provider: "claude", sessionId: "s1", title: "From terminal" },
+    ]);
+    expect(useSessionsUi.getState().open).toBe(false);
+  });
+
+  it("forks a session another app has open on double click", () => {
+    seed([]);
+    useAgents.setState({
+      external: [
+        { provider: "claude", sessionId: "s2", title: "Open elsewhere", cwd: "/elsewhere", updatedMs: 0, inUse: true },
+      ],
+    });
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    expect(screen.getByText("Another app has this session open. Fork copies it so both can continue.")).toBeTruthy();
+    fireEvent.doubleClick(screen.getByRole("option", { name: /Open elsewhere/ }));
+    expect(forkExternalSessions).toHaveBeenCalledWith([
+      { provider: "claude", sessionId: "s2", cwd: "/elsewhere", title: "Open elsewhere" },
+    ]);
+    expect(importExternalSessions).not.toHaveBeenCalled();
   });
 
   it("opens the selected row's chat with Alt+Enter from the list", () => {

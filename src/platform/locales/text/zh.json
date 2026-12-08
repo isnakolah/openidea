@@ -13540,6 +13540,7 @@
   "I've handed the browser back to you. Carry on.": "我已把浏览器交还给你，请继续。",
   "Kept when the IDE restarts.": "IDE 重启后仍会保留。",
   "No site has kept anything in this project yet": "此项目中还没有站点保存任何数据",
+  "No site data": "无站点数据",
   "Not secure": "不安全",
   "Open handler": "打开处理程序",
   "Open in Safari": "在 Safari 中打开",
@@ -13605,5 +13606,11 @@
   "{count} checks passed": "{count} 项检查通过",
   "Ask {agent} about the selected output…": "向 {agent} 询问所选输出…",
   "Ask {agent} about this output…": "向 {agent} 询问此输出…",
-  "Output of {name}:": "{name} 的输出："
+  "Output of {name}:": "{name} 的输出：",
+  "Not imported": "未导入",
+  "Forking…": "正在 Fork…",
+  "Import and Open": "导入并打开",
+  "Fork and Open": "Fork 并打开",
+  "Not imported · updated {ago}": "未导入 · {ago}更新",
+  "Open in another app · updated {ago}": "已在其他应用中打开 · {ago}更新"
 }
