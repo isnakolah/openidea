@@ -1203,16 +1203,29 @@ export function registerEditorActions(): () => void {
       icon: "soft-wrap",
       keywords: ["word wrap", "line wrap"],
       when: "textEditorActive || softWrapSurfaceFocus",
-      // Cell editors wrap always; without the cell the setting is the active text tab's.
+      // Cell editors wrap always; otherwise it shows whether the active text tab wraps.
       toggled: () =>
         focusedSoftWrapSurface()?.enabled() ??
         (focusedCellEditor() ? true : (activeSlot()?.model.softWrapOn() ?? false)),
-      run: () => {
-        // Don't flip the last text tab's setting while a notebook cell has focus.
+      run: async () => {
+        // Don't change the editors' setting while a notebook cell has focus.
         if (focusedCellEditor()) return;
         const surface = focusedSoftWrapSurface();
-        if (surface) surface.toggle();
-        else activeSlot()?.model.toggleSoftWrap();
+        if (surface) return surface.toggle();
+        // Every file follows it, and it is saved: on wraps all files, off wraps none.
+        const on = !(activeSlot()?.model.softWrapOn() ?? false);
+        try {
+          let settings = await call(commands.settingsSet("global", "editor.softWrap", JSON.stringify(on)));
+          if (on && editorPrefs().general.softWrapFiles.trim() !== "*")
+            settings = await call(commands.settingsSet("global", "editor.general.softWrapFiles", JSON.stringify("*")));
+          useProject.setState({ settings });
+        } catch (e) {
+          notifications().notify({
+            level: "error",
+            title: "Cannot change the setting",
+            body: e instanceof Error ? e.message : String(e),
+          });
+        }
       },
     },
     {

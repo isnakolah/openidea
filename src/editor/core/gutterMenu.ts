@@ -104,7 +104,7 @@ export function gutterMenuItems(slot: EditorSlot, line: number): MenuItem[] {
   return [
     // Contributed groups (Annotate with Git Blame, bookmarks), each followed by a separator.
     ...menuGroupItems("editorGutter", { paths: [model.path], text: slot.currentState().doc.toString(), line }),
-    { label: "Soft-Wrap", checked: model.softWrapOn(), run: () => model.toggleSoftWrap() },
+    { label: "Soft-Wrap", checked: model.softWrapOn(), run: () => void executeAction("editor.toggleSoftWrap") },
     { label: "Configure Soft Wraps…", run: openSettings("editor.general") },
     { label: "Render Documentation Comments", checked: model.renderedDocsOn(), run: () => model.toggleRenderedDocs() },
     { kind: "separator" },

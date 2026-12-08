@@ -591,22 +591,10 @@ export class DocModel {
     this.applySettings();
   }
 
-  /** Soft wraps toggled for this file (wins over settings; the editor session keeps it). */
-  softWrapOverride: boolean | null = null;
-
+  /** Whether this file soft-wraps: View › Soft-Wrap and the "Soft-wrap these files" settings. */
   softWrapOn(): boolean {
     const editor = this.settings();
-    return this.softWrapOverride ?? softWrapActive(editor?.softWrap, prefsOf(editor), this.path);
-  }
-
-  toggleSoftWrap() {
-    this.setSoftWrap(!this.softWrapOn());
-  }
-
-  setSoftWrap(on: boolean) {
-    this.softWrapOverride = on;
-    this.applySettings();
-    for (const s of this.slots) s.viewStateChanged();
+    return softWrapActive(editor?.softWrap, prefsOf(editor), this.path);
   }
 
   /** Rendered doc comments toggled for this file (wins over settings until the file is closed). */
@@ -633,7 +621,7 @@ export class DocModel {
     this.setMeta({ indent: { tabSize: indent.tabSize, insertSpaces: indent.insertSpaces } });
     const effects = [
       compartments.indent.reconfigure(indentExtension(indent, this.formatIndent())),
-      compartments.wrap.reconfigure(wrapExtension(editor, this.path, this.softWrapOverride)),
+      compartments.wrap.reconfigure(wrapExtension(editor, this.path)),
       compartments.sticky.reconfigure(stickyExtension(editor, this.meta.language)),
       compartments.font.reconfigure(fontExtension(editor)),
       compartments.comments.reconfigure(commentTokens(this.info, this.meta.language)),

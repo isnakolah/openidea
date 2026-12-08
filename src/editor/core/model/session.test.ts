@@ -103,16 +103,6 @@ describe("editor session", () => {
     expect(junk.layout).toEqual({ kind: "pane", tabs: [{ input: { kind: "x", key: "y" } }], active: 0 });
   });
 
-  it("keeps a file's soft-wrap toggle across sessions, and drops a value that isn't a boolean", () => {
-    const s = open(initialTabsState(), "/p/a.cs");
-    const session = serializeSession(s, { "/p/a.cs": { anchor: 0, head: 0, softWrap: true } })!;
-    const parsed = parseSession(JSON.parse(JSON.stringify(session)))!;
-    expect(parsed.files["/p/a.cs"]).toEqual({ anchor: 0, head: 0, softWrap: true });
-
-    const junk = parseSession({ ...session, files: { "/p/a.cs": { anchor: 0, head: 0, softWrap: "yes" } } })!;
-    expect(junk.files["/p/a.cs"]).toEqual({ anchor: 0, head: 0 });
-  });
-
   it("remembers the view state of files whose tab is not open", () => {
     let s = initialTabsState();
     s = open(s, "/p/a.ts");

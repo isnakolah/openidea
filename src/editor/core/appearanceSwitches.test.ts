@@ -291,6 +291,25 @@ describe("active editor appearance toggles", () => {
     expect(second.currentState().facet(renderDocComments)).toBe(false);
   });
 
+  it("turns Soft-Wrap on and off for every file, as a saved setting", async () => {
+    const first = await openSlot("/p/a.cs");
+    const second = await openSlot("/p/b.ts");
+    activeSlot = first;
+    expect(first.model.softWrapOn()).toBe(false);
+
+    expect(await executeAction("editor.toggleSoftWrap")).toBe(true);
+    expect(ipc.settingsSet).toHaveBeenCalledWith("global", "editor.softWrap", "true");
+    expect(ipc.settingsSet).toHaveBeenLastCalledWith("global", "editor.general.softWrapFiles", '"*"');
+    expect(first.model.softWrapOn()).toBe(true);
+    expect(second.model.softWrapOn()).toBe(true);
+    expect(actionToggled(getAction("editor.toggleSoftWrap")!)).toBe(true);
+
+    expect(await executeAction("editor.toggleSoftWrap")).toBe(true);
+    expect(ipc.settingsSet).toHaveBeenLastCalledWith("global", "editor.softWrap", "false");
+    expect(first.model.softWrapOn()).toBe(false);
+    expect(second.model.softWrapOn()).toBe(false);
+  });
+
   it("lets a local Gutter Icons override enable providers while the global setting is off", async () => {
     setGlobalAppearance({ lineNumbers: true, whitespaces: false, gutterIcons: false, indentGuides: true });
     const first = await openSlot();

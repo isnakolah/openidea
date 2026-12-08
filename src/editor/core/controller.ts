@@ -963,10 +963,6 @@ export class EditorController implements SlotHost {
     this.scheduleSessionSave();
   }
 
-  onViewStateChange() {
-    this.scheduleSessionSave();
-  }
-
   onUserEdit(slot: EditorSlot) {
     if (!slot.model.virtual) {
       const c = slot.caret();
