@@ -31,6 +31,8 @@ export interface FileViewState {
   head: number;
   /** 0-based first visible line. */
   topLine?: number;
+  /** Soft wraps toggled for this file (View › Soft-Wrap), kept over the settings. */
+  softWrap?: boolean;
 }
 
 export interface EditorSession {
@@ -164,6 +166,7 @@ export function parseSession(raw: unknown): EditorSession | null {
           anchor: f.anchor!,
           head: f.head!,
           ...(Number.isInteger(f.topLine) && f.topLine! >= 0 ? { topLine: f.topLine } : {}),
+          ...(typeof f.softWrap === "boolean" ? { softWrap: f.softWrap } : {}),
         };
     }
     return out;

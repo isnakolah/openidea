@@ -591,7 +591,7 @@ export class DocModel {
     this.applySettings();
   }
 
-  /** Soft wraps toggled for this file (wins over settings until the file is closed). */
+  /** Soft wraps toggled for this file (wins over settings; the editor session keeps it). */
   softWrapOverride: boolean | null = null;
 
   softWrapOn(): boolean {
@@ -600,8 +600,13 @@ export class DocModel {
   }
 
   toggleSoftWrap() {
-    this.softWrapOverride = !this.softWrapOn();
+    this.setSoftWrap(!this.softWrapOn());
+  }
+
+  setSoftWrap(on: boolean) {
+    this.softWrapOverride = on;
     this.applySettings();
+    for (const s of this.slots) s.viewStateChanged();
   }
 
   /** Rendered doc comments toggled for this file (wins over settings until the file is closed). */

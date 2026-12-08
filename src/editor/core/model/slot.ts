@@ -41,6 +41,7 @@ import { markdownImageFolds } from "../cm/folding";
 import { gutterMenuItems, inGutterMenuArea } from "../gutterMenu";
 import { offerMakeWritable } from "../fileAttributes";
 import { restoresVcsText, type DocModel } from "./document";
+import type { FileViewState } from "./session";
 import type { WorkspaceHistoryTarget } from "./workspaceHistory";
 import { isNavigation } from "./navHistory";
 
@@ -53,6 +54,8 @@ export interface SlotHost {
   onContextMenu(slot: EditorSlot, e: MouseEvent): void;
   /** Escape in the editor (close the find bar…); return true when handled. */
   onEscape?(slot: EditorSlot): boolean;
+  /** Something the editor session keeps changed other than the caret (soft wraps). */
+  onViewStateChange?(slot: EditorSlot): void;
 }
 
 export interface Reveal {
@@ -466,18 +469,29 @@ export class EditorSlot {
   }
 
   /** Caret and first visible line, for the persisted editor session. */
-  viewState(): { anchor: number; head: number; topLine?: number } {
+  viewState(): FileViewState {
     const main = this.currentState().selection.main;
     const topLine = this.view
       ? topLineOf(this.view)
       : this.kept
         ? topLineAt(this.kept, this.scrollPos.top)
         : this.savedTopLine;
-    return { anchor: main.anchor, head: main.head, ...(topLine !== undefined ? { topLine } : {}) };
+    const softWrap = this.model.softWrapOverride;
+    return {
+      anchor: main.anchor,
+      head: main.head,
+      ...(topLine !== undefined ? { topLine } : {}),
+      ...(softWrap !== null ? { softWrap } : {}),
+    };
+  }
+
+  viewStateChanged() {
+    this.host.onViewStateChange?.(this);
   }
 
   /** Restores a saved caret / scroll position (session restore). */
-  restoreView(v: { anchor: number; head: number; topLine?: number }) {
+  restoreView(v: FileViewState) {
+    if (v.softWrap !== undefined && this.model.softWrapOverride === null) this.model.setSoftWrap(v.softWrap);
     const doc = this.currentState().doc;
     const selection = EditorSelection.single(
       Math.min(Math.max(0, v.anchor), doc.length),
