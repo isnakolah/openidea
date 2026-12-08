@@ -25,7 +25,7 @@ function task(id: string, status: AgentTask["status"] = "ready", extra: Partial<
   };
 }
 
-const question = { type: "question", id: 1, chosen: null, text: "Which?" } as unknown as AgentEntry;
+const question = { type: "question", id: "q1", title: "Which?", questions: [], chosen: null } as unknown as AgentEntry;
 
 describe("sessions that want a look", () => {
   it("needs the user for a question, a permission, an asked entry, or an interrupted turn", () => {

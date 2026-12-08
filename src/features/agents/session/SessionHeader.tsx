@@ -3,7 +3,7 @@
  * PR & Resources popovers, the context used and the turn's time, and terminal shortcut. Keeps
  * environment metadata out of the composer.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { AgentEntry, AgentTask, Branch } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
@@ -64,7 +64,13 @@ function TurnTime({ since }: { since: number }) {
 }
 
 /** The session's context window and usage limits; its popover has the breakdown, cost and Compact. */
-function StatusMeter({ task, onOpenMemory }: { task: AgentTask; onOpenMemory?: () => void }) {
+function StatusMeter({
+  task,
+  onOpenMemory,
+}: {
+  task: AgentTask;
+  onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
+}) {
   const show = useAgentSettings();
   const busy = isBusy(task.status);
   const now = useNow(60_000);
@@ -181,15 +187,19 @@ function PauseControls({ task }: { task: AgentTask }) {
 export function SessionHeader({
   task,
   entries,
+  entriesRevision,
   head,
   onFocusComposer,
   onOpenMemory,
 }: {
   task: AgentTask;
   entries: readonly AgentEntry[] | null;
+  /** Bumped when `entries` was grown in place. */
+  entriesRevision: number;
   head: string | null;
   onFocusComposer: () => void;
-  onOpenMemory?: () => void;
+  /** Opens the session's memory picker below the meter's button. */
+  onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
 }) {
   const tx = useTx();
   const { showWorkTime } = useAgentSettings();
@@ -304,6 +314,7 @@ export function SessionHeader({
         <SessionAssets
           task={task}
           entries={entries}
+          entriesRevision={entriesRevision}
           head={head}
           placement="bottom-end"
           onFocusComposer={onFocusComposer}

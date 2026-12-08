@@ -31,6 +31,7 @@ import {
   PickerSessionPill,
   PickerToggle,
   SessionPicker,
+  type PickerAnchor,
 } from "./SessionPicker";
 
 export interface McpPickerProps {
@@ -42,10 +43,9 @@ export interface McpPickerProps {
   busy?: boolean;
   /** Bumped when `/mcp` is invoked from the composer to open this popover. */
   openRequest?: number;
-  /** No button of its own: opened only through `openRequest`, above the composer. */
-  hideTrigger?: boolean;
   /** A Claude Code session (or new task) that works through the IDE: see {@link WorkbenchMcp}. */
   workbench?: WorkbenchMcp;
+  externalAnchor?: PickerAnchor;
   /** Optional overrides for unit tests. */
   backend?: McpBackend;
   testData?: {
@@ -62,13 +62,13 @@ export function McpPicker({
   disabled = false,
   busy = false,
   openRequest = 0,
-  hideTrigger = false,
   workbench = null,
+  externalAnchor,
   backend = defaultMcpBackend,
   testData,
 }: McpPickerProps) {
   const tx = useTx();
-  useMcpCatalogSync(!hideTrigger);
+  useMcpCatalogSync(!externalAnchor);
   const catalogServers = useMcpCatalog((s) => s.servers);
   const catalogSources = useMcpCatalog((s) => s.sources);
   const projectIdeMcp = useProject((s) => s.settings?.mcpServer?.enabled ?? false);
@@ -121,7 +121,7 @@ export function McpPicker({
       disabled={disabled}
       busy={busy}
       openRequest={openRequest}
-      hideTrigger={hideTrigger}
+      externalAnchor={externalAnchor}
       refresh={testData ? undefined : () => void refreshMcpCatalog()}
       onReset={() => onChange({})}
     >

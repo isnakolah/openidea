@@ -98,8 +98,10 @@ const selectedTasks = () =>
     .map((item) => item.querySelector("[title]")?.getAttribute("title"));
 /** Opens a collapsed group of the tree, e.g. Archived. */
 const expand = (group: string) => {
+  // The tree opens a group on press of its chevron, as IntelliJ does.
   const toggle = row(group).querySelector<HTMLElement>("[data-tree-toggle]");
-  fireEvent.click(toggle ?? row(group));
+  if (toggle) fireEvent.mouseDown(toggle, { button: 0 });
+  else fireEvent.click(row(group));
 };
 const context = (id: string) => {
   fireEvent.mouseDown(row(id), { button: 2 });

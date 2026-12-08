@@ -272,9 +272,12 @@ function toolImages(row: ConversationRow): AgentImage[] {
 interface StreamProps {
   task: AgentTask;
   entries: AgentEntry[] | null;
+  /** Bumped when streamed text grew `entries` in place: read it again. */
+  revision: number;
   loadError?: string | null;
   /** The card of the subagent whose conversation this is; `null`: the task's own. */
   subagent: SubagentEntry | null;
+  rootCardIndex?: number;
   onOpenSubagent: (id: string) => void;
   finding: boolean;
   /** Bumped by Find in Conversation: focus the find field again. */
@@ -351,7 +354,9 @@ export function Stream({
   loadError,
   task,
   entries,
+  revision,
   subagent,
+  rootCardIndex,
   onOpenSubagent,
   finding: findOpen,
   findFocus,
@@ -633,7 +638,7 @@ export function Stream({
       positions.set(key, position.current);
       setAway(false);
     }
-  }, [entries, pending, visible, key, positions, setSlack]);
+  }, [entries, revision, pending, visible, key, positions, setSlack]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || entries === null || !visible) return;
@@ -812,10 +817,26 @@ export function Stream({
     el.focus({ preventScroll: true });
   }, [setSlack]);
   // Forks and undo apply to the task's own turns, not a subagent's conversation.
-  const turns = useMemo(() => (entries && !subagent ? turnNumbers(entries) : null), [entries, subagent]);
-  const replies = useMemo(() => (entries && !subagent ? replyTurns(entries) : null), [entries, subagent]);
-  const times = useMemo(() => (entries && !subagent ? replyTimes(entries) : null), [entries, subagent]);
-  const thinking = useMemo(() => (entries ? thoughtDurations(entries) : null), [entries]);
+  const turns = useMemo(
+    () => (entries && !subagent ? turnNumbers(entries) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` marks in-place streamed appends
+    [entries, revision, subagent],
+  );
+  const replies = useMemo(
+    () => (entries && !subagent ? replyTurns(entries) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` marks in-place streamed appends
+    [entries, revision, subagent],
+  );
+  const times = useMemo(
+    () => (entries && !subagent ? replyTimes(entries) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` marks in-place streamed appends
+    [entries, revision, subagent],
+  );
+  const thinking = useMemo(
+    () => (entries ? thoughtDurations(entries) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` marks in-place streamed appends
+    [entries, revision],
+  );
   const busy = subagent ? subagentWorking(subagent.status) : isBusy(task.status);
   const rowTask = useRowTask(task);
   const lastIndex = entries ? entries.length - 1 : -1;
@@ -823,7 +844,8 @@ export function Stream({
   const rows = useMemo(() => {
     if (!entries) return [];
     return conversationRows(entries, start, toolCalls === "grouped");
-  }, [entries, start, toolCalls]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `revision` marks in-place streamed appends
+  }, [entries, revision, start, toolCalls]);
   const authorHeaders = useMemo(() => {
     const headers = new Set<number>();
     const byAgent = (row: ConversationRow) =>
@@ -904,8 +926,7 @@ export function Stream({
       ),
     [rowTask, lastIndex, busy, thinking, runPlans, onDiagramDrawn, renderRow, liveStep, rows],
   );
-  const icon = useAgents((s) => agentIcon(task.provider, s.providers));
-  const agentName = useAgents((s) => s.providers.find((p) => p.id === task.provider)?.name ?? task.provider);
+  const providers = useAgents((s) => s.providers);
   const userTurns = useMemo<TurnMarker[]>(() => {
     const list: TurnMarker[] = [];
     for (const row of rows) {
@@ -971,6 +992,9 @@ export function Stream({
   const renderedRows = useMemo(
     () =>
       rows.map((row) => {
+        const index = subagent ? (rootCardIndex ?? -1) : row.index;
+        const author =
+          (index >= 0 && task.previousAgents?.find((segment) => index < segment.endEntry)?.provider) || task.provider;
         const images = toolImages(row);
         const isUserTurn = row.kind === "entry" && row.entry.type === "user" && !row.entry.steered;
         return (
@@ -987,8 +1011,8 @@ export function Stream({
             {authorHeaders.has(row.index) && (
               <div className={styles.agentAuthor}>
                 <div className={styles.role}>
-                  <Icon name={icon} size={13} />
-                  <span>{agentName}</span>
+                  <Icon name={agentIcon(author, providers)} size={13} />
+                  <span>{providers.find((p) => p.id === author)?.name ?? author}</span>
                 </div>
               </div>
             )}
@@ -1001,7 +1025,16 @@ export function Stream({
           </div>
         );
       }),
-    [rows, authorHeaders, icon, agentName, renderConversationRow],
+    [
+      rows,
+      authorHeaders,
+      subagent,
+      rootCardIndex,
+      task.previousAgents,
+      task.provider,
+      providers,
+      renderConversationRow,
+    ],
   );
   // The latest turn's card, once it finished having changed files or run builds and tests.
   const report = useMemo(

@@ -368,7 +368,7 @@ fn tell_agent(host: &Host, agents: Weak<ide_agent::AgentManager>, task: &str, te
     let Some(agents) = agents.upgrade() else { return };
     let task = task.to_owned();
     host.runtime.spawn(async move {
-        let prompt = ide_agent::AgentPrompt { text, files: Vec::new(), images: Vec::new() };
+        let prompt = ide_agent::AgentPrompt { text, ..Default::default() };
         if let Err(e) = agents.prompt(&task, prompt, false).await {
             tracing::warn!("agent session {task}: cannot tell it the user resumed: {}", e.message);
         }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import type {
   AgentContextCategory,
@@ -78,7 +78,7 @@ export function ContextMeter({
   cost: AgentCost | null;
   turnTokens: AgentTokens | null;
   now: number;
-  onOpenMemory?: () => void;
+  onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
 }) {
   const tx = useTx();
   const label = usage ? usageLabel(usage) : null;
@@ -169,7 +169,7 @@ export function ContextMeter({
           turnTokens={turnTokens}
           now={now}
           onClose={close}
-          onOpenMemory={onOpenMemory}
+          onOpenMemory={onOpenMemory && (() => onOpenMemory(anchor))}
           closing={!open}
         />
       </Popup>

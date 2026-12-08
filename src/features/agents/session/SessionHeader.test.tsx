@@ -51,7 +51,7 @@ describe("the session header", () => {
         steered: false,
       } as AgentEntry,
     ];
-    render(<SessionHeader task={task} head={null} entries={entries} onFocusComposer={() => {}} />);
+    render(<SessionHeader task={task} head={null} entriesRevision={0} entries={entries} onFocusComposer={() => {}} />);
     expect(screen.getAllByRole("button", { name: /^Context window/ })).toHaveLength(1);
     expect(screen.getByText("21m")).toHaveAttribute("data-tooltip", "Time working");
     const worktree = screen.getByRole("button", { name: "Worktree" });
@@ -63,6 +63,7 @@ describe("the session header", () => {
       <SessionHeader
         task={{ ...task, toolProfile: "workbench" }}
         head={null}
+        entriesRevision={0}
         entries={[]}
         onFocusComposer={() => {}}
       />,
@@ -70,13 +71,27 @@ describe("the session header", () => {
     expect(screen.getByTestId("tool-profile")).toHaveTextContent("Edits and commands: IDE only");
     unmount();
     render(
-      <SessionHeader task={{ ...task, toolProfile: "native" }} head={null} entries={[]} onFocusComposer={() => {}} />,
+      <SessionHeader
+        task={{ ...task, toolProfile: "native" }}
+        head={null}
+        entriesRevision={0}
+        entries={[]}
+        onFocusComposer={() => {}}
+      />,
     );
     expect(screen.getByTestId("tool-profile")).toHaveTextContent("Own tools");
   });
 
   it("names no tool profile for another agent", () => {
-    render(<SessionHeader task={{ ...task, provider: "codex" }} head={null} entries={[]} onFocusComposer={() => {}} />);
+    render(
+      <SessionHeader
+        task={{ ...task, provider: "codex" }}
+        head={null}
+        entriesRevision={0}
+        entries={[]}
+        onFocusComposer={() => {}}
+      />,
+    );
     expect(screen.queryByTestId("tool-profile")).toBeNull();
   });
 });

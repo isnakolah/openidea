@@ -253,6 +253,7 @@ export interface ComposerProps {
   toolbar?: ReactNode;
   /** Right of the bottom row: send / stop buttons. */
   actions?: ReactNode;
+  addContextRef?: RefObject<HTMLButtonElement | null>;
   /** Extra items for the Add Context menu, after the file and image items. */
   addMenu?: MenuItem[];
   className?: string;
@@ -1692,7 +1693,8 @@ export function Composer(props: ComposerProps) {
   });
 
   const [addOpen, setAddOpen] = useState(false);
-  const addAnchor = useRef<HTMLButtonElement>(null);
+  const ownAddAnchor = useRef<HTMLButtonElement>(null);
+  const addAnchor = props.addContextRef ?? ownAddAnchor;
   const insertMention = () => {
     const view = viewRef.current;
     if (!view) return;
@@ -1725,6 +1727,7 @@ export function Composer(props: ComposerProps) {
         fileOver && styles.fileOver,
         props.className,
       )}
+      data-agent-composer=""
       data-completing={popupShown ? "" : undefined}
       data-expanded={expanded ? "" : undefined}
       data-escape-owner={props.onEscape ? "" : undefined}

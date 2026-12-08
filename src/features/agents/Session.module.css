@@ -3322,12 +3322,8 @@ fieldset:disabled .questionOption {
   text-decoration: underline;
 }
 .entityLink {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
   padding: 0 var(--space-0-5);
-  font-size: var(--agent-fs-small, var(--fs-small));
-  line-height: 1.45;
-  vertical-align: baseline;
 }
 .entityLink[data-gh-state="open"] .inlineEntityIcon {
   color: var(--success);
@@ -3342,8 +3338,8 @@ fieldset:disabled .questionOption {
   color: var(--fg-muted);
 }
 
-.toolDirIcon {
-  flex: none;
+.toolDir .toolDirIcon {
+  display: inline-block;
   margin-right: 3px;
   vertical-align: -1px;
   color: var(--fg-muted);

@@ -22,7 +22,7 @@ import { Button, Checkbox, Dialog, List, Radio, Select, Spinner, T, Tree } from 
 import { ask } from "@/workbench/messages";
 import { isProtectedBranch } from "./branches";
 import { validateBranchName } from "./branchOps";
-import { openDialog } from "./dialogs";
+import { isDialogOpen, openDialog } from "./dialogs";
 import { useBranches } from "./gitMenuDialogs";
 import { saveVcsSetting } from "./settingsUi";
 import { formatTime } from "./model";
@@ -340,19 +340,22 @@ export interface PushReviewTarget extends InspectionTarget {
   repo: string;
 }
 
-/** Opens the Push dialog for `target`; `false` when it did not open. */
-export async function showPushDialog(target: PushTarget = {}): Promise<boolean> {
+const PUSH_DIALOG = "push";
+
+/**
+ * Opens the Push dialog at once and refreshes the repository state inside it, like IDEA. While a
+ * Push dialog is open (or still loading), invoking Push again keeps that one: the request, even
+ * with another branch or revision, opens no second dialog. Resolves once the refresh is done:
+ * `false` when no dialog opened for this request.
+ */
+export function showPushDialog(target: PushTarget = {}): Promise<boolean> {
   const project = useProject.getState().project;
   const roots = target.review?.map(({ repo }) => repo) ?? target.repositories;
   const repositories = roots ? [...new Set(roots)] : undefined;
-  if (repositories?.length === 0) return false;
+  if (repositories?.length === 0) return Promise.resolve(false);
   const only = repositories?.length === 1 ? repositories[0] : target.repo;
   const repo = only === undefined ? undefined : (only ?? currentRepoRoot() ?? undefined);
-  await refreshNow();
-  if (useProject.getState().project !== project) return false;
-  const multi = repositories
-    ? repositories.length > 1
-    : useVcs.getState().roots.length > 1 && !target.branch && !target.revision;
+  if (isDialogOpen(PUSH_DIALOG)) return Promise.resolve(false);
   // A push started (the dialog closes first) or the dialog closed: the listener hears one of them.
   let settled = false;
   const listener = target.outcome;
@@ -364,30 +367,102 @@ export async function showPushDialog(target: PushTarget = {}): Promise<boolean> 
     },
   };
   const pushing = () => (settled = true);
+  const refreshed = refreshNow();
   openDialog((dialogClose) => {
     const close = () => {
       dialogClose();
       outcome?.closed();
     };
-    return multi ? (
-      <MultiPushDialog
-        only={target.review ? undefined : repo}
+    return (
+      <RefreshedPushDialog
+        refreshed={refreshed}
+        project={project}
+        target={{ ...target, outcome }}
         repositories={repositories}
-        branch={target.branch}
-        selected={target.selected}
-        review={target.review}
-        onClose={close}
-      />
-    ) : (
-      <PushDialog
-        target={{ ...target, repo, outcome }}
-        reviewed={target.review?.[0]?.selection}
+        repo={repo}
         onPushing={pushing}
         onClose={close}
       />
     );
-  });
-  return true;
+  }, PUSH_DIALOG);
+  return refreshed.then(
+    () => true,
+    () => true,
+  );
+}
+
+function RefreshedPushDialog({
+  refreshed,
+  project,
+  target,
+  repositories,
+  repo,
+  onPushing,
+  onClose,
+}: {
+  refreshed: Promise<void>;
+  project: unknown;
+  target: PushTarget;
+  repositories: string[] | undefined;
+  repo: string | undefined;
+  onPushing: () => void;
+  onClose: () => void;
+}) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const done = () => {
+      if (!alive) return;
+      if (useProject.getState().project !== project) onClose();
+      else setReady(true);
+    };
+    void refreshed.then(done, done);
+    return () => {
+      alive = false;
+    };
+  }, [refreshed, project, onClose]);
+  if (!ready)
+    return (
+      <Dialog
+        open
+        title="Push Commits"
+        onClose={onClose}
+        width={PUSH_DIALOG_WIDTH}
+        minWidth={PUSH_DIALOG_MIN_WIDTH}
+        minHeight={340}
+        maxHeight={PUSH_DIALOG_MAX_HEIGHT}
+        className={styles.pushDialog}
+        buttons={[
+          { label: "Push", role: "default", disabled: true },
+          { label: "Cancel", role: "cancel" },
+        ]}
+      >
+        <div className={styles.empty} aria-busy="true">
+          <Spinner size={14} />
+        </div>
+      </Dialog>
+    );
+  // Read after the refresh: the repositories and branches are the ones it found.
+  const multi = repositories
+    ? repositories.length > 1
+    : useVcs.getState().roots.length > 1 && !target.branch && !target.revision;
+  return multi ? (
+    <MultiPushDialog
+      only={target.review ? undefined : repo}
+      repositories={repositories}
+      branch={target.branch}
+      selected={target.selected}
+      review={target.review}
+      onClose={onClose}
+    />
+  ) : (
+    <PushDialog
+      target={{ ...target, repo }}
+      reviewed={target.review?.[0]?.selection}
+      onPushing={onPushing}
+      onClose={onClose}
+    />
+  );
 }
 
 /** Whether any of `roots` has a pre-push hook: the Push dialog then offers Run Git hooks. */

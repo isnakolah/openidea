@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { AgentChange, AgentEntry, AgentEvent, AgentRecoveryReport, AgentTask } from "@/bindings";
+import { ContextMenuHost } from "@/ui";
 import { disableRemote, enableRemote } from "@/platform/remote";
 import { useProject } from "@/platform/project";
 import { useContributions, type EditorInput, type OpenEditorTab } from "@/workbench/contributions";
@@ -192,12 +193,14 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
           <AgentsStatus />
           <TaskStatusMark task="t-intr" />
           <Badge />
+          <ContextMenuHost />
         </>,
       );
 
       expect(screen.getByText("Needs you")).toBeInTheDocument();
       expect(screen.getByText("Migrate OAuth")).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
+      // The dot names why the session wants a look.
+      expect(screen.getByRole("img", { name: "Interrupted" })).toBeInTheDocument();
       expect(screen.getByTestId("sidebar-badge")).toHaveTextContent("1");
       expect(screen.getByRole("button", { name: /1 interrupted/i })).toBeInTheDocument();
 

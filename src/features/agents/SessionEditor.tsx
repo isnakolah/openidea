@@ -31,12 +31,18 @@ import {
 import { openTaskChanges, useChangesRefresh, useLocalHead, useTaskChanges } from "./session/ChangesTab";
 import { FoldedContent } from "./session/Folds";
 import { QuestionCard, type QuestionAnswer } from "./session/QuestionForm";
-import { SessionComposer } from "./session/SessionComposer";
+import { SessionComposer, memoryRequestAt, type MemoryRequest } from "./session/SessionComposer";
 import { SessionHeader } from "./session/SessionHeader";
 import { Stream } from "./session/Stream";
 import { Trail } from "./session/Trail";
 import { useTrailView } from "./trailView";
-import { focusedSession, registerReachableSession, setFocusedSession, type FocusedSession } from "./sessionFocus";
+import {
+  focusedSession,
+  registerReachableSession,
+  setFocusedSession,
+  useForwardComposerFocus,
+  type FocusedSession,
+} from "./sessionFocus";
 import { cancelTask, loadEntries, markVisible, useAgents } from "./store";
 
 export function SessionEditor({ input, docked = false }: { input: EditorInput; docked?: boolean }) {
@@ -62,6 +68,8 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const shown = usePaneShown();
   const task = useAgents((s) => s.tasks.get(id));
   const entries = useAgentsWhileShown(shown, (s) => s.entries.get(id));
+  // Streamed text grows `entries` in place: the revision says to read it again.
+  const entriesRevision = useAgentsWhileShown(shown, (s) => s.entryRevisions.get(id) ?? 0);
   const { changes, commits } = useTaskChanges(id);
   useChangesRefresh(id);
   const project = useProject((s) => s.project);
@@ -73,6 +81,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const [path, setPath] = useState<string[]>([]);
   const view = path.at(-1) ?? null;
   const viewEntries = useAgentsWhileShown(shown, (s) => s.entries.get(entriesKey(id, view)));
+  const viewRevision = useAgentsWhileShown(shown, (s) => s.entryRevisions.get(entriesKey(id, view)) ?? 0);
   const loadError = useAgents((s) => s.entryLoads.get(entriesKey(id, view))?.error);
   // Each subagent's card, from its parent's conversation.
   const cards = useAgentsWhileShown(
@@ -101,6 +110,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const [finding, setFinding] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
   const [inputFocus, setInputFocus] = useState(0);
+  const [headerMemory, setHeaderMemory] = useState<MemoryRequest | null>(null);
   const { fitWindowWidth } = useAgentSettings();
   const trail = useTrailView((s) => s.trail);
   const sessionRoot = useRef<HTMLDivElement>(null);
@@ -108,13 +118,14 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const canFocusInput = shown && !!task && task.status !== "archived" && !view;
   const session = useMemo<FocusedSession>(
     () => ({
+      taskId: id,
       openFind: () => {
         setFinding(true);
         setFindFocus((n) => n + 1);
       },
       focusInput: canFocusInput ? () => setInputFocus((n) => n + 1) : undefined,
     }),
-    [canFocusInput],
+    [canFocusInput, id],
   );
   useLayoutEffect(() => {
     if (shown && sessionRoot.current?.contains(document.activeElement)) setFocusedSession(session);
@@ -125,6 +136,8 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   useLayoutEffect(() => {
     if (session.focusInput) return registerReachableSession(session);
   }, [session]);
+  const requestComposerFocus = useCallback(() => setInputFocus((n) => n + 1), []);
+  useForwardComposerFocus(sessionRoot, canFocusInput, requestComposerFocus);
   if (!task) return <EmptyState title="This agent task no longer exists" />;
   return (
     <div
@@ -144,8 +157,14 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
           <SessionHeader
             task={task}
             entries={entries ?? null}
+            entriesRevision={entriesRevision}
             head={head}
             onFocusComposer={() => setInputFocus((n) => n + 1)}
+            onOpenMemory={
+              task.status === "archived"
+                ? undefined
+                : (button) => setHeaderMemory(memoryRequestAt({ button, placement: "bottom-end" }))
+            }
           />
         )}
         {task.automation && <AutomationProvenanceBanner task={task} />}
@@ -158,8 +177,10 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
               key={view ?? ""}
               task={task}
               entries={viewEntries ?? null}
+              revision={viewRevision}
               loadError={loadError}
               subagent={view ? (cards.at(-1) ?? null) : null}
+              rootCardIndex={cards[0] && entries?.indexOf(cards[0])}
               onOpenSubagent={openSubagent}
               finding={finding}
               findFocus={findFocus}
@@ -185,6 +206,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
               commits={commits}
               onOpenChanges={() => openTaskChanges(id)}
               onOpenSubagent={openSubagent}
+              headerMemory={headerMemory}
             />
           </>
         )}

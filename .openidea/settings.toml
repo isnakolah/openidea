@@ -1,0 +1,5 @@
+[languages.java.maven]
+daemon = true
+delegateBuild = true
+downloadSources = true
+runTestsUsing = "maven"

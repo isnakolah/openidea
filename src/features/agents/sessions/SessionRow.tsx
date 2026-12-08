@@ -3,7 +3,7 @@ import clsx from "clsx";
 import type { MouseEvent, ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { Icon, Spinner } from "@/ui";
-import { age } from "../model";
+import { age, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
 import styles from "./Sessions.module.css";
 
@@ -41,6 +41,9 @@ export function StateMark({ kind }: { kind: RowKind }) {
 export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boolean; title?: ReactNode }) {
   const tx = useTx();
   const stamp = row.kind === "new" ? 0 : (row.task?.updatedMs ?? row.task?.createdMs ?? 0);
+  // A session that failed, stopped or waits says so; a plain finished one is just unread.
+  const outcome = row.task && taskAttentionTone(row.task, true) !== "success" ? taskStatusLabel(row.task) : null;
+  const dotLabel = tx(outcome ?? "Unread");
   const when = stamp ? age(stamp) : null;
   return (
     <span className={styles.rowBody}>
@@ -52,7 +55,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
           {title ?? row.title}
         </span>
         {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
-        {dot && <span className={styles.rowDot} role="img" aria-label={tx("Unread")} title={tx("Unread")} />}
+        {dot && <span className={styles.rowDot} role="img" aria-label={dotLabel} title={dotLabel} />}
       </span>
       <span className={styles.rowWhen}>{when}</span>
       <span className={styles.rowLine}>
