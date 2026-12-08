@@ -205,6 +205,12 @@ fn emit_navigation(h: &Handles) {
     h.shared.emit(event);
 }
 
+/// Whether `next` is the page `current` shows (a trailing `/` or a `#fragment` aside).
+fn same_page(current: &str, next: &str) -> bool {
+    let bare = |u: &str| u.split('#').next().unwrap_or_default().trim_end_matches('/').to_owned();
+    !current.is_empty() && bare(current) == bare(next) && !next.contains('#')
+}
+
 fn load(web: &WKWebView, url: &str) -> IdeResult<()> {
     let url = NSURL::URLWithString(&NSString::from_str(url)).ok_or_else(|| IdeError::invalid("not a web address"))?;
     unsafe { web.loadRequest(&NSURLRequest::requestWithURL(&url)) };
@@ -717,6 +723,10 @@ pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: b
         let (width, height) = ((frame.width * zoom).max(0.0), (frame.height * zoom).max(0.0));
         let y = if main.isFlipped() { frame.y * zoom } else { bounds.size.height - frame.y * zoom - height };
         let hide = !visible || width < 1.0 || height < 1.0;
+        let rect = main.convertRect_toView(
+            NSRect::new(NSPoint::new(frame.x * zoom, y), NSSize::new(width, height)),
+            Some(&content),
+        );
         if hide {
             // Hidden in place: resizing the page would lay it out again and lose its scroll position.
             if !h.container.isHidden() && has_keyboard(&h) {
@@ -724,12 +734,15 @@ pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: b
                 h.shared.set_focused(false);
             }
             h.container.setHidden(true);
+            // A page never shown (opened under a popup) still gets its size: without one Claude reads
+            // every element as off screen and can't scroll one into view.
+            let laid_out = h.container.frame().size;
+            if (laid_out.width < 1.0 || laid_out.height < 1.0) && width >= 1.0 && height >= 1.0 {
+                h.container.setFrame(rect);
+                h.web.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), rect.size));
+            }
             return Ok(());
         }
-        let rect = main.convertRect_toView(
-            NSRect::new(NSPoint::new(frame.x * zoom, y), NSSize::new(width, height)),
-            Some(&content),
-        );
         h.container.setFrame(rect);
         h.web.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), rect.size));
         h.container.setHidden(false);
@@ -744,7 +757,12 @@ pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeR
         let h = handles(id)?;
         let (tx, rx) = oneshot::channel();
         VIEWS.with_borrow_mut(|views| views.get_mut(&id).map(|n| n.load = Some(tx)));
-        load(&h.web, &url)?;
+        if same_page(&page_url(&h.web), &url) {
+            // Opening the page shown again fetches it and its scripts anew, as after an edit to them.
+            unsafe { drop(h.web.reloadFromOrigin()) };
+        } else {
+            load(&h.web, &url)?;
+        }
         Ok(rx)
     })
     .await?;
@@ -840,7 +858,17 @@ pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option
         });
         let block = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
             reply.send(match unsafe { image.as_ref() } {
-                Some(image) => encode_jpeg(image, quality),
+                // A hidden page may draw nothing at all.
+                Some(image) => encode_jpeg(image, quality).map_err(|e| {
+                    if hidden {
+                        IdeError::unavailable(
+                            "the page is hidden behind the IDE right now (a popup or a panel covers it), so it can't be \
+                             pictured: read it with browser_read, or try again once it shows",
+                        )
+                    } else {
+                        e
+                    }
+                }),
                 None => Err(IdeError::internal(match unsafe { error.as_ref() } {
                     Some(error) => format!("could not take the screenshot: {}", error.localizedDescription()),
                     None => "could not take the screenshot".into(),
@@ -1062,4 +1090,18 @@ pub async fn clear_site_data(app: &AppHandle, project_key: String, names: Option
         Ok(())
     })
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::same_page;
+
+    #[test]
+    fn the_page_shown_is_the_same_page_whatever_its_trailing_slash() {
+        assert!(same_page("http://127.0.0.1:8765/", "http://127.0.0.1:8765"));
+        assert!(same_page("http://127.0.0.1:8765/app#top", "http://127.0.0.1:8765/app"));
+        assert!(!same_page("http://127.0.0.1:8765/", "http://127.0.0.1:8765/prices.js"));
+        assert!(!same_page("http://127.0.0.1:8765/", "http://127.0.0.1:8765/#total"));
+        assert!(!same_page("", "http://127.0.0.1:8765/"));
+    }
 }

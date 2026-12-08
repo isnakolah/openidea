@@ -12,13 +12,15 @@ const DOM = readFileSync(resolvePath(import.meta.dirname, "../../../crates/ide-b
 
 type World = vm.Context;
 
-function newWorld(): World {
+/** `drawing: false` is a hidden page: WebKit runs no animation frames for it. */
+function newWorld({ drawing = true } = {}): World {
   return vm.createContext({
     window,
     document,
     location: window.location,
+    setTimeout,
     getComputedStyle: (el: Element) => window.getComputedStyle(el),
-    requestAnimationFrame: (cb: () => void) => setTimeout(cb, 0),
+    requestAnimationFrame: (cb: () => void) => (drawing ? setTimeout(cb, 0) : 0),
     getSelection: () => window.getSelection(),
     Event: window.Event,
     InputEvent: window.InputEvent,
@@ -111,6 +113,12 @@ describe("browser DOM script refs", () => {
     document.querySelector("h1")!.remove();
     expect(await resolveRef(world, heading)).toEqual({ ok: false, error: "stale" });
     expect(await resolveRef(world, "e999")).toEqual({ ok: false, error: "stale" });
+  });
+
+  it("resolves a ref on a hidden page, which draws no frames after the scroll", async () => {
+    const world = newWorld({ drawing: false });
+    const button = refFor(await read(world), "button", "Press me")!;
+    expect(await resolveRef(world, button)).toMatchObject({ ok: true, name: "Press me" });
   });
 
   it("starts over after a navigation, which brings a new global object", async () => {

@@ -236,7 +236,13 @@ if (!globalThis.__openidea) {
     return { url: location.href, title: document.title, elements: out, truncated };
   };
 
-  const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  // Two frames for the scroll to land; a hidden page (an IDE popup covers it, or the window is in
+  // the background) draws no frames, so a timer stands in.
+  const frame = () =>
+    new Promise((resolve) => {
+      setTimeout(resolve, 100);
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
   const describe = (el) => {
     const role = roleOf(el) || el.tagName.toLowerCase();
     const name = nameOf(el, role);
