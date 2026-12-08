@@ -365,7 +365,7 @@ it("lists ACP models by their reported names and sends the complete id", () => {
   expect(onChange).toHaveBeenCalledExactlyOnceWith("model", "opencode/beam-free");
 });
 
-it("edits secondary settings from the compact popup and restores focus when dismissed", () => {
+it("chooses a setting in one click from the compact button, then gives focus back", () => {
   const approval: AgentConfigOption = {
     id: "approvals",
     name: "Approvals",
@@ -380,11 +380,16 @@ it("edits secondary settings from the compact popup and restores focus when dism
   const trigger = screen.getByRole("button", { name: "Agent settings" });
   trigger.focus();
   fireEvent.click(trigger);
-  const dialog = screen.getByRole("dialog", { name: "Agent settings" });
-  fireEvent.click(within(dialog).getByRole("button", { name: "Approvals" }));
-  fireEvent.click(screen.getByRole("option", { name: "Ask first" }));
+  // The choices are listed at once: no settings row, no second picker to open.
+  const popup = screen.getByRole("dialog", { name: "Agent settings" });
+  expect(within(popup).queryByRole("button", { name: "Approvals" })).not.toBeInTheDocument();
+  fireEvent.click(within(popup).getByRole("option", { name: /Ask first/ }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith("approvals", "ask");
-  expect(dialog).toBeInTheDocument();
+  expect(screen.queryByRole("dialog", { name: "Agent settings" })).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+
+  fireEvent.click(trigger);
+  expect(screen.getByRole("dialog", { name: "Agent settings" })).toBeInTheDocument();
   fireEvent.keyDown(document, { key: "Escape" });
   expect(screen.queryByRole("dialog", { name: "Agent settings" })).not.toBeInTheDocument();
   expect(trigger).toHaveFocus();

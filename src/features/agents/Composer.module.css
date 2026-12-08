@@ -391,19 +391,27 @@
   display: inline-grid;
 }
 .settingsPopup {
-  width: min(320px, calc(100vw - 24px));
-  padding: 12px;
+  width: min(356px, calc(100vw - 24px));
+  padding: 6px 0;
 }
-.settingsTitle {
-  margin-bottom: 12px;
-  font-weight: 600;
+/* Several settings: each list under its name, a rule between them. */
+.settingsSection + .settingsSection,
+.settingsSection + .settingsRow,
+.settingsRow + .settingsSection {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.settingsSection > .settingsLabel {
+  padding: 2px 12px 4px;
+  font-size: var(--fs-small);
 }
 .settingsRow {
-  display: grid;
-  grid-template-columns: minmax(0, 80px) minmax(0, 1fr);
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
-  margin-top: 8px;
+  padding: 4px 12px;
 }
 .settingsLabel {
   min-width: 0;

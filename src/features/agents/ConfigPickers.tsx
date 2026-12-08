@@ -443,7 +443,7 @@ export function ConfigPickers({
             className={clsx(bypass && pickerStyles.bypass)}
             title={`${tx("Agent settings")}: ${summary}`}
             aria-label={tx("Agent settings")}
-            aria-haspopup="dialog"
+            aria-haspopup={secondary.length === 1 && !switchValues(secondary[0]!) ? "listbox" : "dialog"}
             aria-expanded={open}
             size="small"
             onClick={() => setOpen((v) => !v)}
@@ -455,15 +455,37 @@ export function ConfigPickers({
             aria-label={tx("Agent settings")}
             className={styles.settingsPopup}
           >
-            <div className={styles.settingsTitle}>
-              <T>Agent settings</T>
-            </div>
-            {secondary.map((o) => (
-              <div key={o.id} className={styles.settingsRow}>
-                <span className={styles.settingsLabel}>{tx(o.name)}</span>
-                <ConfigPicker option={o} value={valueOf(o)} onChange={onChange} framed />
-              </div>
-            ))}
+            {/* The choices themselves, as the setting's own picker lists them: one click to choose. */}
+            {secondary.map((o) => {
+              const toggle = switchValues(o);
+              if (toggle) {
+                return (
+                  <div key={o.id} className={styles.settingsRow}>
+                    <span className={styles.settingsLabel}>{tx(o.name)}</span>
+                    <Toggle
+                      checked={valueOf(o) === toggle.on}
+                      aria-label={tx(o.name)}
+                      onChange={(checked) => onChange(o.id, checked ? toggle.on : toggle.off)}
+                    />
+                  </div>
+                );
+              }
+              return (
+                <section key={o.id} className={styles.settingsSection}>
+                  {secondary.length > 1 && <div className={styles.settingsLabel}>{tx(o.name)}</div>}
+                  <SelectListbox
+                    aria-label={tx(o.name)}
+                    value={valueOf(o)}
+                    options={settingOptions(o)}
+                    alignDetails
+                    onChoose={(v) => {
+                      onChange(o.id, v);
+                      setOpen(false);
+                    }}
+                  />
+                </section>
+              );
+            })}
           </Popup>
         </div>
       )}
@@ -507,21 +529,7 @@ function ConfigPicker({
       aria-label={option.name}
       value={value}
       placeholder={tx(option.name)}
-      options={configPickerOptions(option).map((opt) => ({
-        ...opt,
-        icon:
-          option.category === "approval"
-            ? opt.value === "bypass"
-              ? "unlock"
-              : "lock"
-            : option.category === "mode"
-              ? modeIcon(opt.value)
-              : option.category === "collaboration_mode"
-                ? opt.value.toLowerCase().includes("plan")
-                  ? "todo"
-                  : undefined
-                : undefined,
-      }))}
+      options={settingOptions(option)}
       alignDetails
       searchable={option.category === "model" && isLongModelList(option)}
       onChange={(v) => onChange(option.id, v)}
@@ -532,6 +540,25 @@ function ConfigPicker({
       }
     />
   );
+}
+
+/** A setting's choices with the icons the composer shows them with. */
+function settingOptions(option: AgentConfigOption): SelectOption[] {
+  return configPickerOptions(option).map((opt) => ({
+    ...opt,
+    icon:
+      option.category === "approval"
+        ? opt.value === "bypass"
+          ? "unlock"
+          : "lock"
+        : option.category === "mode"
+          ? modeIcon(opt.value)
+          : option.category === "collaboration_mode"
+            ? opt.value.toLowerCase().includes("plan")
+              ? "todo"
+              : undefined
+            : undefined,
+  }));
 }
 
 function settingName(option: AgentConfigOption) {
