@@ -15,6 +15,7 @@ import { useLabelMatch, useSearchQuery, useSetting } from "../../components/cont
 import { labelMatches } from "../../model/pages";
 import { editorPage } from "./kit";
 import { InlayHintsPanel, inlayHintLabels } from "./InlayHintsPanel";
+import { HoverCardSizeRow } from "./HoverCardSettings";
 import styles from "./Editor.module.css";
 import { tx } from "@/platform/i18n";
 
@@ -1007,11 +1008,32 @@ const STICKY = editorPage({
   ],
 });
 
+const HOVER_CARD_STYLES = [
+  { value: "standard", label: "Standard" },
+  { value: "minimal", label: "Minimal" },
+];
+
+const HOVER_CARD = editorPage({
+  id: "editor.hoverCard",
+  title: "Hover Card",
+  order: 22,
+  keywords: ["hover", "hover card", "quick documentation", "tooltip", "font size", "problem", "preview"],
+  sections: [
+    {
+      items: [
+        { t: "select", key: `${P}.codeEditing.hoverCardStyle`, label: "Detail", options: HOVER_CARD_STYLES },
+        { t: "check", key: `${P}.codeEditing.hoverCardCodeSmaller`, label: "Code one point smaller than text" },
+        { t: "custom", label: "Text size", keywords: ["font", "preview"], component: HoverCardSizeRow },
+      ],
+    },
+  ],
+});
+
 const CODE_EDITING = editorPage({
   id: "editor.codeEditing",
   title: "Code Editing",
   order: 21,
-  keywords: ["highlight", "quick documentation", "hover", "error", "diagnostic", "source", "tooltip"],
+  keywords: ["highlight", "quick documentation", "hover", "hover card", "error", "diagnostic", "source", "tooltip"],
   sections: [
     {
       title: "Highlight on Caret Movement",
@@ -1139,5 +1161,6 @@ export const GENERAL_PAGES = [
   SMART_KEYS,
   STICKY,
   CODE_EDITING,
+  HOVER_CARD,
   INLAY_HINTS,
 ];

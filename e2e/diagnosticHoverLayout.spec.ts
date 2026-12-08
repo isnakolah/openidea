@@ -47,12 +47,13 @@ test("long diagnostics and quick fixes wrap within a narrow editor hover", async
   const fix = hover.getByRole("button", { name: new RegExp(`^${title}`) });
   await expect(fix).toBeVisible();
   expect(await hover.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-  const messageText = hover.locator(".cm-lsp-diag-message").first();
+  const messageText = hover.locator("[data-problem-message]").first();
   await expect(messageText).toHaveText(message);
-  await expect(messageText).toHaveCSS("font-size", "13px");
-  const shortcut = fix.locator(".cm-lsp-diag-shortcut");
+  // The card's text is one point under the editor font, its key hints one under that.
+  await expect(messageText).toHaveCSS("font-size", "12px");
+  const shortcut = fix.locator("[data-keys]");
   await expect(shortcut).toBeVisible();
-  await expect(shortcut).toHaveCSS("font-size", "12px");
+  await expect(shortcut).toHaveCSS("font-size", "11px");
   const more = hover.getByRole("button", { name: "More actions…", exact: true }).first();
   await expect(more).toBeInViewport({ ratio: 1 });
   const outer = (await hover.boundingBox())!;

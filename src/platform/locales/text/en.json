@@ -6203,5 +6203,22 @@
   "Checkout failed": "Checkout failed",
   "Clone failed": "Clone failed",
   "Cloned {name}": "Cloned {name}",
-  "{done}/{total} steps": "{done}/{total} steps"
+  "{done}/{total} steps": "{done}/{total} steps",
+  "Show namespaces": "Show namespaces",
+  "Full names": "Full names",
+  "{name} documentation": "{name} documentation",
+  "{name} problem": "{name} problem",
+  "Problem": "Problem",
+  "Cannot implicitly convert type 'Kernel.Errors<Api.Duplicate>?' to 'Kernel.Outcome<Api.TodoViewModel, Api.Duplicate>'": "Cannot implicitly convert type 'Kernel.Errors<Api.Duplicate>?' to 'Kernel.Outcome<Api.TodoViewModel, Api.Duplicate>'",
+  "Smaller than the editor": "Smaller than the editor",
+  "Same as the editor": "Same as the editor",
+  "Custom size": "Custom size",
+  "Text size": "Text size",
+  "Smaller by": "Smaller by",
+  "Editor {editor} pt · card text {text} pt · code {code} pt": "Editor {editor} pt · card text {text} pt · code {code} pt",
+  "Hover Card": "Hover Card",
+  "Detail": "Detail",
+  "Code one point smaller than text": "Code one point smaller than text",
+  "Open session": "Open session",
+  "Work item details": "Work item details"
 }

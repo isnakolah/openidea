@@ -14,7 +14,9 @@ import {
   type TooltipView,
 } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
+import { Channel } from "@tauri-apps/api/core";
 import {
+  call,
   commands,
   isTauri,
   nextRequestId,
@@ -25,9 +27,7 @@ import {
   type RequestId,
 } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
-import { tx } from "@/platform/i18n";
-import { shortcutLabel } from "@/platform/keymap";
-import { diagnosticsAt, type PlacedDiagnostic, type EditorDiagnostic } from "./diagnostics";
+import { diagnosticsAt, type PlacedDiagnostic } from "./diagnostics";
 import { isEmptyMarkup, languageForPath } from "./markdown";
 import { selectableText } from "@/ui/selectableText";
 import { docOf, lspRequest, reportLspError } from "./lsp";
@@ -38,13 +38,19 @@ import { caretAnchor, focusPopup, openPopup, useLspPopup, type DefinitionTarget,
 import { selectedLookupDoc, showLookupDocs } from "./completion";
 import { readFileLines, targetLabel, withDocument } from "./files";
 import { docWindowVisible, hoverDoc, moveDocPopupToWindow, showInDocWindow } from "./docs";
-import { mountHoverDoc } from "./DocView";
+import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
+import { commitsOf, type HoverCommit } from "./hoverParts";
 import { structure } from "@/editor/structure";
 import { basename } from "@/platform/project";
-import { iconNode } from "@/ui/iconNode";
 import { applyCodeAction, quickFixesAt } from "./intentions";
 import { editorPrefs } from "@/platform/editorSettings";
-import { CONTRIBUTED_HOVER, contributedAtAll, contributedProblemsAt, type ContributedHover } from "@/editor/api";
+import {
+  CONTRIBUTED_HOVER,
+  contributedAtAll,
+  contributedProblemsAt,
+  isLibrarySource,
+  type ContributedHover,
+} from "@/editor/api";
 import { navigationModifierHeld, onNavigationModifier, pointerTarget } from "@/platform/navigationModifier";
 import { languageSemantics } from "./semantic";
 import { cssVariableHover } from "./cssVariables";
@@ -88,86 +94,8 @@ export async function requestHover(view: EditorView, pos: number): Promise<Hover
   }
 }
 
-function diagnosticAction(label: string, shortcut: string | undefined, run: () => void): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "cm-lsp-link-button";
-  const text = document.createElement("span");
-  text.className = "cm-lsp-diag-action-label";
-  text.textContent = label;
-  button.appendChild(text);
-  if (shortcut) {
-    const keys = document.createElement("span");
-    keys.className = "cm-lsp-diag-shortcut";
-    keys.textContent = shortcut;
-    keys.setAttribute("aria-hidden", "true");
-    button.appendChild(keys);
-  }
-  button.addEventListener("mousedown", (e) => e.preventDefault());
-  button.addEventListener("click", run);
-  return button;
-}
-
 interface HoverProblem extends PlacedDiagnostic {
   contributed: boolean;
-}
-
-function renderDiagnostics(view: EditorView, diags: HoverProblem[]): HTMLElement {
-  const box = document.createElement("div");
-  box.className = "cm-lsp-hover-diagnostics";
-  for (const { diagnostic: d, from, to, contributed } of diags) {
-    const row = document.createElement("div");
-    row.className = `cm-lsp-diag cm-lsp-diag-${d.severity}`;
-    row.appendChild(
-      iconNode(
-        d.severity === "error" ? "error" : d.severity === "warning" ? "warning" : "info",
-        16,
-        "cm-lsp-diag-icon",
-      ),
-    );
-    const msg = document.createElement("div");
-    msg.className = "cm-lsp-diag-message";
-    msg.textContent = d.message;
-    row.appendChild(msg);
-    if (contributed) {
-      box.appendChild(row);
-      continue;
-    }
-    if (d.source && editorPrefs().codeEditing.showDiagnosticSourceOnHover) {
-      const src = document.createElement("span");
-      src.className = "cm-lsp-diag-source";
-      src.textContent = d.source;
-      row.appendChild(src);
-    }
-    const actions = document.createElement("div");
-    actions.className = "cm-lsp-diag-actions";
-    const more = diagnosticAction(tx("More actions…"), shortcutLabel("code.showIntentions"), () => {
-      view.dispatch({ selection: EditorSelection.cursor(from) });
-      view.focus();
-      void executeAction("code.showIntentions");
-    });
-    actions.appendChild(more);
-    if (d.severity !== "hint") offerQuickFix(view, more, from, to, d);
-    row.appendChild(actions);
-    box.appendChild(row);
-  }
-  return box;
-}
-
-/** IDEA's hover link to the problem's preferred quick fix, shown once the server named one. */
-function offerQuickFix(view: EditorView, before: HTMLElement, from: number, to: number, diagnostic: EditorDiagnostic) {
-  const doc = view.state.doc;
-  void quickFixesAt(view, from, to, diagnostic.problem)
-    .then(([action]) => {
-      if (!action || view.state.doc !== doc || !before.isConnected) return;
-      const link = diagnosticAction(action.title, shortcutLabel("code.applyQuickFix"), () => {
-        view.dispatch({ effects: closeHoverTooltips });
-        view.focus();
-        void applyCodeAction(view, action);
-      });
-      before.before(link);
-    })
-    .catch(() => {});
 }
 
 /**
@@ -185,6 +113,34 @@ export function hoverCard(children: HTMLElement[]): HTMLElement {
   dom.className = `cm-lsp-hover ${selectableText}`;
   for (const child of children) dom.appendChild(child);
   return dom;
+}
+
+/** References to the symbol at `at`, for the hover card; null when the server can't count them. */
+async function countUsages(view: EditorView, at: number, requests: Set<RequestId>): Promise<number | null> {
+  const doc = docOf(view);
+  if (!doc || doc.virtual || isLibrarySource(doc)) return null;
+  const request = nextRequestId();
+  requests.add(request);
+  try {
+    const refs = await lspRequest(() =>
+      commands.lspReferences(request, doc.doc, offsetToPos(view.state.doc, at), false, false, false, new Channel()),
+    );
+    return refs.incomplete ? null : refs.locations.length;
+  } finally {
+    requests.delete(request);
+  }
+}
+
+/** The commits that touched the hovered symbol's declaration, for the card's History tab. */
+async function declarationHistory(entry: DocEntry): Promise<HoverCommit[] | null> {
+  const loc = await entry.source?.();
+  if (!loc || /^[a-z][a-z0-9+.-]*:/i.test(loc.path)) return null;
+  const [blame, declaration] = await Promise.all([
+    call(commands.vcsBlame(loc.path, null, null)),
+    declarationRange(loc),
+  ]);
+  const { first, last } = definitionSpan(loc, blame.length, declaration);
+  return commitsOf(blame, first, last);
 }
 
 /** Problems always; quick documentation per Settings › Editor › Code Editing. */
@@ -224,26 +180,88 @@ export async function hoverSource(view: EditorView, pos: number) {
     above: true,
     create: () => {
       const dom = document.createElement("div");
-      dom.className = `cm-lsp-hover ${selectableText}`;
+      dom.className = `cm-lsp-hover cm-lsp-hover-card ${selectableText}`;
       const tooltip: TooltipView = { dom };
-      if (diags.length) {
-        dom.appendChild(renderDiagnostics(view, diags));
-        const fit = ({ left, right }: { left: number; right: number }) => {
-          const width = `${Math.max(0, Math.floor(right - left) - 2)}px`;
-          if (dom.style.getPropertyValue("--cm-diagnostic-hover-width") === width) return false;
-          dom.style.setProperty("--cm-diagnostic-hover-width", width);
-          return true;
-        };
-        tooltip.mount = () => void fit(tooltipBounds(view));
-        tooltip.positioned = (space) => {
-          if (fit(space)) repositionTooltips(view);
-        };
-      }
-      if (!entry) return tooltip;
-      // The same documentation view as F1's popup: links open in place, ← / →, Edit Source.
-      dom.classList.add("cm-lsp-hover-doc");
-      const doc = hoverDoc(entry, () => view.dispatch({ effects: closeHoverTooltips }));
-      tooltip.destroy = mountHoverDoc(dom.appendChild(document.createElement("div")), doc);
+      // The card never grows past the editor's width (the space CodeMirror gives tooltips).
+      const fit = ({ left, right }: { left: number; right: number }) => {
+        const width = `${Math.max(0, Math.floor(right - left) - 2)}px`;
+        if (dom.style.getPropertyValue("--cm-diagnostic-hover-width") === width) return false;
+        dom.style.setProperty("--cm-diagnostic-hover-width", width);
+        return true;
+      };
+      tooltip.mount = () => void fit(tooltipBounds(view));
+      tooltip.positioned = (space) => {
+        if (fit(space)) repositionTooltips(view);
+      };
+      if (entry) dom.classList.add("cm-lsp-hover-doc");
+      const close = () => view.dispatch({ effects: closeHoverTooltips });
+      const doc = entry ? hoverDoc(entry, close) : null;
+      const requests = new Set<RequestId>();
+      const sources: HoverCardSources | null = entry
+        ? {
+            usages: () => countUsages(view, from, requests),
+            history: () => declarationHistory(entry),
+            openUsages: () => {
+              close();
+              view.dispatch({ selection: EditorSelection.cursor(from), userEvent: "select.hover" });
+              view.focus();
+              void executeAction("find.showUsages");
+            },
+            pin: () => {
+              close();
+              openPopup({
+                kind: "doc",
+                anchor: caretAnchor(view, from),
+                entries: doc!.getState().entries,
+                index: doc!.getState().index,
+                themeClasses: view.themeClasses,
+              });
+            },
+          }
+        : null;
+      const fixable = diags.find((d) => !d.contributed && d.diagnostic.severity !== "hint");
+      const actions: HoverCardActions | null = fixable
+        ? {
+            quickFix: async () => {
+              const text = view.state.doc;
+              const [action] = await quickFixesAt(view, fixable.from, fixable.to, fixable.diagnostic.problem);
+              if (!action || view.state.doc !== text) return null;
+              return {
+                title: action.title,
+                apply: () => {
+                  close();
+                  view.focus();
+                  void applyCodeAction(view, action);
+                },
+              };
+            },
+            moreActions: () => {
+              view.dispatch({ selection: EditorSelection.cursor(fixable.from) });
+              view.focus();
+              void executeAction("code.showIntentions");
+            },
+          }
+        : null;
+      const unmount = mountHoverCard(dom.appendChild(document.createElement("div")), {
+        doc,
+        problems: diags.map(({ diagnostic: d, contributed }) => ({
+          severity: d.severity,
+          message: d.message,
+          source: d.problem?.source ?? null,
+          code: d.problem?.code && !/^\d{6,}$/.test(d.problem.code) ? d.problem.code : null,
+          contributed,
+        })),
+        symbol: view.state.sliceDoc(from, to).trim() || null,
+        language: docOf(view)?.language ?? null,
+        style: editorPrefs().codeEditing.hoverCardStyle,
+        sources,
+        actions,
+        showSource: editorPrefs().codeEditing.showDiagnosticSourceOnHover,
+      });
+      tooltip.destroy = () => {
+        for (const id of requests) void commands.cancelRequest(id).catch(() => {});
+        unmount();
+      };
       return tooltip;
     },
   };

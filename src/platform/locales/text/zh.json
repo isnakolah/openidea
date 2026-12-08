@@ -13066,5 +13066,22 @@
   "Checkout failed": "签出失败",
   "Clone failed": "克隆失败",
   "Cloned {name}": "已克隆 {name}",
-  "{done}/{total} steps": "{done}/{total} 步"
+  "{done}/{total} steps": "{done}/{total} 步",
+  "Show namespaces": "显示命名空间",
+  "Full names": "完整名称",
+  "{name} documentation": "{name} 文档",
+  "{name} problem": "{name} 问题",
+  "Problem": "问题",
+  "Cannot implicitly convert type 'Kernel.Errors<Api.Duplicate>?' to 'Kernel.Outcome<Api.TodoViewModel, Api.Duplicate>'": "无法将类型“Kernel.Errors<Api.Duplicate>?”隐式转换为“Kernel.Outcome<Api.TodoViewModel, Api.Duplicate>”",
+  "Smaller than the editor": "比编辑器小",
+  "Same as the editor": "与编辑器相同",
+  "Custom size": "自定义大小",
+  "Text size": "文字大小",
+  "Smaller by": "缩小",
+  "Editor {editor} pt · card text {text} pt · code {code} pt": "编辑器 {editor} pt · 卡片文字 {text} pt · 代码 {code} pt",
+  "Hover Card": "悬停卡片",
+  "Detail": "详细程度",
+  "Code one point smaller than text": "代码比文字小 1 pt",
+  "Open session": "打开会话",
+  "Work item details": "工作项详情"
 }

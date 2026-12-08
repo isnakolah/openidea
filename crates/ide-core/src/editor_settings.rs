@@ -378,6 +378,16 @@ pub struct CodeEditingSettings {
     pub highlight_selection: bool,
     pub quick_doc_on_hover: bool,
     pub quick_doc_delay: u32,
+    /// How much the quick documentation hover shows.
+    pub hover_card_style: HoverCardStyle,
+    /// Editor › Hover Card: the card's text size against the editor font.
+    pub hover_card_font: HoverCardFont,
+    /// Points under the editor font when `hover_card_font` is `Smaller` (1–4).
+    pub hover_card_smaller_by: u32,
+    /// The card's text size in points when `hover_card_font` is `Custom`.
+    pub hover_card_custom_size: u32,
+    /// Code in the card one point smaller than its text.
+    pub hover_card_code_smaller: bool,
     /// Next / previous error goes to errors only (skips warnings).
     pub next_error_errors_only: bool,
     /// Show the diagnostic producer and rule code beneath each message in editor hover tooltips.
@@ -394,12 +404,42 @@ impl Default for CodeEditingSettings {
             highlight_selection: true,
             quick_doc_on_hover: true,
             quick_doc_delay: 500,
+            hover_card_style: HoverCardStyle::Standard,
+            hover_card_font: HoverCardFont::Smaller,
+            hover_card_smaller_by: 1,
+            hover_card_custom_size: 12,
+            hover_card_code_smaller: false,
             next_error_errors_only: true,
             show_diagnostic_source_on_hover: true,
             sticky_lines_max: 5,
             sticky_lines_disabled_languages: Vec::new(),
         }
     }
+}
+
+/// Editor › Code Editing › Quick Documentation: the hover card's level of detail.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HoverCardStyle {
+    /// Kind and container, the signature, Overview / Parameters / History tabs and a footer
+    /// with the usage count and navigation shortcuts.
+    #[default]
+    Standard,
+    /// Kind and container, the signature on one line and the usage count.
+    Minimal,
+}
+
+/// Editor › Hover Card: how the card's text size follows the editor font.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HoverCardFont {
+    /// A few points under the editor font (`hover_card_smaller_by`).
+    #[default]
+    Smaller,
+    /// The editor font's size.
+    Same,
+    /// A fixed size (`hover_card_custom_size`).
+    Custom,
 }
 
 /// Editor › Inlay Hints.
@@ -734,7 +774,7 @@ mod inlay_hints_tests {
 
 #[cfg(test)]
 mod sticky_lines_tests {
-    use super::CodeEditingSettings;
+    use super::{CodeEditingSettings, HoverCardFont, HoverCardStyle};
 
     #[test]
     fn sticky_lines_language_exclusions_round_trip_and_default_to_empty() {
@@ -757,5 +797,26 @@ mod sticky_lines_tests {
         assert!(!hidden.show_diagnostic_source_on_hover);
         let serialized = serde_json::to_value(&hidden).unwrap();
         assert_eq!(serialized["showDiagnosticSourceOnHover"], false);
+    }
+
+    #[test]
+    fn hover_card_style_defaults_to_standard_and_round_trips() {
+        let legacy: CodeEditingSettings = serde_json::from_value(serde_json::json!({"quickDocOnHover": true})).unwrap();
+        assert_eq!(legacy.hover_card_style, HoverCardStyle::Standard);
+        let minimal: CodeEditingSettings =
+            serde_json::from_value(serde_json::json!({"hoverCardStyle": "minimal"})).unwrap();
+        assert_eq!(minimal.hover_card_style, HoverCardStyle::Minimal);
+        assert_eq!(serde_json::to_value(&minimal).unwrap()["hoverCardStyle"], "minimal");
+    }
+
+    #[test]
+    fn hover_card_font_defaults_to_one_point_smaller_and_round_trips() {
+        let legacy: CodeEditingSettings = serde_json::from_value(serde_json::json!({"quickDocOnHover": true})).unwrap();
+        assert_eq!(legacy.hover_card_font, HoverCardFont::Smaller);
+        assert_eq!(legacy.hover_card_smaller_by, 1);
+        let custom: CodeEditingSettings =
+            serde_json::from_value(serde_json::json!({"hoverCardFont": "custom", "hoverCardCustomSize": 11})).unwrap();
+        assert_eq!(custom.hover_card_font, HoverCardFont::Custom);
+        assert_eq!(serde_json::to_value(&custom).unwrap()["hoverCardCustomSize"], 11);
     }
 }

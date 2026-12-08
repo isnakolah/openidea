@@ -592,3 +592,20 @@
 .guides {
   width: 160px;
 }
+
+/* Settings › Editor › Hover Card */
+.hoverCardSummary {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.hoverCardPreview {
+  display: inline-flex;
+  max-width: 100%;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup, 10px);
+  background: var(--bg-popup);
+  box-shadow: var(--shadow-popup);
+  overflow: hidden;
+}

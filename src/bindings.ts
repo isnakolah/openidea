@@ -6625,6 +6625,16 @@ export type CodeEditingSettings = {
 	highlightSelection?: boolean,
 	quickDocOnHover?: boolean,
 	quickDocDelay?: number,
+	/**  How much the quick documentation hover shows. */
+	hoverCardStyle?: HoverCardStyle,
+	/**  Editor › Hover Card: the card's text size against the editor font. */
+	hoverCardFont?: HoverCardFont,
+	/**  Points under the editor font when `hover_card_font` is `Smaller` (1–4). */
+	hoverCardSmallerBy?: number,
+	/**  The card's text size in points when `hover_card_font` is `Custom`. */
+	hoverCardCustomSize?: number,
+	/**  Code in the card one point smaller than its text. */
+	hoverCardCodeSmaller?: boolean,
 	/**  Next / previous error goes to errors only (skips warnings). */
 	nextErrorErrorsOnly?: boolean,
 	/**  Show the diagnostic producer and rule code beneath each message in editor hover tooltips. */
@@ -11169,6 +11179,25 @@ export type HoverAction = {
 	command: string,
 	argument: string | null,
 };
+
+/**  Editor › Hover Card: how the card's text size follows the editor font. */
+export type HoverCardFont = 
+/**  A few points under the editor font (`hover_card_smaller_by`). */
+"smaller" | 
+/**  The editor font's size. */
+"same" | 
+/**  A fixed size (`hover_card_custom_size`). */
+"custom";
+
+/**  Editor › Code Editing › Quick Documentation: the hover card's level of detail. */
+export type HoverCardStyle = 
+/**
+ *  Kind and container, the signature, Overview / Parameters / History tabs and a footer
+ *  with the usage count and navigation shortcuts.
+ */
+"standard" | 
+/**  Kind and container, the signature on one line and the usage count. */
+"minimal";
 
 /**  One request with its outcome. */
 export type HttpExchange = {

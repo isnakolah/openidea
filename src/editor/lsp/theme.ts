@@ -327,42 +327,12 @@ export const lspTheme = EditorView.theme({
   },
   // With documentation the doc view pads its own body and keeps its toolbar at the bottom.
   ".cm-lsp-hover.cm-lsp-hover-doc": { padding: "0" },
-  ".cm-lsp-hover-doc > .cm-lsp-hover-diagnostics": {
-    padding: "10px 14px",
-    borderBottom: "1px solid var(--border-popup)",
-  },
-  ".cm-lsp-diag": {
-    display: "grid",
-    gridTemplateColumns: "16px minmax(0, 1fr)",
-    columnGap: "var(--space-2)",
-    rowGap: "var(--space-1)",
-    fontFamily: "var(--font-ui)",
-    fontSize: "var(--fs-ui)",
-    lineHeight: "1.4",
-  },
-  ".cm-lsp-diag-icon": { display: "inline-flex", marginTop: "1px", alignSelf: "start" },
-  ".cm-lsp-diag + .cm-lsp-diag": {
-    marginTop: "var(--space-2)",
-    paddingTop: "var(--space-2)",
-    borderTop: "1px solid var(--border-popup)",
-  },
-  ".cm-lsp-diag-error .cm-lsp-diag-icon": { color: "var(--danger)" },
-  ".cm-lsp-diag-warning .cm-lsp-diag-icon": { color: "var(--warning)" },
-  ".cm-lsp-diag-info .cm-lsp-diag-icon, .cm-lsp-diag-hint .cm-lsp-diag-icon": { color: "var(--info)" },
-  ".cm-lsp-diag-message": { color: "var(--fg-strong)", whiteSpace: "pre-wrap", overflowWrap: "anywhere" },
-  ".cm-lsp-diag-actions": {
-    gridColumn: "2",
-    display: "flex",
-    flexWrap: "wrap",
-    columnGap: "var(--space-3)",
-    rowGap: "var(--space-0-5)",
-    alignItems: "baseline",
-  },
-  ".cm-lsp-diag-source": {
-    gridColumn: "2",
-    color: "var(--fg-subtle)",
-    fontSize: "var(--fs-small)",
-    overflowWrap: "anywhere",
+  // The master hover card pads its own slots and scrolls only its documentation.
+  ".cm-lsp-hover.cm-lsp-hover-card": {
+    maxWidth: "min(560px, var(--cm-diagnostic-hover-width, 560px))",
+    maxHeight: "520px",
+    overflow: "hidden",
+    padding: "0",
   },
   ".cm-lsp-link-button": {
     display: "inline-flex",
@@ -380,9 +350,6 @@ export const lspTheme = EditorView.theme({
     textAlign: "left",
     whiteSpace: "normal",
   },
-  ".cm-lsp-diag-action-label": { minWidth: 0, overflowWrap: "anywhere" },
-  ".cm-lsp-diag-shortcut": { color: "var(--fg-subtle)", fontSize: "var(--fs-small)", whiteSpace: "nowrap" },
-  ".cm-lsp-link-button:hover .cm-lsp-diag-action-label": { color: "var(--link-hover)", textDecoration: "underline" },
   ".cm-tooltip.cm-lsp-signature": {
     fontFamily: "var(--font-ui)",
     fontWeight: "400",

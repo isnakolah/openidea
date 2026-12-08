@@ -250,6 +250,11 @@ export const EDITOR_EXTRA_DEFAULTS = {
     highlightSelection: true,
     quickDocOnHover: true,
     quickDocDelay: 500,
+    hoverCardStyle: "standard" as HoverCardStyle,
+    hoverCardFont: "smaller" as HoverCardFont,
+    hoverCardSmallerBy: 1,
+    hoverCardCustomSize: 12,
+    hoverCardCodeSmaller: false,
     nextErrorErrorsOnly: true,
     showDiagnosticSourceOnHover: true,
     stickyLinesMax: 5,
@@ -302,6 +307,8 @@ export type EditorExtras = typeof EDITOR_EXTRA_DEFAULTS;
 
 /** JetBrains Advanced Settings: behavior when pasting text copied linewise. */
 export type LinePasteMode = "above" | "caret" | "trim";
+export type HoverCardStyle = "standard" | "minimal";
+export type HoverCardFont = "smaller" | "same" | "custom";
 export type LineClipboardOptions = Pick<
   EditorExtras["smartKeys"],
   "copyLineWhenNoSelection" | "selectCopiedLine" | "linePasteMode"
@@ -381,6 +388,20 @@ export function editorFontVars(
   };
 }
 
+const clampInt = (v: number, min: number, max: number, fallback: number) =>
+  Number.isInteger(v) && v >= min && v <= max ? v : fallback;
+
+/** The hover card's text and code sizes in px, from Settings › Editor › Hover Card. */
+export function hoverCardSizes(editorFontSize: number, c: EditorExtras["codeEditing"]): { text: number; code: number } {
+  const text =
+    c.hoverCardFont === "custom"
+      ? c.hoverCardCustomSize
+      : c.hoverCardFont === "same"
+        ? editorFontSize
+        : Math.max(8, editorFontSize - c.hoverCardSmallerBy);
+  return { text, code: c.hoverCardCodeSmaller ? Math.max(8, text - 1) : text };
+}
+
 export function validateEditorExtras(raw: unknown): EditorExtras {
   const out = coerceLike(raw, EDITOR_EXTRA_DEFAULTS);
   const limit = out.maxCodeInsightFileSizeMb;
@@ -391,6 +412,10 @@ export function validateEditorExtras(raw: unknown): EditorExtras {
   if (!["ask", "always", "never"].includes(out.autoImport.importsOnPaste)) out.autoImport.importsOnPaste = "ask";
   if (!["above", "caret", "trim"].includes(out.smartKeys.linePasteMode)) out.smartKeys.linePasteMode = "above";
   if (!["hover", "always"].includes(out.folding.outlineVisibility)) out.folding.outlineVisibility = "hover";
+  if (!["standard", "minimal"].includes(out.codeEditing.hoverCardStyle)) out.codeEditing.hoverCardStyle = "standard";
+  if (!["smaller", "same", "custom"].includes(out.codeEditing.hoverCardFont)) out.codeEditing.hoverCardFont = "smaller";
+  out.codeEditing.hoverCardSmallerBy = clampInt(out.codeEditing.hoverCardSmallerBy, 1, 4, 1);
+  out.codeEditing.hoverCardCustomSize = clampInt(out.codeEditing.hoverCardCustomSize, 8, 32, 12);
   if (!DOCSTRING_FORMATS.includes(out.docstringFormat)) out.docstringFormat = "rest";
   for (const k of ["codeVisionUsagesPosition", "codeVisionAuthorPosition"] as const)
     if (!["top", "right"].includes(out.inlay[k])) out.inlay[k] = "top";

@@ -1,0 +1,425 @@
+/* The master hover card: slots in a fixed order, each padded 8 × 12, an absent slot taking no space.
+   Sizes come from Settings › Editor › Hover Card as --hc-text, --hc-code and --hc-label. */
+.card {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 90vw);
+  max-height: 520px;
+  min-height: 0;
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: var(--hc-text, var(--fs-ui));
+  line-height: 1.45;
+  outline: none;
+  animation: hc-open 120ms var(--ease, ease-out);
+}
+
+@keyframes hc-open {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation-name: hc-fade;
+  }
+  @keyframes hc-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+.followed {
+  display: contents;
+  font-size: var(--hc-text, var(--fs-ui));
+}
+
+.slot {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.muted {
+  color: var(--fg-muted);
+}
+
+.label {
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+}
+
+/* One link style: the link colour in prose, the syntax colour in code; underline on hover only. */
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.link:focus-visible,
+.toggle:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* 1 · header */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-1);
+}
+
+.kind {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--fg-strong);
+  font-size: var(--hc-label, var(--fs-tiny));
+  font-weight: 600;
+}
+
+.name {
+  flex: none;
+  color: var(--fg-strong);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+  font-weight: 600;
+}
+
+.container {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+  white-space: nowrap;
+}
+
+.segment {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.segment + .segment::before {
+  content: "›";
+  padding: 0 var(--space-1);
+  color: var(--fg-faint);
+}
+
+/* 2 · problems: error > warning > info, a hairline under them */
+.problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-popup);
+}
+
+.problems:last-child {
+  border-bottom: none;
+}
+
+.problem {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: var(--space-2);
+}
+
+.problemIcon {
+  margin-top: 2px;
+}
+
+.error .problemIcon {
+  color: var(--danger);
+}
+
+.warning .problemIcon {
+  color: var(--warning);
+}
+
+.info .problemIcon,
+.hint .problemIcon {
+  color: var(--info);
+}
+
+.problemBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.problemTitle {
+  margin: 0;
+  color: var(--fg-strong);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* Code quoted in a message: a quiet chip that lines up with the prose and never wraps inside a type. */
+.chip {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg) 7%, transparent);
+  color: var(--syn-type, var(--fg-strong));
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: 0.92em;
+  white-space: nowrap;
+  /* A type longer than the card ends in an ellipsis; its tooltip has all of it. */
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+}
+
+.typePair {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.typePair dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.code {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+
+.code :global(pre) {
+  margin: 0;
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.typeBlock :global(pre) {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+/* A type argument the other type lacks. */
+.miss {
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+
+.problemMeta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--hc-label, var(--fs-small));
+}
+
+.toggle {
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  color: var(--fg);
+}
+
+.toggleOn {
+  border-color: var(--link);
+  color: var(--link);
+}
+
+/* 3 · signature */
+.signature {
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+
+.signature :global(pre) {
+  margin: 0;
+  padding: 0;
+  background: none;
+  white-space: pre-wrap;
+}
+
+.minimal .signature :global(pre),
+.minimal .signature :global(code) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 4 · documentation: the only slot that scrolls */
+.docs {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 0;
+  overflow-wrap: anywhere;
+}
+
+.docs :global(p) {
+  margin: 0 0 var(--space-2);
+}
+
+.docs :global(p:last-child) {
+  margin-bottom: 0;
+}
+
+.docs :global(pre),
+.docs :global(code) {
+  font-size: var(--hc-code, var(--fs-code));
+}
+
+/* 5 · meta */
+.meta {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  border-top: 1px solid var(--border-popup);
+}
+
+.metaValue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.param {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: baseline;
+}
+
+.commit {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.sha {
+  flex: none;
+  color: var(--link);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
+}
+
+.summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 6 · actions */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: 0;
+}
+
+.problems + .actions {
+  padding-top: var(--space-2);
+}
+
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-control);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-control);
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary {
+  border: none;
+  background: var(--bg-button-primary);
+  color: var(--fg-button-primary);
+}
+
+.primary:hover {
+  background: var(--bg-button-primary-hover);
+}
+
+.secondary {
+  border: none;
+  background: none;
+  color: var(--link);
+}
+
+.secondary:hover {
+  text-decoration: underline;
+}
+
+.keys {
+  opacity: 0.75;
+  font-size: var(--hc-label, var(--fs-small));
+}
+
+/* 7 · footer */
+.footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 32px;
+  padding: 0 var(--space-1) 0 var(--space-3);
+  border-top: 1px solid var(--border-popup);
+  font-size: var(--hc-label, var(--fs-small));
+}
+
+.hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+}
