@@ -179,3 +179,8 @@ export async function enqueue(arg: EnqueueArg): Promise<EnqueueResult> {
   if (!open.has(task.id)) openTask(task.id, { focus: false });
   return { taskId: task.id, queued };
 }
+
+/** A message to an existing task: sent now, or queued by the backend until the current step ends. */
+export async function sendToTask(taskId: string, text: string): Promise<void> {
+  await call(commands.agentPrompt(taskId, promptOf(taskId, { ...emptyDraft(), text }), false));
+}

@@ -14,6 +14,7 @@ import { Composer } from "../Composer";
 import { ImageStrip } from "../ImageStrip";
 import { ReferencedText } from "../ReferenceChip";
 import styles from "../Session.module.css";
+import { type CommentCard, commentCards } from "./commentMessage";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "../agentSettings";
 import { canSend, messageTokens, parseMention, resolveTyped, toPrompt, type FileRef } from "../composerModel";
@@ -380,6 +381,7 @@ export function UserMessage({
   const inPlace = !archived && rollback && turn !== null;
   const canFork = turn !== null && canForkAt(task, turn, turnCount);
   const text = userMessageText(entry.text);
+  const comments = commentCards(text);
   const images = entry.images ?? NO_IMAGES;
   const startEditing = () => {
     const width = bubbleRef.current?.getBoundingClientRect().width ?? 0;
@@ -461,7 +463,7 @@ export function UserMessage({
         />
       ) : (
         <div ref={bubbleRef} className={styles.user}>
-          <ReferencedText text={text} cwd={task.cwd} />
+          {comments ? <CommentCards cards={comments} /> : <ReferencedText text={text} cwd={task.cwd} />}
           <ImageStrip images={images} />
           {files.length > 0 && (
             <div className={styles.attachments}>
@@ -478,6 +480,20 @@ export function UserMessage({
       )}
     </div>
   );
+}
+
+function CommentCards({ cards }: { cards: readonly CommentCard[] }) {
+  const tx = useTx();
+  return cards.map((c) => (
+    <div key={c.threadId} className={styles.commentCard}>
+      <span className={styles.commentWhere}>
+        <Icon name="comment-add" size={12} />
+        {tx`Comment · ${c.where}`}
+      </span>
+      {c.quote && <span className={styles.commentQuote}>{c.quote}</span>}
+      <span>{c.text}</span>
+    </div>
+  ));
 }
 
 /** File mentions already written in `text`, so they render as chips while editing. */

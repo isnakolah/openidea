@@ -3376,3 +3376,31 @@ fieldset:disabled .questionOption {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* A comment from the user's document or code, queued by the comments feature. */
+.commentCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.commentCard + .commentCard {
+  margin-top: var(--space-2);
+}
+
+.commentWhere {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.commentQuote {
+  padding-left: var(--space-2);
+  border-left: 2px solid var(--border);
+  color: var(--fg-muted);
+}

@@ -13600,5 +13600,6 @@
   "Run Browser Tool": "运行浏览器工具",
   "Browser Location": "浏览器位置",
   "Browser Profile": "浏览器配置文件",
-  "Browser Access": "浏览器访问权限"
+  "Browser Access": "浏览器访问权限",
+  "Comment · {where}": "评论 · {where}"
 }

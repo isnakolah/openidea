@@ -1268,6 +1268,8 @@ export const maybeDatabaseService = (): DatabaseService | undefined => databaseS
 export interface AgentsService {
   /** The existing task's session with `prompt` in its message field, focused, not sent. */
   openTaskWithPrompt(taskId: string, prompt: string): void;
+  /** Sends `prompt` to the task now, or queues it until the current step ends. */
+  sendToTask(taskId: string, prompt: string): Promise<void>;
 }
 
 /**

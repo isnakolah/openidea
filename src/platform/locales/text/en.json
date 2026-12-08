@@ -6778,5 +6778,6 @@
   "Run Browser Tool": "Run Browser Tool",
   "Browser Location": "Browser Location",
   "Browser Profile": "Browser Profile",
-  "Browser Access": "Browser Access"
+  "Browser Access": "Browser Access",
+  "Comment · {where}": "Comment · {where}"
 }

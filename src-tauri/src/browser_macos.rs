@@ -207,6 +207,36 @@ fn load(web: &WKWebView, url: &str) -> IdeResult<()> {
     Ok(())
 }
 
+/// An opaque `SecTrustRef`, typed so objc2 can check the message encoding.
+#[repr(C)]
+struct SecTrust {
+    _private: [u8; 0],
+}
+
+unsafe impl objc2::RefEncode for SecTrust {
+    const ENCODING_REF: objc2::Encoding = objc2::Encoding::Pointer(&objc2::Encoding::Struct("__SecTrust", &[]));
+}
+
+/// A credential for the challenge's server trust when it is a TLS challenge from a loopback host.
+unsafe fn loopback_trust_credential(challenge: &AnyObject) -> Option<Retained<AnyObject>> {
+    let space: Option<Retained<AnyObject>> = unsafe { msg_send![challenge, protectionSpace] };
+    let space = space?;
+    let method: Option<Retained<NSString>> = unsafe { msg_send![&*space, authenticationMethod] };
+    if method?.to_string() != "NSURLAuthenticationMethodServerTrust" {
+        return None;
+    }
+    let host: Option<Retained<NSString>> = unsafe { msg_send![&*space, host] };
+    let host = host?.to_string();
+    if !matches!(host.as_str(), "localhost" | "127.0.0.1" | "::1" | "[::1]") && !host.ends_with(".localhost") {
+        return None;
+    }
+    let trust: *mut SecTrust = unsafe { msg_send![&*space, serverTrust] };
+    if trust.is_null() {
+        return None;
+    }
+    unsafe { msg_send![class!(NSURLCredential), credentialForTrust: trust] }
+}
+
 // --- The delegate: navigation, new windows, and the observer script's messages. ---
 
 struct DelegateIvars {
@@ -264,6 +294,24 @@ define_class!(
         #[unsafe(method(webView:didFailNavigation:withError:))]
         fn failed_committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
             self.failed(error);
+        }
+
+        /// Local development certificates (`dotnet dev-certs`, mkcert, self-signed) are accepted for
+        /// loopback hosts only; every other host gets the system's normal trust evaluation.
+        #[unsafe(method(webView:didReceiveAuthenticationChallenge:completionHandler:))]
+        fn challenge(
+            &self,
+            _web: &WKWebView,
+            challenge: &AnyObject,
+            handler: &block2::DynBlock<dyn Fn(isize, *mut AnyObject)>,
+        ) {
+            const USE_CREDENTIAL: isize = 0;
+            const DEFAULT_HANDLING: isize = 1;
+            let credential = unsafe { loopback_trust_credential(challenge) };
+            match credential {
+                Some(c) => handler.call((USE_CREDENTIAL, Retained::as_ptr(&c) as *mut AnyObject)),
+                None => handler.call((DEFAULT_HANDLING, std::ptr::null_mut())),
+            }
         }
 
         #[unsafe(method(webViewWebContentProcessDidTerminate:))]

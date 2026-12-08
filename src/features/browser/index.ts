@@ -98,9 +98,9 @@ function handBack(arg: unknown) {
   if (!tab.tookOver) return;
   updateTab(key, { tookOver: false });
   if (tab.view !== null && tab.agent) void browserNative.setDriving(tab.view, true).catch(() => {});
-  // Claude was told to wait: the message that it may go on is ready in its composer, not sent.
+  // Claude was told to wait until the user hands the browser back: tell it to go on.
   const taskId = tab.agent?.taskId;
-  if (taskId) maybeAgentsService()?.openTaskWithPrompt(taskId, tx("I've handed the browser back to you. Carry on."));
+  if (taskId) void maybeAgentsService()?.sendToTask(taskId, tx("I've handed the browser back to you. Carry on."));
 }
 
 async function openInspector(arg: unknown) {

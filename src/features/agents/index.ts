@@ -86,6 +86,7 @@ import { activateWorkItems } from "./workItemsActivate";
 import { activateDeepLinks } from "./deepLinks";
 import { activateInlineAsk } from "./inlineAsk";
 import { activateAskBox } from "./askBox";
+import { sendToTask } from "./askBox/enqueue";
 import { watchOutsideCommits } from "./outsideCommit";
 import { pauseActions, trackPauses } from "./pause";
 import { trailActions } from "./trailView";
@@ -554,7 +555,7 @@ export function activate(): () => void {
       },
     ]),
   ];
-  provideAgentsService({ openTaskWithPrompt });
+  provideAgentsService({ openTaskWithPrompt, sendToTask });
   return () => {
     provideAgentsService(undefined);
     disposers.reverse().forEach((d) => d());

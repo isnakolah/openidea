@@ -175,7 +175,7 @@ describe("agent task handoff from a plugin", () => {
 
   it("opens the task with its prompt through the agents service", () => {
     const openTaskWithPrompt = vi.fn();
-    provideAgentsService({ openTaskWithPrompt });
+    provideAgentsService({ openTaskWithPrompt, sendToTask: vi.fn(async () => {}) });
     expect(handleRuntimeEvent({ type: "openAgentTask", taskId: "t1", prompt: "Summarize the diff" })).toBe(true);
     expect(openTaskWithPrompt).toHaveBeenCalledWith("t1", "Summarize the diff");
   });
