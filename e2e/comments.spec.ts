@@ -69,7 +69,8 @@ test("selecting text in the Read view opens a comment box addressed to Claude; a
 
   await box.press("Escape");
   await expect(box).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /open comments?$/ })).toHaveCount(0);
+  const modeButton = page.getByRole("button", { name: /^Comment Mode/ });
+  await expect(modeButton).toHaveAccessibleName("Comment Mode");
 
   await selectWord(page, preview, "foxglove");
   await expect(box).toHaveValue("@Claude ");
@@ -78,9 +79,14 @@ test("selecting text in the Read view opens a comment box addressed to Claude; a
   await box.press("Enter");
   await expect(box).toHaveCount(0);
 
-  const count = page.getByRole("button", { name: "1 open comment", exact: true });
-  await expect(count).toBeVisible();
-  await count.click();
+  // One open comment: a dot on the Comment Mode button, and the count in its name and tooltip.
+  await expect(modeButton).toHaveAccessibleName("Comment Mode · 1 open comment");
+  await expect(modeButton.locator("xpath=following-sibling::span[@aria-hidden='true']")).toBeVisible();
+  await page.evaluate(async () => {
+    const actions = "/src/platform/actions.ts";
+    const { executeAction } = await import(/* @vite-ignore */ actions);
+    await executeAction("comments.showAll");
+  });
   const comments = page.getByRole("region", { name: "Comments", exact: true });
   await expect(comments).toBeVisible();
   await expect(comments.getByRole("button", { name: "Open 1", exact: true })).toHaveAttribute("aria-pressed", "true");

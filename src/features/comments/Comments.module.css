@@ -392,20 +392,21 @@
   align-items: center;
   gap: var(--space-1);
 }
-.count {
-  all: unset;
-  padding: 0 4px;
-  border-radius: 3px;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  cursor: pointer;
+/* Open comments: a dot on the button's corner, like a pinned tab's unsaved dot. */
+.modeSlot {
+  position: relative;
+  display: inline-flex;
 }
-.count:hover {
-  background: var(--bg-hover);
-}
-.count:focus-visible {
-  outline: 2px solid var(--focus-ring);
+.openDot {
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1.5px var(--bg-editor, var(--bg-island));
+  pointer-events: none;
 }
 
 /* ---- Comments tool window ---- */

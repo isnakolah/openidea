@@ -109,27 +109,26 @@ export function CommentsToolWindow() {
   );
 }
 
-/** Comment mode's button and the open-comments count, among a rendered view's toolbar buttons. */
+/** Comment mode's button among a rendered view's toolbar buttons; a dot on it marks open comments. */
 export function RenderedCommentsToolbar({ path, tabId }: RenderedDocumentProps) {
   const tx = useTx();
   const mode = useComments((s) => s.modeTabs.includes(tabId));
   const count = useComments(useShallow((s) => openCount(s.threads, path)));
+  const open = count === 1 ? tx("1 open comment") : tx`${count} open comments`;
   return (
     <div className={styles.toolbar} role="group" aria-label={tx("Comments")}>
-      {count > 0 && (
-        <button type="button" className={styles.count} onClick={() => void executeAction("comments.showAll")}>
-          {count === 1 ? tx("1 open comment") : tx`${count} open comments`}
-        </button>
-      )}
-      <IconButton
-        icon={mode ? "comment-mode-on" : "comment-add"}
-        iconSize={16}
-        size="small"
-        title={tx("Comment Mode")}
-        action="comments.toggleMode"
-        actionArg={{ tabId }}
-        pressed={mode}
-      />
+      <span className={styles.modeSlot}>
+        <IconButton
+          icon={mode ? "comment-mode-on" : "comment-add"}
+          iconSize={16}
+          size="small"
+          title={count > 0 ? `${tx("Comment Mode")} · ${open}` : tx("Comment Mode")}
+          action="comments.toggleMode"
+          actionArg={{ tabId }}
+          pressed={mode}
+        />
+        {count > 0 && <span className={styles.openDot} aria-hidden="true" />}
+      </span>
     </div>
   );
 }
