@@ -173,7 +173,7 @@ pub(crate) fn merge_back(s: &Session<'_>, req: &AgentMergeRequest) -> IdeResult<
         return Ok((AgentMergeResult::Conflicts { files: files.clone(), in_main: false }, None));
     }
     if head.as_deref() != Some(target) {
-        resume::switch_to(&repo, target, s.title, true)?;
+        resume::switch_to(&repo, target, &stash_message(s.title), true)?;
     }
     let message = req.message.as_deref().map(str::trim).filter(|m| !m.is_empty());
     let options = match req.mode {
@@ -192,7 +192,7 @@ pub(crate) fn merge_back(s: &Session<'_>, req: &AgentMergeRequest) -> IdeResult<
             let dirty = u32::try_from(files.len()).unwrap_or(u32::MAX);
             return Ok((AgentMergeResult::NeedsConfirm { on: Some(target.to_owned()), dirty }, None));
         }
-        resume::shelve(&repo, s.title, true)?;
+        resume::shelve(&repo, &stash_message(s.title), true)?;
         outcome = repo.merge_attempt(&branches, &options, false)?;
     }
     let up_to_date = match outcome {
@@ -250,7 +250,7 @@ fn same_branch(
     }
     commit_worktree(s)?;
     let removed = remove_worktree(s)?;
-    resume::switch_to(repo, s.branch, s.title, true)?;
+    resume::switch_to(repo, s.branch, &stash_message(s.title), true)?;
     let (on, commit) = worktree::head_of(s.root)?;
     let note = format!(
         "Your worktree {} was removed. You now work in the main checkout at {} on your branch `{on}`; files keep their paths relative to it.",
@@ -266,6 +266,10 @@ fn same_branch(
         note,
     };
     Ok((AgentMergeResult::Done { removed, branch_deleted: false }, Some(moved)))
+}
+
+fn stash_message(title: &str) -> String {
+    format!("OpenIDEA: before merging back \u{201c}{title}\u{201d}")
 }
 
 #[cfg(test)]

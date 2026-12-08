@@ -91,11 +91,39 @@ describe("session widget", () => {
     expect(useSessionsUi.getState()).toMatchObject({ open: true, select: "b" });
   });
 
-  it("puts a session that needs the user before finished ones", () => {
+  it("puts a session that needs the user before finished ones, counting both", () => {
     seed([task("a", "running"), task("b", "ready"), task("c", "needsInput")], { docked: "a", unread: ["b"] });
     render(<SessionWidget />);
-    fireEvent.click(screen.getByRole("button", { name: "Switch Session. 1 session needs you" }));
+    const widget = screen.getByRole("button", { name: "Switch Session. 1 session needs you · 1 session finished" });
+    expect(widget).toHaveTextContent("2");
+    fireEvent.click(widget);
     expect(useSessionsUi.getState().select).toBe("c");
+  });
+
+  it("dots in Sessions the rows its count is made of, and selects the newest", () => {
+    seed(
+      [
+        task("a", "ready"),
+        task("b", "ready", { updatedMs: 5 }),
+        task("c", "ready", { updatedMs: 9 }),
+        task("d", "ready"),
+      ],
+      { docked: "a", unread: ["a", "b", "c"] },
+    );
+    render(
+      <>
+        <SessionWidget />
+        <SessionsOverlay />
+      </>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Switch Session. 2 sessions finished" }));
+    expect(useSessionsUi.getState().select).toBe("c");
+    const list = screen.getByRole("listbox", { name: "Sessions" });
+    const dotted = within(list)
+      .getAllByRole("img", { name: "Unread" })
+      .map((dot) => dot.closest('[role="option"]')?.textContent);
+    expect(dotted).toEqual([expect.stringContaining("Task c"), expect.stringContaining("Task b")]);
+    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("Task c");
   });
 
   it("opens Sessions from +, and the full page when New Session is pressed again", () => {

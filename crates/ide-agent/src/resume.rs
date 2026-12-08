@@ -69,6 +69,10 @@ pub(crate) fn options(r: &Removed<'_>) -> IdeResult<ResumeOptions> {
     })
 }
 
+fn stash_message(title: &str) -> String {
+    format!("OpenIDEA: before resuming \u{201c}{title}\u{201d}")
+}
+
 fn unique_branch(repo: &Repo, slug: &str) -> String {
     if !branch_exists(repo, &format!("agent/{slug}")) {
         return slug.to_owned();
@@ -76,27 +80,27 @@ fn unique_branch(repo: &Repo, slug: &str) -> String {
     (2..).map(|n| format!("{slug}-{n}")).find(|s| !branch_exists(repo, &format!("agent/{s}"))).expect("unbounded")
 }
 
-/// Shelves the project checkout's uncommitted files (`confirm`: the user agreed) before a
-/// branch change there; refuses without it.
-pub(crate) fn shelve(repo: &Repo, title: &str, confirm: bool) -> IdeResult<()> {
+/// Shelves the project checkout's uncommitted files as stash `message` (`confirm`: the user
+/// agreed) before a branch change there; refuses without it.
+pub(crate) fn shelve(repo: &Repo, message: &str, confirm: bool) -> IdeResult<()> {
     if repo.status()?.is_empty() {
         return Ok(());
     }
     if !confirm {
         return Err(IdeError::invalid("the main checkout has uncommitted changes"));
     }
-    repo.stash_push(Some(&format!("OpenIDEA: before resuming \u{201c}{title}\u{201d}")), true, false, &[])
+    repo.stash_push(Some(message), true, false, &[])
 }
 
 /// Checks out `branch` in the project's checkout when it is on another, shelving first.
-pub(crate) fn switch_to(repo: &Repo, branch: &str, title: &str, confirm: bool) -> IdeResult<()> {
+pub(crate) fn switch_to(repo: &Repo, branch: &str, message: &str, confirm: bool) -> IdeResult<()> {
     if repo.branch_info()?.head.as_deref() == Some(branch) {
         return Ok(());
     }
     if !confirm {
         return Err(IdeError::invalid(format!("the main checkout is not on {branch}")));
     }
-    shelve(repo, title, confirm)?;
+    shelve(repo, message, confirm)?;
     repo.checkout(branch, false)
 }
 
@@ -150,7 +154,7 @@ pub(crate) fn resume(r: &Removed<'_>, place: ResumePlace, confirm: bool) -> IdeR
                 Some(branch) => branch.to_owned(),
                 None => target.clone().ok_or_else(|| IdeError::invalid("the main checkout has no branch"))?,
             };
-            switch_to(&repo, &on, r.title, confirm)?;
+            switch_to(&repo, &on, &stash_message(r.title), confirm)?;
             let (head, commit) = worktree::head_of(r.root)?;
             let note = format!(
                 "Your worktree {old} was removed. You now work in the main checkout at {} on `{head}`{}; files keep their paths relative to it.",
@@ -171,7 +175,7 @@ pub(crate) fn resume(r: &Removed<'_>, place: ResumePlace, confirm: bool) -> IdeR
             if !confirm {
                 return Err(IdeError::invalid("starting a branch changes the main checkout"));
             }
-            shelve(&repo, r.title, confirm)?;
+            shelve(&repo, &stash_message(r.title), confirm)?;
             let name = format!("agent/{}", unique_branch(&repo, &slugify(r.title)));
             repo.create_branch(&name, Some(&from), true)?;
             let (head, commit) = worktree::head_of(r.root)?;
