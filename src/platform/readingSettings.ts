@@ -1,5 +1,5 @@
 /**
- * Settings › Editor › Reading: how rendered Markdown (the Read view) and agent replies read.
+ * Settings › Editor › Reading: how rendered Markdown (the Read view) reads.
  * One place shared by the Markdown viewer, the agent panel and the settings page. Stored in
  * `editor.reading` (`ide-core::ReadingSettings`); every value is checked here, so a settings
  * file from a version without them, or with a value out of range, reads as the defaults.
@@ -24,7 +24,6 @@ export interface ReadingSettings {
   useForMarkdown: boolean;
   /** Architecture decision records ({@link isAdrPath}); other Markdown follows `useForMarkdown`. */
   useForAdrs: boolean;
-  useForAgentReplies: boolean;
 }
 
 export const READING_DEFAULTS: ReadingSettings = {
@@ -36,7 +35,6 @@ export const READING_DEFAULTS: ReadingSettings = {
   wideTables: "scroll",
   useForMarkdown: true,
   useForAdrs: true,
-  useForAgentReplies: false,
 };
 
 export const READING_LIMITS = {
@@ -114,7 +112,6 @@ export function validateReadingSettings(raw: unknown): ReadingSettings {
     wideTables: oneOf(r.wideTables, ["scroll", "breakOut"] as const, d.wideTables),
     useForMarkdown: typeof r.useForMarkdown === "boolean" ? r.useForMarkdown : d.useForMarkdown,
     useForAdrs: typeof r.useForAdrs === "boolean" ? r.useForAdrs : d.useForAdrs,
-    useForAgentReplies: typeof r.useForAgentReplies === "boolean" ? r.useForAgentReplies : d.useForAgentReplies,
   };
 }
 
@@ -190,9 +187,6 @@ export function readingStyleVars(s: ReadingSettings, options: { size?: number } 
     "--reading-list-gap": `${Math.max(2, Math.round(size * (s.lineHeight - 1.2)))}px`,
   };
 }
-
-/** Agent replies use the reading settings fitted to the panel: two px smaller, never under the minimum. */
-export const agentReplyReadingSize = (s: ReadingSettings) => Math.max(READING_LIMITS.fontSize.min, s.fontSize - 2);
 
 const ADR_FOLDER = /^(adrs?|decisions|architecture-decisions)$/i;
 const NUMBERED_RECORD = /^\d{3,4}-.+\.mdx?$/i;

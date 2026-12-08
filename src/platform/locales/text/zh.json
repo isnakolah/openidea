@@ -1358,14 +1358,13 @@
   "Markdown documents": "Markdown 文档",
   "Architecture decision records (ADRs)": "架构决策记录 (ADR)",
   "Files under an adr, adrs or decisions folder, or numbered files in docs": "位于 adr、adrs 或 decisions 文件夹中的文件，或 docs 中带编号的文件",
-  "Agent replies": "智能体回复",
   "Open as Document": "以文档打开",
   "Open Markdown text, such as an agent reply, as a Read view tab": "在阅读视图标签页中打开 Markdown 文本（例如智能体回复）",
   "Reading progress": "阅读进度",
   "Section {current} of {total}": "第 {current} 节，共 {total} 节",
   "Reading view": "阅读视图",
   "Markdown view": "Markdown 视图",
-  "Markdown, ADRs, agent replies": "Markdown、ADR、智能体回复",
+  "Markdown and ADRs": "Markdown 和 ADR",
   "Smaller text": "缩小文字",
   "Larger text": "放大文字",
   "{size} px": "{size} 像素",
@@ -13601,6 +13600,10 @@
   "Browser Profile": "浏览器配置文件",
   "Browser Access": "浏览器访问权限",
   "Comment · {where}": "评论 · {where}",
-  "Reading typography for replies": "回复使用阅读排版",
-  "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font.": "回复使用“编辑器 › 阅读”中设置的字体、字号和间距，而不是聊天字体。"
+  "{failed} of {count} checks failed": "{count} 项检查中有 {failed} 项失败",
+  "1 check passed": "1 项检查通过",
+  "{count} checks passed": "{count} 项检查通过",
+  "Ask {agent} about the selected output…": "向 {agent} 询问所选输出…",
+  "Ask {agent} about this output…": "向 {agent} 询问此输出…",
+  "Output of {name}:": "{name} 的输出："
 }

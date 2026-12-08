@@ -4,7 +4,7 @@
  */
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { maybeEditorService, type EditorInput } from "@/workbench/contributions";
+import { maybeEditorService, setDocumentAuthor, type EditorInput } from "@/workbench/contributions";
 
 export const MARKDOWN_DOCUMENT_KIND = "markdown-document";
 export const OPEN_AS_DOCUMENT = "markdown.openAsDocument";
@@ -15,6 +15,8 @@ export interface OpenAsDocumentArg {
   title?: string;
   /** The folder relative links in the text are relative to (an agent task's folder). */
   cwd?: string;
+  /** The agent task whose reply this is: comments on the document go to its chat. */
+  task?: string;
 }
 
 export interface MarkdownDocumentData {
@@ -70,5 +72,7 @@ export function documentInput(arg: OpenAsDocumentArg): EditorInput {
 }
 
 export async function openAsDocument(arg: OpenAsDocumentArg): Promise<void> {
-  await maybeEditorService()?.openInput(documentInput(arg), { focus: true });
+  const input = documentInput(arg);
+  if (arg.task) setDocumentAuthor((input.data as MarkdownDocumentData).path, arg.task);
+  await maybeEditorService()?.openInput(input, { focus: true });
 }

@@ -2,7 +2,7 @@
  * A task's Changes editor tab: its changed files in a tree beside one scrolling diff of
  * them all, with the actions on the task's work (accept, rollback).
  */
-import type { AgentChange, AgentCommit, AgentTask } from "@/bindings";
+import type { AgentChange, AgentCommit, AgentTask, ChangeKind } from "@/bindings";
 import { CombinedDiffView, type CombinedDiffHandle, type CombinedDiffItem } from "@/features/vcs/CombinedDiff";
 import { commitFileDiffData, diffInput, openDiff, withChain, type DiffData } from "@/features/vcs/diffInput";
 import { repositoryPath } from "@/features/vcs/repositoryPaths";
@@ -764,6 +764,13 @@ export async function openChangeDiff(task: DiffTask, path: string, scope: Change
   const kinds = new Map(listed.map((change) => [change.path, change.kind]));
   const diffs = await Promise.all(paths.map((file) => changeDiffData(task, file, scope, kinds.get(file))));
   await openDiff(withChain(diffs, paths.indexOf(path)));
+}
+
+/** A finished turn's files as one chain of diffs against the turn's start, `at` first: what its summary card lists. */
+export async function openTurnDiffs(task: DiffTask, files: readonly { path: string; kind: ChangeKind }[], at = 0) {
+  if (!files.length) return;
+  const diffs = await Promise.all(files.map((f) => changeDiffData(task, f.path, "turn", f.kind)));
+  await openDiff(withChain(diffs, at));
 }
 
 /** Confirms and rolls back a single changed file for `task` back to task start. */

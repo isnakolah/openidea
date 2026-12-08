@@ -128,6 +128,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     core(d("create_new_file", K::Edit, Some("pathInProject"), None, "Create {pathInProject}", S::Editor)),
     core(d("show_preview", K::Read, Some("path"), None, "Preview {path}", S::Preview)),
     core(d("comment_reply", K::Other, None, None, "Reply in the thread", S::Editor)),
+    core(d("rename_session", K::Other, None, None, "Rename the session to {title}", S::None)),
     d("reformat_file", K::Edit, Some("files"), None, "Reformat {files}", S::Editor),
     d("optimize_imports", K::Edit, Some("files"), None, "Optimize imports in {files}", S::Editor),
     d("rename_refactoring", K::Edit, Some("pathInProject"), None, "Rename {symbolName} to {newName}", S::Editor),

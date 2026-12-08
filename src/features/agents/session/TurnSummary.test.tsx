@@ -4,16 +4,13 @@ import type { TurnReport } from "../timeline";
 import type { RowTask } from "./shared";
 
 const calls = vi.hoisted(() => ({
-  changes: [] as string[],
-  diffs: [] as Array<[string, string]>,
+  diffs: [] as Array<[string[], number]>,
   actions: [] as Array<[string, unknown]>,
 }));
 
 vi.mock("./ChangesTab", () => ({
-  openTaskChanges: (task: string) => calls.changes.push(task),
-  openChangeDiff: async (task: RowTask, path: string, scope: string) => {
-    calls.diffs.push([path, scope]);
-    return task;
+  openTurnDiffs: async (_task: RowTask, files: { path: string }[], at = 0) => {
+    calls.diffs.push([files.map((f) => f.path), at]);
   },
 }));
 vi.mock("@/platform/actions", async (original) => ({
@@ -57,13 +54,12 @@ const report = (over: Partial<TurnReport> = {}): TurnReport => ({
 const card = () => screen.getByRole("region", { name: "Turn summary" });
 
 beforeEach(() => {
-  calls.changes = [];
   calls.diffs = [];
   calls.actions = [];
 });
 
 describe("TurnSummary", () => {
-  it("sums up the turn: totals, the most changed files and what it checked", () => {
+  it("sums up the turn: totals, the most changed files, and what it checked in one line until opened", () => {
     render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
     expect(card()).toHaveTextContent("5 files+169 −40");
     expect(screen.queryByText(/Finished/)).toBeNull();
@@ -76,22 +72,29 @@ describe("TurnSummary", () => {
       "src/Generated.cs+31−2",
     ]);
     expect(within(files[0]!).getByRole("img", { name: "Added" })).toBeInTheDocument();
+    expect(card()).toHaveTextContent("No tests were run");
+    expect(screen.queryByRole("list", { name: "Checks" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 check passed" }));
     const checks = within(card()).getByRole("list", { name: "Checks" });
     // The folder the agent moved to first is the task's own: only the command shows.
     expect(
       within(checks)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["pnpm docs:buildpassed", "No tests were run"]);
+    ).toEqual(["pnpm docs:buildpassed"]);
   });
 
-  it("opens a file's diff of this turn, and the task's changes for the rest", () => {
+  it("reviews the files it lists, against the turn's start, from the one clicked", () => {
     render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
+    const all = report().files.map((f) => f.path);
     fireEvent.click(screen.getByTitle("/project/README.md"));
-    expect(calls.diffs).toEqual([["/project/README.md", "turn"]]);
     fireEvent.click(screen.getByRole("button", { name: "2 more files" }));
     fireEvent.click(screen.getByRole("button", { name: "Review Changes" }));
-    expect(calls.changes).toEqual(["T", "T"]);
+    expect(calls.diffs).toEqual([
+      [all, 1],
+      [all, 3],
+      [all, 0],
+    ]);
   });
 
   it("rolls the turn back through the conversation's own action; Fork stays on the reply's line", () => {
@@ -115,6 +118,7 @@ describe("TurnSummary", () => {
       />,
     );
     expect(card()).toHaveTextContent("1 file+169 −40");
+    fireEvent.click(screen.getByRole("button", { name: "1 of 1 checks failed" }));
     expect(within(card()).getByRole("listitem")).toHaveTextContent("cargo testfailed");
     expect(screen.queryByText("No tests were run")).toBeNull();
     expect(screen.queryByRole("button", { name: /more file/ })).toBeNull();

@@ -366,3 +366,27 @@
     transition: none;
   }
 }
+
+/* Pinned tabs stay at the strip's start while the rest scroll under them (Tabs.tsx stickPinned). The editor's
+   background sits under each state's own, and covers the gap after the tab. */
+.stuck {
+  position: sticky;
+  left: var(--stuck-left, 0);
+  z-index: 1;
+  background: var(--bg-editor, var(--bg-island));
+}
+.stuck:hover,
+.stuck:where([data-context-menu-open]) {
+  background: linear-gradient(var(--bg-toolbar-hover), var(--bg-toolbar-hover)), var(--bg-editor, var(--bg-island));
+}
+.stuck.selected {
+  background: linear-gradient(var(--tab-selected-bg), var(--tab-selected-bg)), var(--bg-editor, var(--bg-island));
+}
+.stuck:not(.dropAfter)::after {
+  content: "";
+  position: absolute;
+  inset: -3px auto -3px 100%;
+  width: var(--space-1);
+  background: var(--bg-editor, var(--bg-island));
+  pointer-events: none;
+}

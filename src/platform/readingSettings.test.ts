@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  agentReplyReadingSize,
   isAdrPath,
   readingAppliesTo,
   READING_DEFAULTS,
@@ -23,7 +22,6 @@ describe("reading settings", () => {
       wideTables: "scroll",
       useForMarkdown: true,
       useForAdrs: true,
-      useForAgentReplies: false,
     });
     expect(readingStyleVars(READING_DEFAULTS)["--reading-width"]).toBe("720px");
   });
@@ -53,9 +51,8 @@ describe("reading settings", () => {
       contents: "sometimes",
       wideTables: 3,
       useForMarkdown: "yes",
-      useForAgentReplies: true,
     });
-    expect(s).toEqual({ ...READING_DEFAULTS, useForAgentReplies: true });
+    expect(s).toEqual(READING_DEFAULTS);
     expect(validateReadingSettings({ fontSize: 16.6, lineHeight: 1.4567 })).toMatchObject({
       fontSize: 17,
       lineHeight: 1.46,
@@ -83,8 +80,6 @@ describe("reading settings", () => {
       typeface: "Serif",
       size: 17,
     });
-    expect(agentReplyReadingSize(READING_DEFAULTS)).toBe(15);
-    expect(agentReplyReadingSize({ ...READING_DEFAULTS, fontSize: 13 })).toBe(13);
   });
 
   it("scales the paragraph and list gaps with the line height", () => {

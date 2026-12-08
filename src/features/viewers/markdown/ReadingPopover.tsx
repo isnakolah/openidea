@@ -44,7 +44,7 @@ function ReadingPopover({ tabId, onClose }: { tabId: string; onClose: () => void
           <T>Reading</T>
         </span>
         <span className={styles.popoverScope}>
-          <T>Markdown, ADRs, agent replies</T>
+          <T>Markdown and ADRs</T>
         </span>
       </div>
       <div className={styles.field}>

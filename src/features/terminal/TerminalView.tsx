@@ -2,11 +2,11 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type M
 import clsx from "clsx";
 import { useProject } from "@/platform/project";
 import { isRemoteWindow, projectLocation, useRemote } from "@/platform/remote";
-import { EDITOR_TAB_MIME, toolWindowService } from "@/workbench/contributions";
+import { contextMenuHeader, EDITOR_TAB_MIME, toolWindowService } from "@/workbench/contributions";
 import { ToolWindowHeader, useOwnToolWindowHeader } from "@/workbench/toolwindows/ToolWindows";
 import { usePlatform } from "@/platform/platformInfo";
 import { commands, isTauri } from "@/platform/ipc";
-import { useTx } from "@/platform/i18n";
+import { tx, useTx } from "@/platform/i18n";
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
   Badge,
@@ -143,7 +143,26 @@ function paneMenu(e: MouseEvent, key: string) {
     { kind: "action", action: "terminal.splitRight" },
     { kind: "action", action: "terminal.splitDown" },
   ];
-  showContextMenu(e, items);
+  const selected = session.hasSelection ? session.term.getSelection() : "";
+  const header = contextMenuHeader({
+    place: "output",
+    source: tx("Terminal"),
+    text: selected || screenText(session.term),
+    selection: !!selected,
+  });
+  showContextMenu(e, items, header ? { header } : undefined);
+}
+
+/** The terminal's screen and the scrollback just above it, as text. */
+function screenText(term: {
+  rows: number;
+  buffer: { active: { baseY: number; getLine(y: number): { translateToString(trim?: boolean): string } | undefined } };
+}): string {
+  const buffer = term.buffer.active;
+  const end = buffer.baseY + term.rows;
+  const lines: string[] = [];
+  for (let y = Math.max(0, end - 200); y < end; y++) lines.push(buffer.getLine(y)?.translateToString(true) ?? "");
+  return lines.join("\n").replace(/\s+$/, "");
 }
 
 /** With Paste on right click on, a plain right-click pastes; Ctrl or Shift + right-click still opens the menu. */

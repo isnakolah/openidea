@@ -309,8 +309,10 @@ button.netRow:hover {
   color: var(--fg-muted);
   border-bottom: 1px solid var(--border);
 }
-.selected,
-button.selected:hover {
+.netItem {
+  border-radius: var(--radius-tab, 6px);
+}
+.netItem.selected {
   background: var(--bg-list-selected);
 }
 .library {
@@ -331,8 +333,22 @@ button.selected:hover {
 .handler {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-1-5);
   color: var(--link);
+}
+.langBadge {
+  flex: none;
+  color: var(--success);
+  font-size: var(--fs-tiny);
+  font-weight: 700;
+}
+.handlerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.handlerArrow {
+  flex: none;
+  color: var(--fg-muted);
 }
 .library .handler {
   color: var(--fg-muted);
@@ -349,35 +365,59 @@ button.selected:hover {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-1-5) var(--space-2) var(--space-2) 64px;
-  background: var(--bg-list-selected);
-}
-.detailFacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  /* Lines up with the URL column: the row's padding, the method column and the column gap. */
+  padding: var(--space-0-5) var(--space-2) var(--space-2) calc(var(--space-2) + 48px + var(--space-3));
   color: var(--fg-secondary);
 }
-.detailFacts code {
-  font-family: var(--font-mono);
-  color: var(--fg);
-}
-.detailActions {
+.detailLine {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
 }
-.linkButton {
+.detailLine code,
+.fileLink {
+  font-family: var(--font-mono);
+}
+.detailLine code {
+  color: var(--fg);
+}
+.fileLink {
   border: 0;
   padding: 0;
   background: none;
   color: var(--link);
-  font: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
 }
-.linkButton:hover {
+.fileLink:hover {
   color: var(--link-hover);
 }
-.linkButton[aria-disabled="true"] {
+/* "Endpoint … · Handler … · Trace …": the dot belongs to the fact after it, so a wrapped line starts clean. */
+.fact + .fact::before {
+  content: "·";
+  margin-right: var(--space-2);
+  color: var(--fg-faint);
+}
+.detailButton {
+  height: 24px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong, var(--border));
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.detailButton:hover:not(:disabled, [aria-disabled="true"]) {
+  background: var(--bg-toolbar-hover);
+}
+.detailButton:disabled,
+.detailButton[aria-disabled="true"] {
   color: var(--fg-muted);
   cursor: default;
 }
@@ -450,4 +490,10 @@ button.selected:hover {
 }
 .siteClearAll {
   align-self: flex-start;
+}
+.netItem .netRow {
+  border-radius: var(--radius-tab, 6px);
+}
+.netItem.selected .netRow:hover {
+  background: none;
 }

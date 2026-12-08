@@ -21,8 +21,8 @@ export interface LayoutModes {
   useModes: UseBoundStore<StoreApi<LayoutModesState>>;
   /** Preview Only hides the source editor of `tabId`. */
   useSourceHidden: (tabId: string) => boolean;
-  /** Fixes a shown tab's mode, so choosing one in another tab doesn't change it. */
-  pin: (tabId: string) => void;
+  /** Fixes a shown tab's mode, so choosing one in another tab doesn't change it; `initial` instead of the last chosen. */
+  pin: (tabId: string, initial?: LayoutMode) => void;
   set: (tabId: string, mode: LayoutMode) => void;
 }
 
@@ -40,9 +40,9 @@ export function createLayoutModes(storageKey: string): LayoutModes {
   return {
     useModes,
     useSourceHidden: (tabId) => useModes((s) => modeOf(s, tabId) === "preview"),
-    pin: (tabId) => {
+    pin: (tabId, initial) => {
       if (useModes.getState().byTab[tabId]) return;
-      useModes.setState((s) => ({ byTab: { ...s.byTab, [tabId]: s.fallback } }));
+      useModes.setState((s) => ({ byTab: { ...s.byTab, [tabId]: initial ?? s.fallback } }));
     },
     set: (tabId, mode) => {
       useModes.setState((s) => ({ byTab: { ...s.byTab, [tabId]: mode }, fallback: mode }));

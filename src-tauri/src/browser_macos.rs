@@ -710,18 +710,23 @@ pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: b
         let bounds = main.bounds();
         let (width, height) = ((frame.width * zoom).max(0.0), (frame.height * zoom).max(0.0));
         let y = if main.isFlipped() { frame.y * zoom } else { bounds.size.height - frame.y * zoom - height };
+        let hide = !visible || width < 1.0 || height < 1.0;
+        if hide {
+            // Hidden in place: resizing the page would lay it out again and lose its scroll position.
+            if !h.container.isHidden() && has_keyboard(&h) {
+                focus_ide(&h.window);
+                h.shared.set_focused(false);
+            }
+            h.container.setHidden(true);
+            return Ok(());
+        }
         let rect = main.convertRect_toView(
             NSRect::new(NSPoint::new(frame.x * zoom, y), NSSize::new(width, height)),
             Some(&content),
         );
         h.container.setFrame(rect);
         h.web.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), rect.size));
-        let hide = !visible || width < 1.0 || height < 1.0;
-        if hide && !h.container.isHidden() && has_keyboard(&h) {
-            focus_ide(&h.window);
-            h.shared.set_focused(false);
-        }
-        h.container.setHidden(hide);
+        h.container.setHidden(false);
         Ok(())
     })
     .await

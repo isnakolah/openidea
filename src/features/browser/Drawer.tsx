@@ -58,6 +58,27 @@ function openAt(target: { path: string; line: number } | undefined) {
     void maybeEditorService()?.openFile(target.path, { selection: { line: target.line, col: 0 }, focus: true });
 }
 
+/** The handler's language, as the design marks it before the handler's name. */
+const LANGUAGE_BADGES: Record<string, string> = {
+  cs: "C#",
+  fs: "F#",
+  ts: "TS",
+  tsx: "TS",
+  js: "JS",
+  py: "Py",
+  java: "Java",
+  kt: "Kt",
+  go: "Go",
+  rs: "Rs",
+  rb: "Rb",
+  php: "PHP",
+};
+
+function languageBadge(path: string): string | null {
+  const dot = path.lastIndexOf(".");
+  return dot < 0 ? null : (LANGUAGE_BADGES[path.slice(dot + 1).toLowerCase()] ?? null);
+}
+
 function RequestDetails({
   entry,
   link,
@@ -78,27 +99,32 @@ function RequestDetails({
   const logLabel = lines ? tx`Server log · ${lines.length} lines` : tx("Server log");
   return (
     <div className={styles.details}>
-      <div className={styles.detailFacts}>
+      <div className={styles.detailLine}>
         {endpoint && (
-          <span>
-            {tx("Endpoint")} <code>{endpoint}</code>
+          <span className={styles.fact}>
+            {tx("Endpoint")}{" "}
+            <button type="button" className={styles.fileLink} onClick={() => openAt(link.endpoint)}>
+              {endpoint}
+            </button>
           </span>
         )}
         {handler && (
-          <span>
-            {tx("Handler")} <code>{handler}</code>
+          <span className={styles.fact}>
+            {tx("Handler")}{" "}
+            <button type="button" className={styles.fileLink} onClick={() => openAt(link.handler)}>
+              {handler}
+            </button>
           </span>
         )}
         {entry.traceId && (
-          <span>
+          <span className={styles.fact}>
             {tx("Trace")} <code>{entry.traceId.slice(0, 8)}</code>
           </span>
         )}
-      </div>
-      <div className={styles.detailActions}>
+        <span className={styles.spacer} />
         <button
           type="button"
-          className={styles.linkButton}
+          className={styles.detailButton}
           disabled={!link.handler}
           onClick={() => openAt(link.handler)}
         >
@@ -106,7 +132,7 @@ function RequestDetails({
         </button>
         <button
           type="button"
-          className={styles.linkButton}
+          className={styles.detailButton}
           aria-disabled={!lines || lines.length === 0}
           aria-expanded={logOpen}
           onClick={() => lines && lines.length > 0 && setLogOpen((v) => !v)}
@@ -115,7 +141,7 @@ function RequestDetails({
           {logLabel}
         </button>
         {/* Disabled with aria-disabled so its tooltip still shows. */}
-        <button type="button" className={styles.linkButton} aria-disabled {...tooltipAttrs(tx("Coming later"))}>
+        <button type="button" className={styles.detailButton} aria-disabled {...tooltipAttrs(tx("Coming later"))}>
           {tx("Replay in debugger")}
         </button>
       </div>
@@ -148,13 +174,14 @@ function NetworkRow({
   }, [linker, entry]);
   const library = link?.kind === "library";
   const failed = !!entry.error || (entry.status ?? 0) >= 400;
+  const badge = link?.handler ? languageBadge(link.handler.path) : null;
   return (
-    <>
+    <div className={clsx(styles.netItem, selected && styles.selected)}>
       <button
         type="button"
         role="row"
         aria-selected={selected}
-        className={clsx(styles.netRow, selected && styles.selected, library && styles.library)}
+        className={clsx(styles.netRow, library && styles.library)}
         onClick={onSelect}
       >
         <span role="cell" className={styles.method}>
@@ -170,14 +197,15 @@ function NetworkRow({
           {formatDuration(entry.durationMs)}
         </span>
         <span role="cell" className={styles.handler}>
-          {link?.label ?? ""}
-          {link?.kind === "handler" && <Icon name="external-link" size={12} />}
+          {badge && <span className={styles.langBadge}>{badge}</span>}
+          <span className={styles.handlerName}>{link?.label ?? ""}</span>
+          {link?.kind === "handler" && <Icon name="external-link" size={12} className={styles.handlerArrow} />}
         </span>
       </button>
       {selected && link && link.kind === "handler" && linker && (
         <RequestDetails entry={entry} link={link} linker={linker} />
       )}
-    </>
+    </div>
   );
 }
 

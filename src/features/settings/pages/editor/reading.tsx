@@ -1,5 +1,5 @@
 /**
- * Editor › Reading: how rendered Markdown (the Read view) and agent replies read: typeface,
+ * Editor › Reading: how rendered Markdown (the Read view) reads: typeface,
  * text size, line spacing, page width, Contents, wide tables, where it applies, and a live
  * preview. One column, so the preview keeps the page's width.
  */
@@ -196,7 +196,6 @@ const SECTIONS: EditorSection[] = [
         label: "Architecture decision records (ADRs)",
         hint: "Files under an adr, adrs or decisions folder, or numbered files in docs",
       },
-      { t: "check", key: `${K}.useForAgentReplies`, label: "Agent replies" },
     ],
   },
 ];
@@ -207,7 +206,7 @@ export const READING_PAGE: PageSpec = editorPage({
   order: 23.5,
   projectScope: false,
   alignFields: true,
-  keywords: ["reading mode", "Markdown preview", "typography", "serif", "table of contents", "agent replies"],
+  keywords: ["reading mode", "Markdown preview", "typography", "serif", "table of contents"],
   sections: SECTIONS,
   footer: Preview,
 });

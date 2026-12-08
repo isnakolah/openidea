@@ -142,6 +142,16 @@ describe("where an enqueued message goes", () => {
     // Nobody wrote it: the chat the user is in.
     expect(pickSession(pick(), FILE)).toBe("active");
   });
+
+  it("goes to the task recorded as the document's author first, open or not, unless it was archived", () => {
+    const changes = new Map([["writer", [change(FILE)]]]);
+    const open = new Set(["active", "writer"]);
+    const author = (path: string) => (path === FILE ? "older" : null);
+    expect(pickSession(pick({ changes, open, author }), FILE)).toBe("older");
+    expect(pickSession(pick({ changes, open, author: () => "gone" }), FILE)).toBe("writer");
+    expect(pickSession(pick({ changes, open, author: () => "missing" }), FILE)).toBe("writer");
+    expect(pickSession(pick({ author }), "/other.md")).toBe("active");
+  });
 });
 
 describe("Settings › Agents › Ask box in context menus", () => {

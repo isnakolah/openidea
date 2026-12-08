@@ -11,6 +11,7 @@ import { activeEditor } from "@/editor/api";
 import { call } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
 import {
+  AGENT_FILE_DECORATIONS,
   maybeEditorService,
   setFileDecorations,
   toolWindowService,
@@ -358,7 +359,7 @@ export function activateFollowController(): () => void {
       const key = marksKey(files);
       if (key !== marks) {
         marks = key;
-        setFileDecorations("agents", files);
+        setFileDecorations(AGENT_FILE_DECORATIONS, files);
       }
     }
     const caretPath = caretPathOf(task, busy, entries);
@@ -426,7 +427,7 @@ export function activateFollowController(): () => void {
     unwatchTabs?.();
     reads.cancel();
     for (const type of inputEvents) document.removeEventListener(type, onToolWindowInput, { capture: true });
-    setFileDecorations("agents", new Map());
+    setFileDecorations(AGENT_FILE_DECORATIONS, new Map());
     resetFollow();
   };
 }

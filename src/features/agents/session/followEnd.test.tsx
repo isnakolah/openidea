@@ -159,6 +159,16 @@ it("leaves an offset something else moved to onScroll", async () => {
   expect(scroller.scrollTop).toBe(300);
 });
 
+it("leaves a scroll whose events are still to come when the next chunk renders", async () => {
+  const { scroller } = await mount();
+  // WebKit scrolls off the main thread: the offset moved before the wheel and scroll events.
+  scroller.scrollTop = 500;
+  act(() => {
+    useAgents.setState({ entries: new Map([[task.id, [...entries, { type: "agent", text: "three" }]]]) });
+  });
+  expect(scroller.scrollTop).toBe(500);
+});
+
 it.each(["scrollbar", "wheel"])("keeps the reader's place after a small downward %s adjustment", async (input) => {
   const { scroller, grow } = await mount();
   if (input === "scrollbar") fireEvent.pointerDown(scroller);

@@ -5478,14 +5478,13 @@
   "Markdown documents": "Markdown documents",
   "Architecture decision records (ADRs)": "Architecture decision records (ADRs)",
   "Files under an adr, adrs or decisions folder, or numbered files in docs": "Files under an adr, adrs or decisions folder, or numbered files in docs",
-  "Agent replies": "Agent replies",
   "Open as Document": "Open as Document",
   "Open Markdown text, such as an agent reply, as a Read view tab": "Open Markdown text, such as an agent reply, as a Read view tab",
   "Reading progress": "Reading progress",
   "Section {current} of {total}": "Section {current} of {total}",
   "Reading view": "Reading view",
   "Markdown view": "Markdown view",
-  "Markdown, ADRs, agent replies": "Markdown, ADRs, agent replies",
+  "Markdown and ADRs": "Markdown and ADRs",
   "Smaller text": "Smaller text",
   "Larger text": "Larger text",
   "{size} px": "{size} px",
@@ -6779,6 +6778,10 @@
   "Browser Profile": "Browser Profile",
   "Browser Access": "Browser Access",
   "Comment · {where}": "Comment · {where}",
-  "Reading typography for replies": "Reading typography for replies",
-  "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font.": "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font."
+  "{failed} of {count} checks failed": "{failed} of {count} checks failed",
+  "1 check passed": "1 check passed",
+  "{count} checks passed": "{count} checks passed",
+  "Ask {agent} about the selected output…": "Ask {agent} about the selected output…",
+  "Ask {agent} about this output…": "Ask {agent} about this output…",
+  "Output of {name}:": "Output of {name}:"
 }

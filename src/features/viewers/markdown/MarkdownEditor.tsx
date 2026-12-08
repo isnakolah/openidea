@@ -33,10 +33,12 @@ import {
 } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
 import {
+  AGENT_FILE_DECORATIONS,
   maybeEditorService,
   notifications,
   registerFontZoomSurface,
   RenderedDocumentLayers,
+  useFileDecorations,
   usePaneShown,
 } from "@/workbench/contributions";
 import { useToolWindowLayout, viewModeOf } from "@/workbench/toolwindows/store";
@@ -84,7 +86,7 @@ import { declaresMathMacros } from "@/editor/lsp/markdownMath";
 import { renderMath } from "@/editor/lsp/renderMarkdownMath";
 import type { renderMathSvg } from "./mathSvg";
 import { renderParallelMath } from "./parallelMathSvg";
-import { modeOf, pinMarkdownMode, useMarkdownModes } from "./modes";
+import { pinMarkdownMode, useMarkdownModes } from "./modes";
 import { MarkdownLayoutActions } from "./MarkdownLayoutActions";
 import {
   ANCHOR_PREFIX,
@@ -188,12 +190,14 @@ export function MarkdownEditor({
   children: ReactNode;
   actionsInTabs?: boolean;
 }) {
-  const mode = useMarkdownModes((s) => modeOf(s, tabId));
+  // A document an agent wrote opens in Read; the user's own keep the layout chosen last.
+  const byAgent = useFileDecorations((s) => !!s.providers.get(AGENT_FILE_DECORATIONS)?.has(path));
+  const mode = useMarkdownModes((s) => s.byTab[tabId] ?? (byAgent ? "preview" : s.fallback));
   const tabError = useTabErrors((s) => s[tabId]);
   const shown = usePaneShown();
   const stacked = useMarkdownPreviewLayout() === "stacked";
   const sourcePath = usePreviewSourcePath(path, tabId, shown && mode !== "editor");
-  useEffect(() => pinMarkdownMode(tabId), [tabId]);
+  useEffect(() => pinMarkdownMode(tabId, byAgent ? "preview" : undefined), [tabId, byAgent]);
   const ref = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 

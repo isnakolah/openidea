@@ -28,7 +28,7 @@ import {
   type ConsoleRuleMatch,
   type PluginConsoleLinkMatch,
 } from "@/ui/consoleRules";
-import { useConsoleLinks, useConsoleRules } from "@/workbench/contributions";
+import { contextMenuHeader, useConsoleLinks, useConsoleRules } from "@/workbench/contributions";
 import { ConsoleFindBar } from "@/ui/ConsoleFindBar";
 import { DEFAULT_FIND_OPTIONS, findInCutLines, marksByRow, type FindOptions, type FindResult } from "@/ui/consoleFind";
 import {
@@ -453,20 +453,36 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
   const onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
     const selection = selectedOutput();
-    showContextMenu(e, [
-      {
-        label: "Copy",
-        icon: "copy",
-        shortcut: formatBinding(hostBinding("Meta+C")),
-        disabled: !selection,
-        run: () => void copyText(selection),
-      },
-      { label: "Select All", shortcut: formatBinding(hostBinding("Meta+A")), run: selectAll },
-      { label: "Copy All", run: () => void copyText(bufferText()) },
-      { label: "Find…", icon: "search", shortcut: formatBinding(hostBinding("Meta+F")), run: openFind },
-      { kind: "separator" },
-      { label: "Clear All", icon: "trash", run: () => clearConsole(session.id) },
-    ]);
+    showContextMenu(
+      e,
+      [
+        {
+          label: "Copy",
+          icon: "copy",
+          shortcut: formatBinding(hostBinding("Meta+C")),
+          disabled: !selection,
+          run: () => void copyText(selection),
+        },
+        { label: "Select All", shortcut: formatBinding(hostBinding("Meta+A")), run: selectAll },
+        { label: "Copy All", run: () => void copyText(bufferText()) },
+        { label: "Find…", icon: "search", shortcut: formatBinding(hostBinding("Meta+F")), run: openFind },
+        { kind: "separator" },
+        { label: "Clear All", icon: "trash", run: () => clearConsole(session.id) },
+      ],
+      askHeader(selection),
+    );
+  };
+
+  // A selection, else the end of the output (the ask box sends its last lines).
+  const askHeader = (selection: string) => {
+    const chosen = !!selection.trim();
+    const header = contextMenuHeader({
+      place: "output",
+      source: session.name,
+      text: chosen ? selection : bufferText(),
+      selection: chosen,
+    });
+    return header ? { header } : undefined;
   };
 
   return (

@@ -16753,7 +16753,6 @@ export type ReadingSettings = {
 	useForMarkdown?: boolean,
 	/**  Architecture decision records; Markdown files that aren't ADRs follow `use_for_markdown`. */
 	useForAdrs?: boolean,
-	useForAgentReplies?: boolean,
 };
 
 /**  What an interactive rebase does with one commit. */

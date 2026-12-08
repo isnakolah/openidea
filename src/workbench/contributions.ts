@@ -1608,6 +1608,9 @@ export interface FileDecoration {
   subtree?: boolean;
 }
 
+/** The provider of the marks on files an agent changed in a live session. */
+export const AGENT_FILE_DECORATIONS = "agents";
+
 interface FileDecorationsState {
   /** provider id → (path → decoration). Later providers win per field. */
   providers: Map<string, Map<string, FileDecoration>>;
@@ -2000,6 +2003,43 @@ export function menuGroupItems(menu: ContextMenuId, ctx: MenuGroupContext): Menu
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Document authors: the agent task that wrote a file, or whose reply a document shows. A comment on
+// the document goes to that task's chat. Kept across restarts, newest first, up to `AUTHORS_CAP`.
+
+const AUTHORS_KEY = "openidea.documentAuthors.v1";
+const AUTHORS_CAP = 500;
+
+function loadAuthors(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(AUTHORS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+let documentAuthors: Record<string, string> | null = null;
+
+/** Records that task `task` wrote `path` (absolute). */
+export function setDocumentAuthor(path: string, task: string) {
+  const authors = (documentAuthors ??= loadAuthors());
+  if (authors[path] === task && Object.keys(authors)[0] === path) return;
+  const { [path]: _, ...rest } = authors;
+  documentAuthors = Object.fromEntries([[path, task], ...Object.entries(rest).slice(0, AUTHORS_CAP - 1)]);
+  try {
+    localStorage.setItem(AUTHORS_KEY, JSON.stringify(documentAuthors));
+  } catch {
+    // Routing comments by author is a convenience; without storage it lasts the session.
+  }
+}
+
+/** The task that last wrote `path`, if one is known. */
+export function documentAuthor(path: string): string | null {
+  return (documentAuthors ??= loadAuthors())[path] ?? null;
+}
+
 /** What a context menu was opened on, for a header above its rows (see `registerContextMenuHeader`). */
 export type ContextMenuTarget =
   | {
@@ -2012,7 +2052,15 @@ export type ContextMenuTarget =
       text: string;
     }
   | { place: "projectFile"; path: string }
-  | { place: "failedTest"; name: string; failure: () => Promise<FailedTestContext> };
+  | { place: "failedTest"; name: string; failure: () => Promise<FailedTestContext> }
+  | {
+      place: "output";
+      /** Whose output: the run configuration, the debug session or the terminal tab, as its tab names it. */
+      source: string;
+      /** The selected text, else the output (the ask box sends its end). */
+      text: string;
+      selection: boolean;
+    };
 
 /** A failed test as the test tree passes it to "Diagnose with Agent". */
 export interface FailedTestContext {

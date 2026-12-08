@@ -8518,8 +8518,8 @@ async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_se
     };
     let none = BTreeMap::new();
     let root = mgr.shared.paths.project_root.clone();
-    // `mcpServer.enabled` off: no executable for external clients, so a native session gets no
-    // built-in server ...
+    // `mcpServer.enabled` off and no sessions-only server yet: a native session gets no built-in
+    // server ...
     mgr.set_mcp_executable_hook(Box::new(|| None));
     assert!(mgr.shared.mcp_servers_for_session("claude", &init, &none, Some("n1")).servers.is_empty());
     // ... and a workbench session that can't reach the sessions-only server refuses to start.
@@ -8536,6 +8536,12 @@ async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_se
     assert_eq!((entry["name"].as_str(), entry["command"].as_str()), (Some("OpenIDEA"), Some("/app/openidea")));
     let env = entry["env"].as_array().unwrap();
     assert!(env.contains(&json!({ "name": ide_mcp::SESSION_NONCE_ENV, "value": "n1" })), "{env:?}");
+    assert!(env.contains(&json!({ "name": ide_mcp::DISCOVERY_ENV, "value": "/data/mcp/sessions/server.json" })));
+    // A native session gets the sessions-only server too while the external one is off, so the
+    // IDE's own tools (comment replies, the browser) are there.
+    let native = mgr.shared.mcp_servers_for_session("claude", &init, &none, Some("n1"));
+    assert_eq!(native.servers[0]["command"].as_str(), Some("/app/openidea"));
+    let env = native.servers[0]["env"].as_array().unwrap();
     assert!(env.contains(&json!({ "name": ide_mcp::DISCOVERY_ENV, "value": "/data/mcp/sessions/server.json" })));
     // A worktree session's bridge serves its worktree: the IDE's tools act there, not on the project.
     let worktree = tmp.path().join("app.worktrees").join("fix");

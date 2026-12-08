@@ -105,7 +105,8 @@ class CodeComments {
         if (t.target.kind !== "line") continue;
         const at = locateLines(lines, t.target);
         const line = at.status === "found" ? at.end : Math.min(t.target.end, lines.length - 1);
-        if (!isOpen(t) && t.id !== useComments.getState().active) continue;
+        // Resolved threads leave the code; the Comments tool window still lists them.
+        if (!isOpen(t)) continue;
         withComments.add(line);
         if (this.hidden.has(t.id)) continue;
         withInlays.add(line);
@@ -164,7 +165,14 @@ class CodeComments {
         : null;
     return (
       <div className={styles.inlay}>
-        <ThreadCard thread={t} moved={moved} />
+        <ThreadCard
+          thread={t}
+          moved={moved}
+          onCollapse={() => {
+            this.hidden.add(t.id);
+            this.schedule();
+          }}
+        />
       </div>
     );
   }

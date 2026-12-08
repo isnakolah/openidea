@@ -313,6 +313,7 @@ function DefaultSessionPanel({ session, showLifecycle = true }: { session: RunSe
           ) : (
             <ConsoleView
               model={testModel ?? rt.console}
+              askSource={session.config.name}
               version={version}
               softWrap={softWrap}
               follow={testModel ? false : follow}

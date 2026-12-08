@@ -4,7 +4,7 @@ import type { AgentTask } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { isVirtualUri } from "@/platform/virtualDocs";
-import { editorService } from "@/workbench/contributions";
+import { documentAuthor, editorService } from "@/workbench/contributions";
 import { canSend, emptyDraft, mentionOf, referenceOf } from "../composerModel";
 import { SESSION_KIND, isBusy } from "../model";
 import {
@@ -107,6 +107,7 @@ export function enqueueDestination(preferPath?: string): { taskId: string | null
       changes: s.changes,
       turnChanges: s.turnChanges,
       entries: s.entries,
+      author: documentAuthor,
     },
     preferPath,
   );

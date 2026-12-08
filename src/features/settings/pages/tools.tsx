@@ -1030,12 +1030,6 @@ export const TOOLS_PAGES: PageSpec[] = [
         title: "Conversation",
         options: [
           {
-            kind: "toggle",
-            key: "editor.reading.useForAgentReplies",
-            label: "Reading typography for replies",
-            hint: "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font.",
-          },
-          {
             kind: "select",
             key: "agents.toolCalls",
             label: "Tool calls",

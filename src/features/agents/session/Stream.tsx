@@ -598,16 +598,26 @@ export function Stream({
     },
     [key, positions, setSlack, updateJumpVisibility],
   );
+  /**
+   * Whether the offset moved off the end since it was last seen there, by a scroll whose events
+   * are still to come. WebKit scrolls off the main thread: a streamed chunk or a revealed step can
+   * land between the reader's scroll and its wheel and scroll events, and going back to the end
+   * then undoes the scroll. `onScroll` decides once they arrive (Find, keys, the scrollbar too).
+   */
+  const movedOffEnd = useCallback((el: HTMLElement) => {
+    if (!restored.current || el.scrollTop === position.current.top) return false;
+    return el.scrollHeight - el.clientHeight - el.scrollTop >= 1;
+  }, []);
   /** A diagram that drew after the last streamed chunk grows the conversation: keep following. */
   const onDiagramDrawn = useCallback(() => {
     const el = ref.current;
     if (!el) return;
-    if (position.current.stick && !dragging.current && slack.current === 0) {
+    if (position.current.stick && !dragging.current && slack.current === 0 && !movedOffEnd(el)) {
       scrollStreamTo(el, el.scrollHeight);
       position.current = { top: el.scrollTop, stick: true };
     }
     updateJumpVisibility(el);
-  }, [updateJumpVisibility]);
+  }, [movedOffEnd, updateJumpVisibility]);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || entries === null || !visible) return;
@@ -624,11 +634,11 @@ export function Stream({
     if (sent) {
       scrollingUp.current = false;
       if (slack.current !== 0) setSlack(0);
-      if (!position.current.stick) {
-        position.current = { top: el.scrollTop, stick: true };
-        positions.set(key, position.current);
-        setAway(false);
-      }
+      const wasAway = !position.current.stick;
+      // From wherever the offset is now, a scroll still under way included.
+      position.current = { top: el.scrollTop, stick: true };
+      positions.set(key, position.current);
+      if (wasAway) setAway(false);
       return;
     }
     if ((truncated || entries.length === 0) && el.scrollHeight - el.scrollTop - el.clientHeight < 40) {
@@ -643,7 +653,7 @@ export function Stream({
     const el = ref.current;
     if (!el || entries === null || !visible) return;
     if (position.current.stick) {
-      if (!dragging.current) {
+      if (!dragging.current && !movedOffEnd(el)) {
         const content = el.scrollHeight - slack.current;
         if (slack.current === 0 || content - el.clientHeight > el.scrollTop) {
           if (slack.current !== 0) setSlack(0);
@@ -684,14 +694,13 @@ export function Stream({
     const el = ref.current;
     const { visible: isVisible, finding: isFinding } = latest.current;
     if (!el || !isVisible || isFinding || !position.current.stick) return;
-    if (dragging.current || scrollingUp.current || slack.current !== 0) return;
-    if (el.scrollTop !== position.current.top) return;
+    if (dragging.current || scrollingUp.current || slack.current !== 0 || movedOffEnd(el)) return;
     if (el.scrollHeight - el.clientHeight - el.scrollTop < 1) return;
     scrollStreamTo(el, el.scrollHeight);
     position.current = { top: el.scrollTop, stick: true };
     positions.set(key, position.current);
     updateJumpVisibility(el);
-  }, [key, positions, updateJumpVisibility]);
+  }, [key, movedOffEnd, positions, updateJumpVisibility]);
   useEffect(() => {
     // A row also changes height on its own (a reasoning folding when its turn moves on, text
     // revealed at a pace, an image loading): before it paints.
@@ -724,7 +733,7 @@ export function Stream({
     if (!el) return;
     const observer = new ResizeObserver(() => {
       trimSlack();
-      if (position.current.stick && !dragging.current && slack.current === 0) {
+      if (position.current.stick && !dragging.current && slack.current === 0 && !movedOffEnd(el)) {
         scrollStreamTo(el, el.scrollHeight);
         position.current = { top: el.scrollTop, stick: true };
       } else if (!position.current.stick && el.scrollHeight <= el.clientHeight && !dragging.current) loadWhenStill();
@@ -735,7 +744,7 @@ export function Stream({
       observer.disconnect();
       if (restored.current) positions.set(key, { ...position.current, top: el.scrollTop });
     };
-  }, [key, loadWhenStill, positions, trimSlack, updateJumpVisibility]);
+  }, [key, loadWhenStill, movedOffEnd, positions, trimSlack, updateJumpVisibility]);
   /**
    * The wheel scrolls the innermost container under the pointer, and only that one: a run of
    * calls from its headers, a tool output from its text, the conversation elsewhere. A container
@@ -792,8 +801,8 @@ export function Stream({
         }
         if (scrollsY(s)) s.scrollTop += moved;
       }
-      if (position.current.stick && el.scrollHeight - el.scrollTop - el.clientHeight >= 1) {
-        position.current = { top: el.scrollTop, stick: false };
+      if (position.current.stick) {
+        position.current = { top: el.scrollTop, stick: el.scrollHeight - el.scrollTop - el.clientHeight < 1 };
         positions.set(key, position.current);
       }
       seenHeight.current = { content: el.scrollHeight - slack.current, view: el.clientHeight };

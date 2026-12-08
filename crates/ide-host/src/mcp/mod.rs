@@ -24,6 +24,7 @@ mod push;
 pub mod reports;
 mod search;
 pub mod service;
+mod session;
 mod shown;
 pub mod stage;
 mod symbols;
@@ -70,6 +71,7 @@ fn tools(local_desktop: bool) -> Vec<tool::Tool> {
     tools.extend(branches::tools());
     tools.extend(commit::tools());
     tools.extend(comments::tools());
+    tools.push(session::rename_session());
     tools.extend(push::tools());
     tools.extend(http::tools());
     tools.extend(database::tools());

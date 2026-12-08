@@ -9,7 +9,7 @@ import clsx from "clsx";
 import { editorsFor } from "@/editor/api";
 import { formatTimestamp } from "@/platform/dateFormat";
 import { useTx } from "@/platform/i18n";
-import { Button, Icon, NumberedChoices } from "@/ui";
+import { Button, Icon, IconButton, NumberedChoices } from "@/ui";
 import { canUndoChange, chooseInThread, replyInThread, sendToClaude, showChange, undoChange } from "./claude";
 import { CommentBox } from "./CommentBox";
 import { type CommentMessage, type CommentThread, claudeTagLength, clip, quoteOf, withoutClaudeTag } from "./model";
@@ -74,10 +74,13 @@ export function ThreadCard({
   thread,
   moved,
   className,
+  onCollapse,
 }: {
   thread: CommentThread;
   moved?: Moved | null;
   className?: string;
+  /** Folds the card to its gutter icon (in code, where cards sit between the lines). */
+  onCollapse?: () => void;
 }) {
   const tx = useTx();
   const [replying, setReplying] = useState(false);
@@ -111,6 +114,9 @@ export function ThreadCard({
       role="group"
       aria-label={tx("Comment thread")}
     >
+      {onCollapse && (
+        <IconButton icon="chevron-up" iconSize={14} title="Collapse" className={styles.collapse} onClick={onCollapse} />
+      )}
       {moved && (
         <div className={styles.moved}>
           <span className={styles.movedTitle}>

@@ -1,9 +1,15 @@
 /** The context menus' ask box and the `agents.enqueue` action it and comments send through. */
 import { createElement } from "react";
+import type { AgentEntry } from "@/bindings";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { isVirtualUri } from "@/platform/virtualDocs";
-import { notifications, registerContextMenuHeader, type ContextMenuTarget } from "@/workbench/contributions";
+import {
+  notifications,
+  registerContextMenuHeader,
+  setDocumentAuthor,
+  type ContextMenuTarget,
+} from "@/workbench/contributions";
 import { contextMenuAskEnabled } from "../agentSettings";
 import { agentIcon, useAgents } from "../store";
 import { AskBox } from "./AskBox";
@@ -65,7 +71,26 @@ export function activateAskBox(): () => void {
     }),
     useAgents.subscribe((s, prev) => {
       if (s.tasks !== prev.tasks) pruneQueuedAsks(s.tasks);
+      if (s.entries !== prev.entries) recordAuthors(s.entries, prev.entries);
     }),
   ];
   return () => disposers.forEach((d) => d());
+}
+
+/** Files a task edits are its documents: a comment on one goes to that task (`pickSession`). */
+function recordAuthors(
+  entries: ReadonlyMap<string, readonly AgentEntry[]>,
+  before: ReadonlyMap<string, readonly AgentEntry[]>,
+) {
+  for (const [task, list] of entries) {
+    const old = before.get(task);
+    if (old === list) continue;
+    // Entries grow at the end; a list that was replaced is read whole.
+    const from = old && old.length <= list.length && old[0] === list[0] ? Math.max(0, old.length - 1) : 0;
+    for (let i = from; i < list.length; i++) {
+      const e = list[i]!;
+      if (e.type === "tool" && e.kind === "edit" && e.status === "completed")
+        for (const path of e.locations) setDocumentAuthor(path, task);
+    }
+  }
 }

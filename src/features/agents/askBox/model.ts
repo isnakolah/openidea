@@ -63,8 +63,13 @@ export function askPlaceholder(target: ContextMenuTarget, agent: string): string
     }
     case "failedTest":
       return tx`Ask ${agent} why this failed…`;
+    case "output":
+      return target.selection ? tx`Ask ${agent} about the selected output…` : tx`Ask ${agent} about this output…`;
   }
 }
+
+/** Output sent with a question: its end, when it is long. */
+const OUTPUT_LINES = 200;
 
 /** `ApplicationUser.cs:30–33`, `ApplicationUser.cs:39`, `ApplicationUser.cs`. */
 export function contextLabel(path: string, lines?: { from: number; to: number }): string {
@@ -99,6 +104,18 @@ export async function askContexts(target: ContextMenuTarget): Promise<EnqueueCon
         },
       ];
     }
+    case "output": {
+      const name = target.source;
+      const lines = target.text.replace(/\s+$/, "").split("\n");
+      const shown = lines.slice(-OUTPUT_LINES).join("\n");
+      const fence = shown.includes("```") ? "````" : "```";
+      return [
+        {
+          label: tx`${name} output`,
+          body: [tx`Output of ${name}:`, `${fence}\n${shown}\n${fence}`].join("\n"),
+        },
+      ];
+    }
   }
 }
 
@@ -129,6 +146,8 @@ export interface SessionPick {
   changes: ReadonlyMap<string, readonly AgentChange[]>;
   turnChanges: ReadonlyMap<string, readonly AgentChange[]>;
   entries: ReadonlyMap<string, readonly AgentEntry[]>;
+  /** The task recorded as having written a path (`documentAuthor`), whether or not it is open. */
+  author?: (path: string) => string | null;
 }
 
 /** Whether task `id` changed `path`: its changed files, or an edit in its conversation. */
@@ -141,8 +160,9 @@ export function wrotePath(s: SessionPick, id: string, path: string): boolean {
 }
 
 /**
- * The task a message goes to: with `preferPath`, the open session that wrote that file (the one
- * updated last); otherwise, or when none did, the chat the user is in. Null: start a new one.
+ * The task a message goes to: with `preferPath`, the task recorded as its author, else the open
+ * session that wrote that file (the one updated last); otherwise, or when none did, the chat the
+ * user is in. Null: start a new one.
  */
 export function pickSession(s: SessionPick, preferPath?: string): string | null {
   const usable = (id: string | null | undefined): id is string => {
@@ -150,6 +170,8 @@ export function pickSession(s: SessionPick, preferPath?: string): string | null 
     return !!task && task.status !== "archived";
   };
   if (preferPath) {
+    const author = s.author?.(preferPath);
+    if (usable(author)) return author;
     const writers = [...s.open]
       .filter((id) => usable(id) && wrotePath(s, id, preferPath))
       .sort((a, b) => (s.tasks.get(b)!.updatedMs ?? 0) - (s.tasks.get(a)!.updatedMs ?? 0));

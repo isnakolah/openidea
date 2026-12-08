@@ -521,9 +521,22 @@ impl Shared {
         let builtin_off = overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
         let mut servers = if builtin_off {
             Vec::new()
+        } else if let Some(exe) = self.mcp_executable_hook.read().as_ref().and_then(|hook| hook()) {
+            stdio_mcp_servers(Some(&exe), init.mcp_stdio(), &self.paths.project_root, session_nonce, None)
         } else {
-            let exe = self.mcp_executable_hook.read().as_ref().and_then(|hook| hook());
-            stdio_mcp_servers(exe.as_deref(), init.mcp_stdio(), &self.paths.project_root, session_nonce, None)
+            // With the external server off, the sessions-only one still gives the session the
+            // IDE's tools (comment replies, the browser), as for sessions that work through the IDE.
+            let server = self.workbench_mcp_hook.read().as_ref().and_then(|hook| hook());
+            match server {
+                Some(server) => stdio_mcp_servers(
+                    Some(&server.executable),
+                    init.mcp_stdio(),
+                    &self.paths.project_root,
+                    session_nonce,
+                    Some(&server.discovery),
+                ),
+                None => Vec::new(),
+            }
         };
         let configured = self.effective_mcp_servers();
         servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));

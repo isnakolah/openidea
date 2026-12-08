@@ -292,7 +292,8 @@ export function Tabs({
       const scroller = scrollRef.current;
       const tab = id ? tabRefs.current.get(id)?.parentElement : null;
       if (!scroller || !tab || (!always && inView.current.has(tab))) return;
-      (vertical ? revealVertically : revealHorizontally)(scroller, tab);
+      if (vertical) revealVertically(scroller, tab);
+      else revealHorizontally(scroller, tab, tab.dataset.stuck === undefined ? stuckWidth(scroller) : 0);
     },
     [vertical],
   );
@@ -318,12 +319,20 @@ export function Tabs({
     };
   }, [tabIds]);
 
-  const observedTabs = layout === "fit" ? tabIds : null;
+  // Renamed tabs move the selected slot in `fit`, and the pinned tabs after them in `scroll`.
+  const pinnedIds = onTogglePin
+    ? items
+        .filter((it) => it.pinned)
+        .map((it) => it.id)
+        .join("\n")
+    : "";
+  const observedTabs = layout === "fit" || pinnedIds ? `${tabIds}\n\n${pinnedIds}` : null;
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     // A vertical strip shows its scrollbar instead of the overflow dropdown.
     const measure = () => {
+      if (!vertical) stickPinned(el);
       const overflowing = !vertical && el.scrollWidth > el.clientWidth + 1;
       setOverflow(overflowing);
       if (!overflowing && hiddenTabsOnly) closeMenu();
@@ -455,7 +464,9 @@ export function Tabs({
                 marker === index && styles.dropBefore,
                 marker === items.length && index === items.length - 1 && styles.dropAfter,
                 item.tint && styles.tinted,
+                pinned && !vertical && layout === "scroll" && styles.stuck,
               )}
+              data-stuck={pinned && !vertical && layout === "scroll" ? "" : undefined}
               style={
                 {
                   "--tab-tint": item.tint,
@@ -647,12 +658,30 @@ function canCloseTab(item: TabItem, protectPinned: boolean): boolean {
   return item.closable !== false && !(protectPinned && item.pinned);
 }
 
-/** Scrolls `scroller` horizontally just enough to show all of `child`. */
-export function revealHorizontally(scroller: HTMLElement, child: HTMLElement) {
+/** Scrolls `scroller` horizontally just enough to show all of `child`, right of a `leftInset` that covers the strip. */
+export function revealHorizontally(scroller: HTMLElement, child: HTMLElement, leftInset = 0) {
   const s = scroller.getBoundingClientRect();
   const c = child.getBoundingClientRect();
-  if (c.left < s.left) scroller.scrollLeft -= s.left - c.left;
-  else if (c.right > s.right) scroller.scrollLeft += Math.min(c.right - s.right, c.left - s.left);
+  const left = s.left + leftInset;
+  if (c.left < left) scroller.scrollLeft -= left - c.left;
+  else if (c.right > s.right) scroller.scrollLeft += Math.min(c.right - s.right, c.left - left);
+}
+
+/** Pinned tabs stay at the strip's start while the others scroll under them: each sticks past the ones before it. */
+function stickPinned(scroller: HTMLElement) {
+  const gap = parseFloat(getComputedStyle(scroller).columnGap) || 0;
+  let left = 0;
+  for (const tab of scroller.querySelectorAll<HTMLElement>(":scope > [data-stuck]")) {
+    tab.style.setProperty("--stuck-left", `${left}px`);
+    left += tab.offsetWidth + gap;
+  }
+}
+
+/** The width the pinned tabs cover at the strip's start. */
+function stuckWidth(scroller: HTMLElement): number {
+  const stuck = scroller.querySelectorAll<HTMLElement>(":scope > [data-stuck]");
+  const last = stuck[stuck.length - 1];
+  return last ? (parseFloat(last.style.getPropertyValue("--stuck-left")) || 0) + last.offsetWidth : 0;
 }
 
 /** Scrolls `scroller` vertically just enough to show all of `child`. */

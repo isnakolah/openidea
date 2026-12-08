@@ -27,7 +27,7 @@ import {
   type ConsoleRuleMatch,
   type PluginConsoleLinkMatch,
 } from "@/ui/consoleRules";
-import { useConsoleLinks, useConsoleRules, useOccurrenceNavigator } from "@/workbench/contributions";
+import { contextMenuHeader, useConsoleLinks, useConsoleRules, useOccurrenceNavigator } from "@/workbench/contributions";
 import type { ConsoleLine, ConsoleModel } from "./console";
 import { findOutputLinks, type OutputLink } from "./links";
 import { debugConsoleUrl, openTarget, openUrl } from "./navigate";
@@ -288,6 +288,8 @@ export interface ConsoleInput {
 
 export interface ConsoleViewProps {
   model: ConsoleModel;
+  /** Whose output this is (the run configuration's name): its menu then asks the agent about it. */
+  askSource?: string;
   version: number;
   softWrap: boolean;
   follow: boolean;
@@ -332,6 +334,7 @@ export function ConsoleView({
   occurrences,
   readyLineId = null,
   animateNew = false,
+  askSource,
   ...aria
 }: ConsoleViewProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -692,48 +695,60 @@ export function ConsoleView({
     e.preventDefault();
     const selection = selectedOutput();
     const foldText = foldLineText(selection, lineAt(e.target));
-    showContextMenu(e, [
-      {
-        label: "Copy",
-        icon: "copy",
-        shortcut: formatBinding(hostBinding("Meta+C")),
-        disabled: !selection,
-        run: () => void writeClipboardText(selection).catch(() => undefined),
-      },
-      { label: "Select All", shortcut: formatBinding(hostBinding("Meta+A")), run: selectAll },
-      { label: "Copy All", run: () => void writeClipboardText(model.text()).catch(() => undefined) },
-      {
-        label: "Find…",
-        icon: "search",
-        shortcut: formatBinding(hostBinding("Meta+F")),
-        run: openFind,
-      },
-      {
-        label: "Search with Google",
-        disabled: !selection.trim(),
-        run: () => void openUrl(`https://www.google.com/search?q=${encodeURIComponent(selection.trim())}`),
-      },
-      { kind: "separator" },
-      {
-        label: "Fold Lines Like This",
-        disabled: !foldText,
-        // Opens Settings › Console with the text added to the fold patterns, for OK / Cancel there.
-        run: () => void executeAction("file.settings", `build.console#${foldText}`),
-      },
-      { label: "Pause Output", icon: "pause", checked: !!paused, run: togglePaused },
-      {
-        label: "Clear All",
-        icon: "trash",
-        disabled: !onClear,
-        run: () => {
-          setPaused(null);
-          onClear?.();
+    showContextMenu(
+      e,
+      [
+        {
+          label: "Copy",
+          icon: "copy",
+          shortcut: formatBinding(hostBinding("Meta+C")),
+          disabled: !selection,
+          run: () => void writeClipboardText(selection).catch(() => undefined),
         },
-      },
-      ...(input
-        ? [{ kind: "separator" } as const, { label: "Send EOF", shortcut: "⌃D", run: () => input.onEof() }]
-        : []),
-    ]);
+        { label: "Select All", shortcut: formatBinding(hostBinding("Meta+A")), run: selectAll },
+        { label: "Copy All", run: () => void writeClipboardText(model.text()).catch(() => undefined) },
+        {
+          label: "Find…",
+          icon: "search",
+          shortcut: formatBinding(hostBinding("Meta+F")),
+          run: openFind,
+        },
+        {
+          label: "Search with Google",
+          disabled: !selection.trim(),
+          run: () => void openUrl(`https://www.google.com/search?q=${encodeURIComponent(selection.trim())}`),
+        },
+        { kind: "separator" },
+        {
+          label: "Fold Lines Like This",
+          disabled: !foldText,
+          // Opens Settings › Console with the text added to the fold patterns, for OK / Cancel there.
+          run: () => void executeAction("file.settings", `build.console#${foldText}`),
+        },
+        { label: "Pause Output", icon: "pause", checked: !!paused, run: togglePaused },
+        {
+          label: "Clear All",
+          icon: "trash",
+          disabled: !onClear,
+          run: () => {
+            setPaused(null);
+            onClear?.();
+          },
+        },
+        ...(input
+          ? [{ kind: "separator" } as const, { label: "Send EOF", shortcut: "⌃D", run: () => input.onEof() }]
+          : []),
+      ],
+      askHeader(selection),
+    );
+  };
+
+  // A selection, else the end of the output (the ask box sends its last lines).
+  const askHeader = (selection: string) => {
+    if (!askSource) return undefined;
+    const text = selection.trim() ? selection : model.text();
+    const header = contextMenuHeader({ place: "output", source: askSource, text, selection: !!selection.trim() });
+    return header ? { header } : undefined;
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
