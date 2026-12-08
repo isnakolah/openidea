@@ -70,6 +70,23 @@ export function TurnSummary({
               <span className={styles.removed}>−{report.removed}</span>
             </span>
           )}
+          {files.length > 0 && (
+            <span className={styles.headActions}>
+              <Button variant="primary" size="small" onClick={() => review(0)}>
+                Review Changes
+              </Button>
+              {canRollBack && (
+                <IconButton
+                  icon="diff-revert"
+                  iconSize={14}
+                  size="small"
+                  title="Roll Back This Turn"
+                  action="agents.rollBackToMessage"
+                  actionArg={{ task: task.id, turn }}
+                />
+              )}
+            </span>
+          )}
         </div>
         {files.length > 0 && (
           <div className={styles.files}>
@@ -97,6 +114,12 @@ export function TurnSummary({
               <button type="button" className={clsx(styles.file, styles.more)} onClick={() => review(SHOWN_FILES)}>
                 {more === 1 ? tx("1 more file") : tx`${more} more files`}
               </button>
+            )}
+            {!tested && (
+              <span className={styles.note}>
+                <Icon name="info" size={12} className={styles.muted} />
+                {tx("No tests were run")}
+              </span>
             )}
           </div>
         )}
@@ -134,29 +157,6 @@ export function TurnSummary({
                   </li>
                 ))}
               </ul>
-            )}
-          </div>
-        )}
-        {files.length > 0 && !tested && (
-          <div className={clsx(styles.checks, styles.check)}>
-            <Icon name="info" size={12} className={styles.muted} />
-            <span className={styles.result}>{tx("No tests were run")}</span>
-          </div>
-        )}
-        {files.length > 0 && (
-          <div className={styles.actions}>
-            <Button variant="primary" onClick={() => review(0)}>
-              Review Changes
-            </Button>
-            <span className={styles.spacer} />
-            {canRollBack && (
-              <IconButton
-                icon="diff-revert"
-                iconSize={14}
-                title="Roll Back This Turn"
-                action="agents.rollBackToMessage"
-                actionArg={{ task: task.id, turn }}
-              />
             )}
           </div>
         )}
