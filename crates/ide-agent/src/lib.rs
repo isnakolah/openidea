@@ -6644,6 +6644,28 @@ impl Task {
         // Minted before the agent starts, so the commands it runs carry it too.
         let builtin_mcp_off = self.state.lock().task.mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
         let early_nonce = if builtin_mcp_off { None } else { ide_mcp::mint_session_nonce().ok() };
+        // Every Claude session works through the IDE: one made before that, or as native, switches
+        // when it next opens, by the rule a new task follows.
+        let adopted = {
+            let mut s = self.state.lock();
+            let unattended = s.ephemeral || s.task.automation.is_some();
+            let wanted = self.shared.tool_profile_for_new_task(
+                spec.driver,
+                s.task.isolation,
+                None,
+                unattended,
+                &s.task.mcp_overrides,
+            );
+            let adopt = s.task.tool_profile != AgentToolProfile::Workbench && wanted == AgentToolProfile::Workbench;
+            if adopt {
+                s.task.tool_profile = AgentToolProfile::Workbench;
+            }
+            adopt
+        };
+        if adopted {
+            self.persist();
+            self.emit_task();
+        }
         // The IDE's tools are the only way to run anything in that profile: nothing to route.
         let workbench = self.state.lock().task.tool_profile == AgentToolProfile::Workbench;
         if let Some(nonce) = &early_nonce
