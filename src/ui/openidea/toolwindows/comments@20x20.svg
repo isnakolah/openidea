@@ -1,0 +1,4 @@
+<!-- OpenIDEA: Comments tool window (speech bubble with lines), stripe size -->
+<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M3 4.5C3 3.67 3.67 3 4.5 3H15.5C16.33 3 17 3.67 17 4.5V13C17 13.83 16.33 14.5 15.5 14.5H8.5L5 17.5V14.5H4.5C3.67 14.5 3 13.83 3 13V4.5Z" stroke="#6C707E" stroke-width="1.2" stroke-linejoin="round"/><path d="M6.5 7H13.5M6.5 10H11" stroke="#6C707E" stroke-width="1.2" stroke-linecap="round"/>
+</svg>

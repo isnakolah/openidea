@@ -12,7 +12,7 @@ import { useChromeIconSize } from "@/ui/density";
 import { providerIcon, taskDisplayTitle } from "../model";
 import { useAgents } from "../store";
 import { pendingRequest } from "../workItems";
-import { useAttention } from "./attention";
+import { useAttention, useAwaiting } from "./attention";
 import { StateMark } from "./SessionRow";
 import { rowKind } from "./sessionsModel";
 import { openSessions, useSessionsUi, useWorkStatusSync } from "./sessionsState";
@@ -32,12 +32,23 @@ export function SessionWidget() {
   const current = currentId ? tasks.get(currentId) : undefined;
   const tone = needs.length ? "needs" : finished.length ? "finished" : null;
   const count = ids.size;
-  const kind = current ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id))) : null;
+  // The session this window is in waits on a commit or push it prepared: its mark says so, and the tooltip what to press.
+  const awaits = useAwaiting(current?.id);
+  const kind = current
+    ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id)) || !!awaits)
+    : null;
   const name = current ? taskDisplayTitle(current) : tx("Sessions");
+  const ownWait =
+    awaits === "commit"
+      ? tx("Waiting for you · press Commit in the Commit window")
+      : awaits === "push"
+        ? tx("Waiting for you · press Push in the Push dialog")
+        : null;
   const needsText = needs.length === 1 ? tx("1 session needs you") : tx`${needs.length} sessions need you`;
   const finishedText = finished.length === 1 ? tx("1 session finished") : tx`${finished.length} sessions finished`;
   const news =
-    [needs.length ? needsText : null, finished.length ? finishedText : null].filter(Boolean).join(" · ") || null;
+    [ownWait, needs.length ? needsText : null, finished.length ? finishedText : null].filter(Boolean).join(" · ") ||
+    null;
   const label = news ? `${tx("Switch Session")}. ${news}` : tx("Switch Session");
   // The top dotted row: Sessions lists each group newest first.
   const first = (newest(needs) ?? newest(finished))?.id ?? null;

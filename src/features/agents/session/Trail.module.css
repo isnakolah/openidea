@@ -21,6 +21,27 @@
   text-overflow: ellipsis;
 }
 
+.phase {
+  padding: 10px var(--space-1-5) 2px;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--fg-subtle);
+}
+
+.say {
+  padding: var(--space-1) var(--space-1-5) var(--space-1-5);
+  color: var(--fg);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+}
+
 .row {
   display: flex;
   align-items: center;
@@ -116,4 +137,14 @@
 .title + .chip,
 .outside + .chip {
   margin-left: auto;
+}
+
+/* What the session waits for the user to do, under its last row. */
+.awaiting {
+  flex: none;
+  margin: 0 var(--space-2) var(--space-2);
+}
+
+.awaiting:empty {
+  display: none;
 }

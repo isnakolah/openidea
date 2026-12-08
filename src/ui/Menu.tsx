@@ -7,10 +7,13 @@ import {
   Fragment,
   useEffect,
   useEffectEvent,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  type RefObject,
 } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
@@ -152,6 +155,11 @@ export function resolveMenuItems(items: MenuItem[]): Resolved[] {
 
 const selectable = (r: Resolved | undefined) => !!r && r.kind === "item" && !r.disabled;
 
+/** Moves focus into a menu's rows from outside them (a field above the rows). */
+export interface MenuListControl {
+  focusItem(from: "first" | "last"): void;
+}
+
 function focusMenuItem(item: HTMLButtonElement | null | undefined) {
   if (!item) return;
   item.focus({ preventScroll: true });
@@ -177,6 +185,9 @@ interface MenuListProps {
    * enabled rows 1–9 and activate one on that digit. Submenus never inherit it.
    */
   numbers?: boolean;
+  control?: RefObject<MenuListControl | null>;
+  /** Up Arrow on the first row: focus goes back to what sits above the rows instead of wrapping. */
+  onExitTop?: () => void;
 }
 
 export function MenuList({
@@ -186,6 +197,8 @@ export function MenuList({
   onCloseLevel,
   autoFocusFirst = true,
   numbers = false,
+  control,
+  onExitTop,
   ...aria
 }: MenuListProps) {
   // Action enablement follows the context keys: opening the menu moves focus
@@ -249,6 +262,10 @@ export function MenuList({
       }
     }
   };
+
+  useImperativeHandle(control, () => ({
+    focusItem: (from) => (from === "first" ? move(1, -1) : move(-1, 0)),
+  }));
 
   const activate = (i: number, modifiers?: Pick<KeyboardEvent, "metaKey" | "ctrlKey">, openChild = false) => {
     cancelHover();
@@ -351,7 +368,10 @@ export function MenuList({
         move(1);
         break;
       case "ArrowUp":
-        move(-1, active < 0 ? 0 : active);
+        if (onExitTop && (active < 0 || active === resolved.findIndex(selectable))) {
+          setActive(-1);
+          onExitTop();
+        } else move(-1, active < 0 ? 0 : active);
         break;
       case "Home":
         move(1, -1);
@@ -575,6 +595,20 @@ export function Menu({
 // Context menus
 
 type ContextMenuAnchor = { x: number; y: number } | "center";
+
+/** What a header above a context menu's rows can do with the menu. */
+export interface ContextMenuHeaderApi {
+  close(): void;
+  /** Moves focus to the first or last row (Down / Up Arrow in a field of the header). */
+  focusItems(from: "first" | "last"): void;
+}
+
+/**
+ * Content above a context menu's rows, e.g. the agents' ask box. With a header the rows don't
+ * take focus on opening: the header focuses its own field, and Up Arrow on the first row returns
+ * to the header's first focusable element.
+ */
+export type ContextMenuHeader = (api: ContextMenuHeaderApi) => ReactNode;
 type ContextMenuPosition = { x: number; y: number; centered?: false } | { centered: true };
 
 interface ContextMenuState {
@@ -587,6 +621,7 @@ interface ContextMenuState {
         /** The text selection the menu was opened on (see `restoreSelection`). */
         selection: Range[] | null;
         owner: Element | null;
+        header?: ContextMenuHeader;
       })
     | null;
 }
@@ -597,7 +632,7 @@ let menuSeq = 0;
 export function showContextMenu(
   at: { clientX: number; clientY: number } | ContextMenuAnchor,
   items: MenuItem[],
-  options?: { numbers?: boolean; owner?: Element | null; title?: string },
+  options?: { numbers?: boolean; owner?: Element | null; title?: string; header?: ContextMenuHeader },
 ) {
   const position: ContextMenuPosition =
     at === "center"
@@ -613,6 +648,7 @@ export function showContextMenu(
       id: ++menuSeq,
       selection: textSelection(),
       owner: options?.owner ?? null,
+      header: options?.header,
     },
   });
 }
@@ -650,11 +686,21 @@ export function hideContextMenu() {
   useContextMenuStore.setState({ menu: null });
 }
 
+function ContextMenuHeaderSlot({ header, api }: { header: ContextMenuHeader; api: ContextMenuHeaderApi }) {
+  return header(api);
+}
+
 /** Renders the active context menu; mount once (the workbench does). */
 export function ContextMenuHost() {
   const menu = useContextMenuStore((s) => s.menu);
   const selection = menu?.selection ?? null;
   const owner = menu?.owner ?? null;
+  const control = useRef<MenuListControl | null>(null);
+  const headerRef = useRef<HTMLDivElement | null>(null);
+  const [headerApi] = useState<ContextMenuHeaderApi>(() => ({
+    close: hideContextMenu,
+    focusItems: (from) => control.current?.focusItem(from),
+  }));
   useLayoutEffect(() => {
     if (!owner) return;
     owner.setAttribute("data-context-menu-open", "");
@@ -680,11 +726,23 @@ export function ContextMenuHost() {
       onClose={hideContextMenu}
       className={styles.popup}
     >
+      {menu.header && (
+        <div ref={headerRef} className={styles.contextHeader} data-menu-header="">
+          <ContextMenuHeaderSlot header={menu.header} api={headerApi} />
+        </div>
+      )}
       <MenuList
         items={menu.items}
         numbers={menu.numbers}
         onDone={hideContextMenu}
         aria-label={menu.title ? tx(menu.title) : "Context menu"}
+        autoFocusFirst={!menu.header}
+        control={control}
+        onExitTop={
+          menu.header
+            ? () => headerRef.current?.querySelector<HTMLElement>("input, textarea, button")?.focus()
+            : undefined
+        }
       />
     </Popup>
   );

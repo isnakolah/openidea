@@ -14,7 +14,7 @@ import {
   type MenuItem,
   type TreeHandle,
 } from "@/ui";
-import { useOccurrenceNavigator } from "@/workbench/contributions";
+import { contextMenuHeader, useOccurrenceNavigator, type FailedTestContext } from "@/workbench/contributions";
 import { openTarget, resolveTarget } from "./navigate";
 import {
   formatDuration,
@@ -273,21 +273,25 @@ export function TestTreeView({
     if (target) void openTarget(target, cwd, true, module, container);
   };
 
-  // The agents feature's action: the failure becomes a draft the user reviews and sends.
-  const diagnose = async (n: TestNode, name: string) => {
+  const failureOf = async (n: TestNode, name: string): Promise<FailedTestContext> => {
     const located = n.location ?? firstLocated(n)?.location;
     const path = located ? await resolveTarget(located, cwd, module, container).catch(() => null) : null;
     // Rust's `left` / `right` don't say which side is expected; the output excerpt shows them as written.
     const parsed = parseComparison(n.output);
     const comparison = parsed?.labels ? null : parsed;
-    await executeAction(DIAGNOSE, {
+    return {
       name,
       path,
       line: path ? located?.line : undefined,
       expected: comparison?.expected,
       actual: comparison?.actual,
       output: nodeOutput(n),
-    });
+    };
+  };
+
+  // The agents feature's action: the failure becomes a draft the user reviews and sends.
+  const diagnose = async (n: TestNode, name: string) => {
+    await executeAction(DIAGNOSE, await failureOf(n, name));
   };
 
   const contextMenu = (node: TestNode | null, sel: Set<string>, e: MouseEvent) => {
@@ -333,7 +337,12 @@ export function TestTreeView({
       });
       return items;
     };
-    showContextMenu(e, itemsFor(supported === true));
+    const failed = ids.length === 1 && !node.children.length && nodeStatus(node) === "failed";
+    const header = failed
+      ? contextMenuHeader({ place: "failedTest", name, failure: () => failureOf(node, name) })
+      : undefined;
+    if (header) showContextMenu(e, itemsFor(supported === true), { header });
+    else showContextMenu(e, itemsFor(supported === true));
     if (supported instanceof Promise) {
       const menu = useContextMenuStore.getState().menu;
       void supported.then((enabled) => {

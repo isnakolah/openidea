@@ -50,6 +50,8 @@ pub enum Surface {
     Preview,
     /// The Terminal tool window.
     Terminal,
+    /// The built-in browser's editor tab.
+    Browser,
     /// None of the IDE's windows (settings, automations, the dev container).
     None,
 }
@@ -70,6 +72,7 @@ impl Surface {
             Self::Database => "database",
             Self::Preview => "preview",
             Self::Terminal => "terminal",
+            Self::Browser => "browser",
             Self::None => "none",
         }
     }
@@ -124,6 +127,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     core(d("apply_patch", K::Edit, None, None, "Apply patch", S::Editor)),
     core(d("create_new_file", K::Edit, Some("pathInProject"), None, "Create {pathInProject}", S::Editor)),
     core(d("show_preview", K::Read, Some("path"), None, "Preview {path}", S::Preview)),
+    core(d("comment_reply", K::Other, None, None, "Reply in the thread", S::Editor)),
     d("reformat_file", K::Edit, Some("files"), None, "Reformat {files}", S::Editor),
     d("optimize_imports", K::Edit, Some("files"), None, "Optimize imports in {files}", S::Editor),
     d("rename_refactoring", K::Edit, Some("pathInProject"), None, "Rename {symbolName} to {newName}", S::Editor),
@@ -198,6 +202,15 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("xdebug_get_value_by_path", K::Read, None, None, "Variable value", S::Debug),
     d("xdebug_evaluate_expression", K::Read, None, None, "Evaluate {expression}", S::Debug),
     d("xdebug_set_variable", K::Other, None, None, "Set variable", S::Debug),
+    // The built-in browser.
+    core(d("browser_navigate", K::Fetch, None, None, "Opened {url}", S::Browser)),
+    core(d("browser_read", K::Read, None, None, "Read page", S::Browser)),
+    core(d("browser_find", K::Search, None, None, "Find \"{query}\" on the page", S::Browser)),
+    core(d("browser_click", K::Other, None, None, "Clicked {element}", S::Browser)),
+    core(d("browser_type", K::Other, None, None, "Typed into {element}", S::Browser)),
+    core(d("browser_screenshot", K::Read, None, None, "Screenshot", S::Browser)),
+    core(d("browser_console", K::Read, None, None, "Browser console", S::Browser)),
+    core(d("browser_network", K::Read, None, None, "Browser requests", S::Browser)),
     // Dev containers.
     d("devcontainer_status", K::Read, None, None, "Dev container status", S::None),
     d("devcontainer_logs", K::Read, None, None, "Dev container logs", S::None),
@@ -234,5 +247,6 @@ mod tests {
         assert!(descriptor("search_regex").is_some_and(|t| !t.core));
         assert_eq!(descriptor("replace_in_file").map(|t| (t.kind, t.path_arg)), Some((K::Edit, Some("file_path"))));
         assert_eq!(descriptor("run_command").map(|t| t.kind.as_str()), Some("execute"));
+        assert!(descriptor("comment_reply").is_some_and(|t| t.core && t.kind == K::Other && t.path_arg.is_none()));
     }
 }

@@ -369,6 +369,45 @@ impl Default for SmartKeysSettings {
     }
 }
 
+/// Editor › Reading: how rendered Markdown (the Read view) and agent replies read. Choices are
+/// strings so a value a newer version wrote never fails the whole file; the UI validates them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ReadingSettings {
+    /// `serif` (Source Serif 4) | `inter` | `system` | `mono` (JetBrains Mono).
+    pub typeface: String,
+    /// Body text size in px (13–24).
+    pub font_size: u32,
+    /// Line spacing as a multiple of the text size.
+    pub line_height: f32,
+    /// Page width in characters.
+    pub page_width: u32,
+    /// The Contents sidebar: `auto` (3 or more headings) | `always` | `never`.
+    pub contents: String,
+    /// Tables wider than the page: `scroll` inside a box | `breakOut` of the page width.
+    pub wide_tables: String,
+    pub use_for_markdown: bool,
+    /// Architecture decision records; Markdown files that aren't ADRs follow `use_for_markdown`.
+    pub use_for_adrs: bool,
+    pub use_for_agent_replies: bool,
+}
+
+impl Default for ReadingSettings {
+    fn default() -> Self {
+        Self {
+            typeface: "serif".into(),
+            font_size: 17,
+            line_height: 1.7,
+            page_width: 72,
+            contents: "auto".into(),
+            wide_tables: "scroll".into(),
+            use_for_markdown: true,
+            use_for_adrs: true,
+            use_for_agent_replies: true,
+        }
+    }
+}
+
 /// Editor › Code Editing.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(default, rename_all = "camelCase")]
@@ -821,5 +860,29 @@ mod sticky_lines_tests {
             serde_json::from_value(serde_json::json!({"hoverCardFont": "custom", "hoverCardCustomSize": 11})).unwrap();
         assert_eq!(custom.hover_card_font, HoverCardFont::Custom);
         assert_eq!(serde_json::to_value(&custom).unwrap()["hoverCardCustomSize"], 11);
+    }
+}
+
+#[cfg(test)]
+mod reading_tests {
+    use super::ReadingSettings;
+
+    #[test]
+    fn reading_settings_default_when_absent_and_round_trip() {
+        let old: ReadingSettings = serde_json::from_value(serde_json::json!({})).unwrap();
+        assert_eq!(old, ReadingSettings::default());
+        assert_eq!(old.typeface, "serif");
+        assert_eq!(old.font_size, 17);
+        assert_eq!(old.page_width, 72);
+        let partial: ReadingSettings =
+            serde_json::from_value(serde_json::json!({"fontSize": 20, "contents": "never"})).unwrap();
+        assert_eq!(partial.font_size, 20);
+        assert_eq!(partial.contents, "never");
+        assert_eq!(partial.line_height, 1.7);
+        let saved = serde_json::to_value(&partial).unwrap();
+        assert_eq!(saved["fontSize"], 20);
+        assert_eq!(saved["useForAgentReplies"], true);
+        assert_eq!(saved["useForAdrs"], true);
+        assert_eq!(serde_json::from_value::<ReadingSettings>(saved).unwrap(), partial);
     }
 }

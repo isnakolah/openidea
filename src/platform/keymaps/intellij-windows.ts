@@ -359,6 +359,11 @@ export const intellijWindows: Record<string, string[]> = {
   "run.runContext": ["Ctrl+Shift+F10"],
   // In HTML editors (keyWhen) Run opens the browser; listed later, so it wins over run.runContext.
   "web.openInBrowser": ["Ctrl+Shift+F10"],
+  // The built-in browser is macOS-only.
+  "browser.openUrl": [],
+  "browser.openInspector": [],
+  "browser.handBack": [],
+  "browser.takeOver": [],
   "run.debugContext": [],
   "run.stop": ["Ctrl+F2"],
   "workbench.stopBackgroundProcesses": ["Ctrl+Shift+F2"],
@@ -596,4 +601,10 @@ export const intellijWindows: Record<string, string[]> = {
   "find.field.recentSearches": ["Alt+Down"],
   "editor.pasteHistory.paste": ["Enter"],
   "editor.pasteHistory.remove": ["Delete", "Backspace"],
+  // Comments in rendered views only (keyWhen: renderedViewFocus): Markdown / MDX Read and Split
+  // previews. Code editors keep Extract Method and Next / Previous Occurrence on these keys.
+  "comments.add": ["Ctrl+Alt+M"],
+  "comments.next": ["Ctrl+Alt+Down"],
+  "comments.previous": ["Ctrl+Alt+Up"],
+  "comments.toggleMode": ["C"],
 };

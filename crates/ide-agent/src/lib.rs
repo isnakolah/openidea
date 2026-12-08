@@ -541,6 +541,7 @@ impl Shared {
         init: &acp::Negotiated,
         overrides: &BTreeMap<String, bool>,
         session_nonce: Option<&str>,
+        root: &Path,
     ) -> Result<McpForSession, String> {
         const NOT_STARTED: &str = "Session not started: it works through the IDE's tools only";
         if overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false) {
@@ -555,41 +556,30 @@ impl Shared {
         let Some(server) = self.workbench_mcp_hook.read().as_ref().and_then(|hook| hook()) else {
             return Err(format!("{NOT_STARTED}, and the IDE's MCP server for agent sessions is not running."));
         };
-        let mut servers = stdio_mcp_servers(
-            Some(&server.executable),
-            true,
-            &self.paths.project_root,
-            Some(nonce),
-            Some(&server.discovery),
-        );
+        let mut servers = stdio_mcp_servers(Some(&server.executable), true, root, Some(nonce), Some(&server.discovery));
         let configured = self.effective_mcp_servers();
         servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));
         let off = Self::mcp_off(&configured, provider, overrides);
         Ok(McpForSession { servers, off })
     }
 
-    /// Whether a session that works through the IDE may start in `cwd`: the IDE's tools act on the
-    /// project's checkout (the files its editors, run configurations, changelists and Commit window
-    /// show), never on a worktree beside it, so a worktree session refuses to start rather than
-    /// edit or run in the wrong checkout.
-    fn workbench_checkout(&self, isolation: Isolation, cwd: &Path) -> Result<(), String> {
+    /// The checkout the IDE's tools act on for a session that works through the IDE in `cwd`: the
+    /// project's, or the task's worktree. A worktree is served by the window the user moves onto
+    /// it ("Retarget this window"): its editors, runs, changelists and Commit window are the
+    /// worktree's, so the session's IDE MCP server is bound to the worktree, never to the project
+    /// checkout beside it.
+    fn workbench_root(&self, isolation: Isolation, cwd: &Path) -> PathBuf {
         let canon = |p: &Path| worktree::normalize_path_key(dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned()));
         // A project opened on a git worktree (a task's too) is its own checkout: only a worktree
         // beside the project counts.
         let at = canon(cwd);
         let in_worktree = isolation == Isolation::Worktree
             || (at.starts_with(canon(&self.paths.worktrees_dir)) && !at.starts_with(canon(&self.paths.project_root)));
-        if !in_worktree {
-            return Ok(());
+        if in_worktree {
+            dunce::canonicalize(cwd).unwrap_or_else(|_| cwd.to_owned())
+        } else {
+            self.paths.project_root.clone()
         }
-        Err(format!(
-            "Session not started: it works through the IDE's tools only, and those act on the project checkout ({}), \
-             not on the worktree this task runs in ({}). Start a new task in the local checkout, or turn off \
-             Settings › Agents › Permissions › Work through the IDE and start a new task to work in a worktree with \
-             Claude Code's own tools.",
-            self.paths.project_root.display(),
-            cwd.display()
-        ))
     }
 
     /// Puts the command shims first on an agent's `PATH` when `agents.routeCommands` is on and
@@ -608,21 +598,21 @@ impl Shared {
         command_routing::apply(env, &exe, &shims, &inherited, env_file.as_deref(), &self.paths.project_root, nonce);
     }
 
-    /// The tools a new task works with: [`AgentToolProfile::Workbench`] only for native Claude Code
-    /// in the project checkout, in an interactive task (not a throwaway or automated one), when
-    /// asked for or, by default, when `agents.workInIde` is on.
+    /// The tools a new task works with: [`AgentToolProfile::Workbench`] only for native Claude Code,
+    /// in the project checkout or a worktree (the window the user follows it in moves onto the
+    /// worktree, see `workbench_root`), in an interactive task (not a throwaway or automated one),
+    /// when asked for or, by default, when `agents.workInIde` is on.
     fn tool_profile_for_new_task(
         &self,
         driver: provider::Driver,
-        isolation: Isolation,
+        _isolation: Isolation,
         asked: Option<AgentToolProfile>,
         unattended: bool,
         mcp_overrides: &BTreeMap<String, bool>,
     ) -> AgentToolProfile {
         // The IDE's tools come from its MCP server: a task that turns it off keeps its own.
         let builtin_off = mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
-        let eligible =
-            driver == provider::Driver::Claude && isolation == Isolation::Local && !unattended && !builtin_off;
+        let eligible = driver == provider::Driver::Claude && !unattended && !builtin_off;
         let wanted = asked.unwrap_or_else(|| {
             let on = self.work_in_ide_hook.read().as_ref().is_some_and(|on| on());
             if on { AgentToolProfile::Workbench } else { AgentToolProfile::Native }
@@ -2079,13 +2069,6 @@ impl AgentManager {
         let title = custom_title.unwrap_or_else(|| title_of(&prompt));
         let root = req.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone());
         let project_root = Some(IpcPath(root.clone()));
-        // Asked for by name, the IDE-only profile is never swapped for the agent's own tools.
-        if req.tool_profile == Some(AgentToolProfile::Workbench) && req.isolation == Isolation::Worktree {
-            return Err(IdeError::invalid(
-                "A task that works through the IDE runs in the project checkout: the IDE's tools act on its files, \
-                 not on a worktree. Run the task in the local checkout, or in a worktree with Claude Code's own tools.",
-            ));
-        }
         let id = uuid::Uuid::new_v4().simple().to_string();
         let (cwd, branch, base, base_commit, before) = match req.isolation {
             Isolation::Worktree => {
@@ -6704,9 +6687,9 @@ impl Task {
         let nonce = mcp_nonce.as_ref().map(|g| g.nonce.as_str());
         let mcp_servers = if workbench {
             let isolation = self.state.lock().task.isolation;
+            let root = self.shared.workbench_root(isolation, cwd);
             self.shared
-                .workbench_checkout(isolation, cwd)
-                .and_then(|()| self.shared.workbench_mcp_servers(&base_id, &init, &mcp_overrides, nonce))
+                .workbench_mcp_servers(&base_id, &init, &mcp_overrides, nonce, &root)
                 .map_err(|message| SessionOpenError { message, allow_acp_fallback: false })?
         } else {
             self.shared.mcp_servers_for_session(&base_id, &init, &mcp_overrides, nonce)

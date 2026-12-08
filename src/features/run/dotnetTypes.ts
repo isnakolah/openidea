@@ -4,9 +4,11 @@ import type { RunConfigTypeContribution } from "@/workbench/contributions";
 import { formatArgs, parseArgs } from "./configs";
 import { commandName } from "./commandName";
 import { prepareDotnetTest } from "@/platform/dotnet";
+import { opensInField } from "./opensIn";
 
 function profile(p: Readonly<Record<string, string>>): {
   applicationUrl?: string;
+  launchUrl?: string;
   environmentVariables?: Record<string, string>;
 } {
   try {
@@ -155,6 +157,14 @@ export const dotnetProjectType: RunConfigTypeContribution = {
       control: "output",
       value: (p) => profile(p).applicationUrl || "",
     },
+    {
+      key: "launchUrl",
+      label: "Launch URL",
+      control: "output",
+      value: (p) => profile(p).launchUrl || "",
+      visible: (p) => !!profile(p).launchUrl,
+    },
+    opensInField((p) => !!profile(p).applicationUrl),
     {
       key: "profileEnvironment",
       label: "Profile environment variables",

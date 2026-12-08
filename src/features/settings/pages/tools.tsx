@@ -1018,6 +1018,12 @@ export const TOOLS_PAGES: PageSpec[] = [
             options: WHILE_RUNNING_OPTIONS,
             hint: "For the other choice, press ⌘↵ (or ⌘⇧↵ when sending with ⌘↵).",
           },
+          {
+            kind: "toggle",
+            key: "agents.contextMenuAsk",
+            label: "Ask box in context menus",
+            hint: "A field at the top of the editor, Project view and failed test menus sends a question about what you right-clicked to the chat you're in.",
+          },
         ],
       },
       {

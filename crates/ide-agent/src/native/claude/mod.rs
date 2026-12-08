@@ -1414,7 +1414,7 @@ impl Session {
         // treats them the same way.
         if self.workbench {
             let mode = self.st.lock().settings.mode.clone();
-            match edit_mode_answer(&name, &mode) {
+            match edit_mode_answer(&name, &mode).or_else(|| browser_mode_answer(&name, &mode)) {
                 Some(EditModeAnswer::Allow) => {
                     return json!({ "behavior": "allow", "updatedInput": input, "toolUseID": tool_use });
                 }
@@ -1494,6 +1494,22 @@ fn edit_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
         )),
         _ => None,
     }
+}
+
+/// The built-in browser's tools in a session that works through the IDE: the browser asks the
+/// user itself before Claude opens a site outside the project and refuses password fields, so
+/// its calls don't ask again. Plan mode only reads pages.
+fn browser_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
+    let tool = tools::ide_tool(name)?;
+    if tool.surface != ide_mcp::descriptors::Surface::Browser {
+        return None;
+    }
+    if mode == "plan" && matches!(tool.name, "browser_click" | "browser_type") {
+        return Some(EditModeAnswer::Deny(
+            "Plan mode: read pages only. Present the plan with ExitPlanMode before clicking or typing in the browser.",
+        ));
+    }
+    Some(EditModeAnswer::Allow)
 }
 
 /// The options of a permission request for tool `name`.
@@ -1853,7 +1869,8 @@ to an outside service, such as a hosted document or artifact, unless the user as
 /// How the IDE lays out a question (title, context, options, one Recommended, code as chips),
 /// so the agent writes its questions in that shape. Always in the system prompt.
 pub(crate) const QUESTION_PROMPT: &str = "When you ask the user something with AskUserQuestion, OpenIDEA lays \
-each question out as a card, so write it in this shape. question: the question itself as one short sentence \
+each question out as a card, so write it in this shape (this sets only the shape of an AskUserQuestion call, not \
+the length of your other replies). question: the question itself as one short sentence \
 ending in a question mark, then a line break and one or two sentences of context (what you found and why it \
 matters). header: a label of at most 12 characters. options: each a short label and a description of one line \
 saying what happens if the user picks it; mark at most one as recommended by putting it first and ending its \
@@ -1895,9 +1912,10 @@ checklist), write it as a Markdown file in the project, where the user names a p
 code it is about, and open it with mcp__OpenIDEA__open_file_in_editor. Anything for the user to look at (a page, \
 diagram, report or prototype) is one self-contained HTML file in the project: create it with create_new_file and \
 show it with show_preview. Never publish your work to an outside service unless the user asks for that. \
-The user watches each step in the IDE, so keep replies short: one sentence when a phase starts or a finding \
-changes the plan, nothing to narrate a tool call, and at most two lines at the end saying what changed and what is \
-left. Explain at length only when the user asks.";
+The user watches each step in the IDE, so keep replies short. A step is one line: one sentence when a phase \
+starts or a finding changes the plan, and nothing to narrate a tool call. At the end of a turn, say what changed \
+and what is left in one line or a short list of at most about five short bullets. Write more only when the user \
+asks you to expound.";
 
 /// What a refused session's message tells the user to do: the profile is fixed for a session's
 /// life, so only a new task can change it.

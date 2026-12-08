@@ -41,7 +41,7 @@ import { useWorkItemUi, useWorkItems } from "../workItemState";
 import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
 import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
-import { useAttention } from "./attention";
+import { awaitingMap, useAttention } from "./attention";
 import { SessionRowView } from "./SessionRow";
 import { suggestionsFor, useBranches } from "./sessionSources";
 import { initialRow, sessionGroups, similarSession, type SessionGroup, type SessionRow } from "./sessionsModel";
@@ -120,6 +120,9 @@ function SessionsPopup() {
     () => new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id)),
     [tasks, entries],
   );
+  const awaitingCommit = useAgents((s) => s.awaitingCommit);
+  const awaitingPush = useAgents((s) => s.awaitingPush);
+  const awaiting = useMemo(() => awaitingMap({ awaitingCommit, awaitingPush }), [awaitingCommit, awaitingPush]);
   const newPlace =
     isolation === "worktree" ? (base ? tx`new worktree from ${base}` : tx("new worktree")) : tx("main checkout");
   const groups = useMemo(
@@ -129,13 +132,14 @@ function SessionsPopup() {
         status,
         items,
         waiting,
+        awaiting,
         current: currentTask,
         previous: previousTask,
         query: composer.text,
         suggestions,
         newPlace,
       }),
-    [tasks, status, items, waiting, currentTask, previousTask, composer.text, suggestions, newPlace],
+    [tasks, status, items, waiting, awaiting, currentTask, previousTask, composer.text, suggestions, newPlace],
   );
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const typing = composer.text.trim() !== "";

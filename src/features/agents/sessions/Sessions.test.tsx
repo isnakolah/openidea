@@ -78,7 +78,10 @@ function seed(
 beforeEach(() => {
   useSessionsUi.setState({ open: false, select: null, status: new Map() });
 });
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set() });
+});
 
 describe("session widget", () => {
   it("keeps the current session's name, and counts finished sessions on its corner", () => {
@@ -126,6 +129,18 @@ describe("session widget", () => {
     expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("Task c");
   });
 
+  it("counts a session waiting on a commit it prepared, and says so when it is the current one", () => {
+    seed([task("a", "running"), task("b", "running")], { docked: "a" });
+    useAgents.setState({ awaitingCommit: new Set(["a", "b"]) });
+    render(<SessionWidget />);
+    const widget = screen.getByRole("button", {
+      name: "Switch Session. Waiting for you · press Commit in the Commit window · 1 session needs you",
+    });
+    expect(widget).toHaveTextContent("1");
+    fireEvent.click(widget);
+    expect(useSessionsUi.getState().select).toBe("b");
+  });
+
   it("opens Sessions from +, and the full page when New Session is pressed again", () => {
     seed([]);
     render(<SessionWidget />);
@@ -149,6 +164,21 @@ describe("Sessions", () => {
     expect(within(ready).getByRole("option", { name: /Task done/ })).toHaveAttribute("aria-selected", "true");
     expect(ready).toHaveTextContent("Not merged");
     expect(screen.getByText("3 commits not yet merged into main")).toBeInTheDocument();
+  });
+
+  it("lists a session waiting on a commit with the ones that need you, with the way to the Commit window", () => {
+    seed([task("commit", "running"), task("done", "ready")]);
+    useAgents.setState({ awaitingCommit: new Set(["commit"]) });
+    act(() => openSessions("commit"));
+    render(<SessionsOverlay />);
+    const list = screen.getByRole("listbox", { name: "Sessions" });
+    const needs = within(list).getByRole("group", { name: "Needs you" });
+    expect(needs).toHaveTextContent("Task commit");
+    expect(needs).toHaveTextContent("Needs you: Commit");
+    expect(screen.getAllByText("Waiting for you · press Commit in the Commit window").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: "Open Commit" }));
+    expect(useSessionsUi.getState().open).toBe(false);
+    expect(mocks.executeAction).toHaveBeenCalledWith("vcs.commit");
   });
 
   it("selects on click and opens only the chat from Open Chat Only", () => {

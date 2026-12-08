@@ -189,6 +189,8 @@ pub struct Profile {
     pub command_line_args: String,
     pub working_directory: String,
     pub application_url: String,
+    /// The page the IDE opens once the app answers, relative to `application_url` (`swagger`).
+    pub launch_url: String,
     pub environment_variables: BTreeMap<String, String>,
 }
 

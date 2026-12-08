@@ -1,0 +1,999 @@
+//! macOS: the built-in browser's native views. Each browser tab is a `WKWebView` (with the
+//! project's own persistent website data store) in a container view laid over the tab's
+//! placeholder in the project window, with Claude's pointer drawn above it. Everything here
+//! runs on the AppKit main thread; commands reach it through `run_on_main_thread`.
+
+use crate::browser::{BrowserFrame, HistoryOp, LoadState, ViewShared};
+use base64::Engine as _;
+use block2::RcBlock;
+use ide_browser::policy::Access;
+use ide_browser::site_data::SiteDataRecord;
+use ide_browser::{BrowserEvent, scripts};
+use ide_core::{IdeError, IdeResult};
+use objc2::rc::Retained;
+use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, class, define_class, msg_send, sel};
+use objc2_app_kit::{
+    NSAnimationContext, NSAutoresizingMaskOptions, NSBezierPath, NSBitmapImageFileType, NSBitmapImageRep, NSColor,
+    NSEvent, NSEventMask, NSEventModifierFlags, NSEventType, NSImage, NSLineJoinStyle, NSResponder, NSView, NSWindow,
+};
+use objc2_foundation::{
+    NSArray, NSDate, NSDictionary, NSError, NSPoint, NSProcessInfo, NSRect, NSSet, NSSize, NSString, NSURL,
+    NSURLRequest, NSUUID,
+};
+use objc2_web_kit::{
+    WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKScriptMessage,
+    WKScriptMessageHandler, WKUIDelegate, WKUserContentController, WKUserScript, WKUserScriptInjectionTime, WKWebView,
+    WKWebViewConfiguration, WKWebsiteDataStore, WKWindowFeatures,
+};
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::ptr::NonNull;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use tauri::{AppHandle, WebviewWindow};
+use tokio::sync::oneshot;
+
+/// How long Claude's pointer glides to an element.
+const GLIDE_SECONDS: f64 = 0.5;
+/// `NSURLErrorCancelled`, and WebKit's "frame load interrupted" (a download or a policy cancel).
+const CANCELLED: [isize; 2] = [-999, 102];
+// macOS virtual key codes.
+const KEY_L: u16 = 0x25;
+const KEY_I: u16 = 0x22;
+const KEY_RETURN: u16 = 0x24;
+const KEY_ENTER: u16 = 0x4C;
+
+/// The objects of one view, cloned out of the registry so no borrow is held while WebKit runs
+/// (it calls the delegate back synchronously from some calls).
+#[derive(Clone)]
+struct Handles {
+    shared: Arc<ViewShared>,
+    window: Retained<NSWindow>,
+    container: Retained<NSView>,
+    web: Retained<WKWebView>,
+    pointer: Retained<PointerView>,
+}
+
+struct Native {
+    handles: Handles,
+    /// Retained here: WebKit holds its delegates weakly.
+    _delegate: Retained<Delegate>,
+    /// Answers the navigation a `navigate(.., wait)` call waits for.
+    load: Option<oneshot::Sender<LoadState>>,
+}
+
+thread_local! {
+    static VIEWS: RefCell<HashMap<u32, Native>> = RefCell::new(HashMap::new());
+    /// Each project's website data store, shared by its tabs.
+    static STORES: RefCell<HashMap<String, Retained<WKWebsiteDataStore>>> = RefCell::new(HashMap::new());
+    static MONITOR: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+}
+
+fn closed() -> IdeError {
+    IdeError::not_found("this browser tab is closed")
+}
+
+fn handles(id: u32) -> IdeResult<Handles> {
+    VIEWS.with_borrow(|views| views.get(&id).map(|n| n.handles.clone())).ok_or_else(closed)
+}
+
+fn all_handles() -> Vec<Handles> {
+    VIEWS.with_borrow(|views| views.values().map(|n| n.handles.clone()).collect())
+}
+
+fn finish_load(id: u32, state: LoadState) {
+    if let Some(tx) = VIEWS.with_borrow_mut(|views| views.get_mut(&id).and_then(|n| n.load.take())) {
+        let _ = tx.send(state);
+    }
+}
+
+/// Runs `f` on the main thread and returns its result.
+async fn on_main<T: Send + 'static>(
+    app: &AppHandle,
+    f: impl FnOnce(MainThreadMarker) -> IdeResult<T> + Send + 'static,
+) -> IdeResult<T> {
+    let (tx, rx) = oneshot::channel();
+    app.run_on_main_thread(move || {
+        let result = match MainThreadMarker::new() {
+            Some(mtm) => f(mtm),
+            None => Err(IdeError::internal("the browser runs on the main thread")),
+        };
+        let _ = tx.send(result);
+    })
+    .map_err(|e| IdeError::internal(e.to_string()))?;
+    rx.await.map_err(|_| IdeError::internal("the browser did not answer"))?
+}
+
+/// The answer of a main-thread call that completes later, from a WebKit completion handler.
+struct Reply<T>(Cell<Option<oneshot::Sender<IdeResult<T>>>>);
+
+impl<T> Reply<T> {
+    fn send(&self, value: IdeResult<T>) {
+        if let Some(tx) = self.0.take() {
+            let _ = tx.send(value);
+        }
+    }
+}
+
+async fn on_main_later<T: Send + 'static>(
+    app: &AppHandle,
+    timeout: Duration,
+    f: impl FnOnce(MainThreadMarker, Rc<Reply<T>>) -> IdeResult<()> + Send + 'static,
+) -> IdeResult<T> {
+    let (tx, rx) = oneshot::channel();
+    let reply = Reply(Cell::new(Some(tx)));
+    app.run_on_main_thread(move || {
+        let reply = Rc::new(reply);
+        match MainThreadMarker::new() {
+            Some(mtm) => {
+                if let Err(error) = f(mtm, reply.clone()) {
+                    reply.send(Err(error));
+                }
+            }
+            None => reply.send(Err(IdeError::internal("the browser runs on the main thread"))),
+        }
+    })
+    .map_err(|e| IdeError::internal(e.to_string()))?;
+    match tokio::time::timeout(timeout, rx).await {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => Err(IdeError::internal("the browser did not answer")),
+        Err(_) => Err(IdeError::internal("the page did not answer in time")),
+    }
+}
+
+fn data_store(mtm: MainThreadMarker, project_key: &str) -> Retained<WKWebsiteDataStore> {
+    STORES.with_borrow_mut(|stores| {
+        stores
+            .entry(project_key.to_owned())
+            .or_insert_with(|| {
+                // A persistent store per project needs macOS 14; before that the project's
+                // pages keep their cookies until the IDE quits, never mixed with the IDE's own.
+                if NSProcessInfo::processInfo().operatingSystemVersion().majorVersion >= 14 {
+                    let id = NSUUID::from_bytes(ide_browser::profile::data_store_id(project_key));
+                    unsafe { WKWebsiteDataStore::dataStoreForIdentifier(&id, mtm) }
+                } else {
+                    unsafe { WKWebsiteDataStore::nonPersistentDataStore(mtm) }
+                }
+            })
+            .clone()
+    })
+}
+
+/// The IDE's own web view in `content` (the window's content view).
+fn main_web_view(content: &NSView) -> Option<Retained<NSView>> {
+    let class = AnyClass::get(c"WKWebView")?;
+    content.subviews().iter().find(|view| view.isKindOfClass(class))
+}
+
+fn has_keyboard(h: &Handles) -> bool {
+    h.window.firstResponder().and_then(|r| r.downcast::<NSView>().ok()).is_some_and(|v| v.isDescendantOf(&h.web))
+}
+
+/// Gives the keyboard back to the IDE's web view.
+fn focus_ide(window: &NSWindow) {
+    if let Some(main) = window.contentView().and_then(|c| main_web_view(&c)) {
+        window.makeFirstResponder(Some(&main));
+    }
+}
+
+fn string(value: Option<Retained<NSString>>) -> String {
+    value.map(|s| s.to_string()).unwrap_or_default()
+}
+
+fn page_url(web: &WKWebView) -> String {
+    string(unsafe { web.URL() }.and_then(|u| u.absoluteString()))
+}
+
+fn emit_navigation(h: &Handles) {
+    let web = &h.web;
+    let event = unsafe {
+        BrowserEvent::Navigation {
+            url: page_url(web),
+            title: string(web.title()),
+            can_go_back: web.canGoBack(),
+            can_go_forward: web.canGoForward(),
+            loading: web.isLoading(),
+        }
+    };
+    h.shared.emit(event);
+}
+
+fn load(web: &WKWebView, url: &str) -> IdeResult<()> {
+    let url = NSURL::URLWithString(&NSString::from_str(url)).ok_or_else(|| IdeError::invalid("not a web address"))?;
+    unsafe { web.loadRequest(&NSURLRequest::requestWithURL(&url)) };
+    Ok(())
+}
+
+// --- The delegate: navigation, new windows, and the observer script's messages. ---
+
+struct DelegateIvars {
+    id: u32,
+}
+
+define_class!(
+    #[unsafe(super(NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "OpenIdeaBrowserDelegate"]
+    #[ivars = DelegateIvars]
+    struct Delegate;
+
+    unsafe impl NSObjectProtocol for Delegate {}
+
+    unsafe impl WKNavigationDelegate for Delegate {
+        #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
+        fn decide_policy(
+            &self,
+            _web: &WKWebView,
+            action: &WKNavigationAction,
+            handler: &block2::DynBlock<dyn Fn(WKNavigationActionPolicy)>,
+        ) {
+            handler.call((self.policy(action),));
+        }
+
+        #[unsafe(method(webView:didStartProvisionalNavigation:))]
+        fn started(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            if let Ok(h) = handles(self.ivars().id) {
+                h.shared.buffers.lock().page_changed();
+                emit_navigation(&h);
+            }
+        }
+
+        #[unsafe(method(webView:didCommitNavigation:))]
+        fn committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            if let Ok(h) = handles(self.ivars().id) {
+                emit_navigation(&h);
+            }
+        }
+
+        #[unsafe(method(webView:didFinishNavigation:))]
+        fn finished(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
+            if let Ok(h) = handles(self.ivars().id) {
+                emit_navigation(&h);
+            }
+            finish_load(self.ivars().id, LoadState::Loaded);
+        }
+
+        #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
+        fn failed_provisional(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
+            self.failed(error);
+        }
+
+        #[unsafe(method(webView:didFailNavigation:withError:))]
+        fn failed_committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
+            self.failed(error);
+        }
+
+        #[unsafe(method(webViewWebContentProcessDidTerminate:))]
+        fn terminated(&self, _web: &WKWebView) {
+            if let Ok(h) = handles(self.ivars().id) {
+                h.shared.emit(BrowserEvent::Crashed);
+            }
+            finish_load(self.ivars().id, LoadState::Failed { message: "The page stopped responding.".into() });
+        }
+    }
+
+    unsafe impl WKUIDelegate for Delegate {
+        /// A link or script opening a new window opens in this tab.
+        #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
+        fn create_web_view(
+            &self,
+            web: &WKWebView,
+            _configuration: &WKWebViewConfiguration,
+            action: &WKNavigationAction,
+            _features: &WKWindowFeatures,
+        ) -> Option<Retained<WKWebView>> {
+            unsafe { web.loadRequest(&action.request()) };
+            None
+        }
+    }
+
+    unsafe impl WKScriptMessageHandler for Delegate {
+        #[unsafe(method(userContentController:didReceiveScriptMessage:))]
+        fn received(&self, _controller: &WKUserContentController, message: &WKScriptMessage) {
+            let body = unsafe { message.body() };
+            let Some(json) = body.downcast_ref::<NSString>().map(|s| s.to_string()) else { return };
+            if let Ok(h) = handles(self.ivars().id)
+                && h.shared.on_page_message(&json).is_some()
+            {
+                emit_navigation(&h);
+            }
+        }
+    }
+);
+
+impl Delegate {
+    fn new(mtm: MainThreadMarker, id: u32) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(DelegateIvars { id });
+        unsafe { msg_send![super(this), init] }
+    }
+
+    /// While Claude drives, a page can't take it to a site it may not open (a redirect or a
+    /// link): the navigation stops and the pane asks the user.
+    fn policy(&self, action: &WKNavigationAction) -> WKNavigationActionPolicy {
+        let id = self.ivars().id;
+        let Ok(h) = handles(id) else { return WKNavigationActionPolicy::Allow };
+        let main_frame =
+            unsafe { action.targetFrame() }.is_some_and(|frame: Retained<WKFrameInfo>| unsafe { frame.isMainFrame() });
+        if !main_frame || !h.shared.driving.load(Ordering::SeqCst) {
+            return WKNavigationActionPolicy::Allow;
+        }
+        let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
+        let access = h.shared.project.policy.lock().check(&url);
+        match access {
+            Access::Free | Access::Approved => WKNavigationActionPolicy::Allow,
+            Access::NeedsApproval { site } => {
+                h.shared.emit(BrowserEvent::Blocked { url, site: site.clone() });
+                finish_load(id, LoadState::Blocked { site });
+                WKNavigationActionPolicy::Cancel
+            }
+            Access::Refused { reason } => {
+                h.shared.emit(BrowserEvent::LoadFailed { url, message: reason.clone() });
+                finish_load(id, LoadState::Failed { message: reason });
+                WKNavigationActionPolicy::Cancel
+            }
+        }
+    }
+
+    fn failed(&self, error: &NSError) {
+        if CANCELLED.contains(&error.code()) {
+            return;
+        }
+        let message = error.localizedDescription().to_string();
+        if let Ok(h) = handles(self.ivars().id) {
+            let url = error
+                .userInfo()
+                .objectForKey(&NSString::from_str("NSErrorFailingURLStringKey"))
+                .and_then(|v| v.downcast::<NSString>().ok())
+                .map(|s| s.to_string())
+                .unwrap_or_else(|| page_url(&h.web));
+            h.shared.emit(BrowserEvent::LoadFailed { url, message: message.clone() });
+            emit_navigation(&h);
+        }
+        finish_load(self.ivars().id, LoadState::Failed { message });
+    }
+}
+
+// --- Claude's pointer, drawn above the page. ---
+
+/// The arrow (`M3 2v19.5l5.2-4.8 3.6 7.8 3.4-1.5-3.6-7.6H19z`, a 22×26 box).
+const ARROW: [(f64, f64); 7] =
+    [(3.0, 2.0), (3.0, 21.5), (8.2, 16.7), (11.8, 24.5), (15.2, 23.0), (11.6, 15.4), (19.0, 15.4)];
+/// Room around the arrow for its edge and shadow.
+const MARGIN: f64 = 3.0;
+const POINTER_W: f64 = 280.0;
+const POINTER_H: f64 = 50.0;
+const PILL_X: f64 = 20.0;
+const PILL_Y: f64 = 24.0;
+const PILL_H: f64 = 20.0;
+/// The arrow's tip in the pointer view (top-left origin).
+const TIP: (f64, f64) = (3.0 + MARGIN, 2.0 + MARGIN);
+
+struct PointerIvars {
+    label: RefCell<String>,
+    pressed: Cell<bool>,
+    shown: Cell<bool>,
+    color: Cell<[f64; 3]>,
+}
+
+define_class!(
+    #[unsafe(super(NSView, NSResponder, NSObject))]
+    #[thread_kind = MainThreadOnly]
+    #[name = "OpenIdeaBrowserPointer"]
+    #[ivars = PointerIvars]
+    struct PointerView;
+
+    unsafe impl NSObjectProtocol for PointerView {}
+
+    impl PointerView {
+        #[unsafe(method(isFlipped))]
+        fn is_flipped(&self) -> bool {
+            true
+        }
+
+        /// Never takes a click: the user's clicks go to the page.
+        #[unsafe(method(hitTest:))]
+        fn hit_test(&self, _point: NSPoint) -> *mut NSView {
+            std::ptr::null_mut()
+        }
+
+        #[unsafe(method(drawRect:))]
+        fn draw_rect(&self, _dirty: NSRect) {
+            self.draw();
+        }
+    }
+);
+
+impl PointerView {
+    fn new(mtm: MainThreadMarker, color: [f64; 3]) -> Retained<Self> {
+        let this = Self::alloc(mtm).set_ivars(PointerIvars {
+            label: RefCell::new(String::new()),
+            pressed: Cell::new(false),
+            shown: Cell::new(false),
+            color: Cell::new(color),
+        });
+        let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(POINTER_W, POINTER_H));
+        let this: Retained<Self> = unsafe { msg_send![super(this), initWithFrame: frame] };
+        this.setHidden(true);
+        this
+    }
+
+    fn draw(&self) {
+        let ivars = self.ivars();
+        if !ivars.shown.get() {
+            return;
+        }
+        let [r, g, b] = ivars.color.get();
+        let fill = NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0);
+        let white = NSColor::colorWithSRGBRed_green_blue_alpha(1.0, 1.0, 1.0, 1.0);
+        let scale = if ivars.pressed.get() { 0.86 } else { 1.0 };
+        let arrow = NSBezierPath::bezierPath();
+        for (i, (x, y)) in ARROW.iter().enumerate() {
+            let point = NSPoint::new(TIP.0 + (x + MARGIN - TIP.0) * scale, TIP.1 + (y + MARGIN - TIP.1) * scale);
+            if i == 0 {
+                arrow.moveToPoint(point);
+            } else {
+                arrow.lineToPoint(point);
+            }
+        }
+        arrow.closePath();
+        arrow.setLineWidth(1.6);
+        arrow.setLineJoinStyle(NSLineJoinStyle::Round);
+        unsafe {
+            let _: () = msg_send![class!(NSGraphicsContext), saveGraphicsState];
+            let shadow: Retained<AnyObject> = msg_send![class!(NSShadow), new];
+            let _: () = msg_send![&*shadow, setShadowOffset: NSSize::new(0.0, -1.0)];
+            let _: () = msg_send![&*shadow, setShadowBlurRadius: 3.0f64];
+            let shade = NSColor::colorWithSRGBRed_green_blue_alpha(0.0, 0.0, 0.0, 0.35);
+            let _: () = msg_send![&*shadow, setShadowColor: &*shade];
+            let _: () = msg_send![&*shadow, set];
+        }
+        fill.setFill();
+        arrow.fill();
+        unsafe {
+            let _: () = msg_send![class!(NSGraphicsContext), restoreGraphicsState];
+        }
+        white.setStroke();
+        arrow.stroke();
+
+        let label = ivars.label.borrow();
+        if label.is_empty() {
+            return;
+        }
+        let text = NSString::from_str(&label);
+        let font: Retained<AnyObject> = unsafe { msg_send![class!(NSFont), systemFontOfSize: 11.0f64, weight: 0.3f64] };
+        let white_object: &AnyObject = &white;
+        let keys = [NSString::from_str("NSFont"), NSString::from_str("NSColor")];
+        let attributes =
+            NSDictionary::<NSString, AnyObject>::from_slices(&[&*keys[0], &*keys[1]], &[&*font, white_object]);
+        let size: NSSize = unsafe { msg_send![&*text, sizeWithAttributes: &*attributes] };
+        let width = (size.width.ceil() + 16.0).min(POINTER_W - PILL_X - MARGIN);
+        let rect = NSRect::new(NSPoint::new(PILL_X, PILL_Y), NSSize::new(width, PILL_H));
+        let pill = NSBezierPath::bezierPathWithRoundedRect_xRadius_yRadius(rect, PILL_H / 2.0, PILL_H / 2.0);
+        fill.setFill();
+        pill.fill();
+        let text_rect = NSRect::new(
+            NSPoint::new(PILL_X + 8.0, PILL_Y + (PILL_H - size.height) / 2.0),
+            NSSize::new(width - 16.0, size.height),
+        );
+        unsafe {
+            let _: () = msg_send![&*text, drawInRect: text_rect, withAttributes: &*attributes];
+        }
+    }
+}
+
+// --- Real clicks and keys in the page: focus, take-over and the pane's shortcuts. ---
+
+fn install_monitor() {
+    if MONITOR.with_borrow(Option::is_some) {
+        return;
+    }
+    let block = RcBlock::new(|event: NonNull<NSEvent>| -> *mut NSEvent {
+        // SAFETY: AppKit passes a live event.
+        let keep = on_user_event(unsafe { event.as_ref() });
+        if keep { event.as_ptr() } else { std::ptr::null_mut() }
+    });
+    let mask =
+        NSEventMask::LeftMouseDown | NSEventMask::RightMouseDown | NSEventMask::OtherMouseDown | NSEventMask::KeyDown;
+    let monitor = unsafe { NSEvent::addLocalMonitorForEventsMatchingMask_handler(mask, &block) };
+    MONITOR.set(monitor);
+}
+
+/// Whether the event goes on to its window. Claude's own input never comes through here: its
+/// clicks are sent to the web view directly.
+fn on_user_event(event: &NSEvent) -> bool {
+    let Some(mtm) = MainThreadMarker::new() else { return true };
+    let views = all_handles();
+    if views.is_empty() {
+        return true;
+    }
+    let Some(window) = event.window(mtm) else { return true };
+    let views = views.into_iter().filter(|h| std::ptr::eq(&*h.window, &*window));
+    match event.r#type() {
+        NSEventType::LeftMouseDown | NSEventType::RightMouseDown | NSEventType::OtherMouseDown => {
+            for h in views {
+                let point = h.container.convertPoint_fromView(event.locationInWindow(), None);
+                let size = h.container.bounds().size;
+                let inside = !h.container.isHidden()
+                    && (0.0..size.width).contains(&point.x)
+                    && (0.0..size.height).contains(&point.y);
+                h.shared.set_focused(inside);
+                if inside && h.shared.driving.swap(false, Ordering::SeqCst) {
+                    h.shared.emit(BrowserEvent::UserInput);
+                }
+            }
+            true
+        }
+        NSEventType::KeyDown => {
+            let Some(h) = views.into_iter().find(has_keyboard) else { return true };
+            if h.shared.driving.swap(false, Ordering::SeqCst) {
+                h.shared.emit(BrowserEvent::UserInput);
+            }
+            let flags = event.modifierFlags();
+            let meta = flags.contains(NSEventModifierFlags::Command);
+            let shift = flags.contains(NSEventModifierFlags::Shift);
+            let alt = flags.contains(NSEventModifierFlags::Option);
+            let ctrl = flags.contains(NSEventModifierFlags::Control);
+            let shortcut = match event.keyCode() {
+                KEY_L if meta && !alt && !ctrl && !shift => Some(("l", "KeyL")),
+                KEY_I if meta && alt && !ctrl => Some(("i", "KeyI")),
+                KEY_RETURN | KEY_ENTER if meta && shift && !ctrl && !alt => Some(("Enter", "Enter")),
+                _ => None,
+            };
+            let Some((key, code)) = shortcut else { return true };
+            h.shared.emit(BrowserEvent::Shortcut { key: key.into(), code: code.into(), meta, shift, alt, ctrl });
+            false
+        }
+        _ => true,
+    }
+}
+
+// --- What the commands call. ---
+
+pub async fn open(
+    window: &WebviewWindow,
+    view: Arc<ViewShared>,
+    url: Option<String>,
+    color: [f64; 3],
+) -> IdeResult<()> {
+    let app = tauri::Manager::app_handle(window).clone();
+    let window = window.clone();
+    on_main(&app, move |mtm| {
+        let pointer = window.ns_window().map_err(|e| IdeError::internal(e.to_string()))?;
+        // SAFETY: Tauri's window outlives this call; retaining keeps it for the view's life.
+        let ns_window = unsafe { Retained::retain(pointer.cast::<NSWindow>()) }
+            .ok_or_else(|| IdeError::internal("the window has no native window"))?;
+        let content = ns_window.contentView().ok_or_else(|| IdeError::internal("the window has no content view"))?;
+        let delegate = Delegate::new(mtm, view.id);
+        let configuration = unsafe { WKWebViewConfiguration::new(mtm) };
+        let controller = unsafe { WKUserContentController::new(mtm) };
+        unsafe {
+            let script = WKUserScript::initWithSource_injectionTime_forMainFrameOnly(
+                WKUserScript::alloc(mtm),
+                &NSString::from_str(scripts::OBSERVER),
+                WKUserScriptInjectionTime::AtDocumentStart,
+                true,
+            );
+            controller.addUserScript(&script);
+            controller.addScriptMessageHandler_name(
+                ProtocolObject::from_ref(&*delegate),
+                &NSString::from_str(scripts::MESSAGE_HANDLER),
+            );
+            configuration.setUserContentController(&controller);
+            configuration.setWebsiteDataStore(&data_store(mtm, &view.project.key));
+        }
+        let zero = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(0.0, 0.0));
+        let container = NSView::initWithFrame(NSView::alloc(mtm), zero);
+        container.setHidden(true);
+        unsafe {
+            // Since macOS 14 views draw outside their bounds unless asked; the pointer mustn't.
+            let clips: bool = msg_send![&*container, respondsToSelector: sel!(setClipsToBounds:)];
+            if clips {
+                let _: () = msg_send![&*container, setClipsToBounds: true];
+            }
+        }
+        let web = unsafe { WKWebView::initWithFrame_configuration(WKWebView::alloc(mtm), zero, &configuration) };
+        web.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        unsafe {
+            web.setNavigationDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+            web.setUIDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+            let inspectable: bool = msg_send![&*web, respondsToSelector: sel!(setInspectable:)];
+            if inspectable {
+                web.setInspectable(true);
+            }
+        }
+        container.addSubview(&web);
+        let pointer = PointerView::new(mtm, color);
+        container.addSubview(&pointer);
+        content.addSubview(&container);
+        install_monitor();
+        let handles = Handles { shared: view.clone(), window: ns_window, container, web: web.clone(), pointer };
+        VIEWS.with_borrow_mut(|views| views.insert(view.id, Native { handles, _delegate: delegate, load: None }));
+        if let Some(url) = url {
+            load(&web, &url)?;
+        }
+        Ok(())
+    })
+    .await
+}
+
+fn close_now(id: u32) {
+    let Some(native) = VIEWS.with_borrow_mut(|views| views.remove(&id)) else { return };
+    let h = &native.handles;
+    if has_keyboard(h) {
+        focus_ide(&h.window);
+    }
+    unsafe {
+        h.web.stopLoading();
+        h.web.setNavigationDelegate(None);
+        h.web.setUIDelegate(None);
+        let controller = h.web.configuration().userContentController();
+        controller.removeScriptMessageHandlerForName(&NSString::from_str(scripts::MESSAGE_HANDLER));
+        controller.removeAllUserScripts();
+    }
+    h.container.removeFromSuperview();
+    if let Some(tx) = native.load {
+        let _ = tx.send(LoadState::Failed { message: "The browser tab was closed.".into() });
+    }
+}
+
+pub async fn close(app: &AppHandle, id: u32) -> IdeResult<()> {
+    on_main(app, move |_| {
+        close_now(id);
+        Ok(())
+    })
+    .await
+}
+
+pub fn close_window(app: &AppHandle, ids: Vec<u32>) {
+    let _ = app.run_on_main_thread(move || ids.into_iter().for_each(close_now));
+}
+
+pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: bool) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        let content = h.window.contentView().ok_or_else(closed)?;
+        let main = main_web_view(&content).ok_or_else(|| IdeError::internal("the window has no web view"))?;
+        let zoom = if frame.zoom > 0.0 { frame.zoom } else { 1.0 };
+        let bounds = main.bounds();
+        let (width, height) = ((frame.width * zoom).max(0.0), (frame.height * zoom).max(0.0));
+        let y = if main.isFlipped() { frame.y * zoom } else { bounds.size.height - frame.y * zoom - height };
+        let rect = main.convertRect_toView(
+            NSRect::new(NSPoint::new(frame.x * zoom, y), NSSize::new(width, height)),
+            Some(&content),
+        );
+        h.container.setFrame(rect);
+        h.web.setFrame(NSRect::new(NSPoint::new(0.0, 0.0), rect.size));
+        let hide = !visible || width < 1.0 || height < 1.0;
+        if hide && !h.container.isHidden() && has_keyboard(&h) {
+            focus_ide(&h.window);
+            h.shared.set_focused(false);
+        }
+        h.container.setHidden(hide);
+        Ok(())
+    })
+    .await
+}
+
+/// Opens `url`; with `wait`, answers when it has loaded (or failed, or after 30 seconds).
+pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeResult<LoadState> {
+    let rx = on_main(app, move |_| {
+        let h = handles(id)?;
+        let (tx, rx) = oneshot::channel();
+        VIEWS.with_borrow_mut(|views| views.get_mut(&id).map(|n| n.load = Some(tx)));
+        load(&h.web, &url)?;
+        Ok(rx)
+    })
+    .await?;
+    if !wait {
+        return Ok(LoadState::Loading);
+    }
+    Ok(match tokio::time::timeout(Duration::from_secs(30), rx).await {
+        Ok(Ok(state)) => state,
+        // Another navigation replaced it, or it is still loading.
+        Ok(Err(_)) | Err(_) => LoadState::Loading,
+    })
+}
+
+pub async fn history(app: &AppHandle, id: u32, op: HistoryOp) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        unsafe {
+            match op {
+                HistoryOp::Back => drop(h.web.goBack()),
+                HistoryOp::Forward => drop(h.web.goForward()),
+                HistoryOp::Reload => drop(h.web.reload()),
+                HistoryOp::Stop => h.web.stopLoading(),
+            }
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Runs `body` (an async function body returning a JSON string) in Claude's isolated script world.
+pub async fn eval_json(app: &AppHandle, id: u32, body: String) -> IdeResult<String> {
+    on_main_later(app, Duration::from_secs(20), move |_, reply| {
+        let h = handles(id)?;
+        let world: Retained<AnyObject> =
+            unsafe { msg_send![class!(WKContentWorld), worldWithName: &*NSString::from_str(scripts::CONTENT_WORLD)] };
+        let block = RcBlock::new(move |result: *mut AnyObject, error: *mut NSError| {
+            let value = match unsafe { error.as_ref() } {
+                Some(error) => {
+                    Err(IdeError::internal(format!("the page's script failed: {}", error.localizedDescription())))
+                }
+                None => unsafe { result.as_ref() }
+                    .and_then(|r| r.downcast_ref::<NSString>())
+                    .map(|s| s.to_string())
+                    .ok_or_else(|| IdeError::internal("the page's script answered nothing")),
+            };
+            reply.send(value);
+        });
+        unsafe {
+            let _: () = msg_send![
+                &*h.web,
+                callAsyncJavaScript: &*NSString::from_str(&body),
+                arguments: std::ptr::null_mut::<AnyObject>(),
+                inFrame: std::ptr::null_mut::<AnyObject>(),
+                inContentWorld: &*world,
+                completionHandler: &*block
+            ];
+        }
+        Ok(())
+    })
+    .await
+}
+
+fn encode_jpeg(image: &NSImage, quality: f64) -> IdeResult<String> {
+    let failed = || IdeError::internal("could not encode the screenshot");
+    let tiff = image.TIFFRepresentation().ok_or_else(failed)?;
+    let rep = NSBitmapImageRep::imageRepWithData(&tiff).ok_or_else(failed)?;
+    let factor: Retained<AnyObject> = unsafe { msg_send![class!(NSNumber), numberWithDouble: quality] };
+    let key = NSString::from_str("NSImageCompressionFactor");
+    let properties = NSDictionary::<NSString, AnyObject>::from_slices(&[&*key], &[&*factor]);
+    let data = unsafe { rep.representationUsingType_properties(NSBitmapImageFileType::JPEG, &properties) }
+        .ok_or_else(failed)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(data.to_vec()))
+}
+
+/// The page as shown, as base64 JPEG; `max_pixels` caps its width (for Claude).
+pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option<f64>) -> IdeResult<String> {
+    on_main_later(app, Duration::from_secs(10), move |_, reply| {
+        let h = handles(id)?;
+        let configuration: Option<Retained<AnyObject>> = max_pixels.map(|max| unsafe {
+            let configuration: Retained<AnyObject> = msg_send![class!(WKSnapshotConfiguration), new];
+            let scale = h.window.backingScaleFactor().max(1.0);
+            let points = h.web.bounds().size.width.min(max / scale);
+            let width: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithDouble: points];
+            let _: () = msg_send![&*configuration, setSnapshotWidth: &*width];
+            configuration
+        });
+        let block = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {
+            reply.send(match unsafe { image.as_ref() } {
+                Some(image) => encode_jpeg(image, quality),
+                None => Err(IdeError::internal(match unsafe { error.as_ref() } {
+                    Some(error) => format!("could not take the screenshot: {}", error.localizedDescription()),
+                    None => "could not take the screenshot".into(),
+                })),
+            });
+        });
+        let configuration = configuration.as_deref().map_or(std::ptr::null(), |c| c as *const AnyObject);
+        unsafe {
+            let _: () = msg_send![&*h.web, takeSnapshotWithConfiguration: configuration, completionHandler: &*block];
+        }
+        Ok(())
+    })
+    .await
+}
+
+fn place_pointer(h: &Handles, origin: NSPoint, animate: bool, done: impl FnOnce() + 'static) {
+    if !animate {
+        h.pointer.setFrameOrigin(origin);
+        done();
+        return;
+    }
+    let pointer = h.pointer.clone();
+    let changes = RcBlock::new(move |context: NonNull<NSAnimationContext>| {
+        unsafe { context.as_ref() }.setDuration(GLIDE_SECONDS);
+        let animator: Retained<AnyObject> = unsafe { msg_send![&*pointer, animator] };
+        let _: () = unsafe { msg_send![&*animator, setFrameOrigin: origin] };
+    });
+    let done = Cell::new(Some(done));
+    let completion = RcBlock::new(move || {
+        if let Some(done) = done.take() {
+            done();
+        }
+    });
+    NSAnimationContext::runAnimationGroup_completionHandler(&changes, Some(&completion));
+}
+
+/// Shows Claude's pointer with `label` (`Claude · clicking Execute`) and moves its tip to `point`
+/// (page coordinates); answers when it is there.
+pub async fn pointer_move(app: &AppHandle, id: u32, point: (f64, f64), label: String, animate: bool) -> IdeResult<()> {
+    on_main_later(app, Duration::from_secs(3), move |_, reply| {
+        let h = handles(id)?;
+        let height = h.container.bounds().size.height;
+        let origin_for = |(x, y): (f64, f64)| NSPoint::new(x - TIP.0, height - y - POINTER_H + TIP.1);
+        let ivars = h.pointer.ivars();
+        *ivars.label.borrow_mut() = label;
+        ivars.pressed.set(false);
+        if !ivars.shown.get() {
+            ivars.shown.set(true);
+            let size = h.container.bounds().size;
+            h.pointer.setFrameOrigin(origin_for((size.width / 2.0, size.height * 0.75)));
+            h.pointer.setHidden(false);
+        }
+        h.pointer.setNeedsDisplay(true);
+        place_pointer(&h, origin_for(point), animate, move || reply.send(Ok(())));
+        Ok(())
+    })
+    .await
+}
+
+/// The press dip of a click.
+pub async fn pointer_press(app: &AppHandle, id: u32, pressed: bool) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        h.pointer.ivars().pressed.set(pressed);
+        h.pointer.setNeedsDisplay(true);
+        Ok(())
+    })
+    .await
+}
+
+pub async fn pointer_hide(app: &AppHandle, id: u32) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let Ok(h) = handles(id) else { return Ok(()) };
+        h.pointer.ivars().shown.set(false);
+        h.pointer.setHidden(true);
+        Ok(())
+    })
+    .await
+}
+
+/// A real left click at `point` (page coordinates), sent to the web view itself: it never passes
+/// the app's event monitor, so it isn't taken for the user's.
+pub async fn click_at(app: &AppHandle, id: u32, point: (f64, f64)) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        let web = &h.web;
+        let bounds = web.bounds();
+        let local = NSPoint::new(point.0, if web.isFlipped() { point.1 } else { bounds.size.height - point.1 });
+        let location = web.convertPoint_toView(local, None);
+        let number = h.window.windowNumber();
+        let time = NSProcessInfo::processInfo().systemUptime();
+        let event = |kind: NSEventType, clicks: isize, pressure: f32| {
+            NSEvent::mouseEventWithType_location_modifierFlags_timestamp_windowNumber_context_eventNumber_clickCount_pressure(
+                kind,
+                location,
+                NSEventModifierFlags::empty(),
+                time,
+                number,
+                None,
+                0,
+                clicks,
+                pressure,
+            )
+        };
+        let had_keyboard = has_keyboard(&h);
+        if let Some(moved) = event(NSEventType::MouseMoved, 0, 0.0) {
+            web.mouseMoved(&moved);
+        }
+        let down = event(NSEventType::LeftMouseDown, 1, 1.0).ok_or_else(|| IdeError::internal("could not click"))?;
+        let up = event(NSEventType::LeftMouseUp, 1, 0.0).ok_or_else(|| IdeError::internal("could not click"))?;
+        web.mouseDown(&down);
+        web.mouseUp(&up);
+        // Claude's click doesn't take the keyboard from where the user left it.
+        if !had_keyboard && has_keyboard(&h) {
+            focus_ide(&h.window);
+        }
+        Ok(())
+    })
+    .await
+}
+
+pub async fn open_inspector(app: &AppHandle, id: u32) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        unsafe {
+            let has: bool = msg_send![&*h.web, respondsToSelector: sel!(_inspector)];
+            if has {
+                let inspector: *mut AnyObject = msg_send![&*h.web, _inspector];
+                if let Some(inspector) = inspector.as_ref() {
+                    let shows: bool = msg_send![inspector, respondsToSelector: sel!(show)];
+                    if shows {
+                        let _: () = msg_send![inspector, show];
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        Err(IdeError::unavailable("Right-click the page and choose Inspect Element to open Web Inspector."))
+    })
+    .await
+}
+
+/// Gives the keyboard to the page, or back to the IDE.
+pub async fn focus(app: &AppHandle, id: u32, focused: bool) -> IdeResult<()> {
+    on_main(app, move |_| {
+        let h = handles(id)?;
+        if focused {
+            if !h.container.isHidden() {
+                h.window.makeFirstResponder(Some(&h.web));
+            }
+        } else if has_keyboard(&h) {
+            focus_ide(&h.window);
+        }
+        h.shared.set_focused(focused && has_keyboard(&h));
+        Ok(())
+    })
+    .await
+}
+
+fn record(record: &AnyObject) -> SiteDataRecord {
+    let name: Retained<NSString> = unsafe { msg_send![record, displayName] };
+    let types: Retained<NSSet<NSString>> = unsafe { msg_send![record, dataTypes] };
+    SiteDataRecord::new(name.to_string(), types.iter().map(|t| t.to_string()))
+}
+
+/// What the project's sites keep (cookies, storage, caches), by site.
+pub async fn site_data(app: &AppHandle, project_key: String) -> IdeResult<Vec<SiteDataRecord>> {
+    on_main_later(app, Duration::from_secs(15), move |mtm, reply| {
+        let store = data_store(mtm, &project_key);
+        let types = unsafe { WKWebsiteDataStore::allWebsiteDataTypes(mtm) };
+        let block = RcBlock::new(move |records: NonNull<NSArray<AnyObject>>| {
+            let records = unsafe { records.as_ref() };
+            reply.send(Ok(ide_browser::site_data::sorted(records.iter().map(|r| record(&r)).collect())));
+        });
+        unsafe {
+            let _: () = msg_send![&*store, fetchDataRecordsOfTypes: &*types, completionHandler: &*block];
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Clears what the sites `names` keep for the project, or every site's with `None`.
+pub async fn clear_site_data(app: &AppHandle, project_key: String, names: Option<Vec<String>>) -> IdeResult<()> {
+    on_main_later(app, Duration::from_secs(30), move |mtm, reply| {
+        let store = data_store(mtm, &project_key);
+        let types = unsafe { WKWebsiteDataStore::allWebsiteDataTypes(mtm) };
+        let Some(names) = names else {
+            let done = RcBlock::new(move || reply.send(Ok(())));
+            unsafe { store.removeDataOfTypes_modifiedSince_completionHandler(&types, &NSDate::distantPast(), &done) };
+            return Ok(());
+        };
+        let store_for_remove = store.clone();
+        let types_for_remove = types.clone();
+        let fetched = RcBlock::new(move |records: NonNull<NSArray<AnyObject>>| {
+            let records = unsafe { records.as_ref() };
+            let chosen: Vec<Retained<AnyObject>> = records
+                .iter()
+                .filter(|r| {
+                    let name: Retained<NSString> = unsafe { msg_send![&**r, displayName] };
+                    names.contains(&name.to_string())
+                })
+                .collect();
+            let chosen = NSArray::from_retained_slice(&chosen);
+            let reply = reply.clone();
+            let done = RcBlock::new(move || reply.send(Ok(())));
+            unsafe {
+                let _: () = msg_send![
+                    &*store_for_remove,
+                    removeDataOfTypes: &*types_for_remove,
+                    forDataRecords: &*chosen,
+                    completionHandler: &*done
+                ];
+            }
+        });
+        unsafe {
+            let _: () = msg_send![&*store, fetchDataRecordsOfTypes: &*types, completionHandler: &*fetched];
+        }
+        Ok(())
+    })
+    .await
+}

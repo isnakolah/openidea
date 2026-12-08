@@ -17,6 +17,7 @@ import { RunWidget } from "./RunWidget";
 import { resetRuns, useRun, type RunSession } from "./store";
 import { selectedTarget } from "./sessionTargets";
 import { withAgentStart } from "./agentConfig";
+import { useWebApps } from "./webApp";
 
 const config = (id: string): RunConfig => ({
   id,
@@ -420,4 +421,38 @@ it("allows another configuration to launch while the first launch is pending", a
     await act(async () => finish.forEach((resolve) => resolve()));
     registerAction(original);
   }
+});
+
+it("shows where the app runs once it answers, with every run as a dot and a popover of the runs", () => {
+  const tests = { ...config("Integration tests"), isTest: true };
+  useRun.setState({ configs: [app, npm, tests], sessions: [run(app, 1), run(tests, 2)], selectedId: app.id });
+  render(<RunWidget />);
+  // Still starting: the configuration chooser, as before.
+  expect(screen.queryByText("localhost:57293")).toBeNull();
+  act(() =>
+    useWebApps.setState({
+      apps: {
+        [app.id]: {
+          sessionId: app.id,
+          configId: app.id,
+          name: app.name,
+          startedAt: 1,
+          url: "https://localhost:57293/swagger",
+          answered: true,
+        },
+      },
+    }),
+  );
+  const widget = screen.getByRole("button", { name: `2 running: ${app.name}, Integration tests · localhost:57293` });
+  expect(widget.textContent).toContain("localhost:57293");
+  fireEvent.click(widget);
+  const popover = screen.getByRole("dialog", { name: "Running and configurations" });
+  expect(popover.textContent).toContain("Running · 2");
+  expect(popover.textContent).toContain("https://localhost:57293/swagger");
+  expect(screen.getByRole("button", { name: "Opens in the OpenIDEA browser — change" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Server log" })).toBeTruthy();
+  // The configuration that isn't running is listed below, with Edit Configurations.
+  expect(popover.textContent).toContain(npm.name);
+  expect(screen.getByRole("button", { name: /Edit Configurations…/ })).toBeTruthy();
+  act(() => useWebApps.setState({ apps: {} }));
 });

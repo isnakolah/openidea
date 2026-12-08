@@ -1,6 +1,6 @@
 /**
- * Which sessions want a look: one that needs the user (a question, a permission, or an
- * interrupted turn to resume or dismiss), or one that finished and hasn't been read. The title bar's session widget counts them, the Agents stripe
+ * Which sessions want a look: one that needs the user (a question, a permission, a commit or
+ * push it prepared, or an interrupted turn to resume or dismiss), or one that finished and hasn't been read. The title bar's session widget counts them, the Agents stripe
  * button shows the same count, and their rows in Sessions and the Agents panel carry a dot, so
  * the number always points at the chats it counts. The session the window is in never counts.
  */
@@ -14,14 +14,45 @@ import { currentWorkItem, pendingRequest } from "../workItems";
 
 export type Attention = "needs" | "finished";
 
+/** What a session waits for the user to do with what it prepared: commit, push, or nothing. */
+export type Awaiting = "commit" | "push";
+
+/** The tasks waiting on a commit or a push they prepared (`prepare_commit`, `prepare_push`). */
+export interface AwaitingSets {
+  awaitingCommit: ReadonlySet<string>;
+  awaitingPush: ReadonlySet<string>;
+}
+
+/** What session `id` waits for the user to do with what it prepared, if anything. */
+export function awaitingOf(id: string, sets: AwaitingSets | undefined): Awaiting | null {
+  if (sets?.awaitingCommit.has(id)) return "commit";
+  if (sets?.awaitingPush.has(id)) return "push";
+  return null;
+}
+
+/** Each waiting task's commit or push, for the rows of Sessions and the Agents panel. */
+export function awaitingMap(sets: AwaitingSets): ReadonlyMap<string, Awaiting> {
+  const out = new Map<string, Awaiting>();
+  for (const id of sets.awaitingPush) out.set(id, "push");
+  for (const id of sets.awaitingCommit) out.set(id, "commit");
+  return out;
+}
+
+/** What session `id` waits for the user to do with what it prepared, live. */
+export function useAwaiting(id: string | null | undefined): Awaiting | null {
+  return useAgents((s) => (id ? awaitingOf(id, s) : null));
+}
+
 /** Why `task` wants a look, or null. */
 export function attentionOf(
   task: AgentTask,
   entries: readonly AgentEntry[] | undefined,
   unread: ReadonlySet<string>,
+  awaiting?: AwaitingSets,
 ): Attention | null {
   if (task.status === "archived") return null;
   if (task.status === "needsInput" || pendingRequest(entries) || isInterrupted(task)) return "needs";
+  if (awaitingOf(task.id, awaiting)) return "needs";
   if (unread.has(task.id) && task.status !== "running" && task.status !== "starting") return "finished";
   return null;
 }
@@ -39,12 +70,13 @@ export function attention(
   entries: ReadonlyMap<string, readonly AgentEntry[]>,
   unread: ReadonlySet<string>,
   current: string | null,
+  awaiting?: AwaitingSets,
 ): AttentionSet {
   const needs: AgentTask[] = [];
   const finished: AgentTask[] = [];
   for (const task of tasks) {
     if (task.id === current) continue;
-    const why = attentionOf(task, entries.get(task.id), unread);
+    const why = attentionOf(task, entries.get(task.id), unread, awaiting);
     if (why === "needs") needs.push(task);
     else if (why === "finished") finished.push(task);
   }
@@ -65,9 +97,11 @@ export function useAttention(): AttentionSet & { current: string | null } {
   const tasks = useAgents((s) => s.tasks);
   const entries = useAgents((s) => s.entries);
   const unread = useAgents((s) => s.unread);
+  const awaitingCommit = useAgents((s) => s.awaitingCommit);
+  const awaitingPush = useAgents((s) => s.awaitingPush);
   return useMemo(
-    () => ({ ...attention(tasks.values(), entries, unread, current), current }),
-    [tasks, entries, unread, current],
+    () => ({ ...attention(tasks.values(), entries, unread, current, { awaitingCommit, awaitingPush }), current }),
+    [tasks, entries, unread, current, awaitingCommit, awaitingPush],
   );
 }
 

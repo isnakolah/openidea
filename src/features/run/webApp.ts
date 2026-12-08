@@ -1,0 +1,509 @@
+/**
+ * Run configurations that serve a web app: the URL each one opens (a .NET launch profile's
+ * `applicationUrl` + `launchUrl`, Tomcat's browser URL, or the address a dev server printed the
+ * last time it ran), and, while one runs, opening that URL once the app answers, as the
+ * configuration's "Opens in" setting says (the IDE browser by default).
+ */
+import { create } from "zustand";
+import { executeAction, getAction } from "@/platform/actions";
+import { call, commands, type IdeError, type RunConfig } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
+import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
+import { openUrl } from "./navigate";
+import { upsertConfig } from "./configs";
+import { dotnetCommand } from "./dotnetTypes";
+import {
+  adoptTemporary,
+  isLive,
+  persistTemporary,
+  runtime,
+  saveUserConfigs,
+  selectConfig,
+  startRun,
+  useRun,
+  type RunSession,
+} from "./store";
+import { tomcatBrowserUrl } from "./tomcat";
+import { opensIn, withOpensIn, type OpensIn } from "./opensIn";
+
+export { OPENS_IN_CHOICES, opensIn, withOpensIn, type OpensIn } from "./opensIn";
+
+interface LaunchProfile {
+  applicationUrl?: string;
+  launchUrl?: string;
+  environmentVariables?: Record<string, string>;
+}
+
+/** The selected launch profile of a .NET configuration (detection stores them all as JSON). */
+export function dotnetLaunchProfile(params: Readonly<Record<string, string>> | null | undefined): LaunchProfile {
+  if (!params?.launchProfile) return {};
+  try {
+    return (JSON.parse(params.profiles || "{}") as Record<string, LaunchProfile>)[params.launchProfile] ?? {};
+  } catch {
+    return {};
+  }
+}
+
+const ABSOLUTE = /^https?:\/\//i;
+/** Wildcard hosts a server binds to; a browser goes to this machine's name instead. */
+const WILDCARD_HOST = /^(https?:\/\/)(?:\*|\+|0\.0\.0\.0|\[::\])(?=[:/]|$)/i;
+
+const browsable = (url: string) => url.replace(WILDCARD_HOST, "$1localhost");
+
+/**
+ * The page `dotnet run` would open with `launchBrowser: true`: the profile's first application
+ * URL joined with its launch URL (an absolute launch URL stands alone).
+ */
+export function launchProfileUrl(applicationUrl: string | undefined, launchUrl: string | undefined): string | null {
+  const launch = launchUrl?.trim() ?? "";
+  if (ABSOLUTE.test(launch)) return browsable(launch);
+  const base = (applicationUrl ?? "")
+    .split(";")
+    .map((u) => u.trim())
+    .find((u) => ABSOLUTE.test(u));
+  if (!base) return null;
+  const root = browsable(base).replace(/\/+$/, "");
+  return `${root}/${launch.replace(/^\/+/, "")}`;
+}
+
+/** The URL a configuration declares before it runs, or null. */
+export function declaredAppUrl(config: RunConfig): string | null {
+  if (config.isTest) return null;
+  if (config.kind === "dotnet") {
+    const profile = dotnetLaunchProfile(config.params);
+    return launchProfileUrl(profile.applicationUrl, profile.launchUrl);
+  }
+  if (config.kind === "tomcat") return tomcatBrowserUrl(config);
+  return null;
+}
+
+/**
+ * Lines that announce where a server listens: ASP.NET's "Now listening on:", Vite's, Next.js's
+ * and Angular's "Local:", Flask's and Uvicorn's "Running on", Puma's "Listening on", Django's
+ * "development server at". "Network:" addresses are other machines' way in, not ours.
+ */
+const LISTENING =
+  /\b(?:now listening on|local|listening on|listening at|running on|running at|started server on|server running at|development server at|available on|serving at)\b.*?(https?:\/\/[^\s'"<>)\]]+)/i;
+
+/** The URL a line of run output says the app serves, or null. */
+export function urlFromOutput(line: string): string | null {
+  const m = LISTENING.exec(line);
+  if (!m) return null;
+  return browsable(m[1]!.replace(/[.,;]+$/, ""));
+}
+
+/** The origin of `url` (`https://localhost:57293`), or null when it doesn't parse. */
+export function originOf(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+/** `localhost:57293` for the title bar. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// URLs a dev server printed, remembered per project so its configuration keeps a globe.
+
+const REMEMBERED_KEY = "openidea.run.appUrls:";
+let remembered: { root: string; urls: Record<string, string> } | null = null;
+
+function rememberedUrls(): Record<string, string> {
+  const root = useProject.getState().project?.root ?? "";
+  if (remembered?.root !== root) {
+    let urls: Record<string, string> = {};
+    try {
+      urls = JSON.parse(localStorage.getItem(REMEMBERED_KEY + root) || "{}") as Record<string, string>;
+    } catch {
+      /* storage unavailable */
+    }
+    remembered = { root, urls };
+  }
+  return remembered.urls;
+}
+
+function remember(configId: string, url: string) {
+  const urls = rememberedUrls();
+  if (urls[configId] === url) return;
+  urls[configId] = url;
+  try {
+    localStorage.setItem(REMEMBERED_KEY + (remembered?.root ?? ""), JSON.stringify(urls));
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** The URL a configuration opens: the one it declares, else the one its output printed last time. */
+export function appUrlOf(config: RunConfig): string | null {
+  if (config.isTest) return null;
+  return declaredAppUrl(config) ?? rememberedUrls()[config.id] ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Live apps
+
+export interface WebApp {
+  sessionId: string;
+  configId: string;
+  name: string;
+  startedAt: number;
+  /** Where the app serves, once known (declared, or printed by the run). */
+  url: string | null;
+  /** The app answered at `url`. */
+  answered: boolean;
+}
+
+/** Run sessions that serve a web app, by session id. */
+export const useWebApps = create<{ apps: Readonly<Record<string, WebApp>> }>(() => ({ apps: {} }));
+
+/** Whether the app at `url` answers. Connects to its port, so a self-signed dev certificate is no obstacle. */
+export type AppProbe = (url: string) => Promise<boolean>;
+type ProbeCommand = (url: string) => Promise<{ status: "ok"; data: boolean } | { status: "error"; error: IdeError }>;
+
+const defaultProbe: AppProbe = async (url) => {
+  // `run_probe_url` is new: until the bindings list it, a known URL counts as answering.
+  const probe = (commands as unknown as { runProbeUrl?: ProbeCommand }).runProbeUrl;
+  if (!probe) return true;
+  return call(probe(url));
+};
+
+/** Delays between probes: quick at first, then every two seconds. */
+export const PROBE_DELAYS_MS = [250, 400, 700, 1000, 1500, 2000];
+/** A run that builds first (`dotnet run`) can take minutes before it listens. */
+export const PROBE_GIVE_UP_MS = 10 * 60_000;
+
+export interface WebAppHooks {
+  probe: AppProbe;
+  /** The app answered: open `url` as `where` says. */
+  open: (url: string, where: OpensIn, config: RunConfig) => void;
+  /** The app at `origin` stopped. */
+  stopped: (origin: string) => void;
+}
+
+const defaultHooks: WebAppHooks = {
+  probe: defaultProbe,
+  open: (url, where, config) => {
+    if (where === "none") return;
+    if (where === "ide" && getAction("browser.openUrl")) {
+      void executeAction("browser.openUrl", {
+        url,
+        reuse: true,
+        reload: true,
+        source: "run",
+        runConfigId: config.id,
+      });
+      return;
+    }
+    void openUrl(url);
+  },
+  stopped: (origin) => {
+    if (getAction("browser.appStopped")) void executeAction("browser.appStopped", { origin });
+  },
+};
+
+/** Configurations whose next answer opens in the IDE browser whatever their setting ("Run and open"). */
+const openRequested = new Set<string>();
+
+export function requestOpenInIde(configId: string) {
+  openRequested.add(configId);
+}
+
+interface Watcher {
+  startedAt: number;
+  update(session: RunSession): void;
+  end(): void;
+}
+
+const watchers = new Map<string, Watcher>();
+
+function patchApp(sessionId: string, patch: Partial<WebApp>) {
+  useWebApps.setState((s) => {
+    const app = s.apps[sessionId];
+    return app ? { apps: { ...s.apps, [sessionId]: { ...app, ...patch } } } : s;
+  });
+}
+
+function dropApp(sessionId: string) {
+  useWebApps.setState((s) => {
+    if (!(sessionId in s.apps)) return s;
+    return {
+      apps: Object.fromEntries(Object.entries(s.apps).filter(([id]) => id !== sessionId)),
+    };
+  });
+}
+
+function watch(session: RunSession, hooks: WebAppHooks): Watcher {
+  const { id: sessionId, config, startedAt } = session;
+  const declared = declaredAppUrl(config);
+  let url: string | null = null;
+  let answered = false;
+  let ended = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let attempt = 0;
+  const deadline = Date.now() + PROBE_GIVE_UP_MS;
+
+  useWebApps.setState((s) => ({
+    apps: {
+      ...s.apps,
+      [sessionId]: {
+        sessionId,
+        configId: config.id,
+        name: config.name,
+        startedAt,
+        url: null,
+        answered: false,
+      },
+    },
+  }));
+
+  const poll = async () => {
+    timer = undefined;
+    if (ended || answered || !url) return;
+    const target = url;
+    let up = false;
+    try {
+      up = await hooks.probe(target);
+    } catch {
+      up = false;
+    }
+    if (ended || answered || url !== target) return;
+    if (up) {
+      answered = true;
+      patchApp(sessionId, { answered: true });
+      if (!declared) remember(config.id, target);
+      const forced = openRequested.delete(config.id);
+      // Tomcat keeps its own "Open browser after launch".
+      if (forced || config.kind !== "tomcat") hooks.open(target, forced ? "ide" : opensIn(config), config);
+      return;
+    }
+    if (Date.now() > deadline) return;
+    const delay = PROBE_DELAYS_MS[Math.min(attempt++, PROBE_DELAYS_MS.length - 1)]!;
+    timer = setTimeout(() => void poll(), delay);
+  };
+
+  const found = (next: string) => {
+    if (url || ended) return;
+    url = next;
+    patchApp(sessionId, { url });
+    void poll();
+  };
+
+  if (declared) found(declared);
+  else {
+    runtime(sessionId)?.lineListeners.push((line) => {
+      const printed = urlFromOutput(line);
+      if (printed) found(printed);
+    });
+  }
+
+  const fromPort = (s: RunSession) =>
+    s.httpPort ? `http://localhost:${s.httpPort}${s.httpPath ? `${s.httpPath}/` : "/"}` : null;
+
+  return {
+    startedAt,
+    update(s) {
+      const port = fromPort(s);
+      if (port) found(port);
+    },
+    end() {
+      ended = true;
+      clearTimeout(timer);
+      const origin = answered && url ? originOf(url) : null;
+      dropApp(sessionId);
+      if (origin) hooks.stopped(origin);
+    },
+  };
+}
+
+const servesApp = (s: RunSession) => isLive(s) && !s.backgroundCheck && !s.config.isTest;
+
+/** Follows Run sessions: probes each app's URL, opens it once it answers, and reports its stop. */
+export function trackWebApps(hooks: WebAppHooks = defaultHooks): () => void {
+  const sync = (sessions: readonly RunSession[]) => {
+    for (const s of sessions) {
+      const current = watchers.get(s.id);
+      if (servesApp(s)) {
+        if (current && current.startedAt === s.startedAt) {
+          current.update(s);
+          continue;
+        }
+        current?.end();
+        const next = watch(s, hooks);
+        watchers.set(s.id, next);
+        next.update(s);
+      } else if (current) {
+        current.end();
+        watchers.delete(s.id);
+      }
+    }
+    for (const [id, w] of watchers) {
+      if (!sessions.some((s) => s.id === id)) {
+        w.end();
+        watchers.delete(id);
+      }
+    }
+  };
+  sync(useRun.getState().sessions);
+  const unsubscribe = useRun.subscribe((s, prev) => {
+    if (s.sessions !== prev.sessions) sync(s.sessions);
+  });
+  return () => {
+    unsubscribe();
+    for (const w of watchers.values()) w.end();
+    watchers.clear();
+    openRequested.clear();
+    useWebApps.setState({ apps: {} });
+  };
+}
+
+/** The answering app a configuration runs, if any. */
+export function liveAppOf(configId: string): WebApp | undefined {
+  return Object.values(useWebApps.getState().apps).find((a) => a.configId === configId && a.answered);
+}
+
+/**
+ * "Run and open" (the browser's empty page): opens the app of `configId` in the IDE browser,
+ * starting it first when it isn't running.
+ */
+export async function runAndOpen(configId: string, run: (id: string) => Promise<unknown>): Promise<void> {
+  const live = liveAppOf(configId);
+  if (live?.url) {
+    const config = useRun.getState().configs.find((c) => c.id === configId);
+    if (config) defaultHooks.open(live.url, "ide", config);
+    return;
+  }
+  requestOpenInIde(configId);
+  await run(configId);
+}
+
+/** Keeps `useWebRunConfigs` (the browser's "Run and open" list) in step with configurations and runs. */
+export function publishWebRunConfigs(): () => void {
+  const publish = () => {
+    const { configs, sessions } = useRun.getState();
+    const apps = Object.values(useWebApps.getState().apps);
+    const list: WebRunConfig[] = [];
+    for (const c of configs) {
+      const live = apps.find((a) => a.configId === c.id && a.url);
+      const url = live?.url ?? appUrlOf(c);
+      if (!url) continue;
+      list.push({
+        id: c.id,
+        name: c.name,
+        url,
+        running: sessions.some((s) => s.config.id === c.id && isLive(s)),
+      });
+    }
+    const before = useWebRunConfigs.getState().configs;
+    if (JSON.stringify(before) !== JSON.stringify(list)) useWebRunConfigs.setState({ configs: list });
+  };
+  publish();
+  const offRuns = useRun.subscribe((s, prev) => {
+    if (s.configs !== prev.configs || s.sessions !== prev.sessions) publish();
+  });
+  const offApps = useWebApps.subscribe(publish);
+  return () => {
+    offRuns();
+    offApps();
+    useWebRunConfigs.setState({ configs: [] });
+  };
+}
+
+/**
+ * Console lines of the Run sessions that `matches` accepts, newest session first, at most
+ * `limit`: a request's server log, found by its trace id.
+ */
+export function consoleLinesMatching(matches: (line: string) => boolean, limit = 200): string[] {
+  const out: string[] = [];
+  const sessions = [...useRun.getState().sessions].sort((a, b) => b.startedAt - a.startedAt);
+  for (const s of sessions) {
+    const lines = runtime(s.id)?.console.lines ?? [];
+    for (const line of lines) {
+      if (!matches(line.text)) continue;
+      out.push(line.text);
+      if (out.length >= limit) return out;
+    }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// Settings changed from the run popover's chips
+
+/** Saves a change to one configuration: a temporary one stays temporary, a detected one becomes an override. */
+export async function updateConfig(next: RunConfig): Promise<void> {
+  const { configs, temporary } = useRun.getState();
+  if (temporary.includes(next.id)) {
+    useRun.setState({
+      configs: configs.map((c) => (c.id === next.id ? next : c)),
+    });
+    persistTemporary();
+    return;
+  }
+  await saveUserConfigs(
+    upsertConfig(
+      configs.filter((c) => !c.detected && !temporary.includes(c.id)),
+      next,
+    ),
+  );
+}
+
+export async function setOpensIn(configId: string, where: OpensIn): Promise<void> {
+  const config = useRun.getState().configs.find((c) => c.id === configId);
+  if (!config || opensIn(config) === where) return;
+  await updateConfig(withOpensIn(config, where));
+}
+
+/** The launch profiles a .NET configuration's project offers (`commandName: "Project"`). */
+export function launchProfileNames(config: RunConfig): string[] {
+  if (config.kind !== "dotnet") return [];
+  try {
+    return Object.keys(JSON.parse(config.params?.profiles || "{}") as Record<string, unknown>);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The project's configuration for launch profile `profile`: the detected or saved one, else a
+ * temporary copy of `config` set to it (a profile added since detection ran).
+ */
+export function profileConfigOf(config: RunConfig, profile: string): RunConfig {
+  const project = config.params?.project ?? "";
+  const found = useRun
+    .getState()
+    .configs.find(
+      (c) =>
+        c.kind === "dotnet" && (c.params?.project ?? "") === project && (c.params?.launchProfile ?? "") === profile,
+    );
+  if (found) return found;
+  const params = { ...config.params, launchProfile: profile };
+  return {
+    ...config,
+    id: `context:dotnet:${project}:${profile}`,
+    name: `${config.name.replace(/ \(.NET Project\)$|: .*$/, "")}: ${profile}`,
+    args: dotnetCommand(params).args,
+    params,
+    detected: true,
+  };
+}
+
+/**
+ * Switches a running .NET app to launch profile `profile`: selects that profile's configuration
+ * and restarts the app with it in the same Run tab.
+ */
+export async function switchLaunchProfile(sessionId: string, profile: string): Promise<void> {
+  const session = useRun.getState().sessions.find((s) => s.id === sessionId);
+  if (!session || (session.config.params?.launchProfile ?? "") === profile) return;
+  let next = profileConfigOf(session.config, profile);
+  if (!useRun.getState().configs.some((c) => c.id === next.id)) next = adoptTemporary(next, false);
+  selectConfig(next.id);
+  await startRun(next, sessionId);
+}

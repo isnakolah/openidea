@@ -335,6 +335,8 @@ html[data-os="windows"] {
   /* Shortcut glyphs (⌘⇧⌥⌃↵) render best in the system UI font, as in macOS menus. */
   --font-keys: -apple-system, BlinkMacSystemFont, "Segoe UI Symbol", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
+  /* Reading mode's default typeface (bundled in fonts.css). */
+  --font-reading-serif: "Source Serif 4", Georgia, serif;
   --fs-ui: 13px;
   --fs-small: 12px;
   --fs-tiny: 11px;

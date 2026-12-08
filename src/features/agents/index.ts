@@ -85,9 +85,11 @@ import { activateWorkItems } from "./workItemsActivate";
 
 import { activateDeepLinks } from "./deepLinks";
 import { activateInlineAsk } from "./inlineAsk";
+import { activateAskBox } from "./askBox";
 import { watchOutsideCommits } from "./outsideCommit";
 import { pauseActions, trackPauses } from "./pause";
 import { trailActions } from "./trailView";
+import { retargetActions } from "./retarget";
 import { prepareCommitForTask, trackTaskChangelists, type PrepareCommitArg } from "./taskChangelists";
 import { preparePushForTask, type PreparePushArg } from "./agentPush";
 
@@ -128,9 +130,10 @@ export function activate(): () => void {
     activateSettingsPages(),
     activateDeepLinks(),
     activateInlineAsk(),
+    activateAskBox(),
     watchOutsideCommits(),
     trackPauses(),
-    registerActions([...pauseActions, ...trailActions]),
+    registerActions([...pauseActions, ...trailActions, ...retargetActions]),
     trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),

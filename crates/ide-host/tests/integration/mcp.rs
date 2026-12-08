@@ -585,6 +585,26 @@ async fn show_preview_shows_a_projects_html_file_in_the_window() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn comment_reply_posts_in_the_windows_thread() {
+    let h = Harness::new();
+    h.host.mcp_requests.set_ready("main", true);
+    let e = h.error("comment_reply", json!({"threadId": "t1", "text": "  "})).await;
+    assert!(e.contains("`text` is empty"), "{e}");
+    let many: Vec<String> = (1..=10).map(|n| n.to_string()).collect();
+    let e = h.error("comment_reply", json!({"threadId": "t1", "text": "Which?", "choices": many})).await;
+    assert!(e.contains("at most 9"), "{e}");
+    let posted = h.call("comment_reply", json!({"threadId": "t1", "text": "Which?", "choices": ["The text", " "]}));
+    let answer = async {
+        let (id, request) = h.request_in("main").await;
+        let McpUiRequest::CommentReply { thread_id, text, choices, .. } = request else { panic!("{request:?}") };
+        assert_eq!((thread_id.as_str(), text.as_str(), choices), ("t1", "Which?", vec!["The text".to_owned()]));
+        h.host.mcp_requests.answer("main", id, true, None).unwrap();
+    };
+    let (out, ()) = tokio::join!(posted, answer);
+    assert!(out.contains("next message"), "{out}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn execution_requires_a_window_and_denial_never_runs_a_build() {
     let h = Harness::new();
     h.trust().await;

@@ -21,6 +21,7 @@ describe("agent chat settings", () => {
       confirmTerminateOnClose: true,
       routeCommands: true,
       workInIde: true,
+      contextMenuAsk: true,
       chatUseUiFont: true,
       chatFontFamily: "Inter",
       chatFontFallback: "",
@@ -66,6 +67,13 @@ describe("agent chat settings", () => {
     }).agents;
     expect(fonts).toMatchObject({ chatUseUiFont: false, chatFontFamily: "Maple Mono NF CN", chatFontSize: 16 });
     expect(fonts.codeFontSize).toBe(72);
+  });
+
+  it("shows the context menus' ask box unless it is turned off", () => {
+    const agents = (raw: unknown) => validateSettings({ agents: raw }).agents as { contextMenuAsk?: boolean };
+    expect(agents({}).contextMenuAsk).toBe(true);
+    expect(agents({ contextMenuAsk: false }).contextMenuAsk).toBe(false);
+    expect(agents({ contextMenuAsk: "no" }).contextMenuAsk).toBe(true);
   });
 
   it("keeps valid chat choices and per-agent defaults", () => {

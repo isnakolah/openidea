@@ -9,6 +9,7 @@
 
 pub mod android;
 pub mod app;
+pub mod browser;
 pub mod caches;
 pub mod clipboard;
 pub mod db;
@@ -190,6 +191,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
     let (commands, declarations) = command_paths!(@go []
         desktop android;
         desktop app;
+        desktop browser;
         desktop caches;
         desktop clipboard;
         desktop db;

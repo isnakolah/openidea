@@ -60,6 +60,11 @@ export function dismissPopups(keep: ReadonlySet<number>): void {
   for (const layer of layers.slice()) if (layer.dismiss && !keep.has(layer.id)) layer.dismiss();
 }
 
+/** The open layers' elements: native views under them (the built-in browser) step aside. */
+export function layerElements(): HTMLElement[] {
+  return layers.map((l) => l.el()).filter((el): el is HTMLElement => !!el);
+}
+
 /** Marks a keyboard-owning UI without a DOM layer (e.g. inline speed search). */
 export function acquirePopup(): () => void {
   anonymous++;

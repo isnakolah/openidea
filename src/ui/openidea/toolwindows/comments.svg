@@ -1,0 +1,4 @@
+<!-- OpenIDEA: Comments tool window (speech bubble with lines) -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.5 3.5C2.5 2.95 2.95 2.5 3.5 2.5H12.5C13.05 2.5 13.5 2.95 13.5 3.5V10.5C13.5 11.05 13.05 11.5 12.5 11.5H7L4 14V11.5H3.5C2.95 11.5 2.5 11.05 2.5 10.5V3.5Z" stroke="#6C707E" stroke-linejoin="round"/><path d="M5 5.5H11M5 8H9" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

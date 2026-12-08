@@ -48,7 +48,7 @@ export function AgentPolicyPage() {
         <Section title="Claude Code" stackFields>
           <Toggle
             label="Work through the IDE"
-            hint="New Claude Code tasks in the project checkout keep their own read and search tools, but edit, build, test and prepare the commit only through the IDE, where you watch each step. You press Commit. Tasks in a worktree and other agents are not affected. Applies to tasks started after the change."
+            hint="New Claude Code tasks keep their own read and search tools, but edit, build, test and prepare the commit only through the IDE, where you watch each step. You press Commit. A task in a worktree moves the window you follow it in onto its worktree. Other agents are not affected. Applies to tasks started after the change."
             checked={workInIde}
             onChange={(on) => form.set("agents.workInIde", on)}
           />

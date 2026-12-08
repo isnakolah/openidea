@@ -7,6 +7,9 @@
 #![recursion_limit = "1024"]
 
 mod application_focus;
+mod browser;
+#[cfg(target_os = "macos")]
+mod browser_macos;
 mod built_in_server;
 mod cli;
 mod commands;
@@ -272,6 +275,7 @@ pub fn run() {
             windows::report_cli_error(app.handle(), error);
         }
         app.manage(application_focus::ApplicationFocus::default());
+        app.manage(browser::BrowserState::default());
         system_notifications::init(app.handle());
         #[cfg(target_os = "macos")]
         macos::intercept_system_quit(app.handle());
@@ -332,6 +336,9 @@ pub fn run() {
                 project.agents.unsubscribe(window.label());
             }
             window_zoom::forget(window.label());
+            if let Some(browser) = window.try_state::<browser::BrowserState>() {
+                browser::native::close_window(window.app_handle(), browser.remove_window(window.label()));
+            }
             if let Some(menu_state) = window.try_state::<menu::MenuState>() {
                 menu_state.disabled_by_window.lock().remove(window.label());
             }

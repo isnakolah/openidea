@@ -1,8 +1,8 @@
 import type { AgentEntry, AgentRetry, AgentTask } from "@/bindings";
-import { useTx } from "@/platform/i18n";
+import { t, useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { executeAction } from "@/platform/actions";
-import { Button, Icon, Spinner, T } from "@/ui";
+import { Button, Spinner, T } from "@/ui";
 import styles from "../Session.module.css";
 import { retryParts } from "../composerModel";
 import { formatDuration } from "../conversation";
@@ -90,12 +90,25 @@ export function WorkingRow({
   );
 }
 
+/** The end of a session (its conversation or its trail) while a commit or push it prepared waits for the user. */
+export function AwaitingRow({ task }: { task: Pick<AgentTask, "id"> }) {
+  const awaitingCommit = useAgents((s) => s.awaitingCommit.has(task.id));
+  const awaitingPush = useAgents((s) => s.awaitingPush.has(task.id));
+  if (awaitingCommit) return <WaitingForCommit />;
+  if (awaitingPush) return <WaitingForPush />;
+  return null;
+}
+
 /** The agent prepared a commit (`prepare_commit`): the user commits or declines in the Commit window. */
 function WaitingForCommit() {
   return (
-    <div className={styles.working} role="status">
-      <Icon name="warning" size={12} className={styles.retrying} />
-      <T>Waiting for you to commit in the Commit window</T>
+    <div className={styles.awaiting} role="status" data-testid="session-waiting">
+      <span className={styles.awaitingTitle}>
+        <T>Waiting for you</T>
+      </span>
+      <span className={styles.awaitingText}>
+        <T>Press Commit in the Commit window.</T>
+      </span>
       <Button size="small" variant="ghost" onClick={() => void executeAction("vcs.commit")}>
         Open Commit
       </Button>
@@ -106,9 +119,13 @@ function WaitingForCommit() {
 /** The Push dialog the agent filled in is open: the user pushes there. */
 function WaitingForPush() {
   return (
-    <div className={styles.working} role="status">
-      <Icon name="warning" size={12} className={styles.retrying} />
-      <T>Waiting for you to push in the Push dialog</T>
+    <div className={styles.awaiting} role="status" data-testid="session-waiting">
+      <span className={styles.awaitingTitle}>
+        <T>Waiting for you</T>
+      </span>
+      <span className={styles.awaitingText}>
+        <T>Press Push in the Push dialog.</T>
+      </span>
     </div>
   );
 }
@@ -121,12 +138,14 @@ function WorkingLabel({ turn }: { turn: AgentEntry[] }) {
 
 type Activity = NonNullable<ReturnType<typeof activityOf>>;
 
-/** The verb of a step in progress, followed by what it works on. */
-const STEP_VERB: Record<Activity, string> = {
+/**
+ * The verb of a step in progress, followed by what it works on. Reading's is a keyed message
+ * (`agents.step.reading`): "Reading" alone is reading mode's name, translated differently.
+ */
+const STEP_VERB: Record<Exclude<Activity, "reading">, string> = {
   working: "Working",
   thinking: "Thinking",
   writing: "Writing",
-  reading: "Reading",
   editing: "Editing",
   deleting: "Deleting",
   moving: "Moving",
@@ -149,7 +168,8 @@ export function stepFile(entry: ToolEntryData): { path: string; line: number | n
  */
 export function LiveStep({ task, entry }: { task: RowTask; entry: ToolEntryData | ThoughtEntryData }) {
   const tx = useTx();
-  const verb = tx(STEP_VERB[activityOf([entry]) ?? "working"]);
+  const activity = activityOf([entry]) ?? "working";
+  const verb = activity === "reading" ? t("agents.step.reading") : tx(STEP_VERB[activity]);
   const file = entry.type === "tool" && entry.kind !== "execute" ? stepFile(entry) : null;
   const command = entry.type === "tool" && entry.kind === "execute" ? toolCommand(entry) : null;
   // A command, or what another call without a file says it does ("Search \"TODO\"").

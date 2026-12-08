@@ -31,6 +31,7 @@ export const AGENT_SETTINGS_DEFAULTS: ResolvedAgentSettings = {
   confirmTerminateOnClose: true,
   routeCommands: true,
   workInIde: true,
+  ...{ contextMenuAsk: true },
   defaults: {},
   mcpServers: {},
   mcpRegistryUrl: "",
@@ -68,4 +69,9 @@ export function resolveAgentSettings(s: AgentSettings | null | undefined): Resol
 export function useAgentSettings(): ResolvedAgentSettings {
   const s = useProject((p) => p.settings?.agents);
   return useMemo(() => resolveAgentSettings(s), [s]);
+}
+
+/** Settings › Agents › the context menus' ask box: on unless turned off (absent in settings written before it). */
+export function contextMenuAskEnabled(s: AgentSettings | null | undefined): boolean {
+  return (s as { contextMenuAsk?: boolean | null } | null | undefined)?.contextMenuAsk !== false;
 }

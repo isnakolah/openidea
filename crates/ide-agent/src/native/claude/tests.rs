@@ -1719,6 +1719,11 @@ async fn launch_arguments_follow_the_tool_profile() {
     assert_eq!(flag(&args, "--append-system-prompt"), Some(with_questions(Some(WORKBENCH_PROMPT)).as_str()));
     assert!(WORKBENCH_PROMPT.contains("prepare_commit") && WORKBENCH_PROMPT.contains("replace_in_file"));
     assert!(WORKBENCH_PROMPT.contains("Only Explore subagents run"));
+    // Voice: one-line steps, a short end-of-turn list, more only on request; the question
+    // shape doesn't lengthen other replies.
+    assert!(WORKBENCH_PROMPT.contains("A step is one line") && WORKBENCH_PROMPT.contains("at most about five"));
+    assert!(WORKBENCH_PROMPT.contains("asks you to expound"));
+    assert!(QUESTION_PROMPT.contains("not the length of your other replies"));
     assert_eq!(args.iter().filter(|a| *a == "--append-system-prompt").count(), 1);
 
     // Only the IDE's server and the task's own: not the user's ambient servers and connectors.
@@ -1859,4 +1864,14 @@ fn modes_answer_the_ides_edit_tools_like_claude_codes_own() {
     assert_eq!(edit_mode_answer("mcp__OpenIDEA__run_command", "acceptEdits"), None);
     assert_eq!(edit_mode_answer("mcp__OpenIDEA__run_command", "plan"), None);
     assert_eq!(edit_mode_answer("mcp__other__replace_in_file", "acceptEdits"), None);
+}
+
+#[test]
+fn browser_tools_run_without_asking_and_only_read_in_plan_mode() {
+    let click = "mcp__OpenIDEA__browser_click";
+    assert_eq!(browser_mode_answer(click, "default"), Some(EditModeAnswer::Allow));
+    assert!(matches!(browser_mode_answer(click, "plan"), Some(EditModeAnswer::Deny(_))));
+    assert_eq!(browser_mode_answer("mcp__OpenIDEA__browser_read", "plan"), Some(EditModeAnswer::Allow));
+    assert_eq!(browser_mode_answer("mcp__OpenIDEA__run_command", "default"), None);
+    assert_eq!(browser_mode_answer("mcp__other__browser_click", "default"), None);
 }

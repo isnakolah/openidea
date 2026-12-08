@@ -37,6 +37,7 @@ import { defaultTaskProject } from "./project";
 import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
 import { editorService, notifications, notifyTabTitlesChanged, toolWindowService } from "@/workbench/contributions";
 import { tx } from "@/platform/i18n";
+import { executeAction } from "@/platform/actions";
 import { confirm, showError } from "@/workbench/messages";
 import {
   approvalDefaults,
@@ -1729,6 +1730,9 @@ export async function startTask(
     clearSubmittedComposer(HOME, composer, started);
     const closed = await editorService().closeInput?.(HOME_KEY);
     if (generation === started && closed !== false) openTask(task.id);
+    // It works through the IDE in a worktree: this window moves onto the worktree (`retarget.ts`).
+    if (generation === started && task.toolProfile === "workbench" && task.isolation === "worktree")
+      void executeAction("agents.retargetWindow", task.id);
     if (command !== null && generation === started)
       void execShell(task.id, command).catch((e: unknown) =>
         notifications().notify({ level: "error", title: "Couldn't send the message", body: String(e) }),

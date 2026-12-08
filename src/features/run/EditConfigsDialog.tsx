@@ -14,6 +14,7 @@ import {
 } from "@/workbench/contributions";
 import { AddConfigPopup } from "./AddConfigPopup";
 import { ConfigForm, Field } from "./ConfigForm";
+import { hasOpensInField, OpensInSetting } from "./OpensInSetting";
 import {
   commandLine,
   configIcon,
@@ -741,16 +742,19 @@ function EditConfigsDialog() {
                   </div>
                 )
               ) : current ? (
-                <ConfigForm
-                  key={current.id}
-                  config={current}
-                  all={draft}
-                  type={currentType}
-                  errors={errors}
-                  modifyRequest={modifyRequest}
-                  onChange={replace}
-                  onFormErrors={(errs) => setFormErrors(current.id, errs)}
-                />
+                <>
+                  <ConfigForm
+                    key={current.id}
+                    config={current}
+                    all={draft}
+                    type={currentType}
+                    errors={errors}
+                    modifyRequest={modifyRequest}
+                    onChange={replace}
+                    onFormErrors={(errs) => setFormErrors(current.id, errs)}
+                  />
+                  <OpensInSetting config={current} hasField={hasOpensInField(currentType?.fields)} onChange={replace} />
+                </>
               ) : selection?.type === "folder" ? (
                 <FolderName
                   key={`${selection.kind}:${selection.name}`}

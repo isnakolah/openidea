@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEntry, AgentTask } from "@/bindings";
-import { attention, attentionOf } from "./attention";
+import { attention, attentionOf, awaitingMap, awaitingOf } from "./attention";
 
 function task(id: string, status: AgentTask["status"] = "ready", extra: Partial<AgentTask> = {}): AgentTask {
   return {
@@ -51,5 +51,32 @@ describe("sessions that want a look", () => {
     expect(set.needs.map((t) => t.id)).toEqual(["asks"]);
     expect(set.finished.map((t) => t.id)).toEqual(["done"]);
     expect([...set.ids]).toEqual(["asks", "done"]);
+  });
+
+  it("needs the user for a commit or a push the session prepared, counted with the dots", () => {
+    const awaiting = { awaitingCommit: new Set(["c"]), awaitingPush: new Set(["p"]) };
+    const none = new Set<string>();
+    expect(attentionOf(task("c"), undefined, none, awaiting)).toBe("needs");
+    expect(attentionOf(task("p", "running"), undefined, none, awaiting)).toBe("needs");
+    expect(attentionOf(task("c", "archived"), undefined, none, awaiting)).toBeNull();
+    expect(attentionOf(task("q"), undefined, none, awaiting)).toBeNull();
+    const set = attention([task("here"), task("c"), task("p"), task("q")], new Map(), none, "here", {
+      ...awaiting,
+      awaitingCommit: new Set(["c", "here"]),
+    });
+    expect(set.needs.map((t) => t.id)).toEqual(["c", "p"]);
+    expect([...set.ids]).toEqual(["c", "p"]);
+  });
+
+  it("says whether a session waits on a commit or a push", () => {
+    const sets = { awaitingCommit: new Set(["a"]), awaitingPush: new Set(["a", "b"]) };
+    expect(awaitingOf("a", sets)).toBe("commit");
+    expect(awaitingOf("b", sets)).toBe("push");
+    expect(awaitingOf("c", sets)).toBeNull();
+    expect(awaitingOf("a", undefined)).toBeNull();
+    expect([...awaitingMap(sets)]).toEqual([
+      ["a", "commit"],
+      ["b", "push"],
+    ]);
   });
 });

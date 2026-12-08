@@ -850,6 +850,51 @@ describe("EditorController", () => {
     }
   });
 
+  it("adds a contributed header above an unchanged editor menu, told the lines it is about", async () => {
+    const path = "/p/a.ts";
+    ctrl = new EditorController(createMemoryBackend({ [path]: "first\nsecond\nthird\n" }));
+    ctrl.start();
+    await ctrl.openFile(path, { focus: false });
+    const slot = ctrl.activeSlot!;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const view = slot.mount(host);
+    vi.spyOn(view, "posAtCoords").mockReturnValue(null);
+    const rows = () =>
+      resolveMenuItems(useContextMenuStore.getState().menu!.items).map((r) => [r.kind, r.label, r.shortcut]);
+    const targets: contributions.ContextMenuTarget[] = [];
+    try {
+      view.dispatch({ selection: { anchor: 0, head: 13 } });
+      ctrl.onContextMenu(slot, new MouseEvent("contextmenu"));
+      const plain = rows();
+      expect(useContextMenuStore.getState().menu!.header).toBeUndefined();
+      const off = contributions.registerContextMenuHeader({
+        id: "test.header",
+        header: (target) => {
+          targets.push(target);
+          return () => null;
+        },
+      });
+      try {
+        ctrl.onContextMenu(slot, new MouseEvent("contextmenu"));
+        expect(rows()).toEqual(plain);
+        expect(useContextMenuStore.getState().menu!.header).toBeTypeOf("function");
+        view.dispatch({ selection: { anchor: 8 } });
+        ctrl.onContextMenu(slot, new MouseEvent("contextmenu"));
+      } finally {
+        off();
+      }
+      expect(targets).toEqual([
+        { place: "editor", path, lines: { from: 1, to: 2 }, selection: true, text: "first\nsecond\n" },
+        { place: "editor", path, lines: { from: 2, to: 2 }, selection: false, text: "second" },
+      ]);
+    } finally {
+      hideContextMenu();
+      slot.unmount();
+      host.remove();
+    }
+  });
+
   it("offers the copy format Rich-Text Copy doesn't give in Copy / Paste Special", async () => {
     const path = "/p/a.ts";
     ctrl = new EditorController(createMemoryBackend({ [path]: "first\nsecond\nthird\n" }));

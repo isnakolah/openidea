@@ -1,0 +1,4 @@
+<!-- OpenIDEA: Comment mode on, its banner and pins (filled comment bubble with a white plus; colour from the caller) -->
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" fill="#6C707E" stroke="white" stroke-width="2" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

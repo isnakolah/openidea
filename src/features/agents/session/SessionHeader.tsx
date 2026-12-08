@@ -25,6 +25,8 @@ import { ContextMeter } from "./ContextMeter";
 import { useNow } from "./shared";
 import { workOf } from "../sessions/sessionsModel";
 import { useWorkStatus } from "../sessions/sessionsState";
+import { useAwaiting } from "../sessions/attention";
+import { actsInWorktree, useShowsCheckout } from "../retarget";
 
 /** `2540` → `2.5k`, `12400` → `12k`: a count that keeps its size in a narrow row. */
 export function abbreviateCount(n: number): string {
@@ -98,8 +100,8 @@ function StatusMeter({
 
 /**
  * Which tools a Claude Code session works with, fixed for its life: the IDE's only (its edits and
- * commands show in the IDE), or Claude Code's own (an imported, forked, worktree or automated
- * session, or the setting turned off).
+ * commands show in the IDE), or Claude Code's own (an imported, forked or automated session, one
+ * started before worktree tasks worked through the IDE, or the setting turned off).
  */
 function ToolProfileFact({ task }: { task: AgentTask }) {
   const tx = useTx();
@@ -125,13 +127,7 @@ function ToolProfileFact({ task }: { task: AgentTask }) {
     <span
       className={styles.fact}
       data-testid="tool-profile"
-      {...tooltipAttrs(
-        task.isolation === "worktree"
-          ? tx(
-              "In a worktree, Claude Code edits files and runs commands with its own tools: the IDE's tools act on the project checkout",
-            )
-          : tx("Claude Code edits files and runs commands with its own tools"),
-      )}
+      {...tooltipAttrs(tx("Claude Code edits files and runs commands with its own tools"))}
     >
       <Icon name="unlock" size={12} />
       <span className={styles.factText}>
@@ -181,6 +177,85 @@ function PauseControls({ task }: { task: AgentTask }) {
         onClick={() => void setPaused(task.id, false)}
       />
     </>
+  );
+}
+
+/**
+ * Where a session that works through the IDE in a worktree works: the worktree's name when this
+ * window shows it (its tools act there), else Show Here, which moves the window onto it.
+ */
+function WorktreePlace({ task }: { task: AgentTask }) {
+  const tx = useTx();
+  const shown = useShowsCheckout(task);
+  if (!actsInWorktree(task)) return null;
+  const name = basename(task.cwd);
+  const branch = branchLabel(task.branch) || name;
+  if (shown)
+    return (
+      <span
+        className={clsx(styles.fact, styles.factFixed)}
+        data-testid="session-worktree-place"
+        {...tooltipAttrs(tx`Edits, runs and the commit act on worktree ${name} (${branch}), shown in this window`)}
+      >
+        <Icon name="layers" size={12} />
+        <span className={styles.factText}>{name}</span>
+      </span>
+    );
+  return (
+    <button
+      type="button"
+      className={clsx(styles.worktreeChip, styles.work_orange)}
+      data-testid="session-worktree-place"
+      aria-label={tx`Show worktree ${name} here`}
+      {...tooltipAttrs(
+        tx`Claude works in worktree ${name} (${branch}). Move this window there to watch its edits, runs and commit.`,
+      )}
+      onClick={() => void executeAction("agents.retargetWindow", task.id)}
+    >
+      <Icon name="layers" size={12} />
+      <span className={styles.worktreeText}>
+        <T>Show Here</T>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The session waits on a commit or a push it prepared. A prepared commit opens the Commit window,
+ * where the user presses Commit; a prepared push is in the Push dialog, which is already open.
+ */
+function AwaitingFact({ task }: { task: AgentTask }) {
+  const tx = useTx();
+  const awaits = useAwaiting(task.id);
+  if (!awaits) return null;
+  if (awaits === "commit")
+    return (
+      <button
+        type="button"
+        className={clsx(styles.worktreeChip, styles.work_orange)}
+        data-testid="session-awaiting"
+        aria-label={tx("Needs you: Commit")}
+        {...tooltipAttrs(tx("Waiting for you · press Commit in the Commit window"))}
+        onClick={() => void executeAction("vcs.commit")}
+      >
+        <Icon name="warning" size={12} />
+        <span className={styles.worktreeText}>
+          <T>Needs you: Commit</T>
+        </span>
+      </button>
+    );
+  return (
+    <span
+      className={clsx(styles.fact, styles.factFixed, styles.work_orange)}
+      data-testid="session-awaiting"
+      role="status"
+      {...tooltipAttrs(tx("Waiting for you · press Push in the Push dialog"))}
+    >
+      <Icon name="warning" size={12} />
+      <span className={styles.factText}>
+        <T>Needs you: Push</T>
+      </span>
+    </span>
   );
 }
 
@@ -257,6 +332,7 @@ export function SessionHeader({
           <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>
         </span>
         <ToolProfileFact task={task} />
+        <WorktreePlace task={task} />
         {project?.workspace && projectName && (
           <span className={clsx(styles.fact, styles.projectFact)} title={projectName}>
             <Icon name="folder" size={13} />
@@ -308,6 +384,7 @@ export function SessionHeader({
       </div>
 
       <div className={styles.sessionHeaderRight}>
+        <AwaitingFact task={task} />
         <PauseControls task={task} />
         <StatusMeter task={task} onOpenMemory={onOpenMemory} />
         {since != null && <TurnTime since={since} />}

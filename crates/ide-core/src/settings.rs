@@ -157,10 +157,13 @@ pub struct AgentSettings {
     /// (through a matching run configuration when there is one), the agent still getting their
     /// output and exit code.
     pub route_commands: bool,
-    /// New Claude Code tasks in the project checkout work through the IDE: Claude keeps its
-    /// own read and search tools, while every edit, command and commit goes through the IDE's
-    /// tools, where the user watches it. Worktree tasks and other agents are not affected.
+    /// New Claude Code tasks work through the IDE: Claude keeps its own read and search tools,
+    /// while every edit, command and commit goes through the IDE's tools, where the user watches
+    /// it (a worktree task in the window moved onto its worktree). Other agents are not affected.
     pub work_in_ide: bool,
+    /// An ask box at the top of the editor, Project view file and failed test context menus
+    /// that sends a question about what was right-clicked to the chat the user is in.
+    pub context_menu_ask: bool,
     /// Settings new tasks of an agent start with: agent id → option id → value.
     #[serde(deserialize_with = "agent_defaults")]
     #[specta(type = BTreeMap<String, BTreeMap<String, String>>)]
@@ -222,6 +225,7 @@ impl Default for AgentSettings {
             confirm_terminate_on_close: true,
             route_commands: true,
             work_in_ide: true,
+            context_menu_ask: true,
             defaults: BTreeMap::new(),
             mcp_servers: BTreeMap::new(),
             mcp_registry_url: String::new(),
@@ -1491,6 +1495,9 @@ pub struct EditorSettings {
     pub show_gutter_icons: bool,
     pub code_style: CodeStyleSettings,
     pub encodings: EncodingSettings,
+    /// Editor › Reading.
+    #[serde(deserialize_with = "or_default")]
+    pub reading: ReadingSettings,
 }
 
 pub const DEFAULT_CODE_INSIGHT_LIMIT_MB: u8 = 5;
@@ -1547,6 +1554,7 @@ impl Default for EditorSettings {
             show_gutter_icons: true,
             code_style: CodeStyleSettings::default(),
             encodings: EncodingSettings::default(),
+            reading: ReadingSettings::default(),
         }
     }
 }
@@ -2576,6 +2584,16 @@ mod tests {
                 assert_eq!(serde_json::from_value::<Settings>(json).unwrap().general, settings.general);
             }
         }
+    }
+
+    #[test]
+    fn reading_settings_load_from_a_file_without_them() {
+        let old: Settings = serde_json::from_str(r#"{"editor":{"fontSize":14}}"#).unwrap();
+        assert_eq!(old.editor.reading, ReadingSettings::default());
+        let malformed: Settings = serde_json::from_str(r#"{"editor":{"reading":{"fontSize":"big"}}}"#).unwrap();
+        assert_eq!(malformed.editor.reading, ReadingSettings::default());
+        let saved = serde_json::to_value(&old).unwrap();
+        assert_eq!(saved["editor"]["reading"]["typeface"], "serif");
     }
 
     #[test]

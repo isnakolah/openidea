@@ -1,0 +1,505 @@
+/* Comments: the comment box, thread cards, the rendered-document layer and the tool window. */
+
+/* ---- Highlights on commented words (CSS Custom Highlight API, scoped to comment hosts) ---- */
+:global([data-comments-host]) ::highlight(comment-anchor) {
+  background-color: color-mix(in srgb, var(--warning) 22%, transparent);
+}
+:global([data-comments-host]) ::highlight(comment-anchor-active) {
+  background-color: color-mix(in srgb, var(--warning) 42%, transparent);
+}
+:global([data-comments-host]) ::highlight(comment-draft) {
+  background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+/* ---- The comment box ---- */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.boxLabel {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.boxRow {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  padding: 4px 4px 4px 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.boxRow:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--focus-ring),
+    0 0 0 1px var(--focus-ring);
+}
+.boxRowReply {
+  margin-top: var(--space-1);
+}
+.field {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.mirror,
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 3px 0;
+  border: 0;
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* The mirror sizes the field (up to ~140px) and paints the text with `@Claude` tinted. */
+.mirror {
+  max-height: 140px;
+  min-height: 24px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  pointer-events: none;
+}
+.input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  overflow-y: auto;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: var(--fg-strong);
+}
+.input::placeholder {
+  color: var(--fg-subtle);
+}
+.input::selection {
+  background: var(--bg-selected-strong);
+  color: transparent;
+}
+.claudeTag {
+  color: var(--agent-claude);
+  font-weight: 500;
+}
+.send {
+  flex-shrink: 0;
+}
+.hint {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  line-height: 1.4;
+}
+
+/* ---- Thread cards ---- */
+.card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-popup);
+  box-shadow:
+    inset 0 0 0 1px var(--border-popup),
+    var(--shadow-popup);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 1.45;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.claudeMessage {
+  padding-left: 8px;
+  border-left: 2px solid color-mix(in srgb, var(--agent-claude) 55%, transparent);
+}
+.messageHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.youDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.author {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.time {
+  color: var(--fg-muted);
+}
+.messageText {
+  color: var(--fg-strong);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sent,
+.note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.change {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--fs-small);
+}
+.added {
+  color: var(--success);
+}
+.removed {
+  color: var(--danger);
+}
+.dot {
+  color: var(--fg-subtle);
+}
+.link {
+  all: unset;
+  color: var(--link);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.resolved {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 6px 10px;
+}
+.resolvedIcon {
+  flex-shrink: 0;
+  color: var(--success);
+}
+.resolvedText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.moved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+  font-size: var(--fs-small);
+}
+.movedTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.oldQuote {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+  overflow-wrap: anywhere;
+}
+.nearest {
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+
+/* ---- The layer over a rendered document ---- */
+.layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+.layer > * {
+  pointer-events: auto;
+}
+.placed {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.banner {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - 24px);
+  padding: 6px 12px;
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-popup);
+  box-shadow:
+    inset 0 0 0 1px var(--border-popup),
+    var(--shadow-popup);
+  color: var(--fg);
+  font-size: var(--fs-small);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.bannerIcon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.bannerText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bannerKey {
+  flex-shrink: 0;
+  color: var(--fg-muted);
+}
+.plus {
+  all: unset;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-popup);
+  box-shadow: inset 0 0 0 1px var(--border-popup);
+  color: var(--accent);
+  cursor: pointer;
+}
+.plus:hover {
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.plus:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.pin {
+  all: unset;
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px 12px 12px 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--fg-on-accent);
+  color: var(--fg-on-accent);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  cursor: pointer;
+}
+.pin:focus-visible,
+.area:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.area {
+  all: unset;
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  cursor: pointer;
+}
+.dragArea {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  pointer-events: none;
+}
+.addedBlock {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--success) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--success);
+  pointer-events: none;
+}
+.addedLabel {
+  position: absolute;
+  top: 3px;
+  left: 10px;
+  color: var(--success);
+  font-size: var(--fs-tiny);
+}
+
+/* ---- Code editors and diffs: the thread under its line ---- */
+.inlay {
+  box-sizing: border-box;
+  max-width: 560px;
+  padding: 6px 0 8px 4px;
+  font-family: var(--font-ui);
+}
+
+/* ---- Toolbar of a rendered view ---- */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.count {
+  all: unset;
+  padding: 0 4px;
+  border-radius: 3px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.count:hover {
+  background: var(--bg-hover);
+}
+.count:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+
+/* ---- Comments tool window ---- */
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.windowBar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+}
+.filters {
+  display: flex;
+  gap: var(--space-1);
+}
+.filter {
+  all: unset;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.filter:hover {
+  background: var(--bg-hover);
+}
+.filter[aria-pressed="true"] {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+.filter:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
+.spacer {
+  flex: 1;
+}
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 4px 10px 2px;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.fileCount {
+  color: var(--fg-muted);
+  font-weight: 400;
+}
+.row {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  padding: 4px 10px 4px 28px;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--bg-hover);
+}
+.row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.rowAnchor {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rowText {
+  overflow: hidden;
+  color: var(--fg);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  color: var(--fg-secondary);
+}
+.statusClaude {
+  background: color-mix(in srgb, var(--agent-claude) 15%, transparent);
+  color: var(--fg-strong);
+}
+.empty {
+  padding: 16px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}

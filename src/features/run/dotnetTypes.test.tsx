@@ -181,6 +181,17 @@ describe(".NET configurations", () => {
     });
     expect(change.mock.lastCall?.[0]).toMatchObject({ env: { DEMO: "override" } });
   });
+
+  it("shows where a configuration saved before the setting existed opens: the OpenIDEA browser", () => {
+    const c = config();
+    expect(c.params?.opensIn).toBeUndefined();
+    render(
+      <ConfigForm config={c} all={[c]} type={dotnetProjectType} errors={{}} modifyRequest={0} onChange={vi.fn()} />,
+    );
+    const field = screen.getByLabelText("After launch, open the URL in");
+    expect(field.textContent).toContain("OpenIDEA browser");
+  });
+
   it("prepares Run from the freshly resolved profile while keeping explicit argument overrides", async () => {
     const c = config();
     resolveDotnet.mockResolvedValue({

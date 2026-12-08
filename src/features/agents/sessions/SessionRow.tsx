@@ -47,7 +47,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
   const when = stamp ? age(stamp) : null;
   return (
     <span className={styles.rowBody}>
-      <span className={styles.rowMark}>
+      <span className={styles.rowMark} data-row-mark="">
         <StateMark kind={row.kind} />
       </span>
       <span className={styles.rowName}>
@@ -57,7 +57,9 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
         {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
         {dot && <span className={styles.rowDot} role="img" aria-label={dotLabel} title={dotLabel} />}
       </span>
-      <span className={styles.rowWhen}>{when}</span>
+      <span className={styles.rowWhen} data-row-when="">
+        {when}
+      </span>
       <span className={styles.rowLine}>
         <span className={clsx(styles.chip, styles[`chip_${row.chip}`])}>
           <Icon name="folder" size={10} />

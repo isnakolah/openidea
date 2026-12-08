@@ -1,7 +1,9 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import type { AgentEntry, AgentTask } from "@/bindings";
+import { afterEach, describe, expect, it } from "vitest";
+import type { AgentEntry, AgentTask, ProjectInfo } from "@/bindings";
+import { useProject } from "@/platform/project";
 import styles from "../Session.module.css";
+import { useAgents } from "../store";
 import { SessionHeader, abbreviateCount, shortDuration } from "./SessionHeader";
 
 const task: AgentTask = {
@@ -93,5 +95,48 @@ describe("the session header", () => {
       />,
     );
     expect(screen.queryByTestId("tool-profile")).toBeNull();
+  });
+
+  describe("for a session that works through the IDE in a worktree", () => {
+    afterEach(() => useProject.setState({ project: null }));
+    const workbench = { ...task, toolProfile: "workbench" as const };
+    const at = (root: string) =>
+      useProject.setState({ project: { root, name: "caching", workspace: null } as unknown as ProjectInfo });
+
+    it("names the worktree it works in when this window shows it", () => {
+      at("/wt/caching");
+      render(
+        <SessionHeader task={workbench} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />,
+      );
+      expect(screen.getByTestId("session-worktree-place")).toHaveTextContent("caching");
+      expect(screen.queryByRole("button", { name: /^Show worktree/ })).toBeNull();
+    });
+
+    it("offers to move the window onto the worktree when it shows another checkout", () => {
+      at("/p/main");
+      render(
+        <SessionHeader task={workbench} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />,
+      );
+      expect(screen.getByRole("button", { name: "Show worktree caching here" })).toHaveTextContent("Show Here");
+    });
+  });
+
+  describe("for a session waiting on what it prepared", () => {
+    afterEach(() => useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set() }));
+
+    it("says a commit waits, with the way to the Commit window", () => {
+      useAgents.setState({ awaitingCommit: new Set([task.id]) });
+      render(<SessionHeader task={task} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />);
+      expect(screen.getByRole("button", { name: "Needs you: Commit" })).toHaveAttribute(
+        "data-tooltip",
+        "Waiting for you · press Commit in the Commit window",
+      );
+    });
+
+    it("says a push waits in the Push dialog", () => {
+      useAgents.setState({ awaitingPush: new Set([task.id]) });
+      render(<SessionHeader task={task} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />);
+      expect(screen.getByTestId("session-awaiting")).toHaveTextContent("Needs you: Push");
+    });
   });
 });

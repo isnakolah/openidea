@@ -1,6 +1,9 @@
 {
   "vcs.imageDiff.changedPixels": "{count, plural, one {# changed pixel} other {# changed pixels}}",
   "vcs.svn.updateInfo.view": "View",
+  "markdown.codeLinks.status": "Linked to code: {count, plural, one {# symbol} other {# symbols}} in {project}, {stale, plural, =0 {all found} other {# not found now}} · checked when opened",
+  "markdown.codeLinks.checking": "Linked to code: checking {count, plural, one {# symbol} other {# symbols}} in {project}…",
+  "agents.step.reading": "Reading",
   "app.about.build": "Build",
   "app.about.configDir": "Configuration",
   "app.about.copyInfo": "Copy Info",

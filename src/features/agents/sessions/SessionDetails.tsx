@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus } from "@/bindings";
+import { executeAction } from "@/platform/actions";
 import { useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding, hostBinding } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
@@ -17,9 +18,10 @@ import { taskDisplayTitle } from "../model";
 import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
 import { loadEntries, sendMessage, stopTask, updateComposer, useAgents } from "../store";
 import { pendingRequest, type WorkItem } from "../workItems";
+import { type Awaiting, useAwaiting } from "./attention";
 import { ResumeActions } from "./ResumeActions";
 import { isRemoved, type SessionRow } from "./sessionsModel";
-import { useWorkStatus } from "./sessionsState";
+import { closeSessions, useWorkStatus } from "./sessionsState";
 import styles from "./Sessions.module.css";
 
 type Pending = Extract<AgentEntry, { type: "permission" | "question" }>;
@@ -78,6 +80,7 @@ function statusLine(
   entries: readonly AgentEntry[] | undefined,
   now: number,
   tx: typeof Tx,
+  awaits: Awaiting | null = null,
 ): string {
   const task = row.task;
   if (row.kind === "new") return tx("New session");
@@ -87,6 +90,8 @@ function statusLine(
   switch (row.kind) {
     case "waiting": {
       const asked = pendingRequest(entries);
+      if (!asked && awaits === "commit") return tx("Waiting for you · press Commit in the Commit window");
+      if (!asked && awaits === "push") return tx("Waiting for you · press Push in the Push dialog");
       return asked ? tx`Waiting for you · ${asked.text}` : tx("Waiting for you");
     }
     case "running": {
@@ -186,6 +191,7 @@ export function SessionDetails({
     if (!s.entries.has(task.id) && !s.entryLoads.has(task.id)) void loadEntries(task.id).catch(() => {});
   }, [task]);
   const now = useNow(row.kind === "running");
+  const awaits = useAwaiting(task?.id);
   const pending = pendingEntry(entries);
   const last = pendingRequest(entries)?.text ?? lastAgentText(entries);
   const asking = row.kind === "waiting" && !!pending?.questions?.length;
@@ -203,8 +209,8 @@ export function SessionDetails({
         <span className={styles.detailsTitle} title={row.title}>
           {row.title}
         </span>
-        <span className={clsx(styles.pill, TONE[row.kind])} title={statusLine(row, status, entries, now, tx)}>
-          {statusLine(row, status, entries, now, tx)}
+        <span className={clsx(styles.pill, TONE[row.kind])} title={statusLine(row, status, entries, now, tx, awaits)}>
+          {statusLine(row, status, entries, now, tx, awaits)}
         </span>
       </div>
       {row.kind === "new" || row.kind === "suggestion" ? (
@@ -248,9 +254,27 @@ export function SessionDetails({
               <Button size="small" onClick={() => onOpen(true)}>
                 {tx("Open Chat Only")}
               </Button>
-              <Button size="small" variant="primary" onClick={() => onOpen(false)}>
-                {tx("Switch to Session")}
-              </Button>
+              {awaits === "commit" ? (
+                <>
+                  <Button size="small" onClick={() => onOpen(false)}>
+                    {tx("Switch to Session")}
+                  </Button>
+                  <Button
+                    size="small"
+                    variant="primary"
+                    onClick={() => {
+                      closeSessions();
+                      void executeAction("vcs.commit");
+                    }}
+                  >
+                    {tx("Open Commit")}
+                  </Button>
+                </>
+              ) : (
+                <Button size="small" variant="primary" onClick={() => onOpen(false)}>
+                  {tx("Switch to Session")}
+                </Button>
+              )}
             </div>
           )}
         </>

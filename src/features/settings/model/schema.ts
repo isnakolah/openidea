@@ -226,6 +226,9 @@ const DEFAULT_SETTINGS_SYNC: SettingsSyncValid = {
   plugins: true,
 };
 
+/** Settings › Agents › "Ask box in context menus": on unless turned off. */
+const CONTEXT_MENU_ASK_DEFAULT = { contextMenuAsk: true };
+
 export const DEFAULT_SETTINGS: ValidSettings = {
   plugins: {},
   scopes: [],
@@ -309,6 +312,7 @@ export const DEFAULT_SETTINGS: ValidSettings = {
     confirmTerminateOnClose: true,
     routeCommands: true,
     workInIde: true,
+    ...CONTEXT_MENU_ASK_DEFAULT,
     defaults: {},
     mcpServers: {},
     mcpRegistryUrl: "",
@@ -624,6 +628,7 @@ export function validateSettings(raw: Settings | unknown): ValidSettings {
       confirmTerminateOnClose: bool(agents.confirmTerminateOnClose, d.agents.confirmTerminateOnClose),
       routeCommands: bool(agents.routeCommands, d.agents.routeCommands),
       workInIde: bool(agents.workInIde, d.agents.workInIde),
+      ...{ contextMenuAsk: bool(agents.contextMenuAsk, CONTEXT_MENU_ASK_DEFAULT.contextMenuAsk) },
       defaults: agentDefaults(agents.defaults),
       mcpServers: agentMcpServers(agents.mcpServers),
       mcpRegistryUrl: typeof agents.mcpRegistryUrl === "string" ? agents.mcpRegistryUrl.trim() : "",

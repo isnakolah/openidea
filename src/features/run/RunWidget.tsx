@@ -18,7 +18,10 @@ import { useRemoteLabel } from "./remote";
 import { CURRENT_FILE, useRun, isLive } from "./store";
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import { isDebugOnly } from "./types";
+import { popoverSessions, RunDots, RunPopover } from "./RunPopover";
+import { hostOf, useWebApps } from "./webApp";
 import styles from "./Run.module.css";
+import appStyles from "./RunPopover.module.css";
 import { useChromeIconSize } from "@/ui/density";
 
 /** Title bar: configuration chooser, Run / Debug, and Rerun / Stop while running. */
@@ -61,6 +64,20 @@ export function RunWidget() {
     : (target?.name ?? running[0]?.config.name ?? debug[0]?.name ?? (building ? tx("Build") : undefined));
   const moreRef = useRef<HTMLButtonElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // While an app answers, the chooser shows where it runs and opens the run popover; until then
+  // (nothing running, or still starting) it is the configuration chooser.
+  const apps = useWebApps((s) => s.apps);
+  const liveRuns = popoverSessions(sessions, apps);
+  const answered = liveRuns.filter((s) => apps[s.id]?.answered && apps[s.id]?.url);
+  const mainApp = answered.find((s) => s.config.id === selectedId) ?? answered[0];
+  const mainUrl = mainApp ? apps[mainApp.id]?.url : undefined;
+  const appRef = useRef<HTMLButtonElement>(null);
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const appTooltip =
+    liveRuns.length > 1
+      ? tx`${liveRuns.length} running: ${liveRuns.map((s) => s.config.name).join(", ")}`
+      : (mainApp?.config.name ?? "");
+  const appLabel = mainUrl ? [appTooltip, hostOf(mainUrl)].join(" · ") : appTooltip;
   const executors = useRunExecutors((s) => s.executors);
   // IDEA: the selected configuration's other executors (Run with Coverage, Profile) come first.
   const executorItems: MenuItem[] = selected
@@ -83,37 +100,60 @@ export function RunWidget() {
       <CMakeProfileChooser />
       <FlutterDeviceChooser />
       <IosSimulatorChooser />
-      <BarButton
-        variant="title"
-        className={styles.widgetChooser}
-        tooltip={tx("Run/Debug Configurations")}
-        shortcut={shortcutLabel("run.chooseConfig")}
-        aria-haspopup="listbox"
-        aria-expanded={chooserOpen}
-        data-run-chooser=""
-        data-toolbar-icon-dropdown={selected ? "" : undefined}
-        onClick={() => void executeAction("run.chooseConfig", "select")}
-      >
-        {selected && (
-          // IDEA: the configuration's type icon, with a status dot on its top-right corner while active.
-          <span className={styles.widgetConfigIcon}>
-            <Icon name={configIcon(selected)} size={16} />
-            {active && !showLoading && (
-              <span
-                className={clsx(styles.widgetStatusDot, agent && !debugging && styles.widgetStatusPulse)}
-                aria-label={debugging ? "Debugging" : "Running"}
-                role="img"
-              />
-            )}
+      {mainApp && mainUrl ? (
+        <BarButton
+          ref={appRef}
+          variant="title"
+          className={styles.widgetChooser}
+          tooltip={appTooltip}
+          aria-label={appLabel}
+          aria-haspopup="dialog"
+          aria-expanded={popoverOpen}
+          data-run-chooser=""
+          data-run-app=""
+          onClick={() => setPopoverOpen((v) => !v)}
+        >
+          <RunDots sessions={liveRuns} />
+          <span className={appStyles.appUrl} data-toolbar-label="">
+            {hostOf(mainUrl)}
           </span>
-        )}
-        <span className={styles.widgetName} data-toolbar-label="">
-          {selected
-            ? label({ name: selectedName, target: selected.target })
-            : tx(currentFile ? "Current File" : "Select Configuration")}
-        </span>
-        <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
-      </BarButton>
+          <Icon name="web" size={12} className={appStyles.appGlobe} />
+          <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
+        </BarButton>
+      ) : (
+        <BarButton
+          variant="title"
+          className={styles.widgetChooser}
+          tooltip={tx("Run/Debug Configurations")}
+          shortcut={shortcutLabel("run.chooseConfig")}
+          aria-haspopup="listbox"
+          aria-expanded={chooserOpen}
+          data-run-chooser=""
+          data-toolbar-icon-dropdown={selected ? "" : undefined}
+          onClick={() => void executeAction("run.chooseConfig", "select")}
+        >
+          {selected && (
+            // IDEA: the configuration's type icon, with a status dot on its top-right corner while active.
+            <span className={styles.widgetConfigIcon}>
+              <Icon name={configIcon(selected)} size={16} />
+              {active && !showLoading && (
+                <span
+                  className={clsx(styles.widgetStatusDot, agent && !debugging && styles.widgetStatusPulse)}
+                  aria-label={debugging ? "Debugging" : "Running"}
+                  role="img"
+                />
+              )}
+            </span>
+          )}
+          <span className={styles.widgetName} data-toolbar-label="">
+            {selected
+              ? label({ name: selectedName, target: selected.target })
+              : tx(currentFile ? "Current File" : "Select Configuration")}
+          </span>
+          <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
+        </BarButton>
+      )}
+      {popoverOpen && mainApp && <RunPopover anchor={appRef} onClose={() => setPopoverOpen(false)} />}
       {agent && (
         <span className={styles.widgetAgent} style={{ "--agent-color": agent.color } as CSSProperties}>
           <Chip

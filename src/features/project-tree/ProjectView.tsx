@@ -33,6 +33,7 @@ import { useDetectedRoots, useEffectiveRoots, useProjectRoots } from "@/platform
 import { isMacHost, macStroke, strokeOf } from "@/platform/keymap";
 import {
   OWNS_FILE_DROP,
+  contextMenuHeader,
   getFileDecoration,
   opensExternally,
   menuGroupItems,
@@ -830,7 +831,11 @@ export function ProjectView() {
     ]).then(() => {
       if (useProjectTree.getState().mode !== state.mode) return;
       const items = contextMenuItems(target, at);
-      if (items.length) showContextMenu(at, items);
+      if (!items.length) return;
+      const file = target.length === 1 && !target[0]!.dir && !target[0]!.virtualFolder ? target[0]! : null;
+      const header = file ? contextMenuHeader({ place: "projectFile", path: file.path }) : undefined;
+      if (header) showContextMenu(at, items, { header });
+      else showContextMenu(at, items);
     });
   }, []);
 

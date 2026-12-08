@@ -115,6 +115,10 @@
   margin: 4px 14px;
   background: var(--border-popup);
 }
+/* Content above a context menu's rows (the agents' ask box). */
+.contextHeader {
+  margin: 0 6px var(--space-1);
+}
 .header {
   height: var(--h-list-row);
   display: flex;

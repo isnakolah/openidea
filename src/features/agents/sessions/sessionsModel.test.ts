@@ -77,6 +77,25 @@ describe("sessionGroups", () => {
     ]);
   });
 
+  it("puts a session waiting on a commit or push it prepared with the ones that need you, and says which", () => {
+    const tasks = [task("commit", { status: "running" }), task("push"), task("old", { status: "archived" })];
+    const l = input(tasks, {
+      awaiting: new Map([
+        ["commit", "commit"],
+        ["push", "push"],
+        ["old", "commit"],
+      ]),
+    });
+    const groups = sessionGroups(l);
+    expect(shape(l)).toEqual([["needs", ["commit", "push"]]]);
+    const rows = groups[0]!.rows;
+    expect(rows.map((r) => r.kind)).toEqual(["waiting", "waiting"]);
+    expect(rows.map((r) => r.work)).toEqual([
+      { label: "Needs you: Commit", tone: "orange" },
+      { label: "Needs you: Push", tone: "orange" },
+    ]);
+  });
+
   it("puts failed and interrupted sessions with the ones that need you", () => {
     expect(shape(input([task("broke", { status: "failed" })]))).toEqual([["needs", ["broke"]]]);
   });

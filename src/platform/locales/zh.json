@@ -1,6 +1,9 @@
 {
   "vcs.imageDiff.changedPixels": "{count} 个像素发生更改",
   "vcs.svn.updateInfo.view": "查看",
+  "markdown.codeLinks.status": "已链接到代码：{project} 中的 {count} 个符号，{stale, plural, =0 {全部找到} other {# 个现在找不到}} · 打开时检查",
+  "markdown.codeLinks.checking": "已链接到代码：正在检查 {project} 中的 {count} 个符号…",
+  "agents.step.reading": "正在读取",
   "app.about.build": "构建",
   "app.about.configDir": "配置目录",
   "app.about.copyInfo": "复制信息",

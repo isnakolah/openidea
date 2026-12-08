@@ -1,0 +1,77 @@
+/* The ask box: one field above a context menu's rows. */
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 280px;
+  height: var(--h-field);
+  padding: 0 var(--space-0-5) 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+}
+.box:focus-within {
+  border-color: var(--accent);
+}
+.star {
+  flex: none;
+  display: inline-flex;
+}
+.input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-size: var(--fs-ui);
+}
+.input::placeholder {
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+
+/* A queued ask in the chat: status line, its context, the question. */
+.queued {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-1) var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-row);
+  background: var(--bg-elev);
+  font-size: var(--agent-fs-ui, var(--fs-ui));
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.statusText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label {
+  align-self: flex-start;
+  max-width: 100%;
+  margin: 0;
+}
+.question {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--fg-strong);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

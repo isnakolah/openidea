@@ -27,6 +27,13 @@ export function isTestFailure(arg: unknown): arg is TestFailure {
 export function failureDraft(failure: TestFailure, location: string | undefined): string {
   const parts = [tx`The test ${failure.name} failed. Help me find out why.`];
   if (location) parts.push(tx`Test source: ${location}`);
+  parts.push(...failureDetails(failure));
+  return parts.join("\n\n");
+}
+
+/** The expected and actual values and the output excerpt, as paragraphs. */
+export function failureDetails(failure: TestFailure): string[] {
+  const parts: string[] = [];
   if (failure.expected !== undefined && failure.actual !== undefined)
     parts.push(`${tx("Expected:")} ${failure.expected}\n${tx("Actual:")} ${failure.actual}`);
   const lines = failure.output.map((l) => l.trimEnd());
@@ -41,7 +48,7 @@ export function failureDraft(failure: TestFailure, location: string | undefined)
     const fence = "`".repeat(Math.max(3, longest + 1));
     parts.push(`${fence}\n${shown.join("\n")}\n${fence}`);
   }
-  return parts.join("\n\n");
+  return parts;
 }
 
 /** Appends the failure to the agent message typed last and opens it; the user reviews it and sends it. */

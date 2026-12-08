@@ -401,6 +401,11 @@ export const vscodeMacos: Record<string, string[]> = {
   "run.rerun": [],
   "coverage.manageReports": [],
   "web.openInBrowser": [],
+  // The built-in browser (IntelliJ presets bind its keys while its tab has the keyboard).
+  "browser.openUrl": [],
+  "browser.openInspector": [],
+  "browser.handBack": [],
+  "browser.takeOver": [],
   "debug.toggleBreakpoint": ["F9"],
   "debug.toggleBreakpointEnabled": [],
   "debug.viewBreakpoints": [],

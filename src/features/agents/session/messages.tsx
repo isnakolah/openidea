@@ -8,6 +8,7 @@ import { notifications } from "@/workbench/contributions";
 import clsx from "clsx";
 import { memo, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { AgentReply, MessageActions, ReplyActions } from "../AgentReply";
+import { LongReplyFooter } from "../ReadingReply";
 import { CliSignInDialog } from "@/workbench/CliSignInDialog";
 import { Composer } from "../Composer";
 import { ImageStrip } from "../ImageStrip";
@@ -105,6 +106,7 @@ function AgentMessage({
       {reply && !(isBusy(task.status) && reply.turn === turnCount - 1) && (
         <div className={styles.messageFooter}>
           <MessageTime sentMs={time?.sentMs ?? null} doneMs={time?.doneMs ?? null} at="done" />
+          <LongReplyFooter text={text} cwd={task.cwd} />
           <ReplyActions text={text} task={task} reply={reply} turnCount={turnCount} />
         </div>
       )}

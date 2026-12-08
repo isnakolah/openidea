@@ -187,9 +187,12 @@ impl Session<'_> {
         }
         let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(LATEST);
         let version = if SUPPORTED.contains(&asked) { asked } else { LATEST };
-        let (about, without_project) = match self.project() {
-            Ok(root) => (format!("the project OpenIDEA serves at {}", root.display()), ""),
-            Err(_) => (
+        // An agent session's own checkout, even while no window shows it yet (a worktree the
+        // window is moving onto): its calls wait for it rather than name another project.
+        let own = self.project().ok().or_else(|| self.session_nonce.and(self.project).map(PathBuf::from));
+        let (about, without_project) = match own {
+            Some(root) => (format!("the project OpenIDEA serves at {}", root.display()), ""),
+            None => (
                 "a project open in OpenIDEA or served in the background".to_owned(),
                 " This connection has no project of its own: pass `projectPath`, a folder inside a project \
                  OpenIDEA serves, in every call, `get_workspace_roots` included.",
@@ -248,11 +251,7 @@ impl Session<'_> {
             Err(ToolCallError::Failed(message)) => (message, true),
             Err(ToolCallError::UnknownTool(message)) => return Err(RpcError::new(INVALID_PARAMS, message)),
         };
-        let mut result = json!({ "content": [{ "type": "text", "text": text }], "isError": is_error });
-        if !is_error && let Ok(value @ Value::Object(_)) = serde_json::from_str::<Value>(&text) {
-            result["structuredContent"] = value;
-        }
-        Ok(result)
+        Ok(tool_result(text, is_error))
     }
 
     /// The project the request names.
@@ -337,6 +336,31 @@ fn resolve(roots: &[PathBuf], path: &Path) -> Option<OpenRoot> {
         .map(|(depth, root)| OpenRoot { root: root.clone(), below: path.components().count() > depth })
 }
 
+/// The key of an image a tool returns with its JSON result (`{"$image": {"data", "mimeType"}}`,
+/// base64): sent as an image content block next to the text, not inside it.
+pub const IMAGE_KEY: &str = "$image";
+
+/// A `tools/call` result: the text, and the JSON object it holds as `structuredContent`.
+fn tool_result(text: String, is_error: bool) -> Value {
+    let mut parsed = if is_error { None } else { serde_json::from_str::<Value>(&text).ok().filter(Value::is_object) };
+    let image = parsed.as_mut().and_then(|v| v.as_object_mut()?.remove(IMAGE_KEY)).and_then(|image| {
+        let data = image.get("data")?.as_str()?.to_owned();
+        let mime = image.get("mimeType").and_then(Value::as_str).unwrap_or("image/png").to_owned();
+        Some(json!({ "type": "image", "data": data, "mimeType": mime }))
+    });
+    let shown = match (&image, &parsed) {
+        (Some(_), Some(value)) => value.to_string(),
+        _ => text,
+    };
+    let mut content = vec![json!({ "type": "text", "text": shown })];
+    content.extend(image);
+    let mut result = json!({ "content": content, "isError": is_error });
+    if let Some(value) = parsed {
+        result["structuredContent"] = value;
+    }
+    result
+}
+
 fn tool_json(tool: &Tool) -> Value {
     let mut value = json!({
         "name": tool.name, "description": tool.description, "inputSchema": tool.input_schema,
@@ -356,6 +380,20 @@ fn tool_json(tool: &Tool) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_image_in_a_result_becomes_an_image_block() {
+        let r =
+            tool_result(r#"{"summary":"Screenshot","$image":{"data":"iVBO","mimeType":"image/png"}}"#.into(), false);
+        assert_eq!(r["content"][0]["text"], r#"{"summary":"Screenshot"}"#);
+        assert_eq!(r["content"][1], json!({"type": "image", "data": "iVBO", "mimeType": "image/png"}));
+        assert_eq!(r["structuredContent"], json!({"summary": "Screenshot"}));
+        let plain = tool_result("done".into(), false);
+        assert_eq!(plain["content"], json!([{"type": "text", "text": "done"}]));
+        assert!(plain.get("structuredContent").is_none());
+        let failed = tool_result(r#"{"$image":{"data":"x"}}"#.into(), true);
+        assert_eq!(failed["content"].as_array().map(Vec::len), Some(1));
+    }
 
     #[test]
     fn core_tools_are_listed_to_load_always() {

@@ -9,6 +9,7 @@
  * `toolwindow.<id>` toggles it (registered automatically).
  */
 import {
+  Fragment,
   createContext,
   createElement,
   useContext,
@@ -36,7 +37,7 @@ import { tx } from "@/platform/i18n";
 import { argKeys, contextFor, getAction, isActionVisible } from "@/platform/actions";
 import { notifyEach } from "@/platform/listeners";
 import type { ProjectType } from "@/ui/projectType";
-import type { MenuItem } from "@/ui/Menu";
+import type { ContextMenuHeader, MenuItem } from "@/ui/Menu";
 import type { DragData } from "@/ui/pointerDrag";
 import type { TreeReorder } from "@/ui/Tree";
 import { create } from "zustand";
@@ -508,6 +509,92 @@ export function registerWorktreeReviewProvider(lookup: WorktreeReviewProvider): 
   return () => {
     if (useWorktreeReviewProvider.getState().lookup === lookup) useWorktreeReviewProvider.setState({ lookup: null });
   };
+}
+
+/** A request the built-in browser saw, as the Network drawer passes it to linkers. */
+export interface NetworkRequestInfo {
+  method: string;
+  url: string;
+  status: number | null;
+  /** W3C trace id from the request's `traceparent`, when it had one. */
+  traceId: string | null;
+}
+
+/** Where the code that served a request lives (0-based lines). `library` rows render greyed out with `label`. */
+export interface NetworkHandlerLink {
+  label: string;
+  kind: "handler" | "library";
+  handler?: { path: string; line: number; symbol: string };
+  endpoint?: { path: string; line: number };
+}
+
+/** Links the browser's Network rows to project code (`Handled by`) and to server-log lines. */
+export interface NetworkRequestLinker {
+  handlerFor: (req: NetworkRequestInfo) => Promise<NetworkHandlerLink | null>;
+  /** `null` means the app's log carries no trace ids, so Server log is disabled. */
+  serverLogFor: (traceId: string) => Promise<string[] | null>;
+}
+
+export const useNetworkRequestLinker = create<{ linker: NetworkRequestLinker | null }>(() => ({ linker: null }));
+
+export function registerNetworkRequestLinker(linker: NetworkRequestLinker): () => void {
+  useNetworkRequestLinker.setState({ linker });
+  return () => {
+    if (useNetworkRequestLinker.getState().linker === linker) useNetworkRequestLinker.setState({ linker: null });
+  };
+}
+
+/** A rendered document (a Markdown / MDX preview, Claude's documents) as layers see it. */
+export interface RenderedDocumentProps {
+  /** Absolute path of the document's file. */
+  path: string;
+  tabId: string;
+}
+
+/**
+ * Something drawn with a rendered document: `Layer` over its pane (`root` is the document's
+ * scroll container; the layer is its sibling in a positioned pane), `Toolbar` among the view's
+ * toolbar buttons. Comments use it for highlights, cards and Comment mode.
+ */
+export interface RenderedDocumentLayer {
+  id: string;
+  Layer?: ComponentType<RenderedDocumentProps & { root: RefObject<HTMLElement | null> }>;
+  Toolbar?: ComponentType<RenderedDocumentProps>;
+}
+
+export const useRenderedDocumentLayers = create<{ layers: ReadonlyMap<string, RenderedDocumentLayer> }>(() => ({
+  layers: new Map(),
+}));
+
+export function registerRenderedDocumentLayer(layer: RenderedDocumentLayer): () => void {
+  useRenderedDocumentLayers.setState((s) => ({ layers: new Map(s.layers).set(layer.id, layer) }));
+  return () =>
+    useRenderedDocumentLayers.setState((s) => {
+      if (s.layers.get(layer.id) !== layer) return s;
+      const layers = new Map(s.layers);
+      layers.delete(layer.id);
+      return { layers };
+    });
+}
+
+/** Renders the registered layers of a rendered document; place it in the pane beside `root`. */
+export function RenderedDocumentLayers(props: RenderedDocumentProps & { root: RefObject<HTMLElement | null> }) {
+  const layers = useRenderedDocumentLayers((s) => s.layers);
+  return createElement(
+    Fragment,
+    null,
+    [...layers.values()].map((l) => (l.Layer ? createElement(l.Layer, { key: l.id, ...props }) : null)),
+  );
+}
+
+/** Renders the registered toolbar buttons of a rendered document's view. */
+export function RenderedDocumentToolbar(props: RenderedDocumentProps) {
+  const layers = useRenderedDocumentLayers((s) => s.layers);
+  return createElement(
+    Fragment,
+    null,
+    [...layers.values()].map((l) => (l.Toolbar ? createElement(l.Toolbar, { key: l.id, ...props }) : null)),
+  );
 }
 
 const PaneShown = createContext(true);
@@ -1062,7 +1149,20 @@ export interface RunOutputService {
    * returned function is called. A process no Run session owns gets nothing.
    */
   subscribe(process: RunId, listener: (kind: "stdout" | "stderr" | "system", text: string) => void): () => void;
+  /** Console lines of the Run sessions that `matches` accepts, newest session first (a request's server log). */
+  linesMatching?(matches: (line: string) => boolean, limit?: number): string[];
 }
+
+/** A run configuration that serves a web app: the browser's "Run and open" list (`run.runAndOpen` with its id). */
+export interface WebRunConfig {
+  id: string;
+  name: string;
+  url: string;
+  running: boolean;
+}
+
+/** Run configurations with an application URL, kept up to date by the run feature. */
+export const useWebRunConfigs = create<{ configs: readonly WebRunConfig[] }>(() => ({ configs: [] }));
 
 export interface RunConfigurationCheckResult {
   name: string;
@@ -1168,6 +1268,30 @@ export const maybeDatabaseService = (): DatabaseService | undefined => databaseS
 export interface AgentsService {
   /** The existing task's session with `prompt` in its message field, focused, not sent. */
   openTaskWithPrompt(taskId: string, prompt: string): void;
+}
+
+/**
+ * A question another feature asks about an agent task's tool call, shown in that task's panel
+ * like its permission prompts (the browser asks before Claude opens a site outside the project).
+ * Answers are numbered 1, 2, 3…; the first is primary. An answer with `reason` asks for a line of
+ * text first (its placeholder), sent with it.
+ */
+export interface AgentSideAsk {
+  id: string;
+  taskId: string;
+  /** Translated. */
+  title: string;
+  detail?: string;
+  options: readonly { id: string; label: string; reason?: string }[];
+  answer: (optionId: string, reason?: string) => void;
+}
+
+export const useAgentSideAsks = create<{ asks: readonly AgentSideAsk[] }>(() => ({ asks: [] }));
+
+/** Shows `ask` in its task's panel until answered or withdrawn (the returned function). */
+export function askInAgentPanel(ask: AgentSideAsk): () => void {
+  useAgentSideAsks.setState((s) => ({ asks: [...s.asks.filter((a) => a.id !== ask.id), ask] }));
+  return () => useAgentSideAsks.setState((s) => ({ asks: s.asks.filter((a) => a.id !== ask.id) }));
 }
 
 let agentsServiceImpl: AgentsService | undefined;
@@ -1872,6 +1996,60 @@ export function menuGroupItems(menu: ContextMenuId, ctx: MenuGroupContext): Menu
     if (items.length) out.push(...items, { kind: "separator" });
   }
   return out;
+}
+
+/** What a context menu was opened on, for a header above its rows (see `registerContextMenuHeader`). */
+export type ContextMenuTarget =
+  | {
+      place: "editor";
+      path: string;
+      /** 1-based, inclusive: the selected lines, or the caret's line without a selection. */
+      lines: { from: number; to: number };
+      selection: boolean;
+      /** The selected text, or the caret line's text. */
+      text: string;
+    }
+  | { place: "projectFile"; path: string }
+  | { place: "failedTest"; name: string; failure: () => Promise<FailedTestContext> };
+
+/** A failed test as the test tree passes it to "Diagnose with Agent". */
+export interface FailedTestContext {
+  name: string;
+  path?: string | null;
+  /** 1-based. */
+  line?: number;
+  expected?: string;
+  actual?: string;
+  output: readonly string[];
+}
+
+export interface ContextMenuHeaderContribution {
+  id: string;
+  /** The header for a menu opened on `target`, or null for none. */
+  header(target: ContextMenuTarget): ContextMenuHeader | null;
+}
+
+const contextMenuHeaders = new Map<string, ContextMenuHeaderContribution>();
+
+/** Content above the rows of the editor, Project view file and failed test menus; the rows stay as they are. */
+export function registerContextMenuHeader(contribution: ContextMenuHeaderContribution): () => void {
+  contextMenuHeaders.set(contribution.id, contribution);
+  return () => {
+    if (contextMenuHeaders.get(contribution.id) === contribution) contextMenuHeaders.delete(contribution.id);
+  };
+}
+
+/** The first contributed header for `target`; pass it as `showContextMenu`'s `header`. */
+export function contextMenuHeader(target: ContextMenuTarget): ContextMenuHeader | undefined {
+  for (const c of contextMenuHeaders.values()) {
+    try {
+      const header = c.header(target);
+      if (header) return header;
+    } catch (e) {
+      console.error(`context menu header ${c.id} failed`, e);
+    }
+  }
+  return undefined;
 }
 
 export interface GitMenuContext {

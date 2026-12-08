@@ -5,6 +5,7 @@
  */
 import type { Text } from "@codemirror/state";
 import { create } from "zustand";
+import { executeAction } from "@/platform/actions";
 import { FOLLOWING, onInput, onPause, onResume, onToggle, type FollowState } from "./followState";
 import type { EditTarget } from "./model";
 import type { AgentMark } from "./ranges";
@@ -97,9 +98,21 @@ export function noteUserInput(now = Date.now()) {
   if (s.active || s.follow.mode === "paused") setFollow(onInput(s.follow, now));
 }
 
+/** Following again a session that works through the IDE in a worktree another checkout is shown for: the window moves onto it. */
+function retargetOnFollow() {
+  const { follow, task } = useFollow.getState();
+  if (follow.mode === "following" && task) void executeAction("agents.retargetWindow", task);
+}
+
 export const pauseFollow = (now = Date.now()) => setFollow(onPause(useFollow.getState().follow, now));
-export const resumeFollow = () => setFollow(onResume());
-export const toggleFollow = (now = Date.now()) => setFollow(onToggle(useFollow.getState().follow, now));
+export const resumeFollow = () => {
+  setFollow(onResume());
+  retargetOnFollow();
+};
+export const toggleFollow = (now = Date.now()) => {
+  setFollow(onToggle(useFollow.getState().follow, now));
+  retargetOnFollow();
+};
 
 export const taskStyle = (task: string): TaskStyle =>
   useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)" };

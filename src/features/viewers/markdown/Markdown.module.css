@@ -41,6 +41,20 @@
   width: var(--h-floating-toolbar-button);
   height: var(--h-floating-toolbar-button);
 }
+/* Source / Split / Read: one segmented group. */
+.viewSwitch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: 2px;
+  margin-inline-end: 4px;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.viewSwitch > button {
+  width: var(--h-floating-toolbar-button);
+  height: calc(var(--h-floating-toolbar-button) - 4px);
+}
 
 .previewStack {
   display: flex;
@@ -725,4 +739,116 @@
   font-family: var(--font-mono);
   font-size: var(--fs-code);
   overflow-x: auto;
+}
+
+/* Read view: type and measure come from Settings › Editor › Reading (readingStyleVars); the
+   preview zoom keys still add --markdown-font-zoom. */
+.preview[data-reading] {
+  container-type: inline-size;
+  padding: 44px 48px 40vh;
+  font-family: var(--reading-font);
+  font-size: calc(var(--reading-size) + var(--markdown-font-zoom, 0px));
+  line-height: var(--reading-line-height);
+}
+.preview[data-reading] > :global([data-preview-blocks]) {
+  max-width: var(--reading-width);
+  margin-inline: auto;
+}
+.preview[data-reading] > :global([data-preview-blocks]) > :global([data-line]:not([data-in-viewport])) {
+  width: min(var(--markdown-block-width, 100%), 100%);
+}
+.preview[data-reading] :global(h1),
+.preview[data-reading] :global(h2) {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.preview[data-reading] :global(h1),
+.preview[data-reading] :global(h2),
+.preview[data-reading] :global(h3),
+.preview[data-reading] :global(h4),
+.preview[data-reading] :global(h5),
+.preview[data-reading] :global(h6) {
+  margin: calc(var(--reading-paragraph-gap) * 1.6) 0 var(--reading-paragraph-gap);
+  line-height: 1.35;
+  font-weight: 600;
+}
+.preview[data-reading] :global(h1) {
+  font-size: 1.85em;
+  line-height: 1.2;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.preview[data-reading] :global(h2) {
+  font-size: 1.3em;
+  line-height: 1.3;
+}
+.preview[data-reading] :global(h3) {
+  font-size: 1.1em;
+}
+.preview[data-reading] :global(p),
+.preview[data-reading] :global(ul),
+.preview[data-reading] :global(ol),
+.preview[data-reading] :global(blockquote),
+.preview[data-reading] :global(pre),
+.preview[data-reading] :global(table) {
+  margin: 0 0 var(--reading-paragraph-gap);
+}
+.preview[data-reading] :global(li + li),
+.preview[data-reading] :global(li > ul),
+.preview[data-reading] :global(li > ol) {
+  margin-top: var(--reading-list-gap);
+}
+.preview[data-reading] :global(code) {
+  font-size: 0.86em;
+  padding: 0.08em 0.35em;
+}
+.preview[data-reading] :global(pre) {
+  font-size: 0.86em;
+}
+.preview[data-reading] :global(pre code) {
+  font-size: 1em;
+}
+/* Tables span the page with their header row; a wider one scrolls in its own block. */
+.preview[data-reading] :global(table) {
+  display: table;
+  width: 100%;
+  max-width: none;
+  font-family: var(--font-ui);
+  font-size: 0.82em;
+  line-height: 1.45;
+}
+.preview[data-reading] > :global([data-preview-blocks]) > :global([data-line]:has(> table)) {
+  overflow-x: auto;
+}
+.preview[data-reading][data-wide-tables="breakOut"]
+  > :global([data-preview-blocks])
+  > :global([data-line]:has(> table)) {
+  width: 100cqw;
+  margin-inline: calc((100% - 100cqw) / 2);
+}
+.preview[data-reading][data-wide-tables="breakOut"] :global(table) {
+  width: max-content;
+  min-width: min(100%, var(--reading-width));
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+/* Code-symbol links (symbolLinks.ts): code in the link colour with a soft underline. */
+.preview :global(a[data-symbol-link]),
+.preview :global(a[data-symbol-link]:hover) {
+  text-decoration: none;
+}
+.preview :global(a[data-symbol-link] code) {
+  color: var(--link);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--link) 45%, transparent);
+}
+.preview :global(a[data-symbol-link]:hover code) {
+  color: var(--link-hover);
+  background: color-mix(in srgb, var(--link) 16%, transparent);
+}
+.preview :global(a[data-symbol-link][data-stale] code) {
+  color: var(--fg-subtle);
+  box-shadow: inset 0 -1px 0 var(--fg-faint);
+  text-decoration: line-through;
+  text-decoration-color: var(--fg-faint);
 }

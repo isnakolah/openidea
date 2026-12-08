@@ -1,0 +1,26 @@
+//! The built-in browser's domain, independent of the native web view that shows it.
+//!
+//! The browser is a native WebKit view inside a project window (`src-tauri` owns the view).
+//! Everything that decides something lives here: which sites Claude may open in a project
+//! ([`policy`]), how a page reads as elements with refs ([`elements`]), which fields only the
+//! user types into ([`secrets`]), the capped console and network logs ([`buffers`]), W3C trace
+//! ids ([`trace`]), the project's private browsing profile ([`profile`]), site data
+//! ([`site_data`]) and the scripts the view runs ([`scripts`]).
+
+pub mod buffers;
+pub mod elements;
+pub mod events;
+pub mod messages;
+pub mod origin;
+pub mod policy;
+pub mod profile;
+pub mod scripts;
+pub mod secrets;
+pub mod site_data;
+pub mod trace;
+
+pub use buffers::{Buffers, ConsoleEntry, ConsoleLevel, NetworkEntry};
+pub use elements::{Element, PageRead, Resolved};
+pub use events::BrowserEvent;
+pub use origin::Origin;
+pub use policy::{Access, SitePolicy};

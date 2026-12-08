@@ -32,7 +32,13 @@ import {
   useMdxExecutionPolicy,
 } from "@/platform/languageSettings";
 import { useProject } from "@/platform/project";
-import { maybeEditorService, notifications, registerFontZoomSurface, usePaneShown } from "@/workbench/contributions";
+import {
+  maybeEditorService,
+  notifications,
+  registerFontZoomSurface,
+  RenderedDocumentLayers,
+  usePaneShown,
+} from "@/workbench/contributions";
 import { useToolWindowLayout, viewModeOf } from "@/workbench/toolwindows/store";
 import { editorsFor, setShownLine } from "@/editor/api";
 import { POINTER_DRAG_SLOP } from "@/editor/core/cm/prefs";
@@ -111,6 +117,13 @@ import { patchPreviewBlocks, hasPreviewBlocks } from "./previewBlocks";
 import { createPreviewWorker } from "./previewWorker";
 import { markTableMath } from "./tableMath";
 import { analyzeAndPreprocessMdx } from "./mdxStatic";
+import { readingAppliesTo, readingStyleVars, showsContents, useReadingSettings } from "@/platform/readingSettings";
+import { contentsEntries, headingsInHtml } from "./contents";
+import { ContentsSidebar } from "./ContentsSidebar";
+import { CodeLinksStatus, projectRelative, symbolLinkAt, useCodeLinks } from "./codeLinks";
+import { publishContentsEntries, useMarkdownReadingContext } from "./readingView";
+import { SymbolPeek } from "./SymbolPeek";
+import readingStyles from "./Reading.module.css";
 
 const LazyMdxLivePreview = lazyComponent(() => import("./MdxLivePreview").then((m) => m.MdxLivePreview));
 
@@ -192,6 +205,7 @@ export function MarkdownEditor({
     setContext("markdownPreviewOnly", true);
     return () => setContext("markdownPreviewOnly", false);
   }, [shown, active, previewOnly]);
+  useMarkdownReadingContext(shown && active && previewOnly, sourcePath);
 
   useEffect(() => {
     if (mode === "split" && editorRef.current) return installMarkdownSourceScroll(editorRef.current);
@@ -283,9 +297,21 @@ export function MarkdownEditor({
               }
             >
               {isMdxPath(path) ? (
-                <MdxPreviewPane path={sourcePath} filePath={path} tabId={tabId} sync={mode === "split"} />
+                <MdxPreviewPane
+                  path={sourcePath}
+                  filePath={path}
+                  tabId={tabId}
+                  sync={mode === "split"}
+                  reading={mode === "preview"}
+                />
               ) : (
-                <MarkdownPreview path={sourcePath} filePath={path} tabId={tabId} sync={mode === "split"} />
+                <MarkdownPreview
+                  path={sourcePath}
+                  filePath={path}
+                  tabId={tabId}
+                  sync={mode === "split"}
+                  reading={mode === "preview"}
+                />
               )}
             </Suspense>
           </SplitPanel>
@@ -558,11 +584,13 @@ function MdxPreviewPane({
   filePath,
   tabId,
   sync,
+  reading = false,
 }: {
   path: string;
   filePath: string;
   tabId: string;
   sync: boolean;
+  reading?: boolean;
 }) {
   const rawText = useLiveMarkdown((s) => s[path]?.text) ?? Text.empty;
   const fontZoom = useLiveMarkdown((s) => s[path]?.fontZoom ?? 0);
@@ -711,25 +739,37 @@ function MdxPreviewPane({
           </div>
         </div>
       )}
-      <MarkdownPreview path={path} filePath={filePath} tabId={tabId} sync={sync} overrideSource={staticText} />
+      <MarkdownPreview
+        path={path}
+        filePath={filePath}
+        tabId={tabId}
+        sync={sync}
+        overrideSource={staticText}
+        reading={reading}
+      />
     </div>
   );
 }
 
-function MarkdownPreview({
+export function MarkdownPreview({
   path,
   filePath,
   tabId,
   sync,
   overrideSource,
+  reading = false,
 }: {
   path: string;
   filePath: string;
   tabId: string;
   sync: boolean;
   overrideSource?: Text;
+  /** The Read view: the reading settings, Contents and code-symbol links apply. */
+  reading?: boolean;
 }) {
   const shown = usePaneShown();
+  const readingSettings = useReadingSettings();
+  const readingOn = reading && readingAppliesTo(readingSettings, filePath);
   const setPreviewHighlight = usePreviewHighlights();
   const project = useProject((s) => s.project);
   const allowedRoots = useMemo(() => {
@@ -746,7 +786,8 @@ function MarkdownPreview({
   const edit = useLiveMarkdown((s) => s[path]?.edit ?? null);
   const text = overrideSource ?? liveText;
   const fontZoom = useLiveMarkdown((s) => s[path]?.fontZoom ?? 0);
-  const fontSize = useMarkdownPreviewFontSize();
+  const previewFontSize = useMarkdownPreviewFontSize();
+  const fontSize = readingOn ? readingSettings.fontSize : previewFontSize;
   const zoomScale = Number((Math.max(4, fontSize + fontZoom) / fontSize).toFixed(4));
   const follower = useRef<ReturnType<typeof followMarkdownSource> | null>(null);
   const caretLine = useLiveMarkdown((s) => s[path]?.caretLine ?? 0);
@@ -804,6 +845,23 @@ function MarkdownPreview({
     typeof markup === "string" ? hasMathMarkup(markup) : markup.some((block) => hasMathMarkup(block.html));
   const renderSvg = hasMath ? use(loadSvgRenderer()) : null;
   const ref = useRef<HTMLDivElement>(null);
+  const contents = useMemo(
+    () =>
+      readingOn
+        ? contentsEntries(headingsInHtml(typeof markup === "string" ? [markup] : markup.map((b) => b.html)))
+        : [],
+    [markup, readingOn],
+  );
+  const contentsShown = readingOn && showsContents(readingSettings.contents, contents.length);
+  useEffect(() => {
+    if (!readingOn) return;
+    publishContentsEntries(tabId, contents.length);
+    return () => publishContentsEntries(tabId, null);
+  }, [readingOn, tabId, contents.length]);
+  const codeLinks = useCodeLinks(ref, markup, filePath, readingOn && shown);
+  const projectRoot = useProject((s) => s.project?.root ?? null);
+  const [peek, setPeek] = useState<{ anchor: HTMLElement; key: string } | null>(null);
+  const peekLink = peek ? codeLinks.links.get(peek.key) : undefined;
   const linkRequest = useRef(0);
   /** Where the pointer went down, the selection before the browser started a new one, and whether it dragged since. */
   const pointerDown = useRef<{ x: number; y: number; selection: SelectionEnds | null; dragged: boolean } | null>(null);
@@ -1562,6 +1620,19 @@ function MarkdownPreview({
       return;
     }
     e.preventDefault();
+    const symbolAnchor = readingOn ? symbolLinkAt(a) : null;
+    const symbolKey = symbolAnchor?.getAttribute("data-symbol-link");
+    const symbol = symbolKey ? codeLinks.links.get(symbolKey) : undefined;
+    if (symbolAnchor && symbolKey && symbol) {
+      if (e.altKey) {
+        setPeek({ anchor: symbolAnchor, key: symbolKey });
+        return;
+      }
+      const resolved = codeLinks.resolutions.get(symbolKey);
+      const to = resolved && resolved.status !== "stale" ? resolved : symbol;
+      void maybeEditorService()?.openFile(to.path, { focus: true, selection: { line: to.line, col: 0 } });
+      return;
+    }
     const rawHref = a.getAttribute("href") ?? "";
     const target = resolveLink(filePath, rawHref);
     if (!target) return;
@@ -1613,17 +1684,22 @@ function MarkdownPreview({
   return (
     <div className={styles.previewStack}>
       <PreviewFind root={ref} shown={shown} previewOnly={!sync} />
-      <div className={styles.previewPane}>
+      {readingOn && <CodeLinksStatus state={codeLinks} />}
+      <div className={clsx(styles.previewPane, readingOn && readingStyles.readingPane)}>
+        {contentsShown && <ContentsSidebar root={ref} entries={contents} />}
         <div
           ref={ref}
           className={clsx(styles.preview, hideNativeScrollbar, selectableText)}
           style={
             {
-              "--markdown-preview-font-size": `${fontSize}px`,
+              ...(readingOn ? readingStyleVars(readingSettings) : null),
+              "--markdown-preview-font-size": `${previewFontSize}px`,
               "--markdown-font-zoom": `${fontZoom}px`,
               "--markdown-zoom-scale": String(zoomScale),
             } as CSSProperties
           }
+          data-reading={readingOn || undefined}
+          data-wide-tables={readingOn ? readingSettings.wideTables : undefined}
           tabIndex={-1}
           role="document"
           aria-label={tx("Markdown preview")}
@@ -1649,7 +1725,21 @@ function MarkdownPreview({
           onScroll={onScroll}
         />
         <Scrollbar target={ref} contentHeight={contentHeight} />
+        <RenderedDocumentLayers root={ref} path={filePath} tabId={tabId} />
       </div>
+      {peek && peekLink && (
+        <SymbolPeek
+          link={peekLink}
+          resolution={codeLinks.resolutions.get(peek.key)}
+          anchor={peek.anchor}
+          displayPath={(p) => projectRelative(p, projectRoot)}
+          onOpen={(to, line) => {
+            setPeek(null);
+            void maybeEditorService()?.openFile(to, { focus: true, selection: { line, col: 0 } });
+          }}
+          onClose={() => setPeek(null)}
+        />
+      )}
     </div>
   );
 }

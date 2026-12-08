@@ -1,0 +1,49 @@
+/* Agent replies in the reading settings (ReadingReply.tsx), fitted to the panel: the panel's width,
+   two px under the reading size, the chat's font zoom on top. Child selectors outrank `.markdown`'s. */
+.reading > div {
+  font-family: var(--reading-font);
+  font-size: calc(var(--reading-size) + var(--agent-font-zoom, 0px));
+  line-height: var(--reading-line-height);
+}
+.reading > div :global(p),
+.reading > div :global(ul),
+.reading > div :global(ol),
+.reading > div :global(blockquote),
+.reading > div :global(table) {
+  margin: 0 0 var(--reading-paragraph-gap);
+}
+.reading > div :global(p:last-child) {
+  margin-bottom: 0;
+}
+.reading > div :global(li + li) {
+  margin-top: var(--reading-list-gap);
+}
+.reading > div :global(:is(h1, h2, h3, h4, h5, h6)) {
+  margin: var(--reading-paragraph-gap) 0 calc(var(--reading-paragraph-gap) / 2);
+  line-height: 1.3;
+}
+.reading > div :global(code) {
+  font-size: 0.86em;
+}
+.reading > div :global(pre) {
+  font-family: var(--agent-font-code, var(--font-mono));
+  line-height: 1.45;
+}
+.reading > div :global(pre code) {
+  font-size: var(--agent-fs-code-chosen, var(--agent-fs-small, var(--fs-small)));
+}
+.reading > div :global(table) {
+  font-family: var(--agent-font-ui, var(--font-ui));
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+
+.words {
+  -webkit-user-select: none;
+  user-select: none;
+  color: var(--fg-subtle);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  white-space: nowrap;
+}
+.openAsDocument {
+  margin-inline-start: auto;
+}

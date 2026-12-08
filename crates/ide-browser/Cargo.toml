@@ -1,0 +1,16 @@
+[package]
+name = "ide-browser"
+description = "The built-in browser's domain: per-project site policy and approvals, element refs, the password-field rule, console and network buffers, trace ids and the scripts the native web view runs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ide-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+specta.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

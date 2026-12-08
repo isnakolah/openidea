@@ -29,6 +29,7 @@ import {
 } from "@/editor/api";
 import {
   clearProjectViewLead,
+  contextMenuHeader,
   getFileDecoration,
   gitMenuItems,
   menuGroupItems,
@@ -1168,7 +1169,20 @@ export class EditorController implements SlotHost {
             },
           ] as MenuItem[])),
     ];
-    showContextMenu(e, items);
+    const virtual = slot.model.virtual || isVirtualUri(slot.model.path);
+    const header = virtual
+      ? undefined
+      : contextMenuHeader({
+          place: "editor",
+          path: slot.model.path,
+          lines: { from: first, to: last },
+          selection: hasSel,
+          text: hasSel
+            ? view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)
+            : view.state.doc.line(caretLine + 1).text,
+        });
+    if (header) showContextMenu(e, items, { header });
+    else showContextMenu(e, items);
   }
 
   // --- status / context ------------------------------------------------------------

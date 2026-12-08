@@ -609,3 +609,97 @@
   box-shadow: var(--shadow-popup);
   overflow: hidden;
 }
+
+/* Reading page */
+.readingIntro {
+  margin: 0 0 var(--space-3);
+  color: var(--fg-secondary);
+}
+.readingField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+.readingFieldLabel {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+.readingTypefaces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1-5);
+}
+.readingTypeface {
+  height: 40px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-field, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.readingTypeface:hover {
+  background: var(--bg-hover);
+}
+.readingTypefaceOn,
+.readingTypefaceOn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.readingTypeface:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+/* A sample of each face, drawn in the face at a reading size. */
+.readingSample {
+  flex: none;
+  font-size: 17px;
+  line-height: 1;
+}
+.readingPreviewBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.readingPreview {
+  max-width: var(--reading-width);
+  padding: 22px 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-editor, var(--bg-app));
+  color: var(--fg-editor, var(--fg));
+  font-family: var(--reading-font);
+  font-size: var(--reading-size);
+  line-height: var(--reading-line-height);
+  overflow: hidden;
+}
+.readingPreview h4 {
+  margin: 0 0 var(--reading-paragraph-gap);
+  font-size: 1.3em;
+  line-height: 1.25;
+}
+.readingPreview p {
+  margin: 0 0 var(--reading-paragraph-gap);
+}
+.readingPreview p:last-child {
+  margin-bottom: 0;
+}
+.readingPreview code {
+  padding: 0.08em 0.35em;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline, var(--bg-elev));
+  font-family: var(--font-mono);
+  font-size: 0.86em;
+}

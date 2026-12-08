@@ -4175,6 +4175,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-browser"
+version = "0.1.58"
+dependencies = [
+ "ide-core",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "uuid",
+]
+
+[[package]]
 name = "ide-build"
 version = "0.1.58"
 dependencies = [
@@ -6753,6 +6765,7 @@ dependencies = [
  "gtk",
  "ide-agent",
  "ide-android",
+ "ide-browser",
  "ide-cli",
  "ide-clipboard",
  "ide-command",

@@ -23,6 +23,52 @@ pub async fn run_dotnet_resolve(host: &Host, window: &str, config: RunConfig, de
     Ok(config)
 }
 
+/// Whether the app a run started answers at `url` yet: a TCP connection to its port. TLS isn't
+/// negotiated, so a self-signed development certificate makes no difference. Only loopback
+/// hosts are probed: the run's own app, never another machine.
+#[command(trust = trusted)]
+pub async fn run_probe_url(host: &Host, window: &str, url: String) -> IdeResult<bool> {
+    host.require_trust(window)?;
+    let (name, port) = loopback_target(&url).ok_or_else(|| IdeError::invalid("Only local http(s) URLs are probed"))?;
+    let connect = tokio::net::TcpStream::connect((name.as_str(), port));
+    Ok(matches!(tokio::time::timeout(std::time::Duration::from_millis(1500), connect).await, Ok(Ok(_))))
+}
+
+/// The host and port of an `http(s)` URL on this machine (`localhost`, `*.localhost`, `127.x`,
+/// `::1`; `0.0.0.0` as a dev server prints it means this machine too).
+fn loopback_target(url: &str) -> Option<(String, u16)> {
+    let (scheme, rest) = url.trim().split_once("://")?;
+    let default_port = match scheme.to_ascii_lowercase().as_str() {
+        "http" => 80,
+        "https" => 443,
+        _ => return None,
+    };
+    let authority = rest.split(['/', '?', '#']).next()?;
+    let authority = authority.rsplit_once('@').map_or(authority, |(_, a)| a);
+    let (name, port) = if let Some(v6) = authority.strip_prefix('[') {
+        let (name, after) = v6.split_once(']')?;
+        (name.to_owned(), after.strip_prefix(':'))
+    } else {
+        match authority.rsplit_once(':') {
+            Some((name, port)) => (name.to_owned(), Some(port)),
+            None => (authority.to_owned(), None),
+        }
+    };
+    let port = match port {
+        Some(p) => p.parse::<u16>().ok().filter(|p| *p > 0)?,
+        None => default_port,
+    };
+    let lower = name.to_ascii_lowercase();
+    let name = match lower.as_str() {
+        "0.0.0.0" | "::" => "127.0.0.1".to_owned(),
+        "localhost" | "::1" => lower,
+        n if n.ends_with(".localhost") => "localhost".to_owned(),
+        n if n.parse::<std::net::Ipv4Addr>().is_ok_and(|ip| ip.is_loopback()) => lower,
+        _ => return None,
+    };
+    Some((name, port))
+}
+
 /// Builds a .NET test project and lists its tests without running them (Unit Tests tool window).
 #[command(trust = trusted)]
 pub async fn run_dotnet_discover_tests(
@@ -613,6 +659,7 @@ ide_command::domain!(
     run_application_publish,
     run_dotnet_discover_tests,
     run_dotnet_resolve,
+    run_probe_url,
     run_xcode_test_results,
     run_env_files,
     run_gradle_init_script,
@@ -639,6 +686,21 @@ mod tests {
     use super::*;
     use ide_core::settings::{ArtifactConfig, ArtifactKind, FacetConfig, Settings};
     use std::io::Write;
+
+    #[test]
+    fn only_loopback_urls_are_probed() {
+        let target = |url: &str| loopback_target(url);
+        assert_eq!(target("https://localhost:57293/swagger"), Some(("localhost".into(), 57293)));
+        assert_eq!(target("http://127.0.0.1:5173/"), Some(("127.0.0.1".into(), 5173)));
+        assert_eq!(target("http://[::1]:8080"), Some(("::1".into(), 8080)));
+        assert_eq!(target("http://0.0.0.0:3000"), Some(("127.0.0.1".into(), 3000)));
+        assert_eq!(target("http://app.localhost"), Some(("localhost".into(), 80)));
+        assert_eq!(target("https://localhost"), Some(("localhost".into(), 443)));
+        assert_eq!(target("https://example.com:443"), None);
+        assert_eq!(target("http://192.168.1.4:5173"), None);
+        assert_eq!(target("file:///etc/passwd"), None);
+        assert_eq!(target("http://localhost:0"), None);
+    }
 
     #[cfg(unix)]
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

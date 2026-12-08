@@ -129,6 +129,7 @@ export const CLIENT_SETTINGS_KEYS = [
   "agents.expandToolOutput",
   "agents.sendWith",
   "agents.whileRunning",
+  "agents.contextMenuAsk",
   "agents.confirmTerminateOnClose",
 ] as const;
 

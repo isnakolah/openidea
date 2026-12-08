@@ -5,6 +5,21 @@ import { call, commands, type McpUiRequest } from "@/platform/ipc";
 import { editorService } from "@/workbench/contributions";
 
 type Confirm = Extract<McpUiRequest, { type: "confirm" }> & { id: number; error?: string };
+/** `McpUiRequest::CommentReply` as it arrives; the generated bindings gain it when regenerated. */
+type CommentReplyRequest = {
+  type: "commentReply";
+  threadId: string;
+  text: string;
+  choices: string[];
+  taskId: string | null;
+};
+/** `McpUiRequest::Browser` as it arrives; the generated bindings gain it when regenerated. */
+type BrowserToolRequest = {
+  type: "browser";
+  tool: string;
+  args: Record<string, unknown>;
+  agent?: { taskId: string; title: string; provider: string; branch: string | null } | null;
+};
 export const useMcpConfirms = create<{ queue: Confirm[] }>(() => ({ queue: [] }));
 export type Respond = (id: number, allow: boolean, error?: string) => Promise<void>;
 const respond: Respond = async (id, allow, error) => {
@@ -154,6 +169,39 @@ export async function handleMcpRequest(
       await send(id, true);
     } catch (error) {
       await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
+    }
+    return;
+  }
+  const reply = request as McpUiRequest | CommentReplyRequest;
+  if (reply.type === "commentReply") {
+    // Claude's answer to a comment the user sent it: posted in that comment's thread.
+    try {
+      await executeActionOrThrow("comments.mcpReply", {
+        threadId: reply.threadId,
+        text: reply.text,
+        choices: reply.choices,
+        taskId: reply.taskId,
+      });
+      await send(id, true);
+    } catch (error) {
+      await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
+    }
+    return;
+  }
+  const browser = request as McpUiRequest | BrowserToolRequest;
+  if (browser.type === "browser") {
+    // Claude's built-in browser tools: run in the project's browser tab, answered with the tool's result.
+    try {
+      let result: unknown = null;
+      await executeActionOrThrow("browser.mcpTool", {
+        tool: browser.tool,
+        args: browser.args,
+        agent: browser.agent ?? null,
+        onResult: (value: unknown) => (result = value),
+      });
+      await respondValue(id, true, null, typeof result === "string" ? result : JSON.stringify(result));
+    } catch (error) {
+      await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
     }
     return;
   }

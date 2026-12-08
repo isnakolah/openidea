@@ -598,4 +598,16 @@ export const intellijMacos: Record<string, string[]> = {
   "find.field.recentSearches": ["Alt+Down"],
   "editor.pasteHistory.paste": ["Enter"],
   "editor.pasteHistory.remove": ["Delete", "Backspace"],
+  // Comments in rendered views only (keyWhen: renderedViewFocus): Markdown / MDX Read and Split
+  // previews. Code editors keep Extract Method and Next / Previous Occurrence on these keys.
+  "comments.add": ["Meta+Alt+M"],
+  "comments.next": ["Meta+Alt+Down"],
+  "comments.previous": ["Meta+Alt+Up"],
+  "comments.toggleMode": ["C"],
+  // Built-in browser: only while its tab has the keyboard (keyWhen browserFocus); elsewhere these keys keep their meaning.
+  // Last, so they come before the agent panel's own claims on ⌘L and ⌥⌘I there.
+  "browser.openUrl": ["Meta+L"],
+  "browser.openInspector": ["Meta+Alt+I"],
+  "browser.handBack": ["Meta+Shift+Enter"],
+  "browser.takeOver": ["Escape"],
 };

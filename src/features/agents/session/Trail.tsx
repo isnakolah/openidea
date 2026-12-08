@@ -1,5 +1,6 @@
 /**
- * The trail of a session: one row per call. An IDE tool's row names the window it works in
+ * The trail of a session: one row per call, grouped by phase (Understand, Implement, Dev QA,
+ * Commit) with what the agent said between them. An IDE tool's row names the window it works in
  * (Editor, Build, Run, Commit…) and jumps there; the agent's own tools (Read, Grep, Explore…)
  * are quiet rows without one. A call the IDE held while the session is paused says so, and a
  * call that went round the Commit window is marked.
@@ -12,8 +13,18 @@ import { Icon, T } from "@/ui";
 import { editorService, toolWindowService } from "@/workbench/contributions";
 import clsx from "clsx";
 import { usePause } from "../pause";
-import { callIcon, callResult, isIdeCall, surfaceLabel, trailRows, trailTarget, type TrailRow } from "./trailModel";
+import {
+  callIcon,
+  callResult,
+  isIdeCall,
+  PHASE_LABEL,
+  surfaceLabel,
+  trailRows,
+  trailTarget,
+  type TrailRow,
+} from "./trailModel";
 import styles from "./Trail.module.css";
+import { AwaitingRow } from "./WorkingRow";
 
 type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
 
@@ -106,34 +117,45 @@ export function Trail({ task, entries }: { task: AgentTask; entries: readonly Ag
   }, [rows.length]);
   const lastCall = rows.findLast((r) => r.type === "call")?.key;
   return (
-    <div
-      ref={list}
-      className={styles.trail}
-      role="list"
-      aria-label={tx("Agent trail")}
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-      }}
-    >
-      {rows.length === 0 && (
-        <div className={styles.empty}>
-          <T>No calls yet</T>
-        </div>
-      )}
-      {rows.map((row) => (
-        <div key={row.key} role="listitem">
-          {row.type === "turn" ? (
-            <div className={styles.turn} title={row.text}>
-              {row.text}
-            </div>
-          ) : row.type === "call" ? (
-            <CallRow entry={row.entry} last={row.key === lastCall} held={heldId === row.entry.id} />
-          ) : (
-            <SubagentRow entry={row.entry} />
-          )}
-        </div>
-      ))}
-    </div>
+    <>
+      <div
+        ref={list}
+        className={styles.trail}
+        role="list"
+        aria-label={tx("Agent trail")}
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+        }}
+      >
+        {rows.length === 0 && (
+          <div className={styles.empty}>
+            <T>No calls yet</T>
+          </div>
+        )}
+        {rows.map((row) => (
+          <div key={row.key} role="listitem">
+            {row.type === "turn" ? (
+              <div className={styles.turn} title={row.text}>
+                {row.text}
+              </div>
+            ) : row.type === "phase" ? (
+              <div className={styles.phase} data-testid="trail-phase">
+                <T>{PHASE_LABEL[row.phase]}</T>
+              </div>
+            ) : row.type === "say" ? (
+              <div className={styles.say}>{row.text}</div>
+            ) : row.type === "call" ? (
+              <CallRow entry={row.entry} last={row.key === lastCall} held={heldId === row.entry.id} />
+            ) : (
+              <SubagentRow entry={row.entry} />
+            )}
+          </div>
+        ))}
+      </div>
+      <div className={styles.awaiting}>
+        <AwaitingRow task={task} />
+      </div>
+    </>
   );
 }

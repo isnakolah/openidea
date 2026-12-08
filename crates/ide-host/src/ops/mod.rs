@@ -7,6 +7,7 @@ pub mod analysis;
 pub mod bdd;
 pub mod build;
 pub mod bytes;
+pub mod comments;
 pub mod coverage;
 pub mod db;
 pub mod debug;
@@ -92,6 +93,7 @@ ide_command::domains!(
     analysis: crate::ops::analysis,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
+    comments: crate::ops::comments,
     coverage: crate::ops::coverage,
     db: crate::ops::db,
     debug: crate::ops::debug,

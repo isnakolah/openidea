@@ -6,6 +6,7 @@
  */
 import { BUNDLED_MONO_FAMILY, monoFontFamily } from "./fonts";
 import { useProject } from "./project";
+import { READING_DEFAULTS, validateReadingSettings, type ReadingSettings } from "./readingSettings";
 
 export interface TextAttributesOverride {
   foreground?: string;
@@ -302,6 +303,8 @@ export const EDITOR_EXTRA_DEFAULTS = {
     /** Project-relative path of a file or folder (`/` separators) to its encoding label. */
     mappings: {} as Record<string, string>,
   },
+  /** Editor › Reading. */
+  reading: READING_DEFAULTS as ReadingSettings,
 };
 
 export type EditorExtras = typeof EDITOR_EXTRA_DEFAULTS;
@@ -426,6 +429,7 @@ export function validateEditorExtras(raw: unknown): EditorExtras {
   out.rainbowBracketColors = Math.min(5, Math.max(2, Math.round(out.rainbowBracketColors)));
   out.fontWeight = fontWeightOf(out.fontWeight, EDITOR_EXTRA_DEFAULTS.fontWeight);
   out.boldFontWeight = fontWeightOf(out.boldFontWeight, EDITOR_EXTRA_DEFAULTS.boldFontWeight);
+  out.reading = validateReadingSettings(isObj(raw) ? raw.reading : undefined);
   return out;
 }
 

@@ -458,6 +458,10 @@
   overflow: hidden;
   padding-block-end: var(--space-1);
 }
+.chooserGlobe {
+  flex: none;
+  color: var(--accent);
+}
 .chooserSearch {
   flex: none;
   padding: 6px 8px;

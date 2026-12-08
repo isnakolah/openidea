@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { RowTask } from "./session/shared";
 import { IconButton } from "@/ui";
 import { Markdown } from "./Markdown";
+import { ReadingReply } from "./ReadingReply";
 import { copyReplyAction, type CopyReply } from "./replyActions";
 import { replyOperations, type ReplyTurn } from "./model";
 import styles from "./Session.module.css";
@@ -28,7 +29,9 @@ export function AgentReply({
 }) {
   return (
     <div className={styles.reply}>
-      <Markdown text={text} streaming={streaming} cwd={cwd} onDiagramDrawn={onDiagramDrawn} />
+      <ReadingReply>
+        <Markdown text={text} streaming={streaming} cwd={cwd} onDiagramDrawn={onDiagramDrawn} />
+      </ReadingReply>
       {actions && text.trim() && (
         <div className={styles.replyFooter}>
           <ReplyActions text={text} task={task} reply={reply} turnCount={turnCount} />

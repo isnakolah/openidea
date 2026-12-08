@@ -6,6 +6,7 @@
 import type { AgentTask, AgentWorkStatus } from "@/bindings";
 import { isInterrupted, taskDisplayTitle } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
+import type { Awaiting } from "./attention";
 
 export type SessionGroup = "needs" | "running" | "ready" | "suggestions" | "removed" | "new" | "matching";
 
@@ -52,6 +53,8 @@ export interface ListInput {
   items: readonly WorkItem[];
   /** Task ids waiting on a question or permission. */
   waiting: ReadonlySet<string>;
+  /** Tasks waiting for the user to commit or push what they prepared. */
+  awaiting?: ReadonlyMap<string, Awaiting>;
   current: string | null;
   previous: string | null;
   query: string;
@@ -100,10 +103,17 @@ function placeOf(task: AgentTask, status: AgentWorkStatus | undefined): string {
   return task.branch ?? "";
 }
 
+/** What a row says in place of its unlanded work while the session waits on a commit or push it prepared. */
+export const AWAITING_WORK: Record<Awaiting, string> = {
+  commit: "Needs you: Commit",
+  push: "Needs you: Push",
+};
+
 /** The row of `task`, as Sessions' list shows it. */
 export function taskRow(task: AgentTask, input: ListInput): SessionRow {
   const status = input.status.get(task.id);
-  const kind = rowKind(task, status, input.waiting.has(task.id));
+  const awaits = task.status === "archived" ? undefined : input.awaiting?.get(task.id);
+  const kind = rowKind(task, status, input.waiting.has(task.id) || !!awaits);
   return {
     id: task.id,
     kind,
@@ -114,7 +124,7 @@ export function taskRow(task: AgentTask, input: ListInput): SessionRow {
     chip: kind === "removed" ? "removed" : task.isolation === "worktree" ? "worktree" : "local",
     issue: issueOf(input.items, task.id),
     place: placeOf(task, status),
-    work: workOf(task, status),
+    work: awaits && kind === "waiting" ? { label: AWAITING_WORK[awaits], tone: "orange" } : workOf(task, status),
   };
 }
 

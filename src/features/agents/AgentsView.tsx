@@ -30,7 +30,7 @@ import { automatedTaskVisible, latestAutomatedTaskIds, useAutomations, useAutoma
 import { PanelHeader } from "./PanelHeader";
 import { useWorkItemUi, useWorkItems } from "./workItemState";
 import { pendingRequest } from "./workItems";
-import { useAttention } from "./sessions/attention";
+import { awaitingMap, useAttention } from "./sessions/attention";
 import { SessionRowBody } from "./sessions/SessionRow";
 import {
   matchesSession,
@@ -125,6 +125,8 @@ export function AgentsView() {
   const tasks = useAgents((s) => s.tasks);
   const unread = useAgents((s) => s.unread);
   const entries = useAgents((s) => s.entries);
+  const awaitingCommit = useAgents((s) => s.awaitingCommit);
+  const awaitingPush = useAgents((s) => s.awaitingPush);
   const docked = useAgents((s) => s.docked);
   const homeOpen = useAgents((s) => s.homeOpen);
   const status = useSessionsUi((s) => s.status);
@@ -164,6 +166,7 @@ export function AgentsView() {
   const searching = query.trim() !== "";
   const roots = useMemo((): Node[] => {
     const waiting = new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id));
+    const awaiting = awaitingMap({ awaitingCommit, awaitingPush });
     const shown = [...tasks.values()].filter((t) =>
       searching
         ? matchesSession(t, items, query)
@@ -174,6 +177,7 @@ export function AgentsView() {
       status,
       items,
       waiting,
+      awaiting,
       current,
       previous,
       query: "",
@@ -191,7 +195,21 @@ export function AgentsView() {
       .map((t) => taskRow(t, input));
     if (archived.length) groups.push({ kind: "group", group: "archived", rows: archived });
     return groups;
-  }, [tasks, entries, items, status, current, previous, query, searching, unread, automatedRunFilter, latestAutomated]);
+  }, [
+    tasks,
+    entries,
+    awaitingCommit,
+    awaitingPush,
+    items,
+    status,
+    current,
+    previous,
+    query,
+    searching,
+    unread,
+    automatedRunFilter,
+    latestAutomated,
+  ]);
   const expanded = useMemo(
     () => new Set(roots.map(nodeKey).filter((k) => searching || !collapsed.has(k))),
     [roots, collapsed, searching],

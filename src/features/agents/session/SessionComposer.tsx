@@ -27,7 +27,7 @@ import {
   type MenuItem,
   type SelectOption,
 } from "@/ui";
-import { notifications, usePaneShown } from "@/workbench/contributions";
+import { notifications, useAgentSideAsks, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
@@ -108,6 +108,9 @@ import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
 import { WorkingSubagents } from "./toolEntries";
 import { openSessions, useWorkStatus } from "../sessions/sessionsState";
 import { MergeBackCard } from "../sessions/MergeBack";
+import { useQueuedAsks } from "../askBox/enqueue";
+import { QueuedAskRow } from "../askBox/QueuedAsk";
+import { SideAsk } from "./SideAsk";
 
 const STOP_PENDING_MAX_MS = 10_000;
 /** Ignore stray clicks on the button that replaces Stop right after cancellation lands. */
@@ -495,6 +498,7 @@ function ActivityBar({
 }) {
   const tx = useTx();
   const pending = entries?.find((e): e is PermissionEntry => e.type === "permission" && !e.chosen && !asksInCard(e));
+  const sideAsk = useAgentSideAsks((s) => s.asks.find((a) => a.taskId === task.id));
   const plan = entries?.findLast((e): e is Extract<AgentEntry, { type: "plan" }> => e.type === "plan");
   const [drawer, setDrawer] = useState<"plan" | "edits" | null>(null);
   const done = plan?.items.filter((i) => i.status === "completed").length ?? 0;
@@ -513,7 +517,13 @@ function ActivityBar({
   const hasBackground = (task.background ?? []).some((b) => b.kind !== "local_agent");
   const hasSummaryRow = planShown || hasEdits;
   const hasAnything =
-    !!pending || hasSummaryRow || workingSubagents || hasBackground || schedules.length > 0 || task.queue.length > 0;
+    !!pending ||
+    !!sideAsk ||
+    hasSummaryRow ||
+    workingSubagents ||
+    hasBackground ||
+    schedules.length > 0 ||
+    task.queue.length > 0;
 
   if (!hasAnything) return null;
 
@@ -530,6 +540,7 @@ function ActivityBar({
   return (
     <div className={styles.activityBar} data-testid="activity-bar">
       {pending && <PendingPermission task={task} entry={pending} />}
+      {!pending && sideAsk && <SideAsk key={sideAsk.id} ask={sideAsk} />}
       {hasSummaryRow && (
         <div className={styles.activityStrip}>
           <div className={styles.activityStripMain}>
@@ -1401,11 +1412,17 @@ function BackgroundTasks({ task }: { task: AgentTask }) {
 }
 
 function Queue({ task }: { task: AgentTask }) {
+  const asks = useQueuedAsks((s) => s.byTask.get(task.id));
   return (
     <div className={styles.queue} aria-label={tx("Queued messages")}>
-      {task.queue.map((q) => (
-        <QueueRow key={q.id} task={task.id} item={q} />
-      ))}
+      {task.queue.map((q) => {
+        const ask = asks?.get(q.prompt.text);
+        return ask ? (
+          <QueuedAskRow key={q.id} task={task} item={q} ask={ask} />
+        ) : (
+          <QueueRow key={q.id} task={task.id} item={q} />
+        );
+      })}
     </div>
   );
 }

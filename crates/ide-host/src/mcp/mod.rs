@@ -2,7 +2,9 @@
 mod automations;
 mod background;
 mod branches;
+mod browser;
 mod check;
+mod comments;
 mod commit;
 mod database;
 mod debug;
@@ -22,6 +24,7 @@ mod push;
 pub mod reports;
 mod search;
 pub mod service;
+mod shown;
 pub mod stage;
 mod symbols;
 mod terminal;
@@ -66,9 +69,11 @@ fn tools(local_desktop: bool) -> Vec<tool::Tool> {
     tools.extend(vcs::tools());
     tools.extend(branches::tools());
     tools.extend(commit::tools());
+    tools.extend(comments::tools());
     tools.extend(push::tools());
     tools.extend(http::tools());
     tools.extend(database::tools());
+    tools.extend(browser::tools());
     if local_desktop {
         tools.extend(devcontainer::tools());
     }
@@ -237,6 +242,12 @@ impl ToolRegistry for Registry {
         let Some(caller) = self.0.automations.resolve_mcp_caller(&self.0, session_nonce) else {
             return Some(Err(ToolCallError::Failed("invalid or expired MCP session nonce".into())));
         };
+        // A session that works through the IDE acts only in a window that shows its checkout.
+        if caller.workbench
+            && let Err(why) = shown::wait_until_shown(&self.0, &caller.cwd, &cancel)
+        {
+            return Some(Err(ToolCallError::Failed(why)));
+        }
         match name {
             "schedule_next_run" => {
                 if cancel.is_cancelled() {
@@ -312,6 +323,11 @@ impl ToolRegistry for Registry {
             ),
             None => None,
         };
+        // A session that works through the IDE acts only in a window that shows its checkout, not
+        // in a parked or background copy of it (a call naming `projectPath` comes here directly).
+        if let Some(caller) = caller_session.as_ref().filter(|c| c.workbench) {
+            shown::wait_until_shown(&self.0, &caller.cwd, &cancel).map_err(ToolCallError::Failed)?;
+        }
         let unknown = || ToolCallError::UnknownTool(format!("unknown tool: {name}"));
         // Before the project loads, so the refusal neither loads a background project nor
         // unloads an idle one at the limit to make room.

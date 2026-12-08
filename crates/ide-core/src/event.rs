@@ -99,6 +99,17 @@ pub enum McpUiRequest {
     ShowPreview {
         path: crate::IpcPath,
     },
+    /// One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
+    /// window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
+    Browser {
+        tool: String,
+        #[specta(type = specta_typescript::Unknown)]
+        args: serde_json::Value,
+        /// The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional)]
+        agent: Option<McpRunAgent>,
+    },
     /// Prepares a commit for the agent session `agent` and leaves it to the user: the files
     /// collected into the session's changelist and ticked, the message set (a draft the user
     /// edited is kept), the Commit window shown, its checks run, and a notice with Commit and
@@ -157,6 +168,16 @@ pub enum McpUiRequest {
         path: Option<crate::IpcPath>,
         /// 1-based, like every other MCP request.
         line: Option<u32>,
+    },
+    /// An agent's reply in a comment thread the user started (`comment_reply`): shown in the
+    /// thread, with numbered `choices` when the agent asks the user to pick one. Answered once
+    /// the window has the thread; an error when it has no thread with that id.
+    CommentReply {
+        thread_id: String,
+        text: String,
+        choices: Vec<String>,
+        /// The agent session that replied, when an OpenIDEA agent task did.
+        task_id: Option<String>,
     },
 }
 

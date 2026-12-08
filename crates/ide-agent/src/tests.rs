@@ -8453,7 +8453,7 @@ async fn context_details_of_a_stopped_session_are_the_last_kept() {
 }
 
 #[tokio::test]
-async fn new_claude_tasks_in_the_checkout_work_through_the_ide_when_the_setting_is_on() {
+async fn new_claude_tasks_work_through_the_ide_when_the_setting_is_on() {
     use provider::Driver;
     let tmp = tempfile::tempdir().unwrap();
     let mgr = manager(tmp.path(), Arc::default());
@@ -8464,8 +8464,9 @@ async fn new_claude_tasks_in_the_checkout_work_through_the_ide_when_the_setting_
     assert_eq!(profile(Driver::Claude, Isolation::Local, None, false), AgentToolProfile::Native);
     mgr.set_work_in_ide_hook(Arc::new(|| true));
     assert_eq!(profile(Driver::Claude, Isolation::Local, None, false), AgentToolProfile::Workbench);
-    // Worktree tasks, other agents and unattended tasks keep their own tools.
-    assert_eq!(profile(Driver::Claude, Isolation::Worktree, None, false), AgentToolProfile::Native);
+    // A worktree task works through the IDE too (its window moves onto the worktree); other
+    // agents and unattended tasks keep their own tools.
+    assert_eq!(profile(Driver::Claude, Isolation::Worktree, None, false), AgentToolProfile::Workbench);
     assert_eq!(profile(Driver::Codex, Isolation::Local, None, false), AgentToolProfile::Native);
     assert_eq!(profile(Driver::Acp, Isolation::Local, None, false), AgentToolProfile::Native);
     assert_eq!(profile(Driver::Claude, Isolation::Local, None, true), AgentToolProfile::Native);
@@ -8482,39 +8483,25 @@ async fn new_claude_tasks_in_the_checkout_work_through_the_ide_when_the_setting_
     );
     assert_eq!(
         profile(Driver::Claude, Isolation::Worktree, Some(AgentToolProfile::Workbench), false),
-        AgentToolProfile::Native
+        AgentToolProfile::Workbench
     );
     mgr.shutdown();
 }
 
 #[tokio::test]
-async fn a_session_that_works_through_the_ide_never_starts_in_a_worktree() {
+async fn a_session_that_works_through_the_ide_in_a_worktree_acts_on_the_worktree() {
     let tmp = tempfile::tempdir().unwrap();
     let mgr = manager(tmp.path(), Arc::default());
     let root = mgr.shared.paths.project_root.clone();
     let worktree = mgr.shared.paths.worktrees_dir.join("fix-title");
     std::fs::create_dir_all(&worktree).unwrap();
     // The project's checkout: the IDE's tools act there.
-    assert!(mgr.shared.workbench_checkout(Isolation::Local, &root).is_ok());
-    // A task's worktree: refused, naming both places. (Production keeps worktrees beside the
-    // project, `<name>.worktrees`; a cwd there is refused whatever the task's isolation says.)
-    let why = mgr.shared.workbench_checkout(Isolation::Worktree, &worktree).unwrap_err();
-    assert!(why.starts_with("Session not started") && why.contains("worktree"), "{why}");
-    assert!(why.contains(&worktree.display().to_string()), "{why}");
-    // Asked for by name in a worktree: refused before anything is created, never swapped for the
-    // agent's own tools.
-    let err = mgr
-        .create(NewAgentTask {
-            prompt: text("go"),
-            provider: "claude".into(),
-            isolation: Isolation::Worktree,
-            tool_profile: Some(AgentToolProfile::Workbench),
-            ..Default::default()
-        })
-        .await
-        .unwrap_err();
-    assert!(err.to_string().contains("project checkout"), "{err}");
-    assert!(mgr.tasks.read().is_empty());
+    assert_eq!(mgr.shared.workbench_root(Isolation::Local, &root), root);
+    // A task's worktree: the IDE's tools act on the worktree, never on the checkout beside it.
+    // (Production keeps worktrees beside the project, `<name>.worktrees`; a cwd there counts
+    // whatever the task's isolation says.)
+    let canon = dunce::canonicalize(&worktree).unwrap();
+    assert_eq!(mgr.shared.workbench_root(Isolation::Worktree, &worktree), canon);
     mgr.shutdown();
 }
 
@@ -8530,12 +8517,13 @@ async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_se
         meta: None,
     };
     let none = BTreeMap::new();
+    let root = mgr.shared.paths.project_root.clone();
     // `mcpServer.enabled` off: no executable for external clients, so a native session gets no
     // built-in server ...
     mgr.set_mcp_executable_hook(Box::new(|| None));
     assert!(mgr.shared.mcp_servers_for_session("claude", &init, &none, Some("n1")).servers.is_empty());
     // ... and a workbench session that can't reach the sessions-only server refuses to start.
-    let why = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1")).err().unwrap();
+    let why = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1"), &root).err().unwrap();
     assert!(why.starts_with("Session not started"), "{why}");
 
     // The sessions-only server: the bridge goes to it, with the session's nonce.
@@ -8543,20 +8531,25 @@ async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_se
         WorkbenchMcp { executable: "/app/openidea".into(), discovery: "/data/mcp/sessions/server.json".into() };
     let published = server.clone();
     mgr.set_workbench_mcp_hook(Box::new(move || Some(published.clone())));
-    let mcp = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1")).unwrap();
+    let mcp = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1"), &root).unwrap();
     let entry = &mcp.servers[0];
     assert_eq!((entry["name"].as_str(), entry["command"].as_str()), (Some("OpenIDEA"), Some("/app/openidea")));
     let env = entry["env"].as_array().unwrap();
     assert!(env.contains(&json!({ "name": ide_mcp::SESSION_NONCE_ENV, "value": "n1" })), "{env:?}");
     assert!(env.contains(&json!({ "name": ide_mcp::DISCOVERY_ENV, "value": "/data/mcp/sessions/server.json" })));
+    // A worktree session's bridge serves its worktree: the IDE's tools act there, not on the project.
+    let worktree = tmp.path().join("app.worktrees").join("fix");
+    let mcp = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1"), &worktree).unwrap();
+    let args: Vec<&str> = mcp.servers[0]["args"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    assert!(args.iter().any(|a| a.contains(&*worktree.to_string_lossy())), "{args:?}");
 
     // Never without a nonce, nor with the IDE's server turned off for the task, nor for an agent
     // that can't start stdio servers.
-    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &none, None).is_err());
+    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &none, None, &root).is_err());
     let off = BTreeMap::from([(mcp::BUILTIN_MCP_NAME.to_owned(), false)]);
-    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &off, Some("n1")).is_err());
+    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &off, Some("n1"), &root).is_err());
     let v2 = acp::Negotiated { generation: 2, ..init };
-    assert!(mgr.shared.workbench_mcp_servers("claude", &v2, &none, Some("n1")).is_err());
+    assert!(mgr.shared.workbench_mcp_servers("claude", &v2, &none, Some("n1"), &root).is_err());
     mgr.shutdown();
 }
 

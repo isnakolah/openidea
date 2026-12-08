@@ -28,6 +28,7 @@ import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
 import { activate as templates } from "./templates";
 import { activate as todo } from "./todo";
+import { activate as comments } from "./comments";
 import { activate as settings } from "./settings";
 import { activate as app } from "./app";
 import { activate as perf } from "./perf";
@@ -43,6 +44,7 @@ import { activate as django } from "./django";
 import { activate as jinja } from "./jinja";
 import { activate as pythonPackages } from "./python-packages";
 import { activate as web } from "./web";
+import { activate as browser } from "./browser";
 import { activate as analysis } from "./analysis";
 import { activate as services } from "./services";
 import { activate as github } from "./github";
@@ -92,6 +94,7 @@ const features: Array<[string, Activate]> = [
   ["build", build],
   ["templates", templates],
   ["todo", todo],
+  ["comments", comments],
   ["settings", settings],
   ["perf", perf],
   ["plugins", plugins],
@@ -106,6 +109,7 @@ const features: Array<[string, Activate]> = [
   ["python-packages", pythonPackages],
   ["viewers", viewers],
   ["web", web],
+  ["browser", browser],
   ["analysis", analysis],
   ["services", services],
   ["github", github],

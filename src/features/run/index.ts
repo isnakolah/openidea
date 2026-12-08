@@ -11,6 +11,16 @@ import type { McpRunAgent } from "@/bindings";
 import { withAgentStart } from "./agentConfig";
 import { projectFolder, useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
+import {
+  consoleLinesMatching,
+  OPENS_IN_CHOICES,
+  publishWebRunConfigs,
+  runAndOpen,
+  setOpensIn,
+  switchLaunchProfile,
+  trackWebApps,
+  type OpensIn,
+} from "./webApp";
 import { parseRemoteLocation, projectLocation } from "@/platform/remote";
 import { isSameOrInside } from "@/platform/paths";
 import { agentRunSettings, onWorkflowSettingsChange } from "@/platform/workflowSettings";
@@ -1352,6 +1362,47 @@ export function activate(): () => void {
         },
       },
       {
+        id: "run.runAndOpen",
+        title: "Run and Open in Browser",
+        description:
+          "Opens the app of run configuration `{ id }` in the IDE browser, starting it first when it isn't running.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          if (typeof arg !== "string") return;
+          await ensureConfigs();
+          await runAndOpen(arg, (id) => executeAction("run.runConfig", id));
+        },
+      },
+      {
+        id: "run.setOpensIn",
+        title: "Set Where the App Opens",
+        description:
+          "Sets where run configuration `{ configId }` opens its URL after launch: `ide`, `system` or `none`.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { configId, opensIn } = (arg ?? {}) as { configId?: unknown; opensIn?: unknown };
+          if (typeof configId !== "string" || !OPENS_IN_CHOICES.includes(opensIn as OpensIn)) return;
+          await setOpensIn(configId, opensIn as OpensIn);
+        },
+      },
+      {
+        id: "run.switchLaunchProfile",
+        title: "Switch Launch Profile",
+        description: "Restarts the .NET app of Run session `{ sessionId }` with launch profile `{ profile }`.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { sessionId, profile } = (arg ?? {}) as { sessionId?: unknown; profile?: unknown };
+          if (typeof sessionId === "string" && typeof profile === "string")
+            await switchLaunchProfile(sessionId, profile);
+        },
+      },
+      {
         id: "run.withExecutor",
         title: "Run with Executor",
         description:
@@ -1461,7 +1512,7 @@ export function activate(): () => void {
   disposers.push(() => setBeforeLaunchRunner(null));
   provideRunConfigurationChecks(configurationChecks);
   disposers.push(() => provideRunConfigurationChecks(undefined));
-  provideRunOutput({ subscribe: subscribeOutput });
+  provideRunOutput({ subscribe: subscribeOutput, linesMatching: consoleLinesMatching });
   disposers.push(() => provideRunOutput(undefined));
   provideRunConfigurationLookup((kind, directory) => {
     const { project } = useProject.getState();
@@ -1478,6 +1529,7 @@ export function activate(): () => void {
   if (hasProject()) void loadConfigs();
 
   disposers.push(watchSavesForAutoRerun());
+  disposers.push(trackWebApps(), publishWebRunConfigs());
 
   // Reload when run.toml or build files change on disk (cheap; detection is fast).
   disposers.push(

@@ -3,7 +3,7 @@
  * action at the caret) and its views, a page and its page model, and a view, page or component
  * and its scoped CSS and JavaScript; Go to Declaration on the names of views, partials, layouts,
  * actions, controllers and pages in strings (`<partial name="_Nav" />`, `asp-action="Index"`,
- * `return View("Edit")`).
+ * `return View("Edit")`). Minimal-API routes link the built-in browser's requests to their handlers.
  */
 import { Text } from "@codemirror/state";
 import { offsetsToRange, registerNavigationProvider, registerRelatedProvider } from "@/editor/api";
@@ -12,6 +12,7 @@ import { tx } from "@/platform/i18n";
 import { call, commands, type Location } from "@/platform/ipc";
 import { aspNetTargets, type AspNetFs, type AspNetGroup, type AspNetTarget } from "./conventions";
 import { aspNetReferenceAt, resolveAspNetReference } from "./references";
+import { registerAspNetRequestLinker } from "./routeIndex";
 
 const fs: AspNetFs = {
   list: async (dir) => {
@@ -78,7 +79,9 @@ export function activate(): () => void {
     const target = await resolveAspNetReference(doc.path, ref, fs);
     return target ? { from: ref.from, to: ref.to, targets: [await location(target)] } : null;
   });
+  const unregisterLinker = registerAspNetRequestLinker();
   return () => {
+    unregisterLinker();
     unregisterNavigation();
     unregisterRelated();
   };

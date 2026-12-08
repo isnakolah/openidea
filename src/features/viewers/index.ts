@@ -16,6 +16,7 @@ import {
   registerExternalFileOpenHandler,
   registerFileEditorProvider,
   registerMenuGroup,
+  registerStatusItem,
   registerTextEditorWrapper,
   textEditorWrapperFor,
   useTextEditorWrappers,
@@ -50,6 +51,14 @@ import { SvgLayoutActions, svgModes } from "./svg/SvgEditor";
 import { MarkdownLayoutActions } from "./markdown/MarkdownLayoutActions";
 import { markdownPreviewFontActions } from "./markdown/previewFontActions";
 import { canExtractImages, extractImages, EXTRACT_IMAGES, EXTRACT_IMAGES_TITLE } from "./markdown/extractImages";
+import {
+  isOpenAsDocumentArg,
+  MARKDOWN_DOCUMENT_KIND,
+  OPEN_AS_DOCUMENT,
+  openAsDocument,
+  type MarkdownDocumentData,
+} from "./markdown/markdownDocumentInput";
+import { ReadingStatus } from "./markdown/ReadingStatus";
 
 const titleOf = (input: EditorInput) => basename(input.path ?? input.key);
 const iconOf = (input: EditorInput) => fileIconName(titleOf(input));
@@ -119,6 +128,15 @@ function markdownActions(): Action[] {
     mode("markdown.editorOnly", "Editor Only", "editor", "editor-only"),
     mode("markdown.editorAndPreview", "Editor and Preview", "split", "editor-preview"),
     mode("markdown.previewOnly", "Preview Only", "preview", "preview-only"),
+    {
+      id: OPEN_AS_DOCUMENT,
+      title: "Open as Document",
+      description: "Open Markdown text, such as an agent reply, as a Read view tab",
+      category: "Markdown",
+      icon: "document",
+      enabled: ({ arg }) => isOpenAsDocumentArg(arg),
+      run: ({ arg }) => (isOpenAsDocumentArg(arg) ? openAsDocument(arg) : undefined),
+    },
     {
       id: EXTRACT_IMAGES,
       title: EXTRACT_IMAGES_TITLE,
@@ -193,6 +211,21 @@ export function activate(): () => void {
       findBarInSource: true,
     }),
     registerMarkdownLiveSource(),
+    registerEditorKind({
+      kind: MARKDOWN_DOCUMENT_KIND,
+      component: lazyComponent(() => import("./markdown/MarkdownDocument").then((m) => m.MarkdownDocument)),
+      title: (input) => (input.data as MarkdownDocumentData).title,
+      icon: () => "document",
+      // The text lives only in the tab: not saved with the session.
+      restorable: false,
+    }),
+    registerStatusItem({
+      id: "markdown.reading",
+      align: "right",
+      priority: 40,
+      component: ReadingStatus,
+      title: "Reading",
+    }),
     registerTextEditorWrapper({
       id: "viewers.svg",
       fallback: true,

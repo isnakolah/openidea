@@ -21,6 +21,7 @@ import type { RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { useDebugRunSessions } from "@/workbench/contributions";
 import { commandLine, configIcon, groupConfigs } from "./configs";
+import { appUrlOf } from "./webApp";
 import {
   cmakeChooserConfigs,
   cmakeConfigName,
@@ -533,6 +534,7 @@ function ConfigChooser() {
                     @ {target}
                   </span>
                 )}
+                {appUrlOf(c) && <Icon name="web" size={12} className={styles.chooserGlobe} label={tx("Opens a URL")} />}
                 {c.isTest && !isCMakeProjectConfig(c) && (
                   <span className={styles.badge}>
                     <T>test</T>

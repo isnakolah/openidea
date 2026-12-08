@@ -1,0 +1,5 @@
+<!-- OpenIDEA: Markdown Split view (source and rendered side by side) in the expui style. -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="2" y="2.5" width="12" height="11" rx="1.5" stroke="#6C707E"/>
+<path d="M8 2.5V13.5M4 6H6M4 8.5H6M10 6H12M10 8.5H12" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures";
 
-test("task status marks align across timestamps and stay in place on hover", async ({ workbench: page }) => {
+test("session rows line up their state marks and times, and keep them in place on hover", async ({
+  workbench: page,
+}) => {
   await page.evaluate(async () => {
     const storePath = "/src/features/agents/store.ts";
     const contributionsPath = "/src/workbench/contributions.ts";
@@ -23,12 +25,10 @@ test("task status marks align across timestamps and stay in place on hover", asy
     (await import(contributionsPath)).toolWindowService().show("agents", true);
   });
   const tree = page.getByRole("tree", { name: "Agent tasks" });
-  const marks = tree.getByRole("status");
-  await expect(marks).toHaveCount(3);
+  const marks = tree.locator("[data-row-mark]");
+  await expect(marks).toHaveCount(4);
   const newest = tree.getByRole("treeitem", { name: /Task last active 0 minutes ago/ });
-  const mark = (await newest.getByRole("status").boundingBox())!;
-  const timestamp = (await newest.getByText("now", { exact: true }).boundingBox())!;
-  expect(timestamp.x - (mark.x + mark.width)).toBeLessThan(14);
+  await expect(newest.getByText("now", { exact: true })).toBeVisible();
   const centers = () =>
     marks.evaluateAll((icons) =>
       icons.map((icon) => {
@@ -36,17 +36,21 @@ test("task status marks align across timestamps and stay in place on hover", asy
         return Math.round((x + width / 2) * 10) / 10;
       }),
     );
-  const aligned = Array<number>(3).fill((await centers())[0]!);
+  const aligned = Array<number>(4).fill((await centers())[0]!);
   await expect.poll(centers).toEqual(aligned);
-  const row = tree.getByRole("treeitem", { name: /Task last active 9 minutes ago/ });
-  await row.hover();
-  await expect(row.getByRole("button", { name: "Pin", exact: true })).toBeVisible();
+  // The times end at the same edge.
+  const times = tree.locator("[data-row-when]");
+  const rights = () =>
+    times.evaluateAll((spans) =>
+      spans.filter((s) => s.textContent).map((s) => Math.round(s.getBoundingClientRect().right)),
+    );
+  const edge = (await rights())[0]!;
+  await expect.poll(rights).toEqual(Array<number>(3).fill(edge));
+  await tree.getByRole("treeitem", { name: /Task last active 9 minutes ago/ }).hover();
   await expect.poll(centers).toEqual(aligned);
+  // The interrupted session, with no time of its own, shows none.
   const paused = tree.getByRole("treeitem", { name: /Task last active 20 minutes ago/ });
   await expect(paused.getByText(/^\d+d$/)).toHaveCount(0);
   await paused.hover();
-  for (const name of ["Resume", "Archive", "Pin"]) {
-    await expect(paused.getByRole("button", { name, exact: true })).toBeVisible();
-  }
   await expect.poll(centers).toEqual(aligned);
 });

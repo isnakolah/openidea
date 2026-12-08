@@ -9,7 +9,7 @@ const CONSOLE: &str = r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><Output
 const PROFILES: &str = r#"{
   // Only Project profiles can be run with dotnet.
   "profiles": {
-    "http": {"commandName":"Project", "applicationUrl":"http://localhost:5165", "commandLineArgs":"--message \"hello world\"", "workingDirectory":"work", "environmentVariables":{"DEMO":"profile"}},
+    "http": {"commandName":"Project", "applicationUrl":"http://localhost:5165", "launchUrl":"swagger", "commandLineArgs":"--message \"hello world\"", "workingDirectory":"work", "environmentVariables":{"DEMO":"profile"}},
     "https": {"commandName":"Project", "environmentVariables":{"DEMO":"https"}},
     "IIS Express": {"commandName":"IISExpress"},
     "external": {"commandName":"Executable"},
@@ -100,6 +100,8 @@ fn profiles_filter_and_preserve_launch_properties() {
     let p = parse_profiles(PROFILES);
     assert_eq!(p.keys().map(String::as_str).collect::<Vec<_>>(), ["http", "https"]);
     assert_eq!(p["http"].application_url, "http://localhost:5165");
+    assert_eq!(p["http"].launch_url, "swagger");
+    assert_eq!(p["https"].launch_url, "");
     assert_eq!(p["http"].environment_variables["DEMO"], "profile");
     assert_eq!(p["http"].command_line_args, "--message \"hello world\"");
     assert_eq!(p["http"].working_directory, "work");
