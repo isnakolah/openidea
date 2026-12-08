@@ -346,8 +346,9 @@ function sourceResizeAnchor(view: EditorView) {
 
 function blocksOf(root: HTMLElement, source: Text) {
   const blocks = [];
+  // Floored: scrollTop rounds, and a fractional top would clip the block's first pixel row.
   const topOf = (element: HTMLElement) =>
-    element.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+    Math.floor(element.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop);
   for (const el of root.querySelectorAll<HTMLElement>(":scope > [data-preview-blocks] > [data-line]")) {
     const line = Number(el.dataset.line);
     const endLine = Number(el.dataset.endLine);
@@ -379,8 +380,10 @@ function blocksOf(root: HTMLElement, source: Text) {
         line,
         endLine,
         offsetForLine,
+        // offsetTop rounds: a block a fraction above it would lose its top pixel row. An empty box
+        // (no layout yet, or an empty block) keeps offsetTop.
         get top() {
-          return el.offsetTop;
+          return el.getBoundingClientRect().height ? topOf(el) : el.offsetTop;
         },
         get bottom() {
           return el.offsetTop + el.offsetHeight;
