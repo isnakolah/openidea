@@ -1,6 +1,6 @@
 import type { EditorView } from "@codemirror/view";
 import type { Locator, Page } from "@playwright/test";
-import { expect, openFromTree, stubDesktop, test } from "./fixtures";
+import { chooseMarkdownView, expect, openFromTree, stubDesktop, test } from "./fixtures";
 
 async function choosePreviewLayout(page: Page, layout: "Side by side" | "Stacked") {
   await page.keyboard.press("Meta+,");
@@ -71,12 +71,12 @@ test("opens a repository version with all three read-only Markdown layouts", asy
   await expect(editor).toBeVisible();
   await expect(editor).toHaveAttribute("aria-readonly", "true");
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(editor).toBeHidden();
   await expect(preview.getByRole("heading", { name: "Committed heading", exact: true })).toBeVisible();
   await expect(preview).toContainText("This text belongs to the selected commit.");
 
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(editor).toBeVisible();
   await expect(preview).toBeVisible();
   await editor.click();
@@ -84,7 +84,7 @@ test("opens a repository version with all three read-only Markdown layouts", asy
   await expect(editor).not.toContainText("unexpected edit");
   await expect(preview).not.toContainText("unexpected edit");
 
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await expect(editor).toBeVisible();
   await expect(preview).toBeHidden();
 });
@@ -110,7 +110,7 @@ test("follows explicit Markdown anchors before generated heading IDs", async ({ 
     await editorService().openFile(path);
   }, source);
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   const referenceText = preview.getByText("Reference text", { exact: true });
   const heading = preview.getByRole("heading", { name: "Ref 1 heading", exact: true });
@@ -144,18 +144,18 @@ test("finds rendered text in Markdown Preview Only", async ({ workbench: page })
   });
 
   const replace = page.getByRole("search", { name: "Replace in file" });
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await page.locator(".cm-content").click();
   await page.keyboard.press("Meta+R");
   const sourceQuery = replace.getByRole("textbox", { name: "Find", exact: true });
   const replacement = replace.getByRole("textbox", { name: "Replace", exact: true });
   await sourceQuery.fill("Search");
   await replacement.fill("New heading");
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(replace).toBeVisible();
   expect(await replace.evaluate((bar) => !!bar.closest("[data-panel]")?.querySelector(".cm-content"))).toBe(true);
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await expect(preview).toBeVisible();
   await expect(replace).toBeHidden();
@@ -206,7 +206,7 @@ test("finds rendered text in Markdown Preview Only", async ({ workbench: page })
   await page.keyboard.press("Meta+F");
   await expect(field).toBeFocused();
 
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await expect(find).toBeHidden();
   await expect(sourceQuery).toHaveValue("Search");
   await expect(replacement).toHaveValue("New heading");
@@ -215,10 +215,10 @@ test("finds rendered text in Markdown Preview Only", async ({ workbench: page })
   const sourceFind = page.getByRole("search", { name: "Find in file" });
   const sourceField = sourceFind.getByRole("textbox", { name: "Find", exact: true });
   await sourceField.fill("second");
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(sourceFind).toBeHidden();
   await expect(find).toBeHidden();
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await expect(sourceField).toHaveValue("second");
   await sourceField.press("Escape");
   await expect(sourceFind).toBeHidden();
@@ -235,7 +235,7 @@ test("finds in the focused pane of a Markdown split", async ({ workbench: page }
     await editorService().openFile(path);
   });
 
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   const editor = page.locator(".cm-content");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   const sourceFind = page.getByRole("search", { name: "Find in file" });
@@ -442,7 +442,7 @@ test("copies fenced Markdown code with hover or keyboard in both preview layouts
   await page.keyboard.press("Enter");
   await expect.poll(readClipboard).toBe(python);
 
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(copies).toHaveCount(4);
   await preview.locator("pre").nth(2).hover();
   await copies.nth(2).click();
@@ -452,7 +452,7 @@ test("copies fenced Markdown code with hover or keyboard in both preview layouts
   await diagram.hover();
   await diagram.getByRole("button", { name: "Copy Code", exact: true }).click();
   await expect.poll(readClipboard).toBe(mermaid);
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(copies).toHaveCount(4);
 });
 
@@ -487,10 +487,10 @@ test("Markdown settings can stack the preview and remember each direction's spli
   await expect(divider).toHaveAttribute("aria-orientation", "horizontal");
   await expect.poll(() => ratio(editor, preview, "height")).toBeCloseTo(stackedRatio, 2);
 
-  await page.getByRole("button", { name: "Preview Only" }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(preview).toBeVisible();
   await expect(divider).toBeHidden();
-  await page.getByRole("button", { name: "Editor and Preview" }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(divider).toHaveAttribute("aria-orientation", "horizontal");
   await expect.poll(() => ratio(editor, preview, "height")).toBeCloseTo(stackedRatio, 2);
 });
@@ -563,7 +563,7 @@ test("wrapped Markdown uses the source pane width beside the preview", async ({ 
       .toEqual({ padding: 0, textFits: true });
   }
 
-  await page.getByRole("button", { name: "Editor Only", exact: true }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await expect
     .poll(() => paragraph.evaluate((line) => parseFloat(getComputedStyle(line).paddingRight)))
     .toBeGreaterThan(40);
@@ -639,7 +639,7 @@ async function openSections(page: Page, mode: "Preview Only" | "Editor Only" | "
     await editorService().openFile(path);
     return source.split("\n").indexOf(`## ${title}`);
   }, target);
-  await page.getByRole("button", { name: mode, exact: true }).click();
+  await chooseMarkdownView(page, mode);
   await stubDesktop(page);
   await page.evaluate(
     async ({ name, line }) => {

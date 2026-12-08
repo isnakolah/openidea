@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { chooseMarkdownView, expect, test } from "./fixtures";
 
 const source = [
   "# Garden notes",
@@ -44,7 +44,7 @@ test("selecting text in the Read view opens a comment box addressed to Claude; a
     docBackend().files.set(path, source);
     await editorService().openFile(path);
   }, source);
-  await page.getByRole("button", { name: "Preview Only", exact: true }).click();
+  await chooseMarkdownView(page, "Preview Only");
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await expect(preview.getByText("The foxglove grows tall along the north wall.", { exact: true })).toBeVisible();
 

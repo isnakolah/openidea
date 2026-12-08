@@ -17,7 +17,7 @@ import {
   useReadingSettings,
   type ReadingTypeface,
 } from "@/platform/readingSettings";
-import { IconButton, Popup, SegmentedControl, T, Toggle, tooltipAttrs } from "@/ui";
+import { Popup, SegmentedControl, T, Toggle, tooltipAttrs } from "@/ui";
 import { READING_SETTINGS_PAGE, toggleContents, useContentsShown, useReadingView } from "./readingView";
 import styles from "./Reading.module.css";
 
@@ -164,21 +164,10 @@ function ReadingPopover({ tabId, onClose }: { tabId: string; onClose: () => void
  * settings popover).
  */
 export function ReadingActions({ tabId }: { tabId: string }) {
-  const contentsShown = useContentsShown(tabId);
-  const hasHeadings = useReadingView((v) => (v.entries[tabId] ?? 0) > 0);
   const [open, setOpen] = useState(false);
   const aa = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <IconButton
-        icon="contents"
-        iconSize={16}
-        size="small"
-        title="Contents"
-        pressed={contentsShown}
-        disabled={!hasHeadings}
-        onClick={() => void toggleContents(tabId)}
-      />
       <button
         ref={aa}
         type="button"

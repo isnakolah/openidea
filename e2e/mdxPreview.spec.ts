@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { expect, test } from "./fixtures";
+import { expect, markdownViewButton, test } from "./fixtures";
 
 test("previews MDX safely on open, opts into sandboxed JSX execution, and configures MDX execution in Settings", async ({
   workbench: page,
@@ -61,9 +61,7 @@ test("previews MDX safely on open, opts into sandboxed JSX execution, and config
   });
 
   // 1. Safe static preview renders immediately without executing JSX, and shows the opt-in banner.
-  await expect(page.getByRole("button", { name: "Editor Only", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Editor and Preview", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Preview Only", exact: true })).toBeVisible();
+  await expect(markdownViewButton(page)).toBeVisible();
 
   await expect(page.getByText("This MDX file contains JSX components or imports.")).toBeVisible();
   const staticPreview = page.getByRole("document", { name: "Markdown preview" });

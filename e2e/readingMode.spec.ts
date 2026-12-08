@@ -1,4 +1,4 @@
-import { expect, stubDesktop, stubSettingsWrites, test } from "./fixtures";
+import { chooseMarkdownView, expect, markdownViewButton, stubDesktop, stubSettingsWrites, test } from "./fixtures";
 
 const filler = (label: string) => Array.from({ length: 24 }, (_, i) => `${label} paragraph ${i + 1}.`);
 const source = [
@@ -12,7 +12,7 @@ const source = [
   ...filler("Shipping"),
 ].join("\n\n");
 
-test("the Read view has the view switch, Contents, the Aa popover and the status item", async ({ workbench: page }) => {
+test("the Read view has the view menu, Contents, the Aa popover and the status item", async ({ workbench: page }) => {
   await stubDesktop(page);
   await stubSettingsWrites(page);
   await page.evaluate(async (source) => {
@@ -25,22 +25,27 @@ test("the Read view has the view switch, Contents, the Aa popover and the status
     await editorService().openFile(path);
   }, source);
 
-  const views = page.getByRole("group", { name: "Markdown view", exact: true });
-  const editorOnly = views.getByRole("button", { name: "Editor Only", exact: true });
-  const split = views.getByRole("button", { name: "Editor and Preview", exact: true });
-  const read = views.getByRole("button", { name: "Preview Only", exact: true });
-  await expect(views.getByRole("button")).toHaveCount(3);
+  // One button shows the current view; its menu lists the three, the current one checked.
+  const view = markdownViewButton(page);
+  await view.click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitemcheckbox")).toHaveText(["Editor Only", "Editor and Preview", "Preview Only"]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(view).toBeFocused();
 
-  await editorOnly.click();
-  await expect(editorOnly).toHaveAttribute("aria-pressed", "true");
-  await expect(split).toHaveAttribute("aria-pressed", "false");
-  await expect(read).toHaveAttribute("aria-pressed", "false");
+  await chooseMarkdownView(page, "Editor Only");
+  await expect(view).toHaveAccessibleName("Markdown view · Editor Only");
   await expect(page.getByRole("button", { name: "Reading settings", exact: true })).toHaveCount(0);
 
-  await read.click();
-  await expect(read).toHaveAttribute("aria-pressed", "true");
-  await expect(editorOnly).toHaveAttribute("aria-pressed", "false");
-  await expect(split).toHaveAttribute("aria-pressed", "false");
+  await chooseMarkdownView(page, "Preview Only");
+  await expect(view).toHaveAccessibleName("Markdown view · Preview Only");
+  await view.click();
+  await expect(menu.getByRole("menuitemcheckbox", { name: "Preview Only", exact: true })).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await page.keyboard.press("Escape");
 
   const preview = page.getByRole("document", { name: "Markdown preview" });
   await expect(preview).toHaveAttribute("data-reading", "true");
@@ -56,7 +61,8 @@ test("the Read view has the view switch, Contents, the Aa popover and the status
     "aria-current",
     "location",
   );
-  await expect(page.getByRole("button", { name: "Contents", exact: true })).toHaveAttribute("aria-pressed", "true");
+  // Contents has no toolbar button of its own: its switch is in the Aa popover.
+  await expect(page.getByRole("button", { name: "Contents", exact: true })).toHaveCount(0);
 
   await contents.getByRole("button", { name: "Shipping", exact: true }).click();
   await expect(contents.getByText("Section 3 of 3", { exact: true })).toBeVisible();
@@ -75,6 +81,12 @@ test("the Read view has the view switch, Contents, the Aa popover and the status
   const popover = page.getByRole("dialog", { name: "Reading settings", exact: true });
   await expect(popover).toBeVisible();
   await expect(popover.getByText("17 px", { exact: true })).toBeVisible();
+  const sidebar = popover.getByRole("switch", { name: "Contents sidebar", exact: true });
+  await expect(sidebar).toBeChecked();
+  await sidebar.click();
+  await expect(contents).toHaveCount(0);
+  await sidebar.click();
+  await expect(contents).toBeVisible();
 
   await popover.getByRole("button", { name: "Larger text", exact: true }).click();
   await expect(popover.getByText("18 px", { exact: true })).toBeVisible();
@@ -90,6 +102,6 @@ test("the Read view has the view switch, Contents, the Aa popover and the status
   await expect(aa).toBeFocused();
 
   // The status item is the Read view's: Split hides it.
-  await split.click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(status).toHaveCount(0);
 });

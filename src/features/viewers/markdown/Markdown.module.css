@@ -41,19 +41,35 @@
   width: var(--h-floating-toolbar-button);
   height: var(--h-floating-toolbar-button);
 }
-/* Source / Split / Read: one segmented group. */
-.viewSwitch {
-  display: flex;
+/* Source / Split / Read: one button showing the current view, with a menu. */
+.layoutActions > .viewMenu {
+  width: auto;
+}
+.viewMenu {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-0-5);
-  padding: 2px;
-  margin-inline-end: 4px;
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--fg) 5%, transparent);
+  padding: 0 4px 0 6px;
+  border: none;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  cursor: pointer;
 }
-.viewSwitch > button {
-  width: var(--h-floating-toolbar-button);
-  height: calc(var(--h-floating-toolbar-button) - 4px);
+.viewMenu:hover {
+  background: var(--bg-toolbar-hover);
+}
+.viewMenuOpen,
+.viewMenuOpen:hover {
+  background: var(--bg-toolbar-selected);
+  color: var(--fg-strong);
+}
+.viewMenu:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.viewMenuChevron {
+  opacity: 0.7;
 }
 
 .previewStack {

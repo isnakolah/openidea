@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, openFromTree, test } from "./fixtures";
+import { chooseMarkdownView, expect, markdownViewButton, openFromTree, test } from "./fixtures";
 
 test("opens a file from the project tree and types into it", async ({ workbench: page }) => {
   const editor = await openFromTree(page, "build.gradle.kts");
@@ -525,14 +525,14 @@ for (const mode of ["Preview Only", "Editor and Preview"]) {
     await editor.locator(".cm-content").focus();
     await page.keyboard.press("Meta+a");
     await page.keyboard.insertText("[Linked heading](linked-heading.md#52-%E7%8A%B6%E6%80%81%E6%9C%BA)");
-    if (mode === "Preview Only") await page.getByRole("button", { name: mode, exact: true }).click();
+    if (mode === "Preview Only") await chooseMarkdownView(page, mode);
 
     const destinationTab = page.getByRole("tab", { name: "linked-heading.md", exact: true });
     const preview = page.getByRole("document", { name: "Markdown preview" });
     await expect(destinationTab).toHaveCount(0);
     await preview.getByRole("link", { name: "Linked heading" }).click();
     await expect(destinationTab).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("button", { name: mode, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(markdownViewButton(page)).toHaveAccessibleName(`Markdown view · ${mode}`);
     await expect(preview.getByRole("heading", { name: heading })).toBeInViewport({ ratio: 1 });
     if (mode === "Editor and Preview") {
       await expect(editor.locator(".cm-line", { hasText: heading })).toBeInViewport({ ratio: 1 });
@@ -1189,11 +1189,11 @@ test("dragging the Markdown split divider resizes and reflows editor and preview
   expect(await preview.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   // Editor Only and Preview Only both expand content to full pane width.
-  await page.getByRole("button", { name: "Editor Only" }).click();
+  await chooseMarkdownView(page, "Editor Only");
   await expect.poll(async () => (await cmContent.boundingBox())!.width).toBeGreaterThan(widenedEditor);
-  await page.getByRole("button", { name: "Preview Only" }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect.poll(async () => (await preview.boundingBox())!.width).toBeGreaterThan(initialPreview * 1.8);
-  await page.getByRole("button", { name: "Editor and Preview" }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect.poll(async () => Math.round((await editor.boundingBox())!.width)).toBe(Math.round(widenedEditor));
 
   // Persists across reload.
@@ -1214,7 +1214,7 @@ test("dragging the Markdown split divider resizes and reflows editor and preview
 
 test("Markdown Preview only leaves the Project view clickable", async ({ workbench: page }) => {
   await openFromTree(page, "README.md");
-  await page.getByRole("button", { name: "Preview Only" }).click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(page.getByRole("document", { name: "Markdown preview" })).toBeVisible();
 
   const row = page.getByRole("treeitem", { name: "build.gradle.kts", exact: true });

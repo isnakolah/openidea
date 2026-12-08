@@ -197,3 +197,12 @@ export async function openFromTree(page: Page, name: string) {
   await expect(editor.locator(".cm-content")).not.toBeEmpty();
   return editor;
 }
+
+/** The Markdown view button; its name ends with the current view ("Markdown view · Preview Only"). */
+export const markdownViewButton = (page: Page) => page.getByRole("button", { name: /^Markdown view · / }).first();
+
+/** Picks Editor Only, Editor and Preview or Preview Only from the Markdown view button's menu. */
+export async function chooseMarkdownView(page: Page, view: string) {
+  await markdownViewButton(page).click();
+  await page.getByRole("menu").getByRole("menuitemcheckbox", { name: view, exact: true }).click();
+}

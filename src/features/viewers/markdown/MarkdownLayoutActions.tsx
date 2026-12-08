@@ -1,6 +1,8 @@
+import clsx from "clsx";
+import { useRef } from "react";
 import { tx } from "@/platform/i18n";
 import { readingAppliesTo, useReadingSettings } from "@/platform/readingSettings";
-import { IconButton } from "@/ui";
+import { Icon, showContextMenu, tooltipAttrs, useContextMenuStore } from "@/ui";
 import { RenderedDocumentToolbar } from "@/workbench/contributions";
 import type { LayoutMode } from "../layoutModes";
 import { modeOf, useMarkdownModes } from "./modes";
@@ -8,8 +10,8 @@ import { ReadingActions } from "./ReadingPopover";
 import styles from "./Markdown.module.css";
 
 /**
- * Source / Split / Read: the Editor Only / Editor and Preview / Preview Only actions as one switch.
- * The buttons keep the actions' names, so the same action reads the same everywhere.
+ * Source / Split / Read: the Editor Only / Editor and Preview / Preview Only actions as one button
+ * showing the current view; its menu rows are the actions, with their names and shortcuts.
  */
 const VIEWS: readonly {
   mode: LayoutMode;
@@ -40,23 +42,39 @@ const VIEWS: readonly {
 export function MarkdownLayoutActions({ path, tabId }: { path: string; tabId: string }) {
   const mode = useMarkdownModes((s) => modeOf(s, tabId));
   const reading = readingAppliesTo(useReadingSettings(), path) && mode === "preview";
+  const button = useRef<HTMLButtonElement>(null);
+  const open = useContextMenuStore((s) => !!s.menu && s.menu.owner === button.current && !!button.current);
+  const current = VIEWS.find((v) => v.mode === mode) ?? VIEWS[0]!;
+  const label = `${tx("Markdown view")} · ${tx(current.title)}`;
   return (
     <>
       <div className={styles.layoutActions} role="toolbar" aria-label={tx("Markdown editor layout")}>
-        <div className={styles.viewSwitch} role="group" aria-label={tx("Markdown view")}>
-          {VIEWS.map((v) => (
-            <IconButton
-              key={v.mode}
-              icon={v.icon}
-              iconSize={16}
-              size="small"
-              title={v.title}
-              action={v.action}
-              actionArg={tabId}
-              pressed={mode === v.mode}
-            />
-          ))}
-        </div>
+        <button
+          ref={button}
+          type="button"
+          className={clsx(styles.viewMenu, open && styles.viewMenuOpen)}
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          {...tooltipAttrs(label, undefined, true)}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            showContextMenu(
+              { x: r.left, y: r.bottom + 4 },
+              VIEWS.map((v) => ({
+                kind: "action",
+                action: v.action,
+                arg: tabId,
+                icon: v.icon,
+                checked: v.mode === mode,
+              })),
+              { owner: e.currentTarget },
+            );
+          }}
+        >
+          <Icon name={current.icon} size={16} />
+          <Icon name="chevron-down" size={10} className={styles.viewMenuChevron} />
+        </button>
         {reading && <ReadingActions tabId={tabId} />}
       </div>
       {mode !== "editor" && <RenderedDocumentToolbar path={path} tabId={tabId} />}
