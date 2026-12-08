@@ -32,7 +32,12 @@ test("terminal output menu groups session, clipboard and split actions and opens
     "Split Down",
   ]);
   await expect(menu.getByRole("menuitem", { name: /^Copy/ })).toBeDisabled();
-  await find.press("Enter");
+  // The ask field above the rows has the keyboard; Down Arrow moves to the first row.
+  const ask = page.getByRole("textbox", { name: "Ask Claude about this output…" });
+  await expect(ask).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(find).toBeFocused();
+  await page.keyboard.press("Enter");
   const field = terminal.getByRole("textbox", { name: "Find in terminal" });
   await expect(menu).toBeHidden();
   await expect(field).toBeFocused();

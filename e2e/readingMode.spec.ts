@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, stubDesktop, stubSettingsWrites, test } from "./fixtures";
 
 const filler = (label: string) => Array.from({ length: 24 }, (_, i) => `${label} paragraph ${i + 1}.`);
 const source = [
@@ -13,6 +13,8 @@ const source = [
 ].join("\n\n");
 
 test("the Read view has the view switch, Contents, the Aa popover and the status item", async ({ workbench: page }) => {
+  await stubDesktop(page);
+  await stubSettingsWrites(page);
   await page.evaluate(async (source) => {
     const backendPath = "/src/editor/core/backend.ts";
     const servicePath = "/src/workbench/contributions.ts";

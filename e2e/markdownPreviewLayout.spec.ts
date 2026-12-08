@@ -692,7 +692,8 @@ test("keeps the Markdown reading position when toggling the right Structure stri
   expect(starting.y).toBeGreaterThan(before.y + 1000);
   await stripe.click();
   await expect(panel).toBeHidden();
-  await expect.poll(async () => (await position(heading)).width).toBeGreaterThan(before.width + 200);
+  // The page grows into the freed width up to the Read view's page width (Contents may take the rest).
+  await expect.poll(async () => (await position(heading)).width).toBeGreaterThan(before.width + 40);
   await expect.poll(() => settled(preview)).toBeLessThanOrEqual(1);
   expect(Math.abs((await position(heading)).y - before.y)).toBeLessThanOrEqual(2);
 
@@ -706,7 +707,7 @@ test("keeps the Markdown reading position when toggling the right Structure stri
   const reading = await position(readingHeading);
   await stripe.click();
   await expect(panel).toBeVisible();
-  await expect.poll(async () => (await position(readingHeading)).width).toBeLessThan(reading.width - 200);
+  await expect.poll(async () => (await position(readingHeading)).width).toBeLessThan(reading.width - 40);
   await expect.poll(() => settled(preview)).toBeLessThanOrEqual(1);
   expect(Math.abs((await position(readingHeading)).y - reading.y)).toBeLessThanOrEqual(2);
 });
