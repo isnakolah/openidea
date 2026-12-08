@@ -109,7 +109,7 @@ pub fn claude_sessions(config_dir: &Path, root: &Path) -> Vec<ExternalSession> {
                 continue;
             }
             let title = history::title(&entries)
-                .or_else(|| entries.iter().filter(|e| history::is_turn_start(e)).filter_map(message_text).next())
+                .or_else(|| first_prompt(&entries))
                 .map(|t| short(&t))
                 .unwrap_or_else(|| format!("Claude Code session {}", &id[..id.len().min(8)]));
             let cwd = entries
@@ -232,6 +232,34 @@ fn codex_names(codex_home: &Path) -> HashMap<String, String> {
         }
     }
     names
+}
+
+/// The first prompt of a Claude Code transcript that isn't a slash command, or else the
+/// first command as it was typed (`/clear`): never the tags Claude Code records commands with.
+fn first_prompt(entries: &[serde_json::Value]) -> Option<String> {
+    let mut command = None;
+    for text in entries.iter().filter(|e| history::is_turn_start(e)).filter_map(message_text) {
+        let Some(name) = tag(&text, "command-name") else {
+            return Some(text);
+        };
+        if command.is_none() {
+            let args = tag(&text, "command-args").unwrap_or_default();
+            let typed = format!("{} {}", name.trim(), args.trim());
+            command = Some(typed.trim().to_owned());
+        }
+    }
+    command.filter(|c| !c.is_empty())
+}
+
+/// The text inside `<name>…</name>`, when `text` starts with a Claude Code command tag.
+fn tag(text: &str, name: &str) -> Option<String> {
+    if !text.trim_start().starts_with("<command-") {
+        return None;
+    }
+    let open = format!("<{name}>");
+    let start = text.find(&open)? + open.len();
+    let end = text[start..].find(&format!("</{name}>"))? + start;
+    Some(text[start..end].to_owned())
 }
 
 /// Codex sessions of the project at `root`: `<home>/.codex/sessions/**`, titled by their
@@ -583,6 +611,22 @@ mod tests {
         let sessions = claude_sessions(tmp.path(), Path::new("/work/app"));
         assert_eq!(sessions.len(), 1);
         assert_eq!(sessions[0].title, "hello there");
+    }
+
+    #[test]
+    fn claude_title_skips_slash_commands() {
+        let tmp = tempfile::tempdir().unwrap();
+        let clear = "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>";
+        write(
+            &tmp.path().join("projects/-work-app/c1.jsonl"),
+            &[claude_user("u1", clear), claude_user("u2", "rename the order service")],
+        );
+        let model = "<command-name>/model</command-name>\n<command-message>model</command-message>\n<command-args>opus</command-args>";
+        write(&tmp.path().join("projects/-work-app/c2.jsonl"), &[claude_user("u1", model)]);
+        let mut sessions = claude_sessions(tmp.path(), Path::new("/work/app"));
+        sessions.sort_by(|a, b| a.session_id.cmp(&b.session_id));
+        let titles: Vec<&str> = sessions.iter().map(|s| s.title.as_str()).collect();
+        assert_eq!(titles, ["rename the order service", "/model opus"]);
     }
 
     #[test]
