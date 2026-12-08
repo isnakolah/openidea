@@ -30,6 +30,18 @@ pub enum AgentStatus {
     Archived,
 }
 
+/// Which tools a task's agent works with, fixed for the session's life.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentToolProfile {
+    /// The agent's own tools, as it ships them (its shell, its file edits).
+    #[default]
+    Native,
+    /// Claude Code keeps its read and research tools; every edit, command and commit goes
+    /// through the IDE's MCP tools, where the user watches it (`agents.workInIde`).
+    Workbench,
+}
+
 /// What a task's agent can do beyond a plain conversation, as it reported when its
 /// session started.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -179,6 +191,9 @@ pub struct AgentTask {
     /// Per-session MCP server enable/disable overrides (`server_name` -> `enabled`), including `"openidea"`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub mcp_overrides: BTreeMap<String, bool>,
+    /// The tools the session works with.
+    #[serde(default)]
+    pub tool_profile: AgentToolProfile,
     /// Per-session skill modes (`skill name` -> mode), on top of the settings' policies.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub skill_overrides: BTreeMap<String, AgentSkillMode>,
@@ -724,6 +739,14 @@ pub enum AgentEntry {
         /// Where the call is looking: its first location, with the line when the agent gave one.
         #[serde(default)]
         focus: Option<AgentToolFocus>,
+        /// The IDE window an IDE tool shows its work in (`build`, `run`, `editor`…, from its
+        /// descriptor); `None` for the agent's own tools. Boxed: it keeps `AgentEvent::Entry` small.
+        #[serde(default)]
+        surface: Option<Box<str>>,
+        /// The IDE told the agent, with this call's result, that commands it ran changed the
+        /// project's repositories outside the Commit window (or Claude Code's configuration).
+        #[serde(default)]
+        outside_commit: bool,
     },
     Plan {
         items: Vec<AgentPlanItem>,
@@ -917,6 +940,12 @@ pub struct NewAgentTask {
     /// Per-session MCP server enable/disable overrides (`server_name` -> `enabled`).
     #[serde(default)]
     pub mcp_overrides: BTreeMap<String, bool>,
+    /// The tools the session works with; `None`: the default (`agents.workInIde` decides for
+    /// Claude Code in the project checkout). A worktree task and other agents always get
+    /// [`AgentToolProfile::Native`].
+    #[serde(default)]
+    #[specta(optional)]
+    pub tool_profile: Option<AgentToolProfile>,
     /// Per-session skill modes (`skill name` -> mode).
     #[serde(default)]
     pub skill_overrides: BTreeMap<String, AgentSkillMode>,

@@ -303,6 +303,22 @@
 .noMargin {
   background-image: none;
 }
+/* Inspections, an agent's prepared-commit notice and the commit checks: in a short Commit window they shrink and
+   scroll, so the Commit buttons below stay fully visible. */
+.messageFeedback {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.messageFeedback > * {
+  flex: none;
+}
+/* The checks' list scrolls on its own, beside its status icon and retry button: it is what gives way. */
+.messageFeedback > .checkFeedback {
+  flex: 0 1 auto;
+}
 .inspections {
   flex: none;
   padding: 2px 10px 0;
@@ -550,4 +566,34 @@
   .legendCompact {
     display: inline;
   }
+}
+
+/* An agent's prepared commit, waiting for the user. */
+.agentCommit {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5) var(--space-2);
+  margin: var(--space-1) 10px 0;
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 1.4;
+}
+.agentCommitIcon {
+  flex: none;
+  color: var(--accent);
+}
+.agentCommitText {
+  flex: 1 1 140px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agentCommitButtons {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: auto;
 }

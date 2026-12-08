@@ -239,7 +239,9 @@ impl Session<'_> {
             handled
         } else {
             let project = self.resolve_project(requested.and_then(Value::as_str).or(self.project))?;
-            self.registry.call_from(&project, name, &arguments, cancel, &client, self.session_nonce)
+            let tool_use_id = params.pointer("/_meta/claudecode~1toolUseId").and_then(Value::as_str);
+            let origin = crate::CallOrigin { session_nonce: self.session_nonce, tool_use_id };
+            self.registry.call_from(&project, name, &arguments, cancel, &client, origin)
         };
         let (text, is_error) = match outcome {
             Ok(text) => (text, false),
@@ -343,12 +345,32 @@ fn tool_json(tool: &Tool) -> Value {
     if let Some(schema) = &tool.output_schema {
         value["outputSchema"] = schema.clone();
     }
+    // Claude Code defers MCP tools behind its tool search; the ones an agent edits, runs and
+    // commits with stay in its prompt.
+    if crate::descriptors::descriptor(&tool.name).is_some_and(|d| d.core) {
+        value["_meta"] = json!({ "anthropic/alwaysLoad": true });
+    }
     value
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn core_tools_are_listed_to_load_always() {
+        let tool = |name: &str| Tool {
+            name: name.into(),
+            description: String::new(),
+            input_schema: json!({}),
+            output_schema: None,
+            read_only: false,
+            destructive: false,
+        };
+        assert_eq!(tool_json(&tool("replace_in_file"))["_meta"], json!({ "anthropic/alwaysLoad": true }));
+        assert!(tool_json(&tool("search_regex")).get("_meta").is_none());
+        assert!(tool_json(&tool("a_plugin_tool")).get("_meta").is_none());
+    }
 
     #[test]
     fn the_innermost_open_project_containing_the_path_answers() {

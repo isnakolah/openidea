@@ -152,6 +152,10 @@ fn main() {
         let base = server_home();
         std::process::exit(ide_mcp::agent_exec::run(&ide_mcp::discovery_path(&base.join("data")), command));
     }
+    // Claude Code's PreToolUse hook of the sessions that work through the IDE.
+    if ide_mcp::agent_hook::request(&raw_args) {
+        std::process::exit(ide_mcp::agent_hook::run());
+    }
     if let Some(project) = ide_mcp::stdio_request(&raw_args) {
         let base = server_home();
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&base.join("data")), project));

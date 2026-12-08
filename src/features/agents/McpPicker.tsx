@@ -19,6 +19,7 @@ import {
   type McpBackend,
   type NativeCliMcpItem,
   type SessionMcpItem,
+  type WorkbenchMcp,
 } from "./mcpModel";
 import { MCP_PAGE } from "./model";
 import {
@@ -43,6 +44,8 @@ export interface McpPickerProps {
   openRequest?: number;
   /** No button of its own: opened only through `openRequest`, above the composer. */
   hideTrigger?: boolean;
+  /** A Claude Code session (or new task) that works through the IDE: see {@link WorkbenchMcp}. */
+  workbench?: WorkbenchMcp;
   /** Optional overrides for unit tests. */
   backend?: McpBackend;
   testData?: {
@@ -60,6 +63,7 @@ export function McpPicker({
   busy = false,
   openRequest = 0,
   hideTrigger = false,
+  workbench = null,
   backend = defaultMcpBackend,
   testData,
 }: McpPickerProps) {
@@ -76,8 +80,8 @@ export function McpPicker({
   const [importingKey, setImportingKey] = useState<string | null>(null);
 
   const resolved = useMemo(
-    () => resolveSessionMcp(servers, sources, ideMcpEnabled, provider, overrides ?? {}),
-    [servers, sources, ideMcpEnabled, provider, overrides],
+    () => resolveSessionMcp(servers, sources, ideMcpEnabled, provider, overrides ?? {}, workbench),
+    [servers, sources, ideMcpEnabled, provider, overrides, workbench],
   );
 
   const totalRows = 1 + resolved.workspace.length + resolved.user.length + resolved.nativeCli.length;
@@ -141,10 +145,24 @@ export function McpPicker({
                 </PickerGroupLabel>
                 <PickerRow
                   name="openidea"
-                  pills={resolved.ide.overridden && <PickerSessionPill />}
-                  sub={<T>Built-in IDE tools</T>}
+                  pills={
+                    resolved.ide.lockedReason === "workbench" ? (
+                      <PickerPill>
+                        <T>In use</T>
+                      </PickerPill>
+                    ) : (
+                      resolved.ide.overridden && <PickerSessionPill />
+                    )
+                  }
+                  sub={
+                    resolved.ide.lockedReason === "workbench" ? (
+                      <T>Built-in IDE tools. This session edits files and runs commands through them</T>
+                    ) : (
+                      <T>Built-in IDE tools</T>
+                    )
+                  }
                   controls={
-                    resolved.ide.lockedReason === "ideDisabled" ? (
+                    resolved.ide.lockedReason === "workbench" ? null : resolved.ide.lockedReason === "ideDisabled" ? (
                       <PickerInlineLink onClick={() => openSettings(IDE_MCP_SETTINGS_PAGE)}>
                         <T>Enable in Settings</T>
                       </PickerInlineLink>
@@ -210,7 +228,13 @@ export function McpPicker({
                         </>
                       }
                       sub={formatMessage(
-                        tx(item.enabled ? "Active via {source}" : "Disabled for this session ({source})"),
+                        tx(
+                          item.lockedReason === "strictConfig"
+                            ? "Not loaded: this session uses only the servers set up in OpenIDEA ({source})"
+                            : item.enabled
+                              ? "Active via {source}"
+                              : "Disabled for this session ({source})",
+                        ),
                         { source: item.sourceLabel },
                       )}
                       subTitle={item.sourcePath}
@@ -225,11 +249,13 @@ export function McpPicker({
                               <T>Import</T>
                             </PickerInlineLink>
                           )}
-                          <PickerToggle
-                            enabled={item.enabled}
-                            ariaLabel={formatMessage(tx("Enable {name} for this session"), { name: item.name })}
-                            onChange={(on) => handleToggleItem(item, on)}
-                          />
+                          {!item.lockedReason && (
+                            <PickerToggle
+                              enabled={item.enabled}
+                              ariaLabel={formatMessage(tx("Enable {name} for this session"), { name: item.name })}
+                              onChange={(on) => handleToggleItem(item, on)}
+                            />
+                          )}
                         </>
                       }
                     />

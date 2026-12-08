@@ -636,6 +636,8 @@ started in the container may keep running there. The container must be running (
                 return Err(IdeError::invalid("command must not be empty"));
             }
             let envs = envs_of(&call)?;
+            // The container's folder is the project's, and the IDE's git hooks don't exist there.
+            crate::mcp::run::git_guard::refuse_git_writes(&call, &command, Some(call.root())).await?;
             let target = target(&call)?;
             let config = target.config().ok_or_else(|| no_config(&call))?.to_path_buf();
             if let Some(run) = call.host.mcp_agent_runs.get(call.root(), &name).filter(|r| r.running()) {
@@ -675,6 +677,7 @@ started in the container may keep running there. The container must be running (
                 env: Vec::new(),
                 execution: Execution::Container { id: container.id, config, argv },
                 extra,
+                always_ask: true,
             };
             start_in_tab(&call, tab, EXEC_TIMEOUT_MS).await
         },

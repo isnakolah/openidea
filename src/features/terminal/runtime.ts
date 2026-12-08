@@ -19,6 +19,7 @@ export {
   requestCloseSession,
   sessionForTerminalId,
   sessionFromElement,
+  showAgentTerminal,
   splitTab,
   startDirectory,
   unsplit,

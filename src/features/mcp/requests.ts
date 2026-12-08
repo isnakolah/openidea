@@ -14,6 +14,16 @@ const respondValue = async (id: number, allow: boolean, error: string | null, va
   await call(commands.mcpRespondWith(id, allow, error, value));
 };
 const sending = new Set<number>();
+/** `prepareCommit` requests still waiting for their outcome. */
+const openCommits = new Set<number>();
+/** `preparePush` requests still waiting for their outcome. */
+const openPushes = new Set<number>();
+/** The host closed request `id` (answered elsewhere, timed out, or its caller went away). */
+export function requestClosed(id: number) {
+  openCommits.delete(id);
+  openPushes.delete(id);
+  dropConfirm(id);
+}
 export function dropConfirm(id: number) {
   sending.delete(id);
   useMcpConfirms.setState((s) => ({ queue: s.queue.filter((c) => c.id !== id) }));
@@ -49,6 +59,102 @@ export async function handleMcpRequest(
     useMcpConfirms.setState((s) =>
       s.queue.some((c) => c.id === id) ? s : { queue: [...s.queue, { ...request, id }] },
     );
+    return;
+  }
+  if (request.type === "prepareCommit") {
+    // The window answers once the user commits, declines or the checks fail; later, the agent
+    // session hears of it as its next message.
+    openCommits.add(id);
+    const answer = async (outcome: object) => {
+      if (!openCommits.delete(id)) return false;
+      return respondValue(id, true, null, JSON.stringify(outcome)).then(
+        () => true,
+        () => false,
+      );
+    };
+    try {
+      await executeActionOrThrow("agents.prepareCommit", {
+        message: request.message,
+        files: request.files,
+        agent: request.agent,
+        respond: answer,
+      });
+    } catch (error) {
+      if (openCommits.delete(id))
+        await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
+    }
+    return;
+  }
+  if (request.type === "preparePush") {
+    // As a prepared commit: the window answers once the user pushes or closes the Push dialog.
+    openPushes.add(id);
+    const answer = async (outcome: object) => {
+      if (!openPushes.delete(id)) return false;
+      return respondValue(id, true, null, JSON.stringify(outcome)).then(
+        () => true,
+        () => false,
+      );
+    };
+    try {
+      await executeActionOrThrow("agents.preparePush", {
+        repo: request.repo,
+        remote: request.remote,
+        branch: request.branch,
+        agent: request.agent,
+        respond: answer,
+      });
+    } catch (error) {
+      if (openPushes.delete(id))
+        await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
+    }
+    return;
+  }
+  if (request.type === "testResults" || request.type === "rerunFailedTests") {
+    // The Run tool window's test tree, read for the agent's test tools.
+    try {
+      let result: object | null = null;
+      const onResult = (value: object) => (result = value);
+      if (request.type === "testResults")
+        await executeActionOrThrow("run.mcpTestResults", { runIds: request.runs, waitMs: request.waitMs, onResult });
+      else await executeActionOrThrow("run.mcpRerunFailedPlan", { runId: request.run, onResult });
+      await respondValue(id, true, null, result === null ? null : JSON.stringify(result));
+    } catch (error) {
+      await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
+    }
+    return;
+  }
+  if (request.type === "showTerminal") {
+    // The terminal an agent session runs commands in: a Terminal tab, the focus left where it is.
+    try {
+      await executeActionOrThrow("terminal.agentTab", {
+        terminalId: request.terminal,
+        name: request.title,
+        cwd: request.cwd,
+      });
+      await send(id, true);
+    } catch (error) {
+      await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
+    }
+    return;
+  }
+  if (request.type === "stageCall") {
+    // An agent's edit about to land: Follow shows where first; the host goes ahead after a short wait anyway.
+    try {
+      await executeActionOrThrow("agents.stageCall", request);
+      await send(id, true);
+    } catch (error) {
+      await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
+    }
+    return;
+  }
+  if (request.type === "showPreview") {
+    // A page an agent made for the user: rendered beside its editor, the focus left where it is.
+    try {
+      await executeActionOrThrow("web.showPreview", { path: request.path });
+      await send(id, true);
+    } catch (error) {
+      await send(id, false, error instanceof Error ? error.message : String(error)).catch(() => {});
+    }
     return;
   }
   if (request.type === "runConfiguration") {

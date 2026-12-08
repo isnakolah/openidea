@@ -290,6 +290,17 @@ pub type McpServersFn = dyn Fn() -> Vec<McpServer> + Send + Sync;
 /// Returns the executable of the running built-in MCP server, if any.
 pub type McpExecutableFn = dyn Fn() -> Option<PathBuf> + Send + Sync;
 
+/// How a session that works through the IDE ([`AgentToolProfile::Workbench`]) reaches the
+/// IDE's sessions-only MCP server: the stdio bridge, pointed at that server's discovery file.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WorkbenchMcp {
+    pub executable: PathBuf,
+    pub discovery: PathBuf,
+}
+
+/// Returns how workbench sessions reach the IDE's tools, if they can.
+pub type WorkbenchMcpFn = dyn Fn() -> Option<WorkbenchMcp> + Send + Sync;
+
 /// The `[agents.skills.<name>]` policies a session resolves against: the user's (global
 /// `settings.toml`), the workspace's (`.openidea/settings.toml`), and whether the workspace
 /// is trusted (an untrusted one can only turn skills off).
@@ -373,7 +384,10 @@ struct Shared {
     idle_release_ms: AtomicU64,
     mcp_servers_hook: RwLock<Option<Arc<McpServersFn>>>,
     mcp_executable_hook: RwLock<Option<Arc<McpExecutableFn>>>,
+    workbench_mcp_hook: RwLock<Option<Arc<WorkbenchMcpFn>>>,
     command_routing_hook: RwLock<Option<CommandRoutingHook>>,
+    /// Whether new Claude Code tasks in the checkout work through the IDE (`agents.workInIde`).
+    work_in_ide_hook: RwLock<Option<CommandRoutingHook>>,
     skills_policy_hook: RwLock<Option<Arc<SkillsPolicyFn>>>,
     memory_policy_hook: RwLock<Option<Arc<MemoryPolicyFn>>>,
     plugins_policy_hook: RwLock<Option<Arc<PluginsPolicyFn>>>,
@@ -503,12 +517,73 @@ impl Shared {
             Vec::new()
         } else {
             let exe = self.mcp_executable_hook.read().as_ref().and_then(|hook| hook());
-            stdio_mcp_servers(exe.as_deref(), init.mcp_stdio(), &self.paths.project_root, session_nonce)
+            stdio_mcp_servers(exe.as_deref(), init.mcp_stdio(), &self.paths.project_root, session_nonce, None)
         };
         let configured = self.effective_mcp_servers();
         servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));
         let off = Self::mcp_off(&configured, provider, overrides);
         McpForSession { servers, off }
+    }
+
+    /// [`Self::mcp_servers_for_session`] for a session that works through the IDE: the IDE's
+    /// own server is always there, reached through its sessions-only server whatever
+    /// `mcpServer.enabled` says (that setting governs external clients). An error when it
+    /// can't be attached: the session must not start with the agent's own tools instead.
+    fn workbench_mcp_servers(
+        &self,
+        provider: &str,
+        init: &acp::Negotiated,
+        overrides: &BTreeMap<String, bool>,
+        session_nonce: Option<&str>,
+    ) -> Result<McpForSession, String> {
+        const NOT_STARTED: &str = "Session not started: it works through the IDE's tools only";
+        if overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false) {
+            return Err(format!("{NOT_STARTED}, and the IDE's MCP server is turned off for it."));
+        }
+        if !init.mcp_stdio() {
+            return Err(format!("{NOT_STARTED}, and the agent cannot start the IDE's MCP server."));
+        }
+        let Some(nonce) = session_nonce.filter(|n| !n.is_empty()) else {
+            return Err(format!("{NOT_STARTED}, and no session key for the IDE's MCP server could be made."));
+        };
+        let Some(server) = self.workbench_mcp_hook.read().as_ref().and_then(|hook| hook()) else {
+            return Err(format!("{NOT_STARTED}, and the IDE's MCP server for agent sessions is not running."));
+        };
+        let mut servers = stdio_mcp_servers(
+            Some(&server.executable),
+            true,
+            &self.paths.project_root,
+            Some(nonce),
+            Some(&server.discovery),
+        );
+        let configured = self.effective_mcp_servers();
+        servers.extend(mcp::acp_mcp_servers(&configured, provider, init, overrides));
+        let off = Self::mcp_off(&configured, provider, overrides);
+        Ok(McpForSession { servers, off })
+    }
+
+    /// Whether a session that works through the IDE may start in `cwd`: the IDE's tools act on the
+    /// project's checkout (the files its editors, run configurations, changelists and Commit window
+    /// show), never on a worktree beside it, so a worktree session refuses to start rather than
+    /// edit or run in the wrong checkout.
+    fn workbench_checkout(&self, isolation: Isolation, cwd: &Path) -> Result<(), String> {
+        let canon = |p: &Path| worktree::normalize_path_key(dunce::canonicalize(p).unwrap_or_else(|_| p.to_owned()));
+        // A project opened on a git worktree (a task's too) is its own checkout: only a worktree
+        // beside the project counts.
+        let at = canon(cwd);
+        let in_worktree = isolation == Isolation::Worktree
+            || (at.starts_with(canon(&self.paths.worktrees_dir)) && !at.starts_with(canon(&self.paths.project_root)));
+        if !in_worktree {
+            return Ok(());
+        }
+        Err(format!(
+            "Session not started: it works through the IDE's tools only, and those act on the project checkout ({}), \
+             not on the worktree this task runs in ({}). Start a new task in the local checkout, or turn off \
+             Settings › Agents › Permissions › Work through the IDE and start a new task to work in a worktree with \
+             Claude Code's own tools.",
+            self.paths.project_root.display(),
+            cwd.display()
+        ))
     }
 
     /// Puts the command shims first on an agent's `PATH` when `agents.routeCommands` is on and
@@ -525,6 +600,28 @@ impl Shared {
         let inherited = ide_core::process::host_var_os_in(cwd, "PATH").unwrap_or_default();
         let env_file = ide_core::process::host_var_os_in(cwd, "CLAUDE_ENV_FILE");
         command_routing::apply(env, &exe, &shims, &inherited, env_file.as_deref(), &self.paths.project_root, nonce);
+    }
+
+    /// The tools a new task works with: [`AgentToolProfile::Workbench`] only for native Claude Code
+    /// in the project checkout, in an interactive task (not a throwaway or automated one), when
+    /// asked for or, by default, when `agents.workInIde` is on.
+    fn tool_profile_for_new_task(
+        &self,
+        driver: provider::Driver,
+        isolation: Isolation,
+        asked: Option<AgentToolProfile>,
+        unattended: bool,
+        mcp_overrides: &BTreeMap<String, bool>,
+    ) -> AgentToolProfile {
+        // The IDE's tools come from its MCP server: a task that turns it off keeps its own.
+        let builtin_off = mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
+        let eligible =
+            driver == provider::Driver::Claude && isolation == Isolation::Local && !unattended && !builtin_off;
+        let wanted = asked.unwrap_or_else(|| {
+            let on = self.work_in_ide_hook.read().as_ref().is_some_and(|on| on());
+            if on { AgentToolProfile::Workbench } else { AgentToolProfile::Native }
+        });
+        if eligible { wanted } else { AgentToolProfile::Native }
     }
 
     fn mcp_servers_off_for_session(&self, provider: &str, overrides: &BTreeMap<String, bool>) -> Vec<String> {
@@ -1034,6 +1131,9 @@ pub struct McpCallerSession {
     pub provider: String,
     pub branch: Option<String>,
     pub cwd: PathBuf,
+    /// The task works through the IDE's tools ([`AgentToolProfile::Workbench`]): its edits are
+    /// saved at once, so the agent's own reads see them.
+    pub workbench: bool,
 }
 
 struct McpNonceOwner {
@@ -1243,7 +1343,9 @@ impl AgentManager {
             idle_release_ms: AtomicU64::new(IDLE_RELEASE.as_millis() as u64),
             mcp_servers_hook: RwLock::new(None),
             mcp_executable_hook: RwLock::new(None),
+            workbench_mcp_hook: RwLock::new(None),
             command_routing_hook: RwLock::new(None),
+            work_in_ide_hook: RwLock::new(None),
             skills_policy_hook: RwLock::new(None),
             memory_policy_hook: RwLock::new(None),
             plugins_policy_hook: RwLock::new(None),
@@ -1522,9 +1624,20 @@ impl AgentManager {
         *self.shared.mcp_executable_hook.write() = Some(Arc::from(hook));
     }
 
+    /// Provides how sessions that work through the IDE reach its sessions-only MCP server.
+    pub fn set_workbench_mcp_hook(&self, hook: Box<WorkbenchMcpFn>) {
+        *self.shared.workbench_mcp_hook.write() = Some(Arc::from(hook));
+    }
+
     /// Sets the callback that reads whether agents' builds, tests and runs go to the Run tool window.
     pub fn set_command_routing_hook(&self, hook: CommandRoutingHook) {
         *self.shared.command_routing_hook.write() = Some(hook);
+    }
+
+    /// Sets the callback that reads whether new Claude Code tasks in the checkout work through
+    /// the IDE's tools (`agents.workInIde`).
+    pub fn set_work_in_ide_hook(&self, hook: CommandRoutingHook) {
+        *self.shared.work_in_ide_hook.write() = Some(hook);
     }
 
     /// Provides the user and workspace skill policies and the workspace's trust.
@@ -1753,6 +1866,7 @@ impl AgentManager {
             retry: None,
             background: Box::default(),
             mcp_overrides: BTreeMap::new(),
+            tool_profile: AgentToolProfile::Native,
             skill_overrides: BTreeMap::new(),
             memory_overrides: None,
             stats: Box::default(),
@@ -1852,6 +1966,7 @@ impl AgentManager {
             retry: None,
             background: Box::default(),
             mcp_overrides: BTreeMap::new(),
+            tool_profile: AgentToolProfile::Native,
             skill_overrides: BTreeMap::new(),
             memory_overrides: None,
             stats: Box::default(),
@@ -1925,6 +2040,13 @@ impl AgentManager {
         let title = custom_title.unwrap_or_else(|| title_of(&prompt));
         let root = req.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone());
         let project_root = Some(IpcPath(root.clone()));
+        // Asked for by name, the IDE-only profile is never swapped for the agent's own tools.
+        if req.tool_profile == Some(AgentToolProfile::Workbench) && req.isolation == Isolation::Worktree {
+            return Err(IdeError::invalid(
+                "A task that works through the IDE runs in the project checkout: the IDE's tools act on its files, \
+                 not on a worktree. Run the task in the local checkout, or in a worktree with Claude Code's own tools.",
+            ));
+        }
         let id = uuid::Uuid::new_v4().simple().to_string();
         let (cwd, branch, base, base_commit, before) = match req.isolation {
             Isolation::Worktree => {
@@ -2027,6 +2149,13 @@ impl AgentManager {
                 }
             }
         };
+        let tool_profile = self.shared.tool_profile_for_new_task(
+            spec.driver,
+            req.isolation,
+            req.tool_profile,
+            req.ephemeral || automation_meta.is_some(),
+            &req.mcp_overrides,
+        );
         let task = AgentTask {
             project_root,
             id,
@@ -2051,6 +2180,7 @@ impl AgentManager {
             retry: None,
             background: Box::default(),
             mcp_overrides: req.mcp_overrides,
+            tool_profile,
             skill_overrides: req.skill_overrides,
             memory_overrides: req.memory_overrides.filter(|m| !m.is_empty()).map(Box::new),
             stats: Box::default(),
@@ -3306,6 +3436,7 @@ impl AgentManager {
             provider,
             branch: s.task.branch.clone(),
             cwd: s.task.cwd.0.clone(),
+            workbench: s.task.tool_profile == AgentToolProfile::Workbench,
         })
     }
 
@@ -4220,6 +4351,12 @@ impl AgentManager {
             let mut s = task.state.lock();
             if s.task.status == AgentStatus::Archived {
                 return Err(IdeError::invalid("the task is archived"));
+            }
+            if s.task.tool_profile == AgentToolProfile::Workbench && cleaned.get(mcp::BUILTIN_MCP_NAME) == Some(&false)
+            {
+                return Err(IdeError::invalid(
+                    "this task works through the IDE's tools: the IDE's MCP server stays on for it",
+                ));
             }
             let changed = s.task.mcp_overrides != cleaned;
             if changed {
@@ -6355,7 +6492,11 @@ impl Task {
         // Minted before the agent starts, so the commands it runs carry it too.
         let builtin_mcp_off = self.state.lock().task.mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
         let early_nonce = if builtin_mcp_off { None } else { ide_mcp::mint_session_nonce().ok() };
-        if let Some(nonce) = &early_nonce {
+        // The IDE's tools are the only way to run anything in that profile: nothing to route.
+        let workbench = self.state.lock().task.tool_profile == AgentToolProfile::Workbench;
+        if let Some(nonce) = &early_nonce
+            && !workbench
+        {
             self.shared.route_commands(&mut spec.env, cwd, nonce);
         }
         // Speaks ACP v1 or v2, whichever the agent chooses; the task sees v1 either way.
@@ -6402,12 +6543,16 @@ impl Task {
                 Arc::new(McpSessionNonceGuard { nonces: self.shared.mcp_session_nonces.clone(), nonce })
             })
         };
-        let mcp_servers = self.shared.mcp_servers_for_session(
-            &base_id,
-            &init,
-            &mcp_overrides,
-            mcp_nonce.as_ref().map(|g| g.nonce.as_str()),
-        );
+        let nonce = mcp_nonce.as_ref().map(|g| g.nonce.as_str());
+        let mcp_servers = if workbench {
+            let isolation = self.state.lock().task.isolation;
+            self.shared
+                .workbench_checkout(isolation, cwd)
+                .and_then(|()| self.shared.workbench_mcp_servers(&base_id, &init, &mcp_overrides, nonce))
+                .map_err(|message| SessionOpenError { message, allow_acp_fallback: false })?
+        } else {
+            self.shared.mcp_servers_for_session(&base_id, &init, &mcp_overrides, nonce)
+        };
         let roots = self.shared.additional_directories(&init, cwd, project_root.as_deref());
         let skills_delivery = self.stage_skills(stage_key(spec.driver), cwd).await;
         // Agents that compare canonical paths fail in a symlinked directory (macOS `/tmp`).
@@ -6416,6 +6561,9 @@ impl Task {
 
         let mut opening_params =
             session_params(&cwd_s, &mcp_servers, skills_delivery.as_ref(), memory_delivery.as_ref(), &roots);
+        if workbench && spec.driver == provider::Driver::Claude {
+            set_openidea_meta(&mut opening_params, "toolProfile", json!("workbench"));
+        }
         if spec.driver == provider::Driver::Codex {
             let s = self.state.lock();
             let mut wanted = s.wanted.clone();
@@ -8230,11 +8378,14 @@ mod tests;
 /// The name agents know the built-in server by (its tools are `mcp__OpenIDEA__…` in Claude Code).
 const BUILTIN_SERVER: &str = "OpenIDEA";
 
+/// The built-in server's entry: the stdio bridge for `root`, with the session's nonce and, for
+/// the sessions-only server, the `discovery` file the bridge reads instead of the default one.
 fn stdio_mcp_servers(
     executable: Option<&std::path::Path>,
     supported: bool,
     root: &std::path::Path,
     session_nonce: Option<&str>,
+    discovery: Option<&std::path::Path>,
 ) -> Vec<Value> {
     let Some(executable) = executable.filter(|_| supported) else { return Vec::new() };
     let command = ide_mcp::stdio_command(executable, root);
@@ -8244,6 +8395,9 @@ fn stdio_mcp_servers(
         .collect();
     if let Some(nonce) = session_nonce.filter(|s| !s.is_empty()) {
         env.push(json!({ "name": ide_mcp::SESSION_NONCE_ENV, "value": nonce }));
+    }
+    if let Some(discovery) = discovery {
+        env.push(json!({ "name": ide_mcp::DISCOVERY_ENV, "value": discovery.to_string_lossy() }));
     }
     vec![json!({ "name": BUILTIN_SERVER, "command": command[0], "args": command[1..], "env": env })]
 }
@@ -8373,6 +8527,8 @@ fn tool_event(
         ended_ms,
         command,
         focus,
+        surface,
+        outside_commit,
     } = entry
     else {
         return None;
@@ -8390,6 +8546,8 @@ fn tool_event(
         ended_ms: *ended_ms,
         command: command.clone(),
         focus: focus.clone(),
+        surface: surface.clone(),
+        outside_commit: *outside_commit,
     };
     let text = output.as_deref().unwrap_or_default();
     let key = (subagent, i);

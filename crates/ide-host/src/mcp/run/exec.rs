@@ -277,6 +277,7 @@ async fn start_tab(
         env,
         execution: Execution::Host,
         extra: Map::new(),
+        always_ask: false,
     };
     let run = launch_tab(call, tab, false).await?;
     Output::json(json!({ "routed": true, "kind": "tab", "name": name, "offset": run.process_offset() }))

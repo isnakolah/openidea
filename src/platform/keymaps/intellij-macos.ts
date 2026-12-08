@@ -528,6 +528,8 @@ export const intellijMacos: Record<string, string[]> = {
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.
   "agents.toggleFollow": ["Ctrl+Alt+F"],
+  "agents.togglePause": ["Ctrl+Alt+P"],
+  "agents.stepAgent": ["Ctrl+Alt+S"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
   "agents.stopTask": ["Meta+F2"],

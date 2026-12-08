@@ -1,10 +1,8 @@
 /**
- * Follow mode's pause / resume state machine. Following pauses at once on input in an
- * editor and resumes after `IDLE_RESUME_MS` without input; Take Over (or the Follow Agent
- * toggle) pauses until Follow Again.
+ * Follow mode's pause / resume state machine. Any input of the user in an editor or a tool
+ * window takes the window over: following pauses until Follow Again (or the Follow Agent
+ * toggle), as does Take Over.
  */
-
-export const IDLE_RESUME_MS = 20_000;
 
 export type FollowState =
   | { mode: "following" }
@@ -15,10 +13,9 @@ export const FOLLOWING: FollowState = { mode: "following" };
 
 export const isFollowing = (s: FollowState) => s.mode === "following";
 
-/** The user worked in an editor at `now`. */
+/** The user worked in an editor or a tool window at `now`: paused until Follow Again. */
 export function onInput(s: FollowState, now: number): FollowState {
-  if (s.mode === "following") return { mode: "paused", by: "input", lastInput: now };
-  return s.by === "input" ? { ...s, lastInput: now } : s;
+  return s.mode === "following" ? { mode: "paused", by: "input", lastInput: now } : s;
 }
 
 /** Take Over in the bar: stays paused until Follow Again. */
@@ -33,9 +30,4 @@ export function onResume(): FollowState {
 /** `agents.toggleFollow`. */
 export function onToggle(s: FollowState, now: number): FollowState {
   return s.mode === "following" ? onPause(s, now) : onResume();
-}
-
-/** Resumes a pause caused by input once there was none for `IDLE_RESUME_MS`. */
-export function onTick(s: FollowState, now: number, idleMs = IDLE_RESUME_MS): FollowState {
-  return s.mode === "paused" && s.by === "input" && now - s.lastInput >= idleMs ? FOLLOWING : s;
 }

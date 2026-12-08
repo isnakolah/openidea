@@ -523,8 +523,10 @@ export const intellijWindows: Record<string, string[]> = {
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
-  // Follow mode: Ctrl+Alt+F is Introduce Field here.
-  "agents.toggleFollow": [],
+  // Follow mode: Ctrl+Alt+F is Introduce Field here, and Ctrl+Alt is AltGr on many layouts.
+  "agents.toggleFollow": ["Alt+Shift+F11"],
+  "agents.togglePause": ["Alt+Shift+F2"],
+  "agents.stepAgent": ["Alt+Shift+F3"],
   "agents.askAboutSelection": [],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.

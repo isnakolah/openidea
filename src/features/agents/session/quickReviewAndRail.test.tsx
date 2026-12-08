@@ -154,3 +154,30 @@ describe("Stream TurnRail", () => {
     expect(within(nav).queryByText("First question")).not.toBeInTheDocument();
   });
 });
+
+describe("a call that went round the Commit window", () => {
+  it("is marked, on a command card and on a quiet row", () => {
+    const run = (outsideCommit: boolean, kind: string) =>
+      ({
+        type: "tool",
+        id: `call-${kind}-${outsideCommit}`,
+        kind,
+        title: "mcp__OpenIDEA__run_command",
+        status: "completed",
+        locations: [],
+        diffs: [],
+        output: null,
+        command: "sh tools/commit.sh",
+        surface: "run",
+        outsideCommit,
+      }) as unknown as Extract<AgentEntry, { type: "tool" }>;
+    const label = "Changed the repository outside the Commit window";
+    for (const kind of ["execute", "other"]) {
+      const { unmount } = render(<ToolEntry task={makeTask()} entry={run(true, kind)} />);
+      expect(screen.getByTitle(label)).toBeInTheDocument();
+      unmount();
+      render(<ToolEntry task={makeTask()} entry={run(false, kind)} />);
+      expect(screen.queryByTitle(label)).not.toBeInTheDocument();
+    }
+  });
+});

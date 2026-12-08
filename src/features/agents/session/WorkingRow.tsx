@@ -1,13 +1,15 @@
 import type { AgentEntry, AgentRetry, AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
-import { Spinner, T } from "@/ui";
+import { executeAction } from "@/platform/actions";
+import { Button, Icon, Spinner, T } from "@/ui";
 import styles from "../Session.module.css";
 import { retryParts } from "../composerModel";
 import { formatDuration } from "../conversation";
 import { openPathLink } from "../Markdown";
 import { isWaitingForNetwork, subagentWorking, type SubagentEntry } from "../model";
 import { asksInCard } from "../permission";
+import { useAgents } from "../store";
 import { toolCommand } from "../timeline";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import type { ThoughtEntryData, ToolEntryData } from "./conversationRows";
@@ -50,6 +52,10 @@ export function WorkingRow({
   /** The run at the end shows the step in progress (`LiveStep`), which says the same. */
   stepShown?: boolean;
 }) {
+  const awaitingCommit = useAgents((s) => s.awaitingCommit.has(task.id));
+  const awaitingPush = useAgents((s) => s.awaitingPush.has(task.id));
+  if (awaitingCommit && !subagent) return <WaitingForCommit />;
+  if (awaitingPush && !subagent) return <WaitingForPush />;
   if (subagent) {
     if (!subagentWorking(subagent.status) || (stepShown && subagent.status !== "needsInput")) return null;
     return (
@@ -80,6 +86,29 @@ export function WorkingRow({
         <WorkingLabel turn={entries?.slice(userAt + 1) ?? []} />
       )}
       {lastUser?.sentMs != null && !lastUser.doneMs && <Elapsed since={lastUser.sentMs} />}
+    </div>
+  );
+}
+
+/** The agent prepared a commit (`prepare_commit`): the user commits or declines in the Commit window. */
+function WaitingForCommit() {
+  return (
+    <div className={styles.working} role="status">
+      <Icon name="warning" size={12} className={styles.retrying} />
+      <T>Waiting for you to commit in the Commit window</T>
+      <Button size="small" variant="ghost" onClick={() => void executeAction("vcs.commit")}>
+        Open Commit
+      </Button>
+    </div>
+  );
+}
+
+/** The Push dialog the agent filled in is open: the user pushes there. */
+function WaitingForPush() {
+  return (
+    <div className={styles.working} role="status">
+      <Icon name="warning" size={12} className={styles.retrying} />
+      <T>Waiting for you to push in the Push dialog</T>
     </div>
   );
 }

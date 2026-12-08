@@ -481,3 +481,43 @@ describe("SessionAssets binary file artifacts", () => {
     );
   });
 });
+
+describe("SessionAssets pages an agent made", () => {
+  const entries: AgentEntry[] = [
+    {
+      type: "tool",
+      id: "t-page",
+      title: "Create report.html",
+      kind: "edit",
+      status: "completed",
+      locations: ["/repo/report.html"],
+      output: null,
+      diffs: [{ path: "/repo/report.html", added: 10, removed: 0 }],
+    },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetSessionAssetsCacheForTests();
+    clearDismissedAssets("task-1");
+    useAgents.setState({ composers: new Map([["task-1", emptyDraft()]]) });
+    vi.spyOn(ipc, "isTauri").mockReturnValue(true);
+    vi.spyOn(ipc, "call").mockImplementation(async (promise) => promise);
+    vi.spyOn(ipc.commands, "vcsRemotes").mockResolvedValue([] as never);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("opens an HTML file with its built-in preview", async () => {
+    const actions = await import("@/platform/actions");
+    const execute = vi.spyOn(actions, "executeAction").mockResolvedValue(undefined as never);
+    render(<SessionAssets task={makeTask()} entries={entries} head="feat/session" />);
+    fireEvent.click(await screen.findByRole("button", { name: "1 Resource" }));
+    const dialog = await screen.findByRole("dialog", { name: "Resources" });
+    fireEvent.click(within(dialog).getByText("report.html"));
+    await waitFor(() => expect(openFileMock).toHaveBeenCalledWith("/repo/report.html", { focus: true }));
+    await waitFor(() => expect(execute).toHaveBeenCalledWith("web.showPreview", { path: "/repo/report.html" }));
+  });
+});

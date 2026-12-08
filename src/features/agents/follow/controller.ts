@@ -10,23 +10,21 @@ import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { call } from "@/platform/ipc";
 import { tx } from "@/platform/i18n";
-import { maybeEditorService, setFileDecorations, type FileDecoration } from "@/workbench/contributions";
-import { SESSION_KIND, isBusy } from "../model";
+import {
+  maybeEditorService,
+  setFileDecorations,
+  toolWindowService,
+  type FileDecoration,
+} from "@/workbench/contributions";
+import { SESSION_KIND, TOOL_WINDOW, isBusy } from "../model";
 import { loadEntries, useAgents } from "../store";
 import { markEdit as markInEditor } from "./editor";
 import { editLine, type EditText } from "./ranges";
 import { isFollowing } from "./followState";
-import {
-  clearTasks,
-  noteUserInput,
-  resetFollow,
-  showReadBand,
-  tickFollow,
-  useFollow,
-  type TaskStyle,
-} from "./followStore";
+import { clearTasks, noteUserInput, resetFollow, showReadBand, useFollow, type TaskStyle } from "./followStore";
 import {
   agentColor,
+  commandToolWindow,
   editTargets,
   editTexts,
   fileName,
@@ -36,6 +34,7 @@ import {
   newToolEvents,
   pickFollowedTask,
   readLines,
+  runningCommand,
   toolPaths,
   toolRunning,
   toolTarget,
@@ -110,6 +109,21 @@ function caretPathOf(task: string | null, busy: boolean, entries: readonly Agent
   return lastEditLocation(entries)?.path ?? null;
 }
 
+/** Reveals where the followed task's edit lands before it lands (`McpUiRequest::StageCall`); set while active. */
+let revealStaged: ((task: string, path: string, line: number | null) => Promise<void>) | null = null;
+
+/** The window follows `task` in the editor: open `path` at `line` (0-based) without focus, and settle once shown. */
+export function revealStagedEdit(task: string, path: string, line: number | null): Promise<void> {
+  return revealStaged?.(task, path, line) ?? Promise.resolve();
+}
+
+/** The task whose edits this window reveals before they land: followed, in the editor view, on screen. */
+export function revealingTask(): string | null {
+  const f = useFollow.getState();
+  const visible = typeof document === "undefined" || document.visibilityState !== "hidden";
+  return f.task && isFollowing(f.follow) && f.view === "editor" && visible ? f.task : null;
+}
+
 export function activateFollowController(): () => void {
   /** Tool calls already handled, by task. */
   const known = new Map<string, Set<string>>();
@@ -131,21 +145,31 @@ export function activateFollowController(): () => void {
   } | null = null;
 
   /** Opens `path` without taking focus; never moves the caret of a file the user is typing in. */
-  const open = (path: string, line: number | null, preview: boolean) => {
+  const open = (path: string, line: number | null, preview: boolean): Promise<void> => {
     const editors = maybeEditorService();
-    if (!editors) return;
+    if (!editors) return Promise.resolve();
     // The followed conversation is on screen in this tab: don't replace it.
-    if (editors.activeInput?.()?.kind === SESSION_KIND) return;
+    if (editors.activeInput?.()?.kind === SESSION_KIND) return Promise.resolve();
     const active = activeEditor();
     const typing = active?.ctx.path === path && active.view.hasFocus;
     navigating = { path, until: Date.now() + NAVIGATION_SETTLE_MS };
     const selection = line !== null && !typing ? { selection: { line, col: 0 }, scroll: "center" as const } : {};
-    void editors
+    return editors
       .openFile(path, { preview, focus: false, ...selection })
-      .catch((e: unknown) => console.warn("follow: could not open", path, e))
+      .then(
+        () => undefined,
+        (e: unknown) => console.warn("follow: could not open", path, e),
+      )
       .finally(() => {
         if (navigating?.path === path) navigating.until = Date.now() + 300;
       });
+  };
+  // Stage before execute: the edit the followed agent is about to make, shown before it lands.
+  revealStaged = (task, path, line) => {
+    const f = useFollow.getState();
+    if (!isFollowing(f.follow) || f.task !== task || f.view !== "editor") return Promise.resolve();
+    reads.cancel();
+    return open(path, line, false);
   };
 
   /** A read opens nothing: only the file already in front of the user bands the lines read. */
@@ -171,7 +195,7 @@ export function activateFollowController(): () => void {
     }
     reads.cancel();
     // As a diff, an edit shows once it is done; in the editor, from its start.
-    if (useFollow.getState().view === "editor") open(target.path, target.line, false);
+    if (useFollow.getState().view === "editor") void open(target.path, target.line, false);
     if (ev.entry.status === "completed") void markEdit(ev.task, target.path, ev.entry);
     else pendingEdits.set(ev.entry.id, { task: ev.task, path: target.path });
   };
@@ -238,17 +262,25 @@ export function activateFollowController(): () => void {
     }
   };
 
-  /** Follow Again: jump to the file the agent changed last in this turn, if any. */
+  /**
+   * Follow Again: where the agent is now. The tool window of the command it runs, or the file
+   * it changed last in this turn, if any.
+   */
   const jump = () => {
     const { task } = useFollow.getState();
     const s = useAgents.getState();
     const t = task ? s.tasks.get(task) : undefined;
     const entries = task ? s.entries.get(task) : undefined;
     if (!t || !entries || !isBusy(t.status)) return;
+    const command = runningCommand(entries);
+    if (command) {
+      toolWindowService().show(commandToolWindow(command), false);
+      return;
+    }
     const where = lastEditLocation(entries);
     if (!where) return;
     if (useFollow.getState().view === "diff") void showDiff(task!, where.path, []);
-    else open(where.path, where.line, false);
+    else void open(where.path, where.line, false);
   };
 
   const watchTabs = () => {
@@ -341,15 +373,8 @@ export function activateFollowController(): () => void {
     }
   };
 
-  let idle: ReturnType<typeof setInterval> | null = null;
   const onFollow = (next: ReturnType<typeof useFollow.getState>, prev: ReturnType<typeof useFollow.getState>) => {
     if (next.follow === prev.follow) return;
-    const idlePause = next.follow.mode === "paused" && next.follow.by === "input";
-    if (idlePause && idle === null) idle = setInterval(() => tickFollow(), 1_000);
-    else if (!idlePause && idle !== null) {
-      clearInterval(idle);
-      idle = null;
-    }
     const s = useAgents.getState();
     const followed = next.task ? s.tasks.get(next.task) : undefined;
     const caretPath = caretPathOf(next.task, !!followed && isBusy(followed.status), s.entries.get(next.task ?? ""));
@@ -361,15 +386,46 @@ export function activateFollowController(): () => void {
     }
   };
 
+  /** A click, or a key typed without a shortcut modifier, in a tool window other than Agents takes over. */
+  const onToolWindowInput = (event: Event) => {
+    if (!event.isTrusted) return;
+    if (event instanceof KeyboardEvent && (event.ctrlKey || event.metaKey || event.altKey)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    const id = target?.closest("[data-toolwindow]")?.getAttribute("data-toolwindow");
+    if (id && id !== TOOL_WINDOW) noteUserInput();
+  };
+  const inputEvents = ["pointerdown", "keydown"] as const;
+  for (const type of inputEvents)
+    document.addEventListener(type, onToolWindowInput, {
+      capture: true,
+      passive: true,
+    });
+
+  // The host waits briefly for this window to reveal an edit only while it follows that task.
+  let reported: string | null | undefined;
+  const report = () => {
+    const task = revealingTask();
+    if (task === reported) return;
+    reported = task;
+    void call(commands.agentRevealEdits(task)).catch(() => undefined);
+  };
+  const unsubscribeReveal = useFollow.subscribe(report);
+  document.addEventListener("visibilitychange", report);
+  report();
+
   const unsubscribeAgents = useAgents.subscribe(sync);
   const unsubscribeFollow = useFollow.subscribe(onFollow);
   sync();
   return () => {
+    revealStaged = null;
+    unsubscribeReveal();
+    document.removeEventListener("visibilitychange", report);
+    if (reported) void call(commands.agentRevealEdits(null)).catch(() => undefined);
     unsubscribeAgents();
     unsubscribeFollow();
     unwatchTabs?.();
     reads.cancel();
-    if (idle !== null) clearInterval(idle);
+    for (const type of inputEvents) document.removeEventListener(type, onToolWindowInput, { capture: true });
     setFileDecorations("agents", new Map());
     resetFollow();
   };

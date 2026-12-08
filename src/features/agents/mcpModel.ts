@@ -284,8 +284,11 @@ export interface SessionMcpItem {
   overridden: boolean;
   /** True when a Project server shadows a Global server of the same name. */
   shadowsGlobal: boolean;
-  /** Cannot be toggled in-session (e.g. IDE MCP server is off globally, or unapproved Project server). */
-  lockedReason: "ideDisabled" | "unapproved" | null;
+  /**
+   * Cannot be toggled in-session: the IDE MCP server is off globally, an unapproved Project server, or the IDE
+   * server of a session that works through the IDE (its edits and commands need it).
+   */
+  lockedReason: "ideDisabled" | "unapproved" | "workbench" | null;
 }
 
 export interface NativeCliMcpItem {
@@ -297,7 +300,17 @@ export interface NativeCliMcpItem {
   defaultEnabled: boolean;
   enabled: boolean;
   overridden: boolean;
+  /** Not loaded at all: a session that works through the IDE runs with `--strict-mcp-config`. */
+  lockedReason: "strictConfig" | null;
 }
+
+/**
+ * How a Claude Code session that works through the IDE (tool profile `workbench`) changes the picker: it always gets
+ * the IDE's server, and only the servers set up in OpenIDEA load (`--strict-mcp-config`), not the agent's own config.
+ * `session`: a running task, whose profile is fixed. `draft`: a new task that will work through the IDE unless the IDE
+ * server is turned off for it.
+ */
+export type WorkbenchMcp = "session" | "draft" | null;
 
 export interface ResolvedSessionMcp {
   ide: SessionMcpItem;
@@ -322,18 +335,42 @@ export function resolveSessionMcp(
   ideMcpEnabled: boolean,
   provider: string,
   overrides: Readonly<Record<string, boolean>> = {},
+  workbench: WorkbenchMcp = null,
 ): ResolvedSessionMcp {
   const ideOverride = overrides[BUILTIN_MCP_NAME];
   const ideEffective = ideMcpEnabled ? (ideOverride ?? true) : false;
-  const ide: SessionMcpItem = {
-    name: BUILTIN_MCP_NAME,
-    level: "ide",
-    defaultEnabled: ideMcpEnabled,
-    enabled: ideEffective,
-    overridden: ideMcpEnabled && ideOverride !== undefined && ideOverride !== ideMcpEnabled,
-    shadowsGlobal: false,
-    lockedReason: ideMcpEnabled ? null : "ideDisabled",
-  };
+  const ide: SessionMcpItem =
+    workbench === "session"
+      ? {
+          name: BUILTIN_MCP_NAME,
+          level: "ide",
+          defaultEnabled: true,
+          enabled: true,
+          overridden: false,
+          shadowsGlobal: false,
+          lockedReason: "workbench",
+        }
+      : workbench === "draft"
+        ? {
+            name: BUILTIN_MCP_NAME,
+            level: "ide",
+            defaultEnabled: true,
+            enabled: ideOverride ?? true,
+            overridden: ideOverride === false,
+            shadowsGlobal: false,
+            lockedReason: null,
+          }
+        : {
+            name: BUILTIN_MCP_NAME,
+            level: "ide",
+            defaultEnabled: ideMcpEnabled,
+            enabled: ideEffective,
+            overridden: ideMcpEnabled && ideOverride !== undefined && ideOverride !== ideMcpEnabled,
+            shadowsGlobal: false,
+            lockedReason: ideMcpEnabled ? null : "ideDisabled",
+          };
+  // A draft with the IDE server turned off starts with the agent's own tools, and its own config.
+  const strict = workbench === "session" || (workbench === "draft" && ide.enabled);
 
   const userNames = new Set(servers.filter((s) => s.scope === "user").map((s) => s.name));
   const seenNames = new Set<string>([BUILTIN_MCP_NAME]);
@@ -384,24 +421,27 @@ export function resolveSessionMcp(
       if (seenNames.has(srv.name) || !srv.enabled) continue;
       seenNames.add(srv.name);
       const explicit = overrides[srv.name];
-      const enabled = explicit ?? true;
+      const enabled = strict ? false : (explicit ?? true);
       nativeCli.push({
         name: srv.name,
         sourceId: src.id,
         sourceLabel: src.label,
         sourcePath: src.path,
         server: srv,
-        defaultEnabled: true,
+        defaultEnabled: !strict,
         enabled,
-        overridden: explicit !== undefined && explicit !== true,
+        overridden: !strict && explicit !== undefined && explicit !== true,
+        lockedReason: strict ? "strictConfig" : null,
       });
     }
   }
 
-  const controllable = [...(ideMcpEnabled ? [ide] : []), ...workspace.filter((i) => !i.lockedReason), ...user];
-  const activeCount = controllable.filter((i) => i.enabled).length + nativeCli.filter((i) => i.enabled).length;
-  const totalCount = controllable.length + nativeCli.length;
-  const overrideCount = controllable.filter((i) => i.overridden).length + nativeCli.filter((i) => i.overridden).length;
+  const ideCounted = ide.lockedReason !== "ideDisabled";
+  const controllable = [...(ideCounted ? [ide] : []), ...workspace.filter((i) => !i.lockedReason), ...user];
+  const loadable = nativeCli.filter((i) => !i.lockedReason);
+  const activeCount = controllable.filter((i) => i.enabled).length + loadable.filter((i) => i.enabled).length;
+  const totalCount = controllable.length + loadable.length;
+  const overrideCount = controllable.filter((i) => i.overridden).length + loadable.filter((i) => i.overridden).length;
 
   return { ide, workspace, user, nativeCli, activeCount, totalCount, overrideCount };
 }

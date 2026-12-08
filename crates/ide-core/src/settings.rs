@@ -157,6 +157,10 @@ pub struct AgentSettings {
     /// (through a matching run configuration when there is one), the agent still getting their
     /// output and exit code.
     pub route_commands: bool,
+    /// New Claude Code tasks in the project checkout work through the IDE: Claude keeps its
+    /// own read and search tools, while every edit, command and commit goes through the IDE's
+    /// tools, where the user watches it. Worktree tasks and other agents are not affected.
+    pub work_in_ide: bool,
     /// Settings new tasks of an agent start with: agent id → option id → value.
     #[serde(deserialize_with = "agent_defaults")]
     #[specta(type = BTreeMap<String, BTreeMap<String, String>>)]
@@ -217,6 +221,7 @@ impl Default for AgentSettings {
             resume_interrupted: ResumeInterruptedPolicy::Ask,
             confirm_terminate_on_close: true,
             route_commands: true,
+            work_in_ide: true,
             defaults: BTreeMap::new(),
             mcp_servers: BTreeMap::new(),
             mcp_registry_url: String::new(),

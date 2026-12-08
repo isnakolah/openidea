@@ -244,8 +244,10 @@ for a background project without one). Program output goes to the Debug console,
                 )));
             }
             let cwd = config.cwd.as_deref().map(|p| call.root().join(p)).unwrap_or_else(|| call.root().to_path_buf());
+            crate::mcp::run::git_guard::guard_config(&call, &mut config).await?;
             let detail = confirmation_detail(&config, &call.display(&cwd), &stored_env, &overrides, &configs);
             call.confirm(&config.name, Some(detail)).await?;
+            let watching = crate::mcp::run::git_watch::begin(&call).await?;
             let config_value = serde_json::to_value(&config).map_err(|e| IdeError::invalid(e.to_string()))?;
             let limit = super::run::timeout(&call, 60_000)?;
             let answer =
@@ -266,6 +268,10 @@ for a background project without one). Program output goes to the Debug console,
             }
             let all = sessions(&call)?;
             let started = session_of(&all, id);
+            if let Some(watching) = watching {
+                let host = call.host();
+                watching.running(move || crate::ops::debug::debug_session_suspended(&host, id).is_some());
+            }
             Output::json(json!({
                 "sessionId": started.map(|s| public_id(&all, s)),
                 "id": id.0,

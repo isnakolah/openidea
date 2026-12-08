@@ -29,6 +29,8 @@ struct BridgeState {
 /// Runs the bridge on this process's stdin and stdout until stdin closes.
 /// `project` defaults to the current directory. Returns the exit code.
 pub fn run(discovery: &Path, project: Option<PathBuf>) -> i32 {
+    let discovery = discovery_override().unwrap_or_else(|| discovery.to_owned());
+    let discovery = discovery.as_path();
     let cwd = std::env::current_dir().unwrap_or_default();
     let project = project.map_or_else(|| cwd.clone(), |p| if p.is_absolute() { p } else { cwd.join(p) });
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -102,6 +104,12 @@ where
         }
     }
     Ok(())
+}
+
+/// [`crate::DISCOVERY_ENV`]: the discovery file of the sessions-only server, for a session
+/// OpenIDEA started.
+fn discovery_override() -> Option<PathBuf> {
+    std::env::var_os(crate::DISCOVERY_ENV).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
 
 fn is_initialize(message: &Value) -> bool {

@@ -13,8 +13,17 @@ pub(super) fn is_plan(name: &str) -> bool {
     matches!(name, "TodoWrite" | "TaskCreate" | "TaskUpdate" | "TaskList" | "TaskGet")
 }
 
+/// The built-in IDE tool a Claude Code tool name calls (`mcp__OpenIDEA__<tool>`).
+pub(super) fn ide_tool(name: &str) -> Option<&'static ide_mcp::descriptors::ToolDescriptor> {
+    let tool = name.strip_prefix("mcp__")?.strip_prefix(crate::BUILTIN_SERVER)?.strip_prefix("__")?;
+    ide_mcp::descriptors::descriptor(tool)
+}
+
 /// The fields of a `tool_call` for a use of tool `name` with `input`.
 pub(super) fn call_fields(name: &str, input: &Value, cwd: &Path) -> Value {
+    if let Some(tool) = ide_tool(name) {
+        return ide_call_fields(tool, input, cwd);
+    }
     let s = |k: &str| input.get(k).and_then(Value::as_str).filter(|v| !v.is_empty());
     let path = s("file_path").or_else(|| s("notebook_path")).or_else(|| s("path"));
     let shown = path.map(|p| display_path(p, cwd));
@@ -69,6 +78,118 @@ pub(super) fn call_fields(name: &str, input: &Value, cwd: &Path) -> Value {
     out
 }
 
+/// A call of a built-in IDE tool: its descriptor's kind and title, the file and line it is
+/// about, and an edit's change, so the IDE shows it like Claude Code's own edits and commands.
+fn ide_call_fields(tool: &ide_mcp::descriptors::ToolDescriptor, input: &Value, cwd: &Path) -> Value {
+    let kind = tool.kind.as_str();
+    let mut out = json!({
+        "title": ide_title(tool, input, cwd),
+        "kind": kind,
+        "rawInput": input,
+        "surface": tool.surface.as_str(),
+    });
+    let mut paths: Vec<String> = tool.path_arg.and_then(|arg| first_str(input.get(arg))).into_iter().collect();
+    if tool.name == "apply_patch" {
+        paths = patch_paths(input.get("input").or_else(|| input.get("patch")).and_then(Value::as_str).unwrap_or(""));
+    }
+    let line = tool.line_arg.and_then(|arg| input.get(arg)).and_then(Value::as_u64).filter(|l| *l > 0);
+    let locations: Vec<Value> = paths
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let mut loc = json!({ "path": absolute(p, cwd) });
+            if let (0, Some(line)) = (i, line) {
+                loc["line"] = json!(line);
+            }
+            loc
+        })
+        .collect();
+    if !locations.is_empty() && matches!(kind, "read" | "edit" | "search" | "delete" | "move") {
+        out["locations"] = Value::Array(locations);
+    }
+    let content = ide_input_content(tool.name, input, cwd);
+    if !content.is_empty() {
+        out["content"] = Value::Array(content);
+    }
+    out
+}
+
+/// What an IDE tool's input shows: an edit's change.
+fn ide_input_content(tool: &str, input: &Value, cwd: &Path) -> Vec<Value> {
+    let s = |k: &str| input.get(k).and_then(Value::as_str);
+    match tool {
+        "replace_in_file" => match s("file_path") {
+            Some(p) => vec![diff(&absolute(p, cwd), s("old_string"), s("new_string").unwrap_or_default())],
+            None => Vec::new(),
+        },
+        "create_new_file" => match s("pathInProject") {
+            Some(p) => vec![diff(&absolute(p, cwd), None, s("text").unwrap_or_default())],
+            None => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+/// The title of a call of `tool`: its template with the arguments filled in.
+fn ide_title(tool: &ide_mcp::descriptors::ToolDescriptor, input: &Value, cwd: &Path) -> String {
+    let mut out = String::new();
+    let mut rest = tool.title;
+    while let Some(open) = rest.find('{') {
+        let Some(len) = rest[open..].find('}') else { break };
+        let arg = &rest[open + 1..open + len];
+        let value = first_str(input.get(arg))
+            .map(|v| if Some(arg) == tool.path_arg { display_path(&absolute(&v, cwd), cwd) } else { first_line(&v) });
+        match value {
+            Some(v) => {
+                out.push_str(&rest[..open]);
+                out.push_str(&v);
+                rest = &rest[open + len + 1..];
+            }
+            // Without the value its quotes go too: `Find` for `Find "{q}"`.
+            None => {
+                out.push_str(rest[..open].trim_end_matches([' ', '"', '/']));
+                rest = rest[open + len + 1..].trim_start_matches(['"', '/']);
+            }
+        }
+    }
+    out.push_str(rest);
+    let out = out.trim().to_owned();
+    if out.is_empty() { tool.name.to_owned() } else { out }
+}
+
+/// A string argument, or the first string of a list one.
+fn first_str(v: Option<&Value>) -> Option<String> {
+    match v? {
+        Value::String(s) if !s.is_empty() => Some(s.clone()),
+        Value::Array(items) => items.iter().find_map(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned),
+        _ => None,
+    }
+}
+
+/// The files a patch (Codex `apply_patch` format or a unified diff) changes, in order.
+fn patch_paths(patch: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for line in patch.lines() {
+        let path = ["*** Update File: ", "*** Add File: ", "*** Delete File: ", "*** Move to: ", "+++ b/", "+++ "]
+            .iter()
+            .find_map(|prefix| line.strip_prefix(prefix))
+            .map(str::trim)
+            .filter(|p| !p.is_empty() && *p != "/dev/null");
+        if let Some(p) = path
+            && !out.iter().any(|o| o == p)
+        {
+            out.push(p.to_owned());
+        }
+    }
+    out
+}
+
+/// `path` as an absolute path: the IDE's tools take paths relative to the project root, the
+/// session's working directory.
+fn absolute(path: &str, cwd: &Path) -> String {
+    if Path::new(path).is_absolute() { path.to_owned() } else { cwd.join(path).to_string_lossy().into_owned() }
+}
+
 /// What the input itself shows: an edit's change, a command's purpose, a plan.
 fn input_content(name: &str, input: &Value) -> Vec<Value> {
     let s = |k: &str| input.get(k).and_then(Value::as_str);
@@ -100,10 +221,19 @@ fn input_content(name: &str, input: &Value) -> Vec<Value> {
 
 /// The `tool_call_update` fields that finish a call: status and what it produced.
 /// `structured` is the message's `tool_use_result`.
-pub(super) fn result_fields(name: &str, input: &Value, block: &Value, structured: Option<&Value>) -> Value {
+pub(super) fn result_fields(name: &str, input: &Value, block: &Value, structured: Option<&Value>, cwd: &Path) -> Value {
     let failed = block.get("is_error").and_then(Value::as_bool) == Some(true);
     let mut content = Vec::new();
+    let ide_edit = ide_tool(name).filter(|t| matches!(t.name, "replace_in_file" | "create_new_file"));
     match name {
+        // The change it made, like Claude Code's own edits.
+        _ if ide_edit.is_some() && !failed => {
+            content = ide_input_content(ide_edit.map_or("", |t| t.name), input, cwd);
+            let t = result_text(block);
+            if !t.is_empty() {
+                content.push(text(&t));
+            }
+        }
         "Edit" | "MultiEdit" | "Write" if !failed => {
             // The final change: a write that replaced a file shows what it replaced.
             content = input_content(name, input);
@@ -228,6 +358,10 @@ fn display_path(path: &str, cwd: &Path) -> String {
 mod tests {
     use super::*;
 
+    fn result_fields_at(name: &str, input: &Value, block: &Value, structured: Option<&Value>) -> Value {
+        result_fields(name, input, block, structured, Path::new("/w"))
+    }
+
     #[test]
     fn titles_kinds_and_changes() {
         let cwd = Path::new("/w");
@@ -248,7 +382,7 @@ mod tests {
 
     #[test]
     fn image_tool_results_keep_text_and_inline_images() {
-        let result = result_fields(
+        let result = result_fields_at(
             "Read",
             &json!({"file_path": "/w/preview.png"}),
             &json!({"content": [
@@ -269,7 +403,7 @@ mod tests {
 
     #[test]
     fn failed_shell_tool_images_keep_fallback_error_text() {
-        let result = result_fields(
+        let result = result_fields_at(
             "Bash",
             &json!({}),
             &json!({"is_error": true, "content": [
@@ -286,7 +420,7 @@ mod tests {
     #[test]
     fn results() {
         let input = json!({"file_path": "/w/n.txt", "content": "two"});
-        let r = result_fields(
+        let r = result_fields_at(
             "Write",
             &input,
             &json!({"type": "tool_result", "content": "File created"}),
@@ -296,9 +430,9 @@ mod tests {
             r,
             json!({"status": "completed", "content": [{"type": "diff", "path": "/w/n.txt", "oldText": "one", "newText": "two"}]})
         );
-        let denied = result_fields("Edit", &json!({}), &json!({"content": "User denied", "is_error": true}), None);
+        let denied = result_fields_at("Edit", &json!({}), &json!({"content": "User denied", "is_error": true}), None);
         assert_eq!(denied, json!({"status": "failed", "content": [text("User denied")]}));
-        let bash = result_fields(
+        let bash = result_fields_at(
             "Bash",
             &json!({}),
             &json!({"content": "x"}),
@@ -308,5 +442,54 @@ mod tests {
         let todos =
             todo_entries(&json!({"todos": [{"content": "A", "activeForm": "Doing A", "status": "in_progress"}]}));
         assert_eq!(todos.unwrap()[0]["content"], "Doing A");
+    }
+
+    #[test]
+    fn ide_tool_calls_carry_kind_location_and_change() {
+        let cwd = Path::new("/w");
+        let edit = call_fields(
+            "mcp__OpenIDEA__replace_in_file",
+            &json!({"file_path": "src/a.rs", "old_string": "a", "new_string": "b"}),
+            cwd,
+        );
+        assert_eq!(edit["title"], "Edit src/a.rs");
+        assert_eq!(edit["kind"], "edit");
+        assert_eq!(edit["locations"], json!([{"path": "/w/src/a.rs"}]));
+        assert_eq!(edit["content"], json!([{"type": "diff", "path": "/w/src/a.rs", "oldText": "a", "newText": "b"}]));
+        let created =
+            call_fields("mcp__OpenIDEA__create_new_file", &json!({"pathInProject": "n.txt", "text": "x"}), cwd);
+        assert_eq!(created["content"][0]["oldText"], Value::Null);
+        assert_eq!(created["locations"], json!([{"path": "/w/n.txt"}]));
+        let patch = call_fields(
+            "mcp__OpenIDEA__apply_patch",
+            &json!({"input": "*** Begin Patch\n*** Update File: a.rs\n@@\n-x\n+y\n*** Add File: /w/b.rs\n+z\n*** End Patch"}),
+            cwd,
+        );
+        assert_eq!((patch["kind"].as_str(), patch["title"].as_str()), (Some("edit"), Some("Apply patch")));
+        assert_eq!(patch["locations"], json!([{"path": "/w/a.rs"}, {"path": "/w/b.rs"}]));
+        let read = call_fields("mcp__OpenIDEA__open_file_in_editor", &json!({"filePath": "/w/x.rs", "line": 7}), cwd);
+        assert_eq!(read["locations"], json!([{"path": "/w/x.rs", "line": 7}]));
+        let run = call_fields("mcp__OpenIDEA__run_command", &json!({"name": "t", "command": "cargo test\n-q"}), cwd);
+        assert_eq!((run["kind"].as_str(), run["title"].as_str()), (Some("execute"), Some("Run cargo test …")));
+        assert!(run.get("locations").is_none());
+        // Where Follow shows the work: the descriptor's window, not a guess from the title.
+        let build_in_run = call_fields("mcp__OpenIDEA__run_command", &json!({"command": "pnpm build"}), cwd);
+        assert_eq!(build_in_run["surface"], "run");
+        assert_eq!(call_fields("mcp__OpenIDEA__build_project", &json!({}), cwd)["surface"], "build");
+        assert!(call_fields("Bash", &json!({"command": "cargo build"}), cwd).get("surface").is_none());
+        assert_eq!(call_fields("mcp__OpenIDEA__execute_run_configuration", &json!({}), cwd)["title"], "Run");
+        assert_eq!(call_fields("mcp__OpenIDEA__search_text", &json!({"q": "fn"}), cwd)["title"], "Find \"fn\"");
+        assert_eq!(call_fields("mcp__OpenIDEA__search_text", &json!({}), cwd)["title"], "Find");
+        // Another server's tool, or a tool the IDE doesn't have, stays generic.
+        assert_eq!(call_fields("mcp__docs__replace_in_file", &json!({}), cwd)["kind"], "other");
+        assert_eq!(call_fields("mcp__OpenIDEA__plugin_tool", &json!({}), cwd)["title"], "OpenIDEA: plugin_tool");
+        let done = result_fields_at(
+            "mcp__OpenIDEA__replace_in_file",
+            &json!({"file_path": "src/a.rs", "old_string": "a", "new_string": "b"}),
+            &json!({"content": "[success]"}),
+            None,
+        );
+        assert_eq!(done["status"], "completed");
+        assert_eq!(done["content"][0]["path"], "/w/src/a.rs");
     }
 }

@@ -85,7 +85,11 @@ import { activateWorkItems } from "./workItemsActivate";
 
 import { activateDeepLinks } from "./deepLinks";
 import { activateInlineAsk } from "./inlineAsk";
-import { trackTaskChangelists } from "./taskChangelists";
+import { watchOutsideCommits } from "./outsideCommit";
+import { pauseActions, trackPauses } from "./pause";
+import { trailActions } from "./trailView";
+import { prepareCommitForTask, trackTaskChangelists, type PrepareCommitArg } from "./taskChangelists";
+import { preparePushForTask, type PreparePushArg } from "./agentPush";
 
 export { activateSettingsPages } from "./settingsPages";
 
@@ -124,6 +128,9 @@ export function activate(): () => void {
     activateSettingsPages(),
     activateDeepLinks(),
     activateInlineAsk(),
+    watchOutsideCommits(),
+    trackPauses(),
+    registerActions([...pauseActions, ...trailActions]),
     trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),
@@ -369,6 +376,24 @@ export function activate(): () => void {
         when: "projectOpen",
         keywords: ["agent", "claude", "codex", "gemini", "ai"],
         run: ({ arg }) => (typeof arg === "string" ? openHome(arg) : newSession()),
+      },
+      {
+        // `prepare_commit` of a session in the project checkout (a `PrepareCommitArg`).
+        id: "agents.prepareCommit",
+        title: "Prepare Commit for Agent Session",
+        category: "Agents",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => prepareCommitForTask(arg as PrepareCommitArg),
+      },
+      {
+        // `prepare_push` of a session (a `PreparePushArg`).
+        id: "agents.preparePush",
+        title: "Prepare Push for Agent Session",
+        category: "Agents",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => preparePushForTask(arg as PreparePushArg),
       },
       {
         id: "agents.refreshModels",

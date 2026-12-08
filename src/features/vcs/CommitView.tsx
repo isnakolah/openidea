@@ -68,6 +68,7 @@ import {
   T,
 } from "@/ui";
 import { useFilePresentation } from "@/ui/filePresentation";
+import { declineAgentCommit, useAgentCommit } from "./agentCommit";
 import { directoryIconName } from "@/ui/folderPresentation";
 import {
   editorService,
@@ -1773,42 +1774,75 @@ export function CommitMessageField({
           return false;
         }}
       />
-      {emptyError && (
-        <div className={clsx(styles.inspections, styles.inspectionError)} role="alert">
-          <T>Specify commit message</T>
-        </div>
-      )}
-      {problems.length > 0 && (
-        <div className={styles.inspections} role="status">
-          {problems.map((p, i) => (
-            <span key={p}>
-              {i > 0 && " · "}
-              {txTemplate(p)}
-              {p === MISSING_BLANK_LINE && (
-                <button
-                  type="button"
-                  className={styles.inspectionFix}
-                  onClick={() => {
-                    const view = field.current?.view();
-                    const head = view?.state.selection.main.head ?? 0;
-                    const caret = head + (head > first.length ? 1 : 0);
-                    useCommit.setState({ message: addBlankLineAfterSubject(message) });
-                    requestAnimationFrame(() => {
-                      field.current?.focus();
-                      const editor = field.current?.view();
-                      editor?.dispatch({ selection: EditorSelection.cursor(Math.min(caret, editor.state.doc.length)) });
-                    });
-                  }}
-                >
-                  <T>Add blank line</T>
-                </button>
-              )}
-            </span>
-          ))}
-        </div>
-      )}
-      <CommitCheckFeedback canRun={runner.canCommit} onOpenToolWindow={onOpenToolWindow} />
+      {/* What is said about the message gives way (and scrolls) before the Commit buttons below it do. */}
+      <div className={styles.messageFeedback} data-testid="commit-message-feedback">
+        {emptyError && (
+          <div className={clsx(styles.inspections, styles.inspectionError)} role="alert">
+            <T>Specify commit message</T>
+          </div>
+        )}
+        {problems.length > 0 && (
+          <div className={styles.inspections} role="status">
+            {problems.map((p, i) => (
+              <span key={p}>
+                {i > 0 && " · "}
+                {txTemplate(p)}
+                {p === MISSING_BLANK_LINE && (
+                  <button
+                    type="button"
+                    className={styles.inspectionFix}
+                    onClick={() => {
+                      const view = field.current?.view();
+                      const head = view?.state.selection.main.head ?? 0;
+                      const caret = head + (head > first.length ? 1 : 0);
+                      useCommit.setState({ message: addBlankLineAfterSubject(message) });
+                      requestAnimationFrame(() => {
+                        field.current?.focus();
+                        const editor = field.current?.view();
+                        editor?.dispatch({
+                          selection: EditorSelection.cursor(Math.min(caret, editor.state.doc.length)),
+                        });
+                      });
+                    }}
+                  >
+                    <T>Add blank line</T>
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
+        <AgentCommitNotice onDeclined={() => field.current?.focus()} />
+        <CommitCheckFeedback canRun={runner.canCommit} onOpenToolWindow={onOpenToolWindow} />
+      </div>
     </>
+  );
+}
+
+/**
+ * "Prepared by Claude Code": an agent's `prepare_commit` waits for the user, who commits with the
+ * window's own Commit button or declines here (`onDeclined` then moves focus to the message).
+ */
+function AgentCommitNotice({ onDeclined }: { onDeclined: () => void }) {
+  const provider = useAgentCommit((s) => s.prepared?.provider);
+  if (!provider) return null;
+  return (
+    <div className={styles.agentCommit} role="status">
+      <Icon name="toolwindow-agents" size={14} className={styles.agentCommitIcon} />
+      <span className={styles.agentCommitText}>{tx`Prepared by ${provider}. Review the changes, then commit.`}</span>
+      <span className={styles.agentCommitButtons}>
+        <Button
+          size="small"
+          onClick={() => {
+            // Decline removes the notice and the focused button with it: focus goes to the message.
+            declineAgentCommit();
+            onDeclined();
+          }}
+        >
+          Decline
+        </Button>
+      </span>
+    </div>
   );
 }
 

@@ -2022,6 +2022,7 @@ impl AutomationService {
                     base,
                     worktree_path: None,
                     mcp_overrides: auto.mcp_overrides.clone(),
+                    tool_profile: None,
                     skill_overrides: auto.skill_overrides.clone(),
                     memory_overrides: auto.memory_overrides.clone(),
                     idle: false,

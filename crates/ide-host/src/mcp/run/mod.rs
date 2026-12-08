@@ -5,9 +5,12 @@ pub(crate) mod agent_tools;
 mod build;
 pub(crate) mod configs;
 pub(crate) mod exec;
+pub(crate) mod git_guard;
+pub(crate) mod git_watch;
 mod output;
 mod process;
 mod targets;
+pub(crate) mod test_runs;
 
 use crate::mcp::tool::{Call, Tool};
 use ide_core::IdeResult;
@@ -18,6 +21,7 @@ pub fn tools() -> Vec<Tool> {
         vec![configs::get_run_configurations(), configs::execute_run_configuration(), build::build_project()];
     tools.extend(agent_tools::tools());
     tools.extend(exec::tools());
+    tools.extend(test_runs::tools());
     tools
 }
 

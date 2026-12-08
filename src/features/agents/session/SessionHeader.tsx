@@ -17,6 +17,8 @@ import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "../agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy } from "../model";
+import { canPause, setPaused, stepTask, usePause } from "../pause";
+import { toggleTrailView, useTrailView } from "../trailView";
 import { agentIcon, useAgents } from "../store";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
@@ -88,6 +90,94 @@ function StatusMeter({ task, onOpenMemory }: { task: AgentTask; onOpenMemory?: (
   );
 }
 
+/**
+ * Which tools a Claude Code session works with, fixed for its life: the IDE's only (its edits and
+ * commands show in the IDE), or Claude Code's own (an imported, forked, worktree or automated
+ * session, or the setting turned off).
+ */
+function ToolProfileFact({ task }: { task: AgentTask }) {
+  const tx = useTx();
+  const claude = useAgents((s) => {
+    const provider = s.providers.find((p) => p.id === task.provider);
+    return task.provider === "claude" || provider?.base === "claude";
+  });
+  if (task.toolProfile === "workbench")
+    return (
+      <span
+        className={styles.fact}
+        data-testid="tool-profile"
+        {...tooltipAttrs(tx("Claude Code edits files and runs commands only through the IDE's tools"))}
+      >
+        <Icon name="lock" size={12} />
+        <span className={styles.factText}>
+          <T>Edits and commands: IDE only</T>
+        </span>
+      </span>
+    );
+  if (!claude) return null;
+  return (
+    <span
+      className={styles.fact}
+      data-testid="tool-profile"
+      {...tooltipAttrs(
+        task.isolation === "worktree"
+          ? tx(
+              "In a worktree, Claude Code edits files and runs commands with its own tools: the IDE's tools act on the project checkout",
+            )
+          : tx("Claude Code edits files and runs commands with its own tools"),
+      )}
+    >
+      <Icon name="unlock" size={12} />
+      <span className={styles.factText}>
+        <T>Own tools</T>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * Pause and Step for a session that works through the IDE: Pause while it works; once paused,
+ * what waits ("Paused before: …"), Step and Resume.
+ */
+function PauseControls({ task }: { task: AgentTask }) {
+  const tx = useTx();
+  const state = usePause((s) => s.states.get(task.id));
+  if (!canPause(task)) return null;
+  if (!state?.paused) {
+    if (!isBusy(task.status)) return null;
+    return (
+      <IconButton
+        size="small"
+        icon="pause"
+        title={tx("Pause Agent")}
+        data-testid="session-pause"
+        onClick={() => void setPaused(task.id, true)}
+      />
+    );
+  }
+  const held = state.held;
+  return (
+    <>
+      <span
+        className={styles.fact}
+        data-testid="session-paused"
+        role="status"
+        {...tooltipAttrs(held ? tx`Paused before: ${held.title}` : tx("The next edit or command waits"))}
+      >
+        <Icon name="pause" size={12} />
+        <span className={styles.factText}>{held ? tx`Paused before: ${held.title}` : tx("Paused")}</span>
+      </span>
+      <IconButton size="small" icon="step-over" title={tx("Step Agent")} onClick={() => void stepTask(task.id)} />
+      <IconButton
+        size="small"
+        icon="resume"
+        title={tx("Resume Agent")}
+        onClick={() => void setPaused(task.id, false)}
+      />
+    </>
+  );
+}
+
 export function SessionHeader({
   task,
   entries,
@@ -141,6 +231,7 @@ export function SessionHeader({
   const running = task.status === "running" || task.status === "starting";
   const since = useMemo(() => (showWorkTime ? turnStart(entries, running) : null), [entries, running, showWorkTime]);
   const pickedModel = task.status !== "archived" && task.config.some((o) => o.category === "model");
+  const trail = useTrailView((s) => s.trail);
   return (
     <div
       className={styles.sessionHeader}
@@ -155,6 +246,7 @@ export function SessionHeader({
           <Icon name={icon} size={13} />
           <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>
         </span>
+        <ToolProfileFact task={task} />
         {project?.workspace && projectName && (
           <span className={clsx(styles.fact, styles.projectFact)} title={projectName}>
             <Icon name="folder" size={13} />
@@ -206,6 +298,7 @@ export function SessionHeader({
       </div>
 
       <div className={styles.sessionHeaderRight}>
+        <PauseControls task={task} />
         <StatusMeter task={task} onOpenMemory={onOpenMemory} />
         {since != null && <TurnTime since={since} />}
         <SessionAssets
@@ -214,6 +307,14 @@ export function SessionHeader({
           head={head}
           placement="bottom-end"
           onFocusComposer={onFocusComposer}
+        />
+        <IconButton
+          size="small"
+          icon="list"
+          title={trail ? tx("Show Conversation") : tx("Show Trail")}
+          aria-pressed={trail}
+          data-testid="session-trail-toggle"
+          onClick={toggleTrailView}
         />
         {hasTaskTerminal(task, projectRoot) && (
           <IconButton

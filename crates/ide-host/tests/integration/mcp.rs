@@ -496,6 +496,73 @@ async fn mutations_preserve_unsaved_text_and_reject_metadata_and_escapes() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn replace_in_file_edits_exact_text_like_claude_codes_edit() {
+    let h = Harness::new();
+    h.trust().await;
+    let path = h.root.join("src/a.txt");
+    // A file no editor has open is written.
+    let out =
+        h.call("replace_in_file", json!({"file_path": "src/a.txt", "old_string": "old", "new_string": "new"})).await;
+    assert_eq!(out, "Replaced 1 occurrence in src/a.txt.");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new text\nneedle needle\n");
+    // Ambiguous or missing text changes nothing.
+    let e = h
+        .error("replace_in_file", json!({"file_path": "src/a.txt", "old_string": "needle", "new_string": "pin"}))
+        .await;
+    assert!(e.contains("occurs 2 times"), "{e}");
+    let e =
+        h.error("replace_in_file", json!({"file_path": "src/a.txt", "old_string": "absent", "new_string": "x"})).await;
+    assert!(e.contains("not found"), "{e}");
+    let e = h.error("replace_in_file", json!({"file_path": "src/a.txt", "old_string": "", "new_string": "x"})).await;
+    assert!(e.contains("create_new_file"), "{e}");
+    let out = h
+        .call(
+            "replace_in_file",
+            json!({"file_path": path, "old_string": "needle", "new_string": "pin", "replace_all": true}),
+        )
+        .await;
+    assert_eq!(out, "Replaced 2 occurrences in src/a.txt.");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new text\npin pin\n");
+    // An open editor's unsaved text is what is edited; without an agent session working
+    // through the IDE the buffer stays unsaved.
+    let p = h.host.project("main").unwrap();
+    let doc = p.documents.open(&path).unwrap();
+    p.documents
+        .edit(doc.id, doc.version, ChangeSet { changes: vec![TextChange { from: 0, to: 3, insert: "fresh".into() }] })
+        .unwrap();
+    h.call("replace_in_file", json!({"file_path": "src/a.txt", "old_string": "fresh text", "new_string": "agent"}))
+        .await;
+    assert_eq!(p.documents.text_snapshot(doc.id).unwrap().text, "agent\npin pin\n");
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "new text\npin pin\n");
+    for path in [".git/config", "../escape.txt"] {
+        let e = h.error("replace_in_file", json!({"file_path": path, "old_string": "a", "new_string": "b"})).await;
+        assert!(e.contains("VCS metadata") || e.contains("outside") || e.contains("not found"), "{path}: {e}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn show_preview_shows_a_projects_html_file_in_the_window() {
+    let h = Harness::new();
+    h.trust().await;
+    std::fs::write(h.root.join("report.html"), "<!doctype html><p>hi</p>").unwrap();
+    assert!(h.error("show_preview", json!({"path": "report.html"})).await.contains("no project window"));
+    h.host.mcp_requests.set_ready("main", true);
+    let e = h.error("show_preview", json!({"path": "src/a.txt"})).await;
+    assert!(e.contains("not an HTML file"), "{e}");
+    let e = h.error("show_preview", json!({"path": "../outside.html"})).await;
+    assert!(e.contains("outside"), "{e}");
+    let shown = h.call("show_preview", json!({"path": "report.html"}));
+    let answer = async {
+        let (id, request) = h.request_in("main").await;
+        let McpUiRequest::ShowPreview { path } = request else { panic!("{request:?}") };
+        assert_eq!(path.0, h.root.join("report.html"));
+        h.host.mcp_requests.answer("main", id, true, None).unwrap();
+    };
+    let (out, ()) = tokio::join!(shown, answer);
+    assert_eq!(out, "[success]");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn execution_requires_a_window_and_denial_never_runs_a_build() {
     let h = Harness::new();
     h.trust().await;
@@ -2945,7 +3012,7 @@ async fn automation_tools_enforce_trust_mandatory_confirm_even_in_brave_mode_and
             "{}",
             CancellationToken::new(),
             "attacker",
-            Some("spoofed_task_id_or_nonce"),
+            ide_mcp::CallOrigin { session_nonce: Some("spoofed_task_id_or_nonce"), tool_use_id: None },
         );
         assert!(
             matches!(spoofed_project_call, Err(ide_mcp::ToolCallError::Failed(ref msg)) if msg.contains("invalid or expired MCP session nonce")),

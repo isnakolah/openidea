@@ -146,6 +146,9 @@ pub(crate) struct Tab {
     pub execution: Execution,
     /// Added to the result.
     pub extra: Map<String, Value>,
+    /// Ask the user even an agent that works through the IDE, whose commands otherwise start
+    /// without a dialog: one the IDE's git guard doesn't reach (a dev container).
+    pub always_ask: bool,
 }
 
 /// The rest of `run_command`: asks the user, starts `tab` in the Run tool window and waits as
@@ -166,18 +169,23 @@ pub(crate) async fn start_in_tab(call: &Call, mut tab: Tab, default_timeout_ms: 
 
 /// Starts `tab` in the Run tool window, asking the user first when `confirm` says so; returns
 /// once its process started. Refused while the tab's command runs.
-pub(crate) async fn launch_tab(call: &Call, tab: Tab, confirm: bool) -> IdeResult<Arc<AgentRun>> {
+pub(crate) async fn launch_tab(call: &Call, mut tab: Tab, confirm: bool) -> IdeResult<Arc<AgentRun>> {
+    super::git_guard::refuse_git_writes(call, &tab.command, Some(&tab.cwd)).await?;
+    super::git_guard::guard_env(call, &mut tab.env).await?;
     let name = tab.name.clone();
     let host = call.host();
     let runs = &host.mcp_agent_runs;
     if let Some(run) = runs.get(call.root(), &name).filter(|r| r.running()) {
         return Err(busy(&run));
     }
-    if confirm {
+    if confirm && tab.always_ask && call.workbench_agent() {
+        call.confirm_always(&tab.subject, Some(tab.detail)).await?;
+    } else if confirm {
         call.confirm(&tab.subject, Some(tab.detail)).await?;
     } else {
         call.project().require_trust()?;
     }
+    let watching = super::git_watch::begin(call).await?;
     let shown_cwd = call.display(&tab.cwd);
     let target = tab.execution.target();
     let run = runs
@@ -201,6 +209,10 @@ pub(crate) async fn launch_tab(call: &Call, tab: Tab, confirm: bool) -> IdeResul
     }
     if let Some(error) = run.start_error() {
         return Err(IdeError::invalid(format!("`{name}` did not start: {error}")));
+    }
+    if let Some(watching) = watching {
+        let started = run.clone();
+        watching.running(move || started.running());
     }
     Ok(run)
 }
@@ -254,6 +266,7 @@ process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
                 env: env.unwrap_or_default(),
                 execution: Execution::Host,
                 extra: Map::new(),
+                always_ask: false,
             };
             start_in_tab(&call, tab, RUN_TIMEOUT_MS).await
         },
@@ -473,6 +486,8 @@ input). Terminal keys (arrows, Escape, Backspace, Ctrl+Z…) are refused. To ans
             }
             let id = run.live_process().ok_or_else(|| IdeError::invalid(format!("`{}` is not running", run.name)))?;
             call.project().require_trust()?;
+            // The shell's folder is not known here; its environment carries the git guard.
+            super::git_guard::refuse_git_writes(&call, &text, None).await?;
             let host = call.host();
             let mut data = text;
             for key in keys {

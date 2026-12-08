@@ -261,6 +261,41 @@ export function newTab(cwd: string, name?: string, command?: SessionOptions["com
   return tab;
 }
 
+/** Tab of each terminal an agent session runs its commands in, by terminal id. */
+const agentTabs = new Map<number, string>();
+
+/**
+ * Shows terminal `terminalId`, started by the backend for an agent session's `terminal_run`, as
+ * a tab named for the session: added the first time, selected in its group after. The active
+ * tab and the focus stay where they are.
+ */
+export function showAgentTerminal(terminalId: number, name: string, cwd: string): TerminalTab {
+  const { tabs, layout, activeTab } = useTerminals.getState();
+  const known = tabs.find((t) => t.id === agentTabs.get(terminalId));
+  if (known) {
+    useTerminals.setState((s) => ({ selected: { ...s.selected, [known.group]: known.id } }));
+    return known;
+  }
+  const session = createSession(cwd, undefined, undefined, terminalId);
+  const tab: TerminalTab = {
+    id: `t${seq}`,
+    name: defaultTabName(name),
+    customName: name,
+    shell: null,
+    session: session.key,
+    group: tabs.find((t) => t.id === activeTab)?.group ?? layoutGroups(layout)[0]!,
+  };
+  agentTabs.set(terminalId, tab.id);
+  useTerminals.setState((s) => ({
+    tabs: [...s.tabs, tab],
+    sessions: { ...s.sessions, [session.key]: session.state },
+    selected: { ...s.selected, [tab.group]: tab.id },
+    activeTab: s.activeTab ?? tab.id,
+  }));
+  void session.start();
+  return tab;
+}
+
 /** Opens a shell tab at `cwd` and types `lines` into it, each followed by Return. */
 export function newTabRunning(cwd: string, name: string | undefined, lines: readonly string[]): TerminalTab {
   const tab = newTab(cwd, name);

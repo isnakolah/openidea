@@ -1613,3 +1613,249 @@ async fn session_merges_skills_and_auto_memory_into_claude_settings() {
     assert!(parsed.get("claudeMdExcludes").is_none());
     assert!(parsed.get("pluginConfigs").is_none());
 }
+
+// ---------- working through the IDE ----------
+
+/// Session params with OpenIDEA's own server, in the `workbench` tool profile or not.
+fn ide_session_params(cwd: &Path, workbench: bool, off: &[&str]) -> Value {
+    let mut meta = json!({ "mcpServersOff": off });
+    if workbench {
+        meta["toolProfile"] = json!("workbench");
+    }
+    json!({
+        "cwd": cwd,
+        "mcpServers": [{ "name": crate::BUILTIN_SERVER, "command": "openidea", "args": ["--mcp-stdio"] }],
+        "_meta": { "openidea": meta },
+    })
+}
+
+/// A shim whose sessions never start a process.
+fn idle_shim(cwd: &Path) -> Arc<Shim> {
+    struct NoLaunch;
+    impl Cli for NoLaunch {
+        fn launch(&self, _: &Launch, _: OnStderr) -> std::io::Result<cli::CliIo> {
+            panic!("no process")
+        }
+    }
+    let config = Config {
+        program: "claude".into(),
+        args: Vec::new(),
+        env: Vec::new(),
+        config_dir: None,
+        pending_dir: cwd.join("pending"),
+        cwd: cwd.to_path_buf(),
+    };
+    Shim::new(config, Arc::new(NoLaunch), Arc::new(|_| {}))
+}
+
+fn flag<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
+}
+
+#[test]
+fn the_subagent_hook_joins_the_hooks_the_settings_already_hold() {
+    let own = json!({ "hooks": { "PreToolUse": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "mine" }] }],
+                                 "Stop": [{ "hooks": [{ "type": "command", "command": "done" }] }] },
+                      "skillOverrides": { "x": "off" } });
+    let skills = json!({ "claudeSettings": own.to_string() });
+    let out: Value =
+        serde_json::from_str(&build_cli_settings(Some(&skills), None, true, Some("/opt/ide")).unwrap()).unwrap();
+    let pre = out["hooks"]["PreToolUse"].as_array().unwrap();
+    assert_eq!(pre.len(), 2, "{pre:?}");
+    assert_eq!(pre[0]["hooks"][0]["command"], "mine");
+    assert_eq!(pre[1]["matcher"], ide_mcp::agent_hook::MATCHER);
+    assert_eq!(pre[1]["hooks"][0]["command"], "\"/opt/ide\" --agent-hook pre-tool-use");
+    assert_eq!(out["hooks"]["Stop"][0]["hooks"][0]["command"], "done");
+    assert_eq!(out["skillOverrides"]["x"], "off");
+    // Not a workbench session: no hook.
+    assert!(build_cli_settings(None, None, false, None).is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_workbench_session_without_the_ides_program_refuses_to_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let mut params = ide_session_params(dir.path(), true, &[]);
+    params["mcpServers"][0]["command"] = json!("");
+    let s = shim.add_session("h", dir.path().into(), Start::New { id: "s".into() }, false, &params);
+    let why = s.st.lock().refused.clone().expect("refused");
+    assert!(why.starts_with("Session not started") && why.contains("subagents"), "{why}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn launch_arguments_follow_the_tool_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let start = || Start::New { id: "s".into() };
+
+    let native =
+        shim.add_session("n", dir.path().into(), start(), false, &ide_session_params(dir.path(), false, &["slack"]));
+    let args = native.flags(&[]);
+    assert_eq!(flag(&args, "--tools"), None, "{args:?}");
+    assert_eq!(flag(&args, "--disallowedTools"), Some("mcp__slack"));
+    assert_eq!(flag(&args, "--append-system-prompt"), Some(IDE_PROMPT));
+    assert!(args.iter().any(|a| a == "--mcp-config"));
+
+    let wb =
+        shim.add_session("w", dir.path().into(), start(), false, &ide_session_params(dir.path(), true, &["slack"]));
+    let args = wb.flags(&["--model".to_owned(), "haiku".to_owned()]);
+    assert_eq!(&args[..2], ["--model", "haiku"], "a custom agent's arguments stay first");
+    assert_eq!(flag(&args, "--tools"), Some(cli::WORKBENCH_TOOLS));
+    for kept in ["Read", "Grep", "Glob", "WebSearch", "Agent", "ToolSearch"] {
+        assert!(cli::WORKBENCH_TOOLS.split(',').any(|t| t == kept), "{kept}");
+    }
+    for gone in ["Bash", "Edit", "Write"] {
+        assert!(!cli::WORKBENCH_TOOLS.split(',').any(|t| t == gone), "{gone}");
+    }
+    // One --disallowedTools: the forbidden built-ins and the servers switched off together.
+    assert_eq!(args.iter().filter(|a| *a == "--disallowedTools").count(), 1, "{args:?}");
+    let disallowed: Vec<&str> = flag(&args, "--disallowedTools").unwrap().split(',').collect();
+    for t in
+        ["Bash", "PowerShell", "Edit", "Write", "MultiEdit", "NotebookEdit", "BashOutput", "KillShell", "mcp__slack"]
+    {
+        assert!(disallowed.contains(&t), "{t}: {disallowed:?}");
+    }
+    assert_eq!(flag(&args, "--append-system-prompt"), Some(WORKBENCH_PROMPT));
+    assert!(WORKBENCH_PROMPT.contains("prepare_commit") && WORKBENCH_PROMPT.contains("replace_in_file"));
+    assert!(WORKBENCH_PROMPT.contains("Only Explore subagents run"));
+    assert_eq!(args.iter().filter(|a| *a == "--append-system-prompt").count(), 1);
+
+    // Only the IDE's server and the task's own: not the user's ambient servers and connectors.
+    assert!(args.iter().any(|a| a == "--strict-mcp-config"), "{args:?}");
+    assert!(!native.flags(&[]).iter().any(|a| a == "--strict-mcp-config"));
+    // The default output style, so the user's own style doesn't override the concise voice.
+    let settings: Value = serde_json::from_str(flag(&args, "--settings").unwrap()).unwrap();
+    assert_eq!(settings["outputStyle"], "default");
+    // Only Explore subagents, and none of them changes or runs things through the IDE: the
+    // PreToolUse hook, answered by the IDE's own MCP program.
+    assert_eq!(
+        settings["hooks"]["PreToolUse"],
+        json!([{ "matcher": ide_mcp::agent_hook::MATCHER,
+                 "hooks": [{ "type": "command", "command": "\"openidea\" --agent-hook pre-tool-use" }] }])
+    );
+    assert!(flag(&native.flags(&[]), "--settings").is_none());
+    assert!(wb.st.lock().refused.is_none());
+
+    // Without OpenIDEA's server it can't work through the IDE: it refuses to start, never falls
+    // back to Claude Code's own tools.
+    for params in [
+        ide_session_params(dir.path(), true, &[crate::BUILTIN_SERVER]),
+        json!({ "cwd": dir.path(), "_meta": { "openidea": { "toolProfile": "workbench" } } }),
+    ] {
+        let off = shim.add_session("o", dir.path().into(), start(), false, &params);
+        let why = off.st.lock().refused.clone().expect("refused");
+        assert!(why.starts_with("Session not started") && why.contains("Start a new task"), "{why}");
+        let args = off.flags(&[]);
+        assert_eq!(flag(&args, "--tools"), Some(cli::WORKBENCH_TOOLS), "{args:?}");
+        assert!(flag(&args, "--disallowedTools").unwrap_or_default().contains("Bash"));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_workbench_session_offered_a_forbidden_tool_refuses_to_run() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let start = || Start::New { id: "s".into() };
+    let init = json!({ "type": "system", "subtype": "init",
+        "tools": ["Task", "Glob", "Grep", "Read", "Bash", "mcp__OpenIDEA__replace_in_file", "Edit"] });
+    let clean = json!({ "type": "system", "subtype": "init", "tools": ["Task", "Glob", "Grep", "Read", "ToolSearch"],
+        "mcp_servers": [{ "name": "OpenIDEA", "status": "connected", "source": "dynamic" }] });
+    assert_eq!(forbidden_tools(&init), ["Bash", "Edit"]);
+    assert!(forbidden_tools(&clean).is_empty());
+
+    let wb = shim.add_session("w", dir.path().into(), start(), false, &ide_session_params(dir.path(), true, &[]));
+    let why = wb.check_init_tools(&init).expect("refused");
+    assert!(why.starts_with("Session not started") && why.contains("Bash, Edit"), "{why}");
+    assert_eq!(wb.check_init_tools(&clean), None);
+    // No tool list: nothing shows its own tools are off, so it fails closed.
+    let silent = json!({ "type": "system", "subtype": "init" });
+    let why = wb.check_init_tools(&silent).expect("refused");
+    assert!(why.starts_with("Session not started") && why.contains("start a new task"), "{why}");
+    assert!(!why.contains("or turn off"), "a refused task is not rescued by the setting: {why}");
+    // The IDE's server not connected (or not there): the session would have no edit or run tools.
+    for servers in [
+        json!([{ "name": "OpenIDEA", "status": "failed" }]),
+        json!([{ "name": "figma", "status": "connected" }]),
+        json!([]),
+    ] {
+        let mut init = clean.clone();
+        init["mcp_servers"] = servers.clone();
+        let why = wb.check_init_tools(&init).expect("refused");
+        assert!(why.starts_with("Session not started") && why.contains("did not connect"), "{servers}: {why}");
+    }
+    let mut no_servers = clean.clone();
+    no_servers.as_object_mut().unwrap().remove("mcp_servers");
+    assert!(wb.check_init_tools(&no_servers).is_some_and(|why| why.contains("it is not listed")));
+    let native = shim.add_session("n", dir.path().into(), start(), false, &ide_session_params(dir.path(), false, &[]));
+    assert_eq!(native.check_init_tools(&init), None);
+    assert_eq!(native.check_init_tools(&no_servers), None);
+}
+
+/// Answers control requests, and to the first user message reports `system/init` with `init`.
+struct InitCli {
+    init: Value,
+    launched: Arc<Mutex<Vec<Vec<String>>>>,
+}
+
+impl Cli for InitCli {
+    fn launch(&self, launch: &Launch, _: OnStderr) -> std::io::Result<cli::CliIo> {
+        self.launched.lock().push(launch.args.clone());
+        let (shim_in, cli_in) = tokio::io::duplex(1 << 16);
+        let (mut cli_out, shim_out) = tokio::io::duplex(1 << 16);
+        let kill = CancellationToken::new();
+        let (token, init) = (kill.clone(), self.init.clone());
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(cli_in).lines();
+            loop {
+                let line = tokio::select! {
+                    l = lines.next_line() => l,
+                    _ = token.cancelled() => break,
+                };
+                let Ok(Some(line)) = line else { break };
+                let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
+                let reply = match msg["type"].as_str() {
+                    Some("control_request") => json!({ "type": "control_response",
+                        "response": { "subtype": "success", "request_id": msg["request_id"], "response": {} } }),
+                    Some("user") => init.clone(),
+                    _ => continue,
+                };
+                if cli_out.write_all(format!("{reply}\n").as_bytes()).await.is_err() {
+                    break;
+                }
+            }
+        });
+        Ok(cli::CliIo { stdin: Box::pin(shim_in), stdout: Box::pin(shim_out), kill })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_session_fails_its_turns_with_why() {
+    let launched = Arc::new(Mutex::new(Vec::new()));
+    let init = json!({ "type": "system", "subtype": "init", "tools": ["Read", "Bash"] });
+    let cli = Arc::new(InitCli { init, launched: launched.clone() });
+    let (config, cwd) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let cwd_path = std::fs::canonicalize(cwd.path()).unwrap();
+    let h = Harness::connect(cli, config.path().into(), config.path().join("pending"), cwd_path, Vec::new()).await;
+    let r = h.request("session/new", ide_session_params(&h.cwd, true, &[])).await.unwrap();
+    let session = r["sessionId"].as_str().unwrap().to_owned();
+    let error = h.prompt(&session, "hi").await.expect_err("refused").to_string();
+    assert!(error.contains("Session not started") && error.contains("Bash"), "{error}");
+    // It stays refused, without starting another process.
+    let again = h.prompt(&session, "hi").await.expect_err("still refused").to_string();
+    assert!(again.contains("Session not started"), "{again}");
+    assert_eq!(launched.lock().len(), 1);
+    assert_eq!(flag(&launched.lock()[0], "--tools"), Some(cli::WORKBENCH_TOOLS));
+}
+
+#[test]
+fn modes_answer_the_ides_edit_tools_like_claude_codes_own() {
+    let edit = "mcp__OpenIDEA__replace_in_file";
+    assert_eq!(edit_mode_answer(edit, "acceptEdits"), Some(EditModeAnswer::Allow));
+    assert!(matches!(edit_mode_answer(edit, "plan"), Some(EditModeAnswer::Deny(_))));
+    assert_eq!(edit_mode_answer(edit, "default"), None);
+    assert_eq!(edit_mode_answer("mcp__OpenIDEA__apply_patch", "acceptEdits"), Some(EditModeAnswer::Allow));
+    // Not an edit: the mode doesn't decide.
+    assert_eq!(edit_mode_answer("mcp__OpenIDEA__run_command", "acceptEdits"), None);
+    assert_eq!(edit_mode_answer("mcp__OpenIDEA__run_command", "plan"), None);
+    assert_eq!(edit_mode_answer("mcp__other__replace_in_file", "acceptEdits"), None);
+}

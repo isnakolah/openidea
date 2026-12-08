@@ -323,26 +323,53 @@ export interface PushTarget {
   selected?: readonly (string | null)[];
   /** The exact sources and destinations that Git rejected. */
   review?: readonly PushReviewTarget[];
+  /** The remote picked first (default: the tracked or default push remote). */
+  remote?: string;
+  /** An agent's `prepare_push`: told whether the user pushed, and how it went, or closed the dialog. */
+  outcome?: PushOutcomeListener;
+}
+
+export interface PushOutcomeListener {
+  /** The user pressed Push and the push ended: `ok` whether it succeeded; `detail` what went where. */
+  pushed: (ok: boolean, detail: string) => void;
+  /** The dialog closed without a push. */
+  closed: () => void;
 }
 
 export interface PushReviewTarget extends InspectionTarget {
   repo: string;
 }
 
-export async function showPushDialog(target: PushTarget = {}) {
+/** Opens the Push dialog for `target`; `false` when it did not open. */
+export async function showPushDialog(target: PushTarget = {}): Promise<boolean> {
   const project = useProject.getState().project;
   const roots = target.review?.map(({ repo }) => repo) ?? target.repositories;
   const repositories = roots ? [...new Set(roots)] : undefined;
-  if (repositories?.length === 0) return;
+  if (repositories?.length === 0) return false;
   const only = repositories?.length === 1 ? repositories[0] : target.repo;
   const repo = only === undefined ? undefined : (only ?? currentRepoRoot() ?? undefined);
   await refreshNow();
-  if (useProject.getState().project !== project) return;
+  if (useProject.getState().project !== project) return false;
   const multi = repositories
     ? repositories.length > 1
     : useVcs.getState().roots.length > 1 && !target.branch && !target.revision;
-  openDialog((close) =>
-    multi ? (
+  // A push started (the dialog closes first) or the dialog closed: the listener hears one of them.
+  let settled = false;
+  const listener = target.outcome;
+  const outcome: PushOutcomeListener | undefined = listener && {
+    pushed: (ok, detail) => listener.pushed(ok, detail),
+    closed: () => {
+      if (!settled) listener.closed();
+      settled = true;
+    },
+  };
+  const pushing = () => (settled = true);
+  openDialog((dialogClose) => {
+    const close = () => {
+      dialogClose();
+      outcome?.closed();
+    };
+    return multi ? (
       <MultiPushDialog
         only={target.review ? undefined : repo}
         repositories={repositories}
@@ -352,9 +379,15 @@ export async function showPushDialog(target: PushTarget = {}) {
         onClose={close}
       />
     ) : (
-      <PushDialog target={{ ...target, repo }} reviewed={target.review?.[0]?.selection} onClose={close} />
-    ),
-  );
+      <PushDialog
+        target={{ ...target, repo, outcome }}
+        reviewed={target.review?.[0]?.selection}
+        onPushing={pushing}
+        onClose={close}
+      />
+    );
+  });
+  return true;
 }
 
 /** Whether any of `roots` has a pre-push hook: the Push dialog then offers Run Git hooks. */
@@ -1051,10 +1084,13 @@ function PushRowTarget(props: {
 function PushDialog({
   target: pushTarget,
   reviewed,
+  onPushing,
   onClose,
 }: {
   target: PushTarget;
   reviewed?: PushSelection;
+  /** Called right before the dialog closes to push. */
+  onPushing?: () => void;
   onClose: () => void;
 }) {
   const rowHeight = useRowHeight(22);
@@ -1137,7 +1173,7 @@ function PushDialog({
   const trackedRemote = tracking?.remote ?? null;
   const trackedBranch = tracking?.branch ?? null;
   // The picked remote (Git › Push can target any configured remote, like IDEA).
-  const [remoteOverride, setRemote] = useState<string | null>(reviewed?.remote ?? null);
+  const [remoteOverride, setRemote] = useState<string | null>(reviewed?.remote ?? pushTarget.remote ?? null);
   const defaultRemote = pushRemote(remotes, defaultDestination?.selection.remote, trackedRemote);
   const remote = remoteOverride ? (remotes.includes(remoteOverride) ? remoteOverride : null) : defaultRemote;
   const remoteDestination = targetOnRemote(resolution?.target, remote);
@@ -1256,11 +1292,12 @@ function PushDialog({
       tags: tagOptions.rememberForPush(),
       noVerify: hasHook && !runHooks,
     };
+    onPushing?.();
     onClose();
     const op = selectedPushOperation(selection, options, options.forceWithLease || !head ? checked : undefined);
-    await pushTargets([
-      { repo, op, detail: `${head && revision ? `${head} up to ${revision.slice(0, 8)}` : source} → ${targetLabel}` },
-    ]);
+    const detail = `${head && revision ? `${head} up to ${revision.slice(0, 8)}` : source} → ${targetLabel}`;
+    const ok = await pushTargets([{ repo, op, detail }]);
+    pushTarget.outcome?.pushed(ok, detail);
   };
 
   const commitList = (

@@ -105,6 +105,10 @@ pub fn run() {
         let app_data = ide_host::data_dirs::data_dir(&context.config().identifier).unwrap_or_default();
         std::process::exit(ide_mcp::agent_exec::run(&ide_mcp::discovery_path(&app_data), command));
     }
+    // Claude Code's PreToolUse hook of the sessions that work through the IDE.
+    if ide_mcp::agent_hook::request(&args) {
+        std::process::exit(ide_mcp::agent_hook::run());
+    }
     if let Some(project) = ide_mcp::stdio_request(&args) {
         let app_data = ide_host::data_dirs::data_dir(&context.config().identifier).unwrap_or_default();
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&app_data), project));

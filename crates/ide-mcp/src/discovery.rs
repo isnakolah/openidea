@@ -16,6 +16,15 @@ pub fn discovery_path(app_data: &Path) -> PathBuf {
     app_data.join(DISCOVERY_FILE)
 }
 
+/// The discovery file of the server only OpenIDEA's own agent sessions use, relative to the
+/// app data directory: a folder of its own, so bridges reading [`DISCOVERY_FILE`] never see it.
+const SESSIONS_DISCOVERY_FILE: &str = "mcp/sessions/server.json";
+
+/// The discovery file of the sessions-only server of the IDE whose app data directory is `app_data`.
+pub fn sessions_discovery_path(app_data: &Path) -> PathBuf {
+    app_data.join(SESSIONS_DISCOVERY_FILE)
+}
+
 /// The kept token, relative to the app data directory.
 const TOKEN_FILE: &str = "mcp/token";
 

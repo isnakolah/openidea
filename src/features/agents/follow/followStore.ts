@@ -5,7 +5,7 @@
  */
 import type { Text } from "@codemirror/state";
 import { create } from "zustand";
-import { FOLLOWING, onInput, onPause, onResume, onTick, onToggle, type FollowState } from "./followState";
+import { FOLLOWING, onInput, onPause, onResume, onToggle, type FollowState } from "./followState";
 import type { EditTarget } from "./model";
 import type { AgentMark } from "./ranges";
 
@@ -24,16 +24,16 @@ export interface ReadBand {
   until: number;
 }
 
-/** How Follow shows an edit: a unified diff of the file against the turn's start, or the file. */
+/** How Follow shows an edit: the file in its editor (the default), or a unified diff against the turn's start. */
 export type FollowView = "diff" | "editor";
 
 const VIEW_KEY = "openidea.agents.follow.view";
 
 function storedView(): FollowView {
   try {
-    return localStorage.getItem(VIEW_KEY) === "editor" ? "editor" : "diff";
+    return localStorage.getItem(VIEW_KEY) === "diff" ? "diff" : "editor";
   } catch {
-    return "diff";
+    return "editor";
   }
 }
 
@@ -91,7 +91,7 @@ const setFollow = (next: FollowState) => {
   if (next !== useFollow.getState().follow) useFollow.setState({ follow: next });
 };
 
-/** The user typed, clicked, scrolled in an editor or opened a file. */
+/** The user typed, clicked, scrolled in an editor or a tool window, or opened a file. */
 export function noteUserInput(now = Date.now()) {
   const s = useFollow.getState();
   if (s.active || s.follow.mode === "paused") setFollow(onInput(s.follow, now));
@@ -100,7 +100,6 @@ export function noteUserInput(now = Date.now()) {
 export const pauseFollow = (now = Date.now()) => setFollow(onPause(useFollow.getState().follow, now));
 export const resumeFollow = () => setFollow(onResume());
 export const toggleFollow = (now = Date.now()) => setFollow(onToggle(useFollow.getState().follow, now));
-export const tickFollow = (now = Date.now()) => setFollow(onTick(useFollow.getState().follow, now));
 
 export const taskStyle = (task: string): TaskStyle =>
   useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)" };

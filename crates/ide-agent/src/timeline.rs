@@ -4,6 +4,7 @@ use crate::model::{
     AgentEntry, AgentImage, AgentPlanItem, AgentSubagentStatus, AgentToolDiff, AgentToolFocus, AgentToolStatus,
 };
 use ide_core::IpcPath;
+use ide_core::event::OUTSIDE_COMMIT_MARKER;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -97,6 +98,8 @@ impl Timeline {
                     started_ms: Some(crate::now_ms()),
                     ended_ms: None,
                     command: None,
+                    surface: update.get("surface").and_then(Value::as_str).map(Box::from),
+                    outside_commit: false,
                 };
                 let index = match self.tools.get(&id) {
                     Some(&i) => {
@@ -178,6 +181,7 @@ impl Timeline {
             ended_ms,
             command,
             focus: at,
+            outside_commit,
             ..
         } = &mut self.entries[index]
         else {
@@ -205,6 +209,8 @@ impl Timeline {
             *at = focus(update.get("locations"));
         }
         if let Some(content) = update.get("content").and_then(Value::as_array) {
+            let told = |c: &Value| content_text(c.get("content")).is_some_and(|t| t.contains(OUTSIDE_COMMIT_MARKER));
+            *outside_commit |= content.iter().any(told);
             merge_content(content, output, images, diffs);
         }
         // Agents that only name the image a read tool opened (Cursor): show the file itself.
@@ -620,6 +626,34 @@ mod tests {
                 AgentEntry::Agent { text: "again".into() },
             ]
         );
+    }
+
+    #[test]
+    fn an_ide_tool_call_keeps_the_window_it_shows_its_work_in() {
+        let mut t = Timeline::default();
+        t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "a", "title": "Run pnpm build", "surface": "run"}));
+        t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "b", "title": "cargo build"}));
+        let surface = |i: usize| match &t.entries[i] {
+            AgentEntry::Tool { surface, .. } => surface.clone(),
+            _ => panic!(),
+        };
+        assert_eq!((surface(0).as_deref(), surface(1).as_deref()), (Some("run"), None));
+    }
+
+    #[test]
+    fn a_call_whose_result_says_the_agent_went_round_the_commit_window_is_marked() {
+        let mut t = Timeline::default();
+        for id in ["a", "b"] {
+            t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": id, "title": "Run sh x.sh", "surface": "run"}));
+        }
+        let text = |s: &str| json!([{"type": "content", "content": {"type": "text", "text": s}}]);
+        t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "a", "status": "completed",
+            "content": text("{\"state\":\"succeeded\"}")}));
+        let told = format!("{OUTSIDE_COMMIT_MARKER}: a command you ran moved branch main to 3f2a1c9");
+        t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "b", "status": "completed",
+            "content": text(&format!("{{\"outsideCommitWindow\":\"{told}\"}}"))}));
+        let marked = |i: usize| matches!(&t.entries[i], AgentEntry::Tool { outside_commit: true, .. });
+        assert_eq!((marked(0), marked(1)), (false, true));
     }
 
     #[test]

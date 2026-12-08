@@ -26,6 +26,8 @@ import {
   showMoveToChangelist,
 } from "./changelistsUi";
 import { collectIntoList, updateChangelists, useChangelists } from "./changelists";
+import { prepareAgentCommit, type AgentCommitRequest } from "./agentCommit";
+import { prepareAgentPush, type AgentPushRequest } from "./agentPush";
 import { commitWindowFocused, currentChangeTree } from "./actions";
 import { selectedChangeNodes, stagingPatchEntries } from "./changes";
 import { stagingAreaOn } from "./staging";
@@ -731,6 +733,24 @@ export function registerHistoryActions(): () => void {
         const rels = paths.filter((p) => p.startsWith(prefix)).map((p) => p.slice(prefix.length));
         if (rels.length) updateChangelists((state) => collectIntoList(state, name, rels, comment).state);
       },
+    },
+    {
+      // `prepare_commit` of an agent session (an `AgentCommitRequest`): fills the commit interface for the user.
+      id: "vcs.prepareAgentCommit",
+      title: "Prepare Commit for Agent",
+      category: "Git",
+      when: VCS,
+      hidden: true,
+      run: ({ arg }) => prepareAgentCommit(arg as AgentCommitRequest),
+    },
+    {
+      // `prepare_push` of an agent session (an `AgentPushRequest`): the Push dialog filled in for the user.
+      id: "vcs.prepareAgentPush",
+      title: "Prepare Push for Agent",
+      category: "Git",
+      when: VCS,
+      hidden: true,
+      run: ({ arg }) => prepareAgentPush(arg as AgentPushRequest),
     },
     {
       id: "vcs.changelist.move",

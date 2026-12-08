@@ -114,6 +114,7 @@ ide_command::domains!(
     lsp: crate::ops::lsp,
     mcp: crate::mcp::service,
     mcp_reports: crate::mcp::reports,
+    mcp_stage: crate::mcp::stage,
     nav: crate::ops::nav,
     notebook: crate::ops::notebook,
     plots: crate::ops::plots,

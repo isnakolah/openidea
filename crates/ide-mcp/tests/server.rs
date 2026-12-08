@@ -1056,3 +1056,54 @@ async fn an_older_ide_without_serves_folder_is_probed_with_tools_list() {
         older.abort();
     }
 }
+
+/// Accepts the session nonce `live` only.
+struct SessionsRegistry(Registry);
+
+impl ToolRegistry for SessionsRegistry {
+    fn projects(&self) -> Vec<PathBuf> {
+        self.0.projects()
+    }
+    fn tools(&self, project: &Path) -> Result<Vec<Tool>, String> {
+        self.0.tools(project)
+    }
+    fn accepts_session_nonce(&self, session_nonce: &str) -> bool {
+        session_nonce == "live"
+    }
+    fn call(
+        &self,
+        project: &Path,
+        name: &str,
+        arguments: &str,
+        cancel: ide_mcp::CancellationToken,
+    ) -> Result<String, ToolCallError> {
+        self.0.call(project, name, arguments, cancel)
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_sessions_only_server_serves_live_agent_sessions_and_nothing_else() {
+    let mut s = setup();
+    s.server.take().unwrap().stop();
+    let sessions = ide_mcp::sessions_discovery_path(s.discovery.parent().unwrap().parent().unwrap());
+    let registry = Arc::new(SessionsRegistry(Registry { project: s.project.clone() }));
+    let options = ServerOptions { sessions_only: true, ..Default::default() };
+    s.server = Some(
+        McpServer::start_with(registry, Some(sessions.clone()), &tokio::runtime::Handle::current(), options).unwrap(),
+    );
+    // Its discovery file is not the one external clients' bridges read, nor next to it.
+    assert_eq!(Discovery::read(&sessions).unwrap().port, s.server().port());
+    assert!(Discovery::candidates(&s.discovery).is_empty());
+
+    let list = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" });
+    let project = format!("X-OpenIDEA-Project: {}", s.project.display());
+    let bearer = bearer(&s);
+    // The token alone is not enough, nor a nonce of no live session.
+    assert_eq!(post(&s, "/mcp", &[&bearer, &project], &list).await.0, 403);
+    assert_eq!(post(&s, "/mcp", &[&bearer, &project, "X-OpenIDEA-MCP-Nonce: stale"], &list).await.0, 403);
+    // A live session gets the tools; it still needs the token.
+    let (status, body) = post(&s, "/mcp", &[&bearer, &project, "X-OpenIDEA-MCP-Nonce: live"], &list).await;
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["result"]["tools"][0]["name"], "echo");
+    assert_eq!(post(&s, "/mcp", &[&project, "X-OpenIDEA-MCP-Nonce: live"], &list).await.0, 401);
+}

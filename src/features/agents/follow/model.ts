@@ -189,6 +189,18 @@ export function lastTurn(entries: readonly AgentEntry[]): readonly AgentEntry[] 
   return entries;
 }
 
+/**
+ * The command, build or run the turn's latest tool call runs now in an IDE window, if it does: an IDE tool's call
+ * (it has a `surface`), never the agent's own shell (a native session's Bash), which runs outside the IDE's windows.
+ */
+export function runningCommand(entries: readonly AgentEntry[]): ToolEntry | null {
+  const last = lastTurn(entries).at(-1);
+  return last?.type === "tool" && last.kind === "execute" && !!last.surface && toolRunning(last) ? last : null;
+}
+
+/** The IDE window a command tool shows its work in: its descriptor's (`build_project` → Build), else Run. */
+export const commandToolWindow = (e: ToolEntry): "build" | "run" => (e.surface === "build" ? "build" : "run");
+
 /** Files the turn's edits changed, with their line counts. */
 export function turnSummary(entries: readonly AgentEntry[]): { files: number; added: number; removed: number } {
   const files = new Set<string>();
