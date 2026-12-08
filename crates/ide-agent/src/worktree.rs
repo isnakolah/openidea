@@ -624,7 +624,7 @@ pub(crate) fn remove_for_task(
 ) -> IdeResult<Removed> {
     let (main_repo, wt_repo, root) = owned(project_root, worktrees_dir, cwd, task_id)?;
     if let Some(message) = commit.filter(|_| !wt_repo.status().map(|s| s.is_empty()).unwrap_or(true)) {
-        wt_repo.stage(&[root.clone()])?;
+        wt_repo.stage(std::slice::from_ref(&root))?;
         wt_repo.commit(message, false, false)?;
     }
     main_repo.remove_worktree(&root, true)?;

@@ -1693,7 +1693,8 @@ async fn launch_arguments_follow_the_tool_profile() {
     let args = native.flags(&[]);
     assert_eq!(flag(&args, "--tools"), None, "{args:?}");
     assert_eq!(flag(&args, "--disallowedTools"), Some("mcp__slack"));
-    assert_eq!(flag(&args, "--append-system-prompt"), Some(IDE_PROMPT));
+    // The IDE's prompt, then the question layout.
+    assert_eq!(flag(&args, "--append-system-prompt"), Some(system_prompt(true).as_str()));
     assert!(args.iter().any(|a| a == "--mcp-config"));
 
     let wb =
@@ -1715,7 +1716,7 @@ async fn launch_arguments_follow_the_tool_profile() {
     {
         assert!(disallowed.contains(&t), "{t}: {disallowed:?}");
     }
-    assert_eq!(flag(&args, "--append-system-prompt"), Some(WORKBENCH_PROMPT));
+    assert_eq!(flag(&args, "--append-system-prompt"), Some(with_questions(Some(WORKBENCH_PROMPT)).as_str()));
     assert!(WORKBENCH_PROMPT.contains("prepare_commit") && WORKBENCH_PROMPT.contains("replace_in_file"));
     assert!(WORKBENCH_PROMPT.contains("Only Explore subagents run"));
     assert_eq!(args.iter().filter(|a| *a == "--append-system-prompt").count(), 1);

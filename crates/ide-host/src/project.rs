@@ -230,7 +230,7 @@ impl Host {
         self.wait_detached_closes_for(&root);
         let window_sink: SharedSink = (self.sink_for)(window);
         let events_live = Arc::new(AtomicBool::new(true));
-        let sink = crate::warm::Gated::new(window_sink.clone(), events_live.clone());
+        let sink = crate::warm::Gated::sink(window_sink.clone(), events_live.clone());
         // Before anything the project starts: its children get the project's environment.
         let trusted = Arc::new(AtomicBool::new(self.trust.window_trusted(&root)?));
         let post_start =

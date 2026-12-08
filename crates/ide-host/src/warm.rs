@@ -27,7 +27,8 @@ pub(crate) struct Gated {
 }
 
 impl Gated {
-    pub(crate) fn new(inner: SharedSink, live: Arc<AtomicBool>) -> SharedSink {
+    /// `inner`, passed on only while `live` is set.
+    pub(crate) fn sink(inner: SharedSink, live: Arc<AtomicBool>) -> SharedSink {
         Arc::new(Self { inner, live })
     }
 }
@@ -241,7 +242,7 @@ mod tests {
         let count = seen.clone();
         let inner: SharedSink = Arc::new(move |_: IdeEvent| *count.lock() += 1);
         let live = Arc::new(AtomicBool::new(true));
-        let sink = Gated::new(inner, live.clone());
+        let sink = Gated::sink(inner, live.clone());
         let event = || IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 };
         sink.emit(event());
         live.store(false, Ordering::Release);

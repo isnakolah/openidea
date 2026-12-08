@@ -222,6 +222,11 @@ const EXIT_WAIT: Duration = Duration::from_secs(5);
 /// Change lists can each open several Git pipes; leave room for interactive VCS operations.
 const MAX_CHANGE_READS: usize = 4;
 
+/// A removed worktree's task: the task, its old folder, project root, branch, base and title.
+type RemovedTask = (Arc<Task>, PathBuf, PathBuf, Option<String>, Option<String>, String);
+/// A worktree task to merge back: the task, its folder, project root, branch, base and title.
+type MergeTask = (Arc<Task>, PathBuf, PathBuf, String, Option<String>, String);
+
 /// The agent tasks of one project.
 pub struct AgentManager {
     shared: Arc<Shared>,
@@ -3712,10 +3717,7 @@ impl AgentManager {
     }
 
     /// A removed worktree's task: its folder, project, branch, base and title.
-    fn removed_task(
-        &self,
-        id: &str,
-    ) -> IdeResult<(Arc<Task>, PathBuf, PathBuf, Option<String>, Option<String>, String)> {
+    fn removed_task(&self, id: &str) -> IdeResult<RemovedTask> {
         let task = self.task(id)?;
         let s = task.state.lock();
         if s.task.isolation != Isolation::Worktree || s.task.cwd.0.exists() {
@@ -3788,7 +3790,7 @@ impl AgentManager {
     }
 
     /// A worktree task's folder, project, branch, base and title, for Merge Back.
-    fn merge_fields(&self, id: &str) -> IdeResult<(Arc<Task>, PathBuf, PathBuf, String, Option<String>, String)> {
+    fn merge_fields(&self, id: &str) -> IdeResult<MergeTask> {
         let task = self.task(id)?;
         let s = task.state.lock();
         if s.task.isolation != Isolation::Worktree {
