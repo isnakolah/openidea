@@ -114,6 +114,7 @@ type ChangeRow =
     }
   | { key: string; type: "commit"; commit: AgentCommit; children: ChangeRow[] }
   | { key: string; type: "repo"; root: string; children: ChangeRow[] }
+  | { key: string; type: "dir"; label: string; path: string; children: ChangeRow[] }
   | { key: string; type: "file"; change: AgentChange; commit?: AgentCommit };
 
 /** `files` under a row per repository, when the task changed files in several. */
@@ -133,11 +134,71 @@ function byRepository(files: ChangeRow[], prefix: string): ChangeRow[] {
   }));
 }
 
-/** The keys of the repository rows, at the top or in a group: shown open. */
-function repositoryKeys(rows: readonly ChangeRow[]): string[] {
-  return rows
-    .flatMap((r) => (r.type === "group" ? r.children : [r]))
-    .flatMap((r) => (r.type === "repo" ? [r.key] : []));
+type FileRow = Extract<ChangeRow, { type: "file" }>;
+
+interface DirTrie {
+  dirs: Map<string, DirTrie>;
+  files: FileRow[];
+}
+
+/**
+ * `files` under a row per folder, as the Git tab's Commit view lists them: folders first, a
+ * chain of folders holding only one folder in one row (`src/main/kotlin`). `dirOf` gives a
+ * file's folder relative to the list's root ("" at the root).
+ */
+function byDirectory(files: FileRow[], prefix: string, dirOf: (change: AgentChange) => string): ChangeRow[] {
+  const root: DirTrie = { dirs: new Map(), files: [] };
+  for (const f of files) {
+    let t = root;
+    for (const part of dirOf(f.change).split("/").filter(Boolean)) {
+      let next = t.dirs.get(part);
+      if (!next) t.dirs.set(part, (next = { dirs: new Map(), files: [] }));
+      t = next;
+    }
+    t.files.push(f);
+  }
+  const rows = (t: DirTrie, at: string): ChangeRow[] => [
+    ...[...t.dirs]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, sub]): ChangeRow => {
+        let label = name;
+        let node = sub;
+        while (!node.files.length && node.dirs.size === 1) {
+          const [n, s] = [...node.dirs][0]!;
+          label += `/${n}`;
+          node = s;
+        }
+        const path = at ? `${at}/${label}` : label;
+        return { key: `${prefix}dir:${path}`, type: "dir", label, path, children: rows(node, path) };
+      }),
+    ...[...t.files].sort((a, b) => basename(a.change.path).localeCompare(basename(b.change.path))),
+  ];
+  return rows(root, "");
+}
+
+/** Files by repository (when several), then by folder when `byDir`. */
+function nest(files: FileRow[], prefix: string, byDir: boolean, dirOf: (change: AgentChange) => string): ChangeRow[] {
+  const repos = byRepository(files, prefix);
+  if (!byDir) return repos;
+  return repos === files
+    ? byDirectory(files, prefix, dirOf)
+    : repos.map((r) =>
+        r.type === "repo"
+          ? { ...r, children: byDirectory(r.children as FileRow[], `${r.key}:`, (c) => relativeDir(r.root, c.path)) }
+          : r,
+      );
+}
+
+/** The keys of the rows shown open at first: repositories and folders, at the top or in a group. */
+function openKeys(rows: readonly ChangeRow[]): string[] {
+  return rows.flatMap((r) =>
+    r.type === "file"
+      ? []
+      : [
+          ...(r.type === "repo" || r.type === "dir" ? [r.key] : []),
+          ...(r.type === "commit" ? [] : openKeys(r.children)),
+        ],
+  );
 }
 
 function statsOf(changes: readonly AgentChange[]) {
@@ -151,11 +212,15 @@ function changeRows(
   uncommitted: readonly AgentChange[],
   commits: readonly AgentCommit[],
   grouped: boolean,
+  byDir = false,
+  dirOf: (change: AgentChange) => string = () => "",
 ): ChangeRow[] {
   if (!grouped)
-    return byRepository(
+    return nest(
       uncommitted.map((change) => ({ key: change.path, type: "file" as const, change })),
       "",
+      byDir,
+      dirOf,
     );
   const roots: ChangeRow[] = [];
   if (uncommitted.length) {
@@ -165,9 +230,11 @@ function changeRows(
       label: "Uncommitted",
       count: uncommitted.length,
       ...statsOf(uncommitted),
-      children: byRepository(
+      children: nest(
         uncommitted.map((change) => ({ key: `uncommitted:${change.path}`, type: "file" as const, change })),
         "uncommitted:",
+        byDir,
+        dirOf,
       ),
     });
   }
@@ -183,12 +250,17 @@ function changeRows(
         key: `commit:${commit.id}`,
         type: "commit",
         commit,
-        children: commit.files.map((change) => ({
-          key: `commit:${commit.id}:${change.path}`,
-          type: "file",
-          change,
-          commit,
-        })),
+        children: nest(
+          commit.files.map((change) => ({
+            key: `commit:${commit.id}:${change.path}`,
+            type: "file" as const,
+            change,
+            commit,
+          })),
+          `commit:${commit.id}:`,
+          byDir,
+          dirOf,
+        ),
       })),
     });
   }
@@ -215,8 +287,9 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
   const changes = scope === "turn" ? (lastTurn ?? null) : taskChanges;
   const commits = scope === "turn" ? NO_COMMITS : taskCommits;
   const grouped = groupedView && scope === "task";
+  const byDir = useChangesOptions((s) => s.groupByDirectory);
   // The views key their rows differently, and list different changes: a selection doesn't carry over.
-  const view = scope === "turn" ? "turn" : grouped ? "grouped" : "flat";
+  const view = `${scope === "turn" ? "turn" : grouped ? "grouped" : "flat"}${byDir ? ":dirs" : ""}`;
   const [selection, setSelection] = useState<{
     view: string;
     keys: ReadonlySet<string>;
@@ -226,7 +299,11 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
   }));
   const selected = selection.view === view ? selection.keys : NO_SELECTION;
   const setSelected = (keys: ReadonlySet<string>) => setSelection({ view, keys });
-  const rows = useMemo(() => changeRows(changes ?? [], commits, grouped), [changes, commits, grouped]);
+  const taskCwd = task.cwd;
+  const rows = useMemo(
+    () => changeRows(changes ?? [], commits, grouped, byDir, (change) => changeDir({ cwd: taskCwd }, change)),
+    [changes, commits, grouped, byDir, taskCwd],
+  );
   // Only the working files roll back; a commit's files are history.
   const rollbackable = useMemo(() => {
     const out = new Map<string, AgentChange>();
@@ -371,7 +448,7 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
           }
           getChildren={(n) => (n.type === "file" ? undefined : n.children)}
           isExpandable={(n) => n.type !== "file" && n.children.length > 0}
-          defaultExpanded={[...(grouped ? ["group:uncommitted", "group:committed"] : []), ...repositoryKeys(rows)]}
+          defaultExpanded={[...(grouped ? ["group:uncommitted", "group:committed"] : []), ...openKeys(rows)]}
           activateExpandable={(n) => n.type === "commit"}
           selected={selected}
           onSelectionChange={(sel, lead) => {
@@ -404,7 +481,7 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
               );
             }
             if (n.type === "repo") {
-              const files = n.children.flatMap((c) => (c.type === "file" ? [c.change] : []));
+              const files = fileRows(n.children).map((f) => f.change);
               const stats = statsOf(files);
               return (
                 <span className={styles.changeGroup} title={n.root}>
@@ -414,6 +491,18 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
                   <span className={styles.changeStat}>
                     {stats.added > 0 && <span className={styles.added}>+{stats.added}</span>}{" "}
                     {stats.removed > 0 && <span className={styles.removed}>−{stats.removed}</span>}
+                  </span>
+                </span>
+              );
+            }
+            if (n.type === "dir") {
+              const files = fileRows(n.children).map((f) => f.change);
+              return (
+                <span className={styles.change} title={n.path}>
+                  <Icon name="folder" size={16} />
+                  <span className={styles.changeName}>{n.label}</span>
+                  <span className={styles.changeDir}>
+                    {`${files.length} ${tx(files.length === 1 ? "file" : "files")}`}
                   </span>
                 </span>
               );
@@ -441,7 +530,7 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
                 <span className={styles.changeName} style={{ color: KIND_COLOR[n.change.kind] }}>
                   {basename(n.change.path)}
                 </span>
-                <span className={styles.changeDir}>{changeDir(diffTask, n.change)}</span>
+                {!byDir && <span className={styles.changeDir}>{changeDir(diffTask, n.change)}</span>}
                 <span className={styles.changeStat}>
                   {n.change.added > 0 && <span className={styles.added}>+{n.change.added}</span>}{" "}
                   {n.change.removed > 0 && <span className={styles.removed}>−{n.change.removed}</span>}
@@ -451,7 +540,7 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
           }}
         />
       ),
-    [loading, view, rows, grouped, selected, diffTask],
+    [loading, view, rows, grouped, byDir, selected, diffTask],
   );
   return (
     <section className={styles.changes} aria-label={tx("Changes")}>
@@ -523,28 +612,36 @@ function TaskChanges({ task, tabKey }: { task: AgentTask; tabKey: string }) {
               onClick={() => void rollback()}
             />
             <IconButton icon="refresh" title="Refresh" size="small" onClick={() => void refreshChanges(task.id)} />
-            {task.isolation === "worktree" && scope === "task" && (
-              <IconButton
-                size="small"
-                icon="eye"
-                title="View Options"
-                aria-haspopup="menu"
-                onClick={(e) =>
-                  showContextMenu(e, [
-                    { kind: "header", label: "Group By" },
-                    {
-                      id: "groupByCommit",
-                      label: "Commit",
-                      checked: grouped,
-                      run: () => {
-                        setChangesOptions({ groupByCommit: !grouped });
-                        void refreshChanges(task.id);
-                      },
-                    },
-                  ])
-                }
-              />
-            )}
+            <IconButton
+              size="small"
+              icon="eye"
+              title="View Options"
+              aria-haspopup="menu"
+              onClick={(e) =>
+                showContextMenu(e, [
+                  { kind: "header", label: "Group By" },
+                  ...(task.isolation === "worktree" && scope === "task"
+                    ? [
+                        {
+                          id: "groupByCommit",
+                          label: "Commit",
+                          checked: grouped,
+                          run: () => {
+                            setChangesOptions({ groupByCommit: !grouped });
+                            void refreshChanges(task.id);
+                          },
+                        },
+                      ]
+                    : []),
+                  {
+                    id: "groupByDirectory",
+                    label: "Directory",
+                    checked: byDir,
+                    run: () => setChangesOptions({ groupByDirectory: !byDir }),
+                  },
+                ])
+              }
+            />
           </>
         }
         files={{ content: fileTree, label: tx("Resize changed files"), storageKey: "openidea.agents.changesTab.files" }}
@@ -567,7 +664,7 @@ function firstFile(row: ChangeRow): string | null {
 }
 
 /** The file rows under `rows`, in tree order (collapsed ones included). */
-function fileRows(rows: readonly ChangeRow[]): Extract<ChangeRow, { type: "file" }>[] {
+function fileRows(rows: readonly ChangeRow[]): FileRow[] {
   return rows.flatMap((r) => (r.type === "file" ? [r] : fileRows(r.children)));
 }
 

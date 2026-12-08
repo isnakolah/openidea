@@ -3736,14 +3736,27 @@ describe("grouped changes", () => {
     const pane = await changedFiles();
 
     await within(pane).findByText("a.ts");
-    // Open from the start, each repository leads its files, which show their folder as the agent names it.
+    // Open from the start, each repository leads its folders and files, folders first, as the Git tab lists them.
     const rows = [...pane.querySelectorAll("[data-row]")].map((r) => r.textContent);
-    expect(rows).toEqual(["api2 files+2 −2", "a.tsapi/src+1 −1", "b.tsapi+1 −1", "web1 file+1 −1", "c.tsweb+1 −1"]);
+    expect(rows).toEqual(["api2 files+2 −2", "src1 file", "a.ts+1 −1", "b.ts+1 −1", "web1 file+1 −1", "c.ts+1 −1"]);
     expect(within(pane).getByTitle("/api")).toBeInTheDocument();
 
     fireEvent.mouseDown(within(pane).getByText("c.ts"));
     fireEvent.click(screen.getByRole("button", { name: "Rollback Selected Changes…" }));
     await waitFor(() => expect(backend.rolledBack).toEqual([["A", ["web/c.ts"], "sinceStart"]]));
+  });
+
+  it("lists files flat, each with its folder, when Group By › Directory is off", async () => {
+    localStorage.setItem("openidea.agents.changesView.v1", JSON.stringify({ groupByDirectory: false }));
+    const { setChangesOptions } = await import("./changesOptions");
+    setChangesOptions({ groupByDirectory: false });
+    backend.changes = [change("src/a.ts"), change("b.ts")];
+    useAgents.setState({ tasks: new Map([["A", task("A")]]) });
+    renderChanges("A");
+    const pane = await changedFiles();
+    await within(pane).findByText("a.ts");
+    expect(within(pane).queryByText("1 file")).toBeNull();
+    setChangesOptions({ groupByDirectory: true });
   });
 
   it("lists a task's files without repository rows when they are all in one", async () => {
