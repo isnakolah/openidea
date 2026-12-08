@@ -1,4 +1,4 @@
-/** Status bar widget: tasks waiting for the user / running, plus active scheduler host popover. */
+/** Status bar widget: tasks waiting for the user / running (opens Sessions at the first), plus the scheduler host popover. */
 import { useRef, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { Button, Icon, Popup, Spinner, T } from "@/ui";
@@ -12,7 +12,8 @@ import {
   useAutomationsSync,
 } from "./automationsModel";
 import { isInterrupted } from "./model";
-import { openTask, useAgents } from "./store";
+import { openSessions } from "./sessions/sessionsState";
+import { useAgents } from "./store";
 import styles from "./Agents.module.css";
 import autoStyles from "./Automations.module.css";
 
@@ -40,7 +41,7 @@ export function AgentsStatus() {
   return (
     <>
       {hasTasks && (
-        <button type="button" className={styles.statusItem} onClick={() => target && openTask(target.id)}>
+        <button type="button" className={styles.statusItem} onClick={() => openSessions(target?.id ?? null)}>
           {input.length > 0 && (
             <span className={styles.statusPart}>
               <Icon name="warning" size={13} />

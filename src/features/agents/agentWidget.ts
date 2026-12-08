@@ -3,7 +3,7 @@
  * failed, ready, working, quiet), the short work-item key it names, and the lists the
  * activity card and the launcher show. Pure: the components read the store and pass it in.
  */
-import type { AgentChange, AgentEntry, AgentLimit, AgentTask } from "@/bindings";
+import type { AgentChange, AgentEntry, AgentTask } from "@/bindings";
 import { branchIssueKey } from "@/platform/agentWorkItem";
 import type { tx as Tx } from "@/platform/i18n";
 import { asksInCard, type PermissionEntry } from "./permission";
@@ -279,16 +279,4 @@ export function costToday(tasks: Iterable<AgentTask>, now = Date.now()): { amoun
   }
   const [currency, amount] = [...totals].sort((a, b) => b[1] - a[1])[0] ?? [];
   return currency === undefined || amount === undefined ? null : { amount, currency };
-}
-
-/** Each agent's reported limits, highest use first, for agents that reported any. */
-export function limitRows(
-  limits: ReadonlyMap<string, readonly AgentLimit[]>,
-): { provider: string; limit: AgentLimit }[] {
-  const rows: { provider: string; limit: AgentLimit }[] = [];
-  for (const [provider, list] of limits) {
-    const top = [...list].sort((a, b) => (b.usedPercent ?? 0) - (a.usedPercent ?? 0))[0];
-    if (top && top.usedPercent !== null) rows.push({ provider, limit: top });
-  }
-  return rows;
 }

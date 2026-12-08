@@ -21,6 +21,8 @@ import { agentIcon, useAgents } from "../store";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
 import { useNow } from "./shared";
+import { workOf } from "../sessions/sessionsModel";
+import { useWorkStatus } from "../sessions/sessionsState";
 
 /** `2540` → `2.5k`, `12400` → `12k`: a count that keeps its size in a narrow row. */
 export function abbreviateCount(n: number): string {
@@ -107,6 +109,9 @@ export function SessionHeader({
   const projectRoot = task.projectRoot ?? project?.root ?? null;
   const projectName = project?.workspace && projectRoot ? basename(projectRoot) : project?.name;
   const local = task.isolation !== "worktree";
+  // The work this session hasn't landed ("Not merged"), where the Worktree chip used to be.
+  const workStatus = useWorkStatus(local ? null : task.id);
+  const work = local ? null : workOf(task, workStatus);
   const busy = isBusy(task.status);
   const rawBranch = local ? head : branchLabel(task.branch) || null;
   const [checkedOut, setCheckedOut] = useState<{ taskId: string; raw: string | null; branch: string } | null>(null);
@@ -180,8 +185,8 @@ export function SessionHeader({
         {!local && (
           <button
             type="button"
-            className={styles.worktreeChip}
-            aria-label={tx("Worktree")}
+            className={clsx(styles.worktreeChip, work && styles[`work_${work.tone}`])}
+            aria-label={work ? tx(work.label) : tx("Worktree")}
             title={tx`Worktree: ${task.cwd} (click to copy path)`}
             onClick={() => {
               void navigator.clipboard?.writeText(task.cwd);
@@ -189,9 +194,7 @@ export function SessionHeader({
             }}
           >
             <Icon name="layers" size={12} className={styles.worktreeIcon} />
-            <span className={styles.worktreeText}>
-              <T>Worktree</T>
-            </span>
+            <span className={styles.worktreeText}>{work ? tx(work.label) : <T>Worktree</T>}</span>
           </button>
         )}
         {task.model && !pickedModel && <span className={styles.fact}>{task.model}</span>}

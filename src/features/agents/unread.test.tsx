@@ -31,6 +31,7 @@ import {
   undockTask,
   useAgents,
 } from "./store";
+import { useSessionsUi } from "./sessions/sessionsState";
 
 const backend = vi.hoisted(() => ({
   active: null as EditorInput | null,
@@ -201,6 +202,7 @@ describe("agent unread activity", () => {
   it.each([false, true])(
     "waits for completion before marking a streaming reply unread (cached: %s)",
     async (cached) => {
+      vi.mocked(document.hasFocus).mockReturnValue(false);
       if (cached) useAgents.setState({ entries: new Map([["one", []]]) });
       reply("one", "Working");
       emit({ type: "append", task: "one", subagent: null, index: 0, from: 7, text: " on it" });
@@ -211,9 +213,11 @@ describe("agent unread activity", () => {
 
       finished();
       expect([...useAgents.getState().unread]).toEqual(["one"]);
-      // The balloon waits for the task's changes: they decide whether it offers Review.
+      // The notification waits for the task's changes: they decide whether it offers Review.
       await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(1));
       expect(backend.notify.mock.calls[0]![0].actions[0].label).toBe("Open");
+      // An OS notification only: in the IDE the session widget and the status bar show it.
+      expect(backend.notify.mock.calls[0]![0].balloon).toBe(false);
     },
   );
 
@@ -223,10 +227,12 @@ describe("agent unread activity", () => {
     ["failed", "failed"],
     ["failed", "limited"],
   ] as const)("marks background attention %s unread", async (reason, status) => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
     emit({ type: "task", task: task("one", status) });
     emit({ type: "attention", task: "one", eventId: `one:${reason}:1`, reason });
     expect(useAgents.getState().unread.has("one")).toBe(true);
     await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(1));
+    vi.mocked(document.hasFocus).mockReturnValue(true);
     show();
     emit({ type: "attention", task: "one", eventId: `one:${reason}:2`, reason });
     expect(useAgents.getState().unread.size).toBe(0);
@@ -272,10 +278,20 @@ describe("agent unread activity", () => {
     expect(useAgents.getState().unread.size).toBe(0);
   });
 
+  it("doesn't notify while the window is in front: the session widget shows it", async () => {
+    emit({ type: "task", task: task("one", "needsInput") });
+    emit({ type: "attention", task: "one", eventId: "one:input:1", reason: "input" });
+    expect(useAgents.getState().unread.has("one")).toBe(true);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(backend.notify).not.toHaveBeenCalled();
+  });
+
   it("clears only the viewed task and keeps reading while either split shows it", async () => {
+    vi.mocked(document.hasFocus).mockReturnValue(false);
     finished();
     finished("two");
     await vi.waitFor(() => expect(backend.notify).toHaveBeenCalledTimes(2));
+    vi.mocked(document.hasFocus).mockReturnValue(true);
     const hide = show();
     show();
     hide();
@@ -458,10 +474,10 @@ describe("agent unread indicators", () => {
       </>,
     );
     expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
+    // The count opens Sessions at the task it counts.
     fireEvent.click(screen.getByRole("button", { name: "1 unread" }));
-    expect(backend.openInput).toHaveBeenCalledWith(expect.objectContaining({ data: { task: "one", title: "one" } }), {
-      focus: true,
-    });
+    expect(useSessionsUi.getState()).toMatchObject({ open: true, select: "one" });
+    act(() => useSessionsUi.setState({ open: false, select: null }));
     show();
     expect(screen.queryByRole("img", { name: "Unread" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /unread/ })).not.toBeInTheDocument();

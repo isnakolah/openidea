@@ -1201,6 +1201,8 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
   // The project window remains responsible for task notifications.
   if (auxiliaryWindow()) return;
   if (viewing(taskId) || quietTasks.has(taskId)) return;
+  // In the IDE the session widget and the status bar show it; the OS tells a user who is away.
+  if (document.hasFocus()) return;
   // Whether it offers Review depends on what the task changed: know that first.
   if (reason === "finished" && !changesLoaded && !useAgents.getState().changes.has(taskId)) {
     void refreshChanges(taskId)
@@ -1222,6 +1224,7 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
     body,
     key: `agent:${taskId}`,
     group: "tools",
+    balloon: false,
     sticky: reason !== "finished",
     // Review only when the task changed files: otherwise there is nothing to review.
     actions: [

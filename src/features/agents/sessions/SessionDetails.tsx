@@ -1,0 +1,533 @@
+/**
+ * Sessions' right side for the selected row. A session waiting on a question is answered
+ * here; a running one shows what it does and takes a reply; the others show where they work
+ * and what they haven't landed. A new session or a suggestion shows what starting it does.
+ */
+import clsx from "clsx";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus } from "@/bindings";
+import { useTx, type tx as Tx } from "@/platform/i18n";
+import { formatBinding, hostBinding } from "@/platform/keymap";
+import { basename, useProject } from "@/platform/project";
+import { Button, Spinner } from "@/ui";
+import { currentStep, turnStartedMs } from "../agentWidget";
+import { emptyDraft } from "../composerModel";
+import { taskDisplayTitle } from "../model";
+import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
+import { loadEntries, sendMessage, stopTask, updateComposer, useAgents } from "../store";
+import { pendingRequest, type WorkItem } from "../workItems";
+import { isRemoved, type SessionRow } from "./sessionsModel";
+import { useWorkStatus } from "./sessionsState";
+import styles from "./Sessions.module.css";
+
+type Pending = Extract<AgentEntry, { type: "permission" | "question" }>;
+
+/** The open question or permission the session waits on. */
+function pendingEntry(entries: readonly AgentEntry[] | undefined): Pending | null {
+  if (!entries) return null;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]!;
+    if ((e.type === "permission" || e.type === "question") && e.chosen === null) return e;
+  }
+  return null;
+}
+
+const home = (path: string, user: string | null) =>
+  user && path.startsWith(user) ? `~${path.slice(user.length)}` : path;
+
+function homeDir(): string | null {
+  const m = /^(\/Users\/[^/]+|\/home\/[^/]+|[A-Za-z]:\\Users\\[^\\]+)/.exec(useProject.getState().project?.root ?? "");
+  return m?.[1] ?? null;
+}
+
+function mainCheckout(tx: typeof Tx): string {
+  const project = useProject.getState().project?.name ?? "";
+  return tx`${project} (main checkout)`;
+}
+
+const unmergedText = (count: number, target: string, tx: typeof Tx) =>
+  count === 1 ? tx`1 commit not yet merged into ${target}` : tx`${count} commits not yet merged into ${target}`;
+
+const uncommittedText = (count: number, tx: typeof Tx) =>
+  count === 1 ? tx("1 changed file, not committed yet") : tx`${count} changed files, not committed yet`;
+
+const similarText = (count: number, target: string, tx: typeof Tx) =>
+  count === 1
+    ? tx`already works on this: 1 commit not on ${target}.`
+    : tx`already works on this: ${count} commits not on ${target}.`;
+
+function lastAgentText(entries: readonly AgentEntry[] | undefined): string | null {
+  const last = entries?.findLast((e): e is Extract<AgentEntry, { type: "agent" }> => e.type === "agent" && !!e.text);
+  return last?.text.replace(/\s+/g, " ").trim() || null;
+}
+
+function duration(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(s / 60);
+  return m ? `${m}m ${s % 60}s` : `${s}s`;
+}
+
+const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+/** The status pill: what state the session is in, and the one thing to know about it. */
+function statusLine(
+  row: SessionRow,
+  status: AgentWorkStatus | undefined,
+  entries: readonly AgentEntry[] | undefined,
+  now: number,
+  tx: typeof Tx,
+): string {
+  const task = row.task;
+  if (row.kind === "new") return tx("New session");
+  if (row.kind === "suggestion")
+    return row.suggestion?.id === "todo" ? tx("Suggested from a TODO") : tx("Suggested from the Problems tool window");
+  if (!task) return "";
+  switch (row.kind) {
+    case "waiting": {
+      const asked = pendingRequest(entries);
+      return asked ? tx`Waiting for you · ${asked.text}` : tx("Waiting for you");
+    }
+    case "running": {
+      const started = turnStartedMs(task, entries);
+      if (!started) return tx("Running");
+      const elapsed = duration(now - started);
+      return tx`Running · ${elapsed}`;
+    }
+    case "failed":
+      return task.error
+        ? tx`Failed · ${task.error}`
+        : task.status === "limited"
+          ? tx("Usage limit")
+          : tx("Interrupted");
+    case "removed": {
+      const when = dateOf(task.updatedMs ?? now);
+      if (status && !status.branchExists) return tx`Worktree removed ${when} · branch deleted`;
+      if (status?.commits && !status.unmerged && status.target)
+        return tx`Worktree removed ${when} · merged into ${status.target}`;
+      return tx`Worktree removed ${when} · branch kept`;
+    }
+    default: {
+      const ago = relative(task.updatedMs ?? now, now, tx);
+      return tx`Ready · finished ${ago}`;
+    }
+  }
+}
+
+function relative(ms: number, now: number, tx: typeof Tx): string {
+  const m = Math.round((now - ms) / 60000);
+  if (m < 1) return tx("just now");
+  if (m < 60) return tx`${m}m ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return tx`${h}h ago`;
+  return dateOf(ms);
+}
+
+const TONE: Record<SessionRow["kind"], string> = {
+  waiting: styles.pillOrange!,
+  failed: styles.pillRed!,
+  running: styles.pillBlue!,
+  ready: styles.pillGreen!,
+  removed: styles.pillGrey!,
+  new: styles.pillBlue!,
+  suggestion: styles.pillOrange!,
+};
+
+/** One second while running, so the elapsed time counts. */
+function useNow(live: boolean): number {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!live) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [live]);
+  return now;
+}
+
+export function SessionDetails({
+  row,
+  status,
+  item,
+  provider,
+  config,
+  runsIn,
+  context,
+  similar,
+  starting,
+  onStart,
+  onOpen,
+  onContinue,
+}: {
+  row: SessionRow;
+  status: AgentWorkStatus | undefined;
+  item: WorkItem | null;
+  provider: AgentProvider | undefined;
+  config: readonly AgentConfigOption[];
+  /** The base branch of a new worktree, or null for the local checkout. */
+  runsIn: string | null;
+  context: string | null;
+  similar: SessionRow | null;
+  starting: boolean;
+  onStart: () => void;
+  onOpen: (chatOnly: boolean) => void;
+  onContinue: (row: SessionRow) => void;
+}) {
+  const tx = useTx();
+  const task = row.task;
+  const entries = useAgents((s) => (task ? s.entries.get(task.id) : undefined));
+  useEffect(() => {
+    if (!task) return;
+    const s = useAgents.getState();
+    if (!s.entries.has(task.id) && !s.entryLoads.has(task.id)) void loadEntries(task.id).catch(() => {});
+  }, [task]);
+  const now = useNow(row.kind === "running");
+  const pending = pendingEntry(entries);
+  const asking = row.kind === "waiting" && !!pending?.questions?.length;
+  // The question answered here: Claude carries on in the background.
+  const [answered, setAnswered] = useState(false);
+  const wasAsking = useRef(asking);
+  useEffect(() => {
+    if (wasAsking.current && !asking) setAnswered(true);
+    wasAsking.current = asking;
+  }, [asking]);
+
+  return (
+    <div className={styles.detailsBody}>
+      <div className={styles.detailsHead}>
+        <span className={styles.detailsTitle} title={row.title}>
+          {row.title}
+        </span>
+        <span className={clsx(styles.pill, TONE[row.kind])} title={statusLine(row, status, entries, now, tx)}>
+          {statusLine(row, status, entries, now, tx)}
+        </span>
+      </div>
+      {row.kind === "new" || row.kind === "suggestion" ? (
+        <NewSession
+          row={row}
+          provider={provider}
+          config={config}
+          runsIn={runsIn}
+          context={context}
+          similar={similar}
+          starting={starting}
+          onStart={onStart}
+          onContinue={onContinue}
+        />
+      ) : task && row.kind === "running" ? (
+        <Running task={task} status={status} entries={entries} onOpen={() => onOpen(false)} />
+      ) : task && asking && pending ? (
+        <div className={styles.ask}>
+          <QuestionForm
+            key={`${pending.type}:${pending.id}`}
+            task={task}
+            entry={pending}
+            questions={pending.questions!}
+            drafts={drafts}
+            actionsStart={
+              <button type="button" className={styles.link} onClick={() => onOpen(false)}>
+                {tx("Switch to Session")}
+              </button>
+            }
+          />
+        </div>
+      ) : (
+        <>
+          {answered && <div className={styles.sent}>{tx("Answers sent. Claude is continuing in the background.")}</div>}
+          {task && <Facts task={task} status={status} item={item} entries={entries} />}
+          <span className={styles.spacer} />
+          <div className={styles.buttons}>
+            <Button size="small" onClick={() => onOpen(true)}>
+              {tx("Open Chat Only")}
+            </Button>
+            <Button size="small" variant="primary" onClick={() => onOpen(false)}>
+              {tx("Switch to Session")}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Answers picked in a question here, kept when another row is selected and back. */
+const drafts: { current: Map<string, QuestionAnswer[]> } = { current: new Map() };
+
+function Facts({
+  task,
+  status,
+  item,
+  entries,
+}: {
+  task: AgentTask;
+  status: AgentWorkStatus | undefined;
+  item: WorkItem | null;
+  entries: readonly AgentEntry[] | undefined;
+}) {
+  const tx = useTx();
+  const user = homeDir();
+  const removed = isRemoved(task, status);
+  const worktree = task.isolation === "worktree";
+  const issue =
+    item && (item.source === "issue" || item.source === "pr" || item.source === "branchKey")
+      ? [item.key, item.title !== item.key ? item.title : null, item.state].filter(Boolean).join(" · ")
+      : null;
+  const branch = worktree ? (status && !status.branchExists ? tx("deleted") : (task.branch ?? "")) : mainCheckout(tx);
+  const was = home(task.cwd, user);
+  const folder = removed ? tx`removed (was ${was})` : was;
+  const target = status?.target ?? "main";
+  const ahead = !worktree
+    ? tx("Nothing: it works on your main checkout")
+    : !status
+      ? "…"
+      : status.unmerged > 0
+        ? unmergedText(status.unmerged, target, tx)
+        : status.commits > 0
+          ? tx`Nothing: all of it is on ${target}`
+          : tx("Nothing committed yet");
+  const aheadTone =
+    !worktree || !status ? "grey" : status.unmerged > 0 ? "orange" : status.commits > 0 ? "green" : "grey";
+  const dirty =
+    status && status.uncommitted > 0
+      ? uncommittedText(status.uncommitted, tx)
+      : removed
+        ? tx("None were left")
+        : tx("None");
+  const pending = pendingRequest(entries);
+  const last = pending?.text ?? lastAgentText(entries);
+  return (
+    <>
+      <div className={styles.facts}>
+        <span className={styles.factKey}>{tx("Issue")}</span>
+        <span className={clsx(styles.factValue, issue ? styles.factLink : styles.factNone)} title={issue ?? undefined}>
+          {issue ?? tx("None")}
+        </span>
+        <span className={styles.factKey}>{tx("Branch")}</span>
+        <span className={clsx(styles.factValue, styles.mono)} title={branch}>
+          {middle(branch, 40)}
+        </span>
+        <span className={styles.factKey}>{tx("Folder")}</span>
+        <span className={clsx(styles.factValue, styles.mono, styles.factMuted)} title={folder}>
+          {middle(folder, 44)}
+        </span>
+        <span className={styles.factKey}>{tx("To merge")}</span>
+        <span className={clsx(styles.aheadPill, styles[`ahead_${aheadTone}`])} title={ahead}>
+          {ahead}
+        </span>
+        <span className={styles.factKey}>{tx("Not committed")}</span>
+        <span
+          className={clsx(
+            styles.factValue,
+            status && status.uncommitted > 0 ? styles.toneText_orange : styles.factMuted,
+          )}
+          title={dirty}
+        >
+          {dirty}
+        </span>
+      </div>
+      {last && (
+        <div className={styles.last} title={last}>
+          {last}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** `text` with its middle cut out, keeping both ends of a branch or a path readable. */
+export function middle(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const head = Math.ceil((max - 1) * 0.45);
+  return `${text.slice(0, head)}…${text.slice(text.length - (max - 1 - head))}`;
+}
+
+function Running({
+  task,
+  status,
+  entries,
+  onOpen,
+}: {
+  task: AgentTask;
+  status: AgentWorkStatus | undefined;
+  entries: readonly AgentEntry[] | undefined;
+  onOpen: () => void;
+}) {
+  const tx = useTx();
+  const limits = useAgents((s) => s.limits.get(task.provider));
+  const reply = useAgents((s) => s.composers.get(task.id))?.text ?? emptyDraft().text;
+  const [busy, setBusy] = useState(false);
+  const agent = providerLabel(task);
+  const step = currentStep(entries);
+  const nowText = step ? ("title" in step ? step.title : tx(step.status)) : tx("Working…");
+  const turnStart = entries ? entries.findLastIndex((e) => e.type === "user") : -1;
+  const steps = (entries ?? [])
+    .slice(turnStart + 1)
+    .filter((e): e is Extract<AgentEntry, { type: "tool" }> => e.type === "tool" && !!e.title.trim())
+    .slice(-5);
+  const context = task.usage?.size ? Math.round((task.usage.used / task.usage.size) * 100) : null;
+  const fiveHour = limits?.find((l) => l.window === "five_hour")?.usedPercent ?? null;
+  const usage = [
+    context !== null ? tx`Context ${context}%` : null,
+    fiveHour !== null ? tx`5h ${Math.round(fiveHour)}%` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const send = (now: boolean) => {
+    if (!reply.trim() || busy) return;
+    setBusy(true);
+    void sendMessage(task.id, now)
+      .catch(() => {})
+      .finally(() => setBusy(false));
+  };
+  const dirty = status && status.uncommitted > 0 ? uncommittedText(status.uncommitted, tx) : tx("None");
+  return (
+    <>
+      <div className={styles.now}>
+        <Spinner size={12} />
+        <span className={styles.ellipsis} title={nowText}>
+          {nowText}
+        </span>
+      </div>
+      {steps.length > 0 && (
+        <div className={styles.steps}>
+          {steps.map((s) => {
+            const done = s.status === "completed";
+            return (
+              <div key={s.id} className={styles.step}>
+                <span className={done ? styles.stepDone : styles.stepNow} aria-hidden="true">
+                  {done ? "✓" : "●"}
+                </span>
+                <span className={clsx(styles.ellipsis, !done && styles.stepTextNow)} title={s.title}>
+                  {s.title}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div className={clsx(styles.facts, styles.factsRunning)}>
+        <span className={styles.factKey}>{tx("Not committed")}</span>
+        <span className={clsx(styles.factValue, status && status.uncommitted > 0 && styles.toneText_orange)}>
+          {dirty}
+        </span>
+        {usage && (
+          <>
+            <span className={styles.factKey}>{tx("Usage")}</span>
+            <span className={clsx(styles.factValue, styles.factMuted)}>{usage}</span>
+          </>
+        )}
+      </div>
+      <label className={styles.reply}>
+        <input
+          className={styles.replyInput}
+          aria-label={tx("Reply to Claude while it works")}
+          placeholder={tx`Reply to ${agent} while it works…`}
+          value={reply}
+          disabled={busy}
+          onChange={(e) => updateComposer(task.id, { text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.shiftKey) return;
+            e.preventDefault();
+            e.stopPropagation();
+            send(e.metaKey || e.ctrlKey);
+          }}
+        />
+        <button type="button" className={styles.queue} disabled={!reply.trim() || busy} onClick={() => send(false)}>
+          {tx("Queue")}
+        </button>
+        <button type="button" className={styles.sendNow} disabled={!reply.trim() || busy} onClick={() => send(true)}>
+          {tx("Send now")}
+        </button>
+      </label>
+      <span className={styles.spacer} />
+      <div className={styles.buttons}>
+        <Button size="small" icon="stop" className={styles.stop} onClick={() => void stopTask(task.id)}>
+          {tx("Stop")}
+        </Button>
+        <Button
+          size="small"
+          variant="primary"
+          title={tx("Opens the session at its live output and keeps following it")}
+          onClick={onOpen}
+        >
+          {tx("Open Session")}
+        </Button>
+      </div>
+    </>
+  );
+}
+
+const providerLabel = (task: AgentTask) =>
+  useAgents.getState().providers.find((p) => p.id === task.provider)?.name ?? taskDisplayTitle(task);
+
+function NewSession({
+  row,
+  provider,
+  config,
+  runsIn,
+  context,
+  similar,
+  starting,
+  onStart,
+  onContinue,
+}: {
+  row: SessionRow;
+  provider: AgentProvider | undefined;
+  config: readonly AgentConfigOption[];
+  runsIn: string | null;
+  context: string | null;
+  similar: SessionRow | null;
+  starting: boolean;
+  onStart: () => void;
+  onContinue: (row: SessionRow) => void;
+}) {
+  const tx = useTx();
+  const similarStatus = useWorkStatus(similar?.task?.id);
+  const label = (category: string) => {
+    const option = config.find((o) => o.category === category);
+    return option?.values.find((v) => v.value === option.current)?.name ?? null;
+  };
+  const agent = [provider?.name, label("model"), label("thought_level") ?? label("effort")].filter(Boolean).join(" · ");
+  const contextText = row.kind === "suggestion" ? (row.suggestion?.source ?? "") : context ? basename(context) : null;
+  const runsInText: ReactNode = runsIn ? (
+    <>
+      {tx("New worktree from")} <span className={styles.mono}>{runsIn}</span>
+    </>
+  ) : (
+    tx("Local checkout")
+  );
+  return (
+    <>
+      <div className={styles.facts}>
+        <span className={styles.factKey}>{tx("Agent")}</span>
+        <span className={styles.factValue}>{agent || tx("Agent")}</span>
+        <span className={styles.factKey}>{tx("Runs in")}</span>
+        <span className={styles.factValue}>{runsInText}</span>
+        {contextText && (
+          <>
+            <span className={styles.factKey}>{tx("Context")}</span>
+            <span className={clsx(styles.factValue, styles.mono)}>{contextText}</span>
+          </>
+        )}
+      </div>
+      {similar && (
+        <div className={styles.similar}>
+          <span>
+            <span className={styles.similarName}>{similar.title}</span>{" "}
+            <span className={styles.factMuted}>
+              {similarText(similarStatus?.unmerged ?? 0, similarStatus?.target ?? "main", tx)}
+            </span>
+          </span>
+          <button type="button" className={styles.link} onClick={() => onContinue(similar)}>
+            {tx("Continue There Instead")}
+          </button>
+        </div>
+      )}
+      <span className={styles.spacer} />
+      <div className={styles.buttons}>
+        <Button size="small" variant="primary" disabled={starting} onClick={onStart}>
+          {starting ? tx("Starting…") : tx("Start Session")}
+          <span className={styles.keyHint}>{formatBinding(hostBinding("Meta+Enter"))}</span>
+        </Button>
+      </div>
+    </>
+  );
+}

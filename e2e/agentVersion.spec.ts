@@ -78,13 +78,14 @@ test("refreshes an upgraded agent's version when New Task is reopened", async ({
   await expectVersion(page, "18.20.2");
 });
 
-/** Opens the New Task page from the Agents tool window's New Task button, through its launcher. */
+/** Opens the New Task page from the Agents tool window's New Task button, through Sessions. */
 async function openNewTaskPage(page: Page) {
   await page
     .getByRole("region", { name: "Agents" })
     .getByRole("button", { name: "New Agent Task", exact: true })
     .click();
-  await page.getByRole("button", { name: "Open Full Page", exact: true }).click();
+  await page.getByRole("dialog", { name: "Sessions" }).waitFor();
+  await page.keyboard.press("Meta+Shift+I");
 }
 
 /** The agent picker shows its icon; its name and version are in its tooltip. */

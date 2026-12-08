@@ -1,6 +1,6 @@
 //! Task worktrees and the changes made in them.
 
-use crate::model::{AgentChange, AgentChanges, AgentCommit};
+use crate::model::{AgentChange, AgentChanges, AgentCommit, AgentTask, AgentWorkStatus, Isolation};
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_vcs::{ChangeKind, LogQuery, Repo};
 use serde::{Deserialize, Serialize};
@@ -757,6 +757,57 @@ fn crlf_to_lf(bytes: &[u8]) -> Vec<u8> {
 }
 
 /// Where a task works and what its changes are measured against.
+/// The parts of a worktree session [`work_status`] reads.
+pub(crate) struct WorkOf<'a> {
+    pub cwd: &'a Path,
+    pub branch: Option<&'a str>,
+    pub base: Option<&'a str>,
+    pub base_commit: Option<&'a str>,
+}
+
+impl<'a> WorkOf<'a> {
+    pub(crate) fn of(task: &'a AgentTask) -> Option<Self> {
+        (task.isolation == Isolation::Worktree).then(|| Self {
+            cwd: &task.cwd.0,
+            branch: task.branch.as_deref(),
+            base: task.base.as_deref(),
+            base_commit: task.base_commit.as_deref(),
+        })
+    }
+}
+
+/// Where a worktree session's work stands: whether its folder and branch are still there, the
+/// commits its branch has that the target branch doesn't, and its uncommitted files.
+pub(crate) fn work_status(project_root: &Path, id: &str, work: Option<WorkOf<'_>>) -> IdeResult<AgentWorkStatus> {
+    let mut status = AgentWorkStatus { task: id.to_owned(), ..AgentWorkStatus::default() };
+    let Some(work) = work else { return Ok(status) };
+    status.worktree = true;
+    status.worktree_removed = !work.cwd.is_dir();
+    let Some(repo) = discover(project_root)? else { return Ok(status) };
+    let target = match work.base.filter(|b| repo.has_rev(b).unwrap_or(false)) {
+        Some(base) => Some(base.to_owned()),
+        None => repo.branch_info()?.head,
+    };
+    if let Some(branch) = work.branch {
+        status.branch_exists = repo.has_rev(&format!("refs/heads/{branch}"))?;
+        if status.branch_exists {
+            if let Some(target) = &target {
+                status.unmerged = repo.count_commits(target, branch)?;
+            }
+            if let Some(start) = work.base_commit {
+                status.commits = repo.count_commits(start, branch)?;
+            }
+        }
+    }
+    status.target = target;
+    if !status.worktree_removed
+        && let Some(wt) = discover(work.cwd)?
+    {
+        status.uncommitted = u32::try_from(wt.status()?.len()).unwrap_or(u32::MAX);
+    }
+    Ok(status)
+}
+
 pub(crate) enum TaskBase {
     /// A worktree of its own: everything since the commit it was created from, the agent's
     /// own commits included.
@@ -1627,6 +1678,46 @@ mod tests {
         assert_eq!(worktree_owner_root(&caching), Some(main.clone()));
         assert_eq!(worktree_owner_root(&login), Some(main.clone()));
         assert_eq!(worktree_owner_root(&main), None);
+    }
+
+    #[test]
+    fn work_status_tells_unmerged_merged_and_removed_worktrees_apart() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = dunce::canonicalize(tmp.path()).unwrap().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let created = create(&repo, &repo.with_extension("worktrees"), "Harden login", Some("main")).unwrap();
+        let status = |c: &Created| {
+            let work =
+                WorkOf { cwd: &c.cwd, branch: Some(&c.branch), base: Some("main"), base_commit: Some(&c.base_commit) };
+            work_status(&repo, "t", Some(work)).unwrap()
+        };
+
+        let fresh = status(&created);
+        assert!(fresh.worktree && !fresh.worktree_removed && fresh.branch_exists);
+        assert_eq!((fresh.unmerged, fresh.commits, fresh.uncommitted), (0, 0, 0));
+        assert_eq!(fresh.target.as_deref(), Some("main"));
+
+        std::fs::write(created.cwd.join("b.txt"), "two\n").unwrap();
+        assert_eq!(status(&created).uncommitted, 1, "an untracked file counts as not committed");
+        git(&created.cwd, &["add", "."]);
+        git(&created.cwd, &["commit", "-q", "-m", "work"]);
+        let committed = status(&created);
+        assert_eq!((committed.unmerged, committed.commits, committed.uncommitted), (1, 1, 0));
+
+        git(&repo, &["merge", "-q", "--ff-only", &created.branch]);
+        let merged = status(&created);
+        assert_eq!((merged.unmerged, merged.commits), (0, 1), "merged: made a commit, none left to land");
+
+        git(&repo, &["worktree", "remove", "--force", &created.cwd.to_string_lossy()]);
+        assert!(status(&created).worktree_removed);
+        assert_eq!(
+            work_status(&repo, "local", None).unwrap(),
+            AgentWorkStatus { task: "local".into(), ..Default::default() }
+        );
     }
 
     #[test]

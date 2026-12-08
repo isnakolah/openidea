@@ -1,0 +1,83 @@
+/** A row of Sessions' list: the session's state, name and tag, then where it works and its unlanded work. */
+import clsx from "clsx";
+import type { MouseEvent } from "react";
+import { useTx } from "@/platform/i18n";
+import { Icon, Spinner } from "@/ui";
+import { age } from "../model";
+import type { RowKind, SessionRow } from "./sessionsModel";
+import styles from "./Sessions.module.css";
+
+const CHIP_LABEL = {
+  worktree: "Worktree",
+  local: "Local",
+  removed: "Removed",
+  new: "New",
+  suggestion: "Suggestion",
+} as const;
+
+export function StateMark({ kind }: { kind: RowKind }) {
+  switch (kind) {
+    case "waiting":
+      return <span className={styles.markWaiting} aria-hidden="true" />;
+    case "failed":
+      return <Icon name="error" size={14} />;
+    case "running":
+      return <Spinner size={12} />;
+    case "ready":
+      return <Icon name="success" size={14} />;
+    case "removed":
+      return <span className={styles.markRemoved} aria-hidden="true" />;
+    case "new":
+      return <Icon name="plus" size={14} className={styles.markNew} />;
+    case "suggestion":
+      return <Icon name="bulb" size={14} className={styles.markSuggestion} />;
+  }
+}
+
+export function SessionRowView({
+  row,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  row: SessionRow;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: (e: MouseEvent) => void;
+}) {
+  const tx = useTx();
+  const stamp = row.kind === "new" ? 0 : (row.task?.updatedMs ?? row.task?.createdMs ?? 0);
+  const when = stamp ? age(stamp) : null;
+  return (
+    <button
+      type="button"
+      id={`session-row-${row.id}`}
+      role="option"
+      aria-selected={selected}
+      tabIndex={-1}
+      className={clsx(styles.row, selected && styles.rowSelected)}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onSelect}
+      onDoubleClick={onOpen}
+    >
+      <span className={styles.rowMark}>
+        <StateMark kind={row.kind} />
+      </span>
+      <span className={styles.rowName}>
+        <span className={clsx(styles.rowTitle, row.kind === "removed" && styles.rowTitleDim)}>{row.title}</span>
+        {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
+      </span>
+      <span className={styles.rowWhen}>{when}</span>
+      <span className={styles.rowLine}>
+        <span className={clsx(styles.chip, styles[`chip_${row.chip}`])}>
+          <Icon name="folder" size={10} />
+          {tx(CHIP_LABEL[row.chip])}
+        </span>
+        {row.issue && <span className={styles.issue}>{row.issue}</span>}
+        <span className={styles.place}>{row.place}</span>
+        <span className={styles.spacer} />
+        {row.work && <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>}
+      </span>
+    </button>
+  );
+}

@@ -95,6 +95,12 @@
 .worktreeIcon {
   display: none;
 }
+.work_orange {
+  color: var(--warning);
+}
+.work_green {
+  color: var(--success);
+}
 .statusMeter {
   display: inline-flex;
   flex: none;
@@ -1996,11 +2002,11 @@
 .questionCard {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-popup);
   background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
   font-size: var(--agent-fs-ui, var(--fs-ui));
   container: question-card / inline-size;
 }
@@ -2023,9 +2029,23 @@
 .conversation:has(.questionCardPinned) .streamArea {
   min-height: min(35%, 200px);
 }
-.questionTabCheck {
+.questionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.questionDot {
   flex: none;
-  color: var(--accent);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+.questionHeadSpacer {
+  flex: 1;
 }
 /* All questions share one grid cell: the card keeps the tallest question's height. */
 .questionPanels {
@@ -2048,12 +2068,135 @@
 .question {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
+  gap: var(--space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
+.questionTitle {
+  padding: 0;
+  color: var(--fg-strong);
+  font-size: calc(var(--agent-fs-ui, var(--fs-ui)) + 1px);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.questionContext {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.codeBranch,
+.codeRef {
+  padding: 0 var(--space-1);
+  border-radius: 3px;
+  font-family: var(--agent-font-code, var(--font-mono));
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+.codeBranch {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  color: var(--link-hover);
+}
+.codeRef {
+  background: color-mix(in srgb, var(--fg-emphasis) 8%, transparent);
+  color: var(--fg-emphasis);
+}
+.questionOption {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  row-gap: 1px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fg-strong) 6%, transparent);
+  cursor: pointer;
+}
+.questionOption:hover {
+  background: var(--bg-hover);
+}
+.questionOption:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.questionOptionOn,
+.questionOptionOn:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 50%, transparent);
+}
+fieldset:disabled .questionOption {
+  opacity: 0.6;
+  cursor: default;
+}
+.questionRadio,
+.questionBox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  box-shadow: inset 0 0 0 1.5px var(--fg-subtle);
+  color: var(--fg-on-accent);
+}
+.questionRadio {
+  border-radius: 50%;
+}
+.questionBox {
+  border-radius: 3px;
+}
+.questionOptionOn .questionRadio {
+  box-shadow: inset 0 0 0 4px var(--accent);
+  background: var(--fg-strong);
+}
+.questionOptionOn .questionBox {
+  box-shadow: none;
+  background: var(--accent);
+}
+.questionLabel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+.questionLabelText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.questionRecommended {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
+  font-size: var(--agent-fs-tiny, var(--fs-tiny));
+  font-weight: 500;
+}
+.questionKey {
+  align-self: start;
+  padding: 0 5px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: var(--agent-fs-tiny, var(--fs-tiny));
+}
+.questionDescription {
+  grid-column: 2 / span 2;
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+/* Agent forms (FormCard) keep the earlier field layout. */
 .questionText {
   margin-bottom: var(--space-1-5);
   padding: 0;
@@ -2063,7 +2206,7 @@
   overflow-wrap: anywhere;
 }
 .questionTag {
-  margin: 0 var(--space-2) 0 0;
+  margin: 0 0 0 var(--space-2);
   padding: 1px var(--space-1-5);
   border-radius: var(--radius-small);
   background: var(--bg-hover);
@@ -2071,67 +2214,14 @@
   font-size: var(--agent-fs-small, var(--fs-small));
   font-weight: 400;
 }
-.questionLabel .questionTag {
-  margin: 0 0 0 var(--space-2);
-}
-.question .questionOption {
-  display: flex;
-  align-items: flex-start;
-  min-height: var(--h-list-row);
-  padding: var(--space-1-5) var(--space-2);
-  border-radius: var(--radius-selection);
-}
-.question .questionOption:not(:has(input:disabled)):hover {
-  background: var(--bg-tree-hover);
-}
-.question .questionOption:has(input:checked) {
-  background: var(--bg-tree-selected);
-}
-.question .questionOption:has(input:checked):hover {
-  background: var(--bg-tree-selected);
-}
-.question .questionOption:has(input:disabled) {
-  opacity: 0.6;
-}
-.questionOption > :first-child {
-  margin-top: 1px;
-}
-.questionOption > :last-child {
-  flex: 1;
-  min-width: 0;
-}
-.questionChoice {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
 .questionOptionText {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
 }
-.questionLabel {
-  flex: 1;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--fg);
-}
-.questionDescription {
-  color: var(--fg-muted);
-  font-size: var(--agent-fs-small, var(--fs-small));
-  overflow-wrap: anywhere;
-}
-.questionKey {
-  flex: none;
-  color: var(--fg-subtle);
-  font-size: var(--agent-fs-small, var(--fs-small));
-}
-.questionOption:has(input:checked) :is(.questionDescription, .questionKey) {
-  color: var(--fg);
-}
 .questionOther {
-  margin: var(--space-0-5) 0 0 calc(16px + var(--space-2) * 2);
+  margin: var(--space-0-5) 0 0 calc(16px + 10px + 10px);
 }
 .questionBody {
   display: flex;
@@ -2141,7 +2231,7 @@
 .questionChoices {
   display: flex;
   flex-direction: column;
-  gap: var(--space-0-5);
+  gap: var(--space-1-5);
   min-width: 0;
 }
 @container question-card (min-width: 640px) {
@@ -2196,19 +2286,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.questionPager {
-  display: flex;
-  align-items: center;
   gap: var(--space-1-5);
-}
-.questionPage {
-  color: var(--fg-subtle);
-  font-size: var(--agent-fs-small, var(--fs-small));
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 /* An agent's form (ACP elicitation): its message, then every field at once, in the question card. */
 .formMessage {

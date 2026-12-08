@@ -179,10 +179,11 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
   const group = groupOf(n);
   const prefs = notificationPrefs(group);
   // The answer to a command the user ran is not a notification they opted out of.
-  const balloon = n.userInitiated === true || (prefs.balloons && prefs.display !== "none");
+  const shown = n.userInitiated === true || (prefs.balloons && prefs.display !== "none");
+  const balloon = shown && n.balloon !== false;
   const sticky = prefs.display === "sticky" || (n.sticky ?? BALLOON_TIMEOUT[n.level] === null);
   // Neither shown nor listed: dropped, as IDEA's "No popup" + no log.
-  if (!balloon && !prefs.log) return id;
+  if (!shown && !prefs.log) return id;
   const item: IdeNotification = {
     id,
     key: n.key,
@@ -207,8 +208,8 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
   const systemOn = useProject.getState().settings?.notifications?.systemNotifications !== false;
   const backgrounded = typeof document !== "undefined" && !document.hasFocus();
   const system = n.system !== false;
-  if (balloon && prefs.sound && !n.silent && !(backgrounded && (systemOn || !system))) playSound();
-  if (balloon && system && isTauri()) {
+  if (shown && prefs.sound && !n.silent && !(backgrounded && (systemOn || !system))) playSound();
+  if (shown && system && isTauri()) {
     // In the UI language, as the balloon shows it; a plugin's own text stays as written.
     const shown = (text: string) => (n.verbatim ? text : txTemplate(text));
     const plain = typeof n.body === "string" ? shown(n.body) : "";

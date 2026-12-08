@@ -1,7 +1,6 @@
 /**
  * The Agent panel's work item state: which view the task list shows (Work or Status, per
- * project), the open work item page, the Switch Work Item popup, and the item this window
- * was in before the last switch. Work items themselves are derived (`workItems.ts`).
+ * project), the open work item page, and the item this window was in before the last switch. Work items themselves are derived (`workItems.ts`).
  */
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -14,7 +13,7 @@ import { deriveWorkItems, linksFromAssets, type TaskLinks, type WorkItem } from 
 
 export type AgentsListView = "work" | "status";
 
-/** The item this window left with its last switch, so Back and Switch Work Item can return to it. */
+/** The item this window left with its last switch, so Back and Sessions can return to it. */
 export interface PreviousItem {
   id: string;
   key: string;
@@ -26,7 +25,6 @@ interface WorkItemUiState {
   views: Record<string, AgentsListView>;
   /** The work item page shown instead of the list. */
   page: string | null;
-  switcher: { open: boolean; anchor: HTMLElement | null };
   previous: PreviousItem | null;
 }
 
@@ -54,7 +52,6 @@ function saveJson(key: string, value: unknown) {
 export const useWorkItemUi = create<WorkItemUiState>(() => ({
   views: loadJson<Record<string, AgentsListView>>(VIEWS_KEY, {}),
   page: null,
-  switcher: { open: false, anchor: null },
   previous: null,
 }));
 
@@ -73,12 +70,6 @@ export function setAgentsListView(view: AgentsListView) {
 }
 
 export const openWorkItemPage = (id: string | null) => useWorkItemUi.setState({ page: id });
-
-/** Opens Switch Work Item under `anchor`, or centred in the window. */
-export const openSwitcher = (anchor: HTMLElement | null = null) =>
-  useWorkItemUi.setState({ switcher: { open: true, anchor } });
-
-export const closeSwitcher = () => useWorkItemUi.setState({ switcher: { open: false, anchor: null } });
 
 export const setPreviousItem = (previous: PreviousItem | null) => useWorkItemUi.setState({ previous });
 

@@ -1,0 +1,70 @@
+.root {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  margin-inline-start: var(--space-3);
+}
+.widget {
+  position: relative;
+  gap: var(--space-1-5);
+  max-width: 360px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-chrome);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+.name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron {
+  flex: none;
+  color: var(--fg-muted);
+}
+/* Another session finished: green; one needs the user: orange. The name stays as it is. */
+.finished {
+  background: color-mix(in srgb, var(--success) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--success) 55%, transparent);
+}
+.needs {
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warning) 50%, transparent);
+}
+/* The count sits on the widget's corner, so it never changes the widget's width. */
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 var(--space-1);
+  border-radius: 8px;
+  box-shadow: 0 0 0 2px var(--bg-frame);
+  color: var(--bg-app);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.finished .badge {
+  background: var(--success);
+}
+.needs .badge {
+  background: var(--warning);
+}
+.plus {
+  height: var(--h-toolbar-widget);
+  border-radius: var(--radius-toolbar-button);
+}

@@ -639,6 +639,9 @@ export function useOwnToolWindowHeader(own: boolean) {
   }, [setOwnHeader, own]);
 }
 
+/** Whether this content is rendered in a tool window (and so can own its header). */
+export const useInToolWindow = () => useContext(ToolWindowFrame) !== null;
+
 export interface ToolWindowHeaderProps {
   /** Shows the window's title (a split's first cell). */
   title?: boolean;

@@ -125,6 +125,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   return (
     <div
       ref={sessionRoot}
+      data-agent-task={task.id}
       className={clsx(styles.session, docked && styles.docked, fitWindowWidth && styles.fitWidth)}
       style={zoomStyle}
       onFocusCapture={() => shown && setFocusedSession(session)}

@@ -8,7 +8,6 @@ import {
   HighlightedText,
   Icon,
   IconButton,
-  Popup,
   SearchField,
   SegmentedControl,
   Spinner,
@@ -30,7 +29,6 @@ import {
   interruptionBannerText,
   isInterrupted,
   isWaitingForNetwork,
-  providerIcon,
   sessionKey,
   taskDisplayTitle,
   taskGroupStatus,
@@ -59,14 +57,10 @@ import {
 import { TaskRowBlock, taskRowHeight, taskRowShape, useTaskRowData } from "./TaskRowDetail";
 import {
   agentIcon,
-  externalKey,
-  forkExternalSession,
-  importExternalSession,
   moveTasksToGroup,
   moveTasksToStatusGroup,
   openHome,
   pinTasks,
-  refreshExternalSessions,
   reorderTaskGroup,
   reorderTasks,
   showImportSessions,
@@ -94,6 +88,7 @@ import rowStyles from "./TaskRow.module.css";
 import { basename, useProject } from "@/platform/project";
 import { useTx } from "@/platform/i18n";
 import { executeAction } from "@/platform/actions";
+import { ToolWindowHeader, useInToolWindow, useOwnToolWindowHeader } from "@/workbench/toolwindows/ToolWindows";
 
 const LIST_VIEWS: { value: AgentsListView; label: string }[] = [
   { value: "work", label: "Work" },
@@ -118,10 +113,15 @@ function useWorkspaceProjects(): readonly string[] {
 }
 const NO_PROJECTS: readonly string[] = [];
 
+/** The docked session's header, in the tool window's header row (in place of its title). */
+function DockedHeader({ children }: { children: ReactNode }) {
+  return useInToolWindow() ? <ToolWindowHeader title={false}>{children}</ToolWindowHeader> : children;
+}
+
 export function AgentsHeaderActions() {
   const several = useWorkspaceProjects().length > 1;
   const byProject = useTaskListOptions((s) => s.groupByProject);
-  // A docked conversation's own header has New Task beside its title.
+  // Over a docked conversation, New Session is the title bar's session widget's +.
   const conversationShown = useAgents((s) => s.docked !== null && !s.homeOpen);
   return (
     <>
@@ -256,15 +256,8 @@ export function AgentsView() {
   const automationsById = useMemo(() => new Map(automationsList.map((a) => [a.id, a])), [automationsList]);
   const inline = docked !== null || homeOpen;
   const listView = useAgentsListView();
-  const historyRef = useRef<HTMLButtonElement>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const external = useAgents((s) => s.external);
-  const externalError = useAgents((s) => s.externalError);
-  const importing = useAgents((s) => s.importing);
-  // Sessions started elsewhere (a terminal, another editor) list on demand (#312).
-  useEffect(() => {
-    if (historyOpen) void refreshExternalSessions();
-  }, [historyOpen]);
+  // A docked session or the New Task page names itself in the tool window's header, in place of "Agents".
+  useOwnToolWindowHeader(inline);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(["g:archived"]));
   const [selected, setSelected] = useState<Set<string>>(() => {
     const task = sessionTask(maybeEditorService()?.activeInput?.());
@@ -544,10 +537,7 @@ export function AgentsView() {
   if (error) return <EmptyState title="Cannot load agent tasks">{error}</EmptyState>;
   const providerName = (id: string) => providers.find((p) => p.id === id)?.name ?? id;
   // Opening any session follows the global placement preference.
-  const showTask = (task: string) => {
-    setHistoryOpen(false);
-    void executeAction("agents.openTask", task);
-  };
+  const showTask = (task: string) => void executeAction("agents.openTask", task);
   // A click or arrow key in the list opens the session but keeps focus in the list, so its
   // shortcuts (Delete) still act on the selection; Enter and double-click focus the session.
   const previewTask = (task: string) => {
@@ -622,20 +612,6 @@ export function AgentsView() {
     >
       <Icon name={icon} size={14} />
     </button>
-  );
-
-  const historyButton = (
-    <IconButton
-      ref={historyRef}
-      icon="history"
-      title="Agent sessions"
-      aria-haspopup="dialog"
-      aria-expanded={historyOpen}
-      onClick={() => {
-        setSelected(new Set(docked ? [docked] : []));
-        setHistoryOpen((open) => !open);
-      }}
-    />
   );
 
   const taskList = (
@@ -985,25 +961,22 @@ export function AgentsView() {
       <div className={styles.content}>
         {inline && (
           <div className={styles.docked}>
-            {!homeOpen && docked && dockedTask ? (
-              <>
-                <PanelHeader task={dockedTask} onTitlePointerDown={(e) => dragTask(e, docked)}>
-                  {historyButton}
-                </PanelHeader>
-              </>
-            ) : (
-              <div className={styles.dockedBar}>
-                <IconButton icon="chevron-left" title="Back" onClick={showTaskList} />
-                {historyButton}
-                <span
-                  className={styles.dockedTitle}
-                  title={dockedTitle ?? undefined}
-                  onPointerDown={(e) => docked && dragTask(e, docked)}
-                >
-                  {homeOpen ? <T>New Agent Task</T> : dockedTitle}
-                </span>
-              </div>
-            )}
+            <DockedHeader>
+              {!homeOpen && docked && dockedTask ? (
+                <PanelHeader task={dockedTask} onTitlePointerDown={(e) => dragTask(e, docked)} />
+              ) : (
+                <div className={styles.dockedBar}>
+                  <IconButton icon="chevron-left" title="Back" onClick={showTaskList} />
+                  <span
+                    className={styles.dockedTitle}
+                    title={dockedTitle ?? undefined}
+                    onPointerDown={(e) => docked && dragTask(e, docked)}
+                  >
+                    {homeOpen ? <T>New Agent Task</T> : dockedTitle}
+                  </span>
+                </div>
+              )}
+            </DockedHeader>
             <div className={styles.dockedSession}>
               {homeOpen ? (
                 <HomeEditor docked />
@@ -1034,71 +1007,6 @@ export function AgentsView() {
             </div>
             {listView === "work" ? <WorkView /> : taskList}
           </div>
-        )}
-        {inline && (
-          <Popup
-            open={historyOpen}
-            anchor={historyRef}
-            onClose={() => setHistoryOpen(false)}
-            aria-label={tx("Agent sessions")}
-            className={styles.history}
-          >
-            <div className={styles.historyTitle}>
-              <T>Agent sessions</T>
-            </div>
-            {taskList}
-            {(external.length > 0 || externalError) && (
-              <>
-                <div className={styles.historyTitle}>
-                  <T>Sessions from other apps</T>
-                </div>
-                {externalError ? (
-                  <div className={styles.empty}>{externalError}</div>
-                ) : (
-                  <div className={styles.external}>
-                    {external.slice(0, 50).map((s) => {
-                      const key = externalKey(s.provider, s.sessionId);
-                      return (
-                        <div key={key} className={styles.row} title={s.cwd ?? s.sessionId}>
-                          <Icon name={providerIcon(s.provider)} size={16} label={providerName(s.provider)} />
-                          <span className={styles.title}>{s.title}</span>
-                          {s.inUse && (
-                            <span className={styles.inUse} title={tx("Open in another app")}>
-                              <T>In use</T>
-                            </span>
-                          )}
-                          <span className={styles.age}>{age(s.updatedMs ?? 0)}</span>
-                          <button
-                            type="button"
-                            className={styles.link}
-                            disabled={importing.has(key)}
-                            onClick={() => void importExternalSession(s.provider, s.sessionId).catch(() => {})}
-                          >
-                            <T>Import</T>
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.link}
-                            disabled={importing.has(key)}
-                            title={tx("Fork into a new task")}
-                            onClick={() =>
-                              void forkExternalSession(
-                                s.provider,
-                                s.sessionId,
-                                s.cwd ?? useProject.getState().project?.root ?? "",
-                              ).catch(() => {})
-                            }
-                          >
-                            <T>Fork</T>
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </>
-            )}
-          </Popup>
         )}
       </div>
     </div>

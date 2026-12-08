@@ -527,6 +527,9 @@ export const intellijWindows: Record<string, string[]> = {
   "agents.toggleFollow": [],
   "agents.askAboutSelection": [],
   "agents.switchWorkItem": ["Alt+Shift+N"],
+  // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
+  "agents.stopTask": ["Ctrl+F2"],
+  "agents.renameTask": ["Shift+F6"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
   // Agents task list (when it has focus)

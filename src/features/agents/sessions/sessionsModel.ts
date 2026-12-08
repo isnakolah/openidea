@@ -1,0 +1,212 @@
+/**
+ * Sessions (⇧⌘I, ⌥⇧N): what its list shows. Sessions that need the user, running ones, ready
+ * ones, what the IDE suggests starting, then sessions whose worktree was removed; while the
+ * user types, the new session first and the sessions matching the text below it.
+ */
+import type { AgentTask, AgentWorkStatus } from "@/bindings";
+import { isInterrupted, taskDisplayTitle } from "../model";
+import { matchWorkItem, type WorkItem } from "../workItems";
+
+export type SessionGroup = "needs" | "running" | "ready" | "suggestions" | "removed" | "new" | "matching";
+
+export type RowKind = "waiting" | "failed" | "running" | "ready" | "removed" | "new" | "suggestion";
+
+/** The chip before the branch: where the session works. */
+export type PlaceChip = "worktree" | "local" | "removed" | "new" | "suggestion";
+
+export type Tone = "orange" | "green" | "grey";
+
+export interface Suggestion {
+  id: string;
+  icon: string;
+  text: string;
+  /** Where it comes from: the Problems tool window, a TODO's file and line. */
+  source: string;
+  prompt: string;
+}
+
+export interface SessionRow {
+  /** The task id, `new`, or `suggest:<id>`. */
+  id: string;
+  kind: RowKind;
+  task: AgentTask | null;
+  suggestion: Suggestion | null;
+  title: string;
+  tag: "current" | "previous" | null;
+  chip: PlaceChip;
+  issue: string | null;
+  /** The branch, "main checkout", or where a new session or a suggestion comes from. */
+  place: string;
+  work: { label: string; tone: Tone } | null;
+}
+
+export interface RowGroup {
+  group: SessionGroup;
+  rows: SessionRow[];
+}
+
+/** What the rows say about where a session works; tasks without a status yet show as they are. */
+export interface ListInput {
+  tasks: readonly AgentTask[];
+  status: ReadonlyMap<string, AgentWorkStatus>;
+  items: readonly WorkItem[];
+  /** Task ids waiting on a question or permission. */
+  waiting: ReadonlySet<string>;
+  current: string | null;
+  previous: string | null;
+  query: string;
+  suggestions: readonly Suggestion[];
+  /** Where a new session would run: "new worktree from main", "main checkout". */
+  newPlace: string;
+}
+
+const ISSUE_SOURCES = new Set(["issue", "pr", "branchKey"]);
+
+export function issueOf(items: readonly WorkItem[], task: string): string | null {
+  const item = items.find((i) => i.tasks.some((t) => t.id === task));
+  return item && ISSUE_SOURCES.has(item.source) ? item.key : null;
+}
+
+export function isRemoved(task: AgentTask, status: AgentWorkStatus | undefined): boolean {
+  return task.isolation === "worktree" && !!status?.worktreeRemoved;
+}
+
+export function rowKind(task: AgentTask, status: AgentWorkStatus | undefined, waiting: boolean): RowKind {
+  if (isRemoved(task, status)) return "removed";
+  if (waiting || task.status === "needsInput") return "waiting";
+  if (task.status === "running" || task.status === "starting") return "running";
+  if (task.status === "failed" || task.status === "limited" || isInterrupted(task)) return "failed";
+  return "ready";
+}
+
+/** The work a session hasn't landed: unmerged commits first, then uncommitted files. */
+export function workOf(task: AgentTask, status: AgentWorkStatus | undefined): SessionRow["work"] {
+  if (task.isolation !== "worktree") return { label: "Nothing to merge", tone: "grey" };
+  if (!status) return null;
+  if (status.unmerged > 0) return { label: "Not merged", tone: "orange" };
+  if (status.commits > 0) return { label: "Merged", tone: "green" };
+  if (status.uncommitted > 0) return { label: "Not committed", tone: "orange" };
+  return { label: "Nothing to merge", tone: "grey" };
+}
+
+function placeOf(task: AgentTask, status: AgentWorkStatus | undefined): string {
+  if (task.isolation !== "worktree") return "main checkout";
+  if (isRemoved(task, status) && status && !status.branchExists) return "branch deleted";
+  if (isRemoved(task, status) && status?.commits && !status.unmerged && status.target)
+    return `merged into ${status.target}`;
+  return task.branch ?? "";
+}
+
+function taskRow(task: AgentTask, input: ListInput): SessionRow {
+  const status = input.status.get(task.id);
+  const kind = rowKind(task, status, input.waiting.has(task.id));
+  return {
+    id: task.id,
+    kind,
+    task,
+    suggestion: null,
+    title: taskDisplayTitle(task),
+    tag: task.id === input.current ? "current" : task.id === input.previous ? "previous" : null,
+    chip: kind === "removed" ? "removed" : task.isolation === "worktree" ? "worktree" : "local",
+    issue: issueOf(input.items, task.id),
+    place: placeOf(task, status),
+    work: workOf(task, status),
+  };
+}
+
+const GROUP_OF: Record<Exclude<RowKind, "new" | "suggestion">, SessionGroup> = {
+  waiting: "needs",
+  failed: "needs",
+  running: "running",
+  ready: "ready",
+  removed: "removed",
+};
+
+const byRecent = (a: SessionRow, b: SessionRow) => (b.task?.updatedMs ?? 0) - (a.task?.updatedMs ?? 0);
+
+/** The first line of the typed text, as the new session's row says it. */
+export const newTitle = (query: string) => query.trim().split("\n")[0] ?? "";
+
+function matches(task: AgentTask, input: ListInput, query: string): boolean {
+  const item = input.items.find((i) => i.tasks.some((t) => t.id === task.id));
+  if (item) return matchWorkItem({ ...item, tasks: [task] }, query);
+  const text = `${task.title}\n${task.branch ?? ""}`.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((w) => text.includes(w));
+}
+
+export function sessionGroups(input: ListInput): RowGroup[] {
+  const live = input.tasks.filter((t) => t.status !== "archived");
+  const query = input.query.trim();
+  if (query) {
+    const newRow: SessionRow = {
+      id: "new",
+      kind: "new",
+      task: null,
+      suggestion: null,
+      title: newTitle(query),
+      tag: null,
+      chip: "new",
+      issue: null,
+      place: input.newPlace,
+      work: null,
+    };
+    const matching = live
+      .filter((t) => matches(t, input, query))
+      .map((t) => taskRow(t, input))
+      .sort(byRecent);
+    return [
+      { group: "new", rows: [newRow] },
+      { group: "matching", rows: matching },
+    ];
+  }
+  const rows = live.map((t) => taskRow(t, input)).sort(byRecent);
+  const groups: RowGroup[] = (["needs", "running", "ready"] as const).map((group) => ({
+    group,
+    rows: rows.filter((r) => GROUP_OF[r.kind as keyof typeof GROUP_OF] === group),
+  }));
+  groups.push({
+    group: "suggestions",
+    rows: input.suggestions.map((s) => ({
+      id: `suggest:${s.id}`,
+      kind: "suggestion",
+      task: null,
+      suggestion: s,
+      title: s.text,
+      tag: null,
+      chip: "suggestion",
+      issue: null,
+      place: s.source,
+      work: null,
+    })),
+  });
+  groups.push({ group: "removed", rows: rows.filter((r) => r.kind === "removed") });
+  return groups.filter((g) => g.rows.length > 0);
+}
+
+/**
+ * The row Sessions starts on: the one asked for, the new session while typing, else the first
+ * that needs the user, else the previous session, else the first that isn't the current one.
+ */
+export function initialRow(groups: readonly RowGroup[], wanted: string | null, previous: string | null): string | null {
+  const rows = groups.flatMap((g) => g.rows);
+  const find = (id: string | null) => (id ? rows.find((r) => r.id === id)?.id : undefined);
+  return (
+    find(wanted) ??
+    find("new") ??
+    groups.find((g) => g.group === "needs")?.rows[0]?.id ??
+    find(previous) ??
+    rows.find((r) => r.tag !== "current")?.id ??
+    rows[0]?.id ??
+    null
+  );
+}
+
+/** A session that already works on what the user types, with commits not merged yet. */
+export function similarSession(groups: readonly RowGroup[], status: ReadonlyMap<string, AgentWorkStatus>) {
+  const matching = groups.find((g) => g.group === "matching")?.rows ?? [];
+  return matching.find((r) => r.task && (status.get(r.task.id)?.unmerged ?? 0) > 0) ?? null;
+}

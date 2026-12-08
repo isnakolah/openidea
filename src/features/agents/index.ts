@@ -29,8 +29,8 @@ import {
   toolWindowService,
 } from "@/workbench/contributions";
 import { AgentsStatus } from "./AgentsStatus";
-import { NewTaskTitleItem } from "./NewTaskTitleItem";
-import { closeWidgetPopups, newTask, toggleActivity, useWidgetPopups } from "./widgetPopups";
+import { SessionWidget } from "./sessions/SessionWidget";
+import { newSession, useSessionsUi } from "./sessions/sessionsState";
 import { activateSettingsPages } from "./settingsPages";
 import { activateFollow } from "./follow";
 import {
@@ -64,6 +64,7 @@ import {
   closeAndNewTask,
   connect,
   disconnect,
+  openHome,
   openTaskWithPrompt,
   refreshModels,
   refreshProviders,
@@ -282,10 +283,17 @@ export function activate(): () => void {
     }),
     registerTitleItem({
       id: "agents.newTask",
-      title: "New Agent Task",
+      title: "Sessions",
       align: "right",
       priority: 10,
-      component: NewTaskTitleItem,
+      component: SessionWidget,
+    }),
+    registerOverlay({
+      id: "agents.sessions",
+      component: lazyWhen(
+        () => useSessionsUi((s) => s.open),
+        () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
+      ),
     }),
     registerStatusItem({ id: "agents.status", align: "right", priority: 3, title: "Agents", component: AgentsStatus }),
     registerMenuGroup({
@@ -361,23 +369,12 @@ export function activate(): () => void {
         id: "agents.newTask",
         title: "New Agent Task",
         description:
-          "Opens the New Task launcher under the agent widget; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.",
+          "Opens Sessions, where a new session starts and others are found; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.",
         category: "Agents",
         icon: "plus",
         when: "projectOpen",
         keywords: ["agent", "claude", "codex", "gemini", "ai"],
-        run: ({ arg }) => newTask(typeof arg === "string" ? arg : undefined),
-      },
-      {
-        id: "agents.openActivity",
-        title: "Agent Activity",
-        description:
-          "Shows the agent widget's activity card: what waits on you, what runs and what is ready to review.",
-        category: "Agents",
-        icon: "toolwindow-agents",
-        when: "projectOpen",
-        keywords: ["agent", "running", "waiting", "ready", "usage"],
-        run: () => (useWidgetPopups.getState().card ? closeWidgetPopups() : toggleActivity()),
+        run: ({ arg }) => (typeof arg === "string" ? openHome(arg) : newSession()),
       },
       {
         id: "agents.refreshModels",

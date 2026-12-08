@@ -300,6 +300,25 @@ impl Repo {
         Ok((out.code == Some(0)).then(|| out.stdout_str().trim().to_owned()).filter(|s| !s.is_empty()))
     }
 
+    /// How many commits `to` has that `from` doesn't (`git rev-list --count from..to`).
+    pub fn count_commits(&self, from: &str, to: &str) -> IdeResult<u32> {
+        let _scope = self.execution_scope();
+        check_rev(from)?;
+        check_rev(to)?;
+        let range = format!("{from}..{to}");
+        let out = cli::run(self.root(), &["rev-list", "--count", &range, "--"], None)?;
+        Ok(out.stdout_str().trim().parse().unwrap_or(0))
+    }
+
+    /// Whether `rev` names a commit in this repository.
+    pub fn has_rev(&self, rev: &str) -> IdeResult<bool> {
+        let _scope = self.execution_scope();
+        check_rev(rev)?;
+        let spec = format!("{rev}^{{commit}}");
+        let out = cli::run_raw(self.root(), &["rev-parse", "--verify", "--quiet", &spec], None)?;
+        Ok(out.code == Some(0))
+    }
+
     /// Files changed between two revisions (renames detected).
     pub fn diff_files(&self, from: &str, to: &str) -> IdeResult<Vec<ChangedFile>> {
         let _scope = self.execution_scope();

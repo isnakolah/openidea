@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import type { AgentTask, AgentWorkStatus } from "@/bindings";
+import { initialRow, sessionGroups, similarSession, workOf, type ListInput } from "./sessionsModel";
+
+function task(id: string, patch: Partial<AgentTask> = {}): AgentTask {
+  return {
+    id,
+    title: id,
+    status: "ready",
+    isolation: "worktree",
+    provider: "claude",
+    model: null,
+    cwd: `/wt/${id}`,
+    branch: `agent/${id}`,
+    base: "main",
+    baseCommit: "abc1234",
+    error: null,
+    createdMs: 0,
+    updatedMs: 0,
+    config: [],
+    commands: [],
+    usage: null,
+    queue: [],
+    ...patch,
+  } as AgentTask;
+}
+
+const status = (id: string, patch: Partial<AgentWorkStatus> = {}): AgentWorkStatus => ({
+  task: id,
+  worktree: true,
+  worktreeRemoved: false,
+  branchExists: true,
+  unmerged: 0,
+  commits: 0,
+  target: "main",
+  uncommitted: 0,
+  ...patch,
+});
+
+function input(tasks: AgentTask[], patch: Partial<ListInput> = {}): ListInput {
+  return {
+    tasks,
+    status: new Map(),
+    items: [],
+    waiting: new Set(),
+    current: null,
+    previous: null,
+    query: "",
+    suggestions: [],
+    newPlace: "new worktree from main",
+    ...patch,
+  };
+}
+
+const shape = (l: ListInput) => sessionGroups(l).map((g) => [g.group, g.rows.map((r) => r.id)]);
+
+describe("sessionGroups", () => {
+  it("lists sessions that need you, running, ready, suggestions, then removed worktrees", () => {
+    const tasks = [
+      task("ask", { status: "needsInput", updatedMs: 1 }),
+      task("run", { status: "running" }),
+      task("done", { updatedMs: 3 }),
+      task("older", { updatedMs: 2 }),
+      task("gone"),
+      task("old", { status: "archived" }),
+    ];
+    const l = input(tasks, {
+      status: new Map([["gone", status("gone", { worktreeRemoved: true })]]),
+      suggestions: [{ id: "todo", icon: "todo", text: "Do the TODO", source: "a.cs:3", prompt: "Do it" }],
+    });
+    expect(shape(l)).toEqual([
+      ["needs", ["ask"]],
+      ["running", ["run"]],
+      ["ready", ["done", "older"]],
+      ["suggestions", ["suggest:todo"]],
+      ["removed", ["gone"]],
+    ]);
+  });
+
+  it("puts failed and interrupted sessions with the ones that need you", () => {
+    expect(shape(input([task("broke", { status: "failed" })]))).toEqual([["needs", ["broke"]]]);
+  });
+
+  it("while typing, shows the new session first and the matching sessions under it", () => {
+    const l = input([task("Harden login"), task("Cache roadmap")], { query: "login" });
+    expect(shape(l)).toEqual([
+      ["new", ["new"]],
+      ["matching", ["Harden login"]],
+    ]);
+    expect(sessionGroups(l)[0]!.rows[0]).toMatchObject({ title: "login", place: "new worktree from main" });
+  });
+
+  it("names where each session works and tags the current and previous ones", () => {
+    const rows = sessionGroups(
+      input([task("wt"), task("here", { isolation: "local", branch: null })], { current: "wt", previous: "here" }),
+    ).flatMap((g) => g.rows);
+    expect(rows.map((r) => [r.id, r.chip, r.place, r.tag])).toEqual([
+      ["wt", "worktree", "agent/wt", "current"],
+      ["here", "local", "main checkout", "previous"],
+    ]);
+  });
+});
+
+describe("workOf", () => {
+  it.each([
+    [status("t", { unmerged: 2, commits: 2 }), "Not merged", "orange"],
+    [status("t", { commits: 1 }), "Merged", "green"],
+    [status("t", { uncommitted: 3 }), "Not committed", "orange"],
+    [status("t"), "Nothing to merge", "grey"],
+  ])("tells the work apart", (s, label, tone) => {
+    expect(workOf(task("t"), s)).toEqual({ label, tone });
+  });
+
+  it("has nothing to merge for a session in the main checkout", () => {
+    expect(workOf(task("t", { isolation: "local" }), undefined)).toEqual({ label: "Nothing to merge", tone: "grey" });
+  });
+});
+
+describe("initialRow", () => {
+  it("starts on what needs you, else the previous session, else one that isn't current", () => {
+    const tasks = [task("a", { status: "needsInput" }), task("b"), task("c")];
+    expect(initialRow(sessionGroups(input(tasks)), null, "c")).toBe("a");
+    const calm = sessionGroups(input(tasks.slice(1), { current: "b" }));
+    expect(initialRow(calm, null, "c")).toBe("c");
+    expect(initialRow(calm, null, null)).toBe("c");
+    expect(initialRow(calm, "b", null)).toBe("b");
+  });
+});
+
+describe("similarSession", () => {
+  it("finds a matching session with unmerged commits", () => {
+    const l = input([task("login one"), task("login two")], {
+      query: "login",
+      status: new Map([["login two", status("login two", { unmerged: 3 })]]),
+    });
+    expect(similarSession(sessionGroups(l), l.status)?.id).toBe("login two");
+  });
+});

@@ -988,6 +988,27 @@ pub struct AgentChanges {
     pub commits: Vec<AgentCommit>,
 }
 
+/// Where a session's work stands against the branch it should land on, for the Sessions list.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentWorkStatus {
+    pub task: String,
+    /// The session runs in a worktree of its own.
+    pub worktree: bool,
+    /// Its worktree folder is gone (removed by the IDE, the user or git).
+    pub worktree_removed: bool,
+    /// Its branch still exists.
+    pub branch_exists: bool,
+    /// Commits on its branch that its base branch doesn't have.
+    pub unmerged: u32,
+    /// Commits the session made on its branch since it started, merged or not.
+    pub commits: u32,
+    /// The branch the work lands on: its base branch, else the project checkout's branch.
+    pub target: Option<String>,
+    /// Files changed in its worktree and not committed.
+    pub uncommitted: u32,
+}
+
 /// Authoritative choices for new tasks, independent of any running session's settings.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]

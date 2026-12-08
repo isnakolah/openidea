@@ -25,6 +25,7 @@ import {
 import { isBusy } from "../model";
 import { resendMessage } from "../store";
 import styles from "../Session.module.css";
+import { useSessionInfoRequest } from "./sessionInfo";
 
 const RING_RADIUS = 5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -89,6 +90,14 @@ export function ContextMeter({
   const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
   const open = phase === "open";
   const close = () => setPhase(reducedMotion() ? "closed" : "closing");
+  // Session Info from the Agents header's session menu.
+  useEffect(
+    () =>
+      useSessionInfoRequest.subscribe((r, prev) => {
+        if (r.task === task.id && r.n !== prev.n) setPhase("open");
+      }),
+    [task.id],
+  );
   useEffect(() => {
     if (phase !== "closing") return;
     const timer = window.setTimeout(() => setPhase("closed"), 100);

@@ -1,11 +1,13 @@
 /** Settings › Editor › Hover Card: the card's detail and text size, with a live preview. */
-import { useId } from "react";
+import { lazy, Suspense, useId } from "react";
 import { useTx } from "@/platform/i18n";
-import { HoverCardPreview } from "@/editor/lsp/HoverCard";
 import { hoverCardSizes, type HoverCardFont } from "@/platform/editorSettings";
 import { NumberInput, Row, Select } from "../../components/Form";
 import { useSetting } from "../../components/context";
 import styles from "./Editor.module.css";
+
+// The settings window boots without editor modules; the preview loads when the page shows.
+const HoverCardPreview = lazy(() => import("@/editor/lsp/HoverCard").then((m) => ({ default: m.HoverCardPreview })));
 
 const P = "editor.codeEditing";
 
@@ -65,7 +67,9 @@ export function HoverCardSizeRow() {
           .replace("{code}", String(sizes.code))}
       </p>
       <div className={styles.hoverCardPreview} aria-label="Preview">
-        <HoverCardPreview />
+        <Suspense fallback={null}>
+          <HoverCardPreview />
+        </Suspense>
       </div>
     </>
   );

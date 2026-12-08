@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import * as actions from "@/platform/actions";
@@ -18,6 +18,7 @@ import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
 import { EMPTY_AUTOMATION_SNAPSHOT, useAutomations } from "./automationsModel";
 import { setAgentsListView, useWorkItemUi } from "./workItemState";
 import styles from "./Agents.module.css";
+import { activateDeepLinks } from "./deepLinks";
 
 const editor = vi.hoisted(() => ({
   active: undefined as EditorInput | undefined,
@@ -178,7 +179,7 @@ describe("Agents selection", () => {
     editor.active = { kind, key: "current", data: { task: "one" } };
     setup();
     context("two");
-    expect(screen.getByRole("menuitem", { name: "Rename…" })).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /^Rename…/ })).toBeTruthy();
     expect(selectedTasks()).toEqual(["two"]);
     expect(openTask).not.toHaveBeenCalled();
     fireEvent.keyDown(document, { key: "Escape" });
@@ -203,7 +204,7 @@ describe("Agents selection", () => {
       setup();
       fireEvent.mouseDown(row("two"), { button: 0, ctrlKey: true });
       fireEvent.contextMenu(row("two"), { button: 0, ctrlKey: true });
-      expect(screen.getByRole("menuitem", { name: "Rename…" })).toBeTruthy();
+      expect(screen.getByRole("menuitem", { name: /^Rename…/ })).toBeTruthy();
       expect(openTask).not.toHaveBeenCalled();
     } finally {
       usePlatform.setState({ os });
@@ -256,63 +257,12 @@ describe("Agents selection", () => {
 });
 
 describe("Agents docked view", () => {
-  it("opens session history on demand and closes it after switching tasks", () => {
-    useAgents.setState({ docked: "one" });
-    setup();
-    expect(screen.getByTestId("docked-session")).toBeTruthy();
-    expect(openTask).not.toHaveBeenCalled();
-    expect(screen.queryByRole("tree", { name: "Agent tasks" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    fireEvent.click(within(screen.getByRole("tree", { name: "Agent tasks" })).getByText("two"));
-    expect(screen.queryByRole("dialog", { name: "Agent sessions" })).toBeNull();
-    expect(actions.executeAction).toHaveBeenCalledWith("agents.openTask", "two");
-    expect(openTask).toHaveBeenCalledWith("two");
-  });
-
-  it("lets keyboard users browse history before confirming a session", () => {
-    useAgents.setState({ docked: "one" });
-    setup();
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    const tree = screen.getByRole("tree", { name: "Agent tasks" });
-    fireEvent.keyDown(tree, { key: "ArrowDown" });
-    expect(screen.getByRole("dialog", { name: "Agent sessions" })).toBeTruthy();
-    expect(openTask).not.toHaveBeenCalled();
-    fireEvent.keyDown(tree, { key: "Enter" });
-    expect(openTask).toHaveBeenCalledWith("two");
-    expect(screen.queryByRole("dialog", { name: "Agent sessions" })).toBeNull();
-  });
-
-  it("includes the current session in history and keeps the conversation mounted", () => {
-    useAgents.setState({ docked: "one" });
-    setup();
-    const session = screen.getByTestId("docked-session");
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    const tree = within(screen.getByRole("tree", { name: "Agent tasks" }));
-    expect(tree.getByText("one")).toBeTruthy();
-    expect(tree.getByText("two")).toBeTruthy();
-    fireEvent.keyDown(document, { key: "Escape" });
-    expect(screen.queryByRole("tree", { name: "Agent tasks" })).toBeNull();
-    expect(screen.getByTestId("docked-session")).toBe(session);
-  });
-
   it("stops being the focused task list when a docked conversation takes its place", () => {
     setup();
     screen.getByRole("tree", { name: "Agent tasks" }).focus();
     expect(getContext().agentTaskListFocus).toBe(true);
     act(() => useAgents.setState({ docked: "one" }));
     expect(screen.queryByRole("tree", { name: "Agent tasks" })).toBeNull();
-    expect(getContext().agentTaskListFocus).toBe(false);
-  });
-
-  it("stops being the focused task list when picking a session closes the history", () => {
-    useAgents.setState({ docked: "one" });
-    setup();
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    const tree = screen.getByRole("tree", { name: "Agent tasks" });
-    tree.focus();
-    expect(getContext().agentTaskListFocus).toBe(true);
-    fireEvent.click(within(tree).getByText("two"));
-    expect(screen.queryByRole("dialog", { name: "Agent sessions" })).toBeNull();
     expect(getContext().agentTaskListFocus).toBe(false);
   });
 
@@ -1066,7 +1016,7 @@ describe("Agents Automations group", () => {
 
 describe("Agents Work view", () => {
   beforeEach(() => {
-    useWorkItemUi.setState({ views: {}, page: null, switcher: { open: false, anchor: null }, previous: null });
+    useWorkItemUi.setState({ views: {}, page: null, previous: null });
     useAgents.setState({
       tasks: new Map(
         [
@@ -1147,17 +1097,23 @@ describe("Agents Work view", () => {
     expect(screen.queryByRole("button", { name: "New Session for #8423" })).toBeNull();
   });
 
-  it("heads a docked conversation with its work item and the switcher, leaving metrics to the status line", () => {
+  it("heads a docked conversation with its name and the session menu, leaving metrics to the status line", () => {
     useAgents.setState((s) => {
       const tasks = new Map(s.tasks);
       const t = tasks.get("Review PR")!;
       tasks.set(t.id, { ...t, usage: { used: 85_000, size: 100_000 } });
       return { tasks, docked: "Review PR" };
     });
+    const disposeLinks = activateDeepLinks();
+    onTestFinished(disposeLinks);
     setup();
-    const switcher = screen.getByRole("button", { name: "Switch Work Item: #8423 Review PR" });
-    fireEvent.click(switcher);
-    expect(useWorkItemUi.getState().switcher).toEqual({ open: true, anchor: switcher });
+    const name = screen.getByRole("button", { name: "Session actions: Review PR" });
+    fireEvent.click(name);
+    const menu = screen.getByRole("menu", { name: "Session actions" });
+    for (const label of ["Rename…", "Session Info", "Copy Session Link", "Fork into New Session", "Stop"])
+      expect(within(menu).getByRole("menuitem", { name: new RegExp(`^${label}`) })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /History/ })).toBeNull();
+    fireEvent.keyDown(menu, { key: "Escape" });
     expect(screen.queryByRole("group", { name: "Session metrics" })).toBeNull();
     expect(screen.queryByText("85% context")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));

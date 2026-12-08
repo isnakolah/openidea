@@ -205,7 +205,7 @@ for (const placement of ["editor", "toolWindow"] as const) {
       await expect(page.getByRole("textbox", { name: "Message", exact: true, includeHidden: true })).toHaveCount(2);
       await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
     } else {
-      await page.getByRole("button", { name: "Agent sessions", exact: true }).click();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("tree", { name: "Agent tasks" }).getByText(firstTask.title, { exact: true }).dblclick();
     }
     await expect(messageBox(page)).toHaveText("first task's unsent draft");
@@ -216,7 +216,7 @@ for (const placement of ["editor", "toolWindow"] as const) {
     if (placement === "editor") {
       await page.getByRole("tab", { name: secondTask.title, exact: true }).click();
     } else {
-      await page.getByRole("button", { name: "Agent sessions", exact: true }).click();
+      await page.getByRole("button", { name: "Back", exact: true }).click();
       await page.getByRole("tree", { name: "Agent tasks" }).getByText(secondTask.title, { exact: true }).dblclick();
     }
     await conversation(page).click({ position: { x: 12, y: 20 } });

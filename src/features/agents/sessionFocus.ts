@@ -38,3 +38,9 @@ export function registerReachableSession(session: FocusedSession): () => void {
 }
 
 export const focusedSession = () => focused;
+
+/** The task of the session view holding focus (a chat tab or the Agents panel), else the docked one. */
+export function taskInFocus(docked: string | null): string | null {
+  const view = document.activeElement?.closest<HTMLElement>("[data-agent-task]");
+  return view?.dataset.agentTask ?? docked;
+}

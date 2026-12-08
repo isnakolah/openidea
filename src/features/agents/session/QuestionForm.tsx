@@ -1,6 +1,6 @@
 import type { AgentEntry, AgentQuestion } from "@/bindings";
 import { useTx } from "@/platform/i18n";
-import { Button, Checkbox, Icon, Input, Radio, T, Tabs } from "@/ui";
+import { Button, Icon, Input, T } from "@/ui";
 import clsx from "clsx";
 import {
   useEffect,
@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
   type FocusEventHandler,
+  type ReactNode,
   type Ref,
   type RefObject,
 } from "react";
@@ -24,6 +25,7 @@ import {
 } from "../permission";
 import { answerQuestion, respond } from "../store";
 import { Fold } from "./Folds";
+import { splitQuestion, textParts } from "./questionText";
 import { providerName, type RowTask, shortTitle } from "./shared";
 
 /**
@@ -380,6 +382,7 @@ export function QuestionForm({
   questions,
   drafts,
   pinned = false,
+  actionsStart,
 }: {
   task: RowTask;
   entry: PermissionEntry | AsyncQuestionEntry;
@@ -387,7 +390,10 @@ export function QuestionForm({
   drafts: RefObject<Map<string, QuestionAnswer[]>>;
   /** Above the composer rather than in the conversation. */
   pinned?: boolean;
+  /** Before Skip, at the start of the button row (Sessions' Switch to Session). */
+  actionsStart?: ReactNode;
 }) {
+  const tx = useTx();
   const cacheKey = `${entry.type}:${entry.id}`;
   const [answers, setAnswers] = useState<QuestionAnswer[]>(
     () =>
@@ -457,9 +463,6 @@ export function QuestionForm({
           }
         : { ...answer, picked: [label], other: null },
     );
-    // Picking an option answers a single-select question in one go; answering it shows the next one.
-    if (answer.question.multiSelect || isAnswered(answer) || last) return;
-    goTo(position + 1, true);
   };
   const chooseOther = (answer: QuestionAnswer, checked: boolean) =>
     update(
@@ -473,13 +476,20 @@ export function QuestionForm({
     if (option) choose(answer, option.label, !answer.picked.includes(option.label));
     else if (number === answer.question.options.length + 1) chooseOther(answer, answer.other === null);
   };
+  const current = answers[position];
+  const next = () => {
+    if (!current || !isAnswered(current)) return;
+    if (last) {
+      if (complete) submit();
+    } else goTo(position + 1, true);
+  };
   return (
     <form
       className={clsx(styles.questionCard, pinned && styles.questionCardPinned)}
       aria-label={entry.title}
       onSubmit={(event) => {
         event.preventDefault();
-        if (complete) submit();
+        next();
       }}
       onKeyDown={(event) => {
         const typing = event.target instanceof HTMLInputElement && event.target.type === "text";
@@ -490,71 +500,43 @@ export function QuestionForm({
         }
       }}
     >
-      {multiple && (
-        <div inert={busy}>
-          <Tabs
-            variant="compact"
-            layout="squeeze"
-            aria-label={entry.title}
-            panelIdPrefix={questionPrefix}
-            activeId={String(position)}
-            onSelect={(id) => {
-              if (!busy) goTo(Number(id));
-            }}
-            items={answers.map((item, index) => ({
-              id: String(index),
-              label: <span>{item.question.header?.trim() || item.question.question}</span>,
-              text: item.question.header?.trim() || item.question.question,
-              verbatim: true,
-              tooltip: item.question.question,
-              trailing: isAnswered(item) ? (
-                <Icon name="check" size={12} className={styles.questionTabCheck} />
-              ) : undefined,
-            }))}
-          />
-        </div>
-      )}
+      <div className={styles.questionHead}>
+        <span className={styles.questionDot} aria-hidden="true" />
+        <span>{multiple ? tx`Question ${position + 1} of ${answers.length}` : tx("Question")}</span>
+        <span className={styles.questionHeadSpacer} />
+        {current?.question.header?.trim() && <span>{current.question.header.trim()}</span>}
+      </div>
       {/* All questions stay mounted in one grid cell, so the card keeps the tallest one's height. */}
       <div className={styles.questionPanels}>
         {answers.map((item, index) => {
-          const current = index === position;
+          const shown = index === position;
           const group = questionId("group", index);
+          const { title, context } = splitQuestion(item.question.question);
           const hasPreviews = item.question.options.some((option) => option.preview);
-          const targetLabel = (current ? hovered : null) ?? item.picked[0] ?? (item.other !== null ? group : undefined);
+          const targetLabel = (shown ? hovered : null) ?? item.picked[0] ?? (item.other !== null ? group : undefined);
           const previewed =
             targetLabel === undefined
               ? item.question.options.find((option) => option.preview)
               : item.question.options.find((option) => option.label === targetLabel);
+          const multi = !!item.question.multiSelect;
           const choices = [
             ...item.question.options.map((option) => ({
               key: option.label,
               checked: item.picked.includes(option.label),
-              onChange: (checked: boolean) => choose(item, option.label, checked),
-              label: (
-                <span className={styles.questionOptionText}>
-                  <span className={styles.questionLabel}>
-                    {plainLabel(option.label)}
-                    {isRecommended(option.label) && (
-                      <span className={styles.questionTag}>
-                        <T>Recommended</T>
-                      </span>
-                    )}
-                  </span>
-                  {option.description && <span className={styles.questionDescription}>{option.description}</span>}
-                </span>
-              ),
+              toggle: () => choose(item, option.label, !item.picked.includes(option.label)),
+              label: <QuestionText text={plainLabel(option.label)} />,
+              recommended: isRecommended(option.label),
+              detail: option.description,
             })),
             ...(item.question.options.length
               ? [
                   {
                     key: group,
                     checked: item.other !== null,
-                    onChange: (checked: boolean) => chooseOther(item, checked),
-                    label: (
-                      <span className={styles.questionLabel}>
-                        <T>Other</T>
-                      </span>
-                    ),
+                    toggle: () => chooseOther(item, item.other === null),
+                    label: <T>Other</T>,
+                    recommended: false,
+                    detail: null,
                   },
                 ]
               : []),
@@ -562,56 +544,48 @@ export function QuestionForm({
           return (
             <div
               key={group}
-              ref={current ? panelRef : undefined}
-              role={multiple ? "tabpanel" : undefined}
+              ref={shown ? panelRef : undefined}
               id={questionId("panel", index)}
-              aria-labelledby={multiple ? questionId("tab", index) : undefined}
-              aria-hidden={!current}
-              inert={!current}
-              tabIndex={multiple && current ? 0 : -1}
-              className={clsx(styles.questionPanel, !current && styles.questionPanelHidden)}
+              aria-hidden={!shown}
+              inert={!shown}
+              tabIndex={multiple && shown ? 0 : -1}
+              className={clsx(styles.questionPanel, !shown && styles.questionPanelHidden)}
             >
               <fieldset className={styles.question} disabled={busy}>
-                <legend className={styles.questionText}>
-                  {!multiple && item.question.header && (
-                    <span className={styles.questionTag}>{item.question.header}</span>
-                  )}
-                  {item.question.question}
-                </legend>
+                <legend className={styles.questionTitle}>{title}</legend>
+                {context && (
+                  <p className={styles.questionContext}>
+                    <QuestionText text={context} />
+                  </p>
+                )}
                 <div className={clsx(styles.questionBody, hasPreviews && styles.questionBodyWithPreview)}>
-                  <div className={styles.questionChoices}>
-                    {choices.map((choice, choiceIndex) => {
-                      const label = (
-                        <span className={styles.questionChoice}>
-                          {choice.label}
-                          <span className={styles.questionKey}>{choiceIndex + 1}</span>
+                  <div className={styles.questionChoices} role={multi ? "group" : "radiogroup"} aria-label={title}>
+                    {choices.map((choice, choiceIndex) => (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        role={multi ? "checkbox" : "radio"}
+                        aria-checked={choice.checked}
+                        className={clsx(styles.questionOption, choice.checked && styles.questionOptionOn)}
+                        onClick={choice.toggle}
+                        onMouseEnter={() => setHovered(choice.key)}
+                        onMouseLeave={() => setHovered(null)}
+                      >
+                        <span className={clsx(multi ? styles.questionBox : styles.questionRadio)} aria-hidden="true">
+                          {multi && choice.checked && <Icon name="check" size={10} />}
                         </span>
-                      );
-                      return (
-                        <div
-                          key={choice.key}
-                          onMouseEnter={() => setHovered(choice.key)}
-                          onMouseLeave={() => setHovered(null)}
-                        >
-                          {item.question.multiSelect ? (
-                            <Checkbox
-                              className={styles.questionOption}
-                              checked={choice.checked}
-                              label={label}
-                              onChange={choice.onChange}
-                            />
-                          ) : (
-                            <Radio
-                              className={styles.questionOption}
-                              name={group}
-                              checked={choice.checked}
-                              label={label}
-                              onChange={() => choice.onChange(true)}
-                            />
+                        <span className={styles.questionLabel}>
+                          <span className={styles.questionLabelText}>{choice.label}</span>
+                          {choice.recommended && (
+                            <span className={styles.questionRecommended}>
+                              <T>Recommended</T>
+                            </span>
                           )}
-                        </div>
-                      );
-                    })}
+                        </span>
+                        <kbd className={styles.questionKey}>{choiceIndex + 1}</kbd>
+                        {choice.detail && <span className={styles.questionDescription}>{choice.detail}</span>}
+                      </button>
+                    ))}
                     {item.other !== null && (
                       <Input
                         autoFocus={entry.type === "permission" || item.question.options.length > 0}
@@ -631,12 +605,12 @@ export function QuestionForm({
                   {hasPreviews && (
                     <div className={styles.questionPreview}>
                       {[...item.question.options, null].map((option) => {
-                        const shown = option === (previewed ?? null);
+                        const active = option === (previewed ?? null);
                         return (
                           <div
                             key={option?.label ?? group}
-                            className={clsx(styles.questionPreviewItem, shown && styles.questionPreviewActive)}
-                            aria-hidden={!shown}
+                            className={clsx(styles.questionPreviewItem, active && styles.questionPreviewActive)}
+                            aria-hidden={!active}
                           >
                             <span className={styles.questionPreviewCaption}>
                               {option ? plainLabel(option.label) : <T>Other</T>}
@@ -660,31 +634,48 @@ export function QuestionForm({
         })}
       </div>
       <div className={styles.questionActions}>
+        {actionsStart}
+        <span className={styles.questionHeadSpacer} />
         {error && (
           <span className={styles.error} role="alert">
             {error}
           </span>
         )}
-        <Button variant="ghost" disabled={busy} onClick={() => send("reject")}>
+        <Button variant="ghost" size="small" disabled={busy} onClick={() => send("reject")}>
           Skip
         </Button>
-        {multiple && (
-          <div className={styles.questionPager}>
-            <Button disabled={busy || position === 0} onClick={() => goTo(position - 1, true)}>
-              Previous
-            </Button>
-            <span className={styles.questionPage}>
-              {position + 1} / {answers.length}
-            </span>
-            <Button disabled={busy || position === answers.length - 1} onClick={() => goTo(position + 1, true)}>
-              Next
-            </Button>
-          </div>
-        )}
-        <Button type="submit" variant="primary" disabled={busy || !complete}>
-          Submit
+        <Button
+          type="submit"
+          variant="primary"
+          size="small"
+          disabled={busy || !current || !isAnswered(current) || (last && !complete)}
+        >
+          {last ? "Submit" : "Next"}
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Agent text with its backtick-quoted code as chips: branches blue, commits and paths grey. */
+export function QuestionText({ text }: { text: string }) {
+  // Keyed by where each part starts in the text: parts never move, and repeat freely.
+  const parts = textParts(text).reduce<(ReturnType<typeof textParts>[number] & { start: number })[]>((all, part) => {
+    const last = all.at(-1);
+    const start = last ? last.start + last.text.length + (last.code ? 2 : 0) : 0;
+    return [...all, { ...part, start }];
+  }, []);
+  return (
+    <>
+      {parts.map((part) =>
+        part.code ? (
+          <code key={part.start} className={part.code === "branch" ? styles.codeBranch : styles.codeRef}>
+            {part.text}
+          </code>
+        ) : (
+          <span key={part.start}>{part.text}</span>
+        ),
+      )}
+    </>
   );
 }

@@ -28,9 +28,11 @@ import {
   setSessionLocation,
   setTasksUnread,
   showImportSessions,
+  stopTask,
   undockTask,
   useAgents,
 } from "./store";
+import { taskInFocus } from "./sessionFocus";
 import { focusedTaskListSelection } from "./taskListFocus";
 import {
   defaultAutomationsBackend,
@@ -87,7 +89,11 @@ export function useAgentsHeaderMenu(): MenuItem[] {
 export const canArchive = (task: AgentTask) => !isBusy(task.status) && task.status !== "archived";
 
 function resolveTasks(arg: unknown): AgentTask[] {
-  if (arg == null) arg = focusedTaskListSelection();
+  if (arg == null) {
+    const listed = focusedTaskListSelection();
+    const viewed = taskInFocus(useAgents.getState().docked);
+    arg = listed.length ? listed : viewed ? [viewed] : [];
+  }
   if (!Array.isArray(arg)) return [];
   return [...new Set(arg)].flatMap((id: unknown) => {
     const task = typeof id === "string" ? useAgents.getState().tasks.get(id) : undefined;
@@ -364,6 +370,7 @@ export const taskActions: Action[] = [
     title: "Rename Agent Task",
     category: "Agents",
     hidden: true,
+    keyWhen: "agentSessionFocus || agentTaskListFocus",
     run: async ({ arg }) => {
       const task = resolveTasks([arg])[0];
       if (!task) return;
@@ -375,6 +382,19 @@ export const taskActions: Action[] = [
       });
       if (title !== null)
         await renameTask(task.id, title).catch((e: unknown) => showError(tx("Couldn't rename the task"), String(e)));
+    },
+  },
+  {
+    id: "agents.stopTask",
+    title: "Stop Agent Session",
+    description: "Stops the agent session with the focus (the Agents panel or a chat tab).",
+    category: "Agents",
+    icon: "stop",
+    when: "projectOpen",
+    keyWhen: "agentSessionFocus",
+    run: ({ arg }) => {
+      const task = resolveTasks(arg == null ? null : [arg])[0];
+      if (task && isBusy(task.status)) return stopTask(task.id);
     },
   },
   {

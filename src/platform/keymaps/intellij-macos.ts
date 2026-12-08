@@ -529,6 +529,9 @@ export const intellijMacos: Record<string, string[]> = {
   // Follow mode: pause / Resume Following.
   "agents.toggleFollow": ["Ctrl+Alt+F"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
+  // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
+  "agents.stopTask": ["Meta+F2"],
+  "agents.renameTask": ["Shift+F6"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
   // Agents task list (when it has focus)

@@ -997,6 +997,11 @@ export interface NotificationService {
      * on return, such as dependencies to install after a branch switch.
      */
     system?: boolean;
+    /**
+     * Set to false for an OS notification only: no balloon in the IDE (it is still logged). For
+     * news the IDE already shows in place, such as an agent session finishing in the background.
+     */
+    balloon?: boolean;
   }): void;
   /** Hides the balloon of the notification with `key` (it stays in the log), e.g. once its cause is gone. */
   expire?(key: string): void;

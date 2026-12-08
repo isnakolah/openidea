@@ -3637,6 +3637,24 @@ impl AgentManager {
         .await
     }
 
+    /// Where each of `ids`' work stands, for the Sessions list; unknown ids are left out.
+    pub async fn work_status(&self, ids: Vec<String>) -> IdeResult<Vec<AgentWorkStatus>> {
+        let root = self.shared.paths.project_root.clone();
+        let tasks: Vec<AgentTask> =
+            ids.iter().filter_map(|id| self.task(id).ok()).map(|t| t.state.lock().snapshot()).collect();
+        read_changes(&self.shared, move || {
+            Ok(tasks
+                .iter()
+                .map(|task| {
+                    let root = task.project_root.as_ref().map_or(root.as_path(), |p| p.0.as_path());
+                    worktree::work_status(root, &task.id, worktree::WorkOf::of(task))
+                        .unwrap_or_else(|_| AgentWorkStatus { task: task.id.clone(), ..AgentWorkStatus::default() })
+                })
+                .collect())
+        })
+        .await
+    }
+
     /// The files the task's last turn changed, against the checkout as it started (while a
     /// turn runs: that turn's so far). None before the task's first turn.
     pub async fn turn_changes(&self, id: &str) -> IdeResult<Vec<AgentChange>> {

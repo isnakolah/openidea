@@ -10,7 +10,7 @@ use ide_agent::{
     AgentEvent, AgentLoginEvent, AgentMarketplaceBrowseResult, AgentMemoryCatalog, AgentMemoryOverrides,
     AgentMemorySettings, AgentModelCatalog, AgentPluginCatalog, AgentPluginPreview, AgentPluginSettings, AgentProbe,
     AgentPrompt, AgentProvider, AgentProviderMemoryPolicy, AgentQueued, AgentRecoveryReport, AgentSkillMode,
-    AgentSkillPolicy, AgentSkillState, AgentTask, AutoMemoryMode, AutomationRun, AutomationRunsPage,
+    AgentSkillPolicy, AgentSkillState, AgentTask, AgentWorkStatus, AutoMemoryMode, AutomationRun, AutomationRunsPage,
     AutomationSnapshot, AutomationTrigger, AutomationWorkspace, CopilotAuthStatus, CreateAgentMemoryInput,
     CreateSessionScheduleInput, CustomAgentInput, ExternalSession, InstallAgentPluginRequest,
     InstallRemoteSkillRequest, Isolation, LoginLaunch, McpExternalSource, McpImportSelection, McpProbeResult,
@@ -889,6 +889,13 @@ pub async fn agent_changes(
 pub async fn agent_grouped_changes(host: &Host, window: &str, task: String) -> IdeResult<AgentChanges> {
     host.require_trust(window)?;
     host.project(window)?.agents.grouped_changes(&task).await
+}
+
+/// Where each session's work stands: its worktree, branch, unmerged commits and uncommitted files.
+#[command(trust = trusted)]
+pub async fn agent_work_status(host: &Host, window: &str, tasks: Vec<String>) -> IdeResult<Vec<AgentWorkStatus>> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.work_status(tasks).await
 }
 
 /// Content of `path` as `view` compares it (without: when the task started), the left side of its diff.
@@ -2979,6 +2986,7 @@ ide_command::domain!(
     agent_fork_session,
     agent_gh_login_spawn,
     agent_grouped_changes,
+    agent_work_status,
     agent_hermes_profiles,
     agent_import_session,
     agent_login_spawn,

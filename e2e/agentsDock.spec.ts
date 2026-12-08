@@ -23,7 +23,7 @@ const TASK = {
 
 /** The docked conversation's title in the panel header; dragging it moves the conversation. */
 function dockedTitle(page: Page) {
-  return page.getByRole("button", { name: /^Switch Work Item: .*Repro task$/ });
+  return page.getByRole("button", { name: /^Session actions: .*Repro task$/ });
 }
 
 /** Seeds one task in the agents store (no backend in plain-browser mode) and docks it. */

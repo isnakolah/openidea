@@ -31,36 +31,9 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: -2px;
 }
-.key {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  font-weight: 400;
-  color: var(--fg-secondary);
-}
 .title {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.spacer {
-  flex: 1;
-  min-width: 0;
-}
-.others {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 0 4px;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: var(--fs-small);
-}
-.others:hover {
-  color: var(--link-hover);
 }

@@ -319,6 +319,8 @@ export const commands = {
 	agentUnqueue: (task: string, queued: string) => typedError<AgentQueued, IdeError>(__TAURI_INVOKE("agent_unqueue", { task, queued })),
 	/**  Stops the events of a window that closed. */
 	agentUnsubscribe: (subscriber: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_unsubscribe", { subscriber })),
+	/**  Where each session's work stands: its worktree, branch, unmerged commits and uncommitted files. */
+	agentWorkStatus: (tasks: string[]) => typedError<AgentWorkStatus[], IdeError>(__TAURI_INVOKE("agent_work_status", { tasks })),
 	/**  Locate Duplicates over the files of `scope`. */
 	analysisLocateDuplicates: (request: RequestId, scope: SearchScope, options: DuplicateOptions) => typedError<DuplicatesReport, IdeError>(__TAURI_INVOKE("analysis_locate_duplicates", { request, scope, options })),
 	/**  Devices `adb` knows about, online ones first. */
@@ -5324,6 +5326,25 @@ export type AgentUsage = {
 	size: number,
 	/**  What the session has cost so far (ACP `usage_update.cost`), when the agent reports it. */
 	cost?: AgentCost | null,
+};
+
+/**  Where a session's work stands against the branch it should land on, for the Sessions list. */
+export type AgentWorkStatus = {
+	task: string,
+	/**  The session runs in a worktree of its own. */
+	worktree: boolean,
+	/**  Its worktree folder is gone (removed by the IDE, the user or git). */
+	worktreeRemoved: boolean,
+	/**  Its branch still exists. */
+	branchExists: boolean,
+	/**  Commits on its branch that its base branch doesn't have. */
+	unmerged: number,
+	/**  Commits the session made on its branch since it started, merged or not. */
+	commits: number,
+	/**  The branch the work lands on: its base branch, else the project checkout's branch. */
+	target: string | null,
+	/**  Files changed in its worktree and not committed. */
+	uncommitted: number,
 };
 
 export type AmendTarget = {

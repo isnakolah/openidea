@@ -564,6 +564,9 @@ export const vscodeMacos: Record<string, string[]> = {
   // Follow mode: pause / Resume Following.
   "agents.toggleFollow": ["Ctrl+Alt+F"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
+  // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
+  "agents.stopTask": ["Shift+F5"],
+  "agents.renameTask": ["F2"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],
   // Agents task list (when it has focus)

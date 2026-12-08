@@ -1697,7 +1697,7 @@ describe("a pending AskUserQuestion", () => {
     render(<SessionEditor input={input("A")} />);
     const card = await screen.findByRole("form", { name: "Which?" });
     fireEvent.click(within(card).getByRole("radio", { name: /^One/ }));
-    fireEvent.click(within(card).getByRole("tab", { name: "second" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Next" }));
     fireEvent.click(within(card).getByRole("radio", { name: /^Two/ }));
     fireEvent.click(within(card).getByRole("button", { name: "Submit" }));
     await waitFor(() =>
@@ -1705,7 +1705,7 @@ describe("a pending AskUserQuestion", () => {
     );
   });
 
-  it("shows one question at a time with tabs and sends all answers at once", async () => {
+  it("shows one question at a time and sends all answers at once", async () => {
     backend.entries.set("A", [
       {
         type: "permission",
@@ -1748,33 +1748,24 @@ describe("a pending AskUserQuestion", () => {
     render(<SessionEditor input={input("A")} />);
     const card = await screen.findByRole("form", { name: "Which layout?" });
     expect(screen.queryByRole("alert")).toBeNull();
-    const tabs = within(card).getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Layout", "Checks"]);
-    const panel = within(card).getByRole("tabpanel", { name: "Layout" });
-    expect(panel).toHaveAttribute("tabindex", "0");
-    expect(tabs[0]).toHaveAttribute("aria-controls", panel.id);
-    tabs[0]!.focus();
-    fireEvent.keyDown(tabs[0]!, { key: "ArrowLeft" });
-    expect(tabs[1]).toHaveFocus();
-    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
-    fireEvent.keyDown(tabs[1]!, { key: "Home" });
-    expect(tabs[0]).toHaveFocus();
-    // Every question stays mounted (one grid cell), so switching tabs keeps the card's height.
-    expect(card.querySelectorAll('[role="tabpanel"]')).toHaveLength(2);
+    expect(within(card).getByText("Question 1 of 2")).toBeTruthy();
+    expect(within(card).getByText("Layout")).toBeTruthy();
+    // Every question stays mounted (one grid cell), so paging keeps the card's height.
+    expect(card.querySelectorAll(`.${styles.questionPanel}`)).toHaveLength(2);
     expect(within(card).getByText("One row per check")).toBeTruthy();
     expect(within(card).getByText("Recommended")).toBeTruthy();
     // Only the first question is on screen; the second waits behind its tab.
     expect(within(card).queryByRole("checkbox", { name: /^Disk/ })).toBeNull();
-    const submit = within(card).getByRole("button", { name: "Submit" });
+    const next = within(card).getByRole("button", { name: "Next" });
+    expect(next).toHaveProperty("disabled", true);
     fireEvent.click(within(card).getByRole("radio", { name: /^List/ }));
-    expect(submit).toHaveProperty("disabled", true);
-    // Picking an option completes the single-select question: the next one opens, focused.
-    expect(within(card).getByRole("tab", { name: "Checks" })).toHaveAttribute("aria-selected", "true");
-    expect(within(card).getByRole("tabpanel", { name: "Checks" })).toHaveFocus();
-    // Paging back keeps the answer; picking again stays for review instead of advancing again.
-    fireEvent.click(within(card).getByRole("tab", { name: "Layout" }));
-    expect(within(card).getByRole("radio", { name: /^List/ })).toHaveProperty("checked", true);
-    fireEvent.click(within(card).getByRole("tab", { name: "Checks" }));
+    // Picking marks the answer; Next moves on.
+    expect(within(card).getByRole("radio", { name: /^List/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(card).getByText("Question 1 of 2")).toBeTruthy();
+    fireEvent.click(next);
+    expect(within(card).getByText("Question 2 of 2")).toBeTruthy();
+    expect(within(card).getByText("Checks")).toBeTruthy();
+    const submit = within(card).getByRole("button", { name: "Submit" });
     fireEvent.click(within(card).getByRole("checkbox", { name: /^Disk/ }));
     fireEvent.click(within(card).getByRole("checkbox", { name: /^Other/ }));
     expect(submit).toHaveProperty("disabled", true);
@@ -1828,17 +1819,17 @@ describe("a pending AskUserQuestion", () => {
     const list = within(card).getByRole("radio", { name: /^List/ });
     fireEvent.focus(table);
     fireEvent.keyDown(table, { key: "2" });
-    expect(list).toHaveProperty("checked", true);
+    expect(list).toHaveAttribute("aria-checked", "true");
     const shown = () => card.querySelector<HTMLElement>(`.${styles.questionPreviewActive}`)!;
     const caption = () => shown().querySelector(`.${styles.questionPreviewCaption}`)?.textContent;
     expect(card.querySelectorAll(`.${styles.questionPreviewActive}`)).toHaveLength(1);
     expect(caption()).toBe("List");
     expect(within(shown()).getByText("No preview")).toBeTruthy();
     expect(within(shown()).queryByText("| a | b |")).toBeNull();
-    fireEvent.mouseEnter(table.closest("label")!.parentElement!);
+    fireEvent.mouseEnter(table);
     expect(caption()).toBe("Table");
     expect(within(shown()).getByText("| a | b |")).toBeTruthy();
-    fireEvent.mouseLeave(table.closest("label")!.parentElement!);
+    fireEvent.mouseLeave(table);
     fireEvent.keyDown(table, { key: "3" });
     expect(caption()).toBe("Other");
     expect(within(shown()).queryByText("| a | b |")).toBeNull();
@@ -2272,8 +2263,7 @@ describe("session state across tasks and hosts", () => {
       fireEvent.click(screen.getByRole("button", { name: /Explore task A/ }));
       expect(await screen.findByText("Child answer")).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
-      fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-      fireEvent.click(within(screen.getByRole("tree", { name: "Agent tasks" })).getByText("B"));
+      act(() => useAgents.setState({ docked: "B" }));
       expect(await screen.findByText("Answer B")).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
       expect(screen.queryByText("Child answer")).not.toBeInTheDocument();
@@ -2809,132 +2799,6 @@ describe("meters in the task header", () => {
     } finally {
       disposeTerminal();
     }
-  });
-});
-
-describe("sessions from other apps", () => {
-  const openHistory = async () => {
-    act(() => useAgents.setState({ docked: "A" }));
-    render(<AgentsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    await waitFor(() => expect(screen.getByText("Sessions from other apps")).toBeInTheDocument());
-  };
-
-  it("lists external sessions in the history popup and imports one as a task", async () => {
-    backend.external = [
-      {
-        provider: "claude",
-        sessionId: "abc",
-        title: "Login fix",
-        cwd: "/work/app",
-        updatedMs: Date.now(),
-      },
-      {
-        provider: "codex",
-        sessionId: "thread-1",
-        title: "Add tests",
-        cwd: null,
-        updatedMs: 0,
-      },
-    ];
-    await openHistory();
-    expect(screen.getByText("Login fix")).toBeInTheDocument();
-    expect(screen.getByText("Add tests")).toBeInTheDocument();
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Import" })[0]!);
-    });
-    expect(backend.imported).toEqual([["claude", "abc"]]);
-    const state = useAgents.getState();
-    expect(state.tasks.get("imported-abc")?.title).toBe("Login fix");
-    expect(state.external.map((e) => e.sessionId)).toEqual(["thread-1"]);
-  });
-
-  it("shows listing errors instead of the section", async () => {
-    backend.externalError = "no home";
-    await openHistory();
-    expect(screen.getByText("no home")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Import" })).toBeNull();
-  });
-
-  const loginFix = { provider: "claude", sessionId: "abc", title: "Login fix", cwd: "/work/app", updatedMs: 0 };
-
-  it("keeps a session whose import fails and lets it be retried", async () => {
-    backend.external = [loginFix];
-    backend.importError = "boom";
-    await openHistory();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    });
-    expect(backend.imported).toEqual([["claude", "abc"]]);
-    expect(screen.getByText("Login fix")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeEnabled());
-  });
-
-  it("ignores a second click while an import is pending", async () => {
-    backend.external = [loginFix];
-    let release!: () => void;
-    backend.importWait = new Promise<void>((resolve) => (release = resolve));
-    await openHistory();
-    const button = screen.getByRole("button", { name: "Import" });
-    await act(async () => {
-      fireEvent.click(button);
-    });
-    expect(button).toBeDisabled();
-    await act(async () => {
-      fireEvent.click(button);
-    });
-    expect(backend.imported).toHaveLength(1);
-    await act(async () => release());
-  });
-
-  const addTests = { provider: "codex", sessionId: "thread-1", title: "Add tests", cwd: null, updatedMs: 0 };
-
-  it("leaves the import link out of the docked popup's empty list", async () => {
-    backend.external = [loginFix];
-    act(() => useAgents.setState({ tasks: new Map(), docked: "A" }));
-    render(<AgentsView />);
-    fireEvent.click(screen.getByRole("button", { name: "Agent sessions" }));
-    await waitFor(() => expect(screen.getByText("Login fix")).toBeInTheDocument());
-    expect(screen.getByText("No agent tasks yet")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Import Sessions…" })).toBeNull();
-  });
-
-  it("keeps two pending imports disabled", async () => {
-    backend.external = [loginFix, addTests];
-    let release!: () => void;
-    backend.importWait = new Promise<void>((resolve) => (release = resolve));
-    await openHistory();
-    const [first, second] = screen.getAllByRole("button", { name: "Import" });
-    await act(async () => {
-      fireEvent.click(first!);
-    });
-    await act(async () => {
-      fireEvent.click(second!);
-    });
-    expect(first).toBeDisabled();
-    expect(second).toBeDisabled();
-    expect(backend.imported).toHaveLength(2);
-    await act(async () => release());
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Import" })).toBeNull());
-  });
-
-  it("keeps a pending import disabled after closing and reopening the popup", async () => {
-    backend.external = [loginFix];
-    let release!: () => void;
-    backend.importWait = new Promise<void>((resolve) => (release = resolve));
-    await openHistory();
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    });
-    const history = screen.getByRole("button", { name: "Agent sessions" });
-    fireEvent.click(history);
-    fireEvent.click(history);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Import" })).toBeDisabled());
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    });
-    expect(backend.imported).toHaveLength(1);
-    await act(async () => release());
   });
 });
 

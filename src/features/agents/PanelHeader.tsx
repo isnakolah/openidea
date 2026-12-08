@@ -1,75 +1,81 @@
 /**
- * The Agent panel's header while a conversation is docked: back to the Work view, the work
- * item and session title (opens Switch Work Item), New Task and Hide. What the session has done
- * so far (time, context, changes) is in the status line under its composer, not repeated here.
+ * The Agents panel's header while a conversation is docked, shown in the tool window's own
+ * header row: back to the list and the session's name, which opens the "This session" menu.
+ * Switching sessions is the title bar's session widget, not this header.
  */
-import { useMemo, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { AgentTask } from "@/bindings";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { Icon, IconButton, tooltipAttrs } from "@/ui";
-import { toolWindowService } from "@/workbench/contributions";
-import { TOOL_WINDOW } from "./model";
-import { showTaskList, useAgents } from "./store";
-import { openSwitcher, useWorkItemUi, useWorkItems } from "./workItemState";
-import { itemOfTask, sessionState } from "./workItems";
-import { SessionStateMark } from "./WorkView";
+import { Icon, IconButton, Menu, type MenuItem } from "@/ui";
+import { canForkTask, isBusy, taskDisplayTitle } from "./model";
+import { showSessionInfo } from "./session/sessionInfo";
+import { showTaskList } from "./store";
 import styles from "./PanelHeader.module.css";
-
-const SWITCH_ACTION = "agents.switchWorkItem";
 
 export function PanelHeader({
   task,
   onTitlePointerDown,
-  children,
 }: {
   task: AgentTask;
   /** Dragging the title moves the conversation to the editor. */
   onTitlePointerDown?: (e: ReactPointerEvent<HTMLElement>) => void;
-  /** Extra buttons before New Task (session history). */
-  children?: ReactNode;
 }) {
   const tx = useTx();
-  const items = useWorkItems();
-  const item = itemOfTask(items, task.id);
-  const tasks = useAgents((s) => s.tasks);
-  const othersRunning = useMemo(
-    () =>
-      [...tasks.values()].filter((t) => t.id !== task.id && (t.status === "running" || t.status === "starting")).length,
-    [tasks, task.id],
-  );
-  const switchRef = useRef<HTMLButtonElement>(null);
-  const switcherOpen = useWorkItemUi((s) => s.switcher.open);
-  const key = item?.key ?? "";
-  const title = task.title;
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const title = taskDisplayTitle(task);
+  const items: MenuItem[] = [
+    { kind: "action", action: "agents.renameTask", arg: task.id, label: "Rename…", icon: null },
+    { label: "Session Info", run: () => showSessionInfo(task.id) },
+    { kind: "action", action: "agents.copyTaskLink", arg: task.id, label: "Copy Session Link", icon: null },
+    { kind: "separator" },
+    {
+      kind: "action",
+      action: "agents.forkTask",
+      arg: task.id,
+      label: "Fork into New Session",
+      icon: null,
+      disabled: !canForkTask(task),
+    },
+    // Merge Back and Remove Worktree get their actions with the backend that does them.
+    { label: "Merge Back…", disabled: true },
+    { label: "Remove Worktree…", disabled: true },
+    { kind: "separator" },
+    {
+      label: "Stop",
+      danger: true,
+      shortcut: shortcutLabel("agents.stopTask"),
+      disabled: !isBusy(task.status),
+      run: () => void executeAction("agents.stopTask", task.id),
+    },
+  ];
   return (
     <div className={styles.header}>
       <IconButton icon="chevron-left" title="Back" onClick={showTaskList} />
       <button
-        ref={switchRef}
+        ref={anchor}
         type="button"
         className={styles.switch}
-        aria-haspopup="dialog"
-        aria-expanded={switcherOpen}
-        aria-label={key ? tx`Switch Work Item: ${key} ${title}` : tx`Switch Work Item: ${title}`}
-        {...tooltipAttrs(tx("Switch Work Item"), shortcutLabel(SWITCH_ACTION))}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={tx`Session actions: ${title}`}
+        title={title}
         onPointerDown={onTitlePointerDown}
-        onClick={() => openSwitcher(switchRef.current)}
+        onClick={() => setOpen((o) => !o)}
       >
-        {key && <span className={styles.key}>{key}</span>}
         <span className={styles.title}>{title}</span>
         <Icon name="chevron-down" size={12} />
       </button>
-      <SessionStateMark state={sessionState(task, item)} compact />
-      <span className={styles.spacer} />
-      {othersRunning > 0 && (
-        <button type="button" className={styles.others} onClick={showTaskList}>
-          {othersRunning === 1 ? tx("1 other running") : tx`${othersRunning} others running`}
-        </button>
-      )}
-      {children}
-      <IconButton icon="plus" action="agents.newTask" />
-      <IconButton icon="minus" title="Hide" onClick={() => toolWindowService().hide(TOOL_WINDOW)} />
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={anchor}
+        title="This session"
+        items={items}
+        aria-label={tx("Session actions")}
+      />
     </div>
   );
 }
