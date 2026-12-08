@@ -1173,8 +1173,11 @@ function onEvent(e: AgentEvent) {
       break;
     }
     case "limits": {
+      // An event can carry one window (older Claude Code sends one per event): the others stay.
+      const reported = new Set(e.limits.map((l) => l.window));
+      const kept = (s.limits.get(e.provider) ?? []).filter((l) => !reported.has(l.window));
       useAgents.setState({
-        limits: new Map(s.limits).set(e.provider, e.limits),
+        limits: new Map(s.limits).set(e.provider, [...kept, ...e.limits]),
       });
       break;
     }

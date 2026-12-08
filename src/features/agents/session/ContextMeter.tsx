@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import type {
   AgentContextCategory,
@@ -29,6 +29,34 @@ import styles from "../Session.module.css";
 const RING_RADIUS = 5;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
+/** A progress ring, as the context meter draws it; `limit` gives its arc the accent colour below the warning. */
+function UsageRing({ percent, limit = false }: { percent: number; limit?: boolean }) {
+  return (
+    <svg className={clsx(styles.usageRing, limit && styles.limitRing)} viewBox="0 0 14 14" aria-hidden>
+      <circle className={styles.usageRingTrack} cx="7" cy="7" r={RING_RADIUS} />
+      <circle
+        className={styles.usageRingArc}
+        cx="7"
+        cy="7"
+        r={RING_RADIUS}
+        strokeDasharray={RING_CIRCUMFERENCE}
+        strokeDashoffset={RING_CIRCUMFERENCE * (1 - percent / 100)}
+        strokeOpacity={percent > 0 ? 1 : 0}
+        transform="rotate(-90 7 7)"
+        data-percent={percent}
+      />
+    </svg>
+  );
+}
+
+/**
+ * The windows the meter always shows, as Claude reports them for the account: the 5-hour and
+ * weekly windows on a personal plan, the 5-hour window and usage credits on Enterprise.
+ */
+function shownLimits<T extends { window: string }>(items: T[]): T[] {
+  return ["five_hour", "seven_day", "overage"].flatMap((w) => items.filter((i) => i.window === w));
+}
+
 function severityClassName(percent: number): string | undefined {
   const severity = meterTone(percent);
   return severity === "danger" ? styles.meterDanger : severity === "warning" ? styles.meterWarning : undefined;
@@ -53,12 +81,10 @@ export function ContextMeter({
 }) {
   const tx = useTx();
   const label = usage ? usageLabel(usage) : null;
-  const alertLimits = limits
-    .map((limit) => ({ window: limit.window, ...limitParts(limit, now) }))
-    .filter((item) => meterTone(item.percent) !== undefined);
-  const alertDetails = alertLimits.map((item) => item.detail).join(" · ");
+  const windowLimits = shownLimits(limits.map((limit) => ({ window: limit.window, ...limitParts(limit, now) })));
+  const windowDetails = windowLimits.map((item) => item.detail).join(" · ");
   const baseHint = label ? `${tx("Context window")} · ${label.short}` : tx("Session Info");
-  const hint = alertDetails ? `${baseHint} · ${alertDetails}` : baseHint;
+  const hint = windowDetails ? `${baseHint} · ${windowDetails}` : baseHint;
   const anchor = useRef<HTMLButtonElement>(null);
   const [phase, setPhase] = useState<"closed" | "open" | "closing">("closed");
   const open = phase === "open";
@@ -71,7 +97,6 @@ export function ContextMeter({
 
   const contextSeverity = label ? meterTone(label.percent) : undefined;
   const contextSeverityClass = label ? severityClassName(label.percent) : undefined;
-  const dashOffset = label ? RING_CIRCUMFERENCE * (1 - label.percent / 100) : RING_CIRCUMFERENCE;
 
   return (
     <>
@@ -88,46 +113,29 @@ export function ContextMeter({
       >
         {label ? (
           <span className={clsx(styles.meterContext, contextSeverityClass)} data-tone={contextSeverity}>
-            <svg className={styles.usageRing} viewBox="0 0 14 14" aria-hidden>
-              <circle className={styles.usageRingTrack} cx="7" cy="7" r={RING_RADIUS} />
-              <circle
-                className={styles.usageRingArc}
-                cx="7"
-                cy="7"
-                r={RING_RADIUS}
-                strokeDasharray={RING_CIRCUMFERENCE}
-                strokeDashoffset={dashOffset}
-                strokeOpacity={label.percent > 0 ? 1 : 0}
-                transform="rotate(-90 7 7)"
-                data-percent={label.percent}
-              />
-            </svg>
+            <UsageRing percent={label.percent} />
             <span className={styles.meterValue}>{label.percent}%</span>
           </span>
-        ) : alertLimits.length === 0 ? (
+        ) : windowLimits.length === 0 ? (
           <Icon name="info" size={13} />
         ) : null}
-        {alertLimits.length > 0 && (
+        {windowLimits.length > 0 && (
           <>
             {label && <span className={styles.meterInlineDivider} aria-hidden />}
             <span className={styles.meterLimitAlerts}>
-              {alertLimits.map((item, i) => {
+              {windowLimits.map((item) => {
                 const itemSeverity = meterTone(item.percent);
                 return (
-                  <Fragment key={item.window}>
-                    {i > 0 && (
-                      <span className={styles.meterAlertDot} aria-hidden>
-                        ·
-                      </span>
-                    )}
-                    <span
-                      className={clsx(styles.meterLimitAlert, severityClassName(item.percent))}
-                      data-tone={itemSeverity}
-                      aria-label={item.detail}
-                    >
-                      {item.windowShort} {item.percent}%
-                    </span>
-                  </Fragment>
+                  <span
+                    key={item.window}
+                    className={clsx(styles.meterLimitAlert, severityClassName(item.percent))}
+                    data-tone={itemSeverity}
+                    data-window={item.window}
+                    aria-label={item.detail}
+                  >
+                    <UsageRing percent={item.percent} limit />
+                    {item.windowShort} {item.percent}%
+                  </span>
                 );
               })}
             </span>

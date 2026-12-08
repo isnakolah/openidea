@@ -13086,5 +13086,6 @@
   "Work item details": "工作项详情",
   "+1 overload": "+1 个重载",
   "+{count} overloads": "+{count} 个重载",
-  "Blame": "追溯"
+  "Blame": "追溯",
+  "Usage credits": "用量额度"
 }

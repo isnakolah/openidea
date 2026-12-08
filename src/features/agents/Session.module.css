@@ -1605,15 +1605,21 @@
 }
 .meterLimitAlert {
   display: inline-flex;
-  align-items: baseline;
-  font-weight: 500;
+  align-items: center;
+  gap: 5px;
   line-height: 1;
 }
-.meterAlertDot {
-  flex: none;
-  margin: 0 4px;
-  color: var(--fg-faint);
-  opacity: 0.65;
+.meterLimitAlert + .meterLimitAlert {
+  margin-left: var(--space-2);
+}
+/* A usage-limit window's ring: the accent until it nears its limit (warning, then danger). */
+.limitRing .usageRingArc,
+.meterButton:hover .limitRing .usageRingArc {
+  stroke: var(--accent);
+}
+.meterWarning .limitRing .usageRingArc,
+.meterDanger .limitRing .usageRingArc {
+  stroke: currentColor;
 }
 .meterValue {
   line-height: 1;

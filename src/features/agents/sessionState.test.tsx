@@ -2548,7 +2548,7 @@ describe("meters in the task header", () => {
     expect(within(dialog).queryByText("Free space")).toBeNull();
   });
 
-  it("shows only the context ring inline and moves limits, turn tokens, and cost into the Session Info popover", async () => {
+  it("shows the context ring and the 5-hour and weekly rings inline, turn tokens and cost in Session Info", async () => {
     const reported: AgentTask = {
       ...task("A"),
       usage: {
@@ -2569,12 +2569,16 @@ describe("meters in the task header", () => {
     render(<SessionEditor input={input("A")} />);
     await screen.findByText("Answer A");
     const usage = screen.getByRole("button", { name: /^Context window/ });
-    // Only the context ring and percent appear inline; limits, turn tokens, and cost live in the popover.
+    // The context ring, then a ring per usage window, always; turn tokens and cost live in the popover.
     expect(usage).toHaveTextContent("12%");
     expect(usage).toHaveAccessibleName(/24k\/200k \(12%\)/);
     expect(usage.querySelector(`.${styles.usageRingArc}`)).toHaveAttribute("data-percent", "12");
-    expect(screen.queryByText("5h 19%")).toBeNull();
-    expect(screen.queryByText("7d 9%")).toBeNull();
+    expect(within(usage).getByLabelText(/^5-hour limit: 19% used/)).toHaveTextContent("5h 19%");
+    expect(within(usage).getByLabelText(/^Weekly limit: 9% used/)).toHaveTextContent("7d 9%");
+    expect(usage.querySelector(`[data-window="five_hour"] .${styles.usageRingArc}`)).toHaveAttribute(
+      "data-percent",
+      "19",
+    );
     expect(screen.queryByText("$0.42")).toBeNull();
 
     fireEvent.click(usage);
@@ -2604,7 +2608,7 @@ describe("meters in the task header", () => {
     expect(within(costOnly).queryByText("Context Window")).toBeNull();
   });
 
-  it("keeps warning/danger usage limits visible inline next to a neutral context meter while hiding safe limits in Session Info", async () => {
+  it("colours a usage window's ring by how close it is to its limit, next to a neutral context meter", async () => {
     const reported: AgentTask = {
       ...task("A"),
       usage: { used: 84_000, size: 200_000, cost: null },
@@ -2626,7 +2630,9 @@ describe("meters in the task header", () => {
     const fiveHourInline = within(trigger).getByLabelText(/^5-hour limit: 92% used/);
     expect(fiveHourInline).toHaveTextContent("5h 92%");
     expect(fiveHourInline).toHaveAttribute("data-tone", "warning");
-    expect(within(trigger).queryByText(/7d/)).toBeNull();
+    const weeklyInline = within(trigger).getByLabelText(/^Weekly limit: 40% used/);
+    expect(weeklyInline).toHaveTextContent("7d 40%");
+    expect(weeklyInline).not.toHaveAttribute("data-tone");
 
     fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
@@ -2635,6 +2641,27 @@ describe("meters in the task header", () => {
     expect(within(dialog).getByText("Weekly limit")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull();
+  });
+
+  it("shows the 5-hour window and usage credits on an Enterprise account", async () => {
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), usage: { used: 20_000, size: 200_000, cost: null } }]]),
+      limits: new Map([
+        [
+          task("A").provider,
+          [
+            { window: "five_hour", usedPercent: 35, resetsMs: null },
+            { window: "overage", usedPercent: 12, resetsMs: null },
+          ],
+        ],
+      ]),
+    });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByText("Answer A");
+    const trigger = screen.getByRole("button", { name: /^Context window/ });
+    expect(within(trigger).getByLabelText(/^5-hour limit: 35% used/)).toHaveTextContent("5h 35%");
+    expect(within(trigger).getByLabelText(/^Usage credits: 12% used/)).toHaveTextContent("Credits 12%");
+    expect(within(trigger).queryByText(/7d/)).toBeNull();
   });
 
   it("colors the context meter and danger usage-limit rows at their own thresholds", async () => {

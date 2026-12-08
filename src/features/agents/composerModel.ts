@@ -847,6 +847,7 @@ const LIMIT_WINDOWS: Record<string, { short: string; name: string }> = {
   seven_day: { short: "7d", name: "Weekly limit" },
   seven_day_opus: { short: "7d Opus", name: "Weekly Opus limit" },
   seven_day_sonnet: { short: "7d Sonnet", name: "Weekly Sonnet limit" },
+  overage: { short: "Credits", name: "Usage credits" },
   chat: { short: "Chat", name: "Chat" },
   completions: { short: "Completions", name: "Completions" },
   premium_interactions: { short: "Premium", name: "Premium requests" },

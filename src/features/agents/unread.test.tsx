@@ -249,6 +249,15 @@ describe("agent unread activity", () => {
     expect(useAgents.getState().unread.size).toBe(0);
   });
 
+  it("keeps a window another limits event left out", () => {
+    emit({ type: "limits", provider: "claude", limits: [{ window: "seven_day", usedPercent: 40, resetsMs: null }] });
+    emit({ type: "limits", provider: "claude", limits: [{ window: "five_hour", usedPercent: 12, resetsMs: null }] });
+    expect(useAgents.getState().limits.get("claude")).toEqual([
+      { window: "seven_day", usedPercent: 40, resetsMs: null },
+      { window: "five_hour", usedPercent: 12, resetsMs: null },
+    ]);
+  });
+
   it("keeps transcript entries and subagent activity from raising unread on their own", () => {
     const entries: AgentEntry[] = [
       { type: "user", text: "Do this", attachments: [] },
