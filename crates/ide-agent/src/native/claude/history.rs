@@ -36,7 +36,9 @@ pub(super) fn transcript(config_dir: &Path, cwd: &Path, id: &str) -> PathBuf {
 /// Copies the transcript and its folder (subagents, tool results) under the same project
 /// directory name. Returns whether the session is in `config_dir` now.
 pub(super) fn adopt(config_dir: &Path, cwd: &Path, id: &str) -> bool {
-    if transcript(config_dir, cwd, id).exists() {
+    let found = transcript(config_dir, cwd, id);
+    if found.exists() {
+        relocate(config_dir, cwd, id, &found);
         return true;
     }
     let file = format!("{id}.jsonl");
@@ -71,6 +73,25 @@ pub(super) fn adopt(config_dir: &Path, cwd: &Path, id: &str) -> bool {
             tracing::warn!("claude session {id}: copying it from {}: {e}", source.display());
             false
         }
+    }
+}
+
+/// Claude Code resumes a session only from `cwd`'s own project directory: one found under
+/// another (the worktree it ran in before it was removed) is copied there, with its folder.
+/// A path long enough for Claude Code to shorten its directory name is left as it is.
+fn relocate(config_dir: &Path, cwd: &Path, id: &str, found: &Path) {
+    let name = escape(cwd);
+    let Some(source) = found.parent() else { return };
+    if name.len() > 200 || source.file_name().is_some_and(|n| n.to_string_lossy() == name) {
+        return;
+    }
+    let target = config_dir.join("projects").join(&name);
+    let file = format!("{id}.jsonl");
+    let copied = std::fs::create_dir_all(&target)
+        .and_then(|()| copy_tree(&source.join(id), &target.join(id)))
+        .and_then(|()| std::fs::copy(found, target.join(&file)).map(drop));
+    if let Err(e) = copied {
+        tracing::warn!("claude session {id}: copying it to {}: {e}", target.display());
     }
 }
 
@@ -297,6 +318,23 @@ mod tests {
         assert!(copied.join("s1/subagents/a.jsonl").is_file());
         assert!(project.join("s1.jsonl").is_file(), "the original stays");
         assert!(adopt(&new, cwd, "s1"));
+    }
+
+    #[test]
+    fn a_session_resumed_in_another_folder_is_copied_to_its_project_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let config = root.path().join(".claude");
+        let (before, after) = (Path::new("/work/app.worktrees/0123abcd"), Path::new("/work/app"));
+        let project = config.join("projects").join(escape(before));
+        std::fs::create_dir_all(project.join("s1/tool-results")).unwrap();
+        std::fs::write(project.join("s1.jsonl"), "{}\n").unwrap();
+        std::fs::write(project.join("s1/tool-results/r.txt"), "out").unwrap();
+
+        assert!(adopt(&config, after, "s1"));
+        let moved = config.join("projects").join(escape(after));
+        assert!(moved.join("s1.jsonl").is_file());
+        assert!(moved.join("s1/tool-results/r.txt").is_file());
+        assert_eq!(transcript(&config, after, "s1"), moved.join("s1.jsonl"));
     }
 
     #[test]

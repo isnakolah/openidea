@@ -398,6 +398,7 @@
   "menu.vcs.rebase": "变基…",
   "menu.vcs.newWorktree": "新建工作树…",
   "menu.vcs.worktrees": "工作树…",
+  "menu.agents.mergeBack": "将工作树合并回来",
   "menu.gitSubmodules": "子模块",
   "menu.vcs.initSubmodules": "初始化子模块",
   "menu.vcs.syncSubmodules": "同步子模块 URL",

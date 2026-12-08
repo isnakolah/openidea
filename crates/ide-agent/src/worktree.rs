@@ -67,7 +67,7 @@ pub fn canonical_repo_root(project_root: &Path) -> IdeResult<Option<PathBuf>> {
 
 /// The repository of `path`, free to execute: the host runs every agent command that
 /// reaches a repository only in a trusted project.
-fn discover(path: &Path) -> IdeResult<Option<Repo>> {
+pub(crate) fn discover(path: &Path) -> IdeResult<Option<Repo>> {
     let repo = Repo::discover(path)?;
     if let Some(repo) = &repo {
         repo.set_execution_allowed(true);
@@ -542,6 +542,33 @@ pub(crate) fn remove_owned_automation_worktree(
     if !cwd.exists() || !worktrees_dir.exists() {
         return Ok(false);
     }
+    let (main_repo, wt_repo, canon_wt_root) = owned(project_root, worktrees_dir, cwd, task_id)?;
+    if require_clean {
+        let Some(base) = base_commit else {
+            return Ok(false);
+        };
+        if wt_repo.head()?.1.as_deref() != Some(base) {
+            return Ok(false);
+        }
+        // `status()` checks BOTH HEAD↔index (staged) and index↔worktree (unstaged + untracked).
+        if !wt_repo.status()?.is_empty() {
+            return Ok(false);
+        }
+        if !wt_repo.diff_with_worktree(base)?.is_empty() {
+            return Ok(false);
+        }
+        main_repo.remove_worktree(&canon_wt_root, false)?;
+        return Ok(true);
+    }
+
+    main_repo.remove_worktree(&canon_wt_root, true)?;
+    Ok(true)
+}
+
+/// The main repository, the linked worktree at `cwd` and its root, once the worktree is shown
+/// to be task `task_id`'s own: under `worktrees_dir`, linked to `project_root`'s repository, and
+/// carrying OpenIDEA's ownership marker for that task.
+fn owned(project_root: &Path, worktrees_dir: &Path, cwd: &Path, task_id: &str) -> IdeResult<(Repo, Repo, PathBuf)> {
     let canon_worktrees = dunce::canonicalize(worktrees_dir)?;
     let canon_cwd = dunce::canonicalize(cwd)?;
     if !canon_cwd.starts_with(&canon_worktrees) || canon_cwd == canon_worktrees {
@@ -572,27 +599,95 @@ pub(crate) fn remove_owned_automation_worktree(
     if marker.owner != OWNERSHIP_TAG || marker.task_id != task_id || marker_root != canon_wt_root {
         return Err(IdeError::invalid("worktree ownership marker does not match task"));
     }
+    Ok((main_repo, wt_repo, canon_wt_root))
+}
 
-    if require_clean {
-        let Some(base) = base_commit else {
-            return Ok(false);
-        };
-        if wt_repo.head()?.1.as_deref() != Some(base) {
-            return Ok(false);
-        }
-        // `status()` checks BOTH HEAD↔index (staged) and index↔worktree (unstaged + untracked).
-        if !wt_repo.status()?.is_empty() {
-            return Ok(false);
-        }
-        if !wt_repo.diff_with_worktree(base)?.is_empty() {
-            return Ok(false);
-        }
-        main_repo.remove_worktree(&canon_wt_root, false)?;
-        return Ok(true);
+/// What removing a task's worktree did to its branch.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Removed {
+    /// Everything on it was in the target already, so it went with the folder.
+    pub branch_deleted: bool,
+}
+
+/// Removes task `task_id`'s worktree at `cwd`, keeping the task. With `commit`, its uncommitted
+/// files are first committed to its branch with that message; without, they go with the folder.
+/// The branch is deleted only when `target` has every commit on it.
+pub(crate) fn remove_for_task(
+    project_root: &Path,
+    worktrees_dir: &Path,
+    cwd: &Path,
+    task_id: &str,
+    branch: Option<&str>,
+    target: Option<&str>,
+    commit: Option<&str>,
+) -> IdeResult<Removed> {
+    let (main_repo, wt_repo, root) = owned(project_root, worktrees_dir, cwd, task_id)?;
+    if let Some(message) = commit.filter(|_| !wt_repo.status().map(|s| s.is_empty()).unwrap_or(true)) {
+        wt_repo.stage(&[root.clone()])?;
+        wt_repo.commit(message, false, false)?;
     }
+    main_repo.remove_worktree(&root, true)?;
+    let merged = match (branch, target) {
+        (Some(b), Some(t)) if main_repo.has_rev(&format!("refs/heads/{b}"))? && main_repo.has_rev(t)? => {
+            main_repo.count_commits(t, b)? == 0
+        }
+        _ => false,
+    };
+    if let (true, Some(b)) = (merged, branch) {
+        main_repo.delete_branch(b, true)?;
+    }
+    Ok(Removed { branch_deleted: merged })
+}
 
-    main_repo.remove_worktree(&canon_wt_root, true)?;
-    Ok(true)
+/// Recreates a removed worktree of task `task_id` from its `branch`: at its old folder when
+/// that is free, else beside it (`-2`…), keeping the project's subfolder inside it.
+pub(crate) fn restore_for_task(
+    project_root: &Path,
+    worktrees_dir: &Path,
+    old_cwd: &Path,
+    task_id: &str,
+    branch: &str,
+) -> IdeResult<Created> {
+    let repo = repo_at(project_root)?;
+    let canon_repo = dunce::canonicalize(repo.root())?;
+    std::fs::create_dir_all(worktrees_dir).map_err(|e| IdeError::internal(e.to_string()))?;
+    let canon_worktrees = dunce::canonicalize(worktrees_dir)?;
+    let rel = old_cwd
+        .strip_prefix(&canon_worktrees)
+        .or_else(|_| old_cwd.strip_prefix(worktrees_dir))
+        .map_err(|_| IdeError::invalid(format!("{} is not a worktree of this project", old_cwd.display())))?;
+    let mut parts = rel.components();
+    let name = parts.next().map(|c| c.as_os_str().to_string_lossy().into_owned()).unwrap_or_default();
+    let subdir: PathBuf = parts.collect();
+    if name.is_empty() {
+        return Err(IdeError::invalid("no worktree folder to restore"));
+    }
+    let folder = unique_slug(&name, |s| canon_worktrees.join(s).exists());
+    let path = canon_worktrees.join(&folder);
+    let base_commit = repo
+        .merge_base(branch, branch)?
+        .ok_or_else(|| IdeError::not_found(format!("branch {branch} no longer exists")))?;
+    repo.add_worktree(&path, branch, None)?;
+    if let Err(e) = mark_owned(&path, task_id, &canon_repo) {
+        let _ = repo.remove_worktree(&path, true);
+        return Err(e);
+    }
+    let cwd = if subdir.as_os_str().is_empty() { path.clone() } else { path.join(&subdir) };
+    Ok(Created { path, cwd, branch: branch.to_owned(), base: branch.to_owned(), base_commit })
+}
+
+/// Writes OpenIDEA's ownership marker for task `task_id` into the linked worktree at `path`.
+fn mark_owned(path: &Path, task_id: &str, repo_root: &Path) -> IdeResult<()> {
+    let canon_wt = dunce::canonicalize(path)?;
+    let [git_dir, _] = repo_at(&canon_wt)?.metadata_dirs()?;
+    let marker = WorktreeOwnership {
+        owner: OWNERSHIP_TAG.to_owned(),
+        task_id: task_id.to_owned(),
+        worktree_root: canon_wt,
+        repo_root: worktree_owner_root(repo_root).unwrap_or_else(|| repo_root.to_path_buf()),
+    };
+    let bytes = serde_json::to_vec_pretty(&marker).map_err(|e| IdeError::internal(e.to_string()))?;
+    ide_vfs::write_atomic(&git_dir.join(OWNERSHIP_MARKER), &bytes).map(drop)
 }
 
 /// On Windows a folder can't be deleted while a process still has a file in it open
@@ -1706,6 +1801,38 @@ mod tests {
         assert_eq!(worktree_owner_root(&caching), Some(main.clone()));
         assert_eq!(worktree_owner_root(&login), Some(main.clone()));
         assert_eq!(worktree_owner_root(&main), None);
+    }
+
+    #[test]
+    fn a_removed_worktree_keeps_unmerged_work_and_comes_back_from_its_branch() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = dunce::canonicalize(tmp.path()).unwrap().join("repo");
+        let worktrees = repo.with_extension("worktrees");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let id = "0123abcdffff";
+        let c = create_for_task(&repo, &worktrees, id, "Harden login", Some("main")).unwrap();
+        std::fs::write(c.cwd.join("b.txt"), "two\n").unwrap();
+
+        let removed =
+            remove_for_task(&repo, &worktrees, &c.cwd, id, Some(&c.branch), Some("main"), Some("Harden login"));
+        assert_eq!(removed.unwrap(), Removed { branch_deleted: false }, "its commit isn't on main");
+        assert!(!c.cwd.exists());
+        let open = repo_at(&repo).unwrap();
+        assert_eq!(open.count_commits("main", &c.branch).unwrap(), 1, "the uncommitted file was committed first");
+
+        let back = restore_for_task(&repo, &worktrees, &c.cwd, id, &c.branch).unwrap();
+        assert_eq!(back.cwd, c.cwd, "the old folder was free");
+        assert_eq!(std::fs::read_to_string(back.cwd.join("b.txt")).unwrap(), "two\n");
+        assert!(owned(&repo, &worktrees, &back.cwd, id).is_ok(), "it is the task's own again");
+
+        git(&repo, &["merge", "-q", "--ff-only", &c.branch]);
+        let removed = remove_for_task(&repo, &worktrees, &back.cwd, id, Some(&c.branch), Some("main"), None).unwrap();
+        assert_eq!(removed, Removed { branch_deleted: true }, "main has all of it");
+        assert!(!open.has_rev(&format!("refs/heads/{}", c.branch)).unwrap());
     }
 
     #[test]

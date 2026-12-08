@@ -29,6 +29,7 @@ import {
   toolWindowService,
 } from "@/workbench/contributions";
 import { AgentsStatus } from "./AgentsStatus";
+import { useAttentionCount } from "./sessions/attention";
 import { SessionWidget } from "./sessions/SessionWidget";
 import { newSession, useSessionsUi } from "./sessions/sessionsState";
 import { activateSettingsPages } from "./settingsPages";
@@ -42,7 +43,6 @@ import {
   SESSION_KIND,
   TASK_DRAG,
   TOOL_WINDOW,
-  isInterrupted,
 } from "./model";
 import {
   openAutomationDialog,
@@ -170,14 +170,8 @@ export function activate(): () => void {
       headerMenu: useAgentsHeaderMenu,
       plainTitle: true,
       headerActions: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsHeaderActions)),
-      useBadge: () => {
-        const n = useAgents(
-          (s) =>
-            [...s.tasks.values()].filter((t) => t.status === "needsInput" || isInterrupted(t) || s.unread.has(t.id))
-              .length,
-        );
-        return n || null;
-      },
+      // The same count as the title bar's session widget.
+      useBadge: useAttentionCount,
     }),
     registerOverlay({
       id: "agents.importSessions",

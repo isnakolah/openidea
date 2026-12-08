@@ -39,9 +39,22 @@ export function PanelHeader({
       icon: null,
       disabled: !canForkTask(task),
     },
-    // Merge Back and Remove Worktree get their actions with the backend that does them.
-    { label: "Merge Back…", disabled: true },
-    { label: "Remove Worktree…", disabled: true },
+    {
+      kind: "action",
+      action: "agents.mergeBack",
+      arg: task.id,
+      label: "Merge Back…",
+      icon: null,
+      disabled: task.isolation !== "worktree" || !task.branch || isBusy(task.status),
+    },
+    {
+      kind: "action",
+      action: "agents.removeWorktree",
+      arg: task.id,
+      label: "Remove Worktree…",
+      icon: null,
+      disabled: task.isolation !== "worktree" || isBusy(task.status),
+    },
     { kind: "separator" },
     {
       label: "Stop",

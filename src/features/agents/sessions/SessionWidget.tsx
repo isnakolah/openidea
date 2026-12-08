@@ -4,16 +4,15 @@
  * when another session finishes and orange when one needs the user. It and + open Sessions.
  */
 import clsx from "clsx";
-import { useMemo } from "react";
+import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { useProject } from "@/platform/project";
 import { BarButton, Icon, IconButton } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { providerIcon, taskDisplayTitle } from "../model";
 import { useAgents } from "../store";
-import { useWorkItems } from "../workItemState";
-import { currentWorkItem, pendingRequest } from "../workItems";
+import { pendingRequest } from "../workItems";
+import { useAttention } from "./attention";
 import { StateMark } from "./SessionRow";
 import { rowKind } from "./sessionsModel";
 import { openSessions, useSessionsUi, useWorkStatusSync } from "./sessionsState";
@@ -24,39 +23,24 @@ export function SessionWidget() {
   const iconSize = useChromeIconSize();
   useWorkStatusSync();
   const tasks = useAgents((s) => s.tasks);
-  const unread = useAgents((s) => s.unread);
   const entries = useAgents((s) => s.entries);
-  const docked = useAgents((s) => s.docked);
   const provider = useAgents((s) => s.providers.find((p) => p.id === s.draft.provider) ?? s.providers[0]);
-  const root = useProject((s) => s.project?.root);
   const status = useSessionsUi((s) => s.status);
   const open = useSessionsUi((s) => s.open);
-  const items = useWorkItems();
-  const currentId = (docked && tasks.has(docked) ? docked : currentWorkItem(items, root, docked)?.tasks[0]?.id) ?? null;
+  // The count is every session dotted in Sessions' list, so it always points at those chats.
+  const { needs, finished, ids, current: currentId } = useAttention();
   const current = currentId ? tasks.get(currentId) : undefined;
-  const { needs, finished } = useMemo(() => {
-    const others = [...tasks.values()].filter((t) => t.id !== currentId && t.status !== "archived");
-    return {
-      needs: others.filter((t) => t.status === "needsInput" || !!pendingRequest(entries.get(t.id))),
-      finished: others.filter((t) => unread.has(t.id) && t.status !== "needsInput" && t.status !== "running"),
-    };
-  }, [tasks, entries, unread, currentId]);
   const tone = needs.length ? "needs" : finished.length ? "finished" : null;
-  const count = needs.length || finished.length;
+  const count = ids.size;
   const kind = current ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id))) : null;
   const name = current ? taskDisplayTitle(current) : tx("Sessions");
+  const needsText = needs.length === 1 ? tx("1 session needs you") : tx`${needs.length} sessions need you`;
+  const finishedText = finished.length === 1 ? tx("1 session finished") : tx`${finished.length} sessions finished`;
   const news =
-    tone === "needs"
-      ? count === 1
-        ? tx("1 session needs you")
-        : tx`${count} sessions need you`
-      : tone === "finished"
-        ? count === 1
-          ? tx("1 session finished")
-          : tx`${count} sessions finished`
-        : null;
+    [needs.length ? needsText : null, finished.length ? finishedText : null].filter(Boolean).join(" · ") || null;
   const label = news ? `${tx("Switch Session")}. ${news}` : tx("Switch Session");
-  const first = (needs[0] ?? finished[0])?.id ?? null;
+  // The top dotted row: Sessions lists each group newest first.
+  const first = (newest(needs) ?? newest(finished))?.id ?? null;
   return (
     <div className={styles.root}>
       <BarButton
@@ -97,3 +81,6 @@ export function SessionWidget() {
     </div>
   );
 }
+
+const newest = (tasks: readonly AgentTask[]) =>
+  tasks.reduce<AgentTask | undefined>((a, t) => (!a || (t.updatedMs ?? 0) > (a.updatedMs ?? 0) ? t : a), undefined);

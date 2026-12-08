@@ -1,22 +1,17 @@
 import type { AgentTask } from "@/bindings";
 import { executeActionFrom, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
+import { useProject } from "@/platform/project";
+import { notifications } from "@/workbench/contributions";
 import type { MenuItem } from "@/ui";
-import { confirm, showError, confirmChecked } from "@/workbench/messages";
+import { showError, confirmChecked } from "@/workbench/messages";
 import { promptInput } from "@/workbench/inputDialogs";
 import { canForkTask, isBusy, isInterrupted, isWaitingForNetwork } from "./model";
-import { groupNameError, type OrganizeGroup } from "./organize";
 import {
   archiveTask,
-  deleteTaskGroup,
   dismissInterruptedTask,
-  moveTasksToGroup,
-  newTaskGroup,
-  pinTasks,
-  renameTaskGroup,
   resumeAllInterrupted,
   resumeTask,
-  taskGroups,
   unarchiveTask,
   deleteTask,
   dockTask,
@@ -32,17 +27,13 @@ import {
   undockTask,
   useAgents,
 } from "./store";
+import { removeWorktree } from "./sessions/removeWorktree";
+import { openMergeBack } from "./sessions/mergeBackState";
 import { taskInFocus } from "./sessionFocus";
 import { focusedTaskListSelection } from "./taskListFocus";
-import {
-  defaultAutomationsBackend,
-  openAutomationDialog,
-  openAutomations,
-  refreshAutomations,
-  useAutomations,
-} from "./automationsModel";
+import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
 
-/** The Agents tool window's options menu: where conversations open, a new list group, importing sessions. */
+/** The Agents tool window's options menu: where conversations open, automated runs, importing sessions. */
 export function useAgentsHeaderMenu(): MenuItem[] {
   const location = useAgents((s) => s.sessionLocation);
   const runFilter = useAutomations((s) => s.automatedRunFilter);
@@ -81,7 +72,6 @@ export function useAgentsHeaderMenu(): MenuItem[] {
       ],
     },
     { kind: "separator" },
-    { kind: "action", action: "agents.newTaskGroup", label: "New Group…", icon: "plus" },
     { kind: "action", action: "agents.importSessions", icon: "download" },
   ];
 }
@@ -99,6 +89,14 @@ function resolveTasks(arg: unknown): AgentTask[] {
     const task = typeof id === "string" ? useAgents.getState().tasks.get(id) : undefined;
     return task ? [task] : [];
   });
+}
+
+/** The session Merge Back is for: the one asked for or in focus, else the one this window's folder is the worktree of. */
+function mergeBackTask(arg: unknown): AgentTask | undefined {
+  const picked = resolveTasks(arg == null ? null : [arg])[0];
+  if (picked) return picked.isolation === "worktree" ? picked : undefined;
+  const root = useProject.getState().project?.root;
+  return [...useAgents.getState().tasks.values()].find((t) => t.isolation === "worktree" && t.cwd === root);
 }
 
 async function runTasks(tasks: AgentTask[], run: (task: AgentTask) => Promise<unknown>, title: string) {
@@ -143,75 +141,6 @@ async function confirmDelete(tasks: AgentTask[]) {
     );
 }
 
-/** Asks for a name, then adds a group with `tasks` in it. */
-async function promptNewGroup(tasks: readonly string[]) {
-  const name = await promptInput({
-    title: "New Group",
-    label: "Group name:",
-    okLabel: "Create",
-    validate: (v) => groupNameError(v, taskGroups()),
-  });
-  if (name !== null) newTaskGroup(name.trim(), tasks);
-}
-
-async function promptRenameGroup(group: string) {
-  const current = useAgents.getState().organize.groups.find((g) => g.id === group);
-  if (!current) return;
-  const name = await promptInput({
-    title: "Rename Group",
-    label: "Group name:",
-    initial: current.name,
-    okLabel: "Rename",
-    validate: (v) => groupNameError(v, taskGroups(), current.name),
-  });
-  if (name !== null) renameTaskGroup(group, name.trim());
-}
-
-async function confirmRemoveGroup(group: string) {
-  const current = useAgents.getState().organize.groups.find((g) => g.id === group);
-  if (!current) return;
-  if (
-    await confirm({
-      title: tx("Remove Group"),
-      message: tx`Remove “${current.name}”? Its tasks move back to their status groups.`,
-      ok: tx("Remove"),
-      icon: "warning",
-    })
-  )
-    deleteTaskGroup(group);
-}
-
-/** Pins and unpins of the selected tasks. */
-function pinMenu(tasks: AgentTask[]): MenuItem[] {
-  const isPinned = new Set(useAgents.getState().organize.pinned);
-  const toPin = tasks.filter((t) => !isPinned.has(t.id));
-  const toUnpin = tasks.filter((t) => isPinned.has(t.id));
-  return [
-    ...(toPin.length
-      ? ([
-          {
-            kind: "action",
-            action: "agents.pinTasks",
-            label: toPin.length > 1 ? tx`Pin (${toPin.length})` : "Pin",
-            icon: "pin",
-            arg: toPin.map((t) => t.id),
-          },
-        ] satisfies MenuItem[])
-      : []),
-    ...(toUnpin.length
-      ? ([
-          {
-            kind: "action",
-            action: "agents.unpinTasks",
-            label: toUnpin.length > 1 ? tx`Unpin (${toUnpin.length})` : "Unpin",
-            icon: "pin",
-            arg: toUnpin.map((t) => t.id),
-          },
-        ] satisfies MenuItem[])
-      : []),
-  ];
-}
-
 /** Marks the tasks unread, or read when they all are unread already. */
 function unreadMenu(ids: string[]): MenuItem[] {
   const unread = useAgents.getState().unread;
@@ -223,70 +152,6 @@ function unreadMenu(ids: string[]): MenuItem[] {
       label: allUnread ? "Mark as Read" : "Mark as Unread",
       icon: "",
       arg: ids,
-    },
-  ];
-}
-
-/** Where the selected tasks go. */
-function groupMenuItem(ids: string[]): MenuItem {
-  const { groups, groupOf } = useAgents.getState().organize;
-  return {
-    kind: "item",
-    id: "move-to-group",
-    label: "Group",
-    icon: "folder",
-    submenu: groupSubmenu(
-      ids,
-      groups,
-      ids.map((id) => groupOf[id]),
-    ),
-  };
-}
-
-/** The groups to move the tasks into; the one they all belong to is checked. */
-function groupSubmenu(ids: string[], groups: OrganizeGroup[], current: Array<string | undefined>): MenuItem[] {
-  return [
-    ...groups.map((group): MenuItem => ({
-      kind: "item",
-      id: `group:${group.id}`,
-      label: group.name,
-      verbatim: true,
-      checked: current.every((g) => g === group.id),
-      run: () => moveTasksToGroup(ids, group.id),
-    })),
-    ...(groups.length ? ([{ kind: "separator" }] satisfies MenuItem[]) : []),
-    { kind: "item", id: "group:new", label: "New Group…", icon: "plus", run: () => void promptNewGroup(ids) },
-    ...(current.some(Boolean)
-      ? ([
-          {
-            kind: "item",
-            id: "group:none",
-            label: "No Group",
-            run: () => moveTasksToGroup(ids, null),
-          },
-        ] satisfies MenuItem[])
-      : []),
-  ];
-}
-
-/** A user group's row menu. */
-export function groupMenu(group: OrganizeGroup): MenuItem[] {
-  return [
-    { kind: "action", action: "agents.renameTaskGroup", label: "Rename Group…", icon: "edit", arg: group.id },
-    { kind: "action", action: "agents.removeTaskGroup", label: "Remove Group", icon: "close", arg: group.id },
-  ];
-}
-
-/** The `Automations` status group header's context menu. */
-export function automationsGroupMenu(): MenuItem[] {
-  return [
-    { kind: "item", id: "automations:open", label: "Open Automations", icon: "clock", run: () => openAutomations() },
-    {
-      kind: "item",
-      id: "automations:new",
-      label: "New Automation",
-      icon: "plus",
-      run: () => openAutomationDialog(),
     },
   ];
 }
@@ -409,6 +274,34 @@ export const taskActions: Action[] = [
     },
   },
   {
+    id: "agents.mergeBack",
+    title: "Merge Back Worktree",
+    description:
+      "Lands the session's worktree branch on a branch of the main checkout, or checks it out there, then removes the worktree.",
+    category: "Agents",
+    when: "projectOpen",
+    run: ({ arg }) => {
+      const task = mergeBackTask(arg);
+      if (!task) {
+        notifications().notify({ level: "info", title: tx("No session worktree to merge back") });
+        return;
+      }
+      openTask(task.id);
+      openMergeBack(task.id);
+    },
+  },
+  {
+    id: "agents.removeWorktree",
+    title: "Remove Session Worktree…",
+    description: "Deletes the session's worktree folder and keeps the session to resume later.",
+    category: "Agents",
+    when: "projectOpen",
+    run: ({ arg }) => {
+      const task = resolveTasks(arg == null ? null : [arg])[0];
+      if (task && task.isolation === "worktree") return removeWorktree(task);
+    },
+  },
+  {
     id: "agents.resumeTasks",
     title: "Resume Interrupted Agent Tasks",
     category: "Agents",
@@ -477,28 +370,6 @@ export const taskActions: Action[] = [
     run: ({ arg }) => confirmDelete(resolveTasks(arg)),
   },
   {
-    id: "agents.pinTasks",
-    title: "Pin Agent Tasks",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) =>
-      pinTasks(
-        resolveTasks(arg).map((task) => task.id),
-        true,
-      ),
-  },
-  {
-    id: "agents.unpinTasks",
-    title: "Unpin Agent Tasks",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) =>
-      pinTasks(
-        resolveTasks(arg).map((task) => task.id),
-        false,
-      ),
-  },
-  {
     id: "agents.markTasksUnread",
     title: "Mark Agent Tasks as Unread",
     category: "Agents",
@@ -519,32 +390,6 @@ export const taskActions: Action[] = [
         resolveTasks(arg).map((task) => task.id),
         false,
       ),
-  },
-  {
-    id: "agents.newTaskGroup",
-    title: "New Agent Task Group",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) =>
-      promptNewGroup(Array.isArray(arg) ? arg.filter((id): id is string => typeof id === "string") : []),
-  },
-  {
-    id: "agents.renameTaskGroup",
-    title: "Rename Agent Task Group",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) => {
-      if (typeof arg === "string") return promptRenameGroup(arg);
-    },
-  },
-  {
-    id: "agents.removeTaskGroup",
-    title: "Remove Agent Task Group",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) => {
-      if (typeof arg === "string") return confirmRemoveGroup(arg);
-    },
   },
 ];
 
@@ -608,16 +453,15 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[
           { kind: "separator" },
         ] satisfies MenuItem[])
       : []),
-    ...pinMenu(tasks),
     ...(!multiple
       ? ([
           { kind: "action", action: "agents.renameTask", label: "Rename…", icon: "edit", arg: task.id },
         ] satisfies MenuItem[])
       : []),
     ...unreadMenu(ids),
-    { kind: "separator" },
     ...(!multiple && task.capabilities?.fork && task.status !== "archived"
       ? ([
+          { kind: "separator" },
           {
             kind: "action",
             action: "agents.forkTask",
@@ -628,7 +472,6 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[
           },
         ] satisfies MenuItem[])
       : []),
-    groupMenuItem(ids),
     { kind: "separator" },
     ...(archived
       ? ([

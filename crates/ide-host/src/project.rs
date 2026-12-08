@@ -32,6 +32,8 @@ type LibrariesFlight = crate::singleflight::StreamSingleflight<
 pub struct Project {
     pub(crate) trusted: Arc<AtomicBool>,
     pub(crate) files_events_active: Arc<AtomicBool>,
+    /// Off while the project is parked ([`crate::warm`]): its window sink drops events.
+    pub(crate) events_live: Arc<AtomicBool>,
     /// Cancelled synchronously when this project incarnation begins closing.
     pub(crate) closed: CancellationToken,
     /// Stops the background unwatched-document sync loop; cancelled with `closed`.
@@ -211,12 +213,22 @@ impl Host {
             }
             return Ok(current);
         }
+        // A switch to another checkout of the project keeps the one left warm, and goes back to
+        // one kept warm as it was.
+        let switching = self.opening_switch(window);
+        if switching && let Some(project) = self.unpark_project(window, &root, &carried) {
+            return Ok(project);
+        }
         // A window takes the root over from the MCP server's background project, whose
         // shutdown the wait below sits out; none opens until this open is over.
         let _claim = (!crate::mcp::BackgroundProjects::is_key(window)).then(|| self.mcp_background.claim(self, &root));
-        self.close_project_detached(window);
+        if !(switching && self.park_project(window)) {
+            self.close_project_detached(window);
+        }
         self.wait_detached_closes_for(&root);
-        let sink: SharedSink = (self.sink_for)(window);
+        let window_sink: SharedSink = (self.sink_for)(window);
+        let events_live = Arc::new(AtomicBool::new(true));
+        let sink = crate::warm::Gated::new(window_sink.clone(), events_live.clone());
         // Before anything the project starts: its children get the project's environment.
         let trusted = Arc::new(AtomicBool::new(self.trust.window_trusted(&root)?));
         let post_start =
@@ -968,7 +980,8 @@ impl Host {
         mark("git");
         tracing::info!("opened {} in window {window} in {} ms {laps:?}", root.display(), started.elapsed().as_millis());
 
-        let (db, http_history, agents) = self.project_services(&root, &project_key, &settings, &sink);
+        // The agents outlive a park: the project shown next shares them.
+        let (db, http_history, agents) = self.project_services(&root, &project_key, &settings, &window_sink);
         let db_sources_watch = db_sources_watch(&db, &sink, &self.runtime);
         let notebooks = crate::notebook::NotebookService::new(
             self.local_data_dir.join("notebook-runtime").join(uuid::Uuid::new_v4().to_string()),
@@ -1042,6 +1055,7 @@ impl Host {
             libraries_flight,
             _library_watch: library_watch,
             files_events_active,
+            events_live,
             light: false,
         });
         {
@@ -1485,6 +1499,7 @@ impl Host {
             libraries_flight: Arc::default(),
             _library_watch: Arc::default(),
             files_events_active: Arc::new(AtomicBool::new(false)),
+            events_live: Arc::new(AtomicBool::new(true)),
             light: true,
             root: dir,
         });

@@ -989,7 +989,7 @@ pub struct AgentChanges {
 }
 
 /// Where a session's work stands against the branch it should land on, for the Sessions list.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentWorkStatus {
     pub task: String,
@@ -997,6 +997,9 @@ pub struct AgentWorkStatus {
     pub worktree: bool,
     /// Its worktree folder is gone (removed by the IDE, the user or git).
     pub worktree_removed: bool,
+    /// When the IDE removed it (ms since the epoch); `None` when it went some other way.
+    #[serde(default)]
+    pub removed_ms: Option<f64>,
     /// Its branch still exists.
     pub branch_exists: bool,
     /// Commits on its branch that its base branch doesn't have.
@@ -1987,4 +1990,134 @@ pub struct AgentAcceptOutcome {
 pub struct AgentAcceptSkipped {
     pub path: String,
     pub reason: String,
+}
+
+/// Where a session whose worktree was removed carries on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ResumePlace {
+    /// The project's own checkout: on the session's branch when it still has unmerged work.
+    MainCheckout,
+    /// Its worktree recreated at its old folder from its branch.
+    OldWorktree,
+    /// A new worktree on a new branch, from its branch (or the target once merged).
+    NewWorktree,
+    /// A new branch from the target in the project's own checkout.
+    NewBranch,
+}
+
+/// What each [`ResumePlace`] would do for a session whose worktree was removed.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ResumeOptions {
+    /// The session's branch, kept or deleted.
+    pub branch: Option<String>,
+    pub branch_exists: bool,
+    /// Commits on its branch that the target doesn't have.
+    pub unmerged: u32,
+    /// The branch its work lands on.
+    pub target: Option<String>,
+    /// The branch the project's own checkout is on.
+    pub main_branch: Option<String>,
+    /// Uncommitted files in the project's own checkout.
+    pub main_dirty: u32,
+    pub main_root: IpcPath,
+    /// The worktree folder it had, and whether that is still free to recreate.
+    pub old_folder: Option<IpcPath>,
+    pub old_folder_free: bool,
+    /// What a new branch would be named.
+    pub new_branch: String,
+}
+
+/// How Merge Back lands a session's branch on its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentMergeMode {
+    /// Moves the target up to the branch; only when the target has nothing the branch lacks.
+    FastForward,
+    /// One new commit on the target with all of the branch's changes.
+    Squash,
+    /// A merge commit joining the branch to the target.
+    Merge,
+}
+
+/// One of the commits Merge Back would bring in.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentMergeCommit {
+    pub short_id: String,
+    pub summary: String,
+}
+
+/// What Merge Back would do with a session's branch, for its card.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentMergePreview {
+    /// The session's branch.
+    pub branch: String,
+    /// The branch it would land on.
+    pub target: String,
+    /// Local branches it could land on instead, the target first; never the session's own.
+    pub targets: Vec<String>,
+    /// The project's own checkout, where the merge happens.
+    pub main_root: IpcPath,
+    pub main_branch: Option<String>,
+    /// Uncommitted files in the project's own checkout.
+    pub main_dirty: u32,
+    /// The branch's commits the target lacks, newest first.
+    pub commits: Vec<AgentMergeCommit>,
+    /// Files that would conflict; `None` when Git can't tell without merging.
+    pub conflicts: Option<Vec<String>>,
+    /// The target has nothing the branch lacks.
+    pub can_fast_forward: bool,
+    /// Files changed in the worktree and not committed: committed to the branch first.
+    pub uncommitted: u32,
+    /// Generated messages for a squash commit and a merge commit, for the user to edit.
+    pub squash_message: String,
+    pub merge_message: String,
+}
+
+/// A Merge Back the user asked for.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentMergeRequest {
+    /// The branch to land on; ignored with `same_branch`.
+    pub target: String,
+    pub mode: AgentMergeMode,
+    /// The squash or merge commit's message.
+    #[serde(default)]
+    pub message: Option<String>,
+    /// Then remove the worktree, and the branch once the target has its work.
+    pub remove_worktree: bool,
+    /// Instead of merging: check out the session's branch in the project's own checkout and
+    /// carry on there (the worktree goes, the branch stays).
+    #[serde(default)]
+    pub same_branch: bool,
+    /// The user agreed to shelve the main checkout's files or switch its branch.
+    #[serde(default)]
+    pub confirm: bool,
+    /// On conflicts, merge anyway in the main checkout and leave them to resolve there.
+    #[serde(default)]
+    pub resolve_in_main: bool,
+}
+
+/// What a Merge Back did.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum AgentMergeResult {
+    /// Landed (or, with `same_branch`, checked out in the main checkout).
+    Done {
+        /// The worktree was removed.
+        removed: bool,
+        /// The branch went with it.
+        branch_deleted: bool,
+    },
+    /// The target already had all of it.
+    UpToDate { removed: bool, branch_deleted: bool },
+    /// Nothing happened: the main checkout has `dirty` files in the way or is on `on`, not the
+    /// target; ask the user, then repeat with `confirm`.
+    NeedsConfirm { on: Option<String>, dirty: u32 },
+    /// Nothing happened: these files conflict. With `in_main`, the merge was started in the
+    /// main checkout and they are left there to resolve.
+    Conflicts { files: Vec<String>, in_main: bool },
 }

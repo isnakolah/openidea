@@ -51,9 +51,6 @@ async function seedTasks(page: Page, placement: Placement, status: AgentTask["st
     async ({ firstTask, secondTask, entries, subagent, placement, status }) => {
       // These modules must load in the browser's Vite realm, not Playwright's Node process.
       const storePath = "/src/features/agents/store.ts";
-      // These cases use the status tree ("Agent tasks"), not the default Work view.
-      const workItemStatePath = "/src/features/agents/workItemState.ts";
-      (await import(workItemStatePath)).setAgentsListView("status");
       const ipcPath = "/src/platform/ipc.ts";
       const store = await import(storePath);
       const { commands } = await import(ipcPath);
@@ -95,9 +92,6 @@ async function seedChanges(page: Page) {
   await page.evaluate(async (id) => {
     // Seed the store in the browser realm; a static import would run in Node.
     const storePath = "/src/features/agents/store.ts";
-    // These cases use the status tree ("Agent tasks"), not the default Work view.
-    const workItemStatePath = "/src/features/agents/workItemState.ts";
-    (await import(workItemStatePath)).setAgentsListView("status");
     const ipcPath = "/src/platform/ipc.ts";
     const changes = [
       {
@@ -195,9 +189,6 @@ for (const placement of ["editor", "toolWindow"] as const) {
     await page.evaluate(async (id) => {
       // Load the workbench store inside the browser, not the test runner.
       const storePath = "/src/features/agents/store.ts";
-      // These cases use the status tree ("Agent tasks"), not the default Work view.
-      const workItemStatePath = "/src/features/agents/workItemState.ts";
-      (await import(workItemStatePath)).setAgentsListView("status");
       (await import(storePath)).openTask(id);
     }, secondTask.id);
     await messageBox(page).fill("second task's unsent draft");

@@ -310,6 +310,27 @@ impl Repo {
         Ok(out.stdout_str().trim().parse().unwrap_or(0))
     }
 
+    /// The files merging `from` into `into` would leave conflicted, without touching any
+    /// checkout (`git merge-tree --write-tree`, Git 2.38+); empty when it merges cleanly.
+    pub fn merge_conflicts(&self, into: &str, from: &str) -> IdeResult<Vec<String>> {
+        let _scope = self.execution_scope();
+        check_rev(into)?;
+        check_rev(from)?;
+        let args = ["merge-tree", "--write-tree", "--name-only", "--no-messages", into, from];
+        let out = cli::run_raw(self.root(), &args, None)?;
+        match out.code {
+            Some(0) => Ok(Vec::new()),
+            // The first line is the tree written; the conflicted files follow, one per line.
+            Some(1) => {
+                let mut files: Vec<String> =
+                    out.stdout_str().lines().skip(1).filter(|l| !l.is_empty()).map(str::to_owned).collect();
+                files.dedup();
+                Ok(files)
+            }
+            _ => Err(cli::failure(&args, &out.stderr, &out.stdout, out.code)),
+        }
+    }
+
     /// Whether `rev` names a commit in this repository.
     pub fn has_rev(&self, rev: &str) -> IdeResult<bool> {
         let _scope = self.execution_scope();

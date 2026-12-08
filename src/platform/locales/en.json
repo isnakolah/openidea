@@ -398,6 +398,7 @@
   "menu.vcs.rebase": "Rebase…",
   "menu.vcs.newWorktree": "New Worktree…",
   "menu.vcs.worktrees": "Worktrees…",
+  "menu.agents.mergeBack": "Merge Back Worktree",
   "menu.gitSubmodules": "Submodules",
   "menu.vcs.initSubmodules": "Initialize Submodules",
   "menu.vcs.syncSubmodules": "Sync Submodule URLs",

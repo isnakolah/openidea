@@ -749,6 +749,7 @@ pub fn spec(os: Os) -> Vec<Entry> {
             SEP,
             act("vcs.newWorktree", "New Worktree…"),
             act("vcs.worktrees", "Worktrees…"),
+            act("agents.mergeBack", "Merge Back Worktree"),
             sub(
                 "gitSubmodules",
                 "Submodules",

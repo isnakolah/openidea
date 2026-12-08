@@ -1,4 +1,6 @@
+import clsx from "clsx";
 import { executeAction, useActions } from "@/platform/actions";
+import { useCheckoutSwitch } from "@/platform/checkoutSwitch";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { T } from "@/ui";
@@ -32,6 +34,9 @@ export function EmptyEditor() {
   const hasProject = useProject((s) => !!s.project);
   const visible = useEffectiveVisible(useToolWindows());
   const showProject = hasProject && actions.has("toolwindow.project") && !Object.values(visible).includes("project");
+  // Mid-switch the other checkout's tabs are on their way: no hints flash up in between.
+  const switching = useCheckoutSwitch((s) => s.target !== null);
+  if (switching) return <div className={styles.empty} />;
   return (
     <div className={styles.empty}>
       <dl className={styles.hints}>
@@ -61,8 +66,14 @@ export function EmptyEditor() {
 
 export function EditorArea() {
   const Provided = useWorkbenchSlots((s) => s.editorArea);
+  const switching = useCheckoutSwitch((s) => s.target !== null);
   return (
-    <div className={styles.area} data-editor-area="" tabIndex={-1}>
+    <div
+      className={clsx(styles.area, switching && styles.switching)}
+      data-editor-area=""
+      aria-busy={switching || undefined}
+      tabIndex={-1}
+    >
       {Provided ? (
         <ErrorBoundary name="editor area" fallback={<EmptyEditor />}>
           <Slot component={Provided} />

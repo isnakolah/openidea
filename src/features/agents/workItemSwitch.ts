@@ -6,11 +6,13 @@
  */
 import type { AgentTask } from "@/bindings";
 import { executeAction } from "@/platform/actions";
+import { beginCheckoutSwitch } from "@/platform/checkoutSwitch";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
-import { notifications } from "@/workbench/contributions";
+import { basename, useProject } from "@/platform/project";
+import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { ask } from "@/workbench/messages";
+import { upsertTask } from "@/workbench/tasks";
 import { openTask, useAgents } from "./store";
 import { setPreviousItem, useWorkItemUi, workItemsNow } from "./workItemState";
 import { currentWorkItem, itemOfTask, leadTask, samePath, type WorkItem } from "./workItems";
@@ -19,6 +21,41 @@ import { currentWorkItem, itemOfTask, leadTask, samePath, type WorkItem } from "
 export type SwitchMode = "workspace" | "chat" | "window";
 
 const LOAD_TIMEOUT_MS = 20_000;
+/** How long a switch waits for the other checkout's tabs before it shows what is there. */
+const TABS_WAIT_MS = 800;
+const SWITCH_TASK = "agents.checkoutSwitch";
+
+/** Resolves once the editor shows tabs again after a switch, or after `TABS_WAIT_MS` (none were saved). */
+function whenTabsReturn(): Promise<void> {
+  const until = Date.now() + TABS_WAIT_MS;
+  return new Promise((resolve) => {
+    const check = () => {
+      if ((maybeEditorService()?.openTabs?.().length ?? 0) > 0 || Date.now() >= until) resolve();
+      else requestAnimationFrame(check);
+    };
+    requestAnimationFrame(check);
+  });
+}
+
+/**
+ * Shows a switch to `target` under way: the editor dims what it shows and the status bar has
+ * the progress. The returned function ends it.
+ */
+function showSwitching(target: string): () => void {
+  const end = beginCheckoutSwitch(target);
+  const title = tx`Switching to ${target}…`;
+  upsertTask({
+    id: SWITCH_TASK,
+    title,
+    message: null,
+    fraction: null,
+    done: false,
+  });
+  return () => {
+    end();
+    upsertTask({ id: SWITCH_TASK, title, message: null, fraction: null, done: true });
+  };
+}
 
 /** Resolves once this window's agent store lists `task` (after a project switch reconnects it). */
 function whenTaskLoaded(task: string): Promise<boolean> {
@@ -112,13 +149,27 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
   const current = currentWorkItem(workItemsNow(), useProject.getState().project?.root, s.docked);
   const moved: string[] = [];
   if (place && !isOpenHere(place)) {
-    // The agents keep running across the switch: the backend hands them to the folder opened here.
-    await call(commands.agentPrepareSwitch()).catch(() => undefined);
-    await executeAction("file.openProjectPath", { path: place, newWindow: false });
-    // Cancelled (Trust Project, unsaved changes) or opened elsewhere: this window stays where it was.
-    if (!isOpenHere(place)) return;
-    moved.push(place);
-    if (!(await whenTaskLoaded(session.id))) return;
+    // The window stays and swaps in place: the chat moves at once, the editor dims what it shows
+    // until the other checkout's tabs return, and the status bar shows the progress.
+    const previousChat = s.sessionLocation === "toolWindow" ? s.docked : null;
+    if (s.sessionLocation === "toolWindow") openTask(session.id, { focus: false });
+    const endSwitching = showSwitching(session.branch ?? item.branch ?? basename(place));
+    try {
+      // The agents keep running across the switch: the backend hands them to the folder opened
+      // here, and keeps the checkout left warm for a switch back.
+      await call(commands.agentPrepareSwitch()).catch(() => undefined);
+      await executeAction("file.openProjectPath", { path: place, newWindow: false });
+      // Cancelled (Trust Project, unsaved changes) or opened elsewhere: this window stays where it was.
+      if (!isOpenHere(place)) {
+        if (previousChat && previousChat !== session.id) openTask(previousChat, { focus: false });
+        return;
+      }
+      moved.push(place);
+      if (!(await whenTaskLoaded(session.id))) return;
+      await whenTabsReturn();
+    } finally {
+      endSwitching();
+    }
   } else if (session.isolation === "local" && session.branch) {
     const outcome = await moveCheckoutTo(session.branch);
     if (outcome === "cancelled") return;

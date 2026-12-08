@@ -41,6 +41,7 @@ import { useWorkItemUi, useWorkItems } from "../workItemState";
 import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
 import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
+import { useAttention } from "./attention";
 import { SessionRowView } from "./SessionRow";
 import { suggestionsFor, useBranches } from "./sessionSources";
 import { initialRow, sessionGroups, similarSession, type SessionGroup, type SessionRow } from "./sessionsModel";
@@ -146,6 +147,14 @@ function SessionsPopup() {
     wasTyping.current = typing;
     setPicked(initialRow(groups, null, previousTask));
   }, [typing, groups, previousTask]);
+  // Asked for a row while open (the session widget, the status bar): select it.
+  const wasWanted = useRef(wanted);
+  useEffect(() => {
+    if (wasWanted.current === wanted) return;
+    wasWanted.current = wanted;
+    if (wanted) setPicked(wanted);
+  }, [wanted]);
+  const dotted = useAttention().ids;
   const selected = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const similar = typing ? similarSession(groups, status) : null;
 
@@ -206,6 +215,9 @@ function SessionsPopup() {
       e.preventDefault();
       if (e.metaKey || e.ctrlKey) start();
       else open(selected, e.altKey);
+    } else if (e.key === "Backspace" && (isMacHost() ? e.metaKey : e.ctrlKey) && selected?.task) {
+      e.preventDefault();
+      void executeAction("agents.removeWorktree", selected.task.id);
     }
   };
   const providerChoices: SelectOption[] = agentOptions(providers, tx, providerIcon);
@@ -346,6 +358,7 @@ function SessionsPopup() {
                   <SessionRowView
                     key={row.id}
                     row={row}
+                    dot={dotted.has(row.id)}
                     selected={row.id === selected?.id}
                     onSelect={() => setPicked(row.id)}
                     onOpen={(e) => open(row, e.altKey)}

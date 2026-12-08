@@ -1500,6 +1500,7 @@ mod tests {
                 "|",
                 "vcs.newWorktree",
                 "vcs.worktrees",
+                "agents.mergeBack",
                 "gitSubmodules",
                 "subversion",
                 "|",

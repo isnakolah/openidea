@@ -35,11 +35,6 @@
   min-width: 0;
   flex: 1;
 }
-.groupIcon {
-  flex: none;
-  color: var(--fg-muted);
-  --icon-color: currentColor;
-}
 .groupLabel {
   color: var(--fg-strong);
   font-weight: 600;
@@ -48,30 +43,6 @@
   color: var(--fg-subtle);
   font-size: var(--fs-tiny);
 }
-/* A task is being dragged over this group: dropping it puts the task there. */
-.dropOver {
-  background: var(--bg-hover);
-  outline: 1px dashed var(--accent);
-  outline-offset: -1px;
-}
-/* Drop insertion indicator on a tree row while dragging to reorder tasks or custom groups. */
-.dropBefore::before,
-.dropAfter::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--focus-ring);
-  pointer-events: none;
-  z-index: 1;
-}
-.dropBefore::before {
-  top: 0;
-}
-.dropAfter::after {
-  bottom: 0;
-}
 .title {
   flex: 0 1 auto;
   min-width: 0;
@@ -79,56 +50,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.title[data-unread] {
-  color: var(--fg-strong);
-  font-weight: 600;
-}
 .unreadDot {
   flex: none;
   width: 6px;
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-}
-.runNumber {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-tiny);
-  font-variant-numeric: tabular-nums;
-  color: var(--fg-subtle);
-}
-.autoCue {
-  flex: none;
-  color: var(--fg-subtle);
-  --icon-color: currentColor;
-}
-.autoTag {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-small);
-  background: var(--bg-elev);
-  color: var(--fg-subtle);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-.taskProject {
-  flex: 0 0 auto;
-  max-width: 35%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-subtle);
-}
-.detail {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-subtle);
 }
 .age {
   flex: none;
@@ -140,75 +67,8 @@
   min-width: 3ch;
   text-align: end;
 }
-/* Pin and Archive appear in place of the age while the pointer is on the row. */
-.rowActions {
-  display: none;
-  flex: none;
-  margin-left: auto;
-  margin-right: var(--space-2);
-  gap: var(--space-0-5);
-}
-.row:hover .rowActions,
-.rowActions:focus-within {
-  display: flex;
-}
-/* The actions take the age's place, as in IDEA's hover toolbars, so the title keeps its room. */
-.row:hover .age,
-.row:has(.rowActions:focus-within) .age {
-  display: none;
-}
-/* The status mark sits in a fixed slot just before the age, so marks form a column. */
-.status {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  margin-left: auto;
-}
-.row:has(.status) .age,
-.row:hover .status,
-.row:has(.rowActions:focus-within) .status {
-  margin-left: 0;
-}
-.rowAction {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--h-control-small);
-  height: var(--h-control-small);
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-small);
-  background: none;
-  color: var(--fg-subtle);
-  --icon-color: currentColor;
-  transition:
-    background var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
-}
-.rowAction:hover {
-  background: var(--bg-toolbar-hover);
-  color: var(--fg-strong);
-}
-.rowAction:active {
-  background: var(--bg-toolbar-pressed);
-}
-.rowAction:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.ready {
-  color: var(--success);
-}
 .interrupted {
   color: var(--warning);
-}
-.failed {
-  color: var(--danger);
-}
-.archived {
-  color: var(--fg-subtle);
 }
 
 .empty {
@@ -382,7 +242,7 @@
   font-size: var(--fs-small);
 }
 
-/* The task list with its Work · Status switch. */
+/* The session list. */
 .list {
   flex: 1;
   min-height: 0;
@@ -390,9 +250,9 @@
   display: flex;
   flex-direction: column;
 }
-.viewBar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  padding: 4px var(--tree-inset) 2px;
+/* A session row in the tree: Sessions' two lines, filling the row up to its right edge. */
+.sessionRow {
+  flex: 1;
+  min-width: 0;
+  padding: 3px var(--space-3) 3px 0;
 }

@@ -8,6 +8,19 @@
   outline: none;
   position: relative;
 }
+/* Switching to another checkout: what was shown stays, dimmed and inert, until its tabs return. */
+.area > * {
+  transition: opacity 120ms ease-out;
+}
+.switching > * {
+  opacity: 0.5;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .area > * {
+    transition: none;
+  }
+}
 .empty {
   flex: 1;
   min-height: 0;

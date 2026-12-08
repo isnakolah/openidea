@@ -29,9 +29,6 @@ for (const active of ["conversation", "file"] as const) {
     await page.evaluate(
       async ({ first, second }) => {
         const storePath = "/src/features/agents/store.ts";
-        // These cases use the status tree ("Agent tasks"), not the default Work view.
-        const workItemStatePath = "/src/features/agents/workItemState.ts";
-        (await import(workItemStatePath)).setAgentsListView("status");
         const ipcPath = "/src/platform/ipc.ts";
         const contributionsPath = "/src/workbench/contributions.ts";
         const store = await import(storePath);
@@ -78,9 +75,6 @@ for (const active of ["conversation", "file"] as const) {
       .poll(() =>
         page.evaluate(async (id) => {
           const storePath = "/src/features/agents/store.ts";
-          // These cases use the status tree ("Agent tasks"), not the default Work view.
-          const workItemStatePath = "/src/features/agents/workItemState.ts";
-          (await import(workItemStatePath)).setAgentsListView("status");
           return (await import(storePath)).composerDraft(id).text;
         }, first.id),
       )

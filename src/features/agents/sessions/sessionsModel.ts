@@ -84,20 +84,24 @@ export function workOf(task: AgentTask, status: AgentWorkStatus | undefined): Se
   if (task.isolation !== "worktree") return { label: "Nothing to merge", tone: "grey" };
   if (!status) return null;
   if (status.unmerged > 0) return { label: "Not merged", tone: "orange" };
-  if (status.commits > 0) return { label: "Merged", tone: "green" };
+  if (status.commits > 0 || (status.worktreeRemoved && !status.branchExists && status.removedMs != null))
+    return { label: "Merged", tone: "green" };
   if (status.uncommitted > 0) return { label: "Not committed", tone: "orange" };
   return { label: "Nothing to merge", tone: "grey" };
 }
 
 function placeOf(task: AgentTask, status: AgentWorkStatus | undefined): string {
   if (task.isolation !== "worktree") return "main checkout";
-  if (isRemoved(task, status) && status && !status.branchExists) return "branch deleted";
+  // The IDE deletes a removed worktree's branch only once it is merged.
+  if (isRemoved(task, status) && status && !status.branchExists)
+    return status.removedMs != null ? `merged into ${status.target ?? "main"}` : "branch deleted";
   if (isRemoved(task, status) && status?.commits && !status.unmerged && status.target)
     return `merged into ${status.target}`;
   return task.branch ?? "";
 }
 
-function taskRow(task: AgentTask, input: ListInput): SessionRow {
+/** The row of `task`, as Sessions' list shows it. */
+export function taskRow(task: AgentTask, input: ListInput): SessionRow {
   const status = input.status.get(task.id);
   const kind = rowKind(task, status, input.waiting.has(task.id));
   return {
@@ -127,8 +131,9 @@ const byRecent = (a: SessionRow, b: SessionRow) => (b.task?.updatedMs ?? 0) - (a
 /** The first line of the typed text, as the new session's row says it. */
 export const newTitle = (query: string) => query.trim().split("\n")[0] ?? "";
 
-function matches(task: AgentTask, input: ListInput, query: string): boolean {
-  const item = input.items.find((i) => i.tasks.some((t) => t.id === task.id));
+/** Whether `task` matches every word of `query`, as Sessions' list and the Agents panel search. */
+export function matchesSession(task: AgentTask, items: readonly WorkItem[], query: string): boolean {
+  const item = items.find((i) => i.tasks.some((t) => t.id === task.id));
   if (item) return matchWorkItem({ ...item, tasks: [task] }, query);
   const text = `${task.title}\n${task.branch ?? ""}`.toLowerCase();
   return query
@@ -155,7 +160,7 @@ export function sessionGroups(input: ListInput): RowGroup[] {
       work: null,
     };
     const matching = live
-      .filter((t) => matches(t, input, query))
+      .filter((t) => matchesSession(t, input.items, query))
       .map((t) => taskRow(t, input))
       .sort(byRecent);
     return [

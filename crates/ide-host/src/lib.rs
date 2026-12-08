@@ -38,6 +38,7 @@ mod swiftlint;
 pub mod trust;
 mod ts_code_style;
 mod tsc_watch;
+mod warm;
 pub mod web_server;
 mod xcode_env;
 
@@ -181,6 +182,8 @@ pub struct Host {
     agent_shutdown_reason: parking_lot::Mutex<ide_agent::AgentShutdownReason>,
     /// One open at a time per window (see [`Host::opening`]).
     open_locks: parking_lot::Mutex<HashMap<String, Arc<parking_lot::Mutex<()>>>>,
+    /// Checkouts windows keep loaded across a switch ([`warm`]).
+    warm: warm::WarmProjects,
 }
 
 struct DetachedClose {
@@ -353,6 +356,7 @@ impl Host {
             closing: Default::default(),
             agent_shutdown_reason: parking_lot::Mutex::new(ide_agent::AgentShutdownReason::Quit),
             open_locks: Default::default(),
+            warm: Default::default(),
         };
         host.apply_proxy();
         host.apply_added_jdks();
@@ -474,6 +478,10 @@ impl Host {
     /// event-loop thread) never blocks on disk I/O or process shutdown, and returns the
     /// background handle that stops its workers, agents, terminals and processes.
     fn begin_close(&self, window: &str, agent_reason: ide_agent::AgentShutdownReason) -> Option<DetachedClose> {
+        // First, while the window's own project still shares their agents: they only let go.
+        if !warm::WarmProjects::is_key(window) {
+            self.close_parked(window);
+        }
         self.mcp_reports.forget_window(window);
         self.mcp_requests.forget_window(window);
         self.mcp_agent_runs.forget_window(window);

@@ -8,14 +8,15 @@ use ide_agent::{
     AcpImportOutcome, AgentAcceptOutcome, AgentAutomation, AgentChange, AgentChanges, AgentChangesView,
     AgentCliInstallResult, AgentCliOffer, AgentCliUpdateResult, AgentCommand, AgentContextUsage, AgentEntry,
     AgentEvent, AgentLoginEvent, AgentMarketplaceBrowseResult, AgentMemoryCatalog, AgentMemoryOverrides,
-    AgentMemorySettings, AgentModelCatalog, AgentPluginCatalog, AgentPluginPreview, AgentPluginSettings, AgentProbe,
-    AgentPrompt, AgentProvider, AgentProviderMemoryPolicy, AgentQueued, AgentRecoveryReport, AgentSkillMode,
-    AgentSkillPolicy, AgentSkillState, AgentTask, AgentWorkStatus, AutoMemoryMode, AutomationRun, AutomationRunsPage,
-    AutomationSnapshot, AutomationTrigger, AutomationWorkspace, CopilotAuthStatus, CreateAgentMemoryInput,
-    CreateSessionScheduleInput, CustomAgentInput, ExternalSession, InstallAgentPluginRequest,
-    InstallRemoteSkillRequest, Isolation, LoginLaunch, McpExternalSource, McpImportSelection, McpProbeResult,
-    McpRegistryPage, McpScope, McpServer, McpServerInput, McpTransport, NewAgentTask, PromoteAgentMemoryInput,
-    RemoteSkillBrowseResult, RemoteSkillPreview, SaveAutomationInput, SessionSchedule, SkillsPolicy,
+    AgentMemorySettings, AgentMergePreview, AgentMergeRequest, AgentMergeResult, AgentModelCatalog, AgentPluginCatalog,
+    AgentPluginPreview, AgentPluginSettings, AgentProbe, AgentPrompt, AgentProvider, AgentProviderMemoryPolicy,
+    AgentQueued, AgentRecoveryReport, AgentSkillMode, AgentSkillPolicy, AgentSkillState, AgentTask, AgentWorkStatus,
+    AutoMemoryMode, AutomationRun, AutomationRunsPage, AutomationSnapshot, AutomationTrigger, AutomationWorkspace,
+    CopilotAuthStatus, CreateAgentMemoryInput, CreateSessionScheduleInput, CustomAgentInput, ExternalSession,
+    InstallAgentPluginRequest, InstallRemoteSkillRequest, Isolation, LoginLaunch, McpExternalSource,
+    McpImportSelection, McpProbeResult, McpRegistryPage, McpScope, McpServer, McpServerInput, McpTransport,
+    NewAgentTask, PromoteAgentMemoryInput, RemoteSkillBrowseResult, RemoteSkillPreview, ResumeOptions, ResumePlace,
+    SaveAutomationInput, SessionSchedule, SkillsPolicy,
 };
 use ide_command::command;
 use ide_core::error::ErrorKind;
@@ -68,11 +69,13 @@ pub fn agent_subscribe(
 }
 
 /// The window is about to open another checkout of its project (an agent worktree, or back to the
-/// main one): its agents keep running and the next project shows them.
+/// main one): its agents keep running and the next project shows them; the checkout it leaves
+/// stays warm.
 #[command(trust = trusted)]
 pub fn agent_prepare_switch(host: &Host, window: &str) -> IdeResult<()> {
     let project = host.project(window)?;
     host.automations.prepare_switch(project.agents.project_root());
+    host.prepare_checkout_switch(window);
     Ok(())
 }
 
@@ -722,6 +725,61 @@ async fn cli_update(
 pub async fn agent_probe(host: &Host, window: &str, provider: String, refresh: bool) -> IdeResult<AgentProbe> {
     host.require_trust(window)?;
     host.project(window)?.agents.probe(&provider, refresh).await
+}
+
+/// Removes an idle session's worktree and keeps the session; `commit` first commits its
+/// uncommitted files to its branch. Returns whether its branch, fully merged, was deleted too.
+#[command(trust = trusted)]
+pub async fn agent_remove_worktree(host: &Host, window: &str, task: String, commit: bool) -> IdeResult<bool> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.remove_task_worktree(&task, commit).await
+}
+
+/// What resuming a session whose worktree was removed would do in each place.
+#[command(trust = trusted)]
+pub async fn agent_resume_options(host: &Host, window: &str, task: String) -> IdeResult<ResumeOptions> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.resume_options(&task).await
+}
+
+/// Carries on a session whose worktree was removed in `place`; `confirm`: the user agreed to
+/// shelve or switch the main checkout.
+#[command(trust = trusted)]
+pub async fn agent_resume_in(
+    host: &Host,
+    window: &str,
+    task: String,
+    place: ResumePlace,
+    confirm: bool,
+) -> IdeResult<()> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.resume_task_in(&task, place, confirm).await
+}
+
+/// What Merge Back would do with a worktree session's branch, into `target` (by default the
+/// branch checked out in the main checkout).
+#[command(trust = trusted)]
+pub async fn agent_merge_preview(
+    host: &Host,
+    window: &str,
+    task: String,
+    target: Option<String>,
+) -> IdeResult<AgentMergePreview> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.merge_preview(&task, target).await
+}
+
+/// Merge Back: lands a worktree session's branch on its target, or checks it out in the main
+/// checkout, then removes the worktree when asked.
+#[command(trust = trusted)]
+pub async fn agent_merge_back(
+    host: &Host,
+    window: &str,
+    task: String,
+    request: AgentMergeRequest,
+) -> IdeResult<AgentMergeResult> {
+    host.require_trust(window)?;
+    host.project(window)?.agents.merge_back(&task, request).await
 }
 
 /// The session's context categories without sending a prompt: live while it runs, else the last kept.
@@ -2987,6 +3045,11 @@ ide_command::domain!(
     agent_gh_login_spawn,
     agent_grouped_changes,
     agent_work_status,
+    agent_remove_worktree,
+    agent_resume_options,
+    agent_resume_in,
+    agent_merge_preview,
+    agent_merge_back,
     agent_hermes_profiles,
     agent_import_session,
     agent_login_spawn,

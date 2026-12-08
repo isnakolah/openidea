@@ -17,6 +17,7 @@ import { taskDisplayTitle } from "../model";
 import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
 import { loadEntries, sendMessage, stopTask, updateComposer, useAgents } from "../store";
 import { pendingRequest, type WorkItem } from "../workItems";
+import { ResumeActions } from "./ResumeActions";
 import { isRemoved, type SessionRow } from "./sessionsModel";
 import { useWorkStatus } from "./sessionsState";
 import styles from "./Sessions.module.css";
@@ -101,10 +102,14 @@ function statusLine(
           ? tx("Usage limit")
           : tx("Interrupted");
     case "removed": {
-      const when = dateOf(task.updatedMs ?? now);
-      if (status && !status.branchExists) return tx`Worktree removed ${when} · branch deleted`;
-      if (status?.commits && !status.unmerged && status.target)
-        return tx`Worktree removed ${when} · merged into ${status.target}`;
+      const when = dateOf(status?.removedMs ?? task.updatedMs ?? now);
+      const target = status?.target ?? "main";
+      // The IDE deletes a branch with its worktree only once it is merged.
+      if (status && !status.branchExists)
+        return status.removedMs != null
+          ? tx`Worktree removed ${when} · merged into ${target}`
+          : tx`Worktree removed ${when} · branch deleted`;
+      if (status?.commits && !status.unmerged) return tx`Worktree removed ${when} · merged into ${target}`;
       return tx`Worktree removed ${when} · branch kept`;
     }
     default: {
@@ -236,14 +241,18 @@ export function SessionDetails({
           {answered && <div className={styles.sent}>{tx("Answers sent. Claude is continuing in the background.")}</div>}
           {task && <Facts task={task} status={status} item={item} />}
           {task && last ? <LastMessage text={last} cwd={task.cwd} /> : <span className={styles.spacer} />}
-          <div className={styles.buttons}>
-            <Button size="small" onClick={() => onOpen(true)}>
-              {tx("Open Chat Only")}
-            </Button>
-            <Button size="small" variant="primary" onClick={() => onOpen(false)}>
-              {tx("Switch to Session")}
-            </Button>
-          </div>
+          {task && row.kind === "removed" ? (
+            <ResumeActions task={task} onRead={() => onOpen(true)} onResumed={() => onOpen(false)} />
+          ) : (
+            <div className={styles.buttons}>
+              <Button size="small" onClick={() => onOpen(true)}>
+                {tx("Open Chat Only")}
+              </Button>
+              <Button size="small" variant="primary" onClick={() => onOpen(false)}>
+                {tx("Switch to Session")}
+              </Button>
+            </div>
+          )}
         </>
       )}
     </div>
@@ -270,7 +279,13 @@ function Facts({
     item && (item.source === "issue" || item.source === "pr" || item.source === "branchKey")
       ? [item.key, item.title !== item.key ? item.title : null, item.state].filter(Boolean).join(" · ")
       : null;
-  const branch = worktree ? (status && !status.branchExists ? tx("deleted") : (task.branch ?? "")) : mainCheckout(tx);
+  const branch = worktree
+    ? status && !status.branchExists
+      ? removed && status.removedMs != null
+        ? tx("deleted after merge")
+        : tx("deleted")
+      : (task.branch ?? "")
+    : mainCheckout(tx);
   const was = home(task.cwd, user);
   const folder = removed ? tx`removed (was ${was})` : was;
   const target = status?.target ?? "main";
@@ -279,12 +294,16 @@ function Facts({
     : !status
       ? "…"
       : status.unmerged > 0
-        ? unmergedText(status.unmerged, target, tx)
-        : status.commits > 0
+        ? removed
+          ? status.unmerged === 1
+            ? tx`1 commit on its branch, not yet merged into ${target}`
+            : tx`${status.unmerged} commits on its branch, not yet merged into ${target}`
+          : unmergedText(status.unmerged, target, tx)
+        : status.commits > 0 || (removed && !status.branchExists && status.removedMs != null)
           ? tx`Nothing: all of it is on ${target}`
           : tx("Nothing committed yet");
-  const aheadTone =
-    !worktree || !status ? "grey" : status.unmerged > 0 ? "orange" : status.commits > 0 ? "green" : "grey";
+  const merged = !!status && (status.commits > 0 || (removed && !status.branchExists && status.removedMs != null));
+  const aheadTone = !worktree || !status ? "grey" : status.unmerged > 0 ? "orange" : merged ? "green" : "grey";
   const dirty =
     status && status.uncommitted > 0
       ? uncommittedText(status.uncommitted, tx)

@@ -92,6 +92,8 @@ import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
 import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
 import { WorkingSubagents } from "./toolEntries";
+import { openSessions, useWorkStatus } from "../sessions/sessionsState";
+import { MergeBackCard } from "../sessions/MergeBack";
 
 const STOP_PENDING_MAX_MS = 10_000;
 /** Ignore stray clicks on the button that replaces Stop right after cancellation lands. */
@@ -1041,8 +1043,16 @@ export function SessionComposer({
     : null;
   const failed = task.status === "failed";
   const limited = task.status === "limited";
+  const workStatus = useWorkStatus(task.isolation === "worktree" ? task.id : null);
+  const worktreeGone = task.isolation === "worktree" && !!workStatus?.worktreeRemoved;
   const hasBanners =
-    task.status === "archived" || isWaitingForNetwork(task) || isInterrupted(task) || failed || limited || !!queuedEdit;
+    task.status === "archived" ||
+    worktreeGone ||
+    isWaitingForNetwork(task) ||
+    isInterrupted(task) ||
+    failed ||
+    limited ||
+    !!queuedEdit;
   // The composer reports Enter as the setting's mode and ⌘↵ (or ⌘⇧↵) as the other one; the mode
   // chosen beside Stop takes the setting's place.
   const submitFromKeys = (settingNow: boolean) => {
@@ -1051,6 +1061,7 @@ export function SessionComposer({
   };
   return (
     <div ref={areaRef} className={styles.composerArea}>
+      <MergeBackCard task={task} />
       <ActivityBar
         task={task}
         entries={entries}
@@ -1072,6 +1083,16 @@ export function SessionComposer({
                 title="Unarchive"
                 onClick={() => void executeAction("agents.unarchiveTasks", [task.id])}
               />
+            </div>
+          )}
+          {worktreeGone && task.status !== "archived" && (
+            <div className={clsx(styles.banner, styles.bannerNeutral)}>
+              <span className={styles.bannerText}>
+                <T>This session's worktree was removed. Resume it to continue the conversation.</T>
+              </span>
+              <Button size="small" onClick={() => openSessions(task.id)}>
+                <T>Resume…</T>
+              </Button>
             </div>
           )}
           {isWaitingForNetwork(task) && <WaitingForNetworkCard task={task} />}
@@ -1097,7 +1118,7 @@ export function SessionComposer({
         onOpenSkills={openSkills}
         onOpenMemory={openMemory}
         suggestions={!busy && !queuedEdit && task.status !== "archived" ? task.promptSuggestions : undefined}
-        disabled={task.status === "archived"}
+        disabled={task.status === "archived" || worktreeGone}
         addMenu={[
           { id: "mcp", label: "MCP Servers…", icon: "plugin", disabled: task.status === "archived", run: openMcp },
           { id: "skills", label: "Skills…", icon: "skills", disabled: task.status === "archived", run: openSkills },

@@ -1,6 +1,6 @@
 /** A row of Sessions' list: the session's state, name and tag, then where it works and its unlanded work. */
 import clsx from "clsx";
-import type { MouseEvent } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import { Icon, Spinner } from "@/ui";
 import { age } from "../model";
@@ -34,38 +34,25 @@ export function StateMark({ kind }: { kind: RowKind }) {
   }
 }
 
-export function SessionRowView({
-  row,
-  selected,
-  onSelect,
-  onOpen,
-}: {
-  row: SessionRow;
-  selected: boolean;
-  onSelect: () => void;
-  onOpen: (e: MouseEvent) => void;
-}) {
+/**
+ * A row's content: state, name, tag and the dot of a session that wants a look, then where it
+ * works and its unlanded work. Sessions' list and the Agents panel lay it out the same way.
+ */
+export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boolean; title?: ReactNode }) {
   const tx = useTx();
   const stamp = row.kind === "new" ? 0 : (row.task?.updatedMs ?? row.task?.createdMs ?? 0);
   const when = stamp ? age(stamp) : null;
   return (
-    <button
-      type="button"
-      id={`session-row-${row.id}`}
-      role="option"
-      aria-selected={selected}
-      tabIndex={-1}
-      className={clsx(styles.row, selected && styles.rowSelected)}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onSelect}
-      onDoubleClick={onOpen}
-    >
+    <span className={styles.rowBody}>
       <span className={styles.rowMark}>
         <StateMark kind={row.kind} />
       </span>
       <span className={styles.rowName}>
-        <span className={clsx(styles.rowTitle, row.kind === "removed" && styles.rowTitleDim)}>{row.title}</span>
+        <span className={clsx(styles.rowTitle, row.kind === "removed" && styles.rowTitleDim)}>
+          {title ?? row.title}
+        </span>
         {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
+        {dot && <span className={styles.rowDot} role="img" aria-label={tx("Unread")} title={tx("Unread")} />}
       </span>
       <span className={styles.rowWhen}>{when}</span>
       <span className={styles.rowLine}>
@@ -78,6 +65,36 @@ export function SessionRowView({
         <span className={styles.spacer} />
         {row.work && <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>}
       </span>
+    </span>
+  );
+}
+
+export function SessionRowView({
+  row,
+  dot,
+  selected,
+  onSelect,
+  onOpen,
+}: {
+  row: SessionRow;
+  dot: boolean;
+  selected: boolean;
+  onSelect: () => void;
+  onOpen: (e: MouseEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      id={`session-row-${row.id}`}
+      role="option"
+      aria-selected={selected}
+      tabIndex={-1}
+      className={clsx(styles.row, selected && styles.rowSelected)}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={onSelect}
+      onDoubleClick={onOpen}
+    >
+      <SessionRowBody row={row} dot={dot} />
     </button>
   );
 }

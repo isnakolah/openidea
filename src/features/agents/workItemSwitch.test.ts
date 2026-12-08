@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentTask } from "@/bindings";
 import { registerActions } from "@/platform/actions";
+import { useCheckoutSwitch } from "@/platform/checkoutSwitch";
 import { commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { ask } from "@/workbench/messages";
+import { useTasks } from "@/workbench/tasks";
 import { openTask, useAgents } from "./store";
 import { switchBack, switchToWorkItem } from "./workItemSwitch";
 import { useWorkItemUi, workItemsNow } from "./workItemState";
@@ -128,12 +130,44 @@ describe("switchToWorkItem", () => {
     expect(useProject.getState().project?.root).toBe("/project");
   });
 
-  it("stays put when opening the worktree was cancelled", async () => {
+  it("stays put when opening the worktree was cancelled, the chat back where it was", async () => {
     dispose();
     dispose = registerActions([{ id: "file.openProjectPath", title: "Open Project Path", run: () => {} }]);
     await switchToWorkItem(item("there"));
-    expect(openTask).not.toHaveBeenCalled();
+    expect(vi.mocked(openTask).mock.calls).toEqual([
+      ["there", { focus: false }],
+      ["here", { focus: false }],
+    ]);
     expect(notify).not.toHaveBeenCalled();
+    expect(useCheckoutSwitch.getState().target).toBeNull();
+  });
+
+  it("switches in place: the chat moves at once, the editor dims and the status bar shows progress", async () => {
+    const during: Array<{ target: string | null; progress: string[]; chat: boolean }> = [];
+    dispose();
+    dispose = registerActions([
+      {
+        id: "file.openProjectPath",
+        title: "Open Project Path",
+        run: ({ arg }) => {
+          during.push({
+            target: useCheckoutSwitch.getState().target,
+            progress: useTasks
+              .getState()
+              .tasks.filter((t) => !t.done)
+              .map((t) => t.title),
+            chat: vi.mocked(openTask).mock.calls.some(([id]) => id === "there"),
+          });
+          useProject.setState({ project: { root: (arg as { path: string }).path } as never });
+        },
+      },
+    ]);
+    await switchToWorkItem(item("there"));
+    expect(during).toEqual([
+      { target: "agent/8423-recompile", progress: ["Switching to agent/8423-recompile…"], chat: true },
+    ]);
+    expect(useCheckoutSwitch.getState().target).toBeNull();
+    expect(useTasks.getState().tasks.find((t) => t.id === "agents.checkoutSwitch")?.done).toBe(true);
   });
 
   it("just shows the chat of an item in this folder without a branch", async () => {

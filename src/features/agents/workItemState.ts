@@ -1,17 +1,14 @@
 /**
- * The Agent panel's work item state: which view the task list shows (Work or Status, per
- * project), the open work item page, and the item this window was in before the last switch. Work items themselves are derived (`workItems.ts`).
+ * The Agent panel's work item state: the item this window was in before the last switch. Work
+ * items themselves are derived (`workItems.ts`).
  */
 import { useMemo } from "react";
 import { create } from "zustand";
 import type { AgentEntry, AgentTask } from "@/bindings";
-import { useProject } from "@/platform/project";
 import { entriesKey } from "./model";
 import { extractSessionAssets } from "./sessionAssetsModel";
 import { useAgents } from "./store";
 import { deriveWorkItems, linksFromAssets, type TaskLinks, type WorkItem } from "./workItems";
-
-export type AgentsListView = "work" | "status";
 
 /** The item this window left with its last switch, so Back and Sessions can return to it. */
 export interface PreviousItem {
@@ -21,14 +18,9 @@ export interface PreviousItem {
 }
 
 interface WorkItemUiState {
-  /** View of the task list, by project root. */
-  views: Record<string, AgentsListView>;
-  /** The work item page shown instead of the list. */
-  page: string | null;
   previous: PreviousItem | null;
 }
 
-const VIEWS_KEY = "openidea.agents.listView.v1";
 const LINKS_KEY = "openidea.agents.workItemLinks.v1";
 const MAX_LINKS = 500;
 
@@ -49,27 +41,7 @@ function saveJson(key: string, value: unknown) {
   }
 }
 
-export const useWorkItemUi = create<WorkItemUiState>(() => ({
-  views: loadJson<Record<string, AgentsListView>>(VIEWS_KEY, {}),
-  page: null,
-  previous: null,
-}));
-
-const viewKey = () => useProject.getState().project?.root ?? "";
-
-/** The task list's view in this project; Work unless the user picked Status. */
-export function useAgentsListView(): AgentsListView {
-  const root = useProject((s) => s.project?.root ?? "");
-  return useWorkItemUi((s) => s.views[root] ?? "work");
-}
-
-export function setAgentsListView(view: AgentsListView) {
-  const views = { ...useWorkItemUi.getState().views, [viewKey()]: view };
-  useWorkItemUi.setState({ views, page: null });
-  saveJson(VIEWS_KEY, views);
-}
-
-export const openWorkItemPage = (id: string | null) => useWorkItemUi.setState({ page: id });
+export const useWorkItemUi = create<WorkItemUiState>(() => ({ previous: null }));
 
 export const setPreviousItem = (previous: PreviousItem | null) => useWorkItemUi.setState({ previous });
 

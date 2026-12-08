@@ -22,11 +22,13 @@ mod images;
 pub mod mcp;
 pub mod mcp_registry;
 pub mod memory;
+mod merge;
 mod model;
 mod native;
 pub mod plugins;
 mod provider;
 pub mod registry;
+mod resume;
 pub mod security;
 mod shell;
 pub mod skill_installer;
@@ -687,6 +689,9 @@ struct TaskFile {
     /// Start the first session as a fork of a recorded native one (once).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pending_native_fork: Option<ForkStart>,
+    /// When the IDE removed the task's worktree, keeping the task to resume.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    worktree_removed_ms: Option<f64>,
 }
 
 /// A task file with its history left unread: what is decoded for every task at startup.
@@ -934,6 +939,8 @@ struct TaskState {
     pending_rollback: u32,
     /// The user named the task; see `TaskFile::title_renamed`.
     title_renamed: bool,
+    /// See `TaskFile::worktree_removed_ms`.
+    worktree_removed_ms: Option<f64>,
     /// [`NewAgentTask::ephemeral`].
     ephemeral: bool,
     /// See `TaskFile::pending_native_fork`: cleared once a session is established.
@@ -1772,6 +1779,7 @@ impl AgentManager {
             title_renamed: true,
             ephemeral: false,
             pending_native_fork: None,
+            worktree_removed_ms: None,
         };
         let handle = Task::restore(file, self.shared.clone());
         let epoch = {
@@ -1870,6 +1878,7 @@ impl AgentManager {
             title_renamed: true,
             ephemeral: false,
             pending_native_fork: Some(ForkStart { source: session_id.to_owned(), target, turns: None }),
+            worktree_removed_ms: None,
         };
         let handle = Task::restore(file, self.shared.clone());
         let epoch = {
@@ -2074,6 +2083,7 @@ impl AgentManager {
             title_renamed,
             ephemeral: req.ephemeral,
             pending_native_fork: None,
+            worktree_removed_ms: None,
         };
         let handle = Task::restore(file, self.shared.clone());
         {
@@ -2549,6 +2559,7 @@ impl AgentManager {
                 title_renamed: s.title_renamed,
                 ephemeral: s.ephemeral,
                 pending_native_fork: codex_source.map(|source| ForkStart { source, target: None, turns: Some(keep) }),
+                worktree_removed_ms: None,
             }
         };
         // Copying may have started the source's agent: it stops again once idle.
@@ -3444,6 +3455,253 @@ impl AgentManager {
         Ok(true)
     }
 
+    /// Removes an idle task's worktree and keeps the task, to resume later. With `commit`, its
+    /// uncommitted files are first committed to its branch; without, they go with the folder.
+    /// Its branch goes too only when the branch the worktree came from has all of it. Returns
+    /// whether the branch was deleted.
+    pub async fn remove_task_worktree(&self, id: &str, commit: bool) -> IdeResult<bool> {
+        let task = self.task(id)?;
+        let (cwd, root, branch, base, title) = {
+            let s = task.state.lock();
+            if s.task.isolation != Isolation::Worktree {
+                return Err(IdeError::invalid("the session doesn't run in a worktree of its own"));
+            }
+            if s.busy || matches!(s.task.status, AgentStatus::Starting | AgentStatus::Running | AgentStatus::NeedsInput)
+            {
+                return Err(IdeError::invalid("stop the session before removing its worktree"));
+            }
+            (
+                s.task.cwd.0.clone(),
+                s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone()),
+                s.task.branch.clone(),
+                s.task.base.clone(),
+                s.task.title.clone(),
+            )
+        };
+        if !cwd.exists() {
+            return Err(IdeError::not_found("the worktree was already removed"));
+        }
+        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let shared = self.tasks.read().values().any(|t| {
+            t.id != id
+                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
+                    == target_root
+        });
+        if shared {
+            return Err(IdeError::invalid("another session works in this worktree too"));
+        }
+        if let Some(peer) = task.kill() {
+            let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
+        }
+        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let removed = vcs(&self.shared, move || {
+            let target = match base {
+                Some(b) => Some(b),
+                None => worktree::head_of(&root).ok().map(|(head, _)| head),
+            };
+            let message = commit.then_some(title);
+            worktree::remove_for_task(
+                &root,
+                &worktrees,
+                &cwd,
+                &task_id,
+                branch.as_deref(),
+                target.as_deref(),
+                message.as_deref(),
+            )
+        })
+        .await?;
+        task.state.lock().worktree_removed_ms = Some(now_ms());
+        task.persist();
+        task.emit_task();
+        Ok(removed.branch_deleted)
+    }
+
+    /// A removed worktree's task: its folder, project, branch, base and title.
+    fn removed_task(
+        &self,
+        id: &str,
+    ) -> IdeResult<(Arc<Task>, PathBuf, PathBuf, Option<String>, Option<String>, String)> {
+        let task = self.task(id)?;
+        let s = task.state.lock();
+        if s.task.isolation != Isolation::Worktree || s.task.cwd.0.exists() {
+            return Err(IdeError::invalid("the session's worktree is still there"));
+        }
+        let fields = (
+            s.task.cwd.0.clone(),
+            s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone()),
+            s.task.branch.clone(),
+            s.task.base.clone(),
+            s.task.title.clone(),
+        );
+        drop(s);
+        Ok((task, fields.0, fields.1, fields.2, fields.3, fields.4))
+    }
+
+    /// What resuming a task whose worktree was removed would do in each place.
+    pub async fn resume_options(&self, id: &str) -> IdeResult<ResumeOptions> {
+        let (_, old_cwd, root, branch, base, title) = self.removed_task(id)?;
+        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        vcs(&self.shared, move || {
+            resume::options(&resume::Removed {
+                root: &root,
+                worktrees: &worktrees,
+                old_cwd: &old_cwd,
+                task_id: &task_id,
+                title: &title,
+                branch: branch.as_deref(),
+                base: base.as_deref(),
+            })
+        })
+        .await
+    }
+
+    /// Carries on a task whose worktree was removed, in `place`. Changing the project's own
+    /// checkout (shelving its files, switching its branch) needs `confirm`. The agent is told
+    /// once, with the next message, where its files are now.
+    pub async fn resume_task_in(&self, id: &str, place: ResumePlace, confirm: bool) -> IdeResult<()> {
+        let (task, old_cwd, root, branch, base, title) = self.removed_task(id)?;
+        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let moved = vcs(&self.shared, move || {
+            let removed = resume::Removed {
+                root: &root,
+                worktrees: &worktrees,
+                old_cwd: &old_cwd,
+                task_id: &task_id,
+                title: &title,
+                branch: branch.as_deref(),
+                base: base.as_deref(),
+            };
+            resume::resume(&removed, place, confirm)
+        })
+        .await?;
+        {
+            let mut s = task.state.lock();
+            s.task.isolation = moved.isolation;
+            s.task.cwd = IpcPath(moved.cwd.clone());
+            s.task.branch = moved.branch.clone();
+            s.task.base = moved.base.clone();
+            if let Some(commit) = moved.base_commit.clone() {
+                s.task.base_commit = Some(commit);
+            }
+            s.worktree_removed_ms = None;
+            s.before = Arc::new(worktree::snapshot(&moved.cwd).unwrap_or_default());
+            s.shell_context.push(moved.note.clone());
+        }
+        task.persist();
+        task.emit_task();
+        Ok(())
+    }
+
+    /// A worktree task's folder, project, branch, base and title, for Merge Back.
+    fn merge_fields(&self, id: &str) -> IdeResult<(Arc<Task>, PathBuf, PathBuf, String, Option<String>, String)> {
+        let task = self.task(id)?;
+        let s = task.state.lock();
+        if s.task.isolation != Isolation::Worktree {
+            return Err(IdeError::invalid("the session doesn't run in a worktree of its own"));
+        }
+        let Some(branch) = s.task.branch.clone() else {
+            return Err(IdeError::invalid("the session's worktree has no branch"));
+        };
+        let fields = (
+            s.task.cwd.0.clone(),
+            s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone()),
+            branch,
+            s.task.base.clone(),
+            s.task.title.clone(),
+        );
+        drop(s);
+        Ok((task, fields.0, fields.1, fields.2, fields.3, fields.4))
+    }
+
+    /// What Merge Back would do with a worktree task's branch, into `target` (by default the
+    /// branch checked out in the main checkout).
+    pub async fn merge_preview(&self, id: &str, target: Option<String>) -> IdeResult<AgentMergePreview> {
+        let (_, cwd, root, branch, base, title) = self.merge_fields(id)?;
+        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        read_changes(&self.shared, move || {
+            let session = merge::Session {
+                root: &root,
+                worktrees: &worktrees,
+                cwd: &cwd,
+                task_id: &task_id,
+                title: &title,
+                branch: &branch,
+                base: base.as_deref(),
+            };
+            merge::preview(&session, target.as_deref())
+        })
+        .await
+    }
+
+    /// Merge Back: lands an idle worktree task's branch as `req` says, or checks it out in the
+    /// main checkout and moves the task there. Removing the worktree keeps the task listed.
+    pub async fn merge_back(&self, id: &str, req: AgentMergeRequest) -> IdeResult<AgentMergeResult> {
+        let (task, cwd, root, branch, base, title) = self.merge_fields(id)?;
+        {
+            let s = task.state.lock();
+            if s.busy || matches!(s.task.status, AgentStatus::Starting | AgentStatus::Running | AgentStatus::NeedsInput)
+            {
+                return Err(IdeError::invalid("stop the session before merging it back"));
+            }
+        }
+        // The agent's process may hold files in the worktree about to go; it resumes on the next message.
+        if (req.remove_worktree || (req.same_branch && req.confirm))
+            && let Some(peer) = task.kill()
+        {
+            let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
+        }
+        let (worktrees, task_id) = (self.shared.paths.worktrees_dir.clone(), id.to_owned());
+        let target = req.target.clone();
+        let (result, moved) = vcs(&self.shared, move || {
+            let session = merge::Session {
+                root: &root,
+                worktrees: &worktrees,
+                cwd: &cwd,
+                task_id: &task_id,
+                title: &title,
+                branch: &branch,
+                base: base.as_deref(),
+            };
+            merge::merge_back(&session, &req)
+        })
+        .await?;
+        let removed = matches!(
+            result,
+            AgentMergeResult::Done { removed: true, .. } | AgentMergeResult::UpToDate { removed: true, .. }
+        );
+        let landed = matches!(result, AgentMergeResult::Done { .. } | AgentMergeResult::UpToDate { .. });
+        if !landed {
+            return Ok(result);
+        }
+        {
+            let mut s = task.state.lock();
+            match moved {
+                Some(moved) => {
+                    s.task.isolation = moved.isolation;
+                    s.task.cwd = IpcPath(moved.cwd.clone());
+                    s.task.branch = moved.branch.clone();
+                    s.task.base = moved.base.clone();
+                    if let Some(commit) = moved.base_commit.clone() {
+                        s.task.base_commit = Some(commit);
+                    }
+                    s.worktree_removed_ms = None;
+                    s.before = Arc::new(worktree::snapshot(&moved.cwd).unwrap_or_default());
+                    s.shell_context.push(moved.note);
+                }
+                None => {
+                    s.task.base = Some(target);
+                    if removed {
+                        s.worktree_removed_ms = Some(now_ms());
+                    }
+                }
+            }
+        }
+        task.persist();
+        task.emit_task();
+        Ok(result)
+    }
+
     /// Checks out (or creates and checks out) a Git branch in an idle task's working directory.
     /// Rejects archived tasks, untrusted local repos, or checkouts where this task or any sibling
     /// sharing the same worktree/repo is busy. Holds `BusyGuard` across the checkout to prevent
@@ -3648,15 +3906,23 @@ impl AgentManager {
     /// Where each of `ids`' work stands, for the Sessions list; unknown ids are left out.
     pub async fn work_status(&self, ids: Vec<String>) -> IdeResult<Vec<AgentWorkStatus>> {
         let root = self.shared.paths.project_root.clone();
-        let tasks: Vec<AgentTask> =
-            ids.iter().filter_map(|id| self.task(id).ok()).map(|t| t.state.lock().snapshot()).collect();
+        let tasks: Vec<(AgentTask, Option<f64>)> = ids
+            .iter()
+            .filter_map(|id| self.task(id).ok())
+            .map(|t| {
+                let s = t.state.lock();
+                (s.snapshot(), s.worktree_removed_ms)
+            })
+            .collect();
         read_changes(&self.shared, move || {
             Ok(tasks
                 .iter()
-                .map(|task| {
+                .map(|(task, removed_ms)| {
                     let root = task.project_root.as_ref().map_or(root.as_path(), |p| p.0.as_path());
-                    worktree::work_status(root, &task.id, worktree::WorkOf::of(task))
-                        .unwrap_or_else(|_| AgentWorkStatus { task: task.id.clone(), ..AgentWorkStatus::default() })
+                    let mut status = worktree::work_status(root, &task.id, worktree::WorkOf::of(task))
+                        .unwrap_or_else(|_| AgentWorkStatus { task: task.id.clone(), ..AgentWorkStatus::default() });
+                    status.removed_ms = removed_ms.filter(|_| status.worktree_removed);
+                    status
                 })
                 .collect())
         })
@@ -4236,6 +4502,7 @@ impl Task {
                 title_renamed: file.title_renamed,
                 ephemeral: file.ephemeral,
                 pending_native_fork: file.pending_native_fork,
+                worktree_removed_ms: file.worktree_removed_ms,
                 busy: false,
                 pending_prompt: None,
                 active_scheduled_turn: None,
@@ -4655,6 +4922,7 @@ impl Task {
                 title_renamed: s.title_renamed,
                 ephemeral: s.ephemeral,
                 pending_native_fork: s.pending_native_fork.clone(),
+                worktree_removed_ms: s.worktree_removed_ms,
             }
         };
         let bytes = serde_json::to_vec(&copy);

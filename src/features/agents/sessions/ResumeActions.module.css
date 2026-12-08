@@ -1,0 +1,117 @@
+.buttons {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.split {
+  display: inline-flex;
+  order: 2;
+  max-width: 100%;
+  min-width: 0;
+}
+.primary {
+  min-width: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chevron {
+  flex: none;
+  width: 22px;
+  min-width: 22px;
+  margin-inline-start: 1px;
+  padding: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.secondary {
+  order: 1;
+  max-width: 100%;
+}
+.menu {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+}
+.menuBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1);
+}
+.menuTitle {
+  padding: var(--space-1) var(--space-2) 2px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.item {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: var(--space-2);
+  row-gap: 1px;
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.item:hover,
+.item:focus-visible {
+  outline: none;
+  background: var(--bg-hover);
+}
+.item:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus-ring, var(--accent));
+}
+.itemOn,
+.itemOn:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.itemOff {
+  cursor: default;
+  opacity: 0.5;
+}
+.itemOff:hover {
+  background: transparent;
+}
+.mark {
+  grid-row: span 2;
+  padding-top: 2px;
+  color: var(--accent);
+}
+.itemHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-small);
+}
+.itemLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.recommended {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
+  font-size: var(--fs-tiny);
+  font-weight: 500;
+}
+.itemDetail {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  line-height: 1.4;
+}

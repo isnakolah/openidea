@@ -9,7 +9,6 @@ import { AgentsView } from "./AgentsView";
 import { TaskStatusMark } from "./TaskStatusMark";
 import { activate } from "./index";
 import { groupTasks, isInterrupted, isWaitingForNetwork, taskGroupStatus } from "./model";
-import { EMPTY_ORGANIZE, groupMembers, sectionOfTask, statusGroups } from "./organize";
 import { SessionComposer } from "./session/SessionComposer";
 import { WorkingRow } from "./session/WorkingRow";
 import { Entry } from "./session/messages";
@@ -145,8 +144,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("interrupted task grouping and organization", () => {
-  it("groups Interrupted above Ready to Review and sorts interrupted tasks ahead inside custom groups", () => {
+describe("interrupted task grouping", () => {
+  it("groups Interrupted above Ready to Review", () => {
     const ready = makeTask("ready-1", { updatedMs: 5000 });
     const intr = makeTask("intr-1", {
       updatedMs: 3000,
@@ -157,23 +156,14 @@ describe("interrupted task grouping and organization", () => {
     expect(isInterrupted(intr)).toBe(true);
     expect(isInterrupted(ready)).toBe(false);
     expect(taskGroupStatus(intr)).toBe("interrupted");
-    expect(sectionOfTask(intr, EMPTY_ORGANIZE)).toBe("g:interrupted");
 
     const groups = groupTasks([ready, intr, running]);
     expect(groups.map((g) => g.label)).toEqual(["Running", "Interrupted", "Ready to Review"]);
-    expect(statusGroups([ready, intr], EMPTY_ORGANIZE).map((g) => g.status)).toEqual(["interrupted", "ready"]);
-
-    const custom = {
-      groups: [{ id: "g1", name: "Backend" }],
-      groupOf: { "ready-1": "g1", "intr-1": "g1" },
-      pinned: [],
-    };
-    expect(groupMembers([ready, intr], custom, "g1").map((t) => t.id)).toEqual(["intr-1", "ready-1"]);
   });
 });
 
 describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () => {
-  it("renders Interrupted section, pause mark, hover Resume button, tab warning dot, and status bar count", async () => {
+  it("lists an interrupted session under Needs you with its dot, the stripe count, and the status bar count", async () => {
     const intr = makeTask("t-intr", {
       title: "Migrate OAuth",
       unread: true,
@@ -205,8 +195,9 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
         </>,
       );
 
-      expect(screen.getAllByText("Interrupted").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText("Needs you")).toBeInTheDocument();
       expect(screen.getByText("Migrate OAuth")).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
       expect(screen.getByTestId("sidebar-badge")).toHaveTextContent("1");
       expect(screen.getByRole("button", { name: /1 interrupted/i })).toBeInTheDocument();
 
@@ -219,8 +210,9 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
       expect(screen.getByTestId("sidebar-badge")).toHaveTextContent("1");
       hide();
 
-      // Clicking hover Resume triggers agentResumeTask.
-      fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+      // Resume from the row's menu triggers agentResumeTask.
+      fireEvent.contextMenu(screen.getByText("Migrate OAuth"));
+      fireEvent.click(screen.getByRole("menuitem", { name: /^Resume/ }));
       await vi.waitFor(() => expect(backend.resumeTask).toHaveBeenCalledWith("t-intr"));
     } finally {
       act(dispose);
