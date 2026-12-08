@@ -79,6 +79,17 @@ describe("browser_navigate and the project's web apps", () => {
     expect(mocks.executeAction).toHaveBeenCalledTimes(1);
   });
 
+  it("points at the IDE's run configurations when nothing answers at a local address it can't match", async () => {
+    mocks.configs = [];
+    mocks.navigate.mockResolvedValue({ kind: "failed", message: "Could not connect to the server." });
+    const local = await open("http://127.0.0.1:8765/");
+    expect(local).toMatch(/^Could not open http:\/\/127\.0\.0\.1:8765\/: Could not connect to the server\./);
+    expect(local).toContain("get_run_configurations");
+    expect(local).toContain("execute_run_configuration");
+    const remote = await open("https://example.com/");
+    expect(remote).not.toContain("run_configuration");
+  });
+
   it("falls back to the IDE's own runs when the port can't be probed", async () => {
     mocks.probe.mockReturnValue(Promise.resolve({ status: "error", error: { kind: "invalid" } }));
     const answer = open();

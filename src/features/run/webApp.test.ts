@@ -105,6 +105,9 @@ describe("application URLs", () => {
     expect(urlFromOutput("  ➜  Network: http://192.168.1.4:5173/")).toBeNull();
     expect(urlFromOutput("   - Local:        http://localhost:3000")).toBe("http://localhost:3000");
     expect(urlFromOutput(" * Running on http://127.0.0.1:5000")).toBe("http://127.0.0.1:5000");
+    expect(urlFromOutput("Serving HTTP on 127.0.0.1 port 8765 (http://127.0.0.1:8765/) ...")).toBe(
+      "http://127.0.0.1:8765/",
+    );
     expect(urlFromOutput("Starting development server at http://127.0.0.1:8000/")).toBe("http://127.0.0.1:8000/");
     expect(urlFromOutput("INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)")).toBe(
       "http://localhost:8000",

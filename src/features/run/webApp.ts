@@ -80,10 +80,11 @@ export function declaredAppUrl(config: RunConfig): string | null {
 /**
  * Lines that announce where a server listens: ASP.NET's "Now listening on:", Vite's, Next.js's
  * and Angular's "Local:", Flask's and Uvicorn's "Running on", Puma's "Listening on", Django's
- * "development server at". "Network:" addresses are other machines' way in, not ours.
+ * "development server at", Python's http.server "Serving HTTP on". "Network:" addresses are other
+ * machines' way in, not ours.
  */
 const LISTENING =
-  /\b(?:now listening on|local|listening on|listening at|running on|running at|started server on|server running at|development server at|available on|serving at)\b.*?(https?:\/\/[^\s'"<>)\]]+)/i;
+  /\b(?:now listening on|local|listening on|listening at|running on|running at|started server on|server running at|development server at|available on|serving at|serving https? on)\b.*?(https?:\/\/[^\s'"<>)\]]+)/i;
 
 /** The URL a line of run output says the app serves, or null. */
 export function urlFromOutput(line: string): string | null {

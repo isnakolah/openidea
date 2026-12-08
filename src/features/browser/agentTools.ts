@@ -8,7 +8,7 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { askInAgentPanel, useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
-import { addressToUrl, configFor, consoleResult, declinedMessage, hostLabel, networkResult } from "./model";
+import { addressToUrl, configFor, consoleResult, declinedMessage, hostLabel, isLoopback, networkResult } from "./model";
 import { browserNative } from "./native";
 import { ensureView, MAIN_TAB, showTab, tabOf, updateTab, type AgentUse } from "./store";
 
@@ -180,6 +180,9 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null): 
     case "loading":
       return `${started}${url} is still loading. Read it with browser_read when it's ready.`;
     case "failed":
+      // A local app no configuration is known to serve: the IDE runs it, not a shell.
+      if (!config && isLoopback(url))
+        return `Could not open ${url}: ${state.message} If it is this project's app, start it with execute_run_configuration (get_run_configurations lists them) and call browser_navigate again.`;
       return `${started}Could not open ${url}: ${state.message}`;
     case "blocked":
       return `The page went on to ${state.site}, which the user hasn't allowed in this project. Call browser_navigate with that address to ask them.`;
