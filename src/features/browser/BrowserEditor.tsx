@@ -99,7 +99,7 @@ function Address({ tab }: { tab: BrowserTab }) {
     void executeAction("browser.openUrl", { url, reuse: true, focus: true, source: "user", tab: tab.key });
   };
   return (
-    <form className={styles.address} onSubmit={submit} role="search">
+    <form className={clsx(styles.address, invalid && styles.addressInvalid)} onSubmit={submit} role="search">
       {badge === "secure" && (
         <Icon name="lock" size={14} className={styles.badgeIcon} aria-label={tx("Secure connection")} />
       )}
@@ -108,6 +108,7 @@ function Address({ tab }: { tab: BrowserTab }) {
       )}
       <Input
         data-browser-address
+        variant="bare"
         className={styles.addressInput}
         aria-label={tx("Address")}
         placeholder={tx("Address")}
@@ -137,29 +138,47 @@ function Address({ tab }: { tab: BrowserTab }) {
   );
 }
 
-function ClaudeArea({ tab }: { tab: BrowserTab }) {
+/** While Claude drives the tab: who, and what it is doing, left of the address. */
+function ClaudeStatus({ tab }: { tab: BrowserTab }) {
+  const tx = useTx();
+  if (!tab.agent || tab.tookOver) return null;
+  const doing = tab.agent.doing;
+  return (
+    <span className={styles.claudeStatus} role="status" aria-label={doing ? tx`Claude · ${doing}` : undefined}>
+      <Icon name="agent-claude" size={14} />
+      {doing ? (
+        <span className={styles.claudeText} aria-hidden="true">
+          <b className={styles.claudeName}>Claude</b>
+          <span className={styles.claudeDoing}>{doing}</span>
+        </span>
+      ) : (
+        <span className={styles.claudeText}>{tx("Claude is using the browser")}</span>
+      )}
+    </span>
+  );
+}
+
+/** Take over while Claude drives; Hand back once the user has taken over. Right of the address. */
+function ClaudeControl({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
   if (tab.tookOver)
     return (
-      <Button size="small" icon="agent-claude" onClick={() => void executeAction("browser.handBack", { tab: tab.key })}>
+      <Button size="small" variant="primary" onClick={() => void executeAction("browser.handBack", { tab: tab.key })}>
         {tx("Hand back to Claude")}
-        <kbd className={styles.kbd}>{shortcutLabel("browser.handBack")}</kbd>
+        <kbd className={styles.kbdOnPrimary}>{shortcutLabel("browser.handBack")}</kbd>
       </Button>
     );
   if (!tab.agent) return null;
   return (
-    <>
-      <span className={styles.claudePill} role="status">
-        <Icon name="agent-claude" size={14} />
-        <span className={styles.claudeText}>
-          {tab.agent.doing ? tx`Claude · ${tab.agent.doing}` : tx("Claude is using the browser")}
-        </span>
-      </span>
-      <Button size="small" variant="ghost" onClick={() => void executeAction("browser.takeOver", { tab: tab.key })}>
-        {tx("Take over")}
-        <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>
-      </Button>
-    </>
+    <Button
+      size="small"
+      className={styles.takeOver}
+      title={tx("Stop Claude using the browser so you can click and type in the page")}
+      onClick={() => void executeAction("browser.takeOver", { tab: tab.key })}
+    >
+      {tx("Take over")}
+      <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>
+    </Button>
   );
 }
 
@@ -337,11 +356,11 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
             onClick={() => view !== null && void browserNative.history(view, "reload")}
           />
         )}
+        <ClaudeStatus tab={tab} />
         <Address tab={tab} />
-        <ClaudeArea tab={tab} />
+        <ClaudeControl tab={tab} />
         <Button
           size="small"
-          variant="ghost"
           className={styles.size}
           aria-label={tx("Page size")}
           title={tx("Page size")}

@@ -55,6 +55,10 @@ struct Handles {
     container: Retained<NSView>,
     web: Retained<WKWebView>,
     pointer: Retained<PointerView>,
+    /// Claude's script world (`WKContentWorld`). WebKit keeps a named world only while someone
+    /// holds it: released after each call, the next call got a fresh world, without the element
+    /// refs `browser_read` handed out.
+    world: Retained<AnyObject>,
 }
 
 struct Native {
@@ -659,7 +663,9 @@ pub async fn open(
         container.addSubview(&pointer);
         content.addSubview(&container);
         install_monitor();
-        let handles = Handles { shared: view.clone(), window: ns_window, container, web: web.clone(), pointer };
+        let world: Retained<AnyObject> =
+            unsafe { msg_send![class!(WKContentWorld), worldWithName: &*NSString::from_str(scripts::CONTENT_WORLD)] };
+        let handles = Handles { shared: view.clone(), window: ns_window, container, web: web.clone(), pointer, world };
         VIEWS.with_borrow_mut(|views| views.insert(view.id, Native { handles, _delegate: delegate, load: None }));
         if let Some(url) = url {
             load(&web, &url)?;
@@ -772,8 +778,6 @@ pub async fn history(app: &AppHandle, id: u32, op: HistoryOp) -> IdeResult<()> {
 pub async fn eval_json(app: &AppHandle, id: u32, body: String) -> IdeResult<String> {
     on_main_later(app, Duration::from_secs(20), move |_, reply| {
         let h = handles(id)?;
-        let world: Retained<AnyObject> =
-            unsafe { msg_send![class!(WKContentWorld), worldWithName: &*NSString::from_str(scripts::CONTENT_WORLD)] };
         let block = RcBlock::new(move |result: *mut AnyObject, error: *mut NSError| {
             let value = match unsafe { error.as_ref() } {
                 Some(error) => {
@@ -792,7 +796,7 @@ pub async fn eval_json(app: &AppHandle, id: u32, body: String) -> IdeResult<Stri
                 callAsyncJavaScript: &*NSString::from_str(&body),
                 arguments: std::ptr::null_mut::<AnyObject>(),
                 inFrame: std::ptr::null_mut::<AnyObject>(),
-                inContentWorld: &*world,
+                inContentWorld: &*h.world,
                 completionHandler: &*block
             ];
         }
@@ -813,16 +817,25 @@ fn encode_jpeg(image: &NSImage, quality: f64) -> IdeResult<String> {
     Ok(base64::engine::general_purpose::STANDARD.encode(data.to_vec()))
 }
 
-/// The page as shown, as base64 JPEG; `max_pixels` caps its width (for Claude).
+/// The page as shown, as base64 JPEG; `max_pixels` caps its width (for Claude). A hidden page
+/// (an IDE overlay covers it) is drawn as it is now, without waiting for a screen update: those
+/// don't come while it is hidden, and it is never shown just to be pictured.
 pub async fn snapshot(app: &AppHandle, id: u32, quality: f64, max_pixels: Option<f64>) -> IdeResult<String> {
     on_main_later(app, Duration::from_secs(10), move |_, reply| {
         let h = handles(id)?;
-        let configuration: Option<Retained<AnyObject>> = max_pixels.map(|max| unsafe {
+        let hidden = h.container.isHidden();
+        let configuration: Option<Retained<AnyObject>> = (hidden || max_pixels.is_some()).then(|| unsafe {
             let configuration: Retained<AnyObject> = msg_send![class!(WKSnapshotConfiguration), new];
-            let scale = h.window.backingScaleFactor().max(1.0);
-            let points = h.web.bounds().size.width.min(max / scale);
-            let width: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithDouble: points];
-            let _: () = msg_send![&*configuration, setSnapshotWidth: &*width];
+            if let Some(max) = max_pixels {
+                let scale = h.window.backingScaleFactor().max(1.0);
+                let points = h.web.bounds().size.width.min(max / scale);
+                let width: Retained<AnyObject> = msg_send![class!(NSNumber), numberWithDouble: points];
+                let _: () = msg_send![&*configuration, setSnapshotWidth: &*width];
+            }
+            let waits: bool = msg_send![&*configuration, respondsToSelector: sel!(setAfterScreenUpdates:)];
+            if hidden && waits {
+                let _: () = msg_send![&*configuration, setAfterScreenUpdates: false];
+            }
             configuration
         });
         let block = RcBlock::new(move |image: *mut NSImage, error: *mut NSError| {

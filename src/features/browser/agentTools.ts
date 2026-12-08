@@ -6,7 +6,8 @@
  */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
-import { askInAgentPanel, useWebRunConfigs } from "@/workbench/contributions";
+import { call, commands } from "@/platform/ipc";
+import { askInAgentPanel, useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
 import { addressToUrl, configFor, consoleResult, declinedMessage, hostLabel, networkResult } from "./model";
 import { browserNative } from "./native";
 import { ensureView, MAIN_TAB, showTab, tabOf, updateTab, type AgentUse } from "./store";
@@ -78,6 +79,36 @@ function startApp(configId: string): Promise<boolean> {
   });
 }
 
+/** Whether something already answers at one of `urls`: the app may run outside the IDE, from a terminal. */
+async function answers(urls: readonly string[]): Promise<boolean> {
+  const probes = [...new Set(urls)].map((url) =>
+    // Not a local address, or the project isn't trusted: only the IDE's own runs count.
+    call(commands.runProbeUrl(url)).catch(() => false),
+  );
+  return (await Promise.all(probes)).some(Boolean);
+}
+
+type AppStart = "running" | "started" | "timedOut";
+
+/** Each configuration's check-and-start in flight: concurrent navigations share it. */
+const appStarts = new Map<string, Promise<AppStart>>();
+
+/**
+ * Makes sure the app of `config` answers at `url`: it runs already (an IDE run session, live or
+ * starting, or anything listening on its port), or its configuration starts it, once.
+ */
+function ensureApp(config: WebRunConfig, url: string, starting: () => void): Promise<AppStart> {
+  const pending = appStarts.get(config.id);
+  if (pending) return pending;
+  const run = (async (): Promise<AppStart> => {
+    if (config.running || (await answers([url, config.url]))) return "running";
+    starting();
+    return (await startApp(config.id)) ? "started" : "timedOut";
+  })().finally(() => appStarts.delete(config.id));
+  appStarts.set(config.id, run);
+  return run;
+}
+
 type Choice = { choice: "once" | "always" } | { choice: "decline"; reason?: string };
 
 /** Asks the user whether Claude may open `site`: in the agent's panel, else in the browser pane. */
@@ -128,13 +159,15 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null): 
   }
   let started = "";
   const config = configFor(useWebRunConfigs.getState().configs, url);
-  if (config && !config.running) {
-    updateTab(MAIN_TAB, {
-      agent: { taskId: agent?.taskId ?? null, title: agent?.title ?? "", doing: tx`starting ${config.name}` },
-    });
-    if (!(await startApp(config.id)))
+  if (config) {
+    const app = await ensureApp(config, url, () =>
+      updateTab(MAIN_TAB, {
+        agent: { taskId: agent?.taskId ?? null, title: agent?.title ?? "", doing: tx`starting ${config.name}` },
+      }),
+    );
+    if (app === "timedOut")
       return `Started ${config.name}, but its app didn't answer at ${config.url} within 3 minutes: check the Run tool window.`;
-    started = `Started ${config.name}. `;
+    if (app === "started") started = `Started ${config.name}. `;
   }
   await showTab(MAIN_TAB, false);
   const view = await claim(agent, tx`opening ${hostLabel(url)}`);

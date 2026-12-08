@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { useTx, tx as translate } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { Button, Dialog, EmptyState, Icon } from "@/ui";
+import { Button, Dialog, EmptyState } from "@/ui";
 import { confirm } from "@/workbench/messages";
 import { notifications } from "@/workbench/contributions";
 import { browserNative, type SiteDataRecord } from "./native";
@@ -66,14 +66,14 @@ function AllowedSites() {
   }, [revision]);
   if (!sites.length) return null;
   return (
-    <section aria-label={tx("Claude may always open")}>
+    <section className={styles.siteSection} aria-label={tx("Claude may always open")}>
       <h3 className={styles.siteHeading}>{tx("Claude may always open")}</h3>
       <ul className={styles.siteList}>
         {sites.map((site) => (
           <li key={site} className={styles.siteRow}>
-            <Icon name="web" size={16} />
-            <span className={styles.siteName}>{site}</span>
-            <span className={styles.siteKinds} />
+            <span className={styles.siteText}>
+              <span className={styles.siteName}>{site}</span>
+            </span>
             <Button
               size="small"
               onClick={() => void browserNative.forgetSite(site).then(() => setRevision((n) => n + 1))}
@@ -121,9 +121,10 @@ function SiteDataBody() {
         <ul className={styles.siteList} aria-label={tx("Site data")}>
           {records.map((r) => (
             <li key={r.name} className={styles.siteRow}>
-              <Icon name="cookie" size={16} />
-              <span className={styles.siteName}>{r.name}</span>
-              <span className={styles.siteKinds}>{kindsText(r, tx)}</span>
+              <span className={styles.siteText}>
+                <span className={styles.siteName}>{r.name}</span>
+                <span className={styles.siteKinds}>{cleared.has(r.name) ? tx("No site data") : kindsText(r, tx)}</span>
+              </span>
               {cleared.has(r.name) ? (
                 <span className={styles.siteCleared}>{tx("Cleared")}</span>
               ) : (
@@ -136,12 +137,13 @@ function SiteDataBody() {
         </ul>
       )}
       <AllowedSites />
-      <p className={styles.siteNote}>
-        {tx("Claude uses the same profile, so it's signed in when you are, and only in this project.")}
-      </p>
-      <p className={styles.siteNote}>{tx("Kept when the IDE restarts.")}</p>
+      <div className={styles.siteNotes}>
+        <p className={styles.siteNote}>
+          {tx("Claude uses the same profile, so it's signed in when you are, and only in this project.")}
+        </p>
+        <p className={styles.siteNote}>{tx("Kept when the IDE restarts.")}</p>
+      </div>
       <Button
-        variant="ghost"
         size="small"
         className={styles.siteClearAll}
         onClick={() =>

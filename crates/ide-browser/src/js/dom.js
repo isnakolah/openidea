@@ -1,23 +1,37 @@
 // OpenIDEA's built-in browser: Claude's view of the page. Runs in an isolated script world, so
 // the page's scripts can neither see nor change it; the DOM itself is shared. Each element keeps
-// its ref (`e12`) for the document's life. Results are JSON strings.
+// its ref (`e12`) for the document's life, as long as the native side runs every call in the same
+// world: this state lives in the world's global object. Results are JSON strings.
 if (!globalThis.__openidea) {
   const MAX_ELEMENTS = 600;
+  // ref → { el: WeakRef, tag, role, name }: what the element was, to find it again when re-rendered.
   const refs = new Map();
   const ids = new WeakMap();
   let next = 1;
-  const refOf = (el) => {
+  const refOf = (el, role, name) => {
     let ref = ids.get(el);
     if (!ref) {
       ref = "e" + next++;
       ids.set(el, ref);
     }
-    refs.set(ref, new WeakRef(el));
+    refs.set(ref, { el: new WeakRef(el), tag: el.tagName.toLowerCase(), role, name });
     return ref;
   };
   const lookup = (ref) => {
-    const el = refs.get(ref) && refs.get(ref).deref();
-    return el && el.isConnected ? el : null;
+    const entry = refs.get(ref);
+    if (!entry) return null;
+    const el = entry.el.deref();
+    if (el && el.isConnected) return el;
+    // A framework replaced the node with an equal one: only a single, named match counts.
+    if (!entry.name) return null;
+    const twins = Array.from(document.getElementsByTagName(entry.tag)).filter(
+      (c) => rendered(c) && roleOf(c) === entry.role && nameOf(c, entry.role) === entry.name,
+    );
+    if (twins.length !== 1) return null;
+    const twin = twins[0];
+    entry.el = new WeakRef(twin);
+    if (!ids.has(twin)) ids.set(twin, ref);
+    return twin;
   };
   const clip = (text, max) => {
     const t = String(text || "")
@@ -194,7 +208,7 @@ if (!globalThis.__openidea) {
           if (name || interactive) {
             const r = el.getBoundingClientRect();
             const item = {
-              ref: refOf(el),
+              ref: refOf(el, role, name),
               role,
               name,
               inView: r.bottom > 0 && r.right > 0 && r.top < vh && r.left < vw,

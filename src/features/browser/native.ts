@@ -44,23 +44,153 @@ export interface Frame {
   zoom: number;
 }
 
+/** What the pane asks of a view: where it sits, and whether it shows. */
+export interface FrameWant {
+  frame: Frame;
+  visible: boolean;
+}
+
+/** Decides whether a view shows (the still frame steps in while an overlay covers it). */
+type FrameGate = (view: number, want: FrameWant) => boolean;
+
+const wants = new Map<number, FrameWant>();
+/** The state each view's native side has: `hidden`, or the frame it shows at. */
+const applied = new Map<number, string>();
+const inFlight = new Set<number>();
+const queued = new Set<number>();
+const settledWaiters = new Map<number, (() => void)[]>();
+let gate: FrameGate = (_view, want) => want.visible;
+
+const hasArea = (f: Frame) => {
+  const zoom = f.zoom > 0 ? f.zoom : 1;
+  return f.width * zoom >= 1 && f.height * zoom >= 1;
+};
+const stateKey = (f: Frame, visible: boolean) =>
+  visible ? `${f.x},${f.y},${f.width},${f.height},${f.zoom}` : "hidden";
+
+function settle(view: number) {
+  settledWaiters
+    .get(view)
+    ?.splice(0)
+    .forEach((done) => done());
+}
+
+/**
+ * Sends a view's latest wanted state, one call at a time: calls in flight together could be
+ * applied out of order and leave the page shown over an overlay (or hidden for good).
+ */
+function flushFrame(view: number) {
+  if (inFlight.has(view)) return;
+  const want = wants.get(view);
+  if (!want) return settle(view);
+  const visible = hasArea(want.frame) && gate(view, want);
+  const key = stateKey(want.frame, visible);
+  if (applied.get(view) === key) return settle(view);
+  inFlight.add(view);
+  void callDesktop<void>("browser_set_frame", { view, frame: want.frame, visible })
+    .catch(() => {})
+    .finally(() => {
+      inFlight.delete(view);
+      applied.set(view, key);
+      flushFrame(view);
+    });
+}
+
+/** Re-evaluates `view` once the current task is done; answers when its native side matches. */
+function applyFrame(view: number): Promise<void> {
+  const done = new Promise<void>((resolve) => {
+    const list = settledWaiters.get(view) ?? [];
+    list.push(resolve);
+    settledWaiters.set(view, list);
+  });
+  if (!queued.has(view)) {
+    queued.add(view);
+    // A layout pass hides then shows (an effect's cleanup, then its next run): only the last counts.
+    queueMicrotask(() => {
+      queued.delete(view);
+      flushFrame(view);
+    });
+  }
+  return done;
+}
+
+/** A still frame just taken for `view`, handed to the pane's next still-frame request. */
+const offered = new Map<number, { data: string; at: number }>();
+const OFFER_MS = 2000;
+const pageListeners = new Set<(view: number) => void>();
+const pageChanged = (view: number) => pageListeners.forEach((fn) => fn(view));
+/** Events after which the page may look different. */
+const CHANGES = new Set<BrowserEvent["type"]>(["navigation", "loadFailed", "console", "network", "crashed"]);
+
+/** For the still frame (`stillFrame.ts`): how each view shows, and when its page changes. */
+export const framePresenter = {
+  setGate(next: FrameGate | null) {
+    gate = next ?? ((_view, want) => want.visible);
+  },
+  wanted: (view: number): FrameWant | undefined => wants.get(view),
+  views: (): number[] => [...wants.keys()],
+  /** The native view is shown now (not only asked to be). */
+  shown: (view: number) => {
+    const key = applied.get(view);
+    return key !== undefined && key !== "hidden";
+  },
+  apply: applyFrame,
+  hasArea,
+  /** A still frame of `view` as shown now, not served from the offer. */
+  capture: (view: number) => callDesktop<string>("browser_snapshot", { view, forAgent: false }),
+  offerStill(view: number, data: string) {
+    offered.set(view, { data, at: performance.now() });
+  },
+  onPageChange(fn: (view: number) => void): () => void {
+    pageListeners.add(fn);
+    return () => pageListeners.delete(fn);
+  },
+};
+
+/** Marks the page changed once `call` answers (Claude's and the user's actions in it). */
+function changes<T>(view: number, call: Promise<T>): Promise<T> {
+  return call.finally(() => pageChanged(view));
+}
+
 export const browserNative = {
-  open: (url: string | null, color: number[] | null, onEvent: (e: BrowserEvent) => void) =>
-    callDesktop<number>("browser_open", { url, color, events: new Channel<BrowserEvent>(onEvent) }),
-  close: (view: number) => callDesktop<void>("browser_close", { view }),
-  setFrame: (view: number, frame: Frame, visible: boolean) =>
-    callDesktop<void>("browser_set_frame", { view, frame, visible }),
+  open: (url: string | null, color: number[] | null, onEvent: (e: BrowserEvent) => void) => {
+    let id: number | null = null;
+    const events = new Channel<BrowserEvent>((e) => {
+      onEvent(e);
+      if (id !== null && CHANGES.has(e.type)) pageChanged(id);
+    });
+    return callDesktop<number>("browser_open", { url, color, events }).then((view) => (id = view));
+  },
+  close: (view: number) => {
+    wants.delete(view);
+    applied.delete(view);
+    offered.delete(view);
+    settle(view);
+    return callDesktop<void>("browser_close", { view });
+  },
+  setFrame: (view: number, frame: Frame, visible: boolean) => {
+    wants.set(view, { frame: { ...frame }, visible });
+    return applyFrame(view);
+  },
   navigate: (view: number, url: string, wait: boolean) =>
-    callDesktop<LoadState>("browser_navigate", { view, url, wait }),
+    changes(view, callDesktop<LoadState>("browser_navigate", { view, url, wait })),
   history: (view: number, op: "back" | "forward" | "reload" | "stop") =>
-    callDesktop<void>("browser_history", { view, op }),
+    changes(view, callDesktop<void>("browser_history", { view, op })),
   read: (view: number) => callDesktop<BrowserRead>("browser_read", { view }),
   find: (view: number, query: string) => callDesktop<BrowserRead>("browser_find", { view, query }),
   click: (view: number, reference: string, pill: string, animate: boolean) =>
-    callDesktop<BrowserAction>("browser_click", { view, reference, pill, animate }),
+    changes(view, callDesktop<BrowserAction>("browser_click", { view, reference, pill, animate })),
   type: (view: number, reference: string, text: string, pill: string, animate: boolean) =>
-    callDesktop<BrowserAction>("browser_type", { view, reference, text, pill, animate }),
-  snapshot: (view: number, forAgent: boolean) => callDesktop<string>("browser_snapshot", { view, forAgent }),
+    changes(view, callDesktop<BrowserAction>("browser_type", { view, reference, text, pill, animate })),
+  /** The page as a picture; the pane's still frame takes the one just taken for it, if any. */
+  snapshot: (view: number, forAgent: boolean) => {
+    const still = forAgent ? undefined : offered.get(view);
+    if (still) {
+      offered.delete(view);
+      if (performance.now() - still.at < OFFER_MS) return Promise.resolve(still.data);
+    }
+    return callDesktop<string>("browser_snapshot", { view, forAgent });
+  },
   console: (view: number) => callDesktop<ConsoleEntry[]>("browser_console", { view, limit: null, level: null }),
   network: (view: number) => callDesktop<NetworkEntry[]>("browser_network", { view, limit: null }),
   clearLog: (view: number) => callDesktop<void>("browser_clear_log", { view }),
