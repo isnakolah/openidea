@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { McpExternalSource, McpServer } from "@/bindings";
 import { McpPicker } from "./McpPicker";
-import type { McpBackend } from "./mcpModel";
+import type { McpBackend, WorkbenchMcp } from "./mcpModel";
 
 const SERVERS: McpServer[] = [
   {
@@ -72,14 +72,42 @@ const SOURCES: McpExternalSource[] = [
   },
 ];
 
+const CLAUDE_SOURCES: McpExternalSource[] = [
+  {
+    id: "claude-json",
+    label: "Claude Code",
+    path: "/Users/dev/.claude.json",
+    suggestedScope: "user",
+    nativeProvider: "claude",
+    servers: [
+      {
+        name: "figma",
+        transport: "http",
+        enabled: true,
+        command: null,
+        args: [],
+        url: "https://mcp.figma.example",
+        envKeys: [],
+        headerKeys: [],
+      },
+    ],
+  },
+];
+
 function Harness({
   provider = "copilot",
   openRequest = 0,
   backend,
+  sources = SOURCES,
+  ideMcpEnabled = true,
+  workbench = null,
 }: {
   provider?: string;
   openRequest?: number;
   backend?: McpBackend;
+  sources?: McpExternalSource[];
+  ideMcpEnabled?: boolean;
+  workbench?: WorkbenchMcp;
 }) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   return (
@@ -89,10 +117,11 @@ function Harness({
       onChange={setOverrides}
       openRequest={openRequest}
       backend={backend}
+      workbench={workbench}
       testData={{
         servers: SERVERS,
-        sources: SOURCES,
-        ideMcpEnabled: true,
+        sources,
+        ideMcpEnabled,
       }}
     />
   );
@@ -157,5 +186,38 @@ describe("McpPicker", () => {
     await waitFor(() =>
       expect(importSelected).toHaveBeenCalledWith("user", [{ sourceId: "copilot-cli", name: "playwright" }], false),
     );
+  });
+
+  it("shows what a session that works through the IDE really loads", async () => {
+    // The IDE server is off in Settings, yet the session has it; ~/.claude.json servers stay out (--strict-mcp-config).
+    render(<Harness provider="claude" sources={CLAUDE_SOURCES} ideMcpEnabled={false} workbench="session" />);
+    const trigger = screen.getByRole("button", { name: "MCP servers" });
+    // openidea + shared (Project) + claude-only (Global) are active (all of them); figma is not counted.
+    expect(trigger).toHaveTextContent("MCP3");
+    fireEvent.click(trigger);
+    expect(await screen.findByText("Session MCP Servers")).toBeInTheDocument();
+    expect(screen.queryByText("Enable in Settings")).toBeNull();
+    expect(screen.getByText("In use")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Enable openidea for this session" })).toBeNull();
+    expect(
+      screen.getByText("Not loaded: this session uses only the servers set up in OpenIDEA (Claude Code)"),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Enable figma for this session" })).toBeNull();
+  });
+
+  it("a new task that works through the IDE loads its own config only once the IDE server is turned off", async () => {
+    render(<Harness provider="claude" sources={CLAUDE_SOURCES} ideMcpEnabled={false} workbench="draft" />);
+    fireEvent.click(screen.getByRole("button", { name: "MCP servers" }));
+    expect(await screen.findByText("Session MCP Servers")).toBeInTheDocument();
+    const ide = screen.getByRole("switch", { name: "Enable openidea for this session" });
+    expect(ide).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("switch", { name: "Enable figma for this session" })).toBeNull();
+    // Off: the task starts with Claude Code's own tools and its own MCP config.
+    fireEvent.click(ide);
+    expect(screen.getByRole("switch", { name: "Enable figma for this session" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByText("Active via Claude Code")).toBeInTheDocument();
   });
 });

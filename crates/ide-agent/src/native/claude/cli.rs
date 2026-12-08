@@ -22,6 +22,29 @@ pub(super) const BASE_ARGS: &[&str] = &[
     "--allow-dangerously-skip-permissions",
 ];
 
+/// The built-in tools a session that works through the IDE keeps (`--tools`, an allowlist):
+/// reading, searching, research, its to-do list, subagents, questions and plan mode. Names the
+/// CLI does not know are ignored (`TodoWrite` is gone in 2.1.339; `WebFetch` is a subagent's).
+pub(super) const WORKBENCH_TOOLS: &str = "Read,Grep,Glob,WebSearch,WebFetch,TodoWrite,TaskCreate,TaskUpdate,TaskList,\
+TaskGet,Agent,AskUserQuestion,EnterPlanMode,ExitPlanMode,Skill,ToolSearch";
+
+/// Built-in tools that change files or run processes. A session that works through the IDE
+/// denies them too (`--disallowedTools`), and fails when `system/init` still lists one.
+pub(super) const WORKBENCH_FORBIDDEN: &[&str] = &[
+    "Bash",
+    "PowerShell",
+    "Edit",
+    "Write",
+    "MultiEdit",
+    "NotebookEdit",
+    "BashOutput",
+    "KillShell",
+    "Monitor",
+    "Workflow",
+    "EnterWorktree",
+    "ExitWorktree",
+];
+
 /// How a session's process starts.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Start {

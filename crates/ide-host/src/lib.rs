@@ -103,6 +103,8 @@ pub struct Host {
     /// Subversion is on ([`Host::with_subversion`]); `Some(true)` shows svn's prompts in dialogs.
     pub(crate) subversion: Option<bool>,
     pub(crate) mcp_executable: Arc<RwLock<Option<PathBuf>>>,
+    /// How agent sessions that work through the IDE reach its sessions-only MCP server.
+    pub(crate) workbench_mcp: Arc<RwLock<Option<ide_agent::WorkbenchMcp>>>,
     pub mcp: mcp::McpService,
     plugin_host: RwLock<std::sync::Weak<plugins::PluginHost>>,
     /// Every `Diagnostics` event the host ever emitted, per file and producer:
@@ -110,6 +112,8 @@ pub struct Host {
     pub diagnostics: Arc<diagnostics_store::DiagnosticsStore>,
     pub mcp_reports: mcp::Reports,
     pub mcp_requests: mcp::Requests,
+    /// Agent sessions the user paused (Pause and Step) and the windows that follow them.
+    pub mcp_stage: mcp::Stage,
     /// Commands agents run in the Run tool window (`run_command`).
     pub mcp_agent_runs: mcp::AgentRuns,
     /// Dev containers a window is attached to; the MCP tools leave them alone.
@@ -295,10 +299,12 @@ impl Host {
             vcs_providers: Vec::new(),
             subversion: None,
             mcp_executable: Arc::default(),
+            workbench_mcp: Arc::default(),
             mcp: Default::default(),
             diagnostics,
             mcp_reports: Default::default(),
             mcp_requests: Default::default(),
+            mcp_stage: Default::default(),
             mcp_agent_runs: Default::default(),
             dev_containers_attached: Default::default(),
             mcp_background: Default::default(),
@@ -386,6 +392,12 @@ impl Host {
     /// Publishes the executable of the running built-in MCP service (`None` while it is off).
     pub fn set_mcp_executable(&self, executable: Option<PathBuf>) {
         *self.mcp_executable.write() = executable;
+    }
+
+    /// Publishes how agent sessions that work through the IDE reach its sessions-only MCP
+    /// server (`None` while it does not run).
+    pub fn set_workbench_mcp(&self, mcp: Option<ide_agent::WorkbenchMcp>) {
+        *self.workbench_mcp.write() = mcp;
     }
 
     /// Associates the plugin runtime that executes this host's project operations.
@@ -476,6 +488,7 @@ impl Host {
     fn begin_close(&self, window: &str, agent_reason: ide_agent::AgentShutdownReason) -> Option<DetachedClose> {
         self.mcp_reports.forget_window(window);
         self.mcp_requests.forget_window(window);
+        self.mcp_stage.set_revealing(window, None);
         self.mcp_agent_runs.forget_window(window);
         self.debugger.forget_breakpoints(self.owner_window(window));
         self.external_logs.write().remove(self.owner_window(window));
@@ -763,6 +776,7 @@ impl Host {
         for window in &windows {
             self.mcp_reports.forget_window(window);
             self.mcp_requests.forget_window(window);
+            self.mcp_stage.set_revealing(window, None);
             for request in self.project_requests.write().remove(self.owner_window(window)).unwrap_or_default() {
                 self.cancel_request(request);
             }

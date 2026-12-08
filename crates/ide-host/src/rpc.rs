@@ -365,6 +365,8 @@ pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
         IdeEvent::McpRequest { .. } | IdeEvent::McpRequestClosed { .. } => trusted,
         IdeEvent::DbSourcesChanged
         | IdeEvent::McpAgentRunReady { .. }
+        | IdeEvent::AgentOutsideCommit { .. }
+        | IdeEvent::AgentPause { .. }
         | IdeEvent::AutomationsChanged
         | IdeEvent::PlotAdded { .. }
         | IdeEvent::ProjectTrustChanged { .. }

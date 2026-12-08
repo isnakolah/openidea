@@ -20,6 +20,7 @@ describe("agent chat settings", () => {
       resumeInterrupted: "ask",
       confirmTerminateOnClose: true,
       routeCommands: true,
+      workInIde: true,
       chatUseUiFont: true,
       chatFontFamily: "Inter",
       chatFontFallback: "",
@@ -78,6 +79,7 @@ describe("agent chat settings", () => {
         resumeInterrupted: "window",
         confirmTerminateOnClose: false,
         routeCommands: false,
+        workInIde: false,
         defaults: { claude: { model: "opus", effort: 3 }, codex: "x" },
       },
     }).agents;
@@ -90,6 +92,7 @@ describe("agent chat settings", () => {
       resumeInterrupted: "window",
       confirmTerminateOnClose: false,
       routeCommands: false,
+      workInIde: false,
       defaults: { claude: { model: "opus" }, codex: {} },
     });
     expect(validateSettings({ agents: { newTaskApprovals: "never" } }).agents.newTaskApprovals).toBe("bypass");

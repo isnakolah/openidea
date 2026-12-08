@@ -237,7 +237,14 @@ enum Io {
 struct OutputState {
     scrollback: scrollback::Scrollback,
     on_output: Box<dyn Fn(String) + Send>,
+    /// Readers of the output besides the window's ([`TerminalManager::tap`]), kept across reattaches.
+    taps: Vec<(u64, OutputTap)>,
 }
+
+/// A reader of a terminal's output, called with each chunk as the window gets it.
+pub type OutputTap = Box<dyn Fn(&str) + Send>;
+
+static NEXT_TAP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 struct Session {
     /// The window that opened it: closing that window's project closes its terminals.
@@ -401,6 +408,7 @@ impl TerminalManager {
         let output = Arc::new(Mutex::new(OutputState {
             scrollback: scrollback::Scrollback::new(cwd.to_string_lossy().into_owned()),
             on_output,
+            taps: Vec::new(),
         }));
         let sink = Arc::new(Mutex::new(sink));
         let session = Arc::new(Session {
@@ -469,8 +477,11 @@ impl TerminalManager {
         let id = TerminalId::next();
         let info = TerminalInfo { id, title, pid: None };
         let exited = Arc::new(AtomicBool::new(false));
-        let output =
-            Arc::new(Mutex::new(OutputState { scrollback: scrollback::Scrollback::new(String::new()), on_output }));
+        let output = Arc::new(Mutex::new(OutputState {
+            scrollback: scrollback::Scrollback::new(String::new()),
+            on_output,
+            taps: Vec::new(),
+        }));
         let sink = Arc::new(Mutex::new(sink));
         let session = Arc::new(Session {
             key,
@@ -556,6 +567,27 @@ impl TerminalManager {
         }
         Ok(busy_sessions(std::slice::from_ref(&session))[0])
     }
+    /// Calls `tap` with the output of terminal `id` from now on, besides the window it shows in;
+    /// a reattach keeps it. Returns the id [`Self::untap`] takes.
+    pub fn tap(&self, id: TerminalId, tap: OutputTap) -> IdeResult<u64> {
+        let session = self.session(id)?;
+        let tap_id = NEXT_TAP.fetch_add(1, Ordering::Relaxed);
+        session.output.lock().taps.push((tap_id, tap));
+        Ok(tap_id)
+    }
+
+    /// Stops calling the tap `tap_id` of terminal `id` (nothing when the terminal is gone).
+    pub fn untap(&self, id: TerminalId, tap_id: u64) {
+        if let Ok(session) = self.session(id) {
+            session.output.lock().taps.retain(|(t, _)| *t != tap_id);
+        }
+    }
+
+    /// Whether the terminal has exited (its session may still be listed while its output drains).
+    pub fn has_exited(&self, id: TerminalId) -> bool {
+        self.session(id).map_or(true, |s| s.exited.load(Ordering::Acquire))
+    }
+
     /// Whether a terminal session is still registered.
     pub fn contains(&self, id: TerminalId) -> bool {
         self.sessions.lock().contains_key(&id)
@@ -941,6 +973,9 @@ fn spawn_pump(
             }
             let mut out = output.lock();
             out.scrollback.push(&text);
+            for (_, tap) in &out.taps {
+                tap(&text);
+            }
             (out.on_output)(text);
         };
         let mut decoder = Utf8Decoder::new();

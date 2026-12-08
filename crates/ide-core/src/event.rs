@@ -94,6 +94,95 @@ pub enum McpUiRequest {
     },
     /// Flushes the editor's pending breakpoint syncs before an agent reads the backend list.
     FlushBreakpoints,
+    /// Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
+    /// editor's built-in preview beside its text, without taking the focus. Answered once shown.
+    ShowPreview {
+        path: crate::IpcPath,
+    },
+    /// Prepares a commit for the agent session `agent` and leaves it to the user: the files
+    /// collected into the session's changelist and ticked, the message set (a draft the user
+    /// edited is kept), the Commit window shown, its checks run, and a notice with Commit and
+    /// Decline. Answered with a JSON outcome once there is one (`checksFailed`, `committed`,
+    /// `declined`); the window reports one that comes after the request closed to the agent as
+    /// its next message.
+    PrepareCommit {
+        message: String,
+        /// Absolute paths; empty: every file the session changed.
+        files: Vec<crate::IpcPath>,
+        agent: McpRunAgent,
+    },
+    /// The results of test runs in the Run tool window's test tree, once each run's results are
+    /// complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
+    /// the runs' ids; empty: the latest run with tests. Answered with a JSON value.
+    TestResults {
+        runs: Vec<crate::RunId>,
+        wait_ms: u32,
+    },
+    /// "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
+    /// not started: answered with a JSON value naming the run's tab (`session`) and the
+    /// configurations that run only its failed tests (`configs`). The tool starts them itself.
+    RerunFailedTests {
+        run: Option<crate::RunId>,
+    },
+    /// Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
+    /// Terminal tool window named `title`, without taking the focus. Answered once shown.
+    ShowTerminal {
+        terminal: crate::TerminalId,
+        title: String,
+        cwd: crate::IpcPath,
+    },
+    /// Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
+    /// `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
+    /// JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
+    /// comes after the request closed to the agent as its next message.
+    PreparePush {
+        repo: Option<crate::IpcPath>,
+        remote: Option<String>,
+        branch: Option<String>,
+        agent: McpRunAgent,
+    },
+    /// An agent session's edit is about to land (stage before execute): a window that follows
+    /// the session reveals where it lands first, without taking the focus, and answers once
+    /// shown. The tool runs when it answers or after a short wait, whichever comes first.
+    StageCall {
+        task_id: String,
+        /// The agent's id of the call (Claude Code's `toolu_…`), which its timeline entry carries.
+        tool_use_id: Option<String>,
+        tool: String,
+        /// ACP tool kind (`edit`, `delete`, `move`…).
+        kind: String,
+        /// The IDE window the call shows its work in (`editor`, `run`, `build`…).
+        surface: String,
+        title: String,
+        path: Option<crate::IpcPath>,
+        /// 1-based, like every other MCP request.
+        line: Option<u32>,
+    },
+}
+
+/// An IDE tool call held while its agent session is paused (Pause and Step).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentHeldCall {
+    pub tool: String,
+    pub title: String,
+    /// The agent's id of the call, which its timeline entry carries.
+    pub tool_use_id: Option<String>,
+    /// The IDE window it shows its work in.
+    pub surface: String,
+    /// The hold outlived the agent's tool timeout: the call did not run, the agent was told to
+    /// wait, and releasing it tells the agent to make the call again.
+    pub expired: bool,
+}
+
+/// Whether an agent session is paused, and the call it holds ([`IdeEvent::AgentPause`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentPauseState {
+    pub task_id: String,
+    pub paused: bool,
+    /// The first call waiting, if any.
+    pub held: Option<AgentHeldCall>,
 }
 
 /// A line breakpoint in an MCP request, with a 1-based line like every other MCP tool.
@@ -105,6 +194,26 @@ pub struct McpBreakpoint {
     pub condition: Option<String>,
     pub hit_condition: Option<String>,
     pub log_message: Option<String>,
+}
+
+/// How the IDE's tool results start the paragraph telling an agent what its commands changed
+/// outside the Commit window; the agent's timeline marks the call it arrives with.
+pub const OUTSIDE_COMMIT_MARKER: &str = "OpenIDEA: outside the Commit window";
+
+/// What a command an agent ran changed outside the Commit window ([`IdeEvent::AgentOutsideCommit`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum AgentGitChange {
+    /// A local branch was created (`from` is none), moved, or deleted (`to` is none).
+    Branch { repo: crate::IpcPath, name: String, from: Option<String>, to: Option<String> },
+    /// A commit made on a detached HEAD.
+    Commit { repo: crate::IpcPath, commit: String },
+    /// A tag was created or moved (`to`) or deleted.
+    Tag { repo: crate::IpcPath, name: String, to: Option<String> },
+    /// A remote-tracking branch moved to a local commit: a push.
+    Push { repo: crate::IpcPath, remote_ref: String, commit: String },
+    /// One of Claude Code's own configuration files (settings, hooks, MCP servers) changed.
+    Config { path: crate::IpcPath },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
@@ -128,6 +237,19 @@ pub enum IdeEvent {
     McpAgentRunReady {
         name: String,
         line: String,
+    },
+    /// Commands an agent session that works through the IDE ran changed the project's
+    /// repositories outside the Commit window, or Claude Code's own configuration outside the
+    /// IDE's edit tools. Nothing was reverted.
+    AgentOutsideCommit {
+        task_id: String,
+        /// The agent's name, e.g. `Claude Code`.
+        provider: String,
+        changes: Vec<AgentGitChange>,
+    },
+    /// An agent session was paused or resumed, or the call it holds changed (Pause and Step).
+    AgentPause {
+        state: AgentPauseState,
     },
     /// Project window membership or selection changed.
     WindowGroupsChanged,

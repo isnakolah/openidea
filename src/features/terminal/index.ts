@@ -272,6 +272,23 @@ export function activate(): () => void {
         },
       },
       {
+        // `terminal_run` of an agent session (`{ terminalId, name, cwd }`): its terminal as a tab named for the
+        // session, the Terminal tool window shown without taking the focus.
+        id: "terminal.agentTab",
+        title: "Show Agent Terminal",
+        category: "Terminal",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const a = arg as { terminalId?: unknown; name?: unknown; cwd?: unknown } | undefined;
+          if (typeof a?.terminalId !== "number" || typeof a.name !== "string" || typeof a.cwd !== "string")
+            throw new Error("terminal.agentTab needs { terminalId, name, cwd }");
+          const rt = await loadTerminalRuntime();
+          rt.showAgentTerminal(a.terminalId, a.name, a.cwd);
+          toolWindowService().show(WINDOW, false);
+        },
+      },
+      {
         id: "terminal.runLines",
         title: "Run Lines in Terminal",
         description: "Opens a shell tab and types `{ lines, name?, cwd? }` into it.",

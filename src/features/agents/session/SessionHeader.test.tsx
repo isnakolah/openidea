@@ -57,4 +57,26 @@ describe("the session header", () => {
     const worktree = screen.getByRole("button", { name: "Worktree" });
     expect(worktree.querySelector(`.${styles.worktreeText}`)).toHaveTextContent("Worktree");
   });
+
+  it("says which tools a Claude Code session works with", () => {
+    const { unmount } = render(
+      <SessionHeader
+        task={{ ...task, toolProfile: "workbench" }}
+        head={null}
+        entries={[]}
+        onFocusComposer={() => {}}
+      />,
+    );
+    expect(screen.getByTestId("tool-profile")).toHaveTextContent("Edits and commands: IDE only");
+    unmount();
+    render(
+      <SessionHeader task={{ ...task, toolProfile: "native" }} head={null} entries={[]} onFocusComposer={() => {}} />,
+    );
+    expect(screen.getByTestId("tool-profile")).toHaveTextContent("Own tools");
+  });
+
+  it("names no tool profile for another agent", () => {
+    render(<SessionHeader task={{ ...task, provider: "codex" }} head={null} entries={[]} onFocusComposer={() => {}} />);
+    expect(screen.queryByTestId("tool-profile")).toBeNull();
+  });
 });

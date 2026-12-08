@@ -311,6 +311,7 @@ export const ToolEntry = memo(function ToolEntry({
         <span className={styles.toolEnd}>
           {live && <Spinner size={10} className={styles.toolSpinner} label={tx("Running")} />}
           {!live && isFailed && <Icon name="error" size={12} className={styles.toolFailedIcon} />}
+          {entry.outsideCommit && <OutsideCommitMark />}
           <span className={styles.toolCardAction}>
             {canQuickReview && task.isolation === "worktree" && (
               <IconButton
@@ -402,6 +403,7 @@ export const ToolEntry = memo(function ToolEntry({
           {took != null && took >= 1000 && <span className={styles.muted}>{formatDuration(took)}</span>}
           {live && <Spinner size={10} className={styles.toolSpinner} label={tx("Running")} />}
           {!live && isFailed && <Icon name="error" size={12} className={styles.toolFailedIcon} />}
+          {entry.outsideCommit && <OutsideCommitMark />}
           <span className={styles.toolCardAction}>
             <IconButton
               size="small"
@@ -529,6 +531,7 @@ export const ToolEntry = memo(function ToolEntry({
       <span className={styles.toolEnd}>
         {live && <Spinner size={10} className={styles.toolSpinner} label={tx("Running")} />}
         {!live && isFailed && <Icon name="error" size={12} className={styles.toolFailedIcon} />}
+        {entry.outsideCommit && <OutsideCommitMark />}
       </span>
     </>
   );
@@ -565,6 +568,17 @@ export const ToolEntry = memo(function ToolEntry({
     </div>
   );
 });
+
+/** The IDE told the agent, with this call's result, that its commands went round the Commit window. */
+function OutsideCommitMark() {
+  const tx = useTx();
+  const label = tx("Changed the repository outside the Commit window");
+  return (
+    <span className={styles.toolOutsideCommit} title={label}>
+      <Icon name="warning" size={12} label={label} />
+    </span>
+  );
+}
 
 function SubagentStatusIcon({ status }: { status: SubagentEntry["status"] }) {
   switch (status) {

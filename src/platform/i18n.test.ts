@@ -320,6 +320,9 @@ describe("catalogs", () => {
     "Visual Studio",
     // The version control system's name, and a property name as a field's placeholder.
     "Subversion",
+    // Git's name and the protocol's, window chips of an agent's calls in its trail.
+    "Git",
+    "HTTP",
     "svn:ignore",
     "Flutter DevTools",
     // The product's own name, a section of the agent composer's command menu.

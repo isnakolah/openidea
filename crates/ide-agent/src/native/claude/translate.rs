@@ -384,7 +384,7 @@ impl Translator {
         if !emitted {
             return Vec::new();
         }
-        let mut update = tools::result_fields(&name, &input, block, structured);
+        let mut update = tools::result_fields(&name, &input, block, structured, &self.cwd);
         update["sessionUpdate"] = json!("tool_call_update");
         update["toolCallId"] = json!(id);
         vec![Update { session, update }]

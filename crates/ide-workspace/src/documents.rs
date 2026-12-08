@@ -1120,6 +1120,21 @@ impl Documents {
         })
     }
 
+    /// [`Self::autosave`] only while the document is still at `version`: `None` when it changed
+    /// since (the user typed into it after an agent's edit), so nothing of theirs is saved with it.
+    pub fn autosave_at(&self, doc: DocId, version: u32) -> IdeResult<Option<bool>> {
+        self.with_doc(doc, |st| {
+            if st.doc.version() != version {
+                return Ok(None);
+            }
+            self.check_disk_conflict(doc, st);
+            if st.dirty && st.disk_conflict {
+                return Ok(Some(false));
+            }
+            self.write(doc, st).map(|()| Some(true))
+        })
+    }
+
     /// An unsaved buffer whose file another program wrote or deleted: the watcher event may not
     /// have arrived yet, so check the file now. A deletion is only noticed here (the watcher
     /// passes documents created and modified paths only), and must not be recreated by autosave.

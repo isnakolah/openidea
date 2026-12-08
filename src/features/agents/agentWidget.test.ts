@@ -105,6 +105,26 @@ describe("widgetState", () => {
     expect(widgetLabel(state, tx, () => "").sentence).toBe("Answer ENG-212");
   });
 
+  it("counts a session whose prepared commit waits for the user as waiting for them", () => {
+    const tasks = [task("eng-212", "running", 1), task("9000-d", "ready", 2)];
+    const state = widgetState(input(tasks, { awaitingCommit: new Set(["9000-d"]) }));
+    expect(state).toMatchObject({ kind: "needs", item: "#9000", request: "commit" });
+    expect(widgetLabel(state, tx, () => "")).toMatchObject({
+      verb: "Waiting for you",
+      sentence: "#9000 is waiting for you to commit",
+    });
+  });
+
+  it("counts a session whose prepared push waits for the user as waiting for them", () => {
+    const tasks = [task("eng-212", "running", 1), task("9000-d", "ready", 2)];
+    const state = widgetState(input(tasks, { awaitingPush: new Set(["9000-d"]) }));
+    expect(state).toMatchObject({ kind: "needs", item: "#9000", request: "push" });
+    expect(widgetLabel(state, tx, () => "")).toMatchObject({
+      verb: "Waiting for you",
+      sentence: "#9000 is waiting for you to push",
+    });
+  });
+
   it("shows an unseen failure before ready work, and a usage limit by agent", () => {
     const tasks = [task("1-a", "ready", 9), task("2-b", "limited", 3), task("3-c", "failed", 1)];
     const unread = new Set(["1-a", "2-b", "3-c"]);

@@ -205,7 +205,7 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
   const catalog = useAgents((s) => s.modelCatalogs.get(provider?.id ?? ""));
   const requestingModels = useAgents((s) => s.modelRequests.has(provider?.id ?? ""));
   const requestTarget = useAgents((s) => s.modelRequestTargets.get(provider?.id ?? ""));
-  const { defaults, fitWindowWidth, newTaskApprovals } = useAgentSettings();
+  const { defaults, fitWindowWidth, newTaskApprovals, workInIde } = useAgentSettings();
   const providerDefaults = (provider && defaults[provider.id]) || {};
   const config = draftConfig(provider, draft, providerDefaults, newTaskApprovals);
   const model = config.find((o) => o.category === "model");
@@ -275,6 +275,9 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
         null)
       : null;
   const isolationValue = selectedWorktree ? `wt:${selectedWorktree.cwd}` : isolation;
+  // A new Claude Code task in the checkout works through the IDE (the backend decides the same way).
+  const draftWorkbench =
+    workInIde && isolation === "local" && (provider?.id === "claude" || provider?.base === "claude");
   const canStart =
     canSend(composer) &&
     !!provider?.installed &&
@@ -407,6 +410,7 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
                 <McpPicker
                   provider={provider.id}
                   overrides={draft.mcpOverrides}
+                  workbench={draftWorkbench ? "draft" : null}
                   onChange={setDraftMcpOverrides}
                   openRequest={mcpOpenRequest}
                   hideTrigger

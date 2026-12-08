@@ -563,6 +563,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.
   "agents.toggleFollow": ["Ctrl+Alt+F"],
+  "agents.togglePause": ["Ctrl+Alt+P"],
+  "agents.stepAgent": ["Ctrl+Alt+S"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   "agents.showToolWindow": [],
   "agents.sendToAgent": [],

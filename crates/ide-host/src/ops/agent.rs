@@ -734,6 +734,10 @@ pub async fn agent_context_usage(host: &Host, window: &str, task: String) -> Ide
 /// Stops the task's current turn, or with `subagent` only that subagent's work.
 #[command(trust = always)]
 pub fn agent_cancel(host: &Host, window: &str, task: String, subagent: Option<String>) -> IdeResult<()> {
+    // Stopping the task releases a call held while it was paused, without running it.
+    if subagent.is_none() {
+        host.mcp_stage.stopped(host, &task);
+    }
     host.automations.route_cancel(host, window, task, subagent)
 }
 
@@ -829,6 +833,8 @@ pub fn agent_respond(
 
 #[command(trust = always)]
 pub fn agent_archive(host: &Host, window: &str, task: String) -> IdeResult<()> {
+    // An archived task's session stops: no pause or held call stays shown for it.
+    host.mcp_stage.stopped(host, &task);
     match host.automations.authorized_local_manager(host, window, &task, false)? {
         Some(mgr) => mgr.archive(&task),
         None => host.project(window)?.agents.archive(&task),
@@ -858,6 +864,7 @@ pub fn agent_rename(host: &Host, window: &str, task: String, title: String) -> I
 #[command(trust = trusted)]
 pub async fn agent_delete(host: &Host, window: &str, task: String, remove_worktree: bool) -> IdeResult<()> {
     host.require_trust_if_project(window)?;
+    host.mcp_stage.stopped(host, &task);
     match host.automations.authorized_local_manager(host, window, &task, true)? {
         Some(mgr) => mgr.delete(&task, remove_worktree).await,
         None => {

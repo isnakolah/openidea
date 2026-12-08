@@ -62,6 +62,22 @@ export interface CommittedRepository {
   continuedApply?: true;
 }
 
+/** A commit the user made: the commits, the message they committed with and the files in it. */
+export interface CommittedEvent {
+  committed: readonly CommittedRepository[];
+  message: string;
+  included: readonly FileStatus[];
+}
+const committedListeners = new Set<(event: CommittedEvent) => void>();
+/** Called after each commit of the commit interface. */
+export function onCommitted(listener: (event: CommittedEvent) => void): () => void {
+  committedListeners.add(listener);
+  return () => committedListeners.delete(listener);
+}
+function notifyCommitted(event: CommittedEvent) {
+  for (const listener of [...committedListeners]) listener(event);
+}
+
 export const KEEP_AMEND_COMMIT = "vcs.keepAmendCommit";
 const AMEND_CONFLICT_NOTICE = "vcs.amendConflict";
 const KEEP_AMEND_LABEL = "Create Amend Commit Anyway";
@@ -261,7 +277,13 @@ async function prepareAndCommit(
     if (!head || head === before || operations[repo]) return undefined;
     if (finished.draftMessage !== undefined)
       finishCommitDraft(messageDraft, plan.included, clearMessage, finished.draftMessage);
-    return [{ repo, id: head, continuedApply: true }];
+    const continued: CommittedRepository[] = [{ repo, id: head, continuedApply: true }];
+    notifyCommitted({
+      committed: continued,
+      message: useDraft ? message : "",
+      included: plan.included,
+    });
+    return continued;
   }
   if (!message.trim() && !amend) {
     useCommit.setState((s) => ({ focusTick: s.focusTick + 1 }));
@@ -466,6 +488,7 @@ async function prepareAndCommit(
   if (committed !== undefined) {
     finishCommitDraft(messageDraft, plan.included, clearMessage);
     void closeCommittedDiffs(plan.included.map((file) => file.path));
+    notifyCommitted({ committed, message, included: plan.included });
   }
   // A Git commit moves HEAD, which reloads the Log; another system's working copy has no HEAD to watch.
   if (committed?.some(({ repo }) => vcsKindOf(repo ?? useVcs.getState().root) !== "git"))

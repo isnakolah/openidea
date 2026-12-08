@@ -33,6 +33,8 @@ import { QuestionCard, type QuestionAnswer } from "./session/QuestionForm";
 import { SessionComposer } from "./session/SessionComposer";
 import { SessionHeader } from "./session/SessionHeader";
 import { Stream } from "./session/Stream";
+import { Trail } from "./session/Trail";
+import { useTrailView } from "./trailView";
 import { focusedSession, registerReachableSession, setFocusedSession, type FocusedSession } from "./sessionFocus";
 import { cancelTask, loadEntries, markVisible, useAgents } from "./store";
 
@@ -99,6 +101,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const [findFocus, setFindFocus] = useState(0);
   const [inputFocus, setInputFocus] = useState(0);
   const { fitWindowWidth } = useAgentSettings();
+  const trail = useTrailView((s) => s.trail);
   const sessionRoot = useRef<HTMLDivElement>(null);
   const { fontZoom, zoomStyle } = useAgentFontZoomSurface(sessionRoot, sessionKey(id), docked, !!task);
   const canFocusInput = shown && !!task && task.status !== "archived" && !view;
@@ -145,21 +148,25 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
         )}
         {task.automation && <AutomationProvenanceBanner task={task} />}
         {view && <SubagentBar task={task} path={path} cards={cards} onNavigate={setPath} />}
-        <FoldedContent.Provider value={finding && shown}>
-          <Stream
-            key={view ?? ""}
-            task={task}
-            entries={viewEntries ?? null}
-            loadError={loadError}
-            subagent={view ? (cards.at(-1) ?? null) : null}
-            onOpenSubagent={openSubagent}
-            finding={finding}
-            findFocus={findFocus}
-            fontZoom={fontZoom}
-            onCloseFind={() => setFinding(false)}
-            drafts={drafts}
-          />
-        </FoldedContent.Provider>
+        {trail && !view ? (
+          <Trail task={task} entries={entries ?? null} />
+        ) : (
+          <FoldedContent.Provider value={finding && shown}>
+            <Stream
+              key={view ?? ""}
+              task={task}
+              entries={viewEntries ?? null}
+              loadError={loadError}
+              subagent={view ? (cards.at(-1) ?? null) : null}
+              onOpenSubagent={openSubagent}
+              finding={finding}
+              findFocus={findFocus}
+              fontZoom={fontZoom}
+              onCloseFind={() => setFinding(false)}
+              drafts={drafts}
+            />
+          </FoldedContent.Provider>
+        )}
         {view ? (
           <div className={styles.readOnly}>
             <T>Subagents take their instructions from the agent that started them.</T>

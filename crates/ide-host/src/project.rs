@@ -90,6 +90,8 @@ pub struct Project {
     pub(crate) kotlin_debug_notices: Mutex<HashSet<&'static str>>,
     /// Files each Xcode configuration's last `xcodebuild` reported problems in, by configuration id.
     pub(crate) xcodebuild_problems: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
+    /// What commands of agents that work through the IDE change in the repositories.
+    pub(crate) agent_git_watch: crate::mcp::run::git_watch::Watch,
     /// The completion only some plugins asked to complete again ([`crate::ops::lsp::lsp_completion`]).
     pub(crate) completion_session: Mutex<Option<crate::ops::lsp::CompletionSession>>,
     /// Database tool window: data sources and their connections.
@@ -1021,6 +1023,7 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
+            agent_git_watch: Default::default(),
             completion_session: Mutex::default(),
             db,
             http_history,
@@ -1305,12 +1308,24 @@ impl Host {
             let settings = settings.clone();
             agents.set_command_routing_hook(Arc::new(move || settings.effective().agents.route_commands));
         }
+        {
+            let settings = settings.clone();
+            agents.set_work_in_ide_hook(Arc::new(move || settings.effective().agents.work_in_ide));
+        }
         agents.set_mcp_servers_hook(Box::new(move || {
             crate::ops::agent::session_mcp_servers(&settings, &approvals, &secrets, &root)
         }));
         {
             let mcp_executable = self.mcp_executable.clone();
             agents.set_mcp_executable_hook(Box::new(move || mcp_executable.read().clone()));
+        }
+        {
+            let workbench_mcp = self.workbench_mcp.clone();
+            agents.set_workbench_mcp_hook(Box::new(move || {
+                let mut mcp = workbench_mcp.read().clone()?;
+                mcp.executable = crate::mcp::service::session_executable(&mcp.executable);
+                Some(mcp)
+            }));
         }
         agents
     }
@@ -1464,6 +1479,7 @@ impl Host {
             java_launches: Default::default(),
             kotlin_debug_notices: Mutex::default(),
             xcodebuild_problems: Arc::default(),
+            agent_git_watch: Default::default(),
             completion_session: Mutex::default(),
             db,
             http_history,
@@ -2178,7 +2194,12 @@ impl Project {
     }
 
     pub(crate) fn with_disk_sync<T>(&self, f: impl FnOnce() -> IdeResult<T>) -> IdeResult<T> {
+        // The user's own change, never counted as an agent command's.
+        let watched = self.agent_git_watch.before_ide_change(self);
         let result = f();
+        if let Some(before) = watched {
+            self.agent_git_watch.after_ide_change(before);
+        }
         // Failed operations can also leave changed files (for example merge conflicts).
         self.vcs_status_flight.invalidate();
         self.documents.sync_after_disk_change();

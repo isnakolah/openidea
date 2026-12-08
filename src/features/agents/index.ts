@@ -84,7 +84,11 @@ import { activateWorkItems } from "./workItemsActivate";
 
 import { activateDeepLinks } from "./deepLinks";
 import { activateInlineAsk } from "./inlineAsk";
-import { trackTaskChangelists } from "./taskChangelists";
+import { watchOutsideCommits } from "./outsideCommit";
+import { pauseActions, trackPauses } from "./pause";
+import { trailActions } from "./trailView";
+import { prepareCommitForTask, trackTaskChangelists, type PrepareCommitArg } from "./taskChangelists";
+import { preparePushForTask, type PreparePushArg } from "./agentPush";
 
 export { activateSettingsPages } from "./settingsPages";
 
@@ -123,6 +127,9 @@ export function activate(): () => void {
     activateSettingsPages(),
     activateDeepLinks(),
     activateInlineAsk(),
+    watchOutsideCommits(),
+    trackPauses(),
+    registerActions([...pauseActions, ...trailActions]),
     trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),
@@ -172,8 +179,14 @@ export function activate(): () => void {
       useBadge: () => {
         const n = useAgents(
           (s) =>
-            [...s.tasks.values()].filter((t) => t.status === "needsInput" || isInterrupted(t) || s.unread.has(t.id))
-              .length,
+            [...s.tasks.values()].filter(
+              (t) =>
+                t.status === "needsInput" ||
+                isInterrupted(t) ||
+                s.unread.has(t.id) ||
+                s.awaitingCommit.has(t.id) ||
+                s.awaitingPush.has(t.id),
+            ).length,
         );
         return n || null;
       },
@@ -367,6 +380,24 @@ export function activate(): () => void {
         when: "projectOpen",
         keywords: ["agent", "claude", "codex", "gemini", "ai"],
         run: ({ arg }) => newTask(typeof arg === "string" ? arg : undefined),
+      },
+      {
+        // `prepare_commit` of a session in the project checkout (a `PrepareCommitArg`).
+        id: "agents.prepareCommit",
+        title: "Prepare Commit for Agent Session",
+        category: "Agents",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => prepareCommitForTask(arg as PrepareCommitArg),
+      },
+      {
+        // `prepare_push` of a session (a `PreparePushArg`).
+        id: "agents.preparePush",
+        title: "Prepare Push for Agent Session",
+        category: "Agents",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => preparePushForTask(arg as PreparePushArg),
       },
       {
         id: "agents.openActivity",

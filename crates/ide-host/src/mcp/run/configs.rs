@@ -373,6 +373,11 @@ pub(super) fn forget_started(id: RunId) {
     STARTED.lock().remove(&id);
 }
 
+/// Run `id` was started by an MCP tool (`run_tests` too): `stop_run` may stop it.
+pub(super) fn mark_started(id: RunId) {
+    STARTED.lock().insert(id);
+}
+
 pub(crate) fn run_exit(host: &crate::Host, id: RunId) -> Option<Option<i32>> {
     match host.processes.exit_code(id) {
         Ok(exit) => exit,
@@ -884,16 +889,16 @@ one by one",
                 Some(p) => call.root().join(p),
                 None => call.root().to_path_buf(),
             };
+            super::git_guard::guard_config(&call, &mut config).await?;
             // OpenIDEA's own agent session already asked through the agent's permissions, as for
             // the commands it types (`agent_exec`); an unattended turn and other clients still ask.
-            let interactive_agent =
-                call.caller_session.as_ref().is_some_and(|c| !c.in_scheduled_turn && !c.is_automation_session);
-            if interactive_agent {
+            if call.interactive_agent() {
                 call.project().require_trust()?;
             } else {
                 let detail = confirmation_detail(&config, &call.display(&cwd), &stored_env, &overrides, &configs);
                 call.confirm(&config.name, Some(detail)).await?;
             }
+            let watching = super::git_watch::begin(&call).await?;
 
             let mut errors = BuildErrors::default();
             if let Some(reason) = before_launch(&call, &config, &configs, &mut Vec::new(), &mut errors).await? {
@@ -922,6 +927,10 @@ one by one",
             };
 
             STARTED.lock().insert(info.id);
+            if let Some(watching) = watching {
+                let (host, id) = (call.host(), info.id);
+                watching.running(move || host.processes.list().iter().any(|r| r.id == id && r.running));
+            }
             let exit = match limit {
                 Some(limit) if !limit.is_zero() => wait_exit(&call, info.id, Some(Instant::now() + limit)).await?,
                 _ => None,

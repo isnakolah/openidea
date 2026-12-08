@@ -1134,6 +1134,7 @@ export function SessionComposer({
             <McpPicker
               provider={task.provider}
               overrides={task.mcpOverrides}
+              workbench={task.toolProfile === "workbench" ? "session" : null}
               disabled={task.status === "archived"}
               busy={busy}
               openRequest={mcpOpenRequest}

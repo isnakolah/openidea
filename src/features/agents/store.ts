@@ -137,6 +137,10 @@ interface AgentsState {
   tasks: Map<string, AgentTask>;
   /** Tasks with unseen replies or status changes in this project. */
   unread: Set<string>;
+  /** Tasks whose prepared commit (`prepare_commit`) waits for the user in the Commit window. */
+  awaitingCommit: Set<string>;
+  /** Tasks whose prepared push (`prepare_push`) waits for the user in the Push dialog. */
+  awaitingPush: Set<string>;
   /** Entries of the tasks (and subagents) opened in this window, by `entriesKey`. */
   entries: Map<string, AgentEntry[]>;
   /** Local echoes while an idle task accepts its next message. Never part of backend history. */
@@ -353,6 +357,8 @@ export const useAgents = create<AgentsState>(() => ({
   error: null,
   tasks: new Map(),
   unread: new Set(),
+  awaitingCommit: new Set(),
+  awaitingPush: new Set(),
   entries: new Map(),
   pendingPrompts: new Map(),
   entryLoads: new Map(),
@@ -1062,6 +1068,8 @@ export function disconnect() {
     error: null,
     tasks: new Map(),
     unread: new Set(),
+    awaitingCommit: new Set(),
+    awaitingPush: new Set(),
     entries: new Map(),
     pendingPrompts: new Map(),
     entryLoads: new Map(),
@@ -2619,4 +2627,25 @@ export function reorderTasks(sourceIds: readonly string[], targetId: string, pos
 /** Reorders a custom group before or after another custom group. */
 export function reorderTaskGroup(sourceId: string, targetId: string, position: "before" | "after") {
   changeOrganize((organize) => reorderGroupsInOrganize(organize, sourceId, targetId, position));
+}
+
+/** Marks task `id`'s prepared commit as waiting for the user, or no longer (`false`). */
+export function setAwaitingCommit(id: string, waiting: boolean) {
+  useAgents.setState((s) => {
+    if (s.awaitingCommit.has(id) === waiting) return s;
+    const awaitingCommit = new Set(s.awaitingCommit);
+    if (waiting) awaitingCommit.add(id);
+    else awaitingCommit.delete(id);
+    return { awaitingCommit };
+  });
+}
+
+export function setAwaitingPush(id: string, waiting: boolean) {
+  useAgents.setState((s) => {
+    if (s.awaitingPush.has(id) === waiting) return s;
+    const awaitingPush = new Set(s.awaitingPush);
+    if (waiting) awaitingPush.add(id);
+    else awaitingPush.delete(id);
+    return { awaitingPush };
+  });
 }

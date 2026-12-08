@@ -2686,6 +2686,37 @@ pub async fn apply_agent_workspace_edit(host: &Host, window: &str, edit: Workspa
     .await
 }
 
+/// [`apply_agent_workspace_edit`], and the version each edited open document has right after
+/// it, read under the same blocking call so that a save at that version saves the agent's edit
+/// and nothing typed since.
+pub async fn apply_agent_workspace_edit_versions(
+    host: &Host,
+    window: &str,
+    edit: WorkspaceEdit,
+) -> IdeResult<Vec<(std::path::PathBuf, u32)>> {
+    let project = host.project(window)?;
+    blocking(move || {
+        record_before_multi_file_edit(&project, &edit);
+        project.documents.apply_agent_workspace_edit(&edit)?;
+        let mut versions = Vec::new();
+        for file in &edit.files {
+            let path = match file {
+                ide_core::FileEdit::Edit { path, .. } => path.0.clone(),
+                ide_core::FileEdit::Rename { to, .. } => to.0.clone(),
+                _ => continue,
+            };
+            if let Some(doc) = project.documents.by_path(&path)
+                && let Ok(version) = project.documents.version(doc)
+                && !versions.iter().any(|(p, _)| *p == path)
+            {
+                versions.push((path, version));
+            }
+        }
+        Ok(versions)
+    })
+    .await
+}
+
 /// Multi-file edits leave a Local History point to go back to.
 fn record_before_multi_file_edit(project: &crate::Project, edit: &WorkspaceEdit) {
     let paths: Vec<&std::path::Path> = edit

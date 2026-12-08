@@ -1901,19 +1901,28 @@ export function failedTests(sessionId: string): string[][] {
   return tests ? failedTestPaths(tests) : [];
 }
 
-/** "Rerun Failed Tests": reruns only the failed tests in the same tab. Returns false when unsupported. */
-export async function rerunFailed(sessionId: string): Promise<boolean> {
+/**
+ * What "Rerun Failed Tests" starts for a session: configurations that run only its failed tests
+ * (none when the framework can't filter them), and the configuration they derive from.
+ */
+export async function rerunFailedPlan(sessionId: string): Promise<{ base: RunConfig; configs: RunConfig[] } | null> {
   const session = getSession(sessionId);
-  if (!session || isLive(session)) return false;
+  if (!session || isLive(session)) return null;
   const base = baseConfigOf(session);
   const paths = failedTests(sessionId);
   const selection = rerunFailedConfigs(base, paths);
   const derived = await Promise.all(
     (selection instanceof Promise ? await selection : selection).map((c) => testsBySubproject(c, paths)),
   );
-  if (getSession(sessionId) !== session || isLive(session)) return false;
-  if (!derived.length) return false;
-  derived.forEach((config, index) => void startRun(config, index === 0 ? sessionId : undefined, base));
+  if (getSession(sessionId) !== session || isLive(session)) return null;
+  return { base, configs: derived };
+}
+
+/** "Rerun Failed Tests": reruns only the failed tests in the same tab. Returns false when unsupported. */
+export async function rerunFailed(sessionId: string): Promise<boolean> {
+  const plan = await rerunFailedPlan(sessionId);
+  if (!plan?.configs.length) return false;
+  plan.configs.forEach((config, index) => void startRun(config, index === 0 ? sessionId : undefined, plan.base));
   return true;
 }
 

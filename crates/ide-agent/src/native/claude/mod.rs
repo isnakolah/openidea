@@ -182,6 +182,10 @@ struct Session {
     ephemeral: bool,
     /// The built-in MCP server is on: [`IDE_PROMPT`] goes into the system prompt.
     ide_prompt: bool,
+    /// `_meta.openidea.toolProfile` is `workbench` and the built-in server is on: Claude Code
+    /// keeps its read tools only ([`cli::WORKBENCH_TOOLS`]) and edits, runs and commits through
+    /// the IDE's ([`WORKBENCH_PROMPT`]).
+    workbench: bool,
     shim: Weak<Shim>,
     st: Mutex<State>,
     /// Serializes (re)starting the process.
@@ -204,6 +208,8 @@ struct State {
     /// When the usage limit the CLI last reported as reached resets.
     limit_resets_ms: Option<f64>,
     terminal_only: Vec<String>,
+    /// Why the session refuses to run: its process still offered a tool it must not have.
+    refused: Option<String>,
     titled: bool,
     /// A title is being read or generated.
     titling: bool,
@@ -392,7 +398,12 @@ impl Shim {
         });
         let skills = params.pointer("/_meta/openidea/skills");
         let memory = params.pointer("/_meta/openidea/memory");
-        let cli_settings = build_cli_settings(skills, memory);
+        let workbench = is_workbench(params);
+        // Only Explore subagents, and no IDE edits or commands from subagents (the PreToolUse hook).
+        let hook = workbench.then(|| builtin_command(params)).flatten();
+        let cli_settings = build_cli_settings(skills, memory, workbench, hook.as_deref());
+        // A session that works through the IDE never falls back to Claude Code's own tools.
+        let refused = workbench.then(|| workbench_unavailable(params, mcp_config.is_some())).flatten();
         let session = Arc::new(Session {
             id: id.to_owned(),
             mcp_config,
@@ -402,6 +413,7 @@ impl Shim {
             cli_settings,
             ephemeral: params.pointer("/_meta/openidea/ephemeral").and_then(Value::as_bool).unwrap_or(false),
             ide_prompt: builtin_mcp_on(params),
+            workbench,
             shim: Arc::downgrade(self),
             st: Mutex::new(State {
                 proc: None,
@@ -414,6 +426,7 @@ impl Shim {
                 cancel_at: None,
                 limit_resets_ms: None,
                 terminal_only: Vec::new(),
+                refused,
                 titled: false,
                 titling: false,
             }),
@@ -726,6 +739,28 @@ impl Session {
         self.fail_turn("Claude Code was stopped.");
     }
 
+    /// Ends the process before it acts and fails the turn with `why`.
+    fn refuse(&self, proc: &Arc<Proc>, why: &str) {
+        let current = {
+            let mut st = self.st.lock();
+            let current = st.proc.as_ref().is_some_and(|p| Arc::ptr_eq(p, proc));
+            if current {
+                st.proc = None;
+            }
+            current
+        };
+        proc.kill.cancel();
+        proc.end();
+        if current {
+            let turn = self.st.lock().turn.take();
+            if let Some(mut t) = turn
+                && let Some(done) = t.done.take()
+            {
+                let _ = done.send(TurnEnd::Fail { message: why.into(), data: None });
+            }
+        }
+    }
+
     fn fail_turn(&self, message: &str) {
         let turn = self.st.lock().turn.take();
         if let Some(mut t) = turn
@@ -756,30 +791,7 @@ impl Session {
             old.kill.cancel();
             old.end();
         }
-        let mut args = shim.config.args.clone();
-        if let Some(config) = &self.mcp_config {
-            args.extend(["--mcp-config".to_owned(), config.to_string_lossy().into_owned()]);
-        }
-        if !self.mcp_off.is_empty() {
-            args.extend(["--disallowedTools".to_owned(), self.mcp_off.join(",")]);
-        }
-        // The staged skills: `.claude/skills` of the added directory is discovered like the
-        // project's own, and the settings hold the modes of the skills it sees natively too.
-        if let Some(dir) = &self.skills_add_dir {
-            args.extend(["--add-dir".to_owned(), dir.to_string_lossy().into_owned()]);
-        }
-        for dir in &self.additional_dirs {
-            args.extend(["--add-dir".to_owned(), dir.clone()]);
-        }
-        if let Some(settings) = &self.cli_settings {
-            args.extend(["--settings".to_owned(), settings.clone()]);
-        }
-        if self.ephemeral {
-            args.push("--no-session-persistence".to_owned());
-        }
-        if self.ide_prompt {
-            args.extend(["--append-system-prompt".to_owned(), IDE_PROMPT.to_owned()]);
-        }
+        let mut args = self.flags(&shim.config.args);
         args.extend(start.args());
         let env = shim.config.env.clone();
         let launch = Launch { program: shim.config.program.clone(), args, cwd: self.cwd.clone(), env };
@@ -858,6 +870,82 @@ impl Session {
             }
         }
         Ok(proc)
+    }
+
+    /// The process's flags before its start ones: `base` (a custom agent's), then the session's.
+    fn flags(&self, base: &[String]) -> Vec<String> {
+        let mut args = base.to_vec();
+        if let Some(config) = &self.mcp_config {
+            args.extend(["--mcp-config".to_owned(), config.to_string_lossy().into_owned()]);
+        }
+        if self.workbench {
+            args.extend(["--tools".to_owned(), cli::WORKBENCH_TOOLS.to_owned()]);
+            // Only the IDE's server and the ones attached to the task in OpenIDEA: not the user's
+            // own Claude Code servers or claude.ai connectors.
+            args.push("--strict-mcp-config".to_owned());
+        }
+        // One flag: the CLI keeps the last of a repeated one.
+        let mut disallowed: Vec<String> = Vec::new();
+        if self.workbench {
+            disallowed.extend(cli::WORKBENCH_FORBIDDEN.iter().map(|t| (*t).to_owned()));
+        }
+        disallowed.extend(self.mcp_off.iter().cloned());
+        if !disallowed.is_empty() {
+            args.extend(["--disallowedTools".to_owned(), disallowed.join(",")]);
+        }
+        // The staged skills: `.claude/skills` of the added directory is discovered like the
+        // project's own, and the settings hold the modes of the skills it sees natively too.
+        if let Some(dir) = &self.skills_add_dir {
+            args.extend(["--add-dir".to_owned(), dir.to_string_lossy().into_owned()]);
+        }
+        for dir in &self.additional_dirs {
+            args.extend(["--add-dir".to_owned(), dir.clone()]);
+        }
+        if let Some(settings) = &self.cli_settings {
+            args.extend(["--settings".to_owned(), settings.clone()]);
+        }
+        if self.ephemeral {
+            args.push("--no-session-persistence".to_owned());
+        }
+        if self.workbench {
+            args.extend(["--append-system-prompt".to_owned(), WORKBENCH_PROMPT.to_owned()]);
+        } else if self.ide_prompt {
+            args.extend(["--append-system-prompt".to_owned(), IDE_PROMPT.to_owned()]);
+        }
+        args
+    }
+
+    /// `system/init` of a session that works through the IDE still lists a tool that changes
+    /// files or runs processes: the session refuses to run, with why.
+    fn check_init_tools(&self, init: &Value) -> Option<String> {
+        if !self.workbench {
+            return None;
+        }
+        // Without the list nothing shows which tools it has: fail closed.
+        if !init.get("tools").is_some_and(Value::is_array) {
+            return Some(format!(
+                "Session not started: Claude Code did not say which tools it has, so this session, which works \
+                 through the IDE's tools only, cannot check that its own shell and file edits are off. {REFUSED_NEXT}"
+            ));
+        }
+        let offered = forbidden_tools(init);
+        if !offered.is_empty() {
+            return Some(format!(
+                "Session not started: Claude Code still offers its own {} to a session that works through the \
+                 IDE's tools only. {REFUSED_NEXT}",
+                offered.join(", ")
+            ));
+        }
+        // Without the IDE's server the session would have no way to edit or run anything.
+        let status = builtin_server_status(init);
+        (status.as_deref() != Some("connected")).then(|| {
+            let status = status.map_or_else(|| "it is not listed".to_owned(), |s| format!("its status is `{s}`"));
+            format!(
+                "Session not started: the IDE's MCP server ({}) did not connect to Claude Code ({status}), and this \
+                 session edits files and runs commands only through it. {REFUSED_NEXT}",
+                crate::BUILTIN_SERVER
+            )
+        })
     }
 
     async fn apply(&self, proc: &Proc, option: &str, value: &str) -> Result<(), String> {
@@ -943,6 +1031,9 @@ impl Session {
     }
 
     async fn prompt(self: &Arc<Self>, prompt: &Value) -> Result<TurnEnd, (i64, String, Option<Value>)> {
+        if let Some(why) = self.st.lock().refused.clone() {
+            return Ok(TurnEnd::Fail { message: why, data: None });
+        }
         let proc = self.ensure().await.map_err(internal)?;
         let uuid = new_uuid(false);
         let message = user_message(prompt, &uuid, false);
@@ -1094,6 +1185,7 @@ impl Session {
         let mut finished = None;
         let mut read_title = false;
         let mut refresh_usage = false;
+        let mut refused = None;
         {
             let mut st = self.st.lock();
             let st = &mut *st;
@@ -1105,6 +1197,11 @@ impl Session {
                     }
                     Some("init") => {
                         st.terminal_only = strings(msg.get("terminal_slash_commands"));
+                        if let Some(why) = self.check_init_tools(&msg) {
+                            tracing::warn!("claude session {}: {why}", self.id);
+                            st.refused = Some(why.clone());
+                            refused = Some(why);
+                        }
                     }
                     Some("status") => {
                         if let Some(mode) = msg.get("permissionMode").and_then(Value::as_str)
@@ -1197,6 +1294,10 @@ impl Session {
         }
         if let Some(shim) = self.shim() {
             shim.notify(updates);
+        }
+        if let Some(why) = refused {
+            self.refuse(proc, &why);
+            return;
         }
         if let Some((mut turn, end)) = finished
             && let Some(done) = turn.done.take()
@@ -1298,6 +1399,18 @@ impl Session {
         let input = req.get("input").cloned().unwrap_or_else(|| json!({}));
         let tool_use = req.get("tool_use_id").and_then(Value::as_str).unwrap_or_default().to_owned();
         let deny = |message: &str| json!({ "behavior": "deny", "message": message, "toolUseID": tool_use });
+        // The IDE's edit tools stand in for Claude Code's own Edit and Write: the session's mode
+        // treats them the same way.
+        if self.workbench {
+            let mode = self.st.lock().settings.mode.clone();
+            match edit_mode_answer(&name, &mode) {
+                Some(EditModeAnswer::Allow) => {
+                    return json!({ "behavior": "allow", "updatedInput": input, "toolUseID": tool_use });
+                }
+                Some(EditModeAnswer::Deny(message)) => return deny(message),
+                None => {}
+            }
+        }
         let Some(shim) = self.shim() else { return deny("The session closed.") };
         let Some(client) = shim.client.get().cloned() else { return deny("The session closed.") };
         let (session, mut updates) = {
@@ -1346,6 +1459,29 @@ impl Session {
         let back = self.st.lock().tr.child_state(&session, false);
         shim.notify(back.into_iter().collect());
         answer
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum EditModeAnswer {
+    Allow,
+    Deny(&'static str),
+}
+
+/// How permission mode `mode` answers a call of IDE tool `name` that edits files, as it would
+/// Claude Code's own edits: Accept Edits allows it, Plan mode refuses it; `None` asks the user.
+fn edit_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
+    use ide_mcp::descriptors::ToolKind;
+    let tool = tools::ide_tool(name)?;
+    if !matches!(tool.kind, ToolKind::Edit | ToolKind::Delete | ToolKind::Move) {
+        return None;
+    }
+    match mode {
+        "acceptEdits" => Some(EditModeAnswer::Allow),
+        "plan" => Some(EditModeAnswer::Deny(
+            "Plan mode: present the plan with ExitPlanMode and wait for the user before editing files.",
+        )),
+        _ => None,
     }
 }
 
@@ -1646,7 +1782,12 @@ fn write_mcp_config(json: &str) -> std::io::Result<tempfile::TempPath> {
 /// Claude Code's own configuration stays off too.
 /// Combines `skillOverrides` from `_meta.openidea.skills.claudeSettings` with
 /// `autoMemoryEnabled` from `_meta.openidea.memory` into one `--settings` JSON.
-fn build_cli_settings(skills: Option<&Value>, memory: Option<&Value>) -> Option<String> {
+fn build_cli_settings(
+    skills: Option<&Value>,
+    memory: Option<&Value>,
+    workbench: bool,
+    hook: Option<&str>,
+) -> Option<String> {
     let mut root = skills
         .and_then(|s| s.get("claudeSettings"))
         .and_then(Value::as_str)
@@ -1655,6 +1796,23 @@ fn build_cli_settings(skills: Option<&Value>, memory: Option<&Value>) -> Option<
 
     if let Some(auto) = memory.and_then(|m| m.get("claudeAutoMemory")).and_then(Value::as_bool) {
         root.insert("autoMemoryEnabled".into(), json!(auto));
+    }
+    // The concise voice of WORKBENCH_PROMPT: the user's output style would override it.
+    if workbench {
+        root.insert("outputStyle".into(), json!("default"));
+    }
+    // The hook of a session that works through the IDE (`hook`: the program that answers it),
+    // after any hooks the settings already hold.
+    if let Some(exe) = hook {
+        let hooks = root.entry("hooks").or_insert_with(|| json!({}));
+        if !hooks.is_object() {
+            *hooks = json!({});
+        }
+        let pre = hooks.as_object_mut().expect("an object").entry("PreToolUse").or_insert_with(|| json!([]));
+        if !pre.is_array() {
+            *pre = json!([]);
+        }
+        pre.as_array_mut().expect("an array").push(ide_mcp::agent_hook::settings_entry(exe));
     }
 
     (!root.is_empty()).then(|| serde_json::to_string(&Value::Object(root)).expect("settings serialize"))
@@ -1680,6 +1838,87 @@ When the work produces something for the user to read or keep (a plan, proposal,
 checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
 code it is about, and open it with mcp__OpenIDEA__open_file_in_editor so it shows in the IDE. Don't publish it \
 to an outside service, such as a hosted document or artifact, unless the user asks for that.";
+
+/// What a session that works through the IDE learns about it, in place of [`IDE_PROMPT`].
+pub(crate) const WORKBENCH_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open and is \
+watching. Anything that changes a file or runs a process goes through the IDE's MCP tools (mcp__OpenIDEA__*): edit \
+with replace_in_file, apply_patch or create_new_file; move, rename and delete files with move_file and delete_file; \
+build with build_project; run the app and other commands with \
+get_run_configurations and execute_run_configuration, or run_command when no configuration fits; run tests with \
+run_tests, read them with get_test_results and, after a fix, rerun_failed_tests. For a short command whose shell \
+environment matters, or that the user may want to continue by hand, use terminal_run (it types into your Terminal tab; \
+terminal_read reads it); use run_command for servers, watchers and long builds. You have no shell \
+and no file-writing tools of your own. Read with your own Read, Grep and Glob; they see files as saved on disk, and \
+the IDE saves each edit you make. Only Explore subagents run, for read-only research; edits and commands stay \
+with you. When the work is ready, call prepare_commit with the message and the files: it \
+fills the IDE's Commit window and the user presses Commit; you cannot commit or push. When the user asks \
+for a push, call prepare_push after their commit: it opens the Push dialog filled in and the user presses \
+Push. Create and switch branches with git_create_branch and git_checkout. \
+When the work produces something for the user to read or keep (a plan, proposal, design note, report or \
+checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
+code it is about, and open it with mcp__OpenIDEA__open_file_in_editor. Anything for the user to look at (a page, \
+diagram, report or prototype) is one self-contained HTML file in the project: create it with create_new_file and \
+show it with show_preview. Never publish your work to an outside service unless the user asks for that. \
+The user watches each step in the IDE, so keep replies short: one sentence when a phase starts or a finding \
+changes the plan, nothing to narrate a tool call, and at most two lines at the end saying what changed and what is \
+left. Explain at length only when the user asks.";
+
+/// What a refused session's message tells the user to do: the profile is fixed for a session's
+/// life, so only a new task can change it.
+const REFUSED_NEXT: &str = "Update Claude Code and start a new task. To work with Claude Code's own tools instead, \
+turn off Settings › Agents › Permissions › Work through the IDE, then start a new task.";
+
+/// `_meta.openidea.toolProfile` asks for the IDE's tools.
+fn is_workbench(params: &Value) -> bool {
+    params.pointer("/_meta/openidea/toolProfile").and_then(Value::as_str) == Some("workbench")
+}
+
+/// Why a session that asks for the IDE's tools can't have them: the IDE's server is not among
+/// its MCP servers, or its configuration couldn't be written (`config_written`).
+fn workbench_unavailable(params: &Value, config_written: bool) -> Option<String> {
+    let why = if !builtin_mcp_on(params) {
+        "the IDE's MCP server is not attached to it"
+    } else if !config_written {
+        "its MCP configuration could not be written"
+    } else if builtin_command(params).is_none() {
+        "the IDE's MCP server has no program to run, which also checks the session's subagents"
+    } else {
+        return None;
+    };
+    Some(format!(
+        "Session not started: it works through the IDE's tools only, and {why}. Start a new task; if it happens \
+         again, turn off Settings › Agents › Permissions › Work through the IDE to work with Claude Code's own tools."
+    ))
+}
+
+/// The status `system/init` reports for the IDE's own MCP server (`connected`, `failed`,
+/// `needs-auth`, `pending`…), if it lists it.
+fn builtin_server_status(init: &Value) -> Option<String> {
+    init.get("mcp_servers")?
+        .as_array()?
+        .iter()
+        .find(|s| s.get("name").and_then(Value::as_str) == Some(crate::BUILTIN_SERVER))
+        .map(|s| s.get("status").and_then(Value::as_str).unwrap_or("unknown").to_owned())
+}
+
+/// The tools of [`cli::WORKBENCH_FORBIDDEN`] that `system/init` lists.
+fn forbidden_tools(init: &Value) -> Vec<String> {
+    strings(init.get("tools")).into_iter().filter(|t| cli::WORKBENCH_FORBIDDEN.contains(&t.as_str())).collect()
+}
+
+/// The program of OpenIDEA's own MCP server for the session (the stdio bridge), which also
+/// answers the session's `PreToolUse` hook (`--agent-hook`).
+fn builtin_command(params: &Value) -> Option<String> {
+    params
+        .get("mcpServers")?
+        .as_array()?
+        .iter()
+        .find(|s| s.get("name").and_then(Value::as_str) == Some(crate::BUILTIN_SERVER))?
+        .get("command")?
+        .as_str()
+        .filter(|c| !c.trim().is_empty())
+        .map(str::to_owned)
+}
 
 /// Whether the session has OpenIDEA's own MCP server, switched on.
 fn builtin_mcp_on(params: &Value) -> bool {

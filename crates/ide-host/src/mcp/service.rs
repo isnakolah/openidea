@@ -1,5 +1,7 @@
 //! Agents › IDE MCP Server: runs `ide_mcp::McpServer` over built-in host tools
-//! while `mcpServer.enabled` is on, and reports where it listens.
+//! while `mcpServer.enabled` is on, and reports where it listens. A second server, on
+//! loopback and for OpenIDEA's own agent sessions only, always runs: sessions that work
+//! through the IDE (the `workbench` tool profile) need its tools whatever that setting says.
 
 use super::McpBackgroundProject;
 use crate::Host;
@@ -17,6 +19,8 @@ use std::time::Instant;
 #[derive(Default)]
 pub struct McpService {
     server: Mutex<Option<ide_mcp::McpServer>>,
+    /// The sessions-only server (`ServerOptions::sessions_only`), independent of `mcpServer`.
+    sessions: Mutex<Option<ide_mcp::McpServer>>,
     /// The address, port and token settings the running server was started with.
     running_with: Mutex<Option<Listen>>,
     error: Mutex<Option<String>>,
@@ -56,9 +60,43 @@ impl McpService {
         }
     }
 
+    /// Starts the sessions-only server if it doesn't run: loopback, a free port, a token of
+    /// its own and a discovery file only the sessions OpenIDEA starts are pointed at
+    /// ([`ide_mcp::DISCOVERY_ENV`]). External clients never learn of it, and it refuses every
+    /// request without a live session's nonce.
+    fn ensure_sessions(&self, host: &Arc<Host>) {
+        let mut sessions = self.sessions.lock();
+        if sessions.is_some() {
+            return;
+        }
+        let discovery = ide_mcp::sessions_discovery_path(&host.data_dir);
+        match ide_mcp::McpServer::start_with(
+            Arc::new(crate::mcp::Registry::new(host.clone())),
+            Some(discovery.clone()),
+            &host.runtime,
+            ide_mcp::ServerOptions { sessions_only: true, ..Default::default() },
+        ) {
+            Ok(started) => {
+                *sessions = Some(started);
+                drop(sessions);
+                // The link is written when a session first needs it (`session_executable`).
+                host.set_workbench_mcp(Some(ide_agent::WorkbenchMcp {
+                    executable: self.stdio_executable(),
+                    discovery,
+                }));
+            }
+            Err(e) => {
+                tracing::warn!("MCP server for agent sessions: {e}");
+                host.set_workbench_mcp(None);
+            }
+        }
+    }
+
     /// Starts, stops or restarts the server to match the global `mcpServer` settings:
-    /// `enabled`, and the address, port and token it listens with.
+    /// `enabled`, and the address, port and token it listens with. Also starts the
+    /// sessions-only server when it doesn't run yet.
     pub fn apply(&self, host: &Arc<Host>) {
+        self.ensure_sessions(host);
         // Callers include the main thread (sync commands, app set-up), which must not wait for
         // a background project that is being opened.
         let worker = {
@@ -134,7 +172,7 @@ impl McpService {
             Arc::new(crate::mcp::Registry::new(host.clone())),
             Some(discovery),
             &host.runtime,
-            ide_mcp::ServerOptions { address: Some(address), port: wanted.port, token },
+            ide_mcp::ServerOptions { address: Some(address), port: wanted.port, token, sessions_only: false },
         ) {
             Ok(started) => {
                 self.update_stdio_link();
@@ -159,10 +197,30 @@ impl McpService {
     /// Stops the server on exit (its discovery file goes with it).
     pub fn stop(&self, host: &Host) {
         host.set_mcp_executable(None);
+        host.set_workbench_mcp(None);
         if let Some(server) = self.server.lock().take() {
             server.stop();
         }
+        if let Some(server) = self.sessions.lock().take() {
+            server.stop();
+        }
         *self.running_with.lock() = None;
+    }
+}
+
+/// The executable an agent session runs the stdio bridge with: `published`, the stdio link,
+/// pointed at this executable now (the app may have been updated since), else this executable.
+pub(crate) fn session_executable(published: &std::path::Path) -> PathBuf {
+    let Ok(exe) = std::env::current_exe() else { return published.to_owned() };
+    if published == exe || std::fs::read_link(published).is_ok_and(|target| target == exe) {
+        return published.to_owned();
+    }
+    match point_at_current_exe(published) {
+        Ok(()) => published.to_owned(),
+        Err(e) => {
+            tracing::warn!("MCP server: cannot link {} ({e}); sessions use this executable", published.display());
+            exe
+        }
     }
 }
 
@@ -350,6 +408,36 @@ mod tests {
         // The fixed port was taken by another program: the server ran on a free one.
         assert_eq!(port_to_wait_for((local, 51234), Some(64342)), None);
         assert_eq!(port_to_wait_for((local, 64342), None), None);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn agent_sessions_have_a_server_of_their_own_while_the_external_one_is_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let host = Arc::new(Host::new(crate::HostConfig::for_test(&base)));
+        assert!(!host.global_settings.effective().mcp_server.enabled, "off by default");
+        let link = base.join("bin/openidea-server");
+        host.mcp.set_stdio_link(link.clone());
+        let h = host.clone();
+        tokio::task::spawn_blocking(move || h.mcp.apply(&h)).await.unwrap();
+        // Nothing for external clients: no executable to advertise, no discovery file, no link.
+        assert!(host.mcp_executable.read().is_none());
+        assert!(!link.exists(), "the stdio link is written once a session needs it");
+        assert!(ide_mcp::Discovery::candidates(&ide_mcp::discovery_path(&host.data_dir)).is_empty());
+        // The sessions' server runs, found through a discovery file of its own.
+        let published = host.workbench_mcp.read().clone().expect("sessions server");
+        assert_eq!(published.discovery, ide_mcp::sessions_discovery_path(&host.data_dir));
+        let info = ide_mcp::Discovery::read(&published.discovery).unwrap();
+        assert_eq!(info.address, IpAddr::V4(std::net::Ipv4Addr::LOCALHOST));
+        assert_eq!(published.executable, link);
+        #[cfg(unix)]
+        {
+            assert_eq!(session_executable(&published.executable), link);
+            assert_eq!(std::fs::read_link(&link).unwrap(), std::env::current_exe().unwrap());
+        }
+        host.mcp.stop(&host);
+        assert!(host.workbench_mcp.read().is_none());
+        assert!(!published.discovery.exists(), "its discovery file goes with it");
     }
 
     #[tokio::test]

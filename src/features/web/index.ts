@@ -21,7 +21,7 @@ import {
 } from "@/workbench/contributions";
 import { FileApiConfirmHost } from "./FileApiConfirmDialog";
 import { dropFileApiConfirm, enqueueFileApiConfirm, useFileApiConfirm } from "./fileApiConfirm";
-import { activeEditor, registerEditorContribution } from "@/editor/api";
+import { activeEditor, registerEditorContribution, useEditorRegistry, type TextEditorHandle } from "@/editor/api";
 import { djangoContentWatcher, djangoTemplateBanner } from "./djangoTemplates";
 import {
   browserIcon,
@@ -51,6 +51,37 @@ async function showPreview(path: string) {
   await maybeEditorService()?.openFile(path, { focus: true });
   const editor = activeEditor();
   if (editor?.tabId && editor.ctx.path === path) togglePreview(editor.tabId, true);
+}
+
+/** How long a preview an agent asked for waits for the file's editor to mount. */
+const EDITOR_MOUNT_MS = 3_000;
+
+function editorOf(path: string): TextEditorHandle | undefined {
+  return [...useEditorRegistry.getState().editors].find((e) => e.ctx.path === path && e.tabId);
+}
+
+/** `show_preview` of an agent: the file in its editor with the preview beside it, without taking focus. */
+async function showPreviewQuietly(path: string): Promise<void> {
+  const editors = maybeEditorService();
+  if (!editors) throw new Error("No editor area in this window");
+  await editors.openFile(path, { focus: false });
+  const editor =
+    editorOf(path) ??
+    (await new Promise<TextEditorHandle | undefined>((resolve) => {
+      const timer = setTimeout(() => {
+        off();
+        resolve(undefined);
+      }, EDITOR_MOUNT_MS);
+      const off = useEditorRegistry.subscribe(() => {
+        const found = editorOf(path);
+        if (!found) return;
+        clearTimeout(timer);
+        off();
+        resolve(found);
+      });
+    }));
+  if (!editor?.tabId) throw new Error("The file's editor did not open");
+  togglePreview(editor.tabId, true);
 }
 
 /** The tab a preview button passes, or the focused HTML editor's. */
@@ -109,6 +140,19 @@ export function activate(): () => void {
         run: ({ arg }) => {
           const path = targetPath(arg);
           if (path && isWebPath(path)) return openInBrowser(path, (arg as OpenArg | undefined)?.browser ?? null);
+        },
+      },
+      {
+        // `show_preview` of an agent session (`{ path }`): an HTML file it made, rendered beside its editor.
+        id: "web.showPreview",
+        title: "Show Built-in Preview",
+        category: "View",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => {
+          const path = targetPath(arg);
+          if (!path || !isHtmlPath(path)) throw new Error("Only HTML files have a built-in preview");
+          return showPreviewQuietly(path);
         },
       },
       {

@@ -26,6 +26,7 @@ import { executeAction, getAction, isActionEnabled, registerActions } from "@/pl
 import { lazyComponent } from "@/ui";
 import { commitWindowFocused, registerVcsActions } from "./actions";
 import { installChangelists } from "./changelists";
+import { trackAgentCommits } from "./agentCommit";
 import { registerHistoryActions, trackOperationContext } from "./historyActions";
 import { registerLogPaneActions } from "./logPaneActions";
 import {
@@ -452,6 +453,7 @@ export function activate(): () => void {
     registerLocalHistoryActions(),
     installChangelists(),
     installBackendChangelists(),
+    trackAgentCommits(),
     trackOperationContext(),
     registerCompareActions(),
     registerMergeActions(),

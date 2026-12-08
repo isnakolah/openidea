@@ -1072,7 +1072,8 @@ mod tests {
         run.output("building\n\x1b[32minfo\x1b[0m: Now listening on: http://localhost:5080\nmore\n");
         let pattern = regex_lite::Regex::new("listening on").unwrap();
         let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(5);
-        let wait = run.wait(deadline, Some(&pattern), 0, &ide_core::CancellationToken::new());
+        let cancel = ide_core::CancellationToken::new();
+        let wait = run.wait(deadline, Some(&pattern), 0, &cancel);
         let end = tokio::runtime::Builder::new_current_thread().enable_time().build().unwrap().block_on(wait).unwrap();
         assert_eq!(end, WaitEnd::Matched);
         assert_eq!(run.take_ready_line().as_deref(), Some("info: Now listening on: http://localhost:5080"));

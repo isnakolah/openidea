@@ -2998,6 +2998,10 @@
 .toolFailedIcon {
   color: var(--danger);
 }
+.toolOutsideCommit {
+  display: inline-flex;
+  color: var(--warning);
+}
 
 .toolCard {
   border: 1px solid var(--border);

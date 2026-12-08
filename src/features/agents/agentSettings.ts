@@ -30,6 +30,7 @@ export const AGENT_SETTINGS_DEFAULTS: ResolvedAgentSettings = {
   resumeInterrupted: "ask",
   confirmTerminateOnClose: true,
   routeCommands: true,
+  workInIde: true,
   defaults: {},
   mcpServers: {},
   mcpRegistryUrl: "",

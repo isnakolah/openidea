@@ -109,6 +109,8 @@ is an ERROR. On timeout (0 times out at once) the build is stopped.",
             let subject = if rebuild { "Rebuild project" } else { "Build project" };
             let detail = targets.iter().flatten().map(|p| call.display(p)).collect::<Vec<_>>().join(", ");
             call.confirm(subject, (!detail.is_empty()).then(|| format!("modules of {detail}"))).await?;
+            // The build system starts its processes, out of the git guard's reach: detected only.
+            let watching = super::git_watch::begin(&call).await?;
 
             if limit.is_zero() {
                 // JetBrains' `withTimeoutOrNull(0)`: nothing is built.
@@ -153,6 +155,9 @@ is an ERROR. On timeout (0 times out at once) the build is stopped.",
                     "kind": "ERROR",
                     "description": tail,
                 }));
+            }
+            if let Some(watching) = watching {
+                watching.running(|| false);
             }
             let mut result = Map::new();
             result.insert("isSuccess".into(), is_success(timed_out, &results).into());

@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AgentEntry, AgentTask, PullRequestSummary } from "@/bindings";
+import { executeAction } from "@/platform/actions";
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { openWithSystemApp } from "@/platform/fileManager";
 import { tx, useTx } from "@/platform/i18n";
@@ -69,6 +70,8 @@ async function openFileArtifact(artifact: Extract<SessionArtifact, { kind: "file
   try {
     if (artifact.externalBinary && (await openWithSystemApp(artifact.path))) return;
     await editorService().openFile(artifact.path, { focus: true });
+    // A page the agent made for the user (`show_preview`): shown rendered beside its text, as it showed it.
+    if (/\.html?$/i.test(artifact.path)) void executeAction("web.showPreview", { path: artifact.path });
   } catch (error) {
     notifications().notify({
       level: "warning",

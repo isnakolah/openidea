@@ -6,6 +6,7 @@
 import clsx from "clsx";
 import { useEffect, useMemo, useState, type KeyboardEvent, type RefObject } from "react";
 import type { AgentEntry, AgentTask } from "@/bindings";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
@@ -21,6 +22,7 @@ import {
   readyTasks,
   runningTasks,
   turnStartedMs,
+  waitKind,
   waitingTasks,
   workItemKey,
   type PendingRequest,
@@ -72,12 +74,18 @@ function rowKeys(task: string, close: () => void) {
 function Request({
   task,
   entry,
+  commit,
+  push,
   onAnswered,
   close,
   now,
 }: {
   task: AgentTask;
   entry: PendingRequest | null;
+  /** It waits for the user to make the commit it prepared. */
+  commit: boolean;
+  /** It waits for the user to push in the Push dialog it filled in. */
+  push?: boolean;
   onAnswered: () => void;
   close: () => void;
   now: number;
@@ -92,7 +100,13 @@ function Request({
     ? details.title
     : entry?.type === "question"
       ? entry.title || (entry.questions[0]?.question ?? "")
-      : entry?.questions?.[0]?.question || entry?.title || tx`${agent} is waiting for you`;
+      : entry?.questions?.[0]?.question ||
+        entry?.title ||
+        (commit
+          ? tx`${agent} is waiting for you to commit`
+          : push
+            ? tx`${agent} is waiting for you to push`
+            : tx`${agent} is waiting for you`);
   const answer = (option: string) => {
     if (!permission || busy) return;
     setBusy(true);
@@ -143,11 +157,25 @@ function Request({
             </Button>
           );
         })}
+        {commit && (
+          <Button
+            size="small"
+            variant="primary"
+            data-card-nav=""
+            data-autofocus=""
+            onClick={() => {
+              close();
+              void executeAction("vcs.commit");
+            }}
+          >
+            Commit
+          </Button>
+        )}
         <Button
           size="small"
-          variant={permission ? "ghost" : "secondary"}
+          variant={permission || commit ? "ghost" : "secondary"}
           data-card-nav=""
-          data-autofocus={permission ? undefined : ""}
+          data-autofocus={permission || commit ? undefined : ""}
           onClick={() => {
             close();
             openRequest(task.id);
@@ -268,10 +296,15 @@ export function ActivityCard({
   const tasks = useAgents((s) => s.tasks);
   const unread = useAgents((s) => s.unread);
   const entries = useAgents((s) => s.entries);
+  const awaitingCommit = useAgents((s) => s.awaitingCommit);
+  const awaitingPush = useAgents((s) => s.awaitingPush);
   const limits = useAgents((s) => s.limits);
   const project = useProject((s) => s.project?.name ?? null);
   const live = useMemo(() => [...tasks.values()].filter((t) => t.status !== "archived"), [tasks]);
-  const waiting = useMemo(() => waitingTasks({ tasks: live, entries }), [live, entries]);
+  const waiting = useMemo(
+    () => waitingTasks({ tasks: live, entries, awaitingCommit, awaitingPush }),
+    [live, entries, awaitingCommit, awaitingPush],
+  );
   const waitingIds = new Set(waiting.map((t) => t.id));
   const running = runningTasks(live).filter((t) => !waitingIds.has(t.id));
   const ready = readyTasks({ tasks: live, unread });
@@ -362,6 +395,8 @@ export function ActivityCard({
             key={first.id}
             task={first}
             entry={pendingRequest(entries.get(first.id))}
+            commit={waitKind(first, { entries, awaitingCommit, awaitingPush }) === "commit"}
+            push={waitKind(first, { entries, awaitingCommit, awaitingPush }) === "push"}
             onAnswered={() => setAnswered(true)}
             close={close}
             now={now}

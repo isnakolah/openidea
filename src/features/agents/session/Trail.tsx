@@ -1,0 +1,139 @@
+/**
+ * The trail of a session: one row per call. An IDE tool's row names the window it works in
+ * (Editor, Build, Run, Commit…) and jumps there; the agent's own tools (Read, Grep, Explore…)
+ * are quiet rows without one. A call the IDE held while the session is paused says so, and a
+ * call that went round the Commit window is marked.
+ */
+import { useLayoutEffect, useMemo, useRef } from "react";
+import type { AgentEntry, AgentTask } from "@/bindings";
+import { executeAction } from "@/platform/actions";
+import { useTx } from "@/platform/i18n";
+import { Icon, T } from "@/ui";
+import { editorService, toolWindowService } from "@/workbench/contributions";
+import clsx from "clsx";
+import { usePause } from "../pause";
+import { callIcon, callResult, isIdeCall, surfaceLabel, trailRows, trailTarget, type TrailRow } from "./trailModel";
+import styles from "./Trail.module.css";
+
+type ToolEntry = Extract<AgentEntry, { type: "tool" }>;
+
+function jump(entry: ToolEntry) {
+  const target = trailTarget(entry);
+  if (!target) return;
+  if (target.kind === "file")
+    void editorService().openFile(target.path, {
+      ...(target.line !== null ? { selection: { line: target.line, col: 0 } } : {}),
+      focus: true,
+    });
+  else if (target.kind === "toolWindow") toolWindowService().show(target.id, true);
+  else void executeAction(target.id);
+}
+
+function CallRow({ entry, last, held }: { entry: ToolEntry; last: boolean; held: boolean }) {
+  const tx = useTx();
+  const ide = isIdeCall(entry);
+  const chip = surfaceLabel(entry.surface);
+  const result = callResult(entry);
+  const target = trailTarget(entry);
+  const label = held
+    ? tx("paused")
+    : result.tone === "running"
+      ? tx("running")
+      : result.tone === "failed"
+        ? tx("failed")
+        : result.text;
+  return (
+    <button
+      type="button"
+      className={clsx(styles.row, !ide && styles.own, last && styles.current)}
+      disabled={!target}
+      title={target ? tx`${entry.title} · open where it happened` : entry.title}
+      onClick={() => jump(entry)}
+      data-testid="trail-row"
+    >
+      <Icon name={callIcon(entry.kind)} size={14} className={styles.icon} />
+      <span className={styles.title}>{entry.title}</span>
+      {entry.outsideCommit && (
+        <span className={styles.outside} title={tx("Changed the repository outside the Commit window")}>
+          <Icon name="warning" size={12} label={tx("Changed the repository outside the Commit window")} />
+        </span>
+      )}
+      {label && (
+        <span
+          className={clsx(
+            styles.result,
+            (held || result.tone === "running") && styles.running,
+            result.tone === "failed" && styles.failed,
+          )}
+        >
+          {label}
+        </span>
+      )}
+      {chip && (
+        <span className={styles.chip} data-testid="trail-chip">
+          <T>{chip}</T>
+        </span>
+      )}
+    </button>
+  );
+}
+
+function SubagentRow({ entry }: { entry: Extract<AgentEntry, { type: "subagent" }> }) {
+  const tx = useTx();
+  const working = entry.status === "running" || entry.status === "needsInput";
+  return (
+    <div className={clsx(styles.row, styles.own, styles.static)}>
+      <Icon name="search" size={14} className={styles.icon} />
+      <span className={styles.title}>{entry.title ?? entry.description ?? tx("Subagent")}</span>
+      {working && (
+        <span className={clsx(styles.result, styles.running)}>
+          <T>running</T>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function Trail({ task, entries }: { task: AgentTask; entries: readonly AgentEntry[] | null }) {
+  const tx = useTx();
+  const rows = useMemo<TrailRow[]>(() => (entries ? trailRows(entries) : []), [entries]);
+  const heldId = usePause((s) => s.states.get(task.id)?.held?.toolUseId ?? null);
+  const list = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  useLayoutEffect(() => {
+    const el = list.current;
+    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+  }, [rows.length]);
+  const lastCall = rows.findLast((r) => r.type === "call")?.key;
+  return (
+    <div
+      ref={list}
+      className={styles.trail}
+      role="list"
+      aria-label={tx("Agent trail")}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+      }}
+    >
+      {rows.length === 0 && (
+        <div className={styles.empty}>
+          <T>No calls yet</T>
+        </div>
+      )}
+      {rows.map((row) => (
+        <div key={row.key} role="listitem">
+          {row.type === "turn" ? (
+            <div className={styles.turn} title={row.text}>
+              {row.text}
+            </div>
+          ) : row.type === "call" ? (
+            <CallRow entry={row.entry} last={row.key === lastCall} held={heldId === row.entry.id} />
+          ) : (
+            <SubagentRow entry={row.entry} />
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

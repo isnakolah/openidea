@@ -80,6 +80,27 @@ describe("FollowBar", () => {
     expect((next as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("shows while the agent runs a command, before it changed any file", () => {
+    setUp([
+      { type: "user", text: "go", attachments: [] },
+      tool("r1", {
+        kind: "execute",
+        status: "running",
+        title: "Run cargo test",
+        surface: "run",
+      }),
+    ]);
+    renderBar();
+    expect(screen.getByText("Following Claude Code")).toBeTruthy();
+    expect(screen.getByText("Run cargo test")).toBeTruthy();
+  });
+
+  it("shows nothing while the agent only reads", () => {
+    setUp([{ type: "user", text: "go", attachments: [] }, tool("r1", { kind: "read", status: "running" })]);
+    const { container } = renderBar();
+    expect(container.textContent).toBe("");
+  });
+
   it("takes the line from the agent's caret when the tool doesn't name one", () => {
     setUp([{ type: "user", text: "go", attachments: [] }, tool("e1", { locations: [PATH] })]);
     useFollow.setState({ caretLine: { path: PATH, task: "t1", line: 41 } });

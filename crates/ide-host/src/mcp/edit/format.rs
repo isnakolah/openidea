@@ -121,9 +121,12 @@ async fn process(call: &Call, path: &Path, job: Job) -> IdeResult<Outcome> {
         }
         let before = project.documents.text_snapshot(doc)?.text;
         let mut notes = Vec::new();
+        // The document's version right after the last change of ours (`None`: unknown, a server
+        // applied it): only then is the save ours alone.
+        let mut ours: Option<u32> = Some(project.documents.version(doc)?);
         if job.organize {
             match organize_imports(call, doc, path).await {
-                Ok(()) => {}
+                Ok(version) => ours = version,
                 Err(e) if job.format && e.kind != ide_core::error::ErrorKind::Cancelled => {
                     notes.push(format!("imports not optimized: {}", e.message));
                 }
@@ -131,17 +134,25 @@ async fn process(call: &Call, path: &Path, job: Job) -> IdeResult<Outcome> {
             }
         }
         if job.format {
-            format(call, doc, &info).await?;
+            ours = Some(format(call, doc, &info).await?);
         }
         let p = project.clone();
-        let after = host
+        let (after, typed) = host
             .blocking(move || {
+                // A buffer the user typed into meanwhile is theirs to save.
+                let mut typed = false;
                 if !info.dirty && p.documents.is_dirty(doc)? {
-                    p.documents.save(doc)?;
+                    match ours {
+                        Some(version) => typed = p.documents.autosave_at(doc, version)?.is_none(),
+                        None => p.documents.save(doc)?,
+                    }
                 }
-                Ok(p.documents.text_snapshot(doc)?.text)
+                Ok((p.documents.text_snapshot(doc)?.text, typed))
             })
             .await?;
+        if typed {
+            notes.push("edited in the editor meanwhile: the result is in the editor, not saved".to_owned());
+        }
         Ok(Outcome { before, after, notes })
     }
     .await;
@@ -151,8 +162,9 @@ async fn process(call: &Call, path: &Path, job: Job) -> IdeResult<Outcome> {
     result
 }
 
-/// Formats the whole document with its language server; indentation from EditorConfig, else the settings.
-async fn format(call: &Call, doc: DocId, info: &ide_workspace::DocumentInfo) -> IdeResult<()> {
+/// Formats the whole document with its language server; indentation from EditorConfig, else the
+/// settings. Returns the document's version right after.
+async fn format(call: &Call, doc: DocId, info: &ide_workspace::DocumentInfo) -> IdeResult<u32> {
     let host = call.host();
     let project = call.project().clone();
     let editor = project.settings.effective().editor;
@@ -172,14 +184,15 @@ async fn format(call: &Call, doc: DocId, info: &ide_workspace::DocumentInfo) -> 
         if project.documents.text_snapshot(doc)?.version != version {
             return Err(IdeError::unavailable("the file changed while it was being formatted; try again"));
         }
-        project.documents.apply_edits(doc, &edits).map(|_| ())
+        project.documents.apply_edits(doc, &edits)
     })
     .await
 }
 
 /// Runs the document's `source.organizeImports` code action, including the host's Ruff fallback.
-/// Nothing offered: nothing to do, unless the server says it has no such action at all.
-pub(super) async fn organize_imports(call: &Call, doc: DocId, path: &Path) -> IdeResult<()> {
+/// Nothing offered: nothing to do, unless the server says it has no such action at all. Returns
+/// the document's version right after, when the change was applied here (`None`: by the server).
+pub(super) async fn organize_imports(call: &Call, doc: DocId, path: &Path) -> IdeResult<Option<u32>> {
     let host = call.host();
     let window = call.window();
     let text = call.project().documents.text_snapshot(doc)?.text;
@@ -209,7 +222,7 @@ pub(super) async fn organize_imports(call: &Call, doc: DocId, path: &Path) -> Id
         }
         let offered = query.advertised_kinds.is_none_or(|kinds| kinds.iter().any(|k| k == "source" || organizes(k)));
         return if offered {
-            Ok(())
+            Ok(Some(call.project().documents.version(doc)?))
         } else {
             Err(IdeError::unavailable("the language server of this file offers no organize imports action"))
         };
@@ -219,9 +232,9 @@ pub(super) async fn organize_imports(call: &Call, doc: DocId, path: &Path) -> Id
         Some(edit) => {
             let edits = edits_for(edit, path);
             let project = call.project().clone();
-            host.blocking(move || project.documents.apply_edits(doc, &edits).map(|_| ())).await
+            host.blocking(move || project.documents.apply_edits(doc, &edits).map(Some)).await
         }
         // The server applies the change itself (`workspace/applyEdit` during the command).
-        None => crate::ops::lsp::lsp_apply_code_action(&host, window, doc, action).await,
+        None => crate::ops::lsp::lsp_apply_code_action(&host, window, doc, action).await.map(|()| None),
     }
 }

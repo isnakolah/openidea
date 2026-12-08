@@ -22,7 +22,7 @@ import { Composer } from "./Composer";
 import { ConfigPickers } from "./ConfigPickers";
 import { SubmitButton } from "./SubmitButton";
 import { useAgentSettings } from "./agentSettings";
-import { readyTasks, requestKind, pendingRequest, waitingTasks, workItemKey } from "./agentWidget";
+import { readyTasks, waitKind, waitingTasks, workItemKey } from "./agentWidget";
 import { canSend, emptyDraft, mentionOf, referenceOf } from "./composerModel";
 import { providerIcon, taskDisplayTitle } from "./model";
 import { defaultTaskProject } from "./project";
@@ -124,6 +124,8 @@ export function Launcher({ onClose }: { onClose: () => void }) {
   const tasks = useAgents((s) => s.tasks);
   const unread = useAgents((s) => s.unread);
   const entries = useAgents((s) => s.entries);
+  const awaitingCommit = useAgents((s) => s.awaitingCommit);
+  const awaitingPush = useAgents((s) => s.awaitingPush);
   const project = useProject((s) => s.project);
   const [root] = useState(
     () =>
@@ -161,13 +163,13 @@ export function Launcher({ onClose }: { onClose: () => void }) {
 
   const live = useMemo(() => [...tasks.values()].filter((t) => t.status !== "archived"), [tasks]);
   const waiting = [
-    ...waitingTasks({ tasks: live, entries }).map((task) => {
-      const kind = requestKind(pendingRequest(entries.get(task.id)));
+    ...waitingTasks({ tasks: live, entries, awaitingCommit, awaitingPush }).map((task) => {
+      const kind = waitKind(task, { entries, awaitingCommit, awaitingPush });
       return {
         task,
         mark: "warning",
-        action: kind === "command" || kind === "tool" ? tx("Allow") : tx("Answer"),
-        run: () => openRequest(task.id),
+        action: kind === "commit" ? tx("Commit") : kind === "command" || kind === "tool" ? tx("Allow") : tx("Answer"),
+        run: () => (kind === "commit" ? void executeAction("vcs.commit") : openRequest(task.id)),
       };
     }),
     ...readyTasks({ tasks: live, unread }).map((task) => ({

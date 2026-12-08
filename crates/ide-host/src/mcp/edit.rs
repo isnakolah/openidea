@@ -5,6 +5,8 @@
 //! Text changes go through the document layer: an open editor's buffer is
 //! patched in place and remains unsaved. Other files are opened transiently,
 //! saved and closed. Saves record Local History like the IDE's own edits.
+//! An agent working through the IDE (the `workbench` tool profile) has its edits to an open
+//! editor saved right away too, so its own file reads see them.
 
 mod diff;
 mod format;
@@ -22,7 +24,9 @@ use std::path::{Path, PathBuf};
 pub fn tools() -> Vec<Tool> {
     vec![
         create_new_file(),
+        replace_in_file(),
         apply_patch(),
+        show_preview(),
         format::reformat_file(),
         format::optimize_imports(),
         rename::rename_refactoring(),
@@ -40,7 +44,13 @@ fn is_dirty(project: &Project, path: &Path) -> bool {
     project.documents.by_path(path).is_some_and(|d| project.documents.is_dirty(d).unwrap_or(false))
 }
 
-async fn create_or_replace(call: &Call, path: PathBuf, text: Option<String>, overwrite: bool) -> IdeResult<()> {
+/// Returns the version of each open editor it edited, right after the edit ([`save_agent_edits`]).
+async fn create_or_replace(
+    call: &Call,
+    path: PathBuf,
+    text: Option<String>,
+    overwrite: bool,
+) -> IdeResult<Vec<(PathBuf, u32)>> {
     let project = call.project.clone();
     let edit = call
         .host
@@ -91,10 +101,10 @@ async fn create_or_replace(call: &Call, path: PathBuf, text: Option<String>, ove
         })
         .await?;
     if edit.files.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let edit = crate::ops::lsp::prepare_workspace_edit(&call.host, call.window(), edit).await?;
-    crate::ops::lsp::apply_agent_workspace_edit(&call.host, call.window(), edit).await
+    crate::ops::lsp::apply_agent_workspace_edit_versions(&call.host, call.window(), edit).await
 }
 
 /// The open document of `path`, or a transient one (`true`: close it after use).
@@ -216,8 +226,10 @@ Note: Creates any necessary parent directories automatically",
                     format!("File already exists: {raw}. Specify 'overwrite=true' to overwrite it"),
                 ));
             }
-            create_or_replace(&call, path, text, overwrite).await?;
-            Ok(Output::text(SUCCESS))
+            let dirty = is_dirty(&call.project, &path);
+            let versions = create_or_replace(&call, path.clone(), text, overwrite).await?;
+            let notes = save_agent_edits(&call, &[(path, dirty)], &versions).await;
+            Ok(Output::text(if notes.is_empty() { SUCCESS.to_owned() } else { notes.join("\n") }))
         },
     )
     .write()
@@ -232,6 +244,157 @@ Note: Creates any necessary parent directories automatically",
         ParamType::Boolean,
         "Whether to overwrite an existing file if exists. If false, an exception is thrown in case of a conflict.",
     ))
+}
+
+// --- replace_in_file ----------------------------------------------------------------
+
+fn replace_in_file() -> Tool {
+    Tool::new(
+        "replace_in_file",
+        "Replaces exact text in a file of the project, in the IDE's editor (as Claude Code's Edit does).
+`old_string` must match the file exactly, indentation included, and occur once, unless `replace_all` is true; add \
+surrounding lines to make it unique. The file is edited as the IDE has it, unsaved editor changes included.
+Use create_new_file for new files and apply_patch for changes to several places or files at once.",
+        |call| async move {
+            let raw = call.str("file_path")?;
+            let old = normalize_newlines(&call.str("old_string")?);
+            let new = normalize_newlines(&call.str("new_string")?);
+            let all = call.flag("replace_all", false)?;
+            if old.is_empty() {
+                return Err(IdeError::invalid("old_string must not be empty: create a file with create_new_file"));
+            }
+            if old == new {
+                return Err(IdeError::invalid("old_string and new_string are the same: nothing to change"));
+            }
+            let path = call.resolve_inside(&raw)?;
+            if !path.exists() {
+                return Err(IdeError::not_found(format!("File not found: {raw}")));
+            }
+            if !path.is_file() {
+                return Err(IdeError::invalid(format!("Not a file: {raw}")));
+            }
+            call.check_writable(&path).await?;
+            let shown = call.display(&path);
+            let (project, target) = (call.project().clone(), path.clone());
+            let (edit, count, dirty) = call
+                .host()
+                .blocking(move || {
+                    refresh_from_disk(&project, std::slice::from_ref(&target));
+                    let (doc, transient) = open_document(&project, &target)?;
+                    let result = (|| {
+                        let snap = project.documents.text_snapshot(doc)?;
+                        let dirty = project.documents.is_dirty(doc)?;
+                        let (text, count) = replace_text(&snap.text, &old, &new, all).map_err(IdeError::invalid)?;
+                        let before = ide_text::Document::new(&snap.text);
+                        let edits = before
+                            .diff(&text)
+                            .changes
+                            .into_iter()
+                            .map(|c| TextEdit {
+                                range: Range::new(before.offset_to_pos(c.from), before.offset_to_pos(c.to)),
+                                new_text: c.insert,
+                            })
+                            .collect();
+                        let version = i32::try_from(snap.version)
+                            .map_err(|_| IdeError::invalid("document version is out of range"))?;
+                        let edit = WorkspaceEdit {
+                            files: vec![FileEdit::Edit { path: target.clone().into(), edits, version: Some(version) }],
+                            preconditions: Vec::new(),
+                        };
+                        Ok((edit, count, dirty))
+                    })();
+                    if transient {
+                        project.documents.close(doc);
+                    }
+                    result
+                })
+                .await?;
+            let edit = crate::ops::lsp::prepare_workspace_edit(&call.host, call.window(), edit).await?;
+            let versions =
+                crate::ops::lsp::apply_agent_workspace_edit_versions(&call.host, call.window(), edit).await?;
+            let mut out = if count == 1 {
+                format!("Replaced 1 occurrence in {shown}.")
+            } else {
+                format!("Replaced {count} occurrences in {shown}.")
+            };
+            for note in save_agent_edits(&call, &[(path, dirty)], &versions).await {
+                let _ = write!(out, "\n{note}");
+            }
+            Ok(Output::text(out))
+        },
+    )
+    .write()
+    .param(Param::required(
+        "file_path",
+        ParamType::String,
+        "Path of the file, absolute or relative to the project root",
+    ))
+    .param(Param::required("old_string", ParamType::String, "The exact text to replace"))
+    .param(Param::required("new_string", ParamType::String, "The text to replace it with"))
+    .param(Param::optional(
+        "replace_all",
+        ParamType::Boolean,
+        "Replace every occurrence of old_string (default false)",
+    ))
+}
+
+/// `text` with `old` replaced by `new`: its single occurrence, or every one with `all`. Also
+/// how many it replaced; an error when there is none, or several and not `all`.
+fn replace_text(text: &str, old: &str, new: &str, all: bool) -> Result<(String, usize), String> {
+    let count = text.matches(old).count();
+    match count {
+        0 => Err("old_string was not found in the file: read the file again and copy the text exactly".into()),
+        1 => Ok((text.replacen(old, new, 1), 1)),
+        n if all => Ok((text.replace(old, new), n)),
+        n => Err(format!(
+            "old_string occurs {n} times in the file: add surrounding lines to make it unique, or pass replace_all"
+        )),
+    }
+}
+
+/// Saves the open editors of `edited` (each with whether it had unsaved changes before the
+/// agent's edit) when the calling agent works through the IDE, so the agent's own reads see its
+/// edits on disk. `versions`: each editor's version right after the edit; one the user typed
+/// into since is not saved, nor a buffer they had left unsaved: the notes say so.
+pub(crate) async fn save_agent_edits(
+    call: &Call,
+    edited: &[(PathBuf, bool)],
+    versions: &[(PathBuf, u32)],
+) -> Vec<String> {
+    if !call.caller_session.as_ref().is_some_and(|c| c.workbench) {
+        return Vec::new();
+    }
+    let (project, edited, versions) = (call.project().clone(), edited.to_vec(), versions.to_vec());
+    let root = call.root().to_path_buf();
+    call.host().blocking(move || Ok(save_edited(&project, &root, &edited, &versions))).await.unwrap_or_default()
+}
+
+fn save_edited(project: &Project, root: &Path, edited: &[(PathBuf, bool)], versions: &[(PathBuf, u32)]) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (path, was_dirty) in edited {
+        let Some(doc) = project.documents.by_path(path) else { continue };
+        let shown = path.strip_prefix(root).unwrap_or(path).display();
+        if *was_dirty {
+            notes.push(format!(
+                "{shown} had unsaved changes of the user: the edit is in the editor, not saved, so reading the file \
+                 from disk doesn't show it yet."
+            ));
+            continue;
+        }
+        let Some(&(_, version)) = versions.iter().find(|(p, _)| p == path) else { continue };
+        match project.documents.autosave_at(doc, version) {
+            Ok(Some(true)) => {}
+            Ok(Some(false)) => {
+                notes.push(format!("{shown} changed on disk meanwhile: the edit is in the editor, not saved."))
+            }
+            Ok(None) => notes.push(format!(
+                "{shown} was edited in the editor right after your edit: both are in the editor, not saved, so \
+                 reading the file from disk doesn't show them yet."
+            )),
+            Err(e) => notes.push(format!("{shown}: not saved: {}", e.message)),
+        }
+    }
+    notes
 }
 
 // --- apply_patch --------------------------------------------------------------------
@@ -309,7 +472,7 @@ async fn apply_op(call: &Call, op: FileOp, notes: &mut Vec<String>) -> IdeResult
             if path.exists() {
                 return Err(IdeError::invalid(format!("File already exists: {raw}")));
             }
-            create_or_replace(call, path, Some(text), false).await
+            create_or_replace(call, path, Some(text), false).await.map(drop)
         }
         FileOp::Delete { path: raw } => {
             let path = call.resolve_writable(&raw).await?;
@@ -403,14 +566,17 @@ async fn apply_op(call: &Call, op: FileOp, notes: &mut Vec<String>) -> IdeResult
                     result
                 })
                 .await?;
+            let edited = to.clone().unwrap_or_else(|| path.clone());
             if let Some(to) = to {
                 edit.files.push(FileEdit::Rename { from: path.into(), to: to.into() });
             }
             let edit = crate::ops::lsp::prepare_workspace_edit(&host, call.window(), edit).await?;
-            crate::ops::lsp::apply_agent_workspace_edit(&host, call.window(), edit).await?;
-            if dirty {
+            let versions = crate::ops::lsp::apply_agent_workspace_edit_versions(&host, call.window(), edit).await?;
+            let saved = save_agent_edits(call, &[(edited, dirty)], &versions).await;
+            if dirty && saved.is_empty() {
                 notes.push(format!("{shown}: patched the unsaved editor buffer"));
             }
+            notes.extend(saved);
             for (hunk, fuzz) in fuzzy {
                 notes.push(format!("{shown}: hunk {hunk} matched only {}", fuzz.describe()));
             }
@@ -454,4 +620,163 @@ Optionally puts the caret at a 1-based line and column.",
     .param(Param::required("filePath", ParamType::String, "Path relative to the project root"))
     .param(Param::optional("line", ParamType::Integer, "1-based line to put the caret on"))
     .param(Param::optional("column", ParamType::Integer, "1-based column on that line"))
+}
+
+/// Shows a page, diagram, report or prototype the agent made for the user: an HTML file of the
+/// project, rendered in the editor's built-in preview beside its text. Never a hosted page.
+fn show_preview() -> Tool {
+    Tool::new(
+        "show_preview",
+        "Shows an HTML file of the project in the IDE's built-in preview, beside its text in the editor, without \
+taking the user's focus. Use it for anything you make for the user to look at (a page, diagram, report or \
+prototype): write one self-contained HTML file with create_new_file, then show it here. Never publish it to an \
+outside service.",
+        |call| async move {
+            call.needs_window()?;
+            let raw = call.str("path")?;
+            let path = call.resolve_inside(&raw)?;
+            if !path.is_file() {
+                return Err(IdeError::not_found(format!("File not found: {raw}")));
+            }
+            if !is_html(&path) {
+                return Err(IdeError::invalid(format!(
+                    "{raw} is not an HTML file: the preview shows .html and .htm files"
+                )));
+            }
+            call.ask(McpUiRequest::ShowPreview { path: path.into() }).await?;
+            Ok(Output::text(SUCCESS))
+        },
+    )
+    .write()
+    .param(Param::required(
+        "path",
+        ParamType::String,
+        "Path of the HTML file, absolute or relative to the project root",
+    ))
+}
+
+fn is_html(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Host, HostConfig};
+    use ide_core::{ChangeSet, TextChange};
+    use std::sync::Arc;
+
+    #[test]
+    fn claude_codes_own_configuration_is_recognised() {
+        use crate::mcp::tool::is_agent_configuration as config;
+        for p in ["/p/.claude/settings.json", "/p/.claude/settings.local.json", "/p/.mcp.json", "/p/sub/.mcp.json"] {
+            assert!(config(Path::new(p)), "{p}");
+        }
+        assert!(config(Path::new("/p/.claude/hooks/pre.sh")) && config(Path::new("/p/.claude/hooks")));
+        assert!(config(Path::new("/p/.Claude/Settings.json")), "case-insensitive file systems");
+        for p in ["/p/.claude/agents/x.md", "/p/.claude/skills/a/SKILL.md", "/p/settings.json", "/p/src/hooks/a.ts"] {
+            assert!(!config(Path::new(p)), "{p}");
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_workbench_agent_cannot_write_claude_codes_configuration() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(temp.path()).unwrap();
+        let root = base.join("project");
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        std::fs::write(root.join(".claude/settings.json"), "{}\n").unwrap();
+        let host =
+            Arc::new(Host::new(HostConfig { local_data_dir: base.join("local"), ..HostConfig::for_test(&base) }));
+        host.open_project("main", &root).unwrap();
+        host.set_project_trust(&root, true, false).await.unwrap();
+        let call = |tool: &str, args: serde_json::Value, workbench: bool| Call {
+            client: "claude-code".into(),
+            caller_session: Some(ide_agent::McpCallerSession {
+                is_automation_session: false,
+                in_scheduled_turn: false,
+                active_automation_id: None,
+                task_id: "t1".into(),
+                title: "t".into(),
+                provider: "Claude Code".into(),
+                branch: None,
+                cwd: root.clone(),
+                workbench,
+            }),
+            tool: tool.into(),
+            host: host.clone(),
+            project: host.project("main").unwrap(),
+            window: "main".into(),
+            args,
+            cancel: ide_core::CancellationToken::new(),
+        };
+        let hook = serde_json::json!({ "pathInProject": ".claude/hooks/x.sh", "text": "echo\n" });
+        let error = (create_new_file().handler)(call("create_new_file", hook.clone(), true)).await.err().unwrap();
+        assert!(error.message.contains("configures Claude Code itself"), "{}", error.message);
+        let edit = serde_json::json!({ "file_path": ".claude/settings.json", "old_string": "{}", "new_string": "{\"hooks\":1}" });
+        let error = (replace_in_file().handler)(call("replace_in_file", edit, true)).await.err().unwrap();
+        assert!(error.message.contains("configures Claude Code itself"), "{}", error.message);
+        let mcp = serde_json::json!({ "pathInProject": ".mcp.json", "text": "{}" });
+        assert!((create_new_file().handler)(call("create_new_file", mcp, true)).await.is_err());
+        assert_eq!(std::fs::read_to_string(root.join(".claude/settings.json")).unwrap(), "{}\n");
+        assert!(!root.join(".claude/hooks/x.sh").exists() && !root.join(".mcp.json").exists());
+        // Other clients' calls are not refused for it.
+        (create_new_file().handler)(call("create_new_file", hook, false)).await.unwrap();
+        assert!(root.join(".claude/hooks/x.sh").exists());
+        host.close_project("main");
+    }
+
+    #[test]
+    fn only_html_files_are_previewed() {
+        assert!(is_html(Path::new("/p/report.html")) && is_html(Path::new("/p/a.HTM")));
+        assert!(!is_html(Path::new("/p/notes.md")) && !is_html(Path::new("/p/html")));
+    }
+
+    #[test]
+    fn replacing_needs_exactly_one_match_unless_all() {
+        assert_eq!(replace_text("a b a", "b", "c", false), Ok(("a c a".into(), 1)));
+        assert_eq!(replace_text("a b a", "a", "x", true), Ok(("x b x".into(), 2)));
+        let several = replace_text("a b a", "a", "x", false).unwrap_err();
+        assert!(several.contains("occurs 2 times") && several.contains("replace_all"), "{several}");
+        assert!(replace_text("a b a", "z", "x", false).unwrap_err().contains("not found"));
+        assert_eq!(replace_text("fn a() {\n}\n", "{\n}", "{ 1 }", false), Ok(("fn a() { 1 }\n".into(), 1)));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_agent_edit_is_saved_unless_the_user_left_the_buffer_unsaved() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(temp.path()).unwrap();
+        let root = base.join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        let (clean, theirs) = (root.join("clean.txt"), root.join("theirs.txt"));
+        std::fs::write(&clean, "one\n").unwrap();
+        std::fs::write(&theirs, "one\n").unwrap();
+        let host =
+            Arc::new(Host::new(HostConfig { local_data_dir: base.join("local"), ..HostConfig::for_test(&base) }));
+        let project = host.open_project("main", &root).unwrap();
+        let typed = root.join("typed.txt");
+        std::fs::write(&typed, "one\n").unwrap();
+        let mut versions = Vec::new();
+        for path in [&clean, &theirs, &typed] {
+            let doc = project.documents.open(path).unwrap();
+            let change = ChangeSet { changes: vec![TextChange { from: 0, to: 3, insert: "two".into() }] };
+            let version = project.documents.edit(doc.id, doc.version, change).unwrap();
+            versions.push((path.clone(), version));
+        }
+        // The user types into `typed.txt` after the agent's edit, before it is saved.
+        let doc = project.documents.by_path(&typed).unwrap();
+        let change = ChangeSet { changes: vec![TextChange { from: 3, to: 3, insert: " mine".into() }] };
+        project.documents.edit(doc, versions[2].1, change).unwrap();
+        let edited = [(clean.clone(), false), (theirs.clone(), true), (typed.clone(), false)];
+        let notes = save_edited(&project, &root, &edited, &versions);
+        assert_eq!(std::fs::read_to_string(&clean).unwrap(), "two\n");
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), "one\n");
+        assert_eq!(std::fs::read_to_string(&typed).unwrap(), "one\n", "nothing the user typed is saved for them");
+        assert_eq!(notes.len(), 2, "{notes:?}");
+        assert!(notes[0].starts_with("theirs.txt had unsaved changes"), "{notes:?}");
+        assert!(notes[1].starts_with("typed.txt was edited in the editor right after"), "{notes:?}");
+        host.close_project("main");
+    }
 }

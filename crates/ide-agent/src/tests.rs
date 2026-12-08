@@ -5595,15 +5595,15 @@ async fn delete_running_agent(no_load: bool) {
 fn mcp_servers_follow_server_state_and_agent_capabilities() {
     let root = std::path::Path::new("/project");
     let exe = std::path::Path::new("/app/openidea");
-    assert!(super::stdio_mcp_servers(None, true, root, None).is_empty());
-    assert!(super::stdio_mcp_servers(Some(exe), false, root, None).is_empty());
-    let servers = super::stdio_mcp_servers(Some(exe), true, root, None);
+    assert!(super::stdio_mcp_servers(None, true, root, None, None).is_empty());
+    assert!(super::stdio_mcp_servers(Some(exe), false, root, None, None).is_empty());
+    let servers = super::stdio_mcp_servers(Some(exe), true, root, None, None);
     assert_eq!(
         servers,
         vec![json!({"name":"OpenIDEA","command":"/app/openidea",
         "args":["--mcp-stdio","--project","/project"],"env":[]})]
     );
-    let nonce_servers = super::stdio_mcp_servers(Some(exe), true, root, Some("nonce_secret_abc"));
+    let nonce_servers = super::stdio_mcp_servers(Some(exe), true, root, Some("nonce_secret_abc"), None);
     assert_eq!(
         nonce_servers,
         vec![json!({"name":"OpenIDEA","command":"/app/openidea",
@@ -5829,6 +5829,8 @@ fn a_running_tools_output_is_sent_as_appends() {
         ended_ms: None,
         command: None,
         focus: None,
+        surface: None,
+        outside_commit: false,
     };
     let running = |output| call(AgentToolStatus::Running, output);
     let event = |streamed: &mut Streamed, session: Session, i, entry: &AgentEntry| {
@@ -7085,6 +7087,7 @@ async fn per_session_mcp_overrides_filter_session_and_reload_when_idle() {
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::from([("slack".into(), false)]),
+            tool_profile: None,
             idle: false,
             skill_overrides: BTreeMap::new(),
             memory_overrides: None,
@@ -7149,6 +7152,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::new(),
+            tool_profile: None,
             skill_overrides: BTreeMap::new(),
             memory_overrides: Some(AgentMemoryOverrides { auto_memory: Some(AutoMemoryMode::Off) }),
             idle: false,
@@ -7200,6 +7204,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::new(),
+            tool_profile: None,
             skill_overrides: BTreeMap::new(),
             memory_overrides: Some(AgentMemoryOverrides { auto_memory: Some(AutoMemoryMode::ReadOnly) }),
             idle: false,
@@ -7229,6 +7234,7 @@ async fn per_session_memory_overrides_deliver_only_for_native_claude_and_codex()
                 base: None,
                 worktree_path: None,
                 mcp_overrides: BTreeMap::new(),
+                tool_profile: None,
                 skill_overrides: BTreeMap::new(),
                 memory_overrides: Some(AgentMemoryOverrides { auto_memory: Some(AutoMemoryMode::Off) }),
                 idle: false,
@@ -7276,6 +7282,7 @@ async fn per_session_skill_overrides_filter_commands_persist_and_reload_when_idl
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::new(),
+            tool_profile: None,
             idle: false,
             skill_overrides: BTreeMap::from([
                 ("tdd".into(), AgentSkillMode::Auto),
@@ -7426,6 +7433,7 @@ async fn copilot_falls_back_to_acp_when_headless_probe_session_or_prompt_fails()
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::new(),
+            tool_profile: None,
             idle: false,
             skill_overrides: BTreeMap::new(),
             memory_overrides: None,
@@ -7455,6 +7463,7 @@ async fn copilot_falls_back_to_acp_when_headless_probe_session_or_prompt_fails()
             base: None,
             worktree_path: None,
             mcp_overrides: BTreeMap::new(),
+            tool_profile: None,
             idle: false,
             skill_overrides: BTreeMap::new(),
             memory_overrides: None,
@@ -8338,4 +8347,124 @@ async fn rollback_clears_prompt_suggestions() {
 
     mgr.rollback(&task.id, 0, false).await.unwrap();
     assert!(mgr.task_snapshot(&task.id).unwrap().prompt_suggestions.is_empty());
+}
+
+#[tokio::test]
+async fn new_claude_tasks_in_the_checkout_work_through_the_ide_when_the_setting_is_on() {
+    use provider::Driver;
+    let tmp = tempfile::tempdir().unwrap();
+    let mgr = manager(tmp.path(), Arc::default());
+    let profile = |driver, isolation, asked, unattended| {
+        mgr.shared.tool_profile_for_new_task(driver, isolation, asked, unattended, &BTreeMap::new())
+    };
+    // The setting is off until the host says otherwise.
+    assert_eq!(profile(Driver::Claude, Isolation::Local, None, false), AgentToolProfile::Native);
+    mgr.set_work_in_ide_hook(Arc::new(|| true));
+    assert_eq!(profile(Driver::Claude, Isolation::Local, None, false), AgentToolProfile::Workbench);
+    // Worktree tasks, other agents and unattended tasks keep their own tools.
+    assert_eq!(profile(Driver::Claude, Isolation::Worktree, None, false), AgentToolProfile::Native);
+    assert_eq!(profile(Driver::Codex, Isolation::Local, None, false), AgentToolProfile::Native);
+    assert_eq!(profile(Driver::Acp, Isolation::Local, None, false), AgentToolProfile::Native);
+    assert_eq!(profile(Driver::Claude, Isolation::Local, None, true), AgentToolProfile::Native);
+    // An explicit choice wins over the setting, within those bounds.
+    assert_eq!(
+        profile(Driver::Claude, Isolation::Local, Some(AgentToolProfile::Native), false),
+        AgentToolProfile::Native
+    );
+    mgr.set_work_in_ide_hook(Arc::new(|| false));
+    assert_eq!(profile(Driver::Claude, Isolation::Local, None, false), AgentToolProfile::Native);
+    assert_eq!(
+        profile(Driver::Claude, Isolation::Local, Some(AgentToolProfile::Workbench), false),
+        AgentToolProfile::Workbench
+    );
+    assert_eq!(
+        profile(Driver::Claude, Isolation::Worktree, Some(AgentToolProfile::Workbench), false),
+        AgentToolProfile::Native
+    );
+    mgr.shutdown();
+}
+
+#[tokio::test]
+async fn a_session_that_works_through_the_ide_never_starts_in_a_worktree() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mgr = manager(tmp.path(), Arc::default());
+    let root = mgr.shared.paths.project_root.clone();
+    let worktree = mgr.shared.paths.worktrees_dir.join("fix-title");
+    std::fs::create_dir_all(&worktree).unwrap();
+    // The project's checkout: the IDE's tools act there.
+    assert!(mgr.shared.workbench_checkout(Isolation::Local, &root).is_ok());
+    // A task's worktree: refused, naming both places. (Production keeps worktrees beside the
+    // project, `<name>.worktrees`; a cwd there is refused whatever the task's isolation says.)
+    let why = mgr.shared.workbench_checkout(Isolation::Worktree, &worktree).unwrap_err();
+    assert!(why.starts_with("Session not started") && why.contains("worktree"), "{why}");
+    assert!(why.contains(&worktree.display().to_string()), "{why}");
+    // Asked for by name in a worktree: refused before anything is created, never swapped for the
+    // agent's own tools.
+    let err = mgr
+        .create(NewAgentTask {
+            prompt: text("go"),
+            provider: "claude".into(),
+            isolation: Isolation::Worktree,
+            tool_profile: Some(AgentToolProfile::Workbench),
+            ..Default::default()
+        })
+        .await
+        .unwrap_err();
+    assert!(err.to_string().contains("project checkout"), "{err}");
+    assert!(mgr.tasks.read().is_empty());
+    mgr.shutdown();
+}
+
+#[tokio::test]
+async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_setting_says() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mgr = manager(tmp.path(), Arc::default());
+    let init = acp::Negotiated {
+        generation: 1,
+        capabilities: json!({}),
+        agent_info: None,
+        auth_methods: Vec::new(),
+        meta: None,
+    };
+    let none = BTreeMap::new();
+    // `mcpServer.enabled` off: no executable for external clients, so a native session gets no
+    // built-in server ...
+    mgr.set_mcp_executable_hook(Box::new(|| None));
+    assert!(mgr.shared.mcp_servers_for_session("claude", &init, &none, Some("n1")).servers.is_empty());
+    // ... and a workbench session that can't reach the sessions-only server refuses to start.
+    let why = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1")).err().unwrap();
+    assert!(why.starts_with("Session not started"), "{why}");
+
+    // The sessions-only server: the bridge goes to it, with the session's nonce.
+    let server =
+        WorkbenchMcp { executable: "/app/openidea".into(), discovery: "/data/mcp/sessions/server.json".into() };
+    let published = server.clone();
+    mgr.set_workbench_mcp_hook(Box::new(move || Some(published.clone())));
+    let mcp = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1")).unwrap();
+    let entry = &mcp.servers[0];
+    assert_eq!((entry["name"].as_str(), entry["command"].as_str()), (Some("OpenIDEA"), Some("/app/openidea")));
+    let env = entry["env"].as_array().unwrap();
+    assert!(env.contains(&json!({ "name": ide_mcp::SESSION_NONCE_ENV, "value": "n1" })), "{env:?}");
+    assert!(env.contains(&json!({ "name": ide_mcp::DISCOVERY_ENV, "value": "/data/mcp/sessions/server.json" })));
+
+    // Never without a nonce, nor with the IDE's server turned off for the task, nor for an agent
+    // that can't start stdio servers.
+    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &none, None).is_err());
+    let off = BTreeMap::from([(mcp::BUILTIN_MCP_NAME.to_owned(), false)]);
+    assert!(mgr.shared.workbench_mcp_servers("claude", &init, &off, Some("n1")).is_err());
+    let v2 = acp::Negotiated { generation: 2, ..init };
+    assert!(mgr.shared.workbench_mcp_servers("claude", &v2, &none, Some("n1")).is_err());
+    mgr.shutdown();
+}
+
+#[tokio::test]
+async fn a_task_that_turns_the_ides_server_off_is_never_labelled_workbench() {
+    use provider::Driver;
+    let tmp = tempfile::tempdir().unwrap();
+    let mgr = manager(tmp.path(), Arc::default());
+    mgr.set_work_in_ide_hook(Arc::new(|| true));
+    let off = BTreeMap::from([(mcp::BUILTIN_MCP_NAME.to_owned(), false)]);
+    let profile = mgr.shared.tool_profile_for_new_task(Driver::Claude, Isolation::Local, None, false, &off);
+    assert_eq!(profile, AgentToolProfile::Native);
+    mgr.shutdown();
 }

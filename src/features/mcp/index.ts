@@ -7,7 +7,7 @@ import { useRemote } from "@/platform/remote";
 import { registerOverlay, registerStatusItem } from "@/workbench/contributions";
 import { BackgroundStatus } from "./BackgroundStatus";
 import { McpConfirmHost } from "./ConfirmDialog";
-import { denyAll, dropConfirm, handleMcpRequest } from "./requests";
+import { denyAll, handleMcpRequest, requestClosed } from "./requests";
 
 export function activate(): () => void {
   const offOverlay = registerOverlay({ id: "mcp.confirm", component: McpConfirmHost });
@@ -20,7 +20,7 @@ export function activate(): () => void {
     lightEdit: true,
   });
   const offRequests = onIdeEvent("mcpRequest", (e) => void handleMcpRequest(e.id, e.request));
-  const offClosed = onIdeEvent("mcpRequestClosed", (e) => dropConfirm(e.id));
+  const offClosed = onIdeEvent("mcpRequestClosed", (e) => requestClosed(e.id));
   const ready = () => {
     const project = useProject.getState().project;
     if (project && project.trusted !== false)

@@ -60,7 +60,15 @@ impl Call {
     }
     pub async fn check_writable(&self, path: &Path) -> IdeResult<()> {
         self.project.require_trust()?;
-        self.ensure_writable_place(path)
+        self.ensure_writable_place(path)?;
+        if self.caller_session.as_ref().is_some_and(|c| c.workbench) && is_agent_configuration(path) {
+            return Err(IdeError::invalid(format!(
+                "{} configures Claude Code itself (its hooks, permissions or MCP servers), which would run outside the \
+                 IDE in later sessions: an agent that works through the IDE doesn't change it. Ask the user to.",
+                self.display(path)
+            )));
+        }
+        Ok(())
     }
     /// `path` is inside the project or a trusted project attached to it.
     pub fn ensure_writable_place(&self, path: &Path) -> IdeResult<()> {
@@ -73,7 +81,7 @@ impl Call {
         })
     }
     /// The projects attached to this one that the user trusts (each is trusted on its own).
-    fn trusted_attachments(&self) -> Vec<PathBuf> {
+    pub(crate) fn trusted_attachments(&self) -> Vec<PathBuf> {
         trusted_attachments(&self.host.trust, self.root())
     }
     pub async fn ask(&self, request: ide_core::event::McpUiRequest) -> IdeResult<()> {
@@ -88,12 +96,24 @@ impl Call {
         self.host.mcp_requests.window_ready(&self.window)
     }
     /// Asks the user before a tool changes the project or starts a process, unless brave mode
-    /// is on — read from the IDE's own settings only, which a project's settings can't set.
+    /// is on — read from the IDE's own settings only, which a project's settings can't set — or
+    /// the caller is an OpenIDEA agent session that works through the IDE, in a turn the user
+    /// runs: its tool calls already passed the session's permission mode, and the user watches
+    /// them in the IDE. Other agents' sessions are asked as other clients are.
     pub async fn confirm(&self, subject: &str, detail: Option<String>) -> IdeResult<()> {
-        if self.host.global_settings.effective().mcp_server.run_without_confirmation {
+        if self.host.global_settings.effective().mcp_server.run_without_confirmation || self.workbench_agent() {
             return self.project.require_trust();
         }
         self.confirm_always(subject, detail).await
+    }
+    /// The caller is an OpenIDEA agent session in a turn the user runs (not an unattended
+    /// scheduled turn or an automation's session).
+    pub fn interactive_agent(&self) -> bool {
+        self.caller_session.as_ref().is_some_and(|c| !c.in_scheduled_turn && !c.is_automation_session)
+    }
+    /// [`Self::interactive_agent`] working through the IDE (the `workbench` tool profile).
+    pub fn workbench_agent(&self) -> bool {
+        self.interactive_agent() && self.caller_session.as_ref().is_some_and(|c| c.workbench)
     }
     /// Always asks the user in an open trusted project window, even when brave mode
     /// (`mcpServer.runWithoutConfirmation`) is enabled. Used for persistent schedule mutations
@@ -377,4 +397,25 @@ pub(crate) fn attached_projects(root: &Path) -> Vec<PathBuf> {
         .flatten()
         .map(|w| w.projects.into_iter().filter(|p| p != root).collect())
         .unwrap_or_default()
+}
+
+/// Claude Code's own configuration: `.claude/settings.json`, `.claude/settings.local.json`,
+/// anything under `.claude/hooks/`, and `.mcp.json`, in any folder.
+pub(crate) fn is_agent_configuration(path: &Path) -> bool {
+    let names: Vec<String> = path
+        .components()
+        .filter_map(|c| match c {
+            std::path::Component::Normal(n) => Some(n.to_string_lossy().to_ascii_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let Some((file, dirs)) = names.split_last() else { return false };
+    if file == ".mcp.json" {
+        return true;
+    }
+    let parent = dirs.last().map(String::as_str);
+    if parent == Some(".claude") && matches!(file.as_str(), "settings.json" | "settings.local.json") {
+        return true;
+    }
+    dirs.windows(2).any(|w| w[0] == ".claude" && w[1] == "hooks") || (file == "hooks" && parent == Some(".claude"))
 }

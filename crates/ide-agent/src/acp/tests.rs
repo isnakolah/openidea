@@ -4,7 +4,7 @@
 use super::normalize::{Normalizer, base64};
 use super::*;
 use crate::conversation::Conversation;
-use crate::model::{AgentEntry, AgentSubagentStatus, AgentToolDiff, AgentToolStatus};
+use crate::model::{AgentEntry, AgentSubagentStatus, AgentToolStatus};
 use crate::timeline::Timeline;
 use ide_core::IpcPath;
 use ide_jsonrpc::Framing;

@@ -3,6 +3,7 @@ import type { AgentEntry, AgentTask } from "@/bindings";
 import {
   attributeChange,
   changeIndex,
+  commandToolWindow,
   editTargets,
   knownTools,
   lastEditLocation,
@@ -10,6 +11,7 @@ import {
   newToolEvents,
   pickFollowedTask,
   readLines,
+  runningCommand,
   steppedChange,
   turnChanges,
   turnSummary,
@@ -216,5 +218,23 @@ describe("turn changes", () => {
   it("labels a location by file and 1-based line", () => {
     expect(locationLabel("/w/Foo.cs", 357)).toBe("Foo.cs:358");
     expect(locationLabel("/w/Foo.cs", null)).toBe("Foo.cs");
+  });
+});
+
+describe("the window a command shows its work in", () => {
+  it("is the descriptor's, not a guess from the title", () => {
+    expect(commandToolWindow(tool("a", { kind: "execute", title: "Run pnpm build", surface: "run" }))).toBe("run");
+    expect(commandToolWindow(tool("b", { kind: "execute", title: "Build project", surface: "build" }))).toBe("build");
+    expect(commandToolWindow(tool("c", { kind: "execute", title: "cargo build" }))).toBe("run");
+  });
+});
+
+describe("the command the bar follows", () => {
+  it("is an IDE tool's, never the agent's own shell", () => {
+    const run = tool("r", { kind: "execute", title: "Run pnpm test", surface: "run" });
+    expect(runningCommand([user(), run])).toBe(run);
+    // A native session's own Bash runs outside the IDE's windows: no Run window to show or re-attach to.
+    expect(runningCommand([user(), tool("b", { kind: "execute", title: "Bash", command: "pnpm test" })])).toBeNull();
+    expect(runningCommand([user(), { ...run, status: "completed" }])).toBeNull();
   });
 });

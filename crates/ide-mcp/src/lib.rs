@@ -24,12 +24,14 @@
 //! crate knows nothing about plugins.
 
 pub mod agent_exec;
+pub mod agent_hook;
+pub mod descriptors;
 mod discovery;
 mod protocol;
 mod server;
 pub mod stdio;
 
-pub use discovery::{Discovery, discovery_path, kept_token, token_path};
+pub use discovery::{Discovery, discovery_path, kept_token, sessions_discovery_path, token_path};
 pub use server::{McpServer, ServerOptions, local_address};
 pub use tokio_util::sync::CancellationToken;
 
@@ -44,6 +46,9 @@ pub const PROJECT_HEADER: &str = "x-openidea-project";
 pub const SESSION_NONCE_HEADER: &str = "x-openidea-mcp-nonce";
 /// Environment variable passed to `--mcp-stdio` holding the per-session capability nonce.
 pub const SESSION_NONCE_ENV: &str = "OPENIDEA_MCP_NONCE";
+/// Environment variable naming the discovery file the stdio bridge reads instead of the
+/// default one: set for the sessions OpenIDEA starts, which reach its sessions-only server.
+pub const DISCOVERY_ENV: &str = "OPENIDEA_MCP_DISCOVERY";
 /// The command-line flag that runs the executable as the stdio bridge.
 pub const STDIO_FLAG: &str = "--mcp-stdio";
 
@@ -64,6 +69,15 @@ pub struct Tool {
     pub read_only: bool,
     /// May destroy data (`annotations.destructiveHint`).
     pub destructive: bool,
+}
+
+/// Who makes a `tools/call`, beyond its client's name: the agent session OpenIDEA started
+/// (its capability nonce) and the agent's own id of the call (Claude Code sends it as
+/// `_meta["claudecode/toolUseId"]`), which the session's timeline entry carries too.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CallOrigin<'a> {
+    pub session_nonce: Option<&'a str>,
+    pub tool_use_id: Option<&'a str>,
 }
 
 /// A failed `tools/call`.
@@ -102,6 +116,11 @@ pub trait ToolRegistry: Send + Sync + 'static {
     fn tools_for_session_nonce(&self, _session_nonce: &str) -> Option<Vec<Tool>> {
         None
     }
+    /// Whether `session_nonce` names a live agent session OpenIDEA started: what a
+    /// [`ServerOptions::sessions_only`] server requires of every request.
+    fn accepts_session_nonce(&self, _session_nonce: &str) -> bool {
+        false
+    }
     /// Handles a standalone tool call for `session_nonce` before project resolution when the tool
     /// does not require an open project window (`None` falls back to normal project routing).
     fn call_for_session_nonce(
@@ -132,7 +151,7 @@ pub trait ToolRegistry: Send + Sync + 'static {
         arguments: &str,
         cancel: CancellationToken,
         client: &str,
-        _session_nonce: Option<&str>,
+        _origin: CallOrigin<'_>,
     ) -> Result<String, ToolCallError> {
         self.call_with_client(project, name, arguments, cancel, client)
     }

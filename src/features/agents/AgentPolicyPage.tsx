@@ -26,6 +26,7 @@ export function AgentPolicyPage() {
   const policy = useMemo(() => validateAgentSecurity(rawSecurity), [rawSecurity]);
   const bypassed = newTaskApprovals === "bypass";
   const routeCommands = form.useValue("agents.routeCommands") !== false;
+  const workInIde = form.useValue("agents.workInIde") !== false;
 
   return (
     <div className={styles.body} role="region" aria-label={tx("Permissions")}>
@@ -42,6 +43,15 @@ export function AgentPolicyPage() {
               onChange={(value) => form.set("agents.newTaskApprovals", value)}
             />
           </Row>
+        </Section>
+
+        <Section title="Claude Code" stackFields>
+          <Toggle
+            label="Work through the IDE"
+            hint="New Claude Code tasks in the project checkout keep their own read and search tools, but edit, build, test and prepare the commit only through the IDE, where you watch each step. You press Commit. Tasks in a worktree and other agents are not affected. Applies to tasks started after the change."
+            checked={workInIde}
+            onChange={(on) => form.set("agents.workInIde", on)}
+          />
         </Section>
 
         <Section title="Builds and Tests" stackFields>

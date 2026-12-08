@@ -2161,6 +2161,7 @@ async fn ceiling_rejection_persist_rollback_cross_owner_auth_queued_trust_and_wo
             idle: false,
             ephemeral: false,
             mcp_overrides: Default::default(),
+            tool_profile: None,
             skill_overrides: Default::default(),
             memory_overrides: None,
         })
@@ -3478,6 +3479,7 @@ async fn local_host_keep_alive_respects_keep_alive_setting_without_auto_start_se
             idle: false,
             ephemeral: false,
             mcp_overrides: Default::default(),
+            tool_profile: None,
             skill_overrides: Default::default(),
             memory_overrides: None,
         })

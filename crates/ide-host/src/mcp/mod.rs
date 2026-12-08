@@ -1,12 +1,15 @@
 //! Built-in IDE tools. Transport and discovery live in `ide-mcp`.
 mod automations;
 mod background;
+mod branches;
 mod check;
+mod commit;
 mod database;
 mod debug;
 mod devcontainer;
 mod edit;
 mod editors;
+mod file_ops;
 mod requests;
 pub(crate) mod run;
 mod vcs;
@@ -15,10 +18,13 @@ pub use requests::Requests;
 mod files;
 mod http;
 mod page;
+mod push;
 pub mod reports;
 mod search;
 pub mod service;
+pub mod stage;
 mod symbols;
+mod terminal;
 mod tool;
 
 pub(crate) use tool::{PROJECT_PATH, trusted_attachments};
@@ -33,6 +39,7 @@ pub use reports::{
 pub use run::agent::{AGENT_PARAM, AgentRun, AgentRuns, NAME_PREFIX, SHELL_PARAM, TARGET_PARAM};
 use serde_json::json;
 pub use service::{McpServerStatus, McpService};
+pub use stage::Stage;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -53,8 +60,13 @@ fn tools(local_desktop: bool) -> Vec<tool::Tool> {
     tools.push(symbols::find_references());
     tools.push(symbols::get_call_hierarchy());
     tools.extend(edit::tools());
+    tools.extend(file_ops::tools());
+    tools.extend(terminal::tools());
     tools.extend(run::tools());
     tools.extend(vcs::tools());
+    tools.extend(branches::tools());
+    tools.extend(commit::tools());
+    tools.extend(push::tools());
     tools.extend(http::tools());
     tools.extend(database::tools());
     if local_desktop {
@@ -211,6 +223,9 @@ impl ToolRegistry for Registry {
             self.tools_without_project()
         })
     }
+    fn accepts_session_nonce(&self, session_nonce: &str) -> bool {
+        self.0.automations.resolve_mcp_caller(&self.0, session_nonce).is_some()
+    }
     fn call_for_session_nonce(
         &self,
         session_nonce: &str,
@@ -277,7 +292,7 @@ impl ToolRegistry for Registry {
         cancel: CancellationToken,
         client: &str,
     ) -> Result<String, ToolCallError> {
-        self.call_from(root, name, arguments, cancel, client, None)
+        self.call_from(root, name, arguments, cancel, client, ide_mcp::CallOrigin::default())
     }
     fn call_from(
         &self,
@@ -286,9 +301,9 @@ impl ToolRegistry for Registry {
         arguments: &str,
         cancel: CancellationToken,
         client: &str,
-        session_nonce: Option<&str>,
+        origin: ide_mcp::CallOrigin<'_>,
     ) -> Result<String, ToolCallError> {
-        let caller_session = match session_nonce {
+        let caller_session = match origin.session_nonce {
             Some(nonce) => Some(
                 self.0
                     .automations
@@ -312,6 +327,25 @@ impl ToolRegistry for Registry {
         if found.writes() {
             project.require_trust().map_err(|e| ToolCallError::Failed(e.message))?;
         }
+        // An agent session's call that changes or runs something waits while the user has paused
+        // the session (Pause and Step), plugin tools included; the descriptor decides, not the tool.
+        let descriptor = matches!(found, Found::Builtin(_)).then(|| ide_mcp::descriptors::descriptor(name)).flatten();
+        if let Some(caller) = caller_session.as_ref()
+            && stage::acts(descriptor, found.writes())
+        {
+            let args = serde_json::from_str(arguments).unwrap_or(serde_json::Value::Null);
+            let pending = stage::Pending::new(name, descriptor, &args, &project.root, origin.tool_use_id);
+            match self.0.runtime.block_on(self.0.mcp_stage.hold(&self.0, &project, &caller.task_id, pending, &cancel)) {
+                stage::Hold::Go => {}
+                stage::Hold::Stopped => {
+                    return Err(ToolCallError::Failed(
+                        "The user stopped this task while the call was held: it did not run.".into(),
+                    ));
+                }
+                stage::Hold::Cancelled => return Err(ToolCallError::Failed(IdeError::cancelled().message)),
+                stage::Hold::Expired(answer) => return Ok(answer),
+            }
+        }
         let tool = match found {
             Found::Plugin { plugins, plugin, tool, metadata } => {
                 return self.call_plugin(window, project, plugins, plugin, tool, metadata, arguments, cancel, client);
@@ -319,6 +353,7 @@ impl ToolRegistry for Registry {
             Found::Builtin(tool) => tool,
         };
         let args = serde_json::from_str(arguments).map_err(|e| ToolCallError::Failed(e.to_string()))?;
+        let watched = caller_session.as_ref().filter(|c| c.workbench).map(|c| (project.clone(), c.task_id.clone()));
         let call = tool::Call {
             host: self.0.clone(),
             project,
@@ -332,11 +367,21 @@ impl ToolRegistry for Registry {
         if cancel.is_cancelled() {
             return Err(ToolCallError::Failed(IdeError::cancelled().message));
         }
+        // Stage before execute: a window that follows the session shows where the edit lands first.
+        if let (Some(d), Some(task)) = (descriptor, call.caller_session.as_ref().map(|c| c.task_id.clone())) {
+            self.0.runtime.block_on(self.0.mcp_stage.reveal(&call, &task, d, origin.tool_use_id));
+        }
         let result = self.0.runtime.block_on((tool.handler)(call));
         if cancel.is_cancelled() {
             return Err(ToolCallError::Failed(IdeError::cancelled().message));
         }
-        result.map(|out| out.0).map_err(|e| ToolCallError::Failed(e.message))
+        let result = result.map(|out| out.0).map_err(|e| e.message);
+        // What the agent's commands changed outside the Commit window, with whatever it called next.
+        let result = match watched {
+            Some((project, task)) => run::git_watch::tell(&project, &task, result),
+            None => result,
+        };
+        result.map_err(ToolCallError::Failed)
     }
 }
 
@@ -404,6 +449,35 @@ mod tests {
         tool.read_only = false;
         assert!(!super::allowed(&tool, false));
         assert!(super::allowed(&tool, true));
+    }
+
+    #[test]
+    fn every_registered_tool_has_a_descriptor() {
+        let missing: Vec<String> = super::tools(true)
+            .into_iter()
+            .map(|t| t.metadata.name)
+            .filter(|name| ide_mcp::descriptors::descriptor(name).is_none())
+            .collect();
+        assert!(missing.is_empty(), "describe these tools in ide_mcp::descriptors: {missing:?}");
+        // And the table names no tool that isn't there.
+        let names: Vec<String> = super::tools(true).into_iter().map(|t| t.metadata.name).collect();
+        let stale: Vec<&str> = ide_mcp::descriptors::DESCRIPTORS
+            .iter()
+            .map(|d| d.name)
+            .filter(|n| !names.iter().any(|m| m == n))
+            .collect();
+        assert!(stale.is_empty(), "no such tools: {stale:?}");
+    }
+
+    #[test]
+    fn descriptors_name_arguments_their_tools_take() {
+        for tool in super::tools(true) {
+            let d = ide_mcp::descriptors::descriptor(&tool.metadata.name).unwrap();
+            let props = &tool.metadata.input_schema["properties"];
+            for arg in d.path_arg.into_iter().chain(d.line_arg) {
+                assert!(props.get(arg).is_some(), "{}: no argument {arg}", d.name);
+            }
+        }
     }
 
     #[test]

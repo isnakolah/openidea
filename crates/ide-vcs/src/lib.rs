@@ -1066,6 +1066,7 @@ mod push_preview;
 mod push_report;
 mod rebase_editor;
 mod ref_decorations;
+pub mod ref_state;
 mod worktree_config;
 pub use ops::UNSTAGED_CHANGES_PREVENT_REBASE;
 mod incoming;

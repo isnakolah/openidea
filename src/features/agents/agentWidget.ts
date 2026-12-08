@@ -13,8 +13,11 @@ export type QuestionEntry = Extract<AgentEntry, { type: "question" }>;
 export type PlanEntry = Extract<AgentEntry, { type: "plan" }>;
 /** A request the agent waits on: a permission, a question or a form. */
 export type PendingRequest = PermissionEntry | QuestionEntry;
-/** What a waiting request asks: answered in a form, or allowed (a command, a tool call). */
-export type RequestKind = "question" | "command" | "tool" | "unknown";
+/**
+ * What a waiting request asks: answered in a form, allowed (a command, a tool call), or a commit
+ * the agent prepared for the user to make (`prepare_commit`).
+ */
+export type RequestKind = "question" | "command" | "tool" | "commit" | "push" | "unknown";
 
 export type WidgetState =
   | { kind: "needs"; task: AgentTask; request: RequestKind; item: string; more: number }
@@ -32,6 +35,10 @@ export interface WidgetInput {
   unread: ReadonlySet<string>;
   entries: ReadonlyMap<string, readonly AgentEntry[]>;
   changes: ReadonlyMap<string, readonly AgentChange[]>;
+  /** Tasks whose prepared commit waits for the user in the Commit window. */
+  awaitingCommit?: ReadonlySet<string>;
+  /** Tasks whose prepared push waits for the user in the Push dialog. */
+  awaitingPush?: ReadonlySet<string>;
 }
 
 const ITEM_MAX = 24;
@@ -69,13 +76,32 @@ export function requestKind(entry: PendingRequest | null): RequestKind {
 
 const running = (t: AgentTask) => t.status === "running" || t.status === "starting";
 
-/** Tasks waiting on the user, longest waiting first: a permission, or a question asked while it works. */
-export function waitingTasks(input: Pick<WidgetInput, "tasks" | "entries">): AgentTask[] {
+/**
+ * Tasks waiting on the user, longest waiting first: a permission, a question asked while it works,
+ * or a commit it prepared.
+ */
+export function waitingTasks(
+  input: Pick<WidgetInput, "tasks" | "entries" | "awaitingCommit" | "awaitingPush">,
+): AgentTask[] {
   return [...input.tasks]
     .filter(
-      (t) => t.status === "needsInput" || (running(t) && pendingRequest(input.entries.get(t.id))?.type === "question"),
+      (t) =>
+        t.status === "needsInput" ||
+        (running(t) && pendingRequest(input.entries.get(t.id))?.type === "question") ||
+        (t.status !== "archived" && (!!input.awaitingCommit?.has(t.id) || !!input.awaitingPush?.has(t.id))),
     )
     .sort(oldestFirst);
+}
+
+/** What waiting task `task` asks of the user: its pending request, else its prepared commit. */
+export function waitKind(
+  task: AgentTask,
+  input: Pick<WidgetInput, "entries" | "awaitingCommit" | "awaitingPush">,
+): RequestKind {
+  const pending = pendingRequest(input.entries.get(task.id));
+  if (!pending && input.awaitingCommit?.has(task.id)) return "commit";
+  if (!pending && input.awaitingPush?.has(task.id)) return "push";
+  return requestKind(pending);
 }
 
 /** Tasks at work (not waiting on the user), most recently active first. */
@@ -140,7 +166,7 @@ export function widgetState(input: WidgetInput): WidgetState {
     return {
       kind: "needs",
       task,
-      request: requestKind(pendingRequest(input.entries.get(task.id))),
+      request: waitKind(task, input),
       item: workItemKey(task),
       more: waiting.length - 1,
     };
@@ -220,7 +246,11 @@ export function widgetLabel(
           ? [tx("Allow command"), tx`Allow command for ${item}`]
           : state.request === "tool"
             ? [tx("Allow tool call"), tx`Allow tool call for ${item}`]
-            : [tx("Answer"), tx`Answer ${item}`];
+            : state.request === "commit"
+              ? [tx("Waiting for you"), tx`${item} is waiting for you to commit`]
+              : state.request === "push"
+                ? [tx("Waiting for you"), tx`${item} is waiting for you to push`]
+                : [tx("Answer"), tx`Answer ${item}`];
       return {
         verb,
         item,

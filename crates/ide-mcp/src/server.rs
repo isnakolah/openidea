@@ -46,6 +46,7 @@ struct Shared {
     port: u16,
     requests: protocol::Requests,
     cancel: CancellationToken,
+    sessions_only: bool,
 }
 
 /// The running server. Stopping it (or dropping it) closes the port and
@@ -73,6 +74,11 @@ pub struct ServerOptions {
     pub port: Option<u16>,
     /// The bearer token; `None`: a new one.
     pub token: Option<String>,
+    /// Serve only agent sessions OpenIDEA started: every request must also carry a live
+    /// per-session nonce ([`crate::SESSION_NONCE_HEADER`], see
+    /// [`ToolRegistry::accepts_session_nonce`]). The server sessions work through when the
+    /// external endpoint (`mcpServer.enabled`) is off.
+    pub sessions_only: bool,
 }
 
 impl McpServer {
@@ -129,6 +135,7 @@ impl McpServer {
             port,
             requests: Default::default(),
             cancel: cancel.clone(),
+            sessions_only: options.sessions_only,
         });
         runtime.spawn(accept(listener, shared, stopped));
         tracing::info!("MCP server on {}", SocketAddr::new(address, port));
@@ -260,6 +267,9 @@ async fn respond(req: Request<Incoming>, shared: &Arc<Shared>, scope: String) ->
         .map(str::trim)
         .filter(|s| !s.is_empty())
         .map(str::to_owned);
+    if shared.sessions_only && !live_session(shared, session_nonce.as_deref()).await {
+        return plain(StatusCode::FORBIDDEN, "this server serves the agent sessions OpenIDEA started only");
+    }
     let project = project_of(&req);
     let streams =
         req.headers().get_all(header::ACCEPT).iter().any(|v| v.to_str().is_ok_and(|v| v.contains("text/event-stream")));
@@ -297,6 +307,13 @@ async fn respond(req: Request<Incoming>, shared: &Arc<Shared>, scope: String) ->
     let done = handled.await;
     drop(guard);
     answer(done, initializing, &response_scope)
+}
+
+/// Whether `nonce` names a live agent session OpenIDEA started.
+async fn live_session(shared: &Arc<Shared>, nonce: Option<&str>) -> bool {
+    let Some(nonce) = nonce.map(str::to_owned) else { return false };
+    let registry = shared.registry.clone();
+    tokio::task::spawn_blocking(move || registry.accepts_session_nonce(&nonce)).await.unwrap_or(false)
 }
 
 fn answer(handled: Result<Handled, JoinError>, initializing: bool, scope: &str) -> Reply {

@@ -8,6 +8,8 @@ import { intellijWindows } from "./intellij-windows";
 
 export const visualStudioWindows: Record<string, string[]> = {
   ...intellijWindows,
+  // Follow mode: Alt+Shift+F11 is Highlight Usages here.
+  "agents.toggleFollow": ["Alt+Shift+F"],
   "build.buildProject": ["F7"],
   "build.compileFile": ["Ctrl+F7"],
   "code.addCaretNextOccurrence": ["Alt+Shift+."],

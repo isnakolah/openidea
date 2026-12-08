@@ -384,12 +384,57 @@ targetIndex, or narrow the call with a contextSnippet that shows the one you mea
         }
         _ => None,
     });
+    // Which open editors held unsaved changes of the user's before the rename: those stay unsaved.
+    let project = call.project().clone();
+    let edited: Vec<(std::path::PathBuf, bool)> = edit
+        .files
+        .iter()
+        .filter_map(|f| match f {
+            FileEdit::Edit { path, .. } => Some(path.0.clone()),
+            FileEdit::Rename { to, .. } => Some(to.0.clone()),
+            _ => None,
+        })
+        .map(|path| {
+            let dirty = project.documents.by_path(&path).is_some_and(|d| project.documents.is_dirty(d).unwrap_or(true));
+            (path, dirty)
+        })
+        .collect();
+    let renamed_from: Vec<(std::path::PathBuf, std::path::PathBuf)> = edit
+        .files
+        .iter()
+        .filter_map(|f| match f {
+            FileEdit::Rename { from, to } => Some((from.0.clone(), to.0.clone())),
+            _ => None,
+        })
+        .collect();
+    // A renamed file's editor was dirty or not under its old name.
+    let edited: Vec<(std::path::PathBuf, bool)> = edited
+        .into_iter()
+        .map(|(path, dirty)| match renamed_from.iter().find(|(_, to)| *to == path) {
+            Some((from, _)) => {
+                let was =
+                    project.documents.by_path(from).is_some_and(|d| project.documents.is_dirty(d).unwrap_or(true));
+                (path, dirty || was)
+            }
+            None => (path, dirty),
+        })
+        .collect();
     let (h, w) = (host.clone(), window.to_owned());
-    let written = crate::ops::lsp::apply_agent_workspace_edit(&h, &w, edit).await;
-    if let Err(e) = written {
-        let hint = format!("The rename stopped while it wrote. {} Read the files again before you retry.", e.message);
-        return Ok(RenameResult::failed("write_failed", hint).with_symbol(symbol));
-    }
+    let written = crate::ops::lsp::apply_agent_workspace_edit_versions(&h, &w, edit).await;
+    let versions = match written {
+        Ok(versions) => versions,
+        Err(e) => {
+            let hint =
+                format!("The rename stopped while it wrote. {} Read the files again before you retry.", e.message);
+            return Ok(RenameResult::failed("write_failed", hint).with_symbol(symbol));
+        }
+    };
+    let saved = super::save_agent_edits(call, &edited, &versions).await;
+    let note = match (note, saved.is_empty()) {
+        (note, true) => note,
+        (Some(note), false) => Some(format!("{note} {}", saved.join(" "))),
+        (None, false) => Some(saved.join(" ")),
+    };
     Ok(RenameResult {
         ok: true,
         applied: true,

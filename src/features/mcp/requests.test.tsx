@@ -17,8 +17,9 @@ vi.mock("@/platform/ipc", async (original) => ({
   commands: { mcpRespond: mocks.respond, mcpRespondWith: mocks.respondValue },
 }));
 vi.mock("@/workbench/contributions", () => ({ editorService: () => ({ openFile: mocks.open }) }));
+import type { McpUiRequest } from "@/bindings";
 import { McpConfirmHost } from "./ConfirmDialog";
-import { answerConfirm, denyAll, dropConfirm, handleMcpRequest, useMcpConfirms } from "./requests";
+import { answerConfirm, denyAll, dropConfirm, handleMcpRequest, requestClosed, useMcpConfirms } from "./requests";
 
 const confirm = {
   type: "confirm",
@@ -190,5 +191,41 @@ describe("MCP confirmations", () => {
     expect(mocks.respond).toHaveBeenCalledWith(17, false, "No project window");
     await handleMcpRequest(18, { type: "flushBreakpoints" });
     expect(mocks.execute).toHaveBeenCalledWith("debug.mcpFlushBreakpoints", undefined);
+  });
+  it("shows a page an agent made in the built-in preview, and reports why it could not", async () => {
+    await handleMcpRequest(30, { type: "showPreview", path: "/project/report.html" });
+    expect(mocks.execute).toHaveBeenCalledWith("web.showPreview", { path: "/project/report.html" });
+    expect(mocks.respond).toHaveBeenCalledWith(30, true, null);
+    mocks.execute.mockRejectedValueOnce(new Error("Only HTML files have a built-in preview"));
+    await handleMcpRequest(31, { type: "showPreview", path: "/project/a.txt" });
+    expect(mocks.respond).toHaveBeenCalledWith(31, false, "Only HTML files have a built-in preview");
+  });
+  it("answers a prepared commit with its outcome while the tool call waits, and not after it ended", async () => {
+    const agent = { taskId: "t1", title: "Fix", provider: "Claude Code", branch: null };
+    const request: McpUiRequest = { type: "prepareCommit", message: "Fix it", files: ["/project/a.txt"], agent };
+    let respond: ((outcome: object) => Promise<boolean>) | undefined;
+    mocks.execute.mockImplementation(async (_id, arg) => {
+      respond = (arg as { respond: typeof respond }).respond;
+    });
+    await handleMcpRequest(20, request);
+    expect(mocks.execute).toHaveBeenCalledWith("agents.prepareCommit", {
+      message: "Fix it",
+      files: ["/project/a.txt"],
+      agent,
+      respond: expect.any(Function),
+    });
+    expect(await respond!({ outcome: "declined", reason: "no" })).toBe(true);
+    expect(mocks.respondValue).toHaveBeenCalledWith(20, true, null, '{"outcome":"declined","reason":"no"}');
+    expect(await respond!({ outcome: "declined", reason: "again" })).toBe(false);
+
+    await handleMcpRequest(21, request);
+    requestClosed(21);
+    expect(await respond!({ outcome: "committed", hash: "abc" })).toBe(false);
+    expect(mocks.respondValue).toHaveBeenCalledTimes(1);
+
+    mocks.execute.mockRejectedValueOnce(new Error("The session changed no files"));
+    await handleMcpRequest(22, request);
+    expect(mocks.respondValue).toHaveBeenCalledWith(22, false, "The session changed no files", null);
+    mocks.execute.mockReset();
   });
 });

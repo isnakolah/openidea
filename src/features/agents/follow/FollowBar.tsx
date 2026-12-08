@@ -11,6 +11,7 @@ import { useTx } from "@/platform/i18n";
 import { Button, Icon, IconButton } from "@/ui";
 import { editorService, type EditorBanner } from "@/workbench/contributions";
 import { CHANGES_KIND, changesKey } from "../model";
+import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { agentIcon, useAgents } from "../store";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import { isFollowing } from "./followState";
@@ -23,6 +24,7 @@ import {
   lastEditLocation,
   lastTurn,
   locationLabel,
+  runningCommand,
   fileName,
   toolRunning,
   toolTarget,
@@ -34,7 +36,8 @@ import styles from "./FollowBar.module.css";
 
 const NO_ENTRIES: AgentEntry[] = [];
 
-type BarState = "following" | "paused" | "done";
+/** `held`: the user paused the session (Pause and Step); its next edit or command waits. */
+type BarState = "following" | "paused" | "done" | "held";
 
 /** The bar's state for the editor of `path`; null when it shows none. */
 function useBarState(path: string): BarState | null {
@@ -48,10 +51,12 @@ function useBarState(path: string): BarState | null {
   const updated = useAgents((s) => (task ? s.tasks.get(task)?.updatedMs : undefined));
   const changed = useAgents((s) => {
     const entries = task ? s.entries.get(task) : undefined;
-    return !!entries && lastEditLocation(entries) !== null;
+    return !!entries && (lastEditLocation(entries) !== null || runningCommand(entries) !== null);
   });
+  const sessionPaused = usePause((s) => (task ? !!s.states.get(task)?.paused : false));
   if (!task || path !== activePath) return null;
-  // Nothing to follow yet (the agent thinks, reads or runs commands): no bar over the user's editor.
+  if (sessionPaused && active) return "held";
+  // Nothing to follow yet (the agent thinks or reads): no bar over the user's editor.
   if (!changed) return null;
   if (active) return following ? "following" : "paused";
   return worked && status === "ready" && dismissedDone !== `${task}:${updated ?? 0}` ? "done" : null;
@@ -93,6 +98,8 @@ function useActivity(
     }
     if (target && isReadTool(last)) return { text: tx`Reading ${fileName(target.path)}`, writing: false };
   }
+  const command = runningCommand(entries);
+  if (command) return { text: command.title, writing: false };
   return { text: tx(ACTIVITY_STATUS[activityOf(turn) ?? "working"]), writing: false };
 }
 
@@ -129,8 +136,39 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
   );
   const where = useAgentLocation(task?.id, entries);
   const activity = useActivity(entries, task?.status === "needsInput", where);
+  const held = usePause((s) => (taskId ? (s.states.get(taskId)?.held ?? null) : null));
   if (!state || !task) return null;
   const style = { "--agent-color": agentColor(task.provider) } as CSSProperties;
+
+  if (state === "held") {
+    return (
+      <div key={state} className={styles.bar} style={style} role="status" data-testid="follow-paused-session">
+        <Icon name="pause" size={14} className={styles.icon} />
+        <strong className={styles.title}>{held ? tx("Paused before") : tx("Paused")}</strong>
+        <span className={styles.activity} aria-live="polite" title={held?.title}>
+          {held ? held.title : tx("The next edit or command waits")}
+        </span>
+        <span className={styles.spacer} />
+        <div className={styles.actions}>
+          <Button
+            size="small"
+            title={tx("Let this edit or command run, and hold the next one")}
+            onClick={() => void stepTask(task.id)}
+          >
+            Step
+          </Button>
+          <Button
+            size="small"
+            variant="primary"
+            title={tx("Let the agent go on without holding its edits and commands")}
+            onClick={() => void setPaused(task.id, false)}
+          >
+            Resume
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (state === "done") {
     const { files, added, removed } = turnSummary(entries);
@@ -227,6 +265,14 @@ export function FollowBar({ path }: { path: string; banner: EditorBanner }) {
         >
           {view === "diff" ? tx("Show in Editor") : tx("Show as Diff")}
         </Button>
+        {canPause(task) && (
+          <IconButton
+            icon="pause"
+            size="small"
+            title={tx("Pause Agent")}
+            onClick={() => void setPaused(task.id, true)}
+          />
+        )}
         <Button
           size="small"
           variant="primary"

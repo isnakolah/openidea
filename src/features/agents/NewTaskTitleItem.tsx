@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { BarButton, Icon, IconButton, Spinner, lazyComponent } from "@/ui";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { useChromeIconSize } from "@/ui/density";
@@ -73,7 +74,14 @@ interface LiveState {
 
 function readLive(): LiveState {
   const s = useAgents.getState();
-  const input = { tasks: [...s.tasks.values()], unread: s.unread, entries: s.entries, changes: s.changes };
+  const input = {
+    tasks: [...s.tasks.values()],
+    unread: s.unread,
+    entries: s.entries,
+    changes: s.changes,
+    awaitingCommit: s.awaitingCommit,
+    awaitingPush: s.awaitingPush,
+  };
   return { state: widgetState(input), waiting: waitingTasks(input).length, ready: readyTasks(input).length };
 }
 
@@ -131,7 +139,8 @@ export function NewTaskTitleItem() {
     closeWidgetPopups();
     switch (state.kind) {
       case "needs":
-        return openRequest(state.task.id);
+        // A prepared commit is made in the Commit window, not in the chat.
+        return state.request === "commit" ? void executeAction("vcs.commit") : openRequest(state.task.id);
       case "failed":
         return openChat(state.task.id);
       case "ready":

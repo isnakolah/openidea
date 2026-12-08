@@ -566,6 +566,16 @@ export function messageAfterCommit(committed: string, clear: boolean): string {
   return clear ? "" : committed.trim();
 }
 
+/**
+ * The message the user typed or restored in the field, or null when it is empty or holds one the
+ * workflow supplied (a changelist's comment, a template, the message kept after a commit).
+ */
+export function typedCommitMessage(): string | null {
+  const { message } = useCommit.getState();
+  if (!message.trim() || message === appliedMessage?.text || message.trim() === keptMessage) return null;
+  return message;
+}
+
 export function captureCommitDraft() {
   const { message, messageChangelist: list } = useCommit.getState();
   return { root: useVcs.getState().root, list, message, text: draftText() };

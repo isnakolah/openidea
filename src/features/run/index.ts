@@ -111,6 +111,7 @@ import { gradleDelegation } from "./gradleRun";
 import { activateStackTrace, useStackTraces } from "./stackTrace";
 import { activateThreadDumps } from "./threadDump/actions";
 import { clearRuntimeCache } from "./runtimes";
+import { agentRerunPlan, agentRerunTarget, agentTestResults } from "./agentTests";
 import {
   adoptTemporary,
   applyConsoleSettings,
@@ -1080,11 +1081,43 @@ export function activate(): () => void {
         run: async ({ arg }) => {
           const { config, agent } = arg as { config: RunConfig; agent: McpRunAgent | null };
           const before = useRun.getState().activeSession;
-          const session = await startRun(withAgentStart(config, agent), undefined, undefined, {
+          // `rerun_failed_tests`: the failed tests run in the tab of the run they failed in.
+          const { config: started, reuse, base } = agentRerunTarget(config);
+          const session = await startRun(withAgentStart(started, agent), reuse, base, {
             prepared: true,
           });
           if (!session || session.status === "failed") throw new Error("The run did not start");
           agentStarted(session.id, before);
+        },
+      },
+      {
+        id: "run.mcpTestResults",
+        title: "Test Results for an Agent",
+        description:
+          "Answers the MCP server's test tools with `{ runs }`: the test tree of runs `{ runIds, waitMs }` (none: the latest run with tests).",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { runIds, waitMs, onResult } = arg as {
+            runIds: number[];
+            waitMs: number;
+            onResult: (result: object) => void;
+          };
+          onResult(await agentTestResults(runIds, waitMs));
+        },
+      },
+      {
+        id: "run.mcpRerunFailedPlan",
+        title: "Rerun Failed Tests for an Agent",
+        description:
+          "Answers `rerun_failed_tests` with the tab and the configurations that rerun the failed tests of run `{ runId }`, without starting them.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { runId, onResult } = arg as { runId: number | null; onResult: (result: object) => void };
+          onResult(await agentRerunPlan(runId));
         },
       },
       {

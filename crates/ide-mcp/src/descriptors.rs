@@ -1,0 +1,238 @@
+//! How a client shows a call of a built-in tool: its kind, the file and line it is about, a
+//! short title and the IDE window it happens in. One table, read by the agent drivers (Claude
+//! Code's `mcp__OpenIDEA__*` calls become edits, reads and runs) and by `tools/list` (the core
+//! tools are never deferred behind a client's tool search).
+
+/// What a call does, as an ACP tool call kind.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ToolKind {
+    Read,
+    Edit,
+    Delete,
+    Move,
+    Search,
+    Execute,
+    Fetch,
+    Other,
+}
+
+impl ToolKind {
+    /// The ACP `kind` value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Read => "read",
+            Self::Edit => "edit",
+            Self::Delete => "delete",
+            Self::Move => "move",
+            Self::Search => "search",
+            Self::Execute => "execute",
+            Self::Fetch => "fetch",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// The IDE window a call happens in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Surface {
+    Editor,
+    Build,
+    Run,
+    Commit,
+    Debug,
+    Find,
+    Problems,
+    Project,
+    Git,
+    Http,
+    Database,
+    /// The editor's built-in web preview.
+    Preview,
+    /// The Terminal tool window.
+    Terminal,
+    /// None of the IDE's windows (settings, automations, the dev container).
+    None,
+}
+
+impl Surface {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Editor => "editor",
+            Self::Build => "build",
+            Self::Run => "run",
+            Self::Commit => "commit",
+            Self::Debug => "debug",
+            Self::Find => "find",
+            Self::Problems => "problems",
+            Self::Project => "project",
+            Self::Git => "git",
+            Self::Http => "http",
+            Self::Database => "database",
+            Self::Preview => "preview",
+            Self::Terminal => "terminal",
+            Self::None => "none",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ToolDescriptor {
+    pub name: &'static str,
+    pub kind: ToolKind,
+    /// The argument naming the file the call is about (a string, or a list whose first item counts).
+    pub path_arg: Option<&'static str>,
+    /// The argument holding the 1-based line in that file.
+    pub line_arg: Option<&'static str>,
+    /// A short title; `{arg}` stands for that argument's value (a path one shown relative to
+    /// the working directory), and is left out with the space before it when the call has none.
+    pub title: &'static str,
+    pub surface: Surface,
+    /// Always in the client's prompt (`_meta["anthropic/alwaysLoad"]`), not deferred behind its
+    /// tool search: the tools an agent working through the IDE edits, runs and commits with.
+    pub core: bool,
+}
+
+const fn d(
+    name: &'static str,
+    kind: ToolKind,
+    path_arg: Option<&'static str>,
+    line_arg: Option<&'static str>,
+    title: &'static str,
+    surface: Surface,
+) -> ToolDescriptor {
+    ToolDescriptor { name, kind, path_arg, line_arg, title, surface, core: false }
+}
+
+const fn core(mut t: ToolDescriptor) -> ToolDescriptor {
+    t.core = true;
+    t
+}
+
+use Surface as S;
+use ToolKind as K;
+
+/// Every built-in tool. `ide-host` tests that each tool it registers has an entry.
+pub const DESCRIPTORS: &[ToolDescriptor] = &[
+    // Files and the editor.
+    d("get_workspace_roots", K::Read, None, None, "Workspace roots", S::None),
+    d("read_file", K::Read, Some("file_path"), Some("offset"), "Read {file_path}", S::Editor),
+    d("list_directory_tree", K::Read, Some("directoryPath"), None, "List {directoryPath}", S::Project),
+    d("get_all_open_file_paths", K::Read, None, None, "Open editors", S::Editor),
+    d("get_current_file", K::Read, None, None, "Current editor", S::Editor),
+    core(d("open_file_in_editor", K::Read, Some("filePath"), Some("line"), "Open {filePath}", S::Editor)),
+    core(d("replace_in_file", K::Edit, Some("file_path"), None, "Edit {file_path}", S::Editor)),
+    core(d("apply_patch", K::Edit, None, None, "Apply patch", S::Editor)),
+    core(d("create_new_file", K::Edit, Some("pathInProject"), None, "Create {pathInProject}", S::Editor)),
+    core(d("show_preview", K::Read, Some("path"), None, "Preview {path}", S::Preview)),
+    d("reformat_file", K::Edit, Some("files"), None, "Reformat {files}", S::Editor),
+    d("optimize_imports", K::Edit, Some("files"), None, "Optimize imports in {files}", S::Editor),
+    d("rename_refactoring", K::Edit, Some("pathInProject"), None, "Rename {symbolName} to {newName}", S::Editor),
+    core(d("move_file", K::Move, Some("to"), None, "Move {from} to {to}", S::Project)),
+    core(d("delete_file", K::Delete, Some("path"), None, "Delete {path}", S::Project)),
+    // Search and code insight.
+    d("search_text", K::Search, None, None, "Find \"{q}\"", S::Find),
+    d("search_regex", K::Search, None, None, "Find /{q}/", S::Find),
+    d("search_symbol", K::Search, None, None, "Find symbol {q}", S::Find),
+    d("search_file", K::Search, None, None, "Find file {q}", S::Find),
+    d("get_symbol_info", K::Read, Some("filePath"), Some("line"), "Symbol info in {filePath}", S::Editor),
+    d("find_references", K::Search, Some("filePath"), Some("line"), "Find usages in {filePath}", S::Find),
+    d("get_call_hierarchy", K::Search, Some("filePath"), Some("line"), "Call hierarchy in {filePath}", S::Find),
+    d("check_files", K::Read, Some("filePaths"), None, "Check {filePaths}", S::Problems),
+    d("get_file_problems", K::Read, Some("filePath"), None, "Problems in {filePath}", S::Problems),
+    d("get_project_problems", K::Read, None, None, "Project problems", S::Problems),
+    // Build and run.
+    core(d("build_project", K::Execute, None, None, "Build project", S::Build)),
+    core(d("get_run_configurations", K::Read, None, None, "Run configurations", S::Run)),
+    core(d("execute_run_configuration", K::Execute, None, None, "Run {configurationName}", S::Run)),
+    core(d("run_command", K::Execute, None, None, "Run {command}", S::Run)),
+    core(d("wait_for_run", K::Execute, None, None, "Wait for {name}", S::Run)),
+    core(d("read_run_output", K::Read, None, None, "Output of {name}", S::Run)),
+    d("get_run_status", K::Read, None, None, "Run status", S::Run),
+    d("list_runs", K::Read, None, None, "Runs", S::Run),
+    d("send_run_input", K::Execute, None, None, "Input to {name}", S::Run),
+    d("stop_run", K::Execute, None, None, "Stop {name}", S::Run),
+    d("agent_exec", K::Execute, None, None, "Run {command}", S::Run),
+    d("agent_exec_status", K::Read, None, None, "Command status", S::Run),
+    d("agent_exec_stop", K::Execute, None, None, "Stop command", S::Run),
+    core(d("terminal_run", K::Execute, None, None, "Run {command} in the terminal", S::Terminal)),
+    core(d("terminal_read", K::Read, None, None, "Read terminal {tab}", S::Terminal)),
+    // Tests, in the Run tool window's test tree.
+    core(d(
+        "run_tests",
+        K::Execute,
+        Some("filePath"),
+        Some("line"),
+        "Run tests {configurationName} {filePath}",
+        S::Run,
+    )),
+    core(d("get_test_results", K::Read, None, None, "Test results", S::Run)),
+    core(d("rerun_failed_tests", K::Execute, None, None, "Rerun failed tests", S::Run)),
+    // Version control.
+    d("get_repositories", K::Read, None, None, "Repositories", S::Git),
+    d("git_status", K::Read, None, None, "Git status", S::Git),
+    d("git_diff", K::Read, Some("filePath"), None, "Diff {filePath}", S::Git),
+    core(d("git_create_branch", K::Other, None, None, "New branch {name}", S::Git)),
+    core(d("git_checkout", K::Other, None, None, "Check out {branch}", S::Git)),
+    core(d("prepare_commit", K::Other, None, None, "Prepare commit", S::Commit)),
+    core(d("prepare_push", K::Other, None, None, "Prepare push", S::Git)),
+    // HTTP Client.
+    d("http_list_requests", K::Read, Some("path"), None, "HTTP requests in {path}", S::Http),
+    d("http_run_request", K::Fetch, Some("path"), None, "Send request {index} of {path}", S::Http),
+    // Database.
+    d("list_database_connections", K::Read, None, None, "Database connections", S::Database),
+    d("list_database_schemas", K::Read, None, None, "Database schemas", S::Database),
+    d("list_schema_objects", K::Read, None, None, "Objects of {schema}", S::Database),
+    d("get_database_object_description", K::Read, None, None, "Describe {objectName}", S::Database),
+    d("execute_sql_query", K::Execute, None, None, "Run SQL query", S::Database),
+    // Debugger.
+    d("xdebug_start_debugger_session", K::Execute, None, None, "Debug {configurationName}", S::Debug),
+    d("xdebug_get_debugger_status", K::Read, None, None, "Debugger status", S::Debug),
+    d("xdebug_control_session", K::Execute, None, None, "Debugger: {action}", S::Debug),
+    d("xdebug_run_to_line", K::Execute, Some("filePath"), Some("line"), "Run to {filePath}", S::Debug),
+    d("xdebug_set_breakpoint", K::Other, Some("filePath"), Some("line"), "Breakpoint in {filePath}", S::Debug),
+    d("xdebug_remove_breakpoint", K::Other, Some("filePath"), Some("line"), "Remove breakpoint", S::Debug),
+    d("xdebug_list_breakpoints", K::Read, None, None, "Breakpoints", S::Debug),
+    d("xdebug_get_threads", K::Read, None, None, "Threads", S::Debug),
+    d("xdebug_get_stack", K::Read, None, None, "Stack", S::Debug),
+    d("xdebug_get_frame_values", K::Read, None, None, "Frame values", S::Debug),
+    d("xdebug_get_value_by_path", K::Read, None, None, "Variable value", S::Debug),
+    d("xdebug_evaluate_expression", K::Read, None, None, "Evaluate {expression}", S::Debug),
+    d("xdebug_set_variable", K::Other, None, None, "Set variable", S::Debug),
+    // Dev containers.
+    d("devcontainer_status", K::Read, None, None, "Dev container status", S::None),
+    d("devcontainer_logs", K::Read, None, None, "Dev container logs", S::None),
+    d("devcontainer_up", K::Execute, None, None, "Start dev container", S::None),
+    d("devcontainer_exec", K::Execute, None, None, "Run {command} in the dev container", S::None),
+    d("devcontainer_stop", K::Execute, None, None, "Stop dev container", S::None),
+    // Automations.
+    d("list_automations", K::Read, None, None, "Automations", S::None),
+    d("save_automation", K::Other, None, None, "Save automation", S::None),
+    d("control_automation", K::Other, None, None, "Automation: {action}", S::None),
+    d("preview_automation_schedule", K::Read, None, None, "Preview schedule", S::None),
+    d("schedule_next_run", K::Other, None, None, "Schedule next run", S::None),
+];
+
+/// The descriptor of built-in tool `name`.
+pub fn descriptor(name: &str) -> Option<&'static ToolDescriptor> {
+    DESCRIPTORS.iter().find(|t| t.name == name)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn names_are_unique_and_the_agent_tools_are_core() {
+        let mut names: Vec<_> = DESCRIPTORS.iter().map(|t| t.name).collect();
+        names.sort_unstable();
+        let count = names.len();
+        names.dedup();
+        assert_eq!(names.len(), count, "a tool is described twice");
+        for name in ["replace_in_file", "apply_patch", "create_new_file", "build_project", "prepare_commit"] {
+            assert!(descriptor(name).is_some_and(|t| t.core), "{name}");
+        }
+        assert!(descriptor("search_regex").is_some_and(|t| !t.core));
+        assert_eq!(descriptor("replace_in_file").map(|t| (t.kind, t.path_arg)), Some((K::Edit, Some("file_path"))));
+        assert_eq!(descriptor("run_command").map(|t| t.kind.as_str()), Some("execute"));
+    }
+}

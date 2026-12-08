@@ -57,6 +57,7 @@ agent_memory_list                            always             project_host bin
 agent_memory_promote                         trusted            project_host bindings async
 agent_memory_reset_provider                  always             project_host bindings async
 agent_memory_set_auto                        always             project_host bindings async
+agent_pause_states                           trusted            project_host bindings sync
 agent_plugins_add_marketplace                always             project_host bindings async
 agent_plugins_browse_marketplace             always             project_host bindings async
 agent_plugins_install                        always             project_host bindings async
@@ -79,6 +80,7 @@ agent_rename                                 trusted            project_host bin
 agent_respond                                trusted            project_host bindings sync
 agent_resume_all_interrupted                 trusted            project_host bindings async
 agent_resume_task                            trusted            project_host bindings async
+agent_reveal_edits                           trusted            project_host bindings sync
 agent_rollback                               trusted            project_host bindings async
 agent_rollback_changes                       trusted            project_host bindings async
 agent_send_queued_now                        trusted            project_host bindings async
@@ -93,6 +95,7 @@ agent_set_config                             trusted            project_host bin
 agent_set_env                                trusted            project_host bindings sync
 agent_set_mcp_overrides                      always             project_host bindings sync
 agent_set_memory_overrides                   always             project_host bindings sync
+agent_set_paused                             trusted            project_host bindings sync
 agent_set_recovery_window                    trusted            project_host bindings async
 agent_set_skill_overrides                    always             project_host bindings sync
 agent_shell                                  trusted            project_host bindings async
@@ -101,6 +104,7 @@ agent_skills_install                         always             project_host bin
 agent_skills_list                            always             project_host bindings async
 agent_skills_preview                         always             project_host bindings async
 agent_skills_set_mode                        always             project_host bindings sync
+agent_step                                   trusted            project_host bindings sync
 agent_stop_background                        always             project_host bindings async
 agent_subscribe                              always             project_host bindings sync
 agent_unarchive                              always             project_host bindings sync
