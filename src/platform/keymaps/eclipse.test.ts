@@ -82,6 +82,8 @@ const shared = [
     "github.pullRequest.timeline.refresh",
     "vcs.log.refresh",
   ],
+  // The browser's key only applies while the browser pane has focus.
+  ["refactor.inline", "browser.openInspector"],
   ["editor.increaseFontSize", "image.zoomIn"],
   ["editor.decreaseFontSize", "image.zoomOut"],
 ];
