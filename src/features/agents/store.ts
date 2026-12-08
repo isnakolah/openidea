@@ -44,6 +44,7 @@ import {
   cursorModelDefaults,
   emptyDraft,
   hasMention,
+  isAttachment,
   isMentioned,
   isPerModelOption,
   mentionOf,
@@ -236,7 +237,7 @@ function writeComposerDrafts(composers: Map<string, ComposerDraft>) {
   for (const [key, draft] of composers) {
     if (
       key.startsWith("edit:") ||
-      (!draft.text.trim() && !draft.files.some((f) => f.attached)) ||
+      (!draft.text.trim() && !draft.files.some(isAttachment)) ||
       draft.text.length > MAX_SAVED_DRAFT_CHARS
     ) {
       continue;
@@ -508,7 +509,7 @@ export function updateComposer(key: string, patch: Partial<ComposerDraft>) {
     };
     composers.set(key, next);
     if (!key.startsWith("edit:")) {
-      const empty = !next.text.trim() && !next.files.some((f) => f.attached);
+      const empty = !next.text.trim() && !next.files.some(isAttachment);
       if (empty) saveComposerDraftsImmediate(composers);
       else scheduleSaveComposerDrafts(composers);
     }
@@ -542,7 +543,7 @@ export function clearQueuedEdit(task: string) {
 /** Stashes the current draft from composer `key` and clears the composer. */
 export function stashComposerDraft(key: string): StashedPrompt | null {
   const draft = composerDraft(key);
-  if (!draft.text.trim() && !draft.files.some((f) => f.attached) && draft.images.length === 0) return null;
+  if (!draft.text.trim() && !draft.files.some(isAttachment) && draft.images.length === 0) return null;
   const id =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
@@ -572,7 +573,7 @@ export function restoreStashedPrompt(key: string, stashId: string): boolean {
   if (!target) return false;
   const current = composerDraft(key);
   const swap: StashedPrompt | null =
-    current.text.trim() || current.files.some((f) => f.attached) || current.images.length > 0
+    current.text.trim() || current.files.some(isAttachment) || current.images.length > 0
       ? {
           id:
             typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -2397,11 +2398,30 @@ export function composerReferenceContext() {
  * how many were added; a path outside every project shows a notice.
  */
 export function addReferences(targets: readonly ReferenceTarget[]): number {
-  // A reference the message already holds (same file, same lines) is not added a second time.
-  return appendToComposer(
-    (mentions, text) => mentions.filter((m, i) => !hasMention(text, m) && mentions.indexOf(m) === i).join(" "),
-    targets,
-  );
+  const { key, task, roots } = composerReferenceContext();
+  const current = composerDraft(key);
+  const added: FileRef[] = [];
+  let found = 0;
+  for (const { path, lines } of targets) {
+    const ref = roots.root ? referenceOf(roots, path) : null;
+    if (!ref) continue;
+    found++;
+    // A folder keeps its trailing slash, so it shows as a folder.
+    const rel = /[\\/]$/.test(path) && ref.rel !== "." ? `${ref.rel}/` : ref.rel;
+    const mention = mentionOf(rel, lines);
+    // A reference the message already holds (same file, same lines) is not added a second time.
+    const same = (f: FileRef) => !!f.context && mentionOf(f.rel, f.lines ?? undefined) === mention;
+    if (hasMention(current.text, mention) || current.files.some(same) || added.some(same)) continue;
+    added.push({ path: ref.path, rel, context: true, lines: lines ?? null });
+  }
+  if (found < targets.length)
+    notifications().notify({ level: "info", title: tx("Only files of this window's projects can be referenced") });
+  if (added.length) updateComposer(key, { files: [...current.files, ...added] });
+  if (found) {
+    if (task) openTask(task.id);
+    else openHome();
+  }
+  return found;
 }
 
 /**

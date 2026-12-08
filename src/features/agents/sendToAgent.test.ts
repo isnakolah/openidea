@@ -5,7 +5,7 @@ import { useProject } from "@/platform/project";
 import { sendPaths, sendSelection } from "./references";
 import { HOME, composerDraft, useAgents } from "./store";
 import { installTaskWindowRouting } from "./taskWindowRouting";
-import type { ComposerDraft } from "./composerModel";
+import { toPrompt, type ComposerDraft } from "./composerModel";
 import { diagnoseTestFailure } from "./testFailure";
 
 const mocks = vi.hoisted(() => ({ notify: vi.fn(), editor: null as unknown }));
@@ -43,9 +43,11 @@ function setup(opts: { members?: string[]; homeRoot?: string; task?: AgentTask }
   });
 }
 
+/** The message as it would be sent: attached references lead it; each file once. */
 const sent = (key = HOME) => {
-  const { text, files } = composerDraft(key);
-  return { text: text.trim(), files: files.map((f) => [f.rel, f.path]) };
+  const draft = composerDraft(key);
+  const files = [...new Map(draft.files.map((f) => [`${f.rel}\0${f.path}`, [f.rel, f.path]])).values()];
+  return { text: toPrompt(draft).text, files };
 };
 
 beforeEach(() => {
@@ -69,10 +71,12 @@ describe("Send to Agent from the Project view", () => {
     });
     try {
       expect(sendPaths([`${BACK}/pom.xml`])).toBe(true);
-      expect(remote.text).toBe("Typed in the child @pom.xml ");
-      expect(remote.files).toEqual([{ path: `${BACK}/pom.xml`, rel: "pom.xml" }]);
+      // The reference shows above the text, which stays as typed.
+      expect(remote.text).toBe("Typed in the child");
+      expect(remote.files).toEqual([{ path: `${BACK}/pom.xml`, rel: "pom.xml", context: true, lines: null }]);
+      expect(toPrompt(remote).text).toBe("@pom.xml\n\nTyped in the child");
       diagnoseTestFailure({ name: "example", output: ["Expected success"] });
-      expect(remote.text).toContain("Typed in the child @pom.xml\n\nThe test example failed.");
+      expect(remote.text).toContain("Typed in the child\n\nThe test example failed.");
       expect(update).toHaveBeenCalledTimes(2);
       expect(useAgents.getState().composers.get("t")?.text).toBe("Stale parent draft");
     } finally {

@@ -13198,5 +13198,6 @@
   "Ask {agent} to Resolve": "让 {agent} 解决",
   "Merge Back Worktree": "将工作树合并回来",
   "Lands the session's worktree branch on a branch of the main checkout, or checks it out there, then removes the worktree.": "将会话的工作树分支合并到主检出的某个分支，或在那里签出它，然后移除工作树。",
-  "No session worktree to merge back": "没有可合并回来的会话工作树"
+  "No session worktree to merge back": "没有可合并回来的会话工作树",
+  "Line {line}": "第 {line} 行"
 }

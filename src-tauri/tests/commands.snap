@@ -57,6 +57,8 @@ agent_memory_list                            always             project_host bin
 agent_memory_promote                         trusted            project_host bindings async
 agent_memory_reset_provider                  always             project_host bindings async
 agent_memory_set_auto                        always             project_host bindings async
+agent_merge_back                             trusted            project_host bindings async
+agent_merge_preview                          trusted            project_host bindings async
 agent_plugins_add_marketplace                always             project_host bindings async
 agent_plugins_browse_marketplace             always             project_host bindings async
 agent_plugins_install                        always             project_host bindings async
@@ -75,9 +77,12 @@ agent_refresh_models                         trusted            project_host bin
 agent_registry_install                       always             project_host bindings async
 agent_registry_list                          always             project_host bindings async
 agent_registry_remove                        always             project_host bindings async
+agent_remove_worktree                        trusted            project_host bindings async
 agent_rename                                 trusted            project_host bindings sync
 agent_respond                                trusted            project_host bindings sync
 agent_resume_all_interrupted                 trusted            project_host bindings async
+agent_resume_in                              trusted            project_host bindings async
+agent_resume_options                         trusted            project_host bindings async
 agent_resume_task                            trusted            project_host bindings async
 agent_rollback                               trusted            project_host bindings async
 agent_rollback_changes                       trusted            project_host bindings async

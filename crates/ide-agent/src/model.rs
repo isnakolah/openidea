@@ -2103,7 +2103,7 @@ pub struct AgentMergeRequest {
 
 /// What a Merge Back did.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum AgentMergeResult {
     /// Landed (or, with `same_branch`, checked out in the main checkout).
     Done {

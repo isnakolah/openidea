@@ -6345,5 +6345,6 @@
   "Ask {agent} to Resolve": "Ask {agent} to Resolve",
   "Merge Back Worktree": "Merge Back Worktree",
   "Lands the session's worktree branch on a branch of the main checkout, or checks it out there, then removes the worktree.": "Lands the session's worktree branch on a branch of the main checkout, or checks it out there, then removes the worktree.",
-  "No session worktree to merge back": "No session worktree to merge back"
+  "No session worktree to merge back": "No session worktree to merge back",
+  "Line {line}": "Line {line}"
 }

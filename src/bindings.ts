@@ -173,6 +173,16 @@ export const commands = {
 	 *  For native-config providers (Hermes), writes the agent's own config file directly.
 	 */
 	agentMemorySetAuto: (scope: McpScope, provider: string, mode: AutoMemoryMode) => typedError<AgentMemoryCatalog_Serialize, IdeError>(__TAURI_INVOKE("agent_memory_set_auto", { scope, provider, mode })),
+	/**
+	 *  Merge Back: lands a worktree session's branch on its target, or checks it out in the main
+	 *  checkout, then removes the worktree when asked.
+	 */
+	agentMergeBack: (task: string, request: AgentMergeRequest) => typedError<AgentMergeResult, IdeError>(__TAURI_INVOKE("agent_merge_back", { task, request })),
+	/**
+	 *  What Merge Back would do with a worktree session's branch, into `target` (by default the
+	 *  branch checked out in the main checkout).
+	 */
+	agentMergePreview: (task: string, target: string | null) => typedError<AgentMergePreview, IdeError>(__TAURI_INVOKE("agent_merge_preview", { task, target })),
 	/**  Registers a marketplace source (`owner/repo[#ref]`, GitHub URL, or local path) in `scope`. */
 	agentPluginsAddMarketplace: (scope: McpScope, source: string) => typedError<AgentPluginCatalog_Serialize, IdeError>(__TAURI_INVOKE("agent_plugins_add_marketplace", { scope, source })),
 	/**  Browses installable plugins inside a marketplace (`owner/repo[#ref]`, GitHub URL, or local directory/manifest). */
@@ -191,7 +201,8 @@ export const commands = {
 	agentPokeNetwork: () => typedError<null, IdeError>(__TAURI_INVOKE("agent_poke_network")),
 	/**
 	 *  The window is about to open another checkout of its project (an agent worktree, or back to the
-	 *  main one): its agents keep running and the next project shows them.
+	 *  main one): its agents keep running and the next project shows them; the checkout it leaves
+	 *  stays warm.
 	 */
 	agentPrepareSwitch: () => typedError<null, IdeError>(__TAURI_INVOKE("agent_prepare_switch")),
 	/**  Probes Copilot's model catalog for a staged GitHub account without persisting until Apply. */
@@ -231,11 +242,23 @@ export const commands = {
 	agentRegistryList: (request: RequestId) => typedError<AgentRegistry, IdeError>(__TAURI_INVOKE("agent_registry_list", { request })),
 	/**  Removes a registry agent: its agent file and installed files. */
 	agentRegistryRemove: (id: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_registry_remove", { id })),
+	/**
+	 *  Removes an idle session's worktree and keeps the session; `commit` first commits its
+	 *  uncommitted files to its branch. Returns whether its branch, fully merged, was deleted too.
+	 */
+	agentRemoveWorktree: (task: string, commit: boolean) => typedError<boolean, IdeError>(__TAURI_INVOKE("agent_remove_worktree", { task, commit })),
 	agentRename: (task: string, title: string) => typedError<null, IdeError>(__TAURI_INVOKE("agent_rename", { task, title })),
 	/**  Answers a permission request; `option: null` cancels it. */
 	agentRespond: (task: string, permission: number, option: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("agent_respond", { task, permission, option })),
 	/**  Resumes all interrupted tasks in the project and returns their IDs. */
 	agentResumeAllInterrupted: () => typedError<string[], IdeError>(__TAURI_INVOKE("agent_resume_all_interrupted")),
+	/**
+	 *  Carries on a session whose worktree was removed in `place`; `confirm`: the user agreed to
+	 *  shelve or switch the main checkout.
+	 */
+	agentResumeIn: (task: string, place: ResumePlace, confirm: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("agent_resume_in", { task, place, confirm })),
+	/**  What resuming a session whose worktree was removed would do in each place. */
+	agentResumeOptions: (task: string) => typedError<ResumeOptions, IdeError>(__TAURI_INVOKE("agent_resume_options", { task })),
 	/**
 	 *  Resumes an interrupted task with a continuation turn (or immediately wakes a task waiting
 	 *  in the transient network outage retry loop).
@@ -4265,6 +4288,88 @@ export type AgentMemorySource =
 /**  `<hermes_profile>/memories/{MEMORY.md,USER.md}`. */
 "hermesAuto";
 
+/**  One of the commits Merge Back would bring in. */
+export type AgentMergeCommit = {
+	shortId: string,
+	summary: string,
+};
+
+/**  How Merge Back lands a session's branch on its target. */
+export type AgentMergeMode = 
+/**  Moves the target up to the branch; only when the target has nothing the branch lacks. */
+"fastForward" | 
+/**  One new commit on the target with all of the branch's changes. */
+"squash" | 
+/**  A merge commit joining the branch to the target. */
+"merge";
+
+/**  What Merge Back would do with a session's branch, for its card. */
+export type AgentMergePreview = {
+	/**  The session's branch. */
+	branch: string,
+	/**  The branch it would land on. */
+	target: string,
+	/**  Local branches it could land on instead, the target first; never the session's own. */
+	targets: string[],
+	/**  The project's own checkout, where the merge happens. */
+	mainRoot: IpcPath,
+	mainBranch: string | null,
+	/**  Uncommitted files in the project's own checkout. */
+	mainDirty: number,
+	/**  The branch's commits the target lacks, newest first. */
+	commits: AgentMergeCommit[],
+	/**  Files that would conflict; `None` when Git can't tell without merging. */
+	conflicts: string[] | null,
+	/**  The target has nothing the branch lacks. */
+	canFastForward: boolean,
+	/**  Files changed in the worktree and not committed: committed to the branch first. */
+	uncommitted: number,
+	/**  Generated messages for a squash commit and a merge commit, for the user to edit. */
+	squashMessage: string,
+	mergeMessage: string,
+};
+
+/**  A Merge Back the user asked for. */
+export type AgentMergeRequest = {
+	/**  The branch to land on; ignored with `same_branch`. */
+	target: string,
+	mode: AgentMergeMode,
+	/**  The squash or merge commit's message. */
+	message?: string | null,
+	/**  Then remove the worktree, and the branch once the target has its work. */
+	removeWorktree: boolean,
+	/**
+	 *  Instead of merging: check out the session's branch in the project's own checkout and
+	 *  carry on there (the worktree goes, the branch stays).
+	 */
+	sameBranch?: boolean,
+	/**  The user agreed to shelve the main checkout's files or switch its branch. */
+	confirm?: boolean,
+	/**  On conflicts, merge anyway in the main checkout and leave them to resolve there. */
+	resolveInMain?: boolean,
+};
+
+/**  What a Merge Back did. */
+export type AgentMergeResult = 
+/**  Landed (or, with `same_branch`, checked out in the main checkout). */
+{ kind: "done"; 
+/**  The worktree was removed. */
+removed: boolean; 
+/**  The branch went with it. */
+branchDeleted: boolean } | 
+/**  The target already had all of it. */
+{ kind: "upToDate"; removed: boolean; branchDeleted: boolean } | 
+/**
+ *  Nothing happened: the main checkout has `dirty` files in the way or is on `on`, not the
+ *  target; ask the user, then repeat with `confirm`.
+ */
+{ kind: "needsConfirm"; on: string | null; dirty: number } | 
+/**
+ *  Nothing happened: these files conflict. With `in_main`, the merge was started in the
+ *  main checkout and they are left there to resolve.
+ */
+{ kind: "conflicts"; files: string[]; inMain: boolean };
+
 /**  Authoritative choices for new tasks, independent of any running session's settings. */
 export type AgentModelCatalog = {
 	provider: string,
@@ -5344,6 +5449,8 @@ export type AgentWorkStatus = {
 	worktree: boolean,
 	/**  Its worktree folder is gone (removed by the IDE, the user or git). */
 	worktreeRemoved: boolean,
+	/**  When the IDE removed it (ms since the epoch); `None` when it went some other way. */
+	removedMs?: number | null,
 	/**  Its branch still exists. */
 	branchExists: boolean,
 	/**  Commits on its branch that its base branch doesn't have. */
@@ -16553,6 +16660,38 @@ export type ResumeInterruptedPolicy =
 "window" | 
 /**  Settle quietly to Ready with no Interrupted markers or balloons. */
 "off";
+
+/**  What each [`ResumePlace`] would do for a session whose worktree was removed. */
+export type ResumeOptions = {
+	/**  The session's branch, kept or deleted. */
+	branch: string | null,
+	branchExists: boolean,
+	/**  Commits on its branch that the target doesn't have. */
+	unmerged: number,
+	/**  The branch its work lands on. */
+	target: string | null,
+	/**  The branch the project's own checkout is on. */
+	mainBranch: string | null,
+	/**  Uncommitted files in the project's own checkout. */
+	mainDirty: number,
+	mainRoot: IpcPath,
+	/**  The worktree folder it had, and whether that is still free to recreate. */
+	oldFolder: IpcPath | null,
+	oldFolderFree: boolean,
+	/**  What a new branch would be named. */
+	newBranch: string,
+};
+
+/**  Where a session whose worktree was removed carries on. */
+export type ResumePlace = 
+/**  The project's own checkout: on the session's branch when it still has unmerged work. */
+"mainCheckout" | 
+/**  Its worktree recreated at its old folder from its branch. */
+"oldWorktree" | 
+/**  A new worktree on a new branch, from its branch (or the target once merged). */
+"newWorktree" | 
+/**  A new branch from the target in the project's own checkout. */
+"newBranch";
 
 export type ReviewEvent = "approve" | "requestChanges" | "comment";
 

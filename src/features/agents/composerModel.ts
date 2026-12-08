@@ -23,7 +23,16 @@ export interface FileRef {
   rel: string;
   /** Sent without an `@` mention: a file from outside the project, shown as a chip. */
   attached?: boolean;
+  /**
+   * Shown as an attachment above the text and sent as an `@` mention before it, with its
+   * `lines`: what Send to Agent adds.
+   */
+  context?: boolean;
+  lines?: { from: number; to: number } | null;
 }
+
+/** A file that shows as an attachment above the text rather than inside it. */
+export const isAttachment = (f: FileRef) => !!(f.attached || f.context);
 
 export interface ComposerDraft {
   text: string;
@@ -660,12 +669,14 @@ export const isMentioned = (text: string, rel: string) =>
 export function toPrompt(draft: ComposerDraft): AgentPrompt {
   const seen = new Set<string>();
   const files = draft.files.filter((f) => {
-    if (seen.has(f.path) || !(f.attached || isMentioned(draft.text, f.rel))) return false;
+    if (seen.has(f.path) || !(isAttachment(f) || isMentioned(draft.text, f.rel))) return false;
     seen.add(f.path);
     return true;
   });
+  // References attached above the text lead the message, as if typed before it.
+  const lead = [...new Set(draft.files.filter((f) => f.context).map((f) => mentionOf(f.rel, f.lines ?? undefined)))];
   return {
-    text: draft.text.trim(),
+    text: [lead.join(" "), draft.text.trim()].filter(Boolean).join("\n\n"),
     files: files.map((f) => f.path),
     images: imagesInPromptOrder(draft.text, draft.images),
   };
@@ -676,11 +687,11 @@ export function toPrompt(draft: ComposerDraft): AgentPrompt {
  * task's folder instead of going to the agent. `null` for any other message.
  */
 export function shellCommand(d: ComposerDraft): string | null {
-  if (!d.text.startsWith("!") || d.images.length > 0 || d.files.some((f) => f.attached)) return null;
+  if (!d.text.startsWith("!") || d.images.length > 0 || d.files.some(isAttachment)) return null;
   return d.text.slice(1).trim() || null;
 }
 
-export const canSend = (d: ComposerDraft) => !!d.text.trim() || d.images.length > 0 || d.files.some((f) => f.attached);
+export const canSend = (d: ComposerDraft) => !!d.text.trim() || d.images.length > 0 || d.files.some(isAttachment);
 
 /**
  * ↑ / ↓ through sent messages (newest first). `index` −1 is the unsent draft. Returns the

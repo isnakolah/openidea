@@ -39,7 +39,7 @@ import { call, commands, isTauri } from "@/platform/ipc";
 import { isDraggingOut } from "@/platform/dragOut";
 import { nativeDropPoint } from "@/platform/nativeDrop";
 import { invokeLocal } from "@/platform/tauriCore";
-import { useTx } from "@/platform/i18n";
+import { useTx, type tx as Tx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
 import { isRemoteWindow } from "@/platform/remote";
 import { isMacHost, registerKeyClaim } from "@/platform/keymap";
@@ -95,6 +95,7 @@ import {
   placesInText,
   imageFromDataUrl,
   commandMenu,
+  isAttachment,
   mentionOf,
   modeOption,
   nextValue,
@@ -329,7 +330,7 @@ export function Composer(props: ComposerProps) {
   const draftImages = draft?.images ?? NO_IMAGES;
   const unplacedImages = useMemo(() => draftImages.filter((image) => image.inlineNumber == null), [draftImages]);
   const draftFiles = draft?.files;
-  const attached = useMemo(() => draftFiles?.filter((f) => f.attached) ?? [], [draftFiles]);
+  const attached = useMemo(() => draftFiles?.filter(isAttachment) ?? [], [draftFiles]);
   const [preview, setPreview] = useState<AgentImage | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -1942,24 +1943,33 @@ export function Composer(props: ComposerProps) {
       )}
       {showContext && (
         <div className={styles.context} onMouseDown={(e) => e.stopPropagation()}>
-          {attached.map((file) => (
-            <span key={file.path} className={styles.attachment} title={file.path}>
-              <Icon name={fileIconName(file.rel, file.path)} size={14} />
-              <span className={styles.attachmentName}>{file.rel}</span>
-              <IconButton
-                type="button"
-                className={styles.removeChip}
-                aria-label={tx("Remove File")}
-                onClick={() =>
-                  updateComposer(id, {
-                    files: composerDraft(id).files.filter((f) => f.path !== file.path),
-                  })
-                }
-                icon="close"
-                size="small"
-              />
-            </span>
-          ))}
+          {attached.map((file) => {
+            const { name, detail } = attachmentText(file, tx);
+            return (
+              <span
+                key={`${file.path}:${file.lines?.from ?? ""}-${file.lines?.to ?? ""}`}
+                className={styles.attachment}
+                title={file.context ? mentionOf(file.rel, file.lines ?? undefined).slice(1) : file.path}
+              >
+                <span className={styles.attachmentIcon} aria-hidden="true">
+                  <Icon name={fileIconName(file.rel, file.path)} size={16} />
+                </span>
+                <span className={styles.attachmentText}>
+                  <span className={styles.attachmentName}>{name}</span>
+                  {detail && <span className={styles.attachmentDetail}>{detail}</span>}
+                </span>
+                <IconButton
+                  type="button"
+                  className={styles.removeAttachment}
+                  aria-label={tx("Remove File")}
+                  title={tx("Remove")}
+                  onClick={() => updateComposer(id, { files: composerDraft(id).files.filter((f) => f !== file) })}
+                  icon="close"
+                  size="small"
+                />
+              </span>
+            );
+          })}
           {unplacedImages.map((img, i) => (
             <span
               // oxlint-disable-next-line react/no-array-index-key -- identical images can repeat; position is the identity
@@ -2165,4 +2175,17 @@ function StashPopup({
       </div>
     </Popup>
   );
+}
+
+/** An attachment card's two lines: the file's name, then its lines and folder. */
+function attachmentText(file: FileRef, tx: typeof Tx): { name: string; detail: string | null } {
+  const rel = file.rel.replace(/[\\/]$/, "");
+  const cut = Math.max(rel.lastIndexOf("/"), rel.lastIndexOf("\\"));
+  const name = cut < 0 ? rel : rel.slice(cut + 1);
+  const folder = cut < 0 ? null : rel.slice(0, cut);
+  const at = file.lines;
+  const line = at?.from;
+  const range = at ? `${at.from}–${at.to}` : "";
+  const lines = at ? (at.from === at.to ? tx`Line ${line}` : tx`Lines ${range}`) : null;
+  return { name, detail: [lines, file.attached ? null : folder].filter(Boolean).join(" · ") || null };
 }
