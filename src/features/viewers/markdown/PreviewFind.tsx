@@ -106,6 +106,12 @@ export function PreviewFind({
       if (action === "close") {
         close(pane);
       } else if (action === "open") {
+        // Like the source Find: a word selected in the preview becomes the search.
+        const selection = window.getSelection();
+        const selected = selection && !selection.isCollapsed ? selection.toString().trim() : "";
+        if (selected && !selected.includes("\n") && selection && pane.contains(selection.anchorNode)) {
+          setSearch(selected);
+        }
         setOpen(true);
         field.current?.focus();
         field.current?.select();
