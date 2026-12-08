@@ -36,7 +36,7 @@ export const READING_DEFAULTS: ReadingSettings = {
   wideTables: "scroll",
   useForMarkdown: true,
   useForAdrs: true,
-  useForAgentReplies: true,
+  useForAgentReplies: false,
 };
 
 export const READING_LIMITS = {

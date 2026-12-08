@@ -6600,8 +6600,7 @@
   "Starts with @Claude, so Claude answers here in a line or two. Delete @Claude for a plain comment.": "Starts with @Claude, so Claude answers here in a line or two. Delete @Claude for a plain comment.",
   "No @Claude: a plain comment, saved on the text and not sent to Claude.": "No @Claude: a plain comment, saved on the text and not sent to Claude.",
   "Comment mode": "Comment mode",
-  "Click anywhere on the page to pin a comment, or drag to mark an area.": "Click anywhere on the page to pin a comment, or drag to mark an area.",
-  "Esc to leave": "Esc to leave",
+  "Click to pin, drag to mark an area": "Click to pin, drag to mark an area",
   "Added by Claude · from your comment": "Added by Claude · from your comment",
   "Marked area": "Marked area",
   "Pinned comment": "Pinned comment",
@@ -6779,5 +6778,7 @@
   "Browser Location": "Browser Location",
   "Browser Profile": "Browser Profile",
   "Browser Access": "Browser Access",
-  "Comment · {where}": "Comment · {where}"
+  "Comment · {where}": "Comment · {where}",
+  "Reading typography for replies": "Reading typography for replies",
+  "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font.": "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font."
 }

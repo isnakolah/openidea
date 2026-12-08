@@ -403,7 +403,7 @@ impl Default for ReadingSettings {
             wide_tables: "scroll".into(),
             use_for_markdown: true,
             use_for_adrs: true,
-            use_for_agent_replies: true,
+            use_for_agent_replies: false,
         }
     }
 }
@@ -881,7 +881,7 @@ mod reading_tests {
         assert_eq!(partial.line_height, 1.7);
         let saved = serde_json::to_value(&partial).unwrap();
         assert_eq!(saved["fontSize"], 20);
-        assert_eq!(saved["useForAgentReplies"], true);
+        assert_eq!(saved["useForAgentReplies"], false);
         assert_eq!(saved["useForAdrs"], true);
         assert_eq!(serde_json::from_value::<ReadingSettings>(saved).unwrap(), partial);
     }

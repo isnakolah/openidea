@@ -119,12 +119,13 @@
 
 /* Aa popover */
 .popover {
-  width: 316px;
+  width: 272px;
+  max-width: calc(100vw - 16px);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: 14px;
+  gap: var(--space-2);
+  padding: 12px;
   font-size: var(--fs-small);
 }
 .popoverHeader {
@@ -145,7 +146,7 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1-5);
+  gap: var(--space-1);
 }
 .fieldRow {
   display: flex;
@@ -159,15 +160,16 @@
 .typefaces {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-1-5);
+  gap: var(--space-1);
 }
 .typeface {
-  height: 62px;
+  min-width: 0;
+  height: 44px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1-5);
+  gap: var(--space-0-5);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: transparent;
@@ -191,7 +193,7 @@
 }
 /* A sample of the face itself, drawn larger than the chrome around it. */
 .typefaceSample {
-  font-size: 22px;
+  font-size: 18px;
   line-height: 1;
   color: var(--fg-strong);
 }
@@ -201,8 +203,8 @@
   gap: var(--space-1);
 }
 .sizeButton {
-  width: var(--h-control);
-  height: var(--h-control);
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--border-button);
   border-radius: var(--radius-control);
@@ -229,23 +231,38 @@
   font-size: var(--fs-input-large);
 }
 .sizeValue {
-  min-width: 52px;
+  min-width: 44px;
   text-align: center;
   color: var(--fg-strong);
   font-variant-numeric: tabular-nums;
 }
+/* Equal columns that fill the row, so the choices line up and shrink together. */
 .segments {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   width: 100%;
 }
+.segments > * {
+  justify-content: center;
+  max-width: none;
+  padding: 0 var(--space-1);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Label first, switch at the end, like the rows above it. */
 .contentsToggle {
+  flex-direction: row-reverse;
   justify-content: space-between;
+  color: var(--fg-secondary);
 }
 .popoverFooter {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding-top: 10px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border);
 }
 .footerButton {

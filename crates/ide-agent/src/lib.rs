@@ -1384,6 +1384,10 @@ impl AgentManager {
             if path.extension().is_none_or(|e| e != "json") {
                 continue;
             }
+            // `{id}.context.json` sits beside a task's record; it is not a task.
+            if path.file_stem().and_then(|s| s.to_str()).is_some_and(|s| s.ends_with(".context")) {
+                continue;
+            }
             // Only the task's own fields: its conversation is read when something needs it.
             match std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| read_head(&b)) {
                 Ok((mut f, entries)) => {

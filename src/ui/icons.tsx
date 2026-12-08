@@ -120,6 +120,7 @@ const ICONS = {
   paperclip: "openidea/general/paperclip",
   "comment-add": "openidea/general/commentAdd",
   "comment-pin": "openidea/general/commentPin",
+  "comment-mode-on": "openidea/general/commentModeOn",
   image: "openidea/general/image",
   "file-config": "fileTypes/config",
   "file-python": "fileTypes/python",

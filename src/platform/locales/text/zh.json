@@ -13438,8 +13438,7 @@
   "Starts with @Claude, so Claude answers here in a line or two. Delete @Claude for a plain comment.": "以 @Claude 开头，Claude 会在这里用一两句话回答。删除 @Claude 即为普通评论。",
   "No @Claude: a plain comment, saved on the text and not sent to Claude.": "没有 @Claude：普通评论，保存在文本上，不会发送给 Claude。",
   "Comment mode": "评论模式",
-  "Click anywhere on the page to pin a comment, or drag to mark an area.": "点击页面任意位置固定评论，或拖动以标记区域。",
-  "Esc to leave": "按 Esc 退出",
+  "Click to pin, drag to mark an area": "点击固定评论，拖动标记区域",
   "Added by Claude · from your comment": "由 Claude 添加 · 来自你的评论",
   "Marked area": "标记的区域",
   "Pinned comment": "固定的评论",
@@ -13601,5 +13600,7 @@
   "Browser Location": "浏览器位置",
   "Browser Profile": "浏览器配置文件",
   "Browser Access": "浏览器访问权限",
-  "Comment · {where}": "评论 · {where}"
+  "Comment · {where}": "评论 · {where}",
+  "Reading typography for replies": "回复使用阅读排版",
+  "Replies use the typeface, size and spacing set in Editor › Reading instead of the chat font.": "回复使用“编辑器 › 阅读”中设置的字体、字号和间距，而不是聊天字体。"
 }

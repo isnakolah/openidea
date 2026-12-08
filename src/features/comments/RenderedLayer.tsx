@@ -349,7 +349,14 @@ export function RenderedCommentsLayer({
       if (useComments.getState().modeTabs.includes(tabId) || e.buttons) return;
       const block = blockOf(content(), e.target as Node);
       clearTimeout(hoverTimer.current);
-      setHovered((h) => (h?.block === block ? h : block ? { block, kind: kindOf(block) } : null));
+      if (!block) {
+        // In the margin, level with the shown "+": the pointer is on its way to it.
+        const plus = layer.current?.querySelector<HTMLElement>("[data-comment-plus]")?.getBoundingClientRect();
+        if (plus && e.clientY >= plus.top - 12 && e.clientY <= plus.bottom + 12) return;
+        hoverTimer.current = setTimeout(() => setHovered(null), 250);
+        return;
+      }
+      setHovered((h) => (h?.block === block ? h : { block, kind: kindOf(block) }));
     };
 
     const pinAt = (clientX: number, clientY: number, size?: { clientX: number; clientY: number }) => {
@@ -589,12 +596,10 @@ export function RenderedCommentsLayer({
     <div ref={layer} className={styles.layer} data-comment-layer="">
       {mode && (
         <div className={styles.banner} role="status">
-          <Icon name="comment-pin" size={16} className={styles.bannerIcon} />
-          <b>{tx("Comment mode")}</b>
-          <span className={styles.bannerText}>
-            {tx("Click anywhere on the page to pin a comment, or drag to mark an area.")}
-          </span>
-          <span className={styles.bannerKey}>{tx("Esc to leave")}</span>
+          <Icon name="comment-mode-on" size={14} className={styles.bannerIcon} />
+          <b className={styles.bannerTitle}>{tx("Comment mode")}</b>
+          <span className={styles.bannerText}>{tx("Click to pin, drag to mark an area")}</span>
+          <kbd className={styles.bannerKey}>Esc</kbd>
         </div>
       )}
 
@@ -650,8 +655,12 @@ export function RenderedCommentsLayer({
           }}
           aria-label={tx(PLUS_LABEL[hovered!.kind])}
           {...tooltipAttrs(tx(PLUS_LABEL[hovered!.kind]))}
+          data-comment-plus=""
           onMouseEnter={() => clearTimeout(hoverTimer.current)}
-          onMouseLeave={() => setHovered(null)}
+          onMouseLeave={() => {
+            clearTimeout(hoverTimer.current);
+            hoverTimer.current = setTimeout(() => setHovered(null), 250);
+          }}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => openForBlock(hovered!.block, true)}
         >

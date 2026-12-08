@@ -23,7 +23,7 @@ describe("reading settings", () => {
       wideTables: "scroll",
       useForMarkdown: true,
       useForAdrs: true,
-      useForAgentReplies: true,
+      useForAgentReplies: false,
     });
     expect(readingStyleVars(READING_DEFAULTS)["--reading-width"]).toBe("720px");
   });
@@ -53,9 +53,9 @@ describe("reading settings", () => {
       contents: "sometimes",
       wideTables: 3,
       useForMarkdown: "yes",
-      useForAgentReplies: false,
+      useForAgentReplies: true,
     });
-    expect(s).toEqual({ ...READING_DEFAULTS, useForAgentReplies: false });
+    expect(s).toEqual({ ...READING_DEFAULTS, useForAgentReplies: true });
     expect(validateReadingSettings({ fontSize: 16.6, lineHeight: 1.4567 })).toMatchObject({
       fontSize: 17,
       lineHeight: 1.46,

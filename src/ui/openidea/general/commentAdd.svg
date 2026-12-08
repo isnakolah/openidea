@@ -1,4 +1,4 @@
 <!-- OpenIDEA: Comment mode off (comment bubble with a plus, outlined) -->
-<svg width="16" height="16" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" stroke="#6C707E" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="#6C707E" stroke-width="2.4" stroke-linecap="round"/>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.5 13.5V8a5.5 5.5 0 1 1 5.5 5.5z" stroke="#6C707E" stroke-linejoin="round"/><path d="M8 5.5v5M5.5 8h5" stroke="#6C707E" stroke-linecap="round"/>
 </svg>

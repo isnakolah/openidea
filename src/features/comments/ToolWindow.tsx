@@ -122,7 +122,7 @@ export function RenderedCommentsToolbar({ path, tabId }: RenderedDocumentProps) 
         </button>
       )}
       <IconButton
-        icon={mode ? "comment-pin" : "comment-add"}
+        icon={mode ? "comment-mode-on" : "comment-add"}
         iconSize={16}
         size="small"
         title={tx("Comment Mode")}
