@@ -1007,11 +1007,16 @@ const STICKY = editorPage({
   ],
 });
 
+const HOVER_CARD_STYLES = [
+  { value: "standard", label: "Standard" },
+  { value: "minimal", label: "Minimal" },
+];
+
 const CODE_EDITING = editorPage({
   id: "editor.codeEditing",
   title: "Code Editing",
   order: 21,
-  keywords: ["highlight", "quick documentation", "hover", "error", "diagnostic", "source", "tooltip"],
+  keywords: ["highlight", "quick documentation", "hover", "hover card", "error", "diagnostic", "source", "tooltip"],
   sections: [
     {
       title: "Highlight on Caret Movement",
@@ -1036,6 +1041,12 @@ const CODE_EDITING = editorPage({
               min: 100,
               max: 5000,
               unit: "ms",
+            },
+            {
+              t: "select",
+              key: `${P}.codeEditing.hoverCardStyle`,
+              label: "Hover card",
+              options: HOVER_CARD_STYLES,
             },
           ],
         },

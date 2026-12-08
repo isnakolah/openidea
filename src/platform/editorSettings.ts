@@ -250,6 +250,7 @@ export const EDITOR_EXTRA_DEFAULTS = {
     highlightSelection: true,
     quickDocOnHover: true,
     quickDocDelay: 500,
+    hoverCardStyle: "standard" as HoverCardStyle,
     nextErrorErrorsOnly: true,
     showDiagnosticSourceOnHover: true,
     stickyLinesMax: 5,
@@ -302,6 +303,7 @@ export type EditorExtras = typeof EDITOR_EXTRA_DEFAULTS;
 
 /** JetBrains Advanced Settings: behavior when pasting text copied linewise. */
 export type LinePasteMode = "above" | "caret" | "trim";
+export type HoverCardStyle = "standard" | "minimal";
 export type LineClipboardOptions = Pick<
   EditorExtras["smartKeys"],
   "copyLineWhenNoSelection" | "selectCopiedLine" | "linePasteMode"
@@ -391,6 +393,7 @@ export function validateEditorExtras(raw: unknown): EditorExtras {
   if (!["ask", "always", "never"].includes(out.autoImport.importsOnPaste)) out.autoImport.importsOnPaste = "ask";
   if (!["above", "caret", "trim"].includes(out.smartKeys.linePasteMode)) out.smartKeys.linePasteMode = "above";
   if (!["hover", "always"].includes(out.folding.outlineVisibility)) out.folding.outlineVisibility = "hover";
+  if (!["standard", "minimal"].includes(out.codeEditing.hoverCardStyle)) out.codeEditing.hoverCardStyle = "standard";
   if (!DOCSTRING_FORMATS.includes(out.docstringFormat)) out.docstringFormat = "rest";
   for (const k of ["codeVisionUsagesPosition", "codeVisionAuthorPosition"] as const)
     if (!["top", "right"].includes(out.inlay[k])) out.inlay[k] = "top";

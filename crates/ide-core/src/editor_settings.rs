@@ -378,6 +378,8 @@ pub struct CodeEditingSettings {
     pub highlight_selection: bool,
     pub quick_doc_on_hover: bool,
     pub quick_doc_delay: u32,
+    /// How much the quick documentation hover shows.
+    pub hover_card_style: HoverCardStyle,
     /// Next / previous error goes to errors only (skips warnings).
     pub next_error_errors_only: bool,
     /// Show the diagnostic producer and rule code beneath each message in editor hover tooltips.
@@ -394,12 +396,25 @@ impl Default for CodeEditingSettings {
             highlight_selection: true,
             quick_doc_on_hover: true,
             quick_doc_delay: 500,
+            hover_card_style: HoverCardStyle::Standard,
             next_error_errors_only: true,
             show_diagnostic_source_on_hover: true,
             sticky_lines_max: 5,
             sticky_lines_disabled_languages: Vec::new(),
         }
     }
+}
+
+/// Editor › Code Editing › Quick Documentation: the hover card's level of detail.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HoverCardStyle {
+    /// Kind and container, the signature, Overview / Parameters / History tabs and a footer
+    /// with the usage count and navigation shortcuts.
+    #[default]
+    Standard,
+    /// Kind and container, the signature on one line and the usage count.
+    Minimal,
 }
 
 /// Editor › Inlay Hints.
@@ -734,7 +749,7 @@ mod inlay_hints_tests {
 
 #[cfg(test)]
 mod sticky_lines_tests {
-    use super::CodeEditingSettings;
+    use super::{CodeEditingSettings, HoverCardStyle};
 
     #[test]
     fn sticky_lines_language_exclusions_round_trip_and_default_to_empty() {
@@ -757,5 +772,15 @@ mod sticky_lines_tests {
         assert!(!hidden.show_diagnostic_source_on_hover);
         let serialized = serde_json::to_value(&hidden).unwrap();
         assert_eq!(serialized["showDiagnosticSourceOnHover"], false);
+    }
+
+    #[test]
+    fn hover_card_style_defaults_to_standard_and_round_trips() {
+        let legacy: CodeEditingSettings = serde_json::from_value(serde_json::json!({"quickDocOnHover": true})).unwrap();
+        assert_eq!(legacy.hover_card_style, HoverCardStyle::Standard);
+        let minimal: CodeEditingSettings =
+            serde_json::from_value(serde_json::json!({"hoverCardStyle": "minimal"})).unwrap();
+        assert_eq!(minimal.hover_card_style, HoverCardStyle::Minimal);
+        assert_eq!(serde_json::to_value(&minimal).unwrap()["hoverCardStyle"], "minimal");
     }
 }

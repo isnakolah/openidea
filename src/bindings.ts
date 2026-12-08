@@ -6637,6 +6637,8 @@ export type CodeEditingSettings = {
 	highlightSelection?: boolean,
 	quickDocOnHover?: boolean,
 	quickDocDelay?: number,
+	/**  How much the quick documentation hover shows. */
+	hoverCardStyle?: HoverCardStyle,
 	/**  Next / previous error goes to errors only (skips warnings). */
 	nextErrorErrorsOnly?: boolean,
 	/**  Show the diagnostic producer and rule code beneath each message in editor hover tooltips. */
@@ -11099,6 +11101,16 @@ export type HoverAction = {
 	command: string,
 	argument: string | null,
 };
+
+/**  Editor › Code Editing › Quick Documentation: the hover card's level of detail. */
+export type HoverCardStyle = 
+/**
+ *  Kind and container, the signature, Overview / Parameters / History tabs and a footer
+ *  with the usage count and navigation shortcuts.
+ */
+"standard" | 
+/**  Kind and container, the signature on one line and the usage count. */
+"minimal";
 
 /**  One request with its outcome. */
 export type HttpExchange = {

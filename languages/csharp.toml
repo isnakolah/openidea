@@ -14,6 +14,8 @@ command = "roslyn-language-server"
 args = ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off"]
 root-markers = ["*.sln", "*.slnx", "*.csproj", "global.json", "Directory.Build.props", "ProjectSettings/ProjectVersion.txt"]
 install-hint = "Install Roslyn (C#) in Settings › Languages & Frameworks › Language Servers (needs the .NET 10 SDK), or csharp-ls for older SDKs"
+# TODO(human): an `env = { … }` table of .NET GC settings that keeps the server's memory in
+# check; Settings › Language Servers › roslyn-language-server › env still overrides each key.
 
 [language-servers.settings."csharp|completion"]
 dotnet_show_completion_items_from_unimported_namespaces = true

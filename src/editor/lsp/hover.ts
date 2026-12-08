@@ -14,7 +14,9 @@ import {
   type TooltipView,
 } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
+import { Channel } from "@tauri-apps/api/core";
 import {
+  call,
   commands,
   isTauri,
   nextRequestId,
@@ -38,13 +40,20 @@ import { caretAnchor, focusPopup, openPopup, useLspPopup, type DefinitionTarget,
 import { selectedLookupDoc, showLookupDocs } from "./completion";
 import { readFileLines, targetLabel, withDocument } from "./files";
 import { docWindowVisible, hoverDoc, moveDocPopupToWindow, showInDocWindow } from "./docs";
-import { mountHoverDoc } from "./DocView";
+import { mountHoverCard, type HoverCardSources } from "./HoverCard";
+import { commitsOf, type HoverCommit } from "./hoverParts";
 import { structure } from "@/editor/structure";
 import { basename } from "@/platform/project";
 import { iconNode } from "@/ui/iconNode";
 import { applyCodeAction, quickFixesAt } from "./intentions";
 import { editorPrefs } from "@/platform/editorSettings";
-import { CONTRIBUTED_HOVER, contributedAtAll, contributedProblemsAt, type ContributedHover } from "@/editor/api";
+import {
+  CONTRIBUTED_HOVER,
+  contributedAtAll,
+  contributedProblemsAt,
+  isLibrarySource,
+  type ContributedHover,
+} from "@/editor/api";
 import { navigationModifierHeld, onNavigationModifier, pointerTarget } from "@/platform/navigationModifier";
 import { languageSemantics } from "./semantic";
 import { cssVariableHover } from "./cssVariables";
@@ -187,6 +196,34 @@ export function hoverCard(children: HTMLElement[]): HTMLElement {
   return dom;
 }
 
+/** References to the symbol at `at`, for the hover card; null when the server can't count them. */
+async function countUsages(view: EditorView, at: number, requests: Set<RequestId>): Promise<number | null> {
+  const doc = docOf(view);
+  if (!doc || doc.virtual || isLibrarySource(doc)) return null;
+  const request = nextRequestId();
+  requests.add(request);
+  try {
+    const refs = await lspRequest(() =>
+      commands.lspReferences(request, doc.doc, offsetToPos(view.state.doc, at), false, false, false, new Channel()),
+    );
+    return refs.incomplete ? null : refs.locations.length;
+  } finally {
+    requests.delete(request);
+  }
+}
+
+/** The commits that touched the hovered symbol's declaration, for the card's History tab. */
+async function declarationHistory(entry: DocEntry): Promise<HoverCommit[] | null> {
+  const loc = await entry.source?.();
+  if (!loc || /^[a-z][a-z0-9+.-]*:/i.test(loc.path)) return null;
+  const [blame, declaration] = await Promise.all([
+    call(commands.vcsBlame(loc.path, null, null)),
+    declarationRange(loc),
+  ]);
+  const { first, last } = definitionSpan(loc, blame.length, declaration);
+  return commitsOf(blame, first, last);
+}
+
 /** Problems always; quick documentation per Settings › Editor › Code Editing. */
 export async function hoverSource(view: EditorView, pos: number) {
   if (hoverYields()) return null;
@@ -240,10 +277,31 @@ export async function hoverSource(view: EditorView, pos: number) {
         };
       }
       if (!entry) return tooltip;
-      // The same documentation view as F1's popup: links open in place, ← / →, Edit Source.
+      // The hover card; links followed in it open F1's documentation view (← / →, Edit Source).
       dom.classList.add("cm-lsp-hover-doc");
-      const doc = hoverDoc(entry, () => view.dispatch({ effects: closeHoverTooltips }));
-      tooltip.destroy = mountHoverDoc(dom.appendChild(document.createElement("div")), doc);
+      const close = () => view.dispatch({ effects: closeHoverTooltips });
+      const doc = hoverDoc(entry, close);
+      const requests = new Set<RequestId>();
+      const sources: HoverCardSources = {
+        usages: () => countUsages(view, from, requests),
+        history: () => declarationHistory(entry),
+        openUsages: () => {
+          close();
+          view.dispatch({ selection: EditorSelection.cursor(from), userEvent: "select.hover" });
+          view.focus();
+          void executeAction("find.showUsages");
+        },
+      };
+      const unmount = mountHoverCard(
+        dom.appendChild(document.createElement("div")),
+        doc,
+        editorPrefs().codeEditing.hoverCardStyle,
+        sources,
+      );
+      tooltip.destroy = () => {
+        for (const id of requests) void commands.cancelRequest(id).catch(() => {});
+        unmount();
+      };
       return tooltip;
     },
   };
