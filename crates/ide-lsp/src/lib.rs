@@ -3674,10 +3674,13 @@ impl LspManager {
             self.configuration_cache.lock().invalidate_paths();
         }
         let servers: Vec<Arc<Server>> = self.servers.lock().clone();
-        let reload = if servers.iter().any(|s| s.name == roslyn::NAME) {
-            roslyn::projects_under_new_editorconfigs(created)
+        let (reload, regenerate) = if servers.iter().any(|s| s.name == roslyn::NAME) {
+            (
+                roslyn::projects_under_new_editorconfigs(created),
+                roslyn::source_generator_refresh(created.iter().chain(modified).chain(removed)),
+            )
         } else {
-            Vec::new()
+            (Vec::new(), None)
         };
         let open: HashMap<(ide_core::ServerId, u64), HashSet<PathBuf>> = {
             let docs = self.docs.lock();
@@ -3737,7 +3740,19 @@ impl LspManager {
             if s.name == roslyn::NAME {
                 changes.extend(reload.iter().map(|p| (p, Change::Changed)));
             }
+            // Roslyn reruns its source generators only when asked; sent after the file changes, which
+            // arrive first on the same connection, so the generators read the files as they are now.
+            let regenerate = regenerate.filter(|_| s.name == roslyn::NAME);
+            let refresh_generators = || {
+                if let Some(force) = regenerate
+                    && let Err(e) =
+                        run.peer.notify(roslyn::REFRESH_SOURCE_GENERATORS, json!({ "forceRegeneration": force }))
+                {
+                    tracing::debug!("{}: refresh source generators: {e}", s.name);
+                }
+            };
             if changes.is_empty() {
+                refresh_generators();
                 continue;
             }
             // A Java server (jdtls, java-analyzer) rebuilds a source file that changed on disk but
@@ -3754,6 +3769,7 @@ impl LspManager {
             } else if recheck_open {
                 self.recheck_documents(&s, run.generation);
             }
+            refresh_generators();
         }
     }
 
