@@ -82,12 +82,48 @@ describe("master hover card", () => {
     expect(card.textContent).toContain("Users");
     expect(card.textContent).toContain("CreateUser(string? Email");
     expect(card.textContent).toContain("Everything CreateUser can return");
-    expect(within(card).getByText("Parameters")).toBeInTheDocument();
+    // Undocumented parameters are in the signature already: no Parameters row.
+    expect(within(card).queryByText("Parameters")).toBeNull();
     expect(await within(card).findByText("Add CreateUser")).toBeInTheDocument();
     fireEvent.click(await within(card).findByRole("button", { name: "6 usages" }));
     expect(input.sources!.openUsages).toHaveBeenCalledOnce();
     fireEvent.click(within(card).getByRole("button", { name: "Pin" }));
     expect(input.sources!.pin).toHaveBeenCalledOnce();
+  });
+
+  it("shows a Roslyn method without its tags, its sections as meta rows", async () => {
+    const method: DocEntry = {
+      markup: {
+        kind: "markdown",
+        value: [
+          "```csharp",
+          "(awaitable, extension) Task IDistributedCache.SetStringAsync(string key, string value, DistributedCacheEntryOptions options, [CancellationToken token = default]) (+ 1 overload)",
+          "```",
+          "Asynchronously sets a string in the specified cache with the specified key.",
+          "",
+          "Returns:  ",
+          "&nbsp;&nbsp;A task that represents the asynchronous set operation.",
+          "",
+          "Exceptions:  ",
+          "&nbsp;&nbsp;ArgumentNullException  ",
+        ].join("\n"),
+      },
+      language: "csharp",
+    };
+    const { el } = await mount({ doc: hoverDoc(method, vi.fn()), symbol: "SetStringAsync" });
+    const card = within(el).getByRole("dialog");
+    expect(card.querySelector("[class*='kind']")?.textContent).toBe("m");
+    expect(card.textContent).toContain("IDistributedCache");
+    expect(card.textContent).toContain("+1 overload");
+    expect(card.textContent).not.toContain("awaitable");
+    expect(card.textContent).not.toContain("IDistributedCache.SetStringAsync");
+    expect(card.textContent).toContain("Task SetStringAsync(");
+    expect(within(card).getByText("Returns").nextElementSibling?.textContent).toBe(
+      "A task that represents the asynchronous set operation.",
+    );
+    expect(within(card).getByText("Throws").nextElementSibling?.textContent).toBe("ArgumentNullException");
+    expect(within(card).queryByText("Parameters")).toBeNull();
+    expect(card.querySelector("[class*='docs']")?.textContent).not.toContain("Returns:");
   });
 
   it("lays out a type mismatch as From and To, short names first, and links its rule", async () => {

@@ -6220,5 +6220,8 @@
   "Detail": "Detail",
   "Code one point smaller than text": "Code one point smaller than text",
   "Open session": "Open session",
-  "Work item details": "Work item details"
+  "Work item details": "Work item details",
+  "+1 overload": "+1 overload",
+  "+{count} overloads": "+{count} overloads",
+  "Blame": "Blame"
 }

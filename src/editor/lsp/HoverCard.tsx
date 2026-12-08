@@ -28,8 +28,9 @@ import {
 } from "./docs";
 import type { DocEntry } from "./popupStore";
 import { DocView, DomContent } from "./DocView";
-import { renderMarkup } from "./markdown";
-import { containerOf, kindOf, parametersOf, splitHover, type HoverCommit } from "./hoverParts";
+import { highlightInto, renderMarkup } from "./markdown";
+import { containerOf, kindOf, splitHover, type HoverCommit } from "./hoverParts";
+import { cleanSignature, docSections, kindOfTags, layoutSignature, type DocSections } from "./hoverSignature";
 import {
   layoutType,
   messageParts,
@@ -91,6 +92,20 @@ function usagesText(tx: ReturnType<typeof useTx>, n: number): string {
   return n === 1 ? tx("1 usage") : tx`${n} usages`;
 }
 
+const hasSections = (s: DocSections) => s.params.length > 0 || !!s.returns || s.throws.length > 0 || !!s.value;
+
+/** The syntax colour the editor gives a name of this kind. */
+function nameColour(kind: string | null): "function" | "type" | "property" | "variable" | "constant" | "plain" {
+  if (!kind) return "plain";
+  if (kind === "method" || kind === "function") return "function";
+  if (kind === "field" || kind === "property" || kind === "event") return "property";
+  if (kind === "variable" || kind === "parameter") return "variable";
+  if (kind === "constant") return "constant";
+  return ["class", "record", "record struct", "struct", "interface", "enum", "trait", "delegate", "type"].includes(kind)
+    ? "type"
+    : "plain";
+}
+
 /** A one-letter kind badge, as the editor's completion and structure icons show it. */
 function kindLetter(kind: string | null): string | null {
   if (!kind) return null;
@@ -104,6 +119,10 @@ function kindLetter(kind: string | null): string | null {
     trait: "T",
     method: "m",
     function: "f",
+    field: "f",
+    property: "p",
+    parameter: "p",
+    event: "e",
     constant: "c",
     variable: "v",
     namespace: "N",
@@ -129,17 +148,6 @@ function useSizes(): CSSProperties {
   } as CSSProperties;
 }
 
-/** Code coloured by the editor scheme, as the documentation's code blocks are. */
-function Code({ text, language, className }: { text: string; language: string | null; className?: string }) {
-  return (
-    <DomContent
-      key={text}
-      className={clsx(styles.code, className)}
-      build={() => renderMarkup({ kind: "markdown", value: `\`\`\`${language ?? ""}\n${text}\n\`\`\`` }, language)}
-    />
-  );
-}
-
 /** A type in a problem: short names (full on hover) or every namespace, arguments it lacks marked. */
 function TypeBlock({
   type,
@@ -159,34 +167,46 @@ function TypeBlock({
       key={`${shown}|${full}`}
       className={clsx(styles.code, styles.typeBlock)}
       build={() => {
-        const dom = renderMarkup({ kind: "markdown", value: `\`\`\`${language ?? ""}\n${shown}\n\`\`\`` }, language);
+        const pre = document.createElement("pre");
+        const code = pre.appendChild(document.createElement("code"));
+        code.textContent = shown;
         // Each name shows its full name on hover; the arguments the other type lacks get a wash.
-        const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT);
-        const wrap: Text[] = [];
-        for (let n = walker.nextNode(); n; n = walker.nextNode())
-          if (/[A-Za-z_]/.test(n.nodeValue ?? "")) wrap.push(n as Text);
-        for (const node of wrap) {
-          const parts = (node.nodeValue ?? "").split(/([A-Za-z_][\w.:]*)/);
-          if (parts.length < 2) continue;
-          const frag = document.createDocumentFragment();
-          for (const part of parts) {
-            const name = part.split(/\.|::/).at(-1) ?? part;
-            if (!/^[A-Za-z_]/.test(part) || (!names.has(name) && !missing.has(name))) {
-              frag.append(part);
-              continue;
-            }
-            const span = document.createElement("span");
-            span.textContent = part;
-            span.title = names.get(name) ?? part;
-            if (missing.has(name)) span.className = styles.miss!;
-            frag.append(span);
-          }
-          node.replaceWith(frag);
-        }
-        return dom;
+        // Highlighting replaces the code's children when the grammar is in, so mark them again then.
+        const mark = () => markNames(code, names, missing);
+        mark();
+        void highlightInto(code, shown, language).then(mark);
+        return pre;
       }}
     />
   );
+}
+
+/** Wraps the names in `code`'s text in spans: their full name as a tooltip, a wash on the missing ones. */
+function markNames(code: HTMLElement, names: ReadonlyMap<string, string>, missing: ReadonlySet<string>) {
+  const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  const wrap: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode())
+    if (/[A-Za-z_]/.test(n.nodeValue ?? "") && !(n.parentElement as HTMLElement | null)?.dataset.hcName)
+      wrap.push(n as Text);
+  for (const node of wrap) {
+    const parts = (node.nodeValue ?? "").split(/([A-Za-z_][\w.:]*)/);
+    if (parts.length < 2) continue;
+    const frag = document.createDocumentFragment();
+    for (const part of parts) {
+      const name = part.split(/\.|::/).at(-1) ?? part;
+      if (!/^[A-Za-z_]/.test(part) || (!names.has(name) && !missing.has(name))) {
+        frag.append(part);
+        continue;
+      }
+      const span = document.createElement("span");
+      span.textContent = part;
+      span.dataset.hcName = "";
+      span.title = names.get(name) ?? part;
+      if (missing.has(name)) span.className = styles.miss!;
+      frag.append(span);
+    }
+    node.replaceWith(frag);
+  }
 }
 
 function ProblemMessage({
@@ -365,9 +385,10 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
   const sizes = useSizes();
   const entry = history?.entries[0] ?? null;
   const parts = useMemo(() => (entry?.markup.kind === "markdown" ? splitHover(entry.markup.value) : null), [entry]);
-  const kind = useMemo(() => kindOf(parts?.signature ?? null), [parts]);
+  const clean = useMemo(() => (parts?.signature ? cleanSignature(parts.signature) : null), [parts]);
+  const kind = useMemo(() => (clean ? (kindOfTags(clean.tags) ?? kindOf(clean.signature)) : null), [clean]);
   const container = useMemo(() => containerOf(parts?.signature ?? null, parts?.body), [parts]);
-  const params = useMemo(() => parametersOf(parts?.signature ?? null), [parts]);
+  const sections = useMemo(() => docSections(parts?.body ?? ""), [parts]);
   const [usages, setUsages] = useState<Loaded<number | null>>({ state: "loading" });
   const [commits, setCommits] = useState<Loaded<HoverCommit[] | null>>({ state: "loading" });
   const live = useRef(true);
@@ -399,7 +420,7 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
     );
 
   const minimal = style === "minimal";
-  const signature = parts?.signature ?? null;
+  const signature = clean ? layoutSignature(clean.signature) : null;
   const letter = kindLetter(kind);
   const name = input.symbol;
   const latest = commits.state === "done" ? (commits.value?.[0] ?? null) : null;
@@ -434,7 +455,7 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
               {letter}
             </span>
           )}
-          {name && doc && <span className={styles.name}>{name}</span>}
+          {name && doc && <span className={clsx(styles.name, styles[`name-${nameColour(kind)}`])}>{name}</span>}
           {container.length > 0 && (
             <span className={styles.container} title={container.join(".")}>
               {container.map((segment, i) => (
@@ -442,6 +463,14 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
                   {segment}
                 </span>
               ))}
+            </span>
+          )}
+          {clean && clean.overloads > 0 && (
+            <span className={styles.overloads}>
+              {tx(clean.overloads === 1 ? "+1 overload" : "+{count} overloads").replace(
+                "{count}",
+                String(clean.overloads),
+              )}
             </span>
           )}
         </div>
@@ -466,27 +495,41 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
         />
       )}
 
-      {!minimal && doc && entry && parts?.body && (
+      {!minimal && doc && entry && sections.body && (
         <DomContent
+          key={sections.body}
           className={clsx(styles.slot, styles.docs, selectableText)}
-          build={() => renderMarkup({ kind: "markdown", value: parts.body }, entry.language, docLinkHandler(doc))}
+          build={() => renderMarkup({ kind: "markdown", value: sections.body }, entry.language, docLinkHandler(doc))}
         />
       )}
 
-      {!minimal && doc && (params.length > 0 || latest) && (
+      {!minimal && doc && (hasSections(sections) || latest) && (
         <dl className={clsx(styles.slot, styles.meta)}>
-          {params.length > 0 && (
+          {sections.params.length > 0 && (
             <MetaRow label={tx("Parameters")}>
-              {params.map((p) => (
-                <span key={p.name} className={styles.param}>
-                  <Code text={p.type ? `${p.type} ${p.name}` : p.name} language={input.language} />
-                  {p.value && <span className={styles.muted}>= {p.value}</span>}
-                </span>
-              ))}
+              <span className={styles.metaList}>
+                {sections.params.map((p) => (
+                  <span key={p.name}>
+                    <code className={styles.inlineCode}>{p.name}</code>
+                    {p.text && ` — ${p.text}`}
+                  </span>
+                ))}
+              </span>
+            </MetaRow>
+          )}
+          {sections.value && <MetaRow label={tx("Value")}>{sections.value}</MetaRow>}
+          {sections.returns && <MetaRow label={tx("Returns")}>{sections.returns}</MetaRow>}
+          {sections.throws.length > 0 && (
+            <MetaRow label={tx("Throws")}>
+              <span className={styles.metaList}>
+                {sections.throws.map((t) => (
+                  <span key={t}>{t}</span>
+                ))}
+              </span>
             </MetaRow>
           )}
           {latest && (
-            <MetaRow label={tx("Changed")}>
+            <MetaRow label={tx("Blame")}>
               <span className={styles.blame}>
                 <Icon name="commit" size={14} className={styles.blameIcon} />
                 <span className={styles.author}>{latest.author}</span>

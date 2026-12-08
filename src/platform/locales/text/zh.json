@@ -13083,5 +13083,8 @@
   "Detail": "详细程度",
   "Code one point smaller than text": "代码比文字小 1 pt",
   "Open session": "打开会话",
-  "Work item details": "工作项详情"
+  "Work item details": "工作项详情",
+  "+1 overload": "+1 个重载",
+  "+{count} overloads": "+{count} 个重载",
+  "Blame": "追溯"
 }

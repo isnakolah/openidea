@@ -91,26 +91,57 @@
   padding-bottom: var(--space-1);
 }
 
+/* The kind: a letter in an outlined square, as the structure view marks it. */
 .kind {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
   border-radius: var(--radius-small);
-  background: var(--accent-soft);
-  color: var(--fg-strong);
-  font-size: var(--hc-label, var(--fs-tiny));
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  color: var(--fg-muted);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: 10px;
   font-weight: 600;
 }
 
+/* The name as the editor colours it. */
 .name {
   flex: none;
-  color: var(--fg-strong);
+  color: var(--fg-emphasis);
   font-family: var(--openidea-editor-font, var(--font-mono));
   font-size: var(--hc-code, var(--fs-code));
-  font-weight: 600;
+  white-space: nowrap;
+}
+
+.name-function {
+  color: var(--syn-function, var(--fg-emphasis));
+}
+
+.name-type {
+  color: var(--syn-type, var(--fg-emphasis));
+}
+
+.name-property {
+  color: var(--syn-property, var(--fg-emphasis));
+}
+
+.name-variable {
+  color: var(--syn-variable, var(--fg-emphasis));
+}
+
+.name-constant {
+  color: var(--syn-constant, var(--fg-emphasis));
+}
+
+.overloads {
+  flex: none;
+  color: var(--fg-faint);
+  font-size: var(--hc-label, var(--fs-small));
+  white-space: nowrap;
 }
 
 .container {
@@ -270,6 +301,18 @@
   color: var(--link);
 }
 
+/* Documentation Markdown sizes itself for the documentation popup; in the card it follows the card. */
+.card :global(.cm-lsp-markdown.cm-lsp-markdown) {
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+}
+
+.card :global(.cm-lsp-markdown.cm-lsp-markdown pre),
+.card :global(.cm-lsp-markdown.cm-lsp-markdown code) {
+  font-size: var(--hc-code, var(--fs-code));
+}
+
 /* 3 · signature */
 .signature {
   font-family: var(--openidea-editor-font, var(--font-mono));
@@ -280,6 +323,8 @@
   margin: 0;
   padding: 0;
   background: none;
+  color: var(--fg-emphasis);
+  line-height: 1.5;
   white-space: pre-wrap;
 }
 
@@ -319,7 +364,20 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   margin: 0;
-  border-top: 1px solid var(--border-popup);
+  padding-top: var(--space-1);
+}
+
+.metaList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.inlineCode {
+  color: var(--fg-emphasis);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--hc-code, var(--fs-code));
 }
 
 .metaValue {
