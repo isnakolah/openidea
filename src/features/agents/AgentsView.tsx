@@ -33,7 +33,7 @@ import { useWorkItemUi, useWorkItems } from "./workItemState";
 import { pendingRequest } from "./workItems";
 import { awaitingMap, useAttention } from "./sessions/attention";
 import { activateExternalSession, externalMenu, useExternalRows } from "./sessions/externalSessions";
-import { SessionRowBody } from "./sessions/SessionRow";
+import { hasRowLine, SessionRowBody } from "./sessions/SessionRow";
 import {
   matchesSession,
   sessionGroups,
@@ -390,7 +390,7 @@ export function AgentsView() {
         getLabel={(n) => (n.kind === "row" ? n.row.title : tx(GROUP_LABEL[n.group]))}
         getChildren={(n) => (n.kind === "row" ? undefined : n.rows.map((row) => ({ kind: "row", row }) as Node))}
         isExpandable={(n) => n.kind === "group"}
-        getRowHeight={(n, height) => (n.kind === "row" ? sessionRowHeight(height) : height)}
+        getRowHeight={(n, height) => (n.kind === "row" && hasRowLine(n.row) ? sessionRowHeight(height) : height)}
         indent={0}
         expanded={expanded}
         onExpandedChange={(_next, node, open) =>

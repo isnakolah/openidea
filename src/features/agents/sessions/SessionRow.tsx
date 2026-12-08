@@ -56,6 +56,12 @@ function Chip({ row }: { row: SessionRow }) {
   );
 }
 
+/** Whether a row has a second line: an external session at the project root, by Claude, has none. */
+export function hasRowLine(row: SessionRow) {
+  if (!row.external) return true;
+  return !!(row.external.providerName || row.issue || row.place || row.work);
+}
+
 /**
  * A row's content: state, name, tag and the dot of a session that wants a look, then where it
  * works and its unlanded work. Sessions' list and the Agents panel lay it out the same way.
@@ -82,13 +88,15 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
       <span className={styles.rowWhen} data-row-when="">
         {when}
       </span>
-      <span className={styles.rowLine}>
-        <Chip row={row} />
-        {row.issue && <span className={styles.issue}>{row.issue}</span>}
-        <span className={styles.place}>{row.place}</span>
-        <span className={styles.spacer} />
-        {row.work && <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>}
-      </span>
+      {hasRowLine(row) && (
+        <span className={styles.rowLine}>
+          <Chip row={row} />
+          {row.issue && <span className={styles.issue}>{row.issue}</span>}
+          <span className={styles.place}>{row.place}</span>
+          <span className={styles.spacer} />
+          {row.work && <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>}
+        </span>
+      )}
     </span>
   );
 }
