@@ -345,9 +345,13 @@ impl Cli for Replay {
         let mut frames =
             self.processes.lock().pop_front().ok_or_else(|| std::io::Error::other("no more recorded processes"))?;
         if let Some(Frame::Launch(recorded)) = frames.first() {
-            // The same flags (the recording passed `--model haiku`; ids differ).
+            // The same flags (the recording passed `--model haiku`; ids differ; the appended
+            // system prompt only changes what Claude writes, not the protocol recorded).
             let flags = |args: &[String]| {
-                args.iter().filter(|a| a.starts_with("--") && *a != "--model").cloned().collect::<Vec<_>>()
+                args.iter()
+                    .filter(|a| a.starts_with("--") && *a != "--model" && *a != "--append-system-prompt")
+                    .cloned()
+                    .collect::<Vec<_>>()
             };
             if flags(recorded) != flags(&launch.args) {
                 self.errors.lock().push(format!("launched with {:?}, recorded {recorded:?}", launch.args));
@@ -1518,6 +1522,14 @@ fn the_ide_prompt_comes_with_the_builtin_server_only() {
     assert!(!builtin_mcp_on(&json!({})));
     assert!(IDE_PROMPT.contains("mcp__OpenIDEA__execute_run_configuration"));
     assert!(IDE_PROMPT.contains("mcp__OpenIDEA__open_file_in_editor"));
+}
+
+#[test]
+fn the_question_prompt_is_always_appended() {
+    assert_eq!(system_prompt(false), QUESTION_PROMPT);
+    let with_ide = system_prompt(true);
+    assert!(with_ide.starts_with(IDE_PROMPT) && with_ide.ends_with(QUESTION_PROMPT));
+    assert!(QUESTION_PROMPT.contains("(Recommended)") && QUESTION_PROMPT.contains("backticks"));
 }
 
 #[test]

@@ -4,6 +4,7 @@
  * path through `@codemirror/lint` (wavy underlines, no gutter, no lint
  * tooltip — `hover.ts` renders diagnostics together with documentation).
  */
+import { isAliasSimplify } from "./aliasSimplify";
 import type { EditorState, Text } from "@codemirror/state";
 import { ChangeSet, EditorSelection, StateEffect, StateField } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -150,8 +151,9 @@ export function toLintDiagnostics(
   items: readonly Diagnostic[],
   place: (d: Diagnostic) => { from: number; to: number } = (d) => rangeToOffsets(doc, d.range),
 ): EditorDiagnostic[] {
-  const out: EditorDiagnostic[] = items.map((d) => {
-    let { from, to } = place(d);
+  const placed = items.map((d) => ({ d, ...place(d) })).filter(({ d, from }) => !isAliasSimplify(doc, d, from));
+  const out: EditorDiagnostic[] = placed.map(({ d, from: start, to: end }) => {
+    let [from, to] = [start, end];
     if (from === to) {
       const line = doc.lineAt(from);
       if (to < line.to) to++;

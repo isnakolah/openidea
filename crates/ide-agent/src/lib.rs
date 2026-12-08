@@ -637,6 +637,9 @@ impl Shared {
     }
 }
 
+/// How long a released agent may take to report its context details before it stops.
+const CONTEXT_WAIT: Duration = Duration::from_secs(5);
+
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct TaskFile {
@@ -1088,6 +1091,10 @@ struct Task {
     /// The user stopped the current turn. A stop that reaches the agent before it took the
     /// prompt can be ignored, so it is sent again once the turn shows signs of life.
     cancel_pending: AtomicBool,
+    /// The worktree's `agent/<short id>` branch is being renamed after the session.
+    naming_branch: AtomicBool,
+    /// The agent named the session (its title is no longer the prompt's first line).
+    named: AtomicBool,
     /// Set when the user explicitly clicked Stop (rather than steering/shutting down), so an
     /// active turn or network retry wait settles to plain `Ready` instead of `Failed`/`Interrupted`.
     explicit_stop: AtomicBool,
@@ -3092,16 +3099,16 @@ impl AgentManager {
         }
     }
 
-    pub async fn context_usage(&self, id: &str) -> IdeResult<AgentContextUsage> {
+    /// The session's context details: asked of the agent while it runs, else the last ones it
+    /// reported (kept when it is released), `None` before it reported any.
+    pub async fn context_usage(&self, id: &str) -> IdeResult<Option<AgentContextUsage>> {
         let task = self.task(id)?;
-        let live = task.live.lock().clone().ok_or_else(|| IdeError::unavailable("the agent session is offline"))?;
-        if !live.capabilities.context_usage {
-            return Err(IdeError::unavailable("this agent does not report context details"));
+        let live = task.live.lock().clone().filter(|l| l.capabilities.context_usage && !l.peer.is_closed());
+        let Some(live) = live else { return Ok(task.saved_context()) };
+        match task.fetch_context(&live).await {
+            Ok(usage) => Ok(Some(usage)),
+            Err(e) => task.saved_context().map(Some).ok_or(e),
         }
-        live.peer
-            .request("_openidea/context_usage", json!({ "sessionId": live.session }), None)
-            .await
-            .map_err(|error| IdeError::internal(task.describe(error)))
     }
 
     /// Stops background task `background` of task `id`.
@@ -3593,6 +3600,7 @@ impl AgentManager {
         self.tasks.write().remove(id);
         task.file.lock().deleted = true;
         let _ = std::fs::remove_file(self.shared.paths.store_dir.join(format!("{id}.json")));
+        let _ = std::fs::remove_file(task.context_file());
         let _ = std::fs::remove_dir_all(task.turn_dir());
         skills::remove_farm(&self.shared.paths.store_dir, id);
         let saved = task.state.lock().saved.clone();
@@ -4246,6 +4254,8 @@ impl Task {
             start_fresh: AtomicBool::new(false),
             send_now: AtomicBool::new(false),
             cancel_pending: AtomicBool::new(false),
+            naming_branch: AtomicBool::new(false),
+            named: AtomicBool::new(false),
             explicit_stop: AtomicBool::new(false),
             auto_resume_on_close: AtomicBool::new(false),
             force_resume_now: AtomicBool::new(false),
@@ -4528,6 +4538,47 @@ impl Task {
         }
         self.saves_asked.fetch_add(1, Ordering::AcqRel);
         self.save_locked(&mut file);
+    }
+
+    /// A worktree starts on `agent/<short id>`; the first time the session is named, the
+    /// branch takes the name (`agent/<slug>`, `-2` on a clash). Later renames leave it be.
+    /// Between turns only, so it never races the agent's own git commands: a title that
+    /// arrives mid-turn names the branch when the turn ends.
+    fn name_branch(self: &Arc<Self>) {
+        let (id, cwd, branch, title) = {
+            let s = self.state.lock();
+            if s.busy || !self.named.load(Ordering::Acquire) {
+                return;
+            }
+            (s.task.id.clone(), s.task.cwd.0.clone(), s.task.branch.clone(), s.task.title.clone())
+        };
+        let Some(from) = branch.filter(|b| *b == worktree::placeholder_branch(&id)) else { return };
+        if self.naming_branch.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let task = self.clone();
+        self.shared.runtime.spawn(async move {
+            let renamed = {
+                let from = from.clone();
+                vcs(&task.shared, move || worktree::name_branch(&cwd, &from, &title)).await
+            };
+            task.naming_branch.store(false, Ordering::Release);
+            match renamed {
+                Ok(Some(to)) => {
+                    {
+                        let mut s = task.state.lock();
+                        if s.task.branch.as_deref() != Some(from.as_str()) {
+                            return;
+                        }
+                        s.task.branch = Some(to);
+                    }
+                    task.persist();
+                    task.emit_task();
+                }
+                Ok(None) => {}
+                Err(e) => tracing::warn!(task = %id, "could not name the worktree's branch: {e}"),
+            }
+        });
     }
 
     /// Has the task file written within `SAVE_DELAY`, once for every change asked for by then:
@@ -5522,7 +5573,32 @@ impl Task {
     /// reloads its session: the next message starts it again with the conversation intact.
     /// A turn's background tasks outlive it: the release waits for the last one, and the
     /// delay runs again once the agent reports it done.
+    /// Where the last context details the agent reported are kept.
+    fn context_file(&self) -> PathBuf {
+        self.shared.paths.store_dir.join(format!("{}.context.json", self.id))
+    }
+
+    fn saved_context(&self) -> Option<AgentContextUsage> {
+        serde_json::from_slice(&std::fs::read(self.context_file()).ok()?).ok()
+    }
+
+    /// Asks the running agent for its context details and keeps them for when it is stopped.
+    async fn fetch_context(&self, live: &Live) -> IdeResult<AgentContextUsage> {
+        let usage: AgentContextUsage = live
+            .peer
+            .request("_openidea/context_usage", json!({ "sessionId": live.session }), None)
+            .await
+            .map_err(|error| IdeError::internal(self.describe(error)))?;
+        if let Ok(bytes) = serde_json::to_vec(&usage)
+            && let Err(e) = ide_vfs::write_atomic(&self.context_file(), &bytes)
+        {
+            tracing::warn!("agent task {}: keeping its context details: {e}", self.id);
+        }
+        Ok(usage)
+    }
+
     fn release_when_idle(self: &Arc<Self>) {
+        self.name_branch();
         let turn = self.turns.load(Ordering::Acquire);
         let epoch = self.idle_epoch.load(Ordering::Acquire);
         let shutdown = self.shared.shutdown_epoch();
@@ -5554,6 +5630,10 @@ impl Task {
             };
             if let Some(live) = live {
                 tracing::debug!("agent task {}: idle, stopping the agent until the next message", task.id);
+                // Session Info shows these details while the agent is stopped.
+                if live.capabilities.context_usage {
+                    let _ = tokio::time::timeout(CONTEXT_WAIT, task.fetch_context(&live)).await;
+                }
                 live.peer.kill();
                 task.clear_shown_background();
             }
@@ -6613,6 +6693,12 @@ impl Task {
                     drop(s);
                     self.persist_soon_for_epoch(epoch);
                     self.emit_task();
+                } else {
+                    drop(s);
+                }
+                if !self.replaying.load(Ordering::Acquire) {
+                    self.named.store(true, Ordering::Release);
+                    self.name_branch();
                 }
             }
             return;

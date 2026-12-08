@@ -73,8 +73,17 @@ export const commands = {
 	 *  before a task exists (skills and custom commands on disk included).
 	 */
 	agentCommands: (provider: string, task: string | null) => typedError<AgentCommand[], IdeError>(__TAURI_INVOKE("agent_commands", { provider, task })),
-	/**  Reads the running session's context categories without sending a prompt. */
-	agentContextUsage: (task: string) => typedError<AgentContextUsage, IdeError>(__TAURI_INVOKE("agent_context_usage", { task })),
+	/**  The session's context categories without sending a prompt: live while it runs, else the last kept. */
+	agentContextUsage: (task: string) => typedError<{
+	categories: AgentContextCategory[],
+	totalTokens: number,
+	maxTokens: number,
+	model: string,
+	isAutoCompactEnabled: boolean | null,
+	autoCompactThreshold: number | null,
+	/**  Tokens reserved for model response / output buffer, when the agent reports it. */
+	reservedTokens?: number | null,
+} | null, IdeError>(__TAURI_INVOKE("agent_context_usage", { task })),
 	/**  Default Copilot CLI sign-in status alongside authenticated `github.com` accounts in `gh`. */
 	agentCopilotAuthStatus: () => typedError<CopilotAuthStatus, IdeError>(__TAURI_INVOKE("agent_copilot_auth_status")),
 	agentCreate: (request: NewAgentTask) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_create", { request })),

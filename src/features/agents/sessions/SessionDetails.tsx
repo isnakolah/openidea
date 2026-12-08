@@ -12,6 +12,7 @@ import { basename, useProject } from "@/platform/project";
 import { Button, Spinner } from "@/ui";
 import { currentStep, turnStartedMs } from "../agentWidget";
 import { emptyDraft } from "../composerModel";
+import { Markdown } from "../Markdown";
 import { taskDisplayTitle } from "../model";
 import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
 import { loadEntries, sendMessage, stopTask, updateComposer, useAgents } from "../store";
@@ -58,7 +59,7 @@ const similarText = (count: number, target: string, tx: typeof Tx) =>
 
 function lastAgentText(entries: readonly AgentEntry[] | undefined): string | null {
   const last = entries?.findLast((e): e is Extract<AgentEntry, { type: "agent" }> => e.type === "agent" && !!e.text);
-  return last?.text.replace(/\s+/g, " ").trim() || null;
+  return last?.text.trim() || null;
 }
 
 function duration(ms: number): string {
@@ -181,6 +182,7 @@ export function SessionDetails({
   }, [task]);
   const now = useNow(row.kind === "running");
   const pending = pendingEntry(entries);
+  const last = pendingRequest(entries)?.text ?? lastAgentText(entries);
   const asking = row.kind === "waiting" && !!pending?.questions?.length;
   // The question answered here: Claude carries on in the background.
   const [answered, setAnswered] = useState(false);
@@ -232,8 +234,8 @@ export function SessionDetails({
       ) : (
         <>
           {answered && <div className={styles.sent}>{tx("Answers sent. Claude is continuing in the background.")}</div>}
-          {task && <Facts task={task} status={status} item={item} entries={entries} />}
-          <span className={styles.spacer} />
+          {task && <Facts task={task} status={status} item={item} />}
+          {task && last ? <LastMessage text={last} cwd={task.cwd} /> : <span className={styles.spacer} />}
           <div className={styles.buttons}>
             <Button size="small" onClick={() => onOpen(true)}>
               {tx("Open Chat Only")}
@@ -255,12 +257,10 @@ function Facts({
   task,
   status,
   item,
-  entries,
 }: {
   task: AgentTask;
   status: AgentWorkStatus | undefined;
   item: WorkItem | null;
-  entries: readonly AgentEntry[] | undefined;
 }) {
   const tx = useTx();
   const user = homeDir();
@@ -291,8 +291,6 @@ function Facts({
       : removed
         ? tx("None were left")
         : tx("None");
-  const pending = pendingRequest(entries);
-  const last = pending?.text ?? lastAgentText(entries);
   return (
     <>
       <div className={styles.facts}>
@@ -323,12 +321,20 @@ function Facts({
           {dirty}
         </span>
       </div>
-      {last && (
-        <div className={styles.last} title={last}>
-          {last}
-        </div>
-      )}
     </>
+  );
+}
+
+/** What the agent said last, as the chat shows it, scrolling within the free height. */
+function LastMessage({ text, cwd }: { text: string; cwd: string }) {
+  const tx = useTx();
+  return (
+    <section className={styles.lastMessage} aria-label={tx("Last message")}>
+      <span className={styles.lastCaption}>{tx("Last message")}</span>
+      <div className={styles.last} tabIndex={0}>
+        <Markdown text={text} cwd={cwd} />
+      </div>
+    </section>
   );
 }
 

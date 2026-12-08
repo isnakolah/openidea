@@ -104,9 +104,15 @@ export interface DocSections {
   throws: string[];
   /** A property's or field's `Value:`. */
   value: string | null;
+  /** What a generic's type parameters stand for here (Roslyn's `T is int` lines). */
+  typeArgs: Array<{ name: string; type: string }>;
 }
 
 const SECTION = /^\s*(Returns|Exceptions|Value):\s*$/;
+/** `T is PersistenceErrors.Duplicate`: one line each, the type as code (Roslyn escapes `<`). */
+// Named the .NET way (`T`, `TKey`, `TError1`), so prose such as "It is fine" stays prose.
+const TYPE_ARG = /^\s*(T(?:[A-Z0-9]\w*)?) is ((?:[\w.:?,\s[\]()]|\\?[<>])+?)\s*$/;
+const unescapeMarkdown = (text: string) => text.replace(/\\([\\`*_{}[\]()<>#+\-.!|])/g, "$1");
 const JSDOC = /^\s*[*_]@(param|returns?|throws|exception)[*_]\s*(?:`([^`]+)`)?\s*(?:[—–-]\s*)?(.*)$/;
 
 /** Takes the Returns / Exceptions / Value sections (Roslyn) and `@param` / `@returns` / `@throws` (JSDoc) out of the documentation. */
@@ -117,7 +123,7 @@ export function docSections(markdown: string): DocSections {
     .split("\n")
     .map((l) => l.replace(/ {2}$/, ""));
   const keep: string[] = [];
-  const out: DocSections = { body: "", params: [], returns: null, throws: [], value: null };
+  const out: DocSections = { body: "", params: [], returns: null, throws: [], value: null, typeArgs: [] };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const section = SECTION.exec(line);
@@ -128,6 +134,11 @@ export function docSections(markdown: string): DocSections {
       if (section[1] === "Returns") out.returns = content.join(" ") || null;
       else if (section[1] === "Value") out.value = content.join(" ") || null;
       else out.throws.push(...content);
+      continue;
+    }
+    const arg = TYPE_ARG.exec(line);
+    if (arg && /[A-Za-z_]/.test(arg[2]!)) {
+      out.typeArgs.push({ name: arg[1]!, type: unescapeMarkdown(arg[2]!).trim() });
       continue;
     }
     const tag = JSDOC.exec(line);

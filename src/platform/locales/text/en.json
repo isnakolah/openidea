@@ -6262,5 +6262,9 @@
   "Stop Agent Session": "Stop Agent Session",
   "Stops the agent session with the focus (the Agents panel or a chat tab).": "Stops the agent session with the focus (the Agents panel or a chat tab).",
   "Switch Session…": "Switch Session…",
-  "Opens Sessions: pick a session to move this window into its worktree and show it; Alt+Enter opens only its chat.": "Opens Sessions: pick a session to move this window into its worktree and show it; Alt+Enter opens only its chat."
+  "Opens Sessions: pick a session to move this window into its worktree and show it; Alt+Enter opens only its chat.": "Opens Sessions: pick a session to move this window into its worktree and show it; Alt+Enter opens only its chat.",
+  "Last message": "Last message",
+  "Type arguments": "Type arguments",
+  "Subagents": "Subagents",
+  "Details appear after the next reply": "Details appear after the next reply"
 }

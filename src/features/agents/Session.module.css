@@ -1822,7 +1822,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: 6px 8px;
+  padding: 3px 4px 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
   background: var(--bg-elev);
@@ -1885,25 +1885,40 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.subagentSection > summary {
-  padding-left: 22px;
+/* Task and Result: flat toggles in the row, pressed while their part shows under it. */
+.subagentToggle {
+  flex: none;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
   color: var(--fg-muted);
+  font: inherit;
   font-size: var(--agent-fs-small, var(--fs-small));
-  cursor: default;
-  list-style: none;
+  cursor: pointer;
 }
-.subagentSection > summary::-webkit-details-marker {
-  display: none;
-}
-.subagentSection > summary:hover {
+.subagentToggle:hover {
+  background: var(--bg-hover);
   color: var(--fg);
 }
-.subagentSection > :not(summary) {
-  margin: 4px 0 2px 22px;
+.subagentToggle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
-.subagentReply {
-  max-height: 320px;
+.subagentToggleOn,
+.subagentToggleOn:hover {
+  background: var(--bg-selected);
+  color: var(--fg-strong);
+}
+.subagentPart {
+  max-height: 360px;
+  margin: 2px 0 0 22px;
+  padding: 6px 10px;
   overflow: auto;
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  overscroll-behavior: contain;
 }
 .done {
   color: var(--success);

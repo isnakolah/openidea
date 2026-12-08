@@ -200,16 +200,24 @@ function SessionInfoDetails({
 }) {
   const canQueryBreakdown = Boolean(usage && task.capabilities?.contextUsage && task.status !== "archived");
   const [report, setReport] = useState<AgentContextUsage | null>(null);
+  // `null`: the agent hasn't reported details yet (none kept from a stopped session).
+  const [fetched, setFetched] = useState<AgentContextUsage | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const tx = useTx();
 
+  // Asked again whenever the meter's numbers or the session's state change while this is open,
+  // so it never shows details older than the meter; the last ones stay up meanwhile.
+  const used = usage?.used ?? 0;
   useEffect(() => {
     if (!canQueryBreakdown) return;
     let current = true;
     call(commands.agentContextUsage(task.id)).then(
       (value) => {
-        if (current) setReport(value);
+        if (!current) return;
+        setFetched(value);
+        if (value) setReport(value);
+        setError("");
       },
       (e) => {
         if (current) setError(String(e));
@@ -218,7 +226,7 @@ function SessionInfoDetails({
     return () => {
       current = false;
     };
-  }, [canQueryBreakdown, task.id]);
+  }, [canQueryBreakdown, task.id, used, task.status]);
 
   const effectiveUsed = report?.totalTokens ?? usage?.used ?? 0;
   const effectiveMax = report?.maxTokens ?? usage?.size ?? 0;
@@ -302,13 +310,18 @@ function SessionInfoDetails({
               </span>
             </span>
           )}
-          {canQueryBreakdown && error && (
+          {canQueryBreakdown && error && !report && (
             <p className={styles.sessionInfoError} role="alert">
-              {!report && tx("Context details unavailable") + " · "}
+              {tx("Context details unavailable") + " · "}
               {error}
             </p>
           )}
-          {canQueryBreakdown && !error && !report && (
+          {canQueryBreakdown && !error && !report && fetched === null && (
+            <span className={styles.sessionInfoMuted} role="status">
+              <T>Details appear after the next reply</T>
+            </span>
+          )}
+          {canQueryBreakdown && !error && !report && fetched === undefined && (
             <span className={styles.sessionInfoMuted} role="status">
               <T>Loading context details…</T>
             </span>

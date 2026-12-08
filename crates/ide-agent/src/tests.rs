@@ -8339,3 +8339,31 @@ async fn rollback_clears_prompt_suggestions() {
     mgr.rollback(&task.id, 0, false).await.unwrap();
     assert!(mgr.task_snapshot(&task.id).unwrap().prompt_suggestions.is_empty());
 }
+
+#[tokio::test]
+async fn context_details_of_a_stopped_session_are_the_last_kept() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mgr = manager(tmp.path(), Arc::new(FakeAgent::default()));
+    let task = mgr
+        .create(NewAgentTask { prompt: text("Hello"), provider: "claude".into(), ..Default::default() })
+        .await
+        .unwrap();
+    one_turn(&mgr, &task.id, None, || {}).await;
+    // The fake agent reports no context details: what was kept is what shows, as when stopped.
+    let handle = mgr.task(&task.id).unwrap();
+    assert_eq!(mgr.context_usage(&task.id).await.unwrap(), None, "nothing reported yet: no error");
+    let kept = AgentContextUsage {
+        categories: vec![AgentContextCategory { name: "Messages".into(), tokens: 900, kind: None, group: None }],
+        total_tokens: 900,
+        max_tokens: 200_000,
+        model: "opus".into(),
+        is_auto_compact_enabled: None,
+        auto_compact_threshold: None,
+        reserved_tokens: None,
+    };
+    std::fs::write(handle.context_file(), serde_json::to_vec(&kept).unwrap()).unwrap();
+    assert_eq!(mgr.context_usage(&task.id).await.unwrap(), Some(kept));
+    mgr.delete(&task.id, false).await.unwrap();
+    assert!(!handle.context_file().exists(), "deleting the task deletes them");
+    mgr.shutdown();
+}

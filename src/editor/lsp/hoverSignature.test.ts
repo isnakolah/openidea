@@ -53,6 +53,30 @@ describe("hover signature", () => {
     expect(s.throws).toEqual(["ArgumentNullException"]);
   });
 
+  it("lists what Roslyn's type parameters stand for, one per line", () => {
+    const s = docSections(
+      [
+        "A success value or one of 5 specific errors.",
+        "",
+        "T is TodoViewModel  ",
+        "TError1 is PersistenceErrors.Duplicate  ",
+        "TKey is Dictionary\\<string, int\\>",
+      ].join("\n"),
+    );
+    expect(s.body).toBe("A success value or one of 5 specific errors.");
+    expect(s.typeArgs).toEqual([
+      { name: "T", type: "TodoViewModel" },
+      { name: "TError1", type: "PersistenceErrors.Duplicate" },
+      { name: "TKey", type: "Dictionary<string, int>" },
+    ]);
+  });
+
+  it("keeps prose that only reads like a type parameter line", () => {
+    expect(docSections("The cache is full of entries that expire.").typeArgs).toEqual([]);
+    expect(docSections("Note is: important").typeArgs).toEqual([]);
+    expect(docSections("It is fine").typeArgs).toEqual([]);
+  });
+
   it("reads JSDoc's @param, @returns and @throws", () => {
     const s = docSections(
       [

@@ -4,7 +4,7 @@ import { basename } from "@/platform/project";
 import { Icon, IconButton, Spinner, T, copyText, fileIconName } from "@/ui";
 import { AnsiStream, spanStyle } from "@/ui/ansi";
 import clsx from "clsx";
-import { memo, useEffect, useLayoutEffect, useRef } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AgentReply } from "../AgentReply";
 import styles from "../Session.module.css";
 import { useAgentSettings } from "../agentSettings";
@@ -581,7 +581,8 @@ function SubagentStatusIcon({ status }: { status: SubagentEntry["status"] }) {
   }
 }
 
-/** A subagent in its parent's conversation: what it does, its latest step, what it was asked and answered. */
+/** A subagent in its parent's conversation: one row (what it does, its tool calls and time) with
+ * its task and result folded under it, drawn as the chat draws them. */
 export function SubagentCard({
   task,
   entry,
@@ -598,6 +599,15 @@ export function SubagentCard({
   const now = useNow(working ? 1000 : 60_000);
   const time = entry.startedMs == null ? null : (entry.endedMs ?? now) - entry.startedMs;
   const title = subagentTitle(entry);
+  const [shown, setShown] = useState<"task" | "result" | null>(null);
+  const id = useId();
+  const toggle = (part: "task" | "result") => setShown((s) => (s === part ? null : part));
+  const meta = [
+    entry.tools > 0 && `${entry.tools} ${tx(entry.tools === 1 ? "tool call" : "tool calls")}`,
+    time != null && formatDuration(Math.max(0, time)),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <div className={styles.subagent}>
       <div className={styles.subagentHead}>
@@ -613,26 +623,42 @@ export function SubagentCard({
           {entry.description && entry.description !== title && (
             <span className={styles.subagentDescription}>{entry.description}</span>
           )}
-          <span className={styles.subagentMeta}>
-            {[
-              entry.tools > 0 && `${entry.tools} ${tx(entry.tools === 1 ? "tool call" : "tool calls")}`,
-              time != null && formatDuration(Math.max(0, time)),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-          <Icon name="chevron-right" size={12} className={styles.muted} />
         </button>
-        {working && entry.cancellable && (
+        {meta && <span className={styles.subagentMeta}>{meta}</span>}
+        {entry.prompt && (
+          <button
+            type="button"
+            className={clsx(styles.subagentToggle, shown === "task" && styles.subagentToggleOn)}
+            aria-expanded={shown === "task"}
+            aria-controls={`${id}-part`}
+            onClick={() => toggle("task")}
+          >
+            <T>Task</T>
+          </button>
+        )}
+        {entry.reply && (
+          <button
+            type="button"
+            className={clsx(styles.subagentToggle, shown === "result" && styles.subagentToggleOn)}
+            aria-expanded={shown === "result"}
+            aria-controls={`${id}-part`}
+            onClick={() => toggle("result")}
+          >
+            <T>Result</T>
+          </button>
+        )}
+        {working && entry.cancellable ? (
           <IconButton
             icon="stop"
             title="Stop Subagent"
             size="small"
             onClick={() => void cancelTask(task.id, entry.id)}
           />
+        ) : (
+          <IconButton icon="chevron-right" title="Open the subagent's conversation" size="small" onClick={onOpen} />
         )}
       </div>
-      {working && entry.activity && (
+      {working && entry.activity && !shown && (
         <div className={styles.subagentActivity} title={entry.activity}>
           {shortTitle(task, entry.activity)}
         </div>
@@ -643,59 +669,40 @@ export function SubagentCard({
           <span>{entry.error}</span>
         </div>
       )}
-      {entry.prompt && (
-        <Fold
-          className={styles.subagentSection}
-          summary={
-            <summary>
-              <T>Task</T>
-            </summary>
-          }
-        >
-          <div className={styles.thoughtText}>{entry.prompt}</div>
-        </Fold>
-      )}
-      {entry.reply && (
-        <Fold
-          className={styles.subagentSection}
-          summary={
-            <summary>
-              <T>Result</T>
-            </summary>
-          }
-        >
-          <div className={styles.subagentReply}>
-            <AgentReply
-              text={entry.reply}
-              streaming={working}
-              cwd={task.cwd}
-              task={task}
-              onDiagramDrawn={onDiagramDrawn}
-            />
-          </div>
-        </Fold>
+      {shown && (
+        <div id={`${id}-part`} className={styles.subagentPart}>
+          <AgentReply
+            text={shown === "task" ? (entry.prompt ?? "") : (entry.reply ?? "")}
+            streaming={shown === "result" && working}
+            cwd={task.cwd}
+            task={task}
+            onDiagramDrawn={onDiagramDrawn}
+          />
+        </div>
       )}
     </div>
   );
 }
 
-/** The subagents of the conversation still at work, to look in on. */
+/** The subagents of the latest turn, at work or done, until the next message: to look in on. */
 export function WorkingSubagents({ entries, onOpen }: { entries: AgentEntry[] | null; onOpen: (id: string) => void }) {
   const tx = useTx();
-  const working = (entries ?? []).filter((e): e is SubagentEntry => e.type === "subagent" && subagentWorking(e.status));
-  if (!working.length) return null;
+  const all = entries ?? [];
+  const turn = all.slice(all.findLastIndex((e) => e.type === "user") + 1);
+  const subagents = turn.filter((e): e is SubagentEntry => e.type === "subagent");
+  if (!subagents.length) return null;
   return (
-    <div className={styles.subagentStrip} aria-label={tx("Subagents at work")}>
-      {working.map((e) => (
+    <div className={styles.subagentStrip} aria-label={tx("Subagents")}>
+      {subagents.map((e) => (
         <button
           key={e.id}
           type="button"
           className={styles.subagentChip}
           onClick={() => onOpen(e.id)}
-          title={e.activity ?? undefined}
+          title={e.activity ?? e.description ?? undefined}
         >
           <SubagentStatusIcon status={e.status} />
-          <span className={styles.subagentChipTitle}>{subagentTitle(e)}</span>
+          <span className={styles.subagentChipTitle}>{e.description || subagentTitle(e)}</span>
         </button>
       ))}
     </div>

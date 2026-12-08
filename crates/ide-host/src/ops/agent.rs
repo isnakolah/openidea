@@ -724,9 +724,9 @@ pub async fn agent_probe(host: &Host, window: &str, provider: String, refresh: b
     host.project(window)?.agents.probe(&provider, refresh).await
 }
 
-/// Reads the running session's context categories without sending a prompt.
+/// The session's context categories without sending a prompt: live while it runs, else the last kept.
 #[command(trust = trusted)]
-pub async fn agent_context_usage(host: &Host, window: &str, task: String) -> IdeResult<AgentContextUsage> {
+pub async fn agent_context_usage(host: &Host, window: &str, task: String) -> IdeResult<Option<AgentContextUsage>> {
     host.require_trust(window)?;
     host.project(window)?.agents.context_usage(&task).await
 }

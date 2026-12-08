@@ -84,6 +84,7 @@ import {
   providerIcon,
   sessionKey,
   upsertEntry,
+  taskDisplayTitle,
 } from "./model";
 
 /** New Task page settings (its text lives in the `HOME` composer). */
@@ -1211,7 +1212,7 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
     return;
   }
   const task = useAgents.getState().tasks.get(taskId);
-  const title = task?.title ?? "Agent";
+  const title = task ? taskDisplayTitle(task) : "Agent";
   const body =
     reason === "input"
       ? "Waiting for your answer"

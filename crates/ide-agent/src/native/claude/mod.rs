@@ -777,9 +777,7 @@ impl Session {
         if self.ephemeral {
             args.push("--no-session-persistence".to_owned());
         }
-        if self.ide_prompt {
-            args.extend(["--append-system-prompt".to_owned(), IDE_PROMPT.to_owned()]);
-        }
+        args.extend(["--append-system-prompt".to_owned(), system_prompt(self.ide_prompt)]);
         args.extend(start.args());
         let env = shim.config.env.clone();
         let launch = Launch { program: shim.config.program.clone(), args, cwd: self.cwd.clone(), env };
@@ -1680,6 +1678,22 @@ When the work produces something for the user to read or keep (a plan, proposal,
 checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
 code it is about, and open it with mcp__OpenIDEA__open_file_in_editor so it shows in the IDE. Don't publish it \
 to an outside service, such as a hosted document or artifact, unless the user asks for that.";
+
+/// How the IDE lays out a question (title, context, options, one Recommended, code as chips),
+/// so the agent writes its questions in that shape. Always in the system prompt.
+pub(crate) const QUESTION_PROMPT: &str = "When you ask the user something with AskUserQuestion, OpenIDEA lays \
+each question out as a card, so write it in this shape. question: the question itself as one short sentence \
+ending in a question mark, then a line break and one or two sentences of context (what you found and why it \
+matters). header: a label of at most 12 characters. options: each a short label and a description of one line \
+saying what happens if the user picks it; mark at most one as recommended by putting it first and ending its \
+label with \" (Recommended)\". Wrap branch names, commit hashes, file paths and folders in backticks, such as \
+`agent/harden-login`, `3f2c1ab` or `src/auth/login.ts`, so the IDE shows them as code.";
+
+/// What goes after Claude's own system prompt: [`IDE_PROMPT`] with the built-in server on,
+/// and [`QUESTION_PROMPT`] always.
+pub(crate) fn system_prompt(ide: bool) -> String {
+    if ide { format!("{IDE_PROMPT}\n\n{QUESTION_PROMPT}") } else { QUESTION_PROMPT.to_owned() }
+}
 
 /// Whether the session has OpenIDEA's own MCP server, switched on.
 fn builtin_mcp_on(params: &Value) -> bool {

@@ -6,7 +6,16 @@
  * the usage count opens Find Usages and a commit its details. Code keeps the editor
  * scheme's colours; the card's text size follows Settings › Editor › Hover Card.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import clsx from "clsx";
@@ -92,7 +101,8 @@ function usagesText(tx: ReturnType<typeof useTx>, n: number): string {
   return n === 1 ? tx("1 usage") : tx`${n} usages`;
 }
 
-const hasSections = (s: DocSections) => s.params.length > 0 || !!s.returns || s.throws.length > 0 || !!s.value;
+const hasSections = (s: DocSections) =>
+  s.params.length > 0 || !!s.returns || s.throws.length > 0 || !!s.value || s.typeArgs.length > 0;
 
 /** The syntax colour the editor gives a name of this kind. */
 function nameColour(kind: string | null): "function" | "type" | "property" | "variable" | "constant" | "plain" {
@@ -358,6 +368,22 @@ function Actions({ actions }: { actions: HoverCardActions }) {
   );
 }
 
+/** A short piece of code in the editor's colours. */
+function HighlightedCode({ text, language }: { text: string; language: string | null }) {
+  return (
+    <DomContent
+      key={`${text}|${language}`}
+      className={styles.inlineCode}
+      build={() => {
+        const code = document.createElement("code");
+        code.textContent = text;
+        void highlightInto(code, text, language);
+        return code;
+      }}
+    />
+  );
+}
+
 function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
@@ -513,6 +539,18 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
                     <code className={styles.inlineCode}>{p.name}</code>
                     {p.text && ` — ${p.text}`}
                   </span>
+                ))}
+              </span>
+            </MetaRow>
+          )}
+          {sections.typeArgs.length > 0 && (
+            <MetaRow label={tx("Type arguments")}>
+              <span className={styles.typeArgs}>
+                {sections.typeArgs.map((a) => (
+                  <Fragment key={a.name}>
+                    <code className={clsx(styles.inlineCode, styles.typeArgName)}>{a.name}</code>
+                    <HighlightedCode text={a.type} language={entry?.language ?? null} />
+                  </Fragment>
                 ))}
               </span>
             </MetaRow>

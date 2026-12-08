@@ -2503,6 +2503,23 @@ describe("meters in the task header", () => {
     expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull();
   });
 
+  it("says when a stopped session has no context details yet, without an error", async () => {
+    const { commands } = await import("@/platform/ipc");
+    vi.mocked(commands.agentContextUsage).mockResolvedValueOnce({ status: "ok", data: null });
+    const reported: AgentTask = {
+      ...task("A"),
+      capabilities: { contextUsage: true },
+      usage: { used: 73_200, size: 1_000_000, cost: null },
+    };
+    useAgents.setState({ tasks: new Map([["A", reported]]) });
+    render(<SessionEditor input={input("A")} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Context window/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Session Info" });
+    expect(await within(dialog).findByText("Details appear after the next reply")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+  });
+
   it("omits Claude Code's plain Free space category from User Context and maps Autocompact buffer to Reserved for response", async () => {
     const { commands } = await import("@/platform/ipc");
     vi.mocked(commands.agentContextUsage).mockResolvedValueOnce({

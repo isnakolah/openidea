@@ -3,6 +3,7 @@
  * intentions popup (quick fixes first, preferred in bold), Optimize Imports and
  * Generate. Refactor This and the Refactor menu live in `@/editor/refactor`.
  */
+import { withoutAliasSimplify } from "./aliasSimplify";
 import { beginHistoryGroup, endHistoryGroup } from "./historyGroup";
 import { StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -117,7 +118,8 @@ async function fetchActions(view: EditorView, only: string[], whole = false): Pr
   const range = whole
     ? offsetsToRange(view.state.doc, 0, view.state.doc.length)
     : offsetsToRange(view.state.doc, sel.from, sel.to);
-  return lspRequest(() => commands.lspCodeActions(doc.doc, range, only));
+  const actions = await lspRequest(() => commands.lspCodeActions(doc.doc, range, only));
+  return withoutAliasSimplify(view.state.doc, whole ? 0 : sel.from, actions);
 }
 
 interface PlacedProblem {
@@ -160,10 +162,11 @@ async function fetchIntentions(view: EditorView): Promise<CodeAction[]> {
   const lineFixes = async (): Promise<CodeAction[]> => {
     for (const p of errors) {
       // oxlint-disable-next-line no-await-in-loop -- returns the first line's fixes; a stale document stops the search entirely
-      const more = await lspRequest(() =>
+      let more = await lspRequest(() =>
         commands.lspCodeActions(doc!.doc, offsetsToRange(state.doc, p.from, p.to), ["quickfix"]),
       ).catch(() => null);
       if (more === null || view.state.doc !== state.doc) return [];
+      more = withoutAliasSimplify(state.doc, p.from, more);
       // Disabled ones and duplicates of the caret's actions are dropped below.
       if (more.some((a) => isQuickFix(a) && !a.disabledReason)) return more;
     }
@@ -195,7 +198,8 @@ export async function quickFixesAt(
     const actions = await lspRequest(() =>
       commands.lspCodeActions(doc.doc, offsetsToRange(view.state.doc, from, to), ["quickfix"]),
     );
-    const matching = problem ? actionsForDiagnostic(actions, problem) : actions;
+    const shown = withoutAliasSimplify(view.state.doc, from, actions);
+    const matching = problem ? actionsForDiagnostic(shown, problem) : shown;
     return [...local, ...sortCodeActions(matching.filter((a) => isQuickFix(a) && !a.disabledReason))];
   } catch (e) {
     if (local.length) return local;

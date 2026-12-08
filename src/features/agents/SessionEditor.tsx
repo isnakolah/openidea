@@ -26,6 +26,7 @@ import {
   subagentTitle,
   subagentWorking,
   type SubagentEntry,
+  taskDisplayTitle,
 } from "./model";
 import { openTaskChanges, useChangesRefresh, useLocalHead, useTaskChanges } from "./session/ChangesTab";
 import { FoldedContent } from "./session/Folds";
@@ -203,8 +204,8 @@ function SubagentBar({
     <div className={styles.subagentBar}>
       <IconButton icon="arrow-left" title="Back" onClick={() => onNavigate(path.slice(0, -1))} />
       <nav className={styles.crumbs} aria-label={tx("Subagent")}>
-        <button type="button" className={styles.crumb} onClick={() => onNavigate([])} title={task.title}>
-          {task.title}
+        <button type="button" className={styles.crumb} onClick={() => onNavigate([])} title={taskDisplayTitle(task)}>
+          {taskDisplayTitle(task)}
         </button>
         {path.map((sub, i) => {
           const title = cards[i] ? subagentTitle(cards[i]) : tx("Subagent");

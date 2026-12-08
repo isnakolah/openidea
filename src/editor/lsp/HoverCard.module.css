@@ -374,6 +374,17 @@
   min-width: 0;
 }
 
+/* Type parameter, then what it stands for: two aligned columns. */
+.typeArgs {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-0-5) var(--space-3);
+  align-items: baseline;
+  min-width: 0;
+}
+.typeArgName {
+  color: var(--fg-muted);
+}
 .inlineCode {
   color: var(--fg-emphasis);
   font-family: var(--openidea-editor-font, var(--font-mono));

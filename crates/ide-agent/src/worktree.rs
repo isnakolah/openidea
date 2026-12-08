@@ -212,7 +212,8 @@ pub(crate) fn create(project_root: &Path, worktrees_dir: &Path, title: &str, bas
     create_for_task(project_root, worktrees_dir, "", title, base)
 }
 
-/// `git worktree add -b agent/<slug> <dir>/<slug> <base>`.
+/// `git worktree add -b agent/<short id> <dir>/<short id> <base>`; the folder keeps that name,
+/// and the branch takes the session's name once it has one ([`name_branch`]).
 /// Records an ownership marker in the linked worktree's private `git_dir` and preserves any
 /// project-relative subdirectory inside `project_root` when `project_root` is below `repo.root()`.
 pub(crate) fn create_for_task(
@@ -252,7 +253,8 @@ pub(crate) fn create_for_task(
         let r = format!("refs/heads/agent/{s}");
         repo.merge_base(&r, &r).ok().flatten().is_some()
     };
-    let slug = unique_slug(&slugify(title), |s| worktrees_dir.join(s).exists() || branch_exists(s));
+    let first = if task_id.is_empty() { slugify(title) } else { short_id(task_id).to_owned() };
+    let slug = unique_slug(&first, |s| worktrees_dir.join(s).exists() || branch_exists(s));
     let path = worktrees_dir.join(&slug);
     let branch = format!("agent/{slug}");
     repo.add_worktree(&path, &base_commit, Some(&branch))?;
@@ -1623,6 +1625,32 @@ pub(crate) fn file_at(cwd: &Path, path: &Path, rev: &str) -> IdeResult<Option<St
     repo.file_at(path, Some(rev), encoding)
 }
 
+/// The first 8 characters of a task id: its worktree folder's name and first branch's.
+pub(crate) fn short_id(task_id: &str) -> &str {
+    task_id.get(..8).unwrap_or(task_id)
+}
+
+/// A worktree's branch until the session is named.
+pub(crate) fn placeholder_branch(task_id: &str) -> String {
+    format!("agent/{}", short_id(task_id))
+}
+
+/// Renames the worktree's branch `from` to `agent/<slug of title>` (`-2`… when taken), the
+/// new name; `None` when `from` no longer exists.
+pub(crate) fn name_branch(cwd: &Path, from: &str, title: &str) -> IdeResult<Option<String>> {
+    let repo = repo_at(cwd)?;
+    let exists = |b: &str| {
+        let r = format!("refs/heads/{b}");
+        repo.merge_base(&r, &r).ok().flatten().is_some()
+    };
+    if !exists(from) {
+        return Ok(None);
+    }
+    let to = format!("agent/{}", unique_slug(&slugify(title), |s| exists(&format!("agent/{s}"))));
+    repo.rename_branch(from, &to, false)?;
+    Ok(Some(to))
+}
+
 /// A short ASCII branch-safe name from the task title.
 pub(crate) fn slugify(title: &str) -> String {
     let mut out = String::new();
@@ -1916,6 +1944,37 @@ mod tests {
         assert_eq!(removed.len(), 1);
         assert_eq!(removed[0].repo.as_ref().unwrap().0, deeper);
         assert_eq!(removed[0].kind, ChangeKind::Deleted);
+    }
+
+    #[test]
+    fn a_worktree_is_named_by_short_id_and_its_branch_later_by_the_session() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let dir = tmp.path().join("wt");
+
+        let first = create_for_task(&repo, &dir, "0123abcdffff", "Harden login", None).unwrap();
+        assert_eq!(first.branch, "agent/0123abcd");
+        assert_eq!(first.branch, placeholder_branch("0123abcdffff"));
+        assert!(dir.join("0123abcd").is_dir());
+        assert_eq!(
+            name_branch(&first.cwd, &first.branch, "Harden the login").unwrap().as_deref(),
+            Some("agent/harden-the-login")
+        );
+        assert_eq!(head_of(&first.cwd).unwrap().0, "agent/harden-the-login");
+        assert!(dir.join("0123abcd").is_dir(), "the folder keeps its name");
+        // Already renamed: nothing to do.
+        assert_eq!(name_branch(&first.cwd, &first.branch, "Harden the login").unwrap(), None);
+
+        let second = create_for_task(&repo, &dir, "4567efabffff", "Harden login", None).unwrap();
+        assert_eq!(
+            name_branch(&second.cwd, &second.branch, "Harden the login").unwrap().as_deref(),
+            Some("agent/harden-the-login-2")
+        );
     }
 
     #[test]
