@@ -85,6 +85,12 @@ export type OpenSession = (item: WorkItem, task: AgentTask, e: MouseEvent | Keyb
 export const openSession: OpenSession = (item, task, e) =>
   void switchToWorkItem(item, e?.altKey ? "workspace" : "chat", task);
 
+/** The session an item's title opens: one that is working or waiting on you, else the latest. */
+function sessionToOpen(item: WorkItem): AgentTask | undefined {
+  const live = (t: AgentTask) => ["running", "needsInput"].includes(sessionState(t, item));
+  return item.tasks.find(live) ?? item.tasks[0];
+}
+
 function rowAction(label: string, icon: "pin" | "archive" | "agent-resume", run: () => void) {
   return (
     <button
@@ -260,8 +266,12 @@ export function WorkView() {
             <button
               type="button"
               className={styles.itemHeader}
-              onClick={() => openWorkItemPage(item.id)}
-              title={tx("Open work item")}
+              onClick={(e) => {
+                const task = sessionToOpen(item);
+                if (task) openSession(item, task, e);
+                else openWorkItemPage(item.id);
+              }}
+              title={sessionToOpen(item) ? tx("Open session") : tx("Open work item")}
             >
               <span className={styles.itemLine}>
                 <ItemKey item={item} />
@@ -269,6 +279,15 @@ export function WorkView() {
                 <span className={styles.count}>{item.tasks.length}</span>
               </span>
               <ItemMeta item={item} />
+            </button>
+            <button
+              type="button"
+              className={clsx(agentStyles.rowAction, styles.itemDetails)}
+              aria-label={tx("Work item details")}
+              title={tx("Work item details")}
+              onClick={() => openWorkItemPage(item.id)}
+            >
+              <Icon name="chevron-right" size={14} />
             </button>
             <ul className={styles.sessions}>
               {item.tasks.map((task) => (
@@ -330,6 +349,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 export function WorkItemPage({ item }: { item: WorkItem }) {
   const tx = useTx();
   const label = itemLabel(item);
+  const live = item.tasks.find((t) => ["running", "needsInput"].includes(sessionState(t, item)));
   return (
     <div className={styles.page}>
       <div className={styles.pageHeader}>
@@ -389,7 +409,12 @@ export function WorkItemPage({ item }: { item: WorkItem }) {
           )}
         </dl>
         <div className={styles.actions}>
-          <Button variant="primary" onClick={() => newSessionFor(item)}>
+          {live && (
+            <Button variant="primary" onClick={(e) => openSession(item, live, e)}>
+              {tx("Open Session")}
+            </Button>
+          )}
+          <Button variant={live ? undefined : "primary"} onClick={() => newSessionFor(item)}>
             {item.key ? tx`New Session for ${label}` : tx("New Session")}
           </Button>
           <Button onClick={() => reviewChanges(item)}>{tx("Review Changes")}</Button>

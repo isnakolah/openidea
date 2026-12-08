@@ -1127,15 +1127,24 @@ describe("Agents Work view", () => {
     expect(workItems().map((i) => i.getAttribute("aria-label"))).toEqual(["ENG-212"]);
   });
 
-  it("opens a work item's page from its header and goes back", () => {
+  it("opens a work item's page from its details button and goes back", () => {
     setup();
-    fireEvent.click(within(workItems()[1]!).getAllByRole("button")[0]!);
+    fireEvent.click(within(workItems()[1]!).getByRole("button", { name: "Work item details" }));
     expect(screen.getByText("Sessions")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New Session for #8423" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Switch to #8423" })).toBeTruthy();
     expect(screen.getByText("/project")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(screen.getByRole("list", { name: "Work items" })).toBeTruthy();
+  });
+
+  it("opens the item's session from its title instead of offering a new one", async () => {
+    setup();
+    const { openTask } = await import("./store");
+    vi.mocked(openTask).mockClear();
+    fireEvent.click(within(workItems()[1]!).getAllByRole("button")[0]!);
+    await waitFor(() => expect(openTask).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "New Session for #8423" })).toBeNull();
   });
 
   it("heads a docked conversation with its work item and the switcher, leaving metrics to the status line", () => {
