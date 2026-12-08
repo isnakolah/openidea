@@ -1497,6 +1497,7 @@ pub struct EditorSettings {
     pub encodings: EncodingSettings,
     /// Editor › Reading.
     #[serde(deserialize_with = "or_default")]
+    #[specta(type = ReadingSettings)]
     pub reading: ReadingSettings,
 }
 

@@ -96,7 +96,7 @@ pub fn normalize_url(input: &str) -> Option<String> {
     // slash and no dot is a scheme we don't load.
     let host_part = input.split(['/', '?', '#']).next().unwrap_or_default();
     if host_part.contains(':') && !host_part.contains('.') && !host_part.starts_with("localhost") {
-        let Some((_, port)) = host_part.rsplit_once(':') else { return None };
+        let (_, port) = host_part.rsplit_once(':')?;
         if port.parse::<u16>().is_err() {
             return None;
         }

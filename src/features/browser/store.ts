@@ -103,16 +103,6 @@ export function tabTitleOf(key: string): string {
   return tab?.title || (tab?.url ? hostLabel(tab.url) : "") || tx("Browser");
 }
 
-const listeners = new Map<string, Set<(e: BrowserEvent) => void>>();
-
-/** Calls `fn` with the native events of tab `key` (Claude's tools wait on navigations). */
-export function onTabEvent(key: string, fn: (e: BrowserEvent) => void): () => void {
-  let set = listeners.get(key);
-  if (!set) listeners.set(key, (set = new Set()));
-  set.add(fn);
-  return () => set.delete(fn);
-}
-
 function remember(url: string, title: string) {
   if (!/^https?:/.test(url)) return;
   useBrowser.setState((s) => ({
@@ -177,7 +167,6 @@ function onEvent(key: string, e: BrowserEvent) {
     case "blocked":
       break;
   }
-  listeners.get(key)?.forEach((fn) => fn(e));
 }
 
 const opening = new Map<string, Promise<number>>();
@@ -211,7 +200,6 @@ export function ensureView(key: string, url: string | null = null): Promise<numb
 /** The tab closed: its page goes with it. */
 export function disposeTab(key: string) {
   const view = tabOf(key).view;
-  listeners.delete(key);
   useBrowser.setState((s) => {
     const tabs = { ...s.tabs };
     delete tabs[key];

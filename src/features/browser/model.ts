@@ -160,8 +160,6 @@ export function cssColorToRgb(value: string): [number, number, number] | null {
 
 const LEVEL_ORDER = { debug: 0, log: 1, info: 2, warn: 3, error: 4 } as const;
 
-export const isLibraryRequest = (url: string) => /\.(js|mjs|css|map|json|png|svg|woff2?)(\?|$)/i.test(url);
-
 export function formatClock(timeMs: number): string {
   const d = new Date(timeMs);
   return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");

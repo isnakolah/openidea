@@ -421,6 +421,62 @@ export const commands = {
 	appUpdateWindowReady: (ready: boolean, systemLocale: string) => typedError<null, IdeError>(__TAURI_INVOKE("app_update_window_ready", { ready, systemLocale })),
 	/**  Applies a (previewed) workspace edit, e.g. after rename confirmation. */
 	applyWorkspaceEdit: (edit: WorkspaceEdit) => typedError<null, IdeError>(__TAURI_INVOKE("apply_workspace_edit", { edit })),
+	/**  Lets Claude open `site` in this project: for this session, or `always` (kept with the project). */
+	browserAllowSite: (site: string, always: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_allow_site", { site, always })),
+	/**  The sites Claude may always open in this project. */
+	browserAllowedSites: () => typedError<string[], IdeError>(__TAURI_INVOKE("browser_allowed_sites")),
+	/**  Clears the console and request lists the drawer shows. */
+	browserClearLog: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_clear_log", { view })),
+	/**  Clears what the sites `names` keep for the project, or all of it with no names. */
+	browserClearSiteData: (names: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("browser_clear_site_data", { names })),
+	/**
+	 *  Clicks element `reference` with a real mouse click; `pill` labels Claude's pointer
+	 *  (`Claude · clicking Execute`), and `animate` glides it there.
+	 */
+	browserClick: (view: number, reference: string, pill: string, animate: boolean) => typedError<BrowserAction, IdeError>(__TAURI_INVOKE("browser_click", { view, reference, pill, animate })),
+	browserClose: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_close", { view })),
+	/**  The page's last `limit` console messages at `level` (`log`, `warn`, `error`) or above. */
+	browserConsole: (view: number, limit: number | null, level: string | null) => typedError<ConsoleEntry[], IdeError>(__TAURI_INVOKE("browser_console", { view, limit, level })),
+	/**  The elements matching `query`, best first. */
+	browserFind: (view: number, query: string) => typedError<BrowserRead, IdeError>(__TAURI_INVOKE("browser_find", { view, query })),
+	/**  Gives the keyboard to the page (`focused`), or back to the IDE. */
+	browserFocus: (view: number, focused: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_focus", { view, focused })),
+	browserForgetSite: (site: string) => typedError<null, IdeError>(__TAURI_INVOKE("browser_forget_site", { site })),
+	browserHistory: (view: number, op: HistoryOp) => typedError<null, IdeError>(__TAURI_INVOKE("browser_history", { view, op })),
+	/**  Opens `url` in the view; with `wait`, answers once it has loaded (at most 30 seconds). */
+	browserNavigate: (view: number, url: string, wait: boolean) => typedError<LoadState, IdeError>(__TAURI_INVOKE("browser_navigate", { view, url, wait })),
+	/**  The page's last `limit` fetch/XHR requests. */
+	browserNetwork: (view: number, limit: number | null) => typedError<NetworkEntry[], IdeError>(__TAURI_INVOKE("browser_network", { view, limit })),
+	/**
+	 *  Opens a browser view in the calling window (hidden until `browser_set_frame` shows it), at
+	 *  `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). Answers the view's id.
+	 */
+	browserOpen: (url: string | null, color: (number | null)[] | null, events: Channel<BrowserEvent>) => typedError<number, IdeError>(__TAURI_INVOKE("browser_open", { url, color, events })),
+	browserOpenInspector: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_open_inspector", { view })),
+	browserRead: (view: number) => typedError<BrowserRead, IdeError>(__TAURI_INVOKE("browser_read", { view })),
+	/**
+	 *  Claude starts or stops driving the view: while it drives, the user's first click or key in
+	 *  the page takes over (`BrowserEvent::UserInput`). Stopping hides Claude's pointer.
+	 */
+	browserSetDriving: (view: number, driving: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_driving", { view, driving })),
+	/**  Lays the view over its placeholder (CSS pixels of the IDE's page), or hides it. */
+	browserSetFrame: (view: number, frame: BrowserFrame, visible: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_frame", { view, frame, visible })),
+	/**  The localhost ports the project's run configurations serve on: Claude opens those freely. */
+	browserSetProjectPorts: (ports: number[]) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_project_ports", { ports })),
+	/**  Whether Claude may open `url` in this project now. */
+	browserSiteAccess: (url: string) => typedError<Access, IdeError>(__TAURI_INVOKE("browser_site_access", { url })),
+	/**  What each site keeps for the calling window's project (cookies, storage, caches). */
+	browserSiteData: () => typedError<SiteDataRecord[], IdeError>(__TAURI_INVOKE("browser_site_data")),
+	/**
+	 *  The page as shown, as base64 JPEG: full size for the pane's still frame, or at most 1280
+	 *  pixels wide for Claude.
+	 */
+	browserSnapshot: (view: number, forAgent: boolean) => typedError<string, IdeError>(__TAURI_INVOKE("browser_snapshot", { view, forAgent })),
+	/**
+	 *  Replaces the text of field `reference` with `text` (an option's label for a dropdown).
+	 *  Password and verification-code fields are refused.
+	 */
+	browserType: (view: number, reference: string, text: string, pill: string, animate: boolean) => typedError<BrowserAction, IdeError>(__TAURI_INVOKE("browser_type", { view, reference, text, pill, animate })),
 	/**
 	 *  Build › Recompile: compiles one Java source file with `javac`, streaming the
 	 *  console and messages on `on_event`; cancellable with `cancel_request(request)`.
@@ -534,6 +590,10 @@ export const commands = {
 	 *  the configure that follows to keep it. Nothing else in the directory is touched.
 	 */
 	cmakeResetCache: (buildDir: string) => typedError<string, IdeError>(__TAURI_INVOKE("cmake_reset_cache", { buildDir })),
+	/**  The project's comment threads as the window last saved them; none before the first save. */
+	commentsLoad: () => typedError<string | null, IdeError>(__TAURI_INVOKE("comments_load")),
+	/**  Replaces the project's comment threads with `data` (a JSON document). */
+	commentsSave: (data: string) => typedError<null, IdeError>(__TAURI_INVOKE("comments_save", { data })),
 	/**  Reads the report a coverage run left behind. */
 	coverageCollect: (report: CoverageReportSpec) => typedError<CoverageSuite, IdeError>(__TAURI_INVOKE("coverage_collect", { report })),
 	/**
@@ -2289,6 +2349,12 @@ export const commands = {
 	 */
 	runJvmThreadDump: (id: RunId, token: string | null) => typedError<JvmThreadsResult, IdeError>(__TAURI_INVOKE("run_jvm_thread_dump", { id, token })),
 	runList: () => __TAURI_INVOKE<RunInfo[]>("run_list"),
+	/**
+	 *  Whether the app a run started answers at `url` yet: a TCP connection to its port. TLS isn't
+	 *  negotiated, so a self-signed development certificate makes no difference. Only loopback
+	 *  hosts are probed: the run's own app, never another machine.
+	 */
+	runProbeUrl: (url: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("run_probe_url", { url })),
 	/**  Terminal size of a run started with "Emulate terminal in output console". */
 	runResize: (id: RunId, cols: number, rows: number) => typedError<null, IdeError>(__TAURI_INVOKE("run_resize", { id, cols, rows })),
 	runSaveConfigs: (configs: RunConfig_Deserialize[], removedDetectedIds: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("run_save_configs", { configs, removedDetectedIds })),
@@ -3441,6 +3507,17 @@ export type AbortState = { kind: "interrupted" } | { kind: "stopped" } |
 { kind: "cancelled" } | 
 /**  The trace had already parked or failed. */
 { kind: "finished" };
+
+/**  What the policy says about a URL Claude wants to open. */
+export type Access = 
+/**  The project's own localhost, or `about:blank`. */
+{ kind: "free" } | 
+/**  A site the user allowed in this project, or once in this session. */
+{ kind: "approved" } | 
+/**  Ask the user first; `site` is what the question names (`docs.stripe.com`, `localhost:9000`). */
+{ kind: "needsApproval"; site: string } | 
+/**  Never opened for Claude (`file:`, `javascript:`, `data:`…). */
+{ kind: "refused"; reason: string };
 
 /**  What importing one entry of a JetBrains `acp.json` file did. */
 export type AcpImportOutcome = {
@@ -5092,11 +5169,16 @@ export type AgentSettings_Deserialize = {
 	 */
 	routeCommands?: boolean,
 	/**
-	 *  New Claude Code tasks in the project checkout work through the IDE: Claude keeps its
-	 *  own read and search tools, while every edit, command and commit goes through the IDE's
-	 *  tools, where the user watches it. Worktree tasks and other agents are not affected.
+	 *  New Claude Code tasks work through the IDE: Claude keeps its own read and search tools,
+	 *  while every edit, command and commit goes through the IDE's tools, where the user watches
+	 *  it (a worktree task in the window moved onto its worktree). Other agents are not affected.
 	 */
 	workInIde?: boolean,
+	/**
+	 *  An ask box at the top of the editor, Project view file and failed test context menus
+	 *  that sends a question about what was right-clicked to the chat the user is in.
+	 */
+	contextMenuAsk?: boolean,
 	/**  Settings new tasks of an agent start with: agent id → option id → value. */
 	defaults?: { [key in string]: { [key in string]: string } },
 	/**
@@ -5190,11 +5272,16 @@ export type AgentSettings_Serialize = {
 	 */
 	routeCommands: boolean,
 	/**
-	 *  New Claude Code tasks in the project checkout work through the IDE: Claude keeps its
-	 *  own read and search tools, while every edit, command and commit goes through the IDE's
-	 *  tools, where the user watches it. Worktree tasks and other agents are not affected.
+	 *  New Claude Code tasks work through the IDE: Claude keeps its own read and search tools,
+	 *  while every edit, command and commit goes through the IDE's tools, where the user watches
+	 *  it (a worktree task in the window moved onto its worktree). Other agents are not affected.
 	 */
 	workInIde: boolean,
+	/**
+	 *  An ask box at the top of the editor, Project view file and failed test context menus
+	 *  that sends a question about what was right-clicked to the chat the user is in.
+	 */
+	contextMenuAsk: boolean,
 	/**  Settings new tasks of an agent start with: agent id → option id → value. */
 	defaults: { [key in string]: { [key in string]: string } },
 	/**
@@ -6407,6 +6494,52 @@ export type Browser = {
 	name: string,
 };
 
+/**  The outcome of Claude's click or typing. */
+export type BrowserAction = {
+	ok: boolean,
+	/**  The user clicked or typed in the page first: they have the browser now. */
+	tookOver: boolean,
+	message: string,
+	/**  The element acted on (`button "Execute"`). */
+	element: string,
+};
+
+export type BrowserEvent = 
+/**  The page's address, title or history changed, or it started or finished loading. */
+{ type: "navigation"; url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean } | { type: "loadFailed"; url: string; message: string } | { type: "console"; entry: ConsoleEntry } | { type: "network"; entry: NetworkEntry } | 
+/**  The user clicked or typed in the page (never Claude's own input): taking over. */
+{ type: "userInput" } | 
+/**
+ *  One of the pane's shortcuts pressed while the page had the keyboard focus; the pane runs
+ *  it through the keymap. Escape is reported but still reaches the page.
+ */
+{ type: "shortcut"; key: string; code: string; meta: boolean; shift: boolean; alt: boolean; ctrl: boolean } | 
+/**  The page gained or lost the keyboard focus. */
+{ type: "focus"; focused: boolean } | 
+/**  A navigation to a site Claude may not open yet was stopped while Claude was driving. */
+{ type: "blocked"; url: string; site: string } | 
+/**  The page's web content process ended (it crashed or was killed); reloading starts a new one. */
+{ type: "crashed" };
+
+/**  Where a view goes, in the main web view's CSS pixels, and the page zoom that scales them. */
+export type BrowserFrame = {
+	x: number | null,
+	y: number | null,
+	width: number | null,
+	height: number | null,
+	/**  The IDE's zoom (1 = 100%): CSS pixels times this are points. */
+	zoom: number | null,
+};
+
+/**  The page as Claude reads it. */
+export type BrowserRead = {
+	url: string,
+	title: string,
+	/**  One element per line with its ref (`[e4] button "Execute"`). */
+	text: string,
+	count: number,
+};
+
 export type BuildEvent = 
 /**  The build starts: its tree root. */
 { kind: "started"; system: BuildSystem; title: string } | 
@@ -7486,6 +7619,16 @@ export type Consent = {
 	 */
 	signerChange?: boolean,
 };
+
+export type ConsoleEntry = {
+	id: number,
+	/**  Milliseconds since the epoch. */
+	timeMs: number | null,
+	level: ConsoleLevel,
+	text: string,
+};
+
+export type ConsoleLevel = "debug" | "log" | "info" | "warn" | "error";
 
 /**  A clickable link rule for Run and Debug console output (API 1.21, `ui.set-console-links`). */
 export type ConsoleLinkRule = {
@@ -9879,6 +10022,8 @@ export type EditorSettings_Deserialize = {
 	showGutterIcons?: boolean,
 	codeStyle?: CodeStyleSettings_Deserialize,
 	encodings?: EncodingSettings_Deserialize,
+	/**  Editor › Reading. */
+	reading?: ReadingSettings,
 };
 
 export type EditorSettings_Serialize = {
@@ -9946,6 +10091,8 @@ export type EditorSettings_Serialize = {
 	showGutterIcons: boolean,
 	codeStyle: CodeStyleSettings_Serialize,
 	encodings: EncodingSettings_Serialize,
+	/**  Editor › Reading. */
+	reading: ReadingSettings,
 };
 
 /**  Editor › General › Editor Tabs. */
@@ -11433,6 +11580,8 @@ export type HistoryKind =
  *  for everything under `path` (the project root); has no content.
  */
 "label";
+
+export type HistoryOp = "back" | "forward" | "reload" | "stop";
 
 /**  Branch and tip confirmed in the UI before editing history. */
 export type HistoryTip = {
@@ -13344,6 +13493,13 @@ export type LinkTarget = "dir" | "file" |
 /**  Dangling, outside the repository (absolute or above its root), or a link loop. */
 "unresolved";
 
+/**  How a navigation ended, for a caller that waits on it. */
+export type LoadState = { kind: "loaded" } | 
+/**  Still loading after the wait, or replaced by another navigation. */
+{ kind: "loading" } | { kind: "failed"; message: string } | 
+/**  Stopped: Claude may not open `site` yet. */
+{ kind: "blocked"; site: string };
+
 /**  Settings › System Settings › Caches: where the local data lives. */
 export type LocalDataInfo = {
 	/**  The directory in use by this run. */
@@ -14195,28 +14351,35 @@ export type McpUiRequest_Deserialize = ({ type: "confirm"; client: string; tool:
  *  The project is served without a window: the request shows in another project's window,
  *  which names it and keeps the keyboard focus where it is.
  */
-background?: boolean }) & { agent?: never; branch?: never; breakpoint?: never; column?: never; command?: never; config?: never; cwd?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
+background?: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; cwd?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
 /**  The agent session that started it, when an OpenIDEA agent task did. */
-agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; config?: never; detail?: never; files?: never; kind?: never; line?: never; message?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; detail?: never; files?: never; kind?: never; line?: never; message?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
-({ type: "debugConfiguration"; config: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
  */
-({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; background?: never; branch?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Removes breakpoints from the window's own list. With no path, removes every line
  *  breakpoint; with a path but no line, removes all of that file's breakpoints.
  */
-({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Flushes the editor's pending breakpoint syncs before an agent reads the backend list. */
-({ type: "flushBreakpoints" }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
  *  editor's built-in preview beside its text, without taking the focus. Answered once shown.
  */
-({ type: "showPreview"; path: IpcPath }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+/**
+ *  One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
+ *  window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
+ */
+({ type: "browser"; tool: string; args: unknown; 
+/**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
+agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
@@ -14227,31 +14390,31 @@ agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint
  */
 ({ type: "prepareCommit"; message: string; 
 /**  Absolute paths; empty: every file the session changed. */
-files: IpcPath[]; agent: McpRunAgent }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; kind?: never; line?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; kind?: never; line?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  The results of test runs in the Run tool window's test tree, once each run's results are
  *  complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
  *  the runs' ids; empty: the latest run with tests. Answered with a JSON value.
  */
-({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never } | 
+({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
 /**
  *  "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
  *  not started: answered with a JSON value naming the run's tab (`session`) and the
  *  configurations that run only its failed tests (`configs`). The tool starts them itself.
  */
-({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
  *  Terminal tool window named `title`, without taking the focus. Answered once shown.
  */
-({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
  *  `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
  *  JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
  *  comes after the request closed to the agent as its next message.
  */
-({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { background?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  An agent session's edit is about to land (stage before execute): a window that follows
  *  the session reveals where it lands first, without taking the focus, and answers once
@@ -14265,7 +14428,15 @@ kind: string;
 /**  The IDE window the call shows its work in (`editor`, `run`, `build`…). */
 surface: string; title: string; path: IpcPath | null; 
 /**  1-based, like every other MCP request. */
-line: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; waitMs?: never };
+line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
+/**
+ *  An agent's reply in a comment thread the user started (`comment_reply`): shown in the
+ *  thread, with numbered `choices` when the agent asks the user to pick one. Answered once
+ *  the window has the thread; an error when it has no thread with that id.
+ */
+({ type: "commentReply"; threadId: string; text: string; choices: string[]; 
+/**  The agent session that replied, when an OpenIDEA agent task did. */
+taskId: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
 
 /**
  *  What a built-in MCP tool asks the project window for. `AgentRun` runs `command` (a shell
@@ -14281,28 +14452,35 @@ export type McpUiRequest_Serialize = ({ type: "confirm"; client: string; tool: s
  *  The project is served without a window: the request shows in another project's window,
  *  which names it and keeps the keyboard focus where it is.
  */
-background: boolean }) & { agent?: never; branch?: never; breakpoint?: never; column?: never; command?: never; config?: never; cwd?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
+background: boolean }) & { agent?: never; args?: never; branch?: never; breakpoint?: never; choices?: never; column?: never; command?: never; config?: never; cwd?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; remote?: never; repo?: never; run?: never; runs?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | ({ type: "openFile"; path: IpcPath; line: number | null; column: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "agentRun"; name: string; command: string; cwd: IpcPath; env: { [key in string]: string }; target: McpAgentRunTarget; 
 /**  The agent session that started it, when an OpenIDEA agent task did. */
-agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; config?: never; detail?: never; files?: never; kind?: never; line?: never; message?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; config?: never; detail?: never; files?: never; kind?: never; line?: never; message?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | ({ type: "runConfiguration"; config: unknown; agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Start a run configuration in Debug mode as the IDE's Debug action would. */
-({ type: "debugConfiguration"; config: unknown }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "debugConfiguration"; config: unknown }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Sets one line breakpoint in the window's own list, by absolute editor path. The window
  *  applies the edit to its current list, so a user's pending edit is not overwritten.
  */
-({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; background?: never; branch?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "setBreakpoint"; path: string; breakpoint: McpBreakpoint }) & { agent?: never; args?: never; background?: never; branch?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Removes breakpoints from the window's own list. With no path, removes every line
  *  breakpoint; with a path but no line, removes all of that file's breakpoints.
  */
-({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "removeBreakpoints"; path: string | null; line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**  Flushes the editor's pending breakpoint syncs before an agent reads the backend list. */
-({ type: "flushBreakpoints" }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "flushBreakpoints" }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
  *  editor's built-in preview beside its text, without taking the focus. Answered once shown.
  */
-({ type: "showPreview"; path: IpcPath }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showPreview"; path: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+/**
+ *  One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
+ *  window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
+ */
+({ type: "browser"; tool: string; args: unknown; 
+/**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
+agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
@@ -14313,31 +14491,31 @@ agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint
  */
 ({ type: "prepareCommit"; message: string; 
 /**  Absolute paths; empty: every file the session changed. */
-files: IpcPath[]; agent: McpRunAgent }) & { background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; kind?: never; line?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+files: IpcPath[]; agent: McpRunAgent }) & { args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; kind?: never; line?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  The results of test runs in the Run tool window's test tree, once each run's results are
  *  complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
  *  the runs' ids; empty: the latest run with tests. Answered with a JSON value.
  */
-({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never } | 
+({ type: "testResults"; runs: RunId[]; waitMs: number }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never } | 
 /**
  *  "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
  *  not started: answered with a JSON value naming the run's tab (`session`) and the
  *  configurations that run only its failed tests (`configs`). The tool starts them itself.
  */
-({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "rerunFailedTests"; run: RunId | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
  *  Terminal tool window named `title`, without taking the focus. Answered once shown.
  */
-({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "showTerminal"; terminal: TerminalId; title: string; cwd: IpcPath }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; text?: never; threadId?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
  *  `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
  *  JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
  *  comes after the request closed to the agent as its next message.
  */
-({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { background?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
+({ type: "preparePush"; repo: IpcPath | null; remote: string | null; branch: string | null; agent: McpRunAgent }) & { args?: never; background?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  An agent session's edit is about to land (stage before execute): a window that follows
  *  the session reveals where it lands first, without taking the focus, and answers once
@@ -14351,7 +14529,15 @@ kind: string;
 /**  The IDE window the call shows its work in (`editor`, `run`, `build`…). */
 surface: string; title: string; path: IpcPath | null; 
 /**  1-based, like every other MCP request. */
-line: number | null }) & { agent?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; waitMs?: never };
+line: number | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; message?: never; name?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; target?: never; terminal?: never; text?: never; threadId?: never; waitMs?: never } | 
+/**
+ *  An agent's reply in a comment thread the user started (`comment_reply`): shown in the
+ *  thread, with numbered `choices` when the agent asks the user to pick one. Answered once
+ *  the window has the thread; an error when it has no thread with that id.
+ */
+({ type: "commentReply"; threadId: string; text: string; choices: string[]; 
+/**  The agent session that replied, when an OpenIDEA agent task did. */
+taskId: string | null }) & { agent?: never; args?: never; background?: never; branch?: never; breakpoint?: never; client?: never; column?: never; command?: never; config?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; terminal?: never; title?: never; tool?: never; toolUseId?: never; waitMs?: never };
 
 export type MdxExecutionPolicy = "ask" | "trusted" | "off";
 
@@ -14623,6 +14809,21 @@ export type NavigationFiles = {
 export type NavigationResult = {
 	range: Range,
 	targets: Location[],
+};
+
+export type NetworkEntry = {
+	id: number,
+	method: string,
+	url: string,
+	/**  `None` while it runs, or when it failed before a response. */
+	status: number | null,
+	startedMs: number | null,
+	durationMs: number | null,
+	/**  From the request's `traceparent` (the page's own, or the one the browser added). */
+	traceId: string | null,
+	error: string | null,
+	/**  `fetch` or `xhr`. */
+	via: string,
 };
 
 /**  Default auto-retry window for transient network outages during an active agent turn. */
@@ -16532,6 +16733,29 @@ export type Range = {
 	end: Pos,
 };
 
+/**
+ *  Editor › Reading: how rendered Markdown (the Read view) and agent replies read. Choices are
+ *  strings so a value a newer version wrote never fails the whole file; the UI validates them.
+ */
+export type ReadingSettings = {
+	/**  `serif` (Source Serif 4) | `inter` | `system` | `mono` (JetBrains Mono). */
+	typeface?: string,
+	/**  Body text size in px (13–24). */
+	fontSize?: number,
+	/**  Line spacing as a multiple of the text size. */
+	lineHeight?: number | null,
+	/**  Page width in characters. */
+	pageWidth?: number,
+	/**  The Contents sidebar: `auto` (3 or more headings) | `always` | `never`. */
+	contents?: string,
+	/**  Tables wider than the page: `scroll` inside a box | `breakOut` of the page width. */
+	wideTables?: string,
+	useForMarkdown?: boolean,
+	/**  Architecture decision records; Markdown files that aren't ADRs follow `use_for_markdown`. */
+	useForAdrs?: boolean,
+	useForAgentReplies?: boolean,
+};
+
 /**  What an interactive rebase does with one commit. */
 export type RebaseAction = "pick" | 
 /**  Pick with a new message ([`RebaseEntry::message`]). */
@@ -18183,6 +18407,16 @@ export type SignatureParameter = {
 	name: string,
 	defaultValue: string,
 	originalIndex: number,
+};
+
+export type SiteDataKind = "cookies" | "localStorage" | "sessionStorage" | "indexedDb" | "cache" | "serviceWorkers" | "other";
+
+/**  One site's data in the project's profile. */
+export type SiteDataRecord = {
+	/**  WebKit's name for the site: its registrable domain (`localhost`, `stripe.com`). */
+	name: string,
+	/**  Sorted, without repeats. */
+	kinds: SiteDataKind[],
 };
 
 /**
