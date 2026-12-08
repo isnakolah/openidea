@@ -7933,7 +7933,6 @@
   "{count} subagents": "{count} 個子代理",
   "1 other tool call": "1 次其他工具呼叫",
   "{count} other tool calls": "{count} 次其他工具呼叫",
-  "Plan {done}/{length}": "計劃 {done}/{length}",
   "1 changed file": "改動 1 個檔案",
   "{count} changed files": "改動 {count} 個檔案",
   "{count} more notification": "還有 {count} 條新通知",

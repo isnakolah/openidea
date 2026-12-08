@@ -2188,7 +2188,6 @@
   "{count} subagents": "{count} subagents",
   "1 other tool call": "1 other tool call",
   "{count} other tool calls": "{count} other tool calls",
-  "Plan {done}/{length}": "Plan {done}/{length}",
   "1 changed file": "1 changed file",
   "{count} changed files": "{count} changed files",
   "{count} more notification": "{count} more notification",
@@ -6791,5 +6790,6 @@
   "Import and Open": "Import and Open",
   "Fork and Open": "Fork and Open",
   "Not imported · updated {ago}": "Not imported · updated {ago}",
-  "Open in another app · updated {ago}": "Open in another app · updated {ago}"
+  "Open in another app · updated {ago}": "Open in another app · updated {ago}",
+  "In progress": "In progress"
 }

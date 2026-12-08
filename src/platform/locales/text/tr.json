@@ -1293,7 +1293,6 @@
   "{count} subagents": "{count} alt ajan",
   "1 other tool call": "1 diğer araç çağrısı",
   "{count} other tool calls": "{count} diğer araç çağrısı",
-  "Plan {done}/{length}": "Plan {done}/{length}",
   "1 changed file": "1 değiştirilmiş dosya",
   "{count} changed files": "{count} değiştirilmiş dosya",
   "{count} more notification": "{count} bildirim daha",

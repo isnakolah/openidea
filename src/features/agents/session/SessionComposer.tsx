@@ -38,6 +38,7 @@ import { MemoryPicker } from "../MemoryPicker";
 import type { PickerAnchor } from "../SessionPicker";
 import { SkillsPicker } from "../SkillsPicker";
 import styles from "../Session.module.css";
+import { PlanProgress, PlanSteps } from "./PlanSteps";
 import autoStyles from "../Automations.module.css";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "../agentSettings";
@@ -556,15 +557,12 @@ function ActivityBar({
                   size={11}
                   className={clsx(styles.activityChevron, openDrawer === "plan" && styles.activityChevronOpen)}
                 />
-                <Icon name="todo" size={12} />
+                <PlanProgress done={done} total={plan.items.length} />
+                {/* Open, the steps below show the current one: the summary doesn't repeat it. */}
                 <span className={styles.activityChipText}>
-                  {activeStep ? activeStep : tx`Plan ${done}/${plan.items.length}`}
+                  {activeStep && openDrawer !== "plan" ? activeStep : tx("Plan")}
                 </span>
-                {activeStep && (
-                  <span className={styles.muted}>
-                    {done}/{plan.items.length}
-                  </span>
-                )}
+                <span className={styles.muted}>{tx`${done} of ${plan.items.length}`}</span>
               </button>
             )}
             {planShown && hasEdits && <span className={styles.activitySep} aria-hidden="true" />}
@@ -604,24 +602,8 @@ function ActivityBar({
         </div>
       )}
       {openDrawer === "plan" && plan && (
-        <div className={styles.activityDrawer}>
-          {plan.items.map((item, i) => (
-            <div
-              // oxlint-disable-next-line react/no-array-index-key -- plan items can repeat; position is the identity
-              key={i}
-              className={clsx(
-                styles.planItem,
-                item.status === "completed" && styles.planDone,
-                item.status === "in_progress" && styles.planCurrent,
-              )}
-            >
-              <Icon
-                name={item.status === "completed" ? "check" : item.status === "in_progress" ? "run" : "minus"}
-                size={12}
-              />
-              {item.content}
-            </div>
-          ))}
+        <div className={clsx(styles.activityDrawer, styles.planDrawer)}>
+          <PlanSteps items={plan.items} />
         </div>
       )}
       {openDrawer === "edits" && changes && changes.length > 0 && (

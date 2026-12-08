@@ -1,0 +1,94 @@
+.steps {
+  --plan-marker: 14px;
+  --plan-row-gap: var(--space-1-5);
+  display: grid;
+  gap: var(--plan-row-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--plan-marker) minmax(0, 1fr);
+  column-gap: var(--space-2);
+  align-items: start;
+  line-height: 18px;
+}
+
+/* The line to the next step, from under this marker to the top of the next one. */
+.step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: calc((18px + var(--plan-marker)) / 2 + 2px);
+  bottom: calc(-1 * var(--plan-row-gap) + 2px);
+  left: calc(var(--plan-marker) / 2 - 0.5px);
+  width: 1px;
+  background: var(--border);
+}
+.done:not(:last-child)::after {
+  background: color-mix(in srgb, var(--success) 45%, var(--border));
+}
+
+.marker {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: var(--plan-marker);
+  height: var(--plan-marker);
+  /* Centred on the text's first line. */
+  margin-top: calc((18px - var(--plan-marker)) / 2);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pending .text {
+  color: var(--fg-secondary);
+}
+
+.current .marker {
+  border-color: var(--accent);
+}
+.current .marker::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.current .text {
+  color: var(--fg-strong);
+  font-weight: 500;
+}
+
+.done .marker {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+}
+.done .text {
+  color: var(--fg-muted);
+}
+
+.progress {
+  flex: none;
+}
+.progressTrack,
+.progressFill {
+  fill: none;
+  stroke-width: 2;
+}
+.progressTrack {
+  stroke: var(--border-strong);
+}
+.progressFill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-fast) var(--ease);
+}

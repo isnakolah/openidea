@@ -14,6 +14,7 @@ import { Composer } from "../Composer";
 import { ImageStrip } from "../ImageStrip";
 import { ReferencedText } from "../ReferenceChip";
 import styles from "../Session.module.css";
+import { PlanSteps } from "./PlanSteps";
 import { type CommentCard, commentCards } from "./commentMessage";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "../agentSettings";
@@ -179,19 +180,7 @@ function EntryView({
           <div className={styles.planTitle}>
             <T>Plan</T>
           </div>
-          {entry.items.map((item, i) => (
-            <div
-              // oxlint-disable-next-line react/no-array-index-key -- plan items can repeat; position is the identity
-              key={i}
-              className={clsx(styles.planItem, item.status === "completed" && styles.planDone)}
-            >
-              <Icon
-                name={item.status === "completed" ? "check" : item.status === "in_progress" ? "run" : "minus"}
-                size={12}
-              />
-              {item.content}
-            </div>
-          ))}
+          <PlanSteps items={entry.items} />
         </div>
       );
     case "subagent":

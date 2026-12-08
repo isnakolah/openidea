@@ -9126,7 +9126,6 @@
   "{count} subagents": "{count} 个子智能体",
   "1 other tool call": "1 次其他工具调用",
   "{count} other tool calls": "{count} 次其他工具调用",
-  "Plan {done}/{length}": "计划 {done}/{length}",
   "1 changed file": "改动 1 个文件",
   "{count} changed files": "改动 {count} 个文件",
   "{count} more notification": "还有 {count} 条新通知",
@@ -13612,5 +13611,6 @@
   "Import and Open": "导入并打开",
   "Fork and Open": "Fork 并打开",
   "Not imported · updated {ago}": "未导入 · {ago}更新",
-  "Open in another app · updated {ago}": "已在其他应用中打开 · {ago}更新"
+  "Open in another app · updated {ago}": "已在其他应用中打开 · {ago}更新",
+  "In progress": "进行中"
 }
