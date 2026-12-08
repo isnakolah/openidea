@@ -525,7 +525,7 @@ describe("Agents session list", () => {
       ),
     });
     setup();
-    expect(screen.queryByRole("radiogroup", { name: "Group agent tasks by" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Work" })).toBeNull();
     const labels = within(tree())
       .getAllByRole("treeitem")
       .map((item) => item.querySelector("[title]")?.getAttribute("title") ?? item.textContent);
