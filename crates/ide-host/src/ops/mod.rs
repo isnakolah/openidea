@@ -4,6 +4,7 @@
 
 pub mod agent;
 pub mod analysis;
+pub mod azure_devops;
 pub mod bdd;
 pub mod build;
 pub mod bytes;
@@ -91,6 +92,7 @@ impl<T> Clone for Channel<T> {
 ide_command::domains!(
     agent: crate::ops::agent,
     analysis: crate::ops::analysis,
+    azure_devops: crate::ops::azure_devops,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
     comments: crate::ops::comments,

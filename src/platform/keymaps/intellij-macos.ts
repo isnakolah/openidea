@@ -551,6 +551,7 @@ export const intellijMacos: Record<string, string[]> = {
   "github.issue.refresh": ["Meta+R"],
   "github.pullRequest.refresh": ["Meta+R"],
   "github.pullRequest.timeline.refresh": ["Meta+R"],
+  "azureDevOps.pullRequests.refresh": ["Meta+R"],
   // Git Log / File History (IDEA's Vcs.Log.Refresh takes Refresh's shortcut).
   "vcs.log.refresh": ["Meta+R"],
   "github.pullRequest.toggleViewed": ["Meta+Shift+S"],

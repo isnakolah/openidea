@@ -71,6 +71,7 @@ const shared = [
     "github.issue.refresh",
     "github.pullRequest.refresh",
     "github.pullRequest.timeline.refresh",
+    "azureDevOps.pullRequests.refresh",
     "vcs.log.refresh",
   ],
   [
@@ -80,6 +81,7 @@ const shared = [
     "github.issue.refresh",
     "github.pullRequest.refresh",
     "github.pullRequest.timeline.refresh",
+    "azureDevOps.pullRequests.refresh",
     "vcs.log.refresh",
   ],
   // The browser's key only applies while the browser pane has focus.

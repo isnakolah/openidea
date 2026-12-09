@@ -1,0 +1,21 @@
+{
+  "id": "0d0a3c2b-0000-4000-8000-0000000000aa",
+  "name": "IntegrationCertmngr",
+  "url": "https://dev.azure.com/RALandingZone/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa",
+  "project": {
+    "id": "3b5e1f70-0000-4000-8000-0000000000bb",
+    "name": "IntegrationCertmngr",
+    "url": "https://dev.azure.com/RALandingZone/_apis/projects/3b5e1f70-0000-4000-8000-0000000000bb",
+    "state": "wellFormed",
+    "revision": 42,
+    "visibility": "private",
+    "lastUpdateTime": "2025-03-04T09:12:44.093Z"
+  },
+  "defaultBranch": "refs/heads/main",
+  "size": 48213377,
+  "remoteUrl": "https://RALandingZone@dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr",
+  "sshUrl": "git@ssh.dev.azure.com:v3/RALandingZone/IntegrationCertmngr/IntegrationCertmngr",
+  "webUrl": "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr",
+  "isDisabled": false,
+  "isInMaintenance": false
+}

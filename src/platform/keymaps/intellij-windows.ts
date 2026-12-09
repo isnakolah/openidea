@@ -554,6 +554,7 @@ export const intellijWindows: Record<string, string[]> = {
   "github.issue.refresh": ["Ctrl+F5"],
   "github.pullRequest.refresh": ["Ctrl+F5"],
   "github.pullRequest.timeline.refresh": ["Ctrl+F5"],
+  "azureDevOps.pullRequests.refresh": ["Ctrl+F5"],
   // Git Log / File History (IDEA's Vcs.Log.Refresh takes Refresh's shortcut).
   "vcs.log.refresh": ["Ctrl+F5"],
   "github.pullRequest.toggleViewed": ["Ctrl+Shift+S"],

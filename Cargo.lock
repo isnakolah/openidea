@@ -4175,6 +4175,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-azure-devops"
+version = "0.1.58"
+dependencies = [
+ "base64 0.22.1",
+ "ide-core",
+ "ide-http",
+ "parking_lot 0.12.5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "specta",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "ide-browser"
 version = "0.1.58"
 dependencies = [
@@ -4472,6 +4488,7 @@ dependencies = [
  "hyper-util",
  "ide-agent",
  "ide-analysis",
+ "ide-azure-devops",
  "ide-build",
  "ide-command",
  "ide-core",

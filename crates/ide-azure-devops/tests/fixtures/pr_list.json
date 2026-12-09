@@ -1,0 +1,154 @@
+{
+  "value": [
+    {
+      "repository": {
+        "id": "0d0a3c2b-0000-4000-8000-0000000000aa",
+        "name": "IntegrationCertmngr",
+        "url": "https://dev.azure.com/RALandingZone/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa",
+        "project": {
+          "id": "3b5e1f70-0000-4000-8000-0000000000bb",
+          "name": "IntegrationCertmngr",
+          "state": "unchanged",
+          "visibility": "unchanged",
+          "lastUpdateTime": "0001-01-01T00:00:00"
+        }
+      },
+      "pullRequestId": 8183,
+      "codeReviewId": 8183,
+      "status": "active",
+      "createdBy": {
+        "displayName": "Author One",
+        "url": "https://spsprodweu5.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000000/_apis/Identities/9a8b7c6d-0000-4000-8000-000000000002",
+        "_links": { "avatar": { "href": "https://dev.azure.com/RALandingZone/_apis/GraphProfile/MemberAvatars/aad.ZmFrZS0y" } },
+        "id": "9a8b7c6d-0000-4000-8000-000000000002",
+        "uniqueName": "author.one@example.com",
+        "imageUrl": "https://dev.azure.com/RALandingZone/_api/_common/identityImage?id=9a8b7c6d-0000-4000-8000-000000000002",
+        "descriptor": "aad.ZmFrZS0y"
+      },
+      "creationDate": "2026-12-03T14:21:07.4413921Z",
+      "title": "[BE] CRT-511 Add pagination to the scope list",
+      "description": "Adds `skip`/`top` to the scope list endpoint.\n\nCRT-511",
+      "sourceRefName": "refs/heads/feature/CRT-511-scope-pagination",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "isDraft": false,
+      "mergeId": "a1b2c3d4-0000-4000-8000-000000000003",
+      "lastMergeSourceCommit": { "commitId": "1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c", "url": "https://dev.azure.com/RALandingZone/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/commits/1f2e3d4c5b6a79881f2e3d4c5b6a79881f2e3d4c" },
+      "lastMergeTargetCommit": { "commitId": "aa11bb22cc33dd44ee55ff6600778899aabbccdd", "url": "https://dev.azure.com/RALandingZone/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/commits/aa11bb22cc33dd44ee55ff6600778899aabbccdd" },
+      "lastMergeCommit": { "commitId": "0099887766554433221100998877665544332211", "url": "https://dev.azure.com/RALandingZone/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/commits/0099887766554433221100998877665544332211" },
+      "reviewers": [
+        {
+          "reviewerUrl": "https://dev.azure.com/RALandingZone/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/pullRequests/8183/reviewers/6f1c2a7e-0000-4000-8000-000000000001",
+          "vote": 10,
+          "hasDeclined": false,
+          "isRequired": true,
+          "isFlagged": false,
+          "displayName": "Reviewer One",
+          "url": "https://spsprodweu5.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000000/_apis/Identities/6f1c2a7e-0000-4000-8000-000000000001",
+          "_links": { "avatar": { "href": "https://dev.azure.com/RALandingZone/_apis/GraphProfile/MemberAvatars/aad.ZmFrZS0x" } },
+          "id": "6f1c2a7e-0000-4000-8000-000000000001",
+          "uniqueName": "user@example.com",
+          "imageUrl": "https://dev.azure.com/RALandingZone/_api/_common/identityImage?id=6f1c2a7e-0000-4000-8000-000000000001"
+        },
+        {
+          "reviewerUrl": "https://dev.azure.com/RALandingZone/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/pullRequests/8183/reviewers/5e4d3c2b-0000-4000-8000-000000000004",
+          "vote": 0,
+          "hasDeclined": false,
+          "isFlagged": false,
+          "displayName": "[IntegrationCertmngr]\\IntegrationCertmngr Team",
+          "url": "https://spsprodweu5.vssps.visualstudio.com/A00000000-0000-0000-0000-000000000000/_apis/Identities/5e4d3c2b-0000-4000-8000-000000000004",
+          "id": "5e4d3c2b-0000-4000-8000-000000000004",
+          "uniqueName": "vstfs:///Classification/TeamProject/3b5e1f70-0000-4000-8000-0000000000bb\\IntegrationCertmngr Team",
+          "imageUrl": "https://dev.azure.com/RALandingZone/_api/_common/identityImage?id=5e4d3c2b-0000-4000-8000-000000000004",
+          "isContainer": true
+        }
+      ],
+      "labels": [
+        { "id": "c0ffee00-0000-4000-8000-000000000005", "name": "backend", "active": true },
+        { "id": "c0ffee00-0000-4000-8000-000000000006", "name": "old", "active": false }
+      ],
+      "url": "https://dev.azure.com/RALandingZone/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/pullRequests/8183",
+      "supportsIterations": true
+    },
+    {
+      "repository": {
+        "id": "0d0a3c2b-0000-4000-8000-0000000000aa",
+        "name": "IntegrationCertmngr",
+        "project": { "id": "3b5e1f70-0000-4000-8000-0000000000bb", "name": "IntegrationCertmngr" }
+      },
+      "pullRequestId": 8170,
+      "codeReviewId": 8170,
+      "status": "active",
+      "createdBy": {
+        "displayName": "Reviewer One",
+        "id": "6f1c2a7e-0000-4000-8000-000000000001",
+        "uniqueName": "user@example.com",
+        "imageUrl": "https://dev.azure.com/RALandingZone/_api/_common/identityImage?id=6f1c2a7e-0000-4000-8000-000000000001",
+        "descriptor": "aad.ZmFrZS0x"
+      },
+      "creationDate": "2026-11-28T08:02:51.115Z",
+      "title": "[FE] CRT-609 Lock the BFF data protection application name",
+      "description": "",
+      "sourceRefName": "refs/heads/fix/CRT-609-data-protection-name",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "conflicts",
+      "isDraft": true,
+      "mergeId": "a1b2c3d4-0000-4000-8000-000000000007",
+      "reviewers": [
+        {
+          "vote": -5,
+          "hasDeclined": false,
+          "isFlagged": false,
+          "displayName": "Author One",
+          "id": "9a8b7c6d-0000-4000-8000-000000000002",
+          "uniqueName": "author.one@example.com"
+        },
+        {
+          "vote": 5,
+          "hasDeclined": false,
+          "isFlagged": false,
+          "displayName": "Reviewer Two",
+          "id": "4c3b2a19-0000-4000-8000-000000000008",
+          "uniqueName": "reviewer.two@example.com"
+        }
+      ],
+      "url": "https://dev.azure.com/RALandingZone/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/pullRequests/8170",
+      "supportsIterations": true
+    },
+    {
+      "repository": {
+        "id": "0d0a3c2b-0000-4000-8000-0000000000aa",
+        "name": "IntegrationCertmngr",
+        "project": { "id": "3b5e1f70-0000-4000-8000-0000000000bb", "name": "IntegrationCertmngr" }
+      },
+      "pullRequestId": 8102,
+      "codeReviewId": 8102,
+      "status": "completed",
+      "createdBy": {
+        "displayName": "Reviewer Two",
+        "id": "4c3b2a19-0000-4000-8000-000000000008",
+        "uniqueName": "reviewer.two@example.com"
+      },
+      "creationDate": "2026-11-20T16:45:00.000Z",
+      "closedDate": "2026-11-21T10:03:12.517Z",
+      "title": "Bump the Azure SDK packages",
+      "sourceRefName": "refs/heads/chore/bump-azure-sdk",
+      "targetRefName": "refs/heads/main",
+      "mergeStatus": "succeeded",
+      "isDraft": false,
+      "reviewers": [
+        {
+          "vote": -10,
+          "hasDeclined": true,
+          "isFlagged": false,
+          "displayName": "Author One",
+          "id": "9a8b7c6d-0000-4000-8000-000000000002",
+          "uniqueName": "author.one@example.com"
+        }
+      ],
+      "url": "https://dev.azure.com/RALandingZone/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa/pullRequests/8102",
+      "supportsIterations": true
+    }
+  ],
+  "count": 3
+}

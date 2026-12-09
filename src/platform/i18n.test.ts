@@ -319,6 +319,8 @@ describe("catalogs", () => {
     "macOS",
     // GitHub's product name, the title of its tool window.
     "GitHub Actions",
+    // Microsoft's product name, the Azure DevOps settings page and pull request action category.
+    "Azure DevOps",
     "Visual Studio",
     // The version control system's name, and a property name as a field's placeholder.
     "Subversion",

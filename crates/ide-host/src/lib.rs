@@ -167,6 +167,8 @@ pub struct Host {
     proxy_password: ide_ssh::secrets::SecretFile,
     /// Tokens of the Jupyter servers notebooks run on, by server base URL.
     jupyter_tokens: ide_ssh::secrets::SecretFile,
+    /// Azure DevOps personal access tokens, by organization (lower-case).
+    pub(crate) ado_pats: Arc<ide_ssh::secrets::SecretFile>,
     /// The proxy password when it could not be saved (no credential store).
     proxy_session_password: Mutex<Option<String>>,
     /// Values of agents' and MCP servers' environment variables and headers (see `agent_secrets.rs`).
@@ -318,6 +320,7 @@ impl Host {
             plugin_approvals: Arc::new(trust::PluginCapabilityApprovals::load(&data_dir)),
             proxy_password: ide_ssh::secrets::SecretFile::new(data_dir.join("proxy-password.json")),
             jupyter_tokens: ide_ssh::secrets::SecretFile::new(data_dir.join("jupyter-tokens.json")),
+            ado_pats: Arc::new(ide_ssh::secrets::SecretFile::new(data_dir.join("azure-devops-pats.json"))),
             proxy_session_password: Mutex::default(),
             agent_secrets: Arc::new(agent_secrets::AgentSecrets::new(&data_dir)),
             remote: Arc::new(ide_remote::RemoteService::new(ssh.clone(), data_dir.join("remote"))),
