@@ -3043,6 +3043,27 @@ pub async fn vcs_diff_with_worktree(
     blocking(move || project.with_log_backend_at(repo.as_deref(), |r| r.diff_with_worktree(&rev))).await
 }
 
+/// Added and deleted lines of the tracked files that differ between `rev` and the working tree
+/// (Changes to push's file list). Untracked files are not counted.
+#[command(trust = always)]
+pub async fn vcs_numstat_with_worktree(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    rev: String,
+) -> IdeResult<Vec<FileLineStats>> {
+    let project = LogAccess::new(host, window, repo.as_deref());
+    blocking(move || {
+        project.with_log_backend_at(repo.as_deref(), |r| {
+            Ok(r.numstat_with_worktree(&rev)?
+                .into_iter()
+                .map(|(path, added, removed)| FileLineStats { path, old_path: None, added, removed })
+                .collect())
+        })
+    })
+    .await
+}
+
 /// Files that differ between two revisions (the "N files updated" of Update Project).
 #[command(trust = always)]
 pub async fn vcs_diff_revisions(
@@ -3845,6 +3866,7 @@ ide_command::domain!(
     vcs_diff_revisions,
     vcs_diff_text,
     vcs_diff_with_worktree,
+    vcs_numstat_with_worktree,
     vcs_finish_shelf_batch,
     vcs_discard,
     vcs_edit_remote,

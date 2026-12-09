@@ -3206,6 +3206,11 @@ export const commands = {
 	vcsMergeWith: (repo: string | null, branches: string[], options: MergeOptions) => typedError<MergeOutcome, IdeError>(__TAURI_INVOKE("vcs_merge_with", { repo, branches, options })),
 	vcsMoveWorktree: (repo: string | null, path: string, to: string) => typedError<null, IdeError>(__TAURI_INVOKE("vcs_move_worktree", { repo, path, to })),
 	vcsNotCherryPicked: (repo: string | null, source: string, target: string, request: RequestId) => typedError<string[] | null, IdeError>(__TAURI_INVOKE("vcs_not_cherry_picked", { repo, source, target, request })),
+	/**
+	 *  Added and deleted lines of the tracked files that differ between `rev` and the working tree
+	 *  (Changes to push's file list). Untracked files are not counted.
+	 */
+	vcsNumstatWithWorktree: (repo: string | null, rev: string) => typedError<FileLineStats[], IdeError>(__TAURI_INVOKE("vcs_numstat_with_worktree", { repo, rev })),
 	vcsOpenExternalLog: (path: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("vcs_open_external_log", { path })),
 	/**
 	 *  Local history operation that may take a while (hooks, large checkouts); git's

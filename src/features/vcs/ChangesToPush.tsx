@@ -21,6 +21,8 @@ interface Loaded {
   mergeBase: string;
   files: ChangedFile[];
   commits: number;
+  /** Added and deleted lines by path; untracked files have none. */
+  lines: ReadonlyMap<string, { added: number; removed: number }>;
 }
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -28,8 +30,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function load(root: string, base: string): Promise<Loaded> {
   const mergeBase = await call(commands.vcsMergeBase(root, base, "HEAD"));
   if (!mergeBase) throw new Error(tx`The branch has no common history with ${base}`);
-  const [files, log] = await Promise.all([
+  const [files, stats, log] = await Promise.all([
     call(commands.vcsDiffWithWorktree(root, mergeBase)),
+    call(commands.vcsNumstatWithWorktree(root, mergeBase)).catch(() => []),
     call(
       commands.vcsLog(root, {
         branch: null,
@@ -42,7 +45,25 @@ async function load(root: string, base: string): Promise<Loaded> {
       }),
     ).catch(() => []),
   ]);
-  return { base, mergeBase, files: files.filter((f) => f.kind !== "ignored"), commits: log.length };
+  const lines = new Map(stats.map((s) => [s.path, { added: s.added, removed: s.removed }]));
+  return { base, mergeBase, files: files.filter((f) => f.kind !== "ignored"), commits: log.length, lines };
+}
+
+/** `+12 −3` after a file's name. */
+function LineStats({ added, removed }: { added: number; removed: number }) {
+  return (
+    <span className={styles.lineStats}>
+      <span className={styles.lineAdded} aria-label={added === 1 ? tx`${added} line added` : tx`${added} lines added`}>
+        +{added}
+      </span>
+      <span
+        className={styles.lineRemoved}
+        aria-label={removed === 1 ? tx`${removed} line deleted` : tx`${removed} lines deleted`}
+      >
+        −{removed}
+      </span>
+    </span>
+  );
 }
 
 export function ChangesToPushTab({ input }: { input: EditorInput }) {
@@ -163,6 +184,7 @@ export function ChangesToPushTab({ input }: { input: EditorInput }) {
                     <span className={styles.name} style={{ color: KIND_COLOR[f.kind as keyof typeof KIND_COLOR] }}>
                       {nameOf(f.path)}
                     </span>
+                    {state?.lines.get(f.path) && <LineStats {...state.lines.get(f.path)!} />}
                   </button>
                 ))}
             </div>

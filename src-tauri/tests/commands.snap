@@ -1052,6 +1052,7 @@ vcs_merge_base                               always             project_host bin
 vcs_merge_with                               trusted            project_host bindings async
 vcs_move_worktree                            trusted            project_host bindings async
 vcs_not_cherry_picked                        always             project_host bindings async
+vcs_numstat_with_worktree                    always             project_host bindings async
 vcs_open_external_log                        always             project_host bindings async
 vcs_operation                                trusted            project_host bindings async
 vcs_patch_file_diff                          trusted            project_host bindings async
