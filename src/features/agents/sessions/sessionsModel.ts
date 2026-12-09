@@ -276,20 +276,15 @@ export function sessionGroups(input: ListInput): RowGroup[] {
 }
 
 /**
- * The row Sessions starts on: the one asked for, the new session while typing, else the first
- * that needs the user, else the previous session, else the first that isn't the current one.
+ * The row Sessions starts on: the one asked for, the new session while typing, else the session
+ * shown before the current one (so Enter goes back to it), else the current one. Sessions that
+ * need the user keep their dot and group; they don't take the selection.
  */
 export function initialRow(groups: readonly RowGroup[], wanted: string | null, previous: string | null): string | null {
   const rows = groups.flatMap((g) => g.rows);
   const find = (id: string | null) => (id ? rows.find((r) => r.id === id)?.id : undefined);
   return (
-    find(wanted) ??
-    find("new") ??
-    groups.find((g) => g.group === "needs")?.rows[0]?.id ??
-    find(previous) ??
-    rows.find((r) => r.tag !== "current")?.id ??
-    rows[0]?.id ??
-    null
+    find(wanted) ?? find("new") ?? find(previous) ?? rows.find((r) => r.tag === "current")?.id ?? rows[0]?.id ?? null
   );
 }
 

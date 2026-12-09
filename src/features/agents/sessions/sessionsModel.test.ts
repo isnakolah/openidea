@@ -137,13 +137,13 @@ describe("workOf", () => {
 });
 
 describe("initialRow", () => {
-  it("starts on what needs you, else the previous session, else one that isn't current", () => {
+  it("starts on the previous session, else the current one, even when another needs you", () => {
     const tasks = [task("a", { status: "needsInput" }), task("b"), task("c")];
-    expect(initialRow(sessionGroups(input(tasks)), null, "c")).toBe("a");
-    const calm = sessionGroups(input(tasks.slice(1), { current: "b" }));
-    expect(initialRow(calm, null, "c")).toBe("c");
-    expect(initialRow(calm, null, null)).toBe("c");
-    expect(initialRow(calm, "b", null)).toBe("b");
+    const groups = sessionGroups(input(tasks, { current: "b" }));
+    expect(initialRow(groups, null, "c")).toBe("c");
+    expect(initialRow(groups, null, null)).toBe("b");
+    expect(initialRow(groups, "a", "c")).toBe("a");
+    expect(initialRow(groups, null, "gone")).toBe("b");
   });
 });
 
