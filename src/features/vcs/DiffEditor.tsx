@@ -2406,7 +2406,9 @@ function TwoPaneDiff({
           <Spinner size={14} />
         </div>
       ) : null}
-      {bodyContrib?.Body && bodyShown && ready && !binary && !error && <bodyContrib.Body host={viewer} />}
+      {bodyContrib?.Body && bodyShown && ready && !binary && !error && (
+        <bodyContrib.Body host={viewer} highlight={opts.highlight} />
+      )}
       <div
         ref={hostRef}
         className={clsx(

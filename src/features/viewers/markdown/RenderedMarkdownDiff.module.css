@@ -25,3 +25,12 @@
 .removed > :last-child {
   margin-bottom: var(--space-2);
 }
+
+/* Do not highlight: the document as it is, removed blocks left out as the text diff shows them. */
+.plain .added {
+  border-color: transparent;
+  background: none;
+}
+.plain .removed {
+  display: none;
+}

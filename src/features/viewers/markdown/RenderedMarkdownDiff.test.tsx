@@ -4,6 +4,7 @@ import { DiffEditor } from "@/features/vcs/DiffEditor";
 import { diffInput } from "@/features/vcs/diffInput";
 import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
 import { renderedMarkdownDiff } from "./RenderedMarkdownDiff";
+import { Text } from "@codemirror/state";
 
 let off: () => void;
 beforeEach(() => {
@@ -39,6 +40,20 @@ describe("rendered Markdown diff", () => {
     render(<DiffEditor input={request("/p/other.md")} />);
     await screen.findByRole("button", { name: /Show Rendered Markdown/ });
     expect(screen.queryByRole("document", { name: "Rendered Markdown diff" })).toBeNull();
+  });
+
+  it("shows the document without change colours under Do not highlight", () => {
+    const left = "# Title\n\nOld line.\n";
+    const right = "# Title\n\nNew line.\n";
+    const data = { path: "/p/README.md", left: { type: "text", text: left }, right: { type: "text", text: right } };
+    const Body = renderedMarkdownDiff(data as never)!.Body!;
+    const host = { doc: (side: string) => Text.of((side === "left" ? left : right).split("\n")) } as never;
+    const { container, rerender } = render(<Body host={host} highlight="words" />);
+    const doc = container.querySelector('[role="document"]')!;
+    const added = doc.querySelector('[data-change="added"]')!;
+    expect(added.className).not.toBe("");
+    rerender(<Body host={host} highlight="none" />);
+    expect(doc.className).toMatch(/plain/);
   });
 
   it("leaves other files' diffs alone", async () => {
