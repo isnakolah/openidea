@@ -5,11 +5,33 @@
 import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { call } from "@/platform/ipc";
-import { maybeEditorService } from "@/workbench/contributions";
+import { maybeEditorService, opensExternally } from "@/workbench/contributions";
 import { useAgents } from "../store";
 import { pauseFollow, useFollow } from "./followStore";
 import { steppedChange, turnChanges, type TurnChange } from "./model";
 import { editLine } from "./ranges";
+
+/**
+ * Whether Follow can show `path` in an editor tab: an existing file, not a folder, that the IDE
+ * opens itself rather than handing it to another application. A file the agent deleted, hasn't
+ * created yet or can't read would only open a "Cannot open file" tab.
+ */
+export function canOpen(path: string): Promise<boolean> {
+  if (opensExternally(path)) return Promise.resolve(false);
+  return call(commands.fsProbe(path)).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** The first of `paths` Follow can open, tried in order; null when none can be. */
+export async function firstOpenable(paths: readonly string[]): Promise<string | null> {
+  for (const path of paths) {
+    // oxlint-disable-next-line no-await-in-loop -- in order: the newest place that opens wins
+    if (await canOpen(path)) return path;
+  }
+  return null;
+}
 
 /** The followed task's changes in this turn. */
 export function followedChanges(): TurnChange[] {

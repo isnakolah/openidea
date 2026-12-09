@@ -35,6 +35,8 @@ import {
   newToolEvents,
   pickFollowedTask,
   readLines,
+  recentEditPlaces,
+  removesFile,
   runningCommand,
   toolPaths,
   toolRunning,
@@ -43,6 +45,7 @@ import {
   type ToolEntry,
   type ToolEvent,
 } from "./model";
+import { canOpen, firstOpenable } from "./navigate";
 import { ReadBatcher } from "./readBatch";
 
 /** How long the lines just read stay banded. */
@@ -133,8 +136,14 @@ export function activateFollowController(): () => void {
   /** Tasks seen working while followed: the bar says Done when they stop. */
   const sawRunning = new Set<string>();
   let navigating: { path: string; until: number } | null = null;
-  /** Edit calls of the followed task shown while they ran: their lines are marked once they finish. */
-  const pendingEdits = new Map<string, { task: string; path: string }>();
+  /** Counts Follow's navigations: a later one supersedes one still checking whether its file opens. */
+  let navigation = 0;
+  /**
+   * Edit calls of the followed task shown while they ran: their lines are marked once they finish.
+   * `retry`: the navigation that couldn't open the file yet (the edit creates it); it opens once
+   * the edit is done, unless Follow has gone elsewhere since.
+   */
+  const pendingEdits = new Map<string, { task: string; path: string; line: number | null; retry: number | null }>();
   let marks = "";
   let unwatchTabs: (() => void) | null = null;
   let last: {
@@ -145,32 +154,38 @@ export function activateFollowController(): () => void {
     docked: unknown;
   } | null = null;
 
-  /** Opens `path` without taking focus; never moves the caret of a file the user is typing in. */
-  const open = (path: string, line: number | null, preview: boolean): Promise<void> => {
+  /**
+   * Opens `path` without taking focus, only if it can be opened (see `canOpen`): Follow skips what
+   * it can't show and keeps following. Never moves the caret of a file the user is typing in.
+   * Resolves whether it opened; not when a later navigation or the user took over meanwhile.
+   */
+  const open = async (path: string, line: number | null, preview: boolean): Promise<boolean> => {
     const editors = maybeEditorService();
-    if (!editors) return Promise.resolve();
     // The followed conversation is on screen in this tab: don't replace it.
-    if (editors.activeInput?.()?.kind === SESSION_KIND) return Promise.resolve();
+    if (!editors || editors.activeInput?.()?.kind === SESSION_KIND) return false;
+    const ticket = ++navigation;
+    if (!(await canOpen(path)) || ticket !== navigation || !isFollowing(useFollow.getState().follow)) return false;
     const active = activeEditor();
     const typing = active?.ctx.path === path && active.view.hasFocus;
     navigating = { path, until: Date.now() + NAVIGATION_SETTLE_MS };
-    const selection = line !== null && !typing ? { selection: { line, col: 0 }, scroll: "center" as const } : {};
-    return editors
-      .openFile(path, { preview, focus: false, ...selection })
-      .then(
-        () => undefined,
-        (e: unknown) => console.warn("follow: could not open", path, e),
-      )
-      .finally(() => {
-        if (navigating?.path === path) navigating.until = Date.now() + 300;
-      });
+    // Centred when off screen, left where it is when already in view.
+    const selection = line !== null && !typing ? { selection: { line, col: 0 }, scroll: "visible" as const } : {};
+    try {
+      await editors.openFile(path, { preview, focus: false, external: false, ...selection });
+      return true;
+    } catch (e) {
+      console.warn("follow: could not open", path, e);
+      return false;
+    } finally {
+      if (navigating?.path === path) navigating.until = Date.now() + 300;
+    }
   };
   // Stage before execute: the edit the followed agent is about to make, shown before it lands.
-  revealStaged = (task, path, line) => {
+  revealStaged = async (task, path, line) => {
     const f = useFollow.getState();
-    if (!isFollowing(f.follow) || f.task !== task || f.view !== "editor") return Promise.resolve();
+    if (!isFollowing(f.follow) || f.task !== task || f.view !== "editor") return;
     reads.cancel();
-    return open(path, line, false);
+    await open(path, line, false);
   };
 
   /** A read opens nothing: only the file already in front of the user bands the lines read. */
@@ -195,10 +210,20 @@ export function activateFollowController(): () => void {
       return;
     }
     reads.cancel();
-    // As a diff, an edit shows once it is done; in the editor, from its start.
-    if (useFollow.getState().view === "editor") void open(target.path, target.line, false);
-    if (ev.entry.status === "completed") void markEdit(ev.task, target.path, ev.entry);
-    else pendingEdits.set(ev.entry.id, { task: ev.task, path: target.path });
+    const { entry } = ev;
+    // As a diff, an edit shows once it is done; in the editor, from its start. A file being
+    // deleted isn't opened: there will be nothing to show.
+    const shows = useFollow.getState().view === "editor" && !removesFile(entry);
+    const opening = shows ? open(target.path, target.line, false) : null;
+    if (entry.status === "completed") {
+      void markEdit(ev.task, target.path, entry);
+      return;
+    }
+    const pending = { task: ev.task, path: target.path, line: target.line, retry: opening ? navigation : null };
+    pendingEdits.set(entry.id, pending);
+    void opening?.then((opened) => {
+      if (opened) pending.retry = null;
+    });
   };
 
   /**
@@ -213,10 +238,11 @@ export function activateFollowController(): () => void {
       call(commands.fsReadText(path)).catch(() => null),
     ]);
     const f = useFollow.getState();
-    if (base === undefined || !isFollowing(f.follow) || f.task !== task) return;
+    // `now` null: deleted, a folder or unreadable, nothing to show.
+    if (base === undefined || now === null || !isFollowing(f.follow) || f.task !== task) return;
     // The followed conversation is on screen in this tab: don't replace it.
     if (editors.activeInput?.()?.kind === SESSION_KIND) return;
-    const line = now === null ? null : editLine(now, edits);
+    const line = editLine(now, edits);
     const name = fileName(path);
     void editors
       .openInput(
@@ -259,13 +285,17 @@ export function activateFollowController(): () => void {
       const pending = e.type === "tool" ? pendingEdits.get(e.id) : undefined;
       if (!pending || e.type !== "tool" || toolRunning(e)) continue;
       pendingEdits.delete(e.id);
-      if (e.status === "completed") void markEdit(pending.task, pending.path, e);
+      if (e.status !== "completed") continue;
+      void markEdit(pending.task, pending.path, e);
+      // The file it created opens now, if Follow hasn't moved on.
+      if (pending.retry === navigation && useFollow.getState().view === "editor")
+        void open(pending.path, pending.line, false);
     }
   };
 
   /**
    * Follow Again: where the agent is now. The tool window of the command it runs, or the file
-   * it changed last in this turn, if any.
+   * it changed last in this turn that still opens, if any.
    */
   const jump = () => {
     const { task } = useFollow.getState();
@@ -278,10 +308,16 @@ export function activateFollowController(): () => void {
       toolWindowService().show(commandToolWindow(command), false);
       return;
     }
-    const where = lastEditLocation(entries);
-    if (!where) return;
-    if (useFollow.getState().view === "diff") void showDiff(task!, where.path, []);
-    else void open(where.path, where.line, false);
+    const places = recentEditPlaces(entries);
+    if (!places.length) return;
+    const at = navigation;
+    void firstOpenable(places.map((p) => p.path)).then((path) => {
+      const where = places.find((p) => p.path === path);
+      // Nothing opens, or the agent's next edit got there first.
+      if (!where || at !== navigation || !isFollowing(useFollow.getState().follow)) return;
+      if (useFollow.getState().view === "diff") void showDiff(task!, where.path, []);
+      else void open(where.path, where.line, false);
+    });
   };
 
   const watchTabs = () => {

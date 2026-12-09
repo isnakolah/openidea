@@ -1,9 +1,9 @@
-import { EditorState, RangeSet, type Text } from "@codemirror/state";
+import { EditorState, RangeSet, type SelectionRange, type Text } from "@codemirror/state";
 import { EditorView, type GutterMarker } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gutterLaneMarkers, remoteChange } from "@/editor/api";
-import { followEditorExtensions } from "./editor";
-import { clearTasks, resetFollow, savedMarks, useFollow } from "./followStore";
+import { followEditorExtensions, markEdit, revealMove } from "./editor";
+import { clearTasks, pauseFollow, resetFollow, savedMarks, useFollow } from "./followStore";
 import { FRESH_MS } from "./ranges";
 
 const PATH = "/w/a.ts";
@@ -136,5 +136,103 @@ describe("agent change marks", () => {
     useFollow.setState({ caretPath: null });
     state = touch(state);
     expect(looks(state, 2).caret).toBe(false);
+  });
+});
+
+/** The type of `EditorView.scrollIntoView` effects, to spot them in transactions. */
+const SCROLL = (EditorView.scrollIntoView(0) as unknown as { type: unknown }).type;
+
+/** A mounted editor of `doc` and where its transactions scrolled to (range starts). */
+function mounted(doc: string) {
+  const scrolls: number[] = [];
+  const view = new EditorView({
+    parent: document.body,
+    state: EditorState.create({
+      doc,
+      extensions: [
+        followEditorExtensions({ doc: 1, path: PATH, language: "typescript", uiMode: null, readOnly: false }),
+        EditorView.updateListener.of((u) => {
+          for (const tr of u.transactions)
+            for (const e of tr.effects)
+              if ((e as unknown as { type: unknown }).type === SCROLL)
+                scrolls.push((e.value as { range: SelectionRange }).range.from);
+        }),
+      ],
+    }),
+  });
+  return { view, scrolls };
+}
+
+const settle = () => new Promise((r) => setTimeout(r, 0));
+
+describe("revealing the followed agent's change", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetFollow();
+  });
+
+  /** The followed task's edit tool ended at `now`: the file reloads after that. */
+  function ended(now: number) {
+    useFollow.setState({
+      task: "t1",
+      targets: new Map([[PATH, { task: "t1", running: false, endedAt: now }]]),
+      styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)" }]]),
+    });
+  }
+
+  it("reveals each edit once its text reaches the editor, after the tool ended", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(10_000);
+    ended(10_000);
+    const { view, scrolls } = mounted("a\nb\nc\nd");
+    try {
+      markEdit(PATH, "t1", { edits: [{ oldText: "c", newText: "c2" }] });
+      await settle();
+      // The file hasn't reloaded yet: nothing to show.
+      expect(scrolls).toEqual([]);
+      vi.setSystemTime(10_100);
+      view.dispatch({ changes: { from: 4, to: 5, insert: "c2" }, annotations: remoteChange.of(true) });
+      await settle();
+      expect(scrolls).toEqual([4]);
+      // A later edit in the same file is revealed too.
+      vi.setSystemTime(10_200);
+      view.dispatch({ changes: { from: 0, to: 1, insert: "a2" }, annotations: remoteChange.of(true) });
+      await settle();
+      expect(scrolls).toEqual([4, 0]);
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it("leaves the view alone once the user took over", async () => {
+    ended(Date.now());
+    const { view, scrolls } = mounted("a\nb\nc");
+    try {
+      pauseFollow();
+      view.dispatch({ changes: { from: 2, to: 3, insert: "b2" }, annotations: remoteChange.of(true) });
+      await settle();
+      expect(scrolls).toEqual([]);
+    } finally {
+      view.destroy();
+    }
+  });
+});
+
+describe("revealMove", () => {
+  const screen = { top: 0, bottom: 400 };
+
+  it("leaves a change well inside the view where it is", () => {
+    expect(revealMove({ top: 100, bottom: 160 }, screen, 40)).toBe("none");
+  });
+
+  it("scrolls only as far as needed for a change at or near an edge", () => {
+    // The last line on screen, cut off at the bottom: counted as visible before, so never moved.
+    expect(revealMove({ top: 390, bottom: 410 }, screen, 40)).toBe("nearest");
+    expect(revealMove({ top: 10, bottom: 30 }, screen, 40)).toBe("nearest");
+  });
+
+  it("centres a change out of view, or too tall to fit beside the margins", () => {
+    expect(revealMove({ top: 900, bottom: 920 }, screen, 40)).toBe("center");
+    expect(revealMove({ top: 300, bottom: 700 }, screen, 40)).toBe("center");
   });
 });

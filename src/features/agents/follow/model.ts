@@ -135,6 +135,28 @@ export function lastEditLocation(entries: readonly AgentEntry[]): { path: string
   return null;
 }
 
+/** A tool that removes its file: once it ran there is nothing left to show. */
+export const removesFile = (e: ToolEntry) => e.kind === "delete";
+
+/**
+ * The places the task changed in this turn, newest first, one per file and none a delete removed:
+ * where Follow Again goes, the first that still opens.
+ */
+export function recentEditPlaces(entries: readonly AgentEntry[]): { path: string; line: number | null }[] {
+  const out: { path: string; line: number | null }[] = [];
+  const seen = new Set<string>();
+  const turn = lastTurn(entries);
+  for (let i = turn.length - 1; i >= 0; i--) {
+    const e = turn[i]!;
+    if (e.type !== "tool" || !isEditTool(e) || e.status === "failed") continue;
+    const t = toolTarget(e);
+    if (!t || seen.has(t.path)) continue;
+    seen.add(t.path);
+    if (!removesFile(e)) out.push(t);
+  }
+  return out;
+}
+
 /** The texts an edit tool replaced and wrote in `path`, as its diffs carry them. */
 export function editTexts(e: ToolEntry, path: string): EditText[] {
   return e.diffs

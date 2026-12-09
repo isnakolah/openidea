@@ -7,6 +7,7 @@
  * editor pauses Follow mode.
  */
 import {
+  EditorSelection,
   RangeSet,
   StateEffect,
   StateField,
@@ -25,7 +26,14 @@ import {
   type GutterMarker,
   type ViewUpdate,
 } from "@codemirror/view";
-import { LaneMarker, gutterLaneMarkers, lineChanges, remoteChange, type EditorDocContext } from "@/editor/api";
+import {
+  LaneMarker,
+  gutterLaneMarkers,
+  keepRevealed,
+  lineChanges,
+  remoteChange,
+  type EditorDocContext,
+} from "@/editor/api";
 import { tx } from "@/platform/i18n";
 import { isFollowing } from "./followState";
 import { editingTask, noteUserInput, saveMarks, savedMarks, setCaretLine, taskStyle, useFollow } from "./followStore";
@@ -58,6 +66,8 @@ const baseEffect = StateEffect.define<null>();
 
 /** How long a base text marks what reaches the editor late (the file reloading after the write). */
 const BASE_KEEP_MS = 10_000;
+/** A change Follow reveals stays this many lines clear of the editor's top and bottom edges. */
+const REVEAL_MARGIN_LINES = 2;
 
 /**
  * What the followed agent's latest edit of a file changed, by path: the edit's own texts when
@@ -320,6 +330,32 @@ const inputWatch: Extension = [
   }),
 ];
 
+/** A vertical extent in document pixels. */
+interface Extent {
+  top: number;
+  bottom: number;
+}
+
+/**
+ * How Follow scrolls to a change spanning `target` in an editor showing `screen`: not at all
+ * when it is inside, `margin` clear of the edges; as little as needed when it fits and is partly
+ * in view or near an edge; centred when it is out of view.
+ */
+export function revealMove(target: Extent, screen: Extent, margin: number): "none" | "nearest" | "center" {
+  if (target.top >= screen.top + margin && target.bottom <= screen.bottom - margin) return "none";
+  const fits = target.bottom - target.top <= screen.bottom - screen.top - 2 * margin;
+  const inView = target.bottom > screen.top && target.top < screen.bottom;
+  return fits && inView ? "nearest" : "center";
+}
+
+/** Whether `task` wrote in `after` since `before`: its latest mark is newer. */
+function wroteSince(before: readonly AgentMark[], after: readonly AgentMark[], task: string | null): boolean {
+  const now = task ? latestMark(after, task) : null;
+  if (!now) return false;
+  const then = latestMark(before, task!);
+  return !then || now.writtenAt > then.writtenAt;
+}
+
 /** The document lines on screen, as offsets; null while the editor is hidden. */
 function onScreen(view: EditorView): { from: number; to: number } | null {
   const rect = view.scrollDOM.getBoundingClientRect();
@@ -331,6 +367,7 @@ function onScreen(view: EditorView): { from: number; to: number } | null {
 
 class FollowView {
   private timer: ReturnType<typeof setTimeout> | null = null;
+  private revealQueued = false;
   private readonly visibleSince = new Map<number, number>();
   private readonly unsubscribe: () => void;
   private destroyed = false;
@@ -355,7 +392,10 @@ class FollowView {
     views.get(path)!.add(view);
     this.later(() => this.refresh());
     this.later(() => this.publishCaret());
-    if (bases.has(path)) this.later(() => this.reveal(true));
+    // Opened just after the followed agent changed it: show that change.
+    const { task } = useFollow.getState();
+    const latest = task ? latestMark(this.shown.marks, task) : null;
+    if (latest && Date.now() - latest.writtenAt <= BASE_KEEP_MS) this.queueReveal();
   }
 
   private get shown() {
@@ -365,10 +405,9 @@ class FollowView {
   update(u: ViewUpdate) {
     const before = u.startState.field(this.field);
     const after = u.state.field(this.field);
-    if (after.marks !== before.marks) {
-      const fromBase = u.transactions.some((tr) => tr.effects.some((e) => e.is(baseEffect)));
-      if (fromBase || u.transactions.some((tr) => tr.annotation(remoteChange))) this.later(() => this.reveal(fromBase));
-    }
+    // However its text arrived (written while the tool runs, or the file reloading after it ended).
+    if (after.marks !== before.marks && wroteSince(before.marks, after.marks, useFollow.getState().task))
+      this.queueReveal();
     if (u.selectionSet || u.viewportChanged || u.geometryChanged || after !== before) this.later(() => this.check());
     if (after.caret?.task !== before.caret?.task || after.caret?.line !== before.caret?.line)
       this.later(() => this.publishCaret());
@@ -391,23 +430,51 @@ class FollowView {
     this.check();
   }
 
+  /** Reveals the followed agent's latest change once this update is through; one reveal per burst. */
+  private queueReveal() {
+    if (this.revealQueued) return;
+    this.revealQueued = true;
+    this.later(() => {
+      this.revealQueued = false;
+      this.reveal();
+    });
+  }
+
   /**
-   * Scrolls a change of the followed agent into view, a third from the top, while following:
-   * while it writes, or (`finished`) once its edit is done.
+   * Brings the followed agent's latest change into view while following (see `revealMove`).
+   * While it writes, its caret stays in view; a finished change taller than the editor shows
+   * from its first line. The place is kept while the layout settles (`keepRevealed`), which
+   * also ends the hold of an earlier reveal (opening the file at the tool's line) that would
+   * otherwise pull the view back there.
    */
-  private reveal(finished = false) {
+  private reveal() {
     const { follow, task } = useFollow.getState();
     if (!task || !isFollowing(follow)) return;
-    if (finished ? bases.get(this.pathOf())?.task !== task : editingTask(this.pathOf()) !== task) return;
     const latest = latestMark(this.shown.marks, task);
     if (!latest) return;
-    const screen = onScreen(this.view);
-    if (screen && latest.caret >= screen.from && latest.caret <= screen.to) return;
-    this.view.dispatch({
-      effects: EditorView.scrollIntoView(latest.caret, {
-        y: "start",
-        yMargin: Math.round(this.view.scrollDOM.clientHeight / 3),
-      }),
+    const view = this.view;
+    const end = view.state.doc.length;
+    const caret = Math.min(latest.caret, end);
+    const writing = editingTask(this.pathOf()) === task;
+    const first = view.lineBlockAt(Math.min(latest.from, caret));
+    const last = view.lineBlockAt(Math.min(Math.max(latest.to, caret), end));
+    const rect = view.scrollDOM.getBoundingClientRect();
+    const margin = Math.min(REVEAL_MARGIN_LINES * view.defaultLineHeight, rect.height / 4);
+    let target = { from: first.from, to: last.to, top: first.top, bottom: last.bottom };
+    if (target.bottom - target.top > rect.height - 2 * margin) {
+      const line = writing ? view.lineBlockAt(caret) : first;
+      target = { from: line.from, to: line.to, top: line.top, bottom: line.bottom };
+    }
+    const top = rect.top - view.documentTop;
+    const hidden = rect.height <= 0 || document.visibilityState === "hidden";
+    const move = hidden ? "center" : revealMove(target, { top, bottom: top + rect.height }, margin);
+    const range = EditorSelection.range(target.from, target.to);
+    const y = move === "center" ? "center" : "nearest";
+    view.dispatch({
+      effects: [
+        ...(move === "none" ? [] : [EditorView.scrollIntoView(range, { y, yMargin: margin })]),
+        keepRevealed.of({ pos: writing ? caret : target.from, y }),
+      ],
     });
   }
 

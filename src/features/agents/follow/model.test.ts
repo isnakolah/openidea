@@ -11,6 +11,7 @@ import {
   newToolEvents,
   pickFollowedTask,
   readLines,
+  recentEditPlaces,
   runningCommand,
   steppedChange,
   turnChanges,
@@ -123,6 +124,23 @@ describe("tool events", () => {
     expect(lastEditLocation(entries)).toEqual({ path: "/w/b.ts", line: 51 });
     expect(lastEditLocation([user(), tool("r", { kind: "read", locations: ["/w/r.ts"] })])).toBeNull();
     expect(lastEditLocation([...entries, user()])).toBeNull();
+  });
+
+  it("lists the places the turn changed, newest first, once per file, without deleted files", () => {
+    const entries = [
+      tool("old", { locations: ["/w/old.ts"] }),
+      user(),
+      tool("a1", { focus: { path: "/w/a.ts", line: 1 } }),
+      tool("b", { focus: { path: "/w/b.ts", line: 5 } }),
+      tool("gone", { locations: ["/w/gone.ts"] }),
+      tool("del", { kind: "delete", locations: ["/w/gone.ts"] }),
+      tool("x", { status: "failed", locations: ["/w/x.ts"] }),
+      tool("a2", { focus: { path: "/w/a.ts", line: 9 } }),
+    ];
+    expect(recentEditPlaces(entries)).toEqual([
+      { path: "/w/a.ts", line: 9 },
+      { path: "/w/b.ts", line: 5 },
+    ]);
   });
 
   it("reads the line range of a read from its focus and title", () => {
