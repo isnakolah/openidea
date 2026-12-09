@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { RowTask } from "./session/shared";
 import { IconButton } from "@/ui";
 import { Markdown } from "./Markdown";
+import { isLongReply } from "./ReadingReply";
 import { copyReplyAction, type CopyReply } from "./replyActions";
 import { replyOperations, type ReplyTurn } from "./model";
 import styles from "./Session.module.css";
@@ -67,6 +68,15 @@ export function ReplyActions({
   }, [copied]);
   return (
     <MessageActions copied={copied === text}>
+      {task && isLongReply(text) && (
+        <IconButton
+          icon="document"
+          title="Open as document"
+          size="small"
+          action="markdown.openAsDocument"
+          actionArg={{ text, cwd: task.cwd, task: task.id }}
+        />
+      )}
       <IconButton
         icon={copied === text ? "check" : "copy"}
         title={copied === text ? "Copied" : "Copy Markdown"}
