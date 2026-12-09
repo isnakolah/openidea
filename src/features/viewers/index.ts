@@ -59,6 +59,8 @@ import {
   type MarkdownDocumentData,
 } from "./markdown/markdownDocumentInput";
 import { ReadingStatus } from "./markdown/ReadingStatus";
+import { renderedMarkdownDiff } from "./markdown/RenderedMarkdownDiff";
+import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
 
 const titleOf = (input: EditorInput) => basename(input.path ?? input.key);
 const iconOf = (input: EditorInput) => fileIconName(titleOf(input));
@@ -160,6 +162,7 @@ export function activate(): () => void {
     return pending;
   };
   const disposers = [
+    registerDiffViewerProvider({ id: "viewers.renderedMarkdownDiff", create: renderedMarkdownDiff }),
     // Open tabs gain or lose the Markdown preview when File Types change.
     onFileTypesChange(() => useTextEditorWrappers.setState((w) => ({ wrappers: new Map(w.wrappers) }))),
     // Files associated with another application (Settings › Editor › File Types)

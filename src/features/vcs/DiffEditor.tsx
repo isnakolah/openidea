@@ -148,6 +148,7 @@ import {
   useStagedDiffDocument,
 } from "./stagedDocument";
 import { baseName, effectiveKind, stripSlash } from "./model";
+import { unnamedFilePath } from "./compareData";
 import { errorMessage, logConsole, readWorkingText, runOp, saveAll } from "./ops";
 import { annotateLabel, refreshNow, repoOf, useVcs } from "./store";
 import { hasIndex, useStagingArea } from "./staging";
@@ -631,6 +632,13 @@ function TwoPaneDiff({
       setContribs(NO_CONTRIBUTIONS);
     };
   }, [path, leftKey, rightKey, contextKey]);
+  const bodyContrib = contribs.find((c) => c.Body && c.bodyShown);
+  const bodyAsked = useSyncExternalStore(
+    useCallback((listener: () => void) => bodyContrib?.bodyShown?.subscribe(listener) ?? (() => {}), [bodyContrib]),
+    () => bodyContrib?.bodyShown?.get() ?? false,
+  );
+  // A content-tall block of the all-in-one diff keeps its panes.
+  const bodyShown = bodyAsked && !fit;
 
   // A host that picks the layout (the all-in-one diff's toolbar) switches it in place.
   const asked = input_.mode;
@@ -1994,8 +2002,13 @@ function TwoPaneDiff({
       revisionPath: root && file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file,
     };
   };
+  // Sides named only by role ("Before Last Turn → Working tree") get the file's path, shown once.
+  const unnamedPath = unnamedFilePath(data);
+  const unnamedRepo = unnamedPath === path ? repoOf(path) : null;
+  const headerPath =
+    unnamedRepo && path.startsWith(`${unnamedRepo}/`) ? path.slice(unnamedRepo.length + 1) : unnamedPath;
   const titleA = paneTitle(left);
-  const titleB = paneTitle(right);
+  const titleB = headerPath ? { ...paneTitle(right), revisionPath: headerPath } : paneTitle(right);
   const captionA = [titleA.label, titleA.revisionPath ?? titleA.detail].filter(Boolean).join(" ");
   const inclusion =
     includable && fileInclusion?.path === path && ready && !binary && chunkInfo.count > 0 ? fileInclusion : null;
@@ -2331,7 +2344,11 @@ function TwoPaneDiff({
           <span
             className={styles.label}
             title={
-              sourceLabels ? (deletedOneSided ? `${captionB} → ${captionA}` : `${captionA} → ${captionB}`) : undefined
+              sourceLabels || headerPath
+                ? deletedOneSided
+                  ? `${captionB} → ${captionA}`
+                  : `${captionA} → ${captionB}`
+                : undefined
             }
           >
             <span className={styles.labelText}>{sideLabel(deletedOneSided ? right : left)}</span>
@@ -2341,7 +2358,7 @@ function TwoPaneDiff({
               <span className={styles.badge}>{deletedOneSided ? badgeB : badgeA}</span>
             )}{" "}
             →<span className={styles.labelText}>{sideLabel(deletedOneSided ? left : right)}</span>
-            {sourceLabels && <PaneTitleDetail {...(deletedOneSided ? titleA : titleB)} />}
+            {(sourceLabels || headerPath) && <PaneTitleDetail {...(deletedOneSided ? titleA : titleB)} />}
             {eolDiffers && (deletedOneSided ? eolA : eolB) && (
               <span className={styles.badge}>{deletedOneSided ? badgeA : badgeB}</span>
             )}
@@ -2389,6 +2406,7 @@ function TwoPaneDiff({
           <Spinner size={14} />
         </div>
       ) : null}
+      {bodyContrib?.Body && bodyShown && ready && !binary && !error && <bodyContrib.Body host={viewer} />}
       <div
         ref={hostRef}
         className={clsx(
@@ -2396,7 +2414,7 @@ function TwoPaneDiff({
           opts.highlight === "none" && styles.noHighlight,
           viewMode === "split" && !fit && styles.paneScroll,
         )}
-        hidden={!!binary || !!error || !ready}
+        hidden={!!binary || !!error || !ready || bodyShown}
         aria-label={diffTitle(data)}
         role="region"
         onContextMenu={onContextMenu}

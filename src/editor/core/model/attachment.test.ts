@@ -2,10 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { history, undo } from "@codemirror/commands";
+import { syntaxHighlighting } from "@codemirror/language";
 import { editorsFor } from "@/editor/api";
 import type { Settings } from "@/bindings";
 import { createMemoryBackend } from "../backend";
 import { _resetLanguages } from "../cm/languages";
+import { openideaHighlightStyle } from "../cm/highlight";
+import { syntaxHighlightField } from "../cm/syntaxHighlight";
 import { attachDocument } from "./attachment";
 import { DocumentManager, useDocMeta } from "./document";
 import { EditorSlot, type SlotHost } from "./slot";
@@ -324,5 +327,40 @@ describe("attached document views (editable diff side)", () => {
     view.destroy();
     att.release();
     tab.dispose();
+  });
+
+  it("draws the editor's tree-sitter highlights, mounted before and after they load", async () => {
+    const { backend, manager, frame } = setup({ "/p/Palette.kt": "class Greeter { fun greet() {} }" });
+    let load!: () => void;
+    const loaded = new Promise<void>((resolve) => (load = resolve));
+    vi.spyOn(backend, "highlights").mockImplementation(() =>
+      loaded.then(() => ({ kinds: ["function" as const], data: [20, 25, 0] })),
+    );
+    const early = await attachDocument(manager, "/p/Palette.kt");
+    const extensions = (att: typeof early) => [att.extension, syntaxHighlighting(openideaHighlightStyle)];
+    const before = new EditorView({ doc: early.text(), extensions: extensions(early) });
+    const marked = (view: EditorView) => {
+      const ranges: string[] = [];
+      view.state.field(syntaxHighlightField).between(0, view.state.doc.length, (from, to) => {
+        ranges.push(view.state.sliceDoc(from, to));
+      });
+      return ranges;
+    };
+    try {
+      await frame();
+      expect(marked(before)).toEqual([]);
+      load();
+      await vi.waitFor(() => expect(marked(before)).toEqual(["greet"]));
+      const late = await attachDocument(manager, "/p/Palette.kt");
+      const after = new EditorView({ doc: late.text(), extensions: extensions(late) });
+      await settle();
+      expect(marked(after)).toEqual(["greet"]);
+      after.destroy();
+      late.release();
+    } finally {
+      before.destroy();
+      early.release();
+      manager.stop();
+    }
   });
 });
