@@ -120,7 +120,8 @@ beforeEach(() => {
     operation: null,
   };
   // The backend's task event: the session now works in its new worktree.
-  vi.mocked(commands.agentMoveToBranchWorktree).mockImplementation(async () => {
+  // `call` is mocked to pass the result through, so this resolves to the data itself.
+  vi.mocked(commands.agentMoveToBranchWorktree).mockImplementation((async () => {
     setTask(task({ isolation: "worktree", cwd: "/r/C.worktrees/CRT-719", branch: "feature/CRT-719-round" }));
     return {
       path: "/r/C.worktrees/CRT-719",
@@ -130,7 +131,7 @@ beforeEach(() => {
       mainBranch: "feature/CRT-636-farms",
       reused: false,
     };
-  });
+  }) as never);
 });
 
 afterEach(() => {
