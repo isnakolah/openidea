@@ -243,12 +243,25 @@ pub(super) fn keep(chain: &[&Value], turns: usize) -> Option<Option<String>> {
 
 /// The newest title Claude Code gave the session.
 pub(crate) fn title(entries: &[Value]) -> Option<String> {
-    entries
-        .iter()
-        .rev()
-        .find(|e| kind(e) == "ai-title" || kind(e) == "custom-title")
-        .and_then(|e| e.get("aiTitle").or_else(|| e.get("customTitle")).and_then(Value::as_str))
-        .map(str::to_owned)
+    // `/clear` starts a new transcript that repeats the cleared chat's title: it names that chat, not this one.
+    let inherited = entries.iter().position(is_clear).and_then(|at| entries[..at].iter().rev().find_map(title_of));
+    entries.iter().rev().filter_map(title_of).find(|t| Some(*t) != inherited).map(str::to_owned)
+}
+
+fn title_of(e: &Value) -> Option<&str> {
+    matches!(kind(e), "ai-title" | "custom-title")
+        .then(|| e.get("aiTitle").or_else(|| e.get("customTitle")).and_then(Value::as_str))
+        .flatten()
+}
+
+fn is_clear(e: &Value) -> bool {
+    let has = |s: &str| s.contains("<command-name>/clear</command-name>");
+    kind(e) == "user"
+        && match e.pointer("/message/content") {
+            Some(Value::String(s)) => has(s),
+            Some(Value::Array(blocks)) => blocks.iter().filter_map(|b| b.get("text").and_then(Value::as_str)).any(has),
+            _ => false,
+        }
 }
 
 /// Claude Code titles a session from the last 1000 characters of its text.
@@ -335,6 +348,21 @@ mod tests {
         assert!(moved.join("s1.jsonl").is_file());
         assert!(moved.join("s1/tool-results/r.txt").is_file());
         assert_eq!(transcript(&config, after, "s1"), moved.join("s1.jsonl"));
+    }
+
+    #[test]
+    fn a_title_carried_over_by_clear_is_not_the_sessions_own() {
+        let carried = json!({"type": "custom-title", "customTitle": "Store the round"});
+        let clear = "<command-name>/clear</command-name>\n<command-message>clear</command-message>\n<command-args></command-args>";
+        let mut entries =
+            vec![carried.clone(), user("u1", None, clear), user("u2", Some("u1"), "Which PRs are open?"), carried];
+        assert_eq!(title(&entries), None);
+
+        entries.push(json!({"type": "custom-title", "customTitle": "Open PRs"}));
+        assert_eq!(title(&entries).as_deref(), Some("Open PRs"));
+
+        let kept = vec![json!({"type": "custom-title", "customTitle": "Store the round"}), user("u1", None, "hello")];
+        assert_eq!(title(&kept).as_deref(), Some("Store the round"));
     }
 
     #[test]
