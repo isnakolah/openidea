@@ -166,6 +166,7 @@ export async function handleMcpRequest(
         text: reply.text,
         choices: reply.choices,
         taskId: reply.taskId,
+        criterion: reply.criterion ?? null,
       });
       await send(id, true);
     } catch (error) {

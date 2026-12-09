@@ -47,6 +47,22 @@ describe("Tag and Ticket pickers", () => {
     expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "t1", key: "CRT-636" });
   });
 
+  it("name the workflow's review group for a review without a ticket", () => {
+    useProjectWorkflow.setState({
+      workflow: {
+        version: 1,
+        jira: null,
+        azureDevops: null,
+        worktree: {} as never,
+        stages: [],
+        review: { stages: [], group: "CertMng PR Reviews" },
+      },
+      error: null,
+    });
+    render(<TagTicketPickers task={task({ branch: "pr-8800", workflow: { tag: "review" } })} />);
+    expect(screen.getByRole("button", { name: "Ticket" })).toHaveTextContent("CertMng PR Reviews");
+  });
+
   it("take a typed key, and refuse text that isn't one", () => {
     enable();
     render(<TagTicketPickers task={task({ workflow: { ticketKey: "CRT-1", tag: "task" } })} />);

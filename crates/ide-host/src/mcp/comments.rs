@@ -19,12 +19,21 @@ fn comment_reply() -> Tool {
         "Replies in a comment thread the user started on a file in the IDE. A comment sent to you names its \
 thread id; once you have handled it (edited the file through the IDE's tools, renamed through rename_refactoring, \
 or decided nothing needs to change), answer here in a line or two saying what you did. When the user has to \
-decide something, ask in `text` and offer up to 9 short `choices`; the user's pick arrives as your next message.",
+decide something, ask in `text` and offer up to 9 short `choices`; the user's pick arrives as your next message. \
+On a Jira ticket's thread, when the answer belongs in the ticket as an acceptance criterion, put that criterion in \
+`criterion`: the thread shows Add as criterion, which adds it to the ticket's local copy (never to Jira).",
         |call| async move {
             call.needs_window()?;
             let (thread_id, text, choices) = arguments(&call)?;
             let task_id = call.caller_session.as_ref().map(|s| s.task_id.clone());
-            call.ask(McpUiRequest::CommentReply { thread_id, text, choices: choices.clone(), task_id }).await?;
+            let criterion = call
+                .args
+                .get("criterion")
+                .and_then(|v| v.as_str())
+                .map(|c| c.trim().to_owned())
+                .filter(|c| !c.is_empty());
+            call.ask(McpUiRequest::CommentReply { thread_id, text, choices: choices.clone(), task_id, criterion })
+                .await?;
             Ok(Output::text(if choices.is_empty() {
                 "Posted in the thread.".to_owned()
             } else {
@@ -38,6 +47,11 @@ decide something, ask in `text` and offer up to 9 short `choices`; the user's pi
         "choices",
         ParamType::StringList,
         "Numbered choices for the user to pick from, when the reply asks a question (at most 9)",
+    ))
+    .param(Param::optional(
+        "criterion",
+        ParamType::String,
+        "On a Jira ticket's thread: an acceptance criterion to offer as Add as criterion",
     ))
 }
 

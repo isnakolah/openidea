@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  addCriterion,
   changedBlocks,
   foldDiff,
   lineDiff,
@@ -8,6 +9,7 @@ import {
   ticketBody,
   ticketInput,
   ticketKeyOfInput,
+  ticketKeyOfPath,
 } from "./ticketModel";
 
 describe("ticket tab model", () => {
@@ -81,5 +83,26 @@ describe("ticket tab model", () => {
     const folded = foldDiff(diff, 1);
     expect(folded[0]).toEqual({ kind: "fold", count: 2 });
     expect(folded.at(-1)).toEqual({ kind: "fold", count: 2 });
+  });
+});
+
+describe("addCriterion", () => {
+  it("numbers it after the last criterion, before the next section", () => {
+    const text = "# Round\n\n## Acceptance criteria\n\n1. One\n2. Two\n   still two\n\n## Notes\n\nx\n";
+    expect(addCriterion(text, " Three ")).toBe(
+      "# Round\n\n## Acceptance criteria\n\n1. One\n2. Two\n   still two\n3. Three\n\n## Notes\n\nx\n",
+    );
+  });
+
+  it("keeps bullets, starts a list under an empty heading, and adds the section when missing", () => {
+    expect(addCriterion("## Acceptance criteria\n- a\n", "b")).toBe("## Acceptance criteria\n- a\n- b\n");
+    expect(addCriterion("## Acceptance criteria\n", "b")).toBe("## Acceptance criteria\n\n1. b\n");
+    expect(addCriterion("# T\n\nWhy.\n", "b")).toBe("# T\n\nWhy.\n\n## Acceptance criteria\n\n1. b\n");
+    expect(addCriterion("# T\n", "  ")).toBe("# T\n");
+  });
+
+  it("finds the ticket of a ticket file's path", () => {
+    expect(ticketKeyOfPath("/data/jira/tickets/CRT-719.md")).toBe("CRT-719");
+    expect(ticketKeyOfPath("/repo/README.md")).toBeNull();
   });
 });

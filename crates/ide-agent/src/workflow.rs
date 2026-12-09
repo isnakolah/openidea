@@ -210,6 +210,7 @@ pub enum WorkflowCardKind {
     BackToBuild,
     ReviewSend,
     Suggestion,
+    TicketEdit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -515,6 +516,17 @@ pub enum WorkflowCardData {
         #[serde(default)]
         tag: Option<SessionTag>,
     },
+    /// The agent edited the ticket tab's local copy of a ticket: what it changed, with the tab's
+    /// Show diff and Undo. Nothing reaches Jira until the user clicks Update in Jira in the tab.
+    TicketEdit {
+        ticket_key: String,
+        /// What changed, in a sentence.
+        #[serde(default)]
+        summary: Option<String>,
+        /// The parts it edited (`Acceptance criteria`, `Summary`…).
+        #[serde(default)]
+        fields: Vec<String>,
+    },
 }
 
 /// A string, or a number written as one (a thread id).
@@ -621,6 +633,15 @@ mod tests {
         );
         assert!(card(json!({ "threadId": true })).is_err());
         assert!(card(json!({})).is_err(), "a thread needs its id");
+    }
+
+    #[test]
+    fn a_ticket_edit_names_its_ticket() {
+        let card = |data: Value| {
+            WorkflowCard::from_agent(json!({ "id": "e", "kind": "ticketEdit", "state": "active", "data": data }), 0.0)
+        };
+        assert!(card(json!({ "ticketKey": "CRT-719", "summary": "9 and 10 differ", "fields": ["Criteria"] })).is_ok());
+        assert!(card(json!({ "summary": "no ticket" })).is_err());
     }
 
     #[test]

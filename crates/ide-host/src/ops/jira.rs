@@ -12,8 +12,8 @@ use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
 use ide_jira::auth::{self, DEFAULT_KEYCHAIN_ITEM};
 use ide_jira::ticket::{self, TicketDirs};
 use ide_jira::{
-    Auth, JiraAuthStatus, JiraClient, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraSearchResult, JiraSite,
-    JiraTicketFile, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
+    Auth, JiraActivity, JiraAuthStatus, JiraClient, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraSearchResult,
+    JiraSite, JiraTicketFile, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
 };
 use ide_workspace::workflow::Workflow;
 use std::sync::Arc;
@@ -78,6 +78,20 @@ pub(crate) async fn client_for(host: &Host, window: Option<&str>, base_url: Opti
 pub async fn jira_issue(host: &Host, window: &str, base_url: Option<String>, key: String) -> IdeResult<JiraIssue> {
     let client = client_for(host, Some(window), base_url).await?;
     api::issue(&client, &key, &CancellationToken::new()).await
+}
+
+/// The issue's latest events (status moves, assignee, fix version, sprint, description and
+/// criteria edits, comments), newest first, at most `limit` (5 when left out). Read-only.
+#[command(trust = outside_restricted)]
+pub async fn jira_activity(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    limit: Option<u32>,
+) -> IdeResult<Vec<JiraActivity>> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::activity(&client, &key, limit.unwrap_or(5) as usize, &CancellationToken::new()).await
 }
 
 /// One page of the issues a JQL query finds.
@@ -243,6 +257,7 @@ pub async fn jira_ticket_write(host: &Host, key: String, text: String, base: Opt
 
 ide_command::domain!(
     jira:
+    jira_activity,
     jira_auth_status,
     jira_clear_pat,
     jira_convert,
@@ -266,6 +281,7 @@ mod tests {
     fn registers_jira_commands_on_the_remote_rpc_dispatcher() {
         let dispatcher = Dispatcher::standard();
         for name in [
+            "jira_activity",
             "jira_auth_status",
             "jira_clear_pat",
             "jira_import_keychain_pat",

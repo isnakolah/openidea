@@ -327,6 +327,10 @@ id = "build"
 label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
+
+[review]                           # 评审他人的拉取请求
+stages = ["intro", "worktree", "prereview", "comments", "send"]
+group = "PR Reviews"               # 会话列表把没有工单的评审归入此组
 ```
 
 每个 `[[stage]]` 按顺序对应步骤条的一段；`id` 是 agent 推进会话时使用的名称。`transitions` 把工作流步骤映射到工单要移到的 Jira 状态。

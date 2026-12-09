@@ -10,15 +10,20 @@ import { call, commands } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import {
+  LOAD_TICKET_FACTS_ACTION,
   maybeEditorService,
   notifications,
+  setTicketFacts,
+  useTicketFacts,
   TICKET_TRANSITION_ACTION,
   type ChatCardActionArgs,
   type TicketTransitionArgs,
 } from "@/workbench/contributions";
 import { promptInput } from "@/workbench/inputDialogs";
 import { browseUrl } from "./site";
-import { ticketInput } from "./ticket/ticketModel";
+import { addCriterion, ticketInput, ticketKeyOfPath } from "./ticket/ticketModel";
+import { openTicket } from "./ticket/openTickets";
+import { ticketEditData } from "./ticket/TicketEditCard";
 import { isIssueKey, OPEN_TICKET_ACTION, startStage, transitionTarget, type StartValue } from "./ticket/ticketData";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -95,7 +100,102 @@ export async function startTask(args: ChatCardActionArgs): Promise<void> {
   }
 }
 
+/** The ticket of a `ticketEdit` card's button, its tab opened. */
+async function editedTicket(arg: unknown) {
+  if (!isObject(arg) || !isObject(arg.card)) return null;
+  const data = ticketEditData((arg.card as { data?: unknown }).data);
+  if (!data) return null;
+  const tab = await openTicket(data.key);
+  if (!tab) (arg as Partial<ChatCardActionArgs>).cancel?.();
+  return tab;
+}
+
+/** `jira.ticket.addCriterion`: `{ path or key, text, onDone? }`, from a comment thread's Add as criterion. */
+export interface AddCriterionArgs {
+  path?: string;
+  key?: string;
+  text: string;
+  /** Told whether the criterion was added. */
+  onDone?: (added: boolean) => void;
+}
+
+/**
+ * Adds `text` to the ticket's acceptance criteria in its local copy; the ticket tab then shows
+ * the edit with Update in Jira. Never writes to Jira. Returns whether it was added.
+ */
+export async function addTicketCriterion(args: AddCriterionArgs): Promise<boolean> {
+  const key = args.key?.trim().toUpperCase() ?? (args.path ? ticketKeyOfPath(args.path) : null);
+  if (!key || !isIssueKey(key) || !args.text.trim()) return false;
+  try {
+    const file = await call(commands.jiraTicketFile(null, key));
+    const text = (await call(commands.fsReadText(file.path)).catch(() => null)) ?? file.text;
+    const next = addCriterion(text, args.text);
+    if (next === text) return false;
+    await call(commands.jiraTicketWrite(key, next, null));
+    notifications().notify({ level: "info", title: tx`Added a criterion to ${key}`, body: tx("Not in Jira yet") });
+    return true;
+  } catch (e) {
+    notifications().notify({ level: "error", title: tx`Couldn't add the criterion to ${key}`, body: message(e) });
+    return false;
+  }
+}
+
+/** Tickets whose facts were asked for already (read once per run, failures included). */
+const factsAsked = new Set<string>();
+
+/** Reads a ticket's type and status into the workbench's ticket facts, once. */
+export async function loadTicketFacts(key: string): Promise<void> {
+  const k = key.trim().toUpperCase();
+  if (!isIssueKey(k) || factsAsked.has(k) || useTicketFacts.getState().byKey.has(k)) return;
+  factsAsked.add(k);
+  try {
+    const issue = await call(commands.jiraIssue(null, k));
+    setTicketFacts(k, { type: issue.type, status: issue.status?.name ?? null });
+  } catch {
+    // No site or token, or offline: the details show what else they know.
+  }
+}
+
 export const jiraActions: Action[] = [
+  {
+    id: LOAD_TICKET_FACTS_ACTION,
+    title: "Read Ticket Type and Status",
+    category: "Jira",
+    hidden: true,
+    run: async ({ arg }) => {
+      if (isObject(arg) && typeof arg.key === "string") await loadTicketFacts(arg.key);
+    },
+  },
+  {
+    id: "workflow.card.ticketEdit.showDiff",
+    title: "Show the Ticket Edit's Diff",
+    category: "Jira",
+    hidden: true,
+    run: async ({ arg }) => {
+      (await editedTicket(arg))?.showDiff();
+    },
+  },
+  {
+    id: "workflow.card.ticketEdit.undo",
+    title: "Undo the Ticket Edit",
+    category: "Jira",
+    hidden: true,
+    run: async ({ arg }) => {
+      await (await editedTicket(arg))?.undo();
+    },
+  },
+  {
+    id: "jira.ticket.addCriterion",
+    title: "Add Acceptance Criterion to Ticket",
+    category: "Jira",
+    hidden: true,
+    run: async ({ arg }) => {
+      if (!isObject(arg) || typeof arg.text !== "string") return;
+      const args = arg as unknown as AddCriterionArgs;
+      const added = await addTicketCriterion(args);
+      args.onDone?.(added);
+    },
+  },
   {
     id: "workflow.card.ticket.start",
     title: "Start Task from Ticket",

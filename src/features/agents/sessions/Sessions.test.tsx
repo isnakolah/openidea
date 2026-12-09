@@ -9,6 +9,7 @@ import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
 import { newSession, openSessions, useSessionsUi } from "./sessionsState";
 import { prThreadsKey, usePrThreads } from "./prThreads";
+import { usePrReplyDrafts } from "@/workbench/contributions";
 
 const mocks = vi.hoisted(() => ({ openHome: vi.fn(), switchToWorkItem: vi.fn(), executeAction: vi.fn() }));
 vi.mock("../store", async (original) => ({
@@ -351,11 +352,21 @@ describe("Sessions in a project with a workflow", () => {
     });
     const running = task("build", "running", { updatedMs: 8, workflow: { ticketKey: "CRT-670", stage: "build" } });
     useProjectWorkflow.setState((s) => ({
-      workflow: { ...s.workflow!, review: { stages: ["intro", "worktree", "prereview", "comments", "send"] } },
+      ...s,
+      workflow: {
+        ...s.workflow!,
+        review: { stages: ["intro", "worktree", "prereview", "comments", "send"], group: null },
+      },
     }));
+    usePrReplyDrafts.setState({ drafted: new Set(["8768:7"]) });
+    const ticketCard = {
+      type: "card",
+      card: { id: "t", kind: "ticket", state: "done", data: { key: "CRT-719", type: "Story", status: "Review" } },
+    } as AgentEntry;
     seed([...flowTasks(), review, running], {
       entries: [
         ["rev", [{ type: "card", card: { id: "r", kind: "reviewSend", state: "active", data: {} } } as AgentEntry]],
+        ["round", [ticketCard]],
       ],
     });
     act(() => openSessions("round"));
@@ -370,7 +381,10 @@ describe("Sessions in a project with a workflow", () => {
     expect(screen.getByText(/Tim approved/)).toBeInTheDocument();
     expect(screen.getByText(/Pawel: no vote/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scope.cs:492" })).toBeInTheDocument();
+    expect(screen.getByText(/reply drafted/)).toBeInTheDocument();
+    expect(screen.getByText(/Story · Jira: Review/)).toBeInTheDocument();
     usePrThreads.setState({ byPr: new Map(), votes: new Map() });
+    usePrReplyDrafts.setState({ drafted: new Set() });
   });
 
   it("tags, groups and removes the worktree of a session from its right-click menu", () => {

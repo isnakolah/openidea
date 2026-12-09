@@ -199,3 +199,48 @@ export function foldDiff(lines: readonly DiffLine[], context = 2): (DiffLine | {
   if (folded) out.push({ kind: "fold", count: folded });
   return out;
 }
+
+const CRITERIA_HEADING = /^#{1,6}\s+acceptance criteria\b/i;
+const LIST_ITEM = /^\s*(?:(\d+)[.)]|[-*+])\s+/;
+
+/** The ticket key of a ticket file's path (`…/tickets/CRT-7.md`), or null. */
+export function ticketKeyOfPath(path: string): string | null {
+  const name = path.split(/[\\/]/).pop() ?? "";
+  const m = /^([A-Z][A-Z0-9_]+-\d+)\.md$/.exec(name);
+  return m && isIssueKey(m[1]!) ? m[1]! : null;
+}
+
+/**
+ * The ticket file with `criterion` added after the last item of its "Acceptance criteria" list,
+ * numbered like the items before it; a new section at the end when the file has none.
+ */
+export function addCriterion(text: string, criterion: string): string {
+  const item = criterion.trim().replace(/\s*\n\s*/g, " ");
+  if (!item) return text;
+  const lines = text.split("\n");
+  const at = lines.findIndex((l) => CRITERIA_HEADING.test(l));
+  if (at < 0) return `${text.replace(/\s*$/, "")}\n\n## Acceptance criteria\n\n1. ${item}\n`;
+  const level = /^#+/.exec(lines[at]!)![0].length;
+  let end = lines.length;
+  for (let i = at + 1; i < lines.length; i++) {
+    const h = /^(#{1,6})\s/.exec(lines[i]!);
+    if (h && h[1]!.length <= level) {
+      end = i;
+      break;
+    }
+  }
+  let last = -1;
+  for (let i = at + 1; i < end; i++) if (LIST_ITEM.test(lines[i]!)) last = i;
+  if (last < 0) {
+    lines.splice(at + 1, 0, "", `1. ${item}`);
+    return lines.join("\n");
+  }
+  const m = LIST_ITEM.exec(lines[last]!)!;
+  const indent = /^\s*/.exec(lines[last]!)![0];
+  const marker = m[1] ? `${Number(m[1]) + 1}.` : lines[last]!.trim()[0]!;
+  // The last item may go on over more (indented) lines.
+  let after = last + 1;
+  while (after < end && lines[after]!.trim() && !LIST_ITEM.test(lines[after]!) && /^\s+/.test(lines[after]!)) after++;
+  lines.splice(after, 0, `${indent}${marker} ${item}`);
+  return lines.join("\n");
+}

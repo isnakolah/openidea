@@ -16,7 +16,7 @@ pub fn tools() -> Vec<Tool> {
 /// The tools of this module: listed only for a project that has a workflow file.
 pub const NAMES: [&str; 3] = ["workflow_card", "workflow_stage", "jira_read_issue"];
 
-const KINDS: [&str; 14] = [
+const KINDS: [&str; 15] = [
     "ticket",
     "worktree",
     "plan",
@@ -31,6 +31,7 @@ const KINDS: [&str; 14] = [
     "backToBuild",
     "reviewSend",
     "suggestion",
+    "ticketEdit",
 ];
 
 fn caller_task(call: &Call) -> IdeResult<String> {
@@ -74,7 +75,10 @@ completed {pr?, target?, ticketKey?, checklistTitle?, checklist[{text, done, fil
 (the card asks the user before the ticket moves on); \
 backToBuild {round, pr?, ticketKey?, checklist[{text, done, status?: done|running|todo, file?}]}; \
 reviewSend {overall?, comments[{id, file, text, severity?: blocker|major|minor|info}], vote?}; \
-suggestion {text, ticketKey?, tag?: task|review|research}. \
+suggestion {text, ticketKey?, tag?: task|review|research}; \
+ticketEdit {ticketKey, summary? (what you changed, one sentence), fields[] (e.g. Acceptance criteria)} (after you \
+edit the ticket tab's file; the IDE draws Show diff and Undo, and the edit stays local until the user clicks Update \
+in Jira in the tab: don't add them as actions). \
 `actions` are buttons; when the user clicks one, you get a message saying which. Decision options, Fix selected / \
 Skip all on findings and Not now / Confirm on completed are drawn by the IDE: don't add them as actions. Never \
 change Jira or Azure DevOps yourself: offer the change as a button.",
@@ -265,7 +269,7 @@ mod tests {
             let parsed: ide_agent::WorkflowCardKind = serde_json::from_value(json!(kind)).expect(kind);
             assert_eq!(serde_json::to_value(parsed).unwrap(), json!(kind));
         }
-        assert_eq!(kinds.len(), 14);
+        assert_eq!(kinds.len(), 15);
         let d = ide_mcp::descriptors::descriptor("workflow_card").expect("described");
         assert_eq!((d.surface.as_str(), d.kind.as_str()), ("workflow", "other"));
     }

@@ -4,6 +4,7 @@
  * "Suggested reply" box and posts it, or discards it. Nothing here is ever sent on its own.
  */
 import { create } from "zustand";
+import { prReplyDraftKey, usePrReplyDrafts } from "@/workbench/contributions";
 
 export interface ThreadDraft {
   text: string;
@@ -13,7 +14,7 @@ export interface ThreadDraft {
 
 export const useThreadDrafts = create<{ drafts: ReadonlyMap<string, ThreadDraft> }>(() => ({ drafts: new Map() }));
 
-export const draftKey = (pr: number, thread: number) => `${pr}:${thread}`;
+export const draftKey = (pr: number, thread: number) => prReplyDraftKey(pr, thread);
 
 export function setDraft(pr: number, thread: number, text: string, by: ThreadDraft["by"]) {
   useThreadDrafts.setState((s) => {
@@ -22,6 +23,21 @@ export function setDraft(pr: number, thread: number, text: string, by: ThreadDra
     else drafts.delete(draftKey(pr, thread));
     return { drafts };
   });
+}
+
+/** Keeps the workbench's list of drafted threads (Sessions' "reply drafted") up to date; returns the stop. */
+export function publishReplyDrafts(): () => void {
+  const sync = (drafts: ReadonlyMap<string, ThreadDraft>) =>
+    // `draftKey` and `prReplyDraftKey` are the same `<pr>:<thread>`.
+    usePrReplyDrafts.setState({ drafted: new Set(drafts.keys()) });
+  sync(useThreadDrafts.getState().drafts);
+  const off = useThreadDrafts.subscribe((s, prev) => {
+    if (s.drafts !== prev.drafts) sync(s.drafts);
+  });
+  return () => {
+    off();
+    usePrReplyDrafts.setState({ drafted: new Set() });
+  };
 }
 
 export function clearDraft(pr: number, thread: number) {
