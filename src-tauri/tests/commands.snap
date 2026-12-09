@@ -57,6 +57,7 @@ agent_gh_login_spawn                         outside_restricted project_host bin
 agent_grouped_changes                        trusted            project_host bindings async
 agent_hermes_profiles                        trusted            project_host bindings async
 agent_import_session                         trusted            project_host bindings async
+agent_leave_worktree                         trusted            project_host bindings async
 agent_login_spawn                            outside_restricted project_host bindings async
 agent_mark_read                              always             project_host bindings async
 agent_mcp_discover_sources                   always             project_host bindings async
@@ -77,6 +78,7 @@ agent_memory_reset_provider                  always             project_host bin
 agent_memory_set_auto                        always             project_host bindings async
 agent_merge_back                             trusted            project_host bindings async
 agent_merge_preview                          trusted            project_host bindings async
+agent_move_to_ticket_worktree                trusted            project_host bindings async
 agent_pause_states                           trusted            project_host bindings sync
 agent_plugins_add_marketplace                always             project_host bindings async
 agent_plugins_browse_marketplace             always             project_host bindings async
@@ -495,6 +497,16 @@ jdk_download_location                        always             project_host bin
 jdk_download_releases                        always             project_host bindings async
 jdk_download_vendors                         always             project_host bindings sync
 jdtls_required_java                          always             project_host bindings async
+jira_auth_status                             outside_restricted project_host bindings async
+jira_clear_pat                               outside_restricted project_host bindings async
+jira_convert                                 always             project_host bindings sync
+jira_import_keychain_pat                     outside_restricted project_host bindings async
+jira_issue                                   outside_restricted project_host bindings async
+jira_search                                  outside_restricted project_host bindings async
+jira_set_pat                                 outside_restricted project_host bindings async
+jira_transition                              outside_restricted project_host bindings async
+jira_transitions                             outside_restricted project_host bindings async
+jira_update_fields                           outside_restricted project_host bindings async
 jupyter_server_add                           trusted            project_host bindings async
 jupyter_server_remove                        always             project_host bindings sync
 jupyter_servers                              trusted            project_host bindings async
@@ -1155,6 +1167,7 @@ window_take_settings_init                    always             desktop      bin
 window_toggle_fullscreen                     always             desktop      bindings sync
 window_toggle_zoom                           always             desktop      bindings sync
 workflow_get                                 always             project_host bindings async
+workflow_ticket_worktree                     trusted            project_host bindings async
 workspace_attach                             always             desktop      bindings async
 workspace_create                             always             desktop      bindings async
 workspace_discover_projects                  always             desktop      bindings async
