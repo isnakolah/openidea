@@ -735,7 +735,7 @@ impl AdoPolicyCheck {
 pub fn latest_statuses(list: Vec<wire::Status>) -> Vec<AdoStatusCheck> {
     let mut out: Vec<AdoStatusCheck> = Vec::new();
     let mut sorted = list;
-    sorted.sort_by(|a, b| b.id.cmp(&a.id));
+    sorted.sort_by_key(|s| std::cmp::Reverse(s.id));
     for w in sorted {
         let name = match w.context.genre.as_deref().filter(|g| !g.is_empty()) {
             Some(g) => format!("{g}/{}", w.context.name),

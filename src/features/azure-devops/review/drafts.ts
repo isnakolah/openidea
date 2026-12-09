@@ -15,10 +15,6 @@ export const useThreadDrafts = create<{ drafts: ReadonlyMap<string, ThreadDraft>
 
 export const draftKey = (pr: number, thread: number) => `${pr}:${thread}`;
 
-export function draftOf(pr: number, thread: number): ThreadDraft | undefined {
-  return useThreadDrafts.getState().drafts.get(draftKey(pr, thread));
-}
-
 export function setDraft(pr: number, thread: number, text: string, by: ThreadDraft["by"]) {
   useThreadDrafts.setState((s) => {
     const drafts = new Map(s.drafts);
