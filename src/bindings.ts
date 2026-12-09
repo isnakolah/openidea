@@ -174,6 +174,11 @@ export const commands = {
 	agentHermesProfiles: () => typedError<HermesProfile[], IdeError>(__TAURI_INVOKE("agent_hermes_profiles")),
 	/**  Imports an external session as a task: its first turn loads and replays it. */
 	agentImportSession: (provider: string, sessionId: string) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_import_session", { provider, sessionId })),
+	/**
+	 *  The worktree card's Undo: moves session `task` back to the project's checkout and removes the
+	 *  worktree only when nothing changed in it; the card of ticket `key` then shows it is done.
+	 */
+	agentLeaveWorktree: (task: string, key: string | null) => typedError<WorktreeLeave, IdeError>(__TAURI_INVOKE("agent_leave_worktree", { task, key })),
 	/**  Starts agent `id`'s interactive sign-in flow in an IDE-managed PTY and streams its output and exit code. */
 	agentLoginSpawn: (id: string, cols: number, rows: number, onEvent: Channel<AgentLoginEvent>) => typedError<TerminalInfo, IdeError>(__TAURI_INVOKE("agent_login_spawn", { id, cols, rows, onEvent })),
 	/**  Marks a task as read (`unread = false`) when viewed by the user. */
@@ -232,6 +237,12 @@ export const commands = {
 	 *  branch checked out in the main checkout).
 	 */
 	agentMergePreview: (task: string, target: string | null) => typedError<AgentMergePreview, IdeError>(__TAURI_INVOKE("agent_merge_preview", { task, target })),
+	/**
+	 *  Start task's "Work in a worktree": moves session `task` from the project's checkout into the
+	 *  worktree of ticket `key` (by the workflow's rule; an existing one is reused) and posts the
+	 *  worktree card into its conversation. Runs only from the user's click.
+	 */
+	agentMoveToTicketWorktree: (task: string, key: string, summary: string, issueType: string | null) => typedError<TicketWorktreeMove, IdeError>(__TAURI_INVOKE("agent_move_to_ticket_worktree", { task, key, summary, issueType })),
 	/**  The paused agent sessions of the window's project and the calls they hold. */
 	agentPauseStates: () => typedError<AgentPauseState[], IdeError>(__TAURI_INVOKE("agent_pause_states")),
 	/**  Registers a marketplace source (`owner/repo[#ref]`, GitHub URL, or local path) in `scope`. */
@@ -1352,6 +1363,35 @@ export const commands = {
 	jdkDownloadVendors: () => __TAURI_INVOKE<JdkVendor[]>("jdk_download_vendors"),
 	/**  The Java version the window's jdtls needs; `None` while it isn't installed or doesn't tell. */
 	jdtlsRequiredJava: () => typedError<number | null, IdeError>(__TAURI_INVOKE("jdtls_required_java")),
+	/**  Which site the window's Jira commands use and whether a token is saved for it. */
+	jiraAuthStatus: (baseUrl: string | null) => typedError<JiraAuthStatus, IdeError>(__TAURI_INVOKE("jira_auth_status", { baseUrl })),
+	jiraClearPat: (baseUrl: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_clear_pat", { baseUrl })),
+	/**  Converts between Jira wiki markup and Markdown; `lossy` names what did not convert cleanly. */
+	jiraConvert: (text: string, to: JiraWikiTarget) => typedError<JiraConversion, IdeError>(__TAURI_INVOKE("jira_convert", { text, to })),
+	/**
+	 *  Copies the token kept in keychain item `item` (by default `jira-ra-pat`) into the IDE's own
+	 *  store for the site, once; afterwards only the IDE's copy is read. The token is checked first.
+	 */
+	jiraImportKeychainPat: (baseUrl: string, item: string | null) => typedError<JiraUser, IdeError>(__TAURI_INVOKE("jira_import_keychain_pat", { baseUrl, item })),
+	/**
+	 *  One issue: its fields, its description as Markdown with the acceptance criteria and open
+	 *  questions picked out, and the transitions its workflow allows now.
+	 */
+	jiraIssue: (baseUrl: string | null, key: string) => typedError<JiraIssue, IdeError>(__TAURI_INVOKE("jira_issue", { baseUrl, key })),
+	/**  One page of the issues a JQL query finds. */
+	jiraSearch: (baseUrl: string | null, request: RequestId, jql: string, startAt: number | null, maxResults: number | null) => typedError<JiraSearchResult, IdeError>(__TAURI_INVOKE("jira_search", { baseUrl, request, jql, startAt, maxResults })),
+	jiraSetPat: (baseUrl: string, pat: string) => typedError<JiraUser, IdeError>(__TAURI_INVOKE("jira_set_pat", { baseUrl, pat })),
+	/**
+	 *  Moves the issue to `target` (a transition id or name, or a status name). Writes to Jira:
+	 *  only from a button the user clicked.
+	 */
+	jiraTransition: (baseUrl: string | null, key: string, target: string) => typedError<JiraTransitionOutcome, IdeError>(__TAURI_INVOKE("jira_transition", { baseUrl, key, target })),
+	jiraTransitions: (baseUrl: string | null, key: string) => typedError<JiraTransition[], IdeError>(__TAURI_INVOKE("jira_transitions", { baseUrl, key })),
+	/**
+	 *  Changes the issue's summary, description (wiki markup) or labels. Writes to Jira: only from
+	 *  a button the user clicked, after showing the change.
+	 */
+	jiraUpdateFields: (baseUrl: string | null, key: string, fields: JiraFieldsUpdate) => typedError<null, IdeError>(__TAURI_INVOKE("jira_update_fields", { baseUrl, key, fields })),
 	/**
 	 *  Checks `url` and `token` against the server and saves them. A `?token=` in the URL
 	 *  (as JupyterLab prints it) is used when `token` is empty.
@@ -3521,6 +3561,11 @@ export const commands = {
 	stages: WorkflowStage_Serialize[],
 	review: WorkflowReview_Serialize | null,
 } | null, IdeError>(__TAURI_INVOKE("workflow_get")),
+	/**
+	 *  The worktree folder (inside the managed worktrees folder), branch and base a session started
+	 *  from ticket `key` would get, by the workflow's worktree rule.
+	 */
+	workflowTicketWorktree: (key: string, summary: string, issueType: string | null) => typedError<TicketWorktreeNames, IdeError>(__TAURI_INVOKE("workflow_ticket_worktree", { key, summary, issueType })),
 	workspaceAttach: (path: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("workspace_attach", { path })),
 	workspaceCreate: (path: string, name: string, projects: string[]) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("workspace_create", { path, name, projects })),
 	workspaceDiscoverProjects: (request: RequestId, folders: string[]) => typedError<ProjectDiscovery, IdeError>(__TAURI_INVOKE("workspace_discover_projects", { request, folders })),
@@ -13203,6 +13248,136 @@ export type JetBrainsSettings = {
 	files: { [key in string]: string },
 };
 
+/**  Which token the site would be read with (Settings › Version Control › Jira). */
+export type JiraAuthStatus = {
+	/**  The site asked about: the one given, the project's workflow's, or the one a token is saved for. */
+	baseUrl: string | null,
+	/**  Where `base_url` came from: `given`, `workflow` or `saved`. */
+	baseUrlSource: string | null,
+	patSaved: boolean,
+	envPat: boolean,
+	/**  The keychain item "Import from Keychain" reads. */
+	keychainItem: string,
+};
+
+/**  Text converted between Jira wiki markup and Markdown, with what the conversion could not keep. */
+export type JiraConversion = {
+	text: string,
+	lossy: string[],
+};
+
+/**  Fields `jira_update_fields` changes; the ones left out stay as they are. */
+export type JiraFieldsUpdate = {
+	summary?: string | null,
+	/**  Jira wiki markup (convert Markdown with `jira_convert` first and show the user the result). */
+	description?: string | null,
+	labels?: string[] | null,
+};
+
+/**  An issue as the IDE shows it (`jira_issue`, the ticket card, the ticket tab). */
+export type JiraIssue = {
+	key: string,
+	id: string,
+	/**  The issue's page: `{base}/browse/{key}`. */
+	url: string,
+	summary: string,
+	type: string | null,
+	status: JiraStatus | null,
+	priority: string | null,
+	components: string[],
+	labels: string[],
+	assignee: JiraUser | null,
+	reporter: JiraUser | null,
+	/**  The parent of a sub-task. */
+	parent: JiraIssueRef | null,
+	/**  The epic (the "Epic Link" field, or the parent when it is an epic). */
+	epic: JiraIssueRef | null,
+	/**  The whole description as Markdown. */
+	description: string | null,
+	/**  The description as Jira stores it (wiki markup), to send edits back. */
+	descriptionWiki: string | null,
+	/**  What converting the description to Markdown could not keep (panels, colours…). */
+	descriptionLossy: string[],
+	/**  The "What and why" section (else the text before the first heading), as Markdown. */
+	whatAndWhy: string | null,
+	/**
+	 *  One entry per criterion, as Markdown: the "Acceptance criteria" field when the site has
+	 *  one, else the list under the description's "Acceptance criteria" heading.
+	 */
+	acceptance: string[],
+	/**  The list under an "Open questions" heading and every "Open question: …" in the text. */
+	questions: string[],
+	/**  The description's sections, in order. */
+	sections: JiraSection[],
+	transitions: JiraTransition[],
+	created: string | null,
+	updated: string | null,
+};
+
+/**  Another issue an issue points at (its parent, its epic). */
+export type JiraIssueRef = {
+	key: string,
+	summary: string | null,
+	url: string,
+};
+
+/**  An issue in a search result. */
+export type JiraIssueSummary = {
+	key: string,
+	url: string,
+	summary: string,
+	type: string | null,
+	status: JiraStatus | null,
+	priority: string | null,
+	assignee: string | null,
+	updated: string | null,
+};
+
+export type JiraSearchResult = {
+	total: number,
+	startAt: number,
+	issues: JiraIssueSummary[],
+};
+
+/**  A part of the description under one heading, as Markdown. */
+export type JiraSection = {
+	heading: string,
+	level: number,
+	markdown: string,
+};
+
+/**  An issue status and its category (`new`, `indeterminate`, `done`), which picks its colour. */
+export type JiraStatus = {
+	name: string,
+	category: string | null,
+};
+
+/**  A move the issue's workflow allows from its current status. */
+export type JiraTransition = {
+	id: string,
+	name: string,
+	/**  The status the move leads to. */
+	to: JiraStatus | null,
+};
+
+/**  What `jira_transition` did. */
+export type JiraTransitionOutcome = {
+	/**  False when the issue was in the target status already. */
+	moved: boolean,
+	/**  The issue's status now. */
+	status: string,
+	transition: JiraTransition | null,
+};
+
+export type JiraUser = {
+	/**  The user name (Jira Server), such as `jdoe@example.org`. */
+	name: string | null,
+	displayName: string,
+	email: string | null,
+};
+
+export type JiraWikiTarget = "markdown" | "wiki";
+
 /**  The script frame that made a request, where the browser ran it (0-based line and column). */
 export type JsInitiator = {
 	function: string,
@@ -20125,6 +20300,30 @@ export type ThreadInfo = {
 	name: string,
 };
 
+/**  What moving a session into a ticket's worktree did ([`crate::AgentManager::move_to_ticket_worktree`]). */
+export type TicketWorktreeMove = {
+	/**  The worktree's folder. */
+	path: string,
+	/**  Where the session works now (the project's folder inside the worktree). */
+	cwd: string,
+	branch: string,
+	base: string,
+	/**  The branch the main checkout is on, which the move left alone. */
+	mainBranch: string | null,
+	/**  The folder held a worktree already, which the session now uses. */
+	reused: boolean,
+};
+
+/**
+ *  The worktree folder (inside the project's managed worktrees folder), branch and base of a
+ *  session started from a ticket.
+ */
+export type TicketWorktreeNames = {
+	folder: string,
+	branch: string,
+	base: string,
+};
+
 export type TomcatDeploymentInfo = {
 	index: number,
 	name: string,
@@ -21001,9 +21200,17 @@ export type WorkflowCardAction = {
 };
 
 /**  The `data` of each card kind, tagged with the card's `kind`. Every list may be left out. */
-export type WorkflowCardData = { kind: "ticket"; key: string; summary: string; type?: string | null; status?: string | null; priority?: string | null; components?: string[]; labels?: string[]; url?: string | null; 
+export type WorkflowCardData = { kind: "ticket"; key: string; summary: string; type?: string | null; status?: string | null; priority?: string | null; components?: string[]; labels?: string[]; assignee?: string | null; 
+/**  The parent or epic key. */
+parent?: string | null; url?: string | null; 
 /**  What and why, as Markdown. */
-description?: string | null; acceptance?: string[]; questions?: string[] } | { kind: "worktree"; path: string; branch: string; base?: string | null } | { kind: "plan"; steps: CardPlanStep[] } | { kind: "decision"; question: string; options: CardOption[]; chosen?: string | null } | { kind: "checks"; checks: CardCheck[] } | { kind: "findings"; findings: CardFinding[] } | { kind: "commits"; commits: CardCommit[] } | { kind: "prDraft"; title: string; sections?: CardSection[]; target?: string | null } | { kind: "prStatus"; pr: PrRef; status?: string | null; votes?: CardNamedStatus[]; policies?: CardNamedStatus[]; latestPush?: string | null } | { kind: "reviewThread"; threadId: string; file?: CardFileRef | null; author?: string | null; text?: string | null; url?: string | null } | { kind: "completed"; pr?: PrRef | null; checklist?: CardChecklistItem[] } | { kind: "backToBuild"; round: number; checklist?: CardChecklistItem[] } | { kind: "reviewSend"; overall?: string | null; comments?: CardLineComment[]; vote?: string | null } | { kind: "suggestion"; text: string; ticketKey?: string | null; tag?: SessionTag | null };
+description?: string | null; acceptance?: string[]; questions?: string[] } | { kind: "worktree"; path: string; branch: string; base?: string | null; ticketKey?: string | null; 
+/**  The branch the main checkout stays on. */
+mainBranch?: string | null; 
+/**  The user chose Undo: the session went back to the main checkout. */
+undone?: boolean; 
+/**  Undo removed the worktree (nothing had changed in it). */
+removed?: boolean } | { kind: "plan"; steps: CardPlanStep[] } | { kind: "decision"; question: string; options: CardOption[]; chosen?: string | null } | { kind: "checks"; checks: CardCheck[] } | { kind: "findings"; findings: CardFinding[] } | { kind: "commits"; commits: CardCommit[] } | { kind: "prDraft"; title: string; sections?: CardSection[]; target?: string | null } | { kind: "prStatus"; pr: PrRef; status?: string | null; votes?: CardNamedStatus[]; policies?: CardNamedStatus[]; latestPush?: string | null } | { kind: "reviewThread"; threadId: string; file?: CardFileRef | null; author?: string | null; text?: string | null; url?: string | null } | { kind: "completed"; pr?: PrRef | null; checklist?: CardChecklistItem[] } | { kind: "backToBuild"; round: number; checklist?: CardChecklistItem[] } | { kind: "reviewSend"; overall?: string | null; comments?: CardLineComment[]; vote?: string | null } | { kind: "suggestion"; text: string; ticketKey?: string | null; tag?: SessionTag | null };
 
 /**  What a card shows; each kind has its own `data` ([`WorkflowCardData`]). */
 export type WorkflowCardKind = "ticket" | "worktree" | "plan" | "decision" | "checks" | "findings" | "commits" | "prDraft" | "prStatus" | "reviewThread" | "completed" | "backToBuild" | "reviewSend" | "suggestion";
@@ -21191,6 +21398,16 @@ export type WorktreeCreation = {
 export type WorktreeInclude = {
 	path: IpcPath,
 	exists: boolean,
+};
+
+/**  What moving a session back to the main checkout did ([`crate::AgentManager::leave_worktree`]). */
+export type WorktreeLeave = {
+	/**  The worktree was removed: nothing had changed in it. */
+	removed: boolean,
+	/**  The worktree's folder. */
+	path: string,
+	/**  Where the session works now. */
+	cwd: string,
 };
 
 export type WorktreeSetup = {
