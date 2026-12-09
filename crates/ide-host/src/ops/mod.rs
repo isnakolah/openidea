@@ -27,6 +27,7 @@ pub mod host_metrics;
 pub mod http;
 pub mod ios;
 pub mod java;
+pub mod jira;
 pub mod jvm_icons;
 pub mod lsp;
 pub mod maven_placeholder;
@@ -115,6 +116,7 @@ ide_command::domains!(
     http: crate::ops::http,
     ios: crate::ops::ios,
     java: crate::ops::java,
+    jira: crate::ops::jira,
     jvm_icons: crate::ops::jvm_icons,
     lsp: crate::ops::lsp,
     mcp: crate::mcp::service,

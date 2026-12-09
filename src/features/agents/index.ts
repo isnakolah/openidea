@@ -151,6 +151,15 @@ export function activate(): () => void {
       order: 10,
       component: lazyComponent(() => import("./session/TagTicketPickers").then((m) => m.TagTicketPickers)),
     }),
+    registerChatCardRenderer(
+      "worktree",
+      lazyComponent(() => import("./session/WorktreeCard").then((m) => m.WorktreeCard)),
+    ),
+    registerSessionHeaderItem({
+      id: "agents.stageStepper",
+      placement: "below",
+      component: lazyComponent(() => import("./session/StageStepper").then((m) => m.StageStepper)),
+    }),
     trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),

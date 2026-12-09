@@ -6,9 +6,11 @@
 import type { SessionTag, WorkflowCard } from "@/bindings";
 import { executeAction, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
+import { call, commands } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { notifications, type ChatCardActionArgs } from "@/workbench/contributions";
 import { promptInput } from "@/workbench/inputDialogs";
-import { retargetWindow } from "../retarget";
+import { retargetWindow, windowShows } from "../retarget";
 import { useAgents } from "../store";
 import {
   branchTicket,
@@ -32,10 +34,15 @@ export interface GroupUnderTicketArgs {
   key?: string | null;
 }
 
-/** `agents.moveSessionToWorktree`: `{ task, key }`. */
+/**
+ * `agents.moveSessionToWorktree`: `{ task, key }`; Start task also passes the ticket's `summary`
+ * and `issueType`, which name the branch (else they are read from Jira, else the session's title).
+ */
 export interface MoveToWorktreeArgs {
   task: string;
   key: string | null;
+  summary?: string | null;
+  issueType?: string | null;
 }
 
 const isObject = (arg: unknown): arg is Record<string, unknown> => typeof arg === "object" && arg !== null;
@@ -60,21 +67,90 @@ export async function askTicketKey(task: string): Promise<string | null> {
   return ticketKeyOf(key);
 }
 
-/**
- * Moving a session that runs in the project's own checkout onto a worktree of its own needs the
- * backend to make the worktree and move the session's folder (`create_for_task` with a branch,
- * from the Jira track). Until that lands, a session that already has a worktree is shown there,
- * and any other says the move isn't available yet.
- */
-export async function moveSessionToWorktree({ task, key }: MoveToWorktreeArgs): Promise<void> {
-  const t = useAgents.getState().tasks.get(task);
-  if (!t) return;
-  if (t.isolation === "worktree") return retargetWindow(task);
-  notifications().notify({
-    level: "info",
-    title: tx("Moving a session to a worktree isn't available yet"),
-    body: key ? tx`Start a new session from ${key} to work on it in a worktree.` : undefined,
+/** Resolves once the store shows `task` in a worktree (its task event arrived), or after a few seconds. */
+function whenInWorktree(task: string): Promise<void> {
+  const ready = () => useAgents.getState().tasks.get(task)?.isolation === "worktree";
+  if (ready()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      stop();
+      resolve();
+    }, 5_000);
+    const stop = useAgents.subscribe(() => {
+      if (!ready()) return;
+      clearTimeout(timer);
+      stop();
+      resolve();
+    });
   });
+}
+
+/**
+ * Moves a session that runs in the project's own checkout into the worktree of ticket `key`
+ * (`<Repo>.worktrees/<KEY>` on `<type>/<KEY>-<desc>`, by the workflow's rule; an existing one is
+ * reused), posts the worktree card, and shows the worktree in this window. A session that
+ * already has a worktree is only shown there. Returns whether the session moved.
+ */
+export async function moveSessionToWorktree({ task, key, summary, issueType }: MoveToWorktreeArgs): Promise<boolean> {
+  const t = useAgents.getState().tasks.get(task);
+  if (!t) return false;
+  if (t.isolation === "worktree") {
+    await retargetWindow(task);
+    return false;
+  }
+  const ticket = ticketKeyOf(key);
+  if (!ticket) {
+    notifications().notify({ level: "info", title: tx("Group the session under a ticket first") });
+    return false;
+  }
+  let name = summary ?? null;
+  let type = issueType ?? null;
+  if (!name) {
+    try {
+      const issue = await call(commands.jiraIssue(null, ticket));
+      name = issue.summary;
+      type = type ?? issue.type;
+    } catch {
+      name = t.title;
+    }
+  }
+  try {
+    await call(commands.agentMoveToTicketWorktree(task, ticket, name ?? "", type));
+  } catch (e) {
+    notifications().notify({
+      level: "error",
+      title: tx`Couldn't move the session to a worktree for ${ticket}`,
+      body: e instanceof Error ? e.message : String(e),
+    });
+    return false;
+  }
+  if (ticketOf(useAgents.getState().tasks.get(task)) !== ticket) await setSessionTicket(task, ticket);
+  await whenInWorktree(task);
+  await retargetWindow(task);
+  return true;
+}
+
+/**
+ * The worktree card's Undo: shows the main checkout in this window first when it shows the
+ * worktree, then moves the session back; the worktree goes only when nothing changed in it.
+ */
+export async function undoWorktreeMove(task: string, key: string | null): Promise<void> {
+  const t = useAgents.getState().tasks.get(task);
+  if (!t || t.isolation !== "worktree") return;
+  const root = t.projectRoot ?? useProject.getState().project?.root ?? null;
+  if (root && windowShows(useProject.getState().project, t.cwd)) {
+    await call(commands.agentPrepareSwitch()).catch(() => undefined);
+    await executeAction("file.openProjectPath", { path: root, newWindow: false });
+  }
+  try {
+    await call(commands.agentLeaveWorktree(task, key));
+  } catch (e) {
+    notifications().notify({
+      level: "error",
+      title: tx("Couldn't move the session back to the main checkout"),
+      body: e instanceof Error ? e.message : String(e),
+    });
+  }
 }
 
 function cardArgs(arg: unknown): (ChatCardActionArgs & { data: Record<string, unknown> }) | null {
@@ -132,8 +208,13 @@ export const workflowActions: Action[] = [
     run: async ({ arg }) => {
       const task = taskArg(arg);
       if (!task) return;
-      const key = isObject(arg) && typeof arg.key === "string" ? arg.key : null;
-      await moveSessionToWorktree({ task, key: key ?? ticketOf(useAgents.getState().tasks.get(task)) });
+      const text = (k: string) => (isObject(arg) && typeof arg[k] === "string" ? (arg[k] as string) : null);
+      await moveSessionToWorktree({
+        task,
+        key: text("key") ?? ticketOf(useAgents.getState().tasks.get(task)),
+        summary: text("summary"),
+        issueType: text("issueType"),
+      });
     },
   },
   {
@@ -162,6 +243,31 @@ export const workflowActions: Action[] = [
       const key = ticketKeyOf(typeof args.data.ticketKey === "string" ? args.data.ticketKey : null);
       await setWorkflow(args.task, { worktreeSuggested: true });
       await executeAction("agents.moveSessionToWorktree", { task: args.task, key } satisfies MoveToWorktreeArgs);
+    },
+  },
+  {
+    id: "workflow.card.worktree.undo",
+    title: "Undo Move to Worktree",
+    category: "Agents",
+    hidden: true,
+    run: async ({ arg }) => {
+      const args = cardArgs(arg);
+      if (!args) return;
+      const key = ticketKeyOf(typeof args.data.ticketKey === "string" ? args.data.ticketKey : null);
+      await undoWorktreeMove(args.task, key);
+    },
+  },
+  {
+    id: "workflow.card.worktree.openWindow",
+    title: "Open Session's Worktree in New Window",
+    category: "Agents",
+    hidden: true,
+    run: async ({ arg }) => {
+      const args = cardArgs(arg);
+      const t = args && useAgents.getState().tasks.get(args.task);
+      const path =
+        t?.isolation === "worktree" ? t.cwd : args && typeof args.data.path === "string" ? args.data.path : null;
+      if (path) await executeAction("file.openProjectPath", { path, newWindow: true });
     },
   },
   {
