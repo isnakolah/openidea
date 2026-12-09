@@ -10,9 +10,10 @@ use crate::Host;
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
 use ide_jira::auth::{self, DEFAULT_KEYCHAIN_ITEM};
+use ide_jira::ticket::{self, TicketDirs};
 use ide_jira::{
     Auth, JiraAuthStatus, JiraClient, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraSearchResult, JiraSite,
-    JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
+    JiraTicketFile, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
 };
 use ide_workspace::workflow::Workflow;
 use std::sync::Arc;
@@ -202,6 +203,44 @@ pub fn jira_convert(text: String, to: JiraWikiTarget) -> IdeResult<JiraConversio
     })
 }
 
+/// The folders of the ticket tab's local copies, in the IDE's local data.
+pub(crate) fn ticket_dirs(host: &Host) -> TicketDirs {
+    TicketDirs::under(&host.local_data_dir)
+}
+
+/// Reads the issue and writes it as Markdown to the IDE's data (`tickets/<KEY>.md`, outside every
+/// project) for the ticket tab, keeping local edits not sent to Jira yet. When Jira can't be
+/// reached, the copy read last comes back with `offline` set.
+#[command(trust = outside_restricted)]
+pub async fn jira_ticket_file(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+) -> IdeResult<JiraTicketFile> {
+    let key = ide_jira::normalize_issue_key(&key)?;
+    let dirs = ticket_dirs(host);
+    let read = match client_for(host, Some(window), base_url).await {
+        Ok(client) => api::issue(&client, &key, &CancellationToken::new()).await,
+        Err(e) => Err(e),
+    };
+    match read {
+        Ok(issue) => blocking(move || ticket::store_issue(&dirs, issue)).await,
+        Err(e) => {
+            let message = e.message.clone();
+            blocking(move || ticket::cached(&dirs, &key, message)).await?.ok_or(e)
+        }
+    }
+}
+
+/// Writes the ticket file's `text` (Undo, Discard local edits) and, once "Update in Jira" sent
+/// it, `base`: the Markdown Jira has now. Returns the file's path. Changes nothing in Jira.
+#[command(trust = outside_restricted)]
+pub async fn jira_ticket_write(host: &Host, key: String, text: String, base: Option<String>) -> IdeResult<String> {
+    let dirs = ticket_dirs(host);
+    blocking(move || ticket::write_ticket(&dirs, &key, &text, base.as_deref())).await
+}
+
 ide_command::domain!(
     jira:
     jira_auth_status,
@@ -211,6 +250,8 @@ ide_command::domain!(
     jira_issue,
     jira_search,
     jira_set_pat,
+    jira_ticket_file,
+    jira_ticket_write,
     jira_transition,
     jira_transitions,
     jira_update_fields,
@@ -231,6 +272,8 @@ mod tests {
             "jira_issue",
             "jira_search",
             "jira_set_pat",
+            "jira_ticket_file",
+            "jira_ticket_write",
             "jira_transition",
             "jira_transitions",
             "jira_update_fields",

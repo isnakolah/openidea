@@ -504,6 +504,8 @@ jira_import_keychain_pat                     outside_restricted project_host bin
 jira_issue                                   outside_restricted project_host bindings async
 jira_search                                  outside_restricted project_host bindings async
 jira_set_pat                                 outside_restricted project_host bindings async
+jira_ticket_file                             outside_restricted project_host bindings async
+jira_ticket_write                            outside_restricted project_host bindings async
 jira_transition                              outside_restricted project_host bindings async
 jira_transitions                             outside_restricted project_host bindings async
 jira_update_fields                           outside_restricted project_host bindings async
