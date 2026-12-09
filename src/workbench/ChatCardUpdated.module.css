@@ -1,0 +1,6 @@
+.updated {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}

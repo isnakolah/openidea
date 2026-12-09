@@ -3,11 +3,13 @@ import { executeAction, getAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { Button } from "@/ui";
+import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
 import {
   chatCardActionId,
   notifications,
   useChatCardRenderers,
   type ChatCardActionArgs,
+  type ChatCardChoice,
 } from "@/workbench/contributions";
 import clsx from "clsx";
 import { createElement, useCallback } from "react";
@@ -37,26 +39,32 @@ const STATE_TITLES: Record<WorkflowCardState, string> = {
 };
 
 /** What the agent is told when the user presses a card's button (in English: it is for the agent). */
-export function cardActionMessage(card: WorkflowCard, label: string): string {
-  return `Chose "${label}" on the ${card.kind} card "${card.title ?? card.id}" (id ${card.id}).`;
+export function cardActionMessage(card: WorkflowCard, label: string, note?: string): string {
+  const said = `Chose "${label}" on the ${card.kind} card "${card.title ?? card.id}" (id ${card.id})`;
+  return note ? `${said}: ${note}.` : `${said}.`;
 }
 
 /**
  * Presses button `actionId` of `card`: runs its IDE action when a feature registered one, then
- * tells the agent which button the user chose. Only the card's own buttons run.
+ * tells the agent which button the user chose. Only the card's own buttons run, and the buttons
+ * its renderer draws from the card's data (`choice`).
  */
-export async function runCardAction(task: string, card: WorkflowCard, actionId: string): Promise<void> {
-  const action = card.actions?.find((a) => a.id === actionId);
-  if (!action) return;
+export async function runCardAction(
+  task: string,
+  card: WorkflowCard,
+  actionId: string,
+  choice?: ChatCardChoice,
+): Promise<void> {
+  const label = choice?.name ?? card.actions?.find((a) => a.id === actionId)?.label;
+  if (label === undefined) return;
   try {
-    const id = chatCardActionId(card.kind, action.id);
+    const id = chatCardActionId(card.kind, actionId);
     if (getAction(id)) {
-      const args: ChatCardActionArgs = { task, card, action: action.id };
+      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value };
       await executeAction(id, args);
     }
-    await call(
-      commands.agentPrompt(task, { text: cardActionMessage(card, action.label), files: [], images: [] }, false),
-    );
+    const text = cardActionMessage(card, label, choice?.note);
+    await call(commands.agentPrompt(task, { text, files: [], images: [] }, false));
   } catch (e) {
     notifications().notify({
       level: "error",
@@ -74,6 +82,7 @@ export function PlainWorkflowCard({ card, runAction }: { card: WorkflowCard; run
       <div className={styles.head}>
         <span className={styles.title}>{card.title ?? t(KIND_TITLES[card.kind])}</span>
         <span className={styles.state}>{t(STATE_TITLES[card.state])}</span>
+        <ChatCardUpdated updatedMs={card.updatedMs} />
       </div>
       {card.state === "active" && !!card.actions?.length && (
         <div className={styles.actions}>
@@ -94,10 +103,24 @@ export function PlainWorkflowCard({ card, runAction }: { card: WorkflowCard; run
 }
 
 /** A workflow card of the conversation, drawn by the renderer registered for its kind. */
-export function WorkflowCardEntry({ task, cwd, card }: { task: string; cwd: string; card: WorkflowCard }) {
+export function WorkflowCardEntry({
+  task,
+  cwd,
+  card,
+  ticketKey,
+}: {
+  task: string;
+  cwd: string;
+  card: WorkflowCard;
+  ticketKey?: string | null;
+}) {
   const Renderer = useChatCardRenderers((s) => s.renderers.get(card.kind));
-  const runAction = useCallback((id: string) => void runCardAction(task, card, id), [task, card]);
+  const runAction = useCallback(
+    (id: string, choice?: ChatCardChoice) => void runCardAction(task, card, id, choice),
+    [task, card],
+  );
+  const plain = <PlainWorkflowCard card={card} runAction={runAction} />;
   // A registered component, not one made here: createElement keeps its state across renders.
-  if (Renderer) return createElement(Renderer, { task, cwd, card, runAction });
-  return <PlainWorkflowCard card={card} runAction={runAction} />;
+  if (Renderer) return createElement(Renderer, { task, cwd, card, ticketKey, runAction, fallback: plain });
+  return plain;
 }

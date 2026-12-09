@@ -230,7 +230,7 @@ function EntryView({
     case "error":
       return <AgentErrorEntry task={task} message={entry.message} />;
     case "card":
-      return <WorkflowCardEntry task={task.id} cwd={task.cwd} card={entry.card} />;
+      return <WorkflowCardEntry task={task.id} cwd={task.cwd} card={entry.card} ticketKey={task.ticketKey} />;
   }
 }
 
