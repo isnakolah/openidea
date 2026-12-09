@@ -4,7 +4,7 @@
  * plus the CLI editor tabs (#2202): full-size agent CLIs as editor-area tabs.
  */
 import { createElement } from "react";
-import { registerActions } from "@/platform/actions";
+import { registerActions, type Action } from "@/platform/actions";
 import { commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { isRemoteWindow, parseRemoteLocation, projectLocation } from "@/platform/remote";
@@ -39,7 +39,7 @@ import { installTerminalKeys } from "./keys";
 import { loadTerminalRuntime, terminalRuntime } from "./loader";
 import { SAMPLE_TUI_END, SAMPLE_TUI_START, sampleTuiFrame } from "./sampleTui";
 import { notifyTerminalVisibility } from "./outputGate";
-import type { SessionOptions } from "./session";
+import type { SessionOptions, TerminalSession } from "./session";
 
 const WINDOW = "terminal";
 
@@ -109,6 +109,75 @@ async function streamSampleTui(frames: number, fps: number) {
   }
   await write(SAMPLE_TUI_END);
 }
+
+/** `{ session, block }` from a command block's badge, else the focused or active session's last command. */
+function blockTarget(arg: unknown): { session: TerminalSession; block?: number } | null {
+  const rt = terminalRuntime();
+  if (!rt) return null;
+  const a = arg as { session?: unknown; block?: unknown } | null;
+  const keyed = typeof a?.session === "string" ? rt.getSession(a.session) : undefined;
+  const session = keyed ?? rt.sessionFromElement(document.activeElement) ?? rt.activeSession();
+  if (!session) return null;
+  return { session, block: keyed && typeof a?.block === "number" ? a.block : undefined };
+}
+
+const hasBlock = (arg: unknown) => {
+  const t = blockTarget(arg);
+  return !!t?.session.commandBlock(t.block)?.text;
+};
+
+/** A finished command's actions (Settings › Tools › Terminal › Show command blocks). */
+const COMMAND_BLOCK_ACTIONS: Action[] = [
+  {
+    id: "terminal.askAgentAboutCommand",
+    title: "Ask the Agent About Command",
+    description:
+      "Adds the last command in the terminal, its exit code and its output to the agent message typed last, to review and send.",
+    category: "Terminal",
+    icon: "toolwindow-agents",
+    keywords: ["agent", "command", "failure", "diagnose", "explain", "fix"],
+    enabled: ({ arg }) => hasBlock(arg),
+    run: ({ arg }) => {
+      const t = blockTarget(arg);
+      t?.session.askAgentAboutCommand(t.block);
+    },
+  },
+  {
+    id: "terminal.copyCommand",
+    title: "Copy Command",
+    description: "Copies the last command run in the terminal.",
+    category: "Terminal",
+    icon: "copy",
+    enabled: ({ arg }) => hasBlock(arg),
+    run: ({ arg }) => {
+      const t = blockTarget(arg);
+      t?.session.copyCommand(t.block);
+    },
+  },
+  {
+    id: "terminal.copyCommandOutput",
+    title: "Copy Command Output",
+    description: "Copies the output of the last command run in the terminal.",
+    category: "Terminal",
+    enabled: ({ arg }) => hasBlock(arg),
+    run: ({ arg }) => {
+      const t = blockTarget(arg);
+      t?.session.copyCommandOutput(t.block);
+    },
+  },
+  {
+    id: "terminal.rerunCommand",
+    title: "Rerun Command",
+    description: "Runs the last command in the terminal again.",
+    category: "Terminal",
+    icon: "rerun",
+    enabled: ({ arg }) => hasBlock(arg) && !blockTarget(arg)?.session.state.commandRunning,
+    run: ({ arg }) => {
+      const t = blockTarget(arg);
+      t?.session.rerunCommand(t.block);
+    },
+  },
+];
 
 export function activate(): () => void {
   const disposers: Array<() => void> = [
@@ -416,6 +485,7 @@ export function activate(): () => void {
           void s?.runTypedCommand();
         },
       },
+      ...COMMAND_BLOCK_ACTIONS,
       {
         id: "terminal.clear",
         title: "Clear Terminal Buffer",

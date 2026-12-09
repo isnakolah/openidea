@@ -54,7 +54,7 @@ const highlighted = (term: Terminal) => enabled() && term.buffer.active.type ===
 const MAX_WRAPPED_ROWS = 64;
 
 /** Cells `[start, end)` a link covers on one buffer row (0-based). */
-interface LinkSegment {
+export interface LinkSegment {
   row: number;
   start: number;
   end: number;
@@ -66,14 +66,14 @@ interface WrappedLink {
   segments: LinkSegment[];
 }
 
-interface WrappedLine {
+export interface WrappedLine {
   first: number;
   rows: { row: number; line: IBufferLine; offset: number; length: number }[];
   text: string;
 }
 
 /** The soft-wrapped line holding buffer row `y`: its rows joined, as the program printed them. */
-function wrappedLine(buf: IBuffer, y: number): WrappedLine | null {
+export function wrappedLine(buf: IBuffer, y: number): WrappedLine | null {
   if (!buf.getLine(y)) return null;
   let first = y;
   while (first > 0 && y - first < MAX_WRAPPED_ROWS && buf.getLine(first)?.isWrapped) first--;
@@ -90,19 +90,27 @@ function wrappedLine(buf: IBuffer, y: number): WrappedLine | null {
   return { first, rows, text };
 }
 
-function linksOf(wrapped: WrappedLine, links: readonly TerminalLink[]): WrappedLink[] {
-  return links
-    .map((link) => ({
-      link,
+/** The cells each `[start, end)` range of `wrapped.text` covers, row by row; ranges covering none are dropped. */
+export function rangeSegments<T extends { start: number; end: number }>(
+  wrapped: WrappedLine,
+  ranges: readonly T[],
+): { range: T; segments: LinkSegment[] }[] {
+  return ranges
+    .map((range) => ({
+      range,
       segments: wrapped.rows.flatMap(({ row, line, offset, length }): LinkSegment[] => {
-        const from = Math.max(link.start, offset);
-        const to = Math.min(link.end, offset + length);
+        const from = Math.max(range.start, offset);
+        const to = Math.min(range.end, offset + length);
         if (from >= to) return [];
         const cells = linkCells(line, { start: from - offset, end: to - offset });
         return cells.end > cells.start ? [{ row, ...cells }] : [];
       }),
     }))
     .filter((l) => l.segments.length > 0);
+}
+
+function linksOf(wrapped: WrappedLine, links: readonly TerminalLink[]): WrappedLink[] {
+  return rangeSegments(wrapped, links).map(({ range, segments }) => ({ link: range, segments }));
 }
 
 /**

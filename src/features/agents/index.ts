@@ -53,6 +53,7 @@ import {
 } from "./automationsModel";
 import { sendPaths, sendSelection, trackEditorCopies } from "./references";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
+import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
@@ -527,6 +528,22 @@ export function activate(): () => void {
         enabled: ({ arg }) => isTestFailure(arg),
         run: ({ arg }) => {
           if (isTestFailure(arg)) diagnoseTestFailure(arg);
+        },
+      },
+      {
+        id: "agents.diagnoseCommandFailure",
+        title: "Ask the Agent About This Command",
+        description:
+          "Adds a failed terminal command, its exit code and its output to the agent message typed last, to review and send.",
+        category: "Agents",
+        icon: "toolwindow-agents",
+        when: "projectOpen",
+        keywords: ["agent", "terminal", "command", "failure", "diagnose", "explain", "fix"],
+        // Run from a terminal command block, which passes the failure.
+        hidden: true,
+        enabled: ({ arg }) => isCommandFailure(arg),
+        run: ({ arg }) => {
+          if (isCommandFailure(arg)) diagnoseCommandFailure(arg);
         },
       },
       {

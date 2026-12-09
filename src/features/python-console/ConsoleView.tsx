@@ -1,15 +1,19 @@
 /** Python Console tool window: output, the input box below it, and the console's variables beside them. */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useConsoleFont } from "@/platform/consoleFont";
 import { useTx } from "@/platform/i18n";
 import { Button, EmptyState, IconButton, SplitGroup, SplitHandle, SplitPanel, T } from "@/ui";
 import { spanStyle } from "@/ui/ansi";
+import { colorPlainSpans } from "@/ui/outputColors";
+import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { clearOutput, execute, restartConsole, sendInput, startConsole, stopConsole, useConsole } from "./store";
 import styles from "./PythonConsole.module.css";
 
 export function ConsoleView() {
-  const { status, header, output, variables, noInterpreter } = useConsole();
+  const { status, header, output: rawOutput, variables, noInterpreter } = useConsole();
+  const outputColors = useWorkflowSettings((s) => s.terminal.outputColors);
+  const output = useMemo(() => (outputColors ? colorPlainSpans(rawOutput) : rawOutput), [rawOutput, outputColors]);
   const font = useConsoleFont();
   const t = useTx();
   const outputRef = useRef<HTMLDivElement>(null);

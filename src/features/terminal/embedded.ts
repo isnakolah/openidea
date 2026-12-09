@@ -28,15 +28,20 @@ import { MIN_CONTRAST_RATIO, readLinkColor, readTerminalTheme, remeasureWhenFont
 import { installLinkHighlights, xtermLinksAt, type LinkHighlightController } from "./linkHighlights";
 import { installModifierPathLinks, type ModifierPathLinksController } from "./pathLinks";
 import { createXterm } from "./xterm";
+import { installTerminalColors, type TerminalColorsController } from "./terminalColors";
 
-const live = new Map<Terminal, { links: LinkHighlightController; paths: ModifierPathLinksController }>();
+const live = new Map<
+  Terminal,
+  { links: LinkHighlightController; paths: ModifierPathLinksController; colors: TerminalColorsController }
+>();
 
 /** Follows a theme change (called with the terminal sessions' own update). */
 export function applyThemeToEmbedded() {
   const theme = readTerminalTheme();
-  for (const [t, { links, paths }] of live) {
+  for (const [t, { links, paths, colors }] of live) {
     t.options.theme = theme;
     links.refresh();
+    colors.refresh();
     paths.refresh();
   }
 }
@@ -94,7 +99,8 @@ export function createEmbeddedTerminal(host: HTMLElement, opts: EmbeddedTerminal
     cwd: () => opts.cwd ?? useProject.getState().project?.root ?? "",
     color: readLinkColor,
   });
-  live.set(term, { links: linkHighlights, paths: pathLinks });
+  // No shell here: plain output gets meaning colours, but there are no command blocks.
+  live.set(term, { links: linkHighlights, paths: pathLinks, colors: installTerminalColors(term) });
   let lastSize = { cols: term.cols, rows: term.rows };
   const processResize = settledResize((cols, rows) => {
     if (cols === lastSize.cols && rows === lastSize.rows) return;
@@ -172,6 +178,7 @@ export function createEmbeddedTerminal(host: HTMLElement, opts: EmbeddedTerminal
       const controllers = live.get(term);
       controllers?.links.dispose();
       controllers?.paths.dispose();
+      controllers?.colors.dispose();
       live.delete(term);
       term.dispose();
     },

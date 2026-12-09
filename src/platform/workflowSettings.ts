@@ -230,6 +230,12 @@ export interface TerminalSettingsValid {
   overrideIdeShortcuts: boolean;
   shellIntegration: boolean;
   highlightHyperlinks: boolean;
+  /** Shell-integration command blocks: separator, exit-status gutter bar, exit code and duration badge. */
+  commandBlocks: boolean;
+  /** Syntax colouring of the typed command. */
+  commandColors: boolean;
+  /** Meaning colours for output without colours of its own, in every terminal and console. */
+  outputColors: boolean;
   runCommandsUsingIde: boolean;
   optionAsMeta: boolean;
   escapeToEditor: boolean;
@@ -473,6 +479,9 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
     overrideIdeShortcuts: true,
     shellIntegration: true,
     highlightHyperlinks: true,
+    commandBlocks: true,
+    commandColors: true,
+    outputColors: true,
     runCommandsUsingIde: true,
     optionAsMeta: false,
     escapeToEditor: false,
@@ -747,6 +756,9 @@ export function validateTerminal(raw: unknown): TerminalSettingsValid {
     overrideIdeShortcuts: bool(v.overrideIdeShortcuts, d.overrideIdeShortcuts),
     shellIntegration: bool(v.shellIntegration, d.shellIntegration),
     highlightHyperlinks: bool(v.highlightHyperlinks, d.highlightHyperlinks),
+    commandBlocks: bool(v.commandBlocks, d.commandBlocks),
+    commandColors: bool(v.commandColors, d.commandColors),
+    outputColors: bool(v.outputColors, d.outputColors),
     runCommandsUsingIde: bool(v.runCommandsUsingIde, d.runCommandsUsingIde),
     optionAsMeta: bool(v.optionAsMeta, d.optionAsMeta),
     escapeToEditor: bool(v.escapeToEditor, d.escapeToEditor),

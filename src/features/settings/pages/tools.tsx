@@ -273,6 +273,21 @@ function TerminalOptions() {
               <BoundToggle k="terminal.shellIntegration" label="Shell integration" />
               <BoundToggle k="terminal.highlightHyperlinks" label="Highlight hyperlinks" />
               <BoundToggle
+                k="terminal.commandBlocks"
+                label="Show command blocks"
+                hint="With shell integration: a separator per command, a bar coloured by its exit status, and its exit code and duration."
+              />
+              <BoundToggle
+                k="terminal.commandColors"
+                label="Colour typed commands"
+                hint="Commands, flags, strings, operators and variables at the prompt."
+              />
+              <BoundToggle
+                k="terminal.outputColors"
+                label="Colour plain output"
+                hint="Errors, warnings, hosts and numbers in output that has no colours of its own, also in the Run, Debug and Python consoles and the agent's command output."
+              />
+              <BoundToggle
                 k="terminal.runCommandsUsingIde"
                 label="Run commands using IDE"
                 hint="Highlights typed commands the IDE recognises (pytest, npm run, Gradle tasks…), so Run Highlighted Command Using IDE runs them in the Run tool window."

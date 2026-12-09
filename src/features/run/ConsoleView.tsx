@@ -18,6 +18,7 @@ import { useConsoleFont } from "@/platform/consoleFont";
 import { Icon, showContextMenu } from "@/ui";
 import { spanStyle } from "@/ui/ansi";
 import { logLineColor } from "@/ui/logColors";
+import { colorPlainSpans } from "@/ui/outputColors";
 import {
   compileConsoleLinks,
   compileConsoleRules,
@@ -58,6 +59,7 @@ const Line = memo(
     module,
     container,
     currentLink,
+    semantic,
   }: {
     line: ConsoleLine;
     marks?: readonly SegmentMark[];
@@ -71,9 +73,12 @@ const Line = memo(
     container?: string | null;
     /** Start of the link Previous / Next Occurrence stepped to on this line. */
     currentLink?: number;
+    /** Meaning colours for a line without colours of its own (Settings › Tools › Terminal › Colour plain output). */
+    semantic?: boolean;
   }) {
     // Not memoised: the open (last) line mutates in place; `memo` below re-renders on length changes only.
-    const spans = rules ? styleSpans(line.spans, rules) : line.spans;
+    const ruledSpans = rules ? styleSpans(line.spans, rules) : line.spans;
+    const spans = semantic ? colorPlainSpans(ruledSpans) : ruledSpans;
     const links = line.kind === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
@@ -142,7 +147,8 @@ const Line = memo(
     a.marks === b.marks &&
     a.rules === b.rules &&
     a.pluginLinks === b.pluginLinks &&
-    a.currentLink === b.currentLink,
+    a.currentLink === b.currentLink &&
+    a.semantic === b.semantic,
 );
 
 /** A file link in the output, by its line's id (stable across trimming). */
@@ -347,6 +353,7 @@ export function ConsoleView({
     setPaused((p) => (p ? null : model.lines.map((l, i, all) => (i === all.length - 1 ? copyLine(l) : l))));
   const patterns = useWorkflowSettings((s) => s.console.foldPatterns);
   const logColors = useWorkflowSettings((s) => s.console.logColors);
+  const outputColors = useWorkflowSettings((s) => s.terminal.outputColors);
   const consoleRules = compileConsoleRules(useConsoleRules((s) => s.providers));
   const consoleLinks = compileConsoleLinks(useConsoleLinks((s) => s.providers));
   // The Run console uses Tools › Terminal › Font (which can follow Editor › Font),
@@ -958,6 +965,7 @@ export function ConsoleView({
                   module={module}
                   container={container}
                   currentLink={currentLink?.lineId === line.id ? currentLink.start : undefined}
+                  semantic={outputColors && !ruled && !color && (line.kind === "stdout" || line.kind === "stderr")}
                 />
                 {row.fold && !row.fold.expanded && foldButton(row.fold, true)}
                 {line.id === readyLineId && (

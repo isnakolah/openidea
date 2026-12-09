@@ -3,6 +3,8 @@ import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { Icon, IconButton, Spinner, T, copyText, fileIconName } from "@/ui";
 import { AnsiStream, spanStyle } from "@/ui/ansi";
+import { colorPlainSpans } from "@/ui/outputColors";
+import { useWorkflowSettings } from "@/platform/workflowSettings";
 import clsx from "clsx";
 import { memo, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { AgentReply } from "../AgentReply";
@@ -111,9 +113,16 @@ export function pathInTitle(title: string, path: string): { from: number; to: nu
   return { from, to: at + name.length + (end < 0 ? rest.length : end) };
 }
 
-function ToolOutput({ text }: { text: string }) {
-  if (!text.includes("\x1b")) return text;
-  return new AnsiStream().parse(text).map((span, index) => (
+/** Command output in this many characters or fewer gets meaning colours; longer output stays plain. */
+const MAX_COLORED_OUTPUT = 200_000;
+
+/** `command`: shell output, which gets meaning colours (Settings › Tools › Terminal › Colour plain output). */
+function ToolOutput({ text, command = false }: { text: string; command?: boolean }) {
+  const outputColors = useWorkflowSettings((s) => s.terminal.outputColors);
+  const colored = command && outputColors && text.length <= MAX_COLORED_OUTPUT;
+  if (!text.includes("\x1b") && !colored) return text;
+  const spans = text.includes("\x1b") ? new AnsiStream().parse(text) : [{ text }];
+  return (colored ? colorPlainSpans(spans) : spans).map((span, index) => (
     // oxlint-disable-next-line react/no-array-index-key -- ANSI spans follow their order in the output.
     <span key={index} style={spanStyle(span)}>
       {span.text}
@@ -449,7 +458,7 @@ export const ToolEntry = memo(function ToolEntry({
             )}
             {(run?.output || entry.output) && (
               <pre className={styles.terminalOutput}>
-                <ToolOutput text={run?.output || entry.output} />
+                <ToolOutput text={run?.output || entry.output} command />
               </pre>
             )}
           </div>
