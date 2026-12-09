@@ -188,6 +188,7 @@ import {
 } from "./store";
 import { svnIgnoreSubmenuItems } from "./svnWcOps";
 import { useCommitTargetsGit } from "./commitSelection";
+import { RepoColor } from "./RepoColor";
 import { StashesPanel } from "./StashesPanel";
 import { saveVcsSetting } from "./settingsUi";
 import { TOGGLE_IGNORED_FILES, useIgnoredFiles } from "./ignoredFiles";
@@ -1497,7 +1498,12 @@ function ChangesTreeContent({ mode, amended, storageKey }: ChangesTreeProps & { 
                   ))
                 ) : n.module ? (
                   <Icon name="module" size={16} className={styles.icon} />
-                ) : ignoredDirectory(n) || n.repository ? (
+                ) : n.repository ? (
+                  <RepoColor
+                    root={n.repository}
+                    fallback={<Icon name={st.expanded ? "folder-open" : "folder"} size={16} className={styles.icon} />}
+                  />
+                ) : ignoredDirectory(n) ? (
                   <Icon name={st.expanded ? "folder-open" : "folder"} size={16} className={styles.icon} />
                 ) : n.type === "dir" || n.files[0]?.dir ? (
                   <Icon

@@ -61,9 +61,7 @@ pub(crate) fn error_response(id: Value, code: i64, message: &str) -> Value {
 /// Answers one POST body: `Ok(None)` when it held only notifications and
 /// responses (HTTP 202), `Err` with the error response when it isn't JSON.
 pub(crate) fn handle_body(
-    registry: &dyn ToolRegistry,
-    project: Option<&str>,
-    session_nonce: Option<&str>,
+    endpoint: Endpoint<'_>,
     body: &[u8],
     requests: &Requests,
     scope: &str,
@@ -71,7 +69,7 @@ pub(crate) fn handle_body(
 ) -> Result<Option<Value>, Value> {
     let message: Value = serde_json::from_slice(body)
         .map_err(|e| error_response(Value::Null, PARSE_ERROR, &format!("not JSON: {e}")))?;
-    let session = Session { registry, project, session_nonce, requests, scope, cancel };
+    let session = Session { endpoint, requests, scope, cancel };
     Ok(match message {
         Value::Array(batch) if batch.is_empty() => Some(error_response(Value::Null, INVALID_REQUEST, "an empty batch")),
         Value::Array(batch) => {
@@ -82,10 +80,21 @@ pub(crate) fn handle_body(
     })
 }
 
-struct Session<'a> {
+pub(crate) enum Endpoint<'a> {
+    Project { registry: &'a dyn ToolRegistry, project: Option<&'a str>, nonce: Option<&'a str> },
+    Private { tools: &'a dyn crate::SessionTools, credential: &'a str },
+}
+
+struct ProjectSession<'a> {
     registry: &'a dyn ToolRegistry,
     project: Option<&'a str>,
     session_nonce: Option<&'a str>,
+    requests: &'a Requests,
+    scope: &'a str,
+}
+
+struct Session<'a> {
+    endpoint: Endpoint<'a>,
     requests: &'a Requests,
     scope: &'a str,
     cancel: CancellationToken,
@@ -140,13 +149,22 @@ impl Session<'_> {
         }
         let _in_flight = InFlight { requests: self.requests, key };
         let params = message.remove("params").unwrap_or(Value::Null);
-        let result = match self.request(&method, params, cancel) {
+        let outcome = match self.endpoint {
+            Endpoint::Project { registry, project, nonce } => {
+                ProjectSession { registry, project, session_nonce: nonce, requests: self.requests, scope: self.scope }
+                    .request(&method, params, cancel)
+            }
+            Endpoint::Private { tools, credential } => private_request(tools, credential, &method, params, cancel),
+        };
+        let result = match outcome {
             Ok(result) => json!({ "jsonrpc": "2.0", "id": id, "result": result }),
             Err(e) => error_response(id, e.code, &e.message),
         };
         Some(result)
     }
+}
 
+impl ProjectSession<'_> {
     fn request(&self, method: &str, params: Value, cancel: CancellationToken) -> Result<Value, RpcError> {
         match method {
             "initialize" => Ok(self.initialize(&params)),
@@ -185,8 +203,6 @@ impl Session<'_> {
                 requests.clients.insert(self.scope.into(), name.chars().take(128).collect());
             }
         }
-        let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(LATEST);
-        let version = if SUPPORTED.contains(&asked) { asked } else { LATEST };
         // An agent session's own checkout, even while no window shows it yet (a worktree the
         // window is moving onto): its calls wait for it rather than name another project.
         let own = self.project().ok().or_else(|| self.session_nonce.and(self.project).map(PathBuf::from));
@@ -198,11 +214,10 @@ impl Session<'_> {
                  OpenIDEA serves, in every call, `get_workspace_roots` included.",
             ),
         };
-        json!({
-            "protocolVersion": version,
-            "capabilities": { "tools": { "listChanged": false } },
-            "serverInfo": { "name": "OpenIDEA", "version": env!("CARGO_PKG_VERSION") },
-            "instructions": format!(
+        initialize(
+            params,
+            "OpenIDEA",
+            format!(
                 "Built-in OpenIDEA tools for {about}: they see the files as the IDE has them and, \
                  for a project open in a window, its editors. The project's workspace can include other \
                  projects attached to it, which a session's working directory doesn't show. Before the \
@@ -213,7 +228,7 @@ impl Session<'_> {
                  permissions. Pass another root as `projectPath` to reach that project. Call it again \
                  when the user switches projects or attaches one.{without_project}"
             ),
-        })
+        )
     }
 
     fn call(&self, params: Value, cancel: CancellationToken) -> Result<Value, RpcError> {
@@ -246,12 +261,7 @@ impl Session<'_> {
             let origin = crate::CallOrigin { session_nonce: self.session_nonce, tool_use_id };
             self.registry.call_from(&project, name, &arguments, cancel, &client, origin)
         };
-        let (text, is_error) = match outcome {
-            Ok(text) => (text, false),
-            Err(ToolCallError::Failed(message)) => (message, true),
-            Err(ToolCallError::UnknownTool(message)) => return Err(RpcError::new(INVALID_PARAMS, message)),
-        };
-        Ok(tool_result(text, is_error))
+        tool_result(outcome)
     }
 
     /// The project the request names.
@@ -299,6 +309,55 @@ impl Session<'_> {
     }
 }
 
+fn private_request(
+    tools: &dyn crate::SessionTools,
+    credential: &str,
+    method: &str,
+    params: Value,
+    cancel: CancellationToken,
+) -> Result<Value, RpcError> {
+    match method {
+        "initialize" => Ok(initialize(&params, tools.name(), String::new())),
+        "ping" => Ok(json!({})),
+        "tools/list" => Ok(json!({ "tools": tools.tools().iter().map(tool_json).collect::<Vec<_>>() })),
+        "tools/call" => {
+            let name = params
+                .get("name")
+                .and_then(Value::as_str)
+                .ok_or_else(|| RpcError::new(INVALID_PARAMS, "tools/call needs a tool name"))?;
+            let args = params.get("arguments").cloned().unwrap_or_else(|| json!({}));
+            if !args.is_object() {
+                return Err(RpcError::new(INVALID_PARAMS, "arguments must be an object"));
+            }
+            if !tools.tools().iter().any(|t| t.name == name) {
+                return Err(RpcError::new(INVALID_PARAMS, format!("unknown tool {name:?}")));
+            }
+            tool_result(tools.call(credential, name, args, cancel))
+        }
+        _ => Err(RpcError::new(METHOD_NOT_FOUND, format!("no method {method:?}"))),
+    }
+}
+
+fn initialize(params: &Value, name: &str, instructions: String) -> Value {
+    let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(LATEST);
+    let version = if SUPPORTED.contains(&asked) { asked } else { LATEST };
+    json!({
+        "protocolVersion": version,
+        "capabilities": { "tools": { "listChanged": false } },
+        "serverInfo": { "name": name, "version": env!("CARGO_PKG_VERSION") },
+        "instructions": instructions,
+    })
+}
+
+fn tool_result(outcome: Result<String, ToolCallError>) -> Result<Value, RpcError> {
+    let (text, is_error) = match outcome {
+        Ok(text) => (text, false),
+        Err(ToolCallError::Failed(message)) => (message, true),
+        Err(ToolCallError::UnknownTool(message)) => return Err(RpcError::new(INVALID_PARAMS, message)),
+    };
+    Ok(tool_content(text, is_error))
+}
+
 /// The innermost open project containing a path.
 #[derive(Debug, PartialEq)]
 struct OpenRoot {
@@ -341,7 +400,7 @@ fn resolve(roots: &[PathBuf], path: &Path) -> Option<OpenRoot> {
 pub const IMAGE_KEY: &str = "$image";
 
 /// A `tools/call` result: the text, and the JSON object it holds as `structuredContent`.
-fn tool_result(text: String, is_error: bool) -> Value {
+fn tool_content(text: String, is_error: bool) -> Value {
     let mut parsed = if is_error { None } else { serde_json::from_str::<Value>(&text).ok().filter(Value::is_object) };
     let image = parsed.as_mut().and_then(|v| v.as_object_mut()?.remove(IMAGE_KEY)).and_then(|image| {
         let data = image.get("data")?.as_str()?.to_owned();
@@ -384,14 +443,14 @@ mod tests {
     #[test]
     fn an_image_in_a_result_becomes_an_image_block() {
         let r =
-            tool_result(r#"{"summary":"Screenshot","$image":{"data":"iVBO","mimeType":"image/png"}}"#.into(), false);
+            tool_content(r#"{"summary":"Screenshot","$image":{"data":"iVBO","mimeType":"image/png"}}"#.into(), false);
         assert_eq!(r["content"][0]["text"], r#"{"summary":"Screenshot"}"#);
         assert_eq!(r["content"][1], json!({"type": "image", "data": "iVBO", "mimeType": "image/png"}));
         assert_eq!(r["structuredContent"], json!({"summary": "Screenshot"}));
-        let plain = tool_result("done".into(), false);
+        let plain = tool_content("done".into(), false);
         assert_eq!(plain["content"], json!([{"type": "text", "text": "done"}]));
         assert!(plain.get("structuredContent").is_none());
-        let failed = tool_result(r#"{"$image":{"data":"x"}}"#.into(), true);
+        let failed = tool_content(r#"{"$image":{"data":"x"}}"#.into(), true);
         assert_eq!(failed["content"].as_array().map(Vec::len), Some(1));
     }
 

@@ -16,6 +16,7 @@ import {
   PREVIEW_FIND_CURRENT_HIGHLIGHT,
   findMatchesInNode,
   openDetailsContaining,
+  previewSelectionOf,
   revealPreviewRange,
   usePreviewHighlights,
 } from "./highlight";
@@ -106,15 +107,13 @@ export function PreviewFind({
       if (action === "close") {
         close(pane);
       } else if (action === "open") {
-        // Like the source Find: a word selected in the preview becomes the search.
-        const selection = window.getSelection();
-        const selected = selection && !selection.isCollapsed ? selection.toString().trim() : "";
-        if (selected && !selected.includes("\n") && selection && pane.contains(selection.anchorNode)) {
-          setSearch(selected);
-        }
+        // Like Find in the editor, a single-line selection in the preview becomes the search.
+        const selected = previewSelectionOf(pane)?.text;
+        if (selected) setSearch(selected);
         setOpen(true);
         field.current?.focus();
         field.current?.select();
+        if (selected) requestAnimationFrame(() => field.current?.select());
       } else {
         step(pane, action === "next" ? 1 : -1);
       }

@@ -6,6 +6,7 @@
  * PageUp/PageDown close it and act as usual); `speedSearchMode="filter"` hides
  * rows that neither match nor contain a match.
  */
+import { useFormFactor } from "@/platform/formFactor";
 import {
   useCallback,
   useEffect,
@@ -113,6 +114,8 @@ export interface TreeProps<T> {
   /** Custom row content (after the chevron). Defaults to icon + highlighted label + `getDetail`. */
   renderNode?: (node: T, state: TreeRowState) => ReactNode;
   getIcon?: (node: T, expanded: boolean) => IconName | (string & {}) | undefined;
+  /** Drawn in the icon's place instead of `getIcon`'s icon; `undefined` keeps the icon. */
+  renderIcon?: (node: T) => ReactNode;
   /** Muted trailing detail (e.g. a path next to the project root); may include styled content. */
   getDetail?: (node: T) => ReactNode;
   /** Native tooltip and accessible description for a row. */
@@ -321,6 +324,7 @@ export function Tree<T>(props: TreeProps<T>) {
     showLoadingRow,
     renderNode,
     getIcon,
+    renderIcon,
     getDetail,
     getColor,
     multiSelect = true,
@@ -663,6 +667,7 @@ export function Tree<T>(props: TreeProps<T>) {
     return -1;
   };
 
+  const touch = useFormFactor((s) => s.touch);
   const activate = (row: Row<T>, e: KeyboardEvent | MouseEvent) => {
     if (row.loading) return;
     const activates = typeof activateExpandable === "function" ? activateExpandable(row.node) : activateExpandable;
@@ -952,6 +957,7 @@ export function Tree<T>(props: TreeProps<T>) {
               matches,
             };
             const icon = getIcon?.(row.node, row.expanded);
+            const customIcon = renderIcon?.(row.node);
             const detail = getDetail?.(row.node);
             const color = getColor?.(row.node);
             const tint = rowTint?.(row.node);
@@ -1002,6 +1008,15 @@ export function Tree<T>(props: TreeProps<T>) {
                 onDoubleClick={(e) => {
                   if (!props.reorder || !reordering.suppressActivation.current) activate(row, e);
                 }}
+                // A finger opens with one tap (a folder opens or closes); the chevron toggles on its own.
+                onClick={
+                  touch
+                    ? (e) => {
+                        if ((e.target as Element).closest("[data-tree-toggle]")) return;
+                        activate(row, e);
+                      }
+                    : undefined
+                }
               >
                 <span
                   className={styles.chevron}
@@ -1021,7 +1036,9 @@ export function Tree<T>(props: TreeProps<T>) {
                   renderNode(row.node, state)
                 ) : (
                   <>
-                    {icon && <Icon name={icon} size={16} className={styles.icon} />}
+                    {customIcon !== undefined
+                      ? customIcon
+                      : icon && <Icon name={icon} size={16} className={styles.icon} />}
                     <HighlightedText
                       className={styles.label}
                       style={color ? { color } : undefined}
