@@ -47,11 +47,19 @@ impl Call {
     }
     pub fn resolve_inside(&self, path: &str) -> IdeResult<PathBuf> {
         resolve_inside(self.root(), path).or_else(|e| {
-            // An absolute path may name a trusted attached project, wherever it is.
+            // An absolute path may name a trusted attached project, wherever it is, or a ticket
+            // file the ticket tab wrote for the agent to edit.
             let absolute = path.starts_with("file://") || Path::new(path).is_absolute();
-            let attached = if absolute { self.trusted_attachments() } else { Vec::new() };
-            attached.iter().find_map(|root| resolve_inside(root, path).ok()).ok_or(e)
+            let mut roots = if absolute { self.trusted_attachments() } else { Vec::new() };
+            if absolute {
+                roots.push(self.tickets_dir());
+            }
+            roots.iter().find_map(|root| resolve_inside(root, path).ok()).ok_or(e)
         })
+    }
+    /// The ticket tab's Markdown copies of Jira issues (`ops::jira::jira_ticket_file`).
+    fn tickets_dir(&self) -> PathBuf {
+        crate::ops::jira::ticket_dirs(&self.host).tickets
     }
     pub async fn resolve_writable(&self, path: &str) -> IdeResult<PathBuf> {
         let path = self.resolve_inside(path)?;
@@ -73,7 +81,8 @@ impl Call {
     /// `path` is inside the project or a trusted project attached to it.
     pub fn ensure_writable_place(&self, path: &Path) -> IdeResult<()> {
         ensure_inside(self.root(), path).or_else(|e| {
-            if self.trusted_attachments().iter().any(|root| ensure_inside(root, path).is_ok()) {
+            let tickets = self.tickets_dir();
+            if self.trusted_attachments().iter().chain([&tickets]).any(|root| ensure_inside(root, path).is_ok()) {
                 Ok(())
             } else {
                 Err(e)
