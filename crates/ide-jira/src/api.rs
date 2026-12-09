@@ -38,6 +38,20 @@ pub async fn issue(client: &JiraClient, key: &str, cancel: &CancellationToken) -
     JiraIssue::from_json(client.site(), &v)
 }
 
+/// The issue's latest events (status, assignee, fix version, sprint, description and criteria
+/// edits, comments), newest first. Read-only.
+pub async fn activity(
+    client: &JiraClient,
+    key: &str,
+    limit: usize,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<crate::activity::JiraActivity>> {
+    let key = normalize_issue_key(key)?;
+    let query = [("expand", "changelog".to_owned()), ("fields", "comment".to_owned())];
+    let v: Value = client.get(&["issue", &key], &query, cancel).await?;
+    Ok(crate::activity::activity_from_json(client.site(), &key, &v, limit))
+}
+
 /// One page of the issues `jql` finds.
 pub async fn search(
     client: &JiraClient,

@@ -338,6 +338,10 @@ id = "build"
 label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
+
+[review]                           # reviewing someone else's pull request
+stages = ["intro", "worktree", "prereview", "comments", "send"]
+group = "PR Reviews"               # Sessions groups reviews without a ticket here
 ```
 
 Each `[[stage]]` is one segment of the stepper, in order; `id` is what the agent names when it moves the session on. `transitions` maps a workflow step to the Jira status it moves the ticket to.

@@ -99,7 +99,7 @@ describe("stage stepper", () => {
         azureDevops: null,
         worktree: { auto: true, path: "", branch: "", base: "" },
         stages,
-        review: { stages: ["intro", "worktree", "prereview", "comments", "send"] },
+        review: { stages: ["intro", "worktree", "prereview", "comments", "send"], group: null },
       },
       error: null,
     });

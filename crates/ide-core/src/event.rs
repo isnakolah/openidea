@@ -178,6 +178,10 @@ pub enum McpUiRequest {
         choices: Vec<String>,
         /// The agent session that replied, when an OpenIDEA agent task did.
         task_id: Option<String>,
+        /// On a ticket tab's thread: an acceptance criterion the agent suggests, which the user
+        /// adds to the ticket's local copy with a click (Add as criterion).
+        #[serde(default)]
+        criterion: Option<String>,
     },
 }
 

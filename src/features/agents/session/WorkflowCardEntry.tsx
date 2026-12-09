@@ -31,6 +31,7 @@ const KIND_TITLES: Record<WorkflowCardKind, string> = {
   backToBuild: "Back to build",
   reviewSend: "Your review",
   suggestion: "Suggestion",
+  ticketEdit: "Ticket edit",
 };
 
 const STATE_TITLES: Record<WorkflowCardState, string> = {

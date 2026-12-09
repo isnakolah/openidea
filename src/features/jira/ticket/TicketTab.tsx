@@ -35,6 +35,7 @@ import {
   notifications,
   RenderedDocumentLayers,
   RenderedDocumentToolbar,
+  setTicketFacts,
   useEditorTabId,
   usePaneShown,
   useTicketSessions,
@@ -52,6 +53,8 @@ import {
   ticketKeyOfInput,
 } from "./ticketModel";
 import { setTicketSummary } from "./ticketTitle";
+import { activityText, useTicketActivity } from "./activity";
+import { registerOpenTicket } from "./openTickets";
 import { UpdateInJiraDialog, type JiraUpdatePreview } from "./UpdateInJiraDialog";
 import styles from "./TicketTab.module.css";
 
@@ -105,6 +108,7 @@ function useTicketFile(key: string | null) {
       show(f.text);
       setError(null);
       setTicketSummary(key, f.issue.summary);
+      setTicketFacts(key, { type: f.issue.type, status: f.issue.status?.name ?? null });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -234,6 +238,8 @@ export function TicketTab({ input }: { input: EditorInput }) {
   const sessions = useTicketSessions((s) => (key ? s.byTicket.get(key) : undefined)) ?? NO_SESSIONS;
   const pr = usePullRequest(sessions);
   const { file, text, error, loading, load, watch, write, popHistory, clearHistory } = useTicketFile(key);
+  // Read again with the issue (Reload from Jira, Update in Jira).
+  const activity = useTicketActivity(key, file?.issue.updated ?? null);
   const root = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<JiraUpdatePreview | null>(null);
   const [sending, setSending] = useState(false);
@@ -307,6 +313,12 @@ export function TicketTab({ input }: { input: EditorInput }) {
       notifications().notify({ level: "error", title: tx("Couldn't undo the edit"), body: message(e) });
     }
   }, [file, popHistory, write]);
+
+  // The `ticketEdit` card's Show diff and Undo run the tab's own.
+  useEffect(() => {
+    if (!key || !file) return;
+    return registerOpenTicket(key, { showDiff, undo });
+  }, [key, file, showDiff, undo]);
 
   const prepareUpdate = useCallback(async () => {
     if (!file || text === null || !key) return;
@@ -548,8 +560,26 @@ export function TicketTab({ input }: { input: EditorInput }) {
             )}
             <SideSection title={t("Latest")}>
               <ul className={styles.plainList}>
-                {date(issue.updated) && <li>{t`${date(issue.updated)} · updated`}</li>}
-                {date(issue.created) && <li>{t`${date(issue.created)} · created`}</li>}
+                {activity?.length
+                  ? activity.map((e) => (
+                      <li key={`${e.kind}:${e.at}:${e.url}`}>
+                        {date(e.at) && <span className={styles.muted}>{date(e.at)} · </span>}
+                        <a
+                          className={styles.link}
+                          href={e.url}
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            void openExternalUrl(e.url);
+                          }}
+                        >
+                          {activityText(e)}
+                        </a>
+                      </li>
+                    ))
+                  : [
+                      date(issue.updated) && <li key="updated">{t`${date(issue.updated)} · updated`}</li>,
+                      date(issue.created) && <li key="created">{t`${date(issue.created)} · created`}</li>,
+                    ]}
               </ul>
               <a
                 className={styles.link}

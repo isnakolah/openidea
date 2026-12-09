@@ -121,6 +121,30 @@ export function stageNote(kind: string, reviewUnsent: boolean): string | null {
   return null;
 }
 
+/** The type and status of `key` from the session's latest `ticket` card for it, when it posted one. */
+export function ticketCardFacts(
+  entries: readonly AgentEntry[] | null | undefined,
+  key: string | null,
+): { type: string | null; status: string | null } | null {
+  if (!entries || !key) return null;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i]!;
+    if (e.type !== "card" || e.card.kind !== "ticket") continue;
+    const d = (e.card.data ?? {}) as { key?: unknown; type?: unknown; status?: unknown };
+    if (typeof d.key !== "string" || d.key.toUpperCase() !== key) continue;
+    const type = typeof d.type === "string" && d.type ? d.type : null;
+    const status = typeof d.status === "string" && d.status ? d.status : null;
+    return type || status ? { type, status } : null;
+  }
+  return null;
+}
+
+/** `Story · Jira: Review`. */
+export function ticketFactsText(facts: { type: string | null; status: string | null }): string {
+  const status = facts.status;
+  return [facts.type, status ? tx`Jira: ${status}` : null].filter(Boolean).join(" · ");
+}
+
 /** `PR 8768`: the abbreviation reads the same in every language. */
 export const prLabel = (pr: Pick<PrRef, "id">) => `PR ${pr.id}`;
 

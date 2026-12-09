@@ -31,6 +31,10 @@ export function activate(): () => void {
       "ticket",
       lazyComponent(() => import("./ticket/TicketCard").then((m) => m.TicketCard)),
     ),
+    registerChatCardRenderer(
+      "ticketEdit",
+      lazyComponent(() => import("./ticket/TicketEditCard").then((m) => m.TicketEditCard)),
+    ),
     registerEditorKind({
       kind: TICKET_KIND,
       restorable: true,

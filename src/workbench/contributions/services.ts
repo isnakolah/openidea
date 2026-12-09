@@ -228,6 +228,35 @@ export interface TicketSession {
   updatedMs: number;
 }
 
+/**
+ * The pull request threads that have a reply drafted and not posted yet, as `<pr id>:<thread id>`,
+ * kept by the Azure DevOps feature; Sessions' details say "reply drafted" after the open thread.
+ */
+export const usePrReplyDrafts = create<{ drafted: ReadonlySet<string> }>(() => ({ drafted: new Set() }));
+
+/** The key of a thread in {@link usePrReplyDrafts}. */
+export const prReplyDraftKey = (pr: number | string, thread: number | string) => `${pr}:${thread}`;
+
+/** A ticket's type and status, as Sessions' details name them: `Story · Jira: Review`. */
+export interface TicketFacts {
+  type: string | null;
+  status: string | null;
+}
+
+/** Ticket facts by key, kept by the Jira feature from the tickets it read. */
+export const useTicketFacts = create<{ byKey: ReadonlyMap<string, TicketFacts> }>(() => ({ byKey: new Map() }));
+
+export function setTicketFacts(key: string, facts: TicketFacts) {
+  useTicketFacts.setState((s) => {
+    const was = s.byKey.get(key);
+    if (was && was.type === facts.type && was.status === facts.status) return s;
+    return { byKey: new Map(s.byKey).set(key, facts) };
+  });
+}
+
+/** Asks the Jira feature to read a ticket's facts into {@link useTicketFacts}, once: `{ key }`. */
+export const LOAD_TICKET_FACTS_ACTION = "jira.ticket.loadFacts";
+
 /** The sessions per ticket key, kept by the Agents feature; the ticket tab shows them. */
 export const useTicketSessions = create<{ byTicket: ReadonlyMap<string, readonly TicketSession[]> }>(() => ({
   byTicket: new Map(),

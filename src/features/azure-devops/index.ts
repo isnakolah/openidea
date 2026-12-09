@@ -45,6 +45,7 @@ import { adoThreadsDiffProvider } from "./review/diff";
 import { isSetDraftArgs, setDraft } from "./review/drafts";
 import { adoThreadsEditorExtension } from "./review/editor";
 import { reviewDraftsEditorExtension } from "./review/lineDrafts";
+import { publishReplyDrafts } from "./review/drafts";
 
 const WINDOW = "azureDevOpsPullRequests";
 const WHEN = "projectOpen && azureDevOpsRemote";
@@ -162,6 +163,7 @@ export function activate(): () => void {
       registerActions(actions()),
       trackProject(),
       trackBranchPr(),
+      publishReplyDrafts(),
       registerEditorContribution({ id: "azureDevOps.threads", order: 59, extensions: adoThreadsEditorExtension }),
       registerEditorContribution({
         id: "azureDevOps.reviewDrafts",
