@@ -1382,6 +1382,17 @@ export const commands = {
 	jiraSearch: (baseUrl: string | null, request: RequestId, jql: string, startAt: number | null, maxResults: number | null) => typedError<JiraSearchResult, IdeError>(__TAURI_INVOKE("jira_search", { baseUrl, request, jql, startAt, maxResults })),
 	jiraSetPat: (baseUrl: string, pat: string) => typedError<JiraUser, IdeError>(__TAURI_INVOKE("jira_set_pat", { baseUrl, pat })),
 	/**
+	 *  Reads the issue and writes it as Markdown to the IDE's data (`tickets/<KEY>.md`, outside every
+	 *  project) for the ticket tab, keeping local edits not sent to Jira yet. When Jira can't be
+	 *  reached, the copy read last comes back with `offline` set.
+	 */
+	jiraTicketFile: (baseUrl: string | null, key: string) => typedError<JiraTicketFile, IdeError>(__TAURI_INVOKE("jira_ticket_file", { baseUrl, key })),
+	/**
+	 *  Writes the ticket file's `text` (Undo, Discard local edits) and, once "Update in Jira" sent
+	 *  it, `base`: the Markdown Jira has now. Returns the file's path. Changes nothing in Jira.
+	 */
+	jiraTicketWrite: (key: string, text: string, base: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("jira_ticket_write", { key, text, base })),
+	/**
 	 *  Moves the issue to `target` (a transition id or name, or a status name). Writes to Jira:
 	 *  only from a button the user clicked.
 	 */
@@ -13355,6 +13366,21 @@ export type JiraSection = {
 export type JiraStatus = {
 	name: string,
 	category: string | null,
+};
+
+/**  The ticket tab's copy of an issue (`jira_ticket_file`). */
+export type JiraTicketFile = {
+	/**  The Markdown file's absolute path. */
+	path: string,
+	/**  The file's text now, local edits included. */
+	text: string,
+	/**  The Markdown as Jira has it (last read, or last sent from the IDE). */
+	base: string,
+	issue: JiraIssue,
+	/**  Why Jira could not be read; the issue is the one read last. */
+	offline: string | null,
+	/**  Jira changed the issue while local edits waited: the file kept the edits. */
+	jiraChanged: boolean,
 };
 
 /**  A move the issue's workflow allows from its current status. */
