@@ -882,6 +882,39 @@ pub async fn eval_json(app: &AppHandle, id: u32, body: String) -> IdeResult<Stri
     .await
 }
 
+/// Runs `body` (an async function body returning a JSON string) in the page's own world, so what
+/// it does is what the page does: its fetch goes through the observer and sends the page's cookies.
+pub async fn eval_page_json(app: &AppHandle, id: u32, body: String) -> IdeResult<String> {
+    on_main_later(app, Duration::from_secs(60), move |_, reply| {
+        let h = handles(id)?;
+        let block = RcBlock::new(move |result: *mut AnyObject, error: *mut NSError| {
+            let value = match unsafe { error.as_ref() } {
+                Some(error) => {
+                    Err(IdeError::internal(format!("the page's script failed: {}", error.localizedDescription())))
+                }
+                None => unsafe { result.as_ref() }
+                    .and_then(|r| r.downcast_ref::<NSString>())
+                    .map(|s| s.to_string())
+                    .ok_or_else(|| IdeError::internal("the page's script answered nothing")),
+            };
+            reply.send(value);
+        });
+        unsafe {
+            let world: Retained<AnyObject> = msg_send![class!(WKContentWorld), pageWorld];
+            let _: () = msg_send![
+                &*h.web,
+                callAsyncJavaScript: &*NSString::from_str(&body),
+                arguments: std::ptr::null_mut::<AnyObject>(),
+                inFrame: std::ptr::null_mut::<AnyObject>(),
+                inContentWorld: &*world,
+                completionHandler: &*block
+            ];
+        }
+        Ok(())
+    })
+    .await
+}
+
 fn encode_jpeg(image: &NSImage, quality: f64) -> IdeResult<String> {
     let failed = || IdeError::internal("could not encode the screenshot");
     let tiff = image.TIFFRepresentation().ok_or_else(failed)?;

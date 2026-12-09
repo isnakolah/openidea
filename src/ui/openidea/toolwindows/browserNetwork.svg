@@ -1,0 +1,5 @@
+<!-- OpenIDEA: Network tool window (the built-in browser's requests, as a waterfall) -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2.5 4H8.5M5.5 8H11.5M8.5 12H13.5" stroke="#6C707E" stroke-linecap="round"/>
+<path d="M2.5 2V14" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

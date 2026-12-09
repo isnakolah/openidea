@@ -471,6 +471,11 @@ export const commands = {
 	browserOpenInspector: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_open_inspector", { view })),
 	browserRead: (view: number) => typedError<BrowserRead, IdeError>(__TAURI_INVOKE("browser_read", { view })),
 	/**
+	 *  Sends captured request `id` again from the page (Replay request): the page's cookies apply,
+	 *  and the replay shows as a new row with a fresh trace id. Answers the replay's status.
+	 */
+	browserReplay: (view: number, id: number) => typedError<number, IdeError>(__TAURI_INVOKE("browser_replay", { view, id })),
+	/**
 	 *  Claude starts or stops driving the view: while it drives, the user's first click or key in
 	 *  the page takes over (`BrowserEvent::UserInput`). Stopping hides Claude's pointer.
 	 */

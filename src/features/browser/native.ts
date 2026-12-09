@@ -196,6 +196,7 @@ export const browserNative = {
   clearLog: (view: number, kind: "console" | "network" | null = null) =>
     callDesktop<void>("browser_clear_log", { view, kind }),
   networkBody: (view: number, id: number) => callDesktop<NetworkBody>("browser_network_body", { view, id }),
+  replay: (view: number, id: number) => callDesktop<number>("browser_replay", { view, id }),
   setDriving: (view: number, driving: boolean) => callDesktop<void>("browser_set_driving", { view, driving }),
   openInspector: (view: number) => callDesktop<void>("browser_open_inspector", { view }),
   focus: (view: number, focused: boolean) => callDesktop<void>("browser_focus", { view, focused }),

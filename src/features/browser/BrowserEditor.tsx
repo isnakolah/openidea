@@ -1,7 +1,7 @@
 /**
  * A browser tab: one toolbar row, the page (a native web view laid over a placeholder kept in
- * step with layout, zoom and visibility), and the Console / Network drawer. While an IDE popup
- * covers the pane the page shows as a still frame.
+ * step with layout, zoom and visibility). Its console and requests show in the Console and Network
+ * tool windows. While an IDE popup covers the pane the page shows as a still frame.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
@@ -13,7 +13,6 @@ import { useProject } from "@/platform/project";
 import { clampZoom } from "@/platform/zoom";
 import { Button, EmptyState, Icon, IconButton, Input, Toolbar, showContextMenu } from "@/ui";
 import { usePaneShown, useWebRunConfigs, type EditorInput } from "@/workbench/contributions";
-import { Drawer } from "./Drawer";
 import { addressToUrl, displayUrl, hostLabel, pageRect, PAGE_SIZES, securityBadge } from "./model";
 import { browserNative } from "./native";
 import { useCovered } from "./stillFrame";
@@ -380,6 +379,8 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
           {sizeLabel(size, paneSize)}
           <Icon name="chevron-down" size={12} />
         </Button>
+        <IconButton icon="toolwindow-browser-console" action="browser.showConsole" actionArg={{ tab: key }} />
+        <IconButton icon="toolwindow-browser-network" action="browser.showNetwork" actionArg={{ tab: key }} />
         <IconButton
           icon="web-inspector"
           action="browser.openInspector"
@@ -450,7 +451,6 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
           </EmptyState>
         ) : null}
       </div>
-      <Drawer tab={tab} />
     </div>
   );
 }
