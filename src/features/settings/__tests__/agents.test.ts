@@ -18,6 +18,7 @@ describe("agent chat settings", () => {
       newTaskApprovals: "bypass",
       networkRetryWindow: "1h",
       resumeInterrupted: "ask",
+      sessionSwitch: "switch",
       confirmTerminateOnClose: true,
       routeCommands: true,
       workInIde: true,
@@ -85,6 +86,7 @@ describe("agent chat settings", () => {
         newTaskApprovals: "ask",
         networkRetryWindow: "4h",
         resumeInterrupted: "window",
+        sessionSwitch: "ask",
         confirmTerminateOnClose: false,
         routeCommands: false,
         workInIde: false,
@@ -98,12 +100,14 @@ describe("agent chat settings", () => {
       newTaskApprovals: "ask",
       networkRetryWindow: "4h",
       resumeInterrupted: "window",
+      sessionSwitch: "ask",
       confirmTerminateOnClose: false,
       routeCommands: false,
       workInIde: false,
       defaults: { claude: { model: "opus" }, codex: {} },
     });
     expect(validateSettings({ agents: { newTaskApprovals: "never" } }).agents.newTaskApprovals).toBe("bypass");
+    expect(validateSettings({ agents: { sessionSwitch: "always" } }).agents.sessionSwitch).toBe("switch");
     expect(validateSettings({ agents: { networkRetryWindow: "99h" } }).agents.networkRetryWindow).toBe("1h");
     expect(validateSettings({ agents: { resumeInterrupted: "always" } }).agents.resumeInterrupted).toBe("ask");
     expect(

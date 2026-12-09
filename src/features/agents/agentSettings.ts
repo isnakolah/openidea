@@ -28,6 +28,7 @@ export const AGENT_SETTINGS_DEFAULTS: ResolvedAgentSettings = {
   newTaskApprovals: "bypass",
   networkRetryWindow: "1h",
   resumeInterrupted: "ask",
+  sessionSwitch: "switch",
   confirmTerminateOnClose: true,
   routeCommands: true,
   workInIde: true,
