@@ -9,17 +9,55 @@ import { invoke as __TAURI_INVOKE, Channel } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Snapshot of running host-level background tasks for newly opened windows. */
 	activeTasks: () => __TAURI_INVOKE<ActiveTask[]>("active_tasks"),
-	/**  Which credentials `org` has: an `az` sign-in, a saved PAT, `AZURE_DEVOPS_EXT_PAT`. */
+	/**
+	 *  Which credentials `org` has: `AZURE_DEVOPS_EXT_PAT`, the `az devops login` PAT, a saved PAT,
+	 *  an `az` sign-in.
+	 */
 	adoAuthStatus: (org: string) => typedError<AdoAuthStatus, IdeError>(__TAURI_INVOKE("ado_auth_status", { org })),
 	adoClearPat: (org: string) => typedError<null, IdeError>(__TAURI_INVOKE("ado_clear_pat", { org })),
 	/**  Connects to the Azure DevOps repository of `repo`: the signed-in user and the repository. */
 	adoConnect: (repo: string | null) => typedError<AdoAvailability, IdeError>(__TAURI_INVOKE("ado_connect", { repo })),
 	/**  The Azure DevOps remotes of the project's repositories; local only, no network. */
 	adoDetect: () => typedError<AdoRemote[], IdeError>(__TAURI_INVOKE("ado_detect")),
+	/**  The files the pull request changes up to `iteration` (the latest when `None`). */
+	adoPrChanges: (repo: string | null, id: number, iteration: number | null) => typedError<AdoPrChange[], IdeError>(__TAURI_INVOKE("ado_pr_changes", { repo, id, iteration })),
+	/**  Fetches the pull request's source branch and switches to it. */
+	adoPrCheckout: (repo: string | null, request: RequestId, id: number, onOutput: Channel<string>) => typedError<null, IdeError>(__TAURI_INVOKE("ado_pr_checkout", { repo, request, id, onOutput })),
+	/**  Branch policies and statuses of the pull request. */
+	adoPrChecks: (repo: string | null, id: number) => typedError<AdoPrChecks, IdeError>(__TAURI_INVOKE("ado_pr_checks", { repo, id })),
+	/**  Creates a pull request (pushing the current branch first when asked). */
+	adoPrCreate: (repo: string | null, request: RequestId, pr: AdoNewPr, onOutput: Channel<string>) => typedError<AdoPrSummary, IdeError>(__TAURI_INVOKE("ado_pr_create", { repo, request, pr, onOutput })),
+	/**  The pull request of `branch` (the repository's current branch when `None`); `None` when it has none. */
+	adoPrForBranch: (repo: string | null, branch: string | null) => typedError<{
+	id: number,
+	title: string,
+	author: AdoIdentity,
+	/**  Without `refs/heads/`. */
+	sourceBranch: string,
+	targetBranch: string,
+	status: AdoPrStatus,
+	isDraft: boolean,
+	mergeStatus: string | null,
+	createdAt: string,
+	closedAt: string | null,
+	reviewers: AdoReviewer[],
+	labels: string[],
+	/**  The pull request's page. */
+	webUrl: string,
+} | null, IdeError>(__TAURI_INVOKE("ado_pr_for_branch", { repo, branch })),
+	adoPrGet: (repo: string | null, id: number) => typedError<AdoPrDetails, IdeError>(__TAURI_INVOKE("ado_pr_get", { repo, id })),
+	adoPrIterations: (repo: string | null, id: number) => typedError<AdoIteration[], IdeError>(__TAURI_INVOKE("ado_pr_iterations", { repo, id })),
 	/**  One page of the repository's pull requests. */
 	adoPrList: (repo: string | null, request: RequestId, query: AdoPrQuery) => typedError<AdoPrSummary[], IdeError>(__TAURI_INVOKE("ado_pr_list", { repo, request, query })),
+	/**  The pull request's threads as of `iteration` (the latest when `None`). */
+	adoPrThreads: (repo: string | null, id: number, iteration: number | null) => typedError<AdoThread[], IdeError>(__TAURI_INVOKE("ado_pr_threads", { repo, id, iteration })),
+	/**  Votes on the pull request as the signed-in user: 10, 5, 0, -5 or -10. */
+	adoPrVote: (repo: string | null, id: number, vote: number) => typedError<null, IdeError>(__TAURI_INVOKE("ado_pr_vote", { repo, id, vote })),
 	/**  Checks `pat` against `org` (who it signs in as) and saves it in the OS credential store. */
 	adoSetPat: (org: string, pat: string) => typedError<AdoIdentity, IdeError>(__TAURI_INVOKE("ado_set_pat", { org, pat })),
+	adoThreadCreate: (repo: string | null, id: number, thread: AdoNewThread) => typedError<AdoThread, IdeError>(__TAURI_INVOKE("ado_thread_create", { repo, id, thread })),
+	adoThreadReply: (repo: string | null, id: number, thread: number, content: string) => typedError<AdoComment, IdeError>(__TAURI_INVOKE("ado_thread_reply", { repo, id, thread, content })),
+	adoThreadSetStatus: (repo: string | null, id: number, thread: number, status: AdoThreadStatus) => typedError<AdoThread, IdeError>(__TAURI_INVOKE("ado_thread_set_status", { repo, id, thread, status })),
 	/**
 	 *  Accept: copies a worktree task's changed files among `paths` (all without) into the
 	 *  local checkout, uncommitted; files the checkout changed itself are left alone and reported.
@@ -3614,11 +3652,21 @@ export type ActiveTheme = {
 };
 
 /**  Where the credential of a request came from. */
-export type AdoAuthSource = "azCli" | "keychainPat" | "envPat";
+export type AdoAuthSource = 
+/**  `AZURE_DEVOPS_EXT_PAT`. */
+"envPat" | 
+/**  The PAT `az devops login` stored in the OS credential store. */
+"cliPat" | 
+/**  The PAT saved in Settings › Version Control › Azure DevOps. */
+"keychainPat" | 
+/**  A Microsoft Entra token from `az account get-access-token`. */
+"azCli";
 
 /**  The credentials available for an organization (Settings › Version Control › Azure DevOps). */
 export type AdoAuthStatus = {
 	az: AdoAzStatus,
+	/**  `az devops login` stored a PAT for the organization (or a default one). */
+	cliPat: boolean,
 	patSaved: boolean,
 	/**  `AZURE_DEVOPS_EXT_PAT` is set. */
 	envPat: boolean,
@@ -3635,6 +3683,25 @@ export type AdoAvailability = { kind: "ready"; connection: AdoConnection } |
 
 /**  Whether `az` is installed and can issue a token now (Settings › Azure DevOps). */
 export type AdoAzStatus = { kind: "missing" } | { kind: "signedIn" } | { kind: "notSignedIn"; message: string };
+
+export type AdoChangeKind = "added" | "modified" | "deleted" | "renamed";
+
+/**  The state of a policy or a status check, both mapped onto one scale. */
+export type AdoCheckState = "pending" | "running" | "succeeded" | "failed" | "notApplicable" | "error";
+
+export type AdoComment = {
+	id: number,
+	/**  0 for the thread's first comment. */
+	parentId: number,
+	author: AdoIdentity,
+	/**  Markdown. */
+	content: string,
+	kind: AdoCommentKind,
+	publishedAt: string,
+	updatedAt: string,
+};
+
+export type AdoCommentKind = "text" | "system" | "codeChange";
 
 /**  The repository pull requests are listed for, and who is signed in. */
 export type AdoConnection = {
@@ -3657,6 +3724,90 @@ export type AdoIdentity = {
 	displayName: string,
 	/**  The sign-in name (usually an email address); empty when Azure DevOps sends none. */
 	uniqueName: string,
+};
+
+/**  A push to the pull request. */
+export type AdoIteration = {
+	id: number,
+	description: string,
+	author: AdoIdentity,
+	createdAt: string,
+	sourceCommit: string | null,
+	targetCommit: string | null,
+	commonCommit: string | null,
+	/**  `create`, `push`, `rebase`, `retarget`… */
+	reason: string,
+};
+
+/**  A range of lines and columns in one side of a file: 0-based lines, UTF-16 columns. */
+export type AdoLineRange = {
+	line: number,
+	col: number,
+	endLine: number,
+	endCol: number,
+};
+
+/**  A new pull request from a branch. */
+export type AdoNewPr = {
+	/**  Without `refs/heads/`; the current branch when empty. */
+	sourceBranch: string,
+	/**  Without `refs/heads/`; the repository's default branch when empty. */
+	targetBranch: string,
+	title: string,
+	description: string,
+	isDraft: boolean,
+	/**  Push the source branch (setting its upstream) first. */
+	push: boolean,
+};
+
+/**  A new thread: on lines of a file's new version, or on the whole pull request. */
+export type AdoNewThread = {
+	content: string,
+	/**  Relative to the repository root. */
+	path: string | null,
+	/**  0-based first and last line in the new version (`path` only). */
+	line: number | null,
+	endLine: number | null,
+};
+
+/**  A branch policy's evaluation for the pull request (reviewers, builds, comment resolution…). */
+export type AdoPolicyCheck = {
+	id: string,
+	/**  What it is called on the pull request's page: the build's name for a build policy. */
+	name: string,
+	/**  The policy type, such as `Build` or `Minimum number of reviewers`. */
+	kind: string,
+	state: AdoCheckState,
+	blocking: boolean,
+	/**  A build policy whose build ran for an older commit or expired. */
+	expired: boolean,
+	buildId: number | null,
+};
+
+/**  A file the pull request changes, up to an iteration. */
+export type AdoPrChange = {
+	/**  Relative to the repository root, without a leading `/`. */
+	path: string,
+	originalPath: string | null,
+	kind: AdoChangeKind,
+	changeTrackingId: number,
+};
+
+export type AdoPrChecks = {
+	policies: AdoPolicyCheck[],
+	/**  The latest status of each name, newest first. */
+	statuses: AdoStatusCheck[],
+};
+
+/**  A pull request with what its views need besides the list's fields. */
+export type AdoPrDetails = {
+	pr: AdoPrSummary,
+	description: string,
+	/**  The source branch's commit the pull request was last merged from. */
+	sourceCommit: string | null,
+	targetCommit: string | null,
+	/**  The test merge of source into target. */
+	mergeCommit: string | null,
 };
 
 export type AdoPrQuery = {
@@ -3722,6 +3873,47 @@ export type AdoReviewer = {
 	/**  A group (a team) rather than a person. */
 	isContainer: boolean,
 };
+
+/**  A status another service posted on the pull request (a quality gate, a scan). */
+export type AdoStatusCheck = {
+	id: number,
+	/**  `genre/name`, or `name` alone. */
+	name: string,
+	description: string,
+	state: AdoCheckState,
+	targetUrl: string | null,
+	iterationId: number | null,
+	createdAt: string,
+};
+
+/**  A discussion thread of a pull request: on a file's lines, or on the whole pull request. */
+export type AdoThread = {
+	id: number,
+	status: AdoThreadStatus,
+	anchor: AdoThreadAnchor | null,
+	/**  Without deleted comments. */
+	comments: AdoComment[],
+	/**  Made by Azure DevOps (votes, pushes, policy changes), not by a person. */
+	system: boolean,
+	publishedAt: string,
+	updatedAt: string,
+	/**  The iterations the thread's lines were compared in (first, second). */
+	iterations: [number, number] | null,
+	/**  The thread on the pull request's page. */
+	webUrl: string,
+};
+
+/**  Where a thread is in the pull request's files. */
+export type AdoThreadAnchor = {
+	/**  Relative to the repository root, without a leading `/`. */
+	path: string,
+	/**  In the new version of the file. */
+	right: AdoLineRange | null,
+	/**  In the old version (a comment on a deleted line). */
+	left: AdoLineRange | null,
+};
+
+export type AdoThreadStatus = "active" | "fixed" | "wontFix" | "closed" | "byDesign" | "pending" | "unknown";
 
 /**  What accepting a worktree task's changes copied into the local checkout. */
 export type AgentAcceptOutcome = {

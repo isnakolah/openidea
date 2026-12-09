@@ -1,0 +1,42 @@
+{
+  "continuation_token": null,
+  "count": 2,
+  "value": [
+    {
+      "context": {
+        "genre": "SonarCloud",
+        "name": "quality gate"
+      },
+      "createdBy": {
+        "displayName": "Person 7",
+        "id": "6f1c2a7e-0000-4000-8000-000000000119",
+        "uniqueName": "user7@example.com"
+      },
+      "creationDate": "2026-12-07T11:23:13.2492683Z",
+      "description": "Quality Gate passed",
+      "id": 1,
+      "iterationId": 1,
+      "state": "succeeded",
+      "targetUrl": "https://sonarcloud.io/dashboard?id=RALandingZone_IntegrationCertmngr&pullRequest=8768",
+      "updatedDate": "2026-12-07T11:23:13.2492683Z"
+    },
+    {
+      "context": {
+        "genre": "SonarCloud",
+        "name": "quality gate"
+      },
+      "createdBy": {
+        "displayName": "Person 7",
+        "id": "6f1c2a7e-0000-4000-8000-000000000119",
+        "uniqueName": "user7@example.com"
+      },
+      "creationDate": "2026-12-08T12:26:16.6891295Z",
+      "description": "Quality Gate passed",
+      "id": 2,
+      "iterationId": 2,
+      "state": "succeeded",
+      "targetUrl": "https://sonarcloud.io/dashboard?id=RALandingZone_IntegrationCertmngr&pullRequest=8768",
+      "updatedDate": "2026-12-08T12:26:16.6891295Z"
+    }
+  ]
+}

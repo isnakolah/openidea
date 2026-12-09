@@ -1,0 +1,115 @@
+{
+  "completionOptions": {
+    "deleteSourceBranch": true,
+    "mergeCommitMessage": "Merged PR 8768: [CRT-719] Store the certification round in its own table",
+    "mergeStrategy": "squash",
+    "squashMerge": true
+  },
+  "continuation_token": null,
+  "createdBy": {
+    "displayName": "Person 1",
+    "id": "6f1c2a7e-0000-4000-8000-000000000100",
+    "uniqueName": "user1@example.com"
+  },
+  "creationDate": "2026-12-07T11:09:09.4388234Z",
+  "description": "Gives each certification round its own row.\n\n## How to verify\nRun the API tests.",
+  "isDraft": false,
+  "lastMergeCommit": {
+    "author": {
+      "date": "2026-12-08T12:15:00Z",
+      "email": "user@example.com",
+      "name": "Author One"
+    },
+    "comment": "Merge pull request 8768 from feature/CRT-719-certification-round-table into main",
+    "commitId": "045d9b2f6e8553a62792f120d30c19ab79bb3b0b",
+    "committer": {
+      "date": "2026-12-08T12:15:00Z",
+      "email": "user@example.com",
+      "name": "Author One"
+    }
+  },
+  "lastMergeSourceCommit": {
+    "commitId": "216a37c53ecee2c8104d55a34898f84cd3043785"
+  },
+  "lastMergeTargetCommit": {
+    "commitId": "2322f2a228ba07c34916c6990cb444f0dcb5fd35"
+  },
+  "mergeId": "6f1c2a7e-0000-4000-8000-000000000101",
+  "mergeStatus": "succeeded",
+  "pullRequestId": 8768,
+  "repository": {
+    "id": "24ab45c6-6c31-48ca-8f76-ca604ac935f3",
+    "isDisabled": false,
+    "isInMaintenance": false,
+    "name": "IntegrationCertmngr",
+    "project": {
+      "description": "Managed by Terraform",
+      "id": "9d2162d8-cc15-4770-9a0f-1e03d53fdb21",
+      "lastUpdateTime": "2026-05-04T15:45:09.98Z",
+      "name": "IntegrationCertmngr",
+      "revision": 301,
+      "state": "wellFormed",
+      "visibility": "private"
+    },
+    "remoteUrl": "https://RALandingZone@dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr",
+    "size": 7550236,
+    "sshUrl": "git@ssh.dev.azure.com:v3/RALandingZone/IntegrationCertmngr/IntegrationCertmngr",
+    "webUrl": "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr"
+  },
+  "reviewers": [
+    {
+      "displayName": "Team 2",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000102",
+      "isContainer": true,
+      "isFlagged": false,
+      "isRequired": true,
+      "reviewerUrl": "https://dev.azure.com/RALandingZone/9d2162d8-cc15-4770-9a0f-1e03d53fdb21/_apis/git/repositories/24ab45c6-6c31-48ca-8f76-ca604ac935f3/pullRequests/8768/reviewers/c8355579-d6e2-4175-81c1-2539a757a7c5",
+      "uniqueName": "user2@example.com",
+      "vote": 5
+    },
+    {
+      "displayName": "Person 3",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000103",
+      "isFlagged": false,
+      "reviewerUrl": "https://dev.azure.com/RALandingZone/9d2162d8-cc15-4770-9a0f-1e03d53fdb21/_apis/git/repositories/24ab45c6-6c31-48ca-8f76-ca604ac935f3/pullRequests/8768/reviewers/7549688a-4d42-6e7e-b565-b5757d6921e0",
+      "uniqueName": "user3@example.com",
+      "vote": 0,
+      "votedFor": [
+        {
+          "displayName": "Team 2",
+          "id": "6f1c2a7e-0000-4000-8000-000000000102",
+          "isContainer": true,
+          "reviewerUrl": "https://dev.azure.com/RALandingZone/9d2162d8-cc15-4770-9a0f-1e03d53fdb21/_apis/git/repositories/24ab45c6-6c31-48ca-8f76-ca604ac935f3/pullRequests/8768/reviewers/c8355579-d6e2-4175-81c1-2539a757a7c5",
+          "uniqueName": "user2@example.com",
+          "vote": 0
+        }
+      ]
+    },
+    {
+      "displayName": "Person 4",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000104",
+      "isFlagged": false,
+      "reviewerUrl": "https://dev.azure.com/RALandingZone/9d2162d8-cc15-4770-9a0f-1e03d53fdb21/_apis/git/repositories/24ab45c6-6c31-48ca-8f76-ca604ac935f3/pullRequests/8768/reviewers/d276905f-4b39-6334-8319-c59a462079d7",
+      "uniqueName": "user4@example.com",
+      "vote": 5,
+      "votedFor": [
+        {
+          "displayName": "Team 2",
+          "id": "6f1c2a7e-0000-4000-8000-000000000102",
+          "isContainer": true,
+          "reviewerUrl": "https://dev.azure.com/RALandingZone/9d2162d8-cc15-4770-9a0f-1e03d53fdb21/_apis/git/repositories/24ab45c6-6c31-48ca-8f76-ca604ac935f3/pullRequests/8768/reviewers/c8355579-d6e2-4175-81c1-2539a757a7c5",
+          "uniqueName": "user2@example.com",
+          "vote": 0
+        }
+      ]
+    }
+  ],
+  "sourceRefName": "refs/heads/feature/CRT-719-certification-round-table",
+  "status": "active",
+  "supportsIterations": true,
+  "targetRefName": "refs/heads/main",
+  "title": "[CRT-719] Store the certification round in its own table"
+}

@@ -1,0 +1,256 @@
+{
+  "continuation_token": null,
+  "count": 6,
+  "value": [
+    {
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 5",
+          "id": "6f1c2a7e-0000-4000-8000-000000000105",
+          "uniqueName": "user5@example.com"
+        },
+        "createdDate": "2026-05-04T15:45:17.1755475Z",
+        "id": 193,
+        "isBlocking": true,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 1,
+        "settings": {
+          "allowRebaseMerge": true,
+          "allowSquash": true,
+          "scope": [
+            {
+              "matchKind": "DefaultBranch",
+              "refName": null,
+              "repositoryId": null
+            }
+          ]
+        },
+        "type": {
+          "displayName": "Require a merge strategy",
+          "id": "6f1c2a7e-0000-4000-8000-000000000106"
+        }
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000107",
+      "startedDate": "2026-12-07T11:09:09.7258169Z",
+      "status": "approved"
+    },
+    {
+      "completedDate": "2026-12-07T13:25:58.2006962Z",
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 5",
+          "id": "6f1c2a7e-0000-4000-8000-000000000105",
+          "uniqueName": "user5@example.com"
+        },
+        "createdDate": "2026-05-04T15:45:17.186084Z",
+        "id": 194,
+        "isBlocking": true,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 1,
+        "settings": {
+          "scope": [
+            {
+              "matchKind": "DefaultBranch",
+              "refName": null,
+              "repositoryId": null
+            }
+          ]
+        },
+        "type": {
+          "displayName": "Comment requirements",
+          "id": "6f1c2a7e-0000-4000-8000-000000000108"
+        }
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000109",
+      "startedDate": "2026-12-07T11:09:09.7258169Z",
+      "status": "rejected"
+    },
+    {
+      "completedDate": "2026-12-08T12:58:25.6219105Z",
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 5",
+          "id": "6f1c2a7e-0000-4000-8000-000000000105",
+          "uniqueName": "user5@example.com"
+        },
+        "createdDate": "2026-05-04T15:45:17.2988077Z",
+        "id": 195,
+        "isBlocking": true,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 1,
+        "settings": {
+          "allowDownvotes": false,
+          "blockLastPusherVote": true,
+          "creatorVoteCounts": false,
+          "minimumApproverCount": 1,
+          "requireVoteOnEachIteration": false,
+          "requireVoteOnLastIteration": true,
+          "resetOnSourcePush": false,
+          "resetRejectionsOnSourcePush": false,
+          "scope": [
+            {
+              "matchKind": "DefaultBranch",
+              "refName": null,
+              "repositoryId": null
+            }
+          ]
+        },
+        "type": {
+          "displayName": "Minimum number of reviewers",
+          "id": "6f1c2a7e-0000-4000-8000-000000000110"
+        }
+      },
+      "context": {
+        "evaluatedSourceCommit": "216a37c53ecee2c8104d55a34898f84cd3043785",
+        "lastIterationApprovers": [
+          "6f1c2a7e-0000-4000-8000-000000000104"
+        ]
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000111",
+      "startedDate": "2026-12-08T12:15:00.3793497Z",
+      "status": "approved"
+    },
+    {
+      "completedDate": "2026-12-08T12:58:25.6219105Z",
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 5",
+          "id": "6f1c2a7e-0000-4000-8000-000000000105",
+          "uniqueName": "user5@example.com"
+        },
+        "createdDate": "2026-05-04T15:45:18.5699607Z",
+        "id": 196,
+        "isBlocking": true,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 1,
+        "settings": {
+          "creatorVoteCounts": false,
+          "message": "Auto reviewer",
+          "minimumApproverCount": 1,
+          "requiredReviewerIds": [
+            "6f1c2a7e-0000-4000-8000-000000000102"
+          ],
+          "scope": [
+            {
+              "matchKind": "DefaultBranch",
+              "refName": null,
+              "repositoryId": null
+            }
+          ]
+        },
+        "type": {
+          "displayName": "Required reviewers",
+          "id": "6f1c2a7e-0000-4000-8000-000000000112"
+        }
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000113",
+      "startedDate": "2026-12-07T11:09:09.7258169Z",
+      "status": "approved"
+    },
+    {
+      "completedDate": "2026-12-08T12:27:20.4445581Z",
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 5",
+          "id": "6f1c2a7e-0000-4000-8000-000000000105",
+          "uniqueName": "user5@example.com"
+        },
+        "createdDate": "2026-05-05T15:17:40.9443582Z",
+        "id": 199,
+        "isBlocking": false,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 4,
+        "settings": {
+          "buildDefinitionId": 200,
+          "displayName": null,
+          "filenamePatterns": [
+            "/source/*"
+          ],
+          "manualQueueOnly": false,
+          "queueOnSourceUpdateOnly": false,
+          "scope": [
+            {
+              "matchKind": "DefaultBranch",
+              "refName": null,
+              "repositoryId": null
+            }
+          ],
+          "validDuration": 0.0
+        },
+        "type": {
+          "displayName": "Build",
+          "id": "6f1c2a7e-0000-4000-8000-000000000114"
+        }
+      },
+      "context": {
+        "buildAfterMerge": false,
+        "buildDefinitionId": 200,
+        "buildDefinitionName": "👮‍♀️ Pull Request Validation",
+        "buildId": 49556,
+        "buildIsNotCurrent": true,
+        "buildOutputPreview": null,
+        "buildStartedUtc": "2026-12-08T12:15:02.4594492Z",
+        "isExpired": true,
+        "lastMergeCommitId": "045d9b2f6e8553a62792f120d30c19ab79bb3b0b",
+        "lastMergeSourceCommitId": "216a37c53ecee2c8104d55a34898f84cd3043785",
+        "lastMergeTargetCommitId": "2322f2a228ba07c34916c6990cb444f0dcb5fd35",
+        "wasAutoRequeued": false
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000115",
+      "startedDate": "2026-12-08T12:15:02.4711858Z",
+      "status": "queued"
+    },
+    {
+      "completedDate": "2026-12-08T12:26:16.7376687Z",
+      "configuration": {
+        "createdBy": {
+          "displayName": "Person 4",
+          "id": "6f1c2a7e-0000-4000-8000-000000000104",
+          "uniqueName": "user4@example.com"
+        },
+        "createdDate": "2026-10-14T09:25:02.0480911Z",
+        "id": 273,
+        "isBlocking": false,
+        "isDeleted": false,
+        "isEnabled": true,
+        "isEnterpriseManaged": false,
+        "revision": 1,
+        "settings": {
+          "authorId": null,
+          "defaultDisplayName": null,
+          "invalidateOnSourceUpdate": true,
+          "policyApplicability": null,
+          "scope": [
+            {
+              "matchKind": "Exact",
+              "refName": "refs/heads/main",
+              "repositoryId": "24ab45c6-6c31-48ca-8f76-ca604ac935f3"
+            }
+          ],
+          "statusGenre": "SonarCloud",
+          "statusName": "quality gate"
+        },
+        "type": {
+          "displayName": "Status",
+          "id": "6f1c2a7e-0000-4000-8000-000000000116"
+        }
+      },
+      "context": {
+        "latestStatusId": 2
+      },
+      "evaluationId": "6f1c2a7e-0000-4000-8000-000000000117",
+      "startedDate": "2026-12-08T12:15:00.3793497Z",
+      "status": "approved"
+    }
+  ]
+}

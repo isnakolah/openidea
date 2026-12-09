@@ -12,6 +12,7 @@ import { installGitEnabledContext, whileVcsEnabled } from "@/platform/gitEnabled
 import { useTodoSettings } from "@/platform/todo";
 import { editorsFor, registerEditorContribution } from "@/editor/api";
 import {
+  editorService,
   notifications,
   provideChangesViewSelection,
   registerEditorKind,
@@ -96,6 +97,7 @@ import {
   useVcs,
 } from "./store";
 import { installRootSync } from "./rootSync";
+import { CHANGES_TO_PUSH_KIND, changesToPushInput } from "./changesToPushModel";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -228,6 +230,29 @@ function registerGitContributions(): () => void {
     registerOverlay({ id: "vcs.branches", component: BranchesPopupHost }),
     registerOverlay({ id: "vcs.syncCommits", component: SyncCommitsPopupHost }),
     activateConflictBanner(),
+    registerEditorKind({
+      kind: CHANGES_TO_PUSH_KIND,
+      keepAlive: true,
+      component: lazyComponent(() => import("./ChangesToPush").then((m) => m.ChangesToPushTab)),
+      title: () => tx("Changes to push"),
+      icon: () => "git-push",
+    }),
+    registerActions([
+      {
+        id: "vcs.changesToPush.show",
+        title: "Show Changes to Push",
+        description: "Every change the branch would bring to origin/main, committed or not, in one diff",
+        category: "Git",
+        icon: "git-push",
+        keywords: ["diff", "origin/main", "branch", "pull request", "review"],
+        when: "vcsAvailable",
+        run: ({ arg }) => {
+          const a = (arg ?? {}) as { root?: string; base?: string };
+          const root = a.root ?? currentRepoRoot();
+          if (root) void editorService().openInput(changesToPushInput({ root, base: a.base }), { focus: true });
+        },
+      },
+    ]),
     trackCommitWindow(),
     registerVcsToolWindow(),
     installVcsArgContext(),

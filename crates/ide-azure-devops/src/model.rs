@@ -72,6 +72,8 @@ pub enum AdoAvailability {
 #[serde(rename_all = "camelCase")]
 pub struct AdoAuthStatus {
     pub az: AdoAzStatus,
+    /// `az devops login` stored a PAT for the organization (or a default one).
+    pub cli_pat: bool,
     pub pat_saved: bool,
     /// `AZURE_DEVOPS_EXT_PAT` is set.
     pub env_pat: bool,
@@ -139,6 +141,209 @@ pub struct AdoPrSummary {
     /// The pull request's page.
     pub web_url: String,
 }
+
+/// A pull request with what its views need besides the list's fields.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoPrDetails {
+    pub pr: AdoPrSummary,
+    pub description: String,
+    /// The source branch's commit the pull request was last merged from.
+    pub source_commit: Option<String>,
+    pub target_commit: Option<String>,
+    /// The test merge of source into target.
+    pub merge_commit: Option<String>,
+}
+
+/// The state of a policy or a status check, both mapped onto one scale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoCheckState {
+    Pending,
+    Running,
+    Succeeded,
+    Failed,
+    NotApplicable,
+    Error,
+}
+
+/// A branch policy's evaluation for the pull request (reviewers, builds, comment resolution…).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoPolicyCheck {
+    pub id: String,
+    /// What it is called on the pull request's page: the build's name for a build policy.
+    pub name: String,
+    /// The policy type, such as `Build` or `Minimum number of reviewers`.
+    pub kind: String,
+    pub state: AdoCheckState,
+    pub blocking: bool,
+    /// A build policy whose build ran for an older commit or expired.
+    pub expired: bool,
+    pub build_id: Option<u64>,
+}
+
+/// A status another service posted on the pull request (a quality gate, a scan).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoStatusCheck {
+    pub id: u32,
+    /// `genre/name`, or `name` alone.
+    pub name: String,
+    pub description: String,
+    pub state: AdoCheckState,
+    pub target_url: Option<String>,
+    pub iteration_id: Option<u32>,
+    pub created_at: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoPrChecks {
+    pub policies: Vec<AdoPolicyCheck>,
+    /// The latest status of each name, newest first.
+    pub statuses: Vec<AdoStatusCheck>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoThreadStatus {
+    Active,
+    Fixed,
+    WontFix,
+    Closed,
+    ByDesign,
+    Pending,
+    Unknown,
+}
+
+/// A range of lines and columns in one side of a file: 0-based lines, UTF-16 columns.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoLineRange {
+    pub line: u32,
+    pub col: u32,
+    pub end_line: u32,
+    pub end_col: u32,
+}
+
+/// Where a thread is in the pull request's files.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoThreadAnchor {
+    /// Relative to the repository root, without a leading `/`.
+    pub path: String,
+    /// In the new version of the file.
+    pub right: Option<AdoLineRange>,
+    /// In the old version (a comment on a deleted line).
+    pub left: Option<AdoLineRange>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoCommentKind {
+    Text,
+    System,
+    CodeChange,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoComment {
+    pub id: u32,
+    /// 0 for the thread's first comment.
+    pub parent_id: u32,
+    pub author: AdoIdentity,
+    /// Markdown.
+    pub content: String,
+    pub kind: AdoCommentKind,
+    pub published_at: String,
+    pub updated_at: String,
+}
+
+/// A discussion thread of a pull request: on a file's lines, or on the whole pull request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoThread {
+    pub id: u32,
+    pub status: AdoThreadStatus,
+    pub anchor: Option<AdoThreadAnchor>,
+    /// Without deleted comments.
+    pub comments: Vec<AdoComment>,
+    /// Made by Azure DevOps (votes, pushes, policy changes), not by a person.
+    pub system: bool,
+    pub published_at: String,
+    pub updated_at: String,
+    /// The iterations the thread's lines were compared in (first, second).
+    pub iterations: Option<(u32, u32)>,
+    /// The thread on the pull request's page.
+    pub web_url: String,
+}
+
+/// A push to the pull request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoIteration {
+    pub id: u32,
+    pub description: String,
+    pub author: AdoIdentity,
+    pub created_at: String,
+    pub source_commit: Option<String>,
+    pub target_commit: Option<String>,
+    pub common_commit: Option<String>,
+    /// `create`, `push`, `rebase`, `retarget`…
+    pub reason: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum AdoChangeKind {
+    Added,
+    Modified,
+    Deleted,
+    Renamed,
+}
+
+/// A file the pull request changes, up to an iteration.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoPrChange {
+    /// Relative to the repository root, without a leading `/`.
+    pub path: String,
+    pub original_path: Option<String>,
+    pub kind: AdoChangeKind,
+    pub change_tracking_id: u32,
+}
+
+/// A new thread: on lines of a file's new version, or on the whole pull request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoNewThread {
+    pub content: String,
+    /// Relative to the repository root.
+    pub path: Option<String>,
+    /// 0-based first and last line in the new version (`path` only).
+    pub line: Option<u32>,
+    pub end_line: Option<u32>,
+}
+
+/// A new pull request from a branch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoNewPr {
+    /// Without `refs/heads/`; the current branch when empty.
+    pub source_branch: String,
+    /// Without `refs/heads/`; the repository's default branch when empty.
+    pub target_branch: String,
+    pub title: String,
+    pub description: String,
+    pub is_draft: bool,
+    /// Push the source branch (setting its upstream) first.
+    pub push: bool,
+}
+
+/// A vote: 10 approve, 5 approve with suggestions, 0 reset, -5 wait for author, -10 reject.
+pub const VOTES: [i8; 5] = [10, 5, 0, -5, -10];
 
 /// The branch name of `refs/heads/{name}`; other refs as they are.
 pub fn branch_name(r: &str) -> String {
@@ -241,6 +446,163 @@ pub mod wire {
         #[serde(default)]
         pub properties: serde_json::Value,
     }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct CommitRef {
+        pub commit_id: String,
+    }
+
+    /// A pull request as `GET pullrequests/{id}` returns it.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct PullRequestDetails {
+        #[serde(flatten)]
+        pub pr: PullRequest,
+        #[serde(default)]
+        pub description: String,
+        pub last_merge_source_commit: Option<CommitRef>,
+        pub last_merge_target_commit: Option<CommitRef>,
+        pub last_merge_commit: Option<CommitRef>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct PolicyType {
+        pub display_name: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct PolicyConfiguration {
+        pub is_blocking: bool,
+        pub is_enabled: Option<bool>,
+        #[serde(rename = "type")]
+        pub kind: PolicyType,
+        pub settings: serde_json::Value,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct PolicyEvaluation {
+        pub evaluation_id: String,
+        pub status: String,
+        pub configuration: PolicyConfiguration,
+        pub context: Option<serde_json::Value>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct StatusContext {
+        pub name: String,
+        pub genre: Option<String>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Status {
+        pub id: u32,
+        pub state: String,
+        pub description: String,
+        pub context: StatusContext,
+        pub target_url: Option<String>,
+        pub iteration_id: Option<u32>,
+        pub creation_date: String,
+    }
+
+    #[derive(Clone, Copy, Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct FilePosition {
+        pub line: u32,
+        pub offset: u32,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ThreadContext {
+        pub file_path: String,
+        pub right_file_start: Option<FilePosition>,
+        pub right_file_end: Option<FilePosition>,
+        pub left_file_start: Option<FilePosition>,
+        pub left_file_end: Option<FilePosition>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct IterationContext {
+        pub first_comparing_iteration: Option<u32>,
+        pub second_comparing_iteration: Option<u32>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct PrThreadContext {
+        pub iteration_context: Option<IterationContext>,
+        pub change_tracking_id: Option<u32>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Comment {
+        pub id: u32,
+        pub parent_comment_id: u32,
+        pub author: IdentityRef,
+        pub content: String,
+        pub comment_type: String,
+        pub published_date: String,
+        pub last_updated_date: String,
+        pub is_deleted: bool,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Thread {
+        pub id: u32,
+        pub status: Option<String>,
+        pub thread_context: Option<ThreadContext>,
+        pub pull_request_thread_context: Option<PrThreadContext>,
+        pub comments: Vec<Comment>,
+        pub published_date: String,
+        pub last_updated_date: String,
+        pub is_deleted: bool,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Iteration {
+        pub id: u32,
+        pub description: String,
+        pub author: IdentityRef,
+        pub created_date: String,
+        pub source_ref_commit: Option<CommitRef>,
+        pub target_ref_commit: Option<CommitRef>,
+        pub common_ref_commit: Option<CommitRef>,
+        pub reason: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ChangeItem {
+        pub path: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ChangeEntry {
+        pub change_tracking_id: u32,
+        pub change_type: String,
+        pub item: ChangeItem,
+        pub original_path: Option<String>,
+        pub source_server_item: Option<String>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct IterationChanges {
+        pub change_entries: Vec<ChangeEntry>,
+        pub next_skip: Option<u32>,
+        pub next_top: Option<u32>,
+    }
 }
 
 impl From<wire::IdentityRef> for AdoIdentity {
@@ -298,5 +660,231 @@ impl AdoPrSummary {
                 .collect(),
             labels: w.labels.into_iter().filter(|l| l.active != Some(false)).map(|l| l.name).collect(),
         }
+    }
+}
+
+/// A repository path as Azure DevOps writes it (`/src/a.cs`), relative to the root.
+pub fn repo_path(p: &str) -> String {
+    p.trim_start_matches('/').to_owned()
+}
+
+impl AdoPrDetails {
+    pub fn from_wire(w: wire::PullRequestDetails, repo_web_url: &str) -> Self {
+        let commit = |c: Option<wire::CommitRef>| c.map(|c| c.commit_id).filter(|c| !c.is_empty());
+        Self {
+            description: w.description,
+            source_commit: commit(w.last_merge_source_commit),
+            target_commit: commit(w.last_merge_target_commit),
+            merge_commit: commit(w.last_merge_commit),
+            pr: AdoPrSummary::from_wire(w.pr, repo_web_url),
+        }
+    }
+}
+
+impl AdoCheckState {
+    /// A policy evaluation's `status`.
+    pub fn of_policy(s: &str) -> Self {
+        match s {
+            "queued" => Self::Pending,
+            "running" => Self::Running,
+            "approved" => Self::Succeeded,
+            "rejected" => Self::Failed,
+            "notApplicable" => Self::NotApplicable,
+            _ => Self::Error,
+        }
+    }
+
+    /// A status's `state`.
+    pub fn of_status(s: &str) -> Self {
+        match s {
+            "succeeded" => Self::Succeeded,
+            "failed" => Self::Failed,
+            "error" => Self::Error,
+            "notApplicable" => Self::NotApplicable,
+            _ => Self::Pending,
+        }
+    }
+}
+
+impl AdoPolicyCheck {
+    pub fn from_wire(w: wire::PolicyEvaluation) -> Self {
+        let context = w.context.unwrap_or_default();
+        let settings = &w.configuration.settings;
+        let kind = w.configuration.kind.display_name;
+        let name = [settings.get("displayName"), context.get("buildDefinitionName")]
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str())
+            .map(str::trim)
+            .find(|n| !n.is_empty())
+            .map_or_else(|| kind.clone(), str::to_owned);
+        let flag = |k: &str| context.get(k).and_then(|v| v.as_bool()).unwrap_or(false);
+        Self {
+            id: w.evaluation_id,
+            name,
+            state: AdoCheckState::of_policy(&w.status),
+            blocking: w.configuration.is_blocking,
+            expired: flag("isExpired") || flag("buildIsNotCurrent"),
+            build_id: context.get("buildId").and_then(|v| v.as_u64()),
+            kind,
+        }
+    }
+}
+
+/// The latest status of each name, newest first.
+pub fn latest_statuses(list: Vec<wire::Status>) -> Vec<AdoStatusCheck> {
+    let mut out: Vec<AdoStatusCheck> = Vec::new();
+    let mut sorted = list;
+    sorted.sort_by_key(|s| std::cmp::Reverse(s.id));
+    for w in sorted {
+        let name = match w.context.genre.as_deref().filter(|g| !g.is_empty()) {
+            Some(g) => format!("{g}/{}", w.context.name),
+            None => w.context.name.clone(),
+        };
+        if out.iter().any(|s| s.name == name) {
+            continue;
+        }
+        out.push(AdoStatusCheck {
+            id: w.id,
+            name,
+            description: w.description,
+            state: AdoCheckState::of_status(&w.state),
+            target_url: w.target_url.filter(|u| !u.is_empty()),
+            iteration_id: w.iteration_id,
+            created_at: w.creation_date,
+        });
+    }
+    out
+}
+
+impl AdoThreadStatus {
+    pub fn parse(s: Option<&str>) -> Self {
+        match s.unwrap_or_default() {
+            "active" => Self::Active,
+            "fixed" => Self::Fixed,
+            "wontFix" => Self::WontFix,
+            "closed" => Self::Closed,
+            "byDesign" => Self::ByDesign,
+            "pending" => Self::Pending,
+            _ => Self::Unknown,
+        }
+    }
+
+    /// The name Azure DevOps' API takes.
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Active => "active",
+            Self::Fixed => "fixed",
+            Self::WontFix => "wontFix",
+            Self::Closed => "closed",
+            Self::ByDesign => "byDesign",
+            Self::Pending => "pending",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Azure DevOps' 1-based line and character positions as a 0-based range; `None` without a start.
+fn line_range(start: Option<wire::FilePosition>, end: Option<wire::FilePosition>) -> Option<AdoLineRange> {
+    let start = start.filter(|p| p.line > 0)?;
+    let end = end.filter(|p| p.line >= start.line).unwrap_or(start);
+    Some(AdoLineRange {
+        line: start.line - 1,
+        col: start.offset.saturating_sub(1),
+        end_line: end.line - 1,
+        end_col: end.offset.saturating_sub(1),
+    })
+}
+
+fn comment_kind(s: &str) -> AdoCommentKind {
+    match s {
+        "system" => AdoCommentKind::System,
+        "codeChange" => AdoCommentKind::CodeChange,
+        _ => AdoCommentKind::Text,
+    }
+}
+
+impl AdoComment {
+    pub fn from_wire(w: wire::Comment) -> Self {
+        Self {
+            id: w.id,
+            parent_id: w.parent_comment_id,
+            author: w.author.into(),
+            content: w.content,
+            kind: comment_kind(&w.comment_type),
+            published_at: w.published_date,
+            updated_at: w.last_updated_date,
+        }
+    }
+}
+
+impl AdoThread {
+    /// `pr_web_url`: the pull request's page; `None` for a deleted thread.
+    pub fn from_wire(w: wire::Thread, pr_web_url: &str) -> Option<Self> {
+        if w.is_deleted {
+            return None;
+        }
+        let comments: Vec<AdoComment> =
+            w.comments.into_iter().filter(|c| !c.is_deleted).map(AdoComment::from_wire).collect();
+        let system = !comments.is_empty() && comments.iter().all(|c| c.kind == AdoCommentKind::System);
+        let anchor = w.thread_context.filter(|c| !c.file_path.is_empty()).map(|c| AdoThreadAnchor {
+            path: repo_path(&c.file_path),
+            right: line_range(c.right_file_start, c.right_file_end),
+            left: line_range(c.left_file_start, c.left_file_end),
+        });
+        let iterations = w
+            .pull_request_thread_context
+            .and_then(|c| c.iteration_context)
+            .and_then(|i| Some((i.first_comparing_iteration?, i.second_comparing_iteration?)));
+        Some(Self {
+            id: w.id,
+            status: AdoThreadStatus::parse(w.status.as_deref()),
+            anchor,
+            comments,
+            system,
+            published_at: w.published_date,
+            updated_at: w.last_updated_date,
+            iterations,
+            web_url: format!("{}?discussionId={}", pr_web_url.trim_end_matches('/'), w.id),
+        })
+    }
+}
+
+impl AdoIteration {
+    pub fn from_wire(w: wire::Iteration) -> Self {
+        let commit = |c: Option<wire::CommitRef>| c.map(|c| c.commit_id).filter(|c| !c.is_empty());
+        Self {
+            id: w.id,
+            description: w.description,
+            author: w.author.into(),
+            created_at: w.created_date,
+            source_commit: commit(w.source_ref_commit),
+            target_commit: commit(w.target_ref_commit),
+            common_commit: commit(w.common_ref_commit),
+            reason: w.reason,
+        }
+    }
+}
+
+impl AdoPrChange {
+    /// `None` for folders and entries without a path.
+    pub fn from_wire(w: wire::ChangeEntry) -> Option<Self> {
+        let path = repo_path(&w.item.path);
+        if path.is_empty() {
+            return None;
+        }
+        // `changeType` is a list of flags: "edit", "add", "delete", "rename", "edit, rename"…
+        let flags: Vec<&str> = w.change_type.split(',').map(str::trim).collect();
+        let kind = if flags.contains(&"delete") {
+            AdoChangeKind::Deleted
+        } else if flags.contains(&"add") {
+            AdoChangeKind::Added
+        } else if flags.contains(&"rename") {
+            AdoChangeKind::Renamed
+        } else {
+            AdoChangeKind::Modified
+        };
+        let original_path = w.original_path.or(w.source_server_item).map(|p| repo_path(&p)).filter(|p| *p != path);
+        Some(Self { path, original_path, kind, change_tracking_id: w.change_tracking_id })
     }
 }

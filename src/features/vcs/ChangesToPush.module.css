@@ -1,0 +1,85 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.root > * {
+  flex: 1;
+  min-height: 0;
+}
+.title {
+  color: var(--fg-strong);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.muted {
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+.grow {
+  flex: 1;
+}
+.error {
+  color: var(--danger);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.listHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--border);
+}
+.listTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 0;
+}
+.folder,
+.file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: var(--h-row);
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.file {
+  padding-left: 30px;
+}
+.folder:hover,
+.file:hover {
+  background: var(--bg-hover);
+}
+.folder:focus-visible,
+.file:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.selected {
+  background: var(--bg-selected);
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
