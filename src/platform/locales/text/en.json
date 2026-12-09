@@ -7540,6 +7540,8 @@
   "PR {pr} · thread {threadId}": "PR {pr} · thread {threadId}",
   "Open {path} at line {line}": "Open {path} at line {line}",
   "Open in PR": "Open in PR",
+  "Open at line": "Open at line",
+  "Suggested reply ready in the thread. Nothing is posted until you post it.": "Suggested reply ready in the thread. Nothing is posted until you post it.",
   "1 reply": "1 reply",
   "Check Out Pull Request": "Check Out Pull Request",
   "Fetch {name} and switch the working tree to it?": "Fetch {name} and switch the working tree to it?",
