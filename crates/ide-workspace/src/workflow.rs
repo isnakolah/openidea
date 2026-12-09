@@ -147,6 +147,93 @@ impl Workflow {
     }
 }
 
+/// The worktree folder (inside the project's managed worktrees folder), branch and base of a
+/// session started from a ticket.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketWorktreeNames {
+    pub folder: String,
+    pub branch: String,
+    pub base: String,
+}
+
+/// The change type of a branch for an issue type: `fix` for bugs, `docs`, `chore`, else `feature`.
+pub fn branch_type(issue_type: Option<&str>) -> &'static str {
+    let t = issue_type.unwrap_or_default().to_ascii_lowercase();
+    if t.contains("bug") || t.contains("defect") || t.contains("incident") {
+        "fix"
+    } else if t.contains("doc") {
+        "docs"
+    } else if t.contains("chore") || t.contains("maintenance") || t.contains("tech debt") {
+        "chore"
+    } else {
+        "feature"
+    }
+}
+
+const SLUG_WORDS: usize = 4;
+const STOP_WORDS: &[&str] = &[
+    "a", "an", "the", "of", "in", "on", "at", "to", "for", "and", "or", "with", "by", "from", "as", "is", "be", "its",
+    "it", "own", "instead", "into", "that", "this", "when", "so",
+];
+
+/// A short branch description from a summary: up to four words that carry meaning, lower case,
+/// joined by hyphens.
+pub fn slug(summary: &str) -> String {
+    let words: Vec<String> = summary
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let meaningful: Vec<&String> = words.iter().filter(|w| !STOP_WORDS.contains(&w.as_str())).collect();
+    let chosen: Vec<&str> = if meaningful.is_empty() { words.iter().collect::<Vec<_>>() } else { meaningful }
+        .into_iter()
+        .take(SLUG_WORDS)
+        .map(String::as_str)
+        .collect();
+    chosen.join("-")
+}
+
+fn valid_ref_part(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with(['-', '.', '/'])
+        && !s.ends_with(['/', '.'])
+        && !s.contains("..")
+        && !s.contains("//")
+        && !s.ends_with(".lock")
+        && s.chars().all(|c| !c.is_control() && !" ~^:?*[\\".contains(c))
+}
+
+impl WorkflowWorktree {
+    /// The folder, branch and base for ticket `key` of the repository `repo`: `path`'s last part
+    /// names the folder (inside the managed worktrees folder), `branch` the branch.
+    pub fn names(
+        &self,
+        repo: &str,
+        key: &str,
+        issue_type: Option<&str>,
+        summary: &str,
+    ) -> IdeResult<TicketWorktreeNames> {
+        let kind = branch_type(issue_type);
+        let mut slug = slug(summary);
+        if slug.is_empty() {
+            slug = "work".into();
+        }
+        let render =
+            |t: &str| t.replace("{repo}", repo).replace("{key}", key).replace("{type}", kind).replace("{slug}", &slug);
+        let path = render(&self.path);
+        let folder = path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().unwrap_or("").to_owned();
+        if folder.is_empty() || folder == "." || folder == ".." || !valid_ref_part(&folder) {
+            return Err(IdeError::invalid(format!("{FILE}: worktree.path \"{}\" gives no folder name", self.path)));
+        }
+        let branch = render(&self.branch);
+        if !valid_ref_part(&branch) {
+            return Err(IdeError::invalid(format!("{FILE}: \"{branch}\" is not a valid branch name")));
+        }
+        Ok(TicketWorktreeNames { folder, branch, base: self.base.trim().to_owned() })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -222,6 +309,29 @@ stages = ["intro", "worktree", "prereview", "comments", "send"]
             let e = Workflow::parse(text).unwrap_err();
             assert!(e.message.contains(why), "{text:?}: {}", e.message);
         }
+    }
+
+    #[test]
+    fn names_a_tickets_worktree_and_branch() {
+        let names = WorkflowWorktree::default()
+            .names(
+                "Repo",
+                "CRT-719",
+                Some("Story"),
+                "Store the certification round in its own table instead of a scope column",
+            )
+            .unwrap();
+        assert_eq!(names.folder, "CRT-719");
+        assert_eq!(names.branch, "feature/CRT-719-store-certification-round-table");
+        assert_eq!(names.base, "origin/main");
+        let bug = WorkflowWorktree::default().names("Repo", "CRT-2", Some("Bug"), "  ").unwrap();
+        assert_eq!(bug.branch, "fix/CRT-2-work");
+        let custom = WorkflowWorktree { path: "../{repo}-{key}".into(), ..Default::default() };
+        assert_eq!(custom.names("Repo", "CRT-3", None, "x").unwrap().folder, "Repo-CRT-3");
+        let bad = WorkflowWorktree { branch: "{type} {key}".into(), ..Default::default() };
+        assert!(bad.names("Repo", "CRT-4", None, "x").is_err());
+        assert_eq!(branch_type(Some("Documentation")), "docs");
+        assert_eq!(slug("Add pagination to the scope list"), "add-pagination-scope-list");
     }
 
     #[test]

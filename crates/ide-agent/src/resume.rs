@@ -134,7 +134,7 @@ pub(crate) fn resume(r: &Removed<'_>, place: ResumePlace, confirm: bool) -> IdeR
         }
         ResumePlace::NewWorktree => {
             let from = kept.map(str::to_owned).or(target).ok_or_else(|| IdeError::invalid("nothing to start from"))?;
-            let c = worktree::create_for_task(r.root, r.worktrees, r.task_id, r.title, Some(&from))?;
+            let c = worktree::create_for_task(r.root, r.worktrees, r.task_id, r.title, Some(&from), None)?;
             let note = format!(
                 "Your old worktree {old} was removed. You now work in a new worktree at {} on branch `{}`, started from `{from}`; files keep their paths relative to it.",
                 c.cwd.display(),
@@ -232,7 +232,7 @@ mod tests {
         std::fs::write(repo.join("a.txt"), "one\n").unwrap();
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-q", "-m", "init"]);
-        let c = worktree::create_for_task(&repo, &worktrees, ID, "Harden login", Some("main")).unwrap();
+        let c = worktree::create_for_task(&repo, &worktrees, ID, "Harden login", Some("main"), None).unwrap();
         std::fs::write(c.cwd.join("b.txt"), "two\n").unwrap();
         worktree::remove_for_task(&repo, &worktrees, &c.cwd, ID, Some(&c.branch), Some("main"), Some("work")).unwrap();
         Fixture { _tmp: tmp, repo, worktrees, old_cwd: c.cwd, branch: c.branch }

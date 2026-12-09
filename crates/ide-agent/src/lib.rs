@@ -55,8 +55,8 @@ pub use skill_installer::{
     SkillScanWarning, SkillScanWarningKind,
 };
 pub use workflow::{
-    PrRef, SessionTag, TaskWorkflow, TaskWorkflowField, TaskWorkflowPatch, WorkflowCard, WorkflowCardAction,
-    WorkflowCardData, WorkflowCardKind, WorkflowCardState,
+    PrRef, SessionTag, TaskWorkflow, TaskWorkflowField, TaskWorkflowPatch, TicketWorktreeMove, WorkflowCard,
+    WorkflowCardAction, WorkflowCardData, WorkflowCardKind, WorkflowCardState, WorktreeLeave,
 };
 pub use worktree::canonical_repo_root;
 
@@ -2127,9 +2127,10 @@ impl AgentManager {
                     (c.cwd, Some(c.branch), Some(c.base), Some(c.base_commit), before)
                 } else {
                     let (t, b, task_id) = (title.clone(), req.base.clone(), id.clone());
-                    let c =
-                        vcs(&self.shared, move || worktree::create_for_task(&root, &dir, &task_id, &t, b.as_deref()))
-                            .await?;
+                    let c = vcs(&self.shared, move || {
+                        worktree::create_for_task(&root, &dir, &task_id, &t, b.as_deref(), None)
+                    })
+                    .await?;
                     (c.cwd, Some(c.branch), Some(c.base), Some(c.base_commit), BTreeMap::new())
                 }
             }
@@ -3479,6 +3480,179 @@ impl AgentManager {
     pub fn upsert_card(&self, id: &str, card: WorkflowCard) -> IdeResult<()> {
         self.task(id)?.upsert_card(card);
         Ok(())
+    }
+
+    /// The task's state for moving it between checkouts: fails while it runs a turn.
+    fn idle_task(&self, id: &str, what: &str) -> IdeResult<Arc<Task>> {
+        let task = self.task(id)?;
+        let s = task.state.lock();
+        if s.busy || matches!(s.task.status, AgentStatus::Starting | AgentStatus::Running | AgentStatus::NeedsInput) {
+            return Err(IdeError::invalid(format!("wait for the agent's turn to end before {what}")));
+        }
+        if s.task.status == AgentStatus::Archived {
+            return Err(IdeError::invalid("the session is archived"));
+        }
+        drop(s);
+        Ok(task)
+    }
+
+    /// Moves a session from the project's checkout into a worktree of its own: `folder` inside
+    /// the managed worktrees folder, on `branch` (created from `base`, or checked out when it
+    /// exists; a worktree already in `folder` is reused). The agent is told with its next message
+    /// where its files are now.
+    pub async fn move_to_ticket_worktree(
+        &self,
+        id: &str,
+        folder: &str,
+        branch: &str,
+        base: &str,
+    ) -> IdeResult<TicketWorktreeMove> {
+        if !git_enabled(&self.shared) {
+            return Err(IdeError::invalid("worktrees need Git, which is disabled"));
+        }
+        let task = self.idle_task(id, "moving the session to a worktree")?;
+        let (root, title) = {
+            let s = task.state.lock();
+            if s.task.isolation != Isolation::Local {
+                return Err(IdeError::invalid("the session already works in a worktree of its own"));
+            }
+            (
+                s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone()),
+                s.task.title.clone(),
+            )
+        };
+        let Some(repo) = Repo::discover(&root)? else {
+            return Err(IdeError::invalid("worktrees need a git repository"));
+        };
+        let canon_repo = dunce::canonicalize(repo.root())?;
+        if let Some(check) = self.shared.repo_trust.read().clone()
+            && !check(&canon_repo)
+        {
+            return Err(IdeError::invalid(format!(
+                "Git repository {} is not trusted: trust the repository root before creating a worktree",
+                canon_repo.display()
+            )));
+        }
+        let dir = self.shared.paths.worktrees_dir.clone();
+        let (folder, branch, base, task_id) = (folder.to_owned(), branch.to_owned(), base.to_owned(), id.to_owned());
+        let (created, reused, main_branch) = vcs(&self.shared, move || {
+            let main_branch = worktree::head_of(&root).ok().map(|(head, _)| head);
+            let existing = dir.join(&folder);
+            if existing.exists() {
+                let c = worktree::reuse_for_task(&root, &dir, &existing)?;
+                return Ok((c, true, main_branch));
+            }
+            let name = worktree::WorktreeName { folder: &folder, branch: &branch };
+            let c = worktree::create_for_task(&root, &dir, &task_id, &title, Some(&base), Some(name))?;
+            Ok((c, false, main_branch))
+        })
+        .await?;
+        // The agent's process runs in the checkout it leaves; it starts again in the worktree.
+        if let Some(peer) = task.kill() {
+            let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
+        }
+        let before = if reused { worktree::snapshot(&created.cwd).unwrap_or_default() } else { BTreeMap::new() };
+        let note = format!(
+            "Your session moved into a git worktree of its own: {} on branch {} (from {}). Work there from now \
+on: edit files and run commands in that folder; the main checkout stays as it was.",
+            created.cwd.display(),
+            created.branch,
+            created.base
+        );
+        {
+            let mut s = task.state.lock();
+            s.task.isolation = Isolation::Worktree;
+            s.task.cwd = IpcPath(created.cwd.clone());
+            s.task.branch = Some(created.branch.clone());
+            s.task.base = Some(created.base.clone());
+            s.task.base_commit = Some(created.base_commit.clone());
+            s.worktree_removed_ms = None;
+            s.before = Arc::new(before);
+            s.shell_context.push(note);
+        }
+        task.persist();
+        task.emit_task();
+        Ok(TicketWorktreeMove {
+            path: created.path.display().to_string(),
+            cwd: created.cwd.display().to_string(),
+            branch: created.branch,
+            base: created.base,
+            main_branch,
+            reused,
+        })
+    }
+
+    /// Undo of [`Self::move_to_ticket_worktree`]: moves the session back to the project's
+    /// checkout, and removes its worktree (and branch) only when nothing changed in it.
+    pub async fn leave_worktree(&self, id: &str) -> IdeResult<WorktreeLeave> {
+        let task = self.idle_task(id, "moving the session back")?;
+        let (cwd, root, branch, base, base_commit) = {
+            let s = task.state.lock();
+            if s.task.isolation != Isolation::Worktree {
+                return Err(IdeError::invalid("the session doesn't work in a worktree of its own"));
+            }
+            (
+                s.task.cwd.0.clone(),
+                s.task.project_root.clone().map(|p| p.0).unwrap_or_else(|| self.shared.paths.project_root.clone()),
+                s.task.branch.clone(),
+                s.task.base.clone(),
+                s.task.base_commit.clone(),
+            )
+        };
+        let target_root = worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &cwd);
+        let shared = self.tasks.read().values().any(|t| {
+            t.id != id
+                && worktree::shared_worktree_root(&self.shared.paths.worktrees_dir, &t.state.lock().task.cwd.0)
+                    == target_root
+        });
+        if let Some(peer) = task.kill() {
+            let _ = tokio::time::timeout(EXIT_WAIT, peer.exited()).await;
+        }
+        let (dir, task_id, r) = (self.shared.paths.worktrees_dir.clone(), id.to_owned(), root.clone());
+        let wt = cwd.clone();
+        let (removed, head, before) = vcs(&self.shared, move || {
+            let removed = !shared
+                && wt.exists()
+                && worktree::remove_if_unchanged(
+                    &r,
+                    &dir,
+                    &wt,
+                    &task_id,
+                    base_commit.as_deref(),
+                    branch.as_deref(),
+                    base.as_deref(),
+                )
+                .unwrap_or_else(|e| {
+                    tracing::info!("kept the worktree {}: {}", wt.display(), e.message);
+                    false
+                });
+            Ok((removed, worktree::head_of(&r).ok(), worktree::snapshot(&r).unwrap_or_default()))
+        })
+        .await?;
+        let note = format!(
+            "Your session moved back to the project's main checkout at {}. Work there from now on{}.",
+            root.display(),
+            if removed {
+                String::new()
+            } else {
+                format!("; the worktree {} is kept because it has changes", target_root.display())
+            }
+        );
+        {
+            let mut s = task.state.lock();
+            s.task.isolation = Isolation::Local;
+            s.task.cwd = IpcPath(root.clone());
+            s.task.branch = None;
+            let (head, commit) = head.unzip();
+            s.task.base = head;
+            s.task.base_commit = commit;
+            s.worktree_removed_ms = None;
+            s.before = Arc::new(before);
+            s.shell_context.push(note);
+        }
+        task.persist();
+        task.emit_task();
+        Ok(WorktreeLeave { removed, path: target_root.display().to_string(), cwd: root.display().to_string() })
     }
 
     /// Returns `true` if task `id` is tracked by this `AgentManager`.
