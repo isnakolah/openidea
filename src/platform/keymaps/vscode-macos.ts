@@ -406,6 +406,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "browser.openInspector": [],
   "browser.handBack": [],
   "browser.takeOver": [],
+  "browser.network.openHandler": [],
+  "browser.network.replay": [],
   "comments.add": [],
   "comments.next": [],
   "comments.previous": [],
