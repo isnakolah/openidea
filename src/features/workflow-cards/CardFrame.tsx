@@ -18,6 +18,7 @@ export function CardFrame({
   caption,
   needsYou,
   buttons,
+  own,
   children,
 }: {
   props: ChatCardProps;
@@ -30,12 +31,14 @@ export function CardFrame({
   needsYou?: boolean;
   /** The renderer's own buttons, before the agent's. */
   buttons?: ReactNode;
+  /** Action ids the renderer draws itself: an agent button with one of them is left out. */
+  own?: readonly string[];
   children?: ReactNode;
 }) {
   const t = useTx();
   const { card, runAction } = props;
   const active = card.state === "active";
-  const agentButtons = active ? (card.actions ?? []) : [];
+  const agentButtons = active ? (card.actions ?? []).filter((a) => !own?.includes(a.id)) : [];
   return (
     <section
       className={clsx(styles.card, card.state === "dismissed" && styles.dismissed)}

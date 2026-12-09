@@ -73,6 +73,12 @@
 .question {
   color: var(--fg-strong);
 }
+.note {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+}
 .link {
   padding: 0;
   border: 0;
@@ -85,10 +91,21 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.link:hover {
+.link:hover,
+.textLink:hover {
   color: var(--link-hover);
   text-decoration: underline;
 }
+/* A link inside a sentence: the sentence's own font. */
+.textLink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.textLink:focus-visible,
 .link:focus-visible,
 .option:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -359,4 +376,16 @@
   display: grid;
   gap: var(--space-2);
   min-width: 0;
+}
+
+/* the editor's pre-review finding lines */
+.findingLine {
+  background: color-mix(in srgb, var(--warning) 12%, transparent);
+}
+.findingLabel {
+  margin-left: var(--space-3);
+  color: var(--warning);
+  font-family: var(--font-ui);
+  font-size: var(--fs-tiny);
+  cursor: default;
 }
