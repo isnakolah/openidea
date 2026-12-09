@@ -209,6 +209,52 @@ describe("color schemes", () => {
     expect(css).toContain("--syn-keyword: #224466 !important");
   });
 
+  it("shows C#'s kinds of symbol in the generic attributes' styles while a scheme sets only those", () => {
+    // An imported scheme with Language Defaults only, as a Rider import without ReSharper keys gives.
+    const customs = {
+      "custom-c": {
+        name: "C",
+        parent: "dark" as const,
+        attributes: {
+          className: { foreground: "#c191ff" },
+          functionDeclaration: { foreground: "#39cc9b" },
+          functionCall: { foreground: "#39cc8a" },
+          parameter: { foreground: "#bdbdbd" },
+          identifier: { foreground: "#bdbdbe" },
+          field: { foreground: "#66c3cc" },
+          staticField: { foreground: "#66c3cd" },
+          constant: { foreground: "#66c3ce" },
+          packageReference: { foreground: "#c191fe" },
+        },
+      },
+    };
+    const fg = (id: string) => resolvedAttribute("custom-c", id, customs)?.foreground;
+    for (const id of ["csharp.className", "csharp.interface", "csharp.struct", "csharp.enum", "csharp.typeParameter"])
+      expect(fg(id), id).toBe("#c191ff");
+    expect(fg("csharp.functionDeclaration")).toBe("#39cc9b");
+    expect(fg("csharp.functionCall")).toBe("#39cc8a");
+    expect(fg("csharp.parameter")).toBe("#bdbdbd");
+    expect(fg("csharp.identifier")).toBe("#bdbdbe");
+    expect(fg("csharp.field")).toBe("#66c3cc");
+    expect(fg("csharp.staticField")).toBe("#66c3cd");
+    expect(fg("csharp.constant")).toBe("#66c3ce");
+    expect(fg("csharp.packageReference")).toBe("#c191fe");
+    // The editor gets the generic variables the C# semantic classes read (`.cm-sem-csharp-interface`
+    // falls back to --syn-type), and a C# class name scoped to C# editors reaches the kinds of type too.
+    const css = schemeCss("custom-c", undefined, null, customs);
+    for (const decl of [
+      "--syn-type: #c191ff",
+      "--syn-function: #39cc9b",
+      "--syn-param: #bdbdbd",
+      "--syn-property: #66c3cc",
+    ])
+      expect(css).toContain(`${decl} !important`);
+    const scoped = {
+      "custom-c": { ...customs["custom-c"], attributes: { "csharp.className": { foreground: "#123456" } } },
+    };
+    expect(resolvedAttribute("custom-c", "csharp.interface", scoped)?.foreground).toBe("#123456");
+  });
+
   it("offers a C/C++ scheme page and scopes its overrides to C and C++ editors only", () => {
     expect(ATTRIBUTES.find((a) => a.id === "cpp.packageReference")?.path).toEqual(["C/C++"]);
     expect(ATTRIBUTES.find((a) => a.id === "cpp.predefined")?.language).toBe("C/C++");
