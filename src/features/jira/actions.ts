@@ -10,16 +10,29 @@ import { call, commands } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import {
+  maybeEditorService,
   notifications,
   TICKET_TRANSITION_ACTION,
   type ChatCardActionArgs,
   type TicketTransitionArgs,
 } from "@/workbench/contributions";
+import { promptInput } from "@/workbench/inputDialogs";
 import { browseUrl } from "./site";
+import { ticketInput } from "./ticket/ticketModel";
 import { isIssueKey, OPEN_TICKET_ACTION, startStage, transitionTarget, type StartValue } from "./ticket/ticketData";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function promptTicketKey(): Promise<string | null> {
+  return promptInput({
+    title: "Open Jira Ticket",
+    label: "Issue key:",
+    placeholder: "CRT-123",
+    okLabel: "Open",
+    validate: (v) => (isIssueKey(v.trim().toUpperCase()) ? null : tx("Enter an issue key, such as CRT-123")),
+  });
+}
 
 /** Moves `ticketKey` to the status workflow step `step` names; says what happened. Returns whether it is there now. */
 export async function transitionTicket({ ticketKey, step }: TicketTransitionArgs): Promise<boolean> {
@@ -104,16 +117,35 @@ export const jiraActions: Action[] = [
     },
   },
   {
-    // The ticket tab replaces this; until then the ticket opens in the browser.
+    // `{ key, url }` from the ticket card, the Sessions popup and Jira key links: the ticket tab.
     id: OPEN_TICKET_ACTION,
     title: "Open Jira Ticket",
     category: "Jira",
     hidden: true,
     run: async ({ arg }) => {
       if (!isObject(arg)) return;
-      const url =
-        typeof arg.url === "string" ? arg.url : typeof arg.key === "string" ? browseUrl(arg.key.toUpperCase()) : null;
+      const key = typeof arg.key === "string" ? arg.key.trim().toUpperCase() : null;
+      const editors = maybeEditorService();
+      if (key && isIssueKey(key) && editors) {
+        await editors.openInput(ticketInput(key), { focus: true });
+        return;
+      }
+      const url = typeof arg.url === "string" ? arg.url : key ? browseUrl(key) : null;
       if (url) await openExternalUrl(url);
+    },
+  },
+  {
+    id: "jira.ticket.openByKey",
+    title: "Open Jira Ticket…",
+    description: "Opens a Jira issue in a ticket tab of the editor, by its key",
+    category: "Jira",
+    icon: "issue-open",
+    keywords: ["jira", "ticket", "issue", "story"],
+    when: "projectOpen",
+    run: async ({ arg }) => {
+      const given = typeof arg === "string" ? arg : await promptTicketKey();
+      const key = given?.trim().toUpperCase();
+      if (key && isIssueKey(key)) await maybeEditorService()?.openInput(ticketInput(key), { focus: true });
     },
   },
 ];

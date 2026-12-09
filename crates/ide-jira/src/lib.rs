@@ -1,6 +1,7 @@
 //! Jira Server / Data Center issues through the REST API (v2): the site and issue keys
 //! (`remote`), the personal access token (`auth`), requests and error mapping (`client`), the
-//! types the IDE shows (`model`), the endpoints (`api`) and Jira wiki markup ↔ Markdown (`wiki`).
+//! types the IDE shows (`model`), the endpoints (`api`), Jira wiki markup ↔ Markdown (`wiki`)
+//! and the ticket tab's local copy of an issue (`ticket`).
 //!
 //! Reads go through any caller; writes (`api::transition`, `api::update_fields`) are meant to
 //! run only from a user's click, never from an agent tool.
@@ -10,6 +11,7 @@ pub mod auth;
 pub mod client;
 pub mod model;
 pub mod remote;
+pub mod ticket;
 pub mod wiki;
 
 pub use auth::{Auth, PatLookup};
@@ -19,3 +21,4 @@ pub use model::{
     JiraSection, JiraStatus, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget,
 };
 pub use remote::{JiraSite, is_issue_key, normalize_issue_key};
+pub use ticket::JiraTicketFile;

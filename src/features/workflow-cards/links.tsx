@@ -68,10 +68,23 @@ export function WebLink({ url, children, label }: { url: string; children: React
   );
 }
 
-/** A link to an issue: `<jira base_url>/browse/<KEY>`. */
+/** A link to an issue (`<jira base_url>/browse/<KEY>`) that opens its ticket tab in the editor. */
 export function TicketLink({ ticketKey }: { ticketKey: string }) {
   const base = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl) || DEFAULT_JIRA;
-  return <WebLink url={`${base.replace(/\/+$/, "")}/browse/${encodeURIComponent(ticketKey)}`}>{ticketKey}</WebLink>;
+  const url = `${base.replace(/\/+$/, "")}/browse/${encodeURIComponent(ticketKey)}`;
+  return (
+    <a
+      className={styles.link}
+      href={url}
+      title={url}
+      onClick={(e) => {
+        e.preventDefault();
+        void executeAction("jira.ticket.open", { key: ticketKey, url });
+      }}
+    >
+      {ticketKey}
+    </a>
+  );
 }
 
 export function PrLinkView({ pr }: { pr: PrLink }) {
