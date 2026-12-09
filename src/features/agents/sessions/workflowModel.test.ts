@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import type { AgentTask } from "@/bindings";
+import { recentTicketKeys, sessionStages, stageProgress, ticketKeyOf, ticketUrl } from "./workflowModel";
+
+const task = (id: string, patch: Partial<AgentTask> = {}) =>
+  ({ id, title: id, branch: null, updatedMs: 0, ...patch }) as AgentTask;
+
+const stages = [
+  { id: "ticket", label: "Ticket" },
+  { id: "plan", label: "Plan" },
+  { id: "build", label: "Build" },
+  { id: "pr", label: "PR" },
+  { id: "review", label: "Review" },
+];
+
+describe("ticketKeyOf", () => {
+  it("reads a typed key in either case and refuses anything else", () => {
+    expect(ticketKeyOf(" ord-719 ")).toBe("ORD-719");
+    expect(ticketKeyOf("ORD719")).toBeNull();
+    expect(ticketKeyOf("ORD-0")).toBeNull();
+    expect(ticketKeyOf("C-1")).toBeNull();
+    expect(ticketKeyOf("")).toBeNull();
+  });
+});
+
+describe("recentTicketKeys", () => {
+  it("offers other sessions' tickets and branch keys, the most recent first, once each", () => {
+    const tasks = [
+      task("me", { branch: "feature/ORD-1-me", updatedMs: 9 }),
+      task("a", { branch: "feature/ORD-2-a", updatedMs: 6 }),
+      task("b", { workflow: { ticketKey: "ORD-3" }, branch: "feature/ORD-2-b", updatedMs: 5 }),
+      task("d", { branch: "feature/ORD-4-d", updatedMs: 3 }),
+      task("c", { branch: "main", updatedMs: 7 }),
+    ];
+    // a names ORD-2 at 6 (b names it too, earlier), b ORD-3 at 5, d ORD-4 at 3.
+    expect(recentTicketKeys(tasks, "me")).toEqual(["ORD-2", "ORD-3", "ORD-4"]);
+  });
+});
+
+describe("stageProgress", () => {
+  it("says which stage of how many the session is at, with its round", () => {
+    expect(stageProgress({ stage: "review", round: 1 }, stages)).toEqual({
+      index: 5,
+      total: 5,
+      label: "Review",
+      round: 1,
+    });
+    expect(stageProgress({ stage: "build", round: 2 }, stages)?.round).toBe(2);
+  });
+
+  it("is nothing for a session at no stage, or one the workflow no longer has", () => {
+    expect(stageProgress({ tag: "task" }, stages)).toBeNull();
+    expect(stageProgress({ stage: "gone" }, stages)).toBeNull();
+    expect(stageProgress({ stage: "build" }, [])).toBeNull();
+  });
+});
+
+describe("sessionStages", () => {
+  const workflow = { stages, review: { stages: ["intro", "comments", "send"] } } as Parameters<typeof sessionStages>[0];
+
+  it("uses the review steps for a review and the workflow's stages otherwise", () => {
+    expect(sessionStages(workflow, "review").map((s) => s.label)).toEqual(["Intro", "Comments", "Send"]);
+    expect(sessionStages(workflow, "task")).toBe(stages);
+    expect(sessionStages(null, "task")).toEqual([]);
+  });
+});
+
+describe("ticketUrl", () => {
+  it("links the ticket on the workflow's Jira", () => {
+    expect(ticketUrl("https://jira.example.org/", "ORD-7")).toBe("https://jira.example.org/browse/ORD-7");
+    expect(ticketUrl(null, "ORD-7")).toBeNull();
+  });
+});
