@@ -69,16 +69,34 @@ impl Vault for DefaultStore {
     }
 
     fn get(&self, service: &str, key: &str) -> StoreResult<String> {
-        self.entry(service, key)?.get_password()
+        let id = (service.to_owned(), key.to_owned());
+        if let Some(secret) = read_cache().get(&id) {
+            return Ok(secret.clone());
+        }
+        let secret = self.entry(service, key)?.get_password()?;
+        read_cache().insert(id, secret.clone());
+        Ok(secret)
     }
 
     fn set(&self, service: &str, key: &str, secret: &str) -> StoreResult<()> {
-        self.entry(service, key)?.set_password(secret)
+        self.entry(service, key)?.set_password(secret)?;
+        read_cache().insert((service.to_owned(), key.to_owned()), secret.to_owned());
+        Ok(())
     }
 
     fn delete(&self, service: &str, key: &str) -> StoreResult<()> {
+        read_cache().remove(&(service.to_owned(), key.to_owned()));
         self.entry(service, key)?.delete_credential()
     }
+}
+
+/// Secrets read from the OS store in this process. macOS asks the user each time an app reads a
+/// keychain item it may not read silently, so each item is read once, then kept here.
+type ReadCache = std::collections::HashMap<(String, String), String>;
+
+fn read_cache() -> std::sync::MutexGuard<'static, ReadCache> {
+    static CACHE: std::sync::LazyLock<std::sync::Mutex<ReadCache>> = std::sync::LazyLock::new(Default::default);
+    CACHE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 pub struct SecretFile {
