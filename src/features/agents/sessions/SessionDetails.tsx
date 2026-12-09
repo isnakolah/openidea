@@ -6,7 +6,7 @@
  */
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus } from "@/bindings";
+import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWorkStatus, PrRef } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding, hostBinding } from "@/platform/keymap";
@@ -421,6 +421,20 @@ function FactLink({ url, children, onOpen }: { url: string; children: ReactNode;
   );
 }
 
+/** The action of the azure-devops feature that opens a pull request's tab: `{id, thread?, url?}`. */
+const OPEN_PR = "azureDevOps.pullRequest.open";
+
+/** Opens an Azure DevOps pull request in its editor tab (on `thread`), else its page in the browser. */
+function openPr(pr: PrRef, url: string, thread: number | null = null) {
+  closeSessions();
+  const id = Number(pr.id);
+  const args = { id, thread, url: pr.url || url };
+  if (pr.provider !== "azureDevOps" || !Number.isInteger(id)) return void openExternalUrl(url);
+  void executeAction(OPEN_PR, args).then((done) => {
+    if (!done) void openExternalUrl(url);
+  });
+}
+
 /**
  * Ticket and Pull request, in a project with a workflow: the ticket the session is grouped under
  * (or its branch names) linked to Jira, the pull request it works on, and its first open thread.
@@ -464,7 +478,13 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
         <>
           <span className={styles.factKey}>{tx("Pull request")}</span>
           <span className={styles.factValue}>
-            {pr.url ? <FactLink url={pr.url}>{prLabel(pr)}</FactLink> : prLabel(pr)}
+            {pr.url ? (
+              <FactLink url={pr.url} onOpen={() => openPr(pr, pr.url!)}>
+                {prLabel(pr)}
+              </FactLink>
+            ) : (
+              prLabel(pr)
+            )}
             {!!threads?.open && (
               <span className={styles.factMuted}>
                 {" · "}
@@ -478,7 +498,9 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
         <>
           <span className={styles.factKey}>{tx("Open thread")}</span>
           <span className={clsx(styles.factValue, styles.mono)} title={first.path ?? undefined}>
-            <FactLink url={first.url}>{threadPlace(first.path, first.line) ?? tx("Open on Azure DevOps")}</FactLink>
+            <FactLink url={first.url} onOpen={pr ? () => openPr(pr, first.url, first.id) : undefined}>
+              {threadPlace(first.path, first.line) ?? tx("Open on Azure DevOps")}
+            </FactLink>
           </span>
         </>
       )}
