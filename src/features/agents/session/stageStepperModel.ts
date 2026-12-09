@@ -19,7 +19,10 @@ export function stepperModel(
   stages: readonly { id: string; label: string }[],
   current: string | null | undefined,
   round: number,
+  merged = false,
 ): Step[] {
+  // Merged: every stage is done.
+  if (merged) return stages.map((s) => ({ id: s.id, label: s.label, state: "done" }));
   const at = current ? stages.findIndex((s) => s.id === current) : -1;
   const looping = round > 1 && at >= 0 && stages[at]?.id !== REVIEW;
   return stages.map((s, i) => {

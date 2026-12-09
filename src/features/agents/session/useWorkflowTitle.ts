@@ -9,11 +9,14 @@ import { useAgents } from "../store";
 const completed = (task: string) => (s: ReturnType<typeof useAgents.getState>) =>
   !!s.entries.get(task)?.some((e) => e.type === "card" && e.card.kind === "completed" && e.card.state !== "dismissed");
 
+/** Whether session `task`'s pull request was merged, as its conversation shows. */
+export const useMerged = (task: string | undefined | null): boolean => useAgents(completed(task ?? ""));
+
 /** The session's title as the header and the title bar show it: with its ticket and stage in a workflow project. */
 export function useWorkflowTitle(task: AgentTask | undefined | null): string {
   useTx();
   const workflow = useProjectWorkflow((s) => s.workflow);
-  const done = useAgents(completed(task?.id ?? ""));
+  const done = useMerged(task?.id);
   if (!task) return "";
   const title = taskDisplayTitle(task);
   if (!workflow) return title;
