@@ -99,7 +99,7 @@ impl Timeline {
                     kind: update.get("kind").and_then(Value::as_str).unwrap_or("other").to_owned(),
                     status: tool_status(update.get("status")).unwrap_or(AgentToolStatus::Pending),
                     locations: locations(update.get("locations")),
-                    focus: focus(update.get("locations")),
+                    focus: focus(update.get("locations")).map(Box::new),
                     output: None,
                     images: Vec::new(),
                     diffs: Vec::new(),
@@ -224,7 +224,7 @@ impl Timeline {
         }
         if update.get("locations").is_some_and(Value::is_array) {
             *locs = locations(update.get("locations"));
-            *at = focus(update.get("locations"));
+            *at = focus(update.get("locations")).map(Box::new);
         }
         if let Some(content) = update.get("content").and_then(Value::as_array) {
             let told = |c: &Value| content_text(c.get("content")).is_some_and(|t| t.contains(OUTSIDE_COMMIT_MARKER));
@@ -705,10 +705,10 @@ mod tests {
         t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "c1", "title": "Read", "kind": "read",
             "status": "pending", "locations": [{"path": "/p/a.rs"}, {"path": "/p/b.rs", "line": 10}]}));
         let AgentEntry::Tool { focus, .. } = &t.entries[0] else { panic!() };
-        assert_eq!(focus, &Some(AgentToolFocus { path: IpcPath("/p/b.rs".into()), line: Some(9) }));
+        assert_eq!(focus.as_deref(), Some(&AgentToolFocus { path: IpcPath("/p/b.rs".into()), line: Some(9) }));
         t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "c1", "locations": [{"path": "/p/c.rs"}]}));
         let AgentEntry::Tool { focus, .. } = &t.entries[0] else { panic!() };
-        assert_eq!(focus, &Some(AgentToolFocus { path: IpcPath("/p/c.rs".into()), line: None }));
+        assert_eq!(focus.as_deref(), Some(&AgentToolFocus { path: IpcPath("/p/c.rs".into()), line: None }));
     }
 
     #[test]
