@@ -7,7 +7,7 @@ import { createElement } from "react";
 import { registerActions, type Action } from "@/platform/actions";
 import { commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { isRemoteWindow, parseRemoteLocation, projectLocation } from "@/platform/remote";
+import { isRemoteWindow, projectLocation } from "@/platform/remote";
 import { useSystemFontStore } from "@/platform/systemFonts";
 import { onWorkflowSettingsChange } from "@/platform/workflowSettings";
 import { useContributedSchemes } from "@/platform/themes";
@@ -558,15 +558,14 @@ export function activate(): () => void {
       return useProject.subscribe((s) => {
         const nextLocation = projectLocation(s.project?.root);
         if (nextLocation === prevLocation) return;
-        const wasRemote = !!prevLocation && parseRemoteLocation(prevLocation) !== null;
         prevLocation = nextLocation;
         const rt = terminalRuntime();
         if (rt) {
           if (rt.useTerminalFind.getState().open) rt.closeTerminalFind();
           rt.syncTerminalProject(s.project?.root ?? null, nextLocation);
-          // The editor drops the old project's tabs without `onClose`; their CLIs end with it locally,
-          // or detach without killing the remote daemon's PTYs.
-          rt.disposeAllClis(!wasRemote);
+          // The editor drops the old project's tabs without `onClose`; their CLIs detach. The backend
+          // ends them with a closed project, or keeps a checkout's running for the window to come back.
+          rt.disposeAllClis(false);
         } else if (s.project?.root && isRemoteWindow() && isTauri()) {
           const root = s.project.root;
           void commands
