@@ -95,3 +95,32 @@
 .lineRemoved {
   color: var(--vcs-deleted);
 }
+/* "Only <commit>" above the files while the list shows one commit's files. */
+.only {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 6px 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--accent-soft);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+.showAll {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.showAll:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.showAll:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-small);
+}

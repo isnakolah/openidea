@@ -64,6 +64,7 @@ import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
 import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest";
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { publishTicketSessions } from "./ticketSessions";
+import { sessionCards, subscribeSessionCards } from "./sessionCards";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
 import { clearAgentTabFontZoom } from "./fontZoom";
@@ -75,6 +76,7 @@ import {
   closeAndNewTask,
   connect,
   disconnect,
+  loadEntries,
   openHome,
   openTaskWithPrompt,
   refreshModels,
@@ -691,7 +693,15 @@ export function activate(): () => void {
       },
     ]),
   ];
-  provideAgentsService({ openTaskWithPrompt, sendToTask });
+  provideAgentsService({
+    openTaskWithPrompt,
+    sendToTask,
+    sessionCards,
+    subscribeSessionCards,
+    loadSession: (task) => loadEntries(task),
+    runCardAction: (task, card, actionId, choice) =>
+      import("./session/WorkflowCardEntry").then((m) => m.runCardAction(task, card, actionId, choice)),
+  });
   return () => {
     provideAgentsService(undefined);
     disposers.reverse().forEach((d) => d());

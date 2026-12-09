@@ -20,7 +20,7 @@ import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
 import { cardPrId, prDescription, repoRelative } from "./model";
-import { CREATE_ACTION, draftEdits, type PrDraftData } from "./PrDraftCard";
+import { CREATE_ACTION, draftEdits, type PrDraftData } from "./prDraftModel";
 import { SEND_ACTION, reviewEdits, summaryText, type ReviewSendData } from "./ReviewSendCard";
 import { cardKey, setBusy } from "./state";
 

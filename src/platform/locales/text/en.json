@@ -7579,5 +7579,19 @@
   "Made {count} commits": "Made {count} commits",
   "Push Current Branch": "Push Current Branch",
   "Make the Commits Card's Planned Commits": "Make the Commits Card's Planned Commits",
-  "Make the Commits Card's Planned Commits and Push": "Make the Commits Card's Planned Commits and Push"
+  "Make the Commits Card's Planned Commits and Push": "Make the Commits Card's Planned Commits and Push",
+  "Edit in editor": "Edit in editor",
+  "{heading}: Preview or Edit": "{heading}: Preview or Edit",
+  "Nothing written yet": "Nothing written yet",
+  "What will be pushed": "What will be pushed",
+  "Show changes to push": "Show changes to push",
+  "planned": "planned",
+  "This pull request draft is no longer in its session.": "This pull request draft is no longer in its session.",
+  "into {target}": "into {target}",
+  "into the default branch": "into the default branch",
+  "PR draft · {title}": "PR draft · {title}",
+  "PR draft": "PR draft",
+  "Only {label}": "Only {label}",
+  "Only some files": "Only some files",
+  "Show all files": "Show all files"
 }

@@ -208,6 +208,26 @@ describe("workflow card renderers", () => {
     expect(screen.queryByRole("button", { name: "Commit and Push" })).toBeNull();
   });
 
+  it("show a commit's files alone in Changes to push when its row is selected", () => {
+    const shown: unknown[] = [];
+    const off = registerAction({ id: "vcs.changesToPush.show", title: "Show", run: ({ arg }) => void shown.push(arg) });
+    show(
+      CommitsCard,
+      card("commits", {
+        commits: [
+          { sha: "abc", subject: "Made", files: 1 },
+          { subject: "Store the round", files: ["src/a.cs", "/abs/b.cs"] },
+        ],
+      }),
+    );
+    expect(screen.queryByRole("button", { name: /Made/ })).toBeNull();
+    const row = screen.getByRole("button", { name: /Store the round/ });
+    fireEvent.click(row);
+    expect(row.getAttribute("aria-pressed")).toBe("true");
+    expect(shown).toEqual([{ only: ["/repo/src/a.cs", "/abs/b.cs"], label: "Store the round" }]);
+    off();
+  });
+
   it("ask before moving the ticket on a completed PR", () => {
     const run = show(
       CompletedCard,
