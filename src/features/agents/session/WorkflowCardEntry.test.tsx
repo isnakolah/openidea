@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { WorkflowCard } from "@/bindings";
 import { registerAction } from "@/platform/actions";
-import { chatCardActionId, registerChatCardRenderer, type ChatCardProps } from "@/workbench/contributions";
+import {
+  chatCardActionId,
+  registerChatCardRenderer,
+  type ChatCardActionArgs,
+  type ChatCardProps,
+} from "@/workbench/contributions";
 
 const agentPrompt = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => ({ status: "ok", data: null })));
 vi.mock("@/platform/ipc", async (importOriginal) => {
@@ -106,5 +111,25 @@ describe("workflow cards", () => {
     });
     offAction();
     off();
+  });
+
+  it("don't tell the agent when the action cancels or fails", async () => {
+    const run = vi.fn(({ arg }: { arg?: unknown }) => (arg as ChatCardActionArgs).cancel?.());
+    const off = registerAction({ id: chatCardActionId("decision", "b"), title: "Choose B", run });
+    const failing = registerAction({
+      id: chatCardActionId("decision", "a"),
+      title: "Choose A",
+      run: async () => {
+        throw new Error("no network");
+      },
+    });
+    render(<WorkflowCardEntry task="t1" cwd="/p" card={card()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Option B" }));
+    await waitFor(() => expect(run).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Option A" }));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(agentPrompt).not.toHaveBeenCalled();
+    off();
+    failing();
   });
 });

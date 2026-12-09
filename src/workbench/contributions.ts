@@ -653,8 +653,9 @@ export interface ChatCardProps {
   ticketKey?: string | null;
   /**
    * Presses the card's button `actionId`: runs the IDE action
-   * {@link chatCardActionId}(card.kind, actionId) when one is registered, then tells the agent
-   * which button the user chose, in a short message the conversation shows. A button the
+   * {@link chatCardActionId}(card.kind, actionId) when one is registered, then, unless the action
+   * cancelled or failed, tells the agent which button the user chose, in a short message the
+   * conversation shows. A button the
    * renderer draws itself (not one of `card.actions`) passes `choice`.
    */
   runAction: (actionId: string, choice?: ChatCardChoice) => void;
@@ -686,6 +687,11 @@ export interface ChatCardActionArgs {
   action: string;
   /** {@link ChatCardChoice.value} of a button the renderer drew. */
   value?: unknown;
+  /**
+   * Called by the action when it did not do what the button says (the user cancelled its
+   * confirmation, or it failed and said so): the agent is then not told the user chose it.
+   */
+  cancel?: () => void;
 }
 
 /**

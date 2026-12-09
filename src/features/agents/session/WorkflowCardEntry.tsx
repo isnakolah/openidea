@@ -1,5 +1,5 @@
 import type { WorkflowCard, WorkflowCardKind, WorkflowCardState } from "@/bindings";
-import { executeAction, getAction } from "@/platform/actions";
+import { executeActionOrThrow, getAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { Button } from "@/ui";
@@ -46,7 +46,8 @@ export function cardActionMessage(card: WorkflowCard, label: string, note?: stri
 
 /**
  * Presses button `actionId` of `card`: runs its IDE action when a feature registered one, then
- * tells the agent which button the user chose. Only the card's own buttons run, and the buttons
+ * tells the agent which button the user chose, unless the action cancelled (the user backed out
+ * of its confirmation) or failed. Only the card's own buttons run, and the buttons
  * its renderer draws from the card's data (`choice`).
  */
 export async function runCardAction(
@@ -60,8 +61,11 @@ export async function runCardAction(
   try {
     const id = chatCardActionId(card.kind, actionId);
     if (getAction(id)) {
-      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value };
-      await executeAction(id, args);
+      let cancelled = false;
+      const cancel = () => void (cancelled = true);
+      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value, cancel };
+      await executeActionOrThrow(id, args);
+      if (cancelled) return;
     }
     const text = cardActionMessage(card, label, choice?.note);
     await call(commands.agentPrompt(task, { text, files: [], images: [] }, false));
