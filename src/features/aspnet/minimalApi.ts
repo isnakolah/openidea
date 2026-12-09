@@ -30,6 +30,12 @@ export interface MinimalApiRoute {
   handlerTypes: string[];
   /** The class declaring the call (`AuthEndpoints`). */
   owner: string | null;
+  /** `.RequireAuthorization(…)`'s first argument as written (`AuthPolicy.Scope.Write`). */
+  authorization: string | null;
+  /** The type of `.WithCommon…ApiResponses<T>()` / `.Produces<T>()`. */
+  responseType: string | null;
+  /** The use case or handler interface the handler lambda takes (`ICreateScopeUseCase`). */
+  useCaseType: string | null;
 }
 
 const MAP_METHODS: Record<string, string> = {
@@ -258,8 +264,13 @@ function evaluatePart(part: string, constants: Constants, scope: readonly string
 interface ScopeAt {
   /** Classes around the offset, outermost first. */
   classes: string[];
-  /** The extension method around it whose first parameter is `this <builder> name`. */
-  method: { name: string; param: string } | null;
+  /**
+   * The method around it that takes a builder `param`: the `this` parameter of an extension
+   * method (`index` null), or a plain parameter at `index` (`MapPostEndpoints(versions, group)`).
+   */
+  method: { name: string; param: string; index: number | null } | null;
+  /** The file's `namespace`. */
+  namespace: string;
 }
 
 interface Assignment {
@@ -287,6 +298,8 @@ interface ParsedFile {
   calls: MapCall[];
   /** Extension methods called on a builder: `api.MapTodoEndpoints()`. */
   extensionCalls: { method: string; receiver: string; offset: number; scope: ScopeAt }[];
+  /** Plain calls at the start of a statement: `MapPostEndpoints(versionSet, group)`. */
+  plainCalls: { method: string; args: string[]; offset: number; scope: ScopeAt }[];
   /** Extension methods declared: their builder parameter. */
   extensions: Map<string, string>;
 }
@@ -295,6 +308,23 @@ const TYPE_DECL = /\b(?:class|struct|record|interface)\s+([A-Za-z_]\w*)/y;
 const EXTENSION =
   /\b([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(\s*this\s+(?:RouteGroupBuilder|IEndpointRouteBuilder|WebApplication|IApplicationBuilder)\s+([A-Za-z_]\w*)/y;
 const CONST = /\bconst\s+string\s+([A-Za-z_]\w*)\s*=\s*/y;
+const PLAIN_METHOD = /\b([A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\(/y;
+const BUILDER_PARAM = /^(?:\[[^\]]*\]\s*)*(?:RouteGroupBuilder|IEndpointRouteBuilder|WebApplication)\s+([A-Za-z_]\w*)$/;
+const NOT_METHODS = new Set([
+  "if",
+  "while",
+  "for",
+  "foreach",
+  "switch",
+  "using",
+  "lock",
+  "catch",
+  "fixed",
+  "async",
+  "nameof",
+  "return",
+  "when",
+]);
 
 /** Whether a string or char literal starts at `i`. */
 function isStringStart(text: string, i: number): boolean {
@@ -315,16 +345,32 @@ function previousSignificant(text: string, i: number): string {
  */
 function scan(source: CSharpSource, constants: Constants): ParsedFile {
   const text = maskComments(source.text);
-  type Frame = { kind: "class" | "method" | "other"; name: string; param?: string; end?: number };
+  type Frame = {
+    kind: "class" | "method" | "other";
+    name: string;
+    param?: string;
+    index?: number | null;
+    end?: number;
+  };
   const stack: Frame[] = [];
   let pendingClass: string | null = null;
-  let pendingMethod: { name: string; param: string } | null = null;
-  const parsed: ParsedFile = { source, text, assignments: [], calls: [], extensionCalls: [], extensions: new Map() };
+  let pendingMethod: { name: string; param: string; index: number | null } | null = null;
+  const parsed: ParsedFile = {
+    source,
+    text,
+    assignments: [],
+    calls: [],
+    extensionCalls: [],
+    plainCalls: [],
+    extensions: new Map(),
+  };
+  const namespace = /\bnamespace\s+([\w.]+)/.exec(text)?.[1] ?? "";
   const scopeNow = (): ScopeAt => {
     const method = [...stack].reverse().find((s) => s.kind === "method");
     return {
       classes: stack.filter((s) => s.kind === "class").map((s) => s.name),
-      method: method ? { name: method.name, param: method.param! } : null,
+      method: method ? { name: method.name, param: method.param!, index: method.index ?? null } : null,
+      namespace,
     };
   };
   for (let i = 0; i < text.length; i++) {
@@ -375,10 +421,21 @@ function scan(source: CSharpSource, constants: Constants): ParsedFile {
           .startsWith("=>")
       ) {
         // `=> group.MapGet(…);` has no block: its scope is the arrow's statement.
-        stack.push({ kind: "method", name: ext[1]!, param: ext[2]!, end: statementEnd(text, close + 1) });
+        stack.push({ kind: "method", name: ext[1]!, param: ext[2]!, index: null, end: statementEnd(text, close + 1) });
         i = close;
       } else {
-        pendingMethod = { name: ext[1]!, param: ext[2]! };
+        pendingMethod = { name: ext[1]!, param: ext[2]!, index: null };
+      }
+      continue;
+    }
+    const plain = plainBuilderMethod(text, i);
+    if (plain) {
+      if (plain.arrow) {
+        stack.push({ kind: "method", ...plain.method, end: statementEnd(text, plain.close + 1) });
+        i = plain.close;
+      } else {
+        pendingMethod = plain.method;
+        i = plain.close;
       }
       continue;
     }
@@ -393,6 +450,32 @@ function scan(source: CSharpSource, constants: Constants): ParsedFile {
     readStatementParts(text, i, parsed, scopeNow);
   }
   return parsed;
+}
+
+/**
+ * A method declaration at `i` with a builder parameter that isn't `this`
+ * (`static void MapPostEndpoints(ApiVersionSet versions, RouteGroupBuilder group) {`).
+ */
+function plainBuilderMethod(
+  text: string,
+  i: number,
+): { method: { name: string; param: string; index: number }; close: number; arrow: boolean } | null {
+  PLAIN_METHOD.lastIndex = i;
+  const m = PLAIN_METHOD.exec(text);
+  if (!m || NOT_METHODS.has(m[1]!)) return null;
+  // A declaration follows a return type or modifier, not `.`, `=` or an operator.
+  if (!/[\w>\]?]$/.test(previousSignificant(text, i))) return null;
+  const open = PLAIN_METHOD.lastIndex - 1;
+  const parsed = argumentsAt(text, open);
+  if (!parsed) return null;
+  const after = text.slice(parsed.end + 1).trimStart();
+  const arrow = after.startsWith("=>");
+  if (!arrow && !after.startsWith("{")) return null;
+  for (let index = 0; index < parsed.args.length; index++) {
+    const param = BUILDER_PARAM.exec(parsed.args[index]!.trim());
+    if (param) return { method: { name: m[1]!, param: param[1]!, index }, close: parsed.end, arrow };
+  }
+  return null;
 }
 
 function statementEnd(text: string, from: number): number {
@@ -462,6 +545,11 @@ function readStatementParts(text: string, i: number, parsed: ParsedFile, scopeNo
       scope,
     });
   }
+  const plain = /^([A-Za-z_]\w*)\s*\(/.exec(statement);
+  if (plain && !NOT_METHODS.has(plain[1]!)) {
+    const parsedArgs = argumentsAt(text, i + plain[0].length - 1);
+    if (parsedArgs) parsed.plainCalls.push({ method: plain[1]!, args: parsedArgs.args, offset: i, scope });
+  }
   EXT_CALL.lastIndex = 0;
   for (let call = EXT_CALL.exec(statement); call; call = EXT_CALL.exec(statement)) {
     const method = call[1]!;
@@ -512,14 +600,47 @@ function basePrefixes(name: string, file: ParsedFile, offset: number, scope: Sco
     return prefixesOf(assignment.expr, file, assignment.offset, scope, index, depth + 1);
   }
   if (scope.method && scope.method.param === name) {
-    const callers = index.files.flatMap((f) =>
-      f.extensionCalls.filter((c) => c.method === scope.method!.name).map((c) => ({ f, c })),
-    );
-    if (!callers.length) return [""];
-    const found = callers.flatMap(({ f, c }) => prefixesOf(c.receiver, f, c.offset, c.scope, index, depth + 1));
-    return [...new Set(found)];
+    const method = scope.method;
+    if (method.index === null) {
+      const callers = nearest(
+        scope.namespace,
+        index.files.flatMap((f) => f.extensionCalls.filter((c) => c.method === method.name).map((c) => ({ f, c }))),
+      );
+      if (!callers.length) return [""];
+      const found = callers.flatMap(({ f, c }) => prefixesOf(c.receiver, f, c.offset, c.scope, index, depth + 1));
+      return [...new Set(found)];
+    }
+    // A private helper is called from its own file: look there first.
+    const own = file.plainCalls.filter((c) => c.method === method.name).map((c) => ({ f: file, c }));
+    const callers = own.length
+      ? own
+      : nearest(
+          scope.namespace,
+          index.files.flatMap((f) => f.plainCalls.filter((c) => c.method === method.name).map((c) => ({ f, c }))),
+        );
+    const found = callers.flatMap(({ f, c }) => {
+      const arg = c.args[method.index!];
+      return arg === undefined ? [] : prefixesOf(arg, f, c.offset, c.scope, index, depth + 1);
+    });
+    return found.length ? [...new Set(found)] : [""];
   }
   return [""];
+}
+
+/**
+ * The callers in the namespace closest to `namespace` (`…Web.Endpoints.V1` calls into
+ * `…Web.Endpoints`, not into `…Api.Endpoints`, when two projects use the same method names).
+ */
+function nearest<T extends { c: { scope: ScopeAt } }>(namespace: string, callers: T[]): T[] {
+  const shared = (other: string) => {
+    const a = namespace.split(".");
+    const b = other.split(".");
+    let n = 0;
+    while (n < a.length && n < b.length && a[n] === b[n]) n++;
+    return n;
+  };
+  const best = Math.max(-1, ...callers.map(({ c }) => shared(c.scope.namespace)));
+  return callers.filter(({ c }) => shared(c.scope.namespace) === best);
 }
 
 /** Types named by a Map call that may handle its request: its name, `[AsParameters]` type, pipeline request. */
@@ -527,7 +648,7 @@ function handlerTypesOf(
   call: MapCall,
   index: Index,
   scope: readonly string[],
-): { name: string | null; types: string[] } {
+): { name: string | null; types: string[]; useCaseType: string | null } {
   const named = /\.\s*WithName\s*\(/.exec(call.chain);
   let name: string | null = null;
   if (named) {
@@ -548,7 +669,18 @@ function handlerTypesOf(
   if (group) push(group[1]);
   // A request body parameter: `(CreateTodoCommand request, …) =>`.
   for (const m of handler.matchAll(/[(,]\s*([A-Z]\w*(?:Command|Query|Request))\s+[a-z_]\w*\s*[,)]/g)) push(m[1]);
-  return { name, types };
+  const useCaseType = /\b(I[A-Z]\w*(?:UseCase|Handler))\s+[a-z_]\w*\s*[,)]/.exec(handler)?.[1] ?? null;
+  return { name, types, useCaseType };
+}
+
+/** `.RequireAuthorization(…)`'s policy and the response type of the route's chained calls. */
+function chainFacts(chain: string): { authorization: string | null; responseType: string | null } {
+  const auth = /\.\s*RequireAuthorization\s*\(/.exec(chain);
+  const args = auth ? argumentsAt(chain, auth.index + auth[0].length - 1) : null;
+  const authorization = args?.args.filter(Boolean).join(", ") || null;
+  const responseType =
+    /\.\s*(?:WithCommon\w*ApiResponses|Produces\w*)\s*<\s*([\w.]+(?:<[\w.<>, ]*>)?)\s*>/.exec(chain)?.[1] ?? null;
+  return { authorization, responseType };
 }
 
 /** Every minimal-API route of `sources`. */
@@ -562,7 +694,8 @@ export function minimalApiRoutes(sources: readonly CSharpSource[]): MinimalApiRo
       const route = evaluate(call.routeExpr, constants, call.scope.classes);
       if (route === null) continue;
       const prefixes = prefixesOf(call.receiver, file, call.offset, call.scope, index);
-      const { name, types } = handlerTypesOf(call, index, call.scope.classes);
+      const { name, types, useCaseType } = handlerTypesOf(call, index, call.scope.classes);
+      const { authorization, responseType } = chainFacts(call.chain);
       const before = file.source.text.slice(0, call.offset);
       const line = before.split("\n").length - 1;
       const col = call.offset - (before.lastIndexOf("\n") + 1);
@@ -577,6 +710,9 @@ export function minimalApiRoutes(sources: readonly CSharpSource[]): MinimalApiRo
           name,
           handlerTypes: types,
           owner: call.scope.classes[call.scope.classes.length - 1] ?? null,
+          authorization,
+          responseType,
+          useCaseType,
         });
       }
     }

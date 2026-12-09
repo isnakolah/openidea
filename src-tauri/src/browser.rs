@@ -4,7 +4,7 @@
 //! refs, the password rule, buffers) come from `ide-browser`.
 
 use ide_browser::messages::PageMessage;
-use ide_browser::{BrowserEvent, Buffers, ConsoleLevel, SitePolicy};
+use ide_browser::{BrowserEvent, Buffers, ConsoleLevel, ResponseInfo, SitePolicy};
 use ide_core::{IdeError, IdeResult};
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -47,6 +47,8 @@ pub struct ViewShared {
     /// Claude may not open are stopped.
     pub driving: AtomicBool,
     pub focused: AtomicBool,
+    /// The method of the main-frame navigation under way (a form post is `POST`), by its URL.
+    pub document_method: Mutex<Option<(String, String)>>,
 }
 
 fn now_ms() -> f64 {
@@ -56,6 +58,14 @@ fn now_ms() -> f64 {
 impl ViewShared {
     pub fn emit(&self, event: BrowserEvent) {
         let _ = self.events.send(event);
+    }
+
+    /// The native view's response to a main-frame navigation: its status and headers, which the
+    /// page's own script can't read.
+    pub fn on_document_response(&self, url: String, response: ResponseInfo) {
+        let method = self.document_method.lock().clone().filter(|(u, _)| *u == url).map(|(_, m)| m);
+        let entry = self.buffers.lock().document(method.as_deref().unwrap_or("GET"), &url, now_ms(), response, None);
+        self.emit(BrowserEvent::Network { entry });
     }
 
     pub fn set_focused(&self, focused: bool) {
@@ -71,7 +81,7 @@ impl ViewShared {
                 let entry = self.buffers.lock().push_console(ConsoleLevel::parse(&level), &text, now_ms());
                 self.emit(BrowserEvent::Console { entry });
             }
-            PageMessage::Request { id, method, url, trace_id, via } => {
+            PageMessage::Request { id, method, url, trace_id, via, headers, body } => {
                 let entry = self.buffers.lock().request_started(
                     &id,
                     &method,
@@ -79,13 +89,34 @@ impl ViewShared {
                     trace_id,
                     via.as_deref().unwrap_or("fetch"),
                     now_ms(),
+                    headers,
+                    body.as_deref(),
                 );
                 self.emit(BrowserEvent::Network { entry });
             }
-            PageMessage::Response { id, status, ms, error } => {
-                if let Some(entry) = self.buffers.lock().request_finished(&id, status, ms, error) {
+            PageMessage::Response { id, status, ms, error, headers, content_type, size } => {
+                let response = ResponseInfo { status, duration_ms: ms, error, headers, content_type, size };
+                if let Some(entry) = self.buffers.lock().request_finished(&id, response) {
                     self.emit(BrowserEvent::Network { entry });
                 }
+            }
+            PageMessage::Body { id, text, size } => {
+                if let Some(entry) = self.buffers.lock().response_body(&id, &text, size) {
+                    self.emit(BrowserEvent::Network { entry });
+                }
+            }
+            PageMessage::Document { url, content_type, status, ms, size, text } => {
+                let response = ResponseInfo { status, duration_ms: ms, content_type, size, ..Default::default() };
+                let started = now_ms() - ms.unwrap_or(0.0);
+                let method = self.document_method.lock().take().filter(|(u, _)| *u == url).map(|(_, m)| m);
+                let entry = self.buffers.lock().document(
+                    method.as_deref().unwrap_or("GET"),
+                    &url,
+                    started,
+                    response,
+                    text.as_deref(),
+                );
+                self.emit(BrowserEvent::Network { entry });
             }
             PageMessage::Nav { url, title } => return Some((url, title)),
         }
@@ -128,6 +159,7 @@ impl BrowserState {
             buffers: Mutex::new(Buffers::default()),
             driving: AtomicBool::new(false),
             focused: AtomicBool::new(false),
+            document_method: Mutex::new(None),
         });
         self.views.lock().insert(id, view.clone());
         view
@@ -207,6 +239,9 @@ pub mod unsupported {
         unavailable()
     }
     pub async fn eval_json(_: &AppHandle, _: u32, _: String) -> IdeResult<String> {
+        unavailable()
+    }
+    pub async fn eval_page_json(_: &AppHandle, _: u32, _: String) -> IdeResult<String> {
         unavailable()
     }
     pub async fn snapshot(_: &AppHandle, _: u32, _: f64, _: Option<f64>) -> IdeResult<String> {

@@ -13,6 +13,7 @@ import { projectFolder, useProject } from "@/platform/project";
 import { watchSavesForAutoRerun } from "./autoRerun";
 import {
   consoleLinesMatching,
+  consoleSessionLinesMatching,
   OPENS_IN_CHOICES,
   publishWebRunConfigs,
   runAndOpen,
@@ -1512,7 +1513,11 @@ export function activate(): () => void {
   disposers.push(() => setBeforeLaunchRunner(null));
   provideRunConfigurationChecks(configurationChecks);
   disposers.push(() => provideRunConfigurationChecks(undefined));
-  provideRunOutput({ subscribe: subscribeOutput, linesMatching: consoleLinesMatching });
+  provideRunOutput({
+    subscribe: subscribeOutput,
+    linesMatching: consoleLinesMatching,
+    sessionLinesMatching: consoleSessionLinesMatching,
+  });
   disposers.push(() => provideRunOutput(undefined));
   provideRunConfigurationLookup((kind, directory) => {
     const { project } = useProject.getState();

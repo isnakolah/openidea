@@ -1,0 +1,38 @@
+.consoleRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: var(--fs-small);
+}
+.consoleList {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.consoleRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-0-5) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+.clock {
+  flex: none;
+  color: var(--fg-muted);
+}
+.consoleText {
+  min-width: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.warn {
+  background: var(--bg-feedback-warning);
+}
+.error {
+  background: var(--bg-feedback-error);
+}
+.debug {
+  color: var(--fg-muted);
+}

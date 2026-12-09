@@ -611,4 +611,7 @@ export const intellijMacos: Record<string, string[]> = {
   "browser.openInspector": ["Meta+Alt+I"],
   "browser.handBack": ["Meta+Shift+Enter"],
   "browser.takeOver": ["Escape"],
+  // Network tool window: only while its request list or details have the keyboard (keyWhen browserNetworkFocus).
+  "browser.network.openHandler": ["Meta+B"],
+  "browser.network.replay": ["Meta+R"],
 };

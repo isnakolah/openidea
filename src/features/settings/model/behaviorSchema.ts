@@ -102,7 +102,10 @@ export interface AppearanceExtras {
   showToolWindowBars: boolean;
   showToolWindowNames: boolean;
   showToolWindowBadges: boolean;
+  /** Legacy: `bottomPanel` decides the layout now. */
   widescreenToolWindows: boolean;
+  /** The bottom tool windows fit under the editor (the side ones, the agent chat, keep the full height), or span the window. */
+  bottomPanel: "underEditor" | "fullWidth";
   rememberToolWindowSizes: boolean;
   toggleToolWindowsOnShortcut: boolean;
   /** View › Appearance › Toolbar; hidden leaves IDEA's compact window header. */
@@ -200,6 +203,7 @@ export const DEFAULT_APPEARANCE_EXTRAS: AppearanceExtras = {
   showToolWindowNames: false,
   showToolWindowBadges: true,
   widescreenToolWindows: false,
+  bottomPanel: "underEditor",
   rememberToolWindowSizes: false,
   toggleToolWindowsOnShortcut: false,
   showMainToolbar: true,
@@ -290,6 +294,7 @@ export function validateAppearanceExtras(raw: unknown): AppearanceExtras {
     showToolWindowNames: b("showToolWindowNames"),
     showToolWindowBadges: b("showToolWindowBadges"),
     widescreenToolWindows: b("widescreenToolWindows"),
+    bottomPanel: oneOf(a.bottomPanel, ["underEditor", "fullWidth"], d.bottomPanel),
     rememberToolWindowSizes: b("rememberToolWindowSizes"),
     toggleToolWindowsOnShortcut: b("toggleToolWindowsOnShortcut"),
     showMainToolbar: b("showMainToolbar"),

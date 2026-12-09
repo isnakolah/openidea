@@ -346,6 +346,24 @@ function MainMenuStyleRow() {
   );
 }
 
+/** Where the bottom tool windows go; the same two items as every bottom tool window's ⋮ menu. */
+function BottomPanelChoice() {
+  const [value, setValue] = useSetting<"underEditor" | "fullWidth">("appearance.bottomPanel");
+  return (
+    <Row label="Bottom panel">
+      <Select
+        value={value ?? "underEditor"}
+        options={[
+          { value: "underEditor", label: "Under the editor" },
+          { value: "fullWidth", label: "Full width" },
+        ]}
+        onChange={setValue}
+        aria-label="Bottom panel"
+      />
+    </Row>
+  );
+}
+
 function ProjectColorsOption() {
   const [on, setOn] = useSetting<boolean>("appearance.projectColorsInToolbar");
   const [strength, setStrength] = useSetting<number>("appearance.projectColorStrength");
@@ -596,11 +614,7 @@ function ToolWindowsGrid() {
       }
       right={
         <>
-          <BoundToggle
-            k="appearance.widescreenToolWindows"
-            label="Widescreen tool window layout"
-            hint="Side tool windows take the full height; the bottom ones fit between them"
-          />
+          <BottomPanelChoice />
           <BoundToggle
             k="appearance.rememberToolWindowSizes"
             label="Remember size for each tool window"
@@ -1081,7 +1095,9 @@ export const BEHAVIOR_PAGES: PageSpec[] = [
             label: "Show tool window bars",
             keywords: [
               "Show tool window names",
-              "Widescreen tool window layout",
+              "Bottom panel",
+              "Under the editor",
+              "Full width",
               "Remember size for each tool window",
               "Hide open tool windows on shortcut",
               "stripes",
