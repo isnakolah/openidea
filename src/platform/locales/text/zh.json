@@ -13649,5 +13649,11 @@
   "Sign in to Azure DevOps": "登录 Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps 拒绝了登录",
   "Can't connect to Azure DevOps": "无法连接 Azure DevOps",
-  "Pull request scopes": "拉取请求范围"
+  "Pull request scopes": "拉取请求范围",
+  "Show command blocks": "显示命令块",
+  "With shell integration: a separator per command, a bar coloured by its exit status, and its exit code and duration.": "启用 Shell 集成时：每条命令一条分隔线、按退出状态着色的竖条，以及退出码和耗时。",
+  "Colour typed commands": "为输入的命令着色",
+  "Commands, flags, strings, operators and variables at the prompt.": "提示符处的命令、选项、字符串、运算符和变量。",
+  "Colour plain output": "为纯文本输出着色",
+  "Errors, warnings, hosts and numbers in output that has no colours of its own, also in the Run, Debug and Python consoles and the agent's command output.": "为本身没有颜色的输出中的错误、警告、主机和数字着色，也适用于运行、调试和 Python 控制台以及智能体的命令输出。"
 }
