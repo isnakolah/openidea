@@ -118,6 +118,9 @@ impl AdoClient {
             if credential.source == AdoAuthSource::AzCli {
                 forget_az_token().await;
             }
+            if credential.source == AdoAuthSource::CliPat {
+                crate::auth::forget_os_secrets();
+            }
             match self.auth.credential_after(&self.org, Some(credential.source), cancel).await {
                 Ok(next) => credential = next,
                 Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
