@@ -4,6 +4,7 @@
  * card show and change them.
  */
 import type {
+  AgentEntry,
   AgentTask,
   PrRef,
   SessionTag,
@@ -90,6 +91,34 @@ export function stageProgress(
   const at = stages.findIndex((s) => s.id === workflow.stage);
   if (at < 0) return null;
   return { index: at + 1, total: stages.length, label: stages[at]!.label, round: workflow.round ?? 1 };
+}
+
+/**
+ * The colour of the current stage: `needsYou` when the session waits on the user (a question, a
+ * failure, or open threads on its pull request while the agent is idle), `working` while the
+ * agent works, else `idle`.
+ */
+export type StageTone = "working" | "needsYou" | "idle";
+
+export function stageTone(kind: string, openThreads: number): StageTone {
+  if (kind === "running") return "working";
+  if (kind === "waiting" || kind === "failed" || openThreads > 0) return "needsYou";
+  return "idle";
+}
+
+/** Whether the session's latest `reviewSend` card ("Your review of PR n") is still to be sent. */
+export function hasUnsentReview(entries: readonly AgentEntry[] | null | undefined): boolean {
+  if (!entries) return false;
+  const states = new Map<string, string>();
+  for (const e of entries) if (e.type === "card" && e.card.kind === "reviewSend") states.set(e.card.id, e.card.state);
+  return [...states.values()].some((s) => s === "active");
+}
+
+/** What follows the stage on a row: `3/6 Build · agent working`, `4/5 Comments · review not sent`. */
+export function stageNote(kind: string, reviewUnsent: boolean): string | null {
+  if (kind === "running") return "agent working";
+  if (reviewUnsent) return "review not sent";
+  return null;
 }
 
 /** `PR 8768`: the abbreviation reads the same in every language. */

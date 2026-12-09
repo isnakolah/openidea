@@ -7579,5 +7579,9 @@
   "Made {count} commits": "Made {count} commits",
   "Push Current Branch": "Push Current Branch",
   "Make the Commits Card's Planned Commits": "Make the Commits Card's Planned Commits",
-  "Make the Commits Card's Planned Commits and Push": "Make the Commits Card's Planned Commits and Push"
+  "Make the Commits Card's Planned Commits and Push": "Make the Commits Card's Planned Commits and Push",
+  "agent working": "agent working",
+  "review not sent": "review not sent",
+  "Post from the agent panel": "Post from the agent panel",
+  "Your finding is not posted yet; Send review in the agent panel posts it": "Your finding is not posted yet; Send review in the agent panel posts it"
 }
