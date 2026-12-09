@@ -170,6 +170,8 @@ export function activate(): () => void {
     registerSessionHeaderItem({
       id: "agents.tagTicketPickers",
       order: 10,
+      // Tag ▾ and Ticket ▾ lead the header: what the chat is, then where it works.
+      placement: "start",
       component: lazyComponent(() => import("./session/TagTicketPickers").then((m) => m.TagTicketPickers)),
     }),
     registerChatCardRenderer(

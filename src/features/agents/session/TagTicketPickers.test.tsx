@@ -38,6 +38,7 @@ describe("Tag and Ticket pickers", () => {
     useAgents.setState({ tasks: new Map([["t1", task()]]) });
     render(<TagTicketPickers task={task()} />);
     fireEvent.click(screen.getByRole("button", { name: "Tag" }));
+    expect(screen.getAllByText("Tag this chat").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("option", { name: /Research/ }));
     expect(executeAction).toHaveBeenCalledWith("agents.setSessionTag", { task: "t1", tag: "research" });
 
