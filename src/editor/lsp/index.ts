@@ -30,6 +30,7 @@ import { intentionsExtension, registerClientCommand } from "./intentions";
 import { inlayExtension } from "./inlay";
 import { inlineCompletionExtension, registerInlineCompletionActions } from "./inlineCompletion";
 import { semanticExtension } from "./semantic";
+import { revisionSemanticExtension } from "./semantic/revision";
 import { usagesLensExtension } from "./codeLens";
 import { unimplementedFunctionsExtension } from "./semantic/cpp/unimplemented";
 import { autoImportExtension } from "./autoImport";
@@ -147,7 +148,13 @@ export function activateDiffLsp(): () => void {
   const disposers = [
     installAvailabilityEvents(),
     // These windows have no editor tabs, so only the diff panes get extensions.
-    registerEditorContribution({ id: "lsp", order: 50, extensions: () => [], diffExtensions: diffLspExtensions }),
+    registerEditorContribution({
+      id: "lsp",
+      order: 50,
+      extensions: () => [],
+      diffExtensions: diffLspExtensions,
+      revisionExtensions: revisionSemanticExtension,
+    }),
     registerOverlay({ id: "editor-lsp.popups", component: LspPopups }),
   ];
   return () => disposers.reverse().forEach((d) => d());
@@ -164,6 +171,7 @@ export function activate(): () => void {
       extensions: lspExtensions,
       cellExtensions: cellLspExtensions,
       diffExtensions: diffLspExtensions,
+      revisionExtensions: revisionSemanticExtension,
       findPreviewExtensions: findPreviewLspExtensions,
     }),
     // After the run icons (order 55), as their own gutter column.
