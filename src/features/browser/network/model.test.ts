@@ -15,6 +15,7 @@ import {
   redactHeaders,
   replayHeaders,
   requestFinishedMs,
+  slowRemote,
   sqlCommands,
   timeSplit,
 } from "./model";
@@ -186,5 +187,32 @@ describe("network model", () => {
     expect(text).toContain("POST http://localhost:5173/api/v1/scopes → 500 · 1210 ms · trace 4bf92f35");
     expect(text).toContain('```\n{"a":1}\n```');
     expect(text).toContain("BFF: BffScopeEndpoints.cs:182");
+  });
+});
+
+describe("slowRemote", () => {
+  const page = "https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin/x";
+  const b2c = (id: number, startedMs: number, durationMs: number) =>
+    entry({
+      id,
+      url: `https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin/SelfAsserted?n=${id}`,
+      startedMs,
+      durationMs,
+    });
+  it("says the time went to the remote host and counts its other calls", () => {
+    const slow = b2c(1, 1000, 21_000);
+    const list = [b2c(2, 0, 500), slow, b2c(3, 30_000, 800)];
+    expect(slowRemote(slow, list, page)).toEqual({ ms: 21_000, host: "identity.ciam-np.ra.org", local: 0, others: 2 });
+  });
+  it("counts requests to your own app made while it waited", () => {
+    const slow = b2c(1, 1000, 5000);
+    const list = [slow, entry({ id: 2, startedMs: 2000 }), entry({ id: 3, startedMs: 9000 })];
+    expect(slowRemote(slow, list, page)?.local).toBe(1);
+  });
+  it("says nothing of a quick request, telemetry or your own app", () => {
+    expect(slowRemote(b2c(1, 0, 300), [], page)).toBeNull();
+    const telemetry = entry({ url: "https://dc.services.visualstudio.com/v2/track", durationMs: 9000 });
+    expect(slowRemote(telemetry, [], page)).toBeNull();
+    expect(slowRemote(entry({ durationMs: 9000 }), [], page)).toBeNull();
   });
 });

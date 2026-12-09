@@ -5,6 +5,7 @@ import { registerNetworkRequestLinker, type NetworkHandlerLink } from "@/workben
 import type { NetworkEntry } from "../model";
 import { useBrowser, type BrowserTab } from "../store";
 import { networkActions, requestMenu } from "./actions";
+import { requestKey, useNetworkLinks } from "./links";
 import { NetworkView } from "./NetworkView";
 import { useNetworkUi } from "./state";
 
@@ -88,7 +89,12 @@ describe("Network tool window", () => {
   let disposers: (() => void)[] = [];
   beforeEach(() => {
     useBrowser.setState({ tabs: { browser: page(ENTRIES) }, recent: [] });
-    useNetworkUi.setState({ networkPage: null, selected: {}, detailTab: "overview" });
+    useNetworkUi.setState({
+      networkPage: null,
+      selected: {},
+      detailTab: "overview",
+      filter: { query: "", kind: "all", hideTelemetry: false },
+    });
     disposers = [
       registerActions(networkActions()),
       registerNetworkRequestLinker({
@@ -124,6 +130,48 @@ describe("Network tool window", () => {
     expect(screen.getByText("· failed here, 500", { exact: false })).toBeInTheDocument();
     act(() => useNetworkUi.setState((s) => ({ filter: { ...s.filter, hideTelemetry: true } })));
     expect(within(grid).getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("names a policy every hop shares once, saying so", async () => {
+    const shared = {
+      ...HOPS,
+      hops: HOPS.hops!.map((h) => ({ ...h, authorization: "AuthPolicy.CertificationScope.Write" })),
+    };
+    const key = requestKey(ENTRIES[1]!);
+    const before = useNetworkLinks.getState().handlers[key];
+    useNetworkLinks.setState((s) => ({ handlers: { ...s.handlers, [key]: shared } }));
+    render(<NetworkView />);
+    fireEvent.click(within(screen.getByRole("grid", { name: "Requests" })).getAllByRole("row")[2]!);
+    expect(await screen.findByText("· on both hops", { exact: false })).toBeInTheDocument();
+    expect(screen.getAllByText("AuthPolicy.CertificationScope.Write")).toHaveLength(1);
+    useNetworkLinks.setState((s) => ({ handlers: { ...s.handlers, [key]: before } }));
+  });
+
+  it("says where a slow remote request's time went and compares it with the host's other calls", () => {
+    const b2c = (id: number, path: string, startedMs: number, durationMs: number) =>
+      entry({
+        id,
+        method: "POST",
+        url: `https://identity.ciam-np.ra.org/identity.ciam-np.ra.org/B2C_1A_signin_and_migrate/${path}`,
+        startedMs,
+        durationMs,
+        contentType: null,
+      });
+    const list = [
+      b2c(1, "SelfAsserted?tx=x", 0, 1830),
+      b2c(2, "SelfAsserted/DisplayControlAction/vbeta/emailVerificationControl/SendCode", 2000, 21_000),
+    ];
+    useBrowser.setState({ tabs: { browser: { ...page(list), url: list[0]!.url } }, recent: [] });
+    useNetworkUi.setState({ selected: { browser: 2 } });
+    render(<NetworkView />);
+    expect(screen.getByText("Why it took 21.0 s")).toBeInTheDocument();
+    expect(
+      screen.getByText("The whole 21.0 s was spent waiting on B2C; no request reached your app meanwhile.", {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Compare with the other B2C call" }));
+    expect(useNetworkUi.getState().filter.query).toBe("identity.ciam-np.ra.org");
   });
 
   it("selects with the keyboard", () => {

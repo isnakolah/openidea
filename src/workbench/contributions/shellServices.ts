@@ -113,7 +113,17 @@ export interface RunOutputService {
   sessionLinesMatching?(
     matches: (line: string) => boolean,
     limit?: number,
-  ): { configId: string; name: string; cwd: string | null; args: readonly string[]; lines: string[] }[];
+  ): {
+    configId: string;
+    name: string;
+    cwd: string | null;
+    args: readonly string[];
+    lines: string[];
+    /** The session's process is alive (starting, running or stopping). */
+    running?: boolean;
+  }[];
+  /** Calls `listener` whenever a Run session starts, stops or changes state, until the returned function is called. */
+  onSessionsChange?(listener: () => void): () => void;
 }
 
 /** A run configuration that serves a web app: the browser's "Run and open" list (`run.runAndOpen` with its id). */

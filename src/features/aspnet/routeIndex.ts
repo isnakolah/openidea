@@ -417,12 +417,18 @@ export async function hopLogsFor(traceId: string, hops: readonly NetworkHop[]): 
   });
 }
 
+/** Whether a live Run session serves each hop's project. */
+export function hopsRunning(hops: readonly NetworkHop[]): boolean[] {
+  const live = (runOutput()?.sessionLinesMatching?.(() => false, 0) ?? []).filter((s) => s.running);
+  return hops.map((hop) => !!sessionForHop(live, hop.project ? hopProjects.get(hop.project) : undefined));
+}
+
 /** For tests: the project a hop names, as `handlerFor` records it. */
 export function rememberHopProject(project: ProjectRef) {
   hopProjects.set(project.name, project);
 }
 
-const linker: NetworkRequestLinker = { handlerFor, serverLogFor, hopLogsFor };
+const linker: NetworkRequestLinker = { handlerFor, serverLogFor, hopLogsFor, hopsRunning };
 
 export function registerAspNetRequestLinker(): () => void {
   const unregister = registerNetworkRequestLinker(linker);

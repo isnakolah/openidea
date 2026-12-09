@@ -14,6 +14,7 @@ import { watchSavesForAutoRerun } from "./autoRerun";
 import {
   consoleLinesMatching,
   consoleSessionLinesMatching,
+  onRunSessionsChange,
   OPENS_IN_CHOICES,
   publishWebRunConfigs,
   runAndOpen,
@@ -1535,6 +1536,7 @@ export function activate(): () => void {
     subscribe: subscribeOutput,
     linesMatching: consoleLinesMatching,
     sessionLinesMatching: consoleSessionLinesMatching,
+    onSessionsChange: onRunSessionsChange,
   });
   disposers.push(() => provideRunOutput(undefined));
   provideRunConfigurationLookup((kind, directory) => {

@@ -41,6 +41,7 @@ import {
 } from "../contributions";
 import { useDistractionFree } from "../distractionFree";
 import {
+  anchorOf,
   hideToolWindow,
   isDetachedMode,
   MAX_SPLIT,
@@ -50,6 +51,8 @@ import {
   resetToolWindowPlacements,
   hasStripeButton,
   removeFromStripe,
+  resizeDelta,
+  resizeToolWindow,
   setToolWindowSize,
   setToolWindowSplit,
   showToolWindow,
@@ -728,6 +731,34 @@ export function ToolWindowCornerActions({ className }: { className?: string }) {
   return <ToolWindowActionsBar tw={tw} className={className} />;
 }
 
+const STRETCH = [
+  ["left", "Stretch to Left", "toolwindow.resizeLeft"],
+  ["right", "Stretch to Right", "toolwindow.resizeRight"],
+  ["up", "Stretch to Top", "toolwindow.resizeUp"],
+  ["down", "Stretch to Bottom", "toolwindow.resizeDown"],
+] as const;
+
+/** "Resize" submenu (IDEA: tool window options › Resize): the stretches that apply to its side, then Maximize. */
+function resizeMenu(id: string, anchor: ToolWindowAnchor, maximized: boolean): MenuItem {
+  return {
+    label: "Resize",
+    submenu: [
+      ...STRETCH.filter(([dir]) => resizeDelta(anchor, dir) !== 0).map(([dir, label, action]): MenuItem => ({
+        label,
+        shortcut: shortcutLabel(action),
+        disabled: maximized,
+        run: () => resizeToolWindow(id, dir),
+      })),
+      { kind: "separator" },
+      {
+        label: maximized ? "Restore Size" : "Maximize",
+        icon: maximized ? "minimize" : "maximize",
+        run: () => toggleMaximizeToolWindow(id),
+      },
+    ],
+  };
+}
+
 /** The two ✓ items that place the whole bottom panel, in every bottom tool window's ⋮ menu. */
 function bottomPanelItems(current: "underEditor" | "fullWidth"): MenuItem[] {
   return [
@@ -750,6 +781,8 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
   const asPage = useContext(ToolWindowAsPage);
   const maximized = useToolWindowLayout((s) => s.maximized === tw.anchor);
   const viewMode = useToolWindowLayout((s) => viewModeOf(tw.id, s.viewModes));
+  // Where the window is now: a window moved to the bottom gets the bottom panel's items.
+  const anchor = useToolWindowLayout(() => anchorOf(tw.id) ?? tw.anchor);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const Actions = tw.headerActions;
@@ -760,16 +793,8 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
     ...(own.length ? [{ kind: "separator" } as MenuItem] : []),
     viewModeMenu(tw.id, viewMode),
     moveToMenu(tw),
-    ...(!isDetachedMode(viewMode)
-      ? [
-          {
-            label: maximized ? "Restore Size" : "Maximize",
-            icon: maximized ? "minimize" : "maximize",
-            run: () => toggleMaximizeToolWindow(tw.id),
-          } satisfies MenuItem,
-        ]
-      : []),
-    ...(tw.anchor === "bottom" && !isDetachedMode(viewMode) ? bottomPanelItems(bottomPanel) : []),
+    ...(!isDetachedMode(viewMode) ? [resizeMenu(tw.id, anchor, maximized)] : []),
+    ...(anchor === "bottom" && !isDetachedMode(viewMode) ? bottomPanelItems(bottomPanel) : []),
     { kind: "separator" },
     { label: "Hide", icon: "hide", shortcut: shortcutLabel("toolwindow.hideActive"), run: () => hideToolWindow(tw.id) },
   ];
