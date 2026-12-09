@@ -16,7 +16,7 @@ use ide_agent::{
     InstallAgentPluginRequest, InstallRemoteSkillRequest, Isolation, LoginLaunch, McpExternalSource,
     McpImportSelection, McpProbeResult, McpRegistryPage, McpScope, McpServer, McpServerInput, McpTransport,
     NewAgentTask, PromoteAgentMemoryInput, RemoteSkillBrowseResult, RemoteSkillPreview, ResumeOptions, ResumePlace,
-    SaveAutomationInput, SessionSchedule, SkillsPolicy,
+    SaveAutomationInput, SessionSchedule, SkillsPolicy, TaskWorkflow, TaskWorkflowPatch,
 };
 use ide_command::command;
 use ide_core::error::ErrorKind;
@@ -915,6 +915,25 @@ pub fn agent_rename(host: &Host, window: &str, task: String, title: String) -> I
         None => {
             host.require_trust(window)?;
             host.project(window)?.agents.rename(&task, &title)
+        }
+    }
+}
+
+/// Changes the task's place in the project's workflow (ticket, tag, stage, round, pull
+/// request); returns what it holds now.
+#[command(trust = trusted)]
+pub fn agent_set_workflow(
+    host: &Host,
+    window: &str,
+    task: String,
+    patch: TaskWorkflowPatch,
+) -> IdeResult<Option<TaskWorkflow>> {
+    host.require_trust_if_project(window)?;
+    match host.automations.authorized_local_manager(host, window, &task, true)? {
+        Some(mgr) => mgr.set_workflow(&task, &patch),
+        None => {
+            host.require_trust(window)?;
+            host.project(window)?.agents.set_workflow(&task, &patch)
         }
     }
 }
@@ -3115,6 +3134,7 @@ ide_command::domain!(
     agent_set_memory_overrides,
     agent_set_recovery_window,
     agent_set_skill_overrides,
+    agent_set_workflow,
     agent_skills_browse,
     agent_skills_install,
     agent_skills_list,

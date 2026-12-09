@@ -346,6 +346,22 @@ export const commands = {
 	/**  Updates per-session skill modes on `task`. */
 	agentSetSkillOverrides: (task: string, overrides: { [key in string]: AgentSkillMode }) => typedError<AgentTask_Serialize, IdeError>(__TAURI_INVOKE("agent_set_skill_overrides", { task, overrides })),
 	/**
+	 *  Changes the task's place in the project's workflow (ticket, tag, stage, round, pull
+	 *  request); returns what it holds now.
+	 */
+	agentSetWorkflow: (task: string, patch: TaskWorkflowPatch) => typedError<{
+	/**  The issue key, such as `CRT-123`. */
+	ticketKey?: string | null,
+	tag?: SessionTag | null,
+	/**  A stage id of the project's `workflow.toml`. */
+	stage?: string | null,
+	/**  1, and one more each time review sends the work back to build. */
+	round?: number,
+	pr?: PrRef | null,
+	/**  "Move to a worktree?" was asked once already. */
+	worktreeSuggested?: boolean,
+} | null, IdeError>(__TAURI_INVOKE("agent_set_workflow", { task, patch })),
+	/**
 	 *  Runs a `!` line of the composer in the task's folder with the user's shell, without
 	 *  starting a turn; its output goes to the agent with the next message.
 	 */
@@ -3454,6 +3470,19 @@ export const commands = {
 	windowToggleFullscreen: () => typedError<boolean, IdeError>(__TAURI_INVOKE("window_toggle_fullscreen")),
 	/**  Fills the work area without the platform zoom animation. Returns whether it is filled now. */
 	windowToggleZoom: () => typedError<boolean, IdeError>(__TAURI_INVOKE("window_toggle_zoom")),
+	/**
+	 *  The workflow of the window's project, read from its file each time (the UI asks again
+	 *  when the file changes); `None` when the project has no workflow file.
+	 */
+	workflowGet: () => typedError<{
+	version: number,
+	jira: WorkflowJira_Serialize | null,
+	azureDevops: WorkflowAzureDevOps_Serialize | null,
+	worktree: WorkflowWorktree_Serialize,
+	/**  In order; `[[stage]]` in the file. */
+	stages: WorkflowStage_Serialize[],
+	review: WorkflowReview_Serialize | null,
+} | null, IdeError>(__TAURI_INVOKE("workflow_get")),
 	workspaceAttach: (path: string) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("workspace_attach", { path })),
 	workspaceCreate: (path: string, name: string, projects: string[]) => typedError<IpcPath, IdeError>(__TAURI_INVOKE("workspace_create", { path, name, projects })),
 	workspaceDiscoverProjects: (request: RequestId, folders: string[]) => typedError<ProjectDiscovery, IdeError>(__TAURI_INVOKE("workspace_discover_projects", { request, folders })),
@@ -4172,7 +4201,9 @@ questions?: AgentQuestion[];
  */
 form?: AgentForm | null; 
 /**  Name of the chosen option, or `None` while pending. Cancelled requests read "Cancelled". */
-chosen: string | null } | { type: "error"; message: string };
+chosen: string | null } | { type: "error"; message: string } | 
+/**  A workflow card the agent posted (`workflow_card`), replaced in place by its updates. */
+{ type: "card"; card: WorkflowCard };
 
 /**  Streamed to the window that subscribed (`AgentManager::subscribe_as`). */
 export type AgentEvent = AgentEvent_Serialize | AgentEvent_Deserialize;
@@ -5712,6 +5743,11 @@ export type AgentTask_Deserialize = {
 	automation?: AgentTaskAutomation_Deserialize | null,
 	/**  Ephemeral next-prompt suggestions from ACP `prompt_suggestions_update`. */
 	promptSuggestions?: string[],
+	/**
+	 *  The session's ticket, tag, stage and pull request in the project's workflow; `None`
+	 *  for a session that was never placed in one.
+	 */
+	workflow?: TaskWorkflow | null,
 };
 
 export type AgentTask_Serialize = {
@@ -5783,6 +5819,11 @@ export type AgentTask_Serialize = {
 	automation?: AgentTaskAutomation_Serialize | null,
 	/**  Ephemeral next-prompt suggestions from ACP `prompt_suggestions_update`. */
 	promptSuggestions?: string[],
+	/**
+	 *  The session's ticket, tag, stage and pull request in the project's workflow; `None`
+	 *  for a session that was never placed in one.
+	 */
+	workflow?: TaskWorkflow | null,
 };
 
 /**  Token pricing (Credits per 1M tokens) and context window capacity for one tier. */
@@ -6975,6 +7016,71 @@ export type CardAction = {
 	command: string,
 	argument: string | null,
 };
+
+export type CardCheck = {
+	id: string,
+	label: string,
+	status: CardCheckStatus,
+	detail?: string | null,
+};
+
+export type CardCheckStatus = "pending" | "running" | "passed" | "failed" | "skipped";
+
+export type CardChecklistItem = {
+	text: string,
+	done?: boolean,
+};
+
+export type CardCommit = {
+	sha?: string | null,
+	subject: string,
+	body?: string | null,
+};
+
+/**  A file and, optionally, a 1-based line a card links to. */
+export type CardFileRef = {
+	path: string,
+	line?: number | null,
+};
+
+export type CardFinding = {
+	id: string,
+	severity: CardSeverity,
+	text: string,
+	file?: CardFileRef | null,
+	fixed?: boolean,
+};
+
+export type CardLineComment = {
+	id: string,
+	file: CardFileRef,
+	text: string,
+};
+
+export type CardNamedStatus = {
+	name: string,
+	status: string,
+};
+
+export type CardOption = {
+	id: string,
+	label: string,
+	description?: string | null,
+	recommended?: boolean,
+};
+
+export type CardPlanStep = {
+	text: string,
+	files?: CardFileRef[],
+	done?: boolean,
+};
+
+export type CardSection = {
+	heading: string,
+	text: string,
+};
+
+export type CardSeverity = "blocker" | "major" | "minor" | "info";
 
 /**
  *  The caret moved in the focused editor. Positions are 0-based; `col` counts
@@ -16167,6 +16273,14 @@ export type PrListQuery = {
 	limit: number,
 };
 
+/**  A pull request a session works on. */
+export type PrRef = {
+	/**  The code host: `azureDevOps`, `github`. */
+	provider: string,
+	id: string,
+	url: string,
+};
+
 /**  An inline review comment on a diff line. */
 export type PrReviewComment = {
 	id: number,
@@ -18246,6 +18360,9 @@ export type SessionSchedule_Serialize = {
 	createdMs: number | null,
 };
 
+/**  What kind of work a session is. */
+export type SessionTag = "task" | "review" | "research";
+
 export type Settings = Settings_Serialize | Settings_Deserialize;
 
 export type SettingsImport = SettingsImport_Serialize | SettingsImport_Deserialize;
@@ -19568,6 +19685,34 @@ export type TableSort = {
 /**  A long-running background task shown in the status bar. */
 export type TaskId = number;
 
+/**  [`crate::AgentTask::workflow`]: the session's ticket, tag, stage and pull request. */
+export type TaskWorkflow = {
+	/**  The issue key, such as `CRT-123`. */
+	ticketKey?: string | null,
+	tag?: SessionTag | null,
+	/**  A stage id of the project's `workflow.toml`. */
+	stage?: string | null,
+	/**  1, and one more each time review sends the work back to build. */
+	round?: number,
+	pr?: PrRef | null,
+	/**  "Move to a worktree?" was asked once already. */
+	worktreeSuggested?: boolean,
+};
+
+/**  A field of [`TaskWorkflow`] that a patch can clear. */
+export type TaskWorkflowField = "ticketKey" | "tag" | "stage" | "pr";
+
+/**  A change to a session's [`TaskWorkflow`]: `clear` first, then every field that is set. */
+export type TaskWorkflowPatch = {
+	ticketKey?: string | null,
+	tag?: SessionTag | null,
+	stage?: string | null,
+	round?: number | null,
+	pr?: PrRef | null,
+	worktreeSuggested?: boolean | null,
+	clear?: TaskWorkflowField[],
+};
+
 /**  Snapshot and live binding returned when reattaching to an existing session. */
 export type TerminalAttach = {
 	session: TerminalSessionInfo,
@@ -20618,6 +20763,169 @@ export type WorkbenchEvent = { kind: "documentChanged"; value: DocumentChanged }
 { kind: "projectTreeExpanded"; value: string[] } | { kind: "scheduled" } | 
 /**  A timer this plugin set with `events.schedule` fired (API 1.21): its id. */
 { kind: "timer"; value: string };
+
+export type Workflow = Workflow_Serialize | Workflow_Deserialize;
+
+export type WorkflowAzureDevOps = WorkflowAzureDevOps_Serialize | WorkflowAzureDevOps_Deserialize;
+
+export type WorkflowAzureDevOps_Deserialize = {
+	org: string,
+	project: string,
+	repo: string,
+};
+
+export type WorkflowAzureDevOps_Serialize = {
+	org: string,
+	project: string,
+	repo: string,
+};
+
+/**
+ *  A card the agent posted into the conversation ([`crate::AgentEntry::Card`]). Posting a card
+ *  with the id of one already there replaces it where it is.
+ */
+export type WorkflowCard = {
+	/**  The agent's own id, the same across updates. */
+	id: string,
+	kind: WorkflowCardKind,
+	stage?: string | null,
+	title?: string | null,
+	state: WorkflowCardState,
+	/**  Shaped by `kind`: one variant of [`WorkflowCardData`], without its `kind`. */
+	data: unknown,
+	actions?: WorkflowCardAction[],
+	/**  When the IDE last stored it (ms since the epoch). */
+	updatedMs?: number | null,
+};
+
+/**
+ *  A button on a card. A click runs the IDE action `workflow.card.<kind>.<id>` when a feature
+ *  registered one, then tells the agent which button the user chose.
+ */
+export type WorkflowCardAction = {
+	id: string,
+	label: string,
+	primary?: boolean,
+};
+
+/**  The `data` of each card kind, tagged with the card's `kind`. Every list may be left out. */
+export type WorkflowCardData = { kind: "ticket"; key: string; summary: string; type?: string | null; status?: string | null; priority?: string | null; components?: string[]; labels?: string[]; url?: string | null; 
+/**  What and why, as Markdown. */
+description?: string | null; acceptance?: string[]; questions?: string[] } | { kind: "worktree"; path: string; branch: string; base?: string | null } | { kind: "plan"; steps: CardPlanStep[] } | { kind: "decision"; question: string; options: CardOption[]; chosen?: string | null } | { kind: "checks"; checks: CardCheck[] } | { kind: "findings"; findings: CardFinding[] } | { kind: "commits"; commits: CardCommit[] } | { kind: "prDraft"; title: string; sections?: CardSection[]; target?: string | null } | { kind: "prStatus"; pr: PrRef; status?: string | null; votes?: CardNamedStatus[]; policies?: CardNamedStatus[]; latestPush?: string | null } | { kind: "reviewThread"; threadId: string; file?: CardFileRef | null; author?: string | null; text?: string | null; url?: string | null } | { kind: "completed"; pr?: PrRef | null; checklist?: CardChecklistItem[] } | { kind: "backToBuild"; round: number; checklist?: CardChecklistItem[] } | { kind: "reviewSend"; overall?: string | null; comments?: CardLineComment[]; vote?: string | null } | { kind: "suggestion"; text: string; ticketKey?: string | null; tag?: SessionTag | null };
+
+/**  What a card shows; each kind has its own `data` ([`WorkflowCardData`]). */
+export type WorkflowCardKind = "ticket" | "worktree" | "plan" | "decision" | "checks" | "findings" | "commits" | "prDraft" | "prStatus" | "reviewThread" | "completed" | "backToBuild" | "reviewSend" | "suggestion";
+
+export type WorkflowCardState = "active" | "done" | "dismissed";
+
+export type WorkflowJira = WorkflowJira_Serialize | WorkflowJira_Deserialize;
+
+export type WorkflowJira_Deserialize = {
+	/**  Such as `https://jira.example.org`. */
+	base_url: string,
+	/**  The project key, such as `CRT`. */
+	project: string,
+	/**  The status a ticket moves to at each step (`start`, `review`, `merged`…), by step. */
+	transitions?: { [key in string]: string },
+};
+
+export type WorkflowJira_Serialize = {
+	/**  Such as `https://jira.example.org`. */
+	baseUrl: string,
+	/**  The project key, such as `CRT`. */
+	project: string,
+	/**  The status a ticket moves to at each step (`start`, `review`, `merged`…), by step. */
+	transitions: { [key in string]: string },
+};
+
+export type WorkflowReview = WorkflowReview_Serialize | WorkflowReview_Deserialize;
+
+export type WorkflowReview_Deserialize = {
+	/**  The steps of reviewing someone else's pull request, in order. */
+	stages?: string[],
+};
+
+export type WorkflowReview_Serialize = {
+	/**  The steps of reviewing someone else's pull request, in order. */
+	stages: string[],
+};
+
+export type WorkflowStage = WorkflowStage_Serialize | WorkflowStage_Deserialize;
+
+export type WorkflowStage_Deserialize = {
+	id: string,
+	label: string,
+	/**  The skill that drives the stage. */
+	skill?: string | null,
+	/**  Check ids the stage runs (`build`, `unit`…). */
+	checks?: string[],
+};
+
+export type WorkflowStage_Serialize = {
+	id: string,
+	label: string,
+	/**  The skill that drives the stage. */
+	skill: string | null,
+	/**  Check ids the stage runs (`build`, `unit`…). */
+	checks: string[],
+};
+
+/**
+ *  How a session started from a ticket gets its worktree. `{repo}`, `{key}`, `{type}` and
+ *  `{slug}` stand for the repository's folder name, the ticket key, the change type and a
+ *  short form of the ticket's summary.
+ */
+export type WorkflowWorktree = WorkflowWorktree_Serialize | WorkflowWorktree_Deserialize;
+
+/**
+ *  How a session started from a ticket gets its worktree. `{repo}`, `{key}`, `{type}` and
+ *  `{slug}` stand for the repository's folder name, the ticket key, the change type and a
+ *  short form of the ticket's summary.
+ */
+export type WorkflowWorktree_Deserialize = {
+	/**  Create the worktree when the session starts from a ticket. */
+	auto?: boolean,
+	/**  Relative to the project root. */
+	path?: string,
+	branch?: string,
+	/**  What the branch starts from. */
+	base?: string,
+};
+
+/**
+ *  How a session started from a ticket gets its worktree. `{repo}`, `{key}`, `{type}` and
+ *  `{slug}` stand for the repository's folder name, the ticket key, the change type and a
+ *  short form of the ticket's summary.
+ */
+export type WorkflowWorktree_Serialize = {
+	/**  Create the worktree when the session starts from a ticket. */
+	auto: boolean,
+	/**  Relative to the project root. */
+	path: string,
+	branch: string,
+	/**  What the branch starts from. */
+	base: string,
+};
+
+export type Workflow_Deserialize = {
+	version: number,
+	jira?: WorkflowJira_Deserialize | null,
+	azure_devops?: WorkflowAzureDevOps_Deserialize | null,
+	worktree?: WorkflowWorktree_Deserialize,
+	/**  In order; `[[stage]]` in the file. */
+	stage?: WorkflowStage_Deserialize[],
+	review?: WorkflowReview_Deserialize | null,
+};
+
+export type Workflow_Serialize = {
+	version: number,
+	jira: WorkflowJira_Serialize | null,
+	azureDevops: WorkflowAzureDevOps_Serialize | null,
+	worktree: WorkflowWorktree_Serialize,
+	/**  In order; `[[stage]]` in the file. */
+	stages: WorkflowStage_Serialize[],
+	review: WorkflowReview_Serialize | null,
+};
 
 export type WorkingTreeChange = {
 	path: string,

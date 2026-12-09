@@ -36,6 +36,7 @@ mod shell;
 pub mod skill_installer;
 pub mod skills;
 mod timeline;
+pub mod workflow;
 mod worktree;
 pub use worktree::worktree_owner_root;
 
@@ -52,6 +53,10 @@ pub use provider::{LoginLaunch, gh_authenticated_accounts, gh_login_launch};
 pub use skill_installer::{
     InstallRemoteSkillRequest, RemoteSkillBrowseResult, RemoteSkillCandidate, RemoteSkillFile, RemoteSkillPreview,
     SkillScanWarning, SkillScanWarningKind,
+};
+pub use workflow::{
+    PrRef, SessionTag, TaskWorkflow, TaskWorkflowField, TaskWorkflowPatch, WorkflowCard, WorkflowCardAction,
+    WorkflowCardData, WorkflowCardKind, WorkflowCardState,
 };
 pub use worktree::canonical_repo_root;
 
@@ -1916,6 +1921,7 @@ impl AgentManager {
             recovery_window_mins: None,
             automation: None,
             prompt_suggestions: Box::default(),
+            workflow: None,
         };
         let file = TaskFile {
             task: task.clone(),
@@ -2018,6 +2024,7 @@ impl AgentManager {
             recovery_window_mins: None,
             automation: None,
             prompt_suggestions: Box::default(),
+            workflow: None,
         };
         let file = TaskFile {
             task: task.clone(),
@@ -2210,6 +2217,7 @@ impl AgentManager {
             recovery_window_mins: None,
             automation: automation_meta.clone().map(Box::new),
             prompt_suggestions: Box::default(),
+            workflow: None,
         };
         let initial_scheduled = automation_meta.as_ref().map(|m| ScheduledTurnMeta {
             permissions: m.permissions,
@@ -2713,6 +2721,7 @@ impl AgentManager {
                 unread: false,
                 automation: None,
                 prompt_suggestions: Box::default(),
+                workflow: None,
                 ..s.task.clone()
             };
             let (session, cut) = match session {
@@ -3444,6 +3453,31 @@ impl AgentManager {
         }
         task.persist();
         task.emit_task();
+        Ok(())
+    }
+
+    /// Changes the task's place in the project's workflow (ticket, tag, stage, round, pull
+    /// request); returns what it holds now.
+    pub fn set_workflow(&self, id: &str, patch: &TaskWorkflowPatch) -> IdeResult<Option<TaskWorkflow>> {
+        let task = self.task(id)?;
+        let next = {
+            let mut s = task.state.lock();
+            let next = patch.apply(s.task.workflow.as_deref())?;
+            if s.task.workflow.as_deref() == next.as_ref() {
+                return Ok(next);
+            }
+            s.task.workflow = next.clone().map(Box::new);
+            next
+        };
+        task.persist();
+        task.emit_task();
+        Ok(next)
+    }
+
+    /// Posts a workflow card into the task's conversation, or replaces the card with its id
+    /// where that one is.
+    pub fn upsert_card(&self, id: &str, card: WorkflowCard) -> IdeResult<()> {
+        self.task(id)?.upsert_card(card);
         Ok(())
     }
 
@@ -5322,6 +5356,31 @@ impl Task {
     fn push_entry(self: &Arc<Self>, entry: AgentEntry) -> usize {
         let i = self.state.lock().history.conversation.main.push(entry);
         self.mark_dirty([(None, i)]);
+        i
+    }
+
+    /// Replaces the main conversation's card with `card`'s id in place, or appends `card`.
+    fn upsert_card(self: &Arc<Self>, card: WorkflowCard) -> usize {
+        let placed = {
+            let mut s = self.state.lock();
+            let entries = &mut s.history.conversation.main.entries;
+            match entries.iter().rposition(|e| matches!(e, AgentEntry::Card { card: c } if c.id == card.id)) {
+                Some(i) => {
+                    entries[i] = AgentEntry::Card { card: Box::new(card) };
+                    Ok(i)
+                }
+                None => Err(card),
+            }
+        };
+        let i = match placed {
+            Ok(i) => {
+                self.mark_dirty([(None, i)]);
+                i
+            }
+            Err(card) => self.push_entry(AgentEntry::Card { card: Box::new(card) }),
+        };
+        let epoch = self.shared.shutdown_epoch();
+        self.persist_soon_for_epoch(epoch);
         i
     }
 

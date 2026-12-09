@@ -6954,5 +6954,19 @@
   "The bottom tool windows span the whole window, under the side tool windows": "The bottom tool windows span the whole window, under the side tool windows",
   "Bottom panel": "Bottom panel",
   "Under the editor": "Under the editor",
-  "Full width": "Full width"
+  "Full width": "Full width",
+  "Ticket": "Ticket",
+  "Plan": "Plan",
+  "Decision": "Decision",
+  "Pre-review findings": "Pre-review findings",
+  "Pull request draft": "Pull request draft",
+  "Pull request": "Pull request",
+  "Review thread": "Review thread",
+  "Pull request completed": "Pull request completed",
+  "Back to build": "Back to build",
+  "Your review": "Your review",
+  "Suggestion": "Suggestion",
+  "Done": "Done",
+  "Dismissed": "Dismissed",
+  "Couldn't run the card's action": "Couldn't run the card's action"
 }

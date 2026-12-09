@@ -189,6 +189,9 @@ struct Session {
     /// keeps its read tools only ([`cli::WORKBENCH_TOOLS`]) and edits, runs and commits through
     /// the IDE's ([`WORKBENCH_PROMPT`]).
     workbench: bool,
+    /// The project opts into the ticket-to-PR workflow (`.openidea/workflow.toml`) and the
+    /// built-in server is on: [`WORKFLOW_PROMPT`] goes into the system prompt.
+    workflow_prompt: bool,
     shim: Weak<Shim>,
     st: Mutex<State>,
     /// Serializes (re)starting the process.
@@ -419,6 +422,7 @@ impl Shim {
             ephemeral: params.pointer("/_meta/openidea/ephemeral").and_then(Value::as_bool).unwrap_or(false),
             ide_prompt: builtin_mcp_on(params),
             workbench,
+            workflow_prompt: builtin_mcp_on(params) && cwd.join(WORKFLOW_FILE).is_file(),
             shim: Arc::downgrade(self),
             st: Mutex::new(State {
                 proc: None,
@@ -922,7 +926,11 @@ impl Session {
             args.push("--no-session-persistence".to_owned());
         }
         let lead = if self.workbench { Some(WORKBENCH_PROMPT) } else { self.ide_prompt.then_some(IDE_PROMPT) };
-        args.extend(["--append-system-prompt".to_owned(), with_questions(lead)]);
+        let mut prompt = with_questions(lead);
+        if self.workflow_prompt {
+            prompt = format!("{prompt}\n\n{WORKFLOW_PROMPT}");
+        }
+        args.extend(["--append-system-prompt".to_owned(), prompt]);
         args
     }
 
@@ -1893,6 +1901,22 @@ fn with_questions(lead: Option<&str>) -> String {
         None => QUESTION_PROMPT.to_owned(),
     }
 }
+
+/// The project's workflow file: a session in a project that has it learns [`WORKFLOW_PROMPT`].
+pub(crate) const WORKFLOW_FILE: &str = ".openidea/workflow.toml";
+
+/// How a session in a project with [`WORKFLOW_FILE`] shows its progress: cards in the
+/// conversation and the stage, through the IDE's tools. Added after the other prompts.
+pub(crate) const WORKFLOW_PROMPT: &str = "This project follows a ticket-to-PR workflow, described in \
+.openidea/workflow.toml (its stages, the skills that drive them, its Jira and Azure DevOps settings). Show your \
+progress in the IDE's conversation as cards: call mcp__OpenIDEA__workflow_card with a card (id, kind, state, \
+data, and optionally stage, title and actions) to post it, and call it again with the same id to update that card \
+in place as the work moves on, instead of posting a new one. The kinds are ticket, worktree, plan, decision, \
+checks, findings, commits, prDraft, prStatus, reviewThread, completed, backToBuild, reviewSend and suggestion; the \
+tool's description gives each kind's data. When the work enters another stage of the workflow, call \
+mcp__OpenIDEA__workflow_stage with the stage id (and the round, when review sends the work back to build). Never \
+change Jira or Azure DevOps yourself (no transitions, field edits, comments, replies, votes, pushes or pull \
+requests): draft the text and put a card with a button in front of the user, who makes the change by clicking it.";
 
 /// What a session that works through the IDE learns about it, in place of [`IDE_PROMPT`].
 pub(crate) const WORKBENCH_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open and is \

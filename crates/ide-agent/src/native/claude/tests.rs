@@ -1875,3 +1875,19 @@ fn browser_tools_run_without_asking_and_only_read_in_plan_mode() {
     assert_eq!(browser_mode_answer("mcp__OpenIDEA__run_command", "default"), None);
     assert_eq!(browser_mode_answer("mcp__other__browser_click", "default"), None);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_with_a_workflow_file_adds_the_card_guidance() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let start = || Start::New { id: "s".into() };
+    let params = ide_session_params(dir.path(), false, &[]);
+    let plain = shim.add_session("p", dir.path().into(), start(), false, &params);
+    assert!(!flag(&plain.flags(&[]), "--append-system-prompt").unwrap().contains("workflow_card"));
+    std::fs::create_dir_all(dir.path().join(".openidea")).unwrap();
+    std::fs::write(dir.path().join(WORKFLOW_FILE), "version = 1\n").unwrap();
+    let flow = shim.add_session("f", dir.path().into(), start(), false, &params);
+    let args = flow.flags(&[]);
+    let prompt = flag(&args, "--append-system-prompt").unwrap();
+    assert!(prompt.starts_with(&system_prompt(true)) && prompt.ends_with(WORKFLOW_PROMPT), "{prompt}");
+}

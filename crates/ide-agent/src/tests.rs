@@ -8663,3 +8663,75 @@ async fn sending_a_handoff_first_preserves_the_recipient_of_the_earlier_queued_m
     assert_eq!(finished.previous_agents.iter().map(|s| s.provider.as_str()).collect::<Vec<_>>(), ["claude", "codex"]);
     assert!(finished.queue.is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tasks_workflow_is_saved_and_sent_with_the_task() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let events = Arc::new(Mutex::new(Vec::<AgentEvent>::new()));
+    let seen = events.clone();
+    mgr.subscribe_as("view", Arc::new(move |e| seen.lock().push(e)));
+    let task = idle_task(&mgr, "workflow").await;
+    assert_eq!(task.workflow, None);
+    let patch = TaskWorkflowPatch {
+        ticket_key: Some("CRT-7".into()),
+        tag: Some(SessionTag::Task),
+        stage: Some("plan".into()),
+        ..Default::default()
+    };
+    let w = mgr.set_workflow(&task.id, &patch).unwrap().unwrap();
+    assert_eq!((w.ticket_key.as_deref(), w.round), (Some("CRT-7"), 1));
+    assert!(events.lock().iter().any(|e| matches!(e, AgentEvent::Task { task: t }
+        if t.id == task.id && t.workflow.as_ref().and_then(|w| w.stage.as_deref()) == Some("plan"))));
+    assert!(mgr.set_workflow(&task.id, &TaskWorkflowPatch { round: Some(0), ..Default::default() }).is_err());
+    mgr.shutdown();
+
+    let restored = manager(tmp.path(), agent);
+    let handle = restored.task(&task.id).unwrap();
+    let saved = handle.state.lock().task.workflow.clone().unwrap();
+    assert_eq!(*saved, w);
+    restored.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_is_replaced_where_it_is_and_saved() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let task = idle_task(&mgr, "cards").await;
+    let card = |id: &str, label: &str| {
+        WorkflowCard::from_agent(
+            json!({ "id": id, "kind": "checks", "state": "active",
+                    "data": { "checks": [{ "id": "build", "label": label, "status": "running" }] } }),
+            1.0,
+        )
+        .unwrap()
+    };
+    let cards = |mgr: &AgentManager| -> Vec<(usize, String, Value)> {
+        mgr.entries(&task.id, None)
+            .unwrap()
+            .into_iter()
+            .enumerate()
+            .filter_map(|(i, e)| match e {
+                AgentEntry::Card { card } => Some((i, card.id.clone(), card.data["checks"][0]["label"].clone())),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = mgr.entries(&task.id, None).unwrap().len();
+    mgr.upsert_card(&task.id, card("c1", "Build")).unwrap();
+    mgr.upsert_card(&task.id, card("c2", "Lint")).unwrap();
+    mgr.upsert_card(&task.id, card("c1", "Build again")).unwrap();
+    let after = cards(&mgr);
+    assert_eq!(
+        after,
+        vec![(before, "c1".into(), json!("Build again")), (before + 1, "c2".into(), json!("Lint"))],
+        "an update replaces the card in place; a new id appends"
+    );
+    mgr.task(&task.id).unwrap().persist();
+    mgr.shutdown();
+    let restored = manager(tmp.path(), agent);
+    assert_eq!(cards(&restored), after);
+    restored.shutdown();
+}
