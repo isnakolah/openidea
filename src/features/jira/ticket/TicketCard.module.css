@@ -1,0 +1,159 @@
+/* The ticket card (Stage 1 · Ticket): the ticket at a glance and how to start working on it. */
+.wrap {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.card {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.dismissed {
+  opacity: 0.6;
+}
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  min-width: 0;
+}
+.spacer {
+  flex: 1;
+}
+.key {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  color: var(--fg-emphasis);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.todo {
+  color: var(--warning);
+}
+.progress {
+  color: var(--link);
+}
+.done {
+  color: var(--success);
+}
+.summary {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+}
+.text {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--fg);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.text p {
+  margin: 0;
+}
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.label {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.criterion,
+.question {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: var(--space-1-5);
+  color: var(--fg);
+  line-height: 1.45;
+}
+.number {
+  color: var(--fg-secondary);
+}
+.dot {
+  width: 6px;
+  height: 6px;
+  margin-top: 6px;
+  border-radius: 3px;
+  background: var(--warning);
+}
+.start {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.ask {
+  flex: 1 1 auto;
+  color: var(--fg-secondary);
+}
+.folder {
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  overflow-wrap: anywhere;
+}
+.started {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}

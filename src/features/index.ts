@@ -49,6 +49,7 @@ import { activate as analysis } from "./analysis";
 import { activate as services } from "./services";
 import { activate as github } from "./github";
 import { activate as azureDevOps } from "./azure-devops";
+import { activate as jira } from "./jira";
 import { activate as httpClient } from "./http-client";
 import { activate as cucumber } from "./cucumber";
 import { activate as pytest } from "./pytest";
@@ -116,6 +117,7 @@ const features: Array<[string, Activate]> = [
   ["services", services],
   ["github", github],
   ["azure-devops", azureDevOps],
+  ["jira", jira],
   ["http-client", httpClient],
   ["cucumber", cucumber],
   ["pytest", pytest],
