@@ -4,7 +4,7 @@
  */
 import { Channel } from "@tauri-apps/api/core";
 import { callDesktop } from "@/platform/ipc";
-import type { Access, ConsoleEntry, LoadState, NetworkEntry } from "./model";
+import type { Access, ConsoleEntry, LoadState, NetworkBody, NetworkEntry } from "./model";
 
 export type BrowserEvent =
   | { type: "navigation"; url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean }
@@ -193,7 +193,9 @@ export const browserNative = {
   },
   console: (view: number) => callDesktop<ConsoleEntry[]>("browser_console", { view, limit: null, level: null }),
   network: (view: number) => callDesktop<NetworkEntry[]>("browser_network", { view, limit: null }),
-  clearLog: (view: number) => callDesktop<void>("browser_clear_log", { view }),
+  clearLog: (view: number, kind: "console" | "network" | null = null) =>
+    callDesktop<void>("browser_clear_log", { view, kind }),
+  networkBody: (view: number, id: number) => callDesktop<NetworkBody>("browser_network_body", { view, id }),
   setDriving: (view: number, driving: boolean) => callDesktop<void>("browser_set_driving", { view, driving }),
   openInspector: (view: number) => callDesktop<void>("browser_open_inspector", { view }),
   focus: (view: number, focused: boolean) => callDesktop<void>("browser_focus", { view, focused }),

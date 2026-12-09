@@ -104,6 +104,12 @@ describe("browser model", () => {
         traceId: "4bf92f3577b34da6a3ce929d0e0e4736",
         error: null,
         via: "fetch",
+        requestHeaders: [],
+        responseHeaders: [],
+        contentType: null,
+        size: null,
+        hasPayload: false,
+        hasBody: false,
       },
       {
         id: 2,
@@ -115,6 +121,12 @@ describe("browser model", () => {
         traceId: null,
         error: "The request failed",
         via: "xhr",
+        requestHeaders: [],
+        responseHeaders: [],
+        contentType: null,
+        size: null,
+        hasPayload: false,
+        hasBody: false,
       },
     ];
     expect(networkResult(requests, 50)).toEqual({
