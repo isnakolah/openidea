@@ -242,11 +242,16 @@ export interface Commit {
   body?: string;
   /** How many files the commit changes. */
   files?: number;
+  /** The files a commit not made yet takes, relative to the session folder, when the card lists them. */
+  paths?: string[];
 }
 
 export interface CommitsData {
   commits: Commit[];
 }
+
+/** Whether the card plans a commit not made yet that lists its files, which Commit can make. */
+export const plansCommits = (data: CommitsData) => data.commits.some((c) => !c.sha && !!c.paths?.length);
 
 export function readCommits(data: unknown): CommitsData | null {
   if (!isObj(data)) return null;
@@ -255,7 +260,8 @@ export function readCommits(data: unknown): CommitsData | null {
     const subject = str(c.subject);
     if (!subject) return null;
     const files = Array.isArray(c.files) ? c.files.length : count(c.files);
-    return { sha: str(c.sha), subject, body: str(c.body), files };
+    const paths = Array.isArray(c.files) ? c.files.flatMap((f) => str(f) ?? []) : undefined;
+    return { sha: str(c.sha), subject, body: str(c.body), files, ...(paths && { paths }) };
   });
   return commits && commits.length ? { commits } : null;
 }

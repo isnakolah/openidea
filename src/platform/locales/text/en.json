@@ -7561,5 +7561,22 @@
   "General comments": "General comments",
   "Couldn't vote on PR {id}": "Couldn't vote on PR {id}",
   "Reset Vote": "Reset Vote",
-  "Open File at the Pull Request's Version": "Open File at the Pull Request's Version"
+  "Open File at the Pull Request's Version": "Open File at the Pull Request's Version",
+  "Commit and Push": "Commit and Push",
+  "Make this commit, then push the current branch:": "Make this commit, then push the current branch:",
+  "Make these {count} commits, then push the current branch:": "Make these {count} commits, then push the current branch:",
+  "Make this commit:": "Make this commit:",
+  "Make these {count} commits:": "Make these {count} commits:",
+  "1 other changed file stays uncommitted.": "1 other changed file stays uncommitted.",
+  "{others} other changed files stay uncommitted.": "{others} other changed files stay uncommitted.",
+  "The session's folder is not in a repository of the project": "The session's folder is not in a repository of the project",
+  "Couldn't commit": "Couldn't commit",
+  "None of the files the card plans to commit has changed": "None of the files the card plans to commit has changed",
+  "The IDE can't push this repository": "The IDE can't push this repository",
+  "Couldn't push": "Couldn't push",
+  "Made 1 commit": "Made 1 commit",
+  "Made {count} commits": "Made {count} commits",
+  "Push Current Branch": "Push Current Branch",
+  "Make the Commits Card's Planned Commits": "Make the Commits Card's Planned Commits",
+  "Make the Commits Card's Planned Commits and Push": "Make the Commits Card's Planned Commits and Push"
 }

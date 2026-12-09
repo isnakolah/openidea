@@ -14374,5 +14374,22 @@
   "General comments": "常规评论",
   "Couldn't vote on PR {id}": "无法对 PR {id} 投票",
   "Reset Vote": "重置投票",
-  "Open File at the Pull Request's Version": "打开拉取请求版本的文件"
+  "Open File at the Pull Request's Version": "打开拉取请求版本的文件",
+  "Commit and Push": "提交并推送",
+  "Make this commit, then push the current branch:": "创建此提交，然后推送当前分支：",
+  "Make these {count} commits, then push the current branch:": "创建这 {count} 个提交，然后推送当前分支：",
+  "Make this commit:": "创建此提交：",
+  "Make these {count} commits:": "创建这 {count} 个提交：",
+  "1 other changed file stays uncommitted.": "另有 1 个已更改的文件保持未提交。",
+  "{others} other changed files stay uncommitted.": "另有 {others} 个已更改的文件保持未提交。",
+  "The session's folder is not in a repository of the project": "会话的文件夹不在项目的仓库中",
+  "Couldn't commit": "无法提交",
+  "None of the files the card plans to commit has changed": "卡片计划提交的文件均未更改",
+  "The IDE can't push this repository": "IDE 无法推送此仓库",
+  "Couldn't push": "无法推送",
+  "Made 1 commit": "已创建 1 个提交",
+  "Made {count} commits": "已创建 {count} 个提交",
+  "Push Current Branch": "推送当前分支",
+  "Make the Commits Card's Planned Commits": "创建提交卡片计划的提交",
+  "Make the Commits Card's Planned Commits and Push": "创建提交卡片计划的提交并推送"
 }

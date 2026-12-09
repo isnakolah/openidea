@@ -1,8 +1,8 @@
 /**
  * The per-stage cards of the ticket-to-PR workflow in the agent chat: plan, decision, checks,
- * pre-review findings, commits, "PR completed" and Back to Build. The agent posts and updates
- * them with the `workflow_card` tool; the agents feature draws them through the chat card
- * renderers registered here.
+ * pre-review findings, commits (whose Commit buttons make the planned ones), "PR completed" and
+ * Back to Build. The agent posts and updates them with the `workflow_card` tool; the agents
+ * feature draws them through the chat card renderers registered here.
  */
 import { executeAction, getAction, registerActions } from "@/platform/actions";
 import {
@@ -15,6 +15,7 @@ import {
 import { BackToBuildCard } from "./BackToBuildCard";
 import { ChecksCard } from "./ChecksCard";
 import { readChoiceValue, recordCompletedChoice } from "./choices";
+import { COMMIT_ACTION, COMMIT_AND_PUSH_ACTION, commitPlanned } from "./commitActions";
 import { CommitsCard } from "./CommitsCard";
 import { CompletedCard, CONFIRM_ACTION, MERGED_STEP, NOT_NOW_ACTION } from "./CompletedCard";
 import { DecisionCard } from "./DecisionCard";
@@ -50,6 +51,24 @@ export function activate(): () => void {
     registerChatCardRenderer("completed", CompletedCard),
     registerChatCardRenderer("backToBuild", BackToBuildCard),
     registerActions([
+      {
+        id: chatCardActionId("commits", COMMIT_ACTION),
+        title: "Make the Commits Card's Planned Commits",
+        hidden: true,
+        run: async (c) => {
+          const args = cardArgs(c.arg);
+          if (args) await commitPlanned(args, false);
+        },
+      },
+      {
+        id: chatCardActionId("commits", COMMIT_AND_PUSH_ACTION),
+        title: "Make the Commits Card's Planned Commits and Push",
+        hidden: true,
+        run: async (c) => {
+          const args = cardArgs(c.arg);
+          if (args) await commitPlanned(args, true);
+        },
+      },
       {
         id: chatCardActionId("completed", CONFIRM_ACTION),
         title: "Confirm Completed Pull Request",
