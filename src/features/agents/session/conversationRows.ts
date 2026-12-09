@@ -25,11 +25,21 @@ export const isProcessEntry = (entry: AgentEntry) =>
   entry.type === "thought" || (entry.type === "tool" && !entry.id.startsWith("shell-"));
 
 /**
+ * A workflow tool call (`workflow_card`, `workflow_stage`): the card it posts is the row, so the
+ * call itself is left out, unless it failed.
+ */
+export const isHiddenEntry = (entry: AgentEntry) =>
+  entry.type === "tool" && entry.surface === "workflow" && entry.status !== "failed";
+
+/**
  * The conversation's rows from `from`: a run of reasoning and tool calls becomes one folded row
  * (the work behind a decision), so messages and decisions stay readable.
  */
 export function conversationRows(entries: readonly AgentEntry[], from: number, group = true): ConversationRow[] {
-  if (!group) return entries.slice(from).map((entry, i) => ({ kind: "entry", index: from + i, entry }));
+  if (!group)
+    return entries
+      .slice(from)
+      .flatMap((entry, i) => (isHiddenEntry(entry) ? [] : [{ kind: "entry", index: from + i, entry }]));
   const rows: ConversationRow[] = [];
   let run: IndexedEntry[] = [];
   const flush = () => {
@@ -38,6 +48,7 @@ export function conversationRows(entries: readonly AgentEntry[], from: number, g
     run = [];
   };
   entries.slice(from).forEach((entry, i) => {
+    if (isHiddenEntry(entry)) return;
     if (isProcessEntry(entry)) run.push({ index: from + i, entry });
     else {
       flush();

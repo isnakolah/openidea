@@ -10,7 +10,7 @@ import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
 import { Icon, IconButton, showContextMenu, T, tooltipAttrs } from "@/ui";
-import { notifications } from "@/workbench/contributions";
+import { notifications, SessionHeaderItems } from "@/workbench/contributions";
 import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import styles from "../Session.module.css";
@@ -381,6 +381,7 @@ export function SessionHeader({
             {tx("compressed ×{count}").replace("{count}", String(task.stats.compressions))}
           </span>
         )}
+        <SessionHeaderItems task={task} />
       </div>
 
       <div className={styles.sessionHeaderRight}>
