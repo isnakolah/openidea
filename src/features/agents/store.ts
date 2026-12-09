@@ -186,6 +186,8 @@ interface AgentsState {
   docked: string | null;
   sessionLocation: SessionLocation;
   lastTask: string | null;
+  /** The session shown before `lastTask`, where Sessions starts so one key goes back to it. */
+  previousTask: string | null;
   homeOpen: boolean;
   pinnedModels: string[];
 }
@@ -399,6 +401,7 @@ export const useAgents = create<AgentsState>(() => ({
   // Conversations dock beside the editor unless the user chose editor tabs.
   sessionLocation: load<unknown>(SESSION_LOCATION_KEY, null) === "editor" ? "editor" : "toolWindow",
   lastTask: null,
+  previousTask: null,
   homeOpen: false,
   pinnedModels: load<string[]>(PINNED_MODELS_KEY, []),
   scrollPositions: new Map(),
@@ -1119,6 +1122,7 @@ export function disconnect() {
     organizeRoot: null,
     docked: null,
     lastTask: null,
+    previousTask: null,
     homeOpen: false,
     external: [],
     externalError: null,
@@ -1543,8 +1547,14 @@ export function openTask(task: string, options: { focus?: boolean } = {}) {
     showDockedTask(task);
     return;
   }
-  useAgents.setState({ lastTask: task, homeOpen: false, lastComposer: task });
+  useAgents.setState({ ...shown(task), homeOpen: false, lastComposer: task });
   openTaskInEditor(task, options.focus ?? true);
+}
+
+/** `task` becomes the shown session; the one shown before it becomes the previous one. */
+function shown(task: string): Pick<AgentsState, "lastTask" | "previousTask"> {
+  const { lastTask, previousTask } = useAgents.getState();
+  return { lastTask: task, previousTask: lastTask && lastTask !== task ? lastTask : previousTask };
 }
 
 function openTaskInEditor(task: string, focus = true) {
@@ -1557,7 +1567,7 @@ function showDockedTask(task: string) {
   const previousDocked = useAgents.getState().docked;
   useAgents.setState({
     docked: task,
-    lastTask: task,
+    ...shown(task),
     homeOpen: false,
     lastComposer: task,
   });
