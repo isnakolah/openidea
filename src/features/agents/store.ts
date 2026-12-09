@@ -1,8 +1,6 @@
 /** Agent tasks of the open project, mirrored from `ide-agent` through `agentSubscribe`. */
-import { useFormFactor } from "@/platform/formFactor";
 import { Channel } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { create } from "zustand";
 import type {
   AgentAcceptOutcome,
   AgentChange,
@@ -14,15 +12,12 @@ import type {
   AgentEntry,
   AgentEvent,
   AgentImage,
-  AgentLimit,
   AgentMemoryOverrides,
   AgentModelCatalog,
   AgentPrompt,
   AgentProvider,
-  AgentQueued,
   AgentSkillMode,
   AgentTask,
-  ExternalSession,
   Isolation,
   RequestId,
 } from "@/bindings";
@@ -60,7 +55,8 @@ import {
 import { highestImageNumber, prependImagePrompt, retainedImages } from "./composerImages";
 import { withQuote } from "./conversation";
 import { loadSwarms, onSwarmEvent, resetSwarms, stripSwarmCommand } from "./swarm";
-import { EMPTY_ORGANIZE, loadOrganize, pruneOrganize, saveOrganize, type TaskOrganize } from "./organize";
+// MERGE-DESIGN(O1): upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
+import { EMPTY_ORGANIZE, loadOrganize, pruneOrganize, saveOrganize } from "./organize";
 import {
   CHANGES_KIND,
   SWARM_KIND,
@@ -82,341 +78,43 @@ import {
   taskDisplayTitle,
 } from "./model";
 
-/** New Task page settings (its text lives in the `HOME` composer). */
-export interface Draft {
-  projectRoot?: string | null;
-  provider: string;
-  /** Settings chosen for the next task, by option id (reset when the agent changes). */
-  config: Record<string, string>;
-  /** Thinking-level choices by model value for this provider. */
-  thoughtLevels?: Record<string, Record<string, string>>;
-  isolation: Isolation;
-  /** The user picked `isolation`: otherwise a task runs in the local checkout. */
-  isolationChosen?: boolean;
-  /** `null`: the current branch. */
-  base: string | null;
-  /** Existing managed worktree path to reuse instead of creating a new one (`isolation === "worktree"`). */
-  worktreePath?: string | null;
-  /** Per-session MCP server enable/disable overrides (`server_name` -> `enabled`) for the next task. */
-  mcpOverrides?: Record<string, boolean>;
-  /** Per-session skill modes (`skill name` -> mode) for the next task. */
-  skillOverrides?: Record<string, AgentSkillMode>;
-  /** Per-session memory overrides for the next task. */
-  memoryOverrides?: AgentMemoryOverrides;
-  /** The next task coordinates a swarm. */
-  swarm?: boolean;
-}
+import {
+  DRAFT_KEY,
+  HISTORY_KEY,
+  HISTORY_SIZE,
+  HOME,
+  MAX_STASHES,
+  PINNED_MODELS_KEY,
+  SESSION_LOCATION_KEY,
+  flushComposerDrafts,
+  load,
+  loadSavedComposerDrafts,
+  loadSavedStashes,
+  save,
+  saveComposerDraftsImmediate,
+  saveStashes,
+  savedDraft,
+  scheduleSaveComposerDrafts,
+  type Draft,
+  type QueuedEditState,
+  type SessionLocation,
+  type StashedPrompt,
+} from "./storePersistence";
+import { sessionLocation, useAgents, type AgentsState } from "./storeState";
 
-/** Composer key of the New Task page; sessions use their task id. */
-export const HOME = "home";
-
-export type SessionLocation = "editor" | "toolWindow";
-
-/** Where sessions open now: on a phone always its Agents page, never an editor tab. */
-export function sessionLocation(): SessionLocation {
-  return useFormFactor.getState().formFactor === "phone" ? "toolWindow" : useAgents.getState().sessionLocation;
-}
-
-export interface QueuedEditState {
-  original: AgentQueued;
-  stashed: ComposerDraft | null;
-}
-
-export interface StashedPrompt {
-  id: string;
-  text: string;
-  files: FileRef[];
-  /** Retained in memory for the session; stripped from localStorage to respect quota. */
-  images?: AgentImage[];
-  savedAtMs: number;
-}
-
-interface AgentsState {
-  loaded: boolean;
-  /** Tasks running a `!` command from their composer. */
-  shellRunning: Set<string>;
-  /** Why the tasks could not be loaded. */
-  error: string | null;
-  tasks: Map<string, AgentTask>;
-  /** Tasks with unseen replies or status changes in this project. */
-  unread: Set<string>;
-  /** Tasks whose prepared commit (`prepare_commit`) waits for the user in the Commit window. */
-  awaitingCommit: Set<string>;
-  /** Tasks whose prepared push (`prepare_push`) waits for the user in the Push dialog. */
-  awaitingPush: Set<string>;
-  /** Entries of the tasks (and subagents) opened in this window, by `entriesKey`. */
-  entries: Map<string, AgentEntry[]>;
-  /**
-   * Bumped for each conversation whose streamed text grew an entry in place: `entries` keeps its
-   * identity there, so its subscribers read the conversation again when this changes. Mutated in
-   * place (like `scrollPositions`) so a streamed chunk stays O(1).
-   */
-  entryRevisions: Map<string, number>;
-  /** Local echoes while an idle task accepts its next message. Never part of backend history. */
-  pendingPrompts: Map<string, Extract<AgentEntry, { type: "user" }>>;
-  entryLoads: Map<string, { error: string | null }>;
-  changes: Map<string, AgentChange[]>;
-  /** The task's uncommitted changes and commits, when the Changes pane groups by commit. */
-  groupedChanges: Map<string, AgentChanges>;
-  /** What the task's last turn changed, when the Changes pane shows that. */
-  turnChanges: Map<string, AgentChange[]>;
-  /** Scroll position and follow-output preference by conversation, shared by both hosts. */
-  scrollPositions: Map<string, { top: number; stick: boolean }>;
-  providers: AgentProvider[];
-  modelCatalogs: Map<string, AgentModelCatalog>;
-  modelRequests: Set<string>;
-  /** Last New Task discovery target, so another model never inherits its error/cooldown. */
-  modelRequestTargets: Map<string, string | null>;
-  /** The usage limits each agent last reported for its account, by provider. */
-  limits: Map<string, AgentLimit[]>;
-  draft: Draft;
-  composers: Map<string, ComposerDraft>;
-  /** Active non-destructive edits of queued messages, preserving any in-progress draft. */
-  queuedEdits: Map<string, QueuedEditState>;
-  /** Saved prompt stashes shared across composers, newest first. */
-  stashes: StashedPrompt[];
-  /** The composer typed in last: where "Send to Agent" adds references. */
-  lastComposer: string;
-  /** First messages of past tasks, newest first (New Task page ↑). */
-  history: string[];
-  /** The user's groups and pins of the tool window's list. */
-  organize: TaskOrganize;
-  /** Project the organize state belongs to (its storage key); null until the tasks load. */
-  organizeRoot: string | null;
-  /** Sessions on this machine that no task holds yet (#312). */
-  external: ExternalSession[];
-  /** Why the external sessions could not be listed. */
-  externalError: string | null;
-  /** The Import Sessions dialog is open. */
-  importOpen: boolean;
-  /** External sessions being imported (`provider:sessionId`), so none is imported twice. */
-  importing: ReadonlySet<string>;
-  /** The composer asked to take focus (`seq` tells repeated requests apart). */
-  focus: { key: string; seq: number } | null;
-  /** Task shown inside the Agents tool window instead of an editor tab. */
-  docked: string | null;
-  sessionLocation: SessionLocation;
-  lastTask: string | null;
-  /** The session shown before `lastTask`, where Sessions starts so one key goes back to it. */
-  previousTask: string | null;
-  homeOpen: boolean;
-  pinnedModels: string[];
-}
-
-const DRAFT_KEY = "openidea.agents.draft.v2";
-const COMPOSER_DRAFTS_KEY = "openidea.agents.composers.v1";
-const STASHES_KEY = "openidea.agents.stashes.v1";
-const MAX_SAVED_DRAFTS = 50;
-const MAX_SAVED_DRAFT_CHARS = 120_000;
-const MAX_STASHES = 50;
-const HISTORY_KEY = "openidea.agents.history.v1";
-const HISTORY_SIZE = 50;
-const SESSION_LOCATION_KEY = "openidea.agents.sessionLocation.v1";
-const PINNED_MODELS_KEY = "openidea.agents.pinnedModels.v1";
-
-function load<T>(key: string, fallback: T): T {
-  try {
-    const saved = JSON.parse(globalThis.localStorage?.getItem(key) ?? "null") as T | null;
-    return saved ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function save(key: string, value: unknown) {
-  try {
-    globalThis.localStorage?.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable */
-  }
-}
-
-interface SavedComposerDraft {
-  targetProvider?: string;
-  targetConfig?: AgentConfigChoice[];
-  text: string;
-  files: FileRef[];
-}
-
-/** Loads persisted text/file drafts from localStorage (images are omitted to respect storage quota). */
-export function loadSavedComposerDrafts(): Map<string, ComposerDraft> {
-  const saved = load<Record<string, SavedComposerDraft>>(COMPOSER_DRAFTS_KEY, {});
-  const out = new Map<string, ComposerDraft>();
-  if (!saved || typeof saved !== "object") return out;
-  for (const [key, entry] of Object.entries(saved)) {
-    if (!entry || typeof entry.text !== "string") continue;
-    const files = Array.isArray(entry.files)
-      ? entry.files.filter(
-          (f): f is FileRef => !!f && typeof f === "object" && typeof f.path === "string" && typeof f.rel === "string",
-        )
-      : [];
-    const draft: ComposerDraft = {
-      text: entry.text,
-      files,
-      images: [],
-      ...(typeof entry.targetProvider === "string" && { targetProvider: entry.targetProvider }),
-      ...(Array.isArray(entry.targetConfig) && {
-        targetConfig: entry.targetConfig.filter((c) => c && typeof c.id === "string" && typeof c.value === "string"),
-      }),
-    };
-    if (canSend(draft) && draft.text.length <= MAX_SAVED_DRAFT_CHARS) out.set(key, draft);
-    if (out.size >= MAX_SAVED_DRAFTS) break;
-  }
-  return out;
-}
-
-const COMPOSER_SAVE_DEBOUNCE_MS = 350;
-let pendingComposerDrafts: Map<string, ComposerDraft> | null = null;
-let composerSaveTimer: ReturnType<typeof setTimeout> | null = null;
-
-function writeComposerDrafts(composers: Map<string, ComposerDraft>) {
-  const entries: [string, SavedComposerDraft][] = [];
-  for (const [key, draft] of composers) {
-    if (
-      key.startsWith("edit:") ||
-      (!draft.text.trim() && !draft.files.some(isAttachment)) ||
-      draft.text.length > MAX_SAVED_DRAFT_CHARS
-    ) {
-      continue;
-    }
-    entries.push([
-      key,
-      { text: draft.text, files: draft.files, targetProvider: draft.targetProvider, targetConfig: draft.targetConfig },
-    ]);
-  }
-  const trimmed = entries.slice(-MAX_SAVED_DRAFTS);
-  save(COMPOSER_DRAFTS_KEY, Object.fromEntries(trimmed));
-}
-
-/** Immediately writes any debounced composer draft changes to localStorage. */
-export function flushComposerDrafts() {
-  if (composerSaveTimer !== null) {
-    clearTimeout(composerSaveTimer);
-    composerSaveTimer = null;
-  }
-  if (!pendingComposerDrafts) return;
-  const toSave = pendingComposerDrafts;
-  pendingComposerDrafts = null;
-  writeComposerDrafts(toSave);
-}
-
-function scheduleSaveComposerDrafts(composers: Map<string, ComposerDraft>) {
-  pendingComposerDrafts = composers;
-  if (composerSaveTimer !== null) clearTimeout(composerSaveTimer);
-  composerSaveTimer = setTimeout(() => {
-    composerSaveTimer = null;
-    const toSave = pendingComposerDrafts;
-    pendingComposerDrafts = null;
-    if (toSave) writeComposerDrafts(toSave);
-  }, COMPOSER_SAVE_DEBOUNCE_MS);
-}
-
-function saveComposerDraftsImmediate(composers: Map<string, ComposerDraft>) {
-  if (composerSaveTimer !== null) {
-    clearTimeout(composerSaveTimer);
-    composerSaveTimer = null;
-  }
-  pendingComposerDrafts = null;
-  writeComposerDrafts(composers);
-}
-
-if (typeof window !== "undefined") {
-  window.addEventListener("pagehide", flushComposerDrafts);
-}
-
-function saveStashes(stashes: readonly StashedPrompt[]) {
-  // Omit base64 images from localStorage to respect storage quota while keeping them in memory.
-  save(
-    STASHES_KEY,
-    stashes.map(({ images: _images, ...persisted }) => persisted),
-  );
-}
-
-export function loadSavedStashes(): StashedPrompt[] {
-  const saved = load<StashedPrompt[]>(STASHES_KEY, []);
-  if (!Array.isArray(saved)) return [];
-  return saved
-    .filter(
-      (s): s is StashedPrompt =>
-        !!s &&
-        typeof s === "object" &&
-        typeof s.id === "string" &&
-        typeof s.text === "string" &&
-        typeof s.savedAtMs === "number",
-    )
-    .map((s) => ({
-      id: s.id,
-      text: s.text,
-      files: Array.isArray(s.files)
-        ? s.files.filter(
-            (f): f is FileRef =>
-              !!f && typeof f === "object" && typeof f.path === "string" && typeof f.rel === "string",
-          )
-        : [],
-      savedAtMs: s.savedAtMs,
-    }))
-    .slice(0, MAX_STASHES);
-}
-
-const fallbackDraft: Draft = {
-  provider: "claude",
-  config: {},
-  isolation: "local",
-  base: null,
+export {
+  HOME,
+  flushComposerDrafts,
+  loadSavedComposerDrafts,
+  loadSavedStashes,
+  savedDraft,
+  sessionLocation,
+  useAgents,
+  type Draft,
+  type QueuedEditState,
+  type SessionLocation,
+  type StashedPrompt,
 };
-
-/**
- * The saved New Task settings. A worktree is used only when the user picked it: drafts
- * saved before that choice was recorded carried the old default (`worktree`) instead.
- */
-export function savedDraft(saved: Partial<Draft>): Draft {
-  const { worktreePath: _ignored, ...rest } = saved;
-  const draft = { ...fallbackDraft, ...rest, worktreePath: null, swarm: false };
-  return draft.isolationChosen ? draft : { ...draft, isolation: "local" };
-}
-
-export const useAgents = create<AgentsState>(() => ({
-  loaded: false,
-  shellRunning: new Set(),
-  error: null,
-  tasks: new Map(),
-  unread: new Set(),
-  awaitingCommit: new Set(),
-  awaitingPush: new Set(),
-  entries: new Map(),
-  entryRevisions: new Map(),
-  pendingPrompts: new Map(),
-  entryLoads: new Map(),
-  changes: new Map(),
-  groupedChanges: new Map(),
-  turnChanges: new Map(),
-  providers: [],
-  limits: new Map(),
-  modelCatalogs: new Map(),
-  modelRequests: new Set(),
-  modelRequestTargets: new Map(),
-  draft: savedDraft(load<Partial<Draft>>(DRAFT_KEY, {})),
-  composers: loadSavedComposerDrafts(),
-  queuedEdits: new Map(),
-  stashes: loadSavedStashes(),
-  lastComposer: HOME,
-  history: load<string[]>(HISTORY_KEY, []),
-  organize: EMPTY_ORGANIZE,
-  organizeRoot: null,
-  external: [],
-  externalError: null,
-  importOpen: false,
-  importing: new Set(),
-  focus: null,
-  docked: null,
-  // Conversations dock beside the editor unless the user chose editor tabs.
-  sessionLocation: load<unknown>(SESSION_LOCATION_KEY, null) === "editor" ? "editor" : "toolWindow",
-  lastTask: null,
-  previousTask: null,
-  homeOpen: false,
-  pinnedModels: load<string[]>(PINNED_MODELS_KEY, []),
-  scrollPositions: new Map(),
-}));
 
 export function togglePinnedModel(modelValue: string) {
   const current = useAgents.getState().pinnedModels;

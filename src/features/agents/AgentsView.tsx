@@ -488,6 +488,7 @@ function AgentsDesktopView() {
               className={styles.sessionRow}
               title={n.row.task?.error ?? (n.row.external?.cwd ? `${n.row.title}\n${n.row.external.cwd}` : n.row.title)}
             >
+              {/* MERGE-DESIGN(G2): upstream #8934's "Running in the background" row icon has no slot in SessionRowBody */}
               <SessionRowBody
                 row={n.row}
                 dot={dotted.has(n.row.id)}

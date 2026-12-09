@@ -29,7 +29,7 @@ import { AgentBranchPicker } from "../AgentBranchPicker";
 import { Composer } from "../Composer";
 import { ConfigPickers } from "../ConfigPickers";
 import { SubmitButton } from "../SubmitButton";
-import { useAgentSettings } from "../agentSettings";
+import { useAgentSettings } from "@/platform/agentSettings";
 import { canSend, emptyDraft } from "../composerModel";
 import { defaultTaskProject } from "../project";
 import { ProviderPicker } from "../ProviderPicker";
