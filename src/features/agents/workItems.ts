@@ -1,6 +1,7 @@
 /**
  * Work items: what the Agent panel groups sessions under (an issue, a PR, or a branch with no
- * issue). A session's item is the first match of: the user's group, an issue or PR among its
+ * issue). A session's item is the first match of: the ticket of its workflow place (Group under
+ * ticket…, the header's Ticket ▾), the user's group, an issue or PR among its
  * session assets, an issue key in its branch name, its branch, else "Not linked yet".
  * Subagents live inside their parent session, so they always sit under its item.
  */
@@ -10,7 +11,7 @@ import { compareTaskCreated, compareTaskUpdated, isInterrupted, taskAttentionRan
 import type { TaskOrganize } from "./organize";
 import type { SessionAssetsData } from "./sessionAssetsModel";
 
-export type WorkItemSource = "group" | "issue" | "pr" | "branchKey" | "branch" | "none";
+export type WorkItemSource = "ticket" | "group" | "issue" | "pr" | "branchKey" | "branch" | "none";
 
 /** An issue or pull request a session names. */
 export interface WorkItemLink {
@@ -92,6 +93,8 @@ const refId = (key: string) => `ref:${key.toUpperCase()}`;
 
 /** Where one session belongs. */
 export function placeTask(task: AgentTask, organize: TaskOrganize, links: TaskLinks | null | undefined): Placement {
+  const ticket = task.workflow?.ticketKey?.trim();
+  if (ticket) return { id: refId(ticket), key: ticket.toUpperCase(), source: "ticket", link: null };
   const groupId = organize.groupOf[task.id];
   const group = groupId ? organize.groups.find((g) => g.id === groupId) : undefined;
   if (group) return { id: `group:${group.id}`, key: group.name, source: "group", link: null };

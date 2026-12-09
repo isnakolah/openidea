@@ -10,7 +10,9 @@ import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask, AgentWork
 import { executeAction } from "@/platform/actions";
 import { useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding, hostBinding } from "@/platform/keymap";
+import { openExternalUrl } from "@/platform/openUrl";
 import { basename, useProject } from "@/platform/project";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, Spinner } from "@/ui";
 import { currentStep, turnStartedMs } from "../agentWidget";
 import { emptyDraft } from "../composerModel";
@@ -23,6 +25,8 @@ import { type Awaiting, useAwaiting } from "./attention";
 import { ResumeActions } from "./ResumeActions";
 import { isRemoved, type SessionRow } from "./sessionsModel";
 import { closeSessions, useWorkStatus } from "./sessionsState";
+import { StageBar } from "./StageBar";
+import { prLabel, sessionStages, stageProgress, ticketOf, ticketUrl } from "./workflowModel";
 import styles from "./Sessions.module.css";
 
 type Pending = Extract<AgentEntry, { type: "permission" | "question" }>;
@@ -219,6 +223,7 @@ export function SessionDetails({
           {statusLine(row, status, entries, now, tx, awaits)}
         </span>
       </div>
+      {task && <TaskStageBar task={task} />}
       {row.kind === "new" || row.kind === "suggestion" ? (
         <NewSession
           row={row}
@@ -304,6 +309,7 @@ function Facts({
   item: WorkItem | null;
 }) {
   const tx = useTx();
+  const flow = useProjectWorkflow((s) => s.workflow !== null);
   const user = homeDir();
   const removed = isRemoved(task, status);
   const worktree = task.isolation === "worktree";
@@ -345,10 +351,19 @@ function Facts({
   return (
     <>
       <div className={styles.facts}>
-        <span className={styles.factKey}>{tx("Issue")}</span>
-        <span className={clsx(styles.factValue, issue ? styles.factLink : styles.factNone)} title={issue ?? undefined}>
-          {issue ?? tx("None")}
-        </span>
+        {flow ? (
+          <WorkflowFacts task={task} item={item} />
+        ) : (
+          <>
+            <span className={styles.factKey}>{tx("Issue")}</span>
+            <span
+              className={clsx(styles.factValue, issue ? styles.factLink : styles.factNone)}
+              title={issue ?? undefined}
+            >
+              {issue ?? tx("None")}
+            </span>
+          </>
+        )}
         <span className={styles.factKey}>{tx("Branch")}</span>
         <span className={clsx(styles.factValue, styles.mono)} title={branch}>
           {middle(branch, 40)}
@@ -372,6 +387,61 @@ function Facts({
           {dirty}
         </span>
       </div>
+    </>
+  );
+}
+
+/** The session's stage among the workflow's, in a project that has one and once the session is at one. */
+function TaskStageBar({ task }: { task: AgentTask }) {
+  const workflow = useProjectWorkflow((s) => s.workflow);
+  if (!workflow || !task.workflow) return null;
+  const stages = sessionStages(workflow, task.workflow.tag ?? null);
+  const progress = stageProgress(task.workflow, stages);
+  return progress ? <StageBar stages={stages} progress={progress} /> : null;
+}
+
+/** A link in the facts: opens the page in the browser. */
+function FactLink({ url, children }: { url: string; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      className={clsx(styles.link, styles.factLinkButton)}
+      onClick={() => void openExternalUrl(url)}
+    >
+      {children}
+    </button>
+  );
+}
+
+/**
+ * Ticket and Pull request, in a project with a workflow: the ticket the session is grouped under
+ * (or its branch names) linked to Jira, and the pull request it works on. Open threads show once
+ * a pull request provider tells the session about them.
+ */
+function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null }) {
+  const tx = useTx();
+  const baseUrl = useProjectWorkflow((s) => s.workflow?.jira?.baseUrl ?? null);
+  const fromItem =
+    item && (item.source === "ticket" || item.source === "issue" || item.source === "branchKey") ? item : null;
+  const key = ticketOf(task) ?? fromItem?.key ?? null;
+  const url = key ? (fromItem?.url ?? ticketUrl(baseUrl, key)) : null;
+  const about = fromItem && [fromItem.title !== fromItem.key ? fromItem.title : null, fromItem.state].filter(Boolean);
+  const pr = task.workflow?.pr ?? null;
+  return (
+    <>
+      <span className={styles.factKey}>{tx("Ticket")}</span>
+      <span className={clsx(styles.factValue, !key && styles.factNone)} title={key ?? undefined}>
+        {key ? url ? <FactLink url={url}>{key}</FactLink> : key : tx("None")}
+        {about && about.length > 0 && <span className={styles.factMuted}> · {about.join(" · ")}</span>}
+      </span>
+      {pr && (
+        <>
+          <span className={styles.factKey}>{tx("Pull request")}</span>
+          <span className={styles.factValue}>
+            {pr.url ? <FactLink url={pr.url}>{prLabel(pr)}</FactLink> : prLabel(pr)}
+          </span>
+        </>
+      )}
     </>
   );
 }

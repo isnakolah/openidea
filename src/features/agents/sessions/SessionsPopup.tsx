@@ -6,12 +6,23 @@
  */
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import type { AgentTask } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useGitEnabled } from "@/platform/gitEnabled";
 import { useTx } from "@/platform/i18n";
 import { formatBinding, hostBinding, isMacHost, shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
-import { Dialog, Icon, Select, tooltipAttrs, type SelectOption } from "@/ui";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import {
+  Dialog,
+  Icon,
+  SegmentedControl,
+  Select,
+  showContextMenu,
+  tooltipAttrs,
+  type MenuItem,
+  type SelectOption,
+} from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import { Composer } from "../Composer";
@@ -42,10 +53,31 @@ import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
 import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
 import { awaitingMap, useAttention } from "./attention";
-import { activateExternalSession, useExternalRows } from "./externalSessions";
+import { activateExternalSession, externalMenu, useExternalRows } from "./externalSessions";
+import { canRemoveWorktree } from "./removeWorktree";
 import { SessionRowView } from "./SessionRow";
 import { suggestionsFor, useBranches } from "./sessionSources";
-import { initialRow, sessionGroups, similarSession, type SessionGroup, type SessionRow } from "./sessionsModel";
+import {
+  initialRow,
+  sessionGroups,
+  similarSession,
+  type RowGroup,
+  type SessionGroup,
+  type SessionRow,
+} from "./sessionsModel";
+import { TicketPickerPopup } from "./TicketPicker";
+import type { GroupUnderTicketArgs, SetTagArgs } from "./workflowActions";
+import {
+  branchTicket,
+  recentTicketKeys,
+  SESSION_TAGS,
+  TAG_DETAIL,
+  TAG_LABEL,
+  tagOf,
+  ticketOf,
+  type SessionsGrouping,
+  type TagFilter,
+} from "./workflowModel";
 import { closeSessions, useSessionsUi, useWorkStatusSync } from "./sessionsState";
 import styles from "./Sessions.module.css";
 
@@ -53,12 +85,121 @@ const GROUP_TITLE: Record<SessionGroup, string> = {
   needs: "Needs you",
   running: "Running",
   ready: "Ready",
+  ticket: "Ticket",
+  noTicket: "No ticket",
   suggestions: "Start from what the IDE sees",
   removed: "Worktree removed",
   external: "Not imported",
   new: "New",
   matching: "Matching sessions",
 };
+
+/** A group's title: its ticket's key and title, or what its sessions have in common. */
+function groupTitle(g: RowGroup, tx: (text: string) => string): string {
+  if (g.ticket) return g.ticket.title ? `${g.ticket.key} · ${g.ticket.title}` : g.ticket.key;
+  return tx(GROUP_TITLE[g.group]);
+}
+
+const GROUPING_OPTIONS: { value: SessionsGrouping; label: string }[] = [
+  { value: "ticket", label: "Ticket" },
+  { value: "status", label: "Status" },
+];
+
+const TAG_FILTER_OPTIONS: { value: TagFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  ...SESSION_TAGS.map((tag) => ({ value: tag, label: TAG_LABEL[tag] })),
+];
+
+/** Right-click on a session row: open it, rename it, tag it, group it under a ticket, remove its worktree. */
+function taskRowMenu(
+  task: AgentTask,
+  {
+    workflow,
+    tasks,
+    removable,
+    open,
+    pickTicket,
+  }: {
+    workflow: boolean;
+    tasks: Iterable<AgentTask>;
+    removable: boolean;
+    open: (chatOnly: boolean) => void;
+    pickTicket: () => void;
+  },
+): MenuItem[] {
+  const tag = tagOf(task);
+  const ticket = ticketOf(task);
+  const suggested = branchTicket(task);
+  const keys = [...new Set([ticket, suggested, ...recentTicketKeys(tasks, task.id, 5)].filter((k) => k !== null))];
+  const setTag = (next: typeof tag) => () =>
+    void executeAction("agents.setSessionTag", { task: task.id, tag: next } satisfies SetTagArgs);
+  const group = (key: string | null) => () =>
+    void executeAction("agents.groupUnderTicket", { task: task.id, key } satisfies GroupUnderTicketArgs);
+  return [
+    { kind: "item", id: "switch", label: "Switch to Session", run: () => open(false) },
+    {
+      kind: "item",
+      id: "chat",
+      label: "Open Chat Only",
+      shortcut: formatBinding("Alt+Enter"),
+      run: () => open(true),
+    },
+    { kind: "action", action: "agents.renameTask", label: "Rename…", icon: "edit", arg: task.id },
+    ...(workflow
+      ? ([
+          { kind: "separator" },
+          {
+            kind: "item",
+            id: "tag",
+            label: "Tag",
+            submenu: [
+              ...SESSION_TAGS.map((t): MenuItem => ({
+                kind: "item",
+                id: `tag:${t}`,
+                label: TAG_LABEL[t],
+                hint: TAG_DETAIL[t],
+                checked: tag === t,
+                run: setTag(t),
+              })),
+              { kind: "separator" },
+              { kind: "item", id: "tag:none", label: "No tag", checked: tag === null, run: setTag(null) },
+            ],
+          },
+          {
+            kind: "item",
+            id: "ticket",
+            label: "Group under Ticket…",
+            submenu: [
+              ...keys.map((key): MenuItem => ({
+                kind: "item",
+                id: `ticket:${key}`,
+                label: key,
+                verbatim: true,
+                hint: key === suggested ? (task.branch ?? undefined) : undefined,
+                checked: key === ticket,
+                run: group(key),
+              })),
+              ...(keys.length ? ([{ kind: "separator" }] satisfies MenuItem[]) : []),
+              { kind: "item", id: "ticket:other", label: "Other Ticket…", run: pickTicket },
+              ...(ticket
+                ? ([
+                    { kind: "item", id: "ticket:none", label: "Remove from Ticket", run: group(null) },
+                  ] satisfies MenuItem[])
+                : []),
+            ],
+          },
+        ] satisfies MenuItem[])
+      : []),
+    { kind: "separator" },
+    {
+      kind: "action",
+      action: "agents.removeWorktree",
+      label: "Remove Worktree…",
+      arg: task.id,
+      disabled: !removable,
+    },
+  ];
+}
 
 export function SessionsOverlay() {
   const open = useSessionsUi((s) => s.open);
@@ -78,6 +219,10 @@ function SessionsPopup() {
   const docked = useAgents((s) => s.docked);
   const project = useProject((s) => s.project);
   const status = useSessionsUi((s) => s.status);
+  const workflowOn = useProjectWorkflow((s) => s.workflow !== null);
+  const grouping = useSessionsUi((s) => s.grouping);
+  const tagFilter = useSessionsUi((s) => s.tag);
+  const [ticketFor, setTicketFor] = useState<{ task: AgentTask; anchor: Element } | null>(null);
   const wanted = useSessionsUi((s) => s.select);
   const previousItem = useWorkItemUi((s) => s.previous);
   const items = useWorkItems();
@@ -141,9 +286,13 @@ function SessionsPopup() {
         query: composer.text,
         suggestions,
         newPlace,
+        grouping: workflowOn ? grouping : "status",
+        tag: workflowOn ? tagFilter : "all",
       }),
       // After the sessions of the IDE, or the ones matching the typed text.
-      ...(external.length ? [{ group: "external" as const, rows: external }] : []),
+      ...(external.length && (!workflowOn || tagFilter === "all")
+        ? [{ group: "external" as const, rows: external }]
+        : []),
     ],
     [
       tasks,
@@ -157,6 +306,9 @@ function SessionsPopup() {
       suggestions,
       newPlace,
       external,
+      workflowOn,
+      grouping,
+      tagFilter,
     ],
   );
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
@@ -212,6 +364,32 @@ function SessionsPopup() {
     if (item) void switchToWorkItem(item, chatOnly ? "chat" : "workspace", task);
     else void executeAction("agents.openTask", task.id);
   };
+  const rowMenu = (row: SessionRow, at: { clientX: number; clientY: number }) => {
+    setPicked(row.id);
+    if (row.external) return showContextMenu(at, externalMenu(row, project?.root));
+    const task = row.task;
+    if (!task) return;
+    showContextMenu(
+      at,
+      taskRowMenu(task, {
+        workflow: workflowOn,
+        tasks: tasks.values(),
+        removable: canRemoveWorktree(task, status.get(task.id)),
+        open: (chatOnly) => open(row, chatOnly),
+        pickTicket: () => {
+          const anchor = document.getElementById(`session-row-${row.id}`);
+          if (anchor) setTicketFor({ task, anchor });
+        },
+      }),
+    );
+  };
+  /** Shift+F10 or the menu key: the selected row's menu, under it. */
+  const selectedRowMenu = () => {
+    const el = selected && document.getElementById(`session-row-${selected.id}`);
+    if (!el || !selected) return;
+    const r = el.getBoundingClientRect();
+    rowMenu(selected, { clientX: r.left + 24, clientY: r.bottom });
+  };
   const move = (step: number) => {
     if (!rows.length) return;
     const at = Math.max(
@@ -246,6 +424,12 @@ function SessionsPopup() {
     } else if (e.key === "Backspace" && (isMacHost() ? e.metaKey : e.ctrlKey) && selected?.task) {
       e.preventDefault();
       void executeAction("agents.removeWorktree", selected.task.id);
+    } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+      e.preventDefault();
+      selectedRowMenu();
+    } else if (e.key === "F2" && selected?.task) {
+      e.preventDefault();
+      void executeAction("agents.renameTask", selected.task.id);
     }
   };
   const providerChoices: SelectOption[] = agentOptions(providers, tx, providerIcon);
@@ -317,44 +501,70 @@ function SessionsPopup() {
               }
             />
           </div>
-          {isGit && (
+          {(isGit || workflowOn) && (
             <div className={styles.where}>
-              <Select
-                variant="ghost"
-                aria-label="Where it runs"
-                value={isolation}
-                options={[
-                  {
-                    value: "local",
-                    label: tx("Local checkout"),
-                    icon: "folder",
-                    detail: tx("edits your files directly"),
-                  },
-                  {
-                    value: "worktree",
-                    label: tx("New worktree"),
-                    icon: "branch",
-                    detail: tx("away from your changes"),
-                  },
-                ]}
-                renderValue={(o) => (
-                  <span className={styles.whereValue}>
-                    <Icon name={o?.value === "worktree" ? "branch" : "folder"} size={13} />
-                    {o?.value === "worktree" ? tx("New worktree") : tx("Local checkout")}
-                  </span>
-                )}
-                onChange={(next) =>
-                  updateDraft({ isolation: next as "local" | "worktree", isolationChosen: true, worktreePath: null })
-                }
-              />
-              {isolation === "worktree" && branchState && branchState.branches.length > 0 && (
+              {isGit && (
                 <>
-                  <span className={styles.faint}>{tx("from")}</span>
-                  <AgentBranchPicker
-                    mode="base"
-                    branches={branchState.branches}
-                    value={base}
-                    onSelectBase={(b) => updateDraft({ base: b === branchState.current ? null : b })}
+                  <Select
+                    variant="ghost"
+                    aria-label="Where it runs"
+                    value={isolation}
+                    options={[
+                      {
+                        value: "local",
+                        label: tx("Local checkout"),
+                        icon: "folder",
+                        detail: tx("edits your files directly"),
+                      },
+                      {
+                        value: "worktree",
+                        label: tx("New worktree"),
+                        icon: "branch",
+                        detail: tx("away from your changes"),
+                      },
+                    ]}
+                    renderValue={(o) => (
+                      <span className={styles.whereValue}>
+                        <Icon name={o?.value === "worktree" ? "branch" : "folder"} size={13} />
+                        {o?.value === "worktree" ? tx("New worktree") : tx("Local checkout")}
+                      </span>
+                    )}
+                    onChange={(next) =>
+                      updateDraft({
+                        isolation: next as "local" | "worktree",
+                        isolationChosen: true,
+                        worktreePath: null,
+                      })
+                    }
+                  />
+                  {isolation === "worktree" && branchState && branchState.branches.length > 0 && (
+                    <>
+                      <span className={styles.faint}>{tx("from")}</span>
+                      <AgentBranchPicker
+                        mode="base"
+                        branches={branchState.branches}
+                        value={base}
+                        onSelectBase={(b) => updateDraft({ base: b === branchState.current ? null : b })}
+                      />
+                    </>
+                  )}
+                </>
+              )}
+              {workflowOn && (
+                <>
+                  <span className={styles.spacer} />
+                  <span className={styles.faint}>{tx("Group:")}</span>
+                  <SegmentedControl
+                    aria-label="Group sessions by"
+                    value={grouping}
+                    options={GROUPING_OPTIONS}
+                    onChange={(next) => useSessionsUi.setState({ grouping: next })}
+                  />
+                  <SegmentedControl
+                    aria-label="Show sessions tagged"
+                    value={tagFilter}
+                    options={TAG_FILTER_OPTIONS}
+                    onChange={(next) => useSessionsUi.setState({ tag: next })}
                   />
                 </>
               )}
@@ -378,9 +588,9 @@ function SessionsPopup() {
             tabIndex={-1}
           >
             {groups.map((g) => (
-              <div key={g.group} role="group" aria-label={tx(GROUP_TITLE[g.group])}>
-                <div className={styles.groupTitle} aria-hidden="true">
-                  {tx(GROUP_TITLE[g.group])}
+              <div key={`${g.group}:${g.ticket?.key ?? ""}`} role="group" aria-label={groupTitle(g, tx)}>
+                <div className={styles.groupTitle} aria-hidden="true" title={groupTitle(g, tx)}>
+                  {groupTitle(g, tx)}
                 </div>
                 {g.rows.map((row) => (
                   <SessionRowView
@@ -390,6 +600,10 @@ function SessionsPopup() {
                     selected={row.id === selected?.id}
                     onSelect={() => setPicked(row.id)}
                     onOpen={(e) => open(row, e.altKey)}
+                    onContextMenu={(e) => {
+                      e.preventDefault();
+                      rowMenu(row, e);
+                    }}
                   />
                 ))}
               </div>
@@ -435,6 +649,19 @@ function SessionsPopup() {
           )}
         </div>
       </div>
+      {ticketFor && (
+        <TicketPickerPopup
+          task={ticketFor.task}
+          anchor={ticketFor.anchor}
+          onChoose={(key) =>
+            void executeAction("agents.groupUnderTicket", {
+              task: ticketFor.task.id,
+              key,
+            } satisfies GroupUnderTicketArgs)
+          }
+          onClose={() => setTicketFor(null)}
+        />
+      )}
     </Dialog>
   );
 }

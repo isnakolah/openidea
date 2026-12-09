@@ -3396,3 +3396,10 @@ fieldset:disabled .questionOption {
   border-left: 2px solid var(--border);
   color: var(--fg-muted);
 }
+/* Tag ▾ and Ticket ▾ in the session header (projects with a workflow). */
+.workflowPickers {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+}
