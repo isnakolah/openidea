@@ -1927,8 +1927,9 @@ prereview, pr, review, or whatever the file lists), including stages a skill's o
 the round when review sends the work back to build. Don't number the steps in your replies or the chat title: the \
 stepper shows them. When a skill tells you to give the user a command, PR text or a Jira change to carry out, post \
 the card for it instead: for the pull request, a prDraft card (title, sections, target) and, when commits are still \
-to make, a commits card; the prDraft card's Create button commits, pushes the branch and creates the pull request, so \
-don't print git push commands or the PR text for the user to copy. Never change Jira or Azure DevOps yourself (no \
+to make, a commits card with each planned commit's subject and exact paths; the prDraft card's Create button makes \
+those commits, pushes the branch and creates the pull request, so never print git add, commit or push commands or the \
+PR text for the user to copy, even when a skill or memory says to. Never change Jira or Azure DevOps yourself (no \
 transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a card with a \
 button in front of the user, who makes the change by clicking it.";
 
