@@ -1,0 +1,51 @@
+.miniWrap {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.mini {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.miniSegment {
+  width: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.miniText {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.done {
+  background: var(--success);
+}
+.current {
+  background: var(--accent);
+}
+.bar {
+  display: grid;
+  gap: var(--space-1) var(--space-0-5);
+  min-width: 0;
+}
+.segment {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.label {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.labelCurrent {
+  color: var(--fg-strong);
+  font-weight: 600;
+}

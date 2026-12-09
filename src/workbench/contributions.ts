@@ -744,6 +744,40 @@ export function registerSessionHeaderItem(item: SessionHeaderItemContribution): 
     });
 }
 
+/** A ticket a {@link TicketSearchProvider} found. */
+export interface TicketSearchResult {
+  /** The issue key, such as `CRT-123`. */
+  key: string;
+  summary?: string | null;
+  status?: string | null;
+  url?: string | null;
+}
+
+/**
+ * Finds tickets for the ticket pickers (Group under ticket…, the session header's Ticket ▾),
+ * which otherwise offer the branch's key, keys of other sessions and a typed key. Called as the
+ * user types, with the previous call's signal aborted.
+ */
+export interface TicketSearchProvider {
+  id: string;
+  search: (query: string, signal: AbortSignal) => Promise<TicketSearchResult[]>;
+}
+
+export const useTicketSearchProviders = create<{ providers: ReadonlyMap<string, TicketSearchProvider> }>(() => ({
+  providers: new Map(),
+}));
+
+export function registerTicketSearchProvider(provider: TicketSearchProvider): () => void {
+  useTicketSearchProviders.setState((s) => ({ providers: new Map(s.providers).set(provider.id, provider) }));
+  return () =>
+    useTicketSearchProviders.setState((s) => {
+      if (s.providers.get(provider.id) !== provider) return s;
+      const providers = new Map(s.providers);
+      providers.delete(provider.id);
+      return { providers };
+    });
+}
+
 /** Renders the registered session header items of `task`, in order. */
 export function SessionHeaderItems({ task }: { task: AgentTask }) {
   const items = useSessionHeaderItems((s) => s.items);

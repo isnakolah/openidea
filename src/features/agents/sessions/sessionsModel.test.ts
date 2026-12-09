@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentTask, AgentWorkStatus } from "@/bindings";
+import { deriveWorkItems } from "../workItems";
 import { initialRow, sessionGroups, similarSession, workOf, type ListInput } from "./sessionsModel";
 
 function task(id: string, patch: Partial<AgentTask> = {}): AgentTask {
@@ -153,5 +154,36 @@ describe("similarSession", () => {
       status: new Map([["login two", status("login two", { unmerged: 3 })]]),
     });
     expect(similarSession(sessionGroups(l), l.status)?.id).toBe("login two");
+  });
+});
+
+describe("sessionGroups by ticket", () => {
+  const items = (tasks: AgentTask[]) =>
+    deriveWorkItems(tasks, { organize: { groups: [], groupOf: {}, pinned: [] } as never });
+
+  it("groups sessions under their workflow ticket, else their branch's key, the latest ticket first", () => {
+    const tasks = [
+      task("grouped", { branch: "main", isolation: "local", workflow: { ticketKey: "CRT-719" }, updatedMs: 5 }),
+      task("branch", { branch: "feature/CRT-719-round", updatedMs: 2 }),
+      task("other", { branch: "feature/CRT-670-scra", updatedMs: 9 }),
+      task("loose", { branch: "main", isolation: "local", updatedMs: 1 }),
+    ];
+    const groups = sessionGroups(input(tasks, { items: items(tasks), grouping: "ticket" }));
+    expect(groups.map((g) => [g.group, g.ticket?.key ?? null, g.rows.map((r) => r.id)])).toEqual([
+      ["ticket", "CRT-670", ["other"]],
+      ["ticket", "CRT-719", ["grouped", "branch"]],
+      ["noTicket", null, ["loose"]],
+    ]);
+  });
+
+  it("shows only sessions with the chosen tag, without suggestions", () => {
+    const tasks = [
+      task("research", { workflow: { tag: "research" } }),
+      task("review", { workflow: { tag: "review" } }),
+      task("none"),
+    ];
+    const suggestions = [{ id: "todo", icon: "bulb", text: "Fix it", source: "TODO", prompt: "Fix it" }];
+    expect(shape(input(tasks, { tag: "research", suggestions }))).toEqual([["ready", ["research"]]]);
+    expect(shape(input(tasks, { tag: "all", suggestions })).map(([g]) => g)).toEqual(["ready", "suggestions"]);
   });
 });

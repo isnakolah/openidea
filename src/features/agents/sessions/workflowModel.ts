@@ -1,0 +1,148 @@
+/**
+ * A session's place in the project's workflow (`.openidea/workflow.toml`): its tag, its ticket,
+ * the stage it is at and its pull request, as Sessions, the session header and the suggestion
+ * card show and change them.
+ */
+import type {
+  AgentTask,
+  PrRef,
+  SessionTag,
+  TaskWorkflow,
+  TaskWorkflowPatch,
+  Workflow_Serialize as Workflow,
+  WorkflowStage,
+} from "@/bindings";
+import { branchIssueKey } from "@/platform/agentWorkItem";
+import { tx } from "@/platform/i18n";
+import { call, commands } from "@/platform/ipc";
+import { notifications } from "@/workbench/contributions";
+
+export const SESSION_TAGS: readonly SessionTag[] = ["task", "review", "research"];
+
+export const TAG_LABEL: Record<SessionTag, string> = {
+  task: "Task",
+  review: "Review",
+  research: "Research",
+};
+
+export const TAG_DETAIL: Record<SessionTag, string> = {
+  task: "Building a ticket",
+  review: "Someone's PR",
+  research: "Questions, spikes",
+};
+
+export type TagFilter = SessionTag | "all";
+
+export type SessionsGrouping = "ticket" | "status";
+
+/** A Jira-style issue key: `CRT-123`. */
+const TICKET_KEY = /^[A-Z][A-Z0-9]{1,9}-[1-9]\d{0,6}$/;
+
+/** `text` as an issue key (`crt-12` → `CRT-12`), or null when it isn't one. */
+export function ticketKeyOf(text: string | null | undefined): string | null {
+  const key = (text ?? "").trim().toUpperCase();
+  return TICKET_KEY.test(key) ? key : null;
+}
+
+export const tagOf = (task: Pick<AgentTask, "workflow"> | null | undefined): SessionTag | null =>
+  task?.workflow?.tag ?? null;
+
+export const ticketOf = (task: Pick<AgentTask, "workflow"> | null | undefined): string | null =>
+  task?.workflow?.ticketKey ?? null;
+
+/** The ticket the session's branch names (`feature/CRT-636-farms` → `CRT-636`). */
+export function branchTicket(task: Pick<AgentTask, "branch"> | null | undefined): string | null {
+  return ticketKeyOf(branchIssueKey(task?.branch ?? null));
+}
+
+/**
+ * Tickets to offer for `task`: other sessions' tickets and the keys their branches name, the
+ * most recently active first, without `task`'s own branch ticket (offered as the suggestion).
+ */
+export function recentTicketKeys(tasks: Iterable<AgentTask>, task: string | null, limit = 8): string[] {
+  const keys = new Map<string, number>();
+  for (const t of tasks) {
+    if (t.id === task) continue;
+    const when = t.updatedMs ?? t.createdMs ?? 0;
+    for (const key of [ticketOf(t), branchTicket(t)]) {
+      if (key && (keys.get(key) ?? -1) < when) keys.set(key, when);
+    }
+  }
+  return [...keys.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([key]) => key)
+    .slice(0, limit);
+}
+
+/** Where a session stands among the workflow's stages: the `index`th of `total` (1-based). */
+export interface StageProgress {
+  index: number;
+  total: number;
+  label: string;
+  round: number;
+}
+
+export function stageProgress(
+  workflow: TaskWorkflow | null | undefined,
+  stages: readonly Pick<WorkflowStage, "id" | "label">[] | null | undefined,
+): StageProgress | null {
+  if (!workflow?.stage || !stages?.length) return null;
+  const at = stages.findIndex((s) => s.id === workflow.stage);
+  if (at < 0) return null;
+  return { index: at + 1, total: stages.length, label: stages[at]!.label, round: workflow.round ?? 1 };
+}
+
+/** `PR 8768`: the abbreviation reads the same in every language. */
+export const prLabel = (pr: Pick<PrRef, "id">) => `PR ${pr.id}`;
+
+/** The ticket's page on the project's Jira, when the workflow names one. */
+export function ticketUrl(baseUrl: string | null | undefined, key: string): string | null {
+  if (!baseUrl) return null;
+  return `${baseUrl.replace(/\/+$/, "")}/browse/${encodeURIComponent(key)}`;
+}
+
+/** Changes `task`'s place in the workflow; says so when that fails. */
+export async function setWorkflow(task: string, patch: TaskWorkflowPatch): Promise<boolean> {
+  try {
+    // The backend sends the changed task with its task event, which updates every view.
+    await call(commands.agentSetWorkflow(task, patch));
+    return true;
+  } catch (e) {
+    notifications().notify({
+      level: "error",
+      title: tx("Couldn't change the session's workflow"),
+      body: e instanceof Error ? e.message : String(e),
+    });
+    return false;
+  }
+}
+
+/** Tags `task`, or clears its tag with null. */
+export const setSessionTag = (task: string, tag: SessionTag | null) =>
+  setWorkflow(task, tag ? { tag } : { clear: ["tag"] });
+
+/** Groups `task` under `key`, or takes it out of its ticket with null. */
+export const setSessionTicket = (task: string, key: string | null) =>
+  setWorkflow(task, key ? { ticketKey: key } : { clear: ["ticketKey"] });
+
+const REVIEW_STEP_LABEL: Record<string, string> = {
+  intro: "Intro",
+  worktree: "Worktree",
+  prereview: "Pre-review",
+  comments: "Comments",
+  send: "Send",
+};
+
+/**
+ * The stages a session goes through: reviewing someone else's pull request has its own steps
+ * (`[review] stages`), everything else the workflow's `[[stage]]` list.
+ */
+export function sessionStages(
+  workflow: Pick<Workflow, "stages" | "review"> | null | undefined,
+  tag: SessionTag | null,
+): Pick<WorkflowStage, "id" | "label">[] {
+  if (!workflow) return [];
+  const review = workflow.review?.stages ?? [];
+  if (tag === "review" && review.length) return review.map((id) => ({ id, label: REVIEW_STEP_LABEL[id] ?? id }));
+  return workflow.stages;
+}

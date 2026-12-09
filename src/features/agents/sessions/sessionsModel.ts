@@ -8,8 +8,19 @@ import { relativePath } from "@/platform/project";
 import { isInterrupted, taskDisplayTitle } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
 import type { Awaiting } from "./attention";
+import { tagOf, type SessionsGrouping, type TagFilter } from "./workflowModel";
 
-export type SessionGroup = "needs" | "running" | "ready" | "suggestions" | "removed" | "external" | "new" | "matching";
+export type SessionGroup =
+  | "needs"
+  | "running"
+  | "ready"
+  | "ticket"
+  | "noTicket"
+  | "suggestions"
+  | "removed"
+  | "external"
+  | "new"
+  | "matching";
 
 export type RowKind = "waiting" | "failed" | "running" | "ready" | "removed" | "external" | "new" | "suggestion";
 
@@ -60,6 +71,8 @@ export interface ExternalRow {
 export interface RowGroup {
   group: SessionGroup;
   rows: SessionRow[];
+  /** A ticket group's key (`CRT-719`) and the ticket's title, when known. */
+  ticket?: { key: string; title: string | null };
 }
 
 /** What the rows say about where a session works; tasks without a status yet show as they are. */
@@ -77,9 +90,13 @@ export interface ListInput {
   suggestions: readonly Suggestion[];
   /** Where a new session would run: "new worktree from main", "main checkout". */
   newPlace: string;
+  /** By ticket (projects with a workflow) or by status (the default). */
+  grouping?: SessionsGrouping;
+  /** Only sessions with this tag; all when left out. */
+  tag?: TagFilter;
 }
 
-const ISSUE_SOURCES = new Set(["issue", "pr", "branchKey"]);
+const ISSUE_SOURCES = new Set(["ticket", "issue", "pr", "branchKey"]);
 
 export function issueOf(items: readonly WorkItem[], task: string): string | null {
   const item = items.find((i) => i.tasks.some((t) => t.id === task));
@@ -170,8 +187,36 @@ export function matchesSession(task: AgentTask, items: readonly WorkItem[], quer
     .every((w) => text.includes(w));
 }
 
+const lastActive = (rows: readonly SessionRow[]) => Math.max(0, ...rows.map((r) => r.task?.updatedMs ?? 0));
+
+/** Sessions under the ticket they work on, the most recently active ticket first, then those without one. */
+function ticketGroups(rows: readonly SessionRow[], items: readonly WorkItem[]): RowGroup[] {
+  const byKey = new Map<string, SessionRow[]>();
+  const none: SessionRow[] = [];
+  for (const row of rows) {
+    if (!row.issue) {
+      none.push(row);
+      continue;
+    }
+    const list = byKey.get(row.issue);
+    if (list) list.push(row);
+    else byKey.set(row.issue, [row]);
+  }
+  const groups = [...byKey.entries()]
+    .map(([key, list]): RowGroup => {
+      const item = items.find((i) => i.key === key && ISSUE_SOURCES.has(i.source));
+      // A work item without a linked issue is named after a session, which isn't the ticket's title.
+      const title = item && item.title !== key && !item.tasks.some((t) => t.title === item.title) ? item.title : null;
+      return { group: "ticket", rows: list, ticket: { key, title } };
+    })
+    .sort((a, b) => lastActive(b.rows) - lastActive(a.rows));
+  if (none.length) groups.push({ group: "noTicket", rows: none });
+  return groups;
+}
+
 export function sessionGroups(input: ListInput): RowGroup[] {
-  const live = input.tasks.filter((t) => t.status !== "archived");
+  const tag = input.tag ?? "all";
+  const live = input.tasks.filter((t) => t.status !== "archived" && (tag === "all" || tagOf(t) === tag));
   const query = input.query.trim();
   if (query) {
     const newRow: SessionRow = {
@@ -196,26 +241,37 @@ export function sessionGroups(input: ListInput): RowGroup[] {
     ];
   }
   const rows = live.map((t) => taskRow(t, input)).sort(byRecent);
-  const groups: RowGroup[] = (["needs", "running", "ready"] as const).map((group) => ({
-    group,
-    rows: rows.filter((r) => GROUP_OF[r.kind as keyof typeof GROUP_OF] === group),
-  }));
+  const groups: RowGroup[] =
+    input.grouping === "ticket"
+      ? ticketGroups(
+          rows.filter((r) => r.kind !== "removed"),
+          input.items,
+        )
+      : (["needs", "running", "ready"] as const).map((group) => ({
+          group,
+          rows: rows.filter((r) => GROUP_OF[r.kind as keyof typeof GROUP_OF] === group),
+        }));
+  // A tag filter shows tagged sessions only: what the IDE suggests has no tag yet.
+  if (tag === "all")
+    groups.push({
+      group: "suggestions",
+      rows: input.suggestions.map((s) => ({
+        id: `suggest:${s.id}`,
+        kind: "suggestion",
+        task: null,
+        suggestion: s,
+        title: s.text,
+        tag: null,
+        chip: "suggestion",
+        issue: null,
+        place: s.source,
+        work: null,
+      })),
+    });
   groups.push({
-    group: "suggestions",
-    rows: input.suggestions.map((s) => ({
-      id: `suggest:${s.id}`,
-      kind: "suggestion",
-      task: null,
-      suggestion: s,
-      title: s.text,
-      tag: null,
-      chip: "suggestion",
-      issue: null,
-      place: s.source,
-      work: null,
-    })),
+    group: "removed",
+    rows: rows.filter((r) => r.kind === "removed"),
   });
-  groups.push({ group: "removed", rows: rows.filter((r) => r.kind === "removed") });
   return groups.filter((g) => g.rows.length > 0);
 }
 
@@ -288,7 +344,10 @@ export function externalRows(input: ExternalInput): SessionRow[] {
         issue: null,
         place: !cwd || cwd === input.root ? "" : input.root ? relativePath(input.root, cwd) : cwd,
         work: importing
-          ? { label: s.inUse ? "Forking…" : "Importing…", tone: "grey" as const }
+          ? {
+              label: s.inUse ? "Forking…" : "Importing…",
+              tone: "grey" as const,
+            }
           : s.inUse
             ? { label: "In use", tone: "orange" as const }
             : null,

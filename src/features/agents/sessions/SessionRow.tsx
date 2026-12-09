@@ -1,10 +1,18 @@
-/** A row of Sessions' list: the session's state, name and tag, then where it works and its unlanded work. */
+/**
+ * A row of Sessions' list: the session's state, name and tag, then where it works and its
+ * unlanded work. In a project with a workflow, the second line starts with the session's tag,
+ * its stage and its pull request.
+ */
 import clsx from "clsx";
 import type { MouseEvent, ReactNode } from "react";
+import type { SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Icon, Spinner } from "@/ui";
 import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
+import { MiniStageBar } from "./StageBar";
+import { prLabel, sessionStages, stageProgress, TAG_LABEL } from "./workflowModel";
 import styles from "./Sessions.module.css";
 
 const CHIP_LABEL = {
@@ -56,6 +64,21 @@ function Chip({ row }: { row: SessionRow }) {
   );
 }
 
+/** A session's tag, as its row and the details pane show it. */
+export function TagChip({ tag }: { tag: SessionTag }) {
+  const tx = useTx();
+  return <span className={clsx(styles.tagChip, styles[`tag_${tag}`])}>{tx(TAG_LABEL[tag])}</span>;
+}
+
+/** The session's tag, stage and pull request, in a project with a workflow. */
+function useRowWorkflow(row: SessionRow) {
+  const workflow = useProjectWorkflow((s) => s.workflow);
+  const flow = workflow ? row.task?.workflow : null;
+  if (!flow) return null;
+  const tag = flow.tag ?? null;
+  return { tag, progress: stageProgress(flow, sessionStages(workflow, tag)), pr: flow.pr ?? null };
+}
+
 /** Whether a row has a second line: an external session at the project root, by Claude, has none. */
 export function hasRowLine(row: SessionRow) {
   if (!row.external) return true;
@@ -73,6 +96,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
   const outcome = row.task && taskAttentionTone(row.task, true) !== "success" ? taskStatusLabel(row.task) : null;
   const dotLabel = tx(outcome ?? "Unread");
   const when = stamp ? age(stamp) : null;
+  const flow = useRowWorkflow(row);
   return (
     <span className={styles.rowBody}>
       <span className={styles.rowMark} data-row-mark="">
@@ -90,11 +114,17 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
       </span>
       {hasRowLine(row) && (
         <span className={styles.rowLine}>
+          {flow?.tag && <TagChip tag={flow.tag} />}
+          {flow?.progress && <MiniStageBar progress={flow.progress} />}
+          {flow?.pr && <span className={styles.prChip}>{prLabel(flow.pr)}</span>}
           <Chip row={row} />
-          {row.issue && <span className={styles.issue}>{row.issue}</span>}
-          <span className={styles.place}>{row.place}</span>
+          {/* A session at a stage says where it is; the branch would only crowd the line. */}
+          {!flow?.progress && row.issue && <span className={styles.issue}>{row.issue}</span>}
+          {!flow?.progress && <span className={styles.place}>{row.place}</span>}
           <span className={styles.spacer} />
-          {row.work && <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>}
+          {!flow?.progress && row.work && (
+            <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>
+          )}
         </span>
       )}
     </span>
@@ -107,12 +137,14 @@ export function SessionRowView({
   selected,
   onSelect,
   onOpen,
+  onContextMenu,
 }: {
   row: SessionRow;
   dot: boolean;
   selected: boolean;
   onSelect: () => void;
   onOpen: (e: MouseEvent) => void;
+  onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
     <button
@@ -125,6 +157,7 @@ export function SessionRowView({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onSelect}
       onDoubleClick={onOpen}
+      onContextMenu={onContextMenu}
     >
       <SessionRowBody row={row} dot={dot} />
     </button>
