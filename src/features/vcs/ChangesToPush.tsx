@@ -14,6 +14,7 @@ import type { EditorInput } from "@/workbench/contributions";
 import { CombinedDiffView, type CombinedDiffHandle, type CombinedDiffItem } from "./CombinedDiff";
 import { groupByFolder, nameOf, pushDiffData, shortDir, type ChangesToPushData } from "./changesToPushModel";
 import { KIND_COLOR } from "./model";
+import { requestChangesToPush, underRoot, useChangesToPushRequests } from "./changesToPushRequest";
 import styles from "./ChangesToPush.module.css";
 
 interface Loaded {
@@ -76,6 +77,12 @@ export function ChangesToPushTab({ input }: { input: EditorInput }) {
   const [listShown, setListShown] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const diff = useRef<CombinedDiffHandle>(null);
+  const request = useChangesToPushRequests((s) => s.byRoot.get(data.root));
+  const requestOnly = request?.only;
+  const only = useMemo(
+    () => (requestOnly ? new Set(requestOnly.flatMap((p) => underRoot(data.root, p) ?? [])) : null),
+    [requestOnly, data.root],
+  );
 
   const refresh = useCallback(() => {
     let live = true;
@@ -106,15 +113,32 @@ export function ChangesToPushTab({ input }: { input: EditorInput }) {
     };
   }, [refresh]);
 
+  const shown = useMemo(() => (state?.files ?? []).filter((f) => !only || only.has(f.path)), [state, only]);
+
+  const revealSeq = request?.seq;
+  const reveal = request?.reveal;
+  const revealed = useRef<number | null>(null);
+  useEffect(() => {
+    const path = reveal ? underRoot(data.root, reveal) : null;
+    if (!path || revealed.current === revealSeq || !state?.files.some((f) => f.path === path)) return;
+    // After the diff drew the request's files.
+    const timer = setTimeout(() => {
+      revealed.current = revealSeq ?? null;
+      setSelected(path);
+      diff.current?.reveal(path);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [revealSeq, reveal, state, data.root]);
+
   const items: CombinedDiffItem[] = useMemo(
     () =>
-      (state?.files ?? []).map((f) => ({
+      shown.map((f) => ({
         key: f.path,
         data: pushDiffData(data.root, state!.mergeBase, base, f),
       })),
-    [state, data.root, base],
+    [shown, state, data.root, base],
   );
-  const groups = useMemo(() => groupByFolder(state?.files ?? []), [state]);
+  const groups = useMemo(() => groupByFolder(shown), [shown]);
   const allFolded = groups.length > 0 && groups.every((g) => folded.has(g.dir));
   const toggle = (dir: string) =>
     setFolded((s) => {
@@ -124,11 +148,12 @@ export function ChangesToPushTab({ input }: { input: EditorInput }) {
       return next;
     });
 
-  const count = state?.files.length ?? 0;
+  const count = shown.length;
+  const total = state?.files.length ?? 0;
   const commits = state?.commits ?? 0;
   const summary = state
     ? [
-        count === 1 ? t("1 file") : tx`${count} files`,
+        total === 1 ? t("1 file") : tx`${total} files`,
         tx`vs ${base}`,
         commits === 1 ? t("1 commit") : tx`${commits} commits`,
       ].join(" · ")
@@ -148,6 +173,20 @@ export function ChangesToPushTab({ input }: { input: EditorInput }) {
         />
         <IconButton icon="chevron-left" title="Hide File List" size="small" onClick={() => setListShown(false)} />
       </div>
+      {only && (
+        <div className={styles.only}>
+          <span className={styles.name} title={request?.label ?? undefined}>
+            {request?.label ? tx`Only ${request.label}` : t("Only some files")}
+          </span>
+          <button
+            type="button"
+            className={styles.showAll}
+            onClick={() => requestChangesToPush(data.root, { only: null, label: null, reveal: null })}
+          >
+            {t("Show all files")}
+          </button>
+        </div>
+      )}
       <div className={styles.rows}>
         {groups.map((g) => {
           const open = !folded.has(g.dir);

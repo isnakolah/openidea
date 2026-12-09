@@ -12,6 +12,22 @@ export interface ChangesToPushData {
   base?: string;
 }
 
+/** What `vcs.changesToPush.show` is called with; every field may be left out. */
+export interface ChangesToPushArgs {
+  /** The repository; the current one when left out. */
+  root?: string;
+  /** `origin/main` when left out. */
+  base?: string;
+  /** False: open the tab without moving the focus to it. */
+  focus?: boolean;
+  /** Absolute paths to show alone (a commit's files); null shows every file again. */
+  only?: readonly string[] | null;
+  /** What `only` is, such as the commit's subject. */
+  label?: string;
+  /** An absolute path to scroll the diff to. */
+  reveal?: string;
+}
+
 export function changesToPushInput(data: ChangesToPushData): EditorInput {
   return { kind: CHANGES_TO_PUSH_KIND, key: `${CHANGES_TO_PUSH_KIND}:${data.root}`, path: data.root, data };
 }

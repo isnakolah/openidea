@@ -99,7 +99,8 @@ import {
   useVcs,
 } from "./store";
 import { installRootSync } from "./rootSync";
-import { CHANGES_TO_PUSH_KIND, changesToPushInput } from "./changesToPushModel";
+import { CHANGES_TO_PUSH_KIND, changesToPushInput, type ChangesToPushArgs } from "./changesToPushModel";
+import { requestChangesToPush } from "./changesToPushRequest";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -251,9 +252,12 @@ function registerGitContributions(): () => void {
         keywords: ["diff", "origin/main", "branch", "pull request", "review"],
         when: "vcsAvailable",
         run: ({ arg }) => {
-          const a = (arg ?? {}) as { root?: string; base?: string };
+          const a = (arg ?? {}) as ChangesToPushArgs;
           const root = a.root ?? currentRepoRoot();
-          if (root) void editorService().openInput(changesToPushInput({ root, base: a.base }), { focus: true });
+          if (!root) return;
+          if (a.only !== undefined || a.reveal)
+            requestChangesToPush(root, { only: a.only ?? null, label: a.label ?? null, reveal: a.reveal ?? null });
+          void editorService().openInput(changesToPushInput({ root, base: a.base }), { focus: a.focus ?? true });
         },
       },
     ]),
