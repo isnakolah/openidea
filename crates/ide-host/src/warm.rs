@@ -2,7 +2,11 @@
 //! one and its agents' worktrees): the window leaves its project running, events muted, and
 //! takes it back when it switches there again, its index and language servers as it left them.
 //! Up to [`WARM_LIMIT`] projects per window, the one shown included; the least recently shown
-//! beyond that close. Any other open or close in the window closes them all.
+//! beyond that close, unless a run or a terminal command of theirs is still going. Any other
+//! open or close in the window closes them all.
+//!
+//! A parked checkout's runs and terminals keep running, so what its agents started there goes
+//! on while the window shows another checkout; the window reattaches to them when it comes back.
 
 use crate::project::Project;
 use crate::{DetachedClose, Host, ShutdownWork};
@@ -93,6 +97,17 @@ impl WarmProjects {
         found
     }
 
+    /// Puts `roots` back as the least recently shown of `window`, ahead of the others: they
+    /// were past the limit but still busy.
+    fn keep(&self, window: &str, roots: Vec<PathBuf>) {
+        if roots.is_empty() {
+            return;
+        }
+        let mut parked = self.parked.lock();
+        let list = parked.entry(window.to_owned()).or_default();
+        list.splice(0..0, roots);
+    }
+
     /// Every root `window` parked; none is parked any more.
     fn drain(&self, window: &str) -> Vec<PathBuf> {
         self.parked.lock().remove(window).unwrap_or_default()
@@ -112,8 +127,9 @@ impl Host {
     }
 
     /// Takes `window`'s project out of the window and keeps it running, quiet: its index, watcher
-    /// and language servers stay; what the window showed of it (documents, terminals, runs,
-    /// debug sessions) ends as on a close. False when the window has no project or a LightEdit one.
+    /// and language servers stay, and so do its runs and terminals, which the window stops
+    /// reading. Its documents and debug sessions end as on a close. False when the window has no
+    /// project or a LightEdit one.
     pub(crate) fn park_project(&self, window: &str) -> bool {
         let project = {
             let mut projects = self.projects.write();
@@ -139,6 +155,9 @@ impl Host {
             plugins.project_closed(&project.root, window);
         }
         let owner = self.owner_window(window).to_owned();
+        let key = WarmProjects::key(window, &project.root);
+        self.terminals.move_key(&owner, &key);
+        self.run_clients.mute_root(self, &project.root);
         let handle = self.spawn_project_shutdown(ShutdownWork {
             notebooks: Vec::new(),
             bridges: Vec::new(),
@@ -146,17 +165,25 @@ impl Host {
             debug: Some((self.debugger.clone(), owner.clone(), Some(project.root.clone()))),
             agents: Vec::new(),
             agent_reason: ide_agent::AgentShutdownReason::WindowClose,
-            terminals: Some(self.terminals.detach_key(&owner)),
-            processes: Some(self.processes.detach_project_kills(&project.root)),
+            terminals: None,
+            processes: None,
             retired: None,
         });
         self.closing.lock().push(DetachedClose { root: None, handle });
         let root = project.root.clone();
-        self.projects.write().insert(WarmProjects::key(window, &root), project);
-        for old in self.warm.push(window, &root) {
+        self.projects.write().insert(key, project);
+        let (busy, idle): (Vec<PathBuf>, Vec<PathBuf>) =
+            self.warm.push(window, &root).into_iter().partition(|old| self.parked_busy(window, old));
+        self.warm.keep(window, busy);
+        for old in idle {
             self.close_project_detached(&WarmProjects::key(window, &old));
         }
         true
+    }
+
+    /// Whether `window`'s parked checkout at `root` has a run going or a terminal running a command.
+    fn parked_busy(&self, window: &str, root: &Path) -> bool {
+        !self.processes.running_in(root).is_empty() || self.terminals.has_busy_key(&WarmProjects::key(window, root))
     }
 
     /// `window`'s parked project at `root`, shown in the window again, the project it shows now
@@ -175,6 +202,7 @@ impl Host {
             self.close_project_detached(window);
         }
         let project = self.projects.write().remove(&key)?;
+        self.terminals.move_key(&key, self.owner_window(window));
         project.events_live.store(true, Ordering::Release);
         project.files_events_active.store(true, Ordering::Release);
         self.insert_project(window, project.clone());
@@ -216,6 +244,19 @@ mod tests {
         assert!(warm.take("w", c) && !warm.take("w", c));
         assert_eq!(warm.drain("w"), vec![b.to_path_buf()]);
         assert!(warm.drain("w").is_empty());
+    }
+
+    #[test]
+    fn a_busy_checkout_past_the_limit_stays_parked() {
+        let warm = WarmProjects::default();
+        let (a, b, c) = (Path::new("/p"), Path::new("/p.worktrees/1"), Path::new("/p.worktrees/2"));
+        warm.push("w", a);
+        warm.push("w", b);
+        let over = warm.push("w", c);
+        assert_eq!(over, vec![a.to_path_buf()]);
+        warm.keep("w", over);
+        assert_eq!(warm.parked.lock()["w"], vec![a.to_path_buf(), b.to_path_buf(), c.to_path_buf()]);
+        assert_eq!(warm.push("w", b), vec![a.to_path_buf()], "the next park offers it first");
     }
 
     #[test]

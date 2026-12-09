@@ -192,6 +192,8 @@ pub struct Host {
     open_locks: parking_lot::Mutex<HashMap<String, Arc<parking_lot::Mutex<()>>>>,
     /// Checkouts windows keep loaded across a switch ([`warm`]).
     warm: warm::WarmProjects,
+    /// The window end of the runs the Run tool window started ([`ops::run::RunClients`]).
+    run_clients: ops::run::RunClients,
 }
 
 struct DetachedClose {
@@ -369,6 +371,7 @@ impl Host {
             agent_shutdown_reason: parking_lot::Mutex::new(ide_agent::AgentShutdownReason::Quit),
             open_locks: Default::default(),
             warm: Default::default(),
+            run_clients: Default::default(),
         };
         host.apply_proxy();
         host.apply_added_jdks();

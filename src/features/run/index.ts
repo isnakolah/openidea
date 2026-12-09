@@ -1501,8 +1501,11 @@ export function activate(): () => void {
         const nextLocation = projectLocation(s.project?.root);
         if (nextLocation === prevLocation && s.project?.trusted === prev.project?.trusted) return;
         const wasRemote = !!prevLocation && parseRemoteLocation(prevLocation) !== null;
+        const moved = nextLocation !== prevLocation;
         prevLocation = nextLocation;
-        resetRuns(!wasRemote);
+        // Moving to another project leaves its runs to the backend: a close stops them, a switch to
+        // another checkout of the project keeps them running for when the window comes back.
+        resetRuns(!wasRemote && !moved);
         useStackTraces.setState({ tabs: [], dialog: null });
         if (s.project) void loadConfigs();
       });

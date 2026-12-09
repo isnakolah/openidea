@@ -37,6 +37,21 @@ export function provideLeaveProjectGuard(guard: LeaveGuard): () => void {
   };
 }
 
+let checkoutSwitch = false;
+
+/**
+ * Marks the window's coming open as a switch to another checkout of its project (after
+ * `agentPrepareSwitch`): the checkout left keeps its runs, terminals and agents running.
+ */
+export function setCheckoutSwitch(on: boolean) {
+  checkoutSwitch = on;
+}
+
+/** Whether the window is leaving its project for another checkout of it (see `setCheckoutSwitch`). */
+export function leavingForCheckout(): boolean {
+  return checkoutSwitch;
+}
+
 /**
  * False when the user chose to stay (another project in place, Close Project). Untitled buffers
  * follow the window only into another local project (`keepUntitled`); leaving for Welcome or a
