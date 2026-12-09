@@ -51,7 +51,7 @@ function actions(): Action[] {
       id: "azureDevOps.pullRequests",
       title: "View Azure DevOps Pull Requests",
       category: "Azure DevOps",
-      icon: "toolwindow-pull-requests",
+      icon: "git-merge",
       keywords: ["azure", "devops", "ado", "pr", "review", "merge request", "code review"],
       when: WHEN,
       run: () => toolWindowService().show(WINDOW, true),
@@ -124,7 +124,7 @@ export function activate(): () => void {
       registerToolWindow({
         id: WINDOW,
         title: "Azure DevOps Pull Requests",
-        icon: "toolwindow-pull-requests",
+        icon: "git-merge",
         anchor: "left",
         order: 4,
         stripe: "onUse",
