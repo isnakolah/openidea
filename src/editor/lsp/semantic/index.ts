@@ -225,7 +225,34 @@ const markFor = (cls: string, source?: SemanticRange["source"], symbol?: string)
   return m;
 };
 
-const setSemantic = StateEffect.define<DecorationSet>();
+/**
+ * The marks of `semanticRanges`; server marks carry their text (`symbol`), so a later
+ * syntax pass keeps only those whose text is unchanged.
+ */
+export function semanticMarks(
+  doc: Text,
+  tokens: SemanticTokens | null,
+  rainbow: boolean,
+  language: string | undefined,
+  tree: Tree,
+): DecorationSet {
+  const ranges = semanticRanges(
+    doc,
+    tokens ?? { data: [], tokenTypes: [], tokenModifiers: [] },
+    rainbow,
+    language,
+    tree,
+  );
+  return Decoration.set(
+    ranges.map((r) =>
+      markFor(r.className, r.source, r.source ? undefined : doc.sliceString(r.from, r.to)).range(r.from, r.to),
+    ),
+    true,
+  );
+}
+
+/** Replaces the semantic marks of a view with `semanticState` (see `revision.ts`). */
+export const setSemantic = StateEffect.define<DecorationSet>();
 
 const semanticField = StateField.define<DecorationSet>({
   create: () => Decoration.none,
@@ -504,21 +531,9 @@ const semanticPlugin = ViewPlugin.fromClass(
         this.view.dispatch({ effects: setSemantic.of(Decoration.none) });
         return;
       }
-      const ranges = semanticRanges(
-        doc,
-        tokens ?? { data: [], tokenTypes: [], tokenModifiers: [] },
-        this.rainbow,
-        docOf(this.view)?.language,
-        syntaxTree(this.view.state),
-      );
       this.view.dispatch({
         effects: setSemantic.of(
-          Decoration.set(
-            ranges.map((r) =>
-              markFor(r.className, r.source, r.source ? undefined : doc.sliceString(r.from, r.to)).range(r.from, r.to),
-            ),
-            true,
-          ),
+          semanticMarks(doc, tokens, this.rainbow, docOf(this.view)?.language, syntaxTree(this.view.state)),
         ),
       });
     }
@@ -545,6 +560,17 @@ const semanticPlugin = ViewPlugin.fromClass(
   },
 );
 
+/** The semantic marks' field and its decorations, without the plugin that requests them. */
+export function semanticState(): Extension {
+  // Higher-precedence decoration sources create the *inner* DOM nodes, so this
+  // must outrank Lezer's highlighter for Color Scheme attributes to win (see `semanticExtension`).
+  return [
+    semanticField,
+    Prec.highest(EditorView.decorations.from(semanticField)),
+    previewHighlights.of(semanticHighlights),
+  ];
+}
+
 export function semanticExtension(ctx?: Pick<EditorDocContext, "large">): Extension {
   if (ctx?.large) return [];
   // Higher-precedence decoration sources create the *inner* DOM nodes, so this
@@ -554,10 +580,5 @@ export function semanticExtension(ctx?: Pick<EditorDocContext, "large">): Extens
   // `Prec.high`, and at equal precedence the later source ends up outside —
   // its inner span then re-set the colour (a field's `variableName` grey hid
   // `cm-sem-property`).
-  return [
-    semanticField,
-    semanticPlugin,
-    Prec.highest(EditorView.decorations.from(semanticField)),
-    previewHighlights.of(semanticHighlights),
-  ];
+  return [semanticState(), semanticPlugin];
 }
