@@ -1,0 +1,242 @@
+//! Jira Server / Data Center issues (`ide-jira`, REST API v2 with a personal access token).
+//!
+//! The site is the one a command names, else the project's `.openidea/workflow.toml`
+//! (`[jira] base_url`), else the one a token is saved for. Reads run for the UI and for the
+//! agent's read-only `jira_read_issue` tool; `jira_transition` and `jira_update_fields` write
+//! and are called only from a button the user clicks, never from an agent tool.
+
+use super::blocking;
+use crate::Host;
+use ide_command::command;
+use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
+use ide_jira::auth::{self, DEFAULT_KEYCHAIN_ITEM};
+use ide_jira::{
+    Auth, JiraAuthStatus, JiraClient, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraSearchResult, JiraSite,
+    JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget, api, wiki,
+};
+use ide_workspace::workflow::Workflow;
+use std::sync::Arc;
+
+/// Where a site came from, for the settings page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SiteSource {
+    Given,
+    Workflow,
+    Saved,
+}
+
+impl SiteSource {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Given => "given",
+            Self::Workflow => "workflow",
+            Self::Saved => "saved",
+        }
+    }
+}
+
+fn auth(host: &Host) -> Auth {
+    let pats = host.jira_pats.clone();
+    Auth::new(Arc::new(move |key| pats.get(key)))
+}
+
+/// The site `base_url` names, else the window's workflow's, else the one a token is saved for.
+pub(crate) async fn site_for(
+    host: &Host,
+    window: Option<&str>,
+    base_url: Option<String>,
+) -> IdeResult<Option<(JiraSite, SiteSource)>> {
+    if let Some(url) = base_url.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        return Ok(Some((JiraSite::parse(url)?, SiteSource::Given)));
+    }
+    if let Some(project) = window.and_then(|w| host.project(w).ok()) {
+        let root = project.root.clone();
+        let workflow = blocking(move || Ok(Workflow::load(&root).ok().flatten())).await?;
+        if let Some(jira) = workflow.and_then(|w| w.jira) {
+            return Ok(Some((JiraSite::parse(&jira.base_url)?, SiteSource::Workflow)));
+        }
+    }
+    let pats = host.jira_pats.clone();
+    let saved = blocking(move || Ok(pats.keys())).await?;
+    Ok(saved.first().and_then(|k| JiraSite::from_pat_key(k).ok()).map(|s| (s, SiteSource::Saved)))
+}
+
+/// A client for the site [`site_for`] finds; fails when there is none.
+pub(crate) async fn client_for(host: &Host, window: Option<&str>, base_url: Option<String>) -> IdeResult<JiraClient> {
+    let (site, _) = site_for(host, window, base_url).await?.ok_or_else(|| {
+        IdeError::unavailable(
+            "No Jira site is set: add [jira] base_url to .openidea/workflow.toml or set a token in Settings › Version Control › Jira",
+        )
+    })?;
+    Ok(JiraClient::new(site, auth(host)))
+}
+
+/// One issue: its fields, its description as Markdown with the acceptance criteria and open
+/// questions picked out, and the transitions its workflow allows now.
+#[command(trust = outside_restricted)]
+pub async fn jira_issue(host: &Host, window: &str, base_url: Option<String>, key: String) -> IdeResult<JiraIssue> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::issue(&client, &key, &CancellationToken::new()).await
+}
+
+/// One page of the issues a JQL query finds.
+#[command(trust = outside_restricted)]
+pub async fn jira_search(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    request: RequestId,
+    jql: String,
+    start_at: Option<u32>,
+    max_results: Option<u32>,
+) -> IdeResult<JiraSearchResult> {
+    let client = client_for(host, Some(window), base_url).await?;
+    let cancel = host.begin_request(request);
+    let result = api::search(&client, &jql, start_at.unwrap_or(0), max_results.unwrap_or(50), &cancel).await;
+    host.end_request(request);
+    result
+}
+
+#[command(trust = outside_restricted)]
+pub async fn jira_transitions(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+) -> IdeResult<Vec<JiraTransition>> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::issue_transitions(&client, &key, &CancellationToken::new()).await
+}
+
+/// Moves the issue to `target` (a transition id or name, or a status name). Writes to Jira:
+/// only from a button the user clicked.
+#[command(trust = outside_restricted)]
+pub async fn jira_transition(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    target: String,
+) -> IdeResult<JiraTransitionOutcome> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::transition(&client, &key, &target, &CancellationToken::new()).await
+}
+
+/// Changes the issue's summary, description (wiki markup) or labels. Writes to Jira: only from
+/// a button the user clicked, after showing the change.
+#[command(trust = outside_restricted)]
+pub async fn jira_update_fields(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    fields: JiraFieldsUpdate,
+) -> IdeResult<()> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::update_fields(&client, &key, &fields, &CancellationToken::new()).await
+}
+
+/// Which site the window's Jira commands use and whether a token is saved for it.
+#[command(trust = outside_restricted)]
+pub async fn jira_auth_status(host: &Host, window: &str, base_url: Option<String>) -> IdeResult<JiraAuthStatus> {
+    let found = site_for(host, Some(window), base_url).await?;
+    let pat_saved = match &found {
+        Some((site, _)) => auth(host).saved_pat(site).await.is_some(),
+        None => false,
+    };
+    Ok(JiraAuthStatus {
+        base_url: found.as_ref().map(|(s, _)| s.base_url()),
+        base_url_source: found.map(|(_, src)| src.as_str().to_owned()),
+        pat_saved,
+        env_pat: auth::env_pat().is_some(),
+        keychain_item: DEFAULT_KEYCHAIN_ITEM.to_owned(),
+    })
+}
+
+/// Checks `pat` against the site (who it signs in as), then saves it in the OS credential store.
+async fn check_and_save(host: &Host, base_url: &str, pat: String) -> IdeResult<JiraUser> {
+    let pat = pat.trim().to_owned();
+    if pat.is_empty() {
+        return Err(IdeError::invalid("Enter a personal access token"));
+    }
+    let site = JiraSite::parse(base_url)?;
+    let client = JiraClient::new(site.clone(), Auth::only_pat(pat.clone()));
+    let me = api::myself(&client, &CancellationToken::new()).await?;
+    let pats = host.jira_pats.clone();
+    let key = site.pat_key();
+    blocking(move || pats.set(&key, &pat)).await?;
+    Ok(me)
+}
+
+#[command(trust = outside_restricted)]
+pub async fn jira_set_pat(host: &Host, base_url: String, pat: String) -> IdeResult<JiraUser> {
+    check_and_save(host, &base_url, pat).await
+}
+
+#[command(trust = outside_restricted)]
+pub async fn jira_clear_pat(host: &Host, base_url: String) -> IdeResult<()> {
+    let key = JiraSite::parse(&base_url)?.pat_key();
+    let pats = host.jira_pats.clone();
+    blocking(move || {
+        pats.delete(&key);
+        Ok(())
+    })
+    .await
+}
+
+/// Copies the token kept in keychain item `item` (by default `jira-ra-pat`) into the IDE's own
+/// store for the site, once; afterwards only the IDE's copy is read. The token is checked first.
+#[command(trust = outside_restricted)]
+pub async fn jira_import_keychain_pat(host: &Host, base_url: String, item: Option<String>) -> IdeResult<JiraUser> {
+    let item = item.filter(|i| !i.trim().is_empty()).unwrap_or_else(|| DEFAULT_KEYCHAIN_ITEM.to_owned());
+    let pat = blocking(move || auth::read_keychain_item(&item)).await?;
+    check_and_save(host, &base_url, pat).await
+}
+
+/// Converts between Jira wiki markup and Markdown; `lossy` names what did not convert cleanly.
+#[command(trust = always)]
+pub fn jira_convert(text: String, to: JiraWikiTarget) -> IdeResult<JiraConversion> {
+    Ok(match to {
+        JiraWikiTarget::Markdown => wiki::wiki_to_markdown(&text),
+        JiraWikiTarget::Wiki => wiki::markdown_to_wiki(&text),
+    })
+}
+
+ide_command::domain!(
+    jira:
+    jira_auth_status,
+    jira_clear_pat,
+    jira_convert,
+    jira_import_keychain_pat,
+    jira_issue,
+    jira_search,
+    jira_set_pat,
+    jira_transition,
+    jira_transitions,
+    jira_update_fields,
+);
+
+#[cfg(test)]
+mod tests {
+    use crate::catalogue::TrustClass;
+    use crate::rpc::Dispatcher;
+
+    #[test]
+    fn registers_jira_commands_on_the_remote_rpc_dispatcher() {
+        let dispatcher = Dispatcher::standard();
+        for name in [
+            "jira_auth_status",
+            "jira_clear_pat",
+            "jira_import_keychain_pat",
+            "jira_issue",
+            "jira_search",
+            "jira_set_pat",
+            "jira_transition",
+            "jira_transitions",
+            "jira_update_fields",
+        ] {
+            assert_eq!(dispatcher.trust(name), Some(TrustClass::OutsideRestricted), "{name}");
+        }
+        assert_eq!(dispatcher.trust("jira_convert"), Some(TrustClass::Always));
+    }
+}

@@ -8,6 +8,34 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta::Type;
 
+/// What moving a session into a ticket's worktree did ([`crate::AgentManager::move_to_ticket_worktree`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketWorktreeMove {
+    /// The worktree's folder.
+    pub path: String,
+    /// Where the session works now (the project's folder inside the worktree).
+    pub cwd: String,
+    pub branch: String,
+    pub base: String,
+    /// The branch the main checkout is on, which the move left alone.
+    pub main_branch: Option<String>,
+    /// The folder held a worktree already, which the session now uses.
+    pub reused: bool,
+}
+
+/// What moving a session back to the main checkout did ([`crate::AgentManager::leave_worktree`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorktreeLeave {
+    /// The worktree was removed: nothing had changed in it.
+    pub removed: bool,
+    /// The worktree's folder.
+    pub path: String,
+    /// Where the session works now.
+    pub cwd: String,
+}
+
 /// What kind of work a session is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -360,6 +388,11 @@ pub enum WorkflowCardData {
         #[serde(default)]
         labels: Vec<String>,
         #[serde(default)]
+        assignee: Option<String>,
+        /// The parent or epic key.
+        #[serde(default)]
+        parent: Option<String>,
+        #[serde(default)]
         url: Option<String>,
         /// What and why, as Markdown.
         #[serde(default)]
@@ -374,6 +407,17 @@ pub enum WorkflowCardData {
         branch: String,
         #[serde(default)]
         base: Option<String>,
+        #[serde(default)]
+        ticket_key: Option<String>,
+        /// The branch the main checkout stays on.
+        #[serde(default)]
+        main_branch: Option<String>,
+        /// The user chose Undo: the session went back to the main checkout.
+        #[serde(default)]
+        undone: bool,
+        /// Undo removed the worktree (nothing had changed in it).
+        #[serde(default)]
+        removed: bool,
     },
     Plan {
         steps: Vec<CardPlanStep>,

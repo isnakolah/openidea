@@ -726,6 +726,8 @@ export interface SessionHeaderItemContribution {
   id: string;
   /** Lower first; 0 when left out. */
   order?: number;
+  /** `inline` (the default) sits among the header's facts; `below` gets a full-width row under the header. */
+  placement?: "inline" | "below";
   component: ComponentType<{ task: AgentTask }>;
 }
 
@@ -778,10 +780,18 @@ export function registerTicketSearchProvider(provider: TicketSearchProvider): ()
     });
 }
 
-/** Renders the registered session header items of `task`, in order. */
-export function SessionHeaderItems({ task }: { task: AgentTask }) {
+/** Renders the registered session header items of `task` with that placement, in order. */
+export function SessionHeaderItems({
+  task,
+  placement = "inline",
+}: {
+  task: AgentTask;
+  placement?: "inline" | "below";
+}) {
   const items = useSessionHeaderItems((s) => s.items);
-  const sorted = [...items.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const sorted = [...items.values()]
+    .filter((i) => (i.placement ?? "inline") === placement)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   return createElement(
     Fragment,
     null,

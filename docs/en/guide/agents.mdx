@@ -233,6 +233,51 @@ Open **Automations** from the **Agents** tool window header (or **Settings › A
 - **Reboot & background survival**: by default, schedules run while OpenIDEA or `openidea-server --daemon` is running (missed runs follow your configured missed-schedule policy). Turn on **Keep automations running when OpenIDEA is closed** in **Automations** (or **Settings › Agents › Automations**) to register a lightweight user login service (`--scheduler`) while schedules are active; turning it off or pausing the last schedule unregisters it automatically.
 - **Portable `.automation.md`**: export or import YAML-frontmatter `.automation.md` templates; imported schedules start paused until you review and enable them.
 
+## Work from a ticket
+
+A project can opt into a ticket-to-pull-request workflow by checking in `.openidea/workflow.toml`. Projects without it keep the plain agent chat. With it, a session started from a Jira ticket (for example `/start-task CRT-123`) shows:
+
+- a **stage stepper** under the session header, which the agent advances as the work moves on (`Build · round 2` and `Review ↺` when review sends the work back);
+- a **ticket card** with the key, type, status, priority, summary, what and why, acceptance criteria and open questions, then **Guided** / **Pair** / **Solo**, **Work in a worktree**, **Move to In Progress** and **Start task**;
+- a **worktree card** once Start task moved the session into `../<repo>.worktrees/<KEY>` on `<type>/<KEY>-<desc>`. **Undo, stay in main checkout** moves it back and removes the worktree only when nothing changed in it.
+
+The agent reads tickets with a read-only tool and posts the cards; it never changes Jira itself. Jira changes (such as moving the ticket to In Progress) happen only when you click a button.
+
+Set the Jira personal access token in **Settings › Version Control › Jira**: type it, or **Import from Keychain item** to copy a token you already keep in the keychain once.
+
+```toml
+version = 1
+
+[jira]
+base_url = "https://jira.example.org"
+project = "CRT"
+transitions = { start = "In Progress", review = "Review", merged = "Testing" }
+
+[azure_devops]
+org = "ExampleOrg"
+project = "ExampleProject"
+repo = "ExampleRepo"
+
+[worktree]                         # these are the defaults
+auto = true                        # Work in a worktree starts ticked
+path = "../{repo}.worktrees/{key}" # the last part names the folder
+branch = "{type}/{key}-{slug}"     # type: feature, fix, docs or chore
+base = "origin/main"
+
+[[stage]]
+id = "ticket"
+label = "Ticket"
+skill = "start-task"
+
+[[stage]]
+id = "build"
+label = "Build"
+skill = "pre-review"
+checks = ["build", "unit", "api", "lint"]
+```
+
+Each `[[stage]]` is one segment of the stepper, in order; `id` is what the agent names when it moves the session on. `transitions` maps a workflow step to the Jira status it moves the ticket to.
+
 ## Limits
 
 - Agents run on your machine with your credentials and your subscriptions or API keys; OpenIDEA does not proxy or meter them.

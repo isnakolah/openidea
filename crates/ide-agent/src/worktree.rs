@@ -210,11 +210,21 @@ pub(crate) fn head_commit(cwd: &Path) -> IdeResult<Option<String>> {
 
 #[cfg(test)]
 pub(crate) fn create(project_root: &Path, worktrees_dir: &Path, title: &str, base: Option<&str>) -> IdeResult<Created> {
-    create_for_task(project_root, worktrees_dir, "", title, base)
+    create_for_task(project_root, worktrees_dir, "", title, base, None)
+}
+
+/// The folder (inside the managed worktrees folder) and branch a worktree is given explicitly,
+/// such as a ticket's `CRT-719` on `feature/CRT-719-…`.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct WorktreeName<'a> {
+    pub folder: &'a str,
+    pub branch: &'a str,
 }
 
 /// `git worktree add -b agent/<short id> <dir>/<short id> <base>`; the folder keeps that name,
-/// and the branch takes the session's name once it has one ([`name_branch`]).
+/// and the branch takes the session's name once it has one ([`name_branch`]). With `named`, the
+/// folder and branch are those (an existing branch is checked out rather than created), and the
+/// branch keeps its name.
 /// Records an ownership marker in the linked worktree's private `git_dir` and preserves any
 /// project-relative subdirectory inside `project_root` when `project_root` is below `repo.root()`.
 pub(crate) fn create_for_task(
@@ -223,6 +233,7 @@ pub(crate) fn create_for_task(
     task_id: &str,
     title: &str,
     base: Option<&str>,
+    named: Option<WorktreeName<'_>>,
 ) -> IdeResult<Created> {
     let repo = repo_at(project_root)?;
     let canon_repo = dunce::canonicalize(repo.root())?;
@@ -254,11 +265,37 @@ pub(crate) fn create_for_task(
         let r = format!("refs/heads/agent/{s}");
         repo.merge_base(&r, &r).ok().flatten().is_some()
     };
-    let first = if task_id.is_empty() { slugify(title) } else { short_id(task_id).to_owned() };
-    let slug = unique_slug(&first, |s| worktrees_dir.join(s).exists() || branch_exists(s));
-    let path = worktrees_dir.join(&slug);
-    let branch = format!("agent/{slug}");
-    repo.add_worktree(&path, &base_commit, Some(&branch))?;
+    let (path, branch, base_commit) = match named {
+        Some(n) => {
+            let folder = n.folder.trim();
+            if folder.is_empty() || folder.contains(['/', '\\']) || folder == "." || folder == ".." {
+                return Err(IdeError::invalid(format!("\"{folder}\" is not a folder name")));
+            }
+            let path = worktrees_dir.join(folder);
+            if path.exists() {
+                return Err(IdeError::invalid(format!("{} already exists", path.display())));
+            }
+            let r = format!("refs/heads/{}", n.branch);
+            match repo.merge_base(&r, &r).ok().flatten() {
+                Some(tip) => {
+                    repo.add_worktree(&path, n.branch, None)?;
+                    (path, n.branch.to_owned(), tip)
+                }
+                None => {
+                    repo.add_worktree(&path, &base_commit, Some(n.branch))?;
+                    (path, n.branch.to_owned(), base_commit)
+                }
+            }
+        }
+        None => {
+            let first = if task_id.is_empty() { slugify(title) } else { short_id(task_id).to_owned() };
+            let slug = unique_slug(&first, |s| worktrees_dir.join(s).exists() || branch_exists(s));
+            let path = worktrees_dir.join(&slug);
+            let branch = format!("agent/{slug}");
+            repo.add_worktree(&path, &base_commit, Some(&branch))?;
+            (path, branch, base_commit)
+        }
+    };
 
     let canon_wt = match dunce::canonicalize(&path) {
         Ok(p) => p,
@@ -563,6 +600,34 @@ pub(crate) fn remove_owned_automation_worktree(
     }
 
     main_repo.remove_worktree(&canon_wt_root, true)?;
+    Ok(true)
+}
+
+/// Undo of a move into a ticket's worktree: removes task `task_id`'s worktree at `cwd` only when
+/// nothing changed in it (no commit since `base_commit`, nothing uncommitted), and then its
+/// `branch` too when `base` has everything on it. Returns whether the worktree went.
+pub(crate) fn remove_if_unchanged(
+    project_root: &Path,
+    worktrees_dir: &Path,
+    cwd: &Path,
+    task_id: &str,
+    base_commit: Option<&str>,
+    branch: Option<&str>,
+    base: Option<&str>,
+) -> IdeResult<bool> {
+    if !remove_owned_automation_worktree(project_root, worktrees_dir, cwd, task_id, base_commit, true)? {
+        return Ok(false);
+    }
+    let main_repo = repo_at(project_root)?;
+    if let Some(b) = branch {
+        let target = base.filter(|t| main_repo.has_rev(t).unwrap_or(false)).or(base_commit);
+        if let Some(t) = target
+            && main_repo.has_rev(&format!("refs/heads/{b}"))?
+            && main_repo.count_commits(t, b)? == 0
+        {
+            main_repo.delete_branch(b, true)?;
+        }
+    }
     Ok(true)
 }
 
@@ -1815,7 +1880,7 @@ mod tests {
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-q", "-m", "init"]);
         let id = "0123abcdffff";
-        let c = create_for_task(&repo, &worktrees, id, "Harden login", Some("main")).unwrap();
+        let c = create_for_task(&repo, &worktrees, id, "Harden login", Some("main"), None).unwrap();
         std::fs::write(c.cwd.join("b.txt"), "two\n").unwrap();
 
         let removed =
@@ -2085,7 +2150,7 @@ mod tests {
         git(&repo, &["commit", "-q", "-m", "init"]);
         let dir = tmp.path().join("wt");
 
-        let first = create_for_task(&repo, &dir, "0123abcdffff", "Harden login", None).unwrap();
+        let first = create_for_task(&repo, &dir, "0123abcdffff", "Harden login", None, None).unwrap();
         assert_eq!(first.branch, "agent/0123abcd");
         assert_eq!(first.branch, placeholder_branch("0123abcdffff"));
         assert!(dir.join("0123abcd").is_dir());
@@ -2098,11 +2163,65 @@ mod tests {
         // Already renamed: nothing to do.
         assert_eq!(name_branch(&first.cwd, &first.branch, "Harden the login").unwrap(), None);
 
-        let second = create_for_task(&repo, &dir, "4567efabffff", "Harden login", None).unwrap();
+        let second = create_for_task(&repo, &dir, "4567efabffff", "Harden login", None, None).unwrap();
         assert_eq!(
             name_branch(&second.cwd, &second.branch, "Harden the login").unwrap().as_deref(),
             Some("agent/harden-the-login-2")
         );
+    }
+
+    #[test]
+    fn a_tickets_worktree_has_the_folder_and_branch_it_is_given() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        let dir = tmp.path().join("repo.worktrees");
+        let name = WorktreeName { folder: "CRT-7", branch: "feature/CRT-7-round-table" };
+
+        let c = create_for_task(&repo, &dir, "task-ticket", "ignored", Some("main"), Some(name)).unwrap();
+        assert_eq!(c.branch, "feature/CRT-7-round-table");
+        assert_eq!(c.path, dir.join("CRT-7"));
+        assert_eq!(head_of(&c.cwd).unwrap().0, "feature/CRT-7-round-table");
+        assert_ne!(c.branch, placeholder_branch("task-ticket"), "the session's name doesn't rename it");
+        assert!(
+            create_for_task(&repo, &dir, "task-other", "x", Some("main"), Some(name)).is_err(),
+            "the folder is taken"
+        );
+
+        // Undo with nothing changed: the worktree and the branch go.
+        let removed = remove_if_unchanged(
+            &repo,
+            &dir,
+            &c.cwd,
+            "task-ticket",
+            Some(&c.base_commit),
+            Some(&c.branch),
+            Some("main"),
+        )
+        .unwrap();
+        assert!(removed && !dir.join("CRT-7").exists());
+        let r = repo_at(&repo).unwrap();
+        assert!(!r.has_rev("refs/heads/feature/CRT-7-round-table").unwrap());
+
+        // The branch exists already: it is checked out, and an edit keeps the worktree on Undo.
+        git(&repo, &["branch", "feature/CRT-7-round-table"]);
+        let again = create_for_task(&repo, &dir, "task-ticket", "x", Some("main"), Some(name)).unwrap();
+        std::fs::write(again.cwd.join("a.txt"), "two\n").unwrap();
+        let removed = remove_if_unchanged(
+            &repo,
+            &dir,
+            &again.cwd,
+            "task-ticket",
+            Some(&again.base_commit),
+            Some(&again.branch),
+            Some("main"),
+        )
+        .unwrap();
+        assert!(!removed && dir.join("CRT-7").is_dir());
     }
 
     #[test]
@@ -2690,7 +2809,7 @@ mod tests {
         git(&repo, &["commit", "-q", "-m", "init"]);
 
         let wt_dir = tmp.path().join("wt");
-        let created = create_for_task(&sub, &wt_dir, "task-1", "Sub Audit", None).unwrap();
+        let created = create_for_task(&sub, &wt_dir, "task-1", "Sub Audit", None, None).unwrap();
         assert_eq!(
             dunce::canonicalize(&created.cwd).unwrap(),
             dunce::canonicalize(&created.path).unwrap().join("packages").join("subapp"),
@@ -2760,7 +2879,7 @@ mod tests {
         git(&repo, &["commit", "-q", "-m", "symlink escape"]);
 
         let wt_dir = tmp.path().join("wt");
-        assert!(create_for_task(&escape_link, &wt_dir, "task-escape-direct", "Escape", None).is_err());
+        assert!(create_for_task(&escape_link, &wt_dir, "task-escape-direct", "Escape", None, None).is_err());
 
         // 1b. Committed symlink in `HEAD` (`packages/tricky -> ../../outside`) while the main
         //     checkout temporarily has a real directory at `packages/tricky`: `git worktree add`
@@ -2773,7 +2892,7 @@ mod tests {
         std::fs::remove_file(&tricky).unwrap();
         std::fs::create_dir_all(&tricky).unwrap();
 
-        let Err(err) = create_for_task(&tricky, &wt_dir, "task-escape-head", "Tricky", None) else {
+        let Err(err) = create_for_task(&tricky, &wt_dir, "task-escape-head", "Tricky", None, None) else {
             panic!("expected committed symlink escaping worktree root to be rejected");
         };
         assert!(
@@ -2789,7 +2908,7 @@ mod tests {
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-q", "-m", "legit sub"]);
 
-        let created = create_for_task(&legit_sub, &wt_dir, "task-reuse", "Legit", None).unwrap();
+        let created = create_for_task(&legit_sub, &wt_dir, "task-reuse", "Legit", None, None).unwrap();
         let verified = super::verify_confined_worktree_cwd(&wt_dir, &created.cwd).unwrap();
         assert!(verified.starts_with(dunce::canonicalize(&created.path).unwrap()));
 
@@ -2820,7 +2939,7 @@ mod tests {
         git(&other, &["commit", "-q", "-m", "init other"]);
 
         let wt_dir = tmp.path().join("wt");
-        let created = create_for_task(&repo, &wt_dir, "task-1", "Feature work", None).unwrap();
+        let created = create_for_task(&repo, &wt_dir, "task-1", "Feature work", None, None).unwrap();
 
         // Reusing a managed worktree of the same repository succeeds and reports its live branch.
         let reused = super::reuse_for_task(&repo, &wt_dir, &created.cwd).unwrap();
@@ -2832,7 +2951,7 @@ mod tests {
         assert!(super::reuse_for_task(&repo, &wt_dir, &repo).is_err());
 
         // Worktrees belonging to a different repository are rejected.
-        let other_wt = create_for_task(&other, &wt_dir, "task-2", "Other work", None).unwrap();
+        let other_wt = create_for_task(&other, &wt_dir, "task-2", "Other work", None, None).unwrap();
         assert!(super::reuse_for_task(&repo, &wt_dir, &other_wt.cwd).is_err());
     }
 
@@ -2847,7 +2966,7 @@ mod tests {
         git(&repo, &["commit", "-q", "-m", "init"]);
 
         let wt_dir = tmp.path().join("wt");
-        let created = create_for_task(&repo, &wt_dir, "task-1", "Feature work", None).unwrap();
+        let created = create_for_task(&repo, &wt_dir, "task-1", "Feature work", None, None).unwrap();
 
         let (branch, head_commit, outcome) = super::checkout_branch(&created.cwd, "feat/follow-up", true).unwrap();
         assert_eq!(outcome, ide_vcs::CheckoutOutcome::Done);
@@ -2872,7 +2991,7 @@ mod tests {
         git(&repo, &["commit", "-q", "-m", "init"]);
 
         let wt_dir = tmp.path().join("wt");
-        let created = create_for_task(&sub, &wt_dir, "task-sub", "Subdir work", None).unwrap();
+        let created = create_for_task(&sub, &wt_dir, "task-sub", "Subdir work", None, None).unwrap();
         assert!(created.cwd.ends_with(Path::new("packages").join("app")));
 
         // Passing either the worktree root or the subdir cwd resolves to the same subdir cwd.

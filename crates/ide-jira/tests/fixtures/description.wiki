@@ -1,0 +1,35 @@
+h2. What and why
+
+As a developer building farms in certification (CRT-586), I want the certification round to be its own record, so that farms can build on a round instead of on a month string.
+
+Today the round is called "cycle". It is stored as a {{yyyy-MM}} string in the {{scopes.cycle}} column, and this grouping controls:
+ * which scope a certificate holder sees (the latest scope in each cycle),
+ * the renewal date.
+
+h2. Acceptance criteria
+ # Given an organization with scopes before the release, when the migration runs, then it has one round for each cycle value its scopes held.
+ # Given case 2, when it runs, then it works as before.
+ # Given case 3, when it runs, then it works as before.
+ # Given case 4, when it runs, then it works as before.
+ # Given case 5, when it runs, then it works as before.
+ # Given case 6, when it runs, then it works as before.
+ # Given case 7, when it runs, then it works as before.
+ # Given case 8, when it runs, then it works as before.
+ # Given case 9, when it runs, then it works as before.
+ # Given case 10, when it runs, then it works as before.
+ # Given case 11, when it runs, then it works as before.
+ # Given case 12, when it runs, then it works as before.
+ # Deploy to production under v0.3.0
+
+h2. Out of scope
+ * Changes to the user interface.
+
+h2. Dependencies
+ * API contracts: Open question: should the {{Cycle}} field be renamed to {{CertificationRound}} in this story?
+
+h2. Release approach
+ * Schema change: expand. Open question: drop {{scopes.cycle}} in this story, or after one release?
+
+----
+_Created by a script._
+----

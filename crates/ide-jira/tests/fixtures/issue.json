@@ -1,0 +1,96 @@
+{
+  "expand": "renderedFields,names,schema,transitions",
+  "id": "286617",
+  "self": "https://jira.example.org/rest/api/2/issue/286617",
+  "key": "CRT-719",
+  "fields": {
+    "summary": "Store the certification round in its own table instead of a scope column",
+    "issuetype": {
+      "id": "10",
+      "name": "Story",
+      "subtask": false
+    },
+    "status": {
+      "self": "https://jira.example.org/rest/api/2/status/1",
+      "name": "To Do",
+      "id": "1",
+      "statusCategory": {
+        "id": 2,
+        "key": "new",
+        "name": "To Do"
+      }
+    },
+    "priority": {
+      "id": "3",
+      "name": "Major"
+    },
+    "components": [
+      {
+        "id": "1",
+        "name": ".NET BE API"
+      },
+      {
+        "id": "2",
+        "name": "Database"
+      }
+    ],
+    "labels": [
+      "GoLive"
+    ],
+    "assignee": {
+      "name": "dana@example.org",
+      "key": "JIRAUSER1",
+      "emailAddress": "dana@example.org",
+      "displayName": "Dana Developer",
+      "active": true
+    },
+    "reporter": {
+      "name": "rob@example.org",
+      "displayName": "Rob Reporter"
+    },
+    "customfield_10406": "CRT-335",
+    "customfield_10402": 3.0,
+    "description": "h2. What and why\n\nAs a developer building farms in certification (CRT-586), I want the certification round to be its own record, so that farms can build on a round instead of on a month string.\n\nToday the round is called \"cycle\". It is stored as a {{yyyy-MM}} string in the {{scopes.cycle}} column, and this grouping controls:\n * which scope a certificate holder sees (the latest scope in each cycle),\n * the renewal date.\n\nh2. Acceptance criteria\n # Given an organization with scopes before the release, when the migration runs, then it has one round for each cycle value its scopes held.\n # Given case 2, when it runs, then it works as before.\n # Given case 3, when it runs, then it works as before.\n # Given case 4, when it runs, then it works as before.\n # Given case 5, when it runs, then it works as before.\n # Given case 6, when it runs, then it works as before.\n # Given case 7, when it runs, then it works as before.\n # Given case 8, when it runs, then it works as before.\n # Given case 9, when it runs, then it works as before.\n # Given case 10, when it runs, then it works as before.\n # Given case 11, when it runs, then it works as before.\n # Given case 12, when it runs, then it works as before.\n # Deploy to production under v0.3.0\n\nh2. Out of scope\n * Changes to the user interface.\n\nh2. Dependencies\n * API contracts: Open question: should the {{Cycle}} field be renamed to {{CertificationRound}} in this story?\n\nh2. Release approach\n * Schema change: expand. Open question: drop {{scopes.cycle}} in this story, or after one release?\n\n----\n_Created by a script._\n----",
+    "created": "2026-11-24T10:44:27.957+0000",
+    "updated": "2026-12-08T10:04:34.515+0000"
+  },
+  "renderedFields": {
+    "description": "<h2>What and why</h2>"
+  },
+  "names": {
+    "summary": "Summary",
+    "customfield_10406": "Epic Link",
+    "customfield_10402": "Story Points",
+    "description": "Description"
+  },
+  "transitions": [
+    {
+      "id": "161",
+      "name": "In Progress",
+      "to": {
+        "self": "https://jira.example.org/rest/api/2/status/1",
+        "name": "In Progress",
+        "id": "1",
+        "statusCategory": {
+          "id": 2,
+          "key": "indeterminate",
+          "name": "In Progress"
+        }
+      }
+    },
+    {
+      "id": "201",
+      "name": "Done",
+      "to": {
+        "self": "https://jira.example.org/rest/api/2/status/1",
+        "name": "Done",
+        "id": "1",
+        "statusCategory": {
+          "id": 2,
+          "key": "done",
+          "name": "Done"
+        }
+      }
+    }
+  ]
+}

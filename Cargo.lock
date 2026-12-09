@@ -4505,6 +4505,7 @@ dependencies = [
  "ide-heap",
  "ide-http",
  "ide-index",
+ "ide-jira",
  "ide-jsonrpc",
  "ide-jvm-attach",
  "ide-jvm-inspect",
@@ -4611,6 +4612,21 @@ dependencies = [
  "proptest",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "ide-jira"
+version = "0.1.58"
+dependencies = [
+ "ide-core",
+ "ide-http",
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "specta",
  "tokio",
  "tracing",
 ]

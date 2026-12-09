@@ -1,0 +1,98 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { AgentTask, WorkflowCard } from "@/bindings";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { StageStepper } from "./StageStepper";
+import { shortPath, WorktreeCard } from "./WorktreeCard";
+
+afterEach(cleanup);
+
+const card = (data: unknown): WorkflowCard => ({
+  id: "worktree-CRT-7",
+  kind: "worktree",
+  state: "active",
+  data,
+  updatedMs: 1,
+});
+
+describe("worktree card", () => {
+  it("says where the session works now and offers Undo and a new window", () => {
+    const runAction = vi.fn();
+    render(
+      <WorktreeCard
+        task="t1"
+        cwd="/p"
+        runAction={runAction}
+        fallback={<p>plain</p>}
+        card={card({
+          path: "/dev/Repo.worktrees/CRT-7",
+          branch: "feature/CRT-7-round",
+          base: "origin/main",
+          ticketKey: "CRT-7",
+          mainBranch: "feature/CRT-6-farms",
+        })}
+      />,
+    );
+    expect(screen.getByText("Switched to a worktree for CRT-7")).toBeTruthy();
+    expect(screen.getByText("../Repo.worktrees/CRT-7")).toBeTruthy();
+    expect(screen.getByText(/Your main checkout on feature\/CRT-6-farms is untouched\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Undo, stay in main checkout" }));
+    expect(runAction).toHaveBeenCalledWith("undo", { name: "Undo, stay in main checkout" });
+    fireEvent.click(screen.getByRole("button", { name: "Open in new window" }));
+    expect(runAction).toHaveBeenLastCalledWith("openWindow", { name: "Open in new window" });
+  });
+
+  it("says what Undo did, without buttons", () => {
+    render(
+      <WorktreeCard
+        task="t1"
+        cwd="/p"
+        runAction={vi.fn()}
+        fallback={<p>plain</p>}
+        card={card({ path: "/dev/Repo.worktrees/CRT-7", branch: "b", undone: true, removed: true })}
+      />,
+    );
+    expect(screen.getByText("Back in the main checkout")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("shortens the folder to its last two parts", () => {
+    expect(shortPath("C:\\dev\\Repo.worktrees\\CRT-7")).toBe("../Repo.worktrees/CRT-7");
+  });
+});
+
+describe("stage stepper", () => {
+  const stages = ["ticket", "plan", "build", "pr", "review"].map((id) => ({
+    id,
+    label: id[0]!.toUpperCase() + id.slice(1),
+    skill: null,
+    checks: [],
+  }));
+  const task = (workflow: AgentTask["workflow"]) => ({ id: "t1", workflow }) as unknown as AgentTask;
+
+  it("shows round 2 and the review it returns to", () => {
+    useProjectWorkflow.setState({
+      workflow: {
+        version: 1,
+        jira: null,
+        azureDevops: null,
+        worktree: { auto: true, path: "", branch: "", base: "" },
+        stages,
+        review: null,
+      },
+      error: null,
+    });
+    render(
+      <StageStepper
+        task={task({ ticketKey: "CRT-7", tag: "task", stage: "build", round: 2, pr: null, worktreeSuggested: false })}
+      />,
+    );
+    expect(screen.getByText("Build · round 2").closest("li")?.getAttribute("aria-current")).toBe("step");
+    expect(screen.getByText("Review ↺")).toBeTruthy();
+  });
+
+  it("stays hidden for a session not on a ticket or stage", () => {
+    const { container } = render(<StageStepper task={task(null)} />);
+    expect(container.textContent).toBe("");
+  });
+});

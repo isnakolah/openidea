@@ -1,0 +1,54 @@
+# A sample .openidea/workflow.toml: a project's ticket-to-PR workflow, checked in with it.
+version = 1
+
+[jira]
+base_url = "https://jira.example.org"
+project = "CRT"
+# The status each step moves the ticket to; only a click on a card button moves it.
+transitions = { start = "In Progress", review = "Review", merged = "Testing" }
+
+[azure_devops]
+org = "ExampleOrg"
+project = "ExampleProject"
+repo = "ExampleRepo"
+
+# A session started from a ticket works in ../<repo>.worktrees/<KEY> on <type>/<KEY>-<slug>.
+[worktree]
+auto = true
+path = "../{repo}.worktrees/{key}"
+branch = "{type}/{key}-{slug}"
+base = "origin/main"
+
+[[stage]]
+id = "ticket"
+label = "Ticket"
+skill = "start-task"
+
+[[stage]]
+id = "plan"
+label = "Plan"
+skill = "start-task"
+
+[[stage]]
+id = "build"
+label = "Build"
+skill = "pre-review"
+checks = ["build", "unit", "api", "lint"]
+
+[[stage]]
+id = "prereview"
+label = "Pre-review"
+skill = "pre-review"
+
+[[stage]]
+id = "pr"
+label = "PR"
+skill = "pr-prep"
+
+[[stage]]
+id = "review"
+label = "Review"
+skill = "pr-review-chat"
+
+[review]
+stages = ["intro", "worktree", "prereview", "comments", "send"]
