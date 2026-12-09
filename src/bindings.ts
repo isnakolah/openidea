@@ -436,8 +436,8 @@ export const commands = {
 	browserAllowSite: (site: string, always: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_allow_site", { site, always })),
 	/**  The sites Claude may always open in this project. */
 	browserAllowedSites: () => typedError<string[], IdeError>(__TAURI_INVOKE("browser_allowed_sites")),
-	/**  Clears the console and request lists the drawer shows. */
-	browserClearLog: (view: number) => typedError<null, IdeError>(__TAURI_INVOKE("browser_clear_log", { view })),
+	/**  Clears the console (`console`), the request list (`network`) or both (`None`). */
+	browserClearLog: (view: number, kind: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("browser_clear_log", { view, kind })),
 	/**  Clears what the sites `names` keep for the project, or all of it with no names. */
 	browserClearSiteData: (names: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("browser_clear_site_data", { names })),
 	/**
@@ -458,6 +458,11 @@ export const commands = {
 	browserNavigate: (view: number, url: string, wait: boolean) => typedError<LoadState, IdeError>(__TAURI_INVOKE("browser_navigate", { view, url, wait })),
 	/**  The page's last `limit` fetch/XHR requests. */
 	browserNetwork: (view: number, limit: number | null) => typedError<NetworkEntry[], IdeError>(__TAURI_INVOKE("browser_network", { view, limit })),
+	/**
+	 *  What request `id` of the page sent (Payload) and got back (Response), while still kept in
+	 *  memory. Bodies are never written to disk.
+	 */
+	browserNetworkBody: (view: number, id: number) => typedError<NetworkBody, IdeError>(__TAURI_INVOKE("browser_network_body", { view, id })),
 	/**
 	 *  Opens a browser view in the calling window (hidden until `browser_set_frame` shows it), at
 	 *  `url` when given; `color` is Claude's pointer colour (sRGB, 0–1). Answers the view's id.
@@ -14932,6 +14937,14 @@ export type NavigationResult = {
 	targets: Location[],
 };
 
+/**  What a request carried and what came back, kept apart from the entries so events stay small. */
+export type NetworkBody = {
+	payload: string | null,
+	response: string | null,
+	/**  The response was longer than the kept part. */
+	truncated: boolean,
+};
+
 export type NetworkEntry = {
 	id: number,
 	method: string,
@@ -14943,8 +14956,19 @@ export type NetworkEntry = {
 	/**  From the request's `traceparent` (the page's own, or the one the browser added). */
 	traceId: string | null,
 	error: string | null,
-	/**  `fetch` or `xhr`. */
+	/**  `fetch`, `xhr`, or `document` for a page loaded as a whole. */
 	via: string,
+	/**  The headers the page set (fetch init, `setRequestHeader`), in order. */
+	requestHeaders?: ([string, string])[],
+	/**  The response headers the page could read (a cross-origin response shows only the allowed ones). */
+	responseHeaders?: ([string, string])[],
+	contentType: string | null,
+	/**  The response body's size in bytes, when known. */
+	size: number | null,
+	/**  A request body (Payload) is kept, read with `browser_network_body`. */
+	hasPayload?: boolean,
+	/**  A text response body is kept, read with `browser_network_body`. */
+	hasBody?: boolean,
 };
 
 /**  Default auto-retry window for transient network outages during an active agent turn. */

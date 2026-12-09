@@ -16,7 +16,23 @@ export interface NetworkEntry {
   durationMs: number | null;
   traceId: string | null;
   error: string | null;
+  /** `fetch`, `xhr`, or `document` for a page loaded as a whole. */
   via: string;
+  requestHeaders: [string, string][];
+  responseHeaders: [string, string][];
+  contentType: string | null;
+  size: number | null;
+  /** A request body is kept in memory; read it with `browser_network_body`. */
+  hasPayload: boolean;
+  /** A text response body is kept in memory; read it with `browser_network_body`. */
+  hasBody: boolean;
+}
+
+/** What a request sent and got back, read on demand. */
+export interface NetworkBody {
+  payload: string | null;
+  response: string | null;
+  truncated: boolean;
 }
 
 export type Access =
