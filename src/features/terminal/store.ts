@@ -324,6 +324,24 @@ export function newTabRunning(cwd: string, name: string | undefined, lines: read
   return tab;
 }
 
+/**
+ * Opens a shell tab with `lines` typed at its first prompt but not run. They go in as a paste,
+ * so a shell with bracketed paste takes their line breaks as text rather than as Enter.
+ */
+export function newTabPasting(cwd: string, name: string | undefined, lines: readonly string[]): TerminalTab {
+  const tab = newTab(cwd, name);
+  const session = getSession(tab.session);
+  // A moment past the prompt mark: the line editor may turn bracketed paste on after it.
+  if (session)
+    void session
+      .whenPrompt(PASTE_PROMPT_WAIT_MS)
+      .then(() => setTimeout(() => session.pasteInput(lines.join("\n")), PASTE_SETTLE_MS));
+  return tab;
+}
+
+const PASTE_PROMPT_WAIT_MS = 5000;
+const PASTE_SETTLE_MS = 50;
+
 export function newTabAt(dir: string): TerminalTab {
   return newTab(dir, basename(dir) || undefined);
 }

@@ -29,6 +29,15 @@ export function pasteIntoTerminal(term: Pick<Terminal, "paste" | "modes">, text:
   term.paste(term.modes.bracketedPasteMode ? text.replaceAll(ESC, "\u241b") : text);
 }
 
+/**
+ * What xterm.js sends for a paste of `text`: line breaks as Enter (CR), bracketed when the
+ * shell asked for it. For a session whose view may not be open yet.
+ */
+export function pasteSequence(text: string, bracketed: boolean): string {
+  const prepared = text.replace(/\r?\n/g, "\r");
+  return bracketed ? `${ESC}[200~${prepared.replaceAll(ESC, "\u241b")}${ESC}[201~` : prepared;
+}
+
 function pathsText(paths: readonly string[], target: TerminalPasteTarget): string {
   const dialect = dialectOf(target.shell, false);
   return paths.map((path) => quoteForShell(path, dialect, true)).join(" ");
