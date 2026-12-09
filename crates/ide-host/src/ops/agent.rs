@@ -732,7 +732,12 @@ pub async fn agent_probe(host: &Host, window: &str, provider: String, refresh: b
 #[command(trust = trusted)]
 pub async fn agent_remove_worktree(host: &Host, window: &str, task: String, commit: bool) -> IdeResult<bool> {
     host.require_trust(window)?;
-    host.project(window)?.agents.remove_task_worktree(&task, commit).await
+    let agents = host.project(window)?.agents.clone();
+    // A window keeping the worktree in the background lets go of it first.
+    if let Some(cwd) = agents.task_snapshot(&task).and_then(|t| dunce::canonicalize(&t.cwd.0).ok()) {
+        host.close_parked_root(&cwd);
+    }
+    agents.remove_task_worktree(&task, commit).await
 }
 
 /// What resuming a session whose worktree was removed would do in each place.

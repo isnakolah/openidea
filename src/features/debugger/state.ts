@@ -1743,6 +1743,7 @@ export function handleDebugEvent(id: DebugSessionId, event: DebugEvent) {
         instructionSteps.delete(id),
       );
       const dbg = workflowSettings().debugger;
+      if (reattaching) break;
       try {
         // A session debugged in place from Services shows its debugger there (#4773).
         if (dbg.showOnBreakpoint) toolWindowService().show(rootOf(s).inPlace ? SERVICES_WINDOW : "debug");
@@ -1853,9 +1854,13 @@ export function handleDebugEvent(id: DebugSessionId, event: DebugEvent) {
 }
 
 /** The window switched projects: stops its sessions and forgets them (late events stay ignored via `owned`). */
-export function resetSessions() {
+/**
+ * Forgets this window's sessions. `stop` ends them too; without it they keep running in the
+ * backend, which ends a closed project's and keeps a checkout's left for another one.
+ */
+export function resetSessions(stop = true) {
   const { sessions } = useDebug.getState();
-  for (const s of Object.values(sessions)) if (s.parent == null && isLive(s)) void stopSession(s.id);
+  if (stop) for (const s of Object.values(sessions)) if (s.parent == null && isLive(s)) void stopSession(s.id);
   for (const id of [...processOutput.keys()]) unfollowProcessOutput(id);
   pendingOutput.length = 0;
   cancelOutputFlush();
@@ -1866,6 +1871,43 @@ export function resetSessions() {
   useDebug.setState({ sessions: {}, active: null, console: {}, consoleDropped: {}, stopSeq: 0, variablesEpoch: 0 });
   useExecutionPoint.setState({ path: null, line: 0, top: true, values: {}, variables: {} });
   publishContext();
+}
+
+/** Set while sessions are shown again: their replayed stop doesn't grab the focus. */
+let reattaching = false;
+
+/**
+ * Shows again the sessions of the checkout this window came back to, which kept running while
+ * it showed another: paused where they are, with their console so far.
+ */
+export async function reattachSessions(): Promise<void> {
+  if (!isTauri() || isRemoteWindow()) return;
+  const root = useProject.getState().project?.root;
+  const live = await call(commands.debugSessions()).catch(() => []);
+  // Parents first: a child session joins its parent's tab.
+  const ordered = [...live].sort((a, b) => Number(a.parent != null) - Number(b.parent != null));
+  for (const info of ordered) {
+    if (useDebug.getState().sessions[info.id]) continue;
+    // oxlint-disable-next-line no-await-in-loop -- each session's state, in order
+    const attached = await call(commands.debugAttach(info.id)).catch(() => null);
+    if (!attached || useProject.getState().project?.root !== root) return;
+    adoptSession(info.id, { name: info.name, adapter: info.adapter, parent: info.parent ?? undefined });
+    for (const chunk of attached.output) handleDebugEvent(info.id, { kind: "output", ...chunk });
+    if (attached.stoppedThread != null) {
+      reattaching = true;
+      try {
+        handleDebugEvent(info.id, {
+          kind: "stopped",
+          threadId: attached.stoppedThread,
+          reason: attached.reason ?? "pause",
+          description: null,
+          allThreadsStopped: true,
+        });
+      } finally {
+        reattaching = false;
+      }
+    }
+  }
 }
 
 /** Breakpoint ↔ session glue: unverified look only makes sense while debugging. */

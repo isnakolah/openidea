@@ -473,6 +473,13 @@ pub enum IdeEvent {
         run: RunId,
         code: Option<i32>,
     },
+    /// Something happened in a checkout of the window's project that the window doesn't show
+    /// (the checkout keeps running in the background): the window tells the user and offers to
+    /// switch there.
+    CheckoutActivity {
+        root: crate::IpcPath,
+        activity: CheckoutActivity,
+    },
     Debug {
         session: DebugSessionId,
         event: DebugEvent,
@@ -653,6 +660,16 @@ pub enum NotifyLevel {
     Info,
     Warning,
     Error,
+}
+
+/// What happened in a background checkout ([`IdeEvent::CheckoutActivity`]).
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum CheckoutActivity {
+    /// A run of the checkout ended.
+    RunExited { run: RunId, code: Option<i32> },
+    /// A debug session of the checkout stopped (a breakpoint, an exception, a step).
+    DebugPaused { session: DebugSessionId, name: String, reason: String },
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]

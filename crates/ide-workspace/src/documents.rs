@@ -1401,6 +1401,16 @@ impl Documents {
     }
 
     /// Whether the document has unsaved changes.
+    /// Whether any open document has unsaved changes.
+    pub fn has_dirty(&self) -> bool {
+        self.dirty_count() > 0
+    }
+
+    /// How many open documents have unsaved changes.
+    pub fn dirty_count(&self) -> usize {
+        self.registry.lock().docs.values().filter(|e| e.slot.lock().dirty).count()
+    }
+
     pub fn is_dirty(&self, doc: DocId) -> IdeResult<bool> {
         self.with_doc(doc, |st| Ok(st.dirty))
     }

@@ -6,6 +6,7 @@
 pub mod agent_secrets;
 pub mod automations;
 pub mod catalogue;
+mod checkout_ports;
 pub(crate) mod clone;
 #[cfg(unix)]
 pub mod daemon;
@@ -194,6 +195,10 @@ pub struct Host {
     warm: warm::WarmProjects,
     /// The window end of the runs the Run tool window started ([`ops::run::RunClients`]).
     run_clients: ops::run::RunClients,
+    /// Debug consoles and stops kept for a window that reattaches ([`ops::debug::DebugConsoles`]).
+    debug_consoles: ops::debug::DebugConsoles,
+    /// Each checkout's slot for its run endpoints ([`checkout_ports`]).
+    checkout_slots: checkout_ports::CheckoutSlots,
 }
 
 struct DetachedClose {
@@ -221,14 +226,14 @@ fn roots_overlap(a: &std::path::Path, b: &std::path::Path) -> bool {
 const EXIT_SHUTDOWN_WAIT: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl Host {
-    /// Windows whose current project has this root. A project served without a window
-    /// has none.
+    /// Windows whose current project has this root. A project served without a window, or
+    /// parked by one ([`warm`]), has none.
     pub(crate) fn windows_for_root(&self, root: &std::path::Path) -> Vec<String> {
         let mut windows: Vec<_> = self
             .projects
             .read()
             .iter()
-            .filter(|(w, p)| p.root == root && !mcp::BackgroundProjects::is_key(w))
+            .filter(|(w, p)| p.root == root && !mcp::BackgroundProjects::is_key(w) && !warm::WarmProjects::is_key(w))
             .map(|(w, _)| w.clone())
             .collect();
         windows.sort();
@@ -301,6 +306,7 @@ impl Host {
         let boot_override = if cfg!(test) { Some(data_dir.join("boot-services-test")) } else { None };
         let automations = automations::AutomationService::new(&data_dir, boot_override);
         let global_sink = (sink_for)("main");
+        let data_dir_for_slots = data_dir.clone();
         let host = Self {
             plugin_host: RwLock::default(),
             local_desktop: false,
@@ -372,6 +378,8 @@ impl Host {
             open_locks: Default::default(),
             warm: Default::default(),
             run_clients: Default::default(),
+            debug_consoles: Default::default(),
+            checkout_slots: checkout_ports::CheckoutSlots::new(&data_dir_for_slots),
         };
         host.apply_proxy();
         host.apply_added_jdks();
@@ -657,7 +665,8 @@ impl Host {
                 if let Some((debug, key, root)) = work.debug {
                     debug.stop_key(&key).await;
                     if let Some(root) = root {
-                        debug.stop_under(&root).await;
+                        // A checkout parked below this root keeps its own sessions.
+                        debug.stop_under(&root, |k| warm::WarmProjects::is_key(k) && k != key).await;
                     }
                 }
             });
@@ -845,7 +854,7 @@ impl Host {
         }
         let stop_processes = async {
             for project in &projects {
-                self.debugger.stop_under(&project.root).await;
+                self.debugger.stop_under(&project.root, warm::WarmProjects::is_key).await;
             }
             self.processes.shutdown().await;
         };

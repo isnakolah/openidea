@@ -470,6 +470,12 @@ impl AutomationService {
         self.switch_handoffs.lock().insert(canonical(root), std::time::Instant::now());
     }
 
+    /// The switch announced for `root` parked its project instead of closing it: the agents stay
+    /// with the parked project, and a later window close shuts them down as usual.
+    pub(crate) fn switch_parked(&self, root: &Path) {
+        self.switch_handoffs.lock().remove(&canonical(root));
+    }
+
     /// Retains a closing window's [`AgentManager`] headlessly when an automation run or session loop is active.
     pub(crate) fn retain_on_window_close(
         &self,

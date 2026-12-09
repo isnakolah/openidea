@@ -14035,5 +14035,12 @@
   "Description · wiki markup": "描述 · wiki 标记",
   "{count} unchanged lines": "{count} 行未更改",
   "Nothing to send: Jira has this text already.": "无需发送：Jira 中已是此文本。",
-  "Found": "找到的资料"
+  "Found": "找到的资料",
+  "'{name}' exited with code {code} in {checkout}": "{checkout} 中的“{name}”已退出，退出码 {code}",
+  "'{name}' finished in {checkout}": "{checkout} 中的“{name}”已完成",
+  "'{name}' paused in {checkout}": "{checkout} 中的“{name}”已暂停",
+  "Switch to {checkout}": "切换到 {checkout}",
+  "Keeps working in the background:": "在后台继续工作：",
+  "{count} unsaved": "{count} 个未保存",
+  "{count} in background": "{count} 个在后台"
 }

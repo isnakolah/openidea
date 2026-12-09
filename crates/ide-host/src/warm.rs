@@ -8,8 +8,9 @@
 //! A parked checkout's runs and terminals keep running, so what its agents started there goes
 //! on while the window shows another checkout; the window reattaches to them when it comes back.
 
+use crate::Host;
 use crate::project::Project;
-use crate::{DetachedClose, Host, ShutdownWork};
+use ide_core::event::CheckoutActivity;
 use ide_core::{EventSink, IdeEvent, SharedSink};
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -24,23 +25,65 @@ pub(crate) const WARM_LIMIT: usize = 3;
 const SWITCH_TTL: Duration = Duration::from_secs(60);
 const KEY_PREFIX: &str = "warm:";
 
-/// A project's window sink that goes quiet while the project is parked.
-pub(crate) struct Gated {
-    inner: SharedSink,
-    live: Arc<AtomicBool>,
+/// A project's window end of its events: passed on to the window that shows the project, and
+/// while it is parked, dropped except for what the user should hear about from the background
+/// ([`IdeEvent::CheckoutActivity`]). A window that takes a parked checkout over retargets it.
+pub(crate) struct Gate {
+    live: AtomicBool,
+    inner: parking_lot::RwLock<SharedSink>,
+    root: PathBuf,
+    debugger: Option<Arc<ide_dap::DebugManager>>,
 }
 
-impl Gated {
-    /// `inner`, passed on only while `live` is set.
-    pub(crate) fn sink(inner: SharedSink, live: Arc<AtomicBool>) -> SharedSink {
-        Arc::new(Self { inner, live })
+impl Gate {
+    /// A live gate to `inner` for the project at `root`; `debugger` names its parked sessions.
+    pub(crate) fn new(inner: SharedSink, root: &Path, debugger: Option<Arc<ide_dap::DebugManager>>) -> Arc<Self> {
+        Arc::new(Self {
+            live: AtomicBool::new(true),
+            inner: parking_lot::RwLock::new(inner),
+            root: root.into(),
+            debugger,
+        })
+    }
+
+    pub(crate) fn set_live(&self, live: bool) {
+        self.live.store(live, Ordering::Release);
+    }
+
+    pub(crate) fn is_live(&self) -> bool {
+        self.live.load(Ordering::Acquire)
+    }
+
+    /// The events go to `inner` from now on: another window shows the project.
+    pub(crate) fn retarget(&self, inner: SharedSink) {
+        *self.inner.write() = inner;
+    }
+
+    /// What a parked project's `event` tells the user, if anything.
+    fn background(&self, event: &IdeEvent) -> Option<CheckoutActivity> {
+        match event {
+            IdeEvent::RunExited { run, code } => Some(CheckoutActivity::RunExited { run: *run, code: *code }),
+            IdeEvent::Debug { session, event: ide_core::event::DebugEvent::Stopped { reason, .. } } => {
+                let name = self
+                    .debugger
+                    .as_ref()
+                    .and_then(|d| d.sessions(None).into_iter().find(|s| s.id == *session))
+                    .map(|s| s.name)
+                    .unwrap_or_default();
+                Some(CheckoutActivity::DebugPaused { session: *session, name, reason: reason.clone() })
+            }
+            _ => None,
+        }
     }
 }
 
-impl EventSink for Gated {
+impl EventSink for Gate {
     fn emit(&self, event: IdeEvent) {
-        if self.live.load(Ordering::Acquire) {
-            self.inner.emit(event);
+        if self.is_live() {
+            self.inner.read().emit(event);
+        } else if let Some(activity) = self.background(&event) {
+            let root = self.root.clone().into();
+            self.inner.read().emit(IdeEvent::CheckoutActivity { root, activity });
         }
     }
 }
@@ -108,6 +151,20 @@ impl WarmProjects {
         list.splice(0..0, roots);
     }
 
+    /// The window that keeps `root` parked: `window` itself first, else any other.
+    fn holder(&self, window: &str, root: &Path) -> Option<String> {
+        let parked = self.parked.lock();
+        if parked.get(window).is_some_and(|list| list.iter().any(|r| r == root)) {
+            return Some(window.to_owned());
+        }
+        parked.iter().find(|(_, list)| list.iter().any(|r| r == root)).map(|(w, _)| w.clone())
+    }
+
+    /// The roots `window` keeps parked, least recently shown first.
+    fn roots(&self, window: &str) -> Vec<PathBuf> {
+        self.parked.lock().get(window).cloned().unwrap_or_default()
+    }
+
     /// Every root `window` parked; none is parked any more.
     fn drain(&self, window: &str) -> Vec<PathBuf> {
         self.parked.lock().remove(window).unwrap_or_default()
@@ -126,9 +183,9 @@ impl Host {
         self.warm.take_switching(window)
     }
 
-    /// Takes `window`'s project out of the window and keeps it running, quiet: its index, watcher
-    /// and language servers stay, and so do its runs and terminals, which the window stops
-    /// reading. Its documents and debug sessions end as on a close. False when the window has no
+    /// Takes `window`'s project out of the window and keeps it running, quiet: its index, watcher,
+    /// language servers, runs, terminals, debug sessions and agents go on, and its unsaved
+    /// documents stay with it; the window stops reading them. False when the window has no
     /// project or a LightEdit one.
     pub(crate) fn park_project(&self, window: &str) -> bool {
         let project = {
@@ -139,37 +196,23 @@ impl Host {
             }
         };
         let Some(project) = project else { return false };
-        project.events_live.store(false, Ordering::Release);
+        project.gate.set_live(false);
         project.files_events_active.store(false, Ordering::Release);
-        project.agents.detach_ui_sinks();
-        for doc in project.documents.open_documents() {
-            // Reference-counted: one close per client that opened it.
-            for _ in 0..64 {
-                if !project.documents.open_documents().contains(&doc) {
-                    break;
-                }
-                project.documents.close(doc);
-            }
-        }
-        if let Some(plugins) = self.plugin_host() {
+        // Only this window stops listening: another one may show the same project's agents.
+        project.agents.unsubscribe(window);
+        self.automations.switch_parked(project.agents.project_root());
+        // Clean documents close; unsaved ones stay registered for the window to reopen.
+        project.documents.release_client_refs();
+        if let Some(plugins) = self.plugin_host()
+            && self.windows_for_root(&project.root).is_empty()
+        {
             plugins.project_closed(&project.root, window);
         }
         let owner = self.owner_window(window).to_owned();
         let key = WarmProjects::key(window, &project.root);
         self.terminals.move_key(&owner, &key);
+        self.debugger.move_owner(&owner, &key);
         self.run_clients.mute_root(self, &project.root);
-        let handle = self.spawn_project_shutdown(ShutdownWork {
-            notebooks: Vec::new(),
-            bridges: Vec::new(),
-            lsp: None,
-            debug: Some((self.debugger.clone(), owner.clone(), Some(project.root.clone()))),
-            agents: Vec::new(),
-            agent_reason: ide_agent::AgentShutdownReason::WindowClose,
-            terminals: None,
-            processes: None,
-            retired: None,
-        });
-        self.closing.lock().push(DetachedClose { root: None, handle });
         let root = project.root.clone();
         self.projects.write().insert(key, project);
         let (busy, idle): (Vec<PathBuf>, Vec<PathBuf>) =
@@ -181,29 +224,44 @@ impl Host {
         true
     }
 
-    /// Whether `window`'s parked checkout at `root` has a run going or a terminal running a command.
+    /// Whether `window`'s parked checkout at `root` has work that a close would end: a run, a
+    /// terminal running a command, a debug session or an unsaved document.
     fn parked_busy(&self, window: &str, root: &Path) -> bool {
-        !self.processes.running_in(root).is_empty() || self.terminals.has_busy_key(&WarmProjects::key(window, root))
+        let key = WarmProjects::key(window, root);
+        !self.processes.running_in(root).is_empty()
+            || self.terminals.has_busy_key(&key)
+            || !self.debugger.sessions(Some(&key)).is_empty()
+            || self.projects.read().get(&key).is_some_and(|p| p.documents.has_dirty())
     }
 
-    /// `window`'s parked project at `root`, shown in the window again, the project it shows now
-    /// parked in its place. `carried`: the untitled buffers that follow the window.
+    /// The parked project at `root` shown in `window` again: `window`'s own when `switching`, or
+    /// another window's, taken over (one project per folder). The project `window` shows now is
+    /// parked in its place on a switch, closed otherwise. `carried`: the untitled buffers that
+    /// follow the window.
     pub(crate) fn unpark_project(
         &self,
         window: &str,
         root: &Path,
         carried: &[(String, String, bool)],
+        switching: bool,
     ) -> Option<Arc<Project>> {
-        let key = WarmProjects::key(window, root);
-        if !self.projects.read().contains_key(&key) || !self.warm.take(window, root) {
+        let holder = self.warm.holder(window, root)?;
+        if holder == window && !switching {
             return None;
         }
-        if !self.park_project(window) {
+        let key = WarmProjects::key(&holder, root);
+        if !self.projects.read().contains_key(&key) || !self.warm.take(&holder, root) {
+            return None;
+        }
+        if !(switching && self.park_project(window)) {
             self.close_project_detached(window);
         }
         let project = self.projects.write().remove(&key)?;
-        self.terminals.move_key(&key, self.owner_window(window));
-        project.events_live.store(true, Ordering::Release);
+        let owner = self.owner_window(window);
+        self.terminals.move_key(&key, owner);
+        self.debugger.move_owner(&key, owner);
+        project.gate.retarget((self.sink_for)(window));
+        project.gate.set_live(true);
         project.files_events_active.store(true, Ordering::Release);
         self.insert_project(window, project.clone());
         for (key, text, dirty) in carried {
@@ -216,6 +274,36 @@ impl Host {
             symbols: status.symbols,
         });
         Some(project)
+    }
+
+    /// `window`'s parked project at `root`, with the key its terminals and debug sessions have.
+    pub(crate) fn parked_project(&self, window: &str, root: &Path) -> Option<(Arc<Project>, String)> {
+        let key = WarmProjects::key(window, root);
+        self.projects.read().get(&key).cloned().map(|p| (p, key))
+    }
+
+    /// Closes the copy of `root` a window keeps parked, if any: the folder is going away.
+    pub(crate) fn close_parked_root(&self, root: &Path) {
+        let holders: Vec<String> = self
+            .warm
+            .parked
+            .lock()
+            .iter()
+            .filter(|(_, list)| list.iter().any(|r| r == root))
+            .map(|(w, _)| w.clone())
+            .collect();
+        for window in holders {
+            if self.warm.take(&window, root) {
+                self.close_project_detached(&WarmProjects::key(&window, root));
+            }
+        }
+    }
+
+    /// The checkouts `window` keeps in the background, most recently shown first.
+    pub fn parked_roots(&self, window: &str) -> Vec<PathBuf> {
+        let mut roots = self.warm.roots(window);
+        roots.reverse();
+        roots
     }
 
     /// Closes every project `window` parked.
@@ -278,16 +366,32 @@ mod tests {
     }
 
     #[test]
-    fn a_parked_projects_sink_is_quiet() {
-        let seen = Arc::new(Mutex::new(0));
-        let count = seen.clone();
-        let inner: SharedSink = Arc::new(move |_: IdeEvent| *count.lock() += 1);
-        let live = Arc::new(AtomicBool::new(true));
-        let sink = Gated::sink(inner, live.clone());
-        let event = || IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 };
-        sink.emit(event());
-        live.store(false, Ordering::Release);
-        sink.emit(event());
-        assert_eq!(*seen.lock(), 1);
+    fn a_parked_projects_sink_keeps_only_what_the_user_should_hear() {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        let inner: SharedSink = Arc::new(move |e: IdeEvent| log.lock().push(e));
+        let gate = Gate::new(inner, Path::new("/p.worktrees/1"), None);
+        let sink: SharedSink = gate.clone();
+        let index = || IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 };
+        sink.emit(index());
+        gate.set_live(false);
+        sink.emit(index());
+        sink.emit(IdeEvent::RunExited { run: ide_core::RunId(7), code: Some(1) });
+        let seen = seen.lock();
+        assert_eq!(seen.len(), 2, "the index event while parked is dropped");
+        assert!(matches!(
+            &seen[1],
+            IdeEvent::CheckoutActivity { activity: CheckoutActivity::RunExited { code: Some(1), .. }, .. }
+        ));
+    }
+
+    #[test]
+    fn a_retargeted_gate_reaches_the_new_window() {
+        let (a, b) = (Arc::new(Mutex::new(0)), Arc::new(Mutex::new(0)));
+        let (ca, cb) = (a.clone(), b.clone());
+        let gate = Gate::new(Arc::new(move |_: IdeEvent| *ca.lock() += 1), Path::new("/p"), None);
+        gate.retarget(Arc::new(move |_: IdeEvent| *cb.lock() += 1));
+        gate.emit(IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 });
+        assert_eq!((*a.lock(), *b.lock()), (0, 1));
     }
 }

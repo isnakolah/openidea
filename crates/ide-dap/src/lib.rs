@@ -384,15 +384,21 @@ struct OwnerBreakpoints {
 /// Who started a session. Every event of the session, and of the child sessions
 /// its adapter starts, goes to `sink` only; `key` (e.g. a window label) scopes
 /// listings such as [`DebugManager::sessions`].
+/// A parked checkout's sessions move to its own key while the window shows another checkout
+/// ([`DebugManager::move_owner`]), so `key` is shared and can change.
 #[derive(Clone)]
 pub struct SessionOwner {
-    pub key: String,
+    key: Arc<Mutex<String>>,
     pub sink: SharedSink,
 }
 
 impl SessionOwner {
     pub fn new(key: impl Into<String>, sink: SharedSink) -> Self {
-        Self { key: key.into(), sink }
+        Self { key: Arc::new(Mutex::new(key.into())), sink }
+    }
+
+    pub fn key(&self) -> String {
+        self.key.lock().clone()
     }
 }
 
@@ -963,7 +969,7 @@ impl DebugManager {
     fn configured_sessions(&self, owner: &str) -> Vec<Arc<Session>> {
         self.live_sessions()
             .into_iter()
-            .filter(|s| s.owner.key == owner && s.configured.load(Ordering::Acquire) && !s.conn.is_closed())
+            .filter(|s| s.owner.key() == owner && s.configured.load(Ordering::Acquire) && !s.conn.is_closed())
             .collect()
     }
 
@@ -971,7 +977,7 @@ impl DebugManager {
     pub fn sessions(&self, owner: Option<&str>) -> Vec<SessionInfo> {
         self.live_sessions()
             .iter()
-            .filter(|s| owner.is_none_or(|o| s.owner.key == o))
+            .filter(|s| owner.is_none_or(|o| s.owner.key() == o))
             .map(|s| SessionInfo { id: s.id, name: s.name.clone(), adapter: s.adapter.clone(), parent: s.parent })
             .collect()
     }
@@ -1588,7 +1594,7 @@ impl DebugManager {
         let (files, idle): (Vec<_>, Vec<_>) = self
             .breakpoints
             .lock()
-            .get(&s.owner.key)
+            .get(&s.owner.key())
             .map(|b| b.lines.iter().map(|(p, b)| (p.clone(), b.clone())).collect::<Vec<_>>())
             .unwrap_or_default()
             .into_iter()
@@ -1596,7 +1602,8 @@ impl DebugManager {
             .partition(|(_, b)| b.iter().any(|b| b.enabled));
         let sent = join_all(files.iter().map(|(path, bps)| s.send_breakpoints(path, bps, None))).await;
         // Breakpoint states follow the owner's first session.
-        let first = self.live_sessions().into_iter().find(|f| f.owner.key == s.owner.key).map(|f| f.id) == Some(s.id);
+        let first =
+            self.live_sessions().into_iter().find(|f| f.owner.key() == s.owner.key()).map(|f| f.id) == Some(s.id);
         let idle = idle.into_iter().map(|(path, bps)| (path, Ok(unsent(&bps))));
         for (path, result) in files.into_iter().map(|(path, _)| path).zip(sent).chain(idle) {
             match result {
@@ -1610,14 +1617,14 @@ impl DebugManager {
                 Err(e) => tracing::debug!("setBreakpoints for {} failed: {e}", path.display()),
             }
         }
-        let functions = self.function_breakpoints(&s.owner.key);
+        let functions = self.function_breakpoints(&s.owner.key());
         if !functions.is_empty()
             && s.supports("supportsFunctionBreakpoints")
             && let Err(e) = s.send_function_breakpoints(&functions).await
         {
             tracing::debug!("setFunctionBreakpoints failed: {e}");
         }
-        let data = self.data_breakpoints(&s.owner.key);
+        let data = self.data_breakpoints(&s.owner.key());
         if !data.is_empty()
             && s.supports("supportsDataBreakpoints")
             && let Err(e) = s.send_data_breakpoints(&data).await
@@ -1820,6 +1827,21 @@ impl DebugManager {
         self.breakpoints.lock().remove(owner);
     }
 
+    /// Moves the sessions and the breakpoints of owner `from` to `to`, the sessions still
+    /// running: the window shows another checkout and keeps this one's for when it comes back.
+    pub fn move_owner(&self, from: &str, to: &str) {
+        for session in self.live_sessions() {
+            let mut key = session.owner.key.lock();
+            if *key == from {
+                *key = to.to_owned();
+            }
+        }
+        let mut breakpoints = self.breakpoints.lock();
+        if let Some(moved) = breakpoints.remove(from) {
+            breakpoints.insert(to.to_owned(), moved);
+        }
+    }
+
     async fn send_file_breakpoints(
         &self,
         owner: &str,
@@ -1843,7 +1865,7 @@ impl DebugManager {
 
     /// Refresh fallback copies after an editor save.
     pub async fn refresh_source_mirrors(&self, owner: &str) -> IdeResult<()> {
-        let sessions: Vec<_> = self.sessions.lock().values().filter(|s| s.owner.key == owner).cloned().collect();
+        let sessions: Vec<_> = self.sessions.lock().values().filter(|s| s.owner.key() == owner).cloned().collect();
         tokio::task::spawn_blocking(move || {
             for s in sessions {
                 if let Some(mirror) = s.kotlin_mirror.lock().as_mut()
@@ -1885,7 +1907,7 @@ impl DebugManager {
     pub fn exception_filters(&self, owner: Option<&str>) -> Vec<SessionExceptionFilters> {
         self.live_sessions()
             .iter()
-            .filter(|s| owner.is_none_or(|o| s.owner.key == o))
+            .filter(|s| owner.is_none_or(|o| s.owner.key() == o))
             .map(|s| SessionExceptionFilters {
                 session: s.id,
                 adapter: s.adapter.clone(),
@@ -2244,7 +2266,7 @@ impl DebugManager {
         if force {
             self.suspend_breakpoints(&session, Some(&path)).await?;
         }
-        let stored = self.stored_breakpoints(&session.owner.key, &path);
+        let stored = self.stored_breakpoints(&session.owner.key(), &path);
         let sent: Vec<Breakpoint> =
             if force { stored.iter().map(|b| Breakpoint { enabled: false, ..b.clone() }).collect() } else { stored };
         session.send_breakpoints(&path, &sent, Some(line)).await?;
@@ -2259,7 +2281,7 @@ impl DebugManager {
         let files: Vec<PathBuf> = self
             .breakpoints
             .lock()
-            .get(&session.owner.key)
+            .get(&session.owner.key())
             .map(|b| {
                 b.lines
                     .iter()
@@ -2281,12 +2303,13 @@ impl DebugManager {
         if let Some(e) = failed {
             return Err(e.into());
         }
-        if !self.function_breakpoints(&session.owner.key).is_empty() && session.supports("supportsFunctionBreakpoints")
+        if !self.function_breakpoints(&session.owner.key()).is_empty()
+            && session.supports("supportsFunctionBreakpoints")
         {
             session.send_function_breakpoints(&[]).await?;
             session.pending_restore.lock().functions = true;
         }
-        if !self.data_breakpoints(&session.owner.key).is_empty() && session.supports("supportsDataBreakpoints") {
+        if !self.data_breakpoints(&session.owner.key()).is_empty() && session.supports("supportsDataBreakpoints") {
             session.send_data_breakpoints(&[]).await?;
             session.pending_restore.lock().data = true;
         }
@@ -2299,7 +2322,7 @@ impl DebugManager {
         let files: Vec<(PathBuf, Vec<Breakpoint>)> = pending
             .files
             .into_iter()
-            .map(|path| (path.clone(), self.stored_breakpoints(&session.owner.key, &path)))
+            .map(|path| (path.clone(), self.stored_breakpoints(&session.owner.key(), &path)))
             .collect();
         let sent = join_all(files.iter().map(|(path, bps)| session.send_breakpoints(path, bps, None))).await;
         for ((path, _), result) in files.iter().zip(sent) {
@@ -2308,13 +2331,13 @@ impl DebugManager {
             }
         }
         if pending.functions {
-            let functions = self.function_breakpoints(&session.owner.key);
+            let functions = self.function_breakpoints(&session.owner.key());
             if let Err(e) = session.send_function_breakpoints(&functions).await {
                 tracing::debug!("restoring function breakpoints failed: {e}");
             }
         }
         if pending.data {
-            let data = self.data_breakpoints(&session.owner.key);
+            let data = self.data_breakpoints(&session.owner.key());
             if let Err(e) = session.send_data_breakpoints(&data).await {
                 tracing::debug!("restoring data breakpoints failed: {e}");
             }
@@ -2704,10 +2727,15 @@ impl DebugManager {
 
     /// Stops every debug session started from `root` or below — closing a project stops the
     /// programs it launched even when the session's owner key does not name the window doing
-    /// the closing (window groups, auxiliary windows).
-    pub async fn stop_under(&self, root: &Path) {
-        let ids: Vec<DebugSessionId> =
-            self.live_sessions().into_iter().filter(|s| s.spec.cwd.starts_with(root)).map(|s| s.id).collect();
+    /// the closing (window groups, auxiliary windows). Sessions whose owner key `spare` accepts
+    /// stay (another checkout's, nested below `root`).
+    pub async fn stop_under(&self, root: &Path, spare: impl Fn(&str) -> bool) {
+        let ids: Vec<DebugSessionId> = self
+            .live_sessions()
+            .into_iter()
+            .filter(|s| s.spec.cwd.starts_with(root) && !spare(&s.owner.key()))
+            .map(|s| s.id)
+            .collect();
         tracing::info!(root = %root.display(), sessions = ids.len(), "closing project: stopping debug sessions");
         for id in ids {
             if let Err(e) = self.stop(id).await {

@@ -241,20 +241,30 @@ export function turnSummary(entries: readonly AgentEntry[]): { files: number; ad
 
 /**
  * The task Follow mode follows: the docked one; otherwise the one followed so far while it
- * still runs or shows its result, else the most recently active running one.
+ * still runs or shows its result, else the most recently active running one. Only tasks working
+ * in the checkout the window shows count (`root`): the others go on in the background.
  */
 export function pickFollowedTask(
   tasks: Iterable<AgentTask>,
   docked: string | null,
   current: string | null,
+  root: string | null = null,
 ): string | null {
-  const all = [...tasks].filter((t) => t.status !== "archived");
+  const all = [...tasks].filter((t) => t.status !== "archived" && (root === null || worksIn(t, root)));
   if (docked && all.some((t) => t.id === docked)) return docked;
   const busy = all.filter((t) => isBusy(t.status));
   if (current && busy.some((t) => t.id === current)) return current;
   const newest = busy.sort((a, b) => (b.updatedMs ?? 0) - (a.updatedMs ?? 0))[0];
   if (newest) return newest.id;
   return current && all.some((t) => t.id === current) ? current : null;
+}
+
+/** Whether `task` works in the checkout at `root` (in it or a folder of it). */
+export function worksIn(task: Pick<AgentTask, "cwd">, root: string): boolean {
+  const trim = (p: string) => p.replace(/[\\/]+$/, "");
+  const cwd = trim(task.cwd ?? "");
+  const at = trim(root);
+  return cwd === at || cwd.startsWith(`${at}/`) || cwd.startsWith(`${at}\\`);
 }
 
 /** The colour token of an agent's caret, strip and marks: Claude Code orange, others neutral. */

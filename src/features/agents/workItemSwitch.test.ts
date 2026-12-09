@@ -20,6 +20,8 @@ vi.mock("@/platform/ipc", async (original) => ({
     vcsBranchInfo: vi.fn(async () => ({ head: ipc.head })),
     vcsStatus: vi.fn(async () => ipc.status),
     agentPrepareSwitch: vi.fn(async () => null),
+    projectPrepareCheckoutSwitch: vi.fn(async () => null),
+    windowReleaseCheckout: vi.fn(async () => false),
   },
 }));
 vi.mock("@/workbench/messages", () => ({ ask: vi.fn(async () => ({ button: "cancel", checked: false })) }));
@@ -87,7 +89,7 @@ beforeEach(() => {
         opened(arg);
         const { path, newWindow } = arg as { path: string; newWindow: boolean };
         // The running agents are handed over before this window opens another folder.
-        if (!newWindow) expect(commands.agentPrepareSwitch).toHaveBeenCalled();
+        if (!newWindow) expect(commands.projectPrepareCheckoutSwitch).toHaveBeenCalled();
         if (!newWindow) useProject.setState({ project: { root: path } as never });
       },
     },
@@ -167,7 +169,7 @@ describe("switchToWorkItem", () => {
       { target: "agent/8423-recompile", progress: ["Switching to agent/8423-recompile…"], chat: true },
     ]);
     expect(useCheckoutSwitch.getState().target).toBeNull();
-    expect(useTasks.getState().tasks.find((t) => t.id === "agents.checkoutSwitch")?.done).toBe(true);
+    expect(useTasks.getState().tasks.find((t) => t.id === "workbench.checkoutSwitch")?.done).toBe(true);
   });
 
   it("just shows the chat of an item in this folder without a branch", async () => {

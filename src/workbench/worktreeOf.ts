@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { call, commands, isTauri } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 
 export interface WorktreeOf {
   /** Name of the repository's main checkout folder: the project this worktree belongs to. */
@@ -21,8 +22,10 @@ export function worktreeOf(root: string, worktrees: readonly { path: string; mai
 /** Whether the window's project `root` is a linked Git worktree, and of which repository. */
 export function useWorktreeOf(root: string | undefined): WorktreeOf | null {
   const [info, setInfo] = useState<{ root: string; of: WorktreeOf | null } | null>(null);
+  // Asked once the window's open is over: during a switch the backend still has the checkout left.
+  const opening = useProject((s) => s.openingPath !== null);
   useEffect(() => {
-    if (!root || !isTauri()) return;
+    if (!root || opening || !isTauri()) return;
     let live = true;
     void call(commands.vcsWorktrees(null))
       .then((list) => {
@@ -32,6 +35,6 @@ export function useWorktreeOf(root: string | undefined): WorktreeOf | null {
     return () => {
       live = false;
     };
-  }, [root]);
+  }, [root, opening]);
   return info && info.root === root ? info.of : null;
 }

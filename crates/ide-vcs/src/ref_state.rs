@@ -34,6 +34,23 @@ pub fn common_dir(dir: &Path) -> Option<PathBuf> {
     (!line.is_empty()).then(|| PathBuf::from(line))
 }
 
+/// Whether `a` and `b` are in the same repository (the main working tree or one of its linked
+/// worktrees, git's `--git-common-dir`).
+pub fn same_repository(a: &Path, b: &Path) -> bool {
+    common_dir(a).is_some_and(|common| common_dir(b).as_ref() == Some(&common))
+}
+
+/// The main working tree of the repository when `dir` is in one of its linked worktrees: the
+/// folder holding the repository's `.git` directory. `None` in the main working tree itself, in
+/// a bare repository's worktrees, and outside a repository.
+pub fn main_worktree(dir: &Path) -> Option<PathBuf> {
+    let out = git(dir, &["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"]).ok()??;
+    let mut lines = out.lines();
+    let (toplevel, common) = (Path::new(lines.next()?.trim()), Path::new(lines.next()?.trim()));
+    let main = common.parent().filter(|_| common.file_name().is_some_and(|n| n == ".git"))?;
+    (main != toplevel).then(|| main.to_path_buf())
+}
+
 /// The refs of the repository `dir` is in; `None` outside a working tree.
 pub fn ref_state(dir: &Path) -> IdeResult<Option<RefState>> {
     let Some(out) = git(dir, &["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"])? else {
@@ -109,5 +126,11 @@ mod tests {
         assert_eq!(common_dir(&base.join("wt")), Some(repo.join(".git")));
         assert_eq!(common_dir(&base), None);
         assert_eq!(ref_state(&base).unwrap(), None);
+
+        assert_eq!(main_worktree(&base.join("wt")), Some(repo.clone()));
+        assert_eq!(main_worktree(&repo.join("sub")), None, "the main working tree has none");
+        assert_eq!(main_worktree(&base), None);
+        assert!(same_repository(&repo, &base.join("wt")));
+        assert!(!same_repository(&repo, &base));
     }
 }

@@ -38,7 +38,7 @@ export function useShowsCheckout(task: Placed): boolean {
  */
 export async function retargetWindow(id: string | null | undefined): Promise<void> {
   const task = id ? useAgents.getState().tasks.get(id) : undefined;
-  if (!task || !actsInWorktree(task) || windowShows(useProject.getState().project, task.cwd)) return;
+  if (!task || task.isolation !== "worktree" || windowShows(useProject.getState().project, task.cwd)) return;
   const item = itemOfTask(workItemsNow(), task.id);
   if (item) await switchToWorkItem(item, "workspace", task);
 }

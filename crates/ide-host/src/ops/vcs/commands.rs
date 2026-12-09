@@ -2850,6 +2850,14 @@ pub async fn vcs_worktrees(host: &Host, window: &str, repo: Option<PathBuf>) -> 
     blocking(move || project.with_repo_at(repo.as_deref(), |r| r.worktrees())).await
 }
 
+/// Whether `path` is a checkout of the window's project repository (its main working tree or a
+/// linked worktree): opening it then switches the window in place, as a branch would.
+#[command(trust = always)]
+pub async fn vcs_same_repository(host: &Host, window: &str, path: PathBuf) -> IdeResult<bool> {
+    let root = host.project(window)?.root.clone();
+    blocking(move || Ok(ide_vcs::ref_state::same_repository(&root, &path))).await
+}
+
 #[derive(Clone, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeInclude {
@@ -2968,12 +2976,13 @@ pub async fn vcs_remove_worktree(
 ) -> IdeResult<()> {
     host.require_trust(window)?;
     let project = host.project(window)?;
+    let path =
+        if path.is_absolute() { path } else { project.with_repo_at(repo.as_deref(), |r| Ok(r.root().join(&path)))? };
+    // A window keeping the worktree in the background lets go of it first.
+    if let Ok(canonical) = dunce::canonicalize(&path) {
+        host.close_parked_root(&canonical);
+    }
     blocking(move || {
-        let path = if path.is_absolute() {
-            path
-        } else {
-            project.with_repo_at(repo.as_deref(), |r| Ok(r.root().join(&path)))?
-        };
         check_worktree_away_from_project(
             &project.root,
             &path,
@@ -3950,6 +3959,7 @@ ide_command::domain!(
     vcs_restore_unstaged,
     vcs_rollback_submodules,
     vcs_worktree_include,
+    vcs_same_repository,
     vcs_worktrees,
     vcs_set_worktree_locked,
     vcs_prune_worktrees,

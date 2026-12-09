@@ -19,6 +19,8 @@ pub struct TrustStore {
     state: Mutex<IdeResult<TrustDecisions>>,
     /// Folders trusted for this process only, by the client that started it ([`TRUSTED_ROOT_ENV`]).
     inherited: Mutex<Vec<PathBuf>>,
+    /// The main working tree of each linked worktree asked about (`None`: not a linked one).
+    main_worktrees: Mutex<std::collections::HashMap<PathBuf, Option<PathBuf>>>,
     remote_file: PathBuf,
     remote: Mutex<IdeResult<RemoteDecisions>>,
 }
@@ -84,7 +86,14 @@ impl TrustStore {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(RemoteDecisions::default()),
             Err(e) => Err(e.into()),
         };
-        Self { file, state: Mutex::new(state), inherited: Mutex::default(), remote_file, remote: Mutex::new(remote) }
+        Self {
+            file,
+            state: Mutex::new(state),
+            inherited: Mutex::default(),
+            main_worktrees: Mutex::default(),
+            remote_file,
+            remote: Mutex::new(remote),
+        }
     }
 
     /// The decision made on this machine for the remote project `root` of `target` (the
@@ -160,10 +169,31 @@ impl TrustStore {
     pub fn trusted(&self, path: &Path) -> IdeResult<bool> {
         let root = dunce::canonicalize(path)?;
         let decisions = self.decisions()?;
-        Ok(!decisions.restricted.contains(&root)
-            && (decisions.projects.contains(&root)
-                || decisions.locations.iter().any(|p| root.starts_with(p))
-                || self.inherited.lock().contains(&root)))
+        if decisions.restricted.contains(&root) {
+            return Ok(false);
+        }
+        if self.trusted_by(&decisions, &root) {
+            return Ok(true);
+        }
+        // A worktree is a checkout of its repository's project: trusted with the main one.
+        Ok(self
+            .main_worktree(&root)
+            .is_some_and(|main| !decisions.restricted.contains(&main) && self.trusted_by(&decisions, &main)))
+    }
+
+    fn trusted_by(&self, decisions: &TrustDecisions, root: &Path) -> bool {
+        decisions.projects.iter().any(|p| p == root)
+            || decisions.locations.iter().any(|p| root.starts_with(p))
+            || self.inherited.lock().iter().any(|p| p == root)
+    }
+
+    fn main_worktree(&self, root: &Path) -> Option<PathBuf> {
+        if let Some(main) = self.main_worktrees.lock().get(root) {
+            return main.clone();
+        }
+        let main = ide_vcs::ref_state::main_worktree(root).and_then(|m| dunce::canonicalize(m).ok());
+        self.main_worktrees.lock().insert(root.to_path_buf(), main.clone());
+        main
     }
 
     pub fn window_trusted(&self, root: &Path) -> IdeResult<bool> {
@@ -488,6 +518,29 @@ impl TrustStore {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_worktree_is_trusted_with_its_project() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let repo = base.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        let git = |args: &[&str]| {
+            let out = std::process::Command::new("git").current_dir(&repo).args(args).output().unwrap();
+            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        };
+        git(&["init", "-q"]);
+        git(&["-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "one"]);
+        git(&["worktree", "add", "-q", "--detach", "../wt"]);
+        let wt = base.join("wt");
+        let store = super::TrustStore::load(&base.join("config"), &base.join("data"));
+        assert!(!store.trusted(&wt).unwrap());
+        store.decide(&repo, true, false).unwrap();
+        assert!(store.trusted(&wt).unwrap(), "the project's worktree");
+        assert!(store.status(&wt).unwrap().decided, "no prompt for it");
+        store.decide(&wt, false, false).unwrap();
+        assert!(!store.trusted(&wt).unwrap(), "its own Restricted decision wins");
+    }
 
     #[test]
     fn remote_project_decisions_are_kept_on_this_machine() {

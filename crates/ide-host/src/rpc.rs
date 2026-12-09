@@ -395,6 +395,7 @@ pub fn client_accepts(event: &IdeEvent, trusted: bool) -> bool {
         | IdeEvent::LspShowDocument { .. }
         | IdeEvent::TerminalExited { .. }
         | IdeEvent::RunExited { .. }
+        | IdeEvent::CheckoutActivity { .. }
         | IdeEvent::Debug { .. }
         | IdeEvent::Notify { .. }
         | IdeEvent::SettingsChanged { .. }

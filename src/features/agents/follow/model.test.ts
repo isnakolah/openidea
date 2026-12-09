@@ -171,6 +171,16 @@ describe("followed task", () => {
     expect(pickFollowedTask([task("a", "ready"), task("b", "needsInput")], null, "a")).toBe("b");
     expect(pickFollowedTask([task("a", "archived")], null, "a")).toBeNull();
   });
+
+  it("follows only tasks working in the checkout the window shows", () => {
+    const at = (id: string, cwd: string, updatedMs: number) =>
+      ({ ...task(id, "running", updatedMs), cwd }) as AgentTask;
+    const tasks = [at("here", "/p", 1), at("there", "/p.worktrees/x", 9), at("sub", "/p/web", 2)];
+    expect(pickFollowedTask(tasks, null, null, "/p")).toBe("sub");
+    expect(pickFollowedTask(tasks, null, null, "/p.worktrees/x")).toBe("there");
+    // A session elsewhere goes on in the background.
+    expect(pickFollowedTask(tasks, "there", null, "/p")).toBe("sub");
+  });
 });
 
 describe("turnSummary", () => {

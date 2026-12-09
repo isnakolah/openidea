@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { useActions } from "@/platform/actions";
 import { isWebMode } from "@/platform/webBridge";
 import { shortcutLabel, useKeymap } from "@/platform/keymap";
-import { useProject } from "@/platform/project";
+import { basename, useProject } from "@/platform/project";
 import { openingDisplayName, openingDisplayPath } from "@/platform/remote";
 import { BarButton, Icon, IconButton, Menu, type MenuItem, showContextMenu, T } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
@@ -42,6 +42,7 @@ import { useToolbarLabelWidth } from "./toolbarLabelWidth";
 import { useGitEnabled } from "@/platform/gitEnabled";
 import { useTx } from "@/platform/i18n";
 import { useWorktreeOf } from "./worktreeOf";
+import { isBusy, useBackgroundWork } from "./backgroundWork";
 
 export function orderTitleItems(items: Iterable<TitleItemContribution>) {
   const all = [...items];
@@ -71,7 +72,19 @@ function ProjectButton() {
   // A linked worktree is still its repository's project: its name, and a worktree tag.
   const worktree = useWorktreeOf(root);
   const path = root ? openingDisplayPath(root) : undefined;
-  const tooltip = worktree && path ? `${tx`Worktree of ${worktree.repo}`}\n${path}` : path;
+  const background = useBackgroundWork(root).filter(isBusy);
+  const tooltip = [
+    worktree && path ? `${tx`Worktree of ${worktree.repo}`}\n${path}` : path,
+    background.length ? tx("Keeps working in the background:") : undefined,
+    ...background.map((c) => {
+      const what = [...c.runs, ...c.debugSessions];
+      if (c.busyTerminals > 0) what.push(tx("Terminal"));
+      if (c.unsaved > 0) what.push(tx`${c.unsaved} unsaved`);
+      return `${c.branch ?? basename(c.root)} · ${what.join(", ")}`;
+    }),
+  ]
+    .filter(Boolean)
+    .join("\n");
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
   const actions = useActions((s) => s.actions);
@@ -93,7 +106,12 @@ function ProjectButton() {
         className={styles.widget}
         tooltip={tooltip}
         data-toolbar-icon-dropdown=""
-        aria-label={worktree ? tx`${label}, worktree` : label}
+        aria-label={[
+          worktree ? tx`${label}, worktree` : label,
+          background.length ? tx`${background.length} in background` : null,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         aria-haspopup={Popup ? "dialog" : "menu"}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
@@ -107,6 +125,11 @@ function ProjectButton() {
         {worktree && (
           <span className={styles.worktreeTag} aria-hidden="true">
             {tx("worktree")}
+          </span>
+        )}
+        {background.length > 0 && (
+          <span className={clsx(styles.worktreeTag, styles.backgroundTag)} aria-hidden="true">
+            {tx`${background.length} in background`}
           </span>
         )}
         <Icon name="chevron-down" size={16} className={styles.chevron} />

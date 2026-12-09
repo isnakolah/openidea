@@ -9,6 +9,7 @@ import type { AgentEntry, AgentTask } from "@/bindings";
 import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { call } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { tx } from "@/platform/i18n";
 import {
   AGENT_FILE_DECORATIONS,
@@ -335,7 +336,7 @@ export function activateFollowController(): () => void {
     watchTabs();
     const s = useAgents.getState();
     const f = useFollow.getState();
-    const task = pickFollowedTask(s.tasks.values(), s.docked, f.task);
+    const task = pickFollowedTask(s.tasks.values(), s.docked, f.task, useProject.getState().project?.root ?? null);
     if (task !== f.task) {
       reads.cancel();
       pendingEdits.clear();
