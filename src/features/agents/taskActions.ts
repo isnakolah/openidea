@@ -1,10 +1,11 @@
 import type { AgentTask, AgentWorkStatus } from "@/bindings";
+import { useFormFactor } from "@/platform/formFactor";
 import { executeActionFrom, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { notifications } from "@/workbench/contributions";
 import type { MenuItem } from "@/ui";
-import { showError, confirmChecked } from "@/workbench/messages";
+import { showError } from "@/workbench/messages";
 import { pickItems, promptInput } from "@/workbench/inputDialogs";
 import { canForkTask, isBusy, isInterrupted, isWaitingForNetwork } from "./model";
 import {
@@ -32,6 +33,7 @@ import {
 import { removeWorktree } from "./sessions/removeWorktree";
 import { openMergeBack } from "./sessions/mergeBackState";
 import { inputSession, taskInFocus } from "./sessionFocus";
+import { confirmDeleteTasks } from "./deleteTasksDialog";
 import { focusedTaskListSelection } from "./taskListFocus";
 import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
 
@@ -39,11 +41,17 @@ import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAuto
 export function useAgentsHeaderMenu(): MenuItem[] {
   const location = useAgents((s) => s.sessionLocation);
   const runFilter = useAutomations((s) => s.automatedRunFilter);
+  // A phone shows conversations on its Agents page only (`sessionLocation()`).
+  const phone = useFormFactor((s) => s.formFactor === "phone");
   return [
     // A radio pair: check marks only, no action icons beside them.
-    { kind: "action", action: "agents.useToolWindow", icon: "", checked: location === "toolWindow" },
-    { kind: "action", action: "agents.useEditor", icon: "", checked: location === "editor" },
-    { kind: "separator" },
+    ...(phone
+      ? []
+      : ([
+          { kind: "action", action: "agents.useToolWindow", icon: "", checked: location === "toolWindow" },
+          { kind: "action", action: "agents.useEditor", icon: "", checked: location === "editor" },
+          { kind: "separator" },
+        ] satisfies MenuItem[])),
     { kind: "action", action: "agents.automations", label: "Automations…", icon: "clock" },
     {
       kind: "item",
@@ -116,31 +124,22 @@ async function runTasks(tasks: AgentTask[], run: (task: AgentTask) => Promise<un
 
 async function confirmDelete(tasks: AgentTask[]) {
   if (!tasks.length) return;
-  const task = tasks[0]!;
-  const multiple = tasks.length > 1;
-  const worktree = tasks.some((t) => t.isolation === "worktree");
-  const r = await confirmChecked({
-    title: multiple ? "Delete Agent Tasks" : "Delete Agent Task",
-    message: multiple
-      ? tx`Delete ${tasks.length} agent tasks? Their branches and files outside worktrees are kept.`
-      : worktree
-        ? tx`Delete “${task.title}”? Its branch ${task.branch ?? ""} is kept.`
-        : tx`Delete “${task.title}”? Files it changed are kept.`,
-    ok: "Delete",
-    icon: "warning",
-    checkbox: worktree
-      ? multiple
-        ? "Also remove their worktree folders"
-        : "Also remove its worktree folder"
-      : undefined,
-    checked: worktree,
-  });
+  const r = await confirmDeleteTasks(tasks);
   if (r)
     await runTasks(
       tasks,
-      (t) => deleteTask(t.id, t.isolation === "worktree" && r.checked),
+      (t) => deleteTask(t.id, t.isolation === "worktree" && r.removeWorktree, r.deleteSession),
       tx("Cannot delete agent tasks"),
     );
+}
+
+/** Persists a session's name. A blank name restores the automatic title. */
+export async function commitSessionTitle(taskId: string, title: string): Promise<void> {
+  try {
+    await renameTask(taskId, title);
+  } catch (e: unknown) {
+    await showError(tx("Couldn't rename the task"), String(e));
+  }
 }
 
 /** Marks the tasks unread, or read when they all are unread already. */
@@ -207,6 +206,7 @@ export const taskActions: Action[] = [
   },
   {
     id: "agents.useToolWindow",
+    when: "formFactor != 'phone'",
     title: "Chat in Tool Window",
     category: "Agents",
     icon: "open-in-tool-window",
@@ -214,6 +214,7 @@ export const taskActions: Action[] = [
   },
   {
     id: "agents.useEditor",
+    when: "formFactor != 'phone'",
     title: "Chat in Editor",
     category: "Agents",
     icon: "editor-only",
@@ -273,8 +274,7 @@ export const taskActions: Action[] = [
         initial: task.title,
         okLabel: "Rename",
       });
-      if (title !== null)
-        await renameTask(task.id, title).catch((e: unknown) => showError(tx("Couldn't rename the task"), String(e)));
+      if (title !== null) await commitSessionTitle(task.id, title);
     },
   },
   {

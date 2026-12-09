@@ -82,6 +82,7 @@ const ICONS = {
   "folder-source": "nodes/sourceRoot",
   "folder-test": "nodes/testRoot",
   "folder-resources": "nodes/resourcesRoot",
+  "folder-web": "openidea/nodes/webRoot",
   "folder-test-resources": "openidea/nodes/testResourcesRoot",
   "folder-excluded": "nodes/excludeRoot",
   "folder-library": "nodes/libraryFolder",
@@ -122,6 +123,8 @@ const ICONS = {
   "comment-pin": "openidea/general/commentPin",
   "comment-mode-on": "openidea/general/commentModeOn",
   image: "openidea/general/image",
+  speaker: "openidea/general/speaker",
+  microphone: "openidea/general/microphone",
   "file-config": "fileTypes/config",
   "file-python": "fileTypes/python",
   "file-jupyter": "fileTypes/jupyter",
@@ -202,7 +205,7 @@ const ICONS = {
   "file-gherkin": "openidea/fileTypes/gherkin",
   "file-prisma": "openidea/fileTypes/prisma",
   "file-slint": "openidea/fileTypes/slint",
-  "file-dart": "openidea/fileTypes/dart",
+  "file-dart": "fileTypes/dart",
   "file-elixir": "openidea/fileTypes/elixir",
   "file-erlang": "openidea/fileTypes/erlang",
   "file-haskell": "openidea/fileTypes/haskell",
@@ -445,6 +448,7 @@ const ICONS = {
   "bulb-fix": "codeInsight/quickfixBulb",
   skills: "openidea/agents/skills",
   memory: "openidea/agents/memory",
+  swarm: "openidea/agents/swarm",
   package: "nodes/package",
   plugin: "nodes/plugin",
   "soft-wrap": "general/softWrap",
@@ -504,6 +508,7 @@ const ICONS = {
   "web-inspector": "openidea/general/webInspector",
   "text-lines": "openidea/general/textLines",
   remote: "openidea/general/remote",
+  mobile: "openidea/general/mobile",
   "file-new": "openidea/general/newFile",
   "browser-chrome": "openidea/browsers/chrome",
   "browser-chromium": "openidea/browsers/chromium",
@@ -605,6 +610,7 @@ const ICONS = {
   "maven-profiles": "maven/mavenProfiles",
   "maven-load-changes": "maven/mavenLoadChanges",
   "gradle-load-changes": "build/gradleLoadChanges",
+  "sbt-load-changes": "openidea/toolwindows/sbtLoadChanges",
   "build-task": "externalSystem/task",
   "build-task-group": "build/taskGroup",
   "build-offline": "build/toggleOfflineMode",
@@ -1470,6 +1476,7 @@ export type FolderKind =
   | "source"
   | "test"
   | "resources"
+  | "web"
   | "testResources"
   | "excluded"
   | "library"
@@ -1490,6 +1497,8 @@ export function folderIconName(kind: FolderKind = "plain"): IconName {
       return "folder-test";
     case "resources":
       return "folder-resources";
+    case "web":
+      return "folder-web";
     case "testResources":
       return "folder-test-resources";
     case "excluded":

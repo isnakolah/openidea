@@ -96,6 +96,7 @@ const CLAUDE_SOURCES: McpExternalSource[] = [
 
 function Harness({
   provider = "copilot",
+  swarm = false,
   openRequest = 0,
   backend,
   sources = SOURCES,
@@ -103,6 +104,7 @@ function Harness({
   workbench = null,
 }: {
   provider?: string;
+  swarm?: boolean;
   openRequest?: number;
   backend?: McpBackend;
   sources?: McpExternalSource[];
@@ -113,6 +115,7 @@ function Harness({
   return (
     <McpPicker
       provider={provider}
+      swarm={swarm}
       overrides={overrides}
       onChange={setOverrides}
       openRequest={openRequest}
@@ -163,6 +166,17 @@ describe("McpPicker", () => {
     expect(claudeSwitch).toHaveAttribute("aria-checked", "false");
     expect(playwrightSwitch).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByRole("button", { name: "Reset" })).toBeNull();
+  });
+
+  it("keeps IDE tools opt-in for a Swarm while the IDE server is running", async () => {
+    render(<Harness swarm />);
+    fireEvent.click(screen.getByRole("button", { name: "MCP servers" }));
+    const ide = await screen.findByRole("switch", { name: "Enable openidea for this session" });
+    expect(ide).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(ide);
+    expect(ide).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(ide).toHaveAttribute("aria-checked", "false");
   });
 
   it("opens automatically when openRequest increments (e.g. /mcp slash command)", async () => {

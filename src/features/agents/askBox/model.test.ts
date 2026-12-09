@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentChange, AgentEntry, AgentTask } from "@/bindings";
 import type { ContextMenuTarget } from "@/workbench/contributions";
-import { contextMenuAskEnabled } from "../agentSettings";
+import { contextMenuAskEnabled } from "@/platform/agentSettings";
 import {
   askContexts,
   askPlaceholder,

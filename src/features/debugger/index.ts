@@ -165,6 +165,7 @@ export function activate(): () => void {
       ],
       // Notebook code cells: breakpoints and the execution line (Debug Cell).
       cellExtensions: (ctx) => [breakpointGutter(ctx), executionPoint(ctx)],
+      findPreviewExtensions: breakpointGutter,
     }),
     installSmartStepPicking(),
     installFlutterHotReloadOnSave(),

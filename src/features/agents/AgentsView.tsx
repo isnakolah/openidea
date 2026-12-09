@@ -23,6 +23,7 @@ import {
 } from "@/ui";
 import { REGISTRY_PAGE, SESSION_KIND, TASK_DRAG, sessionKey } from "./model";
 import { openHome, showImportSessions, showTaskList, useAgents } from "./store";
+import { swarmListTasks, useSwarms } from "./swarm";
 import { taskMenu } from "./taskActions";
 import { setFocusedTaskList } from "./taskListFocus";
 import { SessionEditor } from "./SessionEditor";
@@ -34,6 +35,8 @@ import { pendingRequest } from "./workItems";
 import { awaitingMap, useAttention } from "./sessions/attention";
 import { activateExternalSession, externalMenu, useExternalRows } from "./sessions/externalSessions";
 import { hasRowLine, SessionRowBody } from "./sessions/SessionRow";
+import { AgentsPhone } from "./AgentsPhone";
+import { useFormFactor } from "@/platform/formFactor";
 import {
   matchesSession,
   sessionGroups,
@@ -91,6 +94,23 @@ function GroupRow({ label, count }: { label: ReactNode; count: number }) {
   );
 }
 
+/** Swarm members by their coordinator's task, and the ids that list under one. */
+function membersByCoordinator(tasks: Iterable<AgentTask>) {
+  const all = [...tasks];
+  const coordinators = new Map<string, string>();
+  for (const t of all) if (t.swarm?.member === "coordinator") coordinators.set(t.swarm.swarmId, t.id);
+  const byCoordinator = new Map<string, AgentTask[]>();
+  const nested = new Set<string>();
+  for (const t of all) {
+    const coordinator = t.swarm && t.swarm.member !== "coordinator" ? coordinators.get(t.swarm.swarmId) : undefined;
+    if (!coordinator) continue;
+    nested.add(t.id);
+    byCoordinator.set(coordinator, [...(byCoordinator.get(coordinator) ?? []), t]);
+  }
+  for (const list of byCoordinator.values()) list.sort((a, b) => (a.createdMs ?? 0) - (b.createdMs ?? 0));
+  return { byCoordinator, nested };
+}
+
 const sessionTask = (input: EditorInput | null | undefined) =>
   input?.kind === SESSION_KIND ? (input.data as { task?: string } | undefined)?.task : undefined;
 
@@ -120,13 +140,21 @@ function highlights(text: string, query: string): number[] {
 /** Two lines, as in Sessions: the name, then where it works and its unlanded work. */
 const sessionRowHeight = (rowHeight: number) => rowHeight * 2 - 2;
 
+/** The tool window's content: on a phone a page layout of its own (`AgentsPhone`). */
 export function AgentsView() {
+  const phone = useFormFactor((s) => s.formFactor === "phone");
+  return phone ? <AgentsPhone /> : <AgentsDesktopView />;
+}
+
+function AgentsDesktopView() {
   useAutomationsSync();
   useWorkStatusSync();
   const tx = useTx();
   const loaded = useAgents((s) => s.loaded);
   const error = useAgents((s) => s.error);
-  const tasks = useAgents((s) => s.tasks);
+  const taskRecords = useAgents((s) => s.tasks);
+  const swarms = useSwarms((s) => s.swarms);
+  const tasks = useMemo(() => swarmListTasks(taskRecords, swarms), [taskRecords, swarms]);
   const unread = useAgents((s) => s.unread);
   const entries = useAgents((s) => s.entries);
   const awaitingCommit = useAgents((s) => s.awaitingCommit);
@@ -159,10 +187,12 @@ export function AgentsView() {
         const task = sessionTask(input);
         if (!task) return;
         setSelected((cur) => (cur.has(task) ? cur : new Set([task])));
-        if (useAgents.getState().tasks.get(task)?.status === "archived")
-          setCollapsed((c) =>
-            c.has(groupKey("archived")) ? new Set([...c].filter((k) => k !== groupKey("archived"))) : c,
-          );
+        const all = useAgents.getState().tasks;
+        const keys: string[] = all.get(task)?.status === "archived" ? [groupKey("archived")] : [];
+        for (const [coordinator, members] of membersByCoordinator(all.values()).byCoordinator)
+          if (members.some((m) => m.id === task)) keys.push(coordinator);
+        if (keys.length)
+          setCollapsed((c) => (keys.some((k) => c.has(k)) ? new Set([...c].filter((k) => !keys.includes(k))) : c));
       }),
     [],
   );
@@ -171,13 +201,15 @@ export function AgentsView() {
   const root = useProject((s) => s.project?.root);
   const external = useExternalRows(query);
   const externalById = useMemo(() => new Map(external.map((r) => [r.id, r])), [external]);
-  const roots = useMemo((): Node[] => {
+  // Swarm members list under their coordinator, not on their own.
+  const swarmMembers = useMemo(() => membersByCoordinator(tasks.values()), [tasks]);
+  const { roots, memberRows } = useMemo(() => {
     const waiting = new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id));
     const awaiting = awaitingMap({ awaitingCommit, awaitingPush });
     const shown = [...tasks.values()].filter((t) =>
       searching
         ? matchesSession(t, items, query)
-        : automatedTaskVisible(t, unread, automatedRunFilter, latestAutomated),
+        : automatedTaskVisible(t, unread, automatedRunFilter, latestAutomated) && !swarmMembers.nested.has(t.id),
     );
     const input: ListInput = {
       tasks: shown,
@@ -202,7 +234,18 @@ export function AgentsView() {
       .map((t) => taskRow(t, input));
     if (external.length) groups.push({ kind: "group", group: "external", rows: external });
     if (archived.length) groups.push({ kind: "group", group: "archived", rows: archived });
-    return groups;
+    // MERGE-DESIGN(A1): members nest under their coordinator's row; the row itself does not show swarm state yet.
+    const members = new Map<string, SessionRow[]>();
+    if (!searching)
+      for (const [coordinator, list] of swarmMembers.byCoordinator)
+        members.set(
+          coordinator,
+          list.map((t) => {
+            const row = taskRow(t, input);
+            return t.swarm ? { ...row, title: t.swarm.member } : row;
+          }),
+        );
+    return { roots: groups, memberRows: members };
   }, [
     external,
     tasks,
@@ -218,10 +261,11 @@ export function AgentsView() {
     unread,
     automatedRunFilter,
     latestAutomated,
+    swarmMembers,
   ]);
   const expanded = useMemo(
-    () => new Set(roots.map(nodeKey).filter((k) => searching || !collapsed.has(k))),
-    [roots, collapsed, searching],
+    () => new Set([...roots.map(nodeKey), ...memberRows.keys()].filter((k) => searching || !collapsed.has(k))),
+    [roots, memberRows, collapsed, searching],
   );
   const cancelDragRef = useRef<(() => void) | undefined>(undefined);
   const [tasksEl, setTasksEl] = useState<HTMLDivElement | null>(null);
@@ -393,8 +437,10 @@ export function AgentsView() {
         roots={roots}
         getKey={nodeKey}
         getLabel={(n) => (n.kind === "row" ? n.row.title : tx(GROUP_LABEL[n.group]))}
-        getChildren={(n) => (n.kind === "row" ? undefined : n.rows.map((row) => ({ kind: "row", row }) as Node))}
-        isExpandable={(n) => n.kind === "group"}
+        getChildren={(n) =>
+          (n.kind === "row" ? memberRows.get(n.row.id) : n.rows)?.map((row) => ({ kind: "row", row }) as Node)
+        }
+        isExpandable={(n) => n.kind === "group" || memberRows.has(n.row.id)}
         getRowHeight={(n, height) => (n.kind === "row" && hasRowLine(n.row) ? sessionRowHeight(height) : height)}
         indent={0}
         expanded={expanded}
@@ -442,6 +488,7 @@ export function AgentsView() {
               className={styles.sessionRow}
               title={n.row.task?.error ?? (n.row.external?.cwd ? `${n.row.title}\n${n.row.external.cwd}` : n.row.title)}
             >
+              {/* MERGE-DESIGN(G2): upstream #8934's "Running in the background" row icon has no slot in SessionRowBody */}
               <SessionRowBody
                 row={n.row}
                 dot={dotted.has(n.row.id)}

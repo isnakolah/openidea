@@ -10,7 +10,7 @@ import {
   setDocumentAuthor,
   type ContextMenuTarget,
 } from "@/workbench/contributions";
-import { contextMenuAskEnabled } from "../agentSettings";
+import { contextMenuAskEnabled } from "@/platform/agentSettings";
 import { agentIcon, useAgents } from "../store";
 import { AskBox } from "./AskBox";
 import { enqueue, enqueueDestination, pruneQueuedAsks } from "./enqueue";

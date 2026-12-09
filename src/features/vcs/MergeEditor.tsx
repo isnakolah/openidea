@@ -17,6 +17,7 @@ import { editorService, type EditorInput } from "@/workbench/contributions";
 import { blameSlot, toggleAnnotations } from "./blame";
 import { unifiedChunkRows } from "./chunkRows";
 import { firstLineOf, languageFor, viewerBase } from "./cm";
+import { applyDiffFontZoom, currentDiffSurfaceFontZoom, useDiffFontZoomSurface } from "./diffFontZoom";
 import { ideaDiffConfig } from "./diffOptions";
 import { confirmDialog } from "./dialogs";
 import { focusedDiffNavigator, setFocusedDiffNavigator, type DiffNavigator } from "./diffNavigator";
@@ -24,7 +25,7 @@ import { bindDividerWheel } from "./diffScroll";
 import { mergeDividers } from "./mergeDividers";
 import { syncMergeScroll } from "./mergeScroll";
 import { mergeTitles } from "./conflicts";
-import { acceptConflictSide } from "./conflictsUi";
+import { acceptConflictSide, showRemainingConflicts } from "./conflictsUi";
 import {
   mergeChanged,
   mergeStripe,
@@ -37,7 +38,7 @@ import {
 } from "./mergeGutters";
 import { COMPARISONS, showCompareMenu, showResultMenu, showSettingsMenu, showSideMenu } from "./mergeMenus";
 import { resolveJavaImportConflicts } from "./mergeJavaImports";
-import { openVcsDiff } from "./diffInput";
+import { openDiffOverEditor } from "./diffInput";
 import {
   clearFocusedMergeEditor,
   refreshMergeActions,
@@ -141,6 +142,9 @@ export function MergeEditor({ input }: { input: EditorInput }) {
   const accepting = useRef(false);
   const paneId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
+  const { surfaceKey: fontZoomKey, fontZoom } = useDiffFontZoomSurface(rootRef, {
+    enabled: !binary,
+  });
   const paneRef = useRef<MergeSide | "result">("result");
   const [actionHost] = useState<MergeActionHost>(() => ({
     enabled: () => false,
@@ -220,7 +224,7 @@ export function MergeEditor({ input }: { input: EditorInput }) {
       resolveAutomatically: (index) => change(index, { type: "auto", side: "base" }),
     };
     const side = (which: MergeSide): Extension[] => [
-      viewerBase({ readOnly: true, path }),
+      viewerBase({ readOnly: true, path, fontZoom: currentDiffSurfaceFontZoom(fontZoomKey) }),
       lang,
       blameSlot(),
       EditorView.updateListener.of((u) => {
@@ -248,7 +252,7 @@ export function MergeEditor({ input }: { input: EditorInput }) {
       doc: start.text,
       parent: resultRef.current,
       extensions: [
-        viewerBase({ readOnly: false, path }),
+        viewerBase({ readOnly: false, path, fontZoom: currentDiffSurfaceFontZoom(fontZoomKey) }),
         history(),
         keymap.of(historyKeymap),
         mergeField.init(() => start.changes),
@@ -303,7 +307,11 @@ export function MergeEditor({ input }: { input: EditorInput }) {
       oursView.current = null;
       theirsView.current = null;
     };
-  }, [state, lang, path, actionHost, supportsImportResolve]);
+  }, [state, lang, path, actionHost, supportsImportResolve, fontZoomKey]);
+
+  useEffect(() => {
+    applyDiffFontZoom([oursView.current, resultView.current, theirsView.current], fontZoom);
+  }, [fontZoom]);
 
   /**
    * Puts the caret at a change, brings it into view and focuses the pane: CodeMirror draws the
@@ -341,6 +349,7 @@ export function MergeEditor({ input }: { input: EditorInput }) {
     setResolved(true);
     await refreshNow();
     await editorService().closeInput?.(input.key);
+    showRemainingConflicts(path);
   };
 
   /** Saves the edited merge result as text and marks the conflict resolved (`git add`, `svn resolve`). */
@@ -613,7 +622,13 @@ export function MergeEditor({ input }: { input: EditorInput }) {
           theirs: { text: state.theirs, label: txt(titles.theirs) },
         };
         const [a, b] = COMPARISONS[id as keyof typeof COMPARISONS];
-        await openVcsDiff({ path, left: { type: "text", ...versions[a] }, right: { type: "text", ...versions[b] } });
+        // Over the merge tool, as IntelliJ IDEA opens them: a diff tab would replace this one and
+        // reopening it would start again from the conflicted file, losing what was resolved.
+        await openDiffOverEditor({
+          path,
+          left: { type: "text", ...versions[a] },
+          right: { type: "text", ...versions[b] },
+        });
       }
     }
   };
