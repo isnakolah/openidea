@@ -126,6 +126,44 @@ pub async fn agent_move_to_ticket_worktree(
     Ok(moved)
 }
 
+/// The start point of a worktree for existing branch `branch`: its remote-tracking branch on
+/// `origin` when there is one (the new local branch then tracks it), else the local branch.
+fn branch_base(root: &Path, branch: &str) -> IdeResult<String> {
+    let repo = ide_vcs::Repo::discover(root)?.ok_or_else(|| IdeError::invalid("worktrees need a git repository"))?;
+    let has = |r: &str| repo.merge_base(r, r).ok().flatten().is_some();
+    if has(&format!("refs/remotes/origin/{branch}")) {
+        Ok(format!("origin/{branch}"))
+    } else if has(&format!("refs/heads/{branch}")) {
+        Ok(branch.to_owned())
+    } else {
+        Err(IdeError::not_found(format!("no branch {branch} here or on origin")))
+    }
+}
+
+/// Switching to a session that is attached to existing branch `branch` (its pull request's)
+/// while it runs in the project's checkout: moves it into a worktree of its own, `folder` inside
+/// the managed worktrees folder, on that branch (from `origin/<branch>` when the remote has it;
+/// an existing worktree in `folder` is reused). The project's checkout and its uncommitted
+/// changes stay as they are.
+#[command(trust = trusted)]
+pub async fn agent_move_to_branch_worktree(
+    host: &Host,
+    window: &str,
+    task: String,
+    branch: String,
+    folder: String,
+) -> IdeResult<TicketWorktreeMove> {
+    let branch = branch.trim().to_owned();
+    if branch.is_empty() || branch.starts_with('-') {
+        return Err(IdeError::invalid(format!("\"{branch}\" is not a branch name")));
+    }
+    let root = host.project(window)?.root.clone();
+    let b = branch.clone();
+    let base = blocking(move || branch_base(&root, &b)).await?;
+    let mgr = manager(host, window, &task)?;
+    mgr.move_to_ticket_worktree(&task, &folder, &branch, &base).await
+}
+
 /// The worktree card's Undo: moves session `task` back to the project's checkout and removes the
 /// worktree only when nothing changed in it; the card of ticket `key` then shows it is done.
 #[command(trust = trusted)]
@@ -151,6 +189,7 @@ pub async fn agent_leave_worktree(
 ide_command::domain!(
     workflow:
     agent_leave_worktree,
+    agent_move_to_branch_worktree,
     agent_move_to_ticket_worktree,
     workflow_get,
     workflow_ticket_worktree,

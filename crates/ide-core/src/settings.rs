@@ -164,6 +164,11 @@ pub struct AgentSettings {
     /// An ask box at the top of the editor, Project view file and failed test context menus
     /// that sends a question about what was right-clicked to the chat the user is in.
     pub context_menu_ask: bool,
+    /// What switching to another agent session does to the window: move it to the session's
+    /// worktree or branch (and pull it when that is safe), ask first, or nothing.
+    #[serde(deserialize_with = "or_default")]
+    #[specta(type = SessionSwitchPolicy)]
+    pub session_switch: SessionSwitchPolicy,
     /// Settings new tasks of an agent start with: agent id → option id → value.
     #[serde(deserialize_with = "agent_defaults")]
     #[specta(type = BTreeMap<String, BTreeMap<String, String>>)]
@@ -226,6 +231,7 @@ impl Default for AgentSettings {
             route_commands: true,
             work_in_ide: true,
             context_menu_ask: true,
+            session_switch: SessionSwitchPolicy::Switch,
             defaults: BTreeMap::new(),
             mcp_servers: BTreeMap::new(),
             mcp_registry_url: String::new(),
@@ -577,6 +583,19 @@ impl NetworkRetryWindow {
             Self::Hours24 => 1440,
         }
     }
+}
+
+/// What switching to another agent session does to the window (Settings › Agents).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum SessionSwitchPolicy {
+    /// Move the window to the session's worktree or branch, with a notice that can undo it.
+    #[default]
+    Switch,
+    /// Ask in a notification before moving the window.
+    Ask,
+    /// Leave the window where it is.
+    Off,
 }
 
 /// How interrupted agent tasks are handled when a project reopens.

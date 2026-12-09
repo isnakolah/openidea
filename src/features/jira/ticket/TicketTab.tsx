@@ -509,7 +509,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
                       <button
                         type="button"
                         className={styles.sessionLink}
-                        onClick={() => void executeAction("agents.openTask", s.id)}
+                        onClick={() => void executeAction("agents.switchToSession", s.id)}
                       >
                         {s.tag && <span className={styles.pill}>{t(TAG_LABEL[s.tag] ?? s.tag)}</span>}
                         <span className={styles.sessionTitle}>{s.title}</span>
