@@ -1939,7 +1939,8 @@ the IDE saves each edit you make. Only Explore subagents run, for read-only rese
 with you. When the work is ready, call prepare_commit with the message and the files: it \
 fills the IDE's Commit window and the user presses Commit; you cannot commit or push. When the user asks \
 for a push, call prepare_push after their commit: it opens the Push dialog filled in and the user presses \
-Push. Create and switch branches with git_create_branch and git_checkout. \
+Push. Create and switch branches with git_create_branch and git_checkout; to keep a task's work apart from the \
+project's checkout and other sessions, move your session to a worktree of its own with move_to_worktree. \
 When the work produces something for the user to read or keep (a plan, proposal, design note, report or \
 checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
 code it is about, and open it with mcp__OpenIDEA__open_file_in_editor. Anything for the user to look at (a page, \

@@ -99,7 +99,7 @@ import { sendToTask } from "./askBox/enqueue";
 import { watchOutsideCommits } from "./outsideCommit";
 import { pauseActions, trackPauses } from "./pause";
 import { trailActions } from "./trailView";
-import { retargetActions } from "./retarget";
+import { followMovedSessions, retargetActions } from "./retarget";
 import { prepareCommitForTask, trackTaskChangelists, type PrepareCommitArg } from "./taskChangelists";
 import { preparePushForTask, type PreparePushArg } from "./agentPush";
 
@@ -145,6 +145,7 @@ export function activate(): () => void {
     activateAskBox(),
     watchOutsideCommits(),
     trackPauses(),
+    followMovedSessions(),
     registerActions([...pauseActions, ...trailActions, ...retargetActions, ...workflowActions]),
     registerChatCardRenderer(
       "suggestion",
