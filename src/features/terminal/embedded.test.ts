@@ -72,6 +72,9 @@ vi.mock("./linkHighlights", () => ({
   installLinkHighlights: () => ({ refresh() {}, update() {}, dispose() {} }),
   xtermLinksAt: vi.fn(),
 }));
+vi.mock("./terminalColors", () => ({
+  installTerminalColors: () => ({ refresh() {}, update() {}, dispose() {} }),
+}));
 vi.mock("./fit", () => ({
   fitScheduler: () => ({ schedule() {}, cancel() {} }),
   settledResize: () => ({ resized() {}, cancel() {} }),
