@@ -63,8 +63,13 @@ checkCount?}; \
 commits {commits[{sha?, subject, body?, files? (a made commit: a count; a planned one: its paths, which the \
 PR draft's Create button commits as planned)}]}; prDraft {title, sections[{heading, text}], target?}; \
 prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
-reviewThread {threadId, file?, author?, text?, url?}; completed {pr?, target?, ticketKey?, checklistTitle?, \
-checklist[{text, done, file? or url?}]} (the card asks the user before the ticket moves on); \
+reviewThread {threadId, pr (the PR number), file {path, line} (the line in the PR's latest push), author?, \
+date?, text? (the comment, Markdown), status?, suggestedReply?, url?} (one card per open thread, id \
+\"pr<PR>-thread-<threadId>\"; the IDE reads the thread live and draws Open in PR, Post and Post and resolve: don't \
+add them as actions; put the reply you suggest in `suggestedReply` and the IDE fills the thread's Suggested reply \
+box with it (in the card, the PR tab and the editor); only the user posts it); \
+completed {pr?, target?, ticketKey?, checklistTitle?, checklist[{text, done, file? or url?}]} \
+(the card asks the user before the ticket moves on); \
 backToBuild {round, pr?, ticketKey?, checklist[{text, done, status?: done|running|todo, file?}]}; \
 reviewSend {overall?, comments[{id, file, text}], vote?}; \
 suggestion {text, ticketKey?, tag?: task|review|research}. \

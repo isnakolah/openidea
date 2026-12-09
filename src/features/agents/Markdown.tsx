@@ -757,6 +757,13 @@ export function Markdown({
           );
           return;
         }
+        if (/\/_git\/[^/]+\/pullrequest\/\d+/i.test(href)) {
+          // An Azure DevOps pull request opens in its tab when it is the project's repository's.
+          void executeAction("azureDevOps.pullRequest.open", { url: href }).then((done) => {
+            if (!done) void openExternalUrl(href);
+          });
+          return;
+        }
         if (/^https?:/i.test(href)) void openExternalUrl(href);
         else {
           const link = fileHref(href, cwd, home);

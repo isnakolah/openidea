@@ -46,11 +46,17 @@ describe("Code Vision hint menu", () => {
       "Code Vision Settings…",
     ]);
     expect(labels(codeVisionMenuItems("author") as Item[])[0]).toBe("Hide Code Author");
+    expect(labels(codeVisionMenuItems("implementations") as Item[])[0]).toBe("Hide Implementations");
     expect(labels(codeVisionMenuItems(undefined) as Item[])).toEqual([
       "Hide Code Vision",
       "separator",
       "Code Vision Settings…",
     ]);
+  });
+
+  it("hides the implementations hints", () => {
+    (codeVisionMenuItems("implementations") as Item[])[0]!.run!();
+    expect(ipc.settingsSet).toHaveBeenLastCalledWith("global", "editor.inlay.codeVisionImplementations", "false");
   });
 
   it("writes the matching setting or opens the Inlay Hints page", () => {

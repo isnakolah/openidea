@@ -18,6 +18,7 @@ const ipc = vi.hoisted(() => ({
   docOpen: vi.fn(),
   docClose: vi.fn(async () => ({ status: "ok" as const, data: null })),
   lspReferences: vi.fn(),
+  lspImplementations: vi.fn(),
   cancelRequest: vi.fn<(id: number) => Promise<void>>(async () => {}),
   vcsBlame: vi.fn(),
 }));
@@ -39,7 +40,8 @@ vi.mock("@tauri-apps/api/core", async (orig) => ({
   },
 }));
 
-const { lensTargets, skipInheritedLifecycleUsages, usagesLensExtension } = await import("./codeLens");
+const { implementationTargets, implementationsLabel, lensTargets, skipInheritedLifecycleUsages, usagesLensExtension } =
+  await import("./codeLens");
 const { foregroundStarted } = await import("./foreground");
 const { lspDoc } = await import("./lsp");
 const { useProject } = await import("@/platform/project");
@@ -81,6 +83,9 @@ beforeEach(() => {
   vi.useFakeTimers();
   ipc.docOutline.mockReset().mockResolvedValue(ok([item("f0", "function", 0)]));
   ipc.lspReferences.mockReset().mockResolvedValue(refs(2));
+  ipc.lspImplementations
+    .mockReset()
+    .mockImplementation(async (_r: number, _d: number, at: unknown[]) => ok(at.map(() => [])));
   ipc.cancelRequest.mockClear();
   executeAction.mockClear();
   useProject.setState({
@@ -838,5 +843,155 @@ describe("Dart Code Vision references", () => {
     await settle();
     expect(ipc.lspReferences).toHaveBeenCalledTimes(2);
     expect(titles(view)).toEqual(["2 usages"]);
+  });
+});
+
+describe("implementations hint", () => {
+  const cs = { doc: 21, path: "/p/Shapes.cs", language: "csharp", uiMode: "C#", readOnly: false };
+  const src = [
+    "public interface IShape",
+    "{",
+    "    double Area();",
+    "    string Name { get; }",
+    "    static IShape Unit() => new Square();",
+    "}",
+    "public abstract class Base",
+    "{",
+    "    public abstract void Draw();",
+    "    public void Log() {}",
+    "}",
+    "public class Square : IShape {}",
+  ].join("\n");
+  const at = (name: string, kind: OutlineItem["kind"], line: number, children: OutlineItem[] = []): OutlineItem => {
+    const col = src.split("\n")[line]!.indexOf(name);
+    const r = { start: { line, col }, end: { line, col: col + name.length } };
+    return { name, kind, detail: null, range: { start: { line, col: 0 }, end: r.end }, selection_range: r, children };
+  };
+  const outline = [
+    at("IShape", "interface", 0, [at("Area", "method", 2), at("Name", "property", 3), at("Unit", "method", 4)]),
+    at("Base", "class", 6, [at("Draw", "method", 8), at("Log", "method", 9)]),
+    at("Square", "class", 11),
+  ];
+  const lineText = (l: number) => src.split("\n")[l] ?? "";
+  const loc = (path: string, line: number) => ({
+    path,
+    range: { start: { line, col: 0 }, end: { line, col: 1 } },
+  });
+
+  function csEditor() {
+    const view = new EditorView({
+      state: EditorState.create({ doc: src, extensions: [lspDoc.of(cs), usagesLensExtension()] }),
+      parent: document.body,
+    });
+    views.push(view);
+    return view;
+  }
+
+  const implementationLenses = (view: EditorView) =>
+    view.state.facet(codeLenses).filter((l) => l.kind === "implementations");
+
+  beforeEach(() => {
+    ipc.docOutline.mockResolvedValue(ok(outline));
+    useProject.setState({
+      settings: { editor: { inlay: { codeVisionUsages: false, codeVisionAuthor: false } } } as never,
+    });
+  });
+
+  it("is counted on interfaces, abstract classes and their abstract members only", () => {
+    expect(implementationTargets(outline, lineText).map((t) => t.name)).toEqual([
+      "IShape",
+      "Area",
+      "Name",
+      "Base",
+      "Draw",
+    ]);
+  });
+
+  it("is translated and singular for one", async () => {
+    const { setLocale } = await import("@/platform/i18n");
+    expect([1, 3].map(implementationsLabel)).toEqual(["1 implementation", "3 implementations"]);
+    await setLocale("zh");
+    expect([1, 3].map(implementationsLabel)).toEqual(["1 个实现", "3 个实现"]);
+    await setLocale("en");
+  });
+
+  it("asks one batch for the declarations in view, without the declaration itself, and hides 0", async () => {
+    ipc.lspImplementations.mockImplementation(async (_r: number, _d: number, positions: { line: number }[]) =>
+      ok(
+        positions.map((p) =>
+          p.line === 0
+            ? [loc(cs.path, 0), loc(cs.path, 11), loc("/p/Circle.cs", 3)]
+            : p.line === 2
+              ? [loc("/p/Circle.cs", 5)]
+              : [],
+        ),
+      ),
+    );
+    const view = csEditor();
+    await settle();
+    expect(ipc.lspImplementations).toHaveBeenCalledTimes(1);
+    expect(ipc.lspImplementations.mock.calls[0]![2]).toEqual([
+      { line: 0, col: 17 },
+      { line: 2, col: 11 },
+      { line: 3, col: 11 },
+      { line: 6, col: 22 },
+      { line: 8, col: 25 },
+    ]);
+    expect(implementationLenses(view).map((l) => l.title)).toEqual(["2 implementations", "1 implementation"]);
+    expect(ipc.lspReferences).not.toHaveBeenCalled();
+  });
+
+  it("runs Go to Implementation from the declaration it is on", async () => {
+    ipc.lspImplementations.mockImplementation(async (_r: number, _d: number, positions: unknown[]) =>
+      ok(positions.map(() => [loc("/p/Circle.cs", 3)])),
+    );
+    const view = csEditor();
+    await settle();
+    const lens = implementationLenses(view).find((l) => l.title === "1 implementation")!;
+    lens.run!(view, new MouseEvent("click"));
+    expect(view.state.selection.main.head).toBe(lens.pos);
+    expect(executeAction).toHaveBeenCalledWith("navigate.implementation");
+  });
+
+  it("caches counts per document text and asks nothing while switched off", async () => {
+    const view = csEditor();
+    await settle();
+    view.dispatch({ selection: { anchor: 3 } });
+    await settle();
+    expect(ipc.lspImplementations).toHaveBeenCalledTimes(1);
+    useProject.setState({
+      settings: {
+        editor: { inlay: { codeVisionUsages: false, codeVisionAuthor: false, codeVisionImplementations: false } },
+      } as never,
+    });
+    view.dispatch({ changes: { from: src.length, insert: "\n" } });
+    await settle();
+    expect(ipc.lspImplementations).toHaveBeenCalledTimes(1);
+  });
+
+  it("backs off when the server cannot answer implementation requests", async () => {
+    ipc.lspImplementations.mockResolvedValue({
+      status: "error" as const,
+      error: { kind: "unavailable", message: "no implementation provider" },
+    });
+    const view = csEditor();
+    await settle();
+    expect(implementationLenses(view)).toEqual([]);
+    view.dispatch({ changes: { from: src.length, insert: "\n" } });
+    await settle();
+    expect(ipc.lspImplementations).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing in library sources", async () => {
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: src,
+        extensions: [lspDoc.of({ ...cs, virtual: true }), usagesLensExtension()],
+      }),
+      parent: document.body,
+    });
+    views.push(view);
+    await settle();
+    expect(ipc.lspImplementations).not.toHaveBeenCalled();
   });
 });

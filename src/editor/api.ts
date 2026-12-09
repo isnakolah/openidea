@@ -878,6 +878,8 @@ export interface CodeLens {
   order?: number;
   /** The Code Vision setting that places it ("usages", "author"); a lens without one goes above the line. */
   kind?: string;
+  /** Hidden while a lens of this kind is on the same line: a server's count the IDE's own hint repeats. */
+  supersededBy?: string;
 }
 
 export const codeLenses = Facet.define<readonly CodeLens[], readonly CodeLens[]>({

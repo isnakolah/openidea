@@ -9,12 +9,14 @@ ado_pr_changes                               trusted            project_host bin
 ado_pr_checkout                              trusted            project_host bindings async
 ado_pr_checks                                trusted            project_host bindings async
 ado_pr_create                                trusted            project_host bindings async
+ado_pr_file                                  trusted            project_host bindings async
 ado_pr_for_branch                            trusted            project_host bindings async
 ado_pr_get                                   trusted            project_host bindings async
 ado_pr_iterations                            trusted            project_host bindings async
 ado_pr_list                                  trusted            project_host bindings async
 ado_pr_threads                               trusted            project_host bindings async
 ado_pr_vote                                  trusted            project_host bindings async
+ado_pr_work_items                            trusted            project_host bindings async
 ado_set_pat                                  outside_restricted project_host bindings async
 ado_thread_create                            trusted            project_host bindings async
 ado_thread_reply                             trusted            project_host bindings async

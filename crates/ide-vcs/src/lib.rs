@@ -1069,6 +1069,7 @@ mod ref_decorations;
 pub mod ref_state;
 mod worktree_config;
 pub use ops::UNSTAGED_CHANGES_PREVENT_REBASE;
+pub use worktree_config::{copy_worktree_includes, copy_worktree_includes_from_main};
 mod incoming;
 mod refs;
 mod remotes;

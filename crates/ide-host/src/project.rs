@@ -998,6 +998,26 @@ impl Host {
                 backend_scan.run(&root, &settings, &sink, &build_cache);
             })?;
         }
+        {
+            // A worktree made by another tool (the terminal, another agent) gets the main
+            // checkout's `.worktreeinclude` files it is missing too.
+            let (root, sink) = (root.clone(), sink.clone());
+            std::thread::Builder::new().name("openidea-worktree-include".into()).spawn(move || {
+                match ide_vcs::copy_worktree_includes_from_main(&root) {
+                    Ok(copied) if !copied.is_empty() => {
+                        tracing::info!("copied {} .worktreeinclude file(s) into {}", copied.len(), root.display());
+                        sink.emit(IdeEvent::FsChanged {
+                            created: copied.into_iter().map(Into::into).collect(),
+                            modified: Vec::new(),
+                            removed: Vec::new(),
+                            ignore_rules: Vec::new(),
+                        });
+                    }
+                    Ok(_) => {}
+                    Err(e) => tracing::warn!("could not copy .worktreeinclude files into {}: {e}", root.display()),
+                }
+            })?;
+        }
         mark("git");
         tracing::info!("opened {} in window {window} in {} ms {laps:?}", root.display(), started.elapsed().as_millis());
 
