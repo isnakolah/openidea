@@ -47,7 +47,10 @@ export interface CreateValue {
 export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
   const key = cardKey(args.task, args.card.id);
   const root = useBranchPr.getState().root ?? connectedRoot();
-  if (!root) return fail(tx("Couldn't create the pull request"), tx("The project has no Azure DevOps repository"));
+  if (!root) {
+    args.cancel?.();
+    return fail(tx("Couldn't create the pull request"), tx("The project has no Azure DevOps repository"));
+  }
   const data = (args.card.data ?? {}) as PrDraftData;
   const edits = draftEdits(args.task, args.card.id, data);
   const title = edits.title.trim();
@@ -63,7 +66,7 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
         message: tx`Commit the ${count} changed files as “${title}”, push the branch and create the pull request?`,
         ok: tx("Commit and Create"),
       });
-      if (!ok) return;
+      if (!ok) return args.cancel?.();
       await call(
         commands.vcsCommit(root, description ? `${title}\n\n${description}` : title, {
           amend: false,
@@ -91,6 +94,7 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
     }
     void reloadBranchPr();
   } catch (e) {
+    args.cancel?.();
     fail(tx("Couldn't create the pull request"), e);
   } finally {
     setBusy(key, false);
@@ -108,15 +112,21 @@ export async function sendReview(args: ChatCardActionArgs): Promise<void> {
   const branch = useBranchPr.getState();
   const root = branch.root ?? connectedRoot();
   const id = cardPrId(args.card) ?? branch.pr?.pr.id ?? null;
-  if (!root || id === null) return fail(tx("Couldn't send the review"), tx("The review's pull request is not known"));
+  if (!root || id === null) {
+    args.cancel?.();
+    return fail(tx("Couldn't send the review"), tx("The review's pull request is not known"));
+  }
   const cwd = (args.value as SendValue | undefined)?.cwd ?? root;
   const edits = reviewEdits(args.task, args.card.id, (args.card.data ?? {}) as ReviewSendData);
   const lines = edits.comments.filter((c) => c.text.trim());
   const outside = lines.find((c) => repoRelative(root, cwd, c.file.path) === null);
-  if (outside) return fail(tx("Couldn't send the review"), tx`${outside.file.path} is not in the repository`);
+  if (outside) {
+    args.cancel?.();
+    return fail(tx("Couldn't send the review"), tx`${outside.file.path} is not in the repository`);
+  }
   const summary = summaryText(edits);
   const ok = await confirm({ title: tx`Send your review of PR ${id}?`, message: summary, ok: tx("Send review") });
-  if (!ok) return;
+  if (!ok) return args.cancel?.();
   setBusy(key, true);
   try {
     if (edits.overall.trim())
@@ -137,6 +147,7 @@ export async function sendReview(args: ChatCardActionArgs): Promise<void> {
     notifications().notify({ level: "info", title: tx`Sent your review of PR ${id}`, body: summary });
     if (branch.pr?.pr.id === id) void reloadBranchPr();
   } catch (e) {
+    args.cancel?.();
     fail(tx("Couldn't send the review"), e);
   } finally {
     setBusy(key, false);
