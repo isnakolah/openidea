@@ -58,6 +58,7 @@ beforeEach(() => {
         { id: "plan", label: "Plan", skill: null, checks: [] },
       ],
       review: null,
+      layers: [],
     },
     error: null,
   });

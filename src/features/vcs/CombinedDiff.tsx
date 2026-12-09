@@ -63,6 +63,8 @@ export interface CombinedDiffItem {
   data: DiffData;
   /** Shown after the file name instead of its folder under the project. */
   detail?: string;
+  /** Shown at the end of the file's header (the commit the file is in). */
+  badge?: string;
 }
 
 /** Scrolls the view to the block of an item. */
@@ -183,6 +185,11 @@ const Block = memo(function Block({
           {gitlink && <span className={styles.dir}>{tx("Submodule")}</span>}
           {dir && <span className={styles.dir}>{dir}</span>}
         </div>
+        {entry.badge && (
+          <span className={styles.badge} title={entry.badge}>
+            {entry.badge}
+          </span>
+        )}
       </div>
       {/* Collapsing hides the diff instead of unmounting it, so expanding it doesn't load it again.
           A block scrolled away does unmount: its unsaved working-tree edits stay open in their

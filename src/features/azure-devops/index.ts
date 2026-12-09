@@ -12,6 +12,8 @@
  * pull request link or card, or `azureDevOps.pullRequest.open`, whatever branch is checked out:
  * overview, threads with the code around them, and the changed files, whose diffs and files open
  * at the pull request's latest push with the threads under their lines.
+ * The agent's pull request draft also opens as a tab (`cards/PrDraftTab`, `azureDevOps.prDraft`),
+ * editing the same draft as its chat card.
  * Every write (reply, resolve, vote, review, pull request) runs from a button only.
  */
 import { registerEditorContribution } from "@/editor/api";
@@ -29,6 +31,7 @@ import {
 } from "@/workbench/contributions";
 import { cardActions } from "./cards/actions";
 import { PrDraftCard } from "./cards/PrDraftCard";
+import { PR_DRAFT_KIND, prDraftTabTitle } from "./cards/prDraftModel";
 import { PrStatusCard } from "./cards/PrStatusCard";
 import { ReviewSendCard } from "./cards/ReviewSendCard";
 import { ReviewThreadCard } from "./cards/ReviewThreadCard";
@@ -171,6 +174,13 @@ export function activate(): () => void {
         component: lazyComponent(() => import("./pr/PrTab").then((m) => m.PrTab)),
         title: prTabTitle,
         icon: () => "git-merge",
+      }),
+      registerEditorKind({
+        kind: PR_DRAFT_KIND,
+        restorable: true,
+        component: lazyComponent(() => import("./cards/PrDraftTab").then((m) => m.PrDraftTab)),
+        title: prDraftTabTitle,
+        icon: () => "toolwindow-pull-requests",
       }),
       registerChatCardRenderer("prStatus", PrStatusCard),
       registerChatCardRenderer("prDraft", PrDraftCard),

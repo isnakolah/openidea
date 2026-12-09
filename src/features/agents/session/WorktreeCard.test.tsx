@@ -79,6 +79,7 @@ describe("stage stepper", () => {
         worktree: { auto: true, path: "", branch: "", base: "" },
         stages,
         review: null,
+        layers: [],
       },
       error: null,
     });
@@ -100,6 +101,7 @@ describe("stage stepper", () => {
         worktree: { auto: true, path: "", branch: "", base: "" },
         stages,
         review: { stages: ["intro", "worktree", "prereview", "comments", "send"] },
+        layers: [],
       },
       error: null,
     });

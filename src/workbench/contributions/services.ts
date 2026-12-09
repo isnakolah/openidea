@@ -180,6 +180,35 @@ export interface AgentsService {
   openTaskWithPrompt(taskId: string, prompt: string): void;
   /** Sends `prompt` to the task now, or queues it until the current step ends. */
   sendToTask(taskId: string, prompt: string): Promise<void>;
+  /** The task's workflow cards with its folder and ticket; null until its conversation is loaded. */
+  sessionCards?(taskId: string): SessionCards | null;
+  /** Calls `listener` whenever some task's cards may have changed. */
+  subscribeSessionCards?(listener: () => void): () => void;
+  /** Loads the task's conversation when it isn't yet (a tab restored before its session was opened). */
+  loadSession?(taskId: string): Promise<void>;
+  /**
+   * The file edits the agent's tools made after the session's latest card of `kind` (the
+   * pre-review's findings), in conversation order; null until its conversation is loaded.
+   */
+  editsAfterCard?(taskId: string, kind: WorkflowCardKind): readonly AgentFileEdit[] | null;
+  /** Presses a card's button the way its chat card does: runs the IDE action, then tells the agent. */
+  runCardAction?(taskId: string, card: WorkflowCard, actionId: string, choice?: ChatCardChoice): Promise<void>;
+}
+
+/** An edit an agent's tool made to a file: the text it replaced and what it wrote, when known. */
+export interface AgentFileEdit {
+  /** Absolute. */
+  path: string;
+  oldText: string | null;
+  newText: string | null;
+}
+
+/** An agent session's workflow cards, for the editor tabs that show one of them (the pull request draft). */
+export interface SessionCards {
+  /** In conversation order. */
+  cards: readonly WorkflowCard[];
+  cwd: string;
+  ticketKey: string | null;
 }
 
 /**
