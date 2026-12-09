@@ -242,6 +242,7 @@ export function CombinedDiffView({
   toolbarStart,
   toolbarEnd,
   files,
+  defaultMode,
 }: {
   items: readonly CombinedDiffItem[];
   tabKey: string;
@@ -254,10 +255,12 @@ export function CombinedDiffView({
   toolbarStart?: ReactNode;
   toolbarEnd?: ReactNode;
   files?: { content: ReactNode; label: string; storageKey: string };
+  /** The layout the view opens with instead of the saved one (switching still saves it). */
+  defaultMode?: "split" | "unified";
 }) {
   const items = useMemo(() => entries.map((e) => e.data), [entries]);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const [mode, setMode] = useState(() => loadDiffOptions().mode);
+  const [mode, setMode] = useState(() => defaultMode ?? loadDiffOptions().mode);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [heights] = useState(() => new Map<string, number>());
   const [viewStates] = useState(() => new Map<string, DiffViewState>());
