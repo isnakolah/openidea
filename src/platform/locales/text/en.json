@@ -6828,5 +6828,11 @@
   "Sign in to Azure DevOps": "Sign in to Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps rejected the sign-in",
   "Can't connect to Azure DevOps": "Can't connect to Azure DevOps",
-  "Pull request scopes": "Pull request scopes"
+  "Pull request scopes": "Pull request scopes",
+  "Show command blocks": "Show command blocks",
+  "With shell integration: a separator per command, a bar coloured by its exit status, and its exit code and duration.": "With shell integration: a separator per command, a bar coloured by its exit status, and its exit code and duration.",
+  "Colour typed commands": "Colour typed commands",
+  "Commands, flags, strings, operators and variables at the prompt.": "Commands, flags, strings, operators and variables at the prompt.",
+  "Colour plain output": "Colour plain output",
+  "Errors, warnings, hosts and numbers in output that has no colours of its own, also in the Run, Debug and Python consoles and the agent's command output.": "Errors, warnings, hosts and numbers in output that has no colours of its own, also in the Run, Debug and Python consoles and the agent's command output."
 }
