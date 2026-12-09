@@ -21,6 +21,8 @@ import { useProject } from "@/platform/project";
  * Usages shows the same count above the declaration, under its own setting.
  */
 const REFERENCE_COUNT = /^\s*\d+\s+references?(\(s\))?\s*$/i;
+/** A server's implementation count (rust-analyzer's "2 implementations"): Code Vision's Implementations repeats it. */
+const IMPLEMENTATION_COUNT = /^\s*\d+\s+implementations?\s*$/i;
 
 const set = StateEffect.define<CodeLens[]>();
 const field = StateField.define<CodeLens[]>({
@@ -92,7 +94,9 @@ export function serverCodeLenses(ctx: EditorDocContext): Extension {
                 const run = l.command.command
                   ? () => void call(commands.lspExecuteCommand(ctx.doc, l.command!)).catch(console.warn)
                   : undefined;
-                return [{ pos: posToOffset(text, l.range.start), title: l.command.title, run }];
+                const lens: CodeLens = { pos: posToOffset(text, l.range.start), title: l.command.title, run };
+                if (IMPLEMENTATION_COUNT.test(l.command.title)) lens.supersededBy = "implementations";
+                return [lens];
               });
               // A busy server (indexing, loading) can answer with nothing: keep the
               // lenses shown until it settles, instead of blinking the rows away.

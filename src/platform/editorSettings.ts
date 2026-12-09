@@ -271,6 +271,7 @@ export const EDITOR_EXTRA_DEFAULTS = {
     disabledLanguages: [] as string[],
     codeVision: true,
     codeVisionUsages: true,
+    codeVisionImplementations: true,
     codeVisionAuthor: true,
     codeVisionNoUsages: true,
     codeVisionUsagesPosition: "top" as "top" | "right",
@@ -447,7 +448,7 @@ export function powerSaveExtras(p: EditorExtras): EditorExtras {
     ...p,
     completion: { ...p.completion, autoPopup: false, parameterInfo: false, showDocumentation: false },
     codeEditing: { ...p.codeEditing, quickDocOnHover: false, highlightUsages: false },
-    inlay: { ...p.inlay, codeVisionUsages: false },
+    inlay: { ...p.inlay, codeVisionUsages: false, codeVisionImplementations: false },
     inlineCompletion: { ...p.inlineCompletion, enabled: false },
   };
 }
