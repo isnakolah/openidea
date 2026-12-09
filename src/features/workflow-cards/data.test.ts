@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  plansCommits,
   readBackToBuild,
   readChecks,
   readCommits,
@@ -100,6 +101,9 @@ describe("workflow card data", () => {
       ],
     });
     expect(c?.commits.map((x) => x.files)).toEqual([4, 2]);
+    expect(c?.commits.map((x) => x.paths)).toEqual([undefined, ["a", "b"]]);
+    expect(plansCommits(c!)).toBe(true);
+    expect(plansCommits(readCommits({ commits: [{ sha: "abc", subject: "Made", files: ["a"] }] })!)).toBe(false);
     expect(readCommits({ commits: [{ sha: "x" }] })).toBeNull();
   });
 

@@ -60,8 +60,10 @@ checks {checks[{id, label, status: pending|running|passed|failed|skipped, detail
 (a URL or a file)}]}; \
 findings {findings[{id, severity: blocker|major|minor|info, text, file?, fixed}], verdict? (one line), base?, \
 checkCount?}; \
-commits {commits[{sha?, subject, body?, files? (a made commit: a count; a planned one: its paths, which the \
-PR draft's Create button commits as planned)}]}; prDraft {title, sections[{heading, text}], target?}; \
+commits {commits[{sha?, subject, body?, files? (a made commit: a count; a planned one: its paths relative to \
+your folder, only the files that belong in it)}]} (while commits are planned, the IDE draws Commit and Commit and \
+Push: don't add them as actions; they make the planned commits with those files only, and so does the PR draft's \
+Create button; you then get the new shas: post the card again with each commit's `sha`); prDraft {title, sections[{heading, text}], target?}; \
 prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
 reviewThread {threadId, pr (the PR number), file {path, line} (the line in the PR's latest push), author?, \
 date?, text? (the comment, Markdown), status?, suggestedReply?, url?} (one card per open thread, id \

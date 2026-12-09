@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { WorkflowCard } from "@/bindings";
 import type { AdoReviewer } from "@/platform/ipc";
 import {
   absolutePath,
   cardPrId,
   fileRefLabel,
   parseVote,
-  planCommits,
   prDescription,
   repoRelative,
   reviewSummary,
@@ -90,44 +88,5 @@ describe("cards", () => {
     expect(wordTone("Rejected")).toBe("bad");
     expect(wordTone("queued")).toBe("pending");
     expect(wordTone("not read")).toBe("neutral");
-  });
-});
-
-describe("planned commits", () => {
-  const card = (data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard => ({
-    id: "c",
-    kind: "commits",
-    state: "active",
-    data,
-    ...patch,
-  });
-
-  it("split the changed files into the commits card's planned commits", () => {
-    const cards = [
-      card({
-        commits: [
-          { sha: "abc", subject: "Made already", files: ["a.cs"] },
-          { subject: "Add the table", body: "Why", files: ["db/T.sql", "/repo/db/M.cs"] },
-          { subject: "Nothing changed here", files: ["gone.cs"] },
-          { subject: "Use it", files: ["src/U.cs"] },
-        ],
-      }),
-    ];
-    const plan = planCommits(cards, "/repo", ["/repo/db/T.sql", "/repo/db/M.cs", "/repo/src/U.cs", "/repo/x.md"]);
-    expect(plan).toEqual({
-      commits: [
-        { message: "Add the table\n\nWhy", files: ["/repo/db/T.sql", "/repo/db/M.cs"] },
-        { message: "Use it", files: ["/repo/src/U.cs"] },
-      ],
-      rest: ["/repo/x.md"],
-    });
-  });
-
-  it("have no plan without a card that lists files of commits not made", () => {
-    expect(planCommits([], "/repo", ["/repo/a"])).toBeNull();
-    expect(planCommits([card({ commits: [{ subject: "S", files: 2 }] })], "/repo", ["/repo/a"])).toBeNull();
-    expect(
-      planCommits([card({ commits: [{ subject: "S", files: ["a"] }] }, { state: "dismissed" })], "/repo", ["/repo/a"]),
-    ).toBeNull();
   });
 });

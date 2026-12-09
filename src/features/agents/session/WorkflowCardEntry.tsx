@@ -47,9 +47,9 @@ export function cardActionMessage(card: WorkflowCard, label: string, note?: stri
 
 /**
  * Presses button `actionId` of `card`: runs its IDE action when a feature registered one, then
- * tells the agent which button the user chose, unless the action cancelled (the user backed out
- * of its confirmation) or failed. Only the card's own buttons run, and the buttons
- * its renderer draws from the card's data (`choice`).
+ * tells the agent which button the user chose (with what the action reported it did), unless
+ * the action cancelled (the user backed out of its confirmation) or failed. Only the card's own
+ * buttons run, and the buttons its renderer draws from the card's data (`choice`).
  */
 export async function runCardAction(
   task: string,
@@ -59,19 +59,30 @@ export async function runCardAction(
 ): Promise<void> {
   const label = choice?.name ?? card.actions?.find((a) => a.id === actionId)?.label;
   if (label === undefined) return;
+  let note = choice?.note;
   try {
     const id = chatCardActionId(card.kind, actionId);
     if (getAction(id)) {
       let cancelled = false;
       const cancel = () => void (cancelled = true);
+      const report = (text: string) => void (note = text);
       const state = useAgents.getState();
       const cards = (state.entries.get(task) ?? []).flatMap((e) => (e.type === "card" ? [e.card] : []));
       const cwd = state.tasks.get(task)?.cwd;
-      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value, cwd, cards, cancel };
+      const args: ChatCardActionArgs = {
+        task,
+        card,
+        action: actionId,
+        value: choice?.value,
+        cwd,
+        cards,
+        cancel,
+        report,
+      };
       await executeActionOrThrow(id, args);
       if (cancelled) return;
     }
-    const text = cardActionMessage(card, label, choice?.note);
+    const text = cardActionMessage(card, label, note);
     await call(commands.agentPrompt(task, { text, files: [], images: [] }, false));
   } catch (e) {
     notifications().notify({
