@@ -4616,6 +4616,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-jira"
+version = "0.1.58"
+dependencies = [
+ "ide-core",
+ "ide-http",
+ "keyring",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "specta",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "ide-jsonrpc"
 version = "0.1.58"
 dependencies = [
