@@ -1,6 +1,7 @@
 /**
  * The open threads of the sessions' Azure DevOps pull requests, for the PR chip of Sessions'
- * rows and the details pane's Open thread link. Read when Sessions opens; kept between opens.
+ * rows, the details pane's Open thread link and the ticket tab. Read when Sessions opens (and
+ * when a session's pull request is first seen); kept between opens.
  */
 import { create } from "zustand";
 import type { AdoThread, AgentTask, PrRef } from "@/bindings";
@@ -14,7 +15,7 @@ export interface PrThreadsInfo {
 
 export const usePrThreads = create<{ byPr: ReadonlyMap<string, PrThreadsInfo> }>(() => ({ byPr: new Map() }));
 
-const prKey = (pr: PrRef) => `${pr.url || pr.provider}#${pr.id}`;
+export const prThreadsKey = (pr: PrRef) => `${pr.url || pr.provider}#${pr.id}`;
 
 const isOpen = (t: AdoThread) => !t.system && (t.status === "active" || t.status === "pending");
 
@@ -31,7 +32,7 @@ export function summarizeThreads(threads: readonly AdoThread[]): PrThreadsInfo {
 
 /** The cached open threads of `task`'s pull request. */
 export function usePrThreadsOf(pr: PrRef | null | undefined): PrThreadsInfo | null {
-  return usePrThreads((s) => (pr ? (s.byPr.get(prKey(pr)) ?? null) : null));
+  return usePrThreads((s) => (pr ? (s.byPr.get(prThreadsKey(pr)) ?? null) : null));
 }
 
 /** Reads again the open threads of every session's Azure DevOps pull request; failures keep the cached count. */
@@ -41,7 +42,7 @@ export async function refreshPrThreads(tasks: Iterable<AgentTask>): Promise<void
     const pr = t.workflow?.pr;
     const id = pr ? Number(pr.id) : NaN;
     if (!pr || pr.provider !== "azureDevOps" || !Number.isInteger(id)) continue;
-    seen.set(prKey(pr), { pr, repo: t.cwd });
+    seen.set(prThreadsKey(pr), { pr, repo: t.cwd });
   }
   await Promise.all(
     [...seen].map(async ([key, { pr, repo }]) => {
