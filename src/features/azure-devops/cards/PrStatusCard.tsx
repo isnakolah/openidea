@@ -23,6 +23,7 @@ import {
   wordTone,
   type Tone,
 } from "./model";
+import { openPrTab } from "../pr/open";
 import { openThread } from "./open";
 import styles from "./Cards.module.css";
 
@@ -86,7 +87,16 @@ export function PrStatusCard(props: ChatCardProps) {
   return (
     <Frame
       props={props}
-      title={tx`PR ${id}`}
+      title={
+        <button
+          type="button"
+          className={styles.link}
+          data-tooltip={tx("Open the pull request in the editor")}
+          onClick={() => void openPrTab(id)}
+        >
+          {tx`PR ${id}`}
+        </button>
+      }
       caption={state ?? undefined}
       buttons={
         url ? (

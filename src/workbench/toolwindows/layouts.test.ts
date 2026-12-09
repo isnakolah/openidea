@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getContext, setContext } from "@/platform/context";
 import { executeAction } from "@/platform/actions";
+import { setCheckoutSwitch } from "@/platform/project";
 import { registerToolWindow } from "../contributions";
 import * as inputDialogs from "../inputDialogs";
 import * as messages from "../messages";
@@ -155,6 +156,31 @@ describe("tool window layouts", () => {
     setToolWindowSize("left", 340);
     loadProjectToolWindowLayout("/work/c");
     expect(toolWindowLayoutSnapshot()).toEqual(defaultLayoutSnapshot());
+  });
+
+  it("a checkout opened in place for the first time keeps the layout the window leaves", () => {
+    hideToolWindow("project");
+    setToolWindowSize("bottom", 333);
+    const leaving = toolWindowLayoutSnapshot();
+    setCheckoutSwitch(true);
+    try {
+      loadProjectToolWindowLayout("/work/a.worktrees/CRT-1");
+    } finally {
+      setCheckoutSwitch(false);
+    }
+    expect(toolWindowLayoutSnapshot()).toEqual(leaving);
+
+    // A checkout with a layout of its own keeps it.
+    setToolWindowSize("bottom", 200);
+    const own = toolWindowLayoutSnapshot();
+    loadProjectToolWindowLayout("/work/a");
+    setCheckoutSwitch(true);
+    try {
+      loadProjectToolWindowLayout("/work/a.worktrees/CRT-1");
+    } finally {
+      setCheckoutSwitch(false);
+    }
+    expect(toolWindowLayoutSnapshot()).toEqual(own);
   });
 
   it("loads older active layouts without stripe choices using contribution defaults", () => {

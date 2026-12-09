@@ -7,6 +7,11 @@
  * The remotes are detected when a project opens (local, no network) and the connection is made
  * right after, so the current branch's pull request is known: its threads show under their
  * lines in editors and diffs (`review/`), and the agent's pull request cards (`cards/`) read it.
+ *
+ * Any pull request opens in its own tab (`pr/`, editor kind `azureDevOps.pr`) from the list, a
+ * pull request link or card, or `azureDevOps.pullRequest.open`, whatever branch is checked out:
+ * overview, threads with the code around them, and the changed files, whose diffs and files open
+ * at the pull request's latest push with the threads under their lines.
  * Every write (reply, resolve, vote, review, pull request) runs from a button only.
  */
 import { registerEditorContribution } from "@/editor/api";
@@ -17,6 +22,7 @@ import { useProject } from "@/platform/project";
 import { lazyComponent } from "@/ui";
 import {
   registerChatCardRenderer,
+  registerEditorKind,
   registerSettingsPage,
   registerToolWindow,
   toolWindowService,
@@ -25,9 +31,16 @@ import { cardActions } from "./cards/actions";
 import { PrDraftCard } from "./cards/PrDraftCard";
 import { PrStatusCard } from "./cards/PrStatusCard";
 import { ReviewSendCard } from "./cards/ReviewSendCard";
+import { ReviewThreadCard } from "./cards/ReviewThreadCard";
 import { reloadBranchPr, trackBranchPr, useBranchPr } from "./data/branchPr";
 import { detect, refreshConnection, resetConnection, useAdoConnection } from "./data/connection";
 import { reloadList, resetList } from "./data/list";
+import { resetPullRequests } from "./data/pullRequest";
+import { adoPrDiffProvider } from "./pr/diff";
+import { PR_KIND } from "./pr/model";
+import { clearPrFileTitles } from "./pr/open";
+import { prActions } from "./pr/actions";
+import { prTabTitle } from "./pr/title";
 import { adoThreadsDiffProvider } from "./review/diff";
 import { isSetDraftArgs, setDraft } from "./review/drafts";
 import { adoThreadsEditorExtension } from "./review/editor";
@@ -89,6 +102,7 @@ function actions(): Action[] {
       },
     },
     ...cardActions(),
+    ...prActions(),
   ];
 }
 
@@ -102,6 +116,7 @@ function trackProject(): () => void {
   const sync = () => {
     resetList();
     resetConnection();
+    resetPullRequests();
     if (root) void detect();
   };
   sync();
@@ -115,6 +130,8 @@ function trackProject(): () => void {
     off();
     resetList();
     resetConnection();
+    resetPullRequests();
+    clearPrFileTitles();
   };
 }
 
@@ -146,9 +163,19 @@ export function activate(): () => void {
       trackBranchPr(),
       registerEditorContribution({ id: "azureDevOps.threads", order: 59, extensions: adoThreadsEditorExtension }),
       registerDiffViewerProvider(adoThreadsDiffProvider),
+      registerDiffViewerProvider(adoPrDiffProvider),
+      registerEditorKind({
+        kind: PR_KIND,
+        restorable: true,
+        keepAlive: true,
+        component: lazyComponent(() => import("./pr/PrTab").then((m) => m.PrTab)),
+        title: prTabTitle,
+        icon: () => "git-merge",
+      }),
       registerChatCardRenderer("prStatus", PrStatusCard),
       registerChatCardRenderer("prDraft", PrDraftCard),
       registerChatCardRenderer("reviewSend", ReviewSendCard),
+      registerChatCardRenderer("reviewThread", ReviewThreadCard),
     ];
     return () => disposers.reverse().forEach((d) => d());
   });

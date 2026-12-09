@@ -39,7 +39,9 @@ export function groupLenses(
     .sort((a, b) => a[0] - b[0])
     .map(([lineFrom, list]) => ({
       lineFrom,
-      lenses: list.sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.title.localeCompare(b.title)),
+      lenses: list
+        .filter((l) => !l.supersededBy || !list.some((o) => o.kind === l.supersededBy))
+        .sort((a, b) => (a.order ?? 100) - (b.order ?? 100) || a.title.localeCompare(b.title)),
     }));
 }
 

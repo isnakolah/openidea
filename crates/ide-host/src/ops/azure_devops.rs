@@ -10,7 +10,7 @@ use crate::Project;
 use ide_azure_devops::{
     AdoAuthStatus, AdoAvailability, AdoClient, AdoComment, AdoIdentity, AdoIteration, AdoNewPr, AdoNewThread,
     AdoPrChange, AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrSummary, AdoRemote, AdoRepoRef, AdoThread,
-    AdoThreadStatus, Auth, api, auth, git, parse_remote,
+    AdoThreadStatus, AdoWorkItem, Auth, api, auth, git, parse_remote,
 };
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
@@ -201,6 +201,136 @@ pub async fn ado_pr_changes(
     api::pr_changes(&client, &r, id, iteration, &CancellationToken::new()).await
 }
 
+/// The work items linked to the pull request.
+#[command(trust = trusted)]
+pub async fn ado_pr_work_items(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+) -> IdeResult<Vec<AdoWorkItem>> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_work_items(&client, &r, id, &CancellationToken::new()).await
+}
+
+/// Commits a pull request's source branch was fetched for, so a missing commit is fetched once.
+static FETCHED: parking_lot::Mutex<Vec<(PathBuf, String)>> = parking_lot::Mutex::new(Vec::new());
+
+/// The text of `path` (relative to the repository root) at `commit` of pull request `id`, without
+/// checking it out: from the local repository, else after fetching the pull request's source
+/// branch into its remote-tracking branch, else from Azure DevOps. `None` when the file doesn't
+/// exist at that commit.
+pub(crate) async fn pr_file_text(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    path: &str,
+    commit: &str,
+) -> IdeResult<Option<String>> {
+    let rel = path.trim_start_matches('/');
+    if rel.is_empty() || rel.split('/').any(|s| s == "..") {
+        return Err(IdeError::invalid("not a repository path"));
+    }
+    if commit.len() < 7 || !commit.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(IdeError::invalid("not a commit id"));
+    }
+    let dir = root(host, window, repo.clone())?;
+    let abs = dir.join(rel);
+    let (d, c) = (dir.clone(), commit.to_owned());
+    let have = blocking(move || Ok(git::has_commit(&d, &c))).await.unwrap_or(false);
+    if have && let Some(text) = local_text(host, window, &abs, commit).await {
+        return Ok(text);
+    }
+    let key = (dir.clone(), commit.to_owned());
+    let tried = FETCHED.lock().contains(&key);
+    if !have && !tried {
+        FETCHED.lock().push(key);
+        let (client, r) = client(host, window, repo.clone()).await?;
+        let pr = api::pr_get(&client, &r, id, &CancellationToken::new()).await?;
+        let remote = ado_remote_name(host, window, &dir).await?;
+        let git_exe = host.project(window)?.git_executable();
+        let (d, branch, c) = (dir.clone(), pr.pr.source_branch, commit.to_owned());
+        let fetched = blocking(move || {
+            ide_vcs::with_git_executable(git_exe.as_deref(), || {
+                git::fetch_branch(&d, &remote, &branch, &CancellationToken::new())?;
+                Ok(git::has_commit(&d, &c))
+            })
+        })
+        .await
+        .unwrap_or(false);
+        if fetched && let Some(text) = local_text(host, window, &abs, commit).await {
+            return Ok(text);
+        }
+    }
+    let (client, r) = client(host, window, repo).await?;
+    api::file_at(&client, &r, rel, commit, &CancellationToken::new()).await
+}
+
+/// The text of `abs` at `commit` from the local repository: `Some(None)` when the file is absent
+/// there, `None` when the commit can't be read.
+async fn local_text(host: &Host, window: &str, abs: &Path, commit: &str) -> Option<Option<String>> {
+    match crate::ops::vcs::commands::revision_text(host, window, abs, commit, None).await {
+        Ok(found) => Some(found.map(|(text, _, _)| text)),
+        Err(_) => None,
+    }
+}
+
+/// [`pr_file_text`] as a command: a pull request's file at one of its commits.
+#[command(trust = trusted)]
+pub async fn ado_pr_file(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    path: String,
+    commit: String,
+) -> IdeResult<Option<String>> {
+    pr_file_text(host, window, repo, id, &path, &commit).await
+}
+
+/// A pull request's file at one of its commits as a read-only document:
+/// `ado-pr:<hex of {"repo", "pr", "commit", "path"}>/<file name>`.
+pub(crate) async fn pr_virtual_document(
+    host: &Host,
+    window: &str,
+    uri: &str,
+) -> IdeResult<ide_lsp::types::VirtualDocument> {
+    #[derive(serde::Deserialize)]
+    struct Target {
+        repo: PathBuf,
+        pr: u32,
+        commit: String,
+        path: String,
+    }
+    let invalid = || IdeError::invalid("invalid pull request file URI");
+    let encoded = uri.strip_prefix("ado-pr:").and_then(|s| s.split('/').next()).ok_or_else(invalid)?;
+    if encoded.len() > 32768 || encoded.len() % 2 != 0 || !encoded.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(invalid());
+    }
+    let bytes = (0..encoded.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&encoded[i..i + 2], 16).map_err(|_| invalid()))
+        .collect::<IdeResult<Vec<_>>>()?;
+    let t: Target = serde_json::from_slice(&bytes).map_err(|e| IdeError::invalid(e.to_string()))?;
+    let text = pr_file_text(host, window, Some(t.repo.clone()), t.pr, &t.path, &t.commit)
+        .await?
+        .ok_or_else(|| IdeError::not_found("The file is not in the pull request at this commit"))?;
+    let name = Path::new(&t.path).file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let short = &t.commit[..t.commit.len().min(8)];
+    Ok(ide_lsp::types::VirtualDocument {
+        uri: uri.into(),
+        language_id: host.languages.detect(Path::new(&t.path), text.lines().next()),
+        text,
+        title: format!("{name} @ PR {}", t.pr),
+        description: Some(format!("PR {} · {short} · {}", t.pr, t.path)),
+        decompiled: false,
+        encoding: "utf-8".into(),
+        has_bom: false,
+        can_reload_encoding: false,
+    })
+}
+
 // Writes: the UI calls these only from a button the user pressed. They are not agent tools.
 
 #[command(trust = trusted)]
@@ -370,12 +500,14 @@ ide_command::domain!(
     ado_pr_checkout,
     ado_pr_checks,
     ado_pr_create,
+    ado_pr_file,
     ado_pr_for_branch,
     ado_pr_get,
     ado_pr_iterations,
     ado_pr_list,
     ado_pr_threads,
     ado_pr_vote,
+    ado_pr_work_items,
     ado_set_pat,
     ado_thread_create,
     ado_thread_reply,
@@ -400,6 +532,8 @@ mod tests {
             "ado_pr_threads",
             "ado_pr_iterations",
             "ado_pr_changes",
+            "ado_pr_work_items",
+            "ado_pr_file",
             "ado_thread_reply",
             "ado_thread_set_status",
             "ado_thread_create",

@@ -29,7 +29,10 @@ describe("PR thread counts", () => {
         anchor: { path: "src/b.cs", right: null, left: { line: 9, col: 1, endLine: 9, endCol: 1 } },
       }),
     ]);
-    expect(info).toEqual({ open: 2, first: { url: "https://ado/pr/1?discussionId=4", path: "src/b.cs", line: 9 } });
+    expect(info).toEqual({
+      open: 2,
+      first: { id: 4, url: "https://ado/pr/1?discussionId=4", path: "src/b.cs", line: 9 },
+    });
     expect(summarizeThreads([thread(5, { status: "closed" })])).toEqual({ open: 0, first: null });
   });
 });

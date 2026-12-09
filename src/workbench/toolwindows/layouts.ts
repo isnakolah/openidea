@@ -4,12 +4,14 @@
  * shared by every project and kept in localStorage.
  */
 import { create } from "zustand";
+import { leavingForCheckout } from "@/platform/project";
 import {
   applyToolWindowLayout,
   defaultLayoutSnapshot,
   loadToolWindowLayout,
   sanitizeLayoutSnapshot,
   toolWindowLayoutSnapshot,
+  useToolWindowLayout,
   type ToolWindowLayoutSnapshot,
 } from "./store";
 
@@ -41,9 +43,16 @@ function read(): LayoutsState {
 
 export const useToolWindowLayouts = create<LayoutsState>(read);
 
+/**
+ * A checkout opened in place for the first time (a new worktree) keeps the layout of the
+ * checkout the window leaves, as a branch switch would; other new projects start from the
+ * active named layout, else the default.
+ */
 export function loadProjectToolWindowLayout(scope: string) {
   const { layouts, active } = useToolWindowLayouts.getState();
-  loadToolWindowLayout(scope, layouts.find((entry) => entry.name === active)?.layout);
+  const leaving = useToolWindowLayout.getState().scope;
+  const carried = leavingForCheckout() && leaving && leaving !== scope ? toolWindowLayoutSnapshot() : undefined;
+  loadToolWindowLayout(scope, carried ?? layouts.find((entry) => entry.name === active)?.layout);
 }
 
 export function installToolWindowLayoutsSync(): () => void {

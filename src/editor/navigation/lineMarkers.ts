@@ -84,7 +84,7 @@ const ABSTRACT = /\babstract\b/;
 const DEFAULT = /\bdefault\b/;
 
 /** The declaration's text before its identifier (annotations and modifiers included). */
-function declarationPrefix(item: OutlineItem, lineText: (line: number) => string): string {
+export function declarationPrefix(item: OutlineItem, lineText: (line: number) => string): string {
   const { start } = item.range;
   const at = item.selection_range.start;
   if (start.line > at.line) return lineText(at.line).slice(0, at.col);

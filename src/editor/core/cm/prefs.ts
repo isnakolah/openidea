@@ -926,6 +926,7 @@ export function prefsExtension(o: PrefsOptions): Extension {
   const out: Extension[] = [
     codeLensPositions.of({
       usages: prefs.inlay.codeVisionUsagesPosition,
+      implementations: prefs.inlay.codeVisionUsagesPosition,
       author: prefs.inlay.codeVisionAuthorPosition,
     }),
   ];
