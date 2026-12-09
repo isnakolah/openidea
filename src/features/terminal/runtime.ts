@@ -7,6 +7,7 @@ export {
   closeAll,
   createDetachedSession,
   detachTab,
+  getSession,
   newTab,
   newTabRunning,
   nextTabName,

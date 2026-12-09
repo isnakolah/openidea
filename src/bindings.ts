@@ -19597,6 +19597,15 @@ export type TerminalSettings = {
 	overrideIdeShortcuts?: boolean,
 	shellIntegration?: boolean,
 	highlightHyperlinks?: boolean,
+	/**
+	 *  Shell-integration command blocks: a separator, an exit-status gutter bar and an exit code
+	 *  and duration badge per command.
+	 */
+	commandBlocks?: boolean,
+	/**  Syntax colouring of the typed command (command, flags, strings, operators, variables). */
+	commandColors?: boolean,
+	/**  Meaning colours for output without colours of its own (errors, warnings, hosts, numbers). */
+	outputColors?: boolean,
 	/**  Highlights typed commands the IDE recognises; Run Highlighted Command runs them with it. */
 	runCommandsUsingIde?: boolean,
 	optionAsMeta?: boolean,

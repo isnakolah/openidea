@@ -684,6 +684,13 @@ pub struct TerminalSettings {
     pub override_ide_shortcuts: bool,
     pub shell_integration: bool,
     pub highlight_hyperlinks: bool,
+    /// Shell-integration command blocks: a separator, an exit-status gutter bar and an exit code
+    /// and duration badge per command.
+    pub command_blocks: bool,
+    /// Syntax colouring of the typed command (command, flags, strings, operators, variables).
+    pub command_colors: bool,
+    /// Meaning colours for output without colours of its own (errors, warnings, hosts, numbers).
+    pub output_colors: bool,
     /// Highlights typed commands the IDE recognises; Run Highlighted Command runs them with it.
     pub run_commands_using_ide: bool,
     pub option_as_meta: bool,
@@ -723,6 +730,9 @@ impl Default for TerminalSettings {
             override_ide_shortcuts: true,
             shell_integration: true,
             highlight_hyperlinks: true,
+            command_blocks: true,
+            command_colors: true,
+            output_colors: true,
             run_commands_using_ide: true,
             option_as_meta: false,
             escape_to_editor: false,

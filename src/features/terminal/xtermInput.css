@@ -58,3 +58,126 @@
 .terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider.xterm-active {
   background: var(--scrollbar-thumb-hover) content-box;
 }
+
+/* Command blocks (terminalColors): a bar left of the first column, in the pane's padding,
+   coloured by the command's status; a separator above each prompt; the exit badge. */
+.xterm .xterm-decoration.openidea-terminal-block-bar {
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 3px;
+  background: var(--accent);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.ok::before {
+  background: var(--success);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.failed::before {
+  background: var(--danger);
+}
+.xterm .xterm-decoration.openidea-terminal-block-separator {
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-badge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  pointer-events: auto;
+  font-size: 0.85em;
+}
+.openidea-terminal-block-badge button {
+  height: calc(100% - 2px);
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  color: var(--link);
+}
+.openidea-terminal-block-badge button:first-child {
+  background: var(--bg-feedback-success);
+  color: var(--success);
+}
+.openidea-terminal-block-badge.failed button:first-child {
+  background: var(--bg-feedback-error);
+  color: var(--danger);
+}
+.openidea-terminal-block-badge button:hover {
+  text-decoration: underline;
+}
+.openidea-terminal-block-badge button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Command blocks (terminalColors): a separator above each command, a gutter bar in the pane's
+   left padding coloured by exit status, and the exit badge on the command row. */
+.xterm .xterm-decoration.openidea-terminal-block-separator {
+  box-sizing: border-box;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar {
+  overflow: visible;
+  pointer-events: none;
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 3px;
+  background: var(--accent);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.ok::before {
+  background: var(--success);
+}
+.xterm .xterm-decoration.openidea-terminal-block-bar.failed::before {
+  background: var(--danger);
+}
+.xterm .xterm-decoration.openidea-terminal-block-badge {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  pointer-events: auto;
+  font-size: 0.85em;
+  z-index: 3;
+}
+.xterm .openidea-terminal-block-badge button {
+  height: 100%;
+  max-height: 18px;
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-control);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  color: var(--link);
+}
+.xterm .openidea-terminal-block-badge button:first-child {
+  background: var(--bg-feedback-success);
+  color: var(--success);
+}
+.xterm .openidea-terminal-block-badge.failed button:first-child {
+  background: var(--bg-feedback-error);
+  color: var(--danger);
+}
+.xterm .openidea-terminal-block-badge button:hover {
+  text-decoration: underline;
+}
+.xterm .openidea-terminal-block-badge button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

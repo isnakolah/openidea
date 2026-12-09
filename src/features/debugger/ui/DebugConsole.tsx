@@ -18,6 +18,7 @@ import { setConsoleSoftWrap, useWorkflowSettings } from "@/platform/workflowSett
 import { useConsoleFont } from "@/platform/consoleFont";
 import { spanStyle } from "@/ui/ansi";
 import { logLineColor } from "@/ui/logColors";
+import { colorPlainSpans } from "@/ui/outputColors";
 import { executeAction } from "@/platform/actions";
 import {
   compileConsoleLinks,
@@ -68,6 +69,7 @@ const DebugLine = memo(
     cwd,
     module,
     container,
+    semantic,
   }: {
     line: ConsoleLine;
     marks?: readonly SegmentMark[];
@@ -79,8 +81,11 @@ const DebugLine = memo(
     module?: string | null;
     /** The Docker / Compose run target the run is in: its absolute paths are the container's. */
     container?: string | null;
+    /** Meaning colours for a line without colours of its own (Settings › Tools › Terminal › Colour plain output). */
+    semantic?: boolean;
   }) {
-    const spans = rules ? styleSpans(line.spans, rules) : line.spans;
+    const ruledSpans = rules ? styleSpans(line.spans, rules) : line.spans;
+    const spans = semantic ? colorPlainSpans(ruledSpans) : ruledSpans;
     const links = line.category === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
@@ -146,7 +151,8 @@ const DebugLine = memo(
     a.container === b.container &&
     a.marks === b.marks &&
     a.rules === b.rules &&
-    a.pluginLinks === b.pluginLinks,
+    a.pluginLinks === b.pluginLinks &&
+    a.semantic === b.semantic,
 );
 
 export function DebugServiceConsole({ sessionId }: { sessionId: number }) {
@@ -180,6 +186,7 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
   // Settings › Console › Use soft wraps is shared by every console; the toolbar toggle writes it.
   const softWrap = useWorkflowSettings((s) => s.console.softWrap);
   const logColors = useWorkflowSettings((s) => s.console.logColors);
+  const outputColors = useWorkflowSettings((s) => s.terminal.outputColors);
   const consoleRules = compileConsoleRules(useConsoleRules((s) => s.providers));
   const consoleLinks = compileConsoleLinks(useConsoleLinks((s) => s.providers));
   const [widest] = useState(() => new WidestColumns());
@@ -577,6 +584,7 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
                     cwd={cwd}
                     module={module}
                     container={container}
+                    semantic={outputColors && !ruled && !color && (l.category === "stdout" || l.category === "stderr")}
                   />
                 </span>
               );
