@@ -366,7 +366,25 @@ pub(crate) fn create_for_task(
             return Err(e);
         }
     };
+    copy_local_includes(&canon_wt);
     Ok(Created { path, cwd: canon_cwd, branch, base, base_commit })
+}
+
+/// Copies the main checkout's `.worktreeinclude` files missing in the worktree at `root`; a
+/// failure is logged and never fails the worktree.
+pub(crate) fn copy_local_includes(root: &Path) -> Vec<PathBuf> {
+    match ide_vcs::copy_worktree_includes_from_main(root) {
+        Ok(copied) => {
+            if !copied.is_empty() {
+                tracing::info!("copied {} .worktreeinclude file(s) into {}", copied.len(), root.display());
+            }
+            copied
+        }
+        Err(e) => {
+            tracing::warn!("could not copy .worktreeinclude files into {}: {e}", root.display());
+            Vec::new()
+        }
+    }
 }
 
 /// Validates and opens an existing managed worktree under `worktrees_dir` so a new task can
@@ -426,6 +444,7 @@ pub(crate) fn reuse_for_task(project_root: &Path, worktrees_dir: &Path, worktree
     }
     let canon_cwd = verify_confined_worktree_subdir(&canon_wt_root, &raw_cwd)?;
     let (branch, base_commit) = head_of(&canon_cwd)?;
+    copy_local_includes(&canon_wt_root);
     Ok(Created { path: canon_wt_root, cwd: canon_cwd, branch: branch.clone(), base: branch, base_commit })
 }
 
@@ -751,6 +770,7 @@ pub(crate) fn restore_for_task(
         let _ = repo.remove_worktree(&path, true);
         return Err(e);
     }
+    copy_local_includes(&path);
     let cwd = if subdir.as_os_str().is_empty() { path.clone() } else { path.join(&subdir) };
     Ok(Created { path, cwd, branch: branch.to_owned(), base: branch.to_owned(), base_commit })
 }
@@ -2181,6 +2201,25 @@ mod tests {
             name_branch(&second.cwd, &second.branch, "Harden the login").unwrap().as_deref(),
             Some("agent/harden-the-login-2")
         );
+    }
+
+    #[test]
+    fn a_new_worktree_gets_the_main_checkouts_local_includes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let repo = tmp.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        git(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join(".gitignore"), "/global.json\n").unwrap();
+        git(&repo, &["add", "."]);
+        git(&repo, &["commit", "-q", "-m", "init"]);
+        std::fs::write(repo.join(".worktreeinclude"), "/global.json\n").unwrap();
+        std::fs::write(repo.join("global.json"), "{}").unwrap();
+        let dir = tmp.path().join("wt");
+        let first = create_for_task(&repo, &dir, "0123abcdffff", "Pin the SDK", None, None).unwrap();
+        assert_eq!(std::fs::read_to_string(first.path.join("global.json")).unwrap(), "{}");
+        // Started from a window on that worktree: still from the main checkout.
+        let second = create_for_task(&first.cwd, &dir, "4567efabffff", "Again", None, None).unwrap();
+        assert!(second.path.join("global.json").is_file());
     }
 
     #[test]
