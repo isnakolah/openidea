@@ -23,7 +23,7 @@ import {
 } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { Dialog, Icon, SegmentedControl, Select, showContextMenu, type MenuItem } from "@/ui";
+import { Dialog, Icon, Select, showContextMenu, type MenuItem } from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import { Composer } from "../Composer";
@@ -591,13 +591,16 @@ function SessionsPopup() {
                 <>
                   <span className={styles.spacer} />
                   <span className={styles.faint}>{tx("Group:")}</span>
-                  <SegmentedControl
+                  <Select
+                    variant="ghost"
                     aria-label="Group sessions by"
                     value={grouping}
                     options={GROUPING_OPTIONS}
                     onChange={(next) => useSessionsUi.setState({ grouping: next })}
                   />
-                  <SegmentedControl
+                  <span className={styles.faint}>{tx("Show:")}</span>
+                  <Select
+                    variant="ghost"
                     aria-label="Show sessions tagged"
                     value={tagFilter}
                     options={TAG_FILTER_OPTIONS}
