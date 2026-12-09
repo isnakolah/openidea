@@ -888,7 +888,13 @@ export function resizeDelta(anchor: ToolWindowAnchor, dir: ResizeDirection): num
 export function resizeActiveToolWindow(dir: ResizeDirection) {
   const s = useToolWindowLayout.getState();
   const id = s.focused ?? s.lastActive;
-  const anchor = id && isToolWindowVisible(id) ? anchorOf(id) : undefined;
+  if (id) resizeToolWindow(id, dir);
+}
+
+/** Stretches tool window `id`'s side by one step towards `dir` (its Options › Resize menu). */
+export function resizeToolWindow(id: string, dir: ResizeDirection) {
+  const s = useToolWindowLayout.getState();
+  const anchor = isToolWindowVisible(id) ? anchorOf(id) : undefined;
   if (!anchor) return;
   const delta = resizeDelta(anchor, dir);
   if (!delta) return;

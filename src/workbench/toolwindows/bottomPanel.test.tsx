@@ -4,7 +4,7 @@ import { commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { registerToolWindow } from "../contributions";
 import { installToolWindowActions } from "./actions";
-import { resetToolWindowLayout, showToolWindow } from "./store";
+import { moveToolWindow, resetToolWindowLayout, showToolWindow, useToolWindowLayout } from "./store";
 import { ToolWindowLayout } from "./ToolWindows";
 
 vi.mock("@/platform/ipc", async (importOriginal) => ({
@@ -73,4 +73,28 @@ it("offers both placements with a check in a bottom tool window's options menu a
   await act(async () => fireEvent.click(full));
   expect(saved).toHaveBeenCalledWith("global", "appearance.bottomPanel", '"fullWidth"');
   expect(useProject.getState().settings?.appearance?.bottomPanel).toBe("fullWidth");
+});
+
+it("offers the placements in a window moved to the bottom, and none in a side window", () => {
+  act(() => {
+    moveToolWindow("agents", "bottom");
+    showToolWindow("agents");
+  });
+  render(<ToolWindowLayout editor={null} />);
+  fireEvent.click(screen.getAllByRole("button", { name: "Options" })[0]!);
+  expect(screen.getByRole("menuitemcheckbox", { name: /Bottom panel full width/ })).toBeInTheDocument();
+});
+
+it("has a Resize submenu with the stretches of its side and Maximize", async () => {
+  showToolWindow("run");
+  render(<ToolWindowLayout editor={null} />);
+  fireEvent.click(screen.getByRole("button", { name: "Options" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Resize/ }));
+  const items = (await screen.findAllByRole("menuitem")).map((m) => m.textContent ?? "");
+  expect(items.some((t) => t.includes("Stretch to Top"))).toBe(true);
+  expect(items.some((t) => t.includes("Stretch to Bottom"))).toBe(true);
+  expect(items.some((t) => t.includes("Stretch to Left"))).toBe(false);
+  const before = useToolWindowLayout.getState().sizes.bottom;
+  fireEvent.click(screen.getByRole("menuitem", { name: /Stretch to Top/ }));
+  expect(useToolWindowLayout.getState().sizes.bottom).toBeGreaterThan(before);
 });

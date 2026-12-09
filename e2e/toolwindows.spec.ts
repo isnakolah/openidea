@@ -69,12 +69,14 @@ for (const anchor of ["left", "right", "bottom"] as const) {
     await expect.poll(fillsGrid).toBeLessThan(2);
     await page.setViewportSize({ width: 1400, height: 900 });
     await terminal.getByRole("button", { name: "Options", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Resize", exact: true }).hover();
     await page.getByRole("menuitem", { name: "Restore Size", exact: true }).click();
     await expect(editor).toBeVisible();
     await expect.poll(async () => Math.abs((await terminal.boundingBox())!.width - before.width)).toBeLessThan(2);
     await expect.poll(async () => Math.abs((await terminal.boundingBox())!.height - before.height)).toBeLessThan(2);
     await expect.poll(async () => Math.abs((await editor.boundingBox())!.width - editorBefore.width)).toBeLessThan(2);
     await terminal.getByRole("button", { name: "Options", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Resize", exact: true }).hover();
     await page.getByRole("menuitem", { name: "Maximize", exact: true }).click();
     await expect(editor).toBeHidden();
     const title = terminal.locator("header").first().getByText("Terminal", { exact: true });
