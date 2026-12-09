@@ -1,17 +1,19 @@
 /**
- * An Azure DevOps thread under its line in the editor or the diff: a compact header (author,
- * date, ● status, "PR n ↗"), every comment in full (as Markdown), and a "Suggested reply" the agent may have
- * drafted. Only the buttons post: Post, or Post and resolve (the thread becomes Fixed).
+ * An Azure DevOps thread under its line in the editor or the diff, and in the pull request tab: a
+ * compact header (author, date, ● status, "PR n ↗"), every comment in full (as Markdown), and a
+ * "Suggested reply" the agent may have drafted. Only the buttons write: Post, Post and resolve (the
+ * thread becomes Fixed), Resolve or Reopen without a reply, and the status menu.
  */
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import type { AdoThread, AdoThreadStatus } from "@/platform/ipc";
 import { useMarkupHtml } from "@/editor/lsp/markdown";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Button, Icon } from "@/ui";
-import { replyToThread, useBranchPr } from "../data/branchPr";
+import { Button, Icon, IconButton, showContextMenu, type MenuItem } from "@/ui";
+import { replyToThread, setThreadStatus, useThread } from "../data/pullRequest";
+import { THREAD_STATUSES } from "../pr/model";
 import { clearDraft, draftKey, setDraft, useThreadDrafts } from "./drafts";
 import styles from "./Review.module.css";
 
@@ -37,7 +39,7 @@ function day(iso: string): string {
 }
 
 /** A comment's Markdown, through the editor's renderer (marked + DOMPurify); web links open in the browser. */
-function CommentBody({ text }: { text: string }) {
+export function CommentBody({ text }: { text: string }) {
   const html = useMarkupHtml({ kind: "markdown", value: text });
   return (
     <div
@@ -54,18 +56,29 @@ function CommentBody({ text }: { text: string }) {
   );
 }
 
-/** The thread's box; `thread` comes from the current branch's pull request. */
+/** The thread's box; `thread` comes from whichever view loaded the pull request. */
 export function ThreadInlay({ prId, threadId }: { prId: number; threadId: number }) {
-  const thread = useBranchPr((s) => (s.pr?.pr.id === prId ? s.threads?.find((t) => t.id === threadId) : undefined));
+  const thread = useThread(prId, threadId);
   if (!thread) return null;
   return <ThreadBox prId={prId} thread={thread} />;
 }
 
-export function ThreadBox({ prId, thread }: { prId: number; thread: AdoThread }) {
+export function ThreadBox({
+  prId,
+  thread,
+  location,
+  className,
+}: {
+  prId: number;
+  thread: AdoThread;
+  /** Drawn at the start of the header (the file and line in the pull request tab). */
+  location?: ReactNode;
+  className?: string;
+}) {
   const t = useTx();
   const draft = useThreadDrafts((s) => s.drafts.get(draftKey(prId, thread.id)));
   const text = draft?.text ?? "";
-  const [busy, setBusy] = useState<"post" | "resolve" | null>(null);
+  const [busy, setBusy] = useState<"post" | "resolve" | "status" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const replyId = useId();
   const first = thread.comments[0];
@@ -85,9 +98,33 @@ export function ThreadBox({ prId, thread }: { prId: number; thread: AdoThread })
     }
   };
 
+  const changeStatus = async (status: AdoThreadStatus) => {
+    if (busy || status === thread.status) return;
+    setBusy("status");
+    setError(null);
+    try {
+      await setThreadStatus(prId, thread.id, status);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const statusMenu = (e: { clientX: number; clientY: number }) => {
+    const items: MenuItem[] = THREAD_STATUSES.map((s) => ({
+      id: s,
+      label: statusText(s),
+      checked: s === thread.status,
+      run: () => void changeStatus(s),
+    }));
+    showContextMenu(e, items);
+  };
+
   return (
-    <div className={styles.inlay} data-ado-thread={thread.id}>
+    <div className={clsx(styles.inlay, className)} data-ado-thread={thread.id}>
       <div className={styles.threadHead}>
+        {location}
         <span className={styles.author}>{first?.author.displayName ?? t("Azure DevOps")}</span>
         {first && <span className={styles.muted}>{day(first.publishedAt)}</span>}
         <span className={clsx(styles.status, open ? styles.statusActive : styles.statusDone)}>
@@ -145,7 +182,22 @@ export function ThreadBox({ prId, thread }: { prId: number; thread: AdoThread })
         <Button size="small" disabled={!text || !!busy} onClick={() => clearDraft(prId, thread.id)}>
           {t("Discard")}
         </Button>
+        <IconButton
+          icon="chevron-down"
+          size="small"
+          title={tx("Set Thread Status")}
+          disabled={!!busy}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            statusMenu({ clientX: r.left, clientY: r.bottom + 2 });
+          }}
+        />
         <span className={styles.grow} />
+        {!text.trim() && (
+          <Button size="small" disabled={!!busy} onClick={() => void changeStatus(open ? "fixed" : "active")}>
+            {t(busy === "status" ? "Saving…" : open ? "Resolve" : "Reopen")}
+          </Button>
+        )}
         <Button size="small" disabled={!text.trim() || !!busy} onClick={() => void post(false)}>
           {t(busy === "post" ? "Posting…" : "Post")}
         </Button>

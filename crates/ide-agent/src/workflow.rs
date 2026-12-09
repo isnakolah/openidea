@@ -455,14 +455,34 @@ pub enum WorkflowCardData {
         #[serde(default)]
         latest_push: Option<String>,
     },
+    /// One pull request thread: the IDE shows it with its live comments when it can read the
+    /// pull request, else what the agent wrote.
     ReviewThread {
+        /// The thread's id (a number, written as a number or a string).
+        #[serde(deserialize_with = "string_or_number")]
+        #[specta(type = String)]
         thread_id: String,
+        /// The pull request: a number, or `{provider, id, url}` like `prStatus`'s.
+        #[serde(default)]
+        #[specta(type = Option<specta_typescript::Unknown>)]
+        pr: Option<Value>,
+        /// The file and 1-based line the thread is on.
         #[serde(default)]
         file: Option<CardFileRef>,
         #[serde(default)]
         author: Option<String>,
+        /// When the thread was opened (ISO 8601).
+        #[serde(default)]
+        date: Option<String>,
+        /// The first comment, as Markdown.
         #[serde(default)]
         text: Option<String>,
+        /// `active`, `pending`, `fixed`, `wontFix`, `closed`, `byDesign`.
+        #[serde(default)]
+        status: Option<String>,
+        /// A reply the agent drafted; only the user posts it.
+        #[serde(default)]
+        suggested_reply: Option<String>,
         #[serde(default)]
         url: Option<String>,
     },
@@ -492,6 +512,15 @@ pub enum WorkflowCardData {
         #[serde(default)]
         tag: Option<SessionTag>,
     },
+}
+
+/// A string, or a number written as one (a thread id).
+fn string_or_number<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    match Value::deserialize(d)? {
+        Value::String(s) => Ok(s),
+        Value::Number(n) => Ok(n.to_string()),
+        _ => Err(serde::de::Error::custom("expected a string or a number")),
+    }
 }
 
 impl WorkflowCard {
@@ -575,6 +604,20 @@ mod tests {
             pr: Some(PrRef { provider: "azureDevOps".into(), id: "1".into(), url: "javascript:alert(1)".into() }),
             ..Default::default()
         }));
+    }
+
+    #[test]
+    fn a_review_thread_takes_its_id_as_a_number_or_a_string() {
+        let card = |data: Value| {
+            WorkflowCard::from_agent(json!({ "id": "t", "kind": "reviewThread", "state": "active", "data": data }), 0.0)
+        };
+        assert!(card(json!({ "threadId": "66944", "file": { "path": "a.cs", "line": 492 } })).is_ok());
+        assert!(
+            card(json!({ "threadId": 66944, "pr": 8768, "status": "active", "suggestedReply": "Yes.", "date": "x" }))
+                .is_ok()
+        );
+        assert!(card(json!({ "threadId": true })).is_err());
+        assert!(card(json!({})).is_err(), "a thread needs its id");
     }
 
     #[test]

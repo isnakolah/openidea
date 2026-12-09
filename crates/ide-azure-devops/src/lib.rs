@@ -16,6 +16,6 @@ pub use model::{
     AdoAuthStatus, AdoAvailability, AdoChangeKind, AdoCheckState, AdoComment, AdoCommentKind, AdoConnection,
     AdoIdentity, AdoIteration, AdoLineRange, AdoNewPr, AdoNewThread, AdoPolicyCheck, AdoPrChange, AdoPrChecks,
     AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrStatus, AdoPrSummary, AdoRemote, AdoReviewer, AdoStatusCheck, AdoThread,
-    AdoThreadAnchor, AdoThreadStatus,
+    AdoThreadAnchor, AdoThreadStatus, AdoWorkItem,
 };
 pub use remote::{AdoRepoRef, parse_remote};

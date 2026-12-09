@@ -1048,6 +1048,9 @@ pub async fn lsp_virtual_document(host: &Host, window: &str, uri: String) -> Ide
     if uri.starts_with("git-revision:") {
         return crate::ops::vcs::revision_virtual_document(host, window, &uri, None).await;
     }
+    if uri.starts_with("ado-pr:") {
+        return crate::ops::azure_devops::pr_virtual_document(host, window, &uri).await;
+    }
     host.project(window)?.lsp.virtual_document(&uri).await
 }
 

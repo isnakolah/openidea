@@ -176,3 +176,35 @@ fn picks_the_active_pull_request_of_a_branch() {
     let done: Vec<_> = mixed.into_iter().filter(|p| p.status == AdoPrStatus::Completed).collect();
     assert_eq!(pick_branch_pr(done).unwrap().status, AdoPrStatus::Completed);
 }
+
+#[test]
+fn lists_linked_work_items_in_order_with_what_was_read() {
+    use ide_azure_devops::{AdoAuthSource, AdoConnection, api::work_items};
+    let c = AdoConnection {
+        org: "RALandingZone".into(),
+        project: "IntegrationCertmngr".into(),
+        project_id: "p".into(),
+        repo: "IntegrationCertmngr".into(),
+        repo_id: "r".into(),
+        web_url: REPO_WEB_URL.into(),
+        default_branch: Some("main".into()),
+        me: AdoIdentity { id: "me".into(), display_name: "Me".into(), unique_name: String::new() },
+        auth: AdoAuthSource::AzCli,
+    };
+    let read: wire::List<Option<wire::WorkItem>> = serde_json::from_str(
+        r#"{"value":[{"id":7,"fields":{"System.Title":"Store the round","System.WorkItemType":"User Story","System.State":"Active"}},null]}"#,
+    )
+    .unwrap();
+    let items = work_items(&c, &[9, 7], read.value.into_iter().flatten().collect());
+    assert_eq!(items.iter().map(|w| w.id).collect::<Vec<_>>(), vec![9, 7]);
+    assert_eq!((items[1].title.as_str(), items[1].kind.as_str()), ("Store the round", "User Story"));
+    assert!(items[0].title.is_empty(), "an item that couldn't be read keeps its link");
+    assert_eq!(items[0].web_url, "https://dev.azure.com/RALandingZone/IntegrationCertmngr/_workitems/edit/9");
+}
+
+#[test]
+fn reads_a_file_item() {
+    let item: wire::Item =
+        serde_json::from_str(r#"{"commitId":"216a","content":"a\nb","gitObjectType":"blob","path":"/x.md"}"#).unwrap();
+    assert_eq!((item.content.as_deref(), item.git_object_type.as_str()), (Some("a\nb"), "blob"));
+}

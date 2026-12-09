@@ -89,21 +89,6 @@ export async function reloadThreads(): Promise<void> {
   if (useBranchPr.getState().pr?.pr.id === pr.pr.id) useBranchPr.setState({ threads });
 }
 
-/** The pull request `id`'s repository: the current branch's, else the connected one. */
-function rootFor(): string {
-  const root = useBranchPr.getState().root ?? connectedRoot();
-  if (!root) throw new Error("The project has no Azure DevOps repository");
-  return root;
-}
-
-/** Posts `text` in thread `thread` of pull request `id`; with `resolve`, marks the thread fixed too. */
-export async function replyToThread(id: number, thread: number, text: string, resolve: boolean): Promise<void> {
-  const root = rootFor();
-  await call(commands.adoThreadReply(root, id, thread, text));
-  if (resolve) await call(commands.adoThreadSetStatus(root, id, thread, "fixed"));
-  await reloadThreads().catch(() => undefined);
-}
-
 /** The commit of the latest push, whose lines the threads are on. */
 export function pushedCommit(s: BranchPrState): string | null {
   return s.iterations?.at(-1)?.sourceCommit ?? s.pr?.sourceCommit ?? null;
