@@ -1890,4 +1890,6 @@ async fn a_project_with_a_workflow_file_adds_the_card_guidance() {
     let args = flow.flags(&[]);
     let prompt = flag(&args, "--append-system-prompt").unwrap();
     assert!(prompt.starts_with(&system_prompt(true)) && prompt.ends_with(WORKFLOW_PROMPT), "{prompt}");
+    // A file that arrives after the session was added counts at the next start.
+    assert!(flag(&plain.flags(&[]), "--append-system-prompt").unwrap().ends_with(WORKFLOW_PROMPT));
 }

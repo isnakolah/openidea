@@ -189,9 +189,10 @@ struct Session {
     /// keeps its read tools only ([`cli::WORKBENCH_TOOLS`]) and edits, runs and commits through
     /// the IDE's ([`WORKBENCH_PROMPT`]).
     workbench: bool,
-    /// The project opts into the ticket-to-PR workflow (`.openidea/workflow.toml`) and the
-    /// built-in server is on: [`WORKFLOW_PROMPT`] goes into the system prompt.
-    workflow_prompt: bool,
+    /// The project's `.openidea/workflow.toml`, when the built-in server is on. Checked at each
+    /// process start, so a file that arrives mid-session (a worktree filled in later) counts:
+    /// [`WORKFLOW_PROMPT`] goes into the system prompt while it exists.
+    workflow_file: Option<PathBuf>,
     shim: Weak<Shim>,
     st: Mutex<State>,
     /// Serializes (re)starting the process.
@@ -422,7 +423,7 @@ impl Shim {
             ephemeral: params.pointer("/_meta/openidea/ephemeral").and_then(Value::as_bool).unwrap_or(false),
             ide_prompt: builtin_mcp_on(params),
             workbench,
-            workflow_prompt: builtin_mcp_on(params) && cwd.join(WORKFLOW_FILE).is_file(),
+            workflow_file: builtin_mcp_on(params).then(|| cwd.join(WORKFLOW_FILE)),
             shim: Arc::downgrade(self),
             st: Mutex::new(State {
                 proc: None,
@@ -927,7 +928,7 @@ impl Session {
         }
         let lead = if self.workbench { Some(WORKBENCH_PROMPT) } else { self.ide_prompt.then_some(IDE_PROMPT) };
         let mut prompt = with_questions(lead);
-        if self.workflow_prompt {
+        if self.workflow_file.as_deref().is_some_and(Path::is_file) {
             prompt = format!("{prompt}\n\n{WORKFLOW_PROMPT}");
         }
         args.extend(["--append-system-prompt".to_owned(), prompt]);
@@ -1920,10 +1921,16 @@ description (the what and why, as short Markdown), acceptance (one entry per cri
 buttons to it: the card has its own mode choice (Guided, Pair, Solo), Work in a worktree, Move to In Progress and \
 Start task, and the IDE does those on the user's click and then tells you what was chosen. Wait for that message \
 before planning. The IDE posts the worktree card itself when it moves the session into the ticket's worktree; \
-don't post one. When the work enters another stage of the workflow, call mcp__OpenIDEA__workflow_stage with the \
-stage id (and the round, when review sends the work back to build). Never change Jira or Azure DevOps yourself \
-(no transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a card \
-with a button in front of the user, who makes the change by clicking it.";
+don't post one. The stage stepper above the conversation shows the session's stage only from \
+mcp__OpenIDEA__workflow_stage: call it each time the work enters a stage of the workflow (ticket, plan, build, \
+prereview, pr, review, or whatever the file lists), including stages a skill's own numbered steps cover, and pass \
+the round when review sends the work back to build. Don't number the steps in your replies or the chat title: the \
+stepper shows them. When a skill tells you to give the user a command, PR text or a Jira change to carry out, post \
+the card for it instead: for the pull request, a prDraft card (title, sections, target) and, when commits are still \
+to make, a commits card; the prDraft card's Create button commits, pushes the branch and creates the pull request, so \
+don't print git push commands or the PR text for the user to copy. Never change Jira or Azure DevOps yourself (no \
+transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a card with a \
+button in front of the user, who makes the change by clicking it.";
 
 /// What a session that works through the IDE learns about it, in place of [`IDE_PROMPT`].
 pub(crate) const WORKBENCH_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open and is \
