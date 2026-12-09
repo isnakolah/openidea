@@ -279,6 +279,8 @@ const ICONS = {
   "toolwindow-unit-tests": "openidea/toolwindows/unitTests",
   "toolwindow-ports": "openidea/toolwindows/ports",
   "toolwindow-endpoints": "openidea/toolwindows/endpoints",
+  "toolwindow-browser-network": "openidea/toolwindows/browserNetwork",
+  "toolwindow-browser-console": "openidea/toolwindows/browserConsole",
   "toolwindow-comments": "openidea/toolwindows/comments",
   // Coding agents (logos via Paseo)
   "agent-claude": "openidea/agents/claude",

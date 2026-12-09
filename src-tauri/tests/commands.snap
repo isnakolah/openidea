@@ -158,6 +158,7 @@ browser_network_body                         always             desktop      bin
 browser_open                                 always             desktop      bindings async
 browser_open_inspector                       always             desktop      bindings async
 browser_read                                 always             desktop      bindings async
+browser_replay                               always             desktop      bindings async
 browser_set_driving                          always             desktop      bindings async
 browser_set_frame                            always             desktop      bindings async
 browser_set_project_ports                    always             desktop      bindings sync

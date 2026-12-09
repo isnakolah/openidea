@@ -15,11 +15,13 @@ import {
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
+  registerToolWindow,
   useWebRunConfigs,
   type EditorInput,
 } from "@/workbench/contributions";
 import { release, runAgentTool, runOpened, type AgentRef } from "./agentTools";
 import { addressToUrl, projectPorts } from "./model";
+import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
 import { browserNative } from "./native";
 import { clearAllSiteData, SiteDataDialog, useSiteDataDialog } from "./SiteDataDialog";
 import { BrowserAccessStatus, BrowserLocationStatus, BrowserProfileStatus, useActiveBrowser } from "./StatusItems";
@@ -155,6 +157,31 @@ export function activate() {
       },
     }),
     registerOverlay({ id: "browser.siteData", component: SiteDataDialog }),
+    // Like Run and Debug: listed under the stripe's "…" until first opened; one header tab per page.
+    registerToolWindow({
+      id: NETWORK_TOOL_WINDOW,
+      title: "Network",
+      icon: "toolwindow-browser-network",
+      anchor: "bottom",
+      stripe: "onUse",
+      sessionContent: true,
+      order: 8,
+      component: lazyComponent(() => import("./network/NetworkView").then((m) => m.NetworkView)),
+      headerContent: lazyComponent(() => import("./network/NetworkView").then((m) => m.NetworkTabs)),
+      headerActions: lazyComponent(() => import("./network/NetworkView").then((m) => m.NetworkHeaderActions)),
+    }),
+    registerToolWindow({
+      id: CONSOLE_TOOL_WINDOW,
+      title: "Console",
+      icon: "toolwindow-browser-console",
+      anchor: "bottom",
+      stripe: "onUse",
+      sessionContent: true,
+      order: 8.5,
+      component: lazyComponent(() => import("./console/ConsoleView").then((m) => m.ConsoleView)),
+      headerContent: lazyComponent(() => import("./console/ConsoleView").then((m) => m.ConsoleTabs)),
+      headerActions: lazyComponent(() => import("./console/ConsoleView").then((m) => m.ConsoleHeaderActions)),
+    }),
     registerStatusItem({
       id: "browser.location",
       align: "left",
@@ -178,6 +205,7 @@ export function activate() {
     }),
   );
 
+  disposers.push(registerActions(networkActions()));
   disposers.push(
     registerActions([
       {

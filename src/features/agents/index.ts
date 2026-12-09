@@ -53,6 +53,7 @@ import {
 } from "./automationsModel";
 import { sendPaths, sendSelection, trackEditorCopies } from "./references";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
+import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest";
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
@@ -527,6 +528,22 @@ export function activate(): () => void {
         enabled: ({ arg }) => isTestFailure(arg),
         run: ({ arg }) => {
           if (isTestFailure(arg)) diagnoseTestFailure(arg);
+        },
+      },
+      {
+        id: "agents.askAboutNetworkRequest",
+        title: "Ask the Agent About a Request",
+        description:
+          "Adds a request from the browser's Network tool window (what it sent and got back, where it was handled and its server log) to the agent message typed last, to review and send.",
+        category: "Agents",
+        icon: "toolwindow-agents",
+        when: "projectOpen",
+        keywords: ["agent", "network", "request", "browser", "explain"],
+        // Run from the Network tool window, which passes the draft.
+        hidden: true,
+        enabled: ({ arg }) => isNetworkRequestDraft(arg),
+        run: ({ arg }) => {
+          if (isNetworkRequestDraft(arg)) askAboutNetworkRequest(arg);
         },
       },
       {

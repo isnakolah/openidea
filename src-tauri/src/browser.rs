@@ -241,6 +241,9 @@ pub mod unsupported {
     pub async fn eval_json(_: &AppHandle, _: u32, _: String) -> IdeResult<String> {
         unavailable()
     }
+    pub async fn eval_page_json(_: &AppHandle, _: u32, _: String) -> IdeResult<String> {
+        unavailable()
+    }
     pub async fn snapshot(_: &AppHandle, _: u32, _: f64, _: Option<f64>) -> IdeResult<String> {
         unavailable()
     }

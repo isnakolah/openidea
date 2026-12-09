@@ -362,6 +362,32 @@ pub fn browser_network_body(browser: State<'_, BrowserState>, view: u32, id: u32
     Ok(buffers.body(id).unwrap_or_default())
 }
 
+/// Sends captured request `id` again from the page (Replay request): the page's cookies apply,
+/// and the replay shows as a new row with a fresh trace id. Answers the replay's status.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn browser_replay(app: AppHandle, browser: State<'_, BrowserState>, view: u32, id: u32) -> IdeResult<u16> {
+    let shared = browser.view(view)?;
+    let (entry, body) = {
+        let buffers = shared.buffers.lock();
+        let entry = buffers.entry(id).ok_or_else(|| IdeError::not_found("this request is no longer in the list"))?;
+        (entry, buffers.body(id).unwrap_or_default())
+    };
+    if entry.via == "document" {
+        native::navigate(&app, view, entry.url, false).await?;
+        return Ok(0);
+    }
+    let script = scripts::replay(&entry.method, &entry.url, &entry.request_headers, body.payload.as_deref());
+    let answer = native::eval_page_json(&app, view, script).await?;
+    let status = serde_json::from_str::<serde_json::Value>(&answer)
+        .ok()
+        .and_then(|v| v.get("status").and_then(serde_json::Value::as_u64))
+        .and_then(|s| u16::try_from(s).ok())
+        .unwrap_or(0);
+    Ok(status)
+}
+
 /// Clears the console (`console`), the request list (`network`) or both (`None`).
 #[desktop_command(trust = always)]
 #[tauri::command]
@@ -532,6 +558,7 @@ ide_command::desktop_domain!(
     browser_open,
     browser_open_inspector,
     browser_read,
+    browser_replay,
     browser_set_driving,
     browser_set_frame,
     browser_set_project_ports,
