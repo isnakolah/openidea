@@ -7561,5 +7561,6 @@
   "General comments": "General comments",
   "Couldn't vote on PR {id}": "Couldn't vote on PR {id}",
   "Reset Vote": "Reset Vote",
-  "Open File at the Pull Request's Version": "Open File at the Pull Request's Version"
+  "Open File at the Pull Request's Version": "Open File at the Pull Request's Version",
+  "Show:": "Show:"
 }
