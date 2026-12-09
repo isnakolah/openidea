@@ -100,7 +100,9 @@ import {
 } from "./store";
 import { installRootSync } from "./rootSync";
 import { CHANGES_TO_PUSH_KIND, changesToPushInput, type ChangesToPushArgs } from "./changesToPushModel";
-import { requestChangesToPush } from "./changesToPushRequest";
+import { requestChangesToPush, setChangesToPushSession } from "./changesToPushRequest";
+import { selfReviewDiffProvider } from "./selfReview";
+import { registerDiffViewerProvider } from "./diffViewerProviders";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -235,6 +237,7 @@ function registerGitContributions(): () => void {
     registerOverlay({ id: "vcs.branches", component: BranchesPopupHost }),
     registerOverlay({ id: "vcs.syncCommits", component: SyncCommitsPopupHost }),
     activateConflictBanner(),
+    registerDiffViewerProvider(selfReviewDiffProvider),
     registerEditorKind({
       kind: CHANGES_TO_PUSH_KIND,
       keepAlive: true,
@@ -255,6 +258,7 @@ function registerGitContributions(): () => void {
           const a = (arg ?? {}) as ChangesToPushArgs;
           const root = a.root ?? currentRepoRoot();
           if (!root) return;
+          if (a.task) setChangesToPushSession(root, a.task);
           if (a.only !== undefined || a.reveal)
             requestChangesToPush(root, { only: a.only ?? null, label: a.label ?? null, reveal: a.reveal ?? null });
           void editorService().openInput(changesToPushInput({ root, base: a.base }), { focus: a.focus ?? true });

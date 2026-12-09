@@ -19,14 +19,15 @@ export function openPrDraftTab(task: string, card: string, title: string): Promi
   return editorService().openInput(prDraftInput(task, card, title), { focus: true });
 }
 
-/** Changes to push of the draft's repository against its target; `reveal` scrolls to that file (absolute). */
+/** Changes to push of the draft's repository against its target, for session `task`; `reveal` scrolls to that file (absolute). */
 export function showChangesToPush(
+  task: string,
   target: string | null | undefined,
   options: { focus?: boolean; reveal?: string } = {},
 ): void {
   const root = draftRoot();
   if (!root || !getAction(CHANGES_TO_PUSH_ACTION)) return;
-  void executeAction(CHANGES_TO_PUSH_ACTION, { root, base: pushBase(target), ...options });
+  void executeAction(CHANGES_TO_PUSH_ACTION, { root, base: pushBase(target), task, ...options });
 }
 
 function shownDrafts(): string[] {
@@ -48,6 +49,6 @@ export function showChangesOnFirstSight(task: string, card: string, target: stri
   } catch {
     // Without storage the view may open again next time; nothing else depends on it.
   }
-  showChangesToPush(target, { focus: false });
+  showChangesToPush(task, target, { focus: false });
   return true;
 }

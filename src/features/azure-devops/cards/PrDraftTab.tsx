@@ -125,7 +125,17 @@ function Section({
   );
 }
 
-function Pushed({ cards, cwd, target }: { cards: readonly WorkflowCard[]; cwd: string; target: string | null }) {
+function Pushed({
+  task,
+  cards,
+  cwd,
+  target,
+}: {
+  task: string;
+  cards: readonly WorkflowCard[];
+  cwd: string;
+  target: string | null;
+}) {
   const t = useTx();
   const commits = sessionCommits(cards);
   const root = draftRoot() ?? cwd;
@@ -139,7 +149,7 @@ function Pushed({ cards, cwd, target }: { cards: readonly WorkflowCard[]; cwd: s
         <h2 id="pr-draft-pushed" className={styles.sectionTitle}>
           {t("What will be pushed")}
         </h2>
-        <button type="button" className={styles.link} onClick={() => showChangesToPush(target, { focus: true })}>
+        <button type="button" className={styles.link} onClick={() => showChangesToPush(task, target, { focus: true })}>
           {t("Show changes to push")}
         </button>
       </div>
@@ -187,7 +197,7 @@ function Pushed({ cards, cwd, target }: { cards: readonly WorkflowCard[]; cwd: s
                     className={styles.file}
                     title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
                     onClick={() =>
-                      showChangesToPush(target, { focus: true, reveal: `${root.replace(/\/+$/, "")}/${f.path}` })
+                      showChangesToPush(task, target, { focus: true, reveal: `${root.replace(/\/+$/, "")}/${f.path}` })
                     }
                   >
                     <span className={clsx(styles.kind, styles[`kind_${f.kind}`])}>{KIND_LETTER[f.kind] ?? "M"}</span>
@@ -308,7 +318,7 @@ export function PrDraftTab({ input }: { input: EditorInput }) {
             label={tx`Move ${ticketKey} to Review once the PR exists`}
           />
         )}
-        <Pushed cards={session.cards} cwd={session.cwd} target={data.target ?? null} />
+        <Pushed task={ref.task} cards={session.cards} cwd={session.cwd} target={data.target ?? null} />
         {active && (
           <div className={styles.footer}>
             <Button variant="primary" disabled={!editable || !current.title.trim()} onClick={create}>

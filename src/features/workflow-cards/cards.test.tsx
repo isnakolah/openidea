@@ -224,7 +224,7 @@ describe("workflow card renderers", () => {
     const row = screen.getByRole("button", { name: /Store the round/ });
     fireEvent.click(row);
     expect(row.getAttribute("aria-pressed")).toBe("true");
-    expect(shown).toEqual([{ only: ["/repo/src/a.cs", "/abs/b.cs"], label: "Store the round" }]);
+    expect(shown).toEqual([{ only: ["/repo/src/a.cs", "/abs/b.cs"], label: "Store the round", task: "t1" }]);
     off();
   });
 

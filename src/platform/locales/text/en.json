@@ -7593,5 +7593,19 @@
   "PR draft": "PR draft",
   "Only {label}": "Only {label}",
   "Only some files": "Only some files",
-  "Show all files": "Show all files"
+  "Show all files": "Show all files",
+  "not committed yet": "not committed yet",
+  "commit {n} · {subject} · planned": "commit {n} · {subject} · planned",
+  "commit {n} · {subject} · changed since": "commit {n} · {subject} · changed since",
+  "commit {n} · {subject}": "commit {n} · {subject}",
+  "1 note": "1 note",
+  "Send my notes to the agent": "Send my notes to the agent",
+  "Click a line to comment for yourself before pushing · the agent marks lines it changed after pre-review": "Click a line to comment for yourself before pushing · the agent marks lines it changed after pre-review",
+  "Changed by the agent after the pre-review": "Changed by the agent after the pre-review",
+  "Note on line {line}": "Note on line {line}",
+  "A note for yourself; it is never pushed": "A note for yourself; it is never pushed",
+  "Save Note": "Save Note",
+  "Edit Note": "Edit Note",
+  "Delete Note": "Delete Note",
+  "Add a Note for Yourself": "Add a Note for Yourself"
 }

@@ -23,7 +23,15 @@ afterEach(() => {
 
 const enable = () =>
   useProjectWorkflow.setState({
-    workflow: { version: 1, jira: null, azureDevops: null, worktree: {} as never, stages: [], review: null },
+    workflow: {
+      version: 1,
+      jira: null,
+      azureDevops: null,
+      worktree: {} as never,
+      stages: [],
+      review: null,
+      layers: [],
+    },
     error: null,
   });
 
