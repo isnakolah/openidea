@@ -522,6 +522,28 @@ export function nextPageUrl(url: string, paging: Paging): string | null {
   return u.href;
 }
 
+/**
+ * The web address a string value names, for a link in the tree: an absolute `http(s)` URL, or a
+ * path (`/api/v1/scopes/9b0d`) resolved against the document's own address.
+ */
+export function linkTargetOf(value: string, base: string | null | undefined): string | null {
+  if (value.length > 2048 || /\s/.test(value)) return null;
+  if (/^https?:\/\/[^/]/i.test(value)) {
+    try {
+      return new URL(value).href;
+    } catch {
+      return null;
+    }
+  }
+  if (!base || !/^\/[^/]/.test(value)) return null;
+  try {
+    const u = new URL(value, base);
+    return /^https?:$/.test(u.protocol) ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
 /** What a JSON content type looks like: `application/json`, `application/problem+json`, `text/json`. */
 export function isJsonContentType(type: string | null | undefined): boolean {
   const t = (type ?? "").split(";")[0]!.trim().toLowerCase();

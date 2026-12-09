@@ -14392,5 +14392,13 @@
   "Made {count} commits": "已创建 {count} 个提交",
   "Push Current Branch": "推送当前分支",
   "Make the Commits Card's Planned Commits": "创建提交卡片计划的提交",
-  "Make the Commits Card's Planned Commits and Push": "创建提交卡片计划的提交并推送"
+  "Make the Commits Card's Planned Commits and Push": "创建提交卡片计划的提交并推送",
+  "on both hops": "两个跃点均适用",
+  "on every hop": "每个跃点均适用",
+  "Why it took {time}": "为何耗时 {time}",
+  "The whole {time} was spent waiting on {host}; no request reached your app meanwhile.": "整整 {time} 都在等待 {host}；其间没有请求到达你的应用。",
+  "{time} waiting on {host}; your app got 1 request meanwhile.": "等待 {host} {time}；其间你的应用收到 1 个请求。",
+  "{time} waiting on {host}; your app got {count} requests meanwhile.": "等待 {host} {time}；其间你的应用收到 {count} 个请求。",
+  "Compare with the other {host} call": "与另一个 {host} 调用比较",
+  "Compare with the other {others} {host} calls": "与其他 {others} 个 {host} 调用比较"
 }

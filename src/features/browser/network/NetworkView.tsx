@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
+import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import {
@@ -44,6 +45,7 @@ import {
   filterEntries,
   isFailed,
   logError,
+  slowRemote,
   sqlCommands,
   timeSplit,
   type RequestKind,
@@ -57,6 +59,9 @@ function openAt(target: { path: string; line: number } | undefined | null) {
   if (target)
     void maybeEditorService()?.openFile(target.path, { selection: { line: target.line, col: 0 }, focus: true });
 }
+
+/** A link in a response: a new browser tab, so the page under test stays where it is. */
+const openInNewTab = (url: string) => void executeAction("browser.openUrl", { url, reuse: false });
 
 /** `BffScopeEndpoints.cs:182`, a link that opens the file there. */
 function SourceLink({ at, label }: { at: { path: string; line: number } | undefined | null; label?: string }) {
@@ -341,11 +346,14 @@ function Hop({
   index,
   failedHere,
   status,
+  sharedAuth,
 }: {
   hop: NetworkHop;
   index: number;
   failedHere: boolean;
   status: number | null;
+  /** Every hop has the same policy: shown once, on the last hop, saying so. */
+  sharedAuth: { last: boolean; count: number } | null;
 }) {
   const tx = useTx();
   const rows: [string, ReactNode][] = [
@@ -358,11 +366,16 @@ function Hop({
   ];
   if (hop.useCase) rows.push([tx("Use case"), <SourceLink key="u" at={hop.useCase} label={hop.useCase.symbol} />]);
   if (hop.calls) rows.push([tx("Calls API"), <SourceLink key="c" at={hop.calls} label={hop.calls.symbol} />]);
-  if (hop.authorization)
+  if (hop.authorization && (!sharedAuth || sharedAuth.last))
     rows.push([
       tx("Authorization"),
-      <span key="a" className={styles.mono}>
-        {hop.authorization}
+      <span key="a">
+        <span className={styles.mono}>{hop.authorization}</span>
+        {sharedAuth && (
+          <span className={styles.muted}>
+            {` · ${sharedAuth.count === 2 ? tx("on both hops") : tx("on every hop")}`}
+          </span>
+        )}
       </span>,
     ]);
   return (
@@ -408,6 +421,8 @@ function LocalOverview({
   const error = errors.findLast((e) => e !== null) ?? null;
   const errorHop = logs[errors.findLastIndex((e) => e !== null)];
   const chain = hops.map((h) => h.label).join(tx(", then "));
+  const auth = hops[0]?.authorization;
+  const shared = hops.length > 1 && !!auth && hops.every((h) => h.authorization === auth);
   const split = timeSplit(entry.durationMs, logs.length ? logs : hops.map((h) => ({ label: h.label, lines: null })));
   if (!link) {
     return (
@@ -427,6 +442,7 @@ function LocalOverview({
               index={i}
               failedHere={i === failedAt}
               status={entry.status}
+              sharedAuth={shared ? { last: i === hops.length - 1, count: hops.length } : null}
             />
           ))
         ) : (
@@ -488,6 +504,7 @@ function RemoteOverview({ entry, kind, tab }: { entry: NetworkEntry; kind: Reque
   }, [host]);
   const b2c = kind.kind === "b2c" ? b2cInfo(entry.url) : null;
   const decoded = b2c?.tx ? decodeTx(b2c.tx) : null;
+  const slow = slowRemote(entry, tab.network, tab.url);
   const crossOrigin = (() => {
     try {
       return new URL(entry.url).origin !== new URL(tab.url).origin;
@@ -575,6 +592,7 @@ function RemoteOverview({ entry, kind, tab }: { entry: NetworkEntry; kind: Reque
           <p className={styles.note}>{tx`No appsettings, .tfvars or .env file names ${host}`}</p>
         )}
       </Section>
+      {slow && <SlowRemoteNote slow={slow} b2c={!!b2c} />}
       {crossOrigin && (
         <Section title={tx("What this request shows")}>
           <p className={styles.note}>
@@ -585,6 +603,37 @@ function RemoteOverview({ entry, kind, tab }: { entry: NetworkEntry; kind: Reque
         </Section>
       )}
     </>
+  );
+}
+
+/** Why a slow remote request took long: the time went to the remote host, and did your app get requests meanwhile. */
+function SlowRemoteNote({ slow, b2c }: { slow: NonNullable<ReturnType<typeof slowRemote>>; b2c: boolean }) {
+  const tx = useTx();
+  const time = formatDuration(slow.ms);
+  const host = b2c ? "B2C" : slow.host;
+  const count = slow.local;
+  const others = slow.others;
+  const compare = () => useNetworkUi.setState((s) => ({ filter: { ...s.filter, query: slow.host } }));
+  return (
+    <Section title={tx`Why it took ${time}`}>
+      <p className={styles.note}>
+        {count === 0
+          ? tx`The whole ${time} was spent waiting on ${host}; no request reached your app meanwhile.`
+          : count === 1
+            ? tx`${time} waiting on ${host}; your app got 1 request meanwhile.`
+            : tx`${time} waiting on ${host}; your app got ${count} requests meanwhile.`}
+        {others > 0 && (
+          <>
+            {" "}
+            <button type="button" className={styles.link} onClick={compare}>
+              {others === 1
+                ? tx`Compare with the other ${host} call`
+                : tx`Compare with the other ${others} ${host} calls`}
+            </button>
+          </>
+        )}
+      </p>
+    </Section>
   );
 }
 
@@ -634,6 +683,7 @@ function Body({
           servedBy={hops}
           compact
           onOpenSource={openAt}
+          onNavigate={openInNewTab}
         />
       ) : (
         <pre className={styles.pre}>{text}</pre>

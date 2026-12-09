@@ -364,3 +364,44 @@ export function agentDraft(
   if (opts.logs.length) parts.push(fence(opts.logs.slice(0, 60).join("\n")));
   return parts.join("\n\n");
 }
+
+// ---------------------------------------------------------------------------
+// Why a remote request took long
+
+/** A remote request this slow gets a "Why it took …" note. */
+export const SLOW_REMOTE_MS = 2000;
+
+export interface SlowRemote {
+  ms: number;
+  /** The remote host the time was spent on. */
+  host: string;
+  /** Requests to this machine's apps that ran while it waited. */
+  local: number;
+  /** The page's other requests to the same host. */
+  others: number;
+}
+
+/**
+ * Where a slow remote request's time went: waiting on the remote host, and whether any request
+ * reached your own app meanwhile; `null` for a quick one, telemetry or your own app.
+ */
+export function slowRemote<T extends NetworkEntry>(
+  entry: T,
+  entries: readonly T[],
+  pageUrl: string,
+): SlowRemote | null {
+  const kind = classify(entry, pageUrl).kind;
+  if (kind === "local" || kind === "telemetry" || entry.durationMs === null || entry.durationMs < SLOW_REMOTE_MS)
+    return null;
+  const host = parse(entry.url)?.hostname ?? "";
+  const from = entry.startedMs;
+  const to = from + entry.durationMs;
+  let local = 0;
+  let others = 0;
+  for (const e of entries) {
+    if (e.id === entry.id) continue;
+    if (parse(e.url)?.hostname === host) others++;
+    else if (classify(e, pageUrl).kind === "local" && e.startedMs >= from && e.startedMs < to) local++;
+  }
+  return { ms: entry.durationMs, host, local, others };
+}
