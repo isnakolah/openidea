@@ -37,6 +37,11 @@ impl AdoClient {
 
     /// `https://dev.azure.com/{org}/{segments…}?{query}&api-version=7.1`; segments are encoded.
     pub fn url(&self, segments: &[&str], query: &[(&str, String)]) -> IdeResult<Url> {
+        self.url_with_version(segments, query, API_VERSION)
+    }
+
+    /// [`AdoClient::url`] with another `api-version` (preview resources such as policy evaluations).
+    pub fn url_with_version(&self, segments: &[&str], query: &[(&str, String)], version: &str) -> IdeResult<Url> {
         let mut url = Url::parse("https://dev.azure.com/").map_err(|e| IdeError::internal(e.to_string()))?;
         url.path_segments_mut()
             .map_err(|()| IdeError::internal("dev.azure.com URL has no path"))?
@@ -47,7 +52,7 @@ impl AdoClient {
             for (k, v) in query {
                 pairs.append_pair(k, v);
             }
-            pairs.append_pair("api-version", API_VERSION);
+            pairs.append_pair("api-version", version);
         }
         Ok(url)
     }
@@ -60,23 +65,61 @@ impl AdoClient {
         cancel: &CancellationToken,
     ) -> IdeResult<(T, AdoAuthSource)> {
         let url = self.url(segments, query)?;
-        let (response, source) = self.send(Method::GET, url, cancel).await?;
+        let (response, source) = self.send(Method::GET, url, None, cancel).await?;
         Ok((decode(&response.body)?, source))
     }
 
-    /// Sends with the first available credential. When Azure DevOps rejects the `az` token,
-    /// forgets it and tries a PAT once.
-    async fn send(&self, method: Method, url: Url, cancel: &CancellationToken) -> IdeResult<(Response, AdoAuthSource)> {
-        let credential = self.auth.credential(&self.org, false, cancel).await?;
-        let response = request(method.clone(), url.clone(), &credential, cancel).await?;
-        if credential.source == AdoAuthSource::AzCli && rejected(&response) {
-            forget_az_token().await;
-            if let Ok(pat) = self.auth.credential(&self.org, true, cancel).await {
-                let retry = request(method, url, &pat, cancel).await?;
-                return check(retry).map(|r| (r, pat.source));
+    /// [`AdoClient::get`] of a resource that needs another `api-version`.
+    pub async fn get_version<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        query: &[(&str, String)],
+        version: &str,
+        cancel: &CancellationToken,
+    ) -> IdeResult<T> {
+        let url = self.url_with_version(segments, query, version)?;
+        let (response, _) = self.send(Method::GET, url, None, cancel).await?;
+        decode(&response.body)
+    }
+
+    /// Sends with the first available credential. When Azure DevOps rejects it, tries each
+    /// later source once (a rejected `az` token is forgotten first).
+    async fn send(
+        &self,
+        method: Method,
+        url: Url,
+        body: Option<&serde_json::Value>,
+        cancel: &CancellationToken,
+    ) -> IdeResult<(Response, AdoAuthSource)> {
+        let mut credential = self.auth.credential(&self.org, cancel).await?;
+        loop {
+            let response = request(method.clone(), url.clone(), body, &credential, cancel).await?;
+            if !rejected(&response) {
+                return check(response).map(|r| (r, credential.source));
+            }
+            if credential.source == AdoAuthSource::AzCli {
+                forget_az_token().await;
+            }
+            match self.auth.credential_after(&self.org, Some(credential.source), cancel).await {
+                Ok(next) => credential = next,
+                Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+                Err(_) => return check(response).map(|r| (r, credential.source)),
             }
         }
-        check(response).map(|r| (r, credential.source))
+    }
+
+    /// Sends `body` as JSON with `method` and decodes the JSON answer.
+    pub async fn send_json<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        segments: &[&str],
+        query: &[(&str, String)],
+        body: &serde_json::Value,
+        cancel: &CancellationToken,
+    ) -> IdeResult<T> {
+        let url = self.url(segments, query)?;
+        let (response, _) = self.send(method, url, Some(body), cancel).await?;
+        decode(&response.body)
     }
 }
 
@@ -86,15 +129,24 @@ fn rejected(r: &Response) -> bool {
     matches!(r.status, 401 | 403) || (r.html && r.status < 300)
 }
 
-async fn request(method: Method, url: Url, credential: &Credential, cancel: &CancellationToken) -> IdeResult<Response> {
+async fn request(
+    method: Method,
+    url: Url,
+    body: Option<&serde_json::Value>,
+    credential: &Credential,
+    cancel: &CancellationToken,
+) -> IdeResult<Response> {
     let client = ide_http::client::shared()?;
-    let send = client
+    let mut builder = client
         .request(method, url)
         .header("Authorization", credential.header())
         .header("Accept", "application/json")
         .header("X-TFS-FedAuthRedirect", "Suppress")
-        .timeout(TIMEOUT)
-        .send();
+        .timeout(TIMEOUT);
+    if let Some(body) = body {
+        builder = builder.header("Content-Type", "application/json").body(body.to_string());
+    }
+    let send = builder.send();
     let response = tokio::select! {
         r = send => r.map_err(transport)?,
         () = cancel.cancelled() => return Err(IdeError::cancelled()),

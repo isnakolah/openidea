@@ -4,16 +4,17 @@
 //! Runs on the project host, so a remote window uses the remote host's `az` sign-in and
 //! saved PATs.
 
-use super::blocking;
+use super::{Channel, blocking};
 use crate::Host;
 use crate::Project;
 use ide_azure_devops::{
-    AdoAuthStatus, AdoAvailability, AdoClient, AdoIdentity, AdoPrQuery, AdoPrSummary, AdoRemote, AdoRepoRef, Auth, api,
-    auth, parse_remote,
+    AdoAuthStatus, AdoAvailability, AdoClient, AdoComment, AdoIdentity, AdoIteration, AdoNewPr, AdoNewThread,
+    AdoPrChange, AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrSummary, AdoRemote, AdoRepoRef, AdoThread,
+    AdoThreadStatus, Auth, api, auth, git, parse_remote,
 };
 use ide_command::command;
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The project repository `repo` names, else the project's primary repository.
@@ -101,12 +102,236 @@ pub async fn ado_pr_list(
     result
 }
 
-/// Which credentials `org` has: an `az` sign-in, a saved PAT, `AZURE_DEVOPS_EXT_PAT`.
+/// The Azure DevOps repository of `repo` and a client for its organization; fails when it has no
+/// Azure DevOps remote.
+async fn client(host: &Host, window: &str, repo: Option<PathBuf>) -> IdeResult<(AdoClient, AdoRepoRef)> {
+    let r = repo_ref(host, window, repo)
+        .await?
+        .ok_or_else(|| IdeError::unavailable("The repository has no Azure DevOps remote"))?;
+    Ok((AdoClient::new(r.org.clone(), auth(host)), r))
+}
+
+/// Emits `VcsChanged` after operations that move HEAD or refs (checkout, push).
+fn vcs_changed(host: &Host, window: &str, root: &Path) {
+    if let Ok(p) = host.project(window) {
+        p.sink.emit(ide_core::IdeEvent::VcsChanged { root: ide_core::IpcPath(root.to_path_buf()) });
+    }
+}
+
+/// The git remote of the project repository `root` that points at Azure DevOps (`origin` first).
+async fn ado_remote_name(host: &Host, window: &str, root: &Path) -> IdeResult<String> {
+    let project = host.project(window)?;
+    let root = root.display().to_string();
+    let all = blocking(move || Ok(remotes(&project))).await?;
+    all.into_iter()
+        .find(|r| r.root == root)
+        .map(|r| r.remote)
+        .ok_or_else(|| IdeError::unavailable("The repository has no Azure DevOps remote"))
+}
+
+#[command(trust = trusted)]
+pub async fn ado_pr_get(host: &Host, window: &str, repo: Option<PathBuf>, id: u32) -> IdeResult<AdoPrDetails> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_get(&client, &r, id, &CancellationToken::new()).await
+}
+
+/// The pull request of `branch` (the repository's current branch when `None`); `None` when it has none.
+#[command(trust = trusted)]
+pub async fn ado_pr_for_branch(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    branch: Option<String>,
+) -> IdeResult<Option<AdoPrSummary>> {
+    let branch = match branch.filter(|b| !b.trim().is_empty()) {
+        Some(b) => b,
+        None => {
+            let dir = root(host, window, repo.clone())?;
+            match blocking(move || git::current_branch(&dir)).await {
+                Ok(b) => b,
+                Err(_) => return Ok(None),
+            }
+        }
+    };
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_for_branch(&client, &r, &branch, &CancellationToken::new()).await
+}
+
+/// Branch policies and statuses of the pull request.
+#[command(trust = trusted)]
+pub async fn ado_pr_checks(host: &Host, window: &str, repo: Option<PathBuf>, id: u32) -> IdeResult<AdoPrChecks> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_checks(&client, &r, id, &CancellationToken::new()).await
+}
+
+/// The pull request's threads as of `iteration` (the latest when `None`).
+#[command(trust = trusted)]
+pub async fn ado_pr_threads(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    iteration: Option<u32>,
+) -> IdeResult<Vec<AdoThread>> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_threads(&client, &r, id, iteration, &CancellationToken::new()).await
+}
+
+#[command(trust = trusted)]
+pub async fn ado_pr_iterations(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+) -> IdeResult<Vec<AdoIteration>> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_iterations(&client, &r, id, &CancellationToken::new()).await
+}
+
+/// The files the pull request changes up to `iteration` (the latest when `None`).
+#[command(trust = trusted)]
+pub async fn ado_pr_changes(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    iteration: Option<u32>,
+) -> IdeResult<Vec<AdoPrChange>> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_changes(&client, &r, id, iteration, &CancellationToken::new()).await
+}
+
+// Writes: the UI calls these only from a button the user pressed. They are not agent tools.
+
+#[command(trust = trusted)]
+pub async fn ado_thread_reply(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    thread: u32,
+    content: String,
+) -> IdeResult<AdoComment> {
+    let (client, r) = client(host, window, repo).await?;
+    api::thread_reply(&client, &r, id, thread, &content, &CancellationToken::new()).await
+}
+
+#[command(trust = trusted)]
+pub async fn ado_thread_set_status(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    thread: u32,
+    status: AdoThreadStatus,
+) -> IdeResult<AdoThread> {
+    let (client, r) = client(host, window, repo).await?;
+    api::thread_set_status(&client, &r, id, thread, status, &CancellationToken::new()).await
+}
+
+#[command(trust = trusted)]
+pub async fn ado_thread_create(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    id: u32,
+    thread: AdoNewThread,
+) -> IdeResult<AdoThread> {
+    let (client, r) = client(host, window, repo).await?;
+    api::thread_create(&client, &r, id, &thread, &CancellationToken::new()).await
+}
+
+/// Votes on the pull request as the signed-in user: 10, 5, 0, -5 or -10.
+#[command(trust = trusted)]
+pub async fn ado_pr_vote(host: &Host, window: &str, repo: Option<PathBuf>, id: u32, vote: i8) -> IdeResult<()> {
+    let (client, r) = client(host, window, repo).await?;
+    api::pr_vote(&client, &r, id, vote, &CancellationToken::new()).await
+}
+
+/// Creates a pull request (pushing the current branch first when asked).
+#[command(trust = trusted)]
+pub async fn ado_pr_create(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    request: RequestId,
+    pr: AdoNewPr,
+    on_output: Channel<String>,
+) -> IdeResult<AdoPrSummary> {
+    let dir = root(host, window, repo.clone())?;
+    let git_exe = host.project(window)?.git_executable();
+    let (client, r) = client(host, window, repo).await?;
+    let cancel = host.begin_request(request);
+    let result = async {
+        let source = if pr.source_branch.trim().is_empty() {
+            let d = dir.clone();
+            blocking(move || git::current_branch(&d)).await?
+        } else {
+            pr.source_branch.trim().to_owned()
+        };
+        if pr.push {
+            let (d, c, out) = (dir.clone(), cancel.clone(), on_output.clone());
+            blocking(move || {
+                ide_vcs::with_git_executable(git_exe.as_deref(), || {
+                    git::push_current(&d, &c, &|line| {
+                        let _ = out.send(line);
+                    })
+                })
+            })
+            .await?;
+            vcs_changed(host, window, &dir);
+        }
+        let _ = on_output.send(format!("Creating the pull request from {source}…"));
+        api::pr_create(&client, &r, &source, &pr.target_branch, &pr.title, &pr.description, pr.is_draft, &cancel).await
+    }
+    .await;
+    host.end_request(request);
+    result
+}
+
+/// Fetches the pull request's source branch and switches to it.
+#[command(trust = trusted)]
+pub async fn ado_pr_checkout(
+    host: &Host,
+    window: &str,
+    repo: Option<PathBuf>,
+    request: RequestId,
+    id: u32,
+    on_output: Channel<String>,
+) -> IdeResult<()> {
+    let dir = root(host, window, repo.clone())?;
+    let git_exe = host.project(window)?.git_executable();
+    let remote = ado_remote_name(host, window, &dir).await?;
+    let (client, r) = client(host, window, repo).await?;
+    let cancel = host.begin_request(request);
+    let result = async {
+        let pr = api::pr_get(&client, &r, id, &cancel).await?;
+        let branch = pr.pr.source_branch;
+        let (d, c) = (dir.clone(), cancel.clone());
+        blocking(move || {
+            ide_vcs::with_git_executable(git_exe.as_deref(), || {
+                git::checkout_branch(&d, &remote, &branch, &c, &|line| {
+                    let _ = on_output.send(line);
+                })
+            })
+        })
+        .await
+    }
+    .await;
+    host.end_request(request);
+    vcs_changed(host, window, &dir);
+    result
+}
+
+/// Which credentials `org` has: `AZURE_DEVOPS_EXT_PAT`, the `az devops login` PAT, a saved PAT,
+/// an `az` sign-in.
 #[command(trust = outside_restricted)]
 pub async fn ado_auth_status(host: &Host, org: String) -> IdeResult<AdoAuthStatus> {
     let az = auth::az_status(&CancellationToken::new()).await;
-    let pat_saved = auth(host).saved_pat(&org).await.is_some();
-    Ok(AdoAuthStatus { az, pat_saved, env_pat: auth::env_pat().is_some() })
+    let a = auth(host);
+    let pat_saved = a.saved_pat(&org).await.is_some();
+    let cli_pat = a.cli_pat(&org).await.is_some();
+    Ok(AdoAuthStatus { az, cli_pat, pat_saved, env_pat: auth::env_pat().is_some() })
 }
 
 /// Checks `pat` against `org` (who it signs in as) and saves it in the OS credential store.
@@ -141,8 +366,20 @@ ide_command::domain!(
     ado_clear_pat,
     ado_connect,
     ado_detect,
+    ado_pr_changes,
+    ado_pr_checkout,
+    ado_pr_checks,
+    ado_pr_create,
+    ado_pr_for_branch,
+    ado_pr_get,
+    ado_pr_iterations,
     ado_pr_list,
+    ado_pr_threads,
+    ado_pr_vote,
     ado_set_pat,
+    ado_thread_create,
+    ado_thread_reply,
+    ado_thread_set_status,
 );
 
 #[cfg(test)]
@@ -153,7 +390,23 @@ mod tests {
     #[test]
     fn registers_azure_devops_commands_on_the_remote_rpc_dispatcher() {
         let dispatcher = Dispatcher::standard();
-        for name in ["ado_connect", "ado_detect", "ado_pr_list"] {
+        for name in [
+            "ado_connect",
+            "ado_detect",
+            "ado_pr_list",
+            "ado_pr_get",
+            "ado_pr_for_branch",
+            "ado_pr_checks",
+            "ado_pr_threads",
+            "ado_pr_iterations",
+            "ado_pr_changes",
+            "ado_thread_reply",
+            "ado_thread_set_status",
+            "ado_thread_create",
+            "ado_pr_vote",
+            "ado_pr_create",
+            "ado_pr_checkout",
+        ] {
             assert_eq!(dispatcher.trust(name), Some(TrustClass::Trusted), "{name}");
         }
         for name in ["ado_auth_status", "ado_clear_pat", "ado_set_pat"] {

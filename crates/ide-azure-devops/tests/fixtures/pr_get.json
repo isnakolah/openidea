@@ -1,0 +1,115 @@
+{
+  "completionOptions": {
+    "deleteSourceBranch": true,
+    "mergeCommitMessage": "Merged PR 8768: [ORD-719] Store the certification round in its own table",
+    "mergeStrategy": "squash",
+    "squashMerge": true
+  },
+  "continuation_token": null,
+  "createdBy": {
+    "displayName": "Person 1",
+    "id": "6f1c2a7e-0000-4000-8000-000000000100",
+    "uniqueName": "user1@example.com"
+  },
+  "creationDate": "2026-12-07T11:09:09.4388234Z",
+  "description": "Gives each certification round its own row.\n\n## How to verify\nRun the API tests.",
+  "isDraft": false,
+  "lastMergeCommit": {
+    "author": {
+      "date": "2026-12-08T12:15:00Z",
+      "email": "user@example.com",
+      "name": "Author One"
+    },
+    "comment": "Merge pull request 8768 from feature/ORD-719-certification-round-table into main",
+    "commitId": "045d9b2f6e8553a62792f120d30c19ab79bb3b0b",
+    "committer": {
+      "date": "2026-12-08T12:15:00Z",
+      "email": "user@example.com",
+      "name": "Author One"
+    }
+  },
+  "lastMergeSourceCommit": {
+    "commitId": "216a37c53ecee2c8104d55a34898f84cd3043785"
+  },
+  "lastMergeTargetCommit": {
+    "commitId": "2322f2a228ba07c34916c6990cb444f0dcb5fd35"
+  },
+  "mergeId": "6f1c2a7e-0000-4000-8000-000000000101",
+  "mergeStatus": "succeeded",
+  "pullRequestId": 8768,
+  "repository": {
+    "id": "a0000000-0000-4000-8000-000000000001",
+    "isDisabled": false,
+    "isInMaintenance": false,
+    "name": "IntegrationOrders",
+    "project": {
+      "description": "Managed by Terraform",
+      "id": "a0000000-0000-4000-8000-000000000002",
+      "lastUpdateTime": "2026-05-04T15:45:09.98Z",
+      "name": "IntegrationOrders",
+      "revision": 301,
+      "state": "wellFormed",
+      "visibility": "private"
+    },
+    "remoteUrl": "https://Contoso@dev.azure.com/Contoso/IntegrationOrders/_git/IntegrationOrders",
+    "size": 7550236,
+    "sshUrl": "git@ssh.dev.azure.com:v3/Contoso/IntegrationOrders/IntegrationOrders",
+    "webUrl": "https://dev.azure.com/Contoso/IntegrationOrders/_git/IntegrationOrders"
+  },
+  "reviewers": [
+    {
+      "displayName": "Team 2",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000102",
+      "isContainer": true,
+      "isFlagged": false,
+      "isRequired": true,
+      "reviewerUrl": "https://dev.azure.com/Contoso/a0000000-0000-4000-8000-000000000002/_apis/git/repositories/a0000000-0000-4000-8000-000000000001/pullRequests/8768/reviewers/a0000000-0000-4000-8000-000000000003",
+      "uniqueName": "user2@example.com",
+      "vote": 5
+    },
+    {
+      "displayName": "Person 3",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000103",
+      "isFlagged": false,
+      "reviewerUrl": "https://dev.azure.com/Contoso/a0000000-0000-4000-8000-000000000002/_apis/git/repositories/a0000000-0000-4000-8000-000000000001/pullRequests/8768/reviewers/a0000000-0000-4000-8000-000000000005",
+      "uniqueName": "user3@example.com",
+      "vote": 0,
+      "votedFor": [
+        {
+          "displayName": "Team 2",
+          "id": "6f1c2a7e-0000-4000-8000-000000000102",
+          "isContainer": true,
+          "reviewerUrl": "https://dev.azure.com/Contoso/a0000000-0000-4000-8000-000000000002/_apis/git/repositories/a0000000-0000-4000-8000-000000000001/pullRequests/8768/reviewers/a0000000-0000-4000-8000-000000000003",
+          "uniqueName": "user2@example.com",
+          "vote": 0
+        }
+      ]
+    },
+    {
+      "displayName": "Person 4",
+      "hasDeclined": false,
+      "id": "6f1c2a7e-0000-4000-8000-000000000104",
+      "isFlagged": false,
+      "reviewerUrl": "https://dev.azure.com/Contoso/a0000000-0000-4000-8000-000000000002/_apis/git/repositories/a0000000-0000-4000-8000-000000000001/pullRequests/8768/reviewers/a0000000-0000-4000-8000-000000000004",
+      "uniqueName": "user4@example.com",
+      "vote": 5,
+      "votedFor": [
+        {
+          "displayName": "Team 2",
+          "id": "6f1c2a7e-0000-4000-8000-000000000102",
+          "isContainer": true,
+          "reviewerUrl": "https://dev.azure.com/Contoso/a0000000-0000-4000-8000-000000000002/_apis/git/repositories/a0000000-0000-4000-8000-000000000001/pullRequests/8768/reviewers/a0000000-0000-4000-8000-000000000003",
+          "uniqueName": "user2@example.com",
+          "vote": 0
+        }
+      ]
+    }
+  ],
+  "sourceRefName": "refs/heads/feature/ORD-719-certification-round-table",
+  "status": "active",
+  "supportsIterations": true,
+  "targetRefName": "refs/heads/main",
+  "title": "[ORD-719] Store the certification round in its own table"
+}

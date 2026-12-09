@@ -4182,6 +4182,8 @@ dependencies = [
  "base64 0.22.1",
  "ide-core",
  "ide-http",
+ "ide-vcs",
+ "keyring",
  "parking_lot 0.12.5",
  "reqwest",
  "serde",
