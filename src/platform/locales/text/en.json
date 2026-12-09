@@ -7187,5 +7187,7 @@
   "Solo": "Solo",
   "1 thread open": "1 thread open",
   "{open} threads open": "{open} threads open",
-  "Open thread": "Open thread"
+  "Open thread": "Open thread",
+  "Make the {planned} commits the commits card plans, commit the other {others} changed files as “{title}”, push the branch and create the pull request?": "Make the {planned} commits the commits card plans, commit the other {others} changed files as “{title}”, push the branch and create the pull request?",
+  "Make the {planned} commits the commits card plans ({count} changed files), push the branch and create the pull request?": "Make the {planned} commits the commits card plans ({count} changed files), push the branch and create the pull request?"
 }

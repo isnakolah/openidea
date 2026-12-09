@@ -13,6 +13,7 @@ import {
 } from "@/workbench/contributions";
 import clsx from "clsx";
 import { createElement, useCallback } from "react";
+import { useAgents } from "../store";
 import styles from "./WorkflowCard.module.css";
 
 const KIND_TITLES: Record<WorkflowCardKind, string> = {
@@ -63,7 +64,10 @@ export async function runCardAction(
     if (getAction(id)) {
       let cancelled = false;
       const cancel = () => void (cancelled = true);
-      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value, cancel };
+      const state = useAgents.getState();
+      const cards = (state.entries.get(task) ?? []).flatMap((e) => (e.type === "card" ? [e.card] : []));
+      const cwd = state.tasks.get(task)?.cwd;
+      const args: ChatCardActionArgs = { task, card, action: actionId, value: choice?.value, cwd, cards, cancel };
       await executeActionOrThrow(id, args);
       if (cancelled) return;
     }

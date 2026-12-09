@@ -13991,5 +13991,7 @@
   "Solo": "独立",
   "1 thread open": "1 个未解决的讨论",
   "{open} threads open": "{open} 个未解决的讨论",
-  "Open thread": "未解决的讨论"
+  "Open thread": "未解决的讨论",
+  "Make the {planned} commits the commits card plans, commit the other {others} changed files as “{title}”, push the branch and create the pull request?": "按提交卡片的计划创建 {planned} 个提交，将其余 {others} 个已更改的文件提交为“{title}”，推送分支并创建拉取请求？",
+  "Make the {planned} commits the commits card plans ({count} changed files), push the branch and create the pull request?": "按提交卡片的计划创建 {planned} 个提交（{count} 个已更改的文件），推送分支并创建拉取请求？"
 }

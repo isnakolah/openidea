@@ -18,7 +18,7 @@ import {
 import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
-import { cardPrId, prDescription, repoRelative } from "./model";
+import { cardPrId, planCommits, prDescription, repoRelative } from "./model";
 import { CREATE_ACTION, draftEdits, type PrDraftData } from "./PrDraftCard";
 import { SEND_ACTION, reviewEdits, summaryText, type ReviewSendData } from "./ReviewSendCard";
 import { cardKey, setBusy } from "./state";
@@ -43,7 +43,11 @@ export interface CreateValue {
   ticketKey?: string | null;
 }
 
-/** Commit (after asking), push and create the pull request from the draft's current text. */
+/**
+ * Commit (after asking), push and create the pull request from the draft's current text. When
+ * the session's commits card plans commits, the changed files are committed as it plans them;
+ * else as one commit.
+ */
 export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
   const key = cardKey(args.task, args.card.id);
   const root = useBranchPr.getState().root ?? connectedRoot();
@@ -60,22 +64,36 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
     const statuses = await call(commands.vcsStatus());
     const changed = statuses.filter((s) => !s.dir && String(s.path).startsWith(`${root}/`));
     if (changed.length) {
+      const paths = changed.map((s) => s.path);
+      const plan = planCommits(args.cards ?? [], args.cwd ?? root, paths);
+      const commits = plan
+        ? [...plan.commits, ...(plan.rest.length ? [{ message: title, files: plan.rest }] : [])]
+        : [{ message: description ? `${title}\n\n${description}` : title, files: paths }];
       const count = changed.length;
+      const planned = plan?.commits.length ?? 0;
+      const others = plan?.rest.length ?? 0;
       const ok = await confirm({
         title: tx("Commit, push, create PR"),
-        message: tx`Commit the ${count} changed files as “${title}”, push the branch and create the pull request?`,
+        message: !plan
+          ? tx`Commit the ${count} changed files as “${title}”, push the branch and create the pull request?`
+          : others
+            ? tx`Make the ${planned} commits the commits card plans, commit the other ${others} changed files as “${title}”, push the branch and create the pull request?`
+            : tx`Make the ${planned} commits the commits card plans (${count} changed files), push the branch and create the pull request?`,
         ok: tx("Commit and Create"),
       });
       if (!ok) return args.cancel?.();
-      await call(
-        commands.vcsCommit(root, description ? `${title}\n\n${description}` : title, {
-          amend: false,
-          signOff: false,
-          author: null,
-          runHooks: true,
-          stage: changed.map((s) => s.path),
-        }),
-      );
+      for (const c of commits) {
+        // oxlint-disable-next-line no-await-in-loop -- in the planned order; a failure stops the rest
+        await call(
+          commands.vcsCommit(root, c.message, {
+            amend: false,
+            signOff: false,
+            author: null,
+            runHooks: true,
+            stage: c.files,
+          }),
+        );
+      }
     }
     const output = new Channel<string>();
     const pr = await call(
