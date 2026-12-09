@@ -14374,5 +14374,6 @@
   "General comments": "常规评论",
   "Couldn't vote on PR {id}": "无法对 PR {id} 投票",
   "Reset Vote": "重置投票",
-  "Open File at the Pull Request's Version": "打开拉取请求版本的文件"
+  "Open File at the Pull Request's Version": "打开拉取请求版本的文件",
+  "Show:": "显示:"
 }

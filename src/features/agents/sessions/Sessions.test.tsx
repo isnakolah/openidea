@@ -90,6 +90,13 @@ afterEach(() => {
   useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set(), external: [], importing: new Set() });
 });
 
+/** Picks `option` in the toolbar dropdown `label`. */
+function choose(label: string, option: string) {
+  fireEvent.click(screen.getByRole("button", { name: label }));
+  const popup = screen.getAllByRole("listbox").find((l) => l.getAttribute("aria-label") !== "Sessions")!;
+  fireEvent.click(within(popup).getByRole("option", { name: option }));
+}
+
 describe("session widget", () => {
   it("keeps the current session's name, and counts finished sessions on its corner", () => {
     seed([task("a", "ready"), task("b", "ready"), task("c", "ready")], { docked: "a", unread: ["b", "c"] });
@@ -314,11 +321,11 @@ describe("Sessions in a project with a workflow", () => {
     expect(screen.getByRole("button", { name: "CRT-719" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "PR 8768" })).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Show sessions tagged" })).getByText("Research"));
+    choose("Show sessions tagged", "Research");
     expect(within(list).queryByRole("option", { name: /Task round/ })).toBeNull();
     expect(within(list).getByRole("option", { name: /Task spike/ })).toBeInTheDocument();
 
-    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Group sessions by" })).getByText("Status"));
+    choose("Group sessions by", "Status");
     expect(within(list).getByRole("group", { name: "Ready" })).toHaveTextContent("Task spike");
   });
 
@@ -384,7 +391,7 @@ describe("Sessions in a project with a workflow", () => {
     seed(flowTasks());
     act(() => openSessions());
     render(<SessionsOverlay />);
-    expect(screen.queryByRole("radiogroup", { name: "Group sessions by" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Group sessions by" })).toBeNull();
     expect(screen.getByRole("option", { name: /Task round/ })).not.toHaveTextContent("5/5");
     fireEvent.contextMenu(screen.getByRole("option", { name: /Task spike/ }));
     const labels = useContextMenuStore
