@@ -338,9 +338,29 @@ id = "build"
 label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
+
+[[layers]]                         # optional: how Changes to push groups the files
+name = "Domain"
+paths = ["**/*.Domain/**", "**/Domain/**"]
+
+[[layers]]
+name = "Application"
+paths = ["**/*.Application/**", "**/Application/**"]
+
+[[layers]]
+name = "Infrastructure"
+paths = ["**/*.Infrastructure/**", "**/Infrastructure/**"]
+
+[[layers]]
+name = "Tests"
+paths = ["**/*.Tests/**", "**/*Tests/**", "**/*.test.ts"]
 ```
 
 Each `[[stage]]` is one segment of the stepper, in order; `id` is what the agent names when it moves the session on. `transitions` maps a workflow step to the Jira status it moves the ticket to.
+
+`[[layers]]` is optional. Each layer has a name and globs of repository-relative paths (`*` within a folder, `**` across folders); **Changes to push** lists a file under the first layer that matches it and the rest under **Other**. Without layers, files are grouped by folder.
+
+At the PR stage, the **Pull request draft** card shows the title, the sections and **Move to Review once the PR exists**. **Edit in editor** opens the draft in an editor tab, where each section switches between **Preview** and **Edit**; the card and the tab edit the same draft. The first time the draft appears, **Changes to push** opens beside the chat without taking the focus. Each file's header there names its commit (made, planned by the commits card, or not committed yet); selecting a commit in the commits card shows only its files. Click a line's gutter to write a note for yourself (kept on this machine, never pushed); **Send my notes to the agent** puts them in the message field as `path:line — note`. Lines the agent's tools changed after the pre-review findings carry a mark. Nothing is committed, pushed or created until you click **Commit, push, create PR**.
 
 ## Limits
 

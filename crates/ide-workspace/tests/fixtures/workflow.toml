@@ -52,3 +52,21 @@ skill = "pr-review-chat"
 
 [review]
 stages = ["intro", "worktree", "prereview", "comments", "send"]
+
+# Optional: the layers Changes to push groups the files by, in order; a file goes to the first
+# layer one of whose globs matches its repository-relative path, the rest under "Other".
+[[layers]]
+name = "Domain"
+paths = ["**/*.Domain/**", "**/Domain/**"]
+
+[[layers]]
+name = "Application"
+paths = ["**/*.Application/**", "**/Application/**"]
+
+[[layers]]
+name = "Infrastructure"
+paths = ["**/*.Infrastructure/**", "**/Infrastructure/**"]
+
+[[layers]]
+name = "Tests"
+paths = ["**/*.Tests/**", "**/*Tests/**", "**/*.test.ts", "**/*.spec.ts"]

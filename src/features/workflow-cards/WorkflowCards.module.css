@@ -306,6 +306,31 @@
   color: var(--fg-strong);
 }
 
+.commitButton {
+  box-sizing: border-box;
+  padding: 2px var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  width: calc(100% + 2 * var(--space-1));
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.commitButton:hover {
+  background: var(--bg-hover);
+}
+.commitButton:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.commitSelected,
+.commitSelected:hover {
+  background: var(--bg-selected);
+}
+
 /* checklists */
 .checklist {
   display: grid;
