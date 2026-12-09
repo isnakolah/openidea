@@ -20,6 +20,7 @@ import {
   type RefObject,
 } from "react";
 import type {
+  AgentTask,
   BuildKind,
   CommitSelection,
   ConsoleLinkRule,
@@ -31,6 +32,8 @@ import type {
   RunConfig,
   RunId,
   SymbolKind,
+  WorkflowCard,
+  WorkflowCardKind,
 } from "@/bindings";
 import { getContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
@@ -594,6 +597,88 @@ export function RenderedDocumentToolbar(props: RenderedDocumentProps) {
     Fragment,
     null,
     [...layers.values()].map((l) => (l.Toolbar ? createElement(l.Toolbar, { key: l.id, ...props }) : null)),
+  );
+}
+
+/** A workflow card in an agent session's conversation, as its renderer gets it. */
+export interface ChatCardProps {
+  /** The session's task id. */
+  task: string;
+  card: WorkflowCard;
+  /** The session's working directory, which the card's relative file paths are in. */
+  cwd: string;
+  /**
+   * Presses the card's button `actionId`: runs the IDE action
+   * {@link chatCardActionId}(card.kind, actionId) when one is registered, then tells the agent
+   * which button the user chose, in a short message the conversation shows.
+   */
+  runAction: (actionId: string) => void;
+}
+
+/**
+ * The IDE action a card button runs: `workflow.card.<kind>.<action>`, called with
+ * {@link ChatCardActionArgs}. A feature registers the actions of the kinds it renders; a button
+ * whose action nobody registered only tells the agent.
+ */
+export const chatCardActionId = (kind: WorkflowCardKind, action: string) => `workflow.card.${kind}.${action}`;
+
+/** What a card button's IDE action is called with. */
+export interface ChatCardActionArgs {
+  task: string;
+  card: WorkflowCard;
+  action: string;
+}
+
+export const useChatCardRenderers = create<{ renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>> }>(
+  () => ({ renderers: new Map() }),
+);
+
+/**
+ * Renders agent session cards of `kind` (posted with the `workflow_card` tool). The agents
+ * feature draws a plain card (title and state) for a kind nobody renders.
+ */
+export function registerChatCardRenderer(kind: WorkflowCardKind, component: ComponentType<ChatCardProps>): () => void {
+  useChatCardRenderers.setState((s) => ({ renderers: new Map(s.renderers).set(kind, component) }));
+  return () =>
+    useChatCardRenderers.setState((s) => {
+      if (s.renderers.get(kind) !== component) return s;
+      const renderers = new Map(s.renderers);
+      renderers.delete(kind);
+      return { renderers };
+    });
+}
+
+/** Something in an agent session's header, after its facts: the stage stepper, Tag and Ticket pickers. */
+export interface SessionHeaderItemContribution {
+  id: string;
+  /** Lower first; 0 when left out. */
+  order?: number;
+  component: ComponentType<{ task: AgentTask }>;
+}
+
+export const useSessionHeaderItems = create<{ items: ReadonlyMap<string, SessionHeaderItemContribution> }>(() => ({
+  items: new Map(),
+}));
+
+export function registerSessionHeaderItem(item: SessionHeaderItemContribution): () => void {
+  useSessionHeaderItems.setState((s) => ({ items: new Map(s.items).set(item.id, item) }));
+  return () =>
+    useSessionHeaderItems.setState((s) => {
+      if (s.items.get(item.id) !== item) return s;
+      const items = new Map(s.items);
+      items.delete(item.id);
+      return { items };
+    });
+}
+
+/** Renders the registered session header items of `task`, in order. */
+export function SessionHeaderItems({ task }: { task: AgentTask }) {
+  const items = useSessionHeaderItems((s) => s.items);
+  const sorted = [...items.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return createElement(
+    Fragment,
+    null,
+    sorted.map((i) => createElement(i.component, { key: i.id, task })),
   );
 }
 

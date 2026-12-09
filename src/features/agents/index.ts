@@ -6,6 +6,7 @@
 import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
+import { installProjectWorkflow } from "@/platform/projectWorkflow";
 import { tx } from "@/platform/i18n";
 import { clearContext, setContext } from "@/platform/context";
 import { onWorkflowSettingsChange, workflowSettings } from "@/platform/workflowSettings";
@@ -119,6 +120,7 @@ export function activate(): () => void {
   };
   sync(useProject.getState().project?.root);
   const disposers = [
+    installProjectWorkflow(),
     activateTaskWindows(),
     activateFollow(),
     activateWorkItems(),

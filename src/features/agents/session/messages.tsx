@@ -41,6 +41,7 @@ import {
 import { PermissionLine, QuestionForm, QuestionRecord, type QuestionAnswer } from "./QuestionForm";
 import { providerName, type RowTask, samePropsExcept, type UserEntry } from "./shared";
 import { SubagentCard, ThoughtEntry, ToolEntry } from "./toolEntries";
+import { WorkflowCardEntry } from "./WorkflowCardEntry";
 
 const NO_IMAGES: AgentImage[] = [];
 
@@ -228,6 +229,8 @@ function EntryView({
       );
     case "error":
       return <AgentErrorEntry task={task} message={entry.message} />;
+    case "card":
+      return <WorkflowCardEntry task={task.id} cwd={task.cwd} card={entry.card} />;
   }
 }
 
