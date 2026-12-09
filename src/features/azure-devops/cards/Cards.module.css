@@ -196,3 +196,24 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.severity {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+  white-space: nowrap;
+}
+.severity_blocker {
+  background: var(--bg-feedback-error);
+  color: var(--fg-strong);
+}
+.severity_major {
+  background: var(--bg-feedback-warning);
+  color: var(--fg-strong);
+}
+.severity_minor,
+.severity_info {
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+}
