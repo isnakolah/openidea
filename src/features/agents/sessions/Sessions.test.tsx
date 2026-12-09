@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentEntry, AgentProvider, AgentStatus, AgentTask, AgentWorkStatus } from "@/bindings";
+import { useKeymap } from "@/platform/keymap";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { useContextMenuStore, type MenuItem } from "@/ui";
-import { forkExternalSessions, importExternalSessions, useAgents } from "../store";
+import { HOME, forkExternalSessions, importExternalSessions, updateComposer, useAgents } from "../store";
 import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
 import { newSession, openSessions, useSessionsUi } from "./sessionsState";
@@ -332,9 +333,11 @@ describe("Sessions in a project with a workflow", () => {
       "Switch to Session",
       "Open Chat Only",
       "Rename…",
+      "Mark as Unread",
       "Tag",
       "Group under Ticket…",
-      "Remove Worktree…",
+      "Archive",
+      "Delete…",
     ]);
     const tag = items.find((i) => i.label === "Tag")!;
     const tagItems = (tag as { submenu: Extract<MenuItem, { label: string }>[] }).submenu.filter((i) => "label" in i);
@@ -354,10 +357,8 @@ describe("Sessions in a project with a workflow", () => {
     expect(ticketItems.map((i) => i.label)).toEqual(["CRT-719", "Other Ticket…"]);
     (ticketItems[0] as { run: () => void }).run();
     expect(mocks.executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "spike", key: "CRT-719" });
-    expect(items.find((i) => i.label === "Remove Worktree…")).toMatchObject({
-      action: "agents.removeWorktree",
-      disabled: true,
-    });
+    // A session in the main checkout has no worktree to remove.
+    expect(items.find((i) => i.label === "Remove Worktree…")).toBeUndefined();
   });
 
   it("groups under a typed ticket from Other Ticket…, keeping Sessions open", () => {
@@ -390,5 +391,127 @@ describe("Sessions in a project with a workflow", () => {
       .getState()
       .menu!.items.flatMap((i) => ("label" in i && i.label ? [i.label] : []));
     expect(labels).not.toContain("Tag");
+  });
+});
+
+describe("Sessions row menu and keys", () => {
+  const menuNames = () =>
+    useContextMenuStore
+      .getState()
+      .menu!.items.map((i) =>
+        i.kind === "separator" ? "-" : "action" in i ? i.action : (i as { id?: string; label: string }).id,
+      );
+  beforeEach(() => {
+    useProjectWorkflow.setState({ workflow: null, error: null });
+    useKeymap.setState({
+      overrides: {
+        "agents.renameTask": ["F2"],
+        "agents.archiveTasks": ["Meta+Shift+E"],
+        "agents.deleteTasks": ["Meta+Backspace"],
+      },
+    });
+  });
+  afterEach(() => {
+    useKeymap.setState({ overrides: {} });
+    useContextMenuStore.setState({ menu: null });
+  });
+  const three = () => [
+    task("one", "ready", { updatedMs: 3, capabilities: { fork: true } } as Partial<AgentTask>),
+    task("two", "ready", { updatedMs: 2 }),
+    task("three", "ready", { updatedMs: 1 }),
+  ];
+  const prompt = () => screen.getByRole("dialog").querySelector<HTMLElement>("[contenteditable]")!;
+
+  it("offers the Agents panel's session actions in a project without a workflow", () => {
+    seed(three());
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    fireEvent.contextMenu(screen.getByRole("option", { name: /Task one/ }));
+    expect(menuNames()).toEqual([
+      "switch",
+      "chat",
+      "-",
+      "agents.renameTask",
+      "agents.markTasksUnread",
+      "-",
+      "agents.forkTask",
+      "-",
+      "agents.mergeBack",
+      "agents.removeWorktree",
+      "-",
+      "agents.archiveTasks",
+      "archive-below",
+      "agents.deleteTasks",
+    ]);
+    expect(menuNames()).not.toContain("tag");
+    expect(menuNames()).not.toContain("ticket");
+  });
+
+  it("opens the selected row's menu with Shift+F10", () => {
+    seed(three());
+    act(() => openSessions("two"));
+    render(<SessionsOverlay />);
+    fireEvent.keyDown(screen.getByRole("option", { name: /Task two/ }), { key: "F10", code: "F10", shiftKey: true });
+    expect(menuNames()).toContain("agents.deleteTasks");
+    expect(useContextMenuStore.getState().menu!.items).toContainEqual(
+      expect.objectContaining({ action: "agents.deleteTasks", arg: ["two"] }),
+    );
+  });
+
+  it("runs Rename, Archive and Delete on the selected row with the panel's keys", () => {
+    seed(three());
+    act(() => openSessions("two"));
+    render(<SessionsOverlay />);
+    const row = screen.getByRole("option", { name: /Task two/ });
+    fireEvent.keyDown(row, { key: "F2", code: "F2" });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.renameTask", "two");
+    fireEvent.keyDown(prompt(), { key: "E", code: "KeyE", metaKey: true, shiftKey: true });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.archiveTasks", ["two"]);
+    fireEvent.keyDown(row, { key: "Backspace", code: "Backspace", metaKey: true });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.deleteTasks", ["two"]);
+    // A held key doesn't run again on each row the selection moves to.
+    mocks.executeAction.mockClear();
+    fireEvent.keyDown(row, { key: "Backspace", code: "Backspace", metaKey: true, repeat: true });
+    expect(mocks.executeAction).not.toHaveBeenCalled();
+  });
+
+  it("leaves ⌘⌫ to the prompt while it has text", () => {
+    seed(three());
+    act(() => openSessions("two"));
+    render(<SessionsOverlay />);
+    act(() => updateComposer(HOME, { text: "Task" }));
+    fireEvent.keyDown(prompt(), { key: "Backspace", code: "Backspace", metaKey: true });
+    expect(mocks.executeAction).not.toHaveBeenCalledWith("agents.deleteTasks", expect.anything());
+    act(() => updateComposer(HOME, { text: "" }));
+  });
+
+  it("selects the next row and keeps the focus in Sessions after a delete or archive", () => {
+    seed(three());
+    act(() => openSessions("two"));
+    render(<SessionsOverlay />);
+    fireEvent.keyDown(screen.getByRole("option", { name: /Task two/ }), {
+      key: "Backspace",
+      code: "Backspace",
+      metaKey: true,
+    });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.deleteTasks", ["two"]);
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() =>
+      useAgents.setState((s) => {
+        const tasks = new Map(s.tasks);
+        tasks.delete("two");
+        return { tasks };
+      }),
+    );
+    expect(screen.getByRole("option", { name: /Task three/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("dialog").contains(document.activeElement)).toBe(true);
+
+    // Archiving the last row selects the one above it.
+    act(() =>
+      useAgents.setState((s) => ({
+        tasks: new Map(s.tasks).set("three", { ...s.tasks.get("three")!, status: "archived" }),
+      })),
+    );
+    expect(screen.getByRole("option", { name: /Task one/ })).toHaveAttribute("aria-selected", "true");
   });
 });

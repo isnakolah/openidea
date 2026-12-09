@@ -2,7 +2,9 @@
  * Sessions (⇧⌘I, ⌥⇧N, the session widget, +): starting a session and switching to one in one
  * popup. The prompt at the top starts a new session and, while typed into, narrows the list
  * below to the sessions that match. Click selects a row and shows it on the right; ↩ or a
- * double click opens it; ⌥↩ opens only its chat; ⌘↩ starts the new session.
+ * double click opens it; ⌥↩ opens only its chat; ⌘↩ starts the new session. A right click or
+ * ⇧F10 shows the row's session menu, the Agents panel's own (`taskMenu`), and the panel's keys for
+ * Rename…, Archive and Delete… act on the selected row.
  */
 import clsx from "clsx";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
@@ -10,7 +12,15 @@ import type { AgentTask } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useGitEnabled } from "@/platform/gitEnabled";
 import { useTx } from "@/platform/i18n";
-import { formatBinding, hostBinding, isMacHost, shortcutLabel } from "@/platform/keymap";
+import {
+  bindingsFor,
+  formatBinding,
+  isMacHost,
+  normalizeBinding,
+  registerKeyClaim,
+  shortcutLabel,
+  strokeOf,
+} from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import {
@@ -46,6 +56,7 @@ import {
   useAgentCommands,
   useAgents,
 } from "../store";
+import { canArchive, taskMenu } from "../taskActions";
 import { useProbe } from "../useProbe";
 import { switchToWorkItem } from "../workItemSwitch";
 import { useWorkItemUi, useWorkItems } from "../workItemState";
@@ -54,7 +65,6 @@ import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
 import { awaitingMap, useAttention } from "./attention";
 import { activateExternalSession, externalMenu, useExternalRows } from "./externalSessions";
-import { canRemoveWorktree } from "./removeWorktree";
 import { SessionRowView } from "./SessionRow";
 import { suggestionsFor, useBranches } from "./sessionSources";
 import {
@@ -111,23 +121,8 @@ const TAG_FILTER_OPTIONS: { value: TagFilter; label: string }[] = [
   ...SESSION_TAGS.map((tag) => ({ value: tag, label: TAG_LABEL[tag] })),
 ];
 
-/** Right-click on a session row: open it, rename it, tag it, group it under a ticket, remove its worktree. */
-function taskRowMenu(
-  task: AgentTask,
-  {
-    workflow,
-    tasks,
-    removable,
-    open,
-    pickTicket,
-  }: {
-    workflow: boolean;
-    tasks: Iterable<AgentTask>;
-    removable: boolean;
-    open: (chatOnly: boolean) => void;
-    pickTicket: () => void;
-  },
-): MenuItem[] {
+/** Sessions' rows, in a project with a workflow: the session's tag and the ticket it is grouped under. */
+function workflowMenu(task: AgentTask, tasks: Iterable<AgentTask>, pickTicket: () => void): MenuItem[] {
   const tag = tagOf(task);
   const ticket = ticketOf(task);
   const suggested = branchTicket(task);
@@ -137,70 +132,57 @@ function taskRowMenu(
   const group = (key: string | null) => () =>
     void executeAction("agents.groupUnderTicket", { task: task.id, key } satisfies GroupUnderTicketArgs);
   return [
-    { kind: "item", id: "switch", label: "Switch to Session", run: () => open(false) },
     {
       kind: "item",
-      id: "chat",
-      label: "Open Chat Only",
-      shortcut: formatBinding("Alt+Enter"),
-      run: () => open(true),
+      id: "tag",
+      label: "Tag",
+      submenu: [
+        ...SESSION_TAGS.map((t): MenuItem => ({
+          kind: "item",
+          id: `tag:${t}`,
+          label: TAG_LABEL[t],
+          hint: TAG_DETAIL[t],
+          checked: tag === t,
+          run: setTag(t),
+        })),
+        { kind: "separator" },
+        { kind: "item", id: "tag:none", label: "No tag", checked: tag === null, run: setTag(null) },
+      ],
     },
-    { kind: "action", action: "agents.renameTask", label: "Rename…", icon: "edit", arg: task.id },
-    ...(workflow
-      ? ([
-          { kind: "separator" },
-          {
-            kind: "item",
-            id: "tag",
-            label: "Tag",
-            submenu: [
-              ...SESSION_TAGS.map((t): MenuItem => ({
-                kind: "item",
-                id: `tag:${t}`,
-                label: TAG_LABEL[t],
-                hint: TAG_DETAIL[t],
-                checked: tag === t,
-                run: setTag(t),
-              })),
-              { kind: "separator" },
-              { kind: "item", id: "tag:none", label: "No tag", checked: tag === null, run: setTag(null) },
-            ],
-          },
-          {
-            kind: "item",
-            id: "ticket",
-            label: "Group under Ticket…",
-            submenu: [
-              ...keys.map((key): MenuItem => ({
-                kind: "item",
-                id: `ticket:${key}`,
-                label: key,
-                verbatim: true,
-                hint: key === suggested ? (task.branch ?? undefined) : undefined,
-                checked: key === ticket,
-                run: group(key),
-              })),
-              ...(keys.length ? ([{ kind: "separator" }] satisfies MenuItem[]) : []),
-              { kind: "item", id: "ticket:other", label: "Other Ticket…", run: pickTicket },
-              ...(ticket
-                ? ([
-                    { kind: "item", id: "ticket:none", label: "Remove from Ticket", run: group(null) },
-                  ] satisfies MenuItem[])
-                : []),
-            ],
-          },
-        ] satisfies MenuItem[])
-      : []),
-    { kind: "separator" },
     {
-      kind: "action",
-      action: "agents.removeWorktree",
-      label: "Remove Worktree…",
-      arg: task.id,
-      disabled: !removable,
+      kind: "item",
+      id: "ticket",
+      label: "Group under Ticket…",
+      submenu: [
+        ...keys.map((key): MenuItem => ({
+          kind: "item",
+          id: `ticket:${key}`,
+          label: key,
+          verbatim: true,
+          hint: key === suggested ? (task.branch ?? undefined) : undefined,
+          checked: key === ticket,
+          run: group(key),
+        })),
+        ...(keys.length ? ([{ kind: "separator" }] satisfies MenuItem[]) : []),
+        { kind: "item", id: "ticket:other", label: "Other Ticket…", run: pickTicket },
+        ...(ticket
+          ? ([{ kind: "item", id: "ticket:none", label: "Remove from Ticket", run: group(null) }] satisfies MenuItem[])
+          : []),
+      ],
     },
   ];
 }
+
+/** The session actions a key runs on Sessions' selected row, as the Agents panel binds them. */
+const ROW_KEY_ACTIONS = ["agents.renameTask", "agents.archiveTasks", "agents.deleteTasks"] as const;
+type RowKeyAction = (typeof ROW_KEY_ACTIONS)[number];
+
+function rowKeyAction(stroke: string): RowKeyAction | undefined {
+  return ROW_KEY_ACTIONS.find((id) => bindingsFor(id).some((b) => normalizeBinding(b) === stroke));
+}
+
+/** ⌘⌫, Delete: in the prompt they edit its text while there is any. */
+const isDeletionStroke = (stroke: string) => /(^|\+)(Backspace|Delete)$/.test(stroke);
 
 export function SessionsOverlay() {
   const open = useSessionsUi((s) => s.open);
@@ -334,6 +316,25 @@ function SessionsPopup() {
   const dotted = useAttention().ids;
   const selected = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const similar = typing ? similarSession(groups, status) : null;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+  // The selected session went (deleted, archived, gone elsewhere): select the row after it, and
+  // keep the focus in Sessions for the next key.
+  const lastRows = useRef(rows);
+  useEffect(() => {
+    const before = lastRows.current;
+    lastRows.current = rows;
+    if (!picked || rows.some((r) => r.id === picked)) return;
+    const at = before.findIndex((r) => r.id === picked);
+    if (at < 0) return;
+    const ids = new Set(rows.map((r) => r.id));
+    const next = before.slice(at + 1).find((r) => ids.has(r.id)) ?? before.slice(0, at).findLast((r) => ids.has(r.id));
+    setPicked(next?.id ?? rows[0]?.id ?? null);
+    const body = bodyRef.current;
+    if (body && !body.contains(document.activeElement))
+      promptRef.current?.querySelector<HTMLElement>("[contenteditable]")?.focus({ preventScroll: true });
+  }, [rows, picked]);
 
   const canStart = canSend(composer) && !!provider?.installed && !unavailableModel && !starting;
   const start = (prompt?: string) => {
@@ -372,17 +373,27 @@ function SessionsPopup() {
     if (row.external) return showContextMenu(at, externalMenu(row, project?.root));
     const task = row.task;
     if (!task) return;
+    const groupRows = groups.find((g) => g.rows.includes(row))?.rows ?? [];
+    const below = groupRows.slice(groupRows.indexOf(row) + 1).flatMap((r) => (r.task ? [r.task] : []));
+    const pickTicket = () => {
+      const anchor = document.getElementById(`session-row-${row.id}`);
+      if (anchor) setTicketFor({ task, anchor });
+    };
     showContextMenu(
       at,
-      taskRowMenu(task, {
-        workflow: workflowOn,
-        tasks: tasks.values(),
-        removable: canRemoveWorktree(task, status.get(task.id)),
-        open: (chatOnly) => open(row, chatOnly),
-        pickTicket: () => {
-          const anchor = document.getElementById(`session-row-${row.id}`);
-          if (anchor) setTicketFor({ task, anchor });
-        },
+      taskMenu([task], below, {
+        open: [
+          { kind: "item", id: "switch", label: "Switch to Session", run: () => open(row) },
+          {
+            kind: "item",
+            id: "chat",
+            label: "Open Chat Only",
+            shortcut: formatBinding("Alt+Enter"),
+            run: () => open(row, true),
+          },
+        ],
+        organize: workflowOn ? workflowMenu(task, tasks.values(), pickTicket) : undefined,
+        status: status.get(task.id),
       }),
     );
   };
@@ -402,7 +413,43 @@ function SessionsPopup() {
     setPicked(rows[(at + step + rows.length) % rows.length]!.id);
   };
   const completionsOpen = () => !!document.querySelector(`.${composerStyles.popup}`);
+  /**
+   * The Agents panel's Rename…, Archive and Delete… keys, on the selected session: in the list,
+   * and in the prompt too, where ⌘⌫ and Delete edit the text while there is any.
+   */
+  const rowKey = (
+    e: Pick<
+      globalThis.KeyboardEvent,
+      "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey" | "repeat" | "target"
+    >,
+  ) => {
+    const task = selectedRef.current?.task;
+    const stroke = strokeOf(e);
+    const id = task && stroke ? rowKeyAction(stroke) : undefined;
+    if (!task || !stroke || !id || !(e.target instanceof Node) || !bodyRef.current?.contains(e.target)) return null;
+    if (completionsOpen()) return null;
+    const inPrompt = !!promptRef.current?.contains(e.target);
+    if (inPrompt && isDeletionStroke(stroke) && useAgents.getState().composers.get(HOME)?.text) return null;
+    return { id, task };
+  };
+  const rowKeyRef = useRef(rowKey);
+  rowKeyRef.current = rowKey;
+  // The keymap would give these keys to other actions (⇧⌘E Recent Locations): Sessions keeps them.
+  useEffect(() => registerKeyClaim((e) => !!rowKeyRef.current(e)), []);
+  const runRowKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const hit = rowKey(e.nativeEvent);
+    if (!hit) return false;
+    e.preventDefault();
+    e.stopPropagation();
+    // A held key would act on each row the selection moves to.
+    if (e.repeat) return true;
+    const { id, task } = hit;
+    if (id === "agents.renameTask") void executeAction(id, task.id);
+    else if (id === "agents.archiveTasks" ? canArchive(task) : true) void executeAction(id, [task.id]);
+    return true;
+  };
   const onKeyDownCapture = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (runRowKey(e)) return;
     if (!(e.target instanceof Node) || !promptRef.current?.contains(e.target) || completionsOpen()) return;
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
@@ -424,15 +471,9 @@ function SessionsPopup() {
       e.preventDefault();
       if (e.metaKey || e.ctrlKey) start();
       else open(selected, e.altKey);
-    } else if (e.key === "Backspace" && (isMacHost() ? e.metaKey : e.ctrlKey) && selected?.task) {
-      e.preventDefault();
-      void executeAction("agents.removeWorktree", selected.task.id);
     } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       e.preventDefault();
       selectedRowMenu();
-    } else if (e.key === "F2" && selected?.task) {
-      e.preventDefault();
-      void executeAction("agents.renameTask", selected.task.id);
     }
   };
   const providerChoices: SelectOption[] = agentOptions(providers, tx, providerIcon);
@@ -440,6 +481,13 @@ function SessionsPopup() {
   const agentTitle = [provider?.name ?? tx("Agent"), probe?.version].filter(Boolean).join(" ");
   const startKey = formatBinding(isMacHost() ? "Meta+Enter" : "Ctrl+Enter");
   const fullPage = shortcutLabel("agents.newTask");
+  const rowHints = (
+    [
+      [shortcutLabel("agents.renameTask"), "Rename…"],
+      [shortcutLabel("agents.archiveTasks"), "Archive"],
+      [shortcutLabel("agents.deleteTasks"), "Delete…"],
+    ] as const
+  ).filter((hint): hint is [string, (typeof hint)[1]] => !!hint[0]);
   const shortcuts = [shortcutLabel("agents.newTask"), shortcutLabel("agents.switchWorkItem")].filter(Boolean);
 
   return (
@@ -451,7 +499,7 @@ function SessionsPopup() {
       aria-label={tx("Sessions")}
       className={styles.dialog}
     >
-      <div className={styles.body} onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown}>
+      <div ref={bodyRef} className={styles.body} onKeyDownCapture={onKeyDownCapture} onKeyDown={onKeyDown}>
         <div className={styles.top}>
           <header className={styles.header} data-dialog-drag="">
             <span className={styles.title}>{tx("Sessions")}</span>
@@ -641,9 +689,11 @@ function SessionsPopup() {
           <span>
             {formatBinding("Alt+Enter")} {tx("Chat only")}
           </span>
-          <span>
-            {formatBinding(hostBinding("Meta+Backspace"))} {tx("Remove Worktree…")}
-          </span>
+          {rowHints.map(([keys, label]) => (
+            <span key={label}>
+              {keys} {tx(label)}
+            </span>
+          ))}
           <span className={styles.spacer} />
           {fullPage && (
             <span className={clsx(styles.faint)}>
