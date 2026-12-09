@@ -1,4 +1,4 @@
-import type { AgentTask } from "@/bindings";
+import type { AgentTask, AgentWorkStatus } from "@/bindings";
 import { executeActionFrom, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
@@ -421,11 +421,24 @@ export const taskActions: Action[] = [
   },
 ];
 
+/** What a caller adds to the session menu around the actions every session list shares. */
+export interface TaskMenuExtras {
+  /** First rows: how this list opens the session (Sessions: Switch to Session, Open Chat Only). */
+  open?: MenuItem[];
+  /** After Rename… and Mark as Read/Unread (Sessions: the workflow's Tag and Group under Ticket). */
+  organize?: MenuItem[];
+  /** The single task's work status, when the list knows it: hides Remove Worktree… once it is gone. */
+  status?: AgentWorkStatus;
+}
+
+const section = (items: MenuItem[]): MenuItem[] => (items.length ? [...items, { kind: "separator" }] : []);
+
 /**
- * The task rows' menu. `below` lists the tasks under a single selected one in its section,
- * for Archive All Below.
+ * The session menu of the Agents panel's rows, a chat's header and Sessions' rows: one builder,
+ * so the lists offer the same actions under the same ids and shortcuts. `below` lists the tasks
+ * under a single selected one in its section, for Archive All Below.
  */
-export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[] {
+export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: TaskMenuExtras = {}): MenuItem[] {
   if (!tasks.length) return [];
   const ids = tasks.map((task) => task.id);
   const task = tasks[0]!;
@@ -438,7 +451,16 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[
     !multiple && task.automation
       ? useAutomations.getState().snapshot.automations.find((a) => a.id === task.automation!.automationId)
       : undefined;
+  const worktree =
+    !multiple && task.isolation === "worktree" && !extras.status?.worktreeRemoved && task.status !== "archived";
   return [
+    ...section(extras.open ?? []),
+    ...(!multiple && isBusy(task.status)
+      ? ([
+          { kind: "action", action: "agents.stopTask", label: "Stop", icon: "stop", arg: task.id },
+          { kind: "separator" },
+        ] satisfies MenuItem[])
+      : []),
     ...(interrupted.length
       ? ([
           {
@@ -487,6 +509,7 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[
         ] satisfies MenuItem[])
       : []),
     ...unreadMenu(ids),
+    ...(extras.organize?.length ? ([{ kind: "separator" }, ...extras.organize] satisfies MenuItem[]) : []),
     ...(!multiple && task.capabilities?.fork && task.status !== "archived"
       ? ([
           { kind: "separator" },
@@ -497,6 +520,27 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = []): MenuItem[
             icon: "branch",
             arg: task.id,
             disabled: !canForkTask(task),
+          },
+        ] satisfies MenuItem[])
+      : []),
+    ...(worktree
+      ? ([
+          { kind: "separator" },
+          {
+            kind: "action",
+            action: "agents.mergeBack",
+            label: "Merge Back…",
+            icon: null,
+            arg: task.id,
+            disabled: !task.branch || isBusy(task.status),
+          },
+          {
+            kind: "action",
+            action: "agents.removeWorktree",
+            label: "Remove Worktree…",
+            icon: null,
+            arg: task.id,
+            disabled: isBusy(task.status),
           },
         ] satisfies MenuItem[])
       : []),
