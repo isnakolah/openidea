@@ -18,7 +18,7 @@ import { Compartment, RangeSet, StateEffect, StateField, type Extension } from "
 import { EditorView, GutterMarker, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import { createRoot, type Root } from "react-dom/client";
 import { LaneMarker, editorCorner, gutterLaneMarkers, useEditorRegistry, type EditorDocContext } from "@/editor/api";
-import { lineInlays, setLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
+import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
 import {
   EMPTY_REVIEW_GUTTER,
   canCreateComment,
@@ -114,10 +114,13 @@ const reviewChanges = StateField.define<RangeSet<GutterMarker>>({
   },
 });
 
+// The review's threads under their lines; comments in the same editor keep their own.
+const reviewInlays = defineLineInlays();
+
 /** The review's extensions, installed while it is shown. */
 function reviewExtensions(editor: ReviewEditor): Extension {
   return [
-    lineInlays(),
+    reviewInlays.extension,
     reviewGutter({
       requestNewComment: (range) => editor.request(range),
       cancelNewComment: (line) => editor.cancelAt(line),
@@ -417,7 +420,7 @@ export class ReviewEditor {
     };
     this.view.dispatch({
       effects: [
-        setLineInlays.of(inlays),
+        reviewInlays.set(inlays),
         setReviewGutterState.of(this.gutter),
         setReviewChanges.of(documentChanges(shiftRanges(patchChanges(hunks), ranges))),
       ],

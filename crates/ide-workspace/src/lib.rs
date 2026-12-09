@@ -22,6 +22,7 @@ pub mod text_refs;
 pub mod unity;
 pub mod unreal;
 pub mod window_groups;
+pub mod workflow;
 pub mod workspace;
 
 pub use documents::{DetectLanguage, DocumentEncoding, DocumentInfo, DocumentLanguage, Documents, TextSnapshot};

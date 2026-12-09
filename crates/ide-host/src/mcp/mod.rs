@@ -30,6 +30,7 @@ pub mod stage;
 mod symbols;
 mod terminal;
 mod tool;
+mod workflow;
 
 pub(crate) use tool::{PROJECT_PATH, trusted_attachments};
 mod util;
@@ -72,6 +73,7 @@ fn tools(local_desktop: bool) -> Vec<tool::Tool> {
     tools.extend(commit::tools());
     tools.extend(comments::tools());
     tools.push(session::rename_session());
+    tools.extend(workflow::tools());
     tools.extend(push::tools());
     tools.extend(http::tools());
     tools.extend(database::tools());
@@ -95,11 +97,17 @@ fn tools_for(host: &Host, root: &Path, trusted: bool) -> Vec<ide_mcp::Tool> {
         .map(|t| t.metadata)
         // Only OpenIDEA's command forwarder calls them.
         .filter(|t| !run::exec::UNLISTED.contains(&t.name.as_str()))
+        // Only a project that opts into the workflow shows cards.
+        .filter(|t| !workflow::NAMES.contains(&t.name.as_str()) || has_workflow(root))
         .collect();
     if let Some(plugins) = host.plugin_host() {
         all.extend(plugins.mcp_tools(root).into_iter().map(|(_, _, tool)| with_project_path(tool)));
     }
     all.into_iter().filter(|t| allowed(t, trusted)).collect()
+}
+
+fn has_workflow(root: &Path) -> bool {
+    !root.as_os_str().is_empty() && root.join(ide_workspace::workflow::FILE).is_file()
 }
 
 /// A plugin's tool as clients see it: it takes `projectPath` like every other tool, which the

@@ -13772,5 +13772,17 @@
   "The bottom tool windows span the whole window, under the side tool windows": "底部工具窗口横跨整个窗口，位于侧边工具窗口下方",
   "Bottom panel": "底部面板",
   "Under the editor": "编辑器下方",
-  "Full width": "全宽"
+  "Full width": "全宽",
+  "Ticket": "工单",
+  "Decision": "决定",
+  "Pre-review findings": "预审发现",
+  "Pull request draft": "拉取请求草稿",
+  "Pull request": "拉取请求",
+  "Review thread": "评审讨论",
+  "Pull request completed": "拉取请求已完成",
+  "Back to build": "返回构建",
+  "Your review": "你的评审",
+  "Suggestion": "建议",
+  "Dismissed": "已忽略",
+  "Couldn't run the card's action": "无法运行卡片的操作"
 }

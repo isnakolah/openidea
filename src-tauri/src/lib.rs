@@ -67,7 +67,11 @@ pub use commands::declarations;
 /// Builds the tauri-specta builder holding every command and exported type.
 /// Also used by `export_bindings` (tests) to regenerate `src/bindings.ts`.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
-    commands::builder().typ::<ide_core::IdeEvent>().dangerously_cast_bigints_to_number()
+    commands::builder()
+        .typ::<ide_core::IdeEvent>()
+        // The `data` of each workflow card kind, for the card renderers (`AgentEntry::Card`).
+        .typ::<ide_agent::WorkflowCardData>()
+        .dangerously_cast_bigints_to_number()
 }
 
 pub fn export_bindings(builder: &tauri_specta::Builder<tauri::Wry>) {

@@ -129,3 +129,32 @@ describe("liveStepOf", () => {
     expect(liveStepOf(last(lone), 1, true)).toBeNull();
   });
 });
+
+describe("workflow tool calls", () => {
+  const workflowTool = (id: string, status: "completed" | "failed" = "completed"): AgentEntry => ({
+    ...(tool(id, "other") as Extract<AgentEntry, { type: "tool" }>),
+    status,
+    surface: "workflow",
+  });
+  const card: AgentEntry = {
+    type: "card",
+    card: {
+      id: "c1",
+      kind: "plan",
+      stage: null,
+      title: "Plan",
+      state: "active",
+      data: { steps: [] },
+      actions: [],
+      updatedMs: 1,
+    },
+  };
+
+  it("leave the call out and show the card it posted, unless the call failed", () => {
+    const entries: AgentEntry[] = [user("a"), workflowTool("w1"), card, workflowTool("w2", "failed"), agent("ok")];
+    const rows = conversationRows(entries, 0);
+    expect(rows.map((r) => (r.kind === "entry" ? r.entry.type : "process"))).toEqual(["user", "card", "tool", "agent"]);
+    expect(rows.map((r) => r.index)).toEqual([0, 2, 3, 4]);
+    expect(conversationRows(entries, 0, false).map((r) => r.index)).toEqual([0, 2, 3, 4]);
+  });
+});
