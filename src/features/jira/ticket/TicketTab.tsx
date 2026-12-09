@@ -28,12 +28,14 @@ import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
+import { reviewerVoteText } from "@/platform/prVotes";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, IconButton, selectableText } from "@/ui";
 import {
   notifications,
   RenderedDocumentLayers,
   RenderedDocumentToolbar,
+  setTicketFacts,
   useEditorTabId,
   usePaneShown,
   useTicketSessions,
@@ -51,6 +53,8 @@ import {
   ticketKeyOfInput,
 } from "./ticketModel";
 import { setTicketSummary } from "./ticketTitle";
+import { activityText, useTicketActivity } from "./activity";
+import { registerOpenTicket } from "./openTickets";
 import { UpdateInJiraDialog, type JiraUpdatePreview } from "./UpdateInJiraDialog";
 import styles from "./TicketTab.module.css";
 
@@ -104,6 +108,7 @@ function useTicketFile(key: string | null) {
       show(f.text);
       setError(null);
       setTicketSummary(key, f.issue.summary);
+      setTicketFacts(key, { type: f.issue.type, status: f.issue.status?.name ?? null });
     } catch (e) {
       setError(message(e));
     } finally {
@@ -171,25 +176,48 @@ function usePullRequest(sessions: readonly TicketSession[]) {
   return known ? { ...known, reviewers: [] as AdoReviewer[] } : null;
 }
 
-/** `· 2 threads open` after the pull request's link. */
-function OpenThreads({ open }: { open: number }) {
-  const t = useTx();
-  if (!open) return null;
-  return (
-    <span className={styles.muted}>
-      {" · "}
-      {open === 1 ? t("1 thread open") : t`${open} threads open`}
-    </span>
-  );
+/** The Azure DevOps feature's action that opens a pull request's tab (on `thread`): `{id, thread?, url?}`. */
+const OPEN_PR_ACTION = "azureDevOps.pullRequest.open";
+
+/** Opens the pull request's tab (on `thread`), else its page in the browser. */
+function openPr(id: string, url: string, thread: number | null = null) {
+  const n = Number(id);
+  if (!Number.isInteger(n)) return void openExternalUrl(url);
+  void executeAction(OPEN_PR_ACTION, { id: n, thread, url }).then((done) => {
+    if (!done) void openExternalUrl(url);
+  });
 }
 
-function voteText(r: AdoReviewer): string {
-  const name = r.identity.displayName;
-  if (r.vote >= 10) return tx`${name} approved`;
-  if (r.vote >= 5) return tx`${name} approved with suggestions`;
-  if (r.vote <= -10) return tx`${name} rejected`;
-  if (r.vote < 0) return tx`${name} is waiting for the author`;
-  return tx`${name}: no vote`;
+const fileName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+
+/** `1 thread open · ScopeExtensions.cs:492` under the pull request's link; the place opens the thread. */
+export function OpenThreads({ session, prId }: { session: TicketSession | undefined; prId: string }) {
+  const t = useTx();
+  const open = session?.openThreads ?? 0;
+  if (!open) return null;
+  const first = session?.openThread ?? null;
+  const place = first?.path ? (first.line ? `${fileName(first.path)}:${first.line}` : fileName(first.path)) : null;
+  return (
+    <div className={styles.muted}>
+      {open === 1 ? t("1 thread open") : t`${open} threads open`}
+      {first && place && (
+        <>
+          {" · "}
+          <a
+            className={clsx(styles.link, styles.mono)}
+            href={first.url}
+            title={first.path ?? undefined}
+            onClick={(e) => {
+              e.preventDefault();
+              openPr(prId, first.url, first.id);
+            }}
+          >
+            {place}
+          </a>
+        </>
+      )}
+    </div>
+  );
 }
 
 function SideSection({ title, children }: { title: string; children: ReactNode }) {
@@ -210,6 +238,8 @@ export function TicketTab({ input }: { input: EditorInput }) {
   const sessions = useTicketSessions((s) => (key ? s.byTicket.get(key) : undefined)) ?? NO_SESSIONS;
   const pr = usePullRequest(sessions);
   const { file, text, error, loading, load, watch, write, popHistory, clearHistory } = useTicketFile(key);
+  // Read again with the issue (Reload from Jira, Update in Jira).
+  const activity = useTicketActivity(key, file?.issue.updated ?? null);
   const root = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<JiraUpdatePreview | null>(null);
   const [sending, setSending] = useState(false);
@@ -283,6 +313,12 @@ export function TicketTab({ input }: { input: EditorInput }) {
       notifications().notify({ level: "error", title: tx("Couldn't undo the edit"), body: message(e) });
     }
   }, [file, popHistory, write]);
+
+  // The `ticketEdit` card's Show diff and Undo run the tab's own.
+  useEffect(() => {
+    if (!key || !file) return;
+    return registerOpenTicket(key, { showDiff, undo });
+  }, [key, file, showDiff, undo]);
 
   const prepareUpdate = useCallback(async () => {
     if (!file || text === null || !key) return;
@@ -486,19 +522,21 @@ export function TicketTab({ input }: { input: EditorInput }) {
                   href={pr.url}
                   onClick={(e) => {
                     e.preventDefault();
-                    void openExternalUrl(pr.url);
+                    openPr(pr.id, pr.url);
                   }}
                 >
                   {`PR ${pr.id}`}
                 </a>
-                <OpenThreads open={sessions.find((s) => s.pr?.id === pr.id)?.openThreads ?? 0} />
                 {pr.reviewers.length > 0 && (
                   <ul className={styles.plainList}>
                     {pr.reviewers.map((r) => (
-                      <li key={r.identity.id || r.identity.displayName}>{voteText(r)}</li>
+                      <li key={r.identity.id || r.identity.displayName}>
+                        {reviewerVoteText(r.identity.displayName, r.vote)}
+                      </li>
                     ))}
                   </ul>
                 )}
+                <OpenThreads session={sessions.find((s) => s.pr?.id === pr.id)} prId={pr.id} />
               </SideSection>
             )}
             {sessions.length > 0 && (
@@ -522,8 +560,26 @@ export function TicketTab({ input }: { input: EditorInput }) {
             )}
             <SideSection title={t("Latest")}>
               <ul className={styles.plainList}>
-                {date(issue.updated) && <li>{t`${date(issue.updated)} · updated`}</li>}
-                {date(issue.created) && <li>{t`${date(issue.created)} · created`}</li>}
+                {activity?.length
+                  ? activity.map((e) => (
+                      <li key={`${e.kind}:${e.at}:${e.url}`}>
+                        {date(e.at) && <span className={styles.muted}>{date(e.at)} · </span>}
+                        <a
+                          className={styles.link}
+                          href={e.url}
+                          onClick={(ev) => {
+                            ev.preventDefault();
+                            void openExternalUrl(e.url);
+                          }}
+                        >
+                          {activityText(e)}
+                        </a>
+                      </li>
+                    ))
+                  : [
+                      date(issue.updated) && <li key="updated">{t`${date(issue.updated)} · updated`}</li>,
+                      date(issue.created) && <li key="created">{t`${date(issue.created)} · created`}</li>,
+                    ]}
               </ul>
               <a
                 className={styles.link}

@@ -517,6 +517,7 @@ jdk_download_location                        always             project_host bin
 jdk_download_releases                        always             project_host bindings async
 jdk_download_vendors                         always             project_host bindings sync
 jdtls_required_java                          always             project_host bindings async
+jira_activity                                outside_restricted project_host bindings async
 jira_auth_status                             outside_restricted project_host bindings async
 jira_clear_pat                               outside_restricted project_host bindings async
 jira_convert                                 always             project_host bindings sync

@@ -15,6 +15,7 @@ import styles from "../Session.module.css";
 const NO_TAG = "";
 
 const TAG_OPTIONS: SelectOption[] = [
+  { value: "\u0000heading", label: "Tag this chat", section: true },
   ...SESSION_TAGS.map((tag) => ({ value: tag, label: TAG_LABEL[tag], detail: TAG_DETAIL[tag] })),
   { value: NO_TAG, label: "No tag" },
 ];

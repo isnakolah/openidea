@@ -66,6 +66,10 @@ export interface CommentMessage {
   choices?: string[];
   /** The index of the choice the user picked. */
   chosen?: number;
+  /** On a ticket's thread: an acceptance criterion Claude suggests (Add as criterion). */
+  criterion?: string;
+  /** The user added `criterion` to the ticket's local copy. */
+  criterionAdded?: boolean;
 }
 
 /**
@@ -110,6 +114,7 @@ export type ThreadAction =
   | { type: "unsend"; ids: string[]; at: number }
   | { type: "claudeReply"; id: string; message: CommentMessage }
   | { type: "choose"; id: string; messageId: string; index: number; at: number }
+  | { type: "criterionAdded"; id: string; messageId: string; at: number }
   | { type: "resolve"; id: string; summary?: string; at: number }
   | { type: "reopen"; id: string; at: number }
   | { type: "retarget"; id: string; target: CommentTarget; section?: string[]; at: number }
@@ -162,6 +167,14 @@ export function reduceThreads(threads: CommentThread[], action: ThreadAction): C
             : m,
         ),
         status: "sent",
+        updatedAt: action.at,
+      }));
+    case "criterionAdded":
+      return update(threads, action.id, (t) => ({
+        ...t,
+        messages: t.messages.map((m) =>
+          m.id === action.messageId && m.criterion ? { ...m, criterionAdded: true } : m,
+        ),
         updatedAt: action.at,
       }));
     case "resolve":

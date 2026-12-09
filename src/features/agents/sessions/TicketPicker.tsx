@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Popup, Select, SelectListbox, type PopupAnchor, type SelectOption } from "@/ui";
 import { useTicketSearchProviders, type TicketSearchResult } from "@/workbench/contributions";
 import { useAgents } from "../store";
@@ -120,6 +121,9 @@ const keyOfChoice = (value: string) => (value === NO_TICKET ? null : ticketKeyOf
 export function TicketSelect({ task, onChoose }: { task: AgentTask; onChoose: (key: string | null) => void }) {
   const tx = useTx();
   const { options, current, customOption, search } = useTicketOptions(task);
+  // A review of someone's pull request without a ticket sits in the workflow's review group.
+  const reviewGroup = useProjectWorkflow((s) => s.workflow?.review?.group?.trim() || null);
+  const group = current === NO_TICKET && task.workflow?.tag === "review" ? reviewGroup : null;
   return (
     <Select
       variant="ghost"
@@ -130,7 +134,7 @@ export function TicketSelect({ task, onChoose }: { task: AgentTask; onChoose: (k
       searchable
       customOption={customOption}
       onQueryChange={search}
-      renderValue={() => (current === NO_TICKET ? tx("No ticket") : current)}
+      renderValue={() => (current === NO_TICKET ? (group ?? tx("No ticket")) : current)}
       onChange={(value) => {
         if (value !== INVALID) onChoose(keyOfChoice(value));
       }}

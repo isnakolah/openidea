@@ -328,6 +328,10 @@ label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
 
+[review]                           # 评审他人的拉取请求
+stages = ["intro", "worktree", "prereview", "comments", "send"]
+group = "PR Reviews"               # 会话列表把没有工单的评审归入此组
+
 [[layers]]                         # 可选：要推送的更改按此分组
 name = "Domain"
 paths = ["**/*.Domain/**", "**/Domain/**"]

@@ -68,6 +68,17 @@ describe("reduceThreads", () => {
     expect(s[0]).toMatchObject({ status: "replied", summary: undefined });
   });
 
+  it("marks a suggested criterion added", () => {
+    let s = [thread("a")];
+    s = reduceThreads(s, {
+      type: "claudeReply",
+      id: "a",
+      message: { id: "r", author: "claude", text: "Add it?", at: 3, criterion: "An empty round is removed." },
+    });
+    s = reduceThreads(s, { type: "criterionAdded", id: "a", messageId: "r", at: 4 });
+    expect(s[0]!.messages.at(-1)).toMatchObject({ criterion: "An empty round is removed.", criterionAdded: true });
+  });
+
   it("puts threads whose send failed back to drafts", () => {
     let s = [thread("a"), thread("b", "plain", { status: "replied" })];
     s = reduceThreads(s, { type: "send", ids: ["a"], at: 2 });

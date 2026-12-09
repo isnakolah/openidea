@@ -89,6 +89,7 @@ const GROUP_TITLE: Record<SessionGroup, string> = {
   ready: "Ready",
   ticket: "Ticket",
   noTicket: "No ticket",
+  reviewGroup: "Reviews",
   suggestions: "Start from what the IDE sees",
   removed: "Worktree removed",
   external: "Not imported",
@@ -99,6 +100,7 @@ const GROUP_TITLE: Record<SessionGroup, string> = {
 /** A group's title: its ticket's key and title, or what its sessions have in common. */
 function groupTitle(g: RowGroup, tx: (text: string) => string): string {
   if (g.ticket) return g.ticket.title ? `${g.ticket.key} · ${g.ticket.title}` : g.ticket.key;
+  if (g.name) return g.name;
   return tx(GROUP_TITLE[g.group]);
 }
 
@@ -196,6 +198,7 @@ function SessionsPopup() {
   const workflowOn = useProjectWorkflow((s) => s.workflow !== null);
   const grouping = useSessionsUi((s) => s.grouping);
   const tagFilter = useSessionsUi((s) => s.tag);
+  const reviewGroup = useProjectWorkflow((s) => s.workflow?.review?.group?.trim() || null);
   const [ticketFor, setTicketFor] = useState<{ task: AgentTask; anchor: Element } | null>(null);
   const wanted = useSessionsUi((s) => s.select);
   const previousItem = useWorkItemUi((s) => s.previous);
@@ -265,6 +268,7 @@ function SessionsPopup() {
         newPlace,
         grouping: workflowOn ? grouping : "status",
         tag: workflowOn ? tagFilter : "all",
+        reviewGroup: workflowOn ? reviewGroup : null,
       }),
       // After the sessions of the IDE, or the ones matching the typed text.
       ...(external.length && (!workflowOn || tagFilter === "all")
@@ -286,6 +290,7 @@ function SessionsPopup() {
       workflowOn,
       grouping,
       tagFilter,
+      reviewGroup,
     ],
   );
   const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
@@ -628,7 +633,7 @@ function SessionsPopup() {
             tabIndex={-1}
           >
             {groups.map((g) => (
-              <div key={`${g.group}:${g.ticket?.key ?? ""}`} role="group" aria-label={groupTitle(g, tx)}>
+              <div key={`${g.group}:${g.ticket?.key ?? g.name ?? ""}`} role="group" aria-label={groupTitle(g, tx)}>
                 <div className={styles.groupTitle} aria-hidden="true" title={groupTitle(g, tx)}>
                   {groupTitle(g, tx)}
                 </div>

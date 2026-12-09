@@ -2017,7 +2017,8 @@ workflow_stage build with the next round, then the checks, commits and prDraft o
 workflow_stage review (same round) once the push lands; hold the reply drafts until then. When the PR is merged, a completed card (the user confirms before the ticket moves \
 on). Review of someone else's PR: the stepper's review stages, a prStatus card, a findings card for the review, and a \
 reviewSend card with the overall comment, the line comments and the vote you suggest; the user sends it. Any session: \
-a suggestion card when you spot work for another ticket, a review or research. Never change Jira or Azure DevOps \
+a suggestion card when you spot work for another ticket, a review or research; after you edit a ticket in the \
+ticket tab, a ticketEdit card saying what you changed. Never change Jira or Azure DevOps \
 yourself (no transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a \
 card with a button in front of the user, who makes the change by clicking it.";
 

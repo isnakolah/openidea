@@ -167,6 +167,8 @@ export interface ReplyRequest {
   text: string;
   choices?: string[];
   taskId?: string | null;
+  /** On a ticket's thread: a criterion to offer as Add as criterion. */
+  criterion?: string | null;
 }
 
 /** `comment_reply` from an agent: the reply goes into the thread, and its card opens. */
@@ -174,10 +176,18 @@ export async function receiveReply(r: ReplyRequest): Promise<void> {
   const t = threadById(r.threadId);
   if (!t) throw new Error(tx`No comment thread ${r.threadId} in this project`);
   const choices = r.choices?.filter((c) => c.trim()) ?? [];
+  const criterion = r.criterion?.trim();
   dispatch({
     type: "claudeReply",
     id: t.id,
-    message: { id: newId("m"), author: "claude", text: r.text, at: Date.now(), ...(choices.length ? { choices } : {}) },
+    message: {
+      id: newId("m"),
+      author: "claude",
+      text: r.text,
+      at: Date.now(),
+      ...(choices.length ? { choices } : {}),
+      ...(criterion ? { criterion } : {}),
+    },
   });
   // Don't take the card away from a comment the user is writing.
   const writing = useComments.getState().composers.some((c) => c.text.trim() && !/^\s*@claude\s*$/i.test(c.text));
@@ -263,4 +273,21 @@ export async function undoChange(id: string): Promise<void> {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: snap.base } });
   setAfterText(id, snap.base);
   dispatch({ type: "change", id, change: undefined });
+}
+
+/** The Jira feature's action that adds a criterion to a ticket's local copy: `{ path, text, onDone }`. */
+const ADD_CRITERION_ACTION = "jira.ticket.addCriterion";
+
+/** Add as criterion: the suggested criterion goes into the ticket's acceptance criteria, locally. */
+export async function addSuggestedCriterion(id: string, messageId: string): Promise<void> {
+  const t = threadById(id);
+  const m = t?.messages.find((x) => x.id === messageId);
+  if (!t || !m?.criterion) return;
+  let added = false;
+  await executeActionOrThrow(ADD_CRITERION_ACTION, {
+    path: t.path,
+    text: m.criterion,
+    onDone: (ok: boolean) => (added = ok),
+  }).catch(() => undefined);
+  if (added) dispatch({ type: "criterionAdded", id, messageId, at: Date.now() });
 }

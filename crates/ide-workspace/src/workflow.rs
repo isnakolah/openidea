@@ -100,6 +100,10 @@ pub struct WorkflowReview {
     /// The steps of reviewing someone else's pull request, in order.
     #[serde(default)]
     pub stages: Vec<String>,
+    /// The group review sessions without a ticket are listed under in Sessions and named in the
+    /// session header's ticket slot, such as `PR Reviews`.
+    #[serde(default)]
+    pub group: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -155,6 +159,9 @@ impl Workflow {
             if layer.paths.iter().all(|p| p.trim().is_empty()) {
                 return bad(format!("layer \"{name}\" has no paths"));
             }
+        }
+        if self.review.as_ref().and_then(|r| r.group.as_deref()).is_some_and(|g| g.trim().is_empty()) {
+            return bad("review.group must not be empty".into());
         }
         let w = &self.worktree;
         if w.path.trim().is_empty() || w.branch.trim().is_empty() || w.base.trim().is_empty() {
@@ -296,6 +303,7 @@ checks = ["build", "unit", "api", "lint"]
 
 [review]
 stages = ["intro", "worktree", "prereview", "comments", "send"]
+group = "PR Reviews"
 
 [[layers]]
 name = "Domain"
@@ -313,7 +321,9 @@ paths = ["**/*.Tests/**", "**/*Tests/**"]
         assert_eq!(w.azure_devops.as_ref().unwrap().repo, "Repo");
         assert_eq!(w.stages.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ticket", "build"]);
         assert_eq!(w.stages[1].checks, ["build", "unit", "api", "lint"]);
-        assert_eq!(w.review.unwrap().stages.len(), 5);
+        let review = w.review.as_ref().unwrap();
+        assert_eq!(review.stages.len(), 5);
+        assert_eq!(review.group.as_deref(), Some("PR Reviews"));
         assert_eq!(w.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Domain", "Tests"]);
         assert_eq!(w.layers[1].paths, ["**/*.Tests/**", "**/*Tests/**"]);
         let json = serde_json::to_value(Workflow::parse(FULL).unwrap()).unwrap();

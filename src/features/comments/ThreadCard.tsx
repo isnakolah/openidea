@@ -10,7 +10,15 @@ import { editorsFor } from "@/editor/api";
 import { formatTimestamp } from "@/platform/dateFormat";
 import { useTx } from "@/platform/i18n";
 import { Button, Icon, IconButton, NumberedChoices } from "@/ui";
-import { canUndoChange, chooseInThread, replyInThread, sendToClaude, showChange, undoChange } from "./claude";
+import {
+  addSuggestedCriterion,
+  canUndoChange,
+  chooseInThread,
+  replyInThread,
+  sendToClaude,
+  showChange,
+  undoChange,
+} from "./claude";
 import { CommentBox } from "./CommentBox";
 import { type CommentMessage, type CommentThread, claudeTagLength, clip, quoteOf, withoutClaudeTag } from "./model";
 import { dispatch, snapshotOf } from "./store";
@@ -46,6 +54,7 @@ function Message({ thread, message }: { thread: CommentThread; message: CommentM
         <span className={styles.time}>{formatTimestamp(message.at)}</span>
       </div>
       <Tagged text={message.text} />
+      {message.criterionAdded && <span className={styles.note}>{tx("Added as a criterion · not in Jira yet")}</span>}
       {message.choices && message.choices.length > 0 && (
         <NumberedChoices
           choices={message.choices}
@@ -194,8 +203,22 @@ export function ThreadCard({
       ) : (
         !asking && (
           <div className={styles.actions}>
+            {lastClaude?.criterion && !lastClaude.criterionAdded && (
+              <Button
+                size="small"
+                variant="primary"
+                title={lastClaude.criterion}
+                onClick={() => void addSuggestedCriterion(thread.id, lastClaude.id)}
+              >
+                {tx("Add as criterion")}
+              </Button>
+            )}
             {thread.status === "replied" && (
-              <Button size="small" variant="primary" onClick={resolve}>
+              <Button
+                size="small"
+                variant={lastClaude?.criterion && !lastClaude.criterionAdded ? "secondary" : "primary"}
+                onClick={resolve}
+              >
                 Resolve
               </Button>
             )}
