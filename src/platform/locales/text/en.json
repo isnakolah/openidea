@@ -7587,5 +7587,12 @@
   "{time} waiting on {host}; your app got 1 request meanwhile.": "{time} waiting on {host}; your app got 1 request meanwhile.",
   "{time} waiting on {host}; your app got {count} requests meanwhile.": "{time} waiting on {host}; your app got {count} requests meanwhile.",
   "Compare with the other {host} call": "Compare with the other {host} call",
-  "Compare with the other {others} {host} calls": "Compare with the other {others} {host} calls"
+  "Compare with the other {others} {host} calls": "Compare with the other {others} {host} calls",
+  "Network Request Trace": "Network Request Trace",
+  "{down} not running": "{down} not running",
+  "{up} running, {down} not running": "{up} running, {down} not running",
+  "trace {short}": "trace {short}",
+  "Copied the trace id": "Copied the trace id",
+  "Show the server log for trace {traceId}": "Show the server log for trace {traceId}",
+  "Copy Trace ID": "Copy Trace ID"
 }

@@ -22,6 +22,7 @@ import {
 import { release, runAgentTool, runOpened, type AgentRef } from "./agentTools";
 import { addressToUrl, projectPorts } from "./model";
 import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
+import { NetworkTraceStatus } from "./network/TraceStatus";
 import { browserNative } from "./native";
 import { clearAllSiteData, SiteDataDialog, useSiteDataDialog } from "./SiteDataDialog";
 import { BrowserAccessStatus, BrowserLocationStatus, BrowserProfileStatus, useActiveBrowser } from "./StatusItems";
@@ -195,6 +196,13 @@ export function activate() {
       priority: 40,
       component: BrowserProfileStatus,
       title: "Browser Profile",
+    }),
+    registerStatusItem({
+      id: "browser.networkTrace",
+      align: "left",
+      priority: 6,
+      component: NetworkTraceStatus,
+      title: "Network Request Trace",
     }),
     registerStatusItem({
       id: "browser.access",

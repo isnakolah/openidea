@@ -514,6 +514,8 @@ export interface NetworkRequestLinker {
   serverLogFor: (traceId: string) => Promise<string[] | null>;
   /** Each hop's lines with this trace id, from the run console of the project that served it. */
   hopLogsFor?: (traceId: string, hops: readonly NetworkHop[]) => Promise<NetworkHopLog[]>;
+  /** Whether a Run session serves each hop's project now, in the order of `hops`. */
+  hopsRunning?: (hops: readonly NetworkHop[]) => boolean[];
 }
 
 export const useNetworkRequestLinker = create<{ linker: NetworkRequestLinker | null }>(() => ({ linker: null }));
