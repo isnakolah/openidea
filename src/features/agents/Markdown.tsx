@@ -1,6 +1,7 @@
 /**
  * Agent messages: Markdown → sanitized HTML (marked + DOMPurify). Fenced code is
- * highlighted and gets a Copy button; inline code naming a file of the task, or a symbol
+ * highlighted and gets a Copy button; a shell block also gets ▶, which runs it in a new
+ * terminal of the user's own; inline code naming a file of the task, or a symbol
  * the index has, opens it.
  * Mermaid fences become `[data-mermaid]` placeholders drawn by the Markdown viewer's
  * shared renderer after each render; the block keeps a Copy button of its own, since
@@ -19,7 +20,7 @@ import { tx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { basename, useProject } from "@/platform/project";
-import { copyText, fileIconName } from "@/ui";
+import { copyMenuFor, copyText, fileIconName, showContextMenu, type MenuItem } from "@/ui";
 import { editorService, type DeclarationChoice } from "@/workbench/contributions";
 import { hasMermaid, renderMermaidIn } from "@/features/viewers/markdown/mermaid";
 import { subscribeTheme, themeKey } from "@/platform/themeWatch";
@@ -44,6 +45,8 @@ import {
   type RemoteItemMeta,
 } from "./sessionAssetsModel";
 import { inTaskFolder, lookupSymbols, symbolTargets } from "./symbolLinks";
+import { shellBlock } from "./shellBlock";
+import type { CodeBlockTarget } from "./codeBlockActions";
 import styles from "./Session.module.css";
 
 const escapeHtml = (s: string) =>
@@ -364,6 +367,34 @@ function flashCopied(button: HTMLElement) {
   );
 }
 
+/** The shell code each ▶ button, and each code block holding one, runs. */
+const runnable = new WeakMap<HTMLElement, Omit<CodeBlockTarget, "cwd">>();
+
+function runButton(code: Omit<CodeBlockTarget, "cwd">): HTMLButtonElement {
+  const run = document.createElement("button");
+  run.type = "button";
+  run.className = styles.codeRun!;
+  const label = tx("Run in a New Terminal");
+  run.title = label;
+  run.setAttribute("aria-label", label);
+  run.replaceChildren(iconNode("run", 14));
+  runnable.set(run, code);
+  return run;
+}
+
+/** Run and Paste into a new terminal, then Copy, for a right-click on a shell code block. */
+function codeBlockMenu(target: EventTarget, code: Omit<CodeBlockTarget, "cwd">, cwd: string): MenuItem[] {
+  const arg: CodeBlockTarget = { ...code, cwd };
+  const copy = copyMenuFor(target) ?? [];
+  return [
+    { kind: "action", action: "agents.codeBlock.runInTerminal", arg },
+    { kind: "action", action: "agents.codeBlock.pasteInTerminal", arg },
+    { kind: "separator" },
+    ...copy,
+    { id: "copy-code", label: "Copy Code", icon: "copy", run: () => void copyText(code.code) },
+  ];
+}
+
 const githubPills = new WeakMap<HTMLAnchorElement, { item: ParsedGithubItemUrl; pending: boolean }>();
 
 function paintGithubPill(anchor: HTMLAnchorElement, item: ParsedGithubItemUrl, meta?: RemoteItemMeta | null) {
@@ -427,6 +458,12 @@ function enhance(root: HTMLElement, cwd: string, home: string | null, images: Me
     const block = pre.parentElement!;
     block.appendChild(copy);
     copies.push(copy);
+    if (lang !== "mermaid" && !block.hasAttribute("data-mermaid") && shellBlock(lang, text)) {
+      const run = runButton({ lang, code: text });
+      runnable.set(block, { lang, code: text });
+      block.appendChild(run);
+      copies.push(run);
+    }
     if (lang === "mermaid") {
       const pending = document.createElement("span");
       pending.className = styles.diagramPending!;
@@ -623,8 +660,23 @@ export function Markdown({
       ref={ref}
       className={styles.markdown}
       data-streaming={streaming || undefined}
+      onContextMenu={(e) => {
+        const block = (e.target as HTMLElement).closest<HTMLElement>(`.${styles.codeBlock}`);
+        const code = block && runnable.get(block);
+        // A selection keeps the conversation's own menu (Copy, Quote).
+        if (!code || window.getSelection()?.toString()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        showContextMenu(e, codeBlockMenu(e.target, code, cwd));
+      }}
       onClick={(e) => {
         const target = e.target as HTMLElement;
+        const runTarget = target.closest<HTMLElement>("button");
+        const run = runTarget && runnable.get(runTarget);
+        if (run) {
+          void executeAction("agents.codeBlock.runInTerminal", { ...run, cwd } satisfies CodeBlockTarget);
+          return;
+        }
         const copy = target.closest<HTMLElement>("button[data-copy]");
         if (copy) {
           void copyText(copy.dataset.copy ?? "").then(() => flashCopied(copy));
