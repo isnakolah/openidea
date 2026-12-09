@@ -20,6 +20,7 @@ pub use requests::Requests;
 mod files;
 mod http;
 mod page;
+mod plugins;
 mod push;
 pub mod reports;
 mod search;
@@ -55,34 +56,46 @@ impl Registry {
     }
 }
 
-fn tools(local_desktop: bool) -> Vec<tool::Tool> {
-    let mut tools = files::tools();
-    tools.extend(search::tools());
-    tools.extend(editors::tools());
-    tools.push(check::check_files());
-    tools.extend(debug::tools());
-    tools.push(symbols::get_symbol_info());
-    tools.push(symbols::find_references());
-    tools.push(symbols::get_call_hierarchy());
-    tools.extend(edit::tools());
-    tools.extend(file_ops::tools());
-    tools.extend(terminal::tools());
-    tools.extend(run::tools());
-    tools.extend(vcs::tools());
-    tools.extend(branches::tools());
-    tools.extend(commit::tools());
-    tools.extend(comments::tools());
-    tools.push(session::rename_session());
-    tools.extend(workflow::tools());
-    tools.extend(push::tools());
-    tools.extend(http::tools());
-    tools.extend(database::tools());
-    tools.extend(browser::tools());
+// MERGE-DESIGN(R1): our tools sit in groups picked at merge time (Files, Editors, Run, Terminal, Version Control, Sessions, Browser).
+/// The built-in tools by the group Settings › Exposed IDE Tools lists them under.
+fn tool_groups(local_desktop: bool) -> Vec<(&'static str, Vec<tool::Tool>)> {
+    let mut groups = vec![
+        ("Files", join([files::tools(), file_ops::tools()])),
+        ("Search", search::tools()),
+        ("Editors", join([editors::tools(), comments::tools()])),
+        (
+            "Code Insight",
+            vec![
+                check::check_files(),
+                symbols::get_symbol_info(),
+                symbols::find_references(),
+                symbols::get_call_hierarchy(),
+            ],
+        ),
+        ("Code Editing", edit::tools()),
+        ("Run", run::tools()),
+        ("Terminal", terminal::tools()),
+        ("Debug", debug::tools()),
+        ("Version Control", join([vcs::tools(), branches::tools(), commit::tools(), push::tools()])),
+        ("Sessions", join([vec![session::rename_session()], workflow::tools()])),
+        ("HTTP Client", http::tools()),
+        ("Database", database::tools()),
+        ("Browser", browser::tools()),
+    ];
     if local_desktop {
-        tools.extend(devcontainer::tools());
+        groups.push(("Dev Containers", devcontainer::tools()));
     }
-    tools.extend(automations::tools());
-    tools
+    groups.push(("Automations", automations::tools()));
+    groups.push(("Plugins", plugins::tools()));
+    groups
+}
+
+fn join<const N: usize>(parts: [Vec<tool::Tool>; N]) -> Vec<tool::Tool> {
+    parts.into_iter().flatten().collect()
+}
+
+fn tools(local_desktop: bool) -> Vec<tool::Tool> {
+    tool_groups(local_desktop).into_iter().flat_map(|(_, tools)| tools).collect()
 }
 
 // What a project lists. A call checks the trust it has then (`call_with_client`), so a later
@@ -91,19 +104,30 @@ fn allowed(tool: &ide_mcp::Tool, trusted: bool) -> bool {
     trusted || tool.read_only
 }
 
-fn tools_for(host: &Host, root: &Path, trusted: bool) -> Vec<ide_mcp::Tool> {
-    let mut all: Vec<_> = tools(host.local_desktop)
+/// The tools turned off in Settings › Exposed IDE Tools (the IDE's own settings, never a project's).
+fn disabled_tools(host: &Host) -> Vec<String> {
+    host.global_settings.effective().mcp_server.disabled_tools
+}
+
+/// Every tool `root` may list, by group, including the ones turned off in the settings.
+fn tool_list(host: &Host, root: &Path, trusted: bool) -> Vec<(&'static str, ide_mcp::Tool)> {
+    let mut all: Vec<_> = tool_groups(host.local_desktop)
         .into_iter()
-        .map(|t| t.metadata)
+        .flat_map(|(group, tools)| tools.into_iter().map(move |t| (group, t.metadata)))
         // Only OpenIDEA's command forwarder calls them.
-        .filter(|t| !run::exec::UNLISTED.contains(&t.name.as_str()))
+        .filter(|(_, t)| !run::exec::UNLISTED.contains(&t.name.as_str()))
         // Only a project that opts into the workflow shows cards.
-        .filter(|t| !workflow::NAMES.contains(&t.name.as_str()) || has_workflow(root))
+        .filter(|(_, t)| !workflow::NAMES.contains(&t.name.as_str()) || has_workflow(root))
         .collect();
     if let Some(plugins) = host.plugin_host() {
-        all.extend(plugins.mcp_tools(root).into_iter().map(|(_, _, tool)| with_project_path(tool)));
+        all.extend(plugins.mcp_tools(root).into_iter().map(|(_, _, tool)| ("Plugins", with_project_path(tool))));
     }
-    all.into_iter().filter(|t| allowed(t, trusted)).collect()
+    all.into_iter().filter(|(_, t)| allowed(t, trusted)).collect()
+}
+
+fn tools_for(host: &Host, root: &Path, trusted: bool) -> Vec<ide_mcp::Tool> {
+    let disabled = disabled_tools(host);
+    tool_list(host, root, trusted).into_iter().map(|(_, t)| t).filter(|t| !disabled.contains(&t.name)).collect()
 }
 
 fn has_workflow(root: &Path) -> bool {
@@ -135,11 +159,12 @@ impl Found {
     }
 }
 
-/// Lists the built-in IDE and plugin-contributed MCP tools visible to `window`.
-pub(crate) fn list_tools_for_window(host: &Host, window: &str) -> Vec<ide_mcp::Tool> {
+/// Lists the built-in IDE and plugin-contributed MCP tools visible to `window`, by group, the
+/// ones turned off in the settings included.
+pub(crate) fn list_tools_for_window(host: &Host, window: &str) -> Vec<(&'static str, ide_mcp::Tool)> {
     match host.project(window).ok().filter(|p| !p.light) {
-        Some(project) => tools_for(host, &project.root, project.is_trusted()),
-        None => tools_for(host, Path::new(""), true),
+        Some(project) => tool_list(host, &project.root, project.is_trusted()),
+        None => tool_list(host, Path::new(""), true),
     }
 }
 
@@ -339,6 +364,11 @@ impl ToolRegistry for Registry {
             shown::wait_until_shown(&self.0, &caller.cwd, &cancel).map_err(ToolCallError::Failed)?;
         }
         let unknown = || ToolCallError::UnknownTool(format!("unknown tool: {name}"));
+        if disabled_tools(&self.0).iter().any(|t| t == name) {
+            return Err(ToolCallError::Failed(format!(
+                "{name} is turned off in the IDE's Settings › Agents › MCP › IDE Server › Exposed IDE Tools"
+            )));
+        }
         // Before the project loads, so the refusal neither loads a background project nor
         // unloads an idle one at the limit to make room.
         if self.find(root, name).ok_or_else(unknown)?.writes() && self.lists_as_trusted(root) == Ok(false) {
@@ -456,7 +486,7 @@ impl Registry {
                 project.require_trust()?;
             }
             let invocation = ide_plugin::Invocation {
-                client: Some(window),
+                client: (!BackgroundProjects::is_key(&window)).then_some(window),
                 workspace_root: Some(project.root.clone()),
                 ..Default::default()
             };

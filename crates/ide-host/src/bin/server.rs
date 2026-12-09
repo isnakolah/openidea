@@ -156,6 +156,9 @@ fn main() {
     if ide_mcp::agent_hook::request(&raw_args) {
         std::process::exit(ide_mcp::agent_hook::run());
     }
+    if raw_args.get(1).map(String::as_str) == Some(ide_mcp::SWARM_STDIO_FLAG) {
+        std::process::exit(ide_mcp::stdio::run_swarm());
+    }
     if let Some(project) = ide_mcp::stdio_request(&raw_args) {
         let base = server_home();
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&base.join("data")), project));

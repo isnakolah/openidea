@@ -1,4 +1,5 @@
 import type {
+  AgentBackgroundTask,
   AgentChange,
   AgentCommand,
   AgentCommit,
@@ -31,7 +32,7 @@ import { notifications, useAgentSideAsks, usePaneShown } from "@/workbench/contr
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
-import { ConfigPickers } from "../ConfigPickers";
+import { ComposerConfigPickers } from "../ConfigPickers";
 import { HermesProfilePicker } from "../HermesProfilePicker";
 import { McpPicker } from "../McpPicker";
 import { MemoryPicker } from "../MemoryPicker";
@@ -106,6 +107,7 @@ import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
 import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
 import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
+import { useSwarmMentions } from "../swarmMentions";
 import { WorkingSubagents } from "./toolEntries";
 import { openSessions, useWorkStatus } from "../sessions/sessionsState";
 import { MergeBackCard } from "../sessions/MergeBack";
@@ -515,14 +517,14 @@ function ActivityBar({
   const workingSubagents = (entries ?? []).some(
     (e) => e.type === "subagent" && (e.status === "running" || e.status === "needsInput"),
   );
-  const hasBackground = (task.background ?? []).some((b) => b.kind !== "local_agent");
+  const background = (task.background ?? []).filter((b) => b.kind !== "local_agent");
   const hasSummaryRow = planShown || hasEdits;
   const hasAnything =
     !!pending ||
     !!sideAsk ||
     hasSummaryRow ||
     workingSubagents ||
-    hasBackground ||
+    background.length > 0 ||
     schedules.length > 0 ||
     task.queue.length > 0;
 
@@ -651,7 +653,7 @@ function ActivityBar({
         </div>
       )}
       <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
-      <BackgroundTasks task={task} />
+      {background.length > 0 && <BackgroundTasks key={task.id} task={task} running={background} />}
       {schedules.length > 0 && <SessionScheduleStrip schedules={schedules} />}
       {task.queue.length > 0 && <Queue task={task} />}
     </div>
@@ -843,6 +845,8 @@ export function SessionComposer({
   const project = useProject((s) => s.project);
   const composer = useAgents((s) => s.composers.get(task.id)) ?? emptyDraft();
   const providers = useAgents((s) => s.providers);
+  const coordinates = task.swarm?.member === "coordinator";
+  const mentions = useSwarmMentions(coordinates, task.swarm?.swarmId);
   const { recipient: replyProvider, handoff: changingAgent, choices } = replySettings(task, composer);
   const provider = providers.find((p) => p.id === replyProvider);
   const agentOptions = providers
@@ -1171,6 +1175,7 @@ export function SessionComposer({
       )}
       <Composer
         id={task.id}
+        mentions={mentions}
         focusRequest={focusRequest}
         placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
         root={task.cwd}
@@ -1202,23 +1207,30 @@ export function SessionComposer({
         ]}
         toolbar={
           <>
-            {agentOptions.length > 1 && (
-              <Select
-                variant="ghost"
-                aria-label="Choose Agent for Next Message"
-                title="Choose Agent for Next Message"
-                value={replyProvider}
-                options={agentOptions}
-                disabled={task.status === "archived" || sending}
-                renderValue={
-                  changingAgent ? undefined : (option) => option?.icon && <Icon name={option.icon} size={14} />
-                }
-                onChange={(id) => void executeAction("agents.chooseReplyAgent", { task: task.id, provider: id })}
-              />
-            )}
-            <HermesProfilePicker provider={replyProvider} />
-            <ConfigPickers
-              key={replyProvider}
+            <ComposerConfigPickers
+              agentName={provider?.name ?? replyProvider}
+              agentPicker={(phone) =>
+                agentOptions.length > 1 && (
+                  <Select
+                    variant="ghost"
+                    aria-label="Choose Agent for Next Message"
+                    aria-description={provider?.name ?? replyProvider}
+                    title={provider?.name ?? replyProvider}
+                    value={replyProvider}
+                    options={agentOptions}
+                    disabled={task.status === "archived" || sending}
+                    renderValue={(option) =>
+                      phone ? (
+                        (option?.label ?? replyProvider)
+                      ) : (
+                        <Icon name={option?.icon ?? providerIcon(replyProvider)} size={14} />
+                      )
+                    }
+                    onChange={(id) => void executeAction("agents.chooseReplyAgent", { task: task.id, provider: id })}
+                  />
+                )
+              }
+              extraControls={(phone) => <HermesProfilePicker phone={phone} provider={replyProvider} />}
               config={config}
               provider={replyProvider}
               onChange={setOption}
@@ -1248,6 +1260,7 @@ export function SessionComposer({
               }
             />
             <McpPicker
+              swarm={!!task.swarm}
               provider={task.provider}
               overrides={task.mcpOverrides}
               workbench={task.toolProfile === "workbench" ? "session" : null}
@@ -1360,35 +1373,58 @@ const BACKGROUND_ICON: Record<string, IconName> = {
 };
 
 /** What the agent runs in the background; its subagents show as chips of their own. */
-function BackgroundTasks({ task }: { task: AgentTask }) {
+function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBackgroundTask[] }) {
   const tx = useTx();
-  const running = (task.background ?? []).filter((background) => background.kind !== "local_agent");
-  if (!running.length) return null;
+  const [expanded, setExpanded] = useState(false);
+  const grouped = running.length > 1;
   const fail = (e: unknown) =>
     notifications().notify({
       level: "error",
       title: "Couldn't stop the background task",
       body: String(e),
     });
+  const rows =
+    (!grouped || expanded) &&
+    running.map((background) => (
+      <div key={background.id} className={styles.backgroundTask}>
+        <Icon name={BACKGROUND_ICON[background.kind] ?? "clock"} size={12} className={styles.muted} />
+        <span className={styles.backgroundText} title={background.description}>
+          {background.description || background.kind}
+        </span>
+        {background.startedMs != null && <Elapsed since={background.startedMs} />}
+        {task.capabilities?.backgroundTasks && (
+          <IconButton
+            icon="stop"
+            title="Stop"
+            size="small"
+            onClick={() => void stopBackgroundTask(task.id, background.id).catch(fail)}
+          />
+        )}
+      </div>
+    ));
+  if (!grouped) return <div aria-label={tx("Running in the background")}>{rows}</div>;
+
+  const label = tx("Background tasks · {count} running").replace("{count}", String(running.length));
   return (
-    <div className={styles.background} aria-label={tx("Running in the background")}>
-      {running.map((background) => (
-        <div key={background.id} className={styles.backgroundTask}>
-          <Icon name={BACKGROUND_ICON[background.kind] ?? "clock"} size={12} className={styles.muted} />
-          <span className={styles.backgroundText} title={background.description}>
-            {background.description || background.kind}
-          </span>
-          {background.startedMs != null && <Elapsed since={background.startedMs} />}
-          {task.capabilities?.backgroundTasks && (
-            <IconButton
-              icon="stop"
-              title="Stop"
-              size="small"
-              onClick={() => void stopBackgroundTask(task.id, background.id).catch(fail)}
-            />
-          )}
-        </div>
-      ))}
+    <div className={styles.background}>
+      <div className={styles.activityStrip}>
+        <button
+          type="button"
+          className={styles.activityChip}
+          aria-expanded={expanded}
+          title={label}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <Icon
+            name="chevron-right"
+            size={11}
+            className={clsx(styles.activityChevron, expanded && styles.activityChevronOpen)}
+          />
+          <Icon name="terminal" size={12} />
+          <span className={styles.activityChipText}>{label}</span>
+        </button>
+      </div>
+      {expanded && <div className={styles.activityDrawer}>{rows}</div>}
     </div>
   );
 }

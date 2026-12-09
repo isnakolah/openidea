@@ -1333,7 +1333,7 @@ export function MarkdownPreview({
       root.removeAttribute("data-constrain-blocks");
       follower.current?.resume();
     };
-  }, [sync]);
+  }, []);
 
   useLayoutEffect(() => {
     const root = ref.current;

@@ -9,8 +9,9 @@ import { formatDuration } from "../conversation";
 import { openPathLink } from "../Markdown";
 import { isWaitingForNetwork, subagentWorking, type SubagentEntry } from "../model";
 import { asksInCard } from "../permission";
+import { commandProgram } from "../shellCommand";
 import { useAgents } from "../store";
-import { toolCommand } from "../timeline";
+import { toolCommand, toolRun } from "../timeline";
 import { ACTIVITY_STATUS, activityOf } from "../workingStatus";
 import type { ThoughtEntryData, ToolEntryData } from "./conversationRows";
 import { commandTitle, type RowTask, shortTitle, useNow, type UserEntry } from "./shared";
@@ -133,7 +134,14 @@ function WaitingForPush() {
 /** What the agent is doing, from the turn's latest output. */
 function WorkingLabel({ turn }: { turn: AgentEntry[] }) {
   const tx = useTx();
-  return tx(ACTIVITY_STATUS[activityOf(turn) ?? "working"]);
+  const activity = activityOf(turn) ?? "working";
+  const entry = turn.at(-1);
+  if (activity === "running" && entry?.type === "tool") {
+    const command = entry.command || toolRun(entry).command;
+    const program = command && commandProgram(command);
+    if (program) return tx("Running {program}…").replace("{program}", program);
+  }
+  return tx(ACTIVITY_STATUS[activity]);
 }
 
 type Activity = NonNullable<ReturnType<typeof activityOf>>;
@@ -172,9 +180,10 @@ export function LiveStep({ task, entry }: { task: RowTask; entry: ToolEntryData 
   const verb = activity === "reading" ? t("agents.step.reading") : tx(STEP_VERB[activity]);
   const file = entry.type === "tool" && entry.kind !== "execute" ? stepFile(entry) : null;
   const command = entry.type === "tool" && entry.kind === "execute" ? toolCommand(entry) : null;
+  const purpose = entry.type === "tool" && entry.kind === "execute" ? entry.description : null;
   // A command, or what another call without a file says it does ("Search \"TODO\"").
   const full = entry.type !== "tool" || file ? null : (command ?? (entry.title !== entry.kind ? entry.title : null));
-  const detail = full && (command ? commandTitle(task, full).title : shortTitle(task, full));
+  const detail = full && (command ? purpose || commandTitle(task, full).title : shortTitle(task, full));
   const open = (path: string, line: number | null) =>
     openPathLink({ path: isAbsolute(path) ? path : `${task.cwd}/${path}`, line: line ?? undefined });
   return (
