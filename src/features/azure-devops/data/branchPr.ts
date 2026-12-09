@@ -100,15 +100,20 @@ export function baseCommit(s: BranchPrState): string | null {
   return latest?.commonCommit ?? latest?.targetCommit ?? null;
 }
 
+const byFileAndLine = (a: AdoThread, b: AdoThread) =>
+  a.anchor!.path.localeCompare(b.anchor!.path) ||
+  (a.anchor!.right?.line ?? a.anchor!.left?.line ?? 0) - (b.anchor!.right?.line ?? b.anchor!.left?.line ?? 0);
+
+/** The threads people wrote on files and someone marked fixed, in file and line order. */
+export function fixedFileThreads(threads: readonly AdoThread[] | null): AdoThread[] {
+  return (threads ?? []).filter((t) => !t.system && t.anchor && t.status === "fixed").sort(byFileAndLine);
+}
+
 /** The open threads people wrote on files, in file and line order. */
 export function openFileThreads(threads: readonly AdoThread[] | null): AdoThread[] {
   return (threads ?? [])
     .filter((t) => !t.system && t.anchor && (t.status === "active" || t.status === "pending"))
-    .sort(
-      (a, b) =>
-        a.anchor!.path.localeCompare(b.anchor!.path) ||
-        (a.anchor!.right?.line ?? a.anchor!.left?.line ?? 0) - (b.anchor!.right?.line ?? b.anchor!.left?.line ?? 0),
-    );
+    .sort(byFileAndLine);
 }
 
 /**

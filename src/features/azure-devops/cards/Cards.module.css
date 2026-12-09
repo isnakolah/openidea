@@ -113,6 +113,19 @@
   color: var(--fg-secondary);
   overflow-wrap: anywhere;
 }
+/* A review thread card's one line of the comment; the whole comment is in the editor. */
+.excerpt {
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hint {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
 .sectionHead {
   margin: 0;
   color: var(--fg-muted);

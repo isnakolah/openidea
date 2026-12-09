@@ -4,6 +4,7 @@
  * Back to Build. The agent posts and updates them with the `workflow_card` tool; the agents
  * feature draws them through the chat card renderers registered here.
  */
+import { registerEditorContribution } from "@/editor/api";
 import { executeAction, getAction, registerActions } from "@/platform/actions";
 import {
   chatCardActionId,
@@ -19,6 +20,7 @@ import { COMMIT_ACTION, COMMIT_AND_PUSH_ACTION, commitPlanned } from "./commitAc
 import { CommitsCard } from "./CommitsCard";
 import { CompletedCard, CONFIRM_ACTION, MERGED_STEP, NOT_NOW_ACTION } from "./CompletedCard";
 import { DecisionCard } from "./DecisionCard";
+import { findingMarksExtension } from "./findingMarks";
 import { FindingsCard } from "./FindingsCard";
 import { PlanCard } from "./PlanCard";
 
@@ -50,6 +52,7 @@ export function activate(): () => void {
     registerChatCardRenderer("commits", CommitsCard),
     registerChatCardRenderer("completed", CompletedCard),
     registerChatCardRenderer("backToBuild", BackToBuildCard),
+    registerEditorContribution({ id: "workflowCards.findingMarks", order: 60, extensions: findingMarksExtension }),
     registerActions([
       {
         id: chatCardActionId("commits", COMMIT_ACTION),

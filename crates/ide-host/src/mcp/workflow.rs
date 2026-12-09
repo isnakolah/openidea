@@ -53,13 +53,16 @@ update the card as the work moves on rather than posting a new one. The `data` o
 out; a file is {path, line?}): \
 ticket {key, summary, type?, status?, priority?, components[], labels[], url?, description? (Markdown), \
 acceptance[], questions[], found[{label, url? or file?}] (what you read besides the ticket: Confluence pages, \
-code, other tickets)}; worktree {path, branch, base?}; plan {steps[{text, files[], done, current?}]}; \
-decision {question, options[{id, label, description?, recommended}], chosen?} (one question per card; set \
-`chosen` once the user picked); \
+code, other tickets)}; worktree {path, branch, base?}; plan {steps[{text, files[], done, current?}], document? \
+(the expanded story you wrote, a file the user reads in the editor), approved? (set once the user approved)} (the \
+IDE draws Change the plan and Approve plan); \
+decision {question, options[{id, label, description?, recommended}], chosen?, index?, total?} (one question per \
+card; index and total number the plan's questions: \"Decision 1 of 2\"; set `chosen` once the user picked); \
 checks {checks[{id, label, status: pending|running|passed|failed|skipped, detail? (e.g. a test count), output? \
 (a URL or a file)}]}; \
-findings {findings[{id, severity: blocker|major|minor|info, text, file?, fixed}], verdict? (one line), base?, \
-checkCount?}; \
+findings {findings[{id, severity: high|medium|low|note, text, file?, fixed}], verdict? (one line), base?, \
+checkCount?, changedFiles? (how many files the work changed)} (the IDE marks each open finding's line in the \
+editor); \
 commits {commits[{sha?, subject, body?, files? (a made commit: a count; a planned one: its paths relative to \
 your folder, only the files that belong in it)}]} (while commits are planned, the IDE draws Commit and Commit and \
 Push: don't add them as actions; they make the planned commits with those files only, and so does the PR draft's \
@@ -67,16 +70,18 @@ Create button; you then get the new shas: post the card again with each commit's
 prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
 reviewThread {threadId, pr (the PR number), file {path, line} (the line in the PR's latest push), author?, \
 date?, text? (the comment, Markdown), status?, suggestedReply?, url?} (one card per open thread, id \
-\"pr<PR>-thread-<threadId>\"; the IDE reads the thread live and draws Open in PR, Post and Post and resolve: don't \
-add them as actions; put the reply you suggest in `suggestedReply` and the IDE fills the thread's Suggested reply \
-box with it (in the card, the PR tab and the editor); only the user posts it); \
+\"pr<PR>-thread-<threadId>\"; the card points at the thread, which the IDE opens in the editor at its line the \
+first time the card shows; it draws Open at line and Open in PR: don't add them as actions; put the reply you \
+suggest in `suggestedReply` and the IDE fills the thread's Suggested reply box with it (in the editor and the PR \
+tab), where only the user posts it); \
 completed {pr?, target?, ticketKey?, checklistTitle?, checklist[{text, done, file? or url?}]} \
 (the card asks the user before the ticket moves on); \
 backToBuild {round, pr?, ticketKey?, checklist[{text, done, status?: done|running|todo, file?}]}; \
 reviewSend {overall?, comments[{id, file, text}], vote?}; \
 suggestion {text, ticketKey?, tag?: task|review|research}. \
-`actions` are buttons; when the user clicks one, you get a message saying which. Decision options, Fix selected / \
-Skip all on findings and Not now / Confirm on completed are drawn by the IDE: don't add them as actions. Never \
+`actions` are buttons; when the user clicks one, you get a message saying which. Decision options, Change the plan \
+/ Approve plan on plan, Fix selected / Skip all on findings and Not now / Confirm on completed are drawn by the IDE: \
+don't add them as actions. Never \
 change Jira or Azure DevOps yourself: offer the change as a button.",
         |call| async move {
             let task = caller_task(&call)?;

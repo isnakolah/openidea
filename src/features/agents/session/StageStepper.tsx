@@ -11,6 +11,7 @@ import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import clsx from "clsx";
 import { sessionStages } from "../sessions/workflowModel";
 import { stepperModel, type StepState } from "./stageStepperModel";
+import { useMerged } from "./useWorkflowTitle";
 import styles from "./StageStepper.module.css";
 
 const STATE_TEXT: Record<StepState, string> = {
@@ -23,13 +24,16 @@ const STATE_TEXT: Record<StepState, string> = {
 export function StageStepper({ task }: { task: AgentTask }) {
   const t = useTx();
   const workflow = useProjectWorkflow((s) => s.workflow);
+  const merged = useMerged(task.id);
   const place = task.workflow;
   // A Review session (someone else's PR) steps through `[review] stages` instead.
   const review = place?.tag === "review";
   const stages = sessionStages(workflow, place?.tag ?? null);
   if (!stages.length || !place || (!place.stage && !place.ticketKey)) return null;
   const round = review ? 1 : (place.round ?? 1);
-  const steps = stepperModel(stages, place.stage, round);
+  // Once merged the last stage reads "Merged", as the stage-6 screen shows.
+  const steps = stepperModel(stages, place.stage, round, merged && !review);
+  const last = steps.length - 1;
   return (
     <ol
       className={styles.stepper}
@@ -37,13 +41,15 @@ export function StageStepper({ task }: { task: AgentTask }) {
       data-testid="stage-stepper"
       style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
     >
-      {steps.map((s) => {
+      {steps.map((s, i) => {
         const label =
-          s.state === "current" && round > 1
-            ? t`${s.label} · round ${round}`
-            : s.state === "back"
-              ? t`${s.label} ↺`
-              : s.label;
+          merged && !review && i === last
+            ? t("Merged")
+            : s.state === "current" && round > 1
+              ? t`${s.label} · round ${round}`
+              : s.state === "back"
+                ? t`${s.label} ↺`
+                : s.label;
         return (
           <li
             key={s.id}

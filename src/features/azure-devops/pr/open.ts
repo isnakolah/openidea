@@ -83,12 +83,13 @@ export async function openPrLocation(
   path: string,
   line: number | null,
   threadId: number | null = null,
+  { focus = true }: { focus?: boolean } = {},
 ): Promise<void> {
   const e = await loadPullRequest(id);
   const selection = line == null ? undefined : { line: Math.max(0, line), col: 0 };
   const root = connectedRoot();
   if (root && onPrBranch(id)) {
-    await editorService().openFile(`${root}/${path}`, { selection, focus: true });
+    await editorService().openFile(`${root}/${path}`, { selection, focus });
   } else {
     const commit = sourceCommitOf(e);
     if (!e || !commit) {
@@ -101,9 +102,10 @@ export async function openPrLocation(
     }
     const uri = prFileUri({ repo: e.root, pr: id, commit, path });
     nameTab(uri, prFileTitle({ pr: id, path }));
-    await editorService().openFile(uri, { selection, focus: true });
+    await editorService().openFile(uri, { selection, focus });
   }
-  if (threadId != null) await revealWhenShown(threadId);
+  // Revealing puts the caret in the reply box: only when the editor may take the focus.
+  if (threadId != null && focus) await revealWhenShown(threadId);
 }
 
 /**
