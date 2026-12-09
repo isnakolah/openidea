@@ -290,6 +290,7 @@ async fn restricted_vcs_commands_run_no_program_of_the_repository() {
         call!("vcs_remotes", "", vcs::vcs_remotes(host, w, root())),
         call!("vcs_worktrees", "", vcs::vcs_worktrees(host, w, root())),
         call!("vcs_worktree_include", "", vcs::vcs_worktree_include(host, w, root())),
+        call!("vcs_same_repository", "", vcs::vcs_same_repository(host, w, project.root.clone())),
         call!("vcs_diff_with_worktree", "", vcs::vcs_diff_with_worktree(host, w, root(), "HEAD".into())),
         call!("vcs_numstat_with_worktree", "", vcs::vcs_numstat_with_worktree(host, w, root(), "HEAD".into())),
         call!("vcs_compare_scope", "", vcs::vcs_compare_scope(host, w, vec![project.root.clone()])),
