@@ -232,6 +232,51 @@ MY_AGENT_LOG = "info"
 - **后台与重启自启**：默认情况下，计划任务在 OpenIDEA 或 `openidea-server --daemon` 运行期间执行（离线期间错过的运行按已配置的错过策略处理）。如需在关闭应用后继续运行，可在 **自动化** 面板（或 **设置 › 智能体 › 自动化**）中开启 **在 OpenIDEA 关闭时保持自动化继续运行** 以注册轻量级系统登录自启服务（`--scheduler`）；关闭该选项或所有计划暂停后会自动注销。
 - **可移植 `.automation.md`**：支持导出与导入带 YAML 头部的 `.automation.md` 模板；导入的模板默认处于暂停状态，审阅后再启用。
 
+## 从工单开始工作
+
+项目可以签入 `.openidea/workflow.toml` 来启用“从工单到拉取请求”的工作流。没有该文件的项目保持普通的 agent 对话。启用后，从 Jira 工单开始的会话（例如 `/start-task CRT-123`）会显示：
+
+- 会话标题下方的**阶段步骤条**，由 agent 随工作推进（评审退回后显示 `Build · round 2` 和 `Review ↺`）；
+- **工单卡片**：键、类型、状态、优先级、摘要、做什么与为什么、验收标准和未决问题，以及**引导** / **结对** / **独立**、**在工作树中工作**、**移到 In Progress** 和**开始任务**；
+- **工作树卡片**：开始任务把会话移到 `../<repo>.worktrees/<KEY>`（分支 `<type>/<KEY>-<desc>`）后出现。**撤销，留在主检出**会把会话移回，且只有在工作树没有任何更改时才删除它。
+
+agent 用只读工具读取工单并发布卡片，从不自行修改 Jira。对 Jira 的修改（例如把工单移到 In Progress）只在你点击按钮时发生。
+
+在 **Settings › Version Control › Jira** 中设置 Jira 个人访问令牌：直接输入，或用**从钥匙串项导入**一次性复制已保存在钥匙串中的令牌。
+
+```toml
+version = 1
+
+[jira]
+base_url = "https://jira.example.org"
+project = "CRT"
+transitions = { start = "In Progress", review = "Review", merged = "Testing" }
+
+[azure_devops]
+org = "ExampleOrg"
+project = "ExampleProject"
+repo = "ExampleRepo"
+
+[worktree]                         # 以下为默认值
+auto = true                        # “在工作树中工作”默认勾选
+path = "../{repo}.worktrees/{key}" # 最后一段为文件夹名
+branch = "{type}/{key}-{slug}"     # type：feature、fix、docs 或 chore
+base = "origin/main"
+
+[[stage]]
+id = "ticket"
+label = "Ticket"
+skill = "start-task"
+
+[[stage]]
+id = "build"
+label = "Build"
+skill = "pre-review"
+checks = ["build", "unit", "api", "lint"]
+```
+
+每个 `[[stage]]` 按顺序对应步骤条的一段；`id` 是 agent 推进会话时使用的名称。`transitions` 把工作流步骤映射到工单要移到的 Jira 状态。
+
 ## 限制
 
 - agent 在你的电脑上运行，使用你自己的凭据、订阅或 API key；OpenIDEA 不做代理，也不计费。

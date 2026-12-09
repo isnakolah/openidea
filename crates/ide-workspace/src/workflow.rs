@@ -312,6 +312,15 @@ stages = ["intro", "worktree", "prereview", "comments", "send"]
     }
 
     #[test]
+    fn the_sample_file_is_valid() {
+        let w = Workflow::parse(include_str!("../tests/fixtures/workflow.toml")).unwrap();
+        let ids: Vec<&str> = w.stages.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(ids, ["ticket", "plan", "build", "prereview", "pr", "review"]);
+        assert_eq!(w.jira.unwrap().transitions["start"], "In Progress");
+        assert_eq!(w.worktree, WorkflowWorktree::default());
+    }
+
+    #[test]
     fn names_a_tickets_worktree_and_branch() {
         let names = WorkflowWorktree::default()
             .names(
