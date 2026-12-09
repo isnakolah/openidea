@@ -167,7 +167,7 @@ pub async fn pr_for_branch(
 
 /// The newest active pull request, else the newest one.
 pub fn pick_branch_pr(mut prs: Vec<AdoPrSummary>) -> Option<AdoPrSummary> {
-    prs.sort_by(|a, b| b.id.cmp(&a.id));
+    prs.sort_by_key(|p| std::cmp::Reverse(p.id));
     let active = prs.iter().position(|p| p.status == crate::model::AdoPrStatus::Active);
     match active {
         Some(i) => Some(prs.swap_remove(i)),

@@ -4,7 +4,7 @@
  * makes from a button (reply, resolve, vote). The editor threads and the PR cards read it here.
  */
 import { create } from "zustand";
-import type { AdoIteration, AdoPrChange, AdoPrChecks, AdoPrDetails, AdoThread, AdoThreadStatus } from "@/platform/ipc";
+import type { AdoIteration, AdoPrChange, AdoPrChecks, AdoPrDetails, AdoThread } from "@/platform/ipc";
 import { call, commands, onIdeEvent } from "@/platform/ipc";
 import { useVcs, type VcsState } from "@/features/vcs/store";
 import { connectedRoot, refreshConnection, useAdoConnection } from "./connection";
@@ -101,11 +101,6 @@ export async function replyToThread(id: number, thread: number, text: string, re
   const root = rootFor();
   await call(commands.adoThreadReply(root, id, thread, text));
   if (resolve) await call(commands.adoThreadSetStatus(root, id, thread, "fixed"));
-  await reloadThreads().catch(() => undefined);
-}
-
-export async function setThreadStatus(id: number, thread: number, status: AdoThreadStatus): Promise<void> {
-  await call(commands.adoThreadSetStatus(rootFor(), id, thread, status));
   await reloadThreads().catch(() => undefined);
 }
 
