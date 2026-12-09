@@ -649,12 +649,27 @@ export interface ChatCardProps {
   card: WorkflowCard;
   /** The session's working directory, which the card's relative file paths are in. */
   cwd: string;
+  /** The session's ticket key (`CRT-123`), when it has one. */
+  ticketKey?: string | null;
   /**
    * Presses the card's button `actionId`: runs the IDE action
    * {@link chatCardActionId}(card.kind, actionId) when one is registered, then tells the agent
-   * which button the user chose, in a short message the conversation shows.
+   * which button the user chose, in a short message the conversation shows. A button the
+   * renderer draws itself (not one of `card.actions`) passes `choice`.
    */
-  runAction: (actionId: string) => void;
+  runAction: (actionId: string, choice?: ChatCardChoice) => void;
+  /** The plain card (title, state, buttons): what a renderer shows when the card's data is unusable. */
+  fallback: ReactNode;
+}
+
+/**
+ * A button a card renderer draws from the card's data (a decision's option, "Fix selected"):
+ * `name` and `note` go into the message the agent gets, in English; `value` goes to the action.
+ */
+export interface ChatCardChoice {
+  name: string;
+  note?: string;
+  value?: unknown;
 }
 
 /**
@@ -669,6 +684,22 @@ export interface ChatCardActionArgs {
   task: string;
   card: WorkflowCard;
   action: string;
+  /** {@link ChatCardChoice.value} of a button the renderer drew. */
+  value?: unknown;
+}
+
+/**
+ * The IDE action that moves the session's ticket in the issue tracker, called with
+ * {@link TicketTransitionArgs} only from a user's click (the "PR completed" card's Confirm). The
+ * feature that talks to the tracker registers it; without it, cards only tell the agent.
+ */
+export const TICKET_TRANSITION_ACTION = "workflow.ticket.transition";
+
+export interface TicketTransitionArgs {
+  task: string;
+  ticketKey: string;
+  /** A step of `workflow.toml`'s `[jira] transitions`: `start`, `review`, `merged`. */
+  step: string;
 }
 
 export const useChatCardRenderers = create<{ renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>> }>(
