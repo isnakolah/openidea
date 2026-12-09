@@ -109,6 +109,12 @@ export function pushedCommit(s: BranchPrState): string | null {
   return s.iterations?.at(-1)?.sourceCommit ?? s.pr?.sourceCommit ?? null;
 }
 
+/** The commit the latest push is compared with (the old side of its lines). */
+export function baseCommit(s: BranchPrState): string | null {
+  const latest = s.iterations?.at(-1);
+  return latest?.commonCommit ?? latest?.targetCommit ?? null;
+}
+
 /** The open threads people wrote on files, in file and line order. */
 export function openFileThreads(threads: readonly AdoThread[] | null): AdoThread[] {
   return (threads ?? [])

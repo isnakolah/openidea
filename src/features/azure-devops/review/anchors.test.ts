@@ -69,6 +69,14 @@ describe("placeThreads", () => {
     ]);
   });
 
+  it("places a thread on deleted lines where they were when the base text maps onto the pushed one", () => {
+    // Its left anchor is old line 3; the push deleted old lines 2-4, so they were at line 2.
+    const t = thread(5, "a", null);
+    expect(placeThreads([t], "a", [], 50)).toEqual([]);
+    // One line added above in the document since the push.
+    expect(placeThreads([t], "a", [hunk(0, 1, 0, 0)], 50, [hunk(2, 0, 2, 3)])).toEqual([{ thread: t, line: 3 }]);
+  });
+
   it("keeps a thread past the end of a shortened file on its last line", () => {
     expect(placeThreads([thread(1, "a", 90)], "a", [], 20)[0]!.line).toBe(19);
   });

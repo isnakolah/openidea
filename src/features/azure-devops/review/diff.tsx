@@ -13,14 +13,14 @@ import type {
 } from "@/features/vcs/diffViewerProviders";
 import type { LineInlay } from "@/features/vcs/lineInlays";
 import { call, commands, type LineHunk } from "@/platform/ipc";
-import { pushedCommit, useBranchPr } from "../data/branchPr";
-import { placeThreads, relativeTo } from "./anchors";
+import { baseCommit, pushedCommit, useBranchPr } from "../data/branchPr";
+import { baseHunksFor, placeThreads, relativeTo } from "./anchors";
 import { adoThreadInlays } from "./editor";
 import { ThreadInlay } from "./ThreadInlay";
 
 class ThreadsDiff implements DiffViewerContribution {
   private host: DiffViewerHost | null = null;
-  private head: { commit: string; text: string } | null = null;
+  private head: { commit: string; text: string; baseHunks: LineHunk[] | null } | null = null;
   private seq = 0;
   private readonly unsubscribe: () => void;
 
@@ -59,7 +59,9 @@ class ThreadsDiff implements DiffViewerContribution {
     if (rel && commit && prId != null && s.threads?.some((t) => !t.system && t.anchor?.path === rel)) {
       if (this.head?.commit !== commit) {
         const text = await call(commands.vcsFileAt(this.data.path, commit)).catch(() => null);
-        this.head = { commit, text: (text ?? "").replace(/\r\n?/g, "\n") };
+        const pushed = (text ?? "").replace(/\r\n?/g, "\n");
+        const baseHunks = pushed ? await baseHunksFor(s.threads, rel, this.data.path, baseCommit(s), pushed) : null;
+        this.head = { commit, text: pushed, baseHunks };
       }
       const doc = host.doc("right");
       const now = doc.toString();
@@ -68,7 +70,7 @@ class ThreadsDiff implements DiffViewerContribution {
         hunks = await commands.vcsDiffHunks(this.head.text, now).catch(() => []);
       if (seq !== this.seq || this.host !== host) return;
       const panes = host.panes();
-      inlays = placeThreads(s.threads ?? [], rel, hunks, doc.lines).flatMap(({ thread, line }) => {
+      inlays = placeThreads(s.threads ?? [], rel, hunks, doc.lines, this.head.baseHunks).flatMap(({ thread, line }) => {
         const at = host.locate("right", line);
         const pane = at ? panes.findIndex((p) => p.view === at.pane.view) : -1;
         return at && pane >= 0
