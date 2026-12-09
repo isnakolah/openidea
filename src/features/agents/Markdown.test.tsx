@@ -5,6 +5,7 @@ import { resetMermaidForTests } from "../viewers/markdown/mermaid";
 import { StrictMode } from "react";
 import { registerAction } from "@/platform/actions";
 import { useProject } from "@/platform/project";
+import { useContextMenuStore } from "@/ui/Menu";
 import type { SymbolMatch } from "@/platform/ipc";
 import { Markdown, markdownBlocks, markdownHtml } from "./Markdown";
 
@@ -70,6 +71,44 @@ it("keeps one copy control outside each code block when effects restart", () => 
     expect(pre.querySelector("button")).toBeNull();
     expect(pre.parentElement!.querySelectorAll(":scope > button[data-copy]")).toHaveLength(1);
   }
+});
+
+describe("shell code blocks", () => {
+  it("offers Run in a New Terminal on shell blocks only, and runs the block in the session's folder", () => {
+    const run = vi.fn();
+    const dispose = registerAction({ id: "agents.codeBlock.runInTerminal", title: "Run in a New Terminal", run });
+    try {
+      render(<Markdown text={"```bash\ngit fetch\n```\n\n```ts\nconst a = 1;\n```"} cwd="/repo/.worktrees/t1" />);
+      const buttons = screen.getAllByRole("button", { name: "Run in a New Terminal" });
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0]).toHaveAttribute("title", "Run in a New Terminal");
+      expect(buttons[0]!.closest("pre")).toBeNull();
+      fireEvent.click(buttons[0]!);
+      expect(run).toHaveBeenCalledWith(
+        expect.objectContaining({ arg: { lang: "bash", code: "git fetch", cwd: "/repo/.worktrees/t1" } }),
+      );
+    } finally {
+      dispose();
+    }
+  });
+
+  it("offers it on untagged blocks that read as commands", () => {
+    render(<Markdown text={"```\npnpm install\n```\n\n```\nsome notes\n```"} cwd="/repo" />);
+    expect(screen.getAllByRole("button", { name: "Run in a New Terminal" })).toHaveLength(1);
+  });
+
+  it("offers Run and Paste in the block's context menu", () => {
+    const { container } = render(<Markdown text={"```sh\nmake\n```"} cwd="/repo" />);
+    fireEvent.contextMenu(container.querySelector("pre code")!);
+    const items = useContextMenuStore.getState().menu?.items ?? [];
+    const actions = items.flatMap((item) => (item.kind === "action" ? [item] : []));
+    expect(actions.map((item) => item.action)).toEqual([
+      "agents.codeBlock.runInTerminal",
+      "agents.codeBlock.pasteInTerminal",
+    ]);
+    expect(actions[0]!.arg).toEqual({ lang: "sh", code: "make", cwd: "/repo" });
+    act(() => useContextMenuStore.setState({ menu: null }));
+  });
 });
 
 it("confirms a code block copy, then goes back to Copy Code", async () => {

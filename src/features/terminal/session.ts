@@ -37,7 +37,7 @@ import {
   type PromptEnd,
   type SmartCommandController,
 } from "./smartCommands";
-import { installTerminalPaste, pasteIntoTerminal, pasteTerminalClipboard } from "./paste";
+import { installTerminalPaste, pasteIntoTerminal, pasteSequence, pasteTerminalClipboard } from "./paste";
 import { ImeCommitGate } from "./imeCommit";
 import { installImeAnchor } from "./imeAnchor";
 import { ownTerminalInput } from "./imeInput";
@@ -300,6 +300,8 @@ export class TerminalSession {
   private readonly colors: TerminalColorsController;
   /** Where the command being typed starts (OSC 133 B), until it runs (C). */
   private promptEnd: PromptEnd | null = null;
+  /** Callers of `whenPrompt` waiting for the next prompt. */
+  private promptWaiters: (() => void)[] = [];
   /** The shell's `PATH`, `VIRTUAL_ENV` and `CONDA_PREFIX`, as shell integration reports them. */
   private shellEnv: Record<string, string> = {};
   private opts: SessionOptions;
@@ -471,6 +473,7 @@ export class TerminalSession {
         } else if (data === "B") {
           this.setPromptEnd(this.term.registerMarker(0));
           this.blocks.promptEnd();
+          this.promptWaiters.splice(0).forEach((resolve) => resolve());
         } else if (data === "C") {
           this.blocks.commandStart(Date.now());
           this.setPromptEnd(undefined);
@@ -1100,6 +1103,28 @@ export class TerminalSession {
   paste(text: string) {
     if (this.disposed) return;
     pasteIntoTerminal(this.term, text);
+  }
+
+  /** Pastes `text` as input, whether or not the view is open (`paste` needs it). */
+  pasteInput(text: string) {
+    if (this.disposed) return;
+    this.input(pasteSequence(text, this.term.modes.bracketedPasteMode));
+  }
+
+  /**
+   * Resolves at the shell's next prompt (shell integration's OSC 133 B), or after `timeoutMs`
+   * for a shell without it.
+   */
+  whenPrompt(timeoutMs: number): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.promptWaiters = this.promptWaiters.filter((w) => w !== done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      this.promptWaiters.push(done);
+    });
   }
 
   clearSelection() {
