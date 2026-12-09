@@ -86,4 +86,25 @@ describe("workflow cards", () => {
     await waitFor(() => expect(agentPrompt).toHaveBeenCalledTimes(1));
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("let a renderer fall back to the plain card and send a choice it drew itself", async () => {
+    const off = registerChatCardRenderer("decision", ({ fallback, runAction }) => (
+      <div>
+        {fallback}
+        <button onClick={() => runAction("choose", { name: "Backfill", note: "option b", value: "b" })}>pick</button>
+      </div>
+    ));
+    const run = vi.fn((_c: { arg?: unknown }) => {});
+    const offAction = registerAction({ id: chatCardActionId("decision", "choose"), title: "Choose", run });
+    render(<WorkflowCardEntry task="t1" cwd="/p" card={card()} ticketKey="CRT-1" />);
+    expect(screen.getByText("In progress")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "pick" }));
+    await waitFor(() => expect(agentPrompt).toHaveBeenCalled());
+    expect(run.mock.calls[0]![0].arg).toMatchObject({ action: "choose", value: "b" });
+    expect(agentPrompt.mock.calls[0]![1]).toMatchObject({
+      text: 'Chose "Backfill" on the decision card "Which store?" (id d1): option b.',
+    });
+    offAction();
+    off();
+  });
 });

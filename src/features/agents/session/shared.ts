@@ -25,14 +25,17 @@ export type RowTask = Pick<
   "id" | "provider" | "cwd" | "status" | "error" | "isolation" | "branch" | "base"
 > & {
   capabilities?: Pick<AgentCapabilities, "fork" | "rollback">;
+  /** The session's ticket (`task.workflow.ticketKey`), for its workflow cards. */
+  ticketKey?: string | null;
 };
 
 export function useRowTask(task: AgentTask): RowTask {
   const { id, provider, cwd, status, error, isolation, branch, base } = task;
   const { fork, rollback } = task.capabilities ?? {};
+  const ticketKey = task.workflow?.ticketKey ?? null;
   return useMemo(
-    () => ({ id, provider, cwd, status, error, isolation, branch, base, capabilities: { fork, rollback } }),
-    [id, provider, cwd, status, error, isolation, branch, base, fork, rollback],
+    () => ({ id, provider, cwd, status, error, isolation, branch, base, capabilities: { fork, rollback }, ticketKey }),
+    [id, provider, cwd, status, error, isolation, branch, base, fork, rollback, ticketKey],
   );
 }
 
