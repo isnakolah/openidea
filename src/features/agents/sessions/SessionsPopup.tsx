@@ -48,6 +48,7 @@ import {
 } from "../store";
 import { canArchive, taskMenu } from "../taskActions";
 import { useProbe } from "../useProbe";
+import { switchToSession } from "../sessionEnvironmentSwitch";
 import { switchToWorkItem } from "../workItemSwitch";
 import { useWorkItemUi, useWorkItems } from "../workItemState";
 import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
@@ -356,7 +357,9 @@ function SessionsPopup() {
     const task = row.task!;
     const item = itemOfTask(items, task.id);
     closeSessions();
-    if (item) void switchToWorkItem(item, chatOnly ? "chat" : "workspace", task);
+    // Switching sets up the session's environment (its worktree or branch, pulled); Open Chat Only doesn't.
+    if (!chatOnly) void switchToSession(task.id);
+    else if (item) void switchToWorkItem(item, "chat", task);
     else void executeAction("agents.openTask", task.id);
   };
   const rowMenu = (row: SessionRow, at: { clientX: number; clientY: number }) => {

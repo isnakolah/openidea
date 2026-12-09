@@ -99,7 +99,8 @@ import { sendToTask } from "./askBox/enqueue";
 import { watchOutsideCommits } from "./outsideCommit";
 import { pauseActions, trackPauses } from "./pause";
 import { trailActions } from "./trailView";
-import { followMovedSessions, retargetActions } from "./retarget";
+import { retargetActions } from "./retarget";
+import { followSessions, sessionEnvironmentActions } from "./sessionEnvironmentSwitch";
 import { prepareCommitForTask, trackTaskChangelists, type PrepareCommitArg } from "./taskChangelists";
 import { preparePushForTask, type PreparePushArg } from "./agentPush";
 
@@ -145,8 +146,14 @@ export function activate(): () => void {
     activateAskBox(),
     watchOutsideCommits(),
     trackPauses(),
-    followMovedSessions(),
-    registerActions([...pauseActions, ...trailActions, ...retargetActions, ...workflowActions]),
+    followSessions(),
+    registerActions([
+      ...pauseActions,
+      ...trailActions,
+      ...retargetActions,
+      ...workflowActions,
+      ...sessionEnvironmentActions,
+    ]),
     registerChatCardRenderer(
       "suggestion",
       lazyComponent(() => import("./session/SuggestionCard").then((m) => m.SuggestionCard)),

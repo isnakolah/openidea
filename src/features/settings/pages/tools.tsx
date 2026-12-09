@@ -57,6 +57,11 @@ const RESUME_INTERRUPTED_OPTIONS = [
   { value: "window", label: "Auto-resume within recovery window" },
   { value: "off", label: "Never auto-resume" },
 ];
+const SESSION_SWITCH_OPTIONS = [
+  { value: "switch", label: "Switch the window to the session's branch" },
+  { value: "ask", label: "Ask" },
+  { value: "off", label: "Do nothing" },
+];
 const TOOL_CALL_OPTIONS = [
   { value: "grouped", label: "Grouped by what they did" },
   { value: "each", label: "One per line" },
@@ -992,6 +997,10 @@ export const TOOLS_PAGES: PageSpec[] = [
       "resume",
       "interrupted",
       "recovery",
+      "switch",
+      "branch",
+      "worktree",
+      "pull",
       "network",
       "offline",
       "width",
@@ -1019,6 +1028,18 @@ export const TOOLS_PAGES: PageSpec[] = [
             kind: "toggle",
             key: "agents.confirmTerminateOnClose",
             label: "Confirm before closing window with running agent tasks",
+          },
+        ],
+      },
+      {
+        title: "Switching Sessions",
+        options: [
+          {
+            kind: "select",
+            key: "agents.sessionSwitch",
+            label: "When switching sessions",
+            options: SESSION_SWITCH_OPTIONS,
+            hint: "Moves the window to the session's worktree, or to a new worktree for its pull request's or ticket's branch, then pulls it when there are no local changes. Uncommitted changes always stay where they are.",
           },
         ],
       },

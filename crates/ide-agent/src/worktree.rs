@@ -221,6 +221,16 @@ pub(crate) struct WorktreeName<'a> {
     pub branch: &'a str,
 }
 
+/// Whether `base` is the remote-tracking branch `<remote>/<branch>` of local branch name `branch`.
+fn tracks_same_name(repo: &Repo, base: &str, branch: &str) -> bool {
+    let Some(remote) = base.strip_suffix(branch).and_then(|r| r.strip_suffix('/')) else { return false };
+    if remote.is_empty() || remote.contains('/') {
+        return false;
+    }
+    let r = format!("refs/remotes/{base}");
+    repo.merge_base(&r, &r).ok().flatten().is_some()
+}
+
 /// `git worktree add -b agent/<short id> <dir>/<short id> <base>`; the folder keeps that name,
 /// and the branch takes the session's name once it has one ([`name_branch`]). With `named`, the
 /// folder and branch are those (an existing branch is checked out rather than created), and the
@@ -282,7 +292,10 @@ pub(crate) fn create_for_task(
                     (path, n.branch.to_owned(), tip)
                 }
                 None => {
-                    repo.add_worktree(&path, &base_commit, Some(n.branch))?;
+                    // From the remote branch of the same name (`origin/feature/CRT-719-…`), the
+                    // new branch tracks it, so Pull and Push work at once.
+                    let start = if tracks_same_name(&repo, &base, n.branch) { &base } else { &base_commit };
+                    repo.add_worktree(&path, start, Some(n.branch))?;
                     (path, n.branch.to_owned(), base_commit)
                 }
             }
@@ -2222,6 +2235,39 @@ mod tests {
         )
         .unwrap();
         assert!(!removed && dir.join("CRT-7").is_dir());
+    }
+
+    #[test]
+    fn a_worktree_for_a_remote_branch_tracks_it_and_one_from_main_does_not() {
+        let tmp = tempfile::tempdir().unwrap();
+        let origin = tmp.path().join("origin");
+        std::fs::create_dir(&origin).unwrap();
+        git(&origin, &["init", "-q", "-b", "main"]);
+        std::fs::write(origin.join("a.txt"), "one\n").unwrap();
+        git(&origin, &["add", "."]);
+        git(&origin, &["commit", "-q", "-m", "init"]);
+        git(&origin, &["branch", "feature/CRT-9-pr"]);
+        let repo = tmp.path().join("repo");
+        git(tmp.path(), &["clone", "-q", origin.to_str().unwrap(), "repo"]);
+        let dir = tmp.path().join("repo.worktrees");
+        let upstream = |cwd: &Path| {
+            std::process::Command::new("git")
+                .args(["rev-parse", "--abbrev-ref", "@{upstream}"])
+                .current_dir(cwd)
+                .output()
+                .ok()
+                .filter(|o| o.status.success())
+                .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+        };
+
+        let pr = WorktreeName { folder: "CRT-9", branch: "feature/CRT-9-pr" };
+        let c = create_for_task(&repo, &dir, "task-pr", "x", Some("origin/feature/CRT-9-pr"), Some(pr)).unwrap();
+        assert_eq!(head_of(&c.cwd).unwrap().0, "feature/CRT-9-pr");
+        assert_eq!(upstream(&c.cwd).as_deref(), Some("origin/feature/CRT-9-pr"));
+
+        let new = WorktreeName { folder: "CRT-10", branch: "feature/CRT-10-new" };
+        let n = create_for_task(&repo, &dir, "task-new", "x", Some("origin/main"), Some(new)).unwrap();
+        assert_eq!(upstream(&n.cwd), None, "a new ticket branch doesn't track main");
     }
 
     #[test]
