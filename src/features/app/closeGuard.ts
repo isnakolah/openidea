@@ -25,7 +25,7 @@ import {
 } from "@/platform/ipc";
 import { t, tx } from "@/platform/i18n";
 import { suspendKeyboardDispatch } from "@/platform/keymap";
-import { closeProject, provideLeaveProjectGuard, useProject } from "@/platform/project";
+import { closeProject, leavingForCheckout, provideLeaveProjectGuard, useProject } from "@/platform/project";
 import { isRemoteWindow, shutdownRemoteBackend, useRemote } from "@/platform/remote";
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
@@ -506,8 +506,10 @@ export async function confirmLeave(
   keepUntitled = true,
 ): Promise<boolean> {
   if (!(await closeDocumentWindows())) return false;
-  const confirmTerminate = !isRemoteWindow() && workflowSettings().run.confirmTerminate;
-  const confirmTerminateAgents = !isRemoteWindow() && confirmTerminateAgentsEnabled(useProject.getState().settings);
+  // A switch to another checkout ends none of them: they keep running there.
+  const ending = !isRemoteWindow() && !leavingForCheckout();
+  const confirmTerminate = ending && workflowSettings().run.confirmTerminate;
+  const confirmTerminateAgents = ending && confirmTerminateAgentsEnabled(useProject.getState().settings);
   // Untitled buffers follow the window into another project: they are neither counted nor
   // saved then (the window keeps them open). Closing to Welcome drops them, so they count.
   const untitled = new Set(keepUntitled ? (maybeEditorService()?.untitledDirtyDocumentIds?.() ?? []) : []);

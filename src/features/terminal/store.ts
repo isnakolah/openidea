@@ -14,6 +14,7 @@ import { maybeEditorService, toolWindowService } from "@/workbench/contributions
 import { confirm } from "@/workbench/messages";
 import { CLI_KIND, cliData } from "./cli";
 import { completionAlert, completionPrefs, raiseCompletionNotification, type CompletionInfo } from "./completion";
+import { keepTerminal, wasKept } from "./kept";
 import { readStored, writeStored, type StoredTerminals } from "./persist";
 import { TerminalSession, type SessionOptions, type SessionSnapshot } from "./session";
 
@@ -855,7 +856,7 @@ function remapLayout(node: GroupLayout, mapGroup: (group: string) => string): Gr
   };
 }
 
-/** Opens the saved tabs in fresh sessions (or reattaches live remote PTYs). Group ids are new. */
+/** Opens the saved tabs in fresh sessions (or reattaches live remote PTYs and kept local ones). Group ids are new. */
 function restore(saved: StoredTerminals, root: string, remote: boolean) {
   const groupOf = new Map<string, string>();
   const mapGroup = (group: string) => {
@@ -869,7 +870,7 @@ function restore(saved: StoredTerminals, root: string, remote: boolean) {
   const toAttach: TerminalSession[] = [];
   const snapshots: Record<string, SessionSnapshot> = {};
   for (const savedTab of saved.tabs) {
-    const attachId = remote ? (savedTab.terminalId ?? null) : null;
+    const attachId = remote || wasKept(savedTab.terminalId) ? (savedTab.terminalId ?? null) : null;
     const session = createSession(
       savedTab.cwd,
       savedTab.shell ? { program: savedTab.shell, args: [], shell: true } : undefined,
@@ -961,7 +962,6 @@ export function waitForTerminalRestore(): Promise<void> {
 export function syncTerminalProject(root: string | null, scope: string | null = projectLocation(root)) {
   if (scope === boundScope) return;
   if (boundScope) writeStored(boundScope, capture());
-  const wasRemote = boundRemote;
   const nextRemote = !!scope && (isRemoteWindow() || parseRemoteLocation(scope) !== null);
   restoring = true;
   boundProject = root;
@@ -969,7 +969,10 @@ export function syncTerminalProject(root: string | null, scope: string | null = 
   boundRemote = nextRemote;
   pendingRemoteRestore = null;
   try {
-    closeAll(!wasRemote);
+    // The backend decides what the move ends: a close ends the old project's terminals, a switch to
+    // another checkout keeps them running for when the window comes back.
+    for (const t of useTerminals.getState().tabs) keepTerminal(sessionTerminalId(t.session));
+    closeAll(false);
     if (!root || !scope) return;
     const saved = readStored(scope);
     if (saved?.tabs.length) restore(saved, root, nextRemote);

@@ -9,6 +9,7 @@ import { editorService } from "@/workbench/contributions";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { CLI_KIND, useClis } from "./cli";
 import { completionAlert, completionPrefs, raiseCompletionNotification, type CompletionInfo } from "./completion";
+import { keepTerminal } from "./kept";
 import { TerminalSession, type SessionSnapshot } from "./session";
 
 const sessions = new Map<string, TerminalSession>();
@@ -153,7 +154,10 @@ export function disposeCli(key: string, kill = true) {
 
 /** The project switched: the tabs are closed by the editor without `onClose`, so end the sessions here. */
 export function disposeAllClis(kill = true) {
-  for (const session of sessions.values()) session.dispose(kill);
+  for (const session of sessions.values()) {
+    if (!kill) keepTerminal(session.persistedTerminalId ?? session.state.terminalId);
+    session.dispose(kill);
+  }
   sessions.clear();
   useClis.setState({ sessions: {} });
 }

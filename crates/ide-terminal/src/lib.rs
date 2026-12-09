@@ -247,8 +247,9 @@ pub type OutputTap = Box<dyn Fn(&str) + Send>;
 static NEXT_TAP: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 struct Session {
-    /// The window that opened it: closing that window's project closes its terminals.
-    key: String,
+    /// The window that opened it: closing that window's project closes its terminals. A checkout
+    /// the window leaves for another keeps its terminals running under its own key ([`TerminalManager::move_key`]).
+    key: Mutex<String>,
     info: TerminalInfo,
     io: Io,
     output: Arc<Mutex<OutputState>>,
@@ -412,7 +413,7 @@ impl TerminalManager {
         }));
         let sink = Arc::new(Mutex::new(sink));
         let session = Arc::new(Session {
-            key,
+            key: Mutex::new(key),
             info: info.clone(),
             io: Io::Pty { writer, master: Mutex::new(pair.master), killer: Mutex::new(child.clone_killer()) },
             output: output.clone(),
@@ -484,7 +485,7 @@ impl TerminalManager {
         }));
         let sink = Arc::new(Mutex::new(sink));
         let session = Arc::new(Session {
-            key,
+            key: Mutex::new(key),
             info: info.clone(),
             io: Io::Channel { channel, size: Mutex::new(size) },
             output: output.clone(),
@@ -541,8 +542,31 @@ impl TerminalManager {
     /// without blocking the caller or racing a new project opened in the same window.
     pub fn detach_key(&self, key: &str) -> DetachedTerminals {
         let mut sessions = self.sessions.lock();
-        let ids: Vec<TerminalId> = sessions.iter().filter(|(_, s)| s.key == key).map(|(id, _)| *id).collect();
+        let ids: Vec<TerminalId> = sessions.iter().filter(|(_, s)| *s.key.lock() == key).map(|(id, _)| *id).collect();
         DetachedTerminals(ids.into_iter().filter_map(|id| sessions.remove(&id)).collect())
+    }
+
+    /// Moves the terminals of `from` to `to`, still running: their window shows another checkout
+    /// of the project now and stops reading them until a reattach.
+    pub fn move_key(&self, from: &str, to: &str) {
+        let sessions: Vec<Arc<Session>> =
+            self.sessions.lock().values().filter(|s| *s.key.lock() == from).cloned().collect();
+        for s in sessions {
+            *s.key.lock() = to.to_owned();
+            s.output.lock().on_output = Box::new(|_| {});
+        }
+    }
+
+    /// Whether a terminal of `key` is running a command (see [`Self::is_busy`]).
+    pub fn has_busy_key(&self, key: &str) -> bool {
+        let sessions: Vec<Arc<Session>> = self
+            .sessions
+            .lock()
+            .values()
+            .filter(|s| *s.key.lock() == key && !s.exited.load(Ordering::Acquire))
+            .cloned()
+            .collect();
+        busy_sessions(&sessions).into_iter().any(|busy| busy)
     }
 
     /// Closes the terminals `key` opened: the project of that window is closing.
@@ -606,7 +630,7 @@ impl TerminalManager {
             .sessions
             .lock()
             .values()
-            .filter(|s| s.key == key && !s.exited.load(Ordering::Acquire))
+            .filter(|s| *s.key.lock() == key && !s.exited.load(Ordering::Acquire))
             .cloned()
             .collect();
         let busy = busy_sessions(&sessions);
@@ -628,7 +652,7 @@ impl TerminalManager {
         on_output: Box<dyn Fn(String) + Send>,
     ) -> IdeResult<TerminalAttach> {
         let session = self.session(id)?;
-        if session.key != key || session.exited.load(Ordering::Acquire) {
+        if *session.key.lock() != key || session.exited.load(Ordering::Acquire) {
             return Err(not_found(id));
         }
         *session.sink.lock() = sink;

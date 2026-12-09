@@ -2483,6 +2483,11 @@ export const commands = {
 	runProbeUrl: (url: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("run_probe_url", { url })),
 	/**  Terminal size of a run started with "Emulate terminal in output console". */
 	runResize: (id: RunId, cols: number, rows: number) => typedError<null, IdeError>(__TAURI_INVOKE("run_resize", { id, cols, rows })),
+	/**
+	 *  The runs of this window's project on this host that have not exited, for reattaching after
+	 *  the window comes back to a checkout it kept running in the background.
+	 */
+	runRunning: () => typedError<RunInfo[], IdeError>(__TAURI_INVOKE("run_running")),
 	runSaveConfigs: (configs: RunConfig_Deserialize[], removedDetectedIds: string[] | null) => typedError<null, IdeError>(__TAURI_INVOKE("run_save_configs", { configs, removedDetectedIds })),
 	runSaveTemplates: (templates: RunConfig_Deserialize[]) => typedError<null, IdeError>(__TAURI_INVOKE("run_save_templates", { templates })),
 	runStart: (config: RunConfig_Deserialize, onOutput: Channel<OutputChunk>, request: number | null) => typedError<RunInfo, IdeError>(__TAURI_INVOKE("run_start", { config, onOutput, request })),

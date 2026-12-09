@@ -340,17 +340,20 @@ export async function loadConfigs(): Promise<void> {
       loadError: null,
       selectedId,
     });
-    if (isRemoteWindow()) void reattachRemoteRuns(root, configs);
+    void reattachRuns(root, configs);
   } catch (e) {
     useRun.setState({ loaded: true, loadError: e instanceof Error ? e.message : String(e) });
   }
 }
 
-/** Reattaches running `ProcessManager` sessions (including `docker compose up`, `docker run` and apps) on a persistent remote daemon. */
-async function reattachRemoteRuns(root: string, knownConfigs: readonly RunConfig[]): Promise<void> {
+/**
+ * Reattaches running `ProcessManager` sessions (including `docker compose up`, `docker run` and apps):
+ * on a persistent remote daemon, or this project's runs a checkout kept going while the window showed another.
+ */
+async function reattachRuns(root: string, knownConfigs: readonly RunConfig[]): Promise<void> {
   let live;
   try {
-    live = await commands.runList();
+    live = isRemoteWindow() ? await commands.runList() : await call(commands.runRunning());
   } catch {
     return;
   }
