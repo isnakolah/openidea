@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentEntry, AgentProvider, AgentStatus, AgentTask, AgentWorkStatus } from "@/bindings";
+import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { useContextMenuStore, type MenuItem } from "@/ui";
 import { forkExternalSessions, importExternalSessions, useAgents } from "../store";
 import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
@@ -252,5 +254,141 @@ describe("Sessions", () => {
       "chat",
       expect.objectContaining({ id: "one" }),
     );
+  });
+});
+
+describe("Sessions in a project with a workflow", () => {
+  const stages = ["ticket", "plan", "build", "pr", "review"].map((id) => ({
+    id,
+    label: id === "pr" ? "PR" : id[0]!.toUpperCase() + id.slice(1),
+    skill: null,
+    checks: [],
+  }));
+  beforeEach(() => {
+    useProjectWorkflow.setState({
+      workflow: {
+        version: 1,
+        jira: { baseUrl: "https://jira.example.org", project: "CRT", transitions: {} },
+        azureDevops: null,
+        worktree: {} as never,
+        stages,
+        review: null,
+      },
+      error: null,
+    });
+    useSessionsUi.setState({ grouping: "ticket", tag: "all" });
+  });
+  afterEach(() => {
+    useProjectWorkflow.setState({ workflow: null, error: null });
+    useContextMenuStore.setState({ menu: null });
+  });
+
+  const flowTasks = () => [
+    task("round", "ready", {
+      branch: "feature/CRT-719-round",
+      updatedMs: 5,
+      workflow: {
+        ticketKey: "CRT-719",
+        tag: "task",
+        stage: "review",
+        round: 1,
+        pr: { provider: "azureDevOps", id: "8768", url: "https://dev.example.org/pullrequest/8768" },
+      },
+    }),
+    task("spike", "ready", { isolation: "local", branch: "main", updatedMs: 3, workflow: { tag: "research" } }),
+  ];
+
+  it("groups rows by ticket with their tag, stage and pull request, and filters them by tag", () => {
+    seed(flowTasks());
+    act(() => openSessions("round"));
+    render(<SessionsOverlay />);
+    const list = screen.getByRole("listbox", { name: "Sessions" });
+    const ticket = within(list).getByRole("group", { name: "CRT-719" });
+    const row = within(ticket).getByRole("option", { name: /Task round/ });
+    expect(row).toHaveTextContent("Task");
+    expect(row).toHaveTextContent("5/5 Review");
+    expect(row).toHaveTextContent("PR 8768");
+    expect(within(list).getByRole("group", { name: "No ticket" })).toHaveTextContent("Task spike");
+    expect(screen.getByRole("img", { name: "Stage 5 of 5: Review" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "CRT-719" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "PR 8768" })).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Show sessions tagged" })).getByText("Research"));
+    expect(within(list).queryByRole("option", { name: /Task round/ })).toBeNull();
+    expect(within(list).getByRole("option", { name: /Task spike/ })).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Group sessions by" })).getByText("Status"));
+    expect(within(list).getByRole("group", { name: "Ready" })).toHaveTextContent("Task spike");
+  });
+
+  it("tags, groups and removes the worktree of a session from its right-click menu", () => {
+    seed(flowTasks());
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    fireEvent.contextMenu(screen.getByRole("option", { name: /Task spike/ }));
+    const items = useContextMenuStore.getState().menu!.items as Extract<MenuItem, { label: string }>[];
+    const labels = items.filter((i) => "label" in i).map((i) => i.label);
+    expect(labels).toEqual([
+      "Switch to Session",
+      "Open Chat Only",
+      "Rename…",
+      "Tag",
+      "Group under Ticket…",
+      "Remove Worktree…",
+    ]);
+    const tag = items.find((i) => i.label === "Tag")!;
+    const tagItems = (tag as { submenu: Extract<MenuItem, { label: string }>[] }).submenu.filter((i) => "label" in i);
+    expect(tagItems.map((i) => [i.label, !!(i as { checked?: boolean }).checked])).toEqual([
+      ["Task", false],
+      ["Review", false],
+      ["Research", true],
+      ["No tag", false],
+    ]);
+    (tagItems[1] as { run: () => void }).run();
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.setSessionTag", { task: "spike", tag: "review" });
+
+    const ticket = items.find((i) => i.label === "Group under Ticket…")!;
+    const ticketItems = (ticket as { submenu: Extract<MenuItem, { label: string }>[] }).submenu.filter(
+      (i) => "label" in i,
+    );
+    expect(ticketItems.map((i) => i.label)).toEqual(["CRT-719", "Other Ticket…"]);
+    (ticketItems[0] as { run: () => void }).run();
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "spike", key: "CRT-719" });
+    expect(items.find((i) => i.label === "Remove Worktree…")).toMatchObject({
+      action: "agents.removeWorktree",
+      disabled: true,
+    });
+  });
+
+  it("groups under a typed ticket from Other Ticket…, keeping Sessions open", () => {
+    seed(flowTasks());
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    fireEvent.contextMenu(screen.getByRole("option", { name: /Task spike/ }));
+    const ticket = useContextMenuStore
+      .getState()
+      .menu!.items.find((i) => "label" in i && i.label === "Group under Ticket…");
+    const other = (ticket as { submenu: MenuItem[] }).submenu.find((i) => "label" in i && i.label === "Other Ticket…");
+    act(() => (other as { run: () => void }).run());
+    const search = screen.getByRole("textbox", { name: "Ticket key or search" });
+    fireEvent.change(search, { target: { value: "crt-9" } });
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "spike", key: "CRT-9" });
+    expect(screen.queryByRole("textbox", { name: "Ticket key or search" })).toBeNull();
+    expect(useSessionsUi.getState().open).toBe(true);
+  });
+
+  it("keeps the plain list and menu in a project without a workflow", () => {
+    useProjectWorkflow.setState({ workflow: null, error: null });
+    seed(flowTasks());
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    expect(screen.queryByRole("radiogroup", { name: "Group sessions by" })).toBeNull();
+    expect(screen.getByRole("option", { name: /Task round/ })).not.toHaveTextContent("5/5");
+    fireEvent.contextMenu(screen.getByRole("option", { name: /Task spike/ }));
+    const labels = useContextMenuStore
+      .getState()
+      .menu!.items.flatMap((i) => ("label" in i && i.label ? [i.label] : []));
+    expect(labels).not.toContain("Tag");
   });
 });

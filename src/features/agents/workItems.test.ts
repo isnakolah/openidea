@@ -145,6 +145,20 @@ describe("deriveWorkItems", () => {
     expect(items.at(-1)!.id).toBe("none");
   });
 
+  it("places a session under the ticket of its workflow before its group, links and branch", () => {
+    const organize: TaskOrganize = { groups: [{ id: "g1", name: "Docs" }], groupOf: { a: "g1" }, pinned: [] };
+    const items = deriveWorkItems(
+      [
+        task("a", { branch: "feature/CRT-1-x", workflow: { ticketKey: "crt-719" } }),
+        task("b", { branch: "feature/CRT-719-round" }),
+      ],
+      { organize, linksOf: (id) => (id === "a" ? issueLink("#8423", "Other") : null) },
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ key: "CRT-719", source: "ticket" });
+    expect(items[0]!.tasks.map((t) => t.id).sort()).toEqual(["a", "b"]);
+  });
+
   it("joins a session linked to an issue and one whose branch names it", () => {
     const items = deriveWorkItems(
       [task("a", { branch: "agent/8423-recompile", createdMs: 1 }), task("b", { createdMs: 2 })],

@@ -18,12 +18,14 @@ import {
   maybeEditorService,
   provideAgentsService,
   registerAgentContextSource,
+  registerChatCardRenderer,
   registerEditorDropHandler,
   registerEditorKind,
   registerMenuGroup,
   registerMenuSlotItem,
   registerOverlay,
   registerRunningAgentTasksProvider,
+  registerSessionHeaderItem,
   registerStatusItem,
   registerTitleItem,
   registerToolWindow,
@@ -33,6 +35,7 @@ import { AgentsStatus } from "./AgentsStatus";
 import { useAttentionCount } from "./sessions/attention";
 import { SessionWidget } from "./sessions/SessionWidget";
 import { newSession, useSessionsUi } from "./sessions/sessionsState";
+import { workflowActions } from "./sessions/workflowActions";
 import { activateSettingsPages } from "./settingsPages";
 import { activateFollow } from "./follow";
 import {
@@ -138,7 +141,16 @@ export function activate(): () => void {
     activateAskBox(),
     watchOutsideCommits(),
     trackPauses(),
-    registerActions([...pauseActions, ...trailActions, ...retargetActions]),
+    registerActions([...pauseActions, ...trailActions, ...retargetActions, ...workflowActions]),
+    registerChatCardRenderer(
+      "suggestion",
+      lazyComponent(() => import("./session/SuggestionCard").then((m) => m.SuggestionCard)),
+    ),
+    registerSessionHeaderItem({
+      id: "agents.tagTicketPickers",
+      order: 10,
+      component: lazyComponent(() => import("./session/TagTicketPickers").then((m) => m.TagTicketPickers)),
+    }),
     trackTaskChangelists(),
     trackEditorCopies(),
     registerActions(copyAgentReferenceActions),

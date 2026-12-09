@@ -65,7 +65,7 @@ export function AgentsHeaderActions() {
   );
 }
 
-type PanelGroup = Exclude<SessionGroup, "suggestions" | "new" | "matching"> | "archived";
+type PanelGroup = Exclude<SessionGroup, "suggestions" | "new" | "matching" | "ticket" | "noTicket"> | "archived";
 
 const GROUP_LABEL: Record<PanelGroup, string> = {
   needs: "Needs you",

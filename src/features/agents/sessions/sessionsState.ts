@@ -7,6 +7,7 @@ import { create } from "zustand";
 import type { AgentWorkStatus } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
 import { openHome, useAgents } from "../store";
+import type { SessionsGrouping, TagFilter } from "./workflowModel";
 
 interface SessionsUi {
   open: boolean;
@@ -14,9 +15,18 @@ interface SessionsUi {
   select: string | null;
   /** Each session's work, by task id. */
   status: ReadonlyMap<string, AgentWorkStatus>;
+  /** In a project with a workflow: sessions by ticket or by status, and which tag they show. */
+  grouping: SessionsGrouping;
+  tag: TagFilter;
 }
 
-export const useSessionsUi = create<SessionsUi>(() => ({ open: false, select: null, status: new Map() }));
+export const useSessionsUi = create<SessionsUi>(() => ({
+  open: false,
+  select: null,
+  status: new Map(),
+  grouping: "ticket",
+  tag: "all",
+}));
 
 export const openSessions = (select: string | null = null) => useSessionsUi.setState({ open: true, select });
 
