@@ -10,11 +10,11 @@ use ide_workspace::workflow::Workflow;
 use serde_json::json;
 
 pub fn tools() -> Vec<Tool> {
-    vec![workflow_card(), workflow_stage()]
+    vec![workflow_card(), workflow_stage(), jira_read_issue()]
 }
 
 /// The tools of this module: listed only for a project that has a workflow file.
-pub const NAMES: [&str; 2] = ["workflow_card", "workflow_stage"];
+pub const NAMES: [&str; 3] = ["workflow_card", "workflow_stage", "jira_read_issue"];
 
 const KINDS: [&str; 14] = [
     "ticket",
@@ -138,6 +138,77 @@ back to build. It changes nothing in Jira or Azure DevOps.",
     .param(Param::optional("round", ParamType::Integer, "1, or more after review sent the work back to build"))
 }
 
+fn jira_read_issue() -> Tool {
+    Tool::new(
+        "jira_read_issue",
+        "Reads a Jira issue of the project's Jira site (.openidea/workflow.toml) with the user's token: its type, \
+status, priority, components, labels, assignee, parent and epic, the description as Markdown, the acceptance \
+criteria and open questions picked out of it, and the transitions its workflow allows now. Read-only: you can't \
+change Jira; offer a change as a card button (the ticket card's Start task moves it to In Progress when the user \
+ticks that).",
+        |call| async move {
+            let key = call.str("key")?;
+            let client = crate::ops::jira::client_for(&call.host, Some(call.window()), None).await?;
+            let issue = ide_jira::api::issue(&client, &key, &call.cancel).await?;
+            Ok(Output::text(issue_markdown(&issue)))
+        },
+    )
+    .param(Param::required("key", ParamType::String, "The issue key, such as ABC-123"))
+}
+
+/// The issue as the agent reads it.
+fn issue_markdown(issue: &ide_jira::JiraIssue) -> String {
+    let mut out = format!("# {} · {}\n\n{}\n\n", issue.key, issue.summary, issue.url);
+    let mut facts = Vec::new();
+    let mut fact = |label: &str, value: Option<String>| {
+        if let Some(v) = value.filter(|v| !v.is_empty()) {
+            facts.push(format!("- {label}: {v}"));
+        }
+    };
+    fact("Type", issue.issue_type.clone());
+    fact("Status", issue.status.as_ref().map(|s| s.name.clone()));
+    fact("Priority", issue.priority.clone());
+    fact("Components", Some(issue.components.join(", ")));
+    fact("Labels", Some(issue.labels.join(", ")));
+    fact("Assignee", issue.assignee.as_ref().map(|u| u.display_name.clone()));
+    fact("Parent", issue.parent.as_ref().map(|p| p.key.clone()));
+    fact("Epic", issue.epic.as_ref().map(|e| e.key.clone()));
+    let moves: Vec<String> = issue
+        .transitions
+        .iter()
+        .map(|t| match &t.to {
+            Some(to) if to.name != t.name => format!("{} (to {})", t.name, to.name),
+            _ => t.name.clone(),
+        })
+        .collect();
+    fact("Transitions now", Some(moves.join(", ")));
+    out.push_str(&facts.join("\n"));
+    if !issue.acceptance.is_empty() {
+        out.push_str("\n\n## Acceptance criteria (as parsed)\n");
+        for (n, a) in issue.acceptance.iter().enumerate() {
+            out.push_str(&format!("{}. {a}\n", n + 1));
+        }
+    }
+    if !issue.questions.is_empty() {
+        out.push_str("\n## Open questions (as parsed)\n");
+        for q in &issue.questions {
+            out.push_str(&format!("- {q}\n"));
+        }
+    }
+    if let Some(d) = &issue.description {
+        out.push_str("\n## Description\n\n");
+        out.push_str(d);
+        out.push('\n');
+    }
+    if !issue.description_lossy.is_empty() {
+        out.push_str(&format!(
+            "\n(Converted from Jira wiki markup; not kept exactly: {}.)\n",
+            issue.description_lossy.join(", ")
+        ));
+    }
+    out
+}
+
 /// `stage` is one of the workflow's stages, when it lists any.
 fn check_stage(workflow: Option<&Workflow>, stage: &str) -> IdeResult<()> {
     if stage.is_empty() {
@@ -200,6 +271,21 @@ mod tests {
         assert!(e.message.contains("its stages are plan"), "{}", e.message);
         assert!(check_stage(None, "anything").is_ok());
         assert!(check_stage(None, "").is_err());
+    }
+
+    #[test]
+    fn the_issue_tool_only_reads() {
+        let tool = jira_read_issue();
+        assert_eq!(required(&tool), ["key"]);
+        assert!(tool.metadata.read_only && !tool.metadata.destructive);
+        assert_eq!(ide_mcp::descriptors::descriptor("jira_read_issue").map(|d| d.kind.as_str()), Some("read"));
+        let site = ide_jira::JiraSite::parse("https://jira.example.org").unwrap();
+        let v = json!({ "key": "ABC-1", "fields": { "summary": "Do it", "description": "h2. Acceptance criteria\n# works",
+            "status": { "name": "To Do" } }, "transitions": [{ "id": "1", "name": "Start", "to": { "name": "In Progress" } }] });
+        let text = issue_markdown(&ide_jira::JiraIssue::from_json(&site, &v).unwrap());
+        assert!(text.starts_with("# ABC-1 · Do it\n\nhttps://jira.example.org/browse/ABC-1"), "{text}");
+        assert!(text.contains("- Transitions now: Start (to In Progress)"), "{text}");
+        assert!(text.contains("## Acceptance criteria (as parsed)\n1. works"), "{text}");
     }
 
     #[test]

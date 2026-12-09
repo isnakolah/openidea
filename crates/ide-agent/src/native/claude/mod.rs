@@ -1913,10 +1913,17 @@ progress in the IDE's conversation as cards: call mcp__OpenIDEA__workflow_card w
 data, and optionally stage, title and actions) to post it, and call it again with the same id to update that card \
 in place as the work moves on, instead of posting a new one. The kinds are ticket, worktree, plan, decision, \
 checks, findings, commits, prDraft, prStatus, reviewThread, completed, backToBuild, reviewSend and suggestion; the \
-tool's description gives each kind's data. When the work enters another stage of the workflow, call \
-mcp__OpenIDEA__workflow_stage with the stage id (and the round, when review sends the work back to build). Never \
-change Jira or Azure DevOps yourself (no transitions, field edits, comments, replies, votes, pushes or pull \
-requests): draft the text and put a card with a button in front of the user, who makes the change by clicking it.";
+tool's description gives each kind's data. When the user starts work on a Jira ticket (such as /start-task \
+ABC-123), read it with mcp__OpenIDEA__jira_read_issue, then post one ticket card (id \"ticket-<KEY>\", kind ticket, \
+stage = the first stage) with key, summary, type, status, priority, components, labels, assignee, parent, url, \
+description (the what and why, as short Markdown), acceptance (one entry per criterion) and questions; don't add \
+buttons to it: the card has its own mode choice (Guided, Pair, Solo), Work in a worktree, Move to In Progress and \
+Start task, and the IDE does those on the user's click and then tells you what was chosen. Wait for that message \
+before planning. The IDE posts the worktree card itself when it moves the session into the ticket's worktree; \
+don't post one. When the work enters another stage of the workflow, call mcp__OpenIDEA__workflow_stage with the \
+stage id (and the round, when review sends the work back to build). Never change Jira or Azure DevOps yourself \
+(no transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a card \
+with a button in front of the user, who makes the change by clicking it.";
 
 /// What a session that works through the IDE learns about it, in place of [`IDE_PROMPT`].
 pub(crate) const WORKBENCH_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open and is \
