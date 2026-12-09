@@ -1,5 +1,7 @@
 import { registerAction, registerActions, retitleAction, type Action } from "@/platform/actions";
 import { setContext } from "@/platform/context";
+import { call, commands, isTauri } from "@/platform/ipc";
+import { useProject } from "@/platform/project";
 import { formatMessage, tx } from "@/platform/i18n";
 import { occurrenceNavigator, showStatusInfo, useContributions } from "../contributions";
 import { scrollFocusedTreeToCenter } from "@/ui/Tree";
@@ -35,6 +37,22 @@ import {
   toggleMaximizeToolWindow,
   viewModeOf,
 } from "./store";
+
+export const BOTTOM_PANEL_UNDER_EDITOR = "toolwindow.bottomPanelUnderEditor";
+export const BOTTOM_PANEL_FULL_WIDTH = "toolwindow.bottomPanelFullWidth";
+
+type BottomPanel = "underEditor" | "fullWidth";
+
+const bottomPanel = (): BottomPanel =>
+  useProject.getState().settings?.appearance?.bottomPanel === "fullWidth" ? "fullWidth" : "underEditor";
+
+/** Places the whole bottom panel (every bottom tool window); kept in the global settings. */
+async function setBottomPanel(value: BottomPanel) {
+  if (!isTauri() || bottomPanel() === value) return;
+  useProject.setState({
+    settings: await call(commands.settingsSet("global", "appearance.bottomPanel", JSON.stringify(value))),
+  });
+}
 
 /**
  * Next / Previous Occurrence: steps through the results of the focused tool
@@ -220,6 +238,25 @@ export function installToolWindowActions(): () => void {
   };
 
   const disposeStatic = registerActions([
+    {
+      id: BOTTOM_PANEL_UNDER_EDITOR,
+      title: "Bottom panel under the editor",
+      category: "Window",
+      description:
+        "The bottom tool windows fit under the editor; the side tool windows, such as the agent chat, keep the full height",
+      keywords: ["layout", "widescreen", "bottom", "tool window", "chat"],
+      toggled: () => bottomPanel() === "underEditor",
+      run: () => setBottomPanel("underEditor"),
+    },
+    {
+      id: BOTTOM_PANEL_FULL_WIDTH,
+      title: "Bottom panel full width",
+      category: "Window",
+      description: "The bottom tool windows span the whole window, under the side tool windows",
+      keywords: ["layout", "bottom", "tool window", "full width"],
+      toggled: () => bottomPanel() === "fullWidth",
+      run: () => setBottomPanel("fullWidth"),
+    },
     {
       id: "toolwindow.moveMore",
       title: "Move More Tool Windows Button",

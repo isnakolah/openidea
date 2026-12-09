@@ -1266,7 +1266,11 @@ pub struct AppearanceSettings {
     pub show_tool_window_bars: bool,
     pub show_tool_window_names: bool,
     pub show_tool_window_badges: bool,
+    /// Legacy "Widescreen tool window layout"; `bottom_panel` decides the layout now.
     pub widescreen_tool_windows: bool,
+    /// `underEditor` (the bottom tool windows fit between the side ones, so the agent chat keeps
+    /// the full height) | `fullWidth` (the bottom tool windows span the window).
+    pub bottom_panel: String,
     /// Each tool window keeps its own size; off, the windows of a side share one.
     pub remember_tool_window_sizes: bool,
     /// Tool window shortcuts hide an open unfocused window right away instead of focusing it first.
@@ -1410,6 +1414,7 @@ impl Default for AppearanceSettings {
             show_tool_window_names: false,
             show_tool_window_badges: true,
             widescreen_tool_windows: false,
+            bottom_panel: "underEditor".into(),
             remember_tool_window_sizes: false,
             toggle_tool_windows_on_shortcut: false,
             show_main_toolbar: true,
@@ -2836,6 +2841,15 @@ mod tests {
             settings.agents.defaults,
             BTreeMap::from([("claude".into(), BTreeMap::from([("model".into(), "opus".into())]))])
         );
+    }
+
+    #[test]
+    fn bottom_panel_is_under_the_editor_unless_chosen() {
+        let old: Settings = serde_json::from_str(r#"{"appearance":{"widescreenToolWindows":false}}"#).unwrap();
+        assert_eq!(old.appearance.bottom_panel, "underEditor");
+        let full: Settings = serde_json::from_str(r#"{"appearance":{"bottomPanel":"fullWidth"}}"#).unwrap();
+        assert_eq!(full.appearance.bottom_panel, "fullWidth");
+        assert_eq!(serde_json::to_value(full).unwrap()["appearance"]["bottomPanel"], "fullWidth");
     }
 
     #[test]

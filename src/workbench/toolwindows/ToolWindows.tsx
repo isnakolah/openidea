@@ -61,6 +61,7 @@ import {
   type ToolWindowSlot,
   type ToolWindowViewMode,
 } from "./store";
+import { BOTTOM_PANEL_FULL_WIDTH, BOTTOM_PANEL_UNDER_EDITOR } from "./actions";
 import { contentTabRegistry } from "./content";
 import { endPeek, peekEnter, peekHold, peekLeave, usePeek } from "./peek";
 import { resetStripeNames, setStripe, STRIPE_MAX, STRIPE_MIN, useStripes, type StripeSide } from "./stripes";
@@ -687,7 +688,19 @@ export function ToolWindowCornerActions({ className }: { className?: string }) {
   return <ToolWindowActionsBar tw={tw} className={className} />;
 }
 
+/** The two ✓ items that place the whole bottom panel, in every bottom tool window's ⋮ menu. */
+function bottomPanelItems(current: "underEditor" | "fullWidth"): MenuItem[] {
+  return [
+    { kind: "separator" },
+    { kind: "action", action: BOTTOM_PANEL_UNDER_EDITOR, checked: current === "underEditor", icon: null },
+    { kind: "action", action: BOTTOM_PANEL_FULL_WIDTH, checked: current === "fullWidth", icon: null },
+  ];
+}
+
 function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; className?: string }) {
+  const bottomPanel = useProject((s) =>
+    s.settings?.appearance?.bottomPanel === "fullWidth" ? "fullWidth" : "underEditor",
+  );
   const maximized = useToolWindowLayout((s) => s.maximized === tw.anchor);
   const viewMode = useToolWindowLayout((s) => viewModeOf(tw.id, s.viewModes));
   const [moreOpen, setMoreOpen] = useState(false);
@@ -706,6 +719,7 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
       icon: maximized ? "minimize" : "maximize",
       run: () => toggleMaximizeToolWindow(tw.id),
     },
+    ...(tw.anchor === "bottom" ? bottomPanelItems(bottomPanel) : []),
     { kind: "separator" },
     { label: "Hide", icon: "hide", shortcut: shortcutLabel("toolwindow.hideActive"), run: () => hideToolWindow(tw.id) },
   ];
@@ -1296,7 +1310,9 @@ function useToolWindowAppearance() {
   return {
     bars: a?.showToolWindowBars !== false && !distractionFree,
     names: a?.showToolWindowNames === true,
-    widescreen: a?.widescreenToolWindows === true,
+    // The bottom panel fits under the editor (side windows, the agent chat, keep the full height)
+    // unless the user chose full width.
+    widescreen: a?.bottomPanel !== "fullWidth",
   };
 }
 
