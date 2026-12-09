@@ -14400,5 +14400,12 @@
   "{time} waiting on {host}; your app got 1 request meanwhile.": "等待 {host} {time}；其间你的应用收到 1 个请求。",
   "{time} waiting on {host}; your app got {count} requests meanwhile.": "等待 {host} {time}；其间你的应用收到 {count} 个请求。",
   "Compare with the other {host} call": "与另一个 {host} 调用比较",
-  "Compare with the other {others} {host} calls": "与其他 {others} 个 {host} 调用比较"
+  "Compare with the other {others} {host} calls": "与其他 {others} 个 {host} 调用比较",
+  "Network Request Trace": "网络请求跟踪",
+  "{down} not running": "{down} 未运行",
+  "{up} running, {down} not running": "{up} 正在运行，{down} 未运行",
+  "trace {short}": "跟踪 {short}",
+  "Copied the trace id": "已复制跟踪 ID",
+  "Show the server log for trace {traceId}": "显示跟踪 {traceId} 的服务器日志",
+  "Copy Trace ID": "复制跟踪 ID"
 }

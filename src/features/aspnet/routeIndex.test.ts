@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectInfo } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { provideRunOutput } from "@/workbench/contributions";
-import { handlerFor, hopLogsFor, registerAspNetRequestLinker, rememberHopProject, serverLogFor } from "./routeIndex";
+import {
+  handlerFor,
+  hopLogsFor,
+  hopsRunning,
+  registerAspNetRequestLinker,
+  rememberHopProject,
+  serverLogFor,
+} from "./routeIndex";
 import { projectRef } from "./projects";
 
 const ROOT = join(process.cwd(), "fixtures/aspnet-minimal-api");
@@ -194,5 +201,22 @@ describe("Hop logs", () => {
     // A console that never prints trace ids can't be searched.
     const none = await hopLogsFor("11111111111111111111111111111111", [hop("BFF", bff.name)]);
     expect(none).toEqual([{ label: "BFF", project: bff.name, lines: [] }]);
+  });
+
+  it("says which hops a live Run session serves", () => {
+    rememberHopProject(bff);
+    rememberHopProject(api);
+    provideRunOutput({
+      subscribe: () => () => {},
+      sessionLinesMatching: () => [
+        { configId: "api", name: "API", cwd: api.dir, args: [], lines: [], running: false },
+        { configId: "bff", name: "BFF", cwd: bff.dir, args: [], lines: [], running: true },
+      ],
+    });
+    expect(hopsRunning([hop("BFF", bff.name), hop("API", api.name), hop("Other", "Gone")])).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });
