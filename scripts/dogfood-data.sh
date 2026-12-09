@@ -42,10 +42,12 @@ import_data() {
   # Anything already here is kept aside, not overwritten.
   local backup
   backup="$HOME/OpenIDEA-backup-$(date +%Y%m%d-%H%M%S)"
+  # Application Support and WebKit both hold a folder named after the app: keep them apart.
   for d in "$SUPPORT" "$WEBKIT/$ID" "$WEBKIT/openidea"; do
     if [ -e "$d" ]; then
-      mkdir -p "$backup"
-      mv "$d" "$backup/"
+      case "$d" in "$WEBKIT"/*) dest="$backup/WebKit" ;; *) dest="$backup" ;; esac
+      mkdir -p "$dest"
+      mv "$d" "$dest/"
     fi
   done
   [ -d "$backup" ] && echo "What was here before is in $backup"
@@ -56,18 +58,23 @@ import_data() {
   tar -C "$tmp" -xzf "$in"
   mkdir -p "$HOME/Library/Application Support" "$WEBKIT"
   ditto "$tmp/data/Application Support/$ID" "$SUPPORT"
+  # Unpacking a downloaded archive quarantines every file; macOS then kills the tools when they start.
+  [ -d "$SUPPORT/tools" ] && xattr -dr com.apple.quarantine "$SUPPORT/tools"
   for d in "$ID" openidea; do
     [ -d "$tmp/data/WebKit/$d" ] && ditto "$tmp/data/WebKit/$d" "$WEBKIT/$d"
   done
   [ -f "$tmp/data/Preferences/$ID.plist" ] && defaults import "$ID" "$tmp/data/Preferences/$ID.plist"
 
-  # Another user name: the project lists point at the old home folder.
+  # Another user name: the project lists and the launchers of downloaded tools
+  # (tools/*/bin) point at the old home folder.
   local old_home
   old_home="$(cat "$tmp/data/source-home.txt")"
   if [ "$old_home" != "$HOME" ]; then
-    echo "Pointing project paths at $HOME instead of $old_home"
-    for f in recent.json project-trust.json window-groups.json settings.toml; do
-      [ -f "$SUPPORT/$f" ] && OLD="$old_home" NEW="$HOME" perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$SUPPORT/$f"
+    echo "Pointing project and tool paths at $HOME instead of $old_home"
+    for f in recent.json project-trust.json window-groups.json settings.toml "$SUPPORT"/tools/*/bin/*; do
+      [ "${f#/}" = "$f" ] && f="$SUPPORT/$f"
+      [ -f "$f" ] && ! [ -L "$f" ] && grep -qsIF "$old_home" "$f" &&
+        OLD="$old_home" NEW="$HOME" perl -pi -e 's/\Q$ENV{OLD}\E/$ENV{NEW}/g' "$f"
     done
   fi
   echo "Imported. Open OpenIDEA."

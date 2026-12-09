@@ -23,16 +23,7 @@ import {
 } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import {
-  Dialog,
-  Icon,
-  SegmentedControl,
-  Select,
-  showContextMenu,
-  tooltipAttrs,
-  type MenuItem,
-  type SelectOption,
-} from "@/ui";
+import { Dialog, Icon, SegmentedControl, Select, showContextMenu, type MenuItem } from "@/ui";
 import { maybeEditorService } from "@/workbench/contributions";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import { Composer } from "../Composer";
@@ -40,9 +31,8 @@ import { ConfigPickers } from "../ConfigPickers";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "../agentSettings";
 import { canSend, emptyDraft } from "../composerModel";
-import { providerIcon } from "../model";
 import { defaultTaskProject } from "../project";
-import { ADD_AGENT, providerOptions as agentOptions } from "../providerOptions";
+import { ProviderPicker } from "../ProviderPicker";
 import {
   HOME,
   NO_COMMANDS,
@@ -248,7 +238,8 @@ function SessionsPopup() {
 
   const current = currentWorkItem(items, project?.root, docked);
   const currentTask = (docked && tasks.has(docked) ? docked : current?.tasks[0]?.id) ?? null;
-  const previousTask = previousItem?.task ?? null;
+  const shownBefore = useAgents((s) => s.previousTask);
+  const previousTask = (shownBefore && shownBefore !== currentTask ? shownBefore : previousItem?.task) ?? null;
   const waiting = useMemo(
     () => new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id)),
     [tasks, entries],
@@ -479,7 +470,6 @@ function SessionsPopup() {
       selectedRowMenu();
     }
   };
-  const providerChoices: SelectOption[] = agentOptions(providers, tx, providerIcon);
   const probe = useProbe(provider?.installed ? provider.id : null, provider?.command, true);
   const agentTitle = [provider?.name ?? tx("Agent"), probe?.version].filter(Boolean).join(" ");
   const startKey = formatBinding(isMacHost() ? "Meta+Enter" : "Ctrl+Enter");
@@ -527,20 +517,13 @@ function SessionsPopup() {
               onEscape={closeSessions}
               toolbar={
                 <>
-                  <span className={styles.agentPicker} {...tooltipAttrs(agentTitle, undefined, true)}>
-                    <Select
-                      variant="ghost"
-                      aria-label="Agent"
-                      value={provider?.id ?? null}
-                      options={providerChoices}
-                      renderValue={(o) => (o?.icon ? <Icon name={o.icon} size={14} /> : tx("Agent"))}
-                      onChange={(id) =>
-                        id === ADD_AGENT
-                          ? void executeAction("agents.addAgent")
-                          : updateDraft({ provider: id, config: {} })
-                      }
-                    />
-                  </span>
+                  <ProviderPicker
+                    className={styles.agentPicker}
+                    providers={providers}
+                    provider={provider}
+                    title={agentTitle}
+                    onChange={(id) => updateDraft({ provider: id, config: {} })}
+                  />
                   <ConfigPickers key={provider?.id} config={config} onChange={setDraftOption} />
                 </>
               }
