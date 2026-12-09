@@ -6,7 +6,7 @@ import { executeAction } from "@/platform/actions";
 import { call, commands } from "@/platform/ipc";
 import { formatMessage, useTx, useTxTemplate } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
-import { Icon, Select, T, tooltipAttrs, type SelectOption } from "@/ui";
+import { Icon, Select, T } from "@/ui";
 import { defaultTaskProject } from "./project";
 import { maybeEditorService, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { AgentBranchPicker } from "./AgentBranchPicker";
@@ -22,8 +22,8 @@ import { MemoryPicker } from "./MemoryPicker";
 import { SkillsPicker } from "./SkillsPicker";
 import { useEffortFocus } from "./effortFocus";
 import { useAgentFontZoomSurface } from "./fontZoom";
-import { HOME_KEY, providerIcon } from "./model";
-import { ADD_AGENT, providerOptions as agentOptions } from "./providerOptions";
+import { HOME_KEY } from "./model";
+import { ProviderPicker } from "./ProviderPicker";
 import {
   HOME,
   NO_COMMANDS,
@@ -260,7 +260,6 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
   );
   const effortAnnouncement = useEffortFocus(homeRoot, shown && !starting && !unavailableModel, config, setDraftOption);
   const agentCommands = useAgentCommands(provider?.id, null, provider?.commands ?? NO_COMMANDS);
-  const providerOptions: SelectOption[] = agentOptions(providers, tx, providerIcon);
 
   // When the editor area focuses this tab's wrapper ([data-editor-focus]), hand focus on to the
   // Composer so typing goes straight into the prompt box (#8736). The same pattern is used by
@@ -391,18 +390,13 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
           ]}
           toolbar={
             <>
-              <span className={styles.agentPicker} {...tooltipAttrs(agentTitle, undefined, true)}>
-                <Select
-                  variant="ghost"
-                  aria-label="Agent"
-                  value={provider?.id ?? null}
-                  options={providerOptions}
-                  renderValue={(o) => (o?.icon ? <Icon name={o.icon} size={14} /> : <T>Agent</T>)}
-                  onChange={(id) =>
-                    id === ADD_AGENT ? void executeAction("agents.addAgent") : updateDraft({ provider: id, config: {} })
-                  }
-                />
-              </span>
+              <ProviderPicker
+                className={styles.agentPicker}
+                providers={providers}
+                provider={provider}
+                title={agentTitle}
+                onChange={(id) => updateDraft({ provider: id, config: {} })}
+              />
               <HermesProfilePicker
                 provider={provider?.id}
                 onChange={(id) => updateDraft({ provider: id, config: {} })}

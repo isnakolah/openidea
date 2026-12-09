@@ -3,7 +3,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import type { AgentConfigOption } from "@/bindings";
+import type { AgentConfigOption, AgentConfigValue } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { Icon, IconButton, Popup, Select, T, Toggle } from "@/ui";
 import { SelectListbox, type SelectOption } from "@/ui/Select";
@@ -536,7 +536,12 @@ function ConfigPicker({
       renderValue={
         option.category === "thought_level" && !framed
           ? (current) => <span className={styles.pickerValue}>{current?.label ?? tx("Default")}</span>
-          : undefined
+          : option.category === "model"
+            ? (current) => {
+                const chosen = option.values.find((v) => v.value === current?.value);
+                return chosen ? chipModelName(chosen, option.values) : tx(option.name);
+              }
+            : undefined
       }
     />
   );
@@ -592,6 +597,17 @@ function settingsSummary(options: AgentConfigOption[], tx: ReturnType<typeof use
   return options.map((o) => `${tx(o.name)}: ${settingValue(o)?.name ?? tx("Default")}`).join(" · ");
 }
 
+/**
+ * The model chip names the model alone. An entry that follows the account's default reads
+ * "Default (claude-opus-5-5)": the chip shows the model it runs, by the catalog's name for it
+ * when the catalog lists that model too.
+ */
+function chipModelName(value: AgentConfigValue, values: readonly AgentConfigValue[]): string {
+  const runs = /^Default \(([^()\s]*\d[^()\s]*)\)$/.exec(value.name)?.[1];
+  if (!runs) return value.name;
+  return values.find((v) => v.value === runs)?.name ?? runs;
+}
+
 function ModelPicker({
   model,
   modelValue,
@@ -617,7 +633,9 @@ function ModelPicker({
   const unavailable = !!modelRefresh && modelValue !== null && !selectedModel;
   const modelName = unavailable
     ? tx`${modelValue} (unavailable)`
-    : (selectedModel?.name ?? (modelRefresh ? modelValue : null) ?? tx("Default"));
+    : ((selectedModel && chipModelName(selectedModel, model.values)) ??
+      (modelRefresh ? modelValue : null) ??
+      tx("Default"));
   const shown = settings.filter((o) => o.values.length > 0);
   const summary = settingsSummary(shown, tx);
   const fullSummary = settingsSummary(shown, tx, true);

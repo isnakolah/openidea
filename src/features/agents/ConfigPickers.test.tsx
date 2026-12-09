@@ -346,6 +346,33 @@ it("sends the complete nested model id through ConfigPickers", () => {
   expect(onChange).toHaveBeenCalledExactlyOnceWith("model", "9router/cmc/Beam");
 });
 
+it("names the model the default entry runs, without the Default wrapper", () => {
+  const chip = (values: AgentConfigOption["values"]) => {
+    const { unmount } = render(
+      <ConfigPickers config={[{ ...config(values), current: "default" }]} onChange={vi.fn()} />,
+    );
+    const text = screen.getByRole("button", { name: "Model" }).textContent;
+    unmount();
+    return text;
+  };
+  expect(chip([value("default", "Default (claude-opus-5-5)"), value("opus", "Opus")])).toBe("claude-opus-5-5");
+  expect(chip([value("default", "Default (claude-haiku-4-5)"), value("claude-haiku-4-5", "Haiku 4.5")])).toBe(
+    "Haiku 4.5",
+  );
+  expect(chip([value("default", "Default (recommended)")])).toBe("Default (recommended)");
+  // With an effort level, the model chip sits beside the model settings chip.
+  render(
+    <ConfigPickers
+      config={[
+        { ...config([value("default", "Default (claude-opus-5-5)")]), current: "default" },
+        { ...config([value("medium", "Medium")], "thought_level"), id: "effort", name: "Effort", current: "medium" },
+      ]}
+      onChange={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent(/^claude-opus-5-5$/);
+});
+
 it("lists ACP models by their reported names and sends the complete id", () => {
   const onChange = vi.fn();
   render(
