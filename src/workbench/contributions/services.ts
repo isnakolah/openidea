@@ -285,6 +285,8 @@ export interface ChatCardActionArgs {
    * confirmation, or it failed and said so): the agent is then not told the user chose it.
    */
   cancel?: () => void;
+  /** Replaces the button's note in the message the agent gets with what the action did. */
+  report?: (note: string) => void;
 }
 
 /**
@@ -299,6 +301,20 @@ export interface TicketTransitionArgs {
   ticketKey: string;
   /** A step of `workflow.toml`'s `[jira] transitions`: `start`, `review`, `merged`. */
   step: string;
+}
+
+/**
+ * The IDE action that pushes a repository's current branch right away (no Push dialog), setting
+ * its upstream when it has none, called with {@link PushCurrentBranchArgs}. The version control
+ * feature registers it and reports the push's progress and outcome itself.
+ */
+export const PUSH_CURRENT_BRANCH_ACTION = "vcs.pushCurrentBranch";
+
+export interface PushCurrentBranchArgs {
+  /** The repository root. */
+  repo: string;
+  /** Called once the push ended: whether it succeeded. */
+  onDone?: (pushed: boolean) => void;
 }
 
 export const useChatCardRenderers = create<{ renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>> }>(

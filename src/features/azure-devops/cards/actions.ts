@@ -8,6 +8,7 @@ import { getAction, executeAction, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { call, commands, nextRequestId, type AdoPrSummary } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
+import { planCommits } from "@/platform/plannedCommits";
 import {
   TICKET_TRANSITION_ACTION,
   chatCardActionId,
@@ -18,7 +19,7 @@ import {
 import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
-import { cardPrId, planCommits, prDescription, repoRelative } from "./model";
+import { cardPrId, prDescription, repoRelative } from "./model";
 import { CREATE_ACTION, draftEdits, type PrDraftData } from "./PrDraftCard";
 import { SEND_ACTION, reviewEdits, summaryText, type ReviewSendData } from "./ReviewSendCard";
 import { cardKey, setBusy } from "./state";

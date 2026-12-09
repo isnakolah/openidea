@@ -11,7 +11,12 @@ import type { Branch, Commit } from "@/bindings";
 import { getContext, setContext } from "@/platform/context";
 import { useProject } from "@/platform/project";
 import { call, commands } from "@/platform/ipc";
-import { notifications, toolWindowService } from "@/workbench/contributions";
+import {
+  notifications,
+  PUSH_CURRENT_BRANCH_ACTION,
+  toolWindowService,
+  type PushCurrentBranchArgs,
+} from "@/workbench/contributions";
 import { executeAction, registerActions, type Action } from "@/platform/actions";
 import { checkoutBranch, checkoutDetached, newBranch, rebaseOnto } from "./branchOps";
 import { openUrl } from "./issueLinks";
@@ -28,6 +33,7 @@ import {
 import { collectIntoList, updateChangelists, useChangelists } from "./changelists";
 import { prepareAgentCommit, type AgentCommitRequest } from "./agentCommit";
 import { prepareAgentPush, type AgentPushRequest } from "./agentPush";
+import { pushCurrentBranch } from "./pushCurrentBranch";
 import { commitWindowFocused, currentChangeTree } from "./actions";
 import { selectedChangeNodes, stagingPatchEntries } from "./changes";
 import { stagingAreaOn } from "./staging";
@@ -751,6 +757,14 @@ export function registerHistoryActions(): () => void {
       when: VCS,
       hidden: true,
       run: ({ arg }) => prepareAgentPush(arg as AgentPushRequest),
+    },
+    {
+      id: PUSH_CURRENT_BRANCH_ACTION,
+      title: "Push Current Branch",
+      category: "Git",
+      when: VCS,
+      hidden: true,
+      run: ({ arg }) => pushCurrentBranch(arg as PushCurrentBranchArgs),
     },
     {
       id: "vcs.changelist.move",

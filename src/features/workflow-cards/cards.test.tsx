@@ -183,6 +183,29 @@ describe("workflow card renderers", () => {
     expect(screen.getByText("01234567")).toBeTruthy();
     expect(screen.getByText("6 files")).toBeTruthy();
     expect(screen.getByText("1 file")).toBeTruthy();
+    // Made, or planned without their files: nothing to commit.
+    expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
+  });
+
+  it("offer Commit and Commit and Push while commits are planned with their files", () => {
+    const planned = {
+      commits: [
+        { sha: "abc", subject: "Made", files: 1 },
+        { subject: "Tests", files: ["a.ts"] },
+      ],
+    };
+    const run = show(CommitsCard, card("commits", planned));
+    fireEvent.click(screen.getByRole("button", { name: "Commit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Commit and Push" }));
+    expect(run.mock.calls.map((c) => c[0])).toEqual(["commit", "commitAndPush"]);
+    cleanup();
+
+    show(CommitsCard, card("commits", planned, { state: "dismissed" }));
+    expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
+    cleanup();
+
+    show(CommitsCard, card("commits", { commits: [{ sha: "abc", subject: "Made", files: ["a.ts"] }] }));
+    expect(screen.queryByRole("button", { name: "Commit and Push" })).toBeNull();
   });
 
   it("ask before moving the ticket on a completed PR", () => {
