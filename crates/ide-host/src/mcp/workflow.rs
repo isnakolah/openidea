@@ -120,7 +120,8 @@ change Jira or Azure DevOps yourself: offer the change as a button.",
 fn workflow_stage() -> Tool {
     Tool::new(
         "workflow_stage",
-        "Moves your session to a stage of the project's workflow (a stage id of .openidea/workflow.toml), as the \
+        "Moves your session to a stage of the project's workflow (a stage id of .openidea/workflow.toml, or one of its \
+[review] stages in a review session), as the \
 IDE's stage stepper shows it. Call it when the work enters the stage; pass `round` 2, 3… when review sends the work \
 back to build. It changes nothing in Jira or Azure DevOps.",
         |call| async move {
@@ -216,16 +217,17 @@ fn issue_markdown(issue: &ide_jira::JiraIssue) -> String {
     out
 }
 
-/// `stage` is one of the workflow's stages, when it lists any.
+/// `stage` is one of the workflow's stages or its review stages, when it lists any.
 fn check_stage(workflow: Option<&Workflow>, stage: &str) -> IdeResult<()> {
     if stage.is_empty() {
         return Err(IdeError::invalid("`stage` is empty"));
     }
-    let Some(w) = workflow.filter(|w| !w.stages.is_empty()) else { return Ok(()) };
-    if w.stages.iter().any(|s| s.id == stage) {
+    let Some(w) = workflow else { return Ok(()) };
+    let review = w.review.as_ref().map(|r| r.stages.as_slice()).unwrap_or_default();
+    let ids: Vec<&str> = w.stages.iter().map(|s| s.id.as_str()).chain(review.iter().map(String::as_str)).collect();
+    if ids.is_empty() || ids.contains(&stage) {
         return Ok(());
     }
-    let ids: Vec<&str> = w.stages.iter().map(|s| s.id.as_str()).collect();
     Err(IdeError::invalid(format!("\"{stage}\" is not a stage of the workflow; its stages are {}", ids.join(", "))))
 }
 
@@ -278,6 +280,14 @@ mod tests {
         assert!(e.message.contains("its stages are plan"), "{}", e.message);
         assert!(check_stage(None, "anything").is_ok());
         assert!(check_stage(None, "").is_err());
+        // A review session moves through the [review] stages.
+        let w = Workflow::parse(
+            "version = 1\n[[stage]]\nid = \"plan\"\nlabel = \"Plan\"\n[review]\nstages = [\"intro\", \"send\"]\n",
+        )
+        .unwrap();
+        assert!(check_stage(Some(&w), "send").is_ok());
+        let e = check_stage(Some(&w), "ship").unwrap_err();
+        assert!(e.message.contains("its stages are plan, intro, send"), "{}", e.message);
     }
 
     #[test]

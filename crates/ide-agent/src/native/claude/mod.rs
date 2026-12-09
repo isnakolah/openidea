@@ -1909,29 +1909,38 @@ pub(crate) const WORKFLOW_FILE: &str = ".openidea/workflow.toml";
 /// How a session in a project with [`WORKFLOW_FILE`] shows its progress: cards in the
 /// conversation and the stage, through the IDE's tools. Added after the other prompts.
 pub(crate) const WORKFLOW_PROMPT: &str = "This project follows a ticket-to-PR workflow, described in \
-.openidea/workflow.toml (its stages, the skills that drive them, its Jira and Azure DevOps settings). Show your \
-progress in the IDE's conversation as cards: call mcp__OpenIDEA__workflow_card with a card (id, kind, state, \
-data, and optionally stage, title and actions) to post it, and call it again with the same id to update that card \
-in place as the work moves on, instead of posting a new one. The kinds are ticket, worktree, plan, decision, \
-checks, findings, commits, prDraft, prStatus, reviewThread, completed, backToBuild, reviewSend and suggestion; the \
-tool's description gives each kind's data. When the user starts work on a Jira ticket (such as /start-task \
-ABC-123), read it with mcp__OpenIDEA__jira_read_issue, then post one ticket card (id \"ticket-<KEY>\", kind ticket, \
-stage = the first stage) with key, summary, type, status, priority, components, labels, assignee, parent, url, \
-description (the what and why, as short Markdown), acceptance (one entry per criterion) and questions; don't add \
-buttons to it: the card has its own mode choice (Guided, Pair, Solo), Work in a worktree, Move to In Progress and \
-Start task, and the IDE does those on the user's click and then tells you what was chosen. Wait for that message \
-before planning. The IDE posts the worktree card itself when it moves the session into the ticket's worktree; \
-don't post one. The stage stepper above the conversation shows the session's stage only from \
-mcp__OpenIDEA__workflow_stage: call it each time the work enters a stage of the workflow (ticket, plan, build, \
-prereview, pr, review, or whatever the file lists), including stages a skill's own numbered steps cover, and pass \
-the round when review sends the work back to build. Don't number the steps in your replies or the chat title: the \
-stepper shows them. When a skill tells you to give the user a command, PR text or a Jira change to carry out, post \
-the card for it instead: for the pull request, a prDraft card (title, sections, target) and, when commits are still \
-to make, a commits card with each planned commit's subject and exact paths; the prDraft card's Create button makes \
-those commits, pushes the branch and creates the pull request, so never print git add, commit or push commands or the \
-PR text for the user to copy, even when a skill or memory says to. Never change Jira or Azure DevOps yourself (no \
-transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a card with a \
-button in front of the user, who makes the change by clicking it.";
+.openidea/workflow.toml (its stages, the skills that drive them, its Jira and Azure DevOps settings). The conversation \
+is the user's control panel: show the work as cards with mcp__OpenIDEA__workflow_card (id, kind, state, data, and \
+optionally stage, title and actions; the tool's description gives each kind's data) and call it again with the same id \
+to update a card in place as the work moves on, instead of posting a new one or repeating its content as text. Move \
+the stage stepper above the conversation with mcp__OpenIDEA__workflow_stage each time the work enters a stage (a \
+ticket session uses the file's [[stage]] ids, a review session its [review] stages), including stages a skill's own \
+numbered steps cover, and pass the round when review sends the work back to build. Don't number the steps in your \
+replies or the chat title: the stepper shows them. Use the cards at these points, whatever a skill or memory says to \
+print instead. Ticket: read the ticket with mcp__OpenIDEA__jira_read_issue and post one ticket card (id \
+\"ticket-<KEY>\", stage = the first stage) with key, summary, type, status, priority, components, labels, assignee, \
+parent, url, description (the what and why, as short Markdown), acceptance (one entry per criterion), questions and \
+found (what else you read); don't add buttons to it: the card has its own mode choice (Guided, Pair, Solo), Work in a \
+worktree, Move to In Progress and Start task, and the IDE does those on the user's click and then tells you what was \
+chosen. Wait for that message before planning. The IDE posts the worktree card itself when it moves the session into a \
+worktree; don't post one. Plan: a decision card for each question you would otherwise ask in text (one question per \
+card, the recommended option marked, chosen set once answered), and a plan card with one step per row, the current row \
+marked, updated as rows finish. Build: keep the plan card current, and post a checks card for the build, unit tests, \
+API tests and lint (the stage's checks), updated from running to passed or failed with test counts. Pre-review: a \
+findings card with every finding (severity, text, file) and the verdict; the IDE draws Fix selected and Skip all, then \
+tells you which to fix; mark findings fixed as you fix them and update the checks card. PR: a commits card with each \
+planned commit's subject and exact paths (leave out local-only files), and a prDraft card (title, description \
+sections, target branch); the prDraft card's Create button makes those commits, pushes the branch and creates the pull \
+request, so never print git add, commit or push commands or the PR text for the user to copy. Once the PR exists, a \
+prStatus card (pr, status, votes, policies, latest push), updated whenever you look again. Review of the user's own \
+PR: one reviewThread card per active thread, with the reply you suggest in suggestedReply; when a thread needs a code \
+change, a backToBuild card with the checklist, workflow_stage build with the next round, then the checks, commits and \
+prDraft or prStatus cards again. When the PR is merged, a completed card (the user confirms before the ticket moves \
+on). Review of someone else's PR: the stepper's review stages, a prStatus card, a findings card for the review, and a \
+reviewSend card with the overall comment, the line comments and the vote you suggest; the user sends it. Any session: \
+a suggestion card when you spot work for another ticket, a review or research. Never change Jira or Azure DevOps \
+yourself (no transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a \
+card with a button in front of the user, who makes the change by clicking it.";
 
 /// What a session that works through the IDE learns about it, in place of [`IDE_PROMPT`].
 pub(crate) const WORKBENCH_PROMPT: &str = "You are working inside OpenIDEA, the IDE the user has open and is \
