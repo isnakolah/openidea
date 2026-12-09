@@ -711,6 +711,11 @@ pub(crate) fn diff_with_worktree(r: &Repo, rev: &str) -> IdeResult<Vec<ChangedFi
 /// (`git diff --numstat`); binary files count 0.
 pub(crate) fn numstat_with_worktree(r: &Repo, rev: &str) -> IdeResult<Vec<(String, u32, u32)>> {
     check_commits(&[rev.to_string()])?;
+    // Reading the working files through git runs the repository's clean filters: in Restricted
+    // Mode the counts are left out.
+    if !crate::execution_allowed() {
+        return Ok(Vec::new());
+    }
     let out = run(r.root(), &["diff", "--numstat", "-z", "--no-renames", "--no-ext-diff", rev, "--"], None)?;
     Ok(parse_numstat(&out.stdout_str()))
 }
