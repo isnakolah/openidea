@@ -1,0 +1,211 @@
+/**
+ * "Changes to push": everything the branch would bring to its base (`origin/main` by default):
+ * the files changed since the merge base, committed or not, beside one scrolling unified diff of
+ * them with old and new line numbers. The file list folds per folder (with counts), collapses as
+ * a whole (⊟) and hides (⇤).
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
+import type { ChangedFile } from "@/bindings";
+import { tx, useTx } from "@/platform/i18n";
+import { call, commands, onIdeEvent } from "@/platform/ipc";
+import { Icon, IconButton, Spinner, T, fileIconName } from "@/ui";
+import type { EditorInput } from "@/workbench/contributions";
+import { CombinedDiffView, type CombinedDiffHandle, type CombinedDiffItem } from "./CombinedDiff";
+import { groupByFolder, nameOf, pushDiffData, shortDir, type ChangesToPushData } from "./changesToPushModel";
+import { KIND_COLOR } from "./model";
+import styles from "./ChangesToPush.module.css";
+
+interface Loaded {
+  base: string;
+  mergeBase: string;
+  files: ChangedFile[];
+  commits: number;
+}
+
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+async function load(root: string, base: string): Promise<Loaded> {
+  const mergeBase = await call(commands.vcsMergeBase(root, base, "HEAD"));
+  if (!mergeBase) throw new Error(tx`The branch has no common history with ${base}`);
+  const [files, log] = await Promise.all([
+    call(commands.vcsDiffWithWorktree(root, mergeBase)),
+    call(
+      commands.vcsLog(root, {
+        branch: null,
+        path: null,
+        author: null,
+        text: null,
+        skip: 0,
+        limit: 500,
+        range: `${mergeBase}..HEAD`,
+      }),
+    ).catch(() => []),
+  ]);
+  return { base, mergeBase, files: files.filter((f) => f.kind !== "ignored"), commits: log.length };
+}
+
+export function ChangesToPushTab({ input }: { input: EditorInput }) {
+  const t = useTx();
+  const data = input.data as ChangesToPushData;
+  const base = data.base ?? "origin/main";
+  const [state, setState] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const [listShown, setListShown] = useState(true);
+  const [selected, setSelected] = useState<string | null>(null);
+  const diff = useRef<CombinedDiffHandle>(null);
+
+  const refresh = useCallback(() => {
+    let live = true;
+    load(data.root, base).then(
+      (s) => {
+        if (!live) return;
+        setState(s);
+        setError(null);
+      },
+      (e: unknown) => live && setError(message(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [data.root, base]);
+
+  useEffect(() => {
+    const stop = refresh();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onIdeEvent("vcsChanged", () => {
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 500);
+    });
+    return () => {
+      stop();
+      off();
+      clearTimeout(timer);
+    };
+  }, [refresh]);
+
+  const items: CombinedDiffItem[] = useMemo(
+    () =>
+      (state?.files ?? []).map((f) => ({
+        key: f.path,
+        data: pushDiffData(data.root, state!.mergeBase, base, f),
+      })),
+    [state, data.root, base],
+  );
+  const groups = useMemo(() => groupByFolder(state?.files ?? []), [state]);
+  const allFolded = groups.length > 0 && groups.every((g) => folded.has(g.dir));
+  const toggle = (dir: string) =>
+    setFolded((s) => {
+      const next = new Set(s);
+      if (next.has(dir)) next.delete(dir);
+      else next.add(dir);
+      return next;
+    });
+
+  const count = state?.files.length ?? 0;
+  const commits = state?.commits ?? 0;
+  const summary = state
+    ? [
+        count === 1 ? t("1 file") : tx`${count} files`,
+        tx`vs ${base}`,
+        commits === 1 ? t("1 commit") : tx`${commits} commits`,
+      ].join(" · ")
+    : null;
+
+  const list = (
+    <div className={styles.list} role="tree" aria-label={tx("Files to push")}>
+      <div className={styles.listHead}>
+        <span className={styles.listTitle}>{t("Files")}</span>
+        <span className={styles.muted}>{count}</span>
+        <span className={styles.grow} />
+        <IconButton
+          icon={allFolded ? "expand-all" : "collapse-all"}
+          title={allFolded ? "Expand All Folders" : "Collapse All Folders"}
+          size="small"
+          onClick={() => setFolded(allFolded ? new Set() : new Set(groups.map((g) => g.dir)))}
+        />
+        <IconButton icon="chevron-left" title="Hide File List" size="small" onClick={() => setListShown(false)} />
+      </div>
+      <div className={styles.rows}>
+        {groups.map((g) => {
+          const open = !folded.has(g.dir);
+          return (
+            <div key={g.dir} role="group">
+              <button
+                type="button"
+                role="treeitem"
+                aria-expanded={open}
+                className={styles.folder}
+                title={g.dir || tx("Repository root")}
+                onClick={() => toggle(g.dir)}
+              >
+                <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
+                <Icon name="folder" size={14} />
+                <span className={styles.name}>{g.dir ? shortDir(g.dir) : t("Repository root")}</span>
+                <span className={styles.muted}>{g.files.length}</span>
+              </button>
+              {open &&
+                g.files.map((f) => (
+                  <button
+                    key={f.path}
+                    type="button"
+                    role="treeitem"
+                    aria-selected={selected === f.path}
+                    className={clsx(styles.file, selected === f.path && styles.selected)}
+                    title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
+                    onClick={() => {
+                      setSelected(f.path);
+                      diff.current?.reveal(f.path);
+                    }}
+                  >
+                    <Icon name={fileIconName(nameOf(f.path), f.path)} size={14} />
+                    <span className={styles.name} style={{ color: KIND_COLOR[f.kind as keyof typeof KIND_COLOR] }}>
+                      {nameOf(f.path)}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <section className={styles.root} aria-label={tx("Changes to push")}>
+      <CombinedDiffView
+        items={items}
+        tabKey={input.key}
+        handle={diff}
+        defaultMode="unified"
+        empty={
+          error ? (
+            <span className={styles.error} role="alert">
+              {error}
+            </span>
+          ) : state === null ? (
+            <Spinner />
+          ) : (
+            <T>Nothing to push</T>
+          )
+        }
+        toolbarStart={
+          <>
+            {!listShown && (
+              <IconButton icon="chevron-right" title="Show File List" size="small" onClick={() => setListShown(true)} />
+            )}
+            <span className={styles.title}>{t("Changes to push")}</span>
+            {summary && <span className={styles.muted}>{summary}</span>}
+          </>
+        }
+        toolbarEnd={<IconButton icon="refresh" title="Refresh" size="small" onClick={() => refresh()} />}
+        files={
+          listShown
+            ? { content: list, label: tx("Resize the file list"), storageKey: "openidea.vcs.changesToPush.files" }
+            : undefined
+        }
+      />
+    </section>
+  );
+}
