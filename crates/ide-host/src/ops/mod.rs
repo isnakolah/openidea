@@ -55,6 +55,7 @@ pub mod thread_dump;
 pub mod tools;
 pub mod vcs;
 pub mod web;
+pub mod workflow;
 pub mod xcode_bsp;
 pub mod xcode_clean;
 pub mod xcode_files;
@@ -150,6 +151,7 @@ ide_command::domains!(
     vcs: crate::ops::vcs,
     vcs_commands: crate::ops::vcs::commands,
     web: crate::ops::web,
+    workflow: crate::ops::workflow,
     xcode_bsp: crate::ops::xcode_bsp,
     xcode_clean: crate::ops::xcode_clean,
     xcode_files: crate::ops::xcode_files,

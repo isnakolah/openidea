@@ -1,0 +1,206 @@
+//! The ticket-to-PR workflow of a project with `.openidea/workflow.toml`: the agent shows its
+//! progress as cards in its own conversation and moves its session from stage to stage. These
+//! tools change only what the IDE shows; nothing here writes to Jira or Azure DevOps (a card's
+//! buttons do that, when the user clicks them).
+
+use crate::mcp::tool::{Call, Output, Param, ParamType, Tool};
+use ide_agent::{TaskWorkflowPatch, WorkflowCard};
+use ide_core::{IdeError, IdeResult};
+use ide_workspace::workflow::Workflow;
+use serde_json::json;
+
+pub fn tools() -> Vec<Tool> {
+    vec![workflow_card(), workflow_stage()]
+}
+
+/// The tools of this module: listed only for a project that has a workflow file.
+pub const NAMES: [&str; 2] = ["workflow_card", "workflow_stage"];
+
+const KINDS: [&str; 14] = [
+    "ticket",
+    "worktree",
+    "plan",
+    "decision",
+    "checks",
+    "findings",
+    "commits",
+    "prDraft",
+    "prStatus",
+    "reviewThread",
+    "completed",
+    "backToBuild",
+    "reviewSend",
+    "suggestion",
+];
+
+fn caller_task(call: &Call) -> IdeResult<String> {
+    call.caller_session
+        .as_ref()
+        .map(|s| s.task_id.clone())
+        .ok_or_else(|| IdeError::invalid("only an agent session of the IDE has workflow cards"))
+}
+
+fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+}
+
+fn workflow_card() -> Tool {
+    Tool::new(
+        "workflow_card",
+        "Posts a card into your session's conversation in the IDE, or updates the card with the same `id` where it \
+is. Use it to show the workflow's progress (the ticket, the plan, decisions, check results, findings, the PR) and \
+update the card as the work moves on rather than posting a new one. The `data` of each kind (lists may be left \
+out; a file is {path, line?}): \
+ticket {key, summary, type?, status?, priority?, components[], labels[], url?, description? (Markdown), \
+acceptance[], questions[]}; worktree {path, branch, base?}; plan {steps[{text, files[], done}]}; \
+decision {question, options[{id, label, description?, recommended}], chosen?}; \
+checks {checks[{id, label, status: pending|running|passed|failed|skipped, detail?}]}; \
+findings {findings[{id, severity: blocker|major|minor|info, text, file?, fixed}]}; \
+commits {commits[{sha?, subject, body?}]}; prDraft {title, sections[{heading, text}], target?}; \
+prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
+reviewThread {threadId, file?, author?, text?, url?}; completed {pr?, checklist[{text, done}]}; \
+backToBuild {round, checklist[{text, done}]}; reviewSend {overall?, comments[{id, file, text}], vote?}; \
+suggestion {text, ticketKey?, tag?: task|review|research}. \
+`actions` are buttons; when the user clicks one, you get a message saying which. Never change Jira or Azure \
+DevOps yourself: offer the change as a button.",
+        |call| async move {
+            let task = caller_task(&call)?;
+            let value = call.args.get("card").cloned().ok_or_else(|| IdeError::invalid("missing argument `card`"))?;
+            let card = WorkflowCard::from_agent(value, now_ms())?;
+            let id = card.id.clone();
+            call.project.agents.upsert_card(&task, card)?;
+            Ok(Output::text(format!("Card \"{id}\" is shown in the conversation.")))
+        },
+    )
+    .schema_param(
+        "card",
+        true,
+        json!({
+            "type": "object",
+            "description": "The card. Post it again with the same id to update it in place.",
+            "properties": {
+                "id": { "type": "string", "description": "Your own id for the card, the same across its updates" },
+                "kind": { "type": "string", "enum": KINDS },
+                "state": { "type": "string", "enum": ["active", "done", "dismissed"] },
+                "stage": { "type": "string", "description": "The workflow stage id the card belongs to" },
+                "title": { "type": "string" },
+                "data": { "type": "object", "description": "Shaped by `kind`, as the tool's description says" },
+                "actions": {
+                    "type": "array",
+                    "maxItems": 8,
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": { "type": "string" },
+                            "label": { "type": "string" },
+                            "primary": { "type": "boolean" }
+                        },
+                        "required": ["id", "label"]
+                    }
+                }
+            },
+            "required": ["id", "kind", "state", "data"]
+        }),
+    )
+}
+
+fn workflow_stage() -> Tool {
+    Tool::new(
+        "workflow_stage",
+        "Moves your session to a stage of the project's workflow (a stage id of .openidea/workflow.toml), as the \
+IDE's stage stepper shows it. Call it when the work enters the stage; pass `round` 2, 3… when review sends the work \
+back to build. It changes nothing in Jira or Azure DevOps.",
+        |call| async move {
+            let task = caller_task(&call)?;
+            let stage = call.str("stage")?.trim().to_owned();
+            let round = call.opt_i64("round")?;
+            let round = round
+                .map(|r| {
+                    u32::try_from(r).ok().filter(|r| *r > 0).ok_or_else(|| IdeError::invalid("`round` starts at 1"))
+                })
+                .transpose()?;
+            let root = call.root().to_path_buf();
+            let workflow = call.host.blocking(move || Workflow::load(&root)).await?;
+            check_stage(workflow.as_ref(), &stage)?;
+            let patch = TaskWorkflowPatch { stage: Some(stage.clone()), round, ..Default::default() };
+            let now = call.project.agents.set_workflow(&task, &patch)?;
+            let round = now.map_or(1, |w| w.round);
+            Ok(Output::text(format!("The session is in stage \"{stage}\", round {round}.")))
+        },
+    )
+    .param(Param::required("stage", ParamType::String, "A stage id of the project's workflow"))
+    .param(Param::optional("round", ParamType::Integer, "1, or more after review sent the work back to build"))
+}
+
+/// `stage` is one of the workflow's stages, when it lists any.
+fn check_stage(workflow: Option<&Workflow>, stage: &str) -> IdeResult<()> {
+    if stage.is_empty() {
+        return Err(IdeError::invalid("`stage` is empty"));
+    }
+    let Some(w) = workflow.filter(|w| !w.stages.is_empty()) else { return Ok(()) };
+    if w.stages.iter().any(|s| s.id == stage) {
+        return Ok(());
+    }
+    let ids: Vec<&str> = w.stages.iter().map(|s| s.id.as_str()).collect();
+    Err(IdeError::invalid(format!("\"{stage}\" is not a stage of the workflow; its stages are {}", ids.join(", "))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn required(tool: &Tool) -> Vec<String> {
+        tool.metadata.input_schema["required"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|v| v.as_str())
+            .map(str::to_owned)
+            .collect()
+    }
+
+    #[test]
+    fn the_card_tool_takes_one_card_of_a_known_kind() {
+        let tool = workflow_card();
+        assert_eq!(tool.metadata.name, "workflow_card");
+        assert!(tool.metadata.read_only, "a card changes no file and nothing outside the IDE");
+        assert_eq!(required(&tool), ["card"]);
+        let card = &tool.metadata.input_schema["properties"]["card"];
+        assert_eq!(card["required"], json!(["id", "kind", "state", "data"]));
+        let kinds: Vec<String> = card["properties"]["kind"]["enum"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|k| k.as_str().unwrap().to_owned())
+            .collect();
+        for kind in &kinds {
+            let parsed: ide_agent::WorkflowCardKind = serde_json::from_value(json!(kind)).expect(kind);
+            assert_eq!(serde_json::to_value(parsed).unwrap(), json!(kind));
+        }
+        assert_eq!(kinds.len(), 14);
+        let d = ide_mcp::descriptors::descriptor("workflow_card").expect("described");
+        assert_eq!((d.surface.as_str(), d.kind.as_str()), ("workflow", "other"));
+    }
+
+    #[test]
+    fn the_stage_tool_checks_the_stage_against_the_workflow() {
+        let tool = workflow_stage();
+        assert_eq!(required(&tool), ["stage"]);
+        assert_eq!(tool.metadata.input_schema["properties"]["round"]["type"], "integer");
+        assert_eq!(ide_mcp::descriptors::descriptor("workflow_stage").map(|d| d.surface.as_str()), Some("workflow"));
+        let w = Workflow::parse("version = 1\n[[stage]]\nid = \"plan\"\nlabel = \"Plan\"\n").unwrap();
+        assert!(check_stage(Some(&w), "plan").is_ok());
+        let e = check_stage(Some(&w), "ship").unwrap_err();
+        assert!(e.message.contains("its stages are plan"), "{}", e.message);
+        assert!(check_stage(None, "anything").is_ok());
+        assert!(check_stage(None, "").is_err());
+    }
+
+    #[test]
+    fn no_tool_here_writes_outside_the_ide() {
+        for tool in tools() {
+            assert!(NAMES.contains(&tool.metadata.name.as_str()));
+            assert!(tool.metadata.read_only && !tool.metadata.destructive, "{}", tool.metadata.name);
+        }
+    }
+}
