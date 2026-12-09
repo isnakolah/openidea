@@ -788,7 +788,8 @@ pub enum AgentEntry {
         command: Option<String>,
         /// Where the call is looking: its first location, with the line when the agent gave one.
         #[serde(default)]
-        focus: Option<AgentToolFocus>,
+        // Boxed so that `AgentEvent::Entry` stays within clippy's `large_enum_variant` bound.
+        focus: Option<Box<AgentToolFocus>>,
         /// The IDE window an IDE tool shows its work in (`build`, `run`, `editor`…, from its
         /// descriptor); `None` for the agent's own tools. Boxed: it keeps `AgentEvent::Entry` small.
         #[serde(default)]
