@@ -10,6 +10,16 @@ import { setMarkdownMode, useMarkdownModes, useMarkdownSourceHidden } from "@/fe
 import { useTabs } from "../controller";
 import type { Tab } from "../model/tabs";
 import { EditorAreaView } from "./EditorArea";
+import { ContextMenuHost } from "@/ui/Menu";
+
+/** Each pane's one view button, named after the view it shows. */
+const viewButtons = () => screen.getAllByRole("button", { name: /^Markdown view · / });
+/** Chooses `view` from the view menu of the `pane`th Markdown tab, as the user does. */
+function chooseView(view: string, pane = 0) {
+  fireEvent.click(viewButtons()[pane]!);
+  fireEvent.click(screen.getByRole("menuitemcheckbox", { name: view }));
+}
+const showing = (view: string) => `Markdown view · ${view}`;
 
 vi.mock("../controller", async (original) => ({
   ...(await original<object>()),
@@ -78,12 +88,17 @@ afterEach(() => {
 describe("Markdown layout controls", () => {
   it.each(["top", "bottom", "left", "right"])("uses the tab strip with %s tabs", (placement) => {
     useProject.setState({ settings: { editor: { tabs: { placement } } } as never });
-    render(<EditorAreaView />);
+    render(
+      <>
+        <EditorAreaView />
+        <ContextMenuHost />
+      </>,
+    );
     const toolbar = screen.getByRole("toolbar", { name: "Markdown editor layout" });
     expect(toolbar.closest('[role="tabpanel"]')).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Preview Only" }));
+    chooseView("Preview Only");
     expect(screen.getByRole("document", { name: "Markdown preview" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Preview Only" })).toHaveAttribute("aria-pressed", "true");
+    expect(viewButtons()[0]).toHaveAccessibleName(showing("Preview Only"));
     expect(screen.getByRole("textbox", { name: "Source" })).toBeInTheDocument();
   });
 
@@ -92,7 +107,12 @@ describe("Markdown layout controls", () => {
       settings: { editor: { tabs: { placement: reason === "hidden" ? "none" : "top" } } } as never,
     });
     useDistractionFree.setState({ active: reason === "distraction-free" });
-    render(<EditorAreaView />);
+    render(
+      <>
+        <EditorAreaView />
+        <ContextMenuHost />
+      </>,
+    );
     expect(screen.getByRole("toolbar", { name: "Markdown editor layout" }).closest('[role="tabpanel"]')).not.toBeNull();
   });
 
@@ -114,11 +134,16 @@ describe("Markdown layout controls", () => {
         p2: { id: "p2", tabs: [copy], active: copy.id, mru: [copy.id] },
       },
     });
-    render(<EditorAreaView />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Preview Only" })[1]!);
-    const [left, right] = screen.getAllByRole("button", { name: "Preview Only" });
-    expect(left).toHaveAttribute("aria-pressed", "false");
-    expect(right).toHaveAttribute("aria-pressed", "true");
+    render(
+      <>
+        <EditorAreaView />
+        <ContextMenuHost />
+      </>,
+    );
+    chooseView("Preview Only", 1);
+    const [left, right] = viewButtons();
+    expect(left).not.toHaveAccessibleName(showing("Preview Only"));
+    expect(right).toHaveAccessibleName(showing("Preview Only"));
     expect(screen.getAllByRole("document", { name: "Markdown preview" })).toHaveLength(1);
   });
 
@@ -139,8 +164,13 @@ describe("Markdown layout controls", () => {
         p2: { id: "p2", tabs: [second], active: second.id, mru: [second.id] },
       },
     });
-    render(<EditorAreaView />);
-    fireEvent.click(screen.getAllByRole("button", { name: "Preview Only" })[1]!);
+    render(
+      <>
+        <EditorAreaView />
+        <ContextMenuHost />
+      </>,
+    );
+    chooseView("Preview Only", 1);
     expect(useMarkdownModes.getState().byTab[first.id]).toBe("editor");
     expect(useMarkdownModes.getState().byTab[second.id]).toBe("preview");
     act(() => useDistractionFree.setState({ active: true }));
@@ -149,13 +179,18 @@ describe("Markdown layout controls", () => {
 
   it("drops the code breadcrumbs only while the source is hidden", () => {
     useProject.setState({ settings: null });
-    render(<EditorAreaView />);
+    render(
+      <>
+        <EditorAreaView />
+        <ContextMenuHost />
+      </>,
+    );
     expect(screen.getByRole("navigation", { name: "Code breadcrumbs top" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Editor and Preview" }));
+    chooseView("Editor and Preview");
     expect(screen.getByRole("navigation", { name: "Code breadcrumbs bottom" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Preview Only" }));
+    chooseView("Preview Only");
     expect(screen.queryByRole("navigation", { name: /^Code breadcrumbs/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Editor Only" }));
+    chooseView("Editor Only");
     expect(screen.getByRole("navigation", { name: "Code breadcrumbs top" })).toBeInTheDocument();
   });
 });
