@@ -19,7 +19,7 @@ import styles from "../Session.module.css";
 import { PlanSteps } from "./PlanSteps";
 import { type CommentCard, commentCards } from "./commentMessage";
 import { SubmitButton } from "../SubmitButton";
-import { useAgentSettings } from "../agentSettings";
+import { useAgentSettings } from "@/platform/agentSettings";
 import { canSend, messageTokens, parseMention, resolveTyped, toPrompt, type FileRef } from "../composerModel";
 import { prependImagePrompt } from "../composerImages";
 import { formatDuration, formatSentAt, userMessageText } from "../conversation";

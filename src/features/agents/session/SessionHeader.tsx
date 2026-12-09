@@ -15,7 +15,7 @@ import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
-import { useAgentSettings } from "../agentSettings";
+import { useAgentSettings } from "@/platform/agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy } from "../model";
 import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { toggleTrailView, useTrailView } from "../trailView";

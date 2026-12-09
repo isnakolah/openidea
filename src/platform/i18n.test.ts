@@ -378,6 +378,8 @@ describe("catalogs", () => {
     "Go",
     "Rust",
     "Kotlin",
+    "Groovy",
+    "Hibernate",
     "Swift",
     "Claude Code",
     "GitHub Copilot",

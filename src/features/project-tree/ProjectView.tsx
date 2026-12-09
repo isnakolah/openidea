@@ -130,6 +130,7 @@ import {
   type Editing,
 } from "./store";
 import styles from "./ProjectView.module.css";
+import { webResourceRoots } from "@/platform/projectFacets";
 
 function onClipboard(e: ReactClipboardEvent<HTMLDivElement>, action: string) {
   // Inline editors (rename, new file) keep native clipboard behaviour.
@@ -184,6 +185,7 @@ function iconFor(
   expanded: boolean,
   holdsOpen: boolean,
   libraryDir: boolean,
+  webRoots: readonly string[],
 ): string {
   if (node.placeholder) return node.placeholder === "dir" ? "folder" : "file";
   if (node.virtualFolder)
@@ -195,7 +197,7 @@ function iconFor(
     // A folder with a role keeps the role icon unless the icon theme names it for that role.
     const named = (role: IconName) =>
       themedFolderIconName(nameOf(node.path), expanded, holdsOpen, node.path, role) ?? role;
-    const kind = folderKind(node, roots, root, build, detected);
+    const kind = folderKind(node, roots, root, build, detected, webRoots);
     if (kind !== "plain") return named(folderIconName(kind));
     const rel = root ? (node.path === root ? "" : relativePath(root, node.path)) : null;
     // Modules outside the project are keyed by their absolute folder.
@@ -333,6 +335,7 @@ export function formatFileDetails(entry: Pick<FileEntry, "size" | "mtimeMs"> | n
 interface RowProps {
   node: ProjectNode;
   roots: readonly RootFolder[];
+  webRoots: readonly string[];
   label: string;
   matches: number[] | null;
   editing: Editing | null;
@@ -354,6 +357,7 @@ const holdsOpenFile = (dir: string, files: readonly string[]) =>
 const Row = memo(function Row({
   node,
   roots,
+  webRoots,
   label,
   matches,
   editing,
@@ -391,9 +395,11 @@ const Row = memo(function Row({
   const icon =
     deco.icon ??
     (projectType && !typeBadge
-      ? PROJECT_TYPES[projectType].icon
+      ? projectType === "maven"
+        ? "maven-module"
+        : PROJECT_TYPES[projectType].icon
       : node.dir || node.placeholder || node.icon
-        ? iconFor(node, roots, root, build, detected, expanded, holdsOpen, libraryDir)
+        ? iconFor(node, roots, root, build, detected, expanded, holdsOpen, libraryDir, webRoots)
         : presentationIcon(node.path, file, roots, root, build.spring));
   const moduleFolder =
     node.dir && !node.placeholder && !!root && isModuleFolder(relativePath(root, node.path), node.root, build.modules);
@@ -626,6 +632,14 @@ export function ProjectView() {
   const root = useProjectTree((s) => s.root);
   const roots = useEffectiveRoots();
   const attached = useProjectRoots((s) => (s.root === root ? s.attached : undefined));
+  const facets = useProject((s) => s.settings?.projectStructure?.facets);
+  const webRoots = useMemo(
+    () => [
+      ...(root && facets ? webResourceRoots(root, facets) : []),
+      ...(attached ?? []).flatMap((p) => webResourceRoots(p.root, p.structure.facets)),
+    ],
+    [root, facets, attached],
+  );
   const model = useProjectTree(selectModel);
   const fileColors = useFileColors("projectView");
   const expanded = useProjectTree((s) => s.expanded);
@@ -1182,6 +1196,7 @@ export function ProjectView() {
         <Row
           node={node}
           roots={roots}
+          webRoots={webRoots}
           label={fileLabel(node)}
           matches={state.matches}
           editing={editing}
@@ -1202,6 +1217,7 @@ export function ProjectView() {
       ),
     [
       roots,
+      webRoots,
       fileLabel,
       editing,
       cutPaths,
