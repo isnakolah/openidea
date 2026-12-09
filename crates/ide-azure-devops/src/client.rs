@@ -91,6 +91,24 @@ impl AdoClient {
         body: Option<&serde_json::Value>,
         cancel: &CancellationToken,
     ) -> IdeResult<(Response, AdoAuthSource)> {
+        match self.send_once(method.clone(), url.clone(), body, cancel).await {
+            // Some organizations still serve a resource as a preview of the api-version asked for
+            // (creating a pull request, for one): ask again with that preview.
+            Err(e) if wants_preview(&e.message) => match preview_of(&url) {
+                Some(preview) => self.send_once(method, preview, body, cancel).await,
+                None => Err(e),
+            },
+            other => other,
+        }
+    }
+
+    async fn send_once(
+        &self,
+        method: Method,
+        url: Url,
+        body: Option<&serde_json::Value>,
+        cancel: &CancellationToken,
+    ) -> IdeResult<(Response, AdoAuthSource)> {
         let mut credential = self.auth.credential(&self.org, cancel).await?;
         loop {
             let response = request(method.clone(), url.clone(), body, &credential, cancel).await?;
@@ -121,6 +139,27 @@ impl AdoClient {
         let (response, _) = self.send(method, url, Some(body), cancel).await?;
         decode(&response.body)
     }
+}
+
+/// Azure DevOps refused the api-version because the resource is still a preview of it.
+fn wants_preview(message: &str) -> bool {
+    message.contains("-preview flag must be supplied")
+}
+
+/// `url` with `api-version=X` changed to `X-preview`; None when it is a preview already.
+fn preview_of(url: &Url) -> Option<Url> {
+    let pairs: Vec<(String, String)> = url.query_pairs().map(|(k, v)| (k.into_owned(), v.into_owned())).collect();
+    let version = pairs.iter().find(|(k, _)| k == "api-version").map(|(_, v)| v.clone())?;
+    if version.contains("-preview") {
+        return None;
+    }
+    let mut preview = url.clone();
+    preview.query_pairs_mut().clear().extend_pairs(
+        pairs.iter().map(
+            |(k, v)| if k == "api-version" { (k.clone(), format!("{v}-preview")) } else { (k.clone(), v.clone()) },
+        ),
+    );
+    Some(preview)
 }
 
 /// What Azure DevOps answers a missing or bad credential: 401, 403, or a sign-in page
@@ -274,5 +313,19 @@ mod tests {
     #[test]
     fn reports_bad_json_as_a_protocol_error() {
         assert_eq!(decode::<serde_json::Value>("<html>").unwrap_err().kind, ErrorKind::Protocol);
+    }
+
+    #[test]
+    fn a_preview_only_resource_is_asked_again_as_a_preview() {
+        assert!(wants_preview(
+            "The requested version \"7.1\" of the resource is under preview. The -preview flag must be supplied in the api-version for such requests. For example: \"7.1-preview\""
+        ));
+        let url = Url::parse("https://dev.azure.com/acme/p/_apis/git/repositories/r/pullrequests?a=1&api-version=7.1")
+            .unwrap();
+        assert_eq!(
+            preview_of(&url).unwrap().as_str(),
+            "https://dev.azure.com/acme/p/_apis/git/repositories/r/pullrequests?a=1&api-version=7.1-preview"
+        );
+        assert!(preview_of(&preview_of(&url).unwrap()).is_none());
     }
 }
