@@ -14392,5 +14392,9 @@
   "Made {count} commits": "已创建 {count} 个提交",
   "Push Current Branch": "推送当前分支",
   "Make the Commits Card's Planned Commits": "创建提交卡片计划的提交",
-  "Make the Commits Card's Planned Commits and Push": "创建提交卡片计划的提交并推送"
+  "Make the Commits Card's Planned Commits and Push": "创建提交卡片计划的提交并推送",
+  "agent working": "智能体工作中",
+  "review not sent": "审查未发送",
+  "Post from the agent panel": "在智能体面板中发布",
+  "Your finding is not posted yet; Send review in the agent panel posts it": "你的发现尚未发布；在智能体面板中点击“发送审查”即可发布"
 }

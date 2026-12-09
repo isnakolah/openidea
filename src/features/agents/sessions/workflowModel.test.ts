@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { AgentTask } from "@/bindings";
-import { recentTicketKeys, sessionStages, stageProgress, ticketKeyOf, ticketUrl } from "./workflowModel";
+import type { AgentEntry, AgentTask } from "@/bindings";
+import {
+  hasUnsentReview,
+  recentTicketKeys,
+  sessionStages,
+  stageNote,
+  stageProgress,
+  stageTone,
+  ticketKeyOf,
+  ticketUrl,
+} from "./workflowModel";
 
 const task = (id: string, patch: Partial<AgentTask> = {}) =>
   ({ id, title: id, branch: null, updatedMs: 0, ...patch }) as AgentTask;
@@ -69,5 +78,30 @@ describe("ticketUrl", () => {
   it("links the ticket on the workflow's Jira", () => {
     expect(ticketUrl("https://jira.example.org/", "CRT-7")).toBe("https://jira.example.org/browse/CRT-7");
     expect(ticketUrl(null, "CRT-7")).toBeNull();
+  });
+});
+
+describe("stage tone and note", () => {
+  it("colours the current stage by who holds the session", () => {
+    expect(stageTone("running", 3)).toBe("working");
+    expect(stageTone("ready", 1)).toBe("needsYou");
+    expect(stageTone("waiting", 0)).toBe("needsYou");
+    expect(stageTone("failed", 0)).toBe("needsYou");
+    expect(stageTone("ready", 0)).toBe("idle");
+  });
+
+  it("says the agent works, or that the review is not sent yet", () => {
+    expect(stageNote("running", true)).toBe("agent working");
+    expect(stageNote("ready", true)).toBe("review not sent");
+    expect(stageNote("ready", false)).toBeNull();
+  });
+
+  it("finds a review card still to send, by its latest state", () => {
+    const card = (id: string, state: string): AgentEntry =>
+      ({ type: "card", card: { id, kind: "reviewSend", state, data: {} } }) as AgentEntry;
+    expect(hasUnsentReview([card("r", "active")])).toBe(true);
+    expect(hasUnsentReview([card("r", "active"), card("r", "done")])).toBe(false);
+    expect(hasUnsentReview([])).toBe(false);
+    expect(hasUnsentReview(undefined)).toBe(false);
   });
 });
