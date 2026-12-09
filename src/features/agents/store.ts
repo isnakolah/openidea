@@ -2531,6 +2531,20 @@ export function addReferences(targets: readonly ReferenceTarget[]): number {
 }
 
 /**
+ * Attaches a file from outside the projects (the ticket tab's copy of a Jira issue) to the agent
+ * message typed last as a chip named `label`, without opening the panel. False when it is
+ * attached already or the window is remote.
+ */
+export function attachOutsideFile(path: string, label: string): boolean {
+  if (isRemoteWindow()) return false;
+  const { key } = composerReferenceContext();
+  const current = composerDraft(key);
+  if (current.files.some((f) => f.path === path)) return false;
+  updateComposer(key, { files: [...current.files, { path, rel: label, attached: true }] });
+  return true;
+}
+
+/**
  * Appends text to the agent message typed last (a task's or New Task's) and opens it; nothing is
  * sent. `compose` gets the `@` mentions of `targets` (those inside this window's projects, which
  * also become chips) and the message's current text. Returns how many targets were referenced.

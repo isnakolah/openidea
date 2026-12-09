@@ -1,0 +1,339 @@
+/* The Jira ticket tab: the ticket's header, its description and a side column. */
+.pane {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-editor);
+  container-type: inline-size;
+}
+.page {
+  box-sizing: border-box;
+  height: 100%;
+  overflow: auto;
+  padding: var(--space-4) 24px 32px;
+  color: var(--fg-editor);
+  font-size: var(--fs-ui);
+  outline: none;
+}
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-4);
+  color: var(--fg-secondary);
+  text-align: center;
+}
+.muted {
+  color: var(--fg-muted);
+}
+.warning {
+  color: var(--warning);
+}
+.spacer {
+  flex: 1;
+}
+
+.header {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 1100px;
+  margin-bottom: var(--space-4);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  min-width: 0;
+}
+.key {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.pill {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  color: var(--fg-emphasis);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.title {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.link:focus-visible,
+.sessionLink:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.notice {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-warning);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  padding: var(--space-1-5) var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-banner);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: 24px;
+  max-width: 1100px;
+  align-items: start;
+}
+@container (max-width: 720px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.main {
+  min-width: 0;
+}
+.aside {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  font-size: var(--fs-small);
+}
+.side {
+  display: grid;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.sideTitle,
+.label {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lane {
+  display: grid;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.laneStep {
+  padding: 2px var(--space-2);
+  border-left: 2px solid var(--border-strong);
+  color: var(--fg-muted);
+}
+.laneCurrent {
+  border-left-color: currentColor;
+  background: var(--bg-selected);
+  font-weight: 600;
+}
+.laneCurrent.todo {
+  color: var(--warning);
+}
+.laneCurrent.progress {
+  color: var(--link);
+}
+.laneCurrent.done {
+  color: var(--success);
+}
+.plainList {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-secondary);
+}
+.sessionLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.sessionLink:hover .sessionTitle {
+  color: var(--link);
+  text-decoration: underline;
+}
+.sessionTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The rendered Markdown of the description and the side sections. */
+.markdown {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4,
+.fieldCriteria h2 {
+  margin: var(--space-4) 0 var(--space-1-5);
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.markdown p {
+  margin: 0 0 var(--space-2);
+}
+.markdown ul,
+.markdown ol,
+.fieldCriteria ol {
+  margin: 0 0 var(--space-2);
+  padding-left: 24px;
+}
+.markdown li {
+  margin: 2px 0;
+}
+.markdown a {
+  color: var(--link);
+}
+.markdown code {
+  padding: 0 3px;
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+.markdown pre {
+  padding: var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor-inline);
+  overflow: auto;
+}
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border-strong);
+}
+.markdown blockquote {
+  margin: 0 0 var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--fg-secondary);
+}
+.fieldCriteria {
+  color: var(--fg-editor);
+}
+
+/* "edited by Claude": a bar beside each changed block and a small label after it. */
+.page [data-edited] {
+  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius-small);
+}
+.page [data-edited]::after {
+  content: var(--edited-label);
+  margin-left: var(--space-2);
+  color: var(--accent);
+  font-size: var(--fs-tiny);
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* Update in Jira */
+.update {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.updateWarning {
+  padding: var(--space-2);
+  border: 1px solid var(--border-feedback-warning);
+  border-radius: var(--radius-small);
+  background: var(--bg-feedback-warning);
+  font-size: var(--fs-small);
+}
+.updateWarning ul {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-4);
+}
+.updateSection {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.diff {
+  max-height: 360px;
+  overflow: auto;
+  padding: var(--space-1) 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff > div {
+  padding: 0 var(--space-2);
+}
+.diffAdded {
+  background: var(--diff-inserted);
+}
+.diffRemoved {
+  background: var(--diff-deleted);
+}
+.diffFold {
+  color: var(--fg-muted);
+  font-style: italic;
+}

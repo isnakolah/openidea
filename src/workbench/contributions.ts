@@ -622,6 +622,25 @@ export function registerRenderedDocumentLayer(layer: RenderedDocumentLayer): () 
     });
 }
 
+/** An agent session grouped under a ticket (or on a branch that names it), as the ticket tab lists it. */
+export interface TicketSession {
+  id: string;
+  title: string;
+  /** `task`, `review`, `research`, or none. */
+  tag: string | null;
+  /** The session's stage label and its place, such as `Review` and `5/5`. */
+  stage: string | null;
+  progress: string | null;
+  branch: string | null;
+  pr: { id: string; url: string } | null;
+  updatedMs: number;
+}
+
+/** The sessions per ticket key, kept by the Agents feature; the ticket tab shows them. */
+export const useTicketSessions = create<{ byTicket: ReadonlyMap<string, readonly TicketSession[]> }>(() => ({
+  byTicket: new Map(),
+}));
+
 /** Renders the registered layers of a rendered document; place it in the pane beside `root`. */
 export function RenderedDocumentLayers(props: RenderedDocumentProps & { root: RefObject<HTMLElement | null> }) {
   const layers = useRenderedDocumentLayers((s) => s.layers);
