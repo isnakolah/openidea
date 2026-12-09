@@ -597,3 +597,22 @@ async fn linked_worktree_below_project_repo_is_excluded_until_unmarked_or_attach
     assert!(parent_found.contains(&"app-sibling/src/lib.rs".to_owned()), "{parent_found:?}");
     host.close_project("main");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn opening_a_linked_worktree_copies_the_main_checkouts_includes() {
+    let f = Fixture::new().await;
+    let linked = f.root.with_file_name("made in a terminal");
+    f.linked(&linked, "terminal");
+    std::fs::create_dir_all(f.root.join(".openidea")).unwrap();
+    std::fs::write(f.root.join(".openidea/workflow.toml"), "version = 1\n").unwrap();
+    std::fs::write(f.root.join(".worktreeinclude"), "/.openidea/workflow.toml\n").unwrap();
+    f.open(&linked).await;
+    let copied = linked.join(".openidea/workflow.toml");
+    for _ in 0..100 {
+        if copied.is_file() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(std::fs::read_to_string(copied).unwrap(), "version = 1\n");
+}
