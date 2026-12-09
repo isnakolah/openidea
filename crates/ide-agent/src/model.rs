@@ -227,6 +227,11 @@ pub struct AgentTask {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[specta(optional)]
     pub prompt_suggestions: Box<Vec<String>>,
+    /// The session's ticket, tag, stage and pull request in the project's workflow; `None`
+    /// for a session that was never placed in one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub workflow: Option<Box<crate::workflow::TaskWorkflow>>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
@@ -823,6 +828,10 @@ pub enum AgentEntry {
     },
     Error {
         message: String,
+    },
+    /// A workflow card the agent posted (`workflow_card`), replaced in place by its updates.
+    Card {
+        card: Box<crate::workflow::WorkflowCard>,
     },
 }
 
