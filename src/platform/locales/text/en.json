@@ -6828,5 +6828,8 @@
   "Sign in to Azure DevOps": "Sign in to Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps rejected the sign-in",
   "Can't connect to Azure DevOps": "Can't connect to Azure DevOps",
-  "Pull request scopes": "Pull request scopes"
+  "Pull request scopes": "Pull request scopes",
+  "Removed": "Removed",
+  "Show Rendered Markdown": "Show Rendered Markdown",
+  "Rendered Markdown diff": "Rendered Markdown diff"
 }

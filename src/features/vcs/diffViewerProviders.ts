@@ -58,6 +58,12 @@ export interface DiffViewerContribution {
   attach?(host: DiffViewerHost): (() => void) | void;
   /** Rendered at the end of the diff toolbar (before the settings button). */
   Toolbar?: ComponentType<{ host: DiffViewerHost | null }>;
+  /**
+   * A view shown in place of the text panes while `bodyShown` says so (a rendered Markdown
+   * diff). The panes stay built under it, so switching back keeps their caret and scroll.
+   */
+  Body?: ComponentType<{ host: DiffViewerHost | null }>;
+  bodyShown?: { get(): boolean; subscribe(listener: () => void): () => void };
   /** Items appended to the viewer settings popup (⇧⌘D, the gear). */
   settingsItems?(): MenuItem[];
   /** Items of the panes' right-click menu for `line` (0-based) of `side`. */

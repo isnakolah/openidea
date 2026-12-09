@@ -1,0 +1,27 @@
+.added,
+.removed {
+  position: relative;
+  margin-inline-start: calc(-1 * var(--space-3));
+  padding-inline-start: calc(var(--space-3) - 3px);
+  border-inline-start: 3px solid;
+  border-radius: var(--radius-small);
+}
+.added {
+  border-color: var(--diff-inserted-stripe);
+  background: color-mix(in srgb, var(--diff-inserted) 70%, transparent);
+}
+.removed {
+  border-color: var(--diff-deleted-stripe);
+  background: color-mix(in srgb, var(--diff-deleted) 70%, transparent);
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.added + .added,
+.removed + .removed,
+.removed + .added {
+  margin-top: calc(-1 * var(--space-1));
+}
+.added > :last-child,
+.removed > :last-child {
+  margin-bottom: var(--space-2);
+}

@@ -28,6 +28,8 @@ import { restoresVcsText, useDocMeta, type DocAttachmentTarget, type DocumentMan
 import { saveOnBlur } from "../saveOnBlur";
 import { editorHistoryKeymap } from "../cm/baseKeymap";
 import { contributionExtensions, indentExtension } from "../cm/setup";
+import { setSyntaxHighlights, syntaxHighlightField } from "../cm/syntaxHighlight";
+import type { SyntaxHighlights } from "@/platform/ipc";
 
 class AttachedView implements DocAttachmentTarget {
   view: EditorView | null = null;
@@ -43,6 +45,12 @@ class AttachedView implements DocAttachmentTarget {
     if (this.view) this.view.dispatch({ changes, annotations });
     else if (this.storedState) this.storedState = this.storedState.update({ changes, annotations }).state;
     for (const listener of this.listeners) listener(changes);
+  }
+
+  applyHighlights(highlights: SyntaxHighlights) {
+    const effects = setSyntaxHighlights.of(highlights);
+    if (this.view) this.view.dispatch({ effects });
+    else if (this.storedState) this.storedState = this.storedState.update({ effects }).state;
   }
 }
 
@@ -96,6 +104,12 @@ export async function attachDocument(
           annotations: [remoteChange.of(true), Transaction.addToHistory.of(false)],
         });
       });
+    // Languages coloured by tree-sitter (Kotlin, shell…): the editor's highlights, not the bare stream mode.
+    queueMicrotask(() => {
+      const highlights = model.currentHighlights();
+      if (target.view === view && highlights && view.state.doc.eq(model.sync.localText))
+        target.applyHighlights(highlights);
+    });
     return {
       destroy() {
         destroyed = true;
@@ -169,6 +183,7 @@ export async function attachDocument(
       }
     },
     extension: [
+      syntaxHighlightField,
       EditorView.domEventHandlers({
         blur: (_event, view) => {
           cancelBlurSave?.();

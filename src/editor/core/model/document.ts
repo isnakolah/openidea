@@ -122,6 +122,8 @@ export interface DocAttachmentTarget {
   /** Secondary views that share the text tab's undo history hand it over as tabs open/close. */
   historyState?(): EditorState | null;
   adoptHistory?(state: EditorState): void;
+  /** The tree-sitter highlights the document's editors draw, so the view colours as they do. */
+  applyHighlights?(highlights: SyntaxHighlights): void;
 }
 
 export interface DocMeta {
@@ -461,6 +463,11 @@ export class DocModel {
     this.attachments.add(target);
   }
 
+  /** The tree-sitter highlights of the current text, if loaded. */
+  currentHighlights(): SyntaxHighlights | null {
+    return this.highlights?.counter === this.changeCounter ? this.highlights.value : null;
+  }
+
   detach(target: DocAttachmentTarget) {
     this.attachments.delete(target);
     if (!this.inUse()) this.manager.release(this);
@@ -725,6 +732,7 @@ export class DocModel {
     if (highlights.status === "fulfilled" && highlights.value) {
       this.highlights = { counter, value: highlights.value };
       for (const s of this.slots) s.reconfigure([setSyntaxHighlights.of(highlights.value)]);
+      for (const a of this.attachments) a.applyHighlights?.(highlights.value);
     }
     if (outline.status === "fulfilled") {
       useOutline.setState({ [this.path]: outline.value });

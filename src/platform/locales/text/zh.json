@@ -13649,5 +13649,8 @@
   "Sign in to Azure DevOps": "登录 Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps 拒绝了登录",
   "Can't connect to Azure DevOps": "无法连接 Azure DevOps",
-  "Pull request scopes": "拉取请求范围"
+  "Pull request scopes": "拉取请求范围",
+  "Removed": "已删除",
+  "Show Rendered Markdown": "显示渲染后的 Markdown",
+  "Rendered Markdown diff": "渲染后的 Markdown 差异"
 }
