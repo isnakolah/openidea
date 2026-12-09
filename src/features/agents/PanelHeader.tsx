@@ -9,8 +9,9 @@ import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { Icon, IconButton, Menu, type MenuItem } from "@/ui";
-import { canForkTask, isBusy, taskDisplayTitle } from "./model";
+import { canForkTask, isBusy } from "./model";
 import { showSessionInfo } from "./session/sessionInfo";
+import { useWorkflowTitle } from "./session/useWorkflowTitle";
 import { showTaskList } from "./store";
 import styles from "./PanelHeader.module.css";
 
@@ -25,7 +26,7 @@ export function PanelHeader({
   const tx = useTx();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const title = taskDisplayTitle(task);
+  const title = useWorkflowTitle(task);
   const items: MenuItem[] = [
     { kind: "action", action: "agents.renameTask", arg: task.id, label: "Rename…", icon: null },
     { label: "Session Info", run: () => showSessionInfo(task.id) },

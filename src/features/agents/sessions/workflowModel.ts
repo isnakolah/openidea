@@ -146,3 +146,36 @@ export function sessionStages(
   if (tag === "review" && review.length) return review.map((id) => ({ id, label: REVIEW_STEP_LABEL[id] ?? id }));
   return workflow.stages;
 }
+
+const SUPERSCRIPT = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const superscript = (n: number) => [...String(n)].map((d) => SUPERSCRIPT[Number(d)] ?? d).join("");
+
+/** What the agent or an older IDE may have put in front of the summary: `[KEY]`, `KEY:`, `2/6`, `Done ·`. */
+const TITLE_PREFIX = /^\s*(?:\[[A-Z][A-Z0-9]*-\d+\]|[A-Z][A-Z0-9]*-\d+\s*[:·-])?\s*(?:\d+\/\d+\s+|Done\s*·\s*)?/;
+
+/**
+ * The chat title of a ticket session, which the IDE derives from where the session is: `[KEY] 2/6
+ * summary`, `[KEY] Build ² summary` once review sent the work back, `[KEY] Done · summary` after the
+ * merge, and `[KEY] 0/6 summary` before the first stage. The summary is the session's own title
+ * without a key or step count of its own, so the agent never types the progress. Other sessions
+ * keep their title.
+ */
+export function workflowTitle(
+  title: string,
+  ticketKey: string | null,
+  stages: readonly Pick<WorkflowStage, "id" | "label">[],
+  workflow: TaskWorkflow | null | undefined,
+  done = false,
+): string {
+  if (!ticketKey || !stages.length) return title;
+  const summary = title.replace(TITLE_PREFIX, "").trim() || title.trim();
+  const progress = stageProgress(workflow, stages);
+  const place = done
+    ? `${tx("Done")} ·`
+    : !progress
+      ? `0/${stages.length}`
+      : progress.round > 1 && progress.index < stages.length
+        ? `${progress.label} ${superscript(progress.round)}`
+        : `${progress.index}/${progress.total}`;
+  return `[${ticketKey}] ${place} ${summary}`;
+}
