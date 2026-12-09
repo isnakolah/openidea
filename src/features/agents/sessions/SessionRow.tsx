@@ -5,13 +5,14 @@
  */
 import clsx from "clsx";
 import type { MouseEvent, ReactNode } from "react";
-import type { SessionTag } from "@/bindings";
+import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Icon, Spinner } from "@/ui";
 import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
 import { MiniStageBar } from "./StageBar";
+import { usePrThreadsOf } from "./prThreads";
 import { prLabel, sessionStages, stageProgress, TAG_LABEL } from "./workflowModel";
 import styles from "./Sessions.module.css";
 
@@ -79,6 +80,14 @@ function useRowWorkflow(row: SessionRow) {
   return { tag, progress: stageProgress(flow, sessionStages(workflow, tag)), pr: flow.pr ?? null };
 }
 
+/** "2 threads open" after the PR chip, once Sessions has read the pull request's threads. */
+function ThreadCount({ pr }: { pr: PrRef }) {
+  const tx = useTx();
+  const open = usePrThreadsOf(pr)?.open ?? 0;
+  if (!open) return null;
+  return <span className={styles.threadCount}>{open === 1 ? tx("1 thread open") : tx`${open} threads open`}</span>;
+}
+
 /** Whether a row has a second line: an external session at the project root, by Claude, has none. */
 export function hasRowLine(row: SessionRow) {
   if (!row.external) return true;
@@ -117,6 +126,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
           {flow?.tag && <TagChip tag={flow.tag} />}
           {flow?.progress && <MiniStageBar progress={flow.progress} />}
           {flow?.pr && <span className={styles.prChip}>{prLabel(flow.pr)}</span>}
+          {flow?.pr && <ThreadCount pr={flow.pr} />}
           <Chip row={row} />
           {/* A session at a stage says where it is; the branch would only crowd the line. */}
           {!flow?.progress && row.issue && <span className={styles.issue}>{row.issue}</span>}

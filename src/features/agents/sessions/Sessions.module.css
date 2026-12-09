@@ -575,6 +575,11 @@
   color: var(--fg-emphasis);
   font-family: var(--font-mono);
 }
+.threadCount {
+  flex: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
 .factLinkButton {
   padding: 0;
 }

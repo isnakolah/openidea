@@ -79,6 +79,7 @@ import {
   type TagFilter,
 } from "./workflowModel";
 import { closeSessions, useSessionsUi, useWorkStatusSync } from "./sessionsState";
+import { refreshPrThreads } from "./prThreads";
 import styles from "./Sessions.module.css";
 
 const GROUP_TITLE: Record<SessionGroup, string> = {
@@ -253,6 +254,8 @@ function SessionsPopup() {
 
   useEffect(() => {
     void refreshProviders();
+    // The PR chips' thread counts, read again each time Sessions opens.
+    void refreshPrThreads(useAgents.getState().tasks.values());
   }, []);
   useEffect(() => {
     if (provider?.installed) void refreshModels(provider.id, false, selectedModel);

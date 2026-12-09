@@ -13988,5 +13988,8 @@
   "Started in {modeLabel} mode": "已以 {modeLabel} 模式开始",
   "Guided": "引导",
   "Pair": "结对",
-  "Solo": "独立"
+  "Solo": "独立",
+  "1 thread open": "1 个未解决的讨论",
+  "{open} threads open": "{open} 个未解决的讨论",
+  "Open thread": "未解决的讨论"
 }
