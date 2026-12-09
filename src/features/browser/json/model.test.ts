@@ -8,6 +8,7 @@ import {
   formatBytes,
   isJsonContentType,
   isParseError,
+  linkTargetOf,
   nextPageUrl,
   nodeAt,
   pagingOf,
@@ -193,5 +194,21 @@ describe("isJsonContentType", () => {
     expect(isJsonContentType("application/problem+json")).toBe(true);
     expect(isJsonContentType("text/html")).toBe(false);
     expect(isJsonContentType(null)).toBe(false);
+  });
+});
+
+describe("linkTargetOf", () => {
+  const base = "https://localhost:5500/api/v1/scopes?page=1";
+  it("links absolute web addresses and paths, resolved against the document", () => {
+    expect(linkTargetOf("https://example.com/x?y=1", null)).toBe("https://example.com/x?y=1");
+    expect(linkTargetOf("/api/v1/scopes/9b0d", base)).toBe("https://localhost:5500/api/v1/scopes/9b0d");
+  });
+  it("leaves ids, words, protocol-relative and other schemes alone", () => {
+    expect(linkTargetOf("4b30135d-90f9-445a-9e55-0002162e4e2c", base)).toBeNull();
+    expect(linkTargetOf("Coffee", base)).toBeNull();
+    expect(linkTargetOf("//evil.example/x", base)).toBeNull();
+    expect(linkTargetOf("javascript:alert(1)", base)).toBeNull();
+    expect(linkTargetOf("/a b", base)).toBeNull();
+    expect(linkTargetOf("/api", null)).toBeNull();
   });
 });

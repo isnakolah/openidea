@@ -16,6 +16,7 @@ import {
   flattenVisible,
   formatBytes,
   isParseError,
+  linkTargetOf,
   nextPageUrl,
   pagingOf,
   parseJsonTree,
@@ -160,6 +161,8 @@ function DocumentView(props: JsonViewProps & { tree: ReturnType<typeof parseJson
             onSelect={setSelected}
             onToggle={toggle}
             hint={paging && next ? { node: paging.totalNode, onClick: () => onNavigate!(next) } : null}
+            linkBase={url ?? null}
+            onNavigate={onNavigate}
           />
         )}
         {shownMode === "raw" && (
@@ -292,9 +295,12 @@ interface TreeProps {
   onSelect: (path: string) => void;
   onToggle: (path: string, open?: boolean) => void;
   hint: { node: JsonNode; onClick: () => void } | null;
+  /** String values naming a web address link to it, resolved against this one. */
+  linkBase: string | null;
+  onNavigate?: (url: string) => void;
 }
 
-function Tree({ rows, collapsed, selected, matches, onSelect, onToggle, hint }: TreeProps) {
+function Tree({ rows, collapsed, selected, matches, onSelect, onToggle, hint, linkBase, onNavigate }: TreeProps) {
   const tx = useTx();
   const ref = useRef<HTMLDivElement>(null);
   const [scroll, setScroll] = useState({ top: 0, height: 0 });
@@ -354,9 +360,15 @@ function Tree({ rows, collapsed, selected, matches, onSelect, onToggle, hint }: 
         }
         break;
       case "Enter":
-      case " ":
+      case " ": {
+        const link =
+          onNavigate && row?.kind === "leaf" && typeof row.node.value === "string"
+            ? linkTargetOf(row.node.value, linkBase)
+            : null;
         if (container && row.node.parent) onToggle(row.node.path);
+        else if (link && e.key === "Enter") onNavigate!(link);
         break;
+      }
       default:
         return;
     }
@@ -390,6 +402,12 @@ function Tree({ rows, collapsed, selected, matches, onSelect, onToggle, hint }: 
               onSelect={() => onSelect(row.node.path)}
               onToggle={() => onToggle(row.node.path)}
               hint={hint && hint.node === row.node ? hint.onClick : null}
+              link={
+                onNavigate && row.kind === "leaf" && typeof row.node.value === "string"
+                  ? linkTargetOf(row.node.value, linkBase)
+                  : null
+              }
+              onNavigate={onNavigate}
             />
           );
         })}
@@ -419,6 +437,8 @@ function RowView({
   onSelect,
   onToggle,
   hint,
+  link: file,
+  onNavigate,
 }: {
   id: string;
   row: JsonRow;
@@ -429,6 +449,8 @@ function RowView({
   onSelect: () => void;
   onToggle: () => void;
   hint: (() => void) | null;
+  link: string | null;
+  onNavigate?: (url: string) => void;
 }) {
   const tx = useTx();
   const { node, kind } = row;
@@ -481,6 +503,19 @@ function RowView({
     const value =
       node.kind === "object" || node.kind === "array" ? (
         <span className={styles.punct}>{`${open}${close}`}</span>
+      ) : file && onNavigate ? (
+        <button
+          type="button"
+          tabIndex={-1}
+          className={clsx(styles.link, styles.string)}
+          title={tx`Open ${file}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onNavigate(file);
+          }}
+        >
+          {node.raw}
+        </button>
       ) : (
         <span className={valueClass(node)}>{node.raw}</span>
       );
