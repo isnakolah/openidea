@@ -1,0 +1,9 @@
+/* The only installed agent: its icon, placed like the picker's value. */
+.only {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: var(--h-control);
+  padding: 0 6px;
+  color: var(--fg-secondary);
+}

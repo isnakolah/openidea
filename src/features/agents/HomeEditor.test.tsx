@@ -396,10 +396,26 @@ it("does not reuse a previous page's cached agent version when opened again", as
   await waitFor(() => expect(agentTooltip()).toMatch(/ 18\.20\.2$/));
 });
 
-/** The agent picker shows its icon; the name and version are in its tooltip. */
+/** The only agent shows as its icon; the name and version are in its tooltip. */
 function agentTooltip() {
-  return screen.getByRole("button", { name: "Agent" }).parentElement?.getAttribute("data-tooltip");
+  return screen.getByRole("img", { name: /^Fake/ }).parentElement?.getAttribute("data-tooltip");
 }
+
+it("shows the only installed agent as its icon, without a menu", async () => {
+  render(<HomeEditor />);
+  expect(await screen.findByRole("img", { name: "Fake" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Agent" })).toBeNull();
+});
+
+it("offers a menu of agents when several are installed", async () => {
+  const other = { ...backend.providers[0]!, id: "other", name: "Other" };
+  backend.providers = [...backend.providers, other];
+  useAgents.setState({ providers: backend.providers });
+  render(<HomeEditor />);
+  fireEvent.click(await screen.findByRole("button", { name: "Agent" }));
+  fireEvent.click(screen.getByRole("option", { name: "Other" }));
+  await waitFor(() => expect(useAgents.getState().draft.provider).toBe("other"));
+});
 
 it("offers Hermes profiles next to the model and starts the chosen one with -p", async () => {
   backend.saveCustom.mockReset();
