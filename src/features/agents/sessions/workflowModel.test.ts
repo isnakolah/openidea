@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AgentTask } from "@/bindings";
-import { recentTicketKeys, sessionStages, stageProgress, ticketKeyOf, ticketUrl } from "./workflowModel";
+import { recentTicketKeys, sessionStages, stageProgress, ticketKeyOf, ticketUrl, workflowTitle } from "./workflowModel";
 
 const task = (id: string, patch: Partial<AgentTask> = {}) =>
   ({ id, title: id, branch: null, updatedMs: 0, ...patch }) as AgentTask;
@@ -69,5 +69,42 @@ describe("ticketUrl", () => {
   it("links the ticket on the workflow's Jira", () => {
     expect(ticketUrl("https://jira.example.org/", "CRT-7")).toBe("https://jira.example.org/browse/CRT-7");
     expect(ticketUrl(null, "CRT-7")).toBeNull();
+  });
+});
+
+describe("workflowTitle", () => {
+  const six = [...stages.slice(0, 3), { id: "prereview", label: "Pre-review" }, ...stages.slice(3)];
+
+  it("puts the ticket and the stage the IDE knows in front of the summary", () => {
+    expect(workflowTitle("Store the round", "CRT-719", six, { stage: "plan" })).toBe("[CRT-719] 2/6 Store the round");
+    expect(workflowTitle("Store the round", "CRT-719", six, { ticketKey: "CRT-719" })).toBe(
+      "[CRT-719] 0/6 Store the round",
+    );
+    expect(workflowTitle("Store the round", "CRT-719", six, { stage: "review" }, true)).toBe(
+      "[CRT-719] Done · Store the round",
+    );
+  });
+
+  it("says the round instead of the count once review sent the work back", () => {
+    expect(workflowTitle("Store the round", "CRT-719", six, { stage: "build", round: 2 })).toBe(
+      "[CRT-719] Build ² Store the round",
+    );
+    expect(workflowTitle("Store the round", "CRT-719", six, { stage: "review", round: 2 })).toBe(
+      "[CRT-719] 6/6 Store the round",
+    );
+  });
+
+  it("drops a key or a count the agent typed, so they never show twice", () => {
+    expect(workflowTitle("[CRT-719] 4/6 Store the round", "CRT-719", six, { stage: "pr" })).toBe(
+      "[CRT-719] 5/6 Store the round",
+    );
+    expect(workflowTitle("CRT-719: Store the round", "CRT-719", six, { stage: "ticket" })).toBe(
+      "[CRT-719] 1/6 Store the round",
+    );
+  });
+
+  it("leaves other sessions' titles alone", () => {
+    expect(workflowTitle("Fix the build", null, six, { stage: "build" })).toBe("Fix the build");
+    expect(workflowTitle("CRT-719 notes", "CRT-719", [], { stage: "build" })).toBe("CRT-719 notes");
   });
 });
