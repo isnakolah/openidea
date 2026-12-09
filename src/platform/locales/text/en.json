@@ -7184,5 +7184,8 @@
   "Started in {modeLabel} mode": "Started in {modeLabel} mode",
   "Guided": "Guided",
   "Pair": "Pair",
-  "Solo": "Solo"
+  "Solo": "Solo",
+  "1 thread open": "1 thread open",
+  "{open} threads open": "{open} threads open",
+  "Open thread": "Open thread"
 }

@@ -25,6 +25,7 @@ import { type Awaiting, useAwaiting } from "./attention";
 import { ResumeActions } from "./ResumeActions";
 import { isRemoved, type SessionRow } from "./sessionsModel";
 import { closeSessions, useWorkStatus } from "./sessionsState";
+import { usePrThreadsOf } from "./prThreads";
 import { StageBar } from "./StageBar";
 import { prLabel, sessionStages, stageProgress, ticketOf, ticketUrl } from "./workflowModel";
 import styles from "./Sessions.module.css";
@@ -400,6 +401,12 @@ function TaskStageBar({ task }: { task: AgentTask }) {
   return progress ? <StageBar stages={stages} progress={progress} /> : null;
 }
 
+/** `ScopeExtensions.cs:492`: the thread's file name and line. */
+function threadPlace(path: string | null, line: number | null): string | null {
+  if (!path) return null;
+  return line ? `${basename(path)}:${line}` : basename(path);
+}
+
 /** A link in the facts: opens the page in the browser. */
 function FactLink({ url, children }: { url: string; children: ReactNode }) {
   return (
@@ -415,8 +422,7 @@ function FactLink({ url, children }: { url: string; children: ReactNode }) {
 
 /**
  * Ticket and Pull request, in a project with a workflow: the ticket the session is grouped under
- * (or its branch names) linked to Jira, and the pull request it works on. Open threads show once
- * a pull request provider tells the session about them.
+ * (or its branch names) linked to Jira, the pull request it works on, and its first open thread.
  */
 function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null }) {
   const tx = useTx();
@@ -427,6 +433,8 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
   const url = key ? (fromItem?.url ?? ticketUrl(baseUrl, key)) : null;
   const about = fromItem && [fromItem.title !== fromItem.key ? fromItem.title : null, fromItem.state].filter(Boolean);
   const pr = task.workflow?.pr ?? null;
+  const threads = usePrThreadsOf(pr);
+  const first = threads?.first ?? null;
   return (
     <>
       <span className={styles.factKey}>{tx("Ticket")}</span>
@@ -439,6 +447,20 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
           <span className={styles.factKey}>{tx("Pull request")}</span>
           <span className={styles.factValue}>
             {pr.url ? <FactLink url={pr.url}>{prLabel(pr)}</FactLink> : prLabel(pr)}
+            {!!threads?.open && (
+              <span className={styles.factMuted}>
+                {" · "}
+                {threads.open === 1 ? tx("1 thread open") : tx`${threads.open} threads open`}
+              </span>
+            )}
+          </span>
+        </>
+      )}
+      {first && (
+        <>
+          <span className={styles.factKey}>{tx("Open thread")}</span>
+          <span className={clsx(styles.factValue, styles.mono)} title={first.path ?? undefined}>
+            <FactLink url={first.url}>{threadPlace(first.path, first.line) ?? tx("Open on Azure DevOps")}</FactLink>
           </span>
         </>
       )}
