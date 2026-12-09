@@ -6922,5 +6922,12 @@
   "Why does this request fail?": "Why does this request fail?",
   "Look at this request.": "Look at this request.",
   "Couldn't open the JSON in the editor": "Couldn't open the JSON in the editor",
-  "The page's headers are available on macOS only": "The page's headers are available on macOS only"
+  "The page's headers are available on macOS only": "The page's headers are available on macOS only",
+  "Bottom panel under the editor": "Bottom panel under the editor",
+  "Bottom panel full width": "Bottom panel full width",
+  "The bottom tool windows fit under the editor; the side tool windows, such as the agent chat, keep the full height": "The bottom tool windows fit under the editor; the side tool windows, such as the agent chat, keep the full height",
+  "The bottom tool windows span the whole window, under the side tool windows": "The bottom tool windows span the whole window, under the side tool windows",
+  "Bottom panel": "Bottom panel",
+  "Under the editor": "Under the editor",
+  "Full width": "Full width"
 }

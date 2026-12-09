@@ -5980,7 +5980,13 @@ export type AppearanceSettings_Deserialize = {
 	showToolWindowBars?: boolean,
 	showToolWindowNames?: boolean,
 	showToolWindowBadges?: boolean,
+	/**  Legacy "Widescreen tool window layout"; `bottom_panel` decides the layout now. */
 	widescreenToolWindows?: boolean,
+	/**
+	 *  `underEditor` (the bottom tool windows fit between the side ones, so the agent chat keeps
+	 *  the full height) | `fullWidth` (the bottom tool windows span the window).
+	 */
+	bottomPanel?: string,
 	/**  Each tool window keeps its own size; off, the windows of a side share one. */
 	rememberToolWindowSizes?: boolean,
 	/**  Tool window shortcuts hide an open unfocused window right away instead of focusing it first. */
@@ -6061,7 +6067,13 @@ export type AppearanceSettings_Serialize = {
 	showToolWindowBars: boolean,
 	showToolWindowNames: boolean,
 	showToolWindowBadges: boolean,
+	/**  Legacy "Widescreen tool window layout"; `bottom_panel` decides the layout now. */
 	widescreenToolWindows: boolean,
+	/**
+	 *  `underEditor` (the bottom tool windows fit between the side ones, so the agent chat keeps
+	 *  the full height) | `fullWidth` (the bottom tool windows span the window).
+	 */
+	bottomPanel: string,
 	/**  Each tool window keeps its own size; off, the windows of a side share one. */
 	rememberToolWindowSizes: boolean,
 	/**  Tool window shortcuts hide an open unfocused window right away instead of focusing it first. */
