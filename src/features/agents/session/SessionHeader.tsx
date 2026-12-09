@@ -328,6 +328,7 @@ export function SessionHeader({
         }}
       >
         <div className={styles.sessionHeaderLeft} title={task.cwd}>
+          <SessionHeaderItems task={task} placement="start" />
           <span className={styles.fact} title={agentName}>
             <Icon name={icon} size={13} />
             <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>

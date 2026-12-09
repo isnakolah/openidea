@@ -20,6 +20,7 @@ export function ticketSessions(tasks: Iterable<AgentTask>, workflow: Workflow): 
       ? stageProgress(task.workflow, sessionStages(workflow, task.workflow?.tag ?? null))
       : null;
     const pr = task.workflow?.pr;
+    const threads = pr ? usePrThreads.getState().byPr.get(prThreadsKey(pr)) : undefined;
     const session: TicketSession = {
       id: task.id,
       title: task.title,
@@ -28,7 +29,8 @@ export function ticketSessions(tasks: Iterable<AgentTask>, workflow: Workflow): 
       progress: progress ? `${progress.index}/${progress.total}` : null,
       branch: task.branch ?? null,
       pr: pr ? { id: pr.id, url: pr.url } : null,
-      openThreads: pr ? (usePrThreads.getState().byPr.get(prThreadsKey(pr))?.open ?? null) : null,
+      openThreads: threads?.open ?? null,
+      openThread: threads?.first ?? null,
       updatedMs: task.updatedMs ?? task.createdMs ?? 0,
     };
     out.set(key, [...(out.get(key) ?? []), session]);

@@ -176,6 +176,22 @@ describe("sessionGroups by ticket", () => {
     ]);
   });
 
+  it("lists review sessions without a ticket under the workflow's review group", () => {
+    const tasks = [
+      task("rev", { branch: "pr-8800", isolation: "local", workflow: { tag: "review" }, updatedMs: 3 }),
+      task("loose", { branch: "main", isolation: "local", updatedMs: 1 }),
+    ];
+    const grouped = sessionGroups(
+      input(tasks, { items: items(tasks), grouping: "ticket", reviewGroup: "CertMng PR Reviews" }),
+    );
+    expect(grouped.map((g) => [g.group, g.name ?? null, g.rows.map((r) => r.id)])).toEqual([
+      ["reviewGroup", "CertMng PR Reviews", ["rev"]],
+      ["noTicket", null, ["loose"]],
+    ]);
+    const plain = sessionGroups(input(tasks, { items: items(tasks), grouping: "ticket" }));
+    expect(plain.map((g) => g.group)).not.toContain("reviewGroup");
+  });
+
   it("shows only sessions with the chosen tag, without suggestions", () => {
     const tasks = [
       task("research", { workflow: { tag: "research" } }),

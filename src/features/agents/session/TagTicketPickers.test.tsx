@@ -46,12 +46,30 @@ describe("Tag and Ticket pickers", () => {
     useAgents.setState({ tasks: new Map([["t1", task()]]) });
     render(<TagTicketPickers task={task()} />);
     fireEvent.click(screen.getByRole("button", { name: "Tag" }));
+    expect(screen.getAllByText("Tag this chat").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("option", { name: /Research/ }));
     expect(executeAction).toHaveBeenCalledWith("agents.setSessionTag", { task: "t1", tag: "research" });
 
     fireEvent.click(screen.getByRole("button", { name: "Ticket" }));
     fireEvent.click(screen.getByRole("option", { name: /CRT-636/ }));
     expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "t1", key: "CRT-636" });
+  });
+
+  it("name the workflow's review group for a review without a ticket", () => {
+    useProjectWorkflow.setState({
+      workflow: {
+        version: 1,
+        jira: null,
+        azureDevops: null,
+        worktree: {} as never,
+        stages: [],
+        review: { stages: [], group: "CertMng PR Reviews" },
+        layers: [],
+      },
+      error: null,
+    });
+    render(<TagTicketPickers task={task({ branch: "pr-8800", workflow: { tag: "review" } })} />);
+    expect(screen.getByRole("button", { name: "Ticket" })).toHaveTextContent("CertMng PR Reviews");
   });
 
   it("take a typed key, and refuse text that isn't one", () => {

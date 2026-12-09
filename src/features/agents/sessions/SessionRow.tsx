@@ -13,7 +13,16 @@ import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model"
 import type { RowKind, SessionRow } from "./sessionsModel";
 import { MiniStageBar } from "./StageBar";
 import { usePrThreadsOf } from "./prThreads";
-import { prLabel, sessionStages, stageProgress, TAG_LABEL } from "./workflowModel";
+import { useAgents } from "../store";
+import {
+  hasUnsentReview,
+  prLabel,
+  sessionStages,
+  stageNote,
+  stageProgress,
+  stageTone,
+  TAG_LABEL,
+} from "./workflowModel";
 import styles from "./Sessions.module.css";
 
 const CHIP_LABEL = {
@@ -75,9 +84,18 @@ export function TagChip({ tag }: { tag: SessionTag }) {
 function useRowWorkflow(row: SessionRow) {
   const workflow = useProjectWorkflow((s) => s.workflow);
   const flow = workflow ? row.task?.workflow : null;
+  const open = usePrThreadsOf(flow?.pr ?? null)?.open ?? 0;
+  const id = row.task?.id;
+  const reviewUnsent = useAgents((s) => flow?.tag === "review" && !!id && hasUnsentReview(s.entries.get(id)));
   if (!flow) return null;
   const tag = flow.tag ?? null;
-  return { tag, progress: stageProgress(flow, sessionStages(workflow, tag)), pr: flow.pr ?? null };
+  return {
+    tag,
+    progress: stageProgress(flow, sessionStages(workflow, tag)),
+    pr: flow.pr ?? null,
+    tone: stageTone(row.kind, open),
+    note: stageNote(row.kind, reviewUnsent),
+  };
 }
 
 /** "2 threads open" after the PR chip, once Sessions has read the pull request's threads. */
@@ -124,7 +142,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
       {hasRowLine(row) && (
         <span className={styles.rowLine}>
           {flow?.tag && <TagChip tag={flow.tag} />}
-          {flow?.progress && <MiniStageBar progress={flow.progress} />}
+          {flow?.progress && <MiniStageBar progress={flow.progress} tone={flow.tone} note={flow.note} />}
           {flow?.pr && <span className={styles.prChip}>{prLabel(flow.pr)}</span>}
           {flow?.pr && <ThreadCount pr={flow.pr} />}
           <Chip row={row} />

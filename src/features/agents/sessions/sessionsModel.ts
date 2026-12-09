@@ -8,7 +8,7 @@ import { relativePath } from "@/platform/project";
 import { isInterrupted, taskDisplayTitle } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
 import type { Awaiting } from "./attention";
-import { tagOf, type SessionsGrouping, type TagFilter } from "./workflowModel";
+import { tagOf, ticketKeyOf, type SessionsGrouping, type TagFilter } from "./workflowModel";
 
 export type SessionGroup =
   | "needs"
@@ -16,6 +16,7 @@ export type SessionGroup =
   | "ready"
   | "ticket"
   | "noTicket"
+  | "reviewGroup"
   | "suggestions"
   | "removed"
   | "external"
@@ -73,6 +74,8 @@ export interface RowGroup {
   rows: SessionRow[];
   /** A ticket group's key (`CRT-719`) and the ticket's title, when known. */
   ticket?: { key: string; title: string | null };
+  /** A review group's name (`[review] group` of the workflow). */
+  name?: string;
 }
 
 /** What the rows say about where a session works; tasks without a status yet show as they are. */
@@ -94,6 +97,8 @@ export interface ListInput {
   grouping?: SessionsGrouping;
   /** Only sessions with this tag; all when left out. */
   tag?: TagFilter;
+  /** The workflow's `[review] group`: review sessions without a ticket are listed under it. */
+  reviewGroup?: string | null;
 }
 
 const ISSUE_SOURCES = new Set(["ticket", "issue", "pr", "branchKey"]);
@@ -190,10 +195,20 @@ export function matchesSession(task: AgentTask, items: readonly WorkItem[], quer
 const lastActive = (rows: readonly SessionRow[]) => Math.max(0, ...rows.map((r) => r.task?.updatedMs ?? 0));
 
 /** Sessions under the ticket they work on, the most recently active ticket first, then those without one. */
-function ticketGroups(rows: readonly SessionRow[], items: readonly WorkItem[]): RowGroup[] {
+function ticketGroups(
+  rows: readonly SessionRow[],
+  items: readonly WorkItem[],
+  reviewGroup: string | null = null,
+): RowGroup[] {
   const byKey = new Map<string, SessionRow[]>();
   const none: SessionRow[] = [];
+  const reviews: SessionRow[] = [];
   for (const row of rows) {
+    // A review without a Jira ticket (its branch may name only the pull request) joins the review group.
+    if (reviewGroup && tagOf(row.task) === "review" && !ticketKeyOf(row.issue)) {
+      reviews.push(row);
+      continue;
+    }
     if (!row.issue) {
       none.push(row);
       continue;
@@ -210,6 +225,7 @@ function ticketGroups(rows: readonly SessionRow[], items: readonly WorkItem[]): 
       return { group: "ticket", rows: list, ticket: { key, title } };
     })
     .sort((a, b) => lastActive(b.rows) - lastActive(a.rows));
+  if (reviews.length) groups.push({ group: "reviewGroup", rows: reviews, name: reviewGroup! });
   if (none.length) groups.push({ group: "noTicket", rows: none });
   return groups;
 }
@@ -246,6 +262,7 @@ export function sessionGroups(input: ListInput): RowGroup[] {
       ? ticketGroups(
           rows.filter((r) => r.kind !== "removed"),
           input.items,
+          input.reviewGroup ?? null,
         )
       : (["needs", "running", "ready"] as const).map((group) => ({
           group,

@@ -4,7 +4,7 @@
  * the user presses Send review (`workflow.card.reviewSend.send`).
  */
 import clsx from "clsx";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { CardLineComment } from "@/platform/ipc";
 import { tx, useTx } from "@/platform/i18n";
 import { Button, Spinner } from "@/ui";
@@ -12,6 +12,7 @@ import type { ChatCardProps } from "@/workbench/contributions";
 import { Frame } from "./Frame";
 import { VOTE_CHOICES, absolutePath, cardPrId, fileRefLabel, parseVote, reviewSummary } from "./model";
 import { openAt } from "./open";
+import { publishLineDrafts } from "../review/lineDrafts";
 import { cardKey, setReviewEdits, useCardEdits, type ReviewEdits } from "./state";
 import styles from "./Cards.module.css";
 
@@ -22,6 +23,19 @@ export interface ReviewSendData {
 }
 
 export const SEND_ACTION = "send";
+
+/** The severity of a line comment, as the pre-review findings name it. */
+const SEVERITY_TITLES: Record<NonNullable<CardLineComment["severity"]>, string> = {
+  blocker: "Blocker",
+  critical: "Blocker",
+  major: "Major",
+  high: "High",
+  medium: "Medium",
+  minor: "Minor",
+  low: "Low",
+  info: "Note",
+  note: "Note",
+};
 
 /** The review as the card shows it: the user's edits, else the agent's draft. */
 export function reviewEdits(task: string, cardId: string, data: ReviewSendData): ReviewEdits {
@@ -63,6 +77,24 @@ export function ReviewSendCard(props: ChatCardProps) {
   const summary = reviewSummary(edits.overall, edits.comments, edits.vote);
   const count = edits.comments.length;
   const empty = !summary.overall && !summary.lines && !summary.vote;
+  // The editor shows the comments under their lines until the review is sent.
+  const active = card.state === "active";
+  useEffect(() => {
+    publishLineDrafts(
+      key,
+      active
+        ? edits.comments
+            .filter((c) => c.file.line && c.text.trim())
+            .map((c) => ({
+              id: `${key}:${c.id}`,
+              task,
+              path: absolutePath(cwd, c.file.path),
+              line: c.file.line!,
+              text: c.text,
+            }))
+        : [],
+    );
+  }, [key, active, edits.comments, task, cwd]);
 
   return (
     <Frame
@@ -150,6 +182,11 @@ function LineComment({
   return (
     <div className={styles.comment}>
       <div className={styles.commentHead}>
+        {comment.severity && (
+          <span className={clsx(styles.severity, styles[`severity_${comment.severity}`])}>
+            {t(SEVERITY_TITLES[comment.severity])}
+          </span>
+        )}
         <button
           type="button"
           className={clsx(styles.link, styles.mono)}

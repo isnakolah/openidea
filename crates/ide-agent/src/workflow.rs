@@ -210,6 +210,7 @@ pub enum WorkflowCardKind {
     BackToBuild,
     ReviewSend,
     Suggestion,
+    TicketEdit,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -373,6 +374,9 @@ pub struct CardLineComment {
     pub id: String,
     pub file: CardFileRef,
     pub text: String,
+    /// How much the comment matters to the review (Blocker, Major…), as the card labels it.
+    #[serde(default)]
+    pub severity: Option<CardSeverity>,
 }
 
 /// The `data` of each card kind, tagged with the card's `kind`. Every list may be left out.
@@ -517,6 +521,17 @@ pub enum WorkflowCardData {
         #[serde(default)]
         tag: Option<SessionTag>,
     },
+    /// The agent edited the ticket tab's local copy of a ticket: what it changed, with the tab's
+    /// Show diff and Undo. Nothing reaches Jira until the user clicks Update in Jira in the tab.
+    TicketEdit {
+        ticket_key: String,
+        /// What changed, in a sentence.
+        #[serde(default)]
+        summary: Option<String>,
+        /// The parts it edited (`Acceptance criteria`, `Summary`…).
+        #[serde(default)]
+        fields: Vec<String>,
+    },
 }
 
 /// A string, or a number written as one (a thread id).
@@ -638,6 +653,29 @@ mod tests {
             assert!(card(word).is_ok(), "{word}");
         }
         assert!(card("urgent").is_err());
+    }
+
+    #[test]
+    fn a_ticket_edit_names_its_ticket() {
+        let card = |data: Value| {
+            WorkflowCard::from_agent(json!({ "id": "e", "kind": "ticketEdit", "state": "active", "data": data }), 0.0)
+        };
+        assert!(card(json!({ "ticketKey": "CRT-719", "summary": "9 and 10 differ", "fields": ["Criteria"] })).is_ok());
+        assert!(card(json!({ "summary": "no ticket" })).is_err());
+    }
+
+    #[test]
+    fn a_review_line_comment_may_say_how_much_it_matters() {
+        let card = |comment: Value| {
+            WorkflowCard::from_agent(
+                json!({ "id": "r", "kind": "reviewSend", "state": "active", "data": { "comments": [comment] } }),
+                0.0,
+            )
+        };
+        let file = json!({ "path": "pipelines/build.yml", "line": 12 });
+        assert!(card(json!({ "id": "c1", "file": file, "text": "Pin the image.", "severity": "blocker" })).is_ok());
+        assert!(card(json!({ "id": "c2", "file": file, "text": "Nit." })).is_ok(), "the severity may be left out");
+        assert!(card(json!({ "id": "c3", "file": file, "text": "?", "severity": "urgent" })).is_err());
     }
 
     #[test]

@@ -8,6 +8,8 @@ import { HOME, forkExternalSessions, importExternalSessions, updateComposer, use
 import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
 import { newSession, openSessions, useSessionsUi } from "./sessionsState";
+import { prThreadsKey, usePrThreads } from "./prThreads";
+import { usePrReplyDrafts } from "@/workbench/contributions";
 
 const mocks = vi.hoisted(() => ({ openHome: vi.fn(), switchToWorkItem: vi.fn(), executeAction: vi.fn() }));
 vi.mock("../store", async (original) => ({
@@ -328,6 +330,62 @@ describe("Sessions in a project with a workflow", () => {
 
     choose("Group sessions by", "Status");
     expect(within(list).getByRole("group", { name: "Ready" })).toHaveTextContent("Task spike");
+  });
+
+  it("says what holds a session's stage and who voted on its pull request", () => {
+    const pr = { provider: "azureDevOps" as const, id: "8768", url: "https://dev.example.org/pullrequest/8768" };
+    const key = prThreadsKey(pr);
+    usePrThreads.setState({
+      byPr: new Map([[key, { open: 1, first: { id: 7, url: "https://t", path: "src/Scope.cs", line: 492 } }]]),
+      votes: new Map([
+        [
+          key,
+          [
+            { name: "Tim", vote: 10 },
+            { name: "Pawel", vote: 0 },
+          ],
+        ],
+      ]),
+    });
+    const review = task("rev", "ready", {
+      updatedMs: 9,
+      workflow: { ticketKey: "CRT-703", tag: "review", stage: "comments" },
+    });
+    const running = task("build", "running", { updatedMs: 8, workflow: { ticketKey: "CRT-670", stage: "build" } });
+    useProjectWorkflow.setState((s) => ({
+      ...s,
+      workflow: {
+        ...s.workflow!,
+        review: { stages: ["intro", "worktree", "prereview", "comments", "send"], group: null },
+      },
+    }));
+    usePrReplyDrafts.setState({ drafted: new Set(["8768:7"]) });
+    const ticketCard = {
+      type: "card",
+      card: { id: "t", kind: "ticket", state: "done", data: { key: "CRT-719", type: "Story", status: "Review" } },
+    } as AgentEntry;
+    seed([...flowTasks(), review, running], {
+      entries: [
+        ["rev", [{ type: "card", card: { id: "r", kind: "reviewSend", state: "active", data: {} } } as AgentEntry]],
+        ["round", [ticketCard]],
+      ],
+    });
+    act(() => openSessions("round"));
+    render(<SessionsOverlay />);
+    const list = screen.getByRole("listbox", { name: "Sessions" });
+    expect(within(list).getByRole("option", { name: /Task rev/ })).toHaveTextContent("4/5 Comments · review not sent");
+    expect(within(list).getByRole("option", { name: /Task build/ })).toHaveTextContent("3/5 Build · agent working");
+    const round = within(list).getByRole("option", { name: /Task round/ });
+    expect(round).toHaveTextContent("1 thread open");
+    // An open thread waits on the user: the current stage is marked so.
+    expect(round.querySelector("[class*=needsYou]")).not.toBeNull();
+    expect(screen.getByText(/Tim approved/)).toBeInTheDocument();
+    expect(screen.getByText(/Pawel: no vote/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scope.cs:492" })).toBeInTheDocument();
+    expect(screen.getByText(/reply drafted/)).toBeInTheDocument();
+    expect(screen.getByText(/Story · Jira: Review/)).toBeInTheDocument();
+    usePrThreads.setState({ byPr: new Map(), votes: new Map() });
+    usePrReplyDrafts.setState({ drafted: new Set() });
   });
 
   it("tags, groups and removes the worktree of a session from its right-click menu", () => {

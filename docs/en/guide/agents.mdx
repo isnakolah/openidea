@@ -339,6 +339,10 @@ label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
 
+[review]                           # reviewing someone else's pull request
+stages = ["intro", "worktree", "prereview", "comments", "send"]
+group = "PR Reviews"               # Sessions groups reviews without a ticket here
+
 [[layers]]                         # optional: how Changes to push groups the files
 name = "Domain"
 paths = ["**/*.Domain/**", "**/Domain/**"]

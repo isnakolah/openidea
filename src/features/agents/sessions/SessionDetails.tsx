@@ -11,9 +11,11 @@ import { executeAction } from "@/platform/actions";
 import { useTx, type tx as Tx } from "@/platform/i18n";
 import { formatBinding, hostBinding } from "@/platform/keymap";
 import { openExternalUrl } from "@/platform/openUrl";
+import { reviewerVoteText } from "@/platform/prVotes";
 import { basename, useProject } from "@/platform/project";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, Spinner } from "@/ui";
+import { LOAD_TICKET_FACTS_ACTION, prReplyDraftKey, usePrReplyDrafts, useTicketFacts } from "@/workbench/contributions";
 import { currentStep, turnStartedMs } from "../agentWidget";
 import { emptyDraft } from "../composerModel";
 import { Markdown } from "../Markdown";
@@ -25,9 +27,18 @@ import { type Awaiting, useAwaiting } from "./attention";
 import { ResumeActions } from "./ResumeActions";
 import { isRemoved, type SessionRow } from "./sessionsModel";
 import { closeSessions, useWorkStatus } from "./sessionsState";
-import { usePrThreadsOf } from "./prThreads";
+import { usePrThreadsOf, usePrVotesOf } from "./prThreads";
 import { StageBar } from "./StageBar";
-import { prLabel, sessionStages, stageProgress, ticketOf, ticketUrl } from "./workflowModel";
+import {
+  prLabel,
+  sessionStages,
+  stageProgress,
+  stageTone,
+  ticketCardFacts,
+  ticketFactsText,
+  ticketOf,
+  ticketUrl,
+} from "./workflowModel";
 import styles from "./Sessions.module.css";
 
 type Pending = Extract<AgentEntry, { type: "permission" | "question" }>;
@@ -224,7 +235,7 @@ export function SessionDetails({
           {statusLine(row, status, entries, now, tx, awaits)}
         </span>
       </div>
-      {task && <TaskStageBar task={task} />}
+      {task && <TaskStageBar task={task} kind={row.kind} />}
       {row.kind === "new" || row.kind === "suggestion" ? (
         <NewSession
           row={row}
@@ -393,12 +404,13 @@ function Facts({
 }
 
 /** The session's stage among the workflow's, in a project that has one and once the session is at one. */
-function TaskStageBar({ task }: { task: AgentTask }) {
+function TaskStageBar({ task, kind }: { task: AgentTask; kind: SessionRow["kind"] }) {
   const workflow = useProjectWorkflow((s) => s.workflow);
+  const open = usePrThreadsOf(task.workflow?.pr ?? null)?.open ?? 0;
   if (!workflow || !task.workflow) return null;
   const stages = sessionStages(workflow, task.workflow.tag ?? null);
   const progress = stageProgress(task.workflow, stages);
-  return progress ? <StageBar stages={stages} progress={progress} /> : null;
+  return progress ? <StageBar stages={stages} progress={progress} tone={stageTone(kind, open)} /> : null;
 }
 
 /** `ScopeExtensions.cs:492`: the thread's file name and line. */
@@ -446,10 +458,26 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
     item && (item.source === "ticket" || item.source === "issue" || item.source === "branchKey") ? item : null;
   const key = ticketOf(task) ?? fromItem?.key ?? null;
   const url = key ? (fromItem?.url ?? ticketUrl(baseUrl, key)) : null;
-  const about = fromItem && [fromItem.title !== fromItem.key ? fromItem.title : null, fromItem.state].filter(Boolean);
+  // `Story · Jira: Review`: from the session's ticket card, else what the Jira feature read.
+  const cardFacts = useAgents((s) => {
+    const f = ticketCardFacts(s.entries.get(task.id), key);
+    return f ? ticketFactsText(f) : null;
+  });
+  const cachedFacts = useTicketFacts((s) => (key ? s.byKey.get(key) : undefined));
+  const factsText = cardFacts || (cachedFacts ? ticketFactsText(cachedFacts) : null);
+  const known = !!cardFacts || !!cachedFacts;
+  useEffect(() => {
+    // Read from Jira once, only when nothing the IDE has names the type and status.
+    if (key && !known) void executeAction(LOAD_TICKET_FACTS_ACTION, { key });
+  }, [key, known]);
+  const about = factsText
+    ? [factsText]
+    : fromItem && [fromItem.title !== fromItem.key ? fromItem.title : null, fromItem.state].filter(Boolean);
   const pr = task.workflow?.pr ?? null;
   const threads = usePrThreadsOf(pr);
+  const votes = usePrVotesOf(pr);
   const first = threads?.first ?? null;
+  const drafted = usePrReplyDrafts((s) => !!pr && !!first && s.drafted.has(prReplyDraftKey(pr.id, first.id)));
   return (
     <>
       <span className={styles.factKey}>{tx("Ticket")}</span>
@@ -485,7 +513,13 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
             ) : (
               prLabel(pr)
             )}
-            {!!threads?.open && (
+            {votes?.map((v) => (
+              <span key={v.name} className={styles.factMuted}>
+                {" · "}
+                {reviewerVoteText(v.name, v.vote)}
+              </span>
+            ))}
+            {!votes?.length && !!threads?.open && (
               <span className={styles.factMuted}>
                 {" · "}
                 {threads.open === 1 ? tx("1 thread open") : tx`${threads.open} threads open`}
@@ -501,6 +535,7 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
             <FactLink url={first.url} onOpen={pr ? () => openPr(pr, first.url, first.id) : undefined}>
               {threadPlace(first.path, first.line) ?? tx("Open on Azure DevOps")}
             </FactLink>
+            {drafted && <span className={styles.factMuted}> · {tx("reply drafted")}</span>}
           </span>
         </>
       )}

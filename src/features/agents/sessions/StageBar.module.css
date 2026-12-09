@@ -1,6 +1,7 @@
 .miniWrap {
   display: inline-flex;
-  flex: none;
+  /* On a narrow row the stage's text gives way first, ending in an ellipsis. */
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--space-1-5);
   min-width: 0;
@@ -28,6 +29,9 @@
 .current {
   background: var(--accent);
 }
+.current.needsYou {
+  background: var(--warning);
+}
 .bar {
   display: grid;
   gap: var(--space-1) var(--space-0-5);
@@ -48,4 +52,7 @@
 .labelCurrent {
   color: var(--fg-strong);
   font-weight: 600;
+}
+.labelNeedsYou {
+  color: var(--warning);
 }

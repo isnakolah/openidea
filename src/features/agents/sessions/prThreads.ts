@@ -4,7 +4,7 @@
  * when a session's pull request is first seen); kept between opens.
  */
 import { create } from "zustand";
-import type { AdoThread, AgentTask, PrRef } from "@/bindings";
+import type { AdoReviewer, AdoThread, AgentTask, PrRef } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
 
 export interface PrThreadsInfo {
@@ -13,7 +13,16 @@ export interface PrThreadsInfo {
   first: { id: number; url: string; path: string | null; line: number | null } | null;
 }
 
-export const usePrThreads = create<{ byPr: ReadonlyMap<string, PrThreadsInfo> }>(() => ({ byPr: new Map() }));
+/** A person who reviews the pull request, and their vote (10, 5, 0, -5, -10). */
+export interface PrVote {
+  name: string;
+  vote: number;
+}
+
+export const usePrThreads = create<{
+  byPr: ReadonlyMap<string, PrThreadsInfo>;
+  votes: ReadonlyMap<string, readonly PrVote[]>;
+}>(() => ({ byPr: new Map(), votes: new Map() }));
 
 export const prThreadsKey = (pr: PrRef) => `${pr.url || pr.provider}#${pr.id}`;
 
@@ -35,6 +44,19 @@ export function usePrThreadsOf(pr: PrRef | null | undefined): PrThreadsInfo | nu
   return usePrThreads((s) => (pr ? (s.byPr.get(prThreadsKey(pr)) ?? null) : null));
 }
 
+/** The people (not teams) reviewing the pull request, those who voted first. */
+export function reviewerVotes(reviewers: readonly AdoReviewer[]): PrVote[] {
+  return reviewers
+    .filter((r) => !r.isContainer || r.vote !== 0)
+    .map((r) => ({ name: r.identity.displayName, vote: r.vote }))
+    .sort((a, b) => Number(b.vote !== 0) - Number(a.vote !== 0));
+}
+
+/** The cached votes on `pr`, once Sessions read the pull request. */
+export function usePrVotesOf(pr: PrRef | null | undefined): readonly PrVote[] | null {
+  return usePrThreads((s) => (pr ? (s.votes.get(prThreadsKey(pr)) ?? null) : null));
+}
+
 /** Reads again the open threads of every session's Azure DevOps pull request; failures keep the cached count. */
 export async function refreshPrThreads(tasks: Iterable<AgentTask>): Promise<void> {
   const seen = new Map<string, { pr: PrRef; repo: string }>();
@@ -46,12 +68,17 @@ export async function refreshPrThreads(tasks: Iterable<AgentTask>): Promise<void
   }
   await Promise.all(
     [...seen].map(async ([key, { pr, repo }]) => {
-      try {
-        const threads = await call(commands.adoPrThreads(repo, Number(pr.id), null));
-        usePrThreads.setState((s) => ({ byPr: new Map(s.byPr).set(key, summarizeThreads(threads)) }));
-      } catch {
-        // Not signed in or offline: the chip shows what it knew, or no count.
-      }
+      const [threads, details] = await Promise.allSettled([
+        call(commands.adoPrThreads(repo, Number(pr.id), null)),
+        call(commands.adoPrGet(repo, Number(pr.id))),
+      ]);
+      // Not signed in or offline: the chip shows what it knew, or no count.
+      if (threads.status === "fulfilled")
+        usePrThreads.setState((s) => ({ byPr: new Map(s.byPr).set(key, summarizeThreads(threads.value)) }));
+      if (details.status === "fulfilled")
+        usePrThreads.setState((s) => ({
+          votes: new Map(s.votes).set(key, reviewerVotes(details.value.pr.reviewers)),
+        }));
     }),
   );
 }

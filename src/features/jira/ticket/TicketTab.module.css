@@ -337,3 +337,7 @@
   color: var(--fg-muted);
   font-style: italic;
 }
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.96em;
+}
