@@ -60,12 +60,14 @@ import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyRef
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
 import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest";
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
+import { publishTicketSessions } from "./ticketSessions";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
 import { clearAgentTabFontZoom } from "./fontZoom";
 import {
   activeAgentTasks,
   agentIcon,
+  attachOutsideFile,
   closeActiveTask,
   closeAndNewTask,
   connect,
@@ -132,6 +134,7 @@ export function activate(): () => void {
     activateWorkItems(),
     trackPromptHistory(),
     trackNetworkOnline(),
+    publishTicketSessions(),
     registerRunningAgentTasksProvider({
       running: activeAgentTasks,
       setAutoResumeOnce,
@@ -538,6 +541,18 @@ export function activate(): () => void {
         run: ({ arg }) => {
           if (Array.isArray(arg)) sendPaths(arg.filter((p): p is string => typeof p === "string"));
           else sendSelection();
+        },
+      },
+      {
+        id: "agents.attachReference",
+        title: "Attach Reference to Agent Message",
+        description:
+          "Attaches a file from outside the projects (`{ path, label }`, such as a Jira ticket's copy) to the agent message typed last as a chip, without opening the panel.",
+        category: "Agents",
+        hidden: true,
+        run: ({ arg }) => {
+          const a = arg as { path?: unknown; label?: unknown } | undefined;
+          if (typeof a?.path === "string" && typeof a.label === "string") attachOutsideFile(a.path, a.label);
         },
       },
       {

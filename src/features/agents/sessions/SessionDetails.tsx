@@ -407,13 +407,14 @@ function threadPlace(path: string | null, line: number | null): string | null {
   return line ? `${basename(path)}:${line}` : basename(path);
 }
 
-/** A link in the facts: opens the page in the browser. */
-function FactLink({ url, children }: { url: string; children: ReactNode }) {
+/** A link in the facts: opens the page in the browser, or runs `onOpen` instead. */
+function FactLink({ url, children, onOpen }: { url: string; children: ReactNode; onOpen?: () => void }) {
   return (
     <button
       type="button"
       className={clsx(styles.link, styles.factLinkButton)}
-      onClick={() => void openExternalUrl(url)}
+      title={url}
+      onClick={() => (onOpen ? onOpen() : void openExternalUrl(url))}
     >
       {children}
     </button>
@@ -439,7 +440,24 @@ function WorkflowFacts({ task, item }: { task: AgentTask; item: WorkItem | null 
     <>
       <span className={styles.factKey}>{tx("Ticket")}</span>
       <span className={clsx(styles.factValue, !key && styles.factNone)} title={key ?? undefined}>
-        {key ? url ? <FactLink url={url}>{key}</FactLink> : key : tx("None")}
+        {key ? (
+          url ? (
+            <FactLink
+              url={url}
+              onOpen={() => {
+                // The ticket tab, in the editor.
+                closeSessions();
+                void executeAction("jira.ticket.open", { key, url });
+              }}
+            >
+              {key}
+            </FactLink>
+          ) : (
+            key
+          )
+        ) : (
+          tx("None")
+        )}
         {about && about.length > 0 && <span className={styles.factMuted}> · {about.join(" · ")}</span>}
       </span>
       {pr && (
