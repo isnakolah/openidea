@@ -318,102 +318,105 @@ export function SessionHeader({
   const pickedModel = task.status !== "archived" && task.config.some((o) => o.category === "model");
   const trail = useTrailView((s) => s.trail);
   return (
-    <div
-      className={styles.sessionHeader}
-      data-testid="session-header"
-      onContextMenu={(e) => {
-        e.preventDefault();
-        showContextMenu(e, taskMenu([task]));
-      }}
-    >
-      <div className={styles.sessionHeaderLeft} title={task.cwd}>
-        <span className={styles.fact} title={agentName}>
-          <Icon name={icon} size={13} />
-          <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>
-        </span>
-        <ToolProfileFact task={task} />
-        <WorktreePlace task={task} />
-        {project?.workspace && projectName && (
-          <span className={clsx(styles.fact, styles.projectFact)} title={projectName}>
-            <Icon name="folder" size={13} />
-            <span className={styles.factText}>{projectName}</span>
+    <>
+      <div
+        className={styles.sessionHeader}
+        data-testid="session-header"
+        onContextMenu={(e) => {
+          e.preventDefault();
+          showContextMenu(e, taskMenu([task]));
+        }}
+      >
+        <div className={styles.sessionHeaderLeft} title={task.cwd}>
+          <span className={styles.fact} title={agentName}>
+            <Icon name={icon} size={13} />
+            <span className={clsx(styles.factText, styles.providerName)}>{agentName}</span>
           </span>
-        )}
-        {branch && (
-          <span className={clsx(styles.fact, local && styles.shownElsewhere)}>
-            <AgentBranchPicker
-              mode="checkout"
-              branches={branches}
-              value={branch}
-              repo={local ? (project?.workspace ? projectRoot : null) : null}
-              taskId={local ? undefined : task.id}
-              disabled={busy || task.status === "archived"}
-              title={
-                busy
-                  ? tx("Stop the current turn to switch branches")
-                  : local
-                    ? tx`Branch: ${branch}`
-                    : tx`Worktree branch: ${branch}`
-              }
-              onOpen={loadBranches}
-              onCheckedOut={(next) => setCheckedOut({ taskId: task.id, raw: rawBranch, branch: next })}
-            />
-          </span>
-        )}
-        {!local && (
-          <button
-            type="button"
-            className={clsx(styles.worktreeChip, work && styles[`work_${work.tone}`])}
-            aria-label={work ? tx(work.label) : tx("Worktree")}
-            title={tx`Worktree: ${task.cwd} (click to copy path)`}
-            onClick={() => {
-              void navigator.clipboard?.writeText(task.cwd);
-              notifications().notify({ level: "info", title: tx("Copied worktree path"), body: task.cwd });
-            }}
-          >
-            <Icon name="layers" size={12} className={styles.worktreeIcon} />
-            <span className={styles.worktreeText}>{work ? tx(work.label) : <T>Worktree</T>}</span>
-          </button>
-        )}
-        {task.model && !pickedModel && <span className={styles.fact}>{task.model}</span>}
-        {!!task.stats?.compressions && (
-          <span className={styles.fact} title={tx("The agent compressed the conversation to fit its context")}>
-            {tx("compressed ×{count}").replace("{count}", String(task.stats.compressions))}
-          </span>
-        )}
-        <SessionHeaderItems task={task} />
-      </div>
+          <ToolProfileFact task={task} />
+          <WorktreePlace task={task} />
+          {project?.workspace && projectName && (
+            <span className={clsx(styles.fact, styles.projectFact)} title={projectName}>
+              <Icon name="folder" size={13} />
+              <span className={styles.factText}>{projectName}</span>
+            </span>
+          )}
+          {branch && (
+            <span className={clsx(styles.fact, local && styles.shownElsewhere)}>
+              <AgentBranchPicker
+                mode="checkout"
+                branches={branches}
+                value={branch}
+                repo={local ? (project?.workspace ? projectRoot : null) : null}
+                taskId={local ? undefined : task.id}
+                disabled={busy || task.status === "archived"}
+                title={
+                  busy
+                    ? tx("Stop the current turn to switch branches")
+                    : local
+                      ? tx`Branch: ${branch}`
+                      : tx`Worktree branch: ${branch}`
+                }
+                onOpen={loadBranches}
+                onCheckedOut={(next) => setCheckedOut({ taskId: task.id, raw: rawBranch, branch: next })}
+              />
+            </span>
+          )}
+          {!local && (
+            <button
+              type="button"
+              className={clsx(styles.worktreeChip, work && styles[`work_${work.tone}`])}
+              aria-label={work ? tx(work.label) : tx("Worktree")}
+              title={tx`Worktree: ${task.cwd} (click to copy path)`}
+              onClick={() => {
+                void navigator.clipboard?.writeText(task.cwd);
+                notifications().notify({ level: "info", title: tx("Copied worktree path"), body: task.cwd });
+              }}
+            >
+              <Icon name="layers" size={12} className={styles.worktreeIcon} />
+              <span className={styles.worktreeText}>{work ? tx(work.label) : <T>Worktree</T>}</span>
+            </button>
+          )}
+          {task.model && !pickedModel && <span className={styles.fact}>{task.model}</span>}
+          {!!task.stats?.compressions && (
+            <span className={styles.fact} title={tx("The agent compressed the conversation to fit its context")}>
+              {tx("compressed ×{count}").replace("{count}", String(task.stats.compressions))}
+            </span>
+          )}
+          <SessionHeaderItems task={task} />
+        </div>
 
-      <div className={styles.sessionHeaderRight}>
-        <AwaitingFact task={task} />
-        <PauseControls task={task} />
-        <StatusMeter task={task} onOpenMemory={onOpenMemory} />
-        {since != null && <TurnTime since={since} />}
-        <SessionAssets
-          task={task}
-          entries={entries}
-          entriesRevision={entriesRevision}
-          head={head}
-          placement="bottom-end"
-          onFocusComposer={onFocusComposer}
-        />
-        <IconButton
-          size="small"
-          icon="list"
-          title={trail ? tx("Show Conversation") : tx("Show Trail")}
-          aria-pressed={trail}
-          data-testid="session-trail-toggle"
-          onClick={toggleTrailView}
-        />
-        {hasTaskTerminal(task, projectRoot) && (
+        <div className={styles.sessionHeaderRight}>
+          <AwaitingFact task={task} />
+          <PauseControls task={task} />
+          <StatusMeter task={task} onOpenMemory={onOpenMemory} />
+          {since != null && <TurnTime since={since} />}
+          <SessionAssets
+            task={task}
+            entries={entries}
+            entriesRevision={entriesRevision}
+            head={head}
+            placement="bottom-end"
+            onFocusComposer={onFocusComposer}
+          />
           <IconButton
             size="small"
-            icon="terminal"
-            title="Terminal"
-            onClick={() => void executeAction("terminal.openAt", task.cwd)}
+            icon="list"
+            title={trail ? tx("Show Conversation") : tx("Show Trail")}
+            aria-pressed={trail}
+            data-testid="session-trail-toggle"
+            onClick={toggleTrailView}
           />
-        )}
+          {hasTaskTerminal(task, projectRoot) && (
+            <IconButton
+              size="small"
+              icon="terminal"
+              title="Terminal"
+              onClick={() => void executeAction("terminal.openAt", task.cwd)}
+            />
+          )}
+        </div>
       </div>
-    </div>
+      <SessionHeaderItems task={task} placement="below" />
+    </>
   );
 }

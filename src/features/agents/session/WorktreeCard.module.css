@@ -1,0 +1,23 @@
+/* "Switched to a worktree for CRT-n": the accent-tinted card of a session's worktree move. */
+.moved {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.text {
+  margin: 0;
+  color: var(--fg);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.by {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.actions {
+  justify-content: flex-end;
+}

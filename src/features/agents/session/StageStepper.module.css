@@ -1,0 +1,44 @@
+/* The workflow's stages under the session header: one segment per stage, its name below. */
+.stepper {
+  display: grid;
+  gap: var(--space-1) var(--space-0-5);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-1-5) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-app);
+  list-style: none;
+}
+.step {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+.done .bar {
+  background: var(--success);
+}
+.current .bar {
+  background: var(--accent);
+}
+.back .bar {
+  background: repeating-linear-gradient(90deg, var(--warning) 0 4px, transparent 4px 7px);
+}
+.label {
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current .label {
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.back .label {
+  color: var(--warning);
+}
