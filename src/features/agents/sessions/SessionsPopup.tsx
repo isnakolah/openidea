@@ -237,7 +237,8 @@ function SessionsPopup() {
 
   const current = currentWorkItem(items, project?.root, docked);
   const currentTask = (docked && tasks.has(docked) ? docked : current?.tasks[0]?.id) ?? null;
-  const previousTask = previousItem?.task ?? null;
+  const shownBefore = useAgents((s) => s.previousTask);
+  const previousTask = (shownBefore && shownBefore !== currentTask ? shownBefore : previousItem?.task) ?? null;
   const waiting = useMemo(
     () => new Set([...tasks.values()].filter((t) => pendingRequest(entries.get(t.id))).map((t) => t.id)),
     [tasks, entries],
