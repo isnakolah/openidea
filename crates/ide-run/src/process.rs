@@ -984,6 +984,19 @@ impl ProcessManager {
         Ok(RunAttach { info: entry.info(), config: entry.config.clone(), buffered })
     }
 
+    /// `id`'s buffered console chunks and configuration, with `rebind` run while no chunk is
+    /// delivered: a client output slot it swaps neither drops nor repeats a chunk. Its output
+    /// callback stays, with everything else that listens to the run.
+    pub fn rebind(&self, id: RunId, rebind: impl FnOnce()) -> IdeResult<RunAttach> {
+        let entry = self.entry(id)?;
+        let buffered = {
+            let out = entry.output.lock();
+            rebind();
+            out.buffered.iter().cloned().collect()
+        };
+        Ok(RunAttach { info: entry.info(), config: entry.config.clone(), buffered })
+    }
+
     /// Drops live client output callbacks when a remote window disconnects, keeping
     /// running processes and their console ring buffers alive.
     pub fn detach_output(&self) {

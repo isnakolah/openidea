@@ -9,7 +9,7 @@ import { executeAction } from "@/platform/actions";
 import { beginCheckoutSwitch } from "@/platform/checkoutSwitch";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
-import { basename, useProject } from "@/platform/project";
+import { basename, setCheckoutSwitch, useProject } from "@/platform/project";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
 import { ask } from "@/workbench/messages";
 import { upsertTask } from "@/workbench/tasks";
@@ -158,7 +158,12 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
       // The agents keep running across the switch: the backend hands them to the folder opened
       // here, and keeps the checkout left warm for a switch back.
       await call(commands.agentPrepareSwitch()).catch(() => undefined);
-      await executeAction("file.openProjectPath", { path: place, newWindow: false });
+      setCheckoutSwitch(true);
+      try {
+        await executeAction("file.openProjectPath", { path: place, newWindow: false });
+      } finally {
+        setCheckoutSwitch(false);
+      }
       // Cancelled (Trust Project, unsaved changes) or opened elsewhere: this window stays where it was.
       if (!isOpenHere(place)) {
         if (previousChat && previousChat !== session.id) openTask(previousChat, { focus: false });

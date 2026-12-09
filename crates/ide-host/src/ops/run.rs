@@ -335,9 +335,11 @@ pub async fn run_start(
     request: Option<ide_core::RequestId>,
 ) -> IdeResult<RunInfo> {
     super::term::apply_output_rate(host, window);
-    let on_output: Emit<OutputChunk> = Arc::new(move |chunk| {
-        let _ = on_output.send(chunk);
-    });
+    let client = Arc::new(RunClient::new(on_output));
+    let on_output: Emit<OutputChunk> = {
+        let client = client.clone();
+        Arc::new(move |chunk| client.emit(chunk))
+    };
     let operation = config.extras.params.get("plugin.operation").cloned();
     let plugin_debug =
         config.extras.params.contains_key("__pluginJavaDebug") || config.extras.params.contains_key("__pluginDebug");
@@ -362,6 +364,9 @@ pub async fn run_start(
         None => (on_output, None),
     };
     let result = start_inner(host, window, config, on_output, agent.as_ref(), &cancel).await;
+    if let Ok(info) = &result {
+        host.run_clients.insert(host, info.id, client);
+    }
     if let Some(agent) = &agent {
         agent.started(&result);
     }
@@ -981,10 +986,22 @@ pub fn run_list(host: &Host) -> Vec<RunInfo> {
     runs
 }
 
+/// The runs of this window's project on this host that have not exited, for reattaching after
+/// the window comes back to a checkout it kept running in the background.
+#[command(trust = always)]
+pub fn run_running(host: &Host, window: &str) -> IdeResult<Vec<RunInfo>> {
+    Ok(host.processes.running_in(&host.project(window)?.root))
+}
+
 /// Reattaches to a running process `id` on this host, returning its buffered output
 /// and configuration while streaming subsequent chunks to `on_output`.
 #[command(trust = always)]
 pub async fn run_attach(host: &Host, window: &str, id: RunId, on_output: Channel<OutputChunk>) -> IdeResult<RunAttach> {
+    // Started from the Run tool window: only its window end moves; the agent's log, MCP and
+    // plugins keep listening.
+    if let Some(client) = host.run_clients.get(id) {
+        return host.processes.rebind(id, || client.set(on_output));
+    }
     host.processes.reattach(
         id,
         host.window_sink(window),
@@ -1435,6 +1452,58 @@ fn container_python_path(env: &mut std::collections::BTreeMap<String, String>, r
     env.insert("PYTHONPATH".into(), paths.join(":"));
 }
 
+/// The window end of a run's output: the channel of the window showing it, which a reattach
+/// swaps without dropping the other listeners wrapped around it.
+pub(crate) struct RunClient(parking_lot::Mutex<Option<Channel<OutputChunk>>>);
+
+impl RunClient {
+    fn new(channel: Channel<OutputChunk>) -> Self {
+        Self(parking_lot::Mutex::new(Some(channel)))
+    }
+
+    fn emit(&self, chunk: OutputChunk) {
+        if let Some(channel) = &*self.0.lock() {
+            let _ = channel.send(chunk);
+        }
+    }
+
+    fn set(&self, channel: Channel<OutputChunk>) {
+        *self.0.lock() = Some(channel);
+    }
+
+    /// No window shows the run: its output only reaches the other listeners and the buffer.
+    fn mute(&self) {
+        *self.0.lock() = None;
+    }
+}
+
+/// The window ends of the runs started from the Run tool window, by run.
+#[derive(Default)]
+pub(crate) struct RunClients(parking_lot::Mutex<std::collections::HashMap<RunId, Arc<RunClient>>>);
+
+impl RunClients {
+    fn insert(&self, host: &Host, id: RunId, client: Arc<RunClient>) {
+        let live: std::collections::HashSet<RunId> = host.processes.list().into_iter().map(|r| r.id).collect();
+        let mut clients = self.0.lock();
+        clients.retain(|id, _| live.contains(id));
+        clients.insert(id, client);
+    }
+
+    fn get(&self, id: RunId) -> Option<Arc<RunClient>> {
+        self.0.lock().get(&id).cloned()
+    }
+
+    /// The window stops showing the runs in `root`: they keep running, unread until a reattach.
+    pub(crate) fn mute_root(&self, host: &Host, root: &Path) {
+        let clients = self.0.lock();
+        for run in host.processes.running_in(root) {
+            if let Some(client) = clients.get(&run.id) {
+                client.mute();
+            }
+        }
+    }
+}
+
 ide_command::domain!(
     run:
     run_apply_settings,
@@ -1445,6 +1514,7 @@ ide_command::domain!(
     run_container_xdebug,
     run_list,
     run_resize,
+    run_running,
     run_save_configs,
     run_start,
     run_stdin,

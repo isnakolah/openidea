@@ -804,6 +804,7 @@ run_jvm_thread_dump                          trusted            project_host bin
 run_list                                     always             project_host bindings sync
 run_probe_url                                trusted            project_host bindings async
 run_resize                                   trusted            project_host bindings sync
+run_running                                  always             project_host bindings sync
 run_save_configs                             trusted            project_host bindings async
 run_save_templates                           trusted            project_host bindings async
 run_start                                    trusted            project_host bindings async
