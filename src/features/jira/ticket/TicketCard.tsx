@@ -14,7 +14,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Button, Checkbox, SegmentedControl } from "@/ui";
 import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
-import type { ChatCardProps } from "@/workbench/contributions";
+import { editorService, type ChatCardProps } from "@/workbench/contributions";
 import clsx from "clsx";
 import { browseUrl } from "../site";
 import { InlineText, inlineNodes } from "./InlineText";
@@ -27,6 +27,7 @@ import {
   ticketView,
   transitionTarget,
   WORK_MODES,
+  type FoundSource,
   type StartChoices,
   type StartValue,
   type WorkMode,
@@ -50,7 +51,18 @@ function useWorktreeNames(key: string | null, summary: string, type: string | nu
 
 const modeLabel = (mode: WorkMode) => WORK_MODES.find((m) => m.value === mode)?.label ?? "Guided";
 
-export function TicketCard({ card, runAction, fallback }: ChatCardProps) {
+/** Opens a source the agent found: the page in the browser, or the file at its line. */
+function openFound(f: FoundSource, cwd: string) {
+  if (f.url) return void openExternalUrl(f.url);
+  if (!f.file) return;
+  const p = f.file.path;
+  const path =
+    p.startsWith("/") || /^[A-Za-z]:[\\/]/.test(p) ? p : `${cwd.replace(/[\\/]+$/, "")}/${p.replace(/^\.\//, "")}`;
+  const selection = f.file.line ? { line: f.file.line - 1, col: 0 } : undefined;
+  void editorService().openFile(path, { selection, focus: true });
+}
+
+export function TicketCard({ card, cwd, runAction, fallback }: ChatCardProps) {
   const t = useTx();
   const workflow = useProjectWorkflow((s) => s.workflow);
   const ticket = ticketView(card);
@@ -157,6 +169,28 @@ export function TicketCard({ card, runAction, fallback }: ChatCardProps) {
                   <span>{inlineNodes(q.value, base)}</span>
                 </li>
               ))}
+            </ul>
+          </>
+        )}
+        {ticket.found.length > 0 && (
+          <>
+            <span className={styles.label}>{t("Found")}</span>
+            <ul className={styles.list}>
+              {keyed(ticket.found.map((f) => `${f.label}\n${f.url ?? f.file?.path}`)).map(({ key }, i) => {
+                const f = ticket.found[i]!;
+                return (
+                  <li key={key} className={styles.found}>
+                    <button
+                      type="button"
+                      className={styles.link}
+                      title={f.url ?? f.file?.path}
+                      onClick={() => openFound(f, cwd)}
+                    >
+                      {f.label}
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

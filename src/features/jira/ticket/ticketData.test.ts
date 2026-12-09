@@ -23,6 +23,26 @@ describe("ticketView", () => {
     expect(t?.labels).toEqual([]);
   });
 
+  it("reads the sources the agent found: web pages and files, nothing else", () => {
+    const t = ticketView(
+      card({
+        key: "CRT-1",
+        summary: "S",
+        found: [
+          { label: "Scopes design", url: "https://confluence/x" },
+          { file: { path: "src/Scope.cs", line: 12 } },
+          { label: "unsafe", url: "javascript:alert(1)" },
+          { label: "nothing" },
+          "text",
+        ],
+      }),
+    );
+    expect(t?.found).toEqual([
+      { label: "Scopes design", url: "https://confluence/x", file: null },
+      { label: "src/Scope.cs", url: null, file: { path: "src/Scope.cs", line: 12 } },
+    ]);
+  });
+
   it("rejects data without a key or a summary", () => {
     expect(ticketView(card({ summary: "x" }))).toBeNull();
     expect(ticketView(card({ key: "not a key", summary: "x" }))).toBeNull();

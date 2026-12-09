@@ -52,7 +52,8 @@ is. Use it to show the workflow's progress (the ticket, the plan, decisions, che
 update the card as the work moves on rather than posting a new one. The `data` of each kind (lists may be left \
 out; a file is {path, line?}): \
 ticket {key, summary, type?, status?, priority?, components[], labels[], url?, description? (Markdown), \
-acceptance[], questions[]}; worktree {path, branch, base?}; plan {steps[{text, files[], done, current?}]}; \
+acceptance[], questions[], found[{label, url? or file?}] (what you read besides the ticket: Confluence pages, \
+code, other tickets)}; worktree {path, branch, base?}; plan {steps[{text, files[], done, current?}]}; \
 decision {question, options[{id, label, description?, recommended}], chosen?} (one question per card; set \
 `chosen` once the user picked); \
 checks {checks[{id, label, status: pending|running|passed|failed|skipped, detail? (e.g. a test count), output? \

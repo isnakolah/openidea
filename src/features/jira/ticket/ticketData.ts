@@ -27,6 +27,32 @@ export interface TicketView {
   description: string | null;
   acceptance: string[];
   questions: string[];
+  /** What the agent read besides the ticket: Confluence pages, code, other tickets. */
+  found: FoundSource[];
+}
+
+/** A source the agent found: a web page (`url`) or a file of the session (`file`, a 1-based `line`). */
+export interface FoundSource {
+  label: string;
+  url: string | null;
+  file: { path: string; line: number | null } | null;
+}
+
+function foundSources(v: unknown): FoundSource[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((item): FoundSource[] => {
+    if (typeof item !== "object" || item === null) return [];
+    const o = item as Record<string, unknown>;
+    const url = str(o.url);
+    const f = typeof o.file === "object" && o.file !== null ? (o.file as Record<string, unknown>) : null;
+    const path = str(f?.path) ?? (typeof o.file === "string" ? str(o.file) : null);
+    const line = typeof f?.line === "number" && f.line > 0 ? Math.floor(f.line) : null;
+    const file = path ? { path, line } : null;
+    const web = url && /^https?:\/\//i.test(url) ? url : null;
+    const label = str(o.label) ?? str(o.title) ?? web ?? path;
+    if (!label || (!web && !file)) return [];
+    return [{ label, url: web, file: web ? null : file }];
+  });
 }
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9_]+-\d+$/;
@@ -57,6 +83,7 @@ export function ticketView(card: WorkflowCard): TicketView | null {
     description: str(d.description),
     acceptance: strings(d.acceptance),
     questions: strings(d.questions),
+    found: foundSources(d.found),
   };
 }
 
