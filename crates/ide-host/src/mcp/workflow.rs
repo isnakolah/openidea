@@ -59,7 +59,8 @@ checks {checks[{id, label, status: pending|running|passed|failed|skipped, detail
 (a URL or a file)}]}; \
 findings {findings[{id, severity: blocker|major|minor|info, text, file?, fixed}], verdict? (one line), base?, \
 checkCount?}; \
-commits {commits[{sha?, subject, body?, files? (count)}]}; prDraft {title, sections[{heading, text}], target?}; \
+commits {commits[{sha?, subject, body?, files? (a made commit: a count; a planned one: its paths, which the \
+PR draft's Create button commits as planned)}]}; prDraft {title, sections[{heading, text}], target?}; \
 prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
 reviewThread {threadId, file?, author?, text?, url?}; completed {pr?, target?, ticketKey?, checklistTitle?, \
 checklist[{text, done, file? or url?}]} (the card asks the user before the ticket moves on); \

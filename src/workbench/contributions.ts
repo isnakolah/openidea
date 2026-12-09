@@ -687,6 +687,10 @@ export interface ChatCardActionArgs {
   action: string;
   /** {@link ChatCardChoice.value} of a button the renderer drew. */
   value?: unknown;
+  /** The session's working directory, which the cards' relative file paths are in. */
+  cwd?: string;
+  /** The session's cards, in conversation order (another card may plan what this one does). */
+  cards?: readonly WorkflowCard[];
   /**
    * Called by the action when it did not do what the button says (the user cancelled its
    * confirmation, or it failed and said so): the agent is then not told the user chose it.
