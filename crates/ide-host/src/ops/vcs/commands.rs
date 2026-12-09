@@ -79,7 +79,7 @@ pub async fn revision_virtual_document(
 
 /// Revision text with the charset it was decoded with and whether a matching
 /// BOM was stripped; `None` when the file is absent at the revision.
-async fn revision_text(
+pub(crate) async fn revision_text(
     host: &Host,
     window: &str,
     path: &Path,
