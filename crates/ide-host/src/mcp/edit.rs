@@ -682,6 +682,40 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_agent_can_edit_the_ticket_tabs_copy_but_no_other_file_outside_the_project() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(temp.path()).unwrap();
+        let root = base.join("project");
+        std::fs::create_dir_all(&root).unwrap();
+        let tickets = base.join("local/tickets");
+        std::fs::create_dir_all(&tickets).unwrap();
+        std::fs::write(tickets.join("CRT-1.md"), "# Old title\n").unwrap();
+        std::fs::write(base.join("other.md"), "# Old title\n").unwrap();
+        let host =
+            Arc::new(Host::new(HostConfig { local_data_dir: base.join("local"), ..HostConfig::for_test(&base) }));
+        host.open_project("main", &root).unwrap();
+        host.set_project_trust(&root, true, false).await.unwrap();
+        let call = |file: &Path| Call {
+            client: "claude-code".into(),
+            caller_session: None,
+            tool: "replace_in_file".into(),
+            host: host.clone(),
+            project: host.project("main").unwrap(),
+            window: "main".into(),
+            args: serde_json::json!({
+                "file_path": file.to_string_lossy(), "old_string": "Old title", "new_string": "New title"
+            }),
+            cancel: ide_core::CancellationToken::new(),
+        };
+        (replace_in_file().handler)(call(&tickets.join("CRT-1.md"))).await.unwrap();
+        // On disk, where the ticket tab reads it.
+        assert_eq!(std::fs::read_to_string(tickets.join("CRT-1.md")).unwrap(), "# New title\n");
+        assert!((replace_in_file().handler)(call(&base.join("other.md"))).await.is_err());
+        assert_eq!(std::fs::read_to_string(base.join("other.md")).unwrap(), "# Old title\n");
+        host.close_project("main");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_workbench_agent_cannot_write_claude_codes_configuration() {
         let temp = tempfile::tempdir().unwrap();
         let base = dunce::canonicalize(temp.path()).unwrap();
