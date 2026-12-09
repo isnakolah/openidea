@@ -10,7 +10,7 @@ import { call, commands } from "@/platform/ipc";
 export interface PrThreadsInfo {
   open: number;
   /** The first open thread people wrote on a file, else the first open one. */
-  first: { url: string; path: string | null; line: number | null } | null;
+  first: { id: number; url: string; path: string | null; line: number | null } | null;
 }
 
 export const usePrThreads = create<{ byPr: ReadonlyMap<string, PrThreadsInfo> }>(() => ({ byPr: new Map() }));
@@ -26,7 +26,7 @@ export function summarizeThreads(threads: readonly AdoThread[]): PrThreadsInfo {
   const line = first?.anchor?.right?.line ?? first?.anchor?.left?.line ?? null;
   return {
     open: open.length,
-    first: first ? { url: first.webUrl, path: first.anchor?.path ?? null, line } : null,
+    first: first ? { id: first.id, url: first.webUrl, path: first.anchor?.path ?? null, line } : null,
   };
 }
 

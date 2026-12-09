@@ -1,13 +1,11 @@
-/**
- * Opening a pull request. M1 opens its page in the browser; the pull request view replaces
- * `openPullRequest` without touching the list.
- */
+/** Opening a pull request from the list: its tab in the editor, or its page in the browser. */
 import type { AdoPrSummary } from "@/platform/ipc";
 import { writeClipboardText } from "@/platform/clipboard";
 import { openExternalUrl } from "@/platform/openUrl";
+import { openPrTab } from "./pr/open";
 
 export function openPullRequest(pr: AdoPrSummary): Promise<void> {
-  return openPullRequestInBrowser(pr);
+  return openPrTab(pr.id);
 }
 
 export function openPullRequestInBrowser(pr: AdoPrSummary): Promise<void> {

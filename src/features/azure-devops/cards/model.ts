@@ -188,3 +188,50 @@ export function planCommits(
   }
   return commits.length ? { commits, rest: [...left] } : null;
 }
+
+/** What a `reviewThread` card is about, read permissively from what the agent sent. */
+export interface ReviewThreadData {
+  pr: number | null;
+  threadId: number | null;
+  /** Relative to the repository root (or the session folder), as the agent wrote it. */
+  path: string | null;
+  /** 1-based. */
+  line: number | null;
+  author: string | null;
+  date: string | null;
+  comment: string | null;
+  status: string | null;
+  suggestedReply: string | null;
+  url: string | null;
+}
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+const int = (v: unknown) => {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.trim().replace(/^[!#]/, "")) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : null;
+};
+
+/**
+ * Reads `{pr, threadId, path, line, author, comment, status, suggestedReply}` and the shapes agents
+ * send for it: `file {path, line}`, `text` for the comment, `pr {id}`, the ids in the thread's URL
+ * (`…/pullrequest/8768?discussionId=66944`), "PR 8768" in the card's title.
+ */
+export function reviewThreadData(card: Pick<WorkflowCard, "title" | "data">): ReviewThreadData {
+  const d = (card.data && typeof card.data === "object" ? card.data : {}) as Record<string, unknown>;
+  const file = (d.file && typeof d.file === "object" ? d.file : {}) as Record<string, unknown>;
+  const prField = d.pr && typeof d.pr === "object" ? (d.pr as Record<string, unknown>).id : d.pr;
+  const url = str(d.url) ?? str((d.pr as Record<string, unknown> | undefined)?.url);
+  const fromUrl = url ? /\/pullrequest\/(\d+)(?:[^#]*[?&]discussionId=(\d+))?/i.exec(url) : null;
+  return {
+    pr: int(prField) ?? int(d.prId) ?? int(fromUrl?.[1]) ?? cardPrId({ title: card.title, data: null }),
+    threadId: int(d.threadId) ?? int(d.thread) ?? int(fromUrl?.[2]),
+    path: str(d.path) ?? str(file.path),
+    line: int(d.line) ?? int(file.line),
+    author: str(d.author),
+    date: str(d.date) ?? str(d.publishedAt),
+    comment: str(d.comment) ?? str(d.text) ?? str(d.body),
+    status: str(d.status),
+    suggestedReply: str(d.suggestedReply) ?? str(d.reply) ?? str(d.draft),
+    url,
+  };
+}

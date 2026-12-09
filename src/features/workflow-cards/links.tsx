@@ -87,10 +87,25 @@ export function TicketLink({ ticketKey }: { ticketKey: string }) {
   );
 }
 
+/** The action that opens an Azure DevOps pull request's tab (the azure-devops feature's). */
+const OPEN_ADO_PR = "azureDevOps.pullRequest.open";
+
+/** A pull request link: its tab in the editor when the IDE can open it, else its page. */
 export function PrLinkView({ pr }: { pr: PrLink }) {
   const t = useTx();
   const text = t`PR ${pr.id}`;
-  return pr.url ? <WebLink url={pr.url}>{text}</WebLink> : <span>{text}</span>;
+  const open = (e: MouseEvent) => {
+    e.preventDefault();
+    void executeAction(OPEN_ADO_PR, { id: pr.id, url: pr.url ?? null }).then((done) => {
+      if (!done && pr.url) void openExternalUrl(pr.url);
+    });
+  };
+  if (pr.url && !isOpenable(pr.url)) return <span className={styles.code}>{text}</span>;
+  return (
+    <a className={styles.link} href={pr.url} title={pr.url} onClick={open}>
+      {text}
+    </a>
+  );
 }
 
 export function TargetLink({
