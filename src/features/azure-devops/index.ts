@@ -4,16 +4,33 @@
  * Azure DevOps for the personal access token. Azure DevOps is reached through the
  * `ado_*` commands (REST API with an `az` token or a PAT).
  *
- * The remotes are detected when a project opens (local, no network); the connection is
- * made when the tool window is first shown or refreshed.
+ * The remotes are detected when a project opens (local, no network) and the connection is made
+ * right after, so the current branch's pull request is known: its threads show under their
+ * lines in editors and diffs (`review/`), and the agent's pull request cards (`cards/`) read it.
+ * Every write (reply, resolve, vote, review, pull request) runs from a button only.
  */
+import { registerEditorContribution } from "@/editor/api";
+import { registerDiffViewerProvider } from "@/features/vcs/diffViewerProviders";
 import { registerActions, type Action } from "@/platform/actions";
 import { whileGitEnabled } from "@/platform/gitEnabled";
 import { useProject } from "@/platform/project";
 import { lazyComponent } from "@/ui";
-import { registerSettingsPage, registerToolWindow, toolWindowService } from "@/workbench/contributions";
+import {
+  registerChatCardRenderer,
+  registerSettingsPage,
+  registerToolWindow,
+  toolWindowService,
+} from "@/workbench/contributions";
+import { cardActions } from "./cards/actions";
+import { PrDraftCard } from "./cards/PrDraftCard";
+import { PrStatusCard } from "./cards/PrStatusCard";
+import { ReviewSendCard } from "./cards/ReviewSendCard";
+import { reloadBranchPr, trackBranchPr, useBranchPr } from "./data/branchPr";
 import { detect, refreshConnection, resetConnection, useAdoConnection } from "./data/connection";
 import { reloadList, resetList } from "./data/list";
+import { adoThreadsDiffProvider } from "./review/diff";
+import { isSetDraftArgs, setDraft } from "./review/drafts";
+import { adoThreadsEditorExtension } from "./review/editor";
 
 const WINDOW = "azureDevOpsPullRequests";
 const WHEN = "projectOpen && azureDevOpsRemote";
@@ -49,6 +66,29 @@ function actions(): Action[] {
       keyWhen: IN_WINDOW,
       run: () => refresh(),
     },
+    {
+      id: "azureDevOps.pullRequest.refreshThreads",
+      title: "Refresh Pull Request Threads",
+      category: "Azure DevOps",
+      icon: "refresh",
+      keywords: ["azure", "devops", "threads", "comments", "review"],
+      when: "projectOpen && azureDevOpsConnected",
+      run: () => reloadBranchPr(),
+    },
+    {
+      // The agent fills a thread's "Suggested reply" through this; only the user posts it.
+      id: "azureDevOps.thread.setDraft",
+      title: "Set Suggested Reply",
+      category: "Azure DevOps",
+      hidden: true,
+      enabled: ({ arg }) => isSetDraftArgs(arg),
+      run: ({ arg }) => {
+        if (!isSetDraftArgs(arg)) return;
+        const pr = arg.pr ?? useBranchPr.getState().pr?.pr.id;
+        if (pr != null) setDraft(pr, arg.thread, arg.text, "agent");
+      },
+    },
+    ...cardActions(),
   ];
 }
 
@@ -103,6 +143,12 @@ export function activate(): () => void {
       }),
       registerActions(actions()),
       trackProject(),
+      trackBranchPr(),
+      registerEditorContribution({ id: "azureDevOps.threads", order: 59, extensions: adoThreadsEditorExtension }),
+      registerDiffViewerProvider(adoThreadsDiffProvider),
+      registerChatCardRenderer("prStatus", PrStatusCard),
+      registerChatCardRenderer("prDraft", PrDraftCard),
+      registerChatCardRenderer("reviewSend", ReviewSendCard),
     ];
     return () => disposers.reverse().forEach((d) => d());
   });
