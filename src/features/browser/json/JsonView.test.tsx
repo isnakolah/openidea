@@ -96,6 +96,18 @@ describe("JsonView", () => {
     expect(screen.getByText("GetScopeFarmsViewModel")).toBeInTheDocument();
   });
 
+  it("links string values that are web addresses, by click and by Enter", () => {
+    const onNavigate = vi.fn();
+    const text = JSON.stringify({ self: "/api/v1/scopes/9b0d", docs: "https://example.com/a", code: "CF" });
+    render(<JsonView text={text} url={URL} onNavigate={onNavigate} />);
+    fireEvent.click(within(item('"self"')).getByRole("button", { name: '"/api/v1/scopes/9b0d"' }));
+    expect(onNavigate).toHaveBeenCalledWith("https://localhost:5500/api/v1/scopes/9b0d");
+    expect(within(item('"code"')).queryByRole("button")).toBeNull();
+    fireEvent.click(item('"docs"'));
+    fireEvent.keyDown(tree(), { key: "Enter" });
+    expect(onNavigate).toHaveBeenLastCalledWith("https://example.com/a");
+  });
+
   it("switches to Raw and Headers", () => {
     render(<JsonView text={FARMS} headersUnavailableReason="Page headers are not available here" />);
     fireEvent.click(screen.getByRole("radio", { name: "Raw" }));

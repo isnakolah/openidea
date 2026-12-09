@@ -471,7 +471,15 @@ export function consoleSessionLinesMatching(matches: (line: string) => boolean, 
       // A .NET configuration names its project in a parameter, not in its arguments.
       args: s.config.params?.project ? [...s.config.args, s.config.params.project] : s.config.args,
       lines,
+      running: isLive(s),
     };
+  });
+}
+
+/** Calls `listener` when the Run sessions or their states change. */
+export function onRunSessionsChange(listener: () => void): () => void {
+  return useRun.subscribe((s, before) => {
+    if (s.sessions !== before.sessions) listener();
   });
 }
 
