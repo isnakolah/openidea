@@ -427,6 +427,8 @@ async fn start_inner(
     if let Some(agent) = agent {
         sink = agent.wrap_sink(sink);
     }
+    // A worktree runs on its own endpoints beside the main checkout's ([`crate::checkout_ports`]).
+    crate::checkout_ports::apply(&mut config, &project.root, host.checkout_slots.slot(&project.root));
     if config.command.is_empty() {
         return Err(IdeError::invalid("run configuration has no command"));
     }

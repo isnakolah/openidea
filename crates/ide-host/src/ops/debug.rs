@@ -10,6 +10,7 @@ use ide_command::command;
 use ide_core::{DebugSessionId, IdeResult};
 use ide_dap::*;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Starts a session owned by this window: its events (and those of child sessions) go here only.
 #[command(trust = trusted)]
@@ -85,7 +86,8 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
     {
         window_sink = plugins.wrap_debug_output_sink(label, None, window_sink);
     }
-    let (sink, flush_output) = output::coalescing_sink(window_sink);
+    // Recorded for the window to reattach after showing another checkout meanwhile.
+    let (sink, flush_output) = output::coalescing_sink(host.debug_consoles.recorder(&host.debugger, window_sink));
     let owner = SessionOwner::new(host.owner_window(label), sink);
     let settings = match host.project(label) {
         Ok(project) => project.settings.effective(),
@@ -758,6 +760,104 @@ pub fn debug_sessions(host: &Host, window: &str) -> IdeResult<Vec<SessionInfo>> 
     Ok(host.debugger.sessions(Some(host.owner_window(window))))
 }
 
+/// What the window needs to show a session again after it showed another checkout: the session,
+/// whether it is paused and where, and its console so far.
+#[derive(Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugAttach {
+    pub session: SessionInfo,
+    pub stopped_thread: Option<i64>,
+    pub reason: Option<String>,
+    pub output: Vec<DebugOutputChunk>,
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DebugOutputChunk {
+    pub category: String,
+    pub output: String,
+}
+
+/// Session `session` of this window, to show again with its state and console.
+#[command(trust = always)]
+pub fn debug_attach(host: &Host, window: &str, session: DebugSessionId) -> IdeResult<DebugAttach> {
+    let info = host
+        .debugger
+        .sessions(Some(host.owner_window(window)))
+        .into_iter()
+        .find(|s| s.id == session)
+        .ok_or_else(|| ide_core::IdeError::not_found("the debug session has ended"))?;
+    let (output, stopped) = host.debug_consoles.snapshot(session);
+    let paused = host.debugger.session_suspended(session).unwrap_or(false);
+    let (stopped_thread, reason) = match stopped.filter(|_| paused) {
+        Some((thread, reason)) => (Some(thread), Some(reason)),
+        None => (host.debugger.stopped_thread(session).filter(|_| paused), None),
+    };
+    Ok(DebugAttach { session: info, stopped_thread, reason, output })
+}
+
+/// The console and the last stop of each debug session, kept for a window that reattaches.
+#[derive(Default)]
+pub(crate) struct DebugConsoles(Arc<parking_lot::Mutex<std::collections::HashMap<DebugSessionId, Console>>>);
+
+#[derive(Default)]
+struct Console {
+    output: std::collections::VecDeque<DebugOutputChunk>,
+    bytes: usize,
+    stopped: Option<(i64, String)>,
+}
+
+/// The console text kept per session.
+const CONSOLE_LIMIT: usize = 512 * 1024;
+
+impl DebugConsoles {
+    /// `inner`, recording what a window needs to show the session again.
+    fn recorder(&self, debugger: &Arc<DebugManager>, inner: ide_core::SharedSink) -> ide_core::SharedSink {
+        let (consoles, debugger) = (self.0.clone(), debugger.clone());
+        Arc::new(move |event: ide_core::IdeEvent| {
+            record(&consoles, &debugger, &event);
+            inner.emit(event);
+        })
+    }
+
+    fn snapshot(&self, session: DebugSessionId) -> (Vec<DebugOutputChunk>, Option<(i64, String)>) {
+        self.0.lock().get(&session).map(|c| (c.output.iter().cloned().collect(), c.stopped.clone())).unwrap_or_default()
+    }
+}
+
+fn record(
+    consoles: &parking_lot::Mutex<std::collections::HashMap<DebugSessionId, Console>>,
+    debugger: &DebugManager,
+    event: &ide_core::IdeEvent,
+) {
+    use ide_core::event::DebugEvent;
+    let ide_core::IdeEvent::Debug { session, event } = event else { return };
+    if !matches!(event, DebugEvent::Output { .. } | DebugEvent::Stopped { .. } | DebugEvent::Continued { .. }) {
+        return;
+    }
+    let mut consoles = consoles.lock();
+    if !consoles.contains_key(session) {
+        let live: std::collections::HashSet<DebugSessionId> =
+            debugger.sessions(None).into_iter().map(|s| s.id).collect();
+        consoles.retain(|id, _| live.contains(id));
+    }
+    let console = consoles.entry(*session).or_default();
+    match event {
+        DebugEvent::Output { category, output } => {
+            console.bytes += output.len();
+            console.output.push_back(DebugOutputChunk { category: category.clone(), output: output.clone() });
+            while console.bytes > CONSOLE_LIMIT && console.output.len() > 1 {
+                if let Some(old) = console.output.pop_front() {
+                    console.bytes -= old.output.len();
+                }
+            }
+        }
+        DebugEvent::Stopped { thread_id, reason, .. } => console.stopped = Some((*thread_id, reason.clone())),
+        DebugEvent::Continued { .. } => console.stopped = None,
+        _ => {}
+    }
+}
+
 #[command(trust = trusted)]
 pub fn debug_exception_filters(host: &Host, window: &str) -> IdeResult<Vec<SessionExceptionFilters>> {
     Ok(host.debugger.exception_filters(Some(host.owner_window(window))))
@@ -1317,6 +1417,7 @@ mod tests {
 
 ide_command::domain!(
     debug:
+    debug_attach,
     debug_attachable_processes,
     debug_breakpoint_states,
     debug_capabilities,

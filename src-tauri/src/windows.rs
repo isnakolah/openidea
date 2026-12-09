@@ -92,6 +92,10 @@ pub struct Launch {
     /// Get from VCS windows: the repository URL to fill in.
     #[serde(default)]
     pub clone_url: Option<String>,
+    /// `project` is another checkout of the window's project: the window switches to it in
+    /// place, keeping the one it leaves in the background.
+    #[serde(default)]
+    pub switch_checkout: bool,
 }
 
 /// What a lightweight editor window shows: a file, with optional caret / selection (0-based), or
@@ -1135,6 +1139,26 @@ pub fn find_project_window(app: &AppHandle, root: &Path) -> Option<WebviewWindow
         let project = state.project(&label).ok()?;
         (project.root == root && !project.light).then_some(w)
     })
+}
+
+/// Asks the window other than `caller` that shows checkout `root` to let go of it: it switches
+/// to the checkout it showed before, or else to the repository's main one, keeping `root` for
+/// `caller` to take over. False when no other window shows it or that window has nowhere to go.
+pub fn release_checkout(app: &AppHandle, caller: &str, root: &Path) -> bool {
+    let Some(state) = app.try_state::<AppState>() else { return false };
+    let Some(w) = find_project_window(app, root).filter(|w| w.label() != caller) else { return false };
+    let label = w.label().to_owned();
+    let next = state
+        .host
+        .parked_roots(&label)
+        .into_iter()
+        .find(|r| r != root)
+        .or_else(|| ide_vcs::ref_state::main_worktree(root).filter(|m| m != root));
+    let Some(next) = next else { return false };
+    app.state::<WindowsState>()
+        .set_launch(&label, Launch { project: Some(next.into()), switch_checkout: true, ..Default::default() });
+    let _ = app.emit_to(&label, LAUNCH_EVENT, ());
+    true
 }
 
 /// Hands `files` to the already loaded `window` (its frontend takes them on [`LAUNCH_EVENT`]) and focuses it.

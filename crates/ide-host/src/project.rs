@@ -32,8 +32,8 @@ type LibrariesFlight = crate::singleflight::StreamSingleflight<
 pub struct Project {
     pub(crate) trusted: Arc<AtomicBool>,
     pub(crate) files_events_active: Arc<AtomicBool>,
-    /// Off while the project is parked ([`crate::warm`]): its window sink drops events.
-    pub(crate) events_live: Arc<AtomicBool>,
+    /// The window end of its events, quiet while the project is parked ([`crate::warm`]).
+    pub(crate) gate: Arc<crate::warm::Gate>,
     /// Cancelled synchronously when this project incarnation begins closing.
     pub(crate) closed: CancellationToken,
     /// Stops the background unwatched-document sync loop; cancelled with `closed`.
@@ -218,7 +218,7 @@ impl Host {
         // A switch to another checkout of the project keeps the one left warm, and goes back to
         // one kept warm as it was.
         let switching = self.opening_switch(window);
-        if switching && let Some(project) = self.unpark_project(window, &root, &carried) {
+        if let Some(project) = self.unpark_project(window, &root, &carried, switching) {
             return Ok(project);
         }
         // A window takes the root over from the MCP server's background project, whose
@@ -229,8 +229,8 @@ impl Host {
         }
         self.wait_detached_closes_for(&root);
         let window_sink: SharedSink = (self.sink_for)(window);
-        let events_live = Arc::new(AtomicBool::new(true));
-        let sink = crate::warm::Gated::sink(window_sink.clone(), events_live.clone());
+        let gate = crate::warm::Gate::new(window_sink.clone(), &root, Some(self.debugger.clone()));
+        let sink: SharedSink = gate.clone();
         // Before anything the project starts: its children get the project's environment.
         let trusted = Arc::new(AtomicBool::new(self.trust.window_trusted(&root)?));
         let post_start =
@@ -1060,7 +1060,7 @@ impl Host {
             libraries_flight,
             _library_watch: library_watch,
             files_events_active,
-            events_live,
+            gate,
             light: false,
         });
         {
@@ -1172,9 +1172,11 @@ impl Host {
             .with_local_external_tunnels(self.local_database_tunnels),
         );
         let http_history = Arc::new(ide_http::History::new(self.data_dir.join("http-history").join(project_key)));
-        // A window on an agent worktree shows the tasks of the project the worktree belongs to,
-        // through the same manager when that project is open too.
-        let agent_root = ide_agent::worktree_owner_root(root).unwrap_or_else(|| root.to_path_buf());
+        // A window on a worktree (an agent's, or one made in Git) shows the tasks of the project
+        // the worktree belongs to, through the same manager when that project is open too.
+        let agent_root = ide_agent::worktree_owner_root(root)
+            .or_else(|| ide_vcs::ref_state::main_worktree(root))
+            .unwrap_or_else(|| root.to_path_buf());
         let shared = self
             .projects()
             .into_iter()
@@ -1455,6 +1457,7 @@ impl Host {
             crate::plugins::diagnostics::Diagnostics::new(sink.clone(), self.runtime.clone(), &documents, &dir);
         documents.add_observer(plugin_diagnostics.clone());
         let closed = CancellationToken::new();
+        let light_gate = crate::warm::Gate::new(sink.clone(), &dir, None);
         let project = Arc::new(Project {
             plugin_diagnostics,
             trusted: Arc::new(AtomicBool::new(false)),
@@ -1517,7 +1520,7 @@ impl Host {
             libraries_flight: Arc::default(),
             _library_watch: Arc::default(),
             files_events_active: Arc::new(AtomicBool::new(false)),
-            events_live: Arc::new(AtomicBool::new(true)),
+            gate: light_gate,
             light: true,
             root: dir,
         });

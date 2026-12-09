@@ -43,6 +43,7 @@ import {
   isLive,
   loadWatches,
   publishContext,
+  reattachSessions,
   resetSessions,
   stopSession,
   useDebug,
@@ -193,9 +194,13 @@ export function activate(): () => void {
     }),
     useProject.subscribe((s, prev) => {
       const root = s.project?.root ?? null;
-      if (root !== (prev.project?.root ?? null) || s.project?.trusted !== prev.project?.trusted) {
+      const moved = root !== (prev.project?.root ?? null);
+      if (moved || s.project?.trusted !== prev.project?.trusted) {
         useOverlays.setState({ attach: null });
-        resetSessions();
+        // Moving to another project leaves its sessions to the backend: a close ends them, a
+        // switch to another checkout keeps them running for when the window comes back.
+        resetSessions(!moved);
+        if (moved && root) void reattachSessions();
         loadWatches(root);
         loadBreakpoints(root);
         loadExceptionBreakpoints(root);

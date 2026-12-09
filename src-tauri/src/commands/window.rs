@@ -37,6 +37,16 @@ pub async fn window_open_project(
     Ok(outcome)
 }
 
+/// Asks the other window that shows checkout `path` to move to another checkout, so this window
+/// can take `path` over; false when none does (see [`windows::release_checkout`]).
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn window_release_checkout(app: AppHandle, window: WebviewWindow, path: PathBuf) -> bool {
+    let root = dunce::canonicalize(&path).unwrap_or(path);
+    windows::release_checkout(&app, window.label(), &root)
+}
+
 /// Loose `files` opened from a window without a local project: a file inside a local project
 /// open in some window goes to that window, the others to the LightEdit window (this one,
 /// another, or a new one from a remote project window). Returns the files this window opens
@@ -1185,6 +1195,7 @@ ide_command::desktop_domain!(
     window_open_project,
     window_open_projects,
     window_open_remote,
+    window_release_checkout,
     window_open_settings,
     window_ready_to_close,
     window_set_smooth_scrolling,

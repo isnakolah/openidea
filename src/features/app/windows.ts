@@ -28,6 +28,7 @@ import { connectRemote, isRemoteWindow, parseRemoteLocation } from "@/platform/r
 import { holdSplash } from "@/platform/splash";
 import { editorService, maybeEditorService, notifications } from "@/workbench/contributions";
 import { chooseProjectWindow, openRemoteProject, type ProjectWindowOverride } from "@/workbench/projectWindow";
+import { switchCheckout } from "@/workbench/switchCheckout";
 import { openTabColorPicker } from "@/workbench/TabColorPicker";
 import { cycleWindowTab, useWindowGroup } from "@/platform/windowGroups";
 import { editorSwitching } from "@/editor/api";
@@ -196,6 +197,12 @@ export async function openProjectWithPolicy(
   const { project: current, lightEdit } = useProject.getState();
   if (!current && !lightEdit) return openProjectInWindow(path, override === "new", files);
   if (!isRemoteWindow() && current?.root === path) return openInEditor(files);
+  // Another checkout of this project (a worktree, or back to the main one) opens in place, as a
+  // branch would, the one left going on in the background.
+  if (current?.isGit && !isRemoteWindow() && (await call(commands.vcsSameRepository(path)).catch(() => false))) {
+    if (await switchCheckout(path)) await openInEditor(files);
+    return;
+  }
   if (!isRemoteWindow() && current?.workspace?.projects.includes(path)) {
     await executeAction("project.reveal", path);
     return openInEditor(files);
@@ -351,7 +358,12 @@ async function consumePendingLaunch(): Promise<void> {
     }
     const files = launch.files ?? [];
     const positions = launch.positions ?? [];
-    if (launch.project && !(await openHere(launch.project))) return;
+    if (launch.project) {
+      // Another window took this checkout over: this one moves to the checkout it names.
+      const project = launch.project;
+      const opened = launch.switchCheckout ? await switchCheckout(project) : await openHere(project);
+      if (!opened) return;
+    }
     if (launch.diff && launch.diffBeforeFiles) {
       const diff = launch.diff;
       await openCliDiff(diff).catch((e) => openFailed(diff.right, e));

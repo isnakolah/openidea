@@ -106,6 +106,10 @@
   font-size: var(--fs-small);
   line-height: 1.4;
 }
+.backgroundTag {
+  border-color: var(--accent);
+  color: var(--accent);
+}
 .chevron {
   flex: none;
   margin-inline-start: calc(var(--toolbar-dropdown-chevron-gap) - var(--toolbar-dropdown-gap));

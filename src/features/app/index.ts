@@ -2,6 +2,7 @@
  * Desktop shell integration: native menu bridge, multi-window, window title,
  * close / quit guards, About, Keymap Reference, logs, update check and i18n wiring.
  */
+import { installCheckoutActivity } from "./checkoutActivity";
 import { registerOverlay, registerStatusItem } from "@/workbench/contributions";
 import { AboutOverlay } from "./AboutDialog";
 import { appActions, updateActions } from "./appActions";
@@ -48,6 +49,7 @@ export function activate(): () => void {
     installMenuBridge(),
     installWindowTitle(),
     installCloseGuard(),
+    installCheckoutActivity(),
     installLaunchHandling(),
     installWindowGroups(),
     registerOverlay({ id: "app.workspace", component: WorkspaceDialogHost }),

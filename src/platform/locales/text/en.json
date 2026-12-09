@@ -7231,5 +7231,12 @@
   "Description · wiki markup": "Description · wiki markup",
   "{count} unchanged lines": "{count} unchanged lines",
   "Nothing to send: Jira has this text already.": "Nothing to send: Jira has this text already.",
-  "Found": "Found"
+  "Found": "Found",
+  "'{name}' exited with code {code} in {checkout}": "'{name}' exited with code {code} in {checkout}",
+  "'{name}' finished in {checkout}": "'{name}' finished in {checkout}",
+  "'{name}' paused in {checkout}": "'{name}' paused in {checkout}",
+  "Switch to {checkout}": "Switch to {checkout}",
+  "Keeps working in the background:": "Keeps working in the background:",
+  "{count} unsaved": "{count} unsaved",
+  "{count} in background": "{count} in background"
 }

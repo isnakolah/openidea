@@ -34,6 +34,7 @@ import { useSkillsCatalog, useSkillsCatalogSync } from "./skillsModel";
 import { basename, useProject } from "@/platform/project";
 import { isRemoteWindow, projectLocation } from "@/platform/remote";
 import { defaultTaskProject } from "./project";
+import { worksIn } from "./follow/model";
 import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
 import { editorService, notifications, notifyTabTitlesChanged, toolWindowService } from "@/workbench/contributions";
 import { tx } from "@/platform/i18n";
@@ -1243,8 +1244,13 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
   // The project window remains responsible for task notifications.
   if (auxiliaryWindow()) return;
   if (viewing(taskId) || quietTasks.has(taskId)) return;
+  const known = useAgents.getState().tasks.get(taskId);
+  const root = useProject.getState().project?.root;
+  // A session in a checkout the window doesn't show works in the background: the user hears of it
+  // here too, with a way to switch there.
+  const background = !!known && !!root && known.isolation === "worktree" && !worksIn(known, root);
   // In the IDE the session widget and the status bar show it; the OS tells a user who is away.
-  if (document.hasFocus()) return;
+  if (document.hasFocus() && !background) return;
   // Whether it offers Review depends on what the task changed: know that first.
   if (reason === "finished" && !changesLoaded && !useAgents.getState().changes.has(taskId)) {
     void refreshChanges(taskId)
@@ -1266,10 +1272,13 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
     body,
     key: `agent:${taskId}`,
     group: "tools",
-    balloon: false,
+    balloon: background,
     sticky: reason !== "finished",
     // Review only when the task changed files: otherwise there is nothing to review.
     actions: [
+      ...(background
+        ? [{ label: tx("Switch to Session"), run: () => void executeAction("agents.retargetWindow", taskId) }]
+        : []),
       reason === "finished" && useAgents.getState().changes.get(taskId)?.length
         ? {
             label: "Review",

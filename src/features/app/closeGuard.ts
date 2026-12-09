@@ -20,12 +20,13 @@ import {
   isCancelled,
   isTauri,
   onIdeEvent,
+  type BackgroundCheckout,
   type ProjectInfo,
   type Settings,
 } from "@/platform/ipc";
 import { t, tx } from "@/platform/i18n";
 import { suspendKeyboardDispatch } from "@/platform/keymap";
-import { closeProject, leavingForCheckout, provideLeaveProjectGuard, useProject } from "@/platform/project";
+import { basename, closeProject, leavingForCheckout, provideLeaveProjectGuard, useProject } from "@/platform/project";
 import { isRemoteWindow, shutdownRemoteBackend, useRemote } from "@/platform/remote";
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
@@ -128,6 +129,41 @@ export interface CloseDeps {
   prepareClose?: () => Promise<EditorCloseSession | undefined>;
   /** Applies a Don't Save decision when the document host outlives the window. */
   discardChanges?: () => Promise<void>;
+  /** The checkouts this window keeps working in the background, which its close ends. */
+  backgroundWork?: () => Promise<readonly BackgroundCheckout[]>;
+  /** Saves their unsaved documents. */
+  saveBackground?: () => Promise<void>;
+}
+
+/**
+ * `input` and `deps` with the work of the checkouts this window keeps in the background: a
+ * close of the window, or a move to another project, ends it with the shown one.
+ */
+async function withBackground(input: CloseInput, deps: CloseDeps): Promise<[CloseInput, CloseDeps]> {
+  const work = (await deps.backgroundWork?.().catch(() => [])) ?? [];
+  if (!work.length) return [input, deps];
+  const names = work.flatMap((w) => {
+    const where = w.branch ?? basename(w.root);
+    const terminals = w.busyTerminals > 0 ? [tx("Terminal")] : [];
+    return [...w.runs, ...w.debugSessions, ...terminals].map((name) => `${name} · ${where}`);
+  });
+  const unsaved = work.reduce((n, w) => n + w.unsaved, 0);
+  return [
+    {
+      ...input,
+      processes: input.confirmTerminate ? [...input.processes, ...names] : input.processes,
+      dirty: input.dirty + unsaved,
+    },
+    unsaved > 0
+      ? {
+          ...deps,
+          saveAll: async () => {
+            await deps.saveAll();
+            await deps.saveBackground?.();
+          },
+        }
+      : deps,
+  ];
 }
 
 /** Asks whatever must be asked; resolves true when the window may close. */
@@ -251,6 +287,10 @@ const defaultDeps: CloseDeps = {
     if (r.status === "ok") useProject.setState({ settings: r.data });
   },
   runningProcesses: async () => (await liveProcesses()).map((p) => p.name),
+  backgroundWork: async () => (isRemoteWindow() || !isTauri() ? [] : call(commands.projectBackgroundWork())),
+  saveBackground: async () => {
+    await call(commands.projectSaveParked());
+  },
   runningAgentTasks: () => liveAgentTasks(),
   armAutoResumeAgents: (ids, enabled) => setAgentAutoResumeOnce(ids, enabled),
   terminate: (kill) => stopRunningProcesses(kill),
@@ -410,21 +450,23 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean> {
     const confirmTerminate = !remote.session && workflowSettings().run.confirmTerminate;
     const confirmTerminateAgents = (!remote.session || stop) && confirmTerminateAgentsEnabled(s.settings);
     const ok = await decideClose(
-      {
-        quitting,
-        windows: ctx.windows,
-        confirmExit: !welcome && hasSession(s) && confirmExitEnabled(s.settings),
-        confirmTerminate,
-        processes: confirmTerminate ? await processNames(deps) : [],
-        confirmTerminateAgents,
-        agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
-        dirty: dirtyCount(),
-        project: s.project?.displayName || s.project?.name || null,
-      },
-      savingUntitled({
-        ...deps,
-        discardChanges: remote.session && !remote.lost && !stop ? discardRemoteChanges : undefined,
-      }),
+      ...(await withBackground(
+        {
+          quitting,
+          windows: ctx.windows,
+          confirmExit: !welcome && hasSession(s) && confirmExitEnabled(s.settings),
+          confirmTerminate,
+          processes: confirmTerminate ? await processNames(deps) : [],
+          confirmTerminateAgents,
+          agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
+          dirty: dirtyCount(),
+          project: s.project?.displayName || s.project?.name || null,
+        },
+        savingUntitled({
+          ...deps,
+          discardChanges: remote.session && !remote.lost && !stop ? discardRemoteChanges : undefined,
+        }),
+      )),
     );
     if (!ok) return await cancel();
     if (stop) {
@@ -507,7 +549,8 @@ export async function confirmLeave(
 ): Promise<boolean> {
   if (!(await closeDocumentWindows())) return false;
   // A switch to another checkout ends none of them: they keep running there.
-  const ending = !isRemoteWindow() && !leavingForCheckout();
+  const switching = leavingForCheckout();
+  const ending = !isRemoteWindow() && !switching;
   const confirmTerminate = ending && workflowSettings().run.confirmTerminate;
   const confirmTerminateAgents = ending && confirmTerminateAgentsEnabled(useProject.getState().settings);
   // Untitled buffers follow the window into another project: they are neither counted nor
@@ -519,20 +562,20 @@ export async function confirmLeave(
       : keepUntitled
         ? deps
         : savingUntitled(deps);
-  return decideClose(
-    {
-      quitting: false,
-      windows: 2,
-      confirmExit: false,
-      confirmTerminate,
-      processes: confirmTerminate ? await processNames(deps) : [],
-      confirmTerminateAgents,
-      agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
-      dirty: dirtyCount() - untitled.size,
-      project,
-    },
-    saveDeps,
-  );
+  const input: CloseInput = {
+    quitting: false,
+    windows: 2,
+    confirmExit: false,
+    confirmTerminate,
+    processes: confirmTerminate ? await processNames(deps) : [],
+    confirmTerminateAgents,
+    agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
+    // The edits stay with the checkout left: unsaved, there for when the window comes back.
+    dirty: switching ? 0 : dirtyCount() - untitled.size,
+    project,
+  };
+  // A switch keeps the other checkouts going; another project ends them.
+  return decideClose(...(switching ? ([input, saveDeps] as const) : await withBackground(input, saveDeps)));
 }
 
 /**

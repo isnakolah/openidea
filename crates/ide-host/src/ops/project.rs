@@ -57,6 +57,79 @@ pub async fn open(host: &Arc<Host>, window: &str, path: &Path) -> IdeResult<Arc<
     host.blocking(move || h.open_project(&window, &path)).await
 }
 
+/// The window's next open is another checkout of its project (a worktree, or back to the main
+/// one): the checkout it leaves stays loaded, its runs, terminals, debug sessions and agents
+/// going on in the background.
+#[command(trust = always)]
+pub fn project_prepare_checkout_switch(host: &Host, window: &str) -> IdeResult<()> {
+    host.prepare_checkout_switch(window);
+    Ok(())
+}
+
+/// A checkout of the window's project that keeps working in the background, and what a close
+/// of it would end.
+#[derive(Clone, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundCheckout {
+    pub root: ide_core::IpcPath,
+    /// The branch it is on; none when detached or not in Git.
+    pub branch: Option<String>,
+    pub unsaved: u32,
+    /// The names of its runs going on.
+    pub runs: Vec<String>,
+    /// The names of its debug sessions.
+    pub debug_sessions: Vec<String>,
+    /// Its terminals running a command.
+    pub busy_terminals: u32,
+}
+
+/// The checkouts the window keeps in the background, most recently shown first.
+#[command(trust = always)]
+pub async fn project_background_work(host: &Arc<Host>, window: &str) -> IdeResult<Vec<BackgroundCheckout>> {
+    let (host, window) = (host.clone(), window.to_owned());
+    super::blocking(move || {
+        Ok(host
+            .parked_roots(&window)
+            .into_iter()
+            .filter_map(|root| {
+                let (project, key) = host.parked_project(&window, &root)?;
+                let branch = ide_vcs::ref_state::ref_state(&root)
+                    .ok()
+                    .flatten()
+                    .and_then(|s| s.head_branch)
+                    .map(|b| b.trim_start_matches("refs/heads/").to_owned());
+                Some(BackgroundCheckout {
+                    branch,
+                    unsaved: project.documents.dirty_count() as u32,
+                    runs: host.processes.running_in(&root).into_iter().map(|r| r.name).collect(),
+                    debug_sessions: host.debugger.sessions(Some(&key)).into_iter().map(|s| s.name).collect(),
+                    busy_terminals: host.terminals.busy_count_key(&key) as u32,
+                    root: root.into(),
+                })
+            })
+            .collect())
+    })
+    .await
+}
+
+/// Saves the unsaved documents of the checkouts the window keeps in the background.
+#[command(trust = always)]
+pub async fn project_save_parked(host: &Arc<Host>, window: &str) -> IdeResult<()> {
+    let (host, window) = (host.clone(), window.to_owned());
+    super::blocking(move || {
+        let mut first_err = None;
+        for root in host.parked_roots(&window) {
+            if let Some((project, _)) = host.parked_project(&window, &root)
+                && let Err(e) = project.documents.save_all()
+            {
+                first_err.get_or_insert(e);
+            }
+        }
+        first_err.map_or(Ok(()), Err)
+    })
+    .await
+}
+
 #[command(trust = always, desktop_body = async)]
 pub async fn open_project(host: &Arc<Host>, window: &str, path: PathBuf) -> IdeResult<ProjectInfo> {
     let project = open(host, window, &path).await?;
@@ -636,7 +709,10 @@ ide_command::domain!(
     gh_project_account_status,
     gh_set_project_account,
     open_project,
+    project_background_work,
     project_current,
+    project_prepare_checkout_switch,
+    project_save_parked,
     project_roots,
     project_trust_list,
     project_trust_remove_location,

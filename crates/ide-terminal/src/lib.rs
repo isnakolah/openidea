@@ -559,6 +559,11 @@ impl TerminalManager {
 
     /// Whether a terminal of `key` is running a command (see [`Self::is_busy`]).
     pub fn has_busy_key(&self, key: &str) -> bool {
+        self.busy_count_key(key) > 0
+    }
+
+    /// How many terminals of `key` are running a command.
+    pub fn busy_count_key(&self, key: &str) -> usize {
         let sessions: Vec<Arc<Session>> = self
             .sessions
             .lock()
@@ -566,7 +571,7 @@ impl TerminalManager {
             .filter(|s| *s.key.lock() == key && !s.exited.load(Ordering::Acquire))
             .cloned()
             .collect();
-        busy_sessions(&sessions).into_iter().any(|busy| busy)
+        busy_sessions(&sessions).into_iter().filter(|busy| *busy).count()
     }
 
     /// Closes the terminals `key` opened: the project of that window is closing.
