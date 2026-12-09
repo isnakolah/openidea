@@ -435,6 +435,46 @@ export function consoleLinesMatching(matches: (line: string) => boolean, limit =
   return out;
 }
 
+/** Console lines grouped into log entries: a line, then the indented lines that continue it. */
+export function logEntries(lines: readonly string[]): string[][] {
+  const entries: string[][] = [];
+  for (const line of lines) {
+    const last = entries[entries.length - 1];
+    if (last && /^\s/.test(line) && line.trim()) last.push(line);
+    else entries.push([line]);
+  }
+  return entries;
+}
+
+/**
+ * Like `consoleLinesMatching`, per Run session (newest first), keeping whole log entries: when any
+ * line of an entry matches (ASP.NET prints the trace id on an indented scope line), the entry's
+ * lines all come along. Sessions without a match are listed with no lines.
+ */
+export function consoleSessionLinesMatching(matches: (line: string) => boolean, limit = 400) {
+  const sessions = [...useRun.getState().sessions].sort((a, b) => b.startedAt - a.startedAt);
+  return sessions.map((s) => {
+    const lines: string[] = [];
+    let left = limit;
+    const texts = (runtime(s.id)?.console.lines ?? []).map((l) => l.text);
+    for (const entry of logEntries(texts)) {
+      if (left <= 0) break;
+      if (!entry.some(matches)) continue;
+      const taken = entry.slice(0, left);
+      lines.push(...taken);
+      left -= taken.length;
+    }
+    return {
+      configId: s.config.id,
+      name: s.config.name,
+      cwd: s.config.cwd ?? null,
+      // A .NET configuration names its project in a parameter, not in its arguments.
+      args: s.config.params?.project ? [...s.config.args, s.config.params.project] : s.config.args,
+      lines,
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Settings changed from the run popover's chips
 
