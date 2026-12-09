@@ -1,0 +1,84 @@
+{
+  "changeEntries": [
+    {
+      "changeId": 1,
+      "changeTrackingId": 1,
+      "changeType": "edit",
+      "item": {
+        "objectId": "2B17693B7D43FFA466B900E97D3F0CC84459EEB6",
+        "originalObjectId": "7D03C6F2FC7B724BF6ED9D7B8F1D20BCA84A41C2",
+        "path": "/source/.eventids.md"
+      }
+    },
+    {
+      "changeId": 2,
+      "changeTrackingId": 2,
+      "changeType": "edit",
+      "item": {
+        "objectId": "E0AB68CF2BD360CFDF89878BD526FAD3F4851D52",
+        "originalObjectId": "0E83AD087B28966B91B9AB89F79A7C33597B122C",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Extensions/ScopeExtensions.cs"
+      }
+    },
+    {
+      "changeId": 6,
+      "changeTrackingId": 6,
+      "changeType": "edit",
+      "item": {
+        "objectId": "B04E292D20FB7E2A3952AAB6454AA82C2C3F1A09",
+        "originalObjectId": "25F69D914AF2BB63EBEDB69E3C339845B92D481F",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/ServiceCollectionExtensions.cs"
+      }
+    },
+    {
+      "changeId": 5,
+      "changeTrackingId": 5,
+      "changeType": "edit",
+      "item": {
+        "objectId": "A0763440E0BA20193C69272D7CBD8CA6E7F6FD36",
+        "originalObjectId": "B8FD32D9A3C078213CE4F3B566C59F6471D41CFB",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Mappings/ScopeMappingExtensions.cs"
+      }
+    },
+    {
+      "changeId": 4,
+      "changeTrackingId": 4,
+      "changeType": "edit",
+      "item": {
+        "objectId": "3505F89DF8555C5A927DE7513B6822BB53DC08CD",
+        "originalObjectId": "CB64D4AE040FF29ACA6E78F4360853BB0A9E14E4",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Interfaces/IScopeRepository.cs"
+      }
+    },
+    {
+      "changeId": 3,
+      "changeTrackingId": 3,
+      "changeType": "add",
+      "item": {
+        "objectId": "7BCA641D5BE6AB88740DB9489C77D923A5624F73",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Interfaces/ICertificationRoundService.cs"
+      }
+    },
+    {
+      "changeId": 7,
+      "changeTrackingId": 7,
+      "changeType": "edit, rename",
+      "item": {
+        "objectId": "A1",
+        "originalObjectId": "B2",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Services/RoundService.cs"
+      },
+      "originalPath": "/source/backend/api/Ra.CertificationManager.Api.Business/Services/CycleService.cs"
+    },
+    {
+      "changeId": 8,
+      "changeTrackingId": 8,
+      "changeType": "delete",
+      "item": {
+        "originalObjectId": "C3",
+        "path": "/source/backend/api/Ra.CertificationManager.Api.Business/Services/OldCycle.cs"
+      }
+    }
+  ],
+  "continuation_token": null
+}

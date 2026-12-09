@@ -1,0 +1,53 @@
+{
+  "continuation_token": null,
+  "count": 2,
+  "value": [
+    {
+      "author": {
+        "displayName": "Person 1",
+        "id": "6f1c2a7e-0000-4000-8000-000000000100",
+        "uniqueName": "user1@example.com"
+      },
+      "commonRefCommit": {
+        "commitId": "3e26c48816903c9ff3100f6698546913eed32007"
+      },
+      "createdDate": "2026-12-07T11:09:09.4509623Z",
+      "description": "CRT-719: Merge main and read the round month from the business clock",
+      "hasMoreCommits": false,
+      "id": 1,
+      "reason": "push",
+      "sourceRefCommit": {
+        "commitId": "fc691fc054a9b565fe2e530e0e77c3d242195e7f"
+      },
+      "targetRefCommit": {
+        "commitId": "5960fd67ada022ed9653f9c69b441f83f2a5be96"
+      },
+      "updatedDate": "2026-12-07T11:09:09.4509623Z"
+    },
+    {
+      "author": {
+        "displayName": "Person 1",
+        "id": "6f1c2a7e-0000-4000-8000-000000000100",
+        "uniqueName": "user1@example.com"
+      },
+      "commonRefCommit": {
+        "commitId": "2322f2a228ba07c34916c6990cb444f0dcb5fd35"
+      },
+      "createdDate": "2026-12-08T12:14:59.929676Z",
+      "description": "CRT-719: Merge main, move the round event IDs and migration after CRT-670, and remove empty rounds in the test delete only",
+      "hasMoreCommits": false,
+      "id": 2,
+      "push": {
+        "pushId": 83410
+      },
+      "reason": "push",
+      "sourceRefCommit": {
+        "commitId": "216a37c53ecee2c8104d55a34898f84cd3043785"
+      },
+      "targetRefCommit": {
+        "commitId": "2322f2a228ba07c34916c6990cb444f0dcb5fd35"
+      },
+      "updatedDate": "2026-12-08T12:14:59.929676Z"
+    }
+  ]
+}

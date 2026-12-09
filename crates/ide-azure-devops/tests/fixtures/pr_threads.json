@@ -1,0 +1,177 @@
+{
+  "continuation_token": null,
+  "count": 11,
+  "value": [
+    {
+      "comments": [
+        {
+          "author": {
+            "displayName": "Person 1",
+            "id": "6f1c2a7e-0000-4000-8000-000000000100",
+            "uniqueName": "user1@example.com"
+          },
+          "commentType": "system",
+          "content": "Policy status has been updated",
+          "id": 1,
+          "lastContentUpdatedDate": "2026-12-07T11:09:09.69Z",
+          "lastUpdatedDate": "2026-12-07T11:09:09.69Z",
+          "parentCommentId": 0,
+          "publishedDate": "2026-12-07T11:09:09.69Z"
+        }
+      ],
+      "id": 66910,
+      "isDeleted": false,
+      "lastUpdatedDate": "2026-12-07T11:09:09.69Z",
+      "publishedDate": "2026-12-07T11:09:09.69Z",
+      "pullRequestThreadContext": null,
+      "threadContext": null
+    },
+    {
+      "comments": [
+        {
+          "author": {
+            "displayName": "Person 4",
+            "id": "6f1c2a7e-0000-4000-8000-000000000104",
+            "uniqueName": "user4@example.com"
+          },
+          "commentType": "text",
+          "content": "Have all paths been tested to make sure this never fires?",
+          "id": 1,
+          "lastContentUpdatedDate": "2026-12-07T13:25:58.1Z",
+          "lastUpdatedDate": "2026-12-07T13:25:58.1Z",
+          "parentCommentId": 0,
+          "publishedDate": "2026-12-07T13:25:58.1Z"
+        }
+      ],
+      "id": 66940,
+      "isDeleted": false,
+      "lastUpdatedDate": "2026-12-08T12:54:17.36Z",
+      "publishedDate": "2026-12-07T13:25:58.1Z",
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 1
+        }
+      },
+      "status": "fixed",
+      "threadContext": {
+        "filePath": "/source/backend/api/Ra.CertificationManager.Api.Business/Extensions/ScopeExtensions.cs",
+        "rightFileEnd": {
+          "line": 162,
+          "offset": 78
+        },
+        "rightFileStart": {
+          "line": 162,
+          "offset": 1
+        }
+      }
+    },
+    {
+      "comments": [
+        {
+          "author": {
+            "displayName": "Person 4",
+            "id": "6f1c2a7e-0000-4000-8000-000000000104",
+            "uniqueName": "user4@example.com"
+          },
+          "commentType": "text",
+          "content": "This attaches a use to the method that makes its name not fit anymore.",
+          "id": 1,
+          "lastContentUpdatedDate": "2026-12-07T13:29:35.74Z",
+          "lastUpdatedDate": "2026-12-07T13:29:35.74Z",
+          "parentCommentId": 0,
+          "publishedDate": "2026-12-07T13:29:35.74Z"
+        }
+      ],
+      "id": 66944,
+      "isDeleted": false,
+      "lastUpdatedDate": "2026-12-07T13:29:35.74Z",
+      "publishedDate": "2026-12-07T13:29:35.74Z",
+      "pullRequestThreadContext": {
+        "changeTrackingId": 2,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 1
+        }
+      },
+      "status": "active",
+      "threadContext": {
+        "filePath": "/source/backend/api/Ra.CertificationManager.Api.Business/Extensions/ScopeExtensions.cs",
+        "rightFileEnd": {
+          "line": 492,
+          "offset": 119
+        },
+        "rightFileStart": {
+          "line": 492,
+          "offset": 1
+        }
+      }
+    },
+    {
+      "comments": [
+        {
+          "author": {
+            "displayName": "Person 4",
+            "id": "6f1c2a7e-0000-4000-8000-000000000104",
+            "uniqueName": "user4@example.com"
+          },
+          "commentType": "text",
+          "content": "An edit or extension would take the same round as the scope it edits, there is no need to look up other scopes.",
+          "id": 1,
+          "lastContentUpdatedDate": "2026-12-07T13:44:35.3Z",
+          "lastUpdatedDate": "2026-12-07T13:44:35.3Z",
+          "parentCommentId": 0,
+          "publishedDate": "2026-12-07T13:44:35.3Z"
+        }
+      ],
+      "id": 66946,
+      "isDeleted": false,
+      "lastUpdatedDate": "2026-12-08T12:57:20.617Z",
+      "publishedDate": "2026-12-07T13:44:35.3Z",
+      "pullRequestThreadContext": {
+        "changeTrackingId": 23,
+        "iterationContext": {
+          "firstComparingIteration": 1,
+          "secondComparingIteration": 1
+        }
+      },
+      "status": "fixed",
+      "threadContext": {
+        "filePath": "/source/backend/api/Ra.CertificationManager.Api.Integration.PostgreSql/Repositories/ScopeRepository.cs",
+        "rightFileEnd": {
+          "line": 599,
+          "offset": 68
+        },
+        "rightFileStart": {
+          "line": 599,
+          "offset": 1
+        }
+      }
+    },
+    {
+      "comments": [
+        {
+          "author": {
+            "displayName": "Person 6",
+            "id": "6f1c2a7e-0000-4000-8000-000000000118",
+            "uniqueName": "user6@example.com"
+          },
+          "commentType": "system",
+          "content": "I think this might be overly complex.",
+          "id": 1,
+          "lastContentUpdatedDate": "2026-12-08T12:15:00.07Z",
+          "lastUpdatedDate": "2026-12-08T12:15:00.07Z",
+          "parentCommentId": 0,
+          "publishedDate": "2026-12-08T12:15:00.07Z"
+        }
+      ],
+      "id": 67103,
+      "isDeleted": false,
+      "lastUpdatedDate": "2026-12-08T12:15:00.07Z",
+      "publishedDate": "2026-12-08T12:15:00.07Z",
+      "pullRequestThreadContext": null,
+      "threadContext": null
+    }
+  ]
+}
