@@ -279,6 +279,11 @@ export function AgentsView() {
     if (ext) void activateExternalSession(ext, root);
     else void executeAction("agents.openTask", id);
   };
+  // Enter or double-click switches to the session: the window moves to its worktree or branch.
+  const activateTask = (id: string) => {
+    if (externalById.has(id)) showTask(id);
+    else void executeAction("agents.switchToSession", id);
+  };
   // A click or arrow key in the list opens the session but keeps focus in the list, so its
   // shortcuts (Delete) still act on the selection; Enter and double-click focus the session.
   const previewTask = (task: string) => {
@@ -416,7 +421,7 @@ export function AgentsView() {
           )
             previewTask(lead.row.id);
         }}
-        onActivate={(n) => n.kind === "row" && showTask(n.row.id)}
+        onActivate={(n) => n.kind === "row" && activateTask(n.row.id)}
         onContextMenu={(n, sel, e) => {
           if (n?.kind !== "row") return;
           if (n.row.external) {

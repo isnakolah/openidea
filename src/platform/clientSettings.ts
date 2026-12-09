@@ -133,6 +133,7 @@ export const CLIENT_SETTINGS_KEYS = [
   "agents.sendWith",
   "agents.whileRunning",
   "agents.contextMenuAsk",
+  "agents.sessionSwitch",
   "agents.confirmTerminateOnClose",
 ] as const;
 

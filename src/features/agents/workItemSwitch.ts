@@ -85,6 +85,23 @@ function rememberLeaving(current: WorkItem | null, target: WorkItem) {
   if (current && lead && current.id !== target.id) setPreviousItem({ id: current.id, key: current.key, task: lead.id });
 }
 
+/**
+ * The one place that moves this window onto a checkout for session `session`, in place: the chat
+ * moves at once, the editor dims what it shows until the other checkout's tabs return, and the
+ * status bar shows the progress (`label`). The agents keep running across the switch, and so
+ * does what the checkout left runs. False when the user cancelled (Trust Project): the window
+ * stays where it was.
+ */
+export async function moveWindowTo(session: Pick<AgentTask, "id">, place: string, label = basename(place)) {
+  if (isOpenHere(place)) return true;
+  const s = useAgents.getState();
+  const previousChat = s.sessionLocation === "toolWindow" ? s.docked : null;
+  if (s.sessionLocation === "toolWindow") openTask(session.id, { focus: false });
+  const switched = await switchCheckout(place, label, () => whenTaskLoaded(session.id));
+  if (!switched && previousChat && previousChat !== session.id) openTask(previousChat, { focus: false });
+  return switched;
+}
+
 const itemLabel = (item: Pick<WorkItem, "key" | "title">) => item.key || item.title;
 
 /** Moves this window into `item` (or `mode` says otherwise) and shows `task`, else the item's lead session. */
@@ -105,19 +122,7 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
   const current = currentWorkItem(workItemsNow(), useProject.getState().project?.root, s.docked);
   const moved: string[] = [];
   if (place && !isOpenHere(place)) {
-    // The window stays and swaps in place: the chat moves at once, the editor dims what it shows
-    // until the other checkout's tabs return, and the status bar shows the progress.
-    const previousChat = s.sessionLocation === "toolWindow" ? s.docked : null;
-    if (s.sessionLocation === "toolWindow") openTask(session.id, { focus: false });
-    // The agents keep running across the switch, and so does what the checkout left runs.
-    const switched = await switchCheckout(place, session.branch ?? item.branch ?? basename(place), () =>
-      whenTaskLoaded(session.id),
-    );
-    // Cancelled (Trust Project): this window stays where it was.
-    if (!switched) {
-      if (previousChat && previousChat !== session.id) openTask(previousChat, { focus: false });
-      return;
-    }
+    if (!(await moveWindowTo(session, place, session.branch ?? item.branch ?? basename(place)))) return;
     moved.push(place);
   } else if (session.isolation === "local" && session.branch) {
     const outcome = await moveCheckoutTo(session.branch);

@@ -10,6 +10,7 @@ import { call, commands } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { notifications, type ChatCardActionArgs } from "@/workbench/contributions";
 import { promptInput } from "@/workbench/inputDialogs";
+import { switchCheckout } from "@/workbench/switchCheckout";
 import { retargetWindow, windowShows } from "../retarget";
 import { useAgents } from "../store";
 import {
@@ -139,8 +140,7 @@ export async function undoWorktreeMove(task: string, key: string | null): Promis
   if (!t || t.isolation !== "worktree") return;
   const root = t.projectRoot ?? useProject.getState().project?.root ?? null;
   if (root && windowShows(useProject.getState().project, t.cwd)) {
-    await call(commands.agentPrepareSwitch()).catch(() => undefined);
-    await executeAction("file.openProjectPath", { path: root, newWindow: false });
+    await switchCheckout(root);
   }
   try {
     await call(commands.agentLeaveWorktree(task, key));
