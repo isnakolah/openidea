@@ -78,6 +78,7 @@ agent_memory_reset_provider                  always             project_host bin
 agent_memory_set_auto                        always             project_host bindings async
 agent_merge_back                             trusted            project_host bindings async
 agent_merge_preview                          trusted            project_host bindings async
+agent_move_to_branch_worktree                trusted            project_host bindings async
 agent_move_to_ticket_worktree                trusted            project_host bindings async
 agent_pause_states                           trusted            project_host bindings sync
 agent_plugins_add_marketplace                always             project_host bindings async

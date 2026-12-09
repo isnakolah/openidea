@@ -238,6 +238,14 @@ export const commands = {
 	 */
 	agentMergePreview: (task: string, target: string | null) => typedError<AgentMergePreview, IdeError>(__TAURI_INVOKE("agent_merge_preview", { task, target })),
 	/**
+	 *  Switching to a session that is attached to existing branch `branch` (its pull request's)
+	 *  while it runs in the project's checkout: moves it into a worktree of its own, `folder` inside
+	 *  the managed worktrees folder, on that branch (from `origin/<branch>` when the remote has it;
+	 *  an existing worktree in `folder` is reused). The project's checkout and its uncommitted
+	 *  changes stay as they are.
+	 */
+	agentMoveToBranchWorktree: (task: string, branch: string, folder: string) => typedError<TicketWorktreeMove, IdeError>(__TAURI_INVOKE("agent_move_to_branch_worktree", { task, branch, folder })),
+	/**
 	 *  Start task's "Work in a worktree": moves session `task` from the project's checkout into the
 	 *  worktree of ticket `key` (by the workflow's rule; an existing one is reused) and posts the
 	 *  worktree card into its conversation. Runs only from the user's click.
@@ -5626,6 +5634,11 @@ export type AgentSettings_Deserialize = {
 	 *  that sends a question about what was right-clicked to the chat the user is in.
 	 */
 	contextMenuAsk?: boolean,
+	/**
+	 *  What switching to another agent session does to the window: move it to the session's
+	 *  worktree or branch (and pull it when that is safe), ask first, or nothing.
+	 */
+	sessionSwitch?: SessionSwitchPolicy,
 	/**  Settings new tasks of an agent start with: agent id → option id → value. */
 	defaults?: { [key in string]: { [key in string]: string } },
 	/**
@@ -5729,6 +5742,11 @@ export type AgentSettings_Serialize = {
 	 *  that sends a question about what was right-clicked to the chat the user is in.
 	 */
 	contextMenuAsk: boolean,
+	/**
+	 *  What switching to another agent session does to the window: move it to the session's
+	 *  worktree or branch (and pull it when that is safe), ask first, or nothing.
+	 */
+	sessionSwitch: SessionSwitchPolicy,
 	/**  Settings new tasks of an agent start with: agent id → option id → value. */
 	defaults: { [key in string]: { [key in string]: string } },
 	/**
@@ -18851,6 +18869,15 @@ export type SessionSchedule_Serialize = {
 	runs: number,
 	createdMs: number | null,
 };
+
+/**  What switching to another agent session does to the window (Settings › Agents). */
+export type SessionSwitchPolicy = 
+/**  Move the window to the session's worktree or branch, with a notice that can undo it. */
+"switch" | 
+/**  Ask in a notification before moving the window. */
+"ask" | 
+/**  Leave the window where it is. */
+"off";
 
 /**  What kind of work a session is. */
 export type SessionTag = "task" | "review" | "research";
