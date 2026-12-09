@@ -320,9 +320,14 @@ pub struct CardCheck {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CardSeverity {
+    // The pre-review's own words are taken too; the card shows High, Medium, Low and Note.
+    #[serde(alias = "high", alias = "critical")]
     Blocker,
+    #[serde(alias = "medium")]
     Major,
+    #[serde(alias = "low")]
     Minor,
+    #[serde(alias = "note")]
     Info,
 }
 
@@ -618,6 +623,21 @@ mod tests {
         );
         assert!(card(json!({ "threadId": true })).is_err());
         assert!(card(json!({})).is_err(), "a thread needs its id");
+    }
+
+    #[test]
+    fn a_finding_takes_the_pre_review_severity_words() {
+        let card = |severity: &str| {
+            WorkflowCard::from_agent(
+                json!({ "id": "f", "kind": "findings", "state": "active",
+                        "data": { "findings": [{ "id": "1", "severity": severity, "text": "x" }] } }),
+                0.0,
+            )
+        };
+        for word in ["high", "medium", "low", "note", "blocker", "major", "minor", "info", "critical"] {
+            assert!(card(word).is_ok(), "{word}");
+        }
+        assert!(card("urgent").is_err());
     }
 
     #[test]
