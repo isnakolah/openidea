@@ -123,7 +123,44 @@ const JAVA_TYPE_KEYS: Record<string, string> = {
   ENUM_NAME_ATTRIBUTES: "java.enum",
   TYPE_PARAMETER_NAME_ATTRIBUTES: "java.typeParameter",
 };
+/**
+ * Rider's C# keys. `ReSharper.CSHARP_*` restyle C# alone and fall back to the shared `ReSharper.*` key of
+ * their kind, then to the language default (`DEFAULT_CLASS_NAME`, …); Rider's bundled schemes mostly set
+ * the shared keys. They outrank the defaults that also colour these attributes, the C# key first.
+ */
+const RIDER_CSHARP_KEYS: Record<string, string> = {
+  "ReSharper.CSHARP_CLASS_IDENTIFIER": "csharp.className",
+  "ReSharper.CSHARP_INTERFACE_IDENTIFIER": "csharp.interface",
+  "ReSharper.CSHARP_STRUCT_IDENTIFIER": "csharp.struct",
+  "ReSharper.CSHARP_ENUM_IDENTIFIER": "csharp.enum",
+  "ReSharper.CSHARP_TYPE_PARAMETER_IDENTIFIER": "csharp.typeParameter",
+  "ReSharper.CSHARP_METHOD_IDENTIFIER": "csharp.functionDeclaration",
+  "ReSharper.CSHARP_PARAMETER_IDENTIFIER": "csharp.parameter",
+  "ReSharper.CSHARP_LOCAL_VARIABLE_IDENTIFIER": "csharp.identifier",
+  "ReSharper.CSHARP_FIELD_IDENTIFIER": "csharp.field",
+  "ReSharper.CSHARP_PROPERTY_IDENTIFIER": "csharp.field",
+  "ReSharper.CSHARP_STATIC_FIELD_IDENTIFIER": "csharp.staticField",
+  "ReSharper.CSHARP_CONSTANT_IDENTIFIER": "csharp.constant",
+  "ReSharper.CSHARP_NAMESPACE_IDENTIFIER": "csharp.packageReference",
+  "ReSharper.CSHARP_KEYWORD": "csharp.keyword",
+  "ReSharper.CSHARP_BUILTIN_TYPE_KEYWORD": "csharp.predefinedKeyword",
+  "ReSharper.CSHARP_CONTROL_FLOW_KEYWORD": "csharp.controlFlowKeyword",
+  "ReSharper.CSHARP_NUMBER": "csharp.number",
+  "ReSharper.CSHARP_STRING": "csharp.string",
+  "ReSharper.CSHARP_LINE_COMMENT": "csharp.lineComment",
+  "ReSharper.CSHARP_DOC_COMMENT": "csharp.docComment",
+  "ReSharper.CSHARP_OPERATOR_SIGN": "csharp.operator",
+  "ReSharper.STRUCT_IDENTIFIER": "csharp.struct",
+  "ReSharper.ENUM_IDENTIFIER": "csharp.enum",
+  "ReSharper.TYPE_PARAMETER_IDENTIFIER": "csharp.typeParameter",
+  "ReSharper.PROPERTY_IDENTIFIER": "csharp.field",
+  "ReSharper.NAMESPACE_IDENTIFIER": "csharp.packageReference",
+  "ReSharper.CONTROL_FLOW_KEYWORD": "csharp.controlFlowKeyword",
+};
+/** Rider colours a method's calls with its declaration's key. */
+const RIDER_ALSO_CALLS = new Set(["ReSharper.CSHARP_METHOD_IDENTIFIER"]);
 Object.assign(ATTRIBUTE_NAMES, {
+  ...RIDER_CSHARP_KEYS,
   KOTLIN_MUTABLE_VARIABLE: "kotlin.identifier",
   KOTLIN_PACKAGE_PROPERTY: "kotlin.field",
   KOTLIN_SYNTHETIC_EXTENSION_PROPERTY: "kotlin.field",
@@ -310,6 +347,8 @@ for (const id of [
   "pyTypeParameter",
   "pyInvalidEscape",
   "pyFormat",
+  // Exported under OPENIDEA_ names before Rider's C# keys were mapped.
+  ...new Set(Object.values(RIDER_CSHARP_KEYS)),
 ])
   ATTRIBUTE_NAMES[`OPENIDEA_${id}`] ??= id;
 
@@ -321,23 +360,31 @@ for (const id of [
 const PARENT_ANNOTATIONS: Record<string, string> = { Default: "#808000", Darcula: "#bbb529" };
 const KEY_ORDER = new Map(Object.keys(ATTRIBUTE_NAMES).map((name, i) => [name, i]));
 const LANGUAGE_PRECEDENCE = ["TS.", "JS.", "PY."];
-const precedence = (name: string) => {
+const LANGUAGE_BUCKETS = LANGUAGE_PRECEDENCE.length + 2;
+/** Lower wins. A key colouring `id` only as a fallback (`ALSO_*`) yields to any key that names it. */
+const precedence = (name: string, id: string) => {
   const prefixed = LANGUAGE_PRECEDENCE.findIndex((prefix) => name.startsWith(prefix));
   const language =
-    prefixed >= 0 ? prefixed : LANGUAGE_PRECEDENCE.length + (Object.hasOwn(JAVA_TYPE_KEYS, name) ? 0 : 1);
-  return language * KEY_ORDER.size + KEY_ORDER.get(name)!;
+    prefixed >= 0
+      ? prefixed
+      : LANGUAGE_PRECEDENCE.length +
+        (Object.hasOwn(JAVA_TYPE_KEYS, name) || Object.hasOwn(RIDER_CSHARP_KEYS, name) ? 0 : 1);
+  const fallback = ATTRIBUTE_NAMES[name] === id ? 0 : LANGUAGE_BUCKETS;
+  return (fallback + language) * KEY_ORDER.size + KEY_ORDER.get(name)!;
 };
-// Keys that also colour other attributes as their fallback. TypeScript's and Java's interfaces fall
-// back to the language default Interface name, as they do in WebStorm and IntelliJ; an explicit
-// JS./TS.INTERFACE or INTERFACE_NAME_ATTRIBUTES outranks it.
+// Keys that also colour other attributes as their fallback. TypeScript's, Java's and C#'s interfaces
+// fall back to the language default Interface name, as they do in WebStorm, IntelliJ and Rider; an
+// explicit JS./TS.INTERFACE, INTERFACE_NAME_ATTRIBUTES or ReSharper.CSHARP_INTERFACE_IDENTIFIER outranks it.
 const ALSO_TARGETS: Record<string, readonly string[]> = {
-  DEFAULT_INTERFACE_NAME: ["javascript.interface", "java.interface"],
+  DEFAULT_INTERFACE_NAME: ["javascript.interface", "java.interface", "csharp.interface"],
 };
 const targets = (name: string): string[] =>
   Object.hasOwn(ATTRIBUTE_NAMES, name)
     ? ALSO_CALLS.has(name)
       ? [ATTRIBUTE_NAMES[name]!, "javascript.functionCall"]
-      : [ATTRIBUTE_NAMES[name]!, ...(Object.hasOwn(ALSO_TARGETS, name) ? ALSO_TARGETS[name]! : [])]
+      : RIDER_ALSO_CALLS.has(name)
+        ? [ATTRIBUTE_NAMES[name]!, "csharp.functionCall"]
+        : [ATTRIBUTE_NAMES[name]!, ...(Object.hasOwn(ALSO_TARGETS, name) ? ALSO_TARGETS[name]! : [])]
     : [];
 
 // IntelliJ's EFFECT_TYPE codes. The box (0) and faded text (6) have no counterpart here; the bold and the
@@ -429,7 +476,7 @@ export function parseIcls(
     if (!inheritedValue(entry)) continue;
     for (const id of targets(name)) {
       const current = winners.get(id);
-      if (!current || precedence(name) < precedence(current.getAttribute("name")!)) winners.set(id, entry);
+      if (!current || precedence(name, id) < precedence(current.getAttribute("name")!, id)) winners.set(id, entry);
     }
   }
   let applied = 0;

@@ -353,6 +353,60 @@ describe(".icls schemes", () => {
     expect(explicit.className?.foreground).toBe("#ebcb8b");
   });
 
+  it("maps Rider's ReSharper C# keys onto the C# page, the C# key over the shared one over the default", () => {
+    const { scheme } = parseIcls(fixture("rider-dark-csharp"));
+    const a = scheme.attributes;
+    // C#-only keys.
+    expect(a["csharp.interface"]).toMatchObject({ foreground: "#d0a8ff", italic: true });
+    expect(a["csharp.functionDeclaration"]?.foreground).toBe("#4fd6ab");
+    expect(a["csharp.functionCall"]?.foreground).toBe("#4fd6ab");
+    expect(a["csharp.parameter"]?.foreground).toBe("#a0c4e8");
+    // Shared ReSharper.* keys, directly or through a C# key's baseAttributes.
+    expect(a["csharp.struct"]?.foreground).toBe("#e1bfff");
+    expect(a["csharp.enum"]?.foreground).toBe("#e1bfff");
+    expect(a["csharp.typeParameter"]?.foreground).toBe("#c191ff");
+    expect(a["csharp.packageReference"]?.foreground).toBe("#c191ff");
+    // The language defaults keep their own keys; an empty C# key leaves its attribute to them.
+    expect(a.className?.foreground).toBe("#c191ff");
+    expect(a.functionDeclaration?.foreground).toBe("#39cc9b");
+    expect(a.parameter?.foreground).toBe("#bdbdbd");
+    expect(a["csharp.className"]).toBeUndefined();
+    const xml = exportIcls("custom-r", { "custom-r": scheme });
+    expect(xml).toContain('name="ReSharper.CSHARP_INTERFACE_IDENTIFIER"');
+    expect(xml).toContain('name="ReSharper.CSHARP_STRUCT_IDENTIFIER"');
+    expect(parseIcls(xml).scheme.attributes).toMatchObject(a);
+  });
+
+  it("colours C#'s interface with the default Interface name until a C# key does", () => {
+    const opt = (name: string, value: string) =>
+      `<option name="${name}"><value><option name="FOREGROUND" value="${value}"/></value></option>`;
+    const parse = (...options: string[]) =>
+      parseIcls(`<scheme name="C"><attributes>${options.join("")}</attributes></scheme>`).scheme.attributes;
+    expect(parse(opt("DEFAULT_INTERFACE_NAME", "ebcb8b"))["csharp.interface"]?.foreground).toBe("#ebcb8b");
+    const explicit = parse(
+      opt("DEFAULT_INTERFACE_NAME", "ebcb8b"),
+      opt("ReSharper.CSHARP_INTERFACE_IDENTIFIER", "111111"),
+    );
+    expect(explicit["csharp.interface"]?.foreground).toBe("#111111");
+    // The C# key outranks the shared one, listed first or not.
+    const both = parse(
+      opt("ReSharper.STRUCT_IDENTIFIER", "222222"),
+      opt("ReSharper.CSHARP_STRUCT_IDENTIFIER", "333333"),
+    );
+    expect(both["csharp.struct"]?.foreground).toBe("#333333");
+  });
+
+  it("still reads C# attributes exported under OPENIDEA_ names, and keeps a call colour apart from the method's", () => {
+    const { scheme } = parseIcls(`<scheme name="Old"><attributes>
+      <option name="OPENIDEA_csharp.struct"><value><option name="FOREGROUND" value="123456"/></value></option>
+      <option name="ReSharper.CSHARP_METHOD_IDENTIFIER"><value><option name="FOREGROUND" value="111111"/></value></option>
+      <option name="OPENIDEA_csharp.functionCall"><value><option name="FOREGROUND" value="222222"/></value></option>
+      </attributes></scheme>`);
+    expect(scheme.attributes["csharp.struct"]?.foreground).toBe("#123456");
+    expect(scheme.attributes["csharp.functionDeclaration"]?.foreground).toBe("#111111");
+    expect(scheme.attributes["csharp.functionCall"]?.foreground).toBe("#222222");
+  });
+
   it("maps punctuation only from keys that do not spread one colour to other punctuation", () => {
     const opt = (name: string, c: string) =>
       `<option name="${name}"><value><option name="FOREGROUND" value="${c}"/></value></option>`;
