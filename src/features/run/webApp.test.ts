@@ -7,6 +7,7 @@ import {
   appUrlOf,
   declaredAppUrl,
   launchProfileUrl,
+  logEntries,
   opensIn,
   publishWebRunConfigs,
   trackWebApps,
@@ -197,5 +198,28 @@ describe("the browser's Run and open list", () => {
     ]);
     dispose();
     expect(useWebRunConfigs.getState().configs).toEqual([]);
+  });
+});
+
+describe("log entries", () => {
+  it("keeps a line with the indented lines that continue it", () => {
+    expect(
+      logEntries([
+        "info: Microsoft.EntityFrameworkCore.Database.Command[20101]",
+        "      Executed DbCommand (3ms) [Parameters=[], CommandType='Text']",
+        "      SELECT 1",
+        "",
+        "fail: Api[0]",
+        "      boom",
+      ]),
+    ).toEqual([
+      [
+        "info: Microsoft.EntityFrameworkCore.Database.Command[20101]",
+        "      Executed DbCommand (3ms) [Parameters=[], CommandType='Text']",
+        "      SELECT 1",
+      ],
+      [""],
+      ["fail: Api[0]", "      boom"],
+    ]);
   });
 });

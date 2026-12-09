@@ -19,7 +19,7 @@ pub mod secrets;
 pub mod site_data;
 pub mod trace;
 
-pub use buffers::{Buffers, ConsoleEntry, ConsoleLevel, NetworkEntry};
+pub use buffers::{Buffers, ConsoleEntry, ConsoleLevel, NetworkBody, NetworkEntry, ResponseInfo};
 pub use elements::{Element, PageRead, Resolved};
 pub use events::BrowserEvent;
 pub use origin::Origin;

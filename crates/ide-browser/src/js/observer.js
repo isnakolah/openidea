@@ -1,7 +1,8 @@
-// OpenIDEA's built-in browser: reports the page's console, fetch/XHR requests and navigation to
-// the IDE (the pane's Console and Network drawer, and Claude's browser_console/browser_network).
-// Runs in the page's own world at document start. A same-origin request without a
-// `traceparent` gets one, so its server log lines can be matched to it.
+// OpenIDEA's built-in browser: reports the page's console, fetch/XHR requests (headers, text
+// bodies up to 256 KB), the document's own load and navigation to the IDE (the Console and
+// Network tool windows, and Claude's browser_console/browser_network). Runs in the page's own
+// world at document start. A same-origin request without a `traceparent` gets one, so its server
+// log lines can be matched to it. What it captures stays in the IDE's memory.
 (() => {
   if (window.__openideaObserved) return;
   Object.defineProperty(window, "__openideaObserved", { value: true });
@@ -58,6 +59,43 @@
   };
   let seq = 0;
 
+  const MAX_BODY = 256 * 1024;
+  const MAX_DOCUMENT = 5 * 1024 * 1024;
+  const TEXT_TYPE = /^(?:text\/|application\/(?:[\w.+-]*\+)?(?:json|xml|javascript|x-www-form-urlencoded|graphql)\b)/i;
+  const isText = (type) => !!type && TEXT_TYPE.test(type) && !/event-stream/i.test(type);
+  const isJson = (type) => /^application\/(?:[\w.+-]*\+)?json\b/i.test(type || "");
+  const headerList = (headers) => {
+    const out = [];
+    try {
+      headers.forEach((value, name) => out.push([name, value]));
+    } catch (_) {
+      /* not iterable */
+    }
+    return out;
+  };
+  const sizeOf = (length, text) => {
+    const n = Number(length);
+    if (length !== null && length !== undefined && length !== "" && Number.isFinite(n)) return n;
+    if (typeof text !== "string") return undefined;
+    try {
+      return new TextEncoder().encode(text).length;
+    } catch (_) {
+      return text.length;
+    }
+  };
+  /** A request body as text, when it is text (forms and blobs are named, not read). */
+  const bodyText = (body) => {
+    if (body === undefined || body === null) return undefined;
+    if (typeof body === "string") return body.slice(0, MAX_BODY);
+    if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) return body.toString();
+    if (typeof FormData !== "undefined" && body instanceof FormData) {
+      const parts = [];
+      body.forEach((value, name) => parts.push(name + "=" + (typeof value === "string" ? value : "[file]")));
+      return parts.join("&").slice(0, MAX_BODY);
+    }
+    return undefined;
+  };
+
   const nativeFetch = window.fetch;
   if (typeof nativeFetch === "function") {
     window.fetch = function (input, init) {
@@ -79,10 +117,42 @@
       }
       const id = "f" + ++seq;
       const started = performance.now();
-      post({ kind: "request", id, method, url, traceId: trace, via: "fetch" });
+      post({
+        kind: "request",
+        id,
+        method,
+        url,
+        traceId: trace,
+        via: "fetch",
+        headers: headerList(headers),
+        body: bodyText(init && init.body),
+      });
       return nativeFetch.apply(this, args).then(
         (response) => {
-          post({ kind: "response", id, status: response.status, ms: performance.now() - started });
+          const type = response.headers.get("content-type") || "";
+          const length = response.headers.get("content-length");
+          post({
+            kind: "response",
+            id,
+            status: response.status,
+            ms: performance.now() - started,
+            headers: headerList(response.headers),
+            contentType: type,
+            size: sizeOf(length),
+          });
+          if (isText(type) && response.type !== "opaque" && !(Number(length) > 4 * MAX_BODY)) {
+            try {
+              response
+                .clone()
+                .text()
+                .then(
+                  (text) => post({ kind: "body", id, text: text.slice(0, MAX_BODY), size: sizeOf(length, text) }),
+                  () => {},
+                );
+            } catch (_) {
+              /* the body was already used */
+            }
+          }
           return response;
         },
         (error) => {
@@ -111,6 +181,7 @@
         method: String(method).toUpperCase(),
         url: new URL(url, location.href).href,
         trace: null,
+        headers: [],
       });
     } catch (_) {
       xhrs.delete(this);
@@ -119,33 +190,72 @@
   };
   proto.setRequestHeader = function (name, value) {
     const meta = xhrs.get(this);
-    if (meta && String(name).toLowerCase() === "traceparent") meta.trace = traceOf(value);
+    if (meta) {
+      meta.headers.push([String(name), String(value)]);
+      if (String(name).toLowerCase() === "traceparent") meta.trace = traceOf(value);
+    }
     return setRequestHeader.apply(this, arguments);
   };
-  proto.send = function () {
+  const xhrHeaders = (xhr) =>
+    String(xhr.getAllResponseHeaders() || "")
+      .split(/\r?\n/)
+      .map((line) => {
+        const at = line.indexOf(":");
+        return at > 0 ? [line.slice(0, at).trim(), line.slice(at + 1).trim()] : null;
+      })
+      .filter(Boolean);
+  const xhrText = (xhr) => {
+    try {
+      if (xhr.responseType === "" || xhr.responseType === "text") return xhr.responseText;
+      if (xhr.responseType === "json") return JSON.stringify(xhr.response);
+    } catch (_) {
+      /* not readable */
+    }
+    return undefined;
+  };
+  proto.send = function (body) {
     const meta = xhrs.get(this);
     if (meta) {
       if (!meta.trace && sameOrigin(meta.url)) {
         const trace = hex(16);
+        const header = "00-" + trace + "-" + hex(8) + "-01";
         try {
-          setRequestHeader.call(this, "traceparent", "00-" + trace + "-" + hex(8) + "-01");
+          setRequestHeader.call(this, "traceparent", header);
           meta.trace = trace;
+          meta.headers.push(["traceparent", header]);
         } catch (_) {
           /* not opened */
         }
       }
       const started = performance.now();
-      post({ kind: "request", id: meta.id, method: meta.method, url: meta.url, traceId: meta.trace, via: "xhr" });
+      post({
+        kind: "request",
+        id: meta.id,
+        method: meta.method,
+        url: meta.url,
+        traceId: meta.trace,
+        via: "xhr",
+        headers: meta.headers,
+        body: bodyText(body),
+      });
       this.addEventListener(
         "loadend",
-        () =>
+        () => {
+          const type = this.getResponseHeader("content-type") || "";
+          const length = this.getResponseHeader("content-length");
+          const text = this.status && isText(type) ? xhrText(this) : undefined;
           post({
             kind: "response",
             id: meta.id,
             status: this.status || null,
             ms: performance.now() - started,
             error: this.status ? undefined : "The request failed",
-          }),
+            headers: this.status ? xhrHeaders(this) : [],
+            contentType: type,
+            size: sizeOf(length, text),
+          });
+          if (typeof text === "string") post({ kind: "body", id: meta.id, text: text.slice(0, MAX_BODY) });
+        },
         { once: true },
       );
     }
@@ -168,7 +278,31 @@
   }
   window.addEventListener("popstate", nav);
   window.addEventListener("hashchange", nav);
+  // The document itself: what the page knows of its own load, and a JSON document's text for the
+  // viewer (the native view adds the status and headers it can't read).
+  const loaded = () => {
+    if (window.top !== window) return;
+    let timing = null;
+    try {
+      timing = performance.getEntriesByType("navigation")[0] || null;
+    } catch (_) {
+      timing = null;
+    }
+    const type = document.contentType || "";
+    let text;
+    if (isJson(type) && document.body) text = String(document.body.innerText || "").slice(0, MAX_DOCUMENT);
+    post({
+      kind: "document",
+      url: location.href,
+      contentType: type,
+      status: timing && timing.responseStatus ? timing.responseStatus : undefined,
+      ms: timing ? timing.responseEnd - timing.startTime : undefined,
+      size: timing && timing.encodedBodySize ? timing.encodedBodySize : undefined,
+      text,
+    });
+  };
   document.addEventListener("DOMContentLoaded", () => {
+    loaded();
     nav();
     if (document.head)
       new MutationObserver(nav).observe(document.head, { childList: true, characterData: true, subtree: true });

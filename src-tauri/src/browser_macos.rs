@@ -247,6 +247,46 @@ unsafe fn loopback_trust_credential(challenge: &AnyObject) -> Option<Retained<An
     unsafe { msg_send![class!(NSURLCredential), credentialForTrust: trust] }
 }
 
+/// A main-frame `WKNavigationResponse`'s URL, status, headers and type; `None` for a subframe.
+unsafe fn navigation_response(navigation: &AnyObject) -> Option<(String, ide_browser::ResponseInfo)> {
+    let main: bool = unsafe { msg_send![navigation, isForMainFrame] };
+    if !main {
+        return None;
+    }
+    let response: Option<Retained<AnyObject>> = unsafe { msg_send![navigation, response] };
+    let response = response?;
+    let url: Option<Retained<NSURL>> = unsafe { msg_send![&*response, URL] };
+    let url = string(url.and_then(|u| u.absoluteString()));
+    let mime: Option<Retained<NSString>> = unsafe { msg_send![&*response, MIMEType] };
+    let expected: i64 = unsafe { msg_send![&*response, expectedContentLength] };
+    let mut info = ide_browser::ResponseInfo {
+        content_type: mime.map(|m| m.to_string()),
+        size: u64::try_from(expected).ok(),
+        ..Default::default()
+    };
+    let http: bool = unsafe { msg_send![&*response, isKindOfClass: class!(NSHTTPURLResponse)] };
+    if http {
+        let status: isize = unsafe { msg_send![&*response, statusCode] };
+        info.status = u16::try_from(status).ok();
+        let fields: Option<Retained<AnyObject>> = unsafe { msg_send![&*response, allHeaderFields] };
+        if let Some(fields) = fields {
+            let keys: Retained<AnyObject> = unsafe { msg_send![&*fields, allKeys] };
+            let count: usize = unsafe { msg_send![&*keys, count] };
+            for i in 0..count.min(200) {
+                let key: Retained<AnyObject> = unsafe { msg_send![&*keys, objectAtIndex: i] };
+                let value: Option<Retained<AnyObject>> = unsafe { msg_send![&*fields, objectForKey: &*key] };
+                if let (Some(k), Some(v)) =
+                    (key.downcast_ref::<NSString>(), value.as_deref().and_then(|v| v.downcast_ref::<NSString>()))
+                {
+                    info.headers.push((k.to_string(), v.to_string()));
+                }
+            }
+            info.headers.sort_by_key(|h| h.0.to_ascii_lowercase());
+        }
+    }
+    Some((url, info))
+}
+
 // --- The delegate: navigation, new windows, and the observer script's messages. ---
 
 struct DelegateIvars {
@@ -271,6 +311,19 @@ define_class!(
             handler: &block2::DynBlock<dyn Fn(WKNavigationActionPolicy)>,
         ) {
             handler.call((self.policy(action),));
+        }
+
+        /// Records a main-frame page load's status and headers (the page's script can't read them);
+        /// the load always goes on.
+        #[unsafe(method(webView:decidePolicyForNavigationResponse:decisionHandler:))]
+        fn decide_response(&self, _web: &WKWebView, response: &AnyObject, handler: &block2::DynBlock<dyn Fn(isize)>) {
+            const ALLOW: isize = 1;
+            if let Ok(h) = handles(self.ivars().id)
+                && let Some((url, info)) = unsafe { navigation_response(response) }
+            {
+                h.shared.on_document_response(url, info);
+            }
+            handler.call((ALLOW,));
         }
 
         #[unsafe(method(webView:didStartProvisionalNavigation:))]
@@ -375,6 +428,12 @@ impl Delegate {
         let Ok(h) = handles(id) else { return WKNavigationActionPolicy::Allow };
         let main_frame =
             unsafe { action.targetFrame() }.is_some_and(|frame: Retained<WKFrameInfo>| unsafe { frame.isMainFrame() });
+        if main_frame {
+            let request = unsafe { action.request() };
+            let method: Option<Retained<NSString>> = unsafe { msg_send![&*request, HTTPMethod] };
+            let url = string(request.URL().and_then(|u| u.absoluteString()));
+            *h.shared.document_method.lock() = Some((url, string(method).to_ascii_uppercase()));
+        }
         if !main_frame || !h.shared.driving.load(Ordering::SeqCst) {
             return WKNavigationActionPolicy::Allow;
         }
@@ -815,6 +874,39 @@ pub async fn eval_json(app: &AppHandle, id: u32, body: String) -> IdeResult<Stri
                 arguments: std::ptr::null_mut::<AnyObject>(),
                 inFrame: std::ptr::null_mut::<AnyObject>(),
                 inContentWorld: &*h.world,
+                completionHandler: &*block
+            ];
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Runs `body` (an async function body returning a JSON string) in the page's own world, so what
+/// it does is what the page does: its fetch goes through the observer and sends the page's cookies.
+pub async fn eval_page_json(app: &AppHandle, id: u32, body: String) -> IdeResult<String> {
+    on_main_later(app, Duration::from_secs(60), move |_, reply| {
+        let h = handles(id)?;
+        let block = RcBlock::new(move |result: *mut AnyObject, error: *mut NSError| {
+            let value = match unsafe { error.as_ref() } {
+                Some(error) => {
+                    Err(IdeError::internal(format!("the page's script failed: {}", error.localizedDescription())))
+                }
+                None => unsafe { result.as_ref() }
+                    .and_then(|r| r.downcast_ref::<NSString>())
+                    .map(|s| s.to_string())
+                    .ok_or_else(|| IdeError::internal("the page's script answered nothing")),
+            };
+            reply.send(value);
+        });
+        unsafe {
+            let world: Retained<AnyObject> = msg_send![class!(WKContentWorld), pageWorld];
+            let _: () = msg_send![
+                &*h.web,
+                callAsyncJavaScript: &*NSString::from_str(&body),
+                arguments: std::ptr::null_mut::<AnyObject>(),
+                inFrame: std::ptr::null_mut::<AnyObject>(),
+                inContentWorld: &*world,
                 completionHandler: &*block
             ];
         }

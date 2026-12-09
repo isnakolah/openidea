@@ -7,7 +7,7 @@ use crate::state::AppState;
 use ide_browser::elements::{PageRead, Resolved, valid_ref};
 use ide_browser::policy::Access;
 use ide_browser::site_data::SiteDataRecord;
-use ide_browser::{BrowserEvent, ConsoleEntry, ConsoleLevel, NetworkEntry, scripts, secrets};
+use ide_browser::{BrowserEvent, ConsoleEntry, ConsoleLevel, NetworkBody, NetworkEntry, scripts, secrets};
 use ide_command::desktop_command;
 use ide_core::{IdeError, IdeResult};
 use serde::Serialize;
@@ -348,12 +348,58 @@ pub fn browser_network(
     Ok(browser.view(view)?.buffers.lock().network(limit.unwrap_or(500) as usize))
 }
 
-/// Clears the console and request lists the drawer shows.
+/// What request `id` of the page sent (Payload) and got back (Response), while still kept in
+/// memory. Bodies are never written to disk.
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
-pub fn browser_clear_log(browser: State<'_, BrowserState>, view: u32) -> IdeResult<()> {
-    browser.view(view)?.buffers.lock().clear();
+pub fn browser_network_body(browser: State<'_, BrowserState>, view: u32, id: u32) -> IdeResult<NetworkBody> {
+    let shared = browser.view(view)?;
+    let buffers = shared.buffers.lock();
+    if buffers.entry(id).is_none() {
+        return Err(IdeError::not_found("this request is no longer in the list"));
+    }
+    Ok(buffers.body(id).unwrap_or_default())
+}
+
+/// Sends captured request `id` again from the page (Replay request): the page's cookies apply,
+/// and the replay shows as a new row with a fresh trace id. Answers the replay's status.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn browser_replay(app: AppHandle, browser: State<'_, BrowserState>, view: u32, id: u32) -> IdeResult<u16> {
+    let shared = browser.view(view)?;
+    let (entry, body) = {
+        let buffers = shared.buffers.lock();
+        let entry = buffers.entry(id).ok_or_else(|| IdeError::not_found("this request is no longer in the list"))?;
+        (entry, buffers.body(id).unwrap_or_default())
+    };
+    if entry.via == "document" {
+        native::navigate(&app, view, entry.url, false).await?;
+        return Ok(0);
+    }
+    let script = scripts::replay(&entry.method, &entry.url, &entry.request_headers, body.payload.as_deref());
+    let answer = native::eval_page_json(&app, view, script).await?;
+    let status = serde_json::from_str::<serde_json::Value>(&answer)
+        .ok()
+        .and_then(|v| v.get("status").and_then(serde_json::Value::as_u64))
+        .and_then(|s| u16::try_from(s).ok())
+        .unwrap_or(0);
+    Ok(status)
+}
+
+/// Clears the console (`console`), the request list (`network`) or both (`None`).
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn browser_clear_log(browser: State<'_, BrowserState>, view: u32, kind: Option<String>) -> IdeResult<()> {
+    let shared = browser.view(view)?;
+    let mut buffers = shared.buffers.lock();
+    match kind.as_deref() {
+        Some("console") => buffers.clear_console(),
+        Some("network") => buffers.clear_network(),
+        _ => buffers.clear(),
+    }
     Ok(())
 }
 
@@ -508,9 +554,11 @@ ide_command::desktop_domain!(
     browser_history,
     browser_navigate,
     browser_network,
+    browser_network_body,
     browser_open,
     browser_open_inspector,
     browser_read,
+    browser_replay,
     browser_set_driving,
     browser_set_frame,
     browser_set_project_ports,

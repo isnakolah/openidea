@@ -125,8 +125,8 @@ function directoryArg(arg: unknown): string | null {
   return typeof dir === "string" && dir ? dir : null;
 }
 
-/** New HTTP Request: `requests[_n].http` in `directory`, else a scratch, with an example request. */
-async function newRequest(directory?: string) {
+/** New HTTP Request: `requests[_n].http` in `directory`, else a scratch, with an example request (or `text`). */
+async function newRequest(directory?: string, text: string = NEW_REQUEST_TEMPLATE) {
   try {
     const dir = directory ?? (await scratchesDir());
     if (directory) {
@@ -144,7 +144,7 @@ async function newRequest(directory?: string) {
     emitLocalIdeEvent({ type: "fsChanged", created: [path], modified: [], removed: [] });
     await editorService().openFile(path, { focus: true });
     const e = activeEditor();
-    if (e?.ctx.path === path) e.view.dispatch({ changes: { from: 0, insert: NEW_REQUEST_TEMPLATE } });
+    if (e?.ctx.path === path) e.view.dispatch({ changes: { from: 0, insert: text } });
   } catch (e) {
     notifications().notify({
       level: "error",
@@ -303,8 +303,11 @@ export function activate(): () => void {
         icon: "file-http",
         keywords: ["http client", "rest", "scratch", "curl"],
         when: "projectOpen",
-        // `{ directory }` (New › HTTP Request): ask for the name there, like IDEA.
+        // `{ directory }` (New › HTTP Request): ask for the name there, like IDEA. `{ text }` (the
+        // browser's Network › Open as .http): a scratch with that request.
         run: async ({ arg }) => {
+          const text = (arg as { text?: unknown } | undefined)?.text;
+          if (typeof text === "string" && isTauri()) return newRequest(undefined, text);
           const directory = directoryArg(arg);
           if (directory && getAction("templates.newFromTemplate"))
             await executeAction("templates.newFromTemplate", newRequestArg(directory));
