@@ -199,7 +199,7 @@ describe("PrDraftCard", () => {
 
   it("opens Changes to push without the focus the first time only", () => {
     showCard();
-    expect(shown).toEqual([{ root: "/repo", base: "origin/main", focus: false }]);
+    expect(shown).toEqual([{ root: "/repo", base: "origin/main", task: "t1", focus: false }]);
     cleanup();
     showCard();
     expect(shown).toHaveLength(1);
@@ -227,6 +227,7 @@ describe("PrDraftTab", () => {
     expect(shown.at(-1)).toEqual({
       root: "/repo",
       base: "origin/main",
+      task: "t1",
       focus: true,
       reveal: "/repo/src/Application/ScopeFactoryService.cs",
     });

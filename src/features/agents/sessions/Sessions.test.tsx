@@ -281,6 +281,7 @@ describe("Sessions in a project with a workflow", () => {
         worktree: {} as never,
         stages,
         review: null,
+        layers: [],
       },
       error: null,
     });

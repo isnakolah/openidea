@@ -101,6 +101,7 @@ export function CommitsCard(props: ChatCardProps) {
                       void executeAction(CHANGES_TO_PUSH_ACTION, {
                         only: c.paths!.map((p) => absolutePath(props.cwd, p)),
                         label: c.subject,
+                        task: props.task,
                       });
                     }
                   : undefined

@@ -3692,6 +3692,11 @@ export const commands = {
 	/**  In order; `[[stage]]` in the file. */
 	stages: WorkflowStage_Serialize[],
 	review: WorkflowReview_Serialize | null,
+	/**
+	 *  The project's layers, in order, which group the files of Changes to push; a file goes
+	 *  to the first layer one of whose globs matches its repository-relative path.
+	 */
+	layers: WorkflowLayer_Serialize[],
 } | null, IdeError>(__TAURI_INVOKE("workflow_get")),
 	/**
 	 *  The worktree folder (inside the managed worktrees folder), branch and base a session started
@@ -22006,6 +22011,22 @@ export type WorkflowJira_Serialize = {
 	transitions: { [key in string]: string },
 };
 
+export type WorkflowLayer = WorkflowLayer_Serialize | WorkflowLayer_Deserialize;
+
+export type WorkflowLayer_Deserialize = {
+	/**  Such as `Domain`. */
+	name: string,
+	/**  Globs of repository-relative paths: `*` within a folder, `**` across folders. */
+	paths: string[],
+};
+
+export type WorkflowLayer_Serialize = {
+	/**  Such as `Domain`. */
+	name: string,
+	/**  Globs of repository-relative paths: `*` within a folder, `**` across folders. */
+	paths: string[],
+};
+
 export type WorkflowReview = WorkflowReview_Serialize | WorkflowReview_Deserialize;
 
 export type WorkflowReview_Deserialize = {
@@ -22083,6 +22104,11 @@ export type Workflow_Deserialize = {
 	/**  In order; `[[stage]]` in the file. */
 	stage?: WorkflowStage_Deserialize[],
 	review?: WorkflowReview_Deserialize | null,
+	/**
+	 *  The project's layers, in order, which group the files of Changes to push; a file goes
+	 *  to the first layer one of whose globs matches its repository-relative path.
+	 */
+	layers?: WorkflowLayer_Deserialize[],
 };
 
 export type Workflow_Serialize = {
@@ -22093,6 +22119,11 @@ export type Workflow_Serialize = {
 	/**  In order; `[[stage]]` in the file. */
 	stages: WorkflowStage_Serialize[],
 	review: WorkflowReview_Serialize | null,
+	/**
+	 *  The project's layers, in order, which group the files of Changes to push; a file goes
+	 *  to the first layer one of whose globs matches its repository-relative path.
+	 */
+	layers: WorkflowLayer_Serialize[],
 };
 
 export type WorkingTreeChange = {

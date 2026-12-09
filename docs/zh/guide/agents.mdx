@@ -327,9 +327,29 @@ id = "build"
 label = "Build"
 skill = "pre-review"
 checks = ["build", "unit", "api", "lint"]
+
+[[layers]]                         # 可选：要推送的更改按此分组
+name = "Domain"
+paths = ["**/*.Domain/**", "**/Domain/**"]
+
+[[layers]]
+name = "Application"
+paths = ["**/*.Application/**", "**/Application/**"]
+
+[[layers]]
+name = "Infrastructure"
+paths = ["**/*.Infrastructure/**", "**/Infrastructure/**"]
+
+[[layers]]
+name = "Tests"
+paths = ["**/*.Tests/**", "**/*Tests/**", "**/*.test.ts"]
 ```
 
 每个 `[[stage]]` 按顺序对应步骤条的一段；`id` 是 agent 推进会话时使用的名称。`transitions` 把工作流步骤映射到工单要移到的 Jira 状态。
+
+`[[layers]]` 可选。每个分层有名称和若干相对仓库路径的 glob（`*` 匹配一层文件夹内，`**` 跨文件夹）；**要推送的更改** 把文件列在第一个匹配的分层下，其余列在 **Other** 下。未配置分层时按文件夹分组。
+
+在 PR 阶段，**拉取请求草稿** 卡片显示标题、各节内容和 **PR 创建后将工单移到 Review**。**在编辑器中编辑** 会在编辑器标签页中打开草稿，每节可在 **预览** 和 **编辑** 之间切换；卡片与标签页编辑的是同一份草稿。草稿第一次出现时，**要推送的更改** 会在聊天旁打开，但不会抢走焦点。其中每个文件的标题会注明所属提交（已提交、提交卡片计划中，或尚未提交）；在提交卡片中选中一个提交只显示它的文件。点击某行的边栏可以给自己写备注（只保存在本机，不会推送）；**把我的备注发给 agent** 会以 `path:line — note` 的形式放进消息输入框。pre-review 结果之后由 agent 工具修改的行会带有标记。点击 **Commit, push, create PR** 之前不会提交、推送或创建任何内容。
 
 ## 限制
 

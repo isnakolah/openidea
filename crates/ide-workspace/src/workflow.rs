@@ -29,6 +29,10 @@ pub struct Workflow {
     pub stages: Vec<WorkflowStage>,
     #[serde(default)]
     pub review: Option<WorkflowReview>,
+    /// The project's layers, in order, which group the files of Changes to push; a file goes
+    /// to the first layer one of whose globs matches its repository-relative path.
+    #[serde(default)]
+    pub layers: Vec<WorkflowLayer>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -98,6 +102,15 @@ pub struct WorkflowReview {
     pub stages: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all(serialize = "camelCase", deserialize = "snake_case"), deny_unknown_fields)]
+pub struct WorkflowLayer {
+    /// Such as `Domain`.
+    pub name: String,
+    /// Globs of repository-relative paths: `*` within a folder, `**` across folders.
+    pub paths: Vec<String>,
+}
+
 impl Workflow {
     /// Parses and checks the file's text.
     pub fn parse(text: &str) -> IdeResult<Self> {
@@ -129,6 +142,19 @@ impl Workflow {
             && !jira.base_url.starts_with("http://")
         {
             return bad(format!("jira.base_url \"{}\" is not an http(s) address", jira.base_url));
+        }
+        let mut names = HashSet::new();
+        for layer in &self.layers {
+            let name = layer.name.trim();
+            if name.is_empty() {
+                return bad("a layer has no name".into());
+            }
+            if !names.insert(name.to_lowercase()) {
+                return bad(format!("layer \"{name}\" is listed twice"));
+            }
+            if layer.paths.iter().all(|p| p.trim().is_empty()) {
+                return bad(format!("layer \"{name}\" has no paths"));
+            }
         }
         let w = &self.worktree;
         if w.path.trim().is_empty() || w.branch.trim().is_empty() || w.base.trim().is_empty() {
@@ -270,6 +296,14 @@ checks = ["build", "unit", "api", "lint"]
 
 [review]
 stages = ["intro", "worktree", "prereview", "comments", "send"]
+
+[[layers]]
+name = "Domain"
+paths = ["**/*.Domain/**"]
+
+[[layers]]
+name = "Tests"
+paths = ["**/*.Tests/**", "**/*Tests/**"]
 "#;
 
     #[test]
@@ -280,6 +314,8 @@ stages = ["intro", "worktree", "prereview", "comments", "send"]
         assert_eq!(w.stages.iter().map(|s| s.id.as_str()).collect::<Vec<_>>(), ["ticket", "build"]);
         assert_eq!(w.stages[1].checks, ["build", "unit", "api", "lint"]);
         assert_eq!(w.review.unwrap().stages.len(), 5);
+        assert_eq!(w.layers.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(), ["Domain", "Tests"]);
+        assert_eq!(w.layers[1].paths, ["**/*.Tests/**", "**/*Tests/**"]);
         let json = serde_json::to_value(Workflow::parse(FULL).unwrap()).unwrap();
         assert_eq!(json["azureDevops"]["org"], "Org", "the UI reads camelCase");
         assert_eq!(json["jira"]["baseUrl"], "https://jira.example.org");
@@ -290,7 +326,7 @@ stages = ["intro", "worktree", "prereview", "comments", "send"]
         let w = Workflow::parse("version = 1\n").unwrap();
         assert_eq!(w.worktree, WorkflowWorktree::default());
         assert_eq!(w.worktree.path, "../{repo}.worktrees/{key}");
-        assert!(w.stages.is_empty() && w.jira.is_none());
+        assert!(w.stages.is_empty() && w.jira.is_none() && w.layers.is_empty());
     }
 
     #[test]
@@ -305,6 +341,10 @@ stages = ["intro", "worktree", "prereview", "comments", "send"]
             ("version = 1\nstages = []\n", "unknown field"),
             ("version = 1\n[worktree]\npath = \"\"\n", "must not be empty"),
             ("version = = 1", "workflow.toml"),
+            ("version = 1\nlayers = [{ name = \" \", paths = [\"a/**\"] }]\n", "no name"),
+            ("version = 1\nlayers = [{ name = \"A\", paths = [] }]\n", "no paths"),
+            ("version = 1\nlayers = [{ name = \"A\", paths = [\"a\"] }, { name = \"a\", paths = [\"b\"] }]\n", "twice"),
+            ("version = 1\nlayers = [{ name = \"A\", glob = [\"a\"] }]\n", "unknown field"),
         ] {
             let e = Workflow::parse(text).unwrap_err();
             assert!(e.message.contains(why), "{text:?}: {}", e.message);

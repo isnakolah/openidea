@@ -64,7 +64,7 @@ import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
 import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest";
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { publishTicketSessions } from "./ticketSessions";
-import { sessionCards, subscribeSessionCards } from "./sessionCards";
+import { editsAfterCard, sessionCards, subscribeSessionCards } from "./sessionCards";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
 import { clearAgentTabFontZoom } from "./fontZoom";
@@ -699,6 +699,7 @@ export function activate(): () => void {
     sessionCards,
     subscribeSessionCards,
     loadSession: (task) => loadEntries(task),
+    editsAfterCard,
     runCardAction: (task, card, actionId, choice) =>
       import("./session/WorkflowCardEntry").then((m) => m.runCardAction(task, card, actionId, choice)),
   });
