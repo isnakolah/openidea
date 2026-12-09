@@ -83,3 +83,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.lineStats {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+.lineAdded {
+  color: var(--vcs-added);
+}
+.lineRemoved {
+  color: var(--vcs-deleted);
+}
