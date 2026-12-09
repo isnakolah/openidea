@@ -337,7 +337,7 @@ mod tests {
         std::fs::write(repo.join("a.txt"), "one\n").unwrap();
         git(&repo, &["add", "."]);
         git(&repo, &["commit", "-q", "-m", "init"]);
-        let c = worktree::create_for_task(&repo, &worktrees, ID, "Harden login", Some("main")).unwrap();
+        let c = worktree::create_for_task(&repo, &worktrees, ID, "Harden login", Some("main"), None).unwrap();
         std::fs::write(c.cwd.join("b.txt"), "two\n").unwrap();
         git(&c.cwd, &["add", "."]);
         git(&c.cwd, &["commit", "-q", "-m", "Rate limit sign-in"]);
