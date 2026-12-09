@@ -1,10 +1,14 @@
 /**
  * Component inlays under lines (IDEA's block inlays with Swing components, as code review
- * threads use them): each inlay is a CodeMirror block widget holding a React root. Inlays
- * are replaced as a whole with `setLineInlays`; one with the same key keeps its DOM (and
- * React state) and is re-rendered with the new content.
+ * threads use them): each inlay is a CodeMirror block widget holding a React root. Every owner
+ * of inlays (comments, a pull request review) defines its own with `defineLineInlays()`, so
+ * owners sharing an editor never replace each other's inlays. An owner's inlays are replaced as
+ * a whole with its `set`; one with the same key keeps its DOM (and React state) and is
+ * re-rendered with the new content.
  *
- *   view.dispatch({ effects: setLineInlays.of([{ key: thread.id, line: 41, content: <Thread … /> }]) });
+ *   const threads = defineLineInlays();
+ *   // install threads.extension in the view, then:
+ *   view.dispatch({ effects: threads.set([{ key: thread.id, line: 41, content: <Thread … /> }]) });
  */
 import type { ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -18,9 +22,6 @@ export interface LineInlay {
   line: number;
   content: ReactNode;
 }
-
-/** Replaces the inlays of a view. */
-export const setLineInlays = StateEffect.define<readonly LineInlay[]>();
 
 interface Mounted {
   root: Root;
@@ -88,15 +89,32 @@ const theme = EditorView.baseTheme({
   ".cm-lineInlay": { display: "flow-root" },
 });
 
-/** The inlay field of a view, starting with `initial`. */
-export function lineInlays(initial: readonly LineInlay[] = []): Extension {
+/** One owner's inlays: install `extension` in a view, then dispatch `set(inlays)` to replace them. */
+export interface LineInlayOwner {
+  extension: Extension;
+  set: (inlays: readonly LineInlay[]) => StateEffect<readonly LineInlay[]>;
+}
+
+/** A new owner of inlays, whose `set` leaves every other owner's inlays alone. */
+export function defineLineInlays(initial: readonly LineInlay[] = []): LineInlayOwner {
+  const effect = StateEffect.define<readonly LineInlay[]>();
   const field = StateField.define<DecorationSet>({
     create: (state) => build(state, initial),
     update(value, tr) {
-      for (const e of tr.effects) if (e.is(setLineInlays)) return build(tr.state, e.value);
+      for (const e of tr.effects) if (e.is(effect)) return build(tr.state, e.value);
       return tr.docChanged ? value.map(tr.changes) : value;
     },
     provide: (f) => EditorView.decorations.from(f),
   });
-  return [field, theme];
+  return { extension: [field, theme], set: (inlays) => effect.of(inlays) };
 }
+
+const shared = defineLineInlays();
+
+/** The shared owner's inlay field, for a view that has a single owner of inlays. */
+export function lineInlays(): Extension {
+  return shared.extension;
+}
+
+/** Replaces the shared owner's inlays (`lineInlays()`). */
+export const setLineInlays = { of: shared.set };

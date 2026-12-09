@@ -9,7 +9,7 @@
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { EditorDocContext } from "@/editor/api";
-import { lineInlays, setLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
+import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
 import {
   EMPTY_REVIEW_GUTTER,
   reviewGutter,
@@ -31,6 +31,8 @@ export const CODE_VIEW = "editor";
 const CLAUDE_PREFIX = "@Claude ";
 
 const compartment = new Compartment();
+// Comment threads under their lines; a review in the same editor keeps its own.
+const commentInlays = defineLineInlays();
 
 function linesOf(view: EditorView): string[] {
   return view.state.doc.toString().split("\n");
@@ -145,7 +147,7 @@ class CodeComments {
         linesWithInlays: withInlays,
         commentable: [{ start: 0, end: lines.length }],
       };
-      effects.push(setLineInlays.of(inlays), setReviewGutterState.of(gutter));
+      effects.push(commentInlays.set(inlays), setReviewGutterState.of(gutter));
     }
     if (effects.length) this.view.dispatch({ effects });
   }
@@ -199,7 +201,7 @@ class CodeComments {
 
   private extensions(): Extension {
     return [
-      lineInlays(),
+      commentInlays.extension,
       reviewGutter({
         requestNewComment: (range) => openCodeComposer(this.view, this.path, range.start, range.end),
         cancelNewComment: () => {
