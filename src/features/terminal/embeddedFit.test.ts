@@ -51,6 +51,9 @@ vi.mock("./linkHighlights", () => ({
   installLinkHighlights: () => ({ refresh() {}, update() {}, dispose() {} }),
   xtermLinksAt: vi.fn(),
 }));
+vi.mock("./terminalColors", () => ({
+  installTerminalColors: () => ({ refresh() {}, update() {}, dispose() {} }),
+}));
 
 beforeEach(() => {
   vi.useFakeTimers();

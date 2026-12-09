@@ -62,6 +62,10 @@ import {
 } from "./theme";
 import { wheelZoomStep } from "@/platform/wheelZoom";
 import { createXterm } from "./xterm";
+import { CommandBlocks, blockStatus, type CommandBlock } from "./commandBlocks";
+import { badgeLabel, installTerminalColors, type TerminalColorsController } from "./terminalColors";
+import { executeAction } from "@/platform/actions";
+import { showContextMenu } from "@/ui";
 
 export const ACTIVE_SEARCH_DECORATION_CLASS = "xterm-find-active-result-decoration";
 
@@ -291,6 +295,9 @@ export class TerminalSession {
   private readonly linkHighlights: LinkHighlightController;
   private readonly pathLinks: ModifierPathLinksController;
   private readonly smartCommands: SmartCommandController;
+  /** Shell integration's command blocks (OSC 133 B, C, D). */
+  readonly blocks: CommandBlocks;
+  private readonly colors: TerminalColorsController;
   /** Where the command being typed starts (OSC 133 B), until it runs (C). */
   private promptEnd: PromptEnd | null = null;
   /** The shell's `PATH`, `VIRTUAL_ENV` and `CONDA_PREFIX`, as shell integration reports them. */
@@ -463,7 +470,9 @@ export class TerminalSession {
           }
         } else if (data === "B") {
           this.setPromptEnd(this.term.registerMarker(0));
+          this.blocks.promptEnd();
         } else if (data === "C") {
+          this.blocks.commandStart(Date.now());
           this.setPromptEnd(undefined);
           this.commandStartedAt = Date.now();
           this.commandInterrupted = false;
@@ -478,6 +487,7 @@ export class TerminalSession {
           const interrupted = this.commandInterrupted;
           this.commandInterrupted = false;
           this.resetActivity();
+          this.blocks.commandEnd(Number.isFinite(status) ? status : null, Date.now(), interrupted);
           this.update({ commandRunning: false, progress: null });
           // A D without a C (shell startup, a restored tab's first prompt) is
           // not a command finishing.
@@ -534,6 +544,11 @@ export class TerminalSession {
       }),
     );
     this.linkHighlights = installLinkHighlights(this.term, readLinkColor);
+    this.blocks = new CommandBlocks(this.term);
+    this.colors = installTerminalColors(this.term, {
+      blocks: this.blocks,
+      renderBadge: (el, block) => this.renderBadge(el, block),
+    });
     this.pathLinks = installModifierPathLinks(this.term, this.host, {
       cwd: () => this.snapshot.cwd,
       color: readLinkColor,
@@ -543,7 +558,7 @@ export class TerminalSession {
       () => (this.snapshot.commandRunning ? null : this.promptEnd),
       () => this.commandContext(),
     );
-    this.disposables.push(this.linkHighlights, this.pathLinks, this.smartCommands, {
+    this.disposables.push(this.linkHighlights, this.colors, this.blocks, this.pathLinks, this.smartCommands, {
       dispose: () => this.setPromptEnd(undefined),
     });
     this.disposables.push(
@@ -616,6 +631,7 @@ export class TerminalSession {
     o.cursorBlink = t.cursorBlink;
     o.macOptionIsMeta = t.optionAsMeta;
     this.linkHighlights.refresh();
+    this.colors.refresh();
     this.pathLinks.refresh();
     this.smartCommands.refresh();
     this.scheduleFit();
@@ -1123,6 +1139,78 @@ export class TerminalSession {
     if (prompt) this.setPromptEnd(this.term.registerMarker(0), prompt.x);
   }
 
+  /** A command block by id, or the command that finished last. */
+  commandBlock(id?: number): CommandBlock | undefined {
+    return id === undefined ? this.blocks.lastDone() : this.blocks.byId(id);
+  }
+
+  copyCommand(id?: number): boolean {
+    const text = this.commandBlock(id)?.text;
+    if (!text) return false;
+    noteCopySource(text, { kind: "terminal", title: this.snapshot.appTitle ?? this.snapshot.title });
+    void writeClipboardText(text).catch(() => undefined);
+    return true;
+  }
+
+  copyCommandOutput(id?: number): boolean {
+    const block = this.commandBlock(id);
+    if (!block) return false;
+    const text = this.blocks.outputText(block);
+    noteCopySource(text, { kind: "terminal", title: this.snapshot.appTitle ?? this.snapshot.title });
+    void writeClipboardText(text).catch(() => undefined);
+    return true;
+  }
+
+  /** Types the command at the prompt again and runs it; false while another command runs. */
+  rerunCommand(id?: number): boolean {
+    const text = this.commandBlock(id)?.text;
+    if (!text || this.snapshot.commandRunning) return false;
+    this.paste(text);
+    this.send("\r");
+    return true;
+  }
+
+  /** Puts the command, its exit code and output into the agent message typed last, for the user to send. */
+  askAgentAboutCommand(id?: number): boolean {
+    const block = this.commandBlock(id);
+    if (!block?.text) return false;
+    void executeAction("agents.diagnoseCommandFailure", {
+      command: block.text,
+      exitCode: block.exitCode,
+      output: this.blocks.outputText(block).split("\n"),
+      cwd: this.snapshot.cwd,
+    });
+    return true;
+  }
+
+  /** The exit badge of a finished command: its status opens the block's actions; a failure also offers the agent. */
+  private renderBadge(el: HTMLElement, block: CommandBlock) {
+    const arg = { session: this.key, block: block.id };
+    // The badge sits over the terminal: its clicks must not start a selection.
+    el.addEventListener("mousedown", (e) => e.stopPropagation());
+    const status = document.createElement("button");
+    status.type = "button";
+    status.textContent = badgeLabel(block);
+    status.title = tx("Command actions");
+    status.setAttribute("aria-haspopup", "menu");
+    status.addEventListener("click", (e) =>
+      showContextMenu(e, [
+        { kind: "action", action: "terminal.askAgentAboutCommand", arg },
+        { kind: "separator" },
+        { kind: "action", action: "terminal.copyCommand", arg },
+        { kind: "action", action: "terminal.copyCommandOutput", arg },
+        { kind: "action", action: "terminal.rerunCommand", arg },
+      ]),
+    );
+    el.append(status);
+    if (blockStatus(block) !== "failed") return;
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.textContent = tx("Ask the agent");
+    ask.addEventListener("click", () => this.askAgentAboutCommand(block.id));
+    el.append(ask);
+  }
+
   private setPromptEnd(marker: IMarker | undefined, x = this.term.buffer.active.cursorX) {
     this.promptEnd?.marker.dispose();
     this.promptEnd = marker ? { marker, x } : null;
@@ -1205,6 +1293,7 @@ export class TerminalSession {
     this.term.options.theme = readTerminalTheme();
     this.searchDecorations = null;
     this.linkHighlights.refresh();
+    this.colors.refresh();
     this.pathLinks.refresh();
   }
 
