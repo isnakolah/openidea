@@ -799,6 +799,8 @@ impl Host {
             }
         }
         self.terminals.detach_output();
+        // The runs' whole output callbacks go, window ends with them: a reattach binds anew.
+        self.run_clients.clear();
         self.processes.detach_output();
         for project in self.projects() {
             project.documents.release_client_refs();
