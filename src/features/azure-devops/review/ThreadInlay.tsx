@@ -1,11 +1,12 @@
 /**
  * An Azure DevOps thread under its line in the editor or the diff: a compact header (author,
- * date, ● status, "PR n ↗"), every comment in full, and a "Suggested reply" the agent may have
+ * date, ● status, "PR n ↗"), every comment in full (as Markdown), and a "Suggested reply" the agent may have
  * drafted. Only the buttons post: Post, or Post and resolve (the thread becomes Fixed).
  */
 import { useId, useState } from "react";
 import clsx from "clsx";
 import type { AdoThread, AdoThreadStatus } from "@/platform/ipc";
+import { useMarkupHtml } from "@/editor/lsp/markdown";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
@@ -33,6 +34,24 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function day(iso: string): string {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? "" : formatPrettyDay(ms);
+}
+
+/** A comment's Markdown, through the editor's renderer (marked + DOMPurify); web links open in the browser. */
+function CommentBody({ text }: { text: string }) {
+  const html = useMarkupHtml({ kind: "markdown", value: text });
+  return (
+    <div
+      className={styles.body}
+      onClick={(e) => {
+        const a = (e.target as HTMLElement).closest("a");
+        if (!a) return;
+        e.preventDefault();
+        const href = a.getAttribute("href") ?? "";
+        if (/^https?:/i.test(href)) void openExternalUrl(href);
+      }}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
 }
 
 /** The thread's box; `thread` comes from the current branch's pull request. */
@@ -94,7 +113,7 @@ export function ThreadBox({ prId, thread }: { prId: number; thread: AdoThread })
               <span className={styles.muted}>{day(c.publishedAt)}</span>
             </div>
           )}
-          <div className={styles.body}>{c.content}</div>
+          <CommentBody text={c.content} />
         </div>
       ))}
       <label htmlFor={replyId} className={styles.replyLabel}>

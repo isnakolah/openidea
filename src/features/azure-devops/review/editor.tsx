@@ -3,6 +3,7 @@
  * each thread a person wrote shows under its line with its comments and a "Suggested reply"
  * (`ThreadInlay`). The threads are on lines of the pull request's latest push; they are carried
  * to the document through the diff of the pushed text and the document, again as it changes.
+ * A thread on deleted lines goes where those lines were, when the base text can be read.
  * The inlays have their own owner (`defineLineInlays`), so comments and other reviews in the same
  * editor keep theirs.
  */
@@ -11,8 +12,8 @@ import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { EditorDocContext } from "@/editor/api";
 import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
 import { call, commands, type LineHunk } from "@/platform/ipc";
-import { pushedCommit, useBranchPr } from "../data/branchPr";
-import { placeThreads, relativeTo } from "./anchors";
+import { baseCommit, pushedCommit, useBranchPr } from "../data/branchPr";
+import { baseHunksFor, placeThreads, relativeTo } from "./anchors";
 import { ThreadInlay } from "./ThreadInlay";
 
 /** The threads under their lines; one owner for every editor (each view keeps its own state). */
@@ -26,6 +27,8 @@ class ThreadsEditor {
   /** The pushed text of the file, by commit. */
   private head: { commit: string; text: string | null } | null = null;
   private hunks: LineHunk[] | null = null;
+  /** The pull request's base text of the file → the pushed text, for threads on deleted lines. */
+  private baseHunks: LineHunk[] | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private seq = 0;
   private scheduled = false;
@@ -82,14 +85,19 @@ class ThreadsEditor {
     if (this.head?.commit !== commit) {
       this.head = { commit, text: null };
       this.hunks = null;
+      this.baseHunks = null;
+      let pushed = "";
       try {
         const text = await call(commands.vcsFileAt(this.path, commit));
         if (this.destroyed || this.head?.commit !== commit) return;
-        this.head = { commit, text: (text ?? "").replace(/\r\n?/g, "\n") };
+        pushed = (text ?? "").replace(/\r\n?/g, "\n");
       } catch {
         // Not fetched yet: the lines of the document stand in for the pushed ones.
-        this.head = { commit, text: "" };
       }
+      const baseHunks = pushed ? await baseHunksFor(s.threads, rel ?? "", this.path, baseCommit(s), pushed) : null;
+      if (this.destroyed || this.head?.commit !== commit) return;
+      this.head = { commit, text: pushed };
+      this.baseHunks = baseHunks;
     }
     if (this.hunks === null) await this.diff();
     else this.render();
@@ -119,7 +127,7 @@ class ThreadsEditor {
     const rel = this.rel();
     const prId = s.pr?.pr.id;
     if (!rel || prId == null) return this.show([]);
-    const placed = placeThreads(s.threads ?? [], rel, this.hunks ?? [], this.view.state.doc.lines);
+    const placed = placeThreads(s.threads ?? [], rel, this.hunks ?? [], this.view.state.doc.lines, this.baseHunks);
     this.show(
       placed.map(({ thread, line }) => ({
         key: `ado:${thread.id}`,
