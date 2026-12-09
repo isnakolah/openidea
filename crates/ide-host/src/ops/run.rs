@@ -1493,6 +1493,11 @@ impl RunClients {
         self.0.lock().get(&id).cloned()
     }
 
+    /// Forgets every window end (the remote client went and its runs' callbacks with it).
+    pub(crate) fn clear(&self) {
+        self.0.lock().clear();
+    }
+
     /// The window stops showing the runs in `root`: they keep running, unread until a reattach.
     pub(crate) fn mute_root(&self, host: &Host, root: &Path) {
         let clients = self.0.lock();
