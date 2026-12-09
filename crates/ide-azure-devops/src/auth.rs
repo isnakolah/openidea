@@ -10,6 +10,7 @@ use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
 use specta::Type;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -129,8 +130,28 @@ pub fn cli_pat_services(org: &str) -> Vec<String> {
     out
 }
 
-/// A generic password from the OS credential store; never logged.
+/// Secrets read from the OS credential store in this process, found or not: macOS asks the user
+/// each time an app reads a keychain item it may not read silently, so each is read once.
+type SecretCache = std::sync::Mutex<HashMap<(String, String), Option<String>>>;
+static OS_SECRETS: std::sync::LazyLock<SecretCache> = std::sync::LazyLock::new(Default::default);
+
+/// Forgets the secrets read so far (Azure DevOps rejected one: it may have been replaced).
+pub fn forget_os_secrets() {
+    OS_SECRETS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clear();
+}
+
+/// A generic password from the OS credential store, read once per process; never logged.
 fn read_os_secret(service: &str, account: &str) -> Option<String> {
+    let id = (service.to_owned(), account.to_owned());
+    if let Some(known) = OS_SECRETS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).get(&id) {
+        return known.clone();
+    }
+    let secret = read_os_secret_now(service, account);
+    OS_SECRETS.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id, secret.clone());
+    secret
+}
+
+fn read_os_secret_now(service: &str, account: &str) -> Option<String> {
     let read = || keyring::Entry::new(service, account).ok()?.get_password().ok();
     // The Linux Secret Service client starts a runtime of its own: never on a runtime thread.
     let secret = if tokio::runtime::Handle::try_current().is_ok() {

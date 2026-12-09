@@ -380,6 +380,25 @@ export function installDogfood(
   for (const note of SHARED_DATA_NOTES) console.log(note);
 }
 
+const DOGFOOD_IDENTITY = "OpenIDEA Dogfood";
+
+/**
+ * Signs the installed app with the local "OpenIDEA Dogfood" identity when the keychain has one.
+ * An ad-hoc signature changes with every build, so macOS forgets "Always Allow" for keychain
+ * items after each install; a fixed identity keeps it. Without the identity the build keeps its
+ * ad-hoc signature.
+ */
+function signWithDogfoodIdentity(installPath: string) {
+  if (!existsSync(join(installPath, "Contents", "Info.plist"))) return;
+  const found = spawnSync("security", ["find-identity", "-p", "codesigning"], { encoding: "utf8" });
+  if (found.status !== 0 || !found.stdout.includes(`"${DOGFOOD_IDENTITY}"`)) {
+    console.log(`No "${DOGFOOD_IDENTITY}" signing identity: keeping the ad-hoc signature`);
+    return;
+  }
+  runChecked("codesign", ["--force", "--deep", "--sign", DOGFOOD_IDENTITY, installPath]);
+  console.log(`Signed with "${DOGFOOD_IDENTITY}"`);
+}
+
 function installBundle(
   root: string,
   appName: string,
@@ -396,6 +415,7 @@ function installBundle(
     mkdirSync(dirname(installPath), { recursive: true });
     runChecked("cp", ["-R", bundlePath, installPath]);
     runChecked("xattr", ["-cr", installPath]);
+    signWithDogfoodIdentity(installPath);
     const now = new Date();
     utimesSync(installPath, now, now);
     if (existsSync(LSREGISTER_PATH)) {
