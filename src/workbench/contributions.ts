@@ -520,12 +520,52 @@ export interface NetworkRequestInfo {
   traceId: string | null;
 }
 
+/** A place in project code (absolute path, 0-based line), with the symbol shown for it. */
+export interface NetworkSourceRef {
+  path: string;
+  line: number;
+  symbol: string;
+}
+
+/**
+ * One service a request passed through, in order: the BFF route the browser called, then the API
+ * route the BFF's generated client called, and so on.
+ */
+export interface NetworkHop {
+  /** Short role shown first: `BFF`, `API`, else the project's name. */
+  label: string;
+  /** The project (its `.csproj` file name without the extension) that served this hop. */
+  project: string | null;
+  method: string;
+  /** The route template with its group prefixes, `/api/v{version:apiVersion}/scopes`. */
+  template: string;
+  /** The `Map…` call. */
+  route: NetworkSourceRef;
+  /** The use case or handler the route calls. */
+  useCase?: NetworkSourceRef;
+  /** The generated API client method this hop calls to reach the next one. */
+  calls?: NetworkSourceRef;
+  /** `.RequireAuthorization(…)`'s policy, as written. */
+  authorization?: string | null;
+  /** The response type of `.WithCommon…ApiResponses<T>()` / `.Produces<T>()`. */
+  responseType?: string | null;
+}
+
+/** One hop's run-console lines of a request; `null` when that service's log carries no trace ids. */
+export interface NetworkHopLog {
+  label: string;
+  project: string | null;
+  lines: string[] | null;
+}
+
 /** Where the code that served a request lives (0-based lines). `library` rows render greyed out with `label`. */
 export interface NetworkHandlerLink {
   label: string;
   kind: "handler" | "library";
   handler?: { path: string; line: number; symbol: string };
   endpoint?: { path: string; line: number };
+  /** The services the request went through, first the one the browser called. */
+  hops?: NetworkHop[];
 }
 
 /** Links the browser's Network rows to project code (`Handled by`) and to server-log lines. */
@@ -533,6 +573,8 @@ export interface NetworkRequestLinker {
   handlerFor: (req: NetworkRequestInfo) => Promise<NetworkHandlerLink | null>;
   /** `null` means the app's log carries no trace ids, so Server log is disabled. */
   serverLogFor: (traceId: string) => Promise<string[] | null>;
+  /** Each hop's lines with this trace id, from the run console of the project that served it. */
+  hopLogsFor?: (traceId: string, hops: readonly NetworkHop[]) => Promise<NetworkHopLog[]>;
 }
 
 export const useNetworkRequestLinker = create<{ linker: NetworkRequestLinker | null }>(() => ({ linker: null }));
@@ -1151,6 +1193,15 @@ export interface RunOutputService {
   subscribe(process: RunId, listener: (kind: "stdout" | "stderr" | "system", text: string) => void): () => void;
   /** Console lines of the Run sessions that `matches` accepts, newest session first (a request's server log). */
   linesMatching?(matches: (line: string) => boolean, limit?: number): string[];
+  /**
+   * The same per Run session, newest first: each session's configuration and its matching lines,
+   * each with the rest of its log entry (the indented lines around it: ASP.NET prints the trace id on an
+   * indented scope line, EF Core the SQL on indented lines). `limit` counts lines per session.
+   */
+  sessionLinesMatching?(
+    matches: (line: string) => boolean,
+    limit?: number,
+  ): { configId: string; name: string; cwd: string | null; args: readonly string[]; lines: string[] }[];
 }
 
 /** A run configuration that serves a web app: the browser's "Run and open" list (`run.runAndOpen` with its id). */
