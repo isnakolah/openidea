@@ -4,8 +4,8 @@ use crate::auth::AdoAuthSource;
 use crate::client::AdoClient;
 use crate::model::{
     AdoAvailability, AdoComment, AdoConnection, AdoIdentity, AdoIteration, AdoNewThread, AdoPolicyCheck, AdoPrChange,
-    AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrSummary, AdoThread, AdoThreadStatus, VOTES, branch_name,
-    latest_statuses, wire,
+    AdoPrChecks, AdoPrDetails, AdoPrQuery, AdoPrScope, AdoPrSummary, AdoThread, AdoThreadStatus, AdoWorkItem, VOTES,
+    branch_name, latest_statuses, wire,
 };
 use crate::remote::AdoRepoRef;
 use ide_core::error::ErrorKind;
@@ -281,6 +281,81 @@ pub async fn pr_changes(
         }
     }
     Ok(out)
+}
+
+/// The work items linked to the pull request, with their title, type and state.
+pub async fn pr_work_items(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<AdoWorkItem>> {
+    let c = connection(client, repo, cancel).await?;
+    let n = id.to_string();
+    let (refs, _): (wire::List<wire::ResourceRef>, _) =
+        client.get(&pr_segments(&c, &n, &["workitems"]), &[], cancel).await?;
+    let ids: Vec<u32> = refs.value.iter().filter_map(|r| r.id.parse().ok()).take(200).collect();
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let query = vec![
+        ("ids", ids.iter().map(u32::to_string).collect::<Vec<_>>().join(",")),
+        ("fields", "System.Title,System.WorkItemType,System.State".to_owned()),
+        ("errorPolicy", "omit".to_owned()),
+    ];
+    let items =
+        match client.get::<wire::List<Option<wire::WorkItem>>>(&["_apis", "wit", "workitems"], &query, cancel).await {
+            Ok((list, _)) => list.value.into_iter().flatten().collect(),
+            Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+            // No access to work items: the ids alone still link to them.
+            Err(_) => Vec::new(),
+        };
+    Ok(work_items(&c, &ids, items))
+}
+
+/// The linked ids, in order, with what was read of each.
+pub fn work_items(c: &AdoConnection, ids: &[u32], items: Vec<wire::WorkItem>) -> Vec<AdoWorkItem> {
+    let mut by_id: HashMap<u32, wire::WorkItem> = items.into_iter().map(|w| (w.id, w)).collect();
+    let base = c.web_url.split("/_git/").next().unwrap_or(&c.web_url).trim_end_matches('/').to_owned();
+    ids.iter()
+        .map(|&id| {
+            let f = by_id.remove(&id).map(|w| w.fields).unwrap_or_default();
+            AdoWorkItem {
+                id,
+                title: f.title,
+                kind: f.kind,
+                state: f.state,
+                web_url: format!("{base}/_workitems/edit/{id}"),
+            }
+        })
+        .collect()
+}
+
+/// The text of `path` (relative to the repository root) at `commit`; `None` when the file
+/// doesn't exist there or isn't a text file.
+pub async fn file_at(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    path: &str,
+    commit: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<String>> {
+    let c = connection(client, repo, cancel).await?;
+    let query = vec![
+        ("path", format!("/{}", path.trim_start_matches('/'))),
+        ("versionDescriptor.version", commit.to_owned()),
+        ("versionDescriptor.versionType", "commit".to_owned()),
+        ("includeContent", "true".to_owned()),
+    ];
+    match client
+        .get::<wire::Item>(&[&c.project_id, "_apis", "git", "repositories", &c.repo_id, "items"], &query, cancel)
+        .await
+    {
+        Ok((item, _)) if item.git_object_type.is_empty() || item.git_object_type == "blob" => Ok(item.content),
+        Ok(_) => Ok(None),
+        Err(e) if e.kind == ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 // ---------------------------------------------------------------------------

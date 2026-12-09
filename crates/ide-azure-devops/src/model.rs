@@ -315,6 +315,20 @@ pub struct AdoPrChange {
     pub change_tracking_id: u32,
 }
 
+/// A work item linked to a pull request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AdoWorkItem {
+    pub id: u32,
+    /// Empty when the item's fields could not be read.
+    pub title: String,
+    /// `User Story`, `Bug`, `Task`…
+    pub kind: String,
+    pub state: String,
+    /// The item's page.
+    pub web_url: String,
+}
+
 /// A new thread: on lines of a file's new version, or on the whole pull request.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -594,6 +608,38 @@ pub mod wire {
         pub item: ChangeItem,
         pub original_path: Option<String>,
         pub source_server_item: Option<String>,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct ResourceRef {
+        pub id: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    pub struct WorkItemFields {
+        #[serde(rename = "System.Title")]
+        pub title: String,
+        #[serde(rename = "System.WorkItemType")]
+        pub kind: String,
+        #[serde(rename = "System.State")]
+        pub state: String,
+    }
+
+    #[derive(Deserialize, Default)]
+    #[serde(default)]
+    pub struct WorkItem {
+        pub id: u32,
+        pub fields: WorkItemFields,
+    }
+
+    /// A file at a version (`items?includeContent=true`).
+    #[derive(Deserialize, Default)]
+    #[serde(rename_all = "camelCase", default)]
+    pub struct Item {
+        pub content: Option<String>,
+        pub git_object_type: String,
     }
 
     #[derive(Deserialize, Default)]

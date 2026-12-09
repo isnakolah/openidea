@@ -52,6 +52,18 @@ pub fn checkout_branch(
     Ok(())
 }
 
+/// Fetches `branch` of `remote` into its remote-tracking branch, leaving the working tree and
+/// the local branches alone (to read a pull request's files without checking it out).
+pub fn fetch_branch(root: &Path, remote: &str, branch: &str, cancel: &CancellationToken) -> IdeResult<()> {
+    check_branch(branch)?;
+    trusted_repo(root)?.fetch_refspecs(remote, &[branch_refspec(remote, branch)], cancel, &|_| {})
+}
+
+/// Whether `commit` is in the local object database.
+pub fn has_commit(root: &Path, commit: &str) -> bool {
+    trusted_repo(root).is_ok_and(|r| r.has_commit(commit))
+}
+
 /// The current branch of `root`; an error when HEAD is detached.
 pub fn current_branch(root: &Path) -> IdeResult<String> {
     let repo = trusted_repo(root)?;

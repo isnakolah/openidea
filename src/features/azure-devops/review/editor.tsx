@@ -6,6 +6,9 @@
  * A thread on deleted lines goes where those lines were, when the base text can be read.
  * The inlays have their own owner (`defineLineInlays`), so comments and other reviews in the same
  * editor keep theirs.
+ *
+ * A pull request's file opened at its latest push (`ado-pr:` documents, read-only) shows that pull
+ * request's threads on its lines as they are, whatever branch is checked out.
  */
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
@@ -13,6 +16,8 @@ import type { EditorDocContext } from "@/editor/api";
 import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
 import { call, commands, type LineHunk } from "@/platform/ipc";
 import { baseCommit, pushedCommit, useBranchPr } from "../data/branchPr";
+import { loadPullRequest, usePullRequests } from "../data/pullRequest";
+import { prFileOf, type PrFileTarget } from "../pr/model";
 import { baseHunksFor, placeThreads, relativeTo } from "./anchors";
 import { ThreadInlay } from "./ThreadInlay";
 
@@ -20,7 +25,7 @@ import { ThreadInlay } from "./ThreadInlay";
 export const adoThreadInlays = defineLineInlays();
 
 const compartment = new Compartment();
-const editors = new Map<EditorView, ThreadsEditor>();
+const editors = new Map<EditorView, { reveal(threadId: number): boolean }>();
 
 class ThreadsEditor {
   private installed = false;
@@ -150,11 +155,68 @@ class ThreadsEditor {
 
   /** Scrolls to the thread's line and puts the caret in its reply box. */
   reveal(threadId: number): boolean {
-    const dom = this.view.dom.querySelector<HTMLElement>(`[data-ado-thread="${threadId}"]`);
-    if (!dom) return false;
-    dom.scrollIntoView({ block: "center" });
-    dom.querySelector("textarea")?.focus({ preventScroll: true });
-    return true;
+    return revealIn(this.view, threadId);
+  }
+}
+
+/** Scrolls to a thread drawn in `view` and puts the caret in its reply box. */
+function revealIn(view: EditorView, threadId: number): boolean {
+  const dom = view.dom.querySelector<HTMLElement>(`[data-ado-thread="${threadId}"]`);
+  if (!dom) return false;
+  dom.scrollIntoView({ block: "center" });
+  dom.querySelector("textarea")?.focus({ preventScroll: true });
+  return true;
+}
+
+/** The threads of a pull request's file at its latest push: on their lines as they are. */
+class PrRevisionThreads {
+  private installed = false;
+  private readonly unsubscribe: () => void;
+
+  constructor(
+    readonly view: EditorView,
+    readonly target: PrFileTarget,
+  ) {
+    editors.set(view, this);
+    this.unsubscribe = usePullRequests.subscribe((s, prev) => {
+      if (s.prs[target.pr]?.threads !== prev.prs[target.pr]?.threads) queueMicrotask(() => this.render());
+    });
+    void loadPullRequest(target.pr);
+    queueMicrotask(() => this.render());
+  }
+
+  update() {}
+
+  destroy() {
+    editors.delete(this.view);
+    this.unsubscribe();
+  }
+
+  reveal(threadId: number): boolean {
+    return revealIn(this.view, threadId);
+  }
+
+  private render() {
+    if (!editors.has(this.view)) return;
+    const { pr, path } = this.target;
+    const threads = usePullRequests.getState().prs[pr]?.threads ?? [];
+    const placed = placeThreads(threads, path, [], this.view.state.doc.lines);
+    if (!placed.length && !this.installed) return;
+    const effects = [];
+    if (!this.installed) {
+      this.installed = true;
+      effects.push(compartment.reconfigure(adoThreadInlays.extension));
+    }
+    effects.push(
+      adoThreadInlays.set(
+        placed.map(({ thread, line }) => ({
+          key: `ado:${thread.id}`,
+          line,
+          content: <ThreadInlay prId={pr} threadId={thread.id} />,
+        })),
+      ),
+    );
+    this.view.dispatch({ effects });
   }
 }
 
@@ -166,6 +228,8 @@ export function revealThread(threadId: number): boolean {
 
 /** The editor contribution: every file editor shows the threads of its file. */
 export function adoThreadsEditorExtension(ctx: EditorDocContext): Extension {
+  const target = prFileOf(ctx.path);
+  if (target) return [compartment.of([]), ViewPlugin.define((view) => new PrRevisionThreads(view, target))];
   if (ctx.virtual || ctx.doc < 0) return [];
   return [compartment.of([]), ViewPlugin.define((view) => new ThreadsEditor(view, ctx.path))];
 }
