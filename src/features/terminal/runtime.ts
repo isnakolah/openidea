@@ -10,6 +10,7 @@ export {
   getSession,
   newTab,
   newTabRunning,
+  newTabPasting,
   nextTabName,
   pluginSession,
   rememberTerminals,

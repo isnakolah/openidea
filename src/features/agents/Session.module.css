@@ -801,7 +801,8 @@
 .codeBlock > :global(pre) {
   margin: 0;
 }
-.codeCopy {
+.codeCopy,
+.codeRun {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -819,11 +820,21 @@
   -webkit-user-select: none;
   user-select: none;
 }
+/* ▶ sits left of Copy. */
+.codeRun {
+  right: calc(4px + 22px + var(--space-1));
+}
 .codeBlock:hover > .codeCopy,
+.codeBlock:hover > .codeRun,
 .markdown :global([data-mermaid]:hover) .codeCopy,
 .codeCopy:focus-visible,
+.codeRun:focus-visible,
 .codeCopy[data-copied] {
   opacity: 1;
+}
+/* The block of a reply still arriving may be cut short: nothing to run yet. */
+.markdown[data-streaming] > .codeBlock:last-child > .codeRun {
+  display: none;
 }
 .codeCopy[data-copied] {
   color: var(--success);
@@ -832,7 +843,8 @@
 .markdown :global([data-mermaid][data-mermaid-state="ok"]) .codeCopy {
   right: 56px;
 }
-.codeCopy:hover {
+.codeCopy:hover,
+.codeRun:hover {
   background: var(--bg-toolbar-hover);
 }
 .diagramPending {
