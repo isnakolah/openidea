@@ -185,6 +185,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("git_diff", K::Read, Some("filePath"), None, "Diff {filePath}", S::Git),
     core(d("git_create_branch", K::Other, None, None, "New branch {name}", S::Git)),
     core(d("git_checkout", K::Other, None, None, "Check out {branch}", S::Git)),
+    core(d("move_to_worktree", K::Other, None, None, "Move to a worktree on {branch}", S::Git)),
     core(d("prepare_commit", K::Other, None, None, "Prepare commit", S::Commit)),
     core(d("prepare_push", K::Other, None, None, "Prepare push", S::Git)),
     // HTTP Client.

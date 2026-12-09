@@ -2,7 +2,8 @@
 //! agent moves between branches. They never discard or stash local changes and never open a
 //! dialog: a checkout that local changes would block fails and says which files. As the IDE's
 //! VCS writes, they are the user's side of the git watch: never reported as going round the
-//! Commit window.
+//! Commit window. `move_to_worktree` moves the calling session onto a branch in a worktree of
+//! its own, so its work stays apart from the project's checkout and other sessions.
 
 use crate::mcp::tool::{Call, Output, Param, ParamType, Tool};
 use ide_core::{IdeError, IdeResult};
@@ -11,7 +12,7 @@ use serde_json::json;
 use std::path::PathBuf;
 
 pub fn tools() -> Vec<Tool> {
-    vec![git_create_branch(), git_checkout()]
+    vec![git_create_branch(), git_checkout(), move_to_worktree()]
 }
 
 /// The repository root `repository` names (a folder inside it), or `None`: the project's own.
@@ -135,6 +136,96 @@ git_checkout are how you move between branches; you cannot commit, merge or push
         "repository",
         ParamType::String,
         "A folder of the repository, for a project with several; default: the project's repository",
+    ))
+}
+
+/// How long a move waits for the session's turn to end.
+const MOVE_WAIT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// A worktree folder name for `branch`: its name with `/` and other separators as `-`.
+fn folder_for(branch: &str) -> String {
+    let name: String = branch
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '-' })
+        .collect();
+    name.trim_matches(['-', '.']).to_owned()
+}
+
+fn move_to_worktree() -> Tool {
+    Tool::new(
+        "move_to_worktree",
+        "Moves your session into a worktree of its own on branch `branch` (created from `base`, by default the \
+branch checked out now; checked out when it exists), in a folder beside the project, so this task's work stays apart \
+from the project's checkout and from other sessions. The move happens once your current turn ends: end the turn \
+after calling this, and your next message tells you where your files are. The IDE window follows when the user is \
+looking at your session; otherwise your work goes on there in the background. Fails when your session already works \
+in a worktree.",
+        |call| async move {
+            let task = call
+                .caller_session
+                .as_ref()
+                .map(|s| s.task_id.clone())
+                .ok_or_else(|| IdeError::invalid("only an agent session of the IDE can move to a worktree"))?;
+            let branch = name_arg(&call, "branch")?;
+            let folder = folder_for(&branch);
+            if folder.is_empty() {
+                return Err(IdeError::invalid("branch must be a branch name"));
+            }
+            let host = call.host();
+            let agents = host.project(call.window())?.agents.clone();
+            let session = agents.task_snapshot(&task).ok_or_else(|| IdeError::not_found("no such session"))?;
+            if session.isolation != ide_agent::Isolation::Local {
+                return Err(IdeError::invalid("your session already works in a worktree of its own"));
+            }
+            let base = match call.opt_str("base")?.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty()) {
+                Some(b) if b.starts_with('-') => return Err(IdeError::invalid("base must be a revision")),
+                Some(b) => b,
+                None => {
+                    let root = call.root().to_path_buf();
+                    host.blocking(move || ide_vcs::ref_state::ref_state(&root))
+                        .await?
+                        .and_then(|s| s.head_branch)
+                        .map(|b| b.trim_start_matches("refs/heads/").to_owned())
+                        .ok_or_else(|| IdeError::invalid("HEAD is detached: pass `base`"))?
+                }
+            };
+            call.confirm(&format!("Move this session to a worktree on branch {branch}"), Some(format!("from {base}")))
+                .await?;
+            let (folder_at, branch_at, base_at) = (folder.clone(), branch.clone(), base.clone());
+            tokio::spawn(async move {
+                let until = std::time::Instant::now() + MOVE_WAIT;
+                while std::time::Instant::now() < until {
+                    let busy = agents.task_snapshot(&task).is_none_or(|t| {
+                        matches!(
+                            t.status,
+                            ide_agent::AgentStatus::Starting
+                                | ide_agent::AgentStatus::Running
+                                | ide_agent::AgentStatus::NeedsInput
+                        )
+                    });
+                    if !busy {
+                        match agents.move_to_ticket_worktree(&task, &folder_at, &branch_at, &base_at).await {
+                            Ok(_) => return,
+                            // The turn ended a moment ago and the session is still settling.
+                            Err(e) if e.message.contains("wait for the agent's turn") => {}
+                            Err(e) => {
+                                tracing::warn!(task, "moving the session to a worktree failed: {e}");
+                                return;
+                            }
+                        }
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                }
+            });
+            Output::json(json!({ "branch": branch, "base": base, "folder": folder, "moves": "when this turn ends" }))
+        },
+    )
+    .write()
+    .param(Param::required("branch", ParamType::String, "The branch the worktree works on (created when missing)"))
+    .param(Param::optional(
+        "base",
+        ParamType::String,
+        "Where a new branch starts; default: the branch checked out now",
     ))
 }
 
