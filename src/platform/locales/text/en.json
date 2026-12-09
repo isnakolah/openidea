@@ -6828,5 +6828,19 @@
   "Sign in to Azure DevOps": "Sign in to Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps rejected the sign-in",
   "Can't connect to Azure DevOps": "Can't connect to Azure DevOps",
-  "Pull request scopes": "Pull request scopes"
+  "Pull request scopes": "Pull request scopes",
+  "Filter JSON": "Filter JSON",
+  "Filter keys and values": "Filter keys and values",
+  "Collapse all": "Collapse all",
+  "Expand all": "Expand all",
+  "Not valid JSON: {error}": "Not valid JSON: {error}",
+  "Selected value": "Selected value",
+  "Copy path": "Copy path",
+  "Copy value": "Copy value",
+  "Select a value to see its path": "Select a value to see its path",
+  "Served by": "Served by",
+  "Response type": "Response type",
+  "No headers were captured for this response": "No headers were captured for this response",
+  "Paged": "Paged",
+  "Next page ›": "Next page ›"
 }

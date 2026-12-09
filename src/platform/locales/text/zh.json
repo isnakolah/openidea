@@ -13649,5 +13649,19 @@
   "Sign in to Azure DevOps": "登录 Azure DevOps",
   "Azure DevOps rejected the sign-in": "Azure DevOps 拒绝了登录",
   "Can't connect to Azure DevOps": "无法连接 Azure DevOps",
-  "Pull request scopes": "拉取请求范围"
+  "Pull request scopes": "拉取请求范围",
+  "Filter JSON": "筛选 JSON",
+  "Filter keys and values": "筛选键和值",
+  "Collapse all": "全部折叠",
+  "Expand all": "全部展开",
+  "Not valid JSON: {error}": "不是有效的 JSON：{error}",
+  "Selected value": "选中的值",
+  "Copy path": "复制路径",
+  "Copy value": "复制值",
+  "Select a value to see its path": "选择一个值以查看其路径",
+  "Served by": "处理方",
+  "Response type": "响应类型",
+  "No headers were captured for this response": "未捕获到此响应的标头",
+  "Paged": "分页",
+  "Next page ›": "下一页 ›"
 }
