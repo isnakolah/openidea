@@ -544,6 +544,7 @@ export const vscodeMacos: Record<string, string[]> = {
   "github.issue.refresh": [],
   "github.pullRequest.refresh": [],
   "github.pullRequest.timeline.refresh": [],
+  "azureDevOps.pullRequests.refresh": [],
   "github.pullRequest.toggleViewed": [],
   "db.properties": [],
   "db.refresh": [],

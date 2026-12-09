@@ -1,0 +1,21 @@
+{
+  "id": "0d0a3c2b-0000-4000-8000-0000000000aa",
+  "name": "IntegrationOrders",
+  "url": "https://dev.azure.com/Contoso/3b5e1f70-0000-4000-8000-0000000000bb/_apis/git/repositories/0d0a3c2b-0000-4000-8000-0000000000aa",
+  "project": {
+    "id": "3b5e1f70-0000-4000-8000-0000000000bb",
+    "name": "IntegrationOrders",
+    "url": "https://dev.azure.com/Contoso/_apis/projects/3b5e1f70-0000-4000-8000-0000000000bb",
+    "state": "wellFormed",
+    "revision": 42,
+    "visibility": "private",
+    "lastUpdateTime": "2025-03-04T09:12:44.093Z"
+  },
+  "defaultBranch": "refs/heads/main",
+  "size": 48213377,
+  "remoteUrl": "https://Contoso@dev.azure.com/Contoso/IntegrationOrders/_git/IntegrationOrders",
+  "sshUrl": "git@ssh.dev.azure.com:v3/Contoso/IntegrationOrders/IntegrationOrders",
+  "webUrl": "https://dev.azure.com/Contoso/IntegrationOrders/_git/IntegrationOrders",
+  "isDisabled": false,
+  "isInMaintenance": false
+}

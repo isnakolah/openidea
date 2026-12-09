@@ -9,6 +9,17 @@ import { invoke as __TAURI_INVOKE, Channel } from "@tauri-apps/api/core";
 export const commands = {
 	/**  Snapshot of running host-level background tasks for newly opened windows. */
 	activeTasks: () => __TAURI_INVOKE<ActiveTask[]>("active_tasks"),
+	/**  Which credentials `org` has: an `az` sign-in, a saved PAT, `AZURE_DEVOPS_EXT_PAT`. */
+	adoAuthStatus: (org: string) => typedError<AdoAuthStatus, IdeError>(__TAURI_INVOKE("ado_auth_status", { org })),
+	adoClearPat: (org: string) => typedError<null, IdeError>(__TAURI_INVOKE("ado_clear_pat", { org })),
+	/**  Connects to the Azure DevOps repository of `repo`: the signed-in user and the repository. */
+	adoConnect: (repo: string | null) => typedError<AdoAvailability, IdeError>(__TAURI_INVOKE("ado_connect", { repo })),
+	/**  The Azure DevOps remotes of the project's repositories; local only, no network. */
+	adoDetect: () => typedError<AdoRemote[], IdeError>(__TAURI_INVOKE("ado_detect")),
+	/**  One page of the repository's pull requests. */
+	adoPrList: (repo: string | null, request: RequestId, query: AdoPrQuery) => typedError<AdoPrSummary[], IdeError>(__TAURI_INVOKE("ado_pr_list", { repo, request, query })),
+	/**  Checks `pat` against `org` (who it signs in as) and saves it in the OS credential store. */
+	adoSetPat: (org: string, pat: string) => typedError<AdoIdentity, IdeError>(__TAURI_INVOKE("ado_set_pat", { org, pat })),
 	/**
 	 *  Accept: copies a worktree task's changed files among `paths` (all without) into the
 	 *  local checkout, uncommitted; files the checkout changed itself are left alone and reported.
@@ -3561,6 +3572,116 @@ export type ActiveTask = {
 export type ActiveTheme = {
 	pluginId: string,
 	theme: ThemeDef,
+};
+
+/**  Where the credential of a request came from. */
+export type AdoAuthSource = "azCli" | "keychainPat" | "envPat";
+
+/**  The credentials available for an organization (Settings › Version Control › Azure DevOps). */
+export type AdoAuthStatus = {
+	az: AdoAzStatus,
+	patSaved: boolean,
+	/**  `AZURE_DEVOPS_EXT_PAT` is set. */
+	envPat: boolean,
+};
+
+/**  Whether pull requests can be shown for the project, and why not. */
+export type AdoAvailability = { kind: "ready"; connection: AdoConnection } | 
+/**  The repository has no Azure DevOps remote. */
+{ kind: "noRemote" } | 
+/**  Neither `az` nor a PAT can supply a credential. */
+{ kind: "noAuth"; message: string } | 
+/**  Azure DevOps rejected the credential. */
+{ kind: "unauthorized"; message: string } | { kind: "error"; message: string };
+
+/**  Whether `az` is installed and can issue a token now (Settings › Azure DevOps). */
+export type AdoAzStatus = { kind: "missing" } | { kind: "signedIn" } | { kind: "notSignedIn"; message: string };
+
+/**  The repository pull requests are listed for, and who is signed in. */
+export type AdoConnection = {
+	org: string,
+	project: string,
+	projectId: string,
+	repo: string,
+	repoId: string,
+	/**  The repository's page (`https://dev.azure.com/{org}/{project}/_git/{repo}`). */
+	webUrl: string,
+	/**  `main`, without `refs/heads/`. */
+	defaultBranch: string | null,
+	me: AdoIdentity,
+	auth: AdoAuthSource,
+};
+
+/**  A person or group on Azure DevOps. */
+export type AdoIdentity = {
+	id: string,
+	displayName: string,
+	/**  The sign-in name (usually an email address); empty when Azure DevOps sends none. */
+	uniqueName: string,
+};
+
+export type AdoPrQuery = {
+	scope: AdoPrScope,
+	skip: number,
+	top: number,
+};
+
+/**  Which pull requests a list shows. */
+export type AdoPrScope = 
+/**  Active, created by the signed-in user. */
+"mine" | 
+/**  Active, with the signed-in user as a reviewer. */
+"reviewRequested" | "active" | "completed";
+
+export type AdoPrStatus = "active" | "completed" | "abandoned" | "notSet";
+
+/**  A pull request as lists show it. */
+export type AdoPrSummary = {
+	id: number,
+	title: string,
+	author: AdoIdentity,
+	/**  Without `refs/heads/`. */
+	sourceBranch: string,
+	targetBranch: string,
+	status: AdoPrStatus,
+	isDraft: boolean,
+	mergeStatus: string | null,
+	createdAt: string,
+	closedAt: string | null,
+	reviewers: AdoReviewer[],
+	labels: string[],
+	/**  The pull request's page. */
+	webUrl: string,
+};
+
+/**  An Azure DevOps remote of a project repository. */
+export type AdoRemote = {
+	/**  Root of the project's git repository the remote belongs to. */
+	root: string,
+	/**  Git remote name (`origin`). */
+	remote: string,
+	url: string,
+	repo: AdoRepoRef,
+};
+
+/**  An Azure DevOps repository: organization, project and repository names as the URL spells them. */
+export type AdoRepoRef = {
+	org: string,
+	project: string,
+	repo: string,
+};
+
+/**
+ *  A reviewer and their vote: 10 approved, 5 approved with suggestions, 0 no vote,
+ *  -5 waiting for the author, -10 rejected.
+ */
+export type AdoReviewer = {
+	identity: AdoIdentity,
+	vote: number,
+	isRequired: boolean,
+	hasDeclined: boolean,
+	/**  A group (a team) rather than a person. */
+	isContainer: boolean,
 };
 
 /**  What accepting a worktree task's changes copied into the local checkout. */

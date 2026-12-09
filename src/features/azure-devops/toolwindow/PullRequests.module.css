@@ -1,0 +1,164 @@
+/* The Azure DevOps Pull Requests tool window; row metrics follow the GitHub pull request list. */
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.tabs {
+  min-width: 0;
+}
+.search {
+  flex: none;
+  padding: var(--space-2) 10px var(--space-1);
+}
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.stripe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1;
+}
+.list {
+  --list-inset: 13px;
+  flex: 1;
+  min-height: 0;
+}
+.row {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  height: 100%;
+  margin: 0 -2px;
+  padding: 4px 0 5px;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  min-width: 0;
+}
+.title {
+  flex: 0 1 auto;
+  min-width: 30px;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.issueLink {
+  color: var(--link);
+  text-decoration: none;
+}
+.issueLink:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+}
+.right {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-left: auto;
+  padding-left: 6px;
+}
+.tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.tag[data-tag="conflicts"] {
+  border-color: var(--border-feedback-warning);
+  color: var(--warning);
+}
+.tag[data-tag="completed"] {
+  border-color: var(--border-feedback-success);
+  color: var(--success);
+}
+.votes {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-variant-numeric: tabular-nums;
+}
+.vote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--fg-secondary);
+}
+.vote[data-vote="approved"] {
+  --icon-color: var(--success);
+}
+.vote[data-vote="waiting"] {
+  --icon-color: var(--warning);
+}
+.vote[data-vote="rejected"] {
+  --icon-color: var(--danger);
+}
+.info {
+  display: flex;
+  gap: var(--space-1-5);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 16px;
+  white-space: nowrap;
+}
+.info > span {
+  flex: none;
+}
+.info > .branches {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.id {
+  font-variant-numeric: tabular-nums;
+}
+.center {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 0 16px;
+}
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  height: 100%;
+  color: var(--fg-secondary);
+}
+.message {
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.emptyLink {
+  color: var(--link);
+  cursor: pointer;
+}
+.emptyLink:hover {
+  text-decoration: underline;
+}
