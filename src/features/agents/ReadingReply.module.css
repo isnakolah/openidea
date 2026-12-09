@@ -5,6 +5,3 @@
   font-size: var(--agent-fs-small, var(--fs-small));
   white-space: nowrap;
 }
-.openAsDocument {
-  margin-inline-start: auto;
-}

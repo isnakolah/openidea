@@ -109,7 +109,7 @@ function AgentMessage({
       {reply && !(isBusy(task.status) && reply.turn === turnCount - 1) && (
         <div className={styles.messageFooter}>
           <MessageTime sentMs={time?.sentMs ?? null} doneMs={time?.doneMs ?? null} at="done" />
-          <LongReplyFooter text={text} cwd={task.cwd} task={task.id} />
+          <LongReplyFooter text={text} />
           <ReplyActions text={text} task={task} reply={reply} turnCount={turnCount} />
         </div>
       )}
