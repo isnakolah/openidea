@@ -13741,5 +13741,7 @@
   "Ask the Agent About This Request": "向代理询问此请求",
   "Add the selected request, its response and its server log to the agent message, to review and send": "将所选请求、其响应和服务器日志添加到代理消息中，供检查后发送",
   "Why does this request fail?": "为什么此请求失败？",
-  "Look at this request.": "看看这个请求。"
+  "Look at this request.": "看看这个请求。",
+  "Couldn't open the JSON in the editor": "无法在编辑器中打开该 JSON",
+  "The page's headers are available on macOS only": "页面的标头仅在 macOS 上可用"
 }

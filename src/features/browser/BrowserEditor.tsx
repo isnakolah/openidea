@@ -15,6 +15,7 @@ import { Button, EmptyState, Icon, IconButton, Input, Toolbar, showContextMenu }
 import { usePaneShown, useWebRunConfigs, type EditorInput } from "@/workbench/contributions";
 import { addressToUrl, displayUrl, hostLabel, pageRect, PAGE_SIZES, securityBadge } from "./model";
 import { browserNative } from "./native";
+import { JsonDocument, jsonDocumentOf } from "./json/JsonDocument";
 import { useCovered } from "./stillFrame";
 import { ensureView, updateTab, useBrowser, type BrowserTab } from "./store";
 import styles from "./Browser.module.css";
@@ -288,8 +289,10 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
   const view = tab?.view ?? null;
   const hasPage = !!tab?.url && tab.url !== "about:blank";
   const overlay = !!tab?.stopped || !!tab?.crashed || (!!tab?.error && !tab.loading);
-  useNativeFrame(view, placeholder, shown && !covered && hasPage && !overlay && !tab?.unavailable);
-  const still = useStill(view, covered && hasPage);
+  // A JSON document shows in the JSON viewer, with the native page hidden behind it.
+  const jsonDoc = overlay ? null : jsonDocumentOf(tab);
+  useNativeFrame(view, placeholder, shown && !covered && hasPage && !overlay && !tab?.unavailable && !jsonDoc);
+  const still = useStill(view, covered && hasPage && !jsonDoc);
 
   useEffect(() => {
     void ensureView(key).catch(() => {});
@@ -414,6 +417,7 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
             </figcaption>
           </figure>
         )}
+        {jsonDoc && <JsonDocument tab={tab} entry={jsonDoc} />}
         {tab.unavailable ? (
           <EmptyState title={tx("The built-in browser isn't available on this platform")}>{tab.unavailable}</EmptyState>
         ) : !hasPage && !tab.loading ? (

@@ -6920,5 +6920,7 @@
   "Ask the Agent About This Request": "Ask the Agent About This Request",
   "Add the selected request, its response and its server log to the agent message, to review and send": "Add the selected request, its response and its server log to the agent message, to review and send",
   "Why does this request fail?": "Why does this request fail?",
-  "Look at this request.": "Look at this request."
+  "Look at this request.": "Look at this request.",
+  "Couldn't open the JSON in the editor": "Couldn't open the JSON in the editor",
+  "The page's headers are available on macOS only": "The page's headers are available on macOS only"
 }
