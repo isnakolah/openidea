@@ -223,6 +223,8 @@ export interface TicketSession {
   pr: { id: string; url: string } | null;
   /** The pull request's open threads, once Sessions or the ticket tab read them. */
   openThreads?: number | null;
+  /** The first open thread people wrote on a file, to point at: `ScopeExtensions.cs:492`. */
+  openThread?: { id: number; url: string; path: string | null; line: number | null } | null;
   updatedMs: number;
 }
 
@@ -336,13 +338,16 @@ export function registerChatCardRenderer(kind: WorkflowCardKind, component: Comp
     });
 }
 
-/** Something in an agent session's header, after its facts: the stage stepper, Tag and Ticket pickers. */
+/** Something in an agent session's header: the stage stepper, Tag and Ticket pickers. */
 export interface SessionHeaderItemContribution {
   id: string;
   /** Lower first; 0 when left out. */
   order?: number;
-  /** `inline` (the default) sits among the header's facts; `below` gets a full-width row under the header. */
-  placement?: "inline" | "below";
+  /**
+   * `inline` (the default) sits after the header's facts, `start` before them (what the chat is
+   * about, read first); `below` gets a full-width row under the header.
+   */
+  placement?: "start" | "inline" | "below";
   component: ComponentType<{ task: AgentTask }>;
 }
 
@@ -401,7 +406,7 @@ export function SessionHeaderItems({
   placement = "inline",
 }: {
   task: AgentTask;
-  placement?: "inline" | "below";
+  placement?: "start" | "inline" | "below";
 }) {
   const items = useSessionHeaderItems((s) => s.items);
   const sorted = [...items.values()]

@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { AgentEntry, AgentTask, ProjectInfo } from "@/bindings";
 import { useProject } from "@/platform/project";
+import { registerSessionHeaderItem } from "@/workbench/contributions";
 import styles from "../Session.module.css";
 import { useAgents } from "../store";
 import { SessionHeader, abbreviateCount, shortDuration } from "./SessionHeader";
@@ -39,6 +40,21 @@ describe("the session header", () => {
     expect(shortDuration(42_000)).toBe("42s");
     expect(shortDuration(21 * 60_000 + 58_000)).toBe("21m");
     expect(shortDuration(65 * 60_000)).toBe("1h 05m");
+  });
+
+  it("puts start items before the agent's name and inline items after the facts", () => {
+    const offStart = registerSessionHeaderItem({
+      id: "t.start",
+      placement: "start",
+      component: () => <i>StartItem</i>,
+    });
+    const offInline = registerSessionHeaderItem({ id: "t.inline", component: () => <i>InlineItem</i> });
+    render(<SessionHeader task={task} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />);
+    const header = screen.getByTestId("session-header").textContent ?? "";
+    expect(header.indexOf("StartItem")).toBeLessThan(header.indexOf("claude"));
+    expect(header.indexOf("InlineItem")).toBeGreaterThan(header.indexOf("claude"));
+    offStart();
+    offInline();
   });
 
   it("holds the context and the turn's time once, and names the worktree", () => {
