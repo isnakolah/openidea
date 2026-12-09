@@ -15,7 +15,9 @@ vi.mock("../Markdown", () => ({ Markdown: ({ text }: { text: string }) => <p>{te
 
 import { useAgents } from "../store";
 import { workflowActions } from "../sessions/workflowActions";
+import { registerChatCardRenderer } from "@/workbench/contributions";
 import { SuggestionCard } from "./SuggestionCard";
+import { WorkflowCardEntry } from "./WorkflowCardEntry";
 
 const card = (data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard => ({
   id: "s1",
@@ -28,7 +30,12 @@ const card = (data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard =>
 
 let off: () => void;
 beforeEach(() => {
-  off = registerActions(workflowActions);
+  const offActions = registerActions(workflowActions);
+  const offRenderer = registerChatCardRenderer("suggestion", SuggestionCard);
+  off = () => {
+    offActions();
+    offRenderer();
+  };
   useAgents.setState({
     tasks: new Map([["t1", { id: "t1", isolation: "local", workflow: null } as unknown as AgentTask]]),
   });
@@ -39,7 +46,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const show = (c: WorkflowCard) => render(<SuggestionCard task="t1" cwd="/p" card={c} runAction={vi.fn()} />);
+const show = (c: WorkflowCard) => render(<WorkflowCardEntry task="t1" cwd="/p" card={c} />);
 
 describe("suggestion card", () => {
   it("groups the chat under the ticket with the tag it suggests, then tells the agent", async () => {
@@ -76,6 +83,7 @@ describe("suggestion card", () => {
         cwd="/p"
         card={card({ text: "Group?", ticketKey: "CRT-1", tag: "task" }, { actions: [{ id: "group", label: "Yes" }] })}
         runAction={runAction}
+        fallback={null}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Yes" }));
