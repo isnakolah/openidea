@@ -67,6 +67,8 @@ export interface SelectProps<V extends string = string> {
   onPreview?: (value: V | null) => void;
   /** Called when the user opens the listbox. */
   onOpen?: () => void;
+  /** The search text, as the user types it (e.g. to fetch more options for it). */
+  onQueryChange?: (query: string) => void;
   /** Choosing an option this returns `true` for keeps the popup open (e.g. expanding a tree row). */
   keepOpen?: (value: V) => boolean;
 }
@@ -104,6 +106,8 @@ export interface SelectListboxProps<V extends string = string> {
   renderAction?: (option: SelectOption<V>) => ReactNode;
   /** Extra class for the scrolling list, e.g. to set its height. */
   listClassName?: string;
+  /** The search text, as the user types it (e.g. to fetch more options for it). */
+  onQueryChange?: (query: string) => void;
   "aria-label"?: string;
 }
 
@@ -122,6 +126,7 @@ export function SelectListbox<V extends string = string>({
   onPreview,
   renderAction,
   listClassName,
+  onQueryChange,
   ...aria
 }: SelectListboxProps<V>) {
   const given = useGivenTx();
@@ -316,6 +321,7 @@ export function SelectListbox<V extends string = string>({
             onChange={(v) => {
               setQuery(v);
               setActive(-1);
+              onQueryChange?.(v);
             }}
             size="normal"
             variant="framed"
@@ -434,6 +440,7 @@ export function Select<V extends string = string>({
   onPreview,
   onOpen,
   keepOpen,
+  onQueryChange,
   ...aria
 }: SelectProps<V>) {
   const given = useGivenTx();
@@ -443,6 +450,7 @@ export function Select<V extends string = string>({
   const current = options.find((o) => !o.section && o.value === value);
   const openPopup = (query = "") => {
     onOpen?.();
+    onQueryChange?.(query);
     setInitialQuery(query);
     setOpen(true);
   };
@@ -515,6 +523,7 @@ export function Select<V extends string = string>({
           alignDetails={alignDetails}
           customOption={customOption}
           initialQuery={initialQuery}
+          onQueryChange={onQueryChange}
           onPreview={preview}
           aria-label={aria["aria-label"]}
           onChoose={(v) => {
