@@ -70,9 +70,10 @@ Create button; you then get the new shas: post the card again with each commit's
 prStatus {pr{provider, id, url}, status?, votes[{name, status}], policies[{name, status}], latestPush?}; \
 reviewThread {threadId, pr (the PR number), file {path, line} (the line in the PR's latest push), author?, \
 date?, text? (the comment, Markdown), status?, suggestedReply?, url?} (one card per open thread, id \
-\"pr<PR>-thread-<threadId>\"; the IDE reads the thread live and draws Open in PR, Post and Post and resolve: don't \
-add them as actions; put the reply you suggest in `suggestedReply` and the IDE fills the thread's Suggested reply \
-box with it (in the card, the PR tab and the editor); only the user posts it); \
+\"pr<PR>-thread-<threadId>\"; the card points at the thread, which the IDE opens in the editor at its line the \
+first time the card shows; it draws Open at line and Open in PR: don't add them as actions; put the reply you \
+suggest in `suggestedReply` and the IDE fills the thread's Suggested reply box with it (in the editor and the PR \
+tab), where only the user posts it); \
 completed {pr?, target?, ticketKey?, checklistTitle?, checklist[{text, done, file? or url?}]} \
 (the card asks the user before the ticket moves on); \
 backToBuild {round, pr?, ticketKey?, checklist[{text, done, status?: done|running|todo, file?}]}; \

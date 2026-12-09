@@ -14358,6 +14358,8 @@
   "PR {pr} · thread {threadId}": "PR {pr} · 讨论 {threadId}",
   "Open {path} at line {line}": "在第 {line} 行打开 {path}",
   "Open in PR": "在 PR 中打开",
+  "Open at line": "在行处打开",
+  "Suggested reply ready in the thread. Nothing is posted until you post it.": "建议的回复已放在讨论中。在你发布之前不会发布任何内容。",
   "1 reply": "1 条回复",
   "Check Out Pull Request": "检出拉取请求",
   "Fetch {name} and switch the working tree to it?": "获取 {name} 并将工作树切换到该分支？",
