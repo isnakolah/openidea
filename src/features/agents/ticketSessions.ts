@@ -5,6 +5,7 @@
 import type { AgentTask } from "@/bindings";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { useTicketSessions, type TicketSession } from "@/workbench/contributions";
+import { prThreadsKey, refreshPrThreads, usePrThreads } from "./sessions/prThreads";
 import { branchTicket, sessionStages, stageProgress, ticketOf } from "./sessions/workflowModel";
 import { useAgents } from "./store";
 
@@ -27,6 +28,7 @@ export function ticketSessions(tasks: Iterable<AgentTask>, workflow: Workflow): 
       progress: progress ? `${progress.index}/${progress.total}` : null,
       branch: task.branch ?? null,
       pr: pr ? { id: pr.id, url: pr.url } : null,
+      openThreads: pr ? (usePrThreads.getState().byPr.get(prThreadsKey(pr))?.open ?? null) : null,
       updatedMs: task.updatedMs ?? task.createdMs ?? 0,
     };
     out.set(key, [...(out.get(key) ?? []), session]);
@@ -35,24 +37,40 @@ export function ticketSessions(tasks: Iterable<AgentTask>, workflow: Workflow): 
   return out;
 }
 
-/** Keeps `useTicketSessions` up to date while the feature is active. */
+/**
+ * Keeps `useTicketSessions` up to date while the feature is active; reads the open threads of a
+ * session's pull request the first time it is seen.
+ */
 export function publishTicketSessions(): () => void {
   let lastTasks: unknown = null;
   let lastWorkflow: unknown = null;
+  let lastThreads: unknown = null;
+  const asked = new Set<string>();
   const update = () => {
     const tasks = useAgents.getState().tasks;
     const workflow = useProjectWorkflow.getState().workflow;
-    if (tasks === lastTasks && workflow === lastWorkflow) return;
+    const threads = usePrThreads.getState().byPr;
+    if (tasks === lastTasks && workflow === lastWorkflow && threads === lastThreads) return;
     lastTasks = tasks;
     lastWorkflow = workflow;
+    lastThreads = threads;
     useTicketSessions.setState({ byTicket: ticketSessions(tasks.values(), workflow) });
+    const unread = [...tasks.values()].filter((t) => {
+      const pr = t.workflow?.pr;
+      if (!pr || asked.has(prThreadsKey(pr))) return false;
+      asked.add(prThreadsKey(pr));
+      return true;
+    });
+    if (unread.length) void refreshPrThreads(unread);
   };
   update();
   const offAgents = useAgents.subscribe(update);
   const offWorkflow = useProjectWorkflow.subscribe(update);
+  const offThreads = usePrThreads.subscribe(update);
   return () => {
     offAgents();
     offWorkflow();
+    offThreads();
     useTicketSessions.setState({ byTicket: new Map() });
   };
 }

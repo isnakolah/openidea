@@ -171,6 +171,18 @@ function usePullRequest(sessions: readonly TicketSession[]) {
   return known ? { ...known, reviewers: [] as AdoReviewer[] } : null;
 }
 
+/** `· 2 threads open` after the pull request's link. */
+function OpenThreads({ open }: { open: number }) {
+  const t = useTx();
+  if (!open) return null;
+  return (
+    <span className={styles.muted}>
+      {" · "}
+      {open === 1 ? t("1 thread open") : t`${open} threads open`}
+    </span>
+  );
+}
+
 function voteText(r: AdoReviewer): string {
   const name = r.identity.displayName;
   if (r.vote >= 10) return tx`${name} approved`;
@@ -479,6 +491,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
                 >
                   {`PR ${pr.id}`}
                 </a>
+                <OpenThreads open={sessions.find((s) => s.pr?.id === pr.id)?.openThreads ?? 0} />
                 {pr.reviewers.length > 0 && (
                   <ul className={styles.plainList}>
                     {pr.reviewers.map((r) => (

@@ -633,6 +633,8 @@ export interface TicketSession {
   progress: string | null;
   branch: string | null;
   pr: { id: string; url: string } | null;
+  /** The pull request's open threads, once Sessions or the ticket tab read them. */
+  openThreads?: number | null;
   updatedMs: number;
 }
 
