@@ -1,0 +1,712 @@
+import { Fragment, createElement, type ComponentType, type ReactNode } from "react";
+import type { AgentTask, DataSource, WorkflowCard, WorkflowCardKind } from "@/bindings";
+import { notifyEach } from "@/platform/listeners";
+import type { MenuItem } from "@/ui/Menu";
+import type { TreeReorder } from "@/ui/Tree";
+import { create } from "zustand";
+import { toolWindowService } from "./shellServices";
+
+/**
+ * A view in the Services tool window (IDEA's Services: Docker, HTTP requests,
+ * database consoles…), one header tab each.
+ */
+export interface ServiceViewContribution {
+  id: string;
+  title: string;
+  icon: string;
+  /** Tab order; lower first. */
+  order?: number;
+  component: ComponentType;
+  /** Extra Services header controls while this view is selected. */
+  headerActions?: ComponentType;
+  /** Listed only once shown with `showServiceView` (a request ran…), like `stripe: "onUse"`. */
+  onUse?: boolean;
+}
+
+/** A node of the Services tree; `key` is unique across providers (prefix it with the provider id). */
+export interface ServiceTreeItem {
+  key: string;
+  label: string;
+  icon: string;
+  /** Grey text after the label (status, counts…). */
+  detail?: string;
+  /** Greyed label (stopped, not running). */
+  dim?: boolean;
+  /** Expanded the first time the node appears. */
+  expanded?: boolean;
+  /** Shows an expander before its children are known (the provider's `expand` loads them). */
+  expandable?: boolean;
+  /** Undefined for leaves. */
+  children?: ServiceTreeItem[];
+}
+
+/** A toolbar button the Services tree shows for the selected node. */
+export interface ServiceItemAction {
+  id: string;
+  title: string;
+  icon: string;
+  shortcut?: string;
+  tone?: "default" | "danger";
+  disabled?: boolean;
+  run(): void;
+}
+
+/**
+ * Top-level nodes of the Services tree (IDEA's ServiceViewContributor): Docker
+ * connections, run configurations… Each provider owns its nodes' toolbar,
+ * context menu and detail pane, and adds entries to the "Add Service" menu.
+ */
+export interface ServiceProviderContribution {
+  id: string;
+  /** Root order; lower first. */
+  order?: number;
+  /** React hook: this provider's root nodes (none: nothing shown). */
+  useRoots(): ServiceTreeItem[];
+  /** Keeps the provider's data live while the tree is shown; returns a disposer. */
+  watch?(): () => void;
+  /** Toolbar buttons for a selected node of this provider. */
+  actions?(item: ServiceTreeItem): ServiceItemAction[];
+  /** Inline quick-action buttons shown directly on a tree row. */
+  rowActions?(item: ServiceTreeItem): ServiceItemAction[];
+  menu?(item: ServiceTreeItem): MenuItem[];
+  /** The service a node stands for, as other contributors see it (plugins' Services menus); null for groups. */
+  context?(item: ServiceTreeItem): ServiceContext | null;
+  /** Double click / Enter. */
+  activate?(item: ServiceTreeItem): void;
+  /** Jump to Source (F4 / ⌘↓); a provider without it activates the node instead. */
+  jumpToSource?(item: ServiceTreeItem): void;
+  /** A node of this provider became the lead selection. */
+  select?(item: ServiceTreeItem): void;
+  /** A node of this provider was expanded or collapsed. */
+  expand?(item: ServiceTreeItem, expanded: boolean): void;
+  /** Right pane for a selected node. */
+  detail?: ComponentType<{ item: ServiceTreeItem }>;
+  /** Status line above the tree (a long operation in progress…); renders null when idle. */
+  banner?: ComponentType;
+  /** Entries of the "Add Service" (+, ⌘N) menu. */
+  addMenu?(): MenuItem[];
+  /** Optional sibling display ordering; does not move services between groups. */
+  reorder?: TreeReorder<ServiceTreeItem>;
+}
+
+/** A selected Services node as contributors outside its provider see it. */
+export interface ServiceContext {
+  /** The provider's id: `run`, `docker`. */
+  provider: string;
+  /** Stable within the provider: a run configuration's id, a container's id. */
+  id: string;
+  /** `spring-boot`, `application`, … (a run configuration's kind), `docker-container`. */
+  kind: string;
+  name: string;
+  running: boolean;
+  /** When a run configuration backs the service. */
+  runConfigurationId?: string;
+}
+
+/**
+ * Entries other features add to the Services tree's context menu and toolbar for the
+ * selected services (all of which have a {@link ServiceContext}).
+ */
+export interface ServiceSelectionContribution {
+  id: string;
+  menu?(services: ServiceContext[]): MenuItem[];
+  actions?(services: ServiceContext[]): ServiceItemAction[];
+}
+
+const serviceSelectionItems = new Map<string, ServiceSelectionContribution>();
+
+export function registerServiceSelectionItems(c: ServiceSelectionContribution): () => void {
+  serviceSelectionItems.set(c.id, c);
+  return () => {
+    if (serviceSelectionItems.get(c.id) === c) serviceSelectionItems.delete(c.id);
+  };
+}
+
+export function serviceSelectionContributions(): ServiceSelectionContribution[] {
+  return [...serviceSelectionItems.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+export const useServiceProviders = create<{ providers: Map<string, ServiceProviderContribution> }>(() => ({
+  providers: new Map(),
+}));
+
+export function registerServiceProvider(p: ServiceProviderContribution): () => void {
+  useServiceProviders.setState((s) => ({ providers: new Map(s.providers).set(p.id, p) }));
+  return () =>
+    useServiceProviders.setState((s) => {
+      if (s.providers.get(p.id) !== p) return s;
+      const providers = new Map(s.providers);
+      providers.delete(p.id);
+      return { providers };
+    });
+}
+
+export function serviceProviders(map = useServiceProviders.getState().providers): ServiceProviderContribution[] {
+  return [...map.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.id.localeCompare(b.id));
+}
+
+/** The Services tool window, which hosts the service views. */
+export const SERVICES_WINDOW = "services";
+export const useActiveServiceView = create<{ active: string | null; used: ReadonlySet<string> }>(() => ({
+  active: null,
+  used: new Set(),
+}));
+
+/** Selects a service view and opens the Services tool window. */
+export function showServiceView(id: string, focus = false) {
+  useActiveServiceView.setState((s) => ({ active: id, used: s.used.has(id) ? s.used : new Set(s.used).add(id) }));
+  toolWindowService().show(SERVICES_WINDOW, focus);
+}
+
+export interface DatabaseService {
+  parseJetBrainsDataSources(
+    xml: string | undefined,
+    localXml?: string,
+    home?: string,
+  ): { sources: DataSource[]; skipped: number };
+  openConsole(sourceId: string, schema?: string): Promise<void>;
+  /** The console with `sql` filled in, not run. */
+  openConsoleWith(sourceId: string, sql: string, schema?: string): Promise<void>;
+  openTableData(sourceId: string, schema: string, table: string, catalog?: string): void;
+}
+
+let databaseServiceImpl: DatabaseService | undefined;
+export const provideDatabaseService = (s: DatabaseService | undefined) => void (databaseServiceImpl = s);
+export const maybeDatabaseService = (): DatabaseService | undefined => databaseServiceImpl;
+
+/** Opening an agent task, provided by the Agents feature (plugins' `agents.start-task`). */
+export interface AgentsService {
+  /** The existing task's session with `prompt` in its message field, focused, not sent. */
+  openTaskWithPrompt(taskId: string, prompt: string): void;
+  /** Sends `prompt` to the task now, or queues it until the current step ends. */
+  sendToTask(taskId: string, prompt: string): Promise<void>;
+}
+
+/**
+ * A question another feature asks about an agent task's tool call, shown in that task's panel
+ * like its permission prompts (the browser asks before Claude opens a site outside the project).
+ * Answers are numbered 1, 2, 3…; the first is primary. An answer with `reason` asks for a line of
+ * text first (its placeholder), sent with it.
+ */
+export interface AgentSideAsk {
+  id: string;
+  taskId: string;
+  /** Translated. */
+  title: string;
+  detail?: string;
+  options: readonly { id: string; label: string; reason?: string }[];
+  answer: (optionId: string, reason?: string) => void;
+}
+
+export const useAgentSideAsks = create<{ asks: readonly AgentSideAsk[] }>(() => ({ asks: [] }));
+
+/** Shows `ask` in its task's panel until answered or withdrawn (the returned function). */
+export function askInAgentPanel(ask: AgentSideAsk): () => void {
+  useAgentSideAsks.setState((s) => ({ asks: [...s.asks.filter((a) => a.id !== ask.id), ask] }));
+  return () => useAgentSideAsks.setState((s) => ({ asks: s.asks.filter((a) => a.id !== ask.id) }));
+}
+
+let agentsServiceImpl: AgentsService | undefined;
+export const provideAgentsService = (s: AgentsService | undefined) => void (agentsServiceImpl = s);
+export const maybeAgentsService = (): AgentsService | undefined => agentsServiceImpl;
+
+/** An agent session grouped under a ticket (or on a branch that names it), as the ticket tab lists it. */
+export interface TicketSession {
+  id: string;
+  title: string;
+  /** `task`, `review`, `research`, or none. */
+  tag: string | null;
+  /** The session's stage label and its place, such as `Review` and `5/5`. */
+  stage: string | null;
+  progress: string | null;
+  branch: string | null;
+  pr: { id: string; url: string } | null;
+  /** The pull request's open threads, once Sessions or the ticket tab read them. */
+  openThreads?: number | null;
+  updatedMs: number;
+}
+
+/** The sessions per ticket key, kept by the Agents feature; the ticket tab shows them. */
+export const useTicketSessions = create<{ byTicket: ReadonlyMap<string, readonly TicketSession[]> }>(() => ({
+  byTicket: new Map(),
+}));
+
+/** A workflow card in an agent session's conversation, as its renderer gets it. */
+export interface ChatCardProps {
+  /** The session's task id. */
+  task: string;
+  card: WorkflowCard;
+  /** The session's working directory, which the card's relative file paths are in. */
+  cwd: string;
+  /** The session's ticket key (`CRT-123`), when it has one. */
+  ticketKey?: string | null;
+  /**
+   * Presses the card's button `actionId`: runs the IDE action
+   * {@link chatCardActionId}(card.kind, actionId) when one is registered, then, unless the action
+   * cancelled or failed, tells the agent which button the user chose, in a short message the
+   * conversation shows. A button the
+   * renderer draws itself (not one of `card.actions`) passes `choice`.
+   */
+  runAction: (actionId: string, choice?: ChatCardChoice) => void;
+  /** The plain card (title, state, buttons): what a renderer shows when the card's data is unusable. */
+  fallback: ReactNode;
+}
+
+/**
+ * A button a card renderer draws from the card's data (a decision's option, "Fix selected"):
+ * `name` and `note` go into the message the agent gets, in English; `value` goes to the action.
+ */
+export interface ChatCardChoice {
+  name: string;
+  note?: string;
+  value?: unknown;
+}
+
+/**
+ * The IDE action a card button runs: `workflow.card.<kind>.<action>`, called with
+ * {@link ChatCardActionArgs}. A feature registers the actions of the kinds it renders; a button
+ * whose action nobody registered only tells the agent.
+ */
+export const chatCardActionId = (kind: WorkflowCardKind, action: string) => `workflow.card.${kind}.${action}`;
+
+/** What a card button's IDE action is called with. */
+export interface ChatCardActionArgs {
+  task: string;
+  card: WorkflowCard;
+  action: string;
+  /** {@link ChatCardChoice.value} of a button the renderer drew. */
+  value?: unknown;
+  /** The session's working directory, which the cards' relative file paths are in. */
+  cwd?: string;
+  /** The session's cards, in conversation order (another card may plan what this one does). */
+  cards?: readonly WorkflowCard[];
+  /**
+   * Called by the action when it did not do what the button says (the user cancelled its
+   * confirmation, or it failed and said so): the agent is then not told the user chose it.
+   */
+  cancel?: () => void;
+}
+
+/**
+ * The IDE action that moves the session's ticket in the issue tracker, called with
+ * {@link TicketTransitionArgs} only from a user's click (the "PR completed" card's Confirm). The
+ * feature that talks to the tracker registers it; without it, cards only tell the agent.
+ */
+export const TICKET_TRANSITION_ACTION = "workflow.ticket.transition";
+
+export interface TicketTransitionArgs {
+  task: string;
+  ticketKey: string;
+  /** A step of `workflow.toml`'s `[jira] transitions`: `start`, `review`, `merged`. */
+  step: string;
+}
+
+export const useChatCardRenderers = create<{ renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>> }>(
+  () => ({ renderers: new Map() }),
+);
+
+/**
+ * Renders agent session cards of `kind` (posted with the `workflow_card` tool). The agents
+ * feature draws a plain card (title and state) for a kind nobody renders.
+ */
+export function registerChatCardRenderer(kind: WorkflowCardKind, component: ComponentType<ChatCardProps>): () => void {
+  useChatCardRenderers.setState((s) => ({ renderers: new Map(s.renderers).set(kind, component) }));
+  return () =>
+    useChatCardRenderers.setState((s) => {
+      if (s.renderers.get(kind) !== component) return s;
+      const renderers = new Map(s.renderers);
+      renderers.delete(kind);
+      return { renderers };
+    });
+}
+
+/** Something in an agent session's header, after its facts: the stage stepper, Tag and Ticket pickers. */
+export interface SessionHeaderItemContribution {
+  id: string;
+  /** Lower first; 0 when left out. */
+  order?: number;
+  /** `inline` (the default) sits among the header's facts; `below` gets a full-width row under the header. */
+  placement?: "inline" | "below";
+  component: ComponentType<{ task: AgentTask }>;
+}
+
+export const useSessionHeaderItems = create<{ items: ReadonlyMap<string, SessionHeaderItemContribution> }>(() => ({
+  items: new Map(),
+}));
+
+export function registerSessionHeaderItem(item: SessionHeaderItemContribution): () => void {
+  useSessionHeaderItems.setState((s) => ({ items: new Map(s.items).set(item.id, item) }));
+  return () =>
+    useSessionHeaderItems.setState((s) => {
+      if (s.items.get(item.id) !== item) return s;
+      const items = new Map(s.items);
+      items.delete(item.id);
+      return { items };
+    });
+}
+
+/** A ticket a {@link TicketSearchProvider} found. */
+export interface TicketSearchResult {
+  /** The issue key, such as `CRT-123`. */
+  key: string;
+  summary?: string | null;
+  status?: string | null;
+  url?: string | null;
+}
+
+/**
+ * Finds tickets for the ticket pickers (Group under ticket…, the session header's Ticket ▾),
+ * which otherwise offer the branch's key, keys of other sessions and a typed key. Called as the
+ * user types, with the previous call's signal aborted.
+ */
+export interface TicketSearchProvider {
+  id: string;
+  search: (query: string, signal: AbortSignal) => Promise<TicketSearchResult[]>;
+}
+
+export const useTicketSearchProviders = create<{ providers: ReadonlyMap<string, TicketSearchProvider> }>(() => ({
+  providers: new Map(),
+}));
+
+export function registerTicketSearchProvider(provider: TicketSearchProvider): () => void {
+  useTicketSearchProviders.setState((s) => ({ providers: new Map(s.providers).set(provider.id, provider) }));
+  return () =>
+    useTicketSearchProviders.setState((s) => {
+      if (s.providers.get(provider.id) !== provider) return s;
+      const providers = new Map(s.providers);
+      providers.delete(provider.id);
+      return { providers };
+    });
+}
+
+/** Renders the registered session header items of `task` with that placement, in order. */
+export function SessionHeaderItems({
+  task,
+  placement = "inline",
+}: {
+  task: AgentTask;
+  placement?: "inline" | "below";
+}) {
+  const items = useSessionHeaderItems((s) => s.items);
+  const sorted = [...items.values()]
+    .filter((i) => (i.placement ?? "inline") === placement)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  return createElement(
+    Fragment,
+    null,
+    sorted.map((i) => createElement(i.component, { key: i.id, task })),
+  );
+}
+
+// Document authors: the agent task that wrote a file, or whose reply a document shows. A comment on
+// the document goes to that task's chat. Kept across restarts, newest first, up to `AUTHORS_CAP`.
+
+const AUTHORS_KEY = "openidea.documentAuthors.v1";
+const AUTHORS_CAP = 500;
+
+function loadAuthors(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(AUTHORS_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+let documentAuthors: Record<string, string> | null = null;
+
+/** Records that task `task` wrote `path` (absolute). */
+export function setDocumentAuthor(path: string, task: string) {
+  const authors = (documentAuthors ??= loadAuthors());
+  if (authors[path] === task && Object.keys(authors)[0] === path) return;
+  const { [path]: _, ...rest } = authors;
+  documentAuthors = Object.fromEntries([[path, task], ...Object.entries(rest).slice(0, AUTHORS_CAP - 1)]);
+  try {
+    localStorage.setItem(AUTHORS_KEY, JSON.stringify(documentAuthors));
+  } catch {
+    // Routing comments by author is a convenience; without storage it lasts the session.
+  }
+}
+
+/** The task that last wrote `path`, if one is known. */
+export function documentAuthor(path: string): string | null {
+  return (documentAuthors ??= loadAuthors())[path] ?? null;
+}
+
+/** A request the built-in browser saw, as the Network drawer passes it to linkers. */
+export interface NetworkRequestInfo {
+  method: string;
+  url: string;
+  status: number | null;
+  /** W3C trace id from the request's `traceparent`, when it had one. */
+  traceId: string | null;
+}
+
+/** A place in project code (absolute path, 0-based line), with the symbol shown for it. */
+export interface NetworkSourceRef {
+  path: string;
+  line: number;
+  symbol: string;
+}
+
+/**
+ * One service a request passed through, in order: the BFF route the browser called, then the API
+ * route the BFF's generated client called, and so on.
+ */
+export interface NetworkHop {
+  /** Short role shown first: `BFF`, `API`, else the project's name. */
+  label: string;
+  /** The project (its `.csproj` file name without the extension) that served this hop. */
+  project: string | null;
+  method: string;
+  /** The route template with its group prefixes, `/api/v{version:apiVersion}/scopes`. */
+  template: string;
+  /** The `Map…` call. */
+  route: NetworkSourceRef;
+  /** The use case or handler the route calls. */
+  useCase?: NetworkSourceRef;
+  /** The generated API client method this hop calls to reach the next one. */
+  calls?: NetworkSourceRef;
+  /** `.RequireAuthorization(…)`'s policy, as written. */
+  authorization?: string | null;
+  /** The response type of `.WithCommon…ApiResponses<T>()` / `.Produces<T>()`. */
+  responseType?: string | null;
+}
+
+/** One hop's run-console lines of a request; `null` when that service's log carries no trace ids. */
+export interface NetworkHopLog {
+  label: string;
+  project: string | null;
+  lines: string[] | null;
+}
+
+/** Where the code that served a request lives (0-based lines). `library` rows render greyed out with `label`. */
+export interface NetworkHandlerLink {
+  label: string;
+  kind: "handler" | "library";
+  handler?: { path: string; line: number; symbol: string };
+  endpoint?: { path: string; line: number };
+  /** The services the request went through, first the one the browser called. */
+  hops?: NetworkHop[];
+}
+
+/** Links the browser's Network rows to project code (`Handled by`) and to server-log lines. */
+export interface NetworkRequestLinker {
+  handlerFor: (req: NetworkRequestInfo) => Promise<NetworkHandlerLink | null>;
+  /** `null` means the app's log carries no trace ids, so Server log is disabled. */
+  serverLogFor: (traceId: string) => Promise<string[] | null>;
+  /** Each hop's lines with this trace id, from the run console of the project that served it. */
+  hopLogsFor?: (traceId: string, hops: readonly NetworkHop[]) => Promise<NetworkHopLog[]>;
+}
+
+export const useNetworkRequestLinker = create<{ linker: NetworkRequestLinker | null }>(() => ({ linker: null }));
+
+export function registerNetworkRequestLinker(linker: NetworkRequestLinker): () => void {
+  useNetworkRequestLinker.setState({ linker });
+  return () => {
+    if (useNetworkRequestLinker.getState().linker === linker) useNetworkRequestLinker.setState({ linker: null });
+  };
+}
+
+export interface ServicesActionOptions {
+  /** When true, returns false if no matching action is enabled (allowing global fallbacks). */
+  onlyEnabled?: boolean;
+}
+
+/** Runs toolbar/context actions on the current Services tree selection, provided by the services feature. */
+export interface ServicesActionService {
+  trigger(ids: readonly string[], options?: ServicesActionOptions): boolean;
+}
+
+let servicesActionServiceImpl: ServicesActionService | undefined;
+export const provideServicesActionService = (s: ServicesActionService | undefined) =>
+  void (servicesActionServiceImpl = s);
+export const maybeServicesActionService = (): ServicesActionService | undefined => servicesActionServiceImpl;
+
+/**
+ * Context a feature offers the agent composer's `@` menu (`@problems`, `@terminal`): what
+ * choosing it inserts, a ``` block (`info` names its kind: `problems`, `terminal <title>`)
+ * or references to files.
+ */
+export type AgentContext = { kind: "block"; info: string; text: string } | { kind: "files"; paths: string[] };
+
+export interface AgentContextSource {
+  /** Typed after `@`. */
+  id: string;
+  /** English: shown through the text catalog. */
+  title: string;
+  description: string;
+  icon: string;
+  /** What to insert now; null when there is nothing (no problems, no terminal). */
+  resolve(): Promise<AgentContext | null>;
+}
+
+const agentContextSources = new Map<string, AgentContextSource>();
+
+export function registerAgentContextSource(source: AgentContextSource): () => void {
+  agentContextSources.set(source.id, source);
+  return () => {
+    if (agentContextSources.get(source.id) === source) agentContextSources.delete(source.id);
+  };
+}
+
+export const getAgentContextSources = (): AgentContextSource[] => [...agentContextSources.values()];
+
+/** The non-secret identity of a table or view selected in the Database tool window. */
+export interface DatabaseTableContext {
+  sourceId: string;
+  catalog: string | null;
+  schema: string;
+  table: string;
+  kind: string;
+  driver: string;
+}
+
+/** Contributed entries of a table's context menu in the Database tool window (plugins'). */
+export type DatabaseTableMenuProvider = (tables: readonly DatabaseTableContext[]) => MenuItem[];
+
+const databaseTableMenuProviders = new Set<DatabaseTableMenuProvider>();
+
+export function registerDatabaseTableMenuProvider(provider: DatabaseTableMenuProvider): () => void {
+  databaseTableMenuProviders.add(provider);
+  return () => void databaseTableMenuProviders.delete(provider);
+}
+
+/** The contributed entries for the selected `tables`, in registration order. */
+export function databaseTableMenuItems(tables: readonly DatabaseTableContext[]): MenuItem[] {
+  return [...databaseTableMenuProviders].flatMap((provider) => provider(tables));
+}
+
+/** The non-secret identity of a data source selected in the Database tool window (API 1.21). */
+export interface DatabaseSourceContext {
+  sourceId: string;
+  name: string;
+  driver: string;
+  readOnly: boolean;
+}
+
+export type DatabaseSourceMenuProvider = (sources: readonly DatabaseSourceContext[]) => MenuItem[];
+const databaseSourceMenuProviders = new Set<DatabaseSourceMenuProvider>();
+
+export function registerDatabaseSourceMenuProvider(provider: DatabaseSourceMenuProvider): () => void {
+  databaseSourceMenuProviders.add(provider);
+  return () => void databaseSourceMenuProviders.delete(provider);
+}
+
+export function databaseSourceMenuItems(sources: readonly DatabaseSourceContext[]): MenuItem[] {
+  return [...databaseSourceMenuProviders].flatMap((provider) => provider(sources));
+}
+
+/** The non-secret identity of a database or schema node selected in the Database tool window (API 1.21). */
+export interface DatabaseSchemaContext {
+  sourceId: string;
+  catalog: string | null;
+  schema: string;
+  kind: "database" | "schema";
+  driver: string;
+}
+
+export type DatabaseSchemaMenuProvider = (schemas: readonly DatabaseSchemaContext[]) => MenuItem[];
+const databaseSchemaMenuProviders = new Set<DatabaseSchemaMenuProvider>();
+
+export function registerDatabaseSchemaMenuProvider(provider: DatabaseSchemaMenuProvider): () => void {
+  databaseSchemaMenuProviders.add(provider);
+  return () => void databaseSchemaMenuProviders.delete(provider);
+}
+
+export function databaseSchemaMenuItems(schemas: readonly DatabaseSchemaContext[]): MenuItem[] {
+  return [...databaseSchemaMenuProviders].flatMap((provider) => provider(schemas));
+}
+
+/** The non-secret identity of a column node selected in the Database tool window (API 1.21). */
+export interface DatabaseColumnContext {
+  sourceId: string;
+  catalog: string | null;
+  schema: string;
+  table: string;
+  column: string;
+  typeName: string;
+  nullable: boolean;
+  primaryKey: boolean;
+  foreignKey: boolean;
+  driver: string;
+}
+
+export type DatabaseColumnMenuProvider = (columns: readonly DatabaseColumnContext[]) => MenuItem[];
+const databaseColumnMenuProviders = new Set<DatabaseColumnMenuProvider>();
+
+export function registerDatabaseColumnMenuProvider(provider: DatabaseColumnMenuProvider): () => void {
+  databaseColumnMenuProviders.add(provider);
+  return () => void databaseColumnMenuProviders.delete(provider);
+}
+
+export function databaseColumnMenuItems(columns: readonly DatabaseColumnContext[]): MenuItem[] {
+  return [...databaseColumnMenuProviders].flatMap((provider) => provider(columns));
+}
+
+// ---------------------------------------------------------------------------
+// Project endpoints supplied by framework features for request-path search.
+
+export interface EndpointEntry {
+  /** `GET`, `POST`, … */
+  method: string;
+  framework?: string;
+  handler?: string;
+  pluginId?: string;
+  /** Class-level and method-level mapping joined; `{var}` kept. */
+  url: string;
+  controller: string;
+  methodName: string;
+  path: string;
+  rel: string;
+  line: number;
+  col: number;
+}
+
+export interface EndpointProvider {
+  id: string;
+  endpoints(root: string): Promise<EndpointEntry[]>;
+}
+
+const endpointProviders = new Map<string, EndpointProvider>();
+const endpointListeners = new Set<() => void>();
+export function onEndpointsChanged(listener: () => void): () => void {
+  endpointListeners.add(listener);
+  return () => {
+    endpointListeners.delete(listener);
+  };
+}
+/** Endpoints a provider reports may have changed: `onEndpointsChanged` listeners ask again. */
+export function endpointsChanged() {
+  notifyEach(endpointListeners, (listener) => listener(), "endpoints changed");
+}
+
+export function registerEndpointProvider(p: EndpointProvider): () => void {
+  endpointProviders.set(p.id, p);
+  endpointsChanged();
+  return () => {
+    if (endpointProviders.get(p.id) === p) {
+      endpointProviders.delete(p.id);
+      endpointsChanged();
+    }
+  };
+}
+
+/** Endpoints of every provider, or of those `provider` accepts (by provider id). */
+export async function searchEndpoints(
+  root: string | null,
+  provider: (id: string) => boolean = () => true,
+): Promise<EndpointEntry[]> {
+  if (!root) return [];
+  const results = await Promise.allSettled(
+    [...endpointProviders.values()].filter((p) => provider(p.id)).map(async (p) => p.endpoints(root)),
+  );
+  return results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+}
+
+/**
+ * The Services tool window's badge: how many of its listed services are running.
+ * The run provider (another feature) keeps it current; `null` hides the badge.
+ */
+export const useServicesRunningCount = create<{ count: number | null }>(() => ({ count: null }));

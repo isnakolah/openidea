@@ -232,6 +232,9 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("control_automation", K::Other, None, None, "Automation: {action}", S::None),
     d("preview_automation_schedule", K::Read, None, None, "Preview schedule", S::None),
     d("schedule_next_run", K::Other, None, None, "Schedule next run", S::None),
+    // Plugin tool windows.
+    d("list_plugin_views", K::Read, None, None, "Plugin views", S::None),
+    d("reveal_plugin_view", K::Read, None, None, "Show {viewId}", S::None),
 ];
 
 /// The descriptor of built-in tool `name`.

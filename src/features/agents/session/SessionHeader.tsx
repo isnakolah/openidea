@@ -15,7 +15,7 @@ import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
-import { useAgentSettings } from "../agentSettings";
+import { useAgentSettings } from "@/platform/agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy } from "../model";
 import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { toggleTrailView, useTrailView } from "../trailView";
@@ -386,6 +386,14 @@ export function SessionHeader({
         </div>
 
         <div className={styles.sessionHeaderRight}>
+          {task.swarm?.member === "coordinator" && (
+            <IconButton
+              size="small"
+              icon="swarm"
+              title="Open Swarm"
+              onClick={() => void executeAction("agents.openSwarm", task.swarm?.swarmId)}
+            />
+          )}
           <AwaitingFact task={task} />
           <PauseControls task={task} />
           <StatusMeter task={task} onOpenMemory={onOpenMemory} />
