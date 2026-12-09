@@ -6,27 +6,22 @@
  */
 import { useState } from "react";
 import type { SessionTag, WorkflowCard } from "@/bindings";
-import { executeAction, getAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
-import { call, commands } from "@/platform/ipc";
 import { Button } from "@/ui";
-import {
-  chatCardActionId,
-  notifications,
-  type ChatCardActionArgs,
-  type ChatCardProps,
-} from "@/workbench/contributions";
+import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
+import type { ChatCardProps } from "@/workbench/contributions";
 import clsx from "clsx";
 import { Markdown } from "../Markdown";
 import { useAgents } from "../store";
 import { isWorktreeSuggestion } from "../sessions/workflowActions";
 import { SESSION_TAGS, TAG_LABEL, ticketKeyOf } from "../sessions/workflowModel";
-import { cardActionMessage } from "./WorkflowCardEntry";
 import styles from "./WorkflowCard.module.css";
 
 interface Choice {
   id: string;
   label: string;
+  /** What the agent is told the user chose, in English; the label when left out. */
+  name?: string;
   primary?: boolean;
 }
 
@@ -43,33 +38,16 @@ export function defaultChoices(card: WorkflowCard): Choice[] {
   const tag = SESSION_TAGS.find((t) => t === data.tag) as SessionTag | undefined;
   if (tag)
     return [
-      { id: "dismiss", label: tx("Dismiss") },
-      { id: "group", label: tx`Group as ${tx(TAG_LABEL[tag])}`, primary: true },
+      { id: "dismiss", label: tx("Dismiss"), name: "Dismiss" },
+      { id: "group", label: tx`Group as ${tx(TAG_LABEL[tag])}`, name: `Group as ${TAG_LABEL[tag]}`, primary: true },
     ];
   return [
-    { id: "dismiss", label: tx("Not Now") },
-    { id: "moveToWorktree", label: tx("Move to Worktree"), primary: true },
+    { id: "dismiss", label: tx("Not Now"), name: "Not Now" },
+    { id: "moveToWorktree", label: tx("Move to Worktree"), name: "Move to Worktree", primary: true },
   ];
 }
 
-/** A default button: its IDE action, then the agent hears which one the user chose, as for the card's own. */
-async function runChoice(task: string, card: WorkflowCard, choice: Choice): Promise<void> {
-  try {
-    const id = chatCardActionId(card.kind, choice.id);
-    if (getAction(id)) await executeAction(id, { task, card, action: choice.id } satisfies ChatCardActionArgs);
-    await call(
-      commands.agentPrompt(task, { text: cardActionMessage(card, choice.label), files: [], images: [] }, false),
-    );
-  } catch (e) {
-    notifications().notify({
-      level: "error",
-      title: tx("Couldn't run the card's action"),
-      body: e instanceof Error ? e.message : String(e),
-    });
-  }
-}
-
-export function SuggestionCard({ task, cwd, card, runAction }: ChatCardProps) {
+export function SuggestionCard({ task, cwd, card, runAction, fallback }: ChatCardProps) {
   const t = useTx();
   const data = dataOf(card);
   const asked = useAgents((s) => s.tasks.get(task)?.workflow?.worktreeSuggested ?? false);
@@ -82,10 +60,15 @@ export function SuggestionCard({ task, cwd, card, runAction }: ChatCardProps) {
   const choose = (choice: Choice) => {
     setChosen(choice.label);
     if (own) runAction(choice.id);
-    else void runChoice(task, card, choice);
+    else runAction(choice.id, { name: choice.name ?? choice.label });
   };
+  if (!text) return fallback;
   return (
     <div className={clsx(styles.card, card.state === "dismissed" && styles.dismissed)} data-workflow-card="suggestion">
+      <div className={styles.head}>
+        <span className={styles.title}>{card.title ?? t("Suggestion")}</span>
+        <ChatCardUpdated updatedMs={card.updatedMs} />
+      </div>
       <div className={styles.suggestionText}>
         <Markdown text={text} cwd={cwd} />
       </div>
