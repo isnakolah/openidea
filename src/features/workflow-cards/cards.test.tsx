@@ -18,6 +18,7 @@ import { CommitsCard } from "./CommitsCard";
 import { CompletedCard } from "./CompletedCard";
 import { DecisionCard } from "./DecisionCard";
 import { FindingsCard } from "./FindingsCard";
+import { useFindingMarks } from "./findingMarks";
 import { confirmCompleted } from "./index";
 import { PlanCard } from "./PlanCard";
 
@@ -38,6 +39,7 @@ afterEach(() => {
   cleanup();
   provideEditorService(undefined);
   useCompletedChoices.setState({ choices: new Map() });
+  useFindingMarks.setState({ byCard: new Map() });
 });
 
 function card(kind: WorkflowCard["kind"], data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard {
@@ -92,6 +94,33 @@ describe("workflow card renderers", () => {
     expect(opened).toEqual([{ path: "/repo/src/ScopeConfiguration.cs", line: 23 }]);
     const step = screen.getByText("AutoInclude the round").closest("li")!;
     expect(step.getAttribute("aria-current")).toBe("step");
+  });
+
+  it("ask for the plan's approval with Change the plan and Approve plan, and name the expanded story", () => {
+    const run = show(PlanCard, card("plan", { steps: ["Round table"], document: "docs/CRT-719 expanded story.md" }));
+    expect(screen.getByText("Needs you")).toBeTruthy();
+    expect(screen.getByText(/Not posted to Jira/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Open docs/CRT-719 expanded story.md" }));
+    expect(opened).toEqual([{ path: "/repo/docs/CRT-719 expanded story.md", line: undefined }]);
+    fireEvent.click(screen.getByRole("button", { name: "Approve plan" }));
+    expect(run).toHaveBeenCalledWith("approve", {
+      name: "Approve plan",
+      note: "the plan is approved; start building it",
+    });
+    expect(screen.queryByRole("button", { name: "Change the plan" })).toBeNull();
+    expect(screen.getByText("Approved")).toBeTruthy();
+    cleanup();
+    const again = show(PlanCard, card("plan", { steps: ["Round table"] }));
+    fireEvent.click(screen.getByRole("button", { name: "Change the plan" }));
+    expect(again.mock.calls[0]?.[0]).toBe("change");
+    cleanup();
+    show(PlanCard, card("plan", { steps: ["Round table"], approved: true }));
+    expect(screen.queryByRole("button", { name: "Approve plan" })).toBeNull();
+  });
+
+  it("number a decision among the plan's questions", () => {
+    show(DecisionCard, card("decision", { question: "Q?", options: [{ id: "a", label: "A" }], index: 1, total: 2 }));
+    expect(screen.getByText("Decision 1 of 2")).toBeTruthy();
   });
 
   it("draw a decision's options; choosing one tells the agent and marks it", () => {
@@ -167,6 +196,31 @@ describe("workflow card renderers", () => {
     expect(run).toHaveBeenLastCalledWith("skipAll", { name: "Skip all", note: "skip findings f1, f2, f3" });
     fireEvent.click(screen.getByRole("button", { name: "Open T.cs:41" }));
     expect(opened).toEqual([{ path: "/repo/T.cs", line: 40 }]);
+  });
+
+  it("name findings by the pre-review's severities, point at the Commit tool window and mark their lines", () => {
+    show(
+      FindingsCard,
+      card("findings", {
+        changedFiles: 9,
+        findings: [
+          { id: "f1", severity: "major", text: "Tests check Cycle", file: { path: "T.cs", line: 41 } },
+          { id: "f2", severity: "minor", text: "Second" },
+          { id: "f3", severity: "info", text: "A note", file: "U.cs:3", fixed: true },
+        ],
+      }),
+    );
+    expect(screen.getByText("Medium")).toBeTruthy();
+    expect(screen.getByText("Low")).toBeTruthy();
+    expect(screen.getByText("Note")).toBeTruthy();
+    expect(screen.getByText(/9 changed files are in the/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Commit tool window" })).toBeTruthy();
+    // Only the open finding with a line is marked in the editor.
+    expect([...useFindingMarks.getState().byCard.values()].flat()).toEqual([
+      { path: "/repo/T.cs", line: 41, n: 1, severity: "major", text: "Tests check Cycle" },
+    ]);
+    cleanup();
+    expect(useFindingMarks.getState().byCard.size).toBe(0);
   });
 
   it("draw commits with their file counts", () => {
@@ -300,13 +354,18 @@ describe("workflow card renderers", () => {
   });
 
   it("show the agent's own buttons only while the card is active", () => {
-    const actions = [{ id: "approve", label: "Approve plan", primary: true }];
+    const actions = [
+      { id: "rerun", label: "Run again", primary: true },
+      { id: "approve", label: "Approve plan" },
+    ];
     const run = show(PlanCard, card("plan", { steps: ["One"] }, { actions }));
-    fireEvent.click(screen.getByRole("button", { name: "Approve plan" }));
-    expect(run).toHaveBeenCalledWith("approve");
+    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
+    expect(run).toHaveBeenCalledWith("rerun");
+    // The card's own Approve plan, not a second one from the agent.
+    expect(screen.getAllByRole("button", { name: "Approve plan" })).toHaveLength(1);
     cleanup();
     show(PlanCard, card("plan", { steps: ["One"] }, { actions, state: "done" }));
-    expect(screen.queryByRole("button", { name: "Approve plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
     expect(screen.getByText("Done")).toBeTruthy();
   });
 });

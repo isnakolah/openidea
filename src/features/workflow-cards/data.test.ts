@@ -54,6 +54,13 @@ describe("workflow card data", () => {
       options: [{ id: "a", label: "Backfill", description: undefined, recommended: true }],
       chosen: undefined,
     });
+    expect(readDecision({ question: "Q", options: [{ id: "a", label: "A" }], index: 2, total: 3 })).toMatchObject({
+      index: 2,
+      total: 3,
+    });
+    expect(
+      readDecision({ question: "Q", options: [{ id: "a", label: "A" }], index: 4, total: 3 })?.index,
+    ).toBeUndefined();
     expect(readDecision({ question: "Q", options: [] })).toBeNull();
     expect(readDecision({ options: [{ id: "a", label: "A" }] })).toBeNull();
   });

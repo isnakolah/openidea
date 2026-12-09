@@ -9,7 +9,8 @@ import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { BarButton, Icon, IconButton } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
-import { providerIcon, taskDisplayTitle } from "../model";
+import { providerIcon } from "../model";
+import { useWorkflowTitle } from "../session/useWorkflowTitle";
 import { useAgents } from "../store";
 import { pendingRequest } from "../workItems";
 import { useAttention, useAwaiting } from "./attention";
@@ -37,7 +38,8 @@ export function SessionWidget() {
   const kind = current
     ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id)) || !!awaits)
     : null;
-  const name = current ? taskDisplayTitle(current) : tx("Sessions");
+  const titled = useWorkflowTitle(current);
+  const name = current ? titled : tx("Sessions");
   const ownWait =
     awaits === "commit"
       ? tx("Waiting for you · press Commit in the Commit window")

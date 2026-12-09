@@ -94,6 +94,10 @@ export interface PlanStep {
 
 export interface PlanData {
   steps: PlanStep[];
+  /** The expanded story the plan comes from: a document in the editor, never posted to the tracker. */
+  document?: FileRef;
+  /** The user approved the plan (the agent records it once told). */
+  approved: boolean;
 }
 
 export function readPlan(data: unknown): PlanData | null {
@@ -108,7 +112,9 @@ export function readPlan(data: unknown): PlanData | null {
     const file = readFileRef(s.file);
     return { key, text, files: file ? [file, ...files] : files, done: bool(s.done), current: bool(s.current) };
   });
-  return steps && steps.length ? { steps } : null;
+  if (!steps || !steps.length) return null;
+  const document = readFileRef(data.document) ?? undefined;
+  return { steps, approved: bool(data.approved), ...(document && { document }) };
 }
 
 // decision
@@ -124,6 +130,9 @@ export interface DecisionData {
   question: string;
   options: DecisionOption[];
   chosen?: string;
+  /** Which of the plan's questions this is (1-based) and how many there are: "Decision 1 of 2". */
+  index?: number;
+  total?: number;
 }
 
 export function readDecision(data: unknown): DecisionData | null {
@@ -138,7 +147,10 @@ export function readDecision(data: unknown): DecisionData | null {
   });
   if (!question || !options || !options.length) return null;
   const chosen = str(data.chosen);
-  return { question, options, chosen: options.some((o) => o.id === chosen) ? chosen : undefined };
+  const index = count(data.index);
+  const total = count(data.total);
+  const place = index && total && index <= total ? { index, total } : {};
+  return { question, options, chosen: options.some((o) => o.id === chosen) ? chosen : undefined, ...place };
 }
 
 // checks
@@ -187,7 +199,7 @@ export type Severity = "blocker" | "major" | "minor" | "info";
 const SEVERITIES = new Set<string>(["blocker", "major", "minor", "info"]);
 const SEVERITY_ALIASES: Record<string, Severity> = {
   critical: "blocker",
-  high: "major",
+  high: "blocker",
   medium: "major",
   low: "minor",
   note: "info",
@@ -209,6 +221,8 @@ export interface FindingsData {
   base?: string;
   /** How many checks the pre-review ran. */
   checkCount?: number;
+  /** How many files the work changed: they wait in the Commit tool window. */
+  changedFiles?: number;
 }
 
 function readSeverity(v: unknown): Severity {
@@ -231,7 +245,13 @@ export function readFindings(data: unknown): FindingsData | null {
     };
   });
   if (!findings) return null;
-  return { findings, verdict: str(data.verdict), base: str(data.base), checkCount: count(data.checkCount) };
+  return {
+    findings,
+    verdict: str(data.verdict),
+    base: str(data.base),
+    checkCount: count(data.checkCount),
+    changedFiles: count(data.changedFiles),
+  };
 }
 
 // commits

@@ -20,3 +20,13 @@ describe("stepperModel", () => {
     expect(states("review", 2)).toEqual(["done", "done", "done", "done", "done", "current"]);
   });
 });
+
+describe("a merged session", () => {
+  it("has every stage done", () => {
+    const stages = [
+      { id: "pr", label: "PR" },
+      { id: "merge", label: "Merge" },
+    ];
+    expect(stepperModel(stages, "pr", 2, true).map((s) => s.state)).toEqual(["done", "done"]);
+  });
+});
