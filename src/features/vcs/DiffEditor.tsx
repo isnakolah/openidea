@@ -32,7 +32,14 @@ import {
   Chunk,
 } from "@codemirror/merge";
 import { useStore } from "zustand";
-import { attachDocument, diffSideExtensions, embeddedEditorExtensions, type DocumentAttachment } from "@/editor/api";
+import {
+  attachDocument,
+  diffSideExtensions,
+  embeddedEditorExtensions,
+  revisionSideExtensions,
+  type DocumentAttachment,
+  type RevisionDocument,
+} from "@/editor/api";
 import { findChangedRanges, setFindOpen } from "@/editor/core/cm/find";
 import { codeSoftWraps, softWrapActive } from "@/editor/core/cm/prefs";
 import { unifiedChunkRows } from "./chunkRows";
@@ -327,6 +334,29 @@ function useAttachmentReadOnly(attachment: DocumentAttachment | null | undefined
 }
 
 const editableExtensions = (): Extension => [history(), keymap.of(historyKeymap)];
+
+/**
+ * The working copy a revision pane takes its semantic colours from: the other pane's document
+ * when it shows the file (left with the pane), else the file's own, joined once the pane is shown.
+ */
+function revisionWorkingCopy(
+  path: string,
+  attached: DocumentAttachment | null,
+): () => Promise<RevisionDocument | null> {
+  if (attached)
+    return () =>
+      Promise.resolve({
+        context: () => attached.context(),
+        text: () => attached.text(),
+        synced: () => attached.synced(),
+        subscribeExternalChanges: (listener) => attached.subscribeExternalChanges(listener),
+      });
+  return () => attachDocument(path).catch(() => null);
+}
+
+/** A pane showing a version of the file other than an open document gets colours from its working copy. */
+const showsRevision = (s: DiffSide, path: string) =>
+  !sideFile(s, path) && !(s.type === "text" && (s.absent || s.editable)) && !isVirtualUri(path);
 
 /** The request's side a pane shows: `a` is the left one unless the sides are swapped. */
 const originOf = (s: Side, swapped: boolean): "left" | "right" => ((s === "a") !== swapped ? "left" : "right");
@@ -951,6 +981,9 @@ function TwoPaneDiff({
       att?.extension ?? [],
       // The file's open document: quick docs and ⌘/Ctrl-click navigation, as in its editor.
       att ? [diffSideExtensions(att.context()), documentTooltips] : [],
+      !att && !gitlink && showsRevision(key === "a" ? left : right, path)
+        ? revisionSideExtensions(revisionWorkingCopy(path, attached.a ?? attached.b))
+        : [],
       editable ? [stage && key === indexSide ? [] : editableExtensions(), embeddedEditorExtensions(path)] : [],
       diffAnnotations(
         (data.annotations ?? []).filter((n) => n.side === notes),
