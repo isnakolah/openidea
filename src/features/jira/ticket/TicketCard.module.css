@@ -113,6 +113,12 @@
   list-style: none;
 }
 .criterion,
+.found {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .question {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr);

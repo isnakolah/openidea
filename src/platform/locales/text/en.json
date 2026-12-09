@@ -7230,5 +7230,6 @@
   "Summary": "Summary",
   "Description · wiki markup": "Description · wiki markup",
   "{count} unchanged lines": "{count} unchanged lines",
-  "Nothing to send: Jira has this text already.": "Nothing to send: Jira has this text already."
+  "Nothing to send: Jira has this text already.": "Nothing to send: Jira has this text already.",
+  "Found": "Found"
 }
