@@ -28,7 +28,7 @@ export function useBackgroundWork(root: string | undefined): readonly Background
       window.removeEventListener("focus", refresh);
     };
   }, [root]);
-  return state && state.root === root ? state.work : NONE;
+  return (state && state.root === root ? state.work : null) ?? NONE;
 }
 
 const NONE: readonly BackgroundCheckout[] = [];
