@@ -19,7 +19,14 @@ export function DecisionCard(props: ChatCardProps) {
   const chosen = decision.chosen ?? picked ?? undefined;
   const open = props.card.state === "active" && chosen === undefined;
   return (
-    <CardFrame props={props} title={props.card.title ?? t("Decision")} needsYou={open}>
+    <CardFrame
+      props={props}
+      title={
+        props.card.title ??
+        (decision.index && decision.total ? t`Decision ${decision.index} of ${decision.total}` : t("Decision"))
+      }
+      needsYou={open}
+    >
       <p className={styles.question}>{decision.question}</p>
       <div className={styles.options} role="group" aria-label={decision.question}>
         {decision.options.map((o) => {
