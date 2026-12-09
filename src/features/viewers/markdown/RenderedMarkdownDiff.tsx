@@ -3,6 +3,7 @@
  * diff toolbar's toggle switches to the text diff, remembered per file type.
  */
 import { useMemo, useSyncExternalStore } from "react";
+import clsx from "clsx";
 import { EditorView } from "@codemirror/view";
 import { tx } from "@/platform/i18n";
 import { IconButton } from "@/ui";
@@ -71,14 +72,15 @@ export function renderedMarkdownDiff(data: DiffData): DiffViewerContribution | n
         onClick={toggle}
       />
     ),
-    Body: ({ host }) => {
+    Body: ({ host, highlight }) => {
       const at = useSyncExternalStore(subscribeText, () => version);
-      return host ? <RenderedDiffBody host={host} version={at} /> : null;
+      return host ? <RenderedDiffBody host={host} version={at} plain={highlight === "none"} /> : null;
     },
   };
 }
 
-function RenderedDiffBody({ host, version }: { host: DiffViewerHost; version: number }) {
+/** `plain`: "Do not highlight" — the changed blocks show without their colours and stripes. */
+function RenderedDiffBody({ host, version, plain }: { host: DiffViewerHost; version: number; plain: boolean }) {
   const html = useMemo(() => {
     const blocks = diffMarkdownBlocks(host.doc("left").toString(), host.doc("right").toString());
     const clean = sanitizeDiffBlocks(blocks);
@@ -94,7 +96,7 @@ function RenderedDiffBody({ host, version }: { host: DiffViewerHost; version: nu
   }, [host, version]);
   return (
     <div
-      className={previewStyles.preview}
+      className={clsx(previewStyles.preview, plain && styles.plain)}
       role="document"
       tabIndex={0}
       aria-label={tx("Rendered Markdown diff")}

@@ -12,6 +12,7 @@
  * A contribution lives as long as the diff tab shows that diff (`context`, path and sides);
  * `attach` runs each time the viewer (re)builds its panes (mode / option changes).
  */
+import type { HighlightPolicy } from "./diffOptions";
 import type { ComponentType } from "react";
 import type { Extension, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
@@ -62,7 +63,7 @@ export interface DiffViewerContribution {
    * A view shown in place of the text panes while `bodyShown` says so (a rendered Markdown
    * diff). The panes stay built under it, so switching back keeps their caret and scroll.
    */
-  Body?: ComponentType<{ host: DiffViewerHost | null }>;
+  Body?: ComponentType<{ host: DiffViewerHost | null; highlight?: HighlightPolicy }>;
   bodyShown?: { get(): boolean; subscribe(listener: () => void): () => void };
   /** Items appended to the viewer settings popup (⇧⌘D, the gear). */
   settingsItems?(): MenuItem[];
