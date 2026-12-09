@@ -13,6 +13,10 @@
  * would trigger expensive server analysis, so only an explicit Find Usages
  * widens the server's scope, and a widened search can find more. Library
  * sources get no counts (`isLibrarySource`). Beside each count, the declaration's last author from VCS blame (`authorLens`).
+ *
+ * "N implementations" (IDEA's implementations inlay) goes beside the usages on interfaces, traits,
+ * abstract classes and their abstract members, counted with `textDocument/implementation` under
+ * the same rules: viewport only, cached per document text, in small cancellable batches.
  */
 import { Channel } from "@tauri-apps/api/core";
 import { EditorSelection, MapMode, StateEffect, StateField, type Extension, type Text } from "@codemirror/state";
@@ -42,6 +46,7 @@ import { tx } from "@/platform/i18n";
 import { languageInfo, languagesForPath } from "@/editor/core/cm/languages";
 import { overrideKey, userFileType, validateFileTypeOverrides, validateFileTypes } from "@/platform/fileTypes";
 import { showFileUsages } from "@/editor/refactor";
+import { declarationPrefix } from "@/editor/navigation/lineMarkers";
 
 const LENS_KINDS = new Set<SymbolKind>([
   "class",
@@ -69,6 +74,9 @@ const MARGIN_LINES = 10;
  */
 const INCOMPLETE_RETRIES = 3;
 const usagesBackoff = featureBackoff();
+const implementationsBackoff = featureBackoff();
+/** Declarations asked per implementations request; one request runs at a time. */
+const IMPLEMENTATIONS_BATCH = 8;
 
 /**
  * Whether a change on disk can alter a reference count: some changed path is a file a language
@@ -131,6 +139,53 @@ export function lensTargets(items: readonly OutlineItem[]): LensTarget[] {
   return out
     .sort((a, b) => a.line - b.line || a.col - b.col)
     .filter((t) => (seen.has(t.line) ? false : (seen.add(t.line), true)));
+}
+
+const ABSTRACT_TYPES = new Set<SymbolKind>(["interface", "trait"]);
+const MEMBER_KINDS = new Set<SymbolKind>(["method", "function", "property", "event"]);
+const ABSTRACT = /\babstract\b/;
+/** Modifiers of a member nothing can implement (a C# `static abstract` member still can). */
+const NOT_IMPLEMENTABLE = /\b(private|static|final|sealed)\b/;
+
+/**
+ * Declarations worth an implementations lens, in document order: interfaces, traits, abstract
+ * classes, and the members of an interface / trait or marked `abstract`. Exported for tests.
+ */
+export function implementationTargets(items: readonly OutlineItem[], lineText: (line: number) => string): LensTarget[] {
+  const out: LensTarget[] = [];
+  const walk = (list: readonly OutlineItem[], parent: OutlineItem | null) => {
+    for (const it of list) {
+      let wanted = false;
+      if (!anonymous(it.name)) {
+        const prefix = () => declarationPrefix(it, lineText);
+        if (ABSTRACT_TYPES.has(it.kind)) wanted = true;
+        else if (it.kind === "class") wanted = ABSTRACT.test(prefix());
+        else if (MEMBER_KINDS.has(it.kind) && parent) {
+          const p = prefix();
+          wanted = ABSTRACT.test(p) || (ABSTRACT_TYPES.has(parent.kind) && !NOT_IMPLEMENTABLE.test(p));
+        }
+      }
+      if (wanted)
+        out.push({
+          name: it.name,
+          line: it.selection_range.start.line,
+          col: it.selection_range.start.col,
+          startLine: it.range.start.line,
+          endLine: it.range.end.line,
+        });
+      if (it.children.length) walk(it.children, it);
+    }
+  };
+  walk(items, null);
+  const seen = new Set<number>();
+  return out
+    .sort((a, b) => a.line - b.line || a.col - b.col)
+    .filter((t) => (seen.has(t.line) ? false : (seen.add(t.line), true)));
+}
+
+/** Hidden at 0, as in IDEA. */
+export function implementationsLabel(n: number): string {
+  return n === 1 ? tx("1 implementation") : tx`${n} implementations`;
 }
 
 export function usagesLabel(n: number): string {
@@ -197,6 +252,7 @@ const lensField = StateField.define<CodeLens[]>({
 });
 
 const usagesEnabled = () => editorPrefs().inlay.codeVision && editorPrefs().inlay.codeVisionUsages;
+const implementationsEnabled = () => editorPrefs().inlay.codeVision && editorPrefs().inlay.codeVisionImplementations;
 const authorEnabled = () => editorPrefs().inlay.codeVision && editorPrefs().inlay.codeVisionAuthor;
 
 /** The author hint runs Annotate with Git Blame: it shows the file's annotations, or closes them when shown. */
@@ -205,18 +261,25 @@ function toggleAnnotations(view: EditorView) {
   void executeAction("vcs.annotate");
 }
 
-function openUsages(view: EditorView, offset: number) {
+/**
+ * Runs `action` on the declaration at `offset`: the usages hint shows its usages, the
+ * implementations hint runs Go to Implementation (one target opens, several open its chooser).
+ */
+function runAt(view: EditorView, offset: number, action: string) {
   view.dispatch({ selection: EditorSelection.cursor(offset), userEvent: "select.lens" });
   view.focus();
-  void executeAction("find.showUsages");
+  void executeAction(action);
 }
 
 class UsagesLensPlugin {
   private schedule = debounce(() => void this.run(), 900);
   /** `${line}:${col}:${name}` → count, valid for `cacheDoc`. */
   private cache = new Map<string, number>();
+  /** `${line}:${col}:${name}` → implementation count, valid for `cacheDoc`. */
+  private implementations = new Map<string, number>();
   private cacheDoc: Text | null = null;
-  private outline: { doc: Text; items: OutlineItem[]; targets: LensTarget[] } | null = null;
+  private outline: { doc: Text; items: OutlineItem[]; targets: LensTarget[]; implementable: LensTarget[] } | null =
+    null;
   private generation = 0;
   private pending = new Set<RequestId>();
   /** Keys whose count came back incomplete (the server was indexing): not shown, asked again once it settles. */
@@ -246,6 +309,11 @@ class UsagesLensPlugin {
     // Counts computed while the server was indexing may be incomplete.
     this.offReady = onLspRefresh("codeLens", () => this.invalidate());
     this.offSettled = onServerSettled(() => {
+      // An implementation search has no "incomplete" flag: anything asked while the server was busy may be short.
+      if (this.implementations.size) {
+        this.implementations.clear();
+        this.refresh();
+      }
       if (!this.incomplete.size) return;
       this.incomplete.clear();
       this.retries.clear();
@@ -295,6 +363,7 @@ class UsagesLensPlugin {
   /** Counts are cached until anything in the project may have changed them. */
   private invalidate() {
     this.cache.clear();
+    this.implementations.clear();
     this.incomplete.clear();
     this.retries.clear();
     this.refresh();
@@ -336,7 +405,9 @@ class UsagesLensPlugin {
     const usagesWanted = usagesEnabled() && !isLibrarySource(doc);
     const usages = usagesWanted && !usagesBackoff.active(doc.doc);
     const authors = authorEnabled() && !doc.virtual;
-    if (!usagesWanted && !authors) {
+    const implementationsWanted = implementationsEnabled() && !isLibrarySource(doc);
+    const implementations = implementationsWanted && !implementationsBackoff.active(doc.doc);
+    if (!usagesWanted && !authors && !implementationsWanted) {
       if (view.state.field(lensField).length) view.dispatch({ effects: setLenses.of([]) });
       return;
     }
@@ -346,6 +417,7 @@ class UsagesLensPlugin {
     const blame = authors ? blameFor(doc.path, text) : Promise.resolve(null);
     if (this.cacheDoc !== text) {
       this.cache = new Map();
+      this.implementations = new Map();
       this.incomplete = new Set();
       this.retries = new Map();
       this.cacheDoc = text;
@@ -354,12 +426,21 @@ class UsagesLensPlugin {
       if (this.outline?.doc !== text) {
         const items = await lspRequest(() => commands.docOutline(doc.doc), wanted);
         if (!wanted()) return;
-        this.outline = { doc: text, items, targets: lensTargets(items) };
+        const lineText = (l: number) => (l < text.lines ? text.line(l + 1).text : "");
+        this.outline = {
+          doc: text,
+          items,
+          targets: lensTargets(items),
+          implementable: implementationTargets(items, lineText),
+        };
       }
       const { from, to } = view.viewport;
       const firstLine = Math.max(0, text.lineAt(from).number - 1 - MARGIN_LINES);
       const lastLine = text.lineAt(to).number - 1 + MARGIN_LINES;
       const visible = this.outline.targets
+        .filter((t) => t.line >= firstLine && t.line <= lastLine)
+        .slice(0, MAX_PER_PASS);
+      const visibleImplementable = this.outline.implementable
         .filter((t) => t.line >= firstLine && t.line <= lastLine)
         .slice(0, MAX_PER_PASS);
       const key = (t: LensTarget) => `${t.line}:${t.col}:${t.name}`;
@@ -429,6 +510,41 @@ class UsagesLensPlugin {
       }
       if (unavailable) usagesBackoff.mark(doc.doc);
       if (retry) this.schedule();
+      const implementationsTodo = implementations
+        ? visibleImplementable.filter((t) => !this.implementations.has(key(t)))
+        : [];
+      for (let i = 0; i < implementationsTodo.length; i += IMPLEMENTATIONS_BATCH) {
+        if (inForeground()) {
+          this.yielded = true;
+          return;
+        }
+        if (!wanted()) return;
+        const batch = implementationsTodo.slice(i, i + IMPLEMENTATIONS_BATCH);
+        const request = nextRequestId();
+        try {
+          // oxlint-disable-next-line no-await-in-loop -- one batch at a time keeps a single implementation search on the server
+          const found = await lspRequest(() => {
+            this.pending.add(request);
+            return commands.lspImplementations(
+              request,
+              doc.doc,
+              batch.map((t) => ({ line: t.line, col: t.col })),
+            );
+          }, wanted);
+          if (!wanted()) return;
+          batch.forEach((t, j) => {
+            // The declaration itself is not one of its implementations.
+            const others = (found[j] ?? []).filter((l) => !(l.path === doc.path && l.range.start.line === t.line));
+            this.implementations.set(key(t), dedupeLocations(others).length);
+          });
+        } catch (e) {
+          if (!wanted()) return;
+          if (isUnavailable(e)) implementationsBackoff.mark(doc.doc);
+          break;
+        } finally {
+          this.pending.delete(request);
+        }
+      }
       const lines = await blame;
       if (!wanted()) return;
       // Usages lenses already shown (the field keeps them on their lines through
@@ -436,8 +552,10 @@ class UsagesLensPlugin {
       // incomplete while the server was busy, so the row doesn't blink away and
       // shift the layout below it.
       const shown = new Map<number, CodeLens>();
+      const shownImplementations = new Map<number, CodeLens>();
       for (const l of view.state.facet(codeLenses)) {
         if (l.kind === "usages") shown.set(view.state.doc.lineAt(l.pos).number - 1, l);
+        else if (l.kind === "implementations") shownImplementations.set(view.state.doc.lineAt(l.pos).number - 1, l);
       }
       const allowNoUsages = editorPrefs().inlay.codeVisionNoUsages;
       const lenses: CodeLens[] = [];
@@ -471,7 +589,7 @@ class UsagesLensPlugin {
           if (n === 0 && !allowNoUsages) continue;
           const run: NonNullable<CodeLens["run"]> = (v) => {
             const current = v.state.facet(codeLenses).find((l) => l.run === run);
-            if (current) openUsages(v, Math.min(current.pos, v.state.doc.length));
+            if (current) runAt(v, Math.min(current.pos, v.state.doc.length), "find.showUsages");
           };
           lenses.push({
             pos: offset,
@@ -488,6 +606,28 @@ class UsagesLensPlugin {
         if (!usagesWanted) continue;
         const stale = shown.get(t.line);
         if (stale && (allowNoUsages || stale.title !== usagesLabel(0))) lenses.push(stale);
+      }
+      for (const t of implementationsWanted ? visibleImplementable : []) {
+        const n = implementations ? this.implementations.get(key(t)) : undefined;
+        if (n === undefined) {
+          // Still counting: keep the hint already shown so the row doesn't blink.
+          const stale = shownImplementations.get(t.line);
+          if (stale) lenses.push(stale);
+          continue;
+        }
+        if (n === 0) continue;
+        const run: NonNullable<CodeLens["run"]> = (v) => {
+          const current = v.state.facet(codeLenses).find((l) => l.run === run);
+          if (current) runAt(v, Math.min(current.pos, v.state.doc.length), "navigate.implementation");
+        };
+        lenses.push({
+          pos: posToOffset(text, { line: t.line, col: t.col }),
+          title: implementationsLabel(n),
+          tooltip: tx`Go to implementations of ${t.name}`,
+          order: 15,
+          kind: "implementations",
+          run,
+        });
       }
       if (!sameLenses(view.state.field(lensField), lenses)) view.dispatch({ effects: setLenses.of(lenses) });
     } catch (e) {
