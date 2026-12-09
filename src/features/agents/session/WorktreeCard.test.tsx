@@ -91,6 +91,35 @@ describe("stage stepper", () => {
     expect(screen.getByText("Review ↺")).toBeTruthy();
   });
 
+  it("steps a Review session through the review stages", () => {
+    useProjectWorkflow.setState({
+      workflow: {
+        version: 1,
+        jira: null,
+        azureDevops: null,
+        worktree: { auto: true, path: "", branch: "", base: "" },
+        stages,
+        review: { stages: ["intro", "worktree", "prereview", "comments", "send"] },
+      },
+      error: null,
+    });
+    render(
+      <StageStepper
+        task={task({
+          ticketKey: "CRT-8",
+          tag: "review",
+          stage: "comments",
+          round: 2,
+          pr: null,
+          worktreeSuggested: false,
+        })}
+      />,
+    );
+    const labels = [...document.querySelectorAll("[data-testid=stage-stepper] li")].map((li) => li.textContent);
+    expect(labels).toEqual(["Intro", "Worktree", "Pre-review", "Comments", "Send"]);
+    expect(screen.getByText("Comments").closest("li")?.getAttribute("aria-current")).toBe("step");
+  });
+
   it("stays hidden for a session not on a ticket or stage", () => {
     const { container } = render(<StageStepper task={task(null)} />);
     expect(container.textContent).toBe("");

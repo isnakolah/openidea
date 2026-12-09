@@ -2,12 +2,14 @@
  * The stage stepper under the session header of a project with `.openidea/workflow.toml`:
  * the workflow's stages, done, current and to come, as the agent moves the session through them
  * (`workflow_stage`). In round 2 and on it says "Build · round 2" and marks review "Review ↺".
- * A session that is not on a ticket or a stage keeps the plain header.
+ * A session tagged Review steps through the review stages (Intro, Worktree, Pre-review, Comments,
+ * Send) of `[review]` instead. A session that is not on a ticket or a stage keeps the plain header.
  */
 import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import clsx from "clsx";
+import { sessionStages } from "../sessions/workflowModel";
 import { stepperModel, type StepState } from "./stageStepperModel";
 import styles from "./StageStepper.module.css";
 
@@ -20,10 +22,13 @@ const STATE_TEXT: Record<StepState, string> = {
 
 export function StageStepper({ task }: { task: AgentTask }) {
   const t = useTx();
-  const stages = useProjectWorkflow((s) => s.workflow?.stages);
+  const workflow = useProjectWorkflow((s) => s.workflow);
   const place = task.workflow;
-  if (!stages?.length || !place || (!place.stage && !place.ticketKey)) return null;
-  const round = place.round ?? 1;
+  // A Review session (someone else's PR) steps through `[review] stages` instead.
+  const review = place?.tag === "review";
+  const stages = sessionStages(workflow, place?.tag ?? null);
+  if (!stages.length || !place || (!place.stage && !place.ticketKey)) return null;
+  const round = review ? 1 : (place.round ?? 1);
   const steps = stepperModel(stages, place.stage, round);
   return (
     <ol
