@@ -7624,6 +7624,8 @@ export type CardLineComment = {
 	id: string,
 	file: CardFileRef,
 	text: string,
+	/**  How much the comment matters to the review (Blocker, Major…), as the card labels it. */
+	severity?: CardSeverity | null,
 };
 
 export type CardNamedStatus = {

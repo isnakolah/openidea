@@ -167,3 +167,46 @@
   color: var(--danger);
   overflow-wrap: anywhere;
 }
+.draftInlay {
+  padding: 6px 10px;
+  border-style: dashed;
+}
+.draftRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.draftTag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--radius-control);
+  background: var(--bg-control);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 18px;
+}
+.draftText {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.draftLink {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.draftLink:hover {
+  text-decoration: underline;
+}
+.draftLink:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}

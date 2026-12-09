@@ -368,6 +368,9 @@ pub struct CardLineComment {
     pub id: String,
     pub file: CardFileRef,
     pub text: String,
+    /// How much the comment matters to the review (Blocker, Major…), as the card labels it.
+    #[serde(default)]
+    pub severity: Option<CardSeverity>,
 }
 
 /// The `data` of each card kind, tagged with the card's `kind`. Every list may be left out.
@@ -618,6 +621,20 @@ mod tests {
         );
         assert!(card(json!({ "threadId": true })).is_err());
         assert!(card(json!({})).is_err(), "a thread needs its id");
+    }
+
+    #[test]
+    fn a_review_line_comment_may_say_how_much_it_matters() {
+        let card = |comment: Value| {
+            WorkflowCard::from_agent(
+                json!({ "id": "r", "kind": "reviewSend", "state": "active", "data": { "comments": [comment] } }),
+                0.0,
+            )
+        };
+        let file = json!({ "path": "pipelines/build.yml", "line": 12 });
+        assert!(card(json!({ "id": "c1", "file": file, "text": "Pin the image.", "severity": "blocker" })).is_ok());
+        assert!(card(json!({ "id": "c2", "file": file, "text": "Nit." })).is_ok(), "the severity may be left out");
+        assert!(card(json!({ "id": "c3", "file": file, "text": "?", "severity": "urgent" })).is_err());
     }
 
     #[test]

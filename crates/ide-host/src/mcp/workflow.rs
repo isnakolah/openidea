@@ -73,7 +73,7 @@ box with it (in the card, the PR tab and the editor); only the user posts it); \
 completed {pr?, target?, ticketKey?, checklistTitle?, checklist[{text, done, file? or url?}]} \
 (the card asks the user before the ticket moves on); \
 backToBuild {round, pr?, ticketKey?, checklist[{text, done, status?: done|running|todo, file?}]}; \
-reviewSend {overall?, comments[{id, file, text}], vote?}; \
+reviewSend {overall?, comments[{id, file, text, severity?: blocker|major|minor|info}], vote?}; \
 suggestion {text, ticketKey?, tag?: task|review|research}. \
 `actions` are buttons; when the user clicks one, you get a message saying which. Decision options, Fix selected / \
 Skip all on findings and Not now / Confirm on completed are drawn by the IDE: don't add them as actions. Never \
