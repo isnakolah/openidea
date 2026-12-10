@@ -426,19 +426,26 @@ function agentSwarmSettings(v: unknown): Required<Required<AgentSettings>["swarm
   const machines: Record<string, SwarmMachineSettings> = {};
   for (const [name, raw] of Object.entries(obj(a.machines))) {
     const m = obj(raw);
+    const remoteRepoPath =
+      typeof m.remoteRepoPath === "string" && m.remoteRepoPath.trim() ? m.remoteRepoPath.trim() : undefined;
     machines[name] = {
       enabled: bool(m.enabled, name === "local"),
       parallel: num(m.parallel, 4, { min: 1, max: 32 }, true),
       ...(Array.isArray(m.excludedAgents)
         ? { excludedAgents: m.excludedAgents.filter((x): x is string => typeof x === "string") }
         : {}),
+      ...(remoteRepoPath ? { remoteRepoPath } : {}),
     };
   }
   const memberModels: Record<string, string> = {};
   for (const [agent, model] of Object.entries(obj(a.memberModels))) {
     if (typeof model === "string" && model.trim()) memberModels[agent] = model.trim();
   }
-  return { machines, memberModels };
+  const memberEfforts: Record<string, string> = {};
+  for (const [agent, effort] of Object.entries(obj(a.memberEfforts))) {
+    if (typeof effort === "string" && effort.trim()) memberEfforts[agent] = effort.trim();
+  }
+  return { machines, memberModels, memberEfforts };
 }
 
 const oneOf = <T extends string>(v: unknown, allowed: readonly T[], d: T): T =>

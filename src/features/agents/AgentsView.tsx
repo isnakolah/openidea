@@ -11,6 +11,7 @@ import { EDITOR_TAB_MIME, maybeEditorService, type EditorInput } from "@/workben
 import {
   EmptyState,
   HighlightedText,
+  Icon,
   IconButton,
   SearchField,
   Spinner,
@@ -22,10 +23,11 @@ import {
   type TreeHandle,
 } from "@/ui";
 import { REGISTRY_PAGE, SESSION_KIND, TASK_DRAG, sessionKey } from "./model";
-import { openHome, showImportSessions, showTaskList, useAgents } from "./store";
+import { openComparison, openHome, showImportSessions, showTaskList, useAgents } from "./store";
 import { swarmListTasks, useSwarms } from "./swarm";
+import { attemptDisplayLabel, comparisonBatchIdFromKey, comparisonRowKey, summarizeBatchCounts } from "./compareModel";
 import { taskMenu } from "./taskActions";
-import { setFocusedTaskList } from "./taskListFocus";
+import { notifyTaskListSelectionChanged, setFocusedTaskList } from "./taskListFocus";
 import { SessionEditor } from "./SessionEditor";
 import { HomeEditor } from "./HomeEditor";
 import { automatedTaskVisible, latestAutomatedTaskIds, useAutomations, useAutomationsSync } from "./automationsModel";
@@ -81,10 +83,56 @@ const GROUP_LABEL: Record<PanelGroup, string> = {
   archived: "Archived",
 };
 
-type Node = { kind: "group"; group: PanelGroup; rows: SessionRow[] } | { kind: "row"; row: SessionRow };
+// MERGE-DESIGN(C1): a model comparison is a row kind of the Sessions groups, its attempts nested under it.
+type Node =
+  | { kind: "group"; group: PanelGroup; rows: SessionRow[] }
+  | { kind: "comparison"; key: string; batchId: string; title: string; rows: SessionRow[] }
+  | { kind: "row"; row: SessionRow };
 
 const groupKey = (group: PanelGroup) => `sg:${group}`;
-const nodeKey = (n: Node) => (n.kind === "group" ? groupKey(n.group) : n.row.id);
+const nodeKey = (n: Node) => (n.kind === "group" ? groupKey(n.group) : n.kind === "comparison" ? n.key : n.row.id);
+
+/** An attempt's or the judge's name inside its comparison. */
+function comparisonMemberTitle(task: AgentTask, tx: (s: string) => string): string {
+  if (task.batch?.role !== "judge") return attemptDisplayLabel(task);
+  return task.batch.label ? `${tx("Judge")} · ${task.batch.label}` : tx("Judge");
+}
+
+/** A group's rows, with the sessions of one model comparison (two or more) gathered into one row. */
+function groupChildren(group: PanelGroup, rows: SessionRow[], tx: (s: string) => string): Node[] {
+  const byBatch = new Map<string, SessionRow[]>();
+  for (const row of rows) {
+    const id = row.task?.batch?.id;
+    if (id) byBatch.set(id, [...(byBatch.get(id) ?? []), row]);
+  }
+  const emitted = new Set<string>();
+  const out: Node[] = [];
+  for (const row of rows) {
+    const batchId = row.task?.batch?.id;
+    const members = batchId ? byBatch.get(batchId) : undefined;
+    if (!batchId || !members || members.length < 2) {
+      out.push({ kind: "row", row });
+      continue;
+    }
+    if (emitted.has(batchId)) continue;
+    emitted.add(batchId);
+    const order = (r: SessionRow) =>
+      r.task?.batch?.role === "judge" ? Number.MAX_SAFE_INTEGER : (r.task?.batch?.index ?? 0);
+    const sorted = [...members].sort((a, b) => order(a) - order(b));
+    const first = sorted.find((r) => r.task?.batch?.role !== "judge") ?? sorted[0]!;
+    out.push({
+      kind: "comparison",
+      key: comparisonRowKey(groupKey(group), batchId),
+      batchId,
+      title: first.title,
+      rows: sorted.map((r) => (r.task ? { ...r, title: comparisonMemberTitle(r.task, tx) } : r)),
+    });
+  }
+  return out;
+}
+
+const nodeTasks = (n: Node): AgentTask[] =>
+  n.kind === "row" ? (n.row.task ? [n.row.task] : []) : n.rows.flatMap((r) => (r.task ? [r.task] : []));
 
 /** A group header row inside the session tree. */
 function GroupRow({ label, count }: { label: ReactNode; count: number }) {
@@ -92,6 +140,29 @@ function GroupRow({ label, count }: { label: ReactNode; count: number }) {
     <span className={styles.row}>
       <span className={styles.groupLabel}>{label}</span>
       <span className={styles.count}>{count}</span>
+    </span>
+  );
+}
+
+/** A model comparison's row: its title and how far its attempts are. */
+function ComparisonRow({ title, tasks }: { title: string; tasks: AgentTask[] }) {
+  const tx = useTx();
+  const attempts = tasks.filter((t) => t.batch?.role !== "judge");
+  const judge = tasks.find((t) => t.batch?.role === "judge") ?? null;
+  const summary = summarizeBatchCounts(attempts, judge);
+  const detail =
+    summary.needsInput > 0
+      ? tx`${summary.needsInput} needs input`
+      : summary.working > 0
+        ? tx`${summary.working} running`
+        : summary.judgeBusy
+          ? tx("Judging attempts…")
+          : tx("Review ready");
+  return (
+    <span className={styles.row} title={`${title} · ${detail}`}>
+      <Icon name="scale" size={15} label={tx("Model Comparison")} />
+      <span className={styles.title}>{title}</span>
+      <span className={styles.detail}>{detail}</span>
     </span>
   );
 }
@@ -265,10 +336,15 @@ function AgentsDesktopView() {
     latestAutomated,
     swarmMembers,
   ]);
-  const expanded = useMemo(
-    () => new Set([...roots.map(nodeKey), ...memberRows.keys()].filter((k) => searching || !collapsed.has(k))),
-    [roots, memberRows, collapsed, searching],
-  );
+  const expanded = useMemo(() => {
+    const keys = roots.flatMap((r) => [
+      nodeKey(r),
+      ...(r.kind === "group" ? groupChildren(r.group, r.rows, tx).filter((c) => c.kind === "comparison") : []).map(
+        nodeKey,
+      ),
+    ]);
+    return new Set([...keys, ...memberRows.keys()].filter((k) => searching || !collapsed.has(k)));
+  }, [roots, memberRows, collapsed, searching, tx]);
   const cancelDragRef = useRef<(() => void) | undefined>(undefined);
   const [tasksEl, setTasksEl] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -399,8 +475,16 @@ function AgentsDesktopView() {
         const key = (e.target as Element).closest<HTMLElement>("[data-tree-key]")?.dataset.treeKey;
         if (key && tasks.has(key)) previewTask(key);
         else if (key && externalById.has(key)) showTask(key);
+        else if (key) {
+          const batchId = comparisonBatchIdFromKey(key);
+          if (batchId) openComparison(batchId, { focus: false });
+        }
       }}
-      onFocus={() => setFocusedTaskList(() => [...selectedRef.current].filter((id) => tasks.has(id)))}
+      onFocus={() =>
+        setFocusedTaskList(() =>
+          [...selectedRef.current].filter((id) => tasks.has(id) || comparisonBatchIdFromKey(id) !== null),
+        )
+      }
       onBlur={(e) => {
         if (!(e.relatedTarget instanceof Element && e.currentTarget.contains(e.relatedTarget)))
           setFocusedTaskList(null);
@@ -438,11 +522,13 @@ function AgentsDesktopView() {
         handleRef={treeRef}
         roots={roots}
         getKey={nodeKey}
-        getLabel={(n) => (n.kind === "row" ? n.row.title : tx(GROUP_LABEL[n.group]))}
+        getLabel={(n) => (n.kind === "group" ? tx(GROUP_LABEL[n.group]) : n.kind === "row" ? n.row.title : n.title)}
         getChildren={(n) =>
-          (n.kind === "row" ? memberRows.get(n.row.id) : n.rows)?.map((row) => ({ kind: "row", row }) as Node)
+          n.kind === "group"
+            ? groupChildren(n.group, n.rows, tx)
+            : (n.kind === "row" ? memberRows.get(n.row.id) : n.rows)?.map((row) => ({ kind: "row", row }) as Node)
         }
-        isExpandable={(n) => n.kind === "group" || memberRows.has(n.row.id)}
+        isExpandable={(n) => n.kind !== "row" || memberRows.has(n.row.id)}
         getRowHeight={(n, height) => (n.kind === "row" && hasRowLine(n.row) ? sessionRowHeight(height) : height)}
         indent={0}
         expanded={expanded}
@@ -457,6 +543,7 @@ function AgentsDesktopView() {
         selected={selected}
         onSelectionChange={(sel, lead, reason) => {
           setSelected(sel);
+          notifyTaskListSelectionChanged();
           // Mouse clicks open on release (`onClick`) so starting a drag never opens the session.
           if (
             reason !== "contextMenu" &&
@@ -469,8 +556,15 @@ function AgentsDesktopView() {
           )
             previewTask(lead.row.id);
         }}
-        onActivate={(n) => n.kind === "row" && activateTask(n.row.id)}
+        onActivate={(n) => {
+          if (n.kind === "row") activateTask(n.row.id);
+          else if (n.kind === "comparison") openComparison(n.batchId);
+        }}
         onContextMenu={(n, sel, e) => {
+          if (n?.kind === "comparison") {
+            showContextMenu(e, taskMenu(nodeTasks(n)));
+            return;
+          }
           if (n?.kind !== "row") return;
           if (n.row.external) {
             showContextMenu(e, externalMenu(n.row, root));
@@ -485,6 +579,8 @@ function AgentsDesktopView() {
         renderNode={(n) =>
           n.kind === "group" ? (
             <GroupRow label={tx(GROUP_LABEL[n.group])} count={n.rows.length} />
+          ) : n.kind === "comparison" ? (
+            <ComparisonRow title={n.title} tasks={nodeTasks(n)} />
           ) : (
             <span
               className={styles.sessionRow}

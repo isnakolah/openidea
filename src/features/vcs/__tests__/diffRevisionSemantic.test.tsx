@@ -63,7 +63,11 @@ import { DiffEditor } from "../DiffEditor";
 import { diffInput } from "../diffInput";
 
 beforeAll(() => {
-  registerEditorContribution({ id: "lsp", extensions: () => [], revisionExtensions: revisionSemanticExtension });
+  registerEditorContribution({
+    id: "lsp",
+    extensions: () => [],
+    revisionDocumentExtensions: revisionSemanticExtension,
+  });
 });
 afterEach(cleanup);
 

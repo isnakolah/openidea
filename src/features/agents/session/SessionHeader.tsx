@@ -10,16 +10,17 @@ import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
 import { Icon, IconButton, showContextMenu, T, tooltipAttrs } from "@/ui";
-import { notifications, SessionHeaderItems } from "@/workbench/contributions";
+import { editorService, notifications, SessionHeaderItems } from "@/workbench/contributions";
 import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
+import { attemptDisplayLabel, collectBatchTasks } from "../compareModel";
 import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
-import { branchLabel, hasTaskTerminal, isBusy } from "../model";
+import { branchLabel, hasTaskTerminal, isBusy, sessionKey } from "../model";
 import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { toggleTrailView, useTrailView } from "../trailView";
-import { agentIcon, useAgents } from "../store";
+import { agentIcon, openComparison, openTask, useAgents } from "../store";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
 import { useNow } from "./shared";
@@ -315,6 +316,11 @@ export function SessionHeader({
 
   const running = task.status === "running" || task.status === "starting";
   const since = useMemo(() => (showWorkTime ? turnStart(entries, running) : null), [entries, running, showWorkTime]);
+  const tasksMap = useAgents((s) => s.tasks);
+  const batchGroup = useMemo(
+    () => (task.batch ? collectBatchTasks(tasksMap.values(), task.batch.id) : null),
+    [task.batch, tasksMap],
+  );
   const pickedModel = task.status !== "archived" && task.config.some((o) => o.category === "model");
   const trail = useTrailView((s) => s.trail);
   return (
@@ -399,6 +405,45 @@ export function SessionHeader({
           <PauseControls task={task} />
           <StatusMeter task={task} onOpenMemory={onOpenMemory} />
           {since != null && <TurnTime since={since} />}
+          {task.batch && batchGroup && (batchGroup.attempts.length > 1 || batchGroup.judge) && (
+            <>
+              <button
+                type="button"
+                className={styles.statusChip}
+                title={tx("Open Model Comparison")}
+                onClick={() => openComparison(task.batch!.id)}
+              >
+                <Icon name="scale" size={12} />
+                <span>{tx`Compare (${batchGroup.attempts.length})`}</span>
+              </button>
+              {batchGroup.attempts.map((sibling, idx) => (
+                <button
+                  key={sibling.id}
+                  type="button"
+                  className={styles.statusChip}
+                  aria-current={sibling.id === task.id ? "true" : undefined}
+                  title={attemptDisplayLabel(sibling, idx)}
+                  onClick={(e) => {
+                    if (sibling.id === task.id) return;
+                    if (e.altKey || e.metaKey || e.ctrlKey) {
+                      void editorService().openInput(
+                        {
+                          kind: "agent-session",
+                          key: sessionKey(sibling.id),
+                          data: { task: sibling.id, title: sibling.title },
+                        },
+                        { side: true, focus: true },
+                      );
+                    } else {
+                      openTask(sibling.id);
+                    }
+                  }}
+                >
+                  <span>{`#${idx + 1}`}</span>
+                </button>
+              ))}
+            </>
+          )}
           <SessionAssets
             task={task}
             entries={entries}

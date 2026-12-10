@@ -185,8 +185,8 @@ impl Host {
 
     /// Takes `window`'s project out of the window and keeps it running, quiet: its index, watcher,
     /// language servers, runs, terminals, debug sessions and agents go on, and its unsaved
-    /// documents stay with it; the window stops reading them. False when the window has no
-    /// project or a LightEdit one.
+    /// documents stay with it; the window stops reading them. A project other windows still show
+    /// only loses this window. False when the window has no project or a LightEdit one.
     pub(crate) fn park_project(&self, window: &str) -> bool {
         let project = {
             let mut projects = self.projects.write();
@@ -196,6 +196,11 @@ impl Host {
             }
         };
         let Some(project) = project else { return false };
+        if project.views.park(window) {
+            self.leave_project(window, &project);
+            return true;
+        }
+        project.gate.retarget((self.sink_for)(window));
         project.gate.set_live(false);
         project.files_events_active.store(false, Ordering::Release);
         // Only this window stops listening: another one may show the same project's agents.
@@ -210,6 +215,7 @@ impl Host {
         }
         let owner = self.owner_window(window).to_owned();
         let key = WarmProjects::key(window, &project.root);
+        self.terminals.drop_viewer(&owner);
         self.terminals.move_key(&owner, &key);
         self.debugger.move_owner(&owner, &key);
         self.run_clients.mute_root(self, &project.root);
@@ -228,10 +234,12 @@ impl Host {
     /// terminal running a command, a debug session or an unsaved document.
     fn parked_busy(&self, window: &str, root: &Path) -> bool {
         let key = WarmProjects::key(window, root);
+        let project = self.projects.read().get(&key).cloned();
         !self.processes.running_in(root).is_empty()
             || self.terminals.has_busy_key(&key)
+            || project.as_ref().is_some_and(|p| self.terminals.has_busy_key(p.views.key()))
             || !self.debugger.sessions(Some(&key)).is_empty()
-            || self.projects.read().get(&key).is_some_and(|p| p.documents.has_dirty())
+            || project.is_some_and(|p| p.documents.has_dirty())
     }
 
     /// The parked project at `root` shown in `window` again: `window`'s own when `switching`, or
@@ -250,17 +258,21 @@ impl Host {
             return None;
         }
         let key = WarmProjects::key(&holder, root);
-        if !self.projects.read().contains_key(&key) || !self.warm.take(&holder, root) {
+        let parked = self.projects.read().get(&key).cloned()?;
+        if !self.warm.take(&holder, root) {
             return None;
         }
         if !(switching && self.park_project(window)) {
             self.close_project_detached(window);
         }
+        if !parked.views.attach(window, (self.window_sink_for)(window)) {
+            return None;
+        }
         let project = self.projects.write().remove(&key)?;
         let owner = self.owner_window(window);
         self.terminals.move_key(&key, owner);
         self.debugger.move_owner(&key, owner);
-        project.gate.retarget((self.sink_for)(window));
+        project.gate.retarget(crate::diagnostics_store::recording(self.diagnostics.clone(), project.views.clone()));
         project.gate.set_live(true);
         project.files_events_active.store(true, Ordering::Release);
         self.insert_project(window, project.clone());
@@ -276,7 +288,8 @@ impl Host {
         Some(project)
     }
 
-    /// `window`'s parked project at `root`, with the key its terminals and debug sessions have.
+    /// `window`'s parked project at `root`, with the key its debug sessions and the terminals the
+    /// window opened for itself have (the project's own stay under [`crate::ProjectViews::key`]).
     pub(crate) fn parked_project(&self, window: &str, root: &Path) -> Option<(Arc<Project>, String)> {
         let key = WarmProjects::key(window, root);
         self.projects.read().get(&key).cloned().map(|p| (p, key))

@@ -31,16 +31,6 @@ describe("code lens layout", () => {
     ]);
   });
 
-  it("drops a server's count on a line where the IDE's own hint repeats it", () => {
-    const s = doc("trait A {}\nstruct B;");
-    const g = groupLenses(s, [
-      { pos: 6, title: "2 implementations", supersededBy: "implementations" },
-      { pos: 6, title: "2 implementations", kind: "implementations", order: 15 },
-      { pos: 18, title: "1 implementation", supersededBy: "implementations" },
-    ]);
-    expect(g.map((x) => x.lenses.map((l) => l.kind ?? "server"))).toEqual([["implementations"], ["server"]]);
-  });
-
   it("measures indentation with tabs", () => {
     expect(indentColumns("\t  x", 4)).toBe(6);
     expect(indentColumns("    x", 4)).toBe(4);

@@ -208,7 +208,7 @@ pub struct AgentSettings {
     #[serde(deserialize_with = "or_default")]
     #[specta(type = AgentAutomationSettings)]
     pub automations: AgentAutomationSettings,
-    /// Where swarm members may run and with which agents (`[agents.swarm]`). User settings only.
+    /// Where swarm members may run and with which agents (`[agents.swarm]`).
     #[serde(deserialize_with = "or_default")]
     #[specta(type = AgentSwarmSettings)]
     pub swarm: AgentSwarmSettings,
@@ -273,6 +273,9 @@ pub struct AgentSwarmSettings {
     /// The model members of an agent start with, by agent id; unset follows the coordinator
     /// when it is the same agent, else the agent's own default.
     pub member_models: BTreeMap<String, String>,
+    /// The thinking effort members of an agent start with, by agent id; unset leaves the
+    /// agent's own default.
+    pub member_efforts: BTreeMap<String, String>,
 }
 
 /// This computer's key in [`AgentSwarmSettings::machines`].
@@ -292,11 +295,16 @@ pub struct SwarmMachineSettings {
     /// Agent ids that may not be members here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub excluded_agents: Vec<String>,
+    /// Existing Git checkout of this project on the machine; its Git object store is
+    /// borrowed via `objects/info/alternates` and its refs are excluded from push bundles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub remote_repo_path: Option<String>,
 }
 
 impl Default for SwarmMachineSettings {
     fn default() -> Self {
-        Self { enabled: true, parallel: SWARM_DEFAULT_PARALLEL, excluded_agents: Vec::new() }
+        Self { enabled: true, parallel: SWARM_DEFAULT_PARALLEL, excluded_agents: Vec::new(), remote_repo_path: None }
     }
 }
 

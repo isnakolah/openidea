@@ -278,7 +278,7 @@ async fn terminal(call: &Call, cwd: &Path) -> IdeResult<Arc<AgentTerminal>> {
     let window = call.window();
     let info = host.terminals.spawn(
         options,
-        host.owner_window(window).to_owned(),
+        (host.terminal_key(window), host.owner_window(window).to_owned()),
         host.window_sink(window),
         // The tab attaches and replays the scrollback; until then only the tap reads it.
         Box::new(|_| {}),
