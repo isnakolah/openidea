@@ -546,13 +546,28 @@ describe("session composer submission", () => {
     expect(queue).toBeEnabled();
     expect(screen.getByRole("button", { name: "Stop" })).toBe(stop);
 
-    // Holding Cmd/Ctrl flips Queue to Steer live, and tooltip points back to ↵ to queue (not inverted).
+    // Holding Cmd/Ctrl flips Queue to Steer live (this agent takes messages mid-turn), and the
+    // tooltip points back to ↵ to queue (not inverted).
+    expect(queue).toHaveAttribute("data-tooltip", "Queue (⌘↵ to steer)");
     fireEvent.keyDown(window, { key: "Meta", metaKey: true, ctrlKey: true });
-    const sendNow = screen.getByRole("button", { name: "Steer" });
-    expect(sendNow).toBeEnabled();
-    expect(sendNow).toHaveAttribute("data-tooltip", "Steer (↵ to queue)");
+    const steer = screen.getByRole("button", { name: "Steer" });
+    expect(steer).toBeEnabled();
+    expect(steer).toHaveAttribute("data-tooltip", "Steer (↵ to queue)");
     fireEvent.keyUp(window, { key: "Meta", metaKey: false, ctrlKey: false });
     expect(screen.getByRole("button", { name: "Queue" })).toBeEnabled();
+
+    // An agent that can't be steered sends now by stopping the turn: named Send now.
+    act(() => {
+      useAgents.setState({
+        tasks: new Map([
+          [task.id, { ...task, status: "running", capabilities: { ...task.capabilities, steer: false } }],
+        ]),
+      });
+    });
+    fireEvent.keyDown(window, { key: "Meta", metaKey: true, ctrlKey: true });
+    const sendNow = screen.getByRole("button", { name: "Send now" });
+    expect(sendNow).toHaveAttribute("data-tooltip", "Send now (↵ to queue)");
+    fireEvent.keyUp(window, { key: "Meta", metaKey: false, ctrlKey: false });
 
     // Clicking Stop transitions to disabled Stopping… and invokes cancel once.
     fireEvent.click(stop);

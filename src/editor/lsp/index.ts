@@ -11,27 +11,28 @@ import { serverCodeLenses } from "./serverCodeLens";
  */
 import { historyGroupExtension } from "./historyGroup";
 import type { Extension } from "@codemirror/state";
-import { registerEditorContribution, type EditorDocContext } from "@/editor/api";
+import { registerEditorContribution, type EditorDocContext, type WorkingCopyResolver } from "@/editor/api";
 import {
   registerEditorBanner,
   registerOverlay,
   registerStatusItem,
   registerToolWindow,
 } from "@/workbench/contributions";
-import { lspDoc } from "./lsp";
+import { lspDoc, workingCopyTarget } from "./lsp";
 import { hintExtension } from "./hint";
 import { completionExtension } from "./completion";
 import { inplaceRenameExtension } from "./inplaceRename";
 import { diagnosticsExtension, installDiagnosticsEvents } from "./diagnostics";
 import { hoverExtension } from "./hover";
 import { parameterTabKeys, signatureExtension } from "./signature";
-import { navigationExtension } from "./navigation";
+import { navigationExtension, workingCopyNavigation } from "./navigation";
 import { intentionsExtension, registerClientCommand } from "./intentions";
 import { inlayExtension } from "./inlay";
 import { inlineCompletionExtension, registerInlineCompletionActions } from "./inlineCompletion";
 import { semanticExtension } from "./semantic";
 import { revisionSemanticExtension } from "./semantic/revision";
 import { usagesLensExtension } from "./codeLens";
+import { implementationsLens } from "./implementationLens";
 import { unimplementedFunctionsExtension } from "./semantic/cpp/unimplemented";
 import { autoImportExtension } from "./autoImport";
 import { jsxAttrValueExtension } from "./jsxAttrValue";
@@ -88,6 +89,7 @@ export function lspExtensions(ctx: EditorDocContext): Extension[] {
     inlineCompletionExtension(),
     semanticExtension(ctx),
     usagesLensExtension(),
+    implementationsLens(),
     ...(C_FAMILY.has(ctx.language ?? "") ? [unimplementedFunctionsExtension()] : []),
     autoImportExtension(),
     jsxAttrValueExtension(ctx.language),
@@ -129,6 +131,11 @@ export function diffLspExtensions(ctx: EditorDocContext): Extension[] {
   return [lspDoc.of(ctx), lspTheme, hintExtension(), hoverExtension(), navigationExtension(), semanticExtension(ctx)];
 }
 
+/** A pane showing a past revision: ⌘/Ctrl-click and the navigation actions continue in the working copy. */
+export function revisionLspExtensions(target: WorkingCopyResolver): Extension[] {
+  return [workingCopyTarget.of(target), workingCopyNavigation()];
+}
+
 /** Above the dialog (`--z-dialog`), as a popup opened from it. */
 const findPreviewTooltipLayer = EditorView.theme({ ".cm-tooltip": { zIndex: "var(--z-popup)" } });
 
@@ -153,7 +160,7 @@ export function activateDiffLsp(): () => void {
       order: 50,
       extensions: () => [],
       diffExtensions: diffLspExtensions,
-      revisionExtensions: revisionSemanticExtension,
+      revisionDocumentExtensions: revisionSemanticExtension,
     }),
     registerOverlay({ id: "editor-lsp.popups", component: LspPopups }),
   ];
@@ -171,7 +178,8 @@ export function activate(): () => void {
       extensions: lspExtensions,
       cellExtensions: cellLspExtensions,
       diffExtensions: diffLspExtensions,
-      revisionExtensions: revisionSemanticExtension,
+      revisionExtensions: revisionLspExtensions,
+      revisionDocumentExtensions: revisionSemanticExtension,
       findPreviewExtensions: findPreviewLspExtensions,
     }),
     // After the run icons (order 55), as their own gutter column.

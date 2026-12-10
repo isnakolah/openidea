@@ -471,6 +471,11 @@ pub enum IdeEvent {
     LspMessageRequestDone {
         id: u32,
     },
+    /// Another window of the project opened a terminal: this one shows it too.
+    TerminalOpened {
+        terminal: TerminalId,
+        title: String,
+    },
     TerminalExited {
         terminal: TerminalId,
         code: Option<i32>,

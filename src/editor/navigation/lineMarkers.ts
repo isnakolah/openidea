@@ -37,6 +37,8 @@ export interface MarkerCandidate {
   abstract: boolean;
   /** Can have implementations / overriders (asked with an implementation request). */
   inheritable: boolean;
+  /** An interface or trait: its subtypes implement it rather than inherit from it. */
+  interface?: boolean;
   /** Can implement / override a supertype's method (looked up in the type hierarchy). */
   overriding: boolean;
   /** Identifier position of the enclosing type (methods). */
@@ -84,7 +86,7 @@ const ABSTRACT = /\babstract\b/;
 const DEFAULT = /\bdefault\b/;
 
 /** The declaration's text before its identifier (annotations and modifiers included). */
-export function declarationPrefix(item: OutlineItem, lineText: (line: number) => string): string {
+function declarationPrefix(item: OutlineItem, lineText: (line: number) => string): string {
   const { start } = item.range;
   const at = item.selection_range.start;
   if (start.line > at.line) return lineText(at.line).slice(0, at.col);
@@ -180,6 +182,7 @@ export function markerCandidates(
           method: false,
           abstract: ABSTRACT_TYPES.has(it.kind) || ABSTRACT.test(p),
           inheritable: !NOT_INHERITABLE.test(p),
+          interface: ABSTRACT_TYPES.has(it.kind),
           overriding: false,
           owner: null,
         });

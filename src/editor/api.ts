@@ -106,11 +106,13 @@ export interface EditorContribution {
    * Compare Files): `ctx` is that document's (see {@link diffSideExtensions}).
    */
   diffExtensions?: (ctx: EditorDocContext) => Extension | Extension[];
+  /** Extensions for a diff pane that shows a past revision: it navigates through the working copy. */
+  revisionExtensions?: (target: WorkingCopyResolver) => Extension | Extension[];
   /**
    * Extensions for a diff pane showing another version of a file (a revision, a pull
-   * request's text) whose working copy is a document (see {@link revisionSideExtensions}).
+   * request's text) whose working copy is a document (see {@link revisionDocumentSideExtensions}).
    */
-  revisionExtensions?: (open: () => Promise<RevisionDocument | null>) => Extension | Extension[];
+  revisionDocumentExtensions?: (open: () => Promise<RevisionDocument | null>) => Extension | Extension[];
 }
 
 /**
@@ -127,6 +129,10 @@ export interface RevisionDocument {
   /** Present when the pane owns the document: it is released with the pane. */
   release?(): void;
 }
+
+/** Where a revision pane's `offset` continues in the working copy: its file and position, or why not. */
+export type WorkingCopyTarget = { path: string; line: number; col: number } | { hint: string };
+export type WorkingCopyResolver = (view: EditorView, offset: number) => Promise<WorkingCopyTarget>;
 
 /**
  * Editor extensions whose code loads with the first editor that wants them: `wants`
@@ -257,16 +263,21 @@ export function diffSideExtensions(ctx: EditorDocContext): Extension[] {
   return out;
 }
 
+/** The `revisionExtensions` of every contribution, for a diff pane showing a past revision of a file. */
+export function revisionSideExtensions(target: WorkingCopyResolver): Extension[] {
+  return editorContributions().flatMap((c) => c.revisionExtensions?.(target) ?? []);
+}
+
 /**
- * The `revisionExtensions` of every contribution, for a diff pane showing another version of a
- * file. `open` joins the working copy's document; panes call it once shown, not on creation.
+ * The `revisionDocumentExtensions` of every contribution, for a diff pane showing another version
+ * of a file. `open` joins the working copy's document; panes call it once shown, not on creation.
  */
-export function revisionSideExtensions(open: () => Promise<RevisionDocument | null>): Extension[] {
+export function revisionDocumentSideExtensions(open: () => Promise<RevisionDocument | null>): Extension[] {
   const out: Extension[] = [];
   for (const c of editorContributions()) {
-    if (!c.revisionExtensions) continue;
+    if (!c.revisionDocumentExtensions) continue;
     try {
-      out.push(c.revisionExtensions(open));
+      out.push(c.revisionDocumentExtensions(open));
     } catch (e) {
       console.error(`editor contribution ${c.id} failed`, e);
     }
