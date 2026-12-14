@@ -642,6 +642,11 @@ export const commands = {
 	browserSetDriving: (view: number, driving: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_driving", { view, driving })),
 	/**  Lays the view over its placeholder (CSS pixels of the IDE's page), or hides it. */
 	browserSetFrame: (view: number, frame: BrowserFrame, visible: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_frame", { view, frame, visible })),
+	/**
+	 *  Pins the view to the site of `url` (a link to another site then asks for a new tab,
+	 *  `BrowserEvent::NewTab`), or unpins it with `None`.
+	 */
+	browserSetPinned: (view: number, url: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_pinned", { view, url })),
 	/**  The localhost ports the project's run configurations serve on: Claude opens those freely. */
 	browserSetProjectPorts: (ports: number[]) => typedError<null, IdeError>(__TAURI_INVOKE("browser_set_project_ports", { ports })),
 	/**  Whether Claude may open `url` in this project now. */
@@ -731,6 +736,20 @@ export const commands = {
 	 *  has ended or can't be cancelled.
 	 */
 	cancelTask: (id: TaskId) => __TAURI_INVOKE<boolean>("cancel_task", { id }),
+	/**  This window did what the frame asked of it before showing it (`openidea://checkout-present`). */
+	checkoutPresented: (token: number) => __TAURI_INVOKE<void>("checkout_presented", { token }),
+	/**
+	 *  Shows checkout `path` of this window's project in its frame: the checkout's window opens
+	 *  behind the frame if it has none, runs `then` (an action: open a chat, a file) and the frame
+	 *  swaps to it, already rendered. This window stays as it is behind the frame, its work going
+	 *  on. False when the checkout's window went away first (see [`crate::checkouts::show`]).
+	 */
+	checkoutShow: (path: string, then: {
+	/**  The action's id. */
+	action: string,
+	/**  Its argument, as JSON. */
+	arg?: string | null,
+} | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("checkout_show", { path, then })),
 	clearCaches: () => typedError<ClearCachesResult, IdeError>(__TAURI_INVOKE("clear_caches")),
 	/**  Absolute paths on the clipboard, empty when it holds no file list. */
 	clipboardFileList: () => typedError<string[], IdeError>(__TAURI_INVOKE("clipboard_file_list")),
@@ -2338,6 +2357,11 @@ export const commands = {
 	projectCurrent: () => __TAURI_INVOKE<{
 	trusted: boolean,
 	root: IpcPath,
+	/**
+	 *  The main checkout of the project when `root` is a worktree of it: the two are one
+	 *  project, shown one at a time. Absent for a main checkout and outside Git.
+	 */
+	repositoryRoot?: IpcPath | null,
 	name: string,
 	displayName: string,
 	isGit: boolean,
@@ -3783,6 +3807,11 @@ export const commands = {
 	 *  place, keeping the one it leaves in the background.
 	 */
 	switchCheckout: boolean,
+	/**
+	 *  The window is another checkout of a project a frame already shows ([`crate::checkouts`]):
+	 *  it opens `project` out of sight and the frame shows it once it is ready.
+	 */
+	checkout: CheckoutLaunch_Serialize | null,
 } | null>("window_take_launch"),
 	/**
 	 *  Local bootstrap snapshot for a `settings-<parent>` window, avoiding a sequential
@@ -7593,6 +7622,11 @@ export type BrowserEvent =
 { type: "focus"; focused: boolean } | 
 /**  A navigation to a site Claude may not open yet was stopped while Claude was driving. */
 { type: "blocked"; url: string; site: string } | 
+/**
+ *  The page asked for another tab: a link or script opening a new window, or a link of a
+ *  pinned tab leading to another site. The pane opens `url` in a new tab; this one stays.
+ */
+{ type: "newTab"; url: string } | 
 /**  The page's web content process ended (it crashed or was killed); reloading starts a new one. */
 { type: "crashed" };
 
@@ -8101,6 +8135,31 @@ export type CheckoutActivity =
 /**  A debug session of the checkout stopped (a breakpoint, an exception, a step). */
 { kind: "debugPaused"; session: DebugSessionId; name: string; reason: string };
 
+/**  How a window that opens as another checkout of a project starts. */
+export type CheckoutLaunch = CheckoutLaunch_Serialize | CheckoutLaunch_Deserialize;
+
+/**  How a window that opens as another checkout of a project starts. */
+export type CheckoutLaunch_Deserialize = {
+	/**
+	 *  The checkout the frame showed when this one was asked for: a checkout that opens for the
+	 *  first time starts with that one's editor tabs, at the same files.
+	 */
+	seedFrom?: IpcPath | null,
+	/**  What the window does once its project is open, before the frame shows it. */
+	then?: CheckoutThen_Deserialize | null,
+};
+
+/**  How a window that opens as another checkout of a project starts. */
+export type CheckoutLaunch_Serialize = {
+	/**
+	 *  The checkout the frame showed when this one was asked for: a checkout that opens for the
+	 *  first time starts with that one's editor tabs, at the same files.
+	 */
+	seedFrom?: IpcPath | null,
+	/**  What the window does once its project is open, before the frame shows it. */
+	then?: CheckoutThen_Serialize | null,
+};
+
 /**
  *  How Checkout treats local changes that the switch would overwrite (IDEA's Smart
  *  Checkout dialog).
@@ -8158,6 +8217,25 @@ export type CheckoutRebaseRemote = {
 	name: string,
 	commit: string,
 	dropLocalCommits: boolean,
+};
+
+/**  An action a checkout's window runs when the frame is about to show it (open a chat, a file). */
+export type CheckoutThen = CheckoutThen_Serialize | CheckoutThen_Deserialize;
+
+/**  An action a checkout's window runs when the frame is about to show it (open a chat, a file). */
+export type CheckoutThen_Deserialize = {
+	/**  The action's id. */
+	action: string,
+	/**  Its argument, as JSON. */
+	arg?: string | null,
+};
+
+/**  An action a checkout's window runs when the frame is about to show it (open a chat, a file). */
+export type CheckoutThen_Serialize = {
+	/**  The action's id. */
+	action: string,
+	/**  Its argument, as JSON. */
+	arg?: string | null,
 };
 
 export type ChoiceOption = {
@@ -14949,6 +15027,11 @@ export type Launch_Deserialize = {
 	 *  place, keeping the one it leaves in the background.
 	 */
 	switchCheckout?: boolean,
+	/**
+	 *  The window is another checkout of a project a frame already shows ([`crate::checkouts`]):
+	 *  it opens `project` out of sight and the frame shows it once it is ready.
+	 */
+	checkout?: CheckoutLaunch_Deserialize | null,
 };
 
 /**  What a freshly opened window should do once its frontend is up. */
@@ -14987,6 +15070,11 @@ export type Launch_Serialize = {
 	 *  place, keeping the one it leaves in the background.
 	 */
 	switchCheckout: boolean,
+	/**
+	 *  The window is another checkout of a project a frame already shows ([`crate::checkouts`]):
+	 *  it opens `project` out of sight and the frame shows it once it is ready.
+	 */
+	checkout: CheckoutLaunch_Serialize | null,
 };
 
 export type LegacyPasswordAction = "check" | "retry" | "removePlaintext";
@@ -17960,6 +18048,11 @@ export type ProjectInfo = ProjectInfo_Serialize | ProjectInfo_Deserialize;
 export type ProjectInfo_Deserialize = {
 	trusted: boolean,
 	root: IpcPath,
+	/**
+	 *  The main checkout of the project when `root` is a worktree of it: the two are one
+	 *  project, shown one at a time. Absent for a main checkout and outside Git.
+	 */
+	repositoryRoot?: IpcPath | null,
 	name: string,
 	displayName?: string,
 	isGit: boolean,
@@ -17974,6 +18067,11 @@ export type ProjectInfo_Deserialize = {
 export type ProjectInfo_Serialize = {
 	trusted: boolean,
 	root: IpcPath,
+	/**
+	 *  The main checkout of the project when `root` is a worktree of it: the two are one
+	 *  project, shown one at a time. Absent for a main checkout and outside Git.
+	 */
+	repositoryRoot?: IpcPath | null,
 	name: string,
 	displayName: string,
 	isGit: boolean,

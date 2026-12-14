@@ -207,6 +207,7 @@ browser_read                                 always             desktop      bin
 browser_replay                               always             desktop      bindings async
 browser_set_driving                          always             desktop      bindings async
 browser_set_frame                            always             desktop      bindings async
+browser_set_pinned                           always             desktop      bindings sync
 browser_set_project_ports                    always             desktop      bindings sync
 browser_site_access                          always             desktop      bindings sync
 browser_site_data                            always             desktop      bindings async
@@ -225,6 +226,8 @@ caches_schedule_invalidation                 always             desktop      bin
 caches_set_local_data_dir                    outside_restricted desktop      bindings sync
 cancel_request                               always             project_host bindings sync
 cancel_task                                  always             project_host bindings sync
+checkout_presented                           always             desktop      bindings sync
+checkout_show                                always             desktop      bindings async
 clear_caches                                 always             desktop      bindings async
 clipboard_file_list                          always             desktop      bindings async
 clipboard_has_files                          always             desktop      bindings sync
