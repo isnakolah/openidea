@@ -1,11 +1,14 @@
-import type { Branch } from "@/bindings";
+import type { Branch, Worktree } from "@/bindings";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BranchesPopupHost, showBranchesPopup, useBranchesPopup } from "../BranchWidget";
 import { useVcs } from "../store";
 
 const repoBranches = vi.hoisted(() => new Map<string, Branch[]>());
+const repoWorktrees = vi.hoisted(() => new Map<string, Worktree[]>());
+const worktreesRead = vi.hoisted(() => vi.fn());
 const checkout = vi.hoisted(() => vi.fn());
+const switchCheckout = vi.hoisted(() => vi.fn(async (_path: string, _target?: string) => "there" as const));
 
 vi.mock("@/platform/ipc", async (original) => {
   const real = await original<typeof import("@/platform/ipc")>();
@@ -15,10 +18,16 @@ vi.mock("@/platform/ipc", async (original) => {
       ...real.commands,
       vcsBranches: async (root: string) => ({ status: "ok", data: repoBranches.get(root) ?? [] }),
       vcsTags: async () => ({ status: "ok", data: [] }),
+      vcsWorktrees: async (root: string) => {
+        worktreesRead(root);
+        return { status: "ok", data: repoWorktrees.get(root) ?? [] };
+      },
       vcsCheckout: checkout,
     },
   };
 });
+
+vi.mock("@/workbench/switchCheckout", () => ({ switchCheckout }));
 
 const initialVcs = useVcs.getState();
 
@@ -26,6 +35,9 @@ afterEach(() => {
   useBranchesPopup.setState({ open: false });
   useVcs.setState(initialVcs);
   repoBranches.clear();
+  repoWorktrees.clear();
+  worktreesRead.mockClear();
+  switchCheckout.mockClear();
   localStorage.clear();
 });
 
@@ -232,4 +244,97 @@ it("lists only the current repository's recent branches", async () => {
   const list = screen.getByRole("listbox", { name: "Repositories and branches" });
   await within(list).findByText("Local Branches in a");
   expect(within(list).queryByText("Recent Branches in a")).toBeNull();
+});
+
+it("lists the project's checkouts under Worktrees and switches to the one picked", async () => {
+  const { useProject } = await import("@/platform/project");
+  const app = "/work/app";
+  const worktree = (path: string, branch: string | null, main = false): Worktree => ({
+    path,
+    head: "1111111",
+    branch,
+    main,
+    locked: false,
+    prunable: false,
+  });
+  const open = () => {
+    act(showBranchesPopup);
+    return screen.getByRole("listbox", { name: "Branches" });
+  };
+  repoWorktrees.set(app, [worktree(app, "main", true), worktree("/work/app-login", "feature/login")]);
+  useProject.setState({ project: { root: app } as never });
+  useVcs.setState({
+    available: true,
+    root: app,
+    repo: app,
+    roots: [app],
+    branchesLoaded: true,
+    branches: [{ name: "main", current: true, remote: false, upstream: null, ahead: 0, behind: 0, lastCommitMs: null }],
+  });
+  render(<BranchesPopupHost />);
+  let list = open();
+  const group = (await within(list).findByText("Worktrees")).closest("[aria-expanded]")!;
+  expect(group).toHaveAttribute("aria-expanded", "true");
+  // The checkout this window shows: marked like the current branch, and picking it changes nothing.
+  const here = list.querySelector<HTMLElement>(`[data-row-key="worktree:${app}"]`)!;
+  expect(here).toHaveTextContent(/^main\s*current\s*main checkout$/);
+  fireEvent.click(here);
+  expect(switchCheckout).not.toHaveBeenCalled();
+  expect(useBranchesPopup.getState().open).toBe(true);
+
+  const other = list.querySelector<HTMLElement>('[data-row-key="worktree:/work/app-login"]')!;
+  expect(other).toHaveAttribute("title", "/work/app-login");
+  expect(other).toHaveTextContent(/^feature\/login$/);
+  fireEvent.click(other);
+  expect(switchCheckout).toHaveBeenCalledExactlyOnceWith("/work/app-login", "feature/login");
+  expect(useBranchesPopup.getState().open).toBe(false);
+
+  // From the keyboard: the search narrows the list to the worktree, Enter switches to it.
+  switchCheckout.mockClear();
+  list = open();
+  await within(list).findByText("Worktrees");
+  const search = screen.getByRole("textbox");
+  fireEvent.change(search, { target: { value: "login" } });
+  expect(within(list).queryByText("Local")).toBeNull();
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(switchCheckout).toHaveBeenCalledExactlyOnceWith("/work/app-login", "feature/login");
+  expect(useBranchesPopup.getState().open).toBe(false);
+
+  // Arrow keys reach the group and its rows like the branch groups.
+  switchCheckout.mockClear();
+  list = open();
+  await within(list).findByText("Worktrees");
+  const keys = screen.getByRole("textbox");
+  const activeKey = () =>
+    list.querySelector('[role="option"][aria-selected="true"] [data-row-key]')?.getAttribute("data-row-key");
+  fireEvent.keyDown(keys, { key: "End" });
+  expect(activeKey()).toBe("worktree:/work/app-login");
+  fireEvent.keyDown(keys, { key: "Enter" });
+  expect(switchCheckout).toHaveBeenCalledExactlyOnceWith("/work/app-login", "feature/login");
+});
+
+it("has no Worktrees group for a repository with one checkout", async () => {
+  const { useProject } = await import("@/platform/project");
+  const app = "/work/app";
+  repoWorktrees.set(app, [{ path: app, head: "1111111", branch: "main", main: true, locked: false, prunable: false }]);
+  useProject.setState({ project: { root: app } as never });
+  useVcs.setState({
+    available: true,
+    root: app,
+    repo: app,
+    roots: [app],
+    branchesLoaded: true,
+    branches: [
+      { name: "main", current: true, remote: false, upstream: null, ahead: 0, behind: 0, lastCommitMs: null },
+      { name: "origin/main", current: false, remote: true, upstream: null, ahead: 0, behind: 0, lastCommitMs: null },
+    ],
+  });
+  render(<BranchesPopupHost />);
+  act(showBranchesPopup);
+  const list = screen.getByRole("listbox", { name: "Branches" });
+  await within(list).findByText("Remote");
+  // Once the worktree list is in.
+  await vi.waitFor(() => expect(worktreesRead).toHaveBeenCalledWith(app));
+  await act(() => new Promise<void>((done) => setTimeout(done)));
+  expect(within(list).queryByText("Worktrees")).toBeNull();
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkoutChoices,
   groupWorktrees,
   isCurrentWorktree,
   worktreeContainsProject,
@@ -32,6 +33,38 @@ describe("isCurrentWorktree", () => {
     expect(isCurrentWorktree("C:\\Work\\app", "C:/Work/app")).toBe(true);
     // Only drive paths: elsewhere the case is part of the name.
     expect(isCurrentWorktree("/Work/App", "/work/app")).toBe(false);
+  });
+});
+
+describe("checkoutChoices", () => {
+  const main = { ...worktree("/work/app", true), branch: "main" };
+  const login = { ...worktree("/work/app-login"), branch: "feature/login" };
+  const detached = { ...worktree("/work/trees/spike/"), branch: null };
+
+  it("lists every checkout by its branch, the main one first, and marks the one the window shows", () => {
+    expect(checkoutChoices([main, login, detached], "/work/app-login/")).toEqual([
+      { path: "/work/app", label: "main", main: true, current: false },
+      { path: "/work/app-login", label: "feature/login", main: false, current: true },
+      // Detached HEAD: named by its folder.
+      { path: "/work/trees/spike/", label: "spike", main: false, current: false },
+    ]);
+  });
+
+  it("leaves out a bare repository and a worktree whose folder is gone", () => {
+    const bare = { ...worktree("/work/app.git", true), head: null, branch: null };
+    const gone = { ...worktree("/work/app-gone"), prunable: true };
+    expect(checkoutChoices([bare, login, detached, gone], "/work/app-login").map((c) => c.path)).toEqual([
+      "/work/app-login",
+      "/work/trees/spike/",
+    ]);
+  });
+
+  it("is empty with a single checkout, or when the project is not one of the checkouts", () => {
+    expect(checkoutChoices([main], "/work/app")).toEqual([]);
+    expect(checkoutChoices([main, { ...worktree("/work/app-gone"), prunable: true }], "/work/app")).toEqual([]);
+    // The project is a folder inside the repository: its worktrees are not this project elsewhere.
+    expect(checkoutChoices([main, login], "/work/app/packages/ui")).toEqual([]);
+    expect(checkoutChoices([main, login], null)).toEqual([]);
   });
 });
 

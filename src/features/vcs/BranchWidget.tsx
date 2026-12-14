@@ -6,7 +6,7 @@ import { create } from "zustand";
 import type { Branch } from "@/bindings";
 import { executeAction, useActions } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
-import { call, commands } from "@/platform/ipc";
+import { call, commands, isCancelled } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { bindingsFor, normalizeBinding, registerKeyClaim, shortcutLabel, strokeOf } from "@/platform/keymap";
 import {
@@ -25,7 +25,9 @@ import {
   T,
 } from "@/ui";
 import { useRowHeight } from "@/ui/density";
+import { notifications } from "@/workbench/contributions";
 import { isGitActionArgument, useGitBranchActions } from "@/workbench/gitActions";
+import { switchCheckout } from "@/workbench/switchCheckout";
 import type { PopupAnchor } from "@/ui/Popup";
 import { isSubmenuAim, type MenuPointer } from "@/ui/menuAim";
 import { useActiveRepository, useWidgetBranch } from "./activeRepository";
@@ -43,6 +45,7 @@ import { branchMenu, commonBranchMenu, inRepo, tagMenu } from "./branchMenu";
 import { recentBranches, configuredRemoteNames, toggleFavoriteBranch, useFavoriteBranchesOf } from "./branchOps";
 import { gitBranchPopupActions } from "./gitPluginActions";
 import { inProgress, operationTitle, type InProgress } from "./operations";
+import { errorMessage } from "./ops";
 import {
   branchRepositoryRoots,
   buildMultiRepoRows,
@@ -64,7 +67,13 @@ import {
   vcsKindOf,
 } from "./store";
 import { vcsIcon } from "./vcsKind";
-import { useBranchWorktrees } from "./worktrees";
+import {
+  branchWorktreeIn,
+  checkoutChoices,
+  useRepoWorktrees,
+  type CheckoutChoice,
+  type useBranchWorktrees,
+} from "./worktrees";
 import { BranchSync } from "./BranchSync";
 import { summarizeBranchSync, type BranchSyncSummary } from "./branchSyncState";
 import { FetchButton } from "./FetchButton";
@@ -72,7 +81,7 @@ import { RepoSwatch } from "./RepoColor";
 import { showBranchSync } from "./SyncCommitsPopup";
 import { outgoingCount, outgoingDestination, type SyncDirection } from "./syncCommits";
 import styles from "./BranchWidget.module.css";
-import { tx } from "@/platform/i18n";
+import { t, tx } from "@/platform/i18n";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
 import { branchWidgetAnchor, useBranchesPopup, type BranchWidgetPlace } from "./branchesPopupState";
 
@@ -401,6 +410,8 @@ export function operationActions(op: InProgress | null, conflicts: number): Popu
 }
 
 const NO_BRANCHES: readonly Branch[] = [];
+const NO_CHECKOUTS: readonly CheckoutChoice[] = [];
+
 const INDENT = 16;
 const ROW_HEIGHT = 24;
 const SEPARATOR_HEIGHT = 9;
@@ -415,6 +426,20 @@ const listHeight = (rows: readonly { type: string; key: string }[], rowHeight: n
       ),
     ),
   );
+
+/** Shows another checkout of the project in this window's place, as picking a branch switches to it. */
+function showCheckout({ path, label }: CheckoutChoice) {
+  switchCheckout(path, label).catch((error: unknown) => {
+    if (isCancelled(error)) return;
+    notifications().notify({
+      level: "error",
+      group: "vcs",
+      userInitiated: true,
+      title: t("app.window.openFailed", { name: label }),
+      body: errorMessage(error),
+    });
+  });
+}
 
 /** The option element of the row with `key`, to anchor a submenu on. */
 function rowElement(list: HTMLElement | null, key: string): HTMLElement | null {
@@ -434,7 +459,8 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
   const roots = useBranchRepositories(current);
   const selected = useVcs((s) => s.repo);
   const multi = roots.length > 1;
-  const worktreeFor = useBranchWorktrees();
+  const worktreesOf = useRepoWorktrees();
+  const worktreeFor = branchWorktreeIn(worktreesOf);
   const extensions = useBranchWidgetExtensions((s) => s.extensions);
   const kinds = useVcs((s) => s.kinds);
   const menu = useGitBranchActions((s) => s["git.branches.popup"]);
@@ -458,6 +484,8 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
   const [initialSize] = useState(loadPopupSize);
   const root = useProject((s) => s.project?.root ?? null);
   useLayoutEffect(() => loadExpansion(root), [root]);
+  const worktrees = worktreesOf(current);
+  const checkouts = useMemo(() => (worktrees ? checkoutChoices(worktrees, root) : NO_CHECKOUTS), [worktrees, root]);
   return (
     <Popup
       open
@@ -479,6 +507,7 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
           onClose={onClose}
           actions={actions}
           worktreeFor={worktreeFor}
+          checkouts={checkouts}
           root={current !== selected ? (current ?? undefined) : undefined}
         />
       )}
@@ -490,6 +519,8 @@ interface BranchesPanelProps {
   onClose: () => void;
   actions: readonly PopupAction[];
   worktreeFor: ReturnType<typeof useBranchWorktrees>;
+  /** The project's checkouts to switch between (the popup of the project's own repository). */
+  checkouts?: readonly CheckoutChoice[];
   /** A repository other than the selected one (the submenu of a repository): it is selected before acting. */
   root?: string;
   /** Its branches until the selected repository's are loaded. */
@@ -516,7 +547,15 @@ function useBranchSubmenu() {
 }
 
 /** Search, actions and the branches of one repository (the selected one, or `root`). */
-function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallback, onBack }: BranchesPanelProps) {
+function BranchesPanel({
+  onClose,
+  actions: baseActions,
+  worktreeFor,
+  checkouts = NO_CHECKOUTS,
+  root,
+  fallback,
+  onBack,
+}: BranchesPanelProps) {
   const rowHeight = useRowHeight(ROW_HEIGHT);
   const selected = useVcs((s) => s.repo);
   const live = root === undefined || selected === root;
@@ -568,8 +607,8 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
   const options = usePopupOptions();
   const [expanded, setOpen] = useExpanded("single", root);
   const rows = useMemo(
-    () => buildBranchRows(branches, recent, query, actions, favorites, tags, { ...options, expanded }),
-    [branches, recent, query, actions, favorites, tags, options, expanded],
+    () => buildBranchRows(branches, recent, query, actions, favorites, tags, { ...options, expanded }, checkouts),
+    [branches, recent, query, actions, favorites, tags, options, expanded, checkouts],
   );
   const isSection = (r: BranchRow) => r.type === "section";
   const activeIndex = pickActive(rows, active, isSection, () => preferredBranchRow(rows, query));
@@ -620,6 +659,10 @@ function BranchesPanel({ onClose, actions: baseActions, worktreeFor, root, fallb
       if (!query.trim()) setOpen(row.key, !row.expanded);
     } else if (row.type === "branch" || row.type === "tag") {
       openMenu(i);
+    } else if (row.type === "worktree") {
+      if (row.checkout.current) return;
+      onClose();
+      showCheckout(row.checkout);
     }
   };
 
@@ -1276,6 +1319,30 @@ function BranchRowView({
           tone="accent"
         />
         <Icon name="chevron-right" size={10} className={styles.chevron} />
+      </span>
+    );
+  }
+  if (row.type === "worktree") {
+    const { path, label, main, current } = row.checkout;
+    return (
+      <span className={styles.row} data-row-key={row.key} style={indent} title={path}>
+        <Icon name="folder" size={14} className={clsx(styles.rowIcon, current && styles.currentIcon)} />
+        <HighlightedText
+          className={clsx(styles.label, styles.branchName, current && styles.current)}
+          text={label}
+          indices={row.matches}
+          tone="accent"
+        />
+        {current && (
+          <span className={styles.tag}>
+            <T>current</T>
+          </span>
+        )}
+        {main && (
+          <span className={styles.upstream}>
+            <T>main checkout</T>
+          </span>
+        )}
       </span>
     );
   }
