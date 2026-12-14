@@ -51,6 +51,30 @@ pub fn main_worktree(dir: &Path) -> Option<PathBuf> {
     (main != toplevel).then(|| main.to_path_buf())
 }
 
+/// The main working tree of the repository when `root` is the top of one of its linked
+/// worktrees, read from the worktree's `.git` file and its `commondir` without running git:
+/// cheap enough for lists of folders. `None` for the main working tree, a folder below a
+/// worktree's top, a submodule, a bare repository's worktree, and outside a repository.
+pub fn linked_worktree_main(root: &Path) -> Option<PathBuf> {
+    let dot = root.join(".git");
+    if !std::fs::symlink_metadata(&dot).ok()?.file_type().is_file() {
+        return None;
+    }
+    let text = std::fs::read_to_string(&dot).ok()?;
+    let raw = text.lines().find_map(|line| line.strip_prefix("gitdir:"))?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let git_dir = PathBuf::from(raw);
+    let git_dir = if git_dir.is_absolute() { git_dir } else { root.join(git_dir) };
+    // Only a linked worktree's git directory names a common one (a submodule's has none).
+    let common = std::fs::read_to_string(git_dir.join("commondir")).ok()?;
+    let common = PathBuf::from(common.trim());
+    let common = dunce::canonicalize(if common.is_absolute() { common } else { git_dir.join(common) }).ok()?;
+    let main = common.parent().filter(|_| common.file_name().is_some_and(|n| n == ".git"))?;
+    Some(main.to_path_buf())
+}
+
 /// The refs of the repository `dir` is in; `None` outside a working tree.
 pub fn ref_state(dir: &Path) -> IdeResult<Option<RefState>> {
     let Some(out) = git(dir, &["rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"])? else {
@@ -132,5 +156,10 @@ mod tests {
         assert_eq!(main_worktree(&base), None);
         assert!(same_repository(&repo, &base.join("wt")));
         assert!(!same_repository(&repo, &base));
+
+        assert_eq!(linked_worktree_main(&base.join("wt")), Some(repo.clone()), "read without running git");
+        assert_eq!(linked_worktree_main(&repo), None, "the main working tree has none");
+        assert_eq!(linked_worktree_main(&repo.join("sub")), None);
+        assert_eq!(linked_worktree_main(&base), None);
     }
 }
