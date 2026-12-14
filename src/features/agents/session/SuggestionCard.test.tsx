@@ -4,14 +4,22 @@ import type { AgentTask, WorkflowCard } from "@/bindings";
 import { registerActions } from "@/platform/actions";
 
 const ipc = vi.hoisted(() => ({
-  agentPrompt: vi.fn(async (..._args: unknown[]) => ({ status: "ok", data: null })),
-  agentSetWorkflow: vi.fn(async (..._args: unknown[]) => ({ status: "ok", data: {} })),
+  agentPrompt: vi.fn(async (..._args: unknown[]) => ({
+    status: "ok",
+    data: null,
+  })),
+  agentSetWorkflow: vi.fn(async (..._args: unknown[]) => ({
+    status: "ok",
+    data: {},
+  })),
 }));
 vi.mock("@/platform/ipc", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/platform/ipc")>();
   return { ...real, commands: { ...real.commands, ...ipc } };
 });
-vi.mock("../Markdown", () => ({ Markdown: ({ text }: { text: string }) => <p>{text}</p> }));
+vi.mock("../Markdown", () => ({
+  Markdown: ({ text }: { text: string }) => <p>{text}</p>,
+}));
 
 import { useAgents } from "../store";
 import { workflowActions } from "../sessions/workflowActions";
@@ -37,7 +45,16 @@ beforeEach(() => {
     offRenderer();
   };
   useAgents.setState({
-    tasks: new Map([["t1", { id: "t1", isolation: "local", workflow: null } as unknown as AgentTask]]),
+    tasks: new Map([
+      [
+        "t1",
+        {
+          id: "t1",
+          isolation: "local",
+          workflow: null,
+        } as unknown as AgentTask,
+      ],
+    ]),
   });
 });
 afterEach(() => {
@@ -51,24 +68,42 @@ const show = (c: WorkflowCard) => render(<WorkflowCardEntry task="t1" cwd="/p" c
 describe("suggestion card", () => {
   it("groups the chat under the ticket with the tag it suggests, then tells the agent", async () => {
     show(
-      card({ text: "This chat mentions CRT-636. Group it there as Research?", ticketKey: "CRT-636", tag: "research" }),
+      card({
+        text: "This chat mentions CRT-636. Group it there as Research?",
+        ticketKey: "CRT-636",
+        tag: "research",
+      }),
     );
     expect(screen.getByText("This chat mentions CRT-636. Group it there as Research?")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Group as Research" }));
     await waitFor(() => expect(ipc.agentPrompt).toHaveBeenCalled());
-    expect(ipc.agentSetWorkflow).toHaveBeenCalledWith("t1", { ticketKey: "CRT-636", tag: "research" });
+    expect(ipc.agentSetWorkflow).toHaveBeenCalledWith("t1", {
+      ticketKey: "CRT-636",
+      tag: "research",
+    });
     expect(screen.queryByRole("button", { name: "Group as Research" })).toBeNull();
   });
 
   it("asks once before moving to a worktree: either answer is remembered", async () => {
     show(card({ text: "Move to a worktree for CRT-636?", ticketKey: "CRT-636" }));
     fireEvent.click(screen.getByRole("button", { name: "Not Now" }));
-    await waitFor(() => expect(ipc.agentSetWorkflow).toHaveBeenCalledWith("t1", { worktreeSuggested: true }));
+    await waitFor(() =>
+      expect(ipc.agentSetWorkflow).toHaveBeenCalledWith("t1", {
+        worktreeSuggested: true,
+      }),
+    );
     cleanup();
     useAgents.setState({
       tasks: new Map([
-        ["t1", { id: "t1", isolation: "local", workflow: { worktreeSuggested: true } } as unknown as AgentTask],
+        [
+          "t1",
+          {
+            id: "t1",
+            isolation: "local",
+            workflow: { worktreeSuggested: true },
+          } as unknown as AgentTask,
+        ],
       ]),
     });
     show(card({ text: "Move to a worktree for CRT-636?", ticketKey: "CRT-636" }));

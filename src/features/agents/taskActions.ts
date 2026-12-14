@@ -7,10 +7,19 @@ import { notifications } from "@/workbench/contributions";
 import type { MenuItem } from "@/ui";
 import { showError } from "@/workbench/messages";
 import { pickItems, promptInput } from "@/workbench/inputDialogs";
-import { canForkTask, CHANGES_KIND, isBusy, isInterrupted, isWaitingForNetwork, SESSION_KIND } from "./model";
+import {
+  canForkTask,
+  CHANGES_KIND,
+  COMPARE_KIND,
+  isBusy,
+  isInterrupted,
+  isWaitingForNetwork,
+  SESSION_KIND,
+} from "./model";
 import {
   archiveTask,
   dismissInterruptedTask,
+  renameComparison,
   resumeAllInterrupted,
   resumeTask,
   unarchiveTask,
@@ -38,7 +47,7 @@ import { confirmDeleteTasks } from "./deleteTasksDialog";
 import { focusedTaskListSelection, onTaskListSelectionChange } from "./taskListFocus";
 import { clearContext, setContext } from "@/platform/context";
 import { maybeEditorService } from "@/workbench/contributions";
-import { comparisonBatchIdFromKey } from "./compareModel";
+import { collectBatchTasks, comparisonBatchIdFromKey } from "./compareModel";
 import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
 
 /** The Agents tool window's options menu: where conversations open, automated runs, importing sessions. */
@@ -52,11 +61,26 @@ export function useAgentsHeaderMenu(): MenuItem[] {
     ...(phone
       ? []
       : ([
-          { kind: "action", action: "agents.useToolWindow", icon: "", checked: location === "toolWindow" },
-          { kind: "action", action: "agents.useEditor", icon: "", checked: location === "editor" },
+          {
+            kind: "action",
+            action: "agents.useToolWindow",
+            icon: "",
+            checked: location === "toolWindow",
+          },
+          {
+            kind: "action",
+            action: "agents.useEditor",
+            icon: "",
+            checked: location === "editor",
+          },
           { kind: "separator" },
         ] satisfies MenuItem[])),
-    { kind: "action", action: "agents.automations", label: "Automations…", icon: "clock" },
+    {
+      kind: "action",
+      action: "agents.automations",
+      label: "Automations…",
+      icon: "clock",
+    },
     {
       kind: "item",
       id: "automated-runs-filter",
@@ -146,6 +170,15 @@ export async function commitSessionTitle(taskId: string, title: string): Promise
   }
 }
 
+/** Persists a model comparison's name across its attempts and judge. A blank name restores the automatic title. */
+export async function commitComparisonTitle(batchId: string, title: string): Promise<void> {
+  try {
+    await renameComparison(batchId, title);
+  } catch (e: unknown) {
+    await showError(tx("Couldn't rename the model comparison"), String(e));
+  }
+}
+
 /** Marks the tasks unread, or read when they all are unread already. */
 function unreadMenu(ids: string[]): MenuItem[] {
   const unread = useAgents.getState().unread;
@@ -184,7 +217,10 @@ export const taskActions: Action[] = [
         )?.[0];
       if (!available.some((p) => p.id === provider)) return;
       if (state.composers.get(task.id)?.targetProvider !== provider)
-        updateComposer(task.id, { targetProvider: provider, targetConfig: undefined });
+        updateComposer(task.id, {
+          targetProvider: provider,
+          targetConfig: undefined,
+        });
       focusComposer(task.id);
     },
   },
@@ -315,7 +351,10 @@ export const taskActions: Action[] = [
     run: ({ arg }) => {
       const task = mergeBackTask(arg);
       if (!task) {
-        notifications().notify({ level: "info", title: tx("No session worktree to merge back") });
+        notifications().notify({
+          level: "info",
+          title: tx("No session worktree to merge back"),
+        });
         return;
       }
       openTask(task.id);
@@ -434,6 +473,32 @@ export const taskActions: Action[] = [
       if (batchId) openComparison(batchId);
     },
   },
+  {
+    id: "agents.renameComparison",
+    title: "Rename Model Comparison",
+    category: "Agents",
+    icon: "edit",
+    enabled: ({ ctx, arg }) =>
+      (typeof arg === "string" && arg.length > 0) || (Boolean(ctx.projectOpen) && activeComparisonBatchId() !== null),
+    run: async ({ arg }) => {
+      const batchId = typeof arg === "string" && arg ? arg : activeComparisonBatchId();
+      if (!batchId) return;
+      const {
+        attempts,
+        judge,
+        title: currentTitle,
+      } = collectBatchTasks(useAgents.getState().tasks.values(), batchId, true);
+      if (attempts.length === 0 && !judge) return;
+      // Matches `agents.renameTask`: dialog requires a non-blank name, while inline tab rename accepts blank to restore.
+      const title = await promptInput({
+        title: "Rename Model Comparison",
+        label: "Name",
+        initial: currentTitle,
+        okLabel: "Rename",
+      });
+      if (title !== null) await commitComparisonTitle(batchId, title);
+    },
+  },
 ];
 
 /** Resolves the comparison `batchId` associated with the focused task list selection or active task view. */
@@ -454,6 +519,10 @@ export function activeComparisonBatchId(): string | null {
     if (batchIds.size === 1) return [...batchIds][0]!;
   }
   const activeInput = maybeEditorService()?.activeInput?.();
+  if (activeInput?.kind === COMPARE_KIND) {
+    const bid = (activeInput.data as { batchId?: string } | undefined)?.batchId;
+    if (bid) return bid;
+  }
   if (activeInput?.kind === SESSION_KIND || activeInput?.kind === CHANGES_KIND) {
     const taskId = (activeInput.data as { task?: string } | undefined)?.task;
     const bid = taskId ? tasks.get(taskId)?.batch?.id : undefined;
@@ -494,6 +563,7 @@ export interface TaskMenuExtras {
   organize?: MenuItem[];
   /** The single task's work status, when the list knows it: hides Remove Worktree… once it is gone. */
   status?: AgentWorkStatus;
+  comparisonBatchId?: string;
 }
 
 const section = (items: MenuItem[]): MenuItem[] => (items.length ? [...items, { kind: "separator" }] : []);
@@ -518,11 +588,13 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
       : undefined;
   const worktree =
     !multiple && task.isolation === "worktree" && !extras.status?.worktreeRemoved && task.status !== "archived";
-  const batchIds = new Set(tasks.map((t) => t.batch?.id).filter((id): id is string => !!id));
-  const sharedBatchId = batchIds.size === 1 ? [...batchIds][0] : undefined;
+  const firstBatchId = task.batch?.id;
+  const sharedBatchId = firstBatchId && tasks.every((t) => t.batch?.id === firstBatchId) ? firstBatchId : undefined;
+  const comparisonBatchId = extras.comparisonBatchId;
+  const renameBatchId = comparisonBatchId ?? (multiple ? sharedBatchId : undefined);
   return [
     ...section(extras.open ?? []),
-    ...(sharedBatchId
+    ...(!comparisonBatchId && sharedBatchId
       ? ([
           {
             kind: "item",
@@ -536,7 +608,13 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
       : []),
     ...(!multiple && isBusy(task.status)
       ? ([
-          { kind: "action", action: "agents.stopTask", label: "Stop", icon: "stop", arg: task.id },
+          {
+            kind: "action",
+            action: "agents.stopTask",
+            label: "Stop",
+            icon: "stop",
+            arg: task.id,
+          },
           { kind: "separator" },
         ] satisfies MenuItem[])
       : []),
@@ -582,11 +660,27 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
           { kind: "separator" },
         ] satisfies MenuItem[])
       : []),
-    ...(!multiple
+    ...(renameBatchId
       ? ([
-          { kind: "action", action: "agents.renameTask", label: "Rename…", icon: "edit", arg: task.id },
+          {
+            kind: "action",
+            action: "agents.renameComparison",
+            label: "Rename…",
+            icon: "edit",
+            arg: renameBatchId,
+          },
         ] satisfies MenuItem[])
-      : []),
+      : !multiple
+        ? ([
+            {
+              kind: "action",
+              action: "agents.renameTask",
+              label: "Rename…",
+              icon: "edit",
+              arg: task.id,
+            },
+          ] satisfies MenuItem[])
+        : []),
     ...unreadMenu(ids),
     ...(extras.organize?.length ? ([{ kind: "separator" }, ...extras.organize] satisfies MenuItem[]) : []),
     ...(!multiple && task.capabilities?.fork && task.status !== "archived"

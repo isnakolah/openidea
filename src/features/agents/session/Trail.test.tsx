@@ -4,7 +4,12 @@ import type { AgentEntry, AgentTask } from "@/bindings";
 import { useAgents } from "../store";
 import { Trail } from "./Trail";
 
-const task = { id: "t1", status: "running", provider: "claude", title: "Fix" } as AgentTask;
+const task = {
+  id: "t1",
+  status: "running",
+  provider: "claude",
+  title: "Fix",
+} as AgentTask;
 const tool = (id: string, kind: string, surface: string | null, title = id) =>
   ({
     type: "tool",

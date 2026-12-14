@@ -10,6 +10,7 @@ import { configIcon } from "./configs";
 import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { cmakeConfigName, cmakeDebugUnavailable } from "./cmake";
+import { AndroidVariantChooser } from "./AndroidVariantChooser";
 import { CMakeProfileChooser } from "./CMakeProfileChooser";
 import { FlutterDeviceChooser } from "./FlutterDeviceChooser";
 import { IosSimulatorChooser } from "./IosSimulatorChooser";
@@ -98,6 +99,7 @@ export function RunWidget() {
   return (
     <div className={styles.widget}>
       <CMakeProfileChooser />
+      <AndroidVariantChooser />
       <FlutterDeviceChooser />
       <IosSimulatorChooser />
       {mainApp && mainUrl ? (

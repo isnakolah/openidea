@@ -358,7 +358,7 @@ impl Stage {
 }
 
 fn emit(host: &Host, root: &Path, state: AgentPauseState) {
-    for window in host.mcp_windows(root) {
+    for window in host.windows_for_root(root) {
         host.window_sink(&window).emit(IdeEvent::AgentPause { state: state.clone() });
     }
 }

@@ -11,7 +11,11 @@ import { newSession, openSessions, useSessionsUi } from "./sessionsState";
 import { prThreadsKey, usePrThreads } from "./prThreads";
 import { usePrReplyDrafts } from "@/workbench/contributions";
 
-const mocks = vi.hoisted(() => ({ openHome: vi.fn(), switchToWorkItem: vi.fn(), executeAction: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  openHome: vi.fn(),
+  switchToWorkItem: vi.fn(),
+  executeAction: vi.fn(),
+}));
 vi.mock("../store", async (original) => ({
   ...(await original<typeof import("../store")>()),
   openHome: mocks.openHome,
@@ -22,7 +26,9 @@ vi.mock("../store", async (original) => ({
   importExternalSessions: vi.fn(async () => {}),
   forkExternalSessions: vi.fn(async () => {}),
 }));
-vi.mock("../workItemSwitch", () => ({ switchToWorkItem: mocks.switchToWorkItem }));
+vi.mock("../workItemSwitch", () => ({
+  switchToWorkItem: mocks.switchToWorkItem,
+}));
 vi.mock("@/platform/actions", async (original) => ({
   ...(await original<typeof import("@/platform/actions")>()),
   executeAction: mocks.executeAction,
@@ -72,7 +78,11 @@ const work = (t: string, w: Partial<AgentWorkStatus> = {}): AgentWorkStatus => (
 
 function seed(
   tasks: AgentTask[],
-  extra: { unread?: string[]; docked?: string; entries?: [string, AgentEntry[]][] } = {},
+  extra: {
+    unread?: string[];
+    docked?: string;
+    entries?: [string, AgentEntry[]][];
+  } = {},
 ) {
   useAgents.setState((s) => ({
     providers: [provider],
@@ -89,7 +99,12 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.clearAllMocks();
-  useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set(), external: [], importing: new Set() });
+  useAgents.setState({
+    awaitingCommit: new Set(),
+    awaitingPush: new Set(),
+    external: [],
+    importing: new Set(),
+  });
 });
 
 /** Picks `option` in the toolbar dropdown `label`. */
@@ -101,9 +116,14 @@ function choose(label: string, option: string) {
 
 describe("session widget", () => {
   it("keeps the current session's name, and counts finished sessions on its corner", () => {
-    seed([task("a", "ready"), task("b", "ready"), task("c", "ready")], { docked: "a", unread: ["b", "c"] });
+    seed([task("a", "ready"), task("b", "ready"), task("c", "ready")], {
+      docked: "a",
+      unread: ["b", "c"],
+    });
     render(<SessionWidget />);
-    const widget = screen.getByRole("button", { name: "Switch Session. 2 sessions finished" });
+    const widget = screen.getByRole("button", {
+      name: "Switch Session. 2 sessions finished",
+    });
     expect(widget).toHaveTextContent("Task a");
     expect(widget).toHaveTextContent("2");
     fireEvent.click(widget);
@@ -111,9 +131,14 @@ describe("session widget", () => {
   });
 
   it("puts a session that needs the user before finished ones, counting both", () => {
-    seed([task("a", "running"), task("b", "ready"), task("c", "needsInput")], { docked: "a", unread: ["b"] });
+    seed([task("a", "running"), task("b", "ready"), task("c", "needsInput")], {
+      docked: "a",
+      unread: ["b"],
+    });
     render(<SessionWidget />);
-    const widget = screen.getByRole("button", { name: "Switch Session. 1 session needs you · 1 session finished" });
+    const widget = screen.getByRole("button", {
+      name: "Switch Session. 1 session needs you · 1 session finished",
+    });
     expect(widget).toHaveTextContent("2");
     fireEvent.click(widget);
     expect(useSessionsUi.getState().select).toBe("c");
@@ -135,7 +160,11 @@ describe("session widget", () => {
         <SessionsOverlay />
       </>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Switch Session. 2 sessions finished" }));
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Switch Session. 2 sessions finished",
+      }),
+    );
     expect(useSessionsUi.getState().select).toBe("c");
     const list = screen.getByRole("listbox", { name: "Sessions" });
     const dotted = within(list)
@@ -171,7 +200,9 @@ describe("session widget", () => {
 describe("Sessions", () => {
   it("groups sessions and shows the selected one's unmerged work", () => {
     seed([task("wait", "needsInput"), task("done", "ready")]);
-    useSessionsUi.setState({ status: new Map([["done", work("done", { unmerged: 3, commits: 3 })]]) });
+    useSessionsUi.setState({
+      status: new Map([["done", work("done", { unmerged: 3, commits: 3 })]]),
+    });
     act(() => openSessions("done"));
     render(<SessionsOverlay />);
     const list = screen.getByRole("listbox", { name: "Sessions" });
@@ -217,8 +248,26 @@ describe("Sessions", () => {
     seed([task("done", "ready")]);
     useAgents.setState({
       external: [
-        { provider: "claude", sessionId: "s1", title: "From terminal", cwd: null, updatedMs: 1, inUse: false },
-        { provider: "claude", sessionId: "s2", title: "Open elsewhere", cwd: "/elsewhere", updatedMs: 0, inUse: true },
+        {
+          provider: "claude",
+          sessionId: "s1",
+          title: "From terminal",
+          cwd: null,
+          updatedMs: 1,
+          inUse: false,
+          createdMs: null,
+          forkable: true,
+        },
+        {
+          provider: "claude",
+          sessionId: "s2",
+          title: "Open elsewhere",
+          cwd: "/elsewhere",
+          updatedMs: 0,
+          inUse: true,
+          createdMs: null,
+          forkable: true,
+        },
       ],
     });
     act(() => openSessions());
@@ -240,7 +289,16 @@ describe("Sessions", () => {
     seed([]);
     useAgents.setState({
       external: [
-        { provider: "claude", sessionId: "s2", title: "Open elsewhere", cwd: "/elsewhere", updatedMs: 0, inUse: true },
+        {
+          provider: "claude",
+          sessionId: "s2",
+          title: "Open elsewhere",
+          cwd: "/elsewhere",
+          updatedMs: 0,
+          inUse: true,
+          createdMs: null,
+          forkable: true,
+        },
       ],
     });
     act(() => openSessions());
@@ -248,7 +306,12 @@ describe("Sessions", () => {
     expect(screen.getByText("Another app has this session open. Fork copies it so both can continue.")).toBeTruthy();
     fireEvent.doubleClick(screen.getByRole("option", { name: /Open elsewhere/ }));
     expect(forkExternalSessions).toHaveBeenCalledWith([
-      { provider: "claude", sessionId: "s2", cwd: "/elsewhere", title: "Open elsewhere" },
+      {
+        provider: "claude",
+        sessionId: "s2",
+        cwd: "/elsewhere",
+        title: "Open elsewhere",
+      },
     ]);
     expect(importExternalSessions).not.toHaveBeenCalled();
   });
@@ -257,8 +320,13 @@ describe("Sessions", () => {
     seed([task("one", "ready")]);
     act(() => openSessions());
     render(<SessionsOverlay />);
-    fireEvent.keyDown(screen.getByRole("option", { name: /Task one/ }), { key: "ArrowDown" });
-    fireEvent.keyDown(screen.getByRole("option", { name: /Task one/ }), { key: "Enter", altKey: true });
+    fireEvent.keyDown(screen.getByRole("option", { name: /Task one/ }), {
+      key: "ArrowDown",
+    });
+    fireEvent.keyDown(screen.getByRole("option", { name: /Task one/ }), {
+      key: "Enter",
+      altKey: true,
+    });
     expect(mocks.switchToWorkItem).toHaveBeenCalledWith(
       expect.anything(),
       "chat",
@@ -278,7 +346,11 @@ describe("Sessions in a project with a workflow", () => {
     useProjectWorkflow.setState({
       workflow: {
         version: 1,
-        jira: { baseUrl: "https://jira.example.org", project: "CRT", transitions: {} },
+        jira: {
+          baseUrl: "https://jira.example.org",
+          project: "CRT",
+          transitions: {},
+        },
         azureDevops: null,
         worktree: {} as never,
         stages,
@@ -303,10 +375,19 @@ describe("Sessions in a project with a workflow", () => {
         tag: "task",
         stage: "review",
         round: 1,
-        pr: { provider: "azureDevOps", id: "8768", url: "https://dev.example.org/pullrequest/8768" },
+        pr: {
+          provider: "azureDevOps",
+          id: "8768",
+          url: "https://dev.example.org/pullrequest/8768",
+        },
       },
     }),
-    task("spike", "ready", { isolation: "local", branch: "main", updatedMs: 3, workflow: { tag: "research" } }),
+    task("spike", "ready", {
+      isolation: "local",
+      branch: "main",
+      updatedMs: 3,
+      workflow: { tag: "research" },
+    }),
   ];
 
   it("groups rows by ticket with their tag, stage and pull request, and filters them by tag", () => {
@@ -333,10 +414,22 @@ describe("Sessions in a project with a workflow", () => {
   });
 
   it("says what holds a session's stage and who voted on its pull request", () => {
-    const pr = { provider: "azureDevOps" as const, id: "8768", url: "https://dev.example.org/pullrequest/8768" };
+    const pr = {
+      provider: "azureDevOps" as const,
+      id: "8768",
+      url: "https://dev.example.org/pullrequest/8768",
+    };
     const key = prThreadsKey(pr);
     usePrThreads.setState({
-      byPr: new Map([[key, { open: 1, first: { id: 7, url: "https://t", path: "src/Scope.cs", line: 492 } }]]),
+      byPr: new Map([
+        [
+          key,
+          {
+            open: 1,
+            first: { id: 7, url: "https://t", path: "src/Scope.cs", line: 492 },
+          },
+        ],
+      ]),
       votes: new Map([
         [
           key,
@@ -351,22 +444,41 @@ describe("Sessions in a project with a workflow", () => {
       updatedMs: 9,
       workflow: { ticketKey: "CRT-703", tag: "review", stage: "comments" },
     });
-    const running = task("build", "running", { updatedMs: 8, workflow: { ticketKey: "CRT-670", stage: "build" } });
+    const running = task("build", "running", {
+      updatedMs: 8,
+      workflow: { ticketKey: "CRT-670", stage: "build" },
+    });
     useProjectWorkflow.setState((s) => ({
       ...s,
       workflow: {
         ...s.workflow!,
-        review: { stages: ["intro", "worktree", "prereview", "comments", "send"], group: null },
+        review: {
+          stages: ["intro", "worktree", "prereview", "comments", "send"],
+          group: null,
+        },
       },
     }));
     usePrReplyDrafts.setState({ drafted: new Set(["8768:7"]) });
     const ticketCard = {
       type: "card",
-      card: { id: "t", kind: "ticket", state: "done", data: { key: "CRT-719", type: "Story", status: "Review" } },
+      card: {
+        id: "t",
+        kind: "ticket",
+        state: "done",
+        data: { key: "CRT-719", type: "Story", status: "Review" },
+      },
     } as AgentEntry;
     seed([...flowTasks(), review, running], {
       entries: [
-        ["rev", [{ type: "card", card: { id: "r", kind: "reviewSend", state: "active", data: {} } } as AgentEntry]],
+        [
+          "rev",
+          [
+            {
+              type: "card",
+              card: { id: "r", kind: "reviewSend", state: "active", data: {} },
+            } as AgentEntry,
+          ],
+        ],
         ["round", [ticketCard]],
       ],
     });
@@ -414,7 +526,10 @@ describe("Sessions in a project with a workflow", () => {
       ["No tag", false],
     ]);
     (tagItems[1] as { run: () => void }).run();
-    expect(mocks.executeAction).toHaveBeenCalledWith("agents.setSessionTag", { task: "spike", tag: "review" });
+    expect(mocks.executeAction).toHaveBeenCalledWith("agents.setSessionTag", {
+      task: "spike",
+      tag: "review",
+    });
 
     const ticket = items.find((i) => i.label === "Group under Ticket…")!;
     const ticketItems = (ticket as { submenu: Extract<MenuItem, { label: string }>[] }).submenu.filter(
@@ -437,7 +552,9 @@ describe("Sessions in a project with a workflow", () => {
       .menu!.items.find((i) => "label" in i && i.label === "Group under Ticket…");
     const other = (ticket as { submenu: MenuItem[] }).submenu.find((i) => "label" in i && i.label === "Other Ticket…");
     act(() => (other as { run: () => void }).run());
-    const search = screen.getByRole("textbox", { name: "Ticket key or search" });
+    const search = screen.getByRole("textbox", {
+      name: "Ticket key or search",
+    });
     fireEvent.change(search, { target: { value: "crt-9" } });
     fireEvent.keyDown(search, { key: "Enter" });
     expect(mocks.executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "spike", key: "CRT-9" });
@@ -482,7 +599,10 @@ describe("Sessions row menu and keys", () => {
     useContextMenuStore.setState({ menu: null });
   });
   const three = () => [
-    task("one", "ready", { updatedMs: 3, capabilities: { fork: true } } as Partial<AgentTask>),
+    task("one", "ready", {
+      updatedMs: 3,
+      capabilities: { fork: true },
+    } as Partial<AgentTask>),
     task("two", "ready", { updatedMs: 2 }),
     task("three", "ready", { updatedMs: 1 }),
   ];
@@ -517,7 +637,11 @@ describe("Sessions row menu and keys", () => {
     seed(three());
     act(() => openSessions("two"));
     render(<SessionsOverlay />);
-    fireEvent.keyDown(screen.getByRole("option", { name: /Task two/ }), { key: "F10", code: "F10", shiftKey: true });
+    fireEvent.keyDown(screen.getByRole("option", { name: /Task two/ }), {
+      key: "F10",
+      code: "F10",
+      shiftKey: true,
+    });
     expect(menuNames()).toContain("agents.deleteTasks");
     expect(useContextMenuStore.getState().menu!.items).toContainEqual(
       expect.objectContaining({ action: "agents.deleteTasks", arg: ["two"] }),
@@ -531,13 +655,27 @@ describe("Sessions row menu and keys", () => {
     const row = screen.getByRole("option", { name: /Task two/ });
     fireEvent.keyDown(row, { key: "F2", code: "F2" });
     expect(mocks.executeAction).toHaveBeenCalledWith("agents.renameTask", "two");
-    fireEvent.keyDown(prompt(), { key: "E", code: "KeyE", metaKey: true, shiftKey: true });
+    fireEvent.keyDown(prompt(), {
+      key: "E",
+      code: "KeyE",
+      metaKey: true,
+      shiftKey: true,
+    });
     expect(mocks.executeAction).toHaveBeenCalledWith("agents.archiveTasks", ["two"]);
-    fireEvent.keyDown(row, { key: "Backspace", code: "Backspace", metaKey: true });
+    fireEvent.keyDown(row, {
+      key: "Backspace",
+      code: "Backspace",
+      metaKey: true,
+    });
     expect(mocks.executeAction).toHaveBeenCalledWith("agents.deleteTasks", ["two"]);
     // A held key doesn't run again on each row the selection moves to.
     mocks.executeAction.mockClear();
-    fireEvent.keyDown(row, { key: "Backspace", code: "Backspace", metaKey: true, repeat: true });
+    fireEvent.keyDown(row, {
+      key: "Backspace",
+      code: "Backspace",
+      metaKey: true,
+      repeat: true,
+    });
     expect(mocks.executeAction).not.toHaveBeenCalled();
   });
 
@@ -546,7 +684,11 @@ describe("Sessions row menu and keys", () => {
     act(() => openSessions("two"));
     render(<SessionsOverlay />);
     act(() => updateComposer(HOME, { text: "Task" }));
-    fireEvent.keyDown(prompt(), { key: "Backspace", code: "Backspace", metaKey: true });
+    fireEvent.keyDown(prompt(), {
+      key: "Backspace",
+      code: "Backspace",
+      metaKey: true,
+    });
     expect(mocks.executeAction).not.toHaveBeenCalledWith("agents.deleteTasks", expect.anything());
     act(() => updateComposer(HOME, { text: "" }));
   });
@@ -575,7 +717,10 @@ describe("Sessions row menu and keys", () => {
     // Archiving the last row selects the one above it.
     act(() =>
       useAgents.setState((s) => ({
-        tasks: new Map(s.tasks).set("three", { ...s.tasks.get("three")!, status: "archived" }),
+        tasks: new Map(s.tasks).set("three", {
+          ...s.tasks.get("three")!,
+          status: "archived",
+        }),
       })),
     );
     expect(screen.getByRole("option", { name: /Task one/ })).toHaveAttribute("aria-selected", "true");

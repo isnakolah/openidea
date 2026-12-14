@@ -242,17 +242,27 @@ impl Host {
             || project.is_some_and(|p| p.documents.has_dirty())
     }
 
+    /// Takes `window`'s project out of the window before it shows another one: parked on a
+    /// switch, where it keeps its untitled drafts; closed otherwise, its drafts going to `carried`
+    /// when this window was its last.
+    pub(crate) fn leave_for_open(&self, window: &str, switching: bool, carried: &mut crate::project::UntitledBuffers) {
+        // MERGE-DESIGN(DR1): a parked checkout keeps its drafts instead of the window carrying a copy.
+        if !(switching && self.park_project(window)) {
+            self.close_project_for_switch(window, carried);
+        }
+    }
+
     /// The parked project at `root` shown in `window` again: `window`'s own when `switching`, or
     /// another window's, taken over (one project per folder). The project `window` shows now is
-    /// parked in its place on a switch, closed otherwise. `carried`: the untitled buffers that
-    /// follow the window.
+    /// parked in its place on a switch, closed otherwise (see [`Self::leave_for_open`]).
+    /// `carried`: the untitled drafts that follow the window, kept for the caller when this fails.
     pub(crate) fn unpark_project(
         &self,
         window: &str,
         root: &Path,
-        carried: &[(String, String, bool)],
         switching: bool,
-    ) -> Option<Arc<Project>> {
+        carried: &mut crate::project::UntitledBuffers,
+    ) -> Option<crate::project::OpenedProject> {
         let holder = self.warm.holder(window, root)?;
         if holder == window && !switching {
             return None;
@@ -262,9 +272,7 @@ impl Host {
         if !self.warm.take(&holder, root) {
             return None;
         }
-        if !(switching && self.park_project(window)) {
-            self.close_project_detached(window);
-        }
+        self.leave_for_open(window, switching, carried);
         if !parked.views.attach(window, (self.window_sink_for)(window)) {
             return None;
         }
@@ -276,16 +284,15 @@ impl Host {
         project.gate.set_live(true);
         project.files_events_active.store(true, Ordering::Release);
         self.insert_project(window, project.clone());
-        for (key, text, dirty) in carried {
-            let _ = project.documents.restore_untitled_buffer(key, text, *dirty);
-        }
+        let carried_untitled = Some(crate::project::restore_untitled(&project, std::mem::take(carried)));
         let status = project.index.status();
         project.sink.emit(IdeEvent::IndexState {
             indexing: status.indexing,
+            scan: status.scan,
             files: status.files,
             symbols: status.symbols,
         });
-        Some(project)
+        Some(crate::project::OpenedProject { project, carried_untitled })
     }
 
     /// `window`'s parked project at `root`, with the key its debug sessions and the terminals the
@@ -385,7 +392,7 @@ mod tests {
         let inner: SharedSink = Arc::new(move |e: IdeEvent| log.lock().push(e));
         let gate = Gate::new(inner, Path::new("/p.worktrees/1"), None);
         let sink: SharedSink = gate.clone();
-        let index = || IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 };
+        let index = || IdeEvent::IndexState { indexing: false, scan: None, files: 0, symbols: 0 };
         sink.emit(index());
         gate.set_live(false);
         sink.emit(index());
@@ -404,7 +411,7 @@ mod tests {
         let (ca, cb) = (a.clone(), b.clone());
         let gate = Gate::new(Arc::new(move |_: IdeEvent| *ca.lock() += 1), Path::new("/p"), None);
         gate.retarget(Arc::new(move |_: IdeEvent| *cb.lock() += 1));
-        gate.emit(IdeEvent::IndexState { indexing: false, files: 0, symbols: 0 });
+        gate.emit(IdeEvent::IndexState { indexing: false, scan: None, files: 0, symbols: 0 });
         assert_eq!((*a.lock(), *b.lock()), (0, 1));
     }
 }

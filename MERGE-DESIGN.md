@@ -16,6 +16,8 @@ settle the case.
 | R1  | Groups for our MCP tools in Settings                      | Existing groups plus Terminal, Sessions and Browser                      | Keep it                          |
 | R2  | Swarm agents on another machine versus our workbench mode | Remote agents get no workbench and no command routing                    | Keep it, and skip the adopt step |
 | C1  | Model comparisons in the Agents panel (upstream #8925)    | A comparison row per status group; attempts nested and named by model    | Keep it                          |
+| DA1 | Plan entry in the session stream (upstream folded row)    | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
+| DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
 
 A1 and G2 both need the same thing: a small slot in the session row that the Agents panel and
 the Sessions popup share. Doing it once settles both.
@@ -114,6 +116,32 @@ the Sessions popup share. Doing it once settles both.
   2. Keep a batch together regardless of status: place the comparison in the group of its most urgent member (Needs you > Running > Ready). Needs a pass over `sessionGroups` in `sessionsModel.ts`, and the Sessions popup would want the same.
   3. Add the attempt's model as a second-line cue in `SessionRowBody` (shared with the Sessions popup), instead of retitling member rows.
 
+## Agents design cases (third sync)
+
+## DA1: Plan entries in the conversation
+
+- Files: src/features/agents/session/toolEntries.tsx:745 (`PlanEntry`), src/features/agents/session/messages.tsx:216, src/features/agents/session/planEntry.test.tsx:41
+- Today (ours): 904aed19a shows a plan as `PlanSteps` (ring for steps to come, current one marked, check when done, joined by a line). In the conversation a plan entry is always expanded under a "Plan" title; the composer's plan strip has a progress ring and the same steps.
+- Upstream (43d822319, #9597): a plan update joins the surrounding process run (`conversationRows.ts`), shown as a collapsed "Plan n/m · current step" fold row (`PlanEntry`) whose body is `PlanList` (check / step-active / step-pending icons). The open state follows the plan between standalone and grouped rows (`foldId plan:<index>`).
+- Clash: two designs of the same plan view; the run grouping needs a fold row inside `ProcessRun`, which our always-expanded block doesn't fit.
+- Interim resolution: upstream's `PlanEntry` fold row everywhere (standalone and inside runs), body is our `PlanSteps`; `PlanList` and its CSS (`planList`, `planItem`, `planStep*`, `planDone`, `planCurrent`) dropped; the composer drawer keeps ours. Our `.plan`/`.planTitle` CSS removed as unused. Upstream's icon test replaced by one that checks PlanSteps' marks. The `step-active`/`step-pending` icons upstream added stay registered but unused.
+- Options:
+  1. **Recommended.** Keep it: upstream's placement fixes split process runs, and the steps look like ours everywhere.
+  2. Same, but put our `PlanProgress` ring in the fold row in place of the todo icon, so the row matches the composer strip.
+  3. Show a standalone plan expanded (ours) and only fold it inside a run; the plan then jumps from open to closed when a tool call follows.
+
+## DR1: Untitled drafts when a window switches checkout (parking)
+
+- Files: crates/ide-host/src/warm.rs (`leave_for_open`, `unpark_project`), crates/ide-host/src/project.rs (open_project_with_untitled: join path and the late "source keeps its documents" spot)
+- Today (ours): on a checkout switch the window's untitled drafts were copied at the start of the open (`carried` = current project's untitled buffers) into the next project, and the parked checkout kept its own copy too. Parking happened before the new project was built.
+- Upstream: #9749 (498925d98) — drafts _move_ only with a project's last view (`close_project_for_switch` fills `carried`), the destination gives a colliding key the next free `Untitled-N` instead of overwriting, and the open returns `carried_untitled` (old key → new key) so the frontend renames tabs; a missing entry means "the source project kept the draft". The source project is now closed only after the destination's fallible setup succeeded.
+- Clash: with upstream's rename-on-collision, our copy-on-switch would make a new `Untitled-2/3/...` each time a window switches back to a parked checkout (the parked one still holds the same key).
+- Interim resolution: `Host::leave_for_open` parks on a switch (drafts stay with the parked checkout, not carried; the frontend drops those tabs and they come back when the checkout is unparked) and otherwise calls upstream's `close_project_for_switch`. It runs at upstream's late spot (after destination setup), in the join path, and in `unpark_project`, which now returns `OpenedProject` with the `carried_untitled` map.
+- Options:
+  1. (Recommended) Keep the interim: drafts belong to the checkout they were made in, consistent with upstream's "move, don't copy". Check in the app that the parked checkout's draft tabs reopen after switching back (frontend per-checkout tab memory).
+  2. Move drafts with the window on a switch too: before parking, take the untitled buffers out of the parked project (close them there) and carry them. Drafts follow the window like before, without duplicates.
+  3. Old copy behaviour with an "overwrite if same key" restore in `Documents` (a new API next to `restore_untitled_buffer`).
+
 ---
 
 ## Done during the merge (no decision needed)
@@ -131,3 +159,10 @@ the Sessions popup share. Doing it once settles both.
 - **Revision panes:** upstream's navigation (#9386) and our semantic colours both stay; our editor hook is renamed `revisionDocumentExtensions`.
 - **Worktrees:** upstream's `CreateWorktreeOptions` takes our ticket folder and branch as `named`.
 - **Composer:** ours is kept; it already says Steer for agents that take a message mid-turn, so upstream's two Queue tooltip keys were dropped.
+
+### Third sync (416 upstream commits, through #10080)
+
+- **Task organization sync (#9947):** pins, groups and ordering stay out (O1); the read-state sync between desktop and phone is kept.
+- **External sessions:** a session in use that its agent can't fork (`forkable: false`) is imported instead of forked. Upstream's history-popup paging is not taken (we replaced that popup).
+- **Settings pages:** Azure DevOps and Jira now register through `deferredSettingsPages`, like GitHub, so the phone and the Settings window get them without starting those features.
+- **Checkout parking** works with upstream's close-after-open and draft moving (#9749) through `Host::leave_for_open` (DR1).

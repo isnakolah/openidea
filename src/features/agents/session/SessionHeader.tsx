@@ -290,10 +290,17 @@ export function SessionHeader({
   const work = local ? null : workOf(task, workStatus);
   const busy = isBusy(task.status);
   const rawBranch = local ? head : branchLabel(task.branch) || null;
-  const [checkedOut, setCheckedOut] = useState<{ taskId: string; raw: string | null; branch: string } | null>(null);
+  const [checkedOut, setCheckedOut] = useState<{
+    taskId: string;
+    raw: string | null;
+    branch: string;
+  } | null>(null);
   const branch =
     checkedOut && checkedOut.taskId === task.id && checkedOut.raw === rawBranch ? checkedOut.branch : rawBranch;
-  const [branchesState, setBranchesState] = useState<{ repo: string | null; list: Branch[] }>({
+  const [branchesState, setBranchesState] = useState<{
+    repo: string | null;
+    list: Branch[];
+  }>({
     repo: project?.workspace ? projectRoot : null,
     list: [],
   });
@@ -364,7 +371,13 @@ export function SessionHeader({
                       : tx`Worktree branch: ${branch}`
                 }
                 onOpen={loadBranches}
-                onCheckedOut={(next) => setCheckedOut({ taskId: task.id, raw: rawBranch, branch: next })}
+                onCheckedOut={(next) =>
+                  setCheckedOut({
+                    taskId: task.id,
+                    raw: rawBranch,
+                    branch: next,
+                  })
+                }
               />
             </span>
           )}
@@ -376,7 +389,11 @@ export function SessionHeader({
               title={tx`Worktree: ${task.cwd} (click to copy path)`}
               onClick={() => {
                 void navigator.clipboard?.writeText(task.cwd);
-                notifications().notify({ level: "info", title: tx("Copied worktree path"), body: task.cwd });
+                notifications().notify({
+                  level: "info",
+                  title: tx("Copied worktree path"),
+                  body: task.cwd,
+                });
               }}
             >
               <Icon name="layers" size={12} className={styles.worktreeIcon} />

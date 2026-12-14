@@ -37,6 +37,7 @@ import {
   setAgentAutoResumeOnce,
   stopRunningProcesses,
   type EditorCloseSession,
+  type EditorService,
   type RunningAgentTask,
 } from "@/workbench/contributions";
 import { beginTermination, endTermination } from "./termination";
@@ -47,7 +48,15 @@ import { AUX_CLOSED, auxiliaryWindow, closeDocumentWindows, type AuxCloseResult 
 /** Document ids the backend reports dirty in this window. */
 const dirtyDocs = new Set<number>();
 
-const dirtyDocumentIds = () => new Set([...dirtyDocs, ...(maybeEditorService()?.dirtyDocumentIds?.() ?? [])]);
+function dirtyDocumentIds(keepUntitled = false) {
+  const editor = maybeEditorService();
+  const ids = new Set([...dirtyDocs, ...(editor?.dirtyDocumentIds?.() ?? [])]);
+  for (const id of editor?.untitledDirtyDocumentIds?.() ?? []) {
+    if (keepUntitled) ids.delete(id);
+    else ids.add(id);
+  }
+  return ids;
+}
 
 export function dirtyCount(): number {
   return dirtyDocumentIds().size;
@@ -102,13 +111,18 @@ export interface CloseInput {
   confirmTerminateAgents?: boolean;
   /** Active AI agent tasks this close would pause. */
   agentTasks?: readonly RunningAgentTask[];
+  /** The paired phone already confirmed saving and closing this project. */
+  saveConfirmed?: boolean;
+  /** Switching projects in place carries untitled buffers into the next project. */
+  keepUntitled?: boolean;
   dirty: number;
   project: string | null;
 }
 
 export interface CloseDeps {
+  suspendAutoSave?: () => (() => void) | undefined;
   ask: Ask;
-  saveAll: () => Promise<void>;
+  saveAll: EditorService["saveAll"];
   disableConfirmExit: () => Promise<void>;
   disableConfirmTerminate: () => Promise<void>;
   disableConfirmTerminateAgents?: () => Promise<void>;
@@ -118,6 +132,8 @@ export interface CloseDeps {
   runningProcesses: () => Promise<readonly string[]>;
   /** Active AI agent tasks in this window. */
   runningAgentTasks?: () => Promise<readonly RunningAgentTask[]>;
+  /** Whether another window (a desktop window, a paired phone) shows this project too: leaving it stops nothing. */
+  projectShared?: () => Promise<boolean>;
   /** Arms or clears one-shot auto-resume on `ids` for the next reopen. */
   armAutoResumeAgents?: (ids: string[], enabled: boolean) => Promise<void>;
   /** Stops them, gracefully first and SIGKILL when asked, as IDEA's close does. */
@@ -157,8 +173,8 @@ async function withBackground(input: CloseInput, deps: CloseDeps): Promise<[Clos
     unsaved > 0
       ? {
           ...deps,
-          saveAll: async () => {
-            await deps.saveAll();
+          saveAll: async (opts) => {
+            await deps.saveAll(opts);
             await deps.saveBackground?.();
           },
         }
@@ -168,6 +184,16 @@ async function withBackground(input: CloseInput, deps: CloseDeps): Promise<[Clos
 
 /** Asks whatever must be asked; resolves true when the window may close. */
 export async function decideClose(input: CloseInput, deps: CloseDeps): Promise<boolean> {
+  // Preparing custom documents can interrupt running notebook cells. Wait for confirmation.
+  const resume = deps.suspendAutoSave?.();
+  try {
+    return await confirmClose(input, deps);
+  } finally {
+    resume?.();
+  }
+}
+
+async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean> {
   if (!input.quitting && input.windows <= 1 && input.confirmExit) {
     const r = await deps.ask({
       title: t("app.exit.title"),
@@ -231,7 +257,8 @@ export async function decideClose(input: CloseInput, deps: CloseDeps): Promise<b
   try {
     session = await deps.prepareClose?.();
     const dirty = input.dirty + (session?.dirty ?? 0);
-    if (dirty > 0) {
+    let save = input.saveConfirmed;
+    if (!save && dirty > 0) {
       const r = await deps.ask({
         title: t("app.unsaved.title"),
         body: t("app.unsaved.body", { count: dirty, project: input.project ?? t("app.title.default") }),
@@ -241,11 +268,17 @@ export async function decideClose(input: CloseInput, deps: CloseDeps): Promise<b
         ],
         icon: "warning",
       });
-      if (r.button === "save") await deps.saveAll();
+      if (r.button === "save") save = true;
       else if (r.button === "discard") {
         await session?.discard();
         await deps.discardChanges?.();
       } else return false;
+    }
+    if (save) {
+      await deps.saveAll(input.keepUntitled ? { skipUntitled: true } : undefined);
+      // A read-only file, a cancelled Save As or a newer edit can survive a successful Save All.
+      if (dirtyDocumentIds(input.keepUntitled).size)
+        throw new IpcError({ kind: "cancelled", message: t("app.unsaved.saveFailed") });
     }
     // IDEA asks, then shows "Terminating 'X'" while the graceful shutdown runs; a Kill button
     // there kills the processes and the close finishes once none is left.
@@ -265,9 +298,10 @@ export async function decideClose(input: CloseInput, deps: CloseDeps): Promise<b
 }
 
 const defaultDeps: CloseDeps = {
+  suspendAutoSave: () => maybeEditorService()?.suspendAutoSave?.(),
   ask,
-  saveAll: async () => {
-    await maybeEditorService()?.saveAll();
+  saveAll: async (opts) => {
+    await maybeEditorService()?.saveAll(opts);
   },
   prepareClose: async () => maybeEditorService()?.prepareClose?.(),
   disableConfirmExit: async () => {
@@ -292,6 +326,7 @@ const defaultDeps: CloseDeps = {
     await call(commands.projectSaveParked());
   },
   runningAgentTasks: () => liveAgentTasks(),
+  projectShared: () => commands.projectShared(),
   armAutoResumeAgents: (ids, enabled) => setAgentAutoResumeOnce(ids, enabled),
   terminate: (kill) => stopRunningProcesses(kill),
   waitForProcesses: async () => {
@@ -324,6 +359,11 @@ async function terminateForClose(names: readonly string[], deps: CloseDeps): Pro
 /** Process names this close would terminate; an unavailable feature list never blocks closing. */
 async function processNames(deps: CloseDeps): Promise<string[]> {
   return [...new Set(await deps.runningProcesses().catch(() => []))].filter(Boolean);
+}
+
+/** On failure ask about both running processes and drafts that might stay behind. */
+async function isShared(deps: CloseDeps): Promise<boolean | null> {
+  return deps.projectShared ? deps.projectShared().catch(() => null) : false;
 }
 
 async function agentTasksForClose(deps: CloseDeps): Promise<readonly RunningAgentTask[]> {
@@ -447,8 +487,11 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean> {
         if (r.checked) await deps.rememberRemoteClose?.(r.button).catch(() => {});
       }
     }
-    const confirmTerminate = !remote.session && workflowSettings().run.confirmTerminate;
-    const confirmTerminateAgents = (!remote.session || stop) && confirmTerminateAgentsEnabled(s.settings);
+    // Another window keeps a shared project running; quitting or stopping the backend ends it anyway.
+    const stopsProject = quitting || stop || !(await isShared(deps));
+    const confirmTerminate = !remote.session && stopsProject && workflowSettings().run.confirmTerminate;
+    const confirmTerminateAgents =
+      (!remote.session || stop) && stopsProject && confirmTerminateAgentsEnabled(s.settings);
     const ok = await decideClose(
       ...(await withBackground(
         {
@@ -462,10 +505,10 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean> {
           dirty: dirtyCount(),
           project: s.project?.displayName || s.project?.name || null,
         },
-        savingUntitled({
+        {
           ...deps,
           discardChanges: remote.session && !remote.lost && !stop ? discardRemoteChanges : undefined,
-        }),
+        },
       )),
     );
     if (!ok) return await cancel();
@@ -526,18 +569,6 @@ async function discardRemoteChanges() {
   await Promise.all([...dirtyDocumentIds()].map((doc) => call(commands.docClose(doc))));
 }
 
-/** Save asks for each untitled buffer's path; one left unsaved (Save As cancelled) keeps the window open. */
-function savingUntitled(deps: CloseDeps): CloseDeps {
-  return {
-    ...deps,
-    saveAll: async () => {
-      await deps.saveAll();
-      if (maybeEditorService()?.untitledDirtyDocumentIds?.().length)
-        throw new IpcError({ kind: "cancelled", message: "Untitled files were not saved" });
-    },
-  };
-}
-
 /**
  * Unsaved changes before this window opens another project in place or closes it. `project` names
  * the project in the prompt when this window doesn't hold it (a comparison window).
@@ -546,22 +577,18 @@ export async function confirmLeave(
   deps: CloseDeps = defaultDeps,
   project = (useProject.getState().project?.displayName || useProject.getState().project?.name) ?? null,
   keepUntitled = true,
+  saveConfirmed = false,
 ): Promise<boolean> {
   if (!(await closeDocumentWindows())) return false;
   // A switch to another checkout ends none of them: they keep running there.
   const switching = leavingForCheckout();
-  const ending = !isRemoteWindow() && !switching;
-  const confirmTerminate = ending && workflowSettings().run.confirmTerminate;
-  const confirmTerminateAgents = ending && confirmTerminateAgentsEnabled(useProject.getState().settings);
-  // Untitled buffers follow the window into another project: they are neither counted nor
-  // saved then (the window keeps them open). Closing to Welcome drops them, so they count.
-  const untitled = new Set(keepUntitled ? (maybeEditorService()?.untitledDirtyDocumentIds?.() ?? []) : []);
-  const saveDeps: CloseDeps =
-    untitled.size > 0
-      ? { ...deps, saveAll: () => Promise.resolve(maybeEditorService()?.saveAll({ skipUntitled: true })) }
-      : keepUntitled
-        ? deps
-        : savingUntitled(deps);
+  const local = !saveConfirmed && !isRemoteWindow();
+  const shared = local && !switching && (await isShared(deps));
+  const stopsProject = local && !switching && !shared;
+  const confirmTerminate = stopsProject && workflowSettings().run.confirmTerminate;
+  const confirmTerminateAgents = stopsProject && confirmTerminateAgentsEnabled(useProject.getState().settings);
+  // Only the last local viewer can transfer drafts into another desktop project.
+  const keep = keepUntitled && local && shared === false;
   const input: CloseInput = {
     quitting: false,
     windows: 2,
@@ -570,12 +597,14 @@ export async function confirmLeave(
     processes: confirmTerminate ? await processNames(deps) : [],
     confirmTerminateAgents,
     agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
+    saveConfirmed,
+    keepUntitled: keep,
     // The edits stay with the checkout left: unsaved, there for when the window comes back.
-    dirty: switching ? 0 : dirtyCount() - untitled.size,
+    dirty: switching ? 0 : dirtyDocumentIds(keep).size,
     project,
   };
   // A switch keeps the other checkouts going; another project ends them.
-  return decideClose(...(switching ? ([input, saveDeps] as const) : await withBackground(input, saveDeps)));
+  return decideClose(...(switching ? ([input, deps] as const) : await withBackground(input, deps)));
 }
 
 /**
@@ -620,7 +649,9 @@ export function installCloseGuard(deps: CloseDeps = defaultDeps): () => void {
     useProject.subscribe((s, prev) => {
       if (s.project?.root !== prev.project?.root || s.lightEdit !== prev.lightEdit) dirtyDocs.clear();
     }),
-    provideLeaveProjectGuard((keepUntitled) => confirmLeave(deps, undefined, keepUntitled)),
+    provideLeaveProjectGuard((keepUntitled, saveConfirmed) =>
+      confirmLeave(deps, undefined, keepUntitled, saveConfirmed),
+    ),
   ];
   let unlisten: (() => void) | undefined;
   let disposed = false;

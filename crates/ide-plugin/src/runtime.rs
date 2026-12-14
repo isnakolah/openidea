@@ -659,9 +659,12 @@ pub trait HostApi: Send + Sync {
     fn secret_set(&self, name: &str, value: Option<&str>) -> Result<(), HostError>;
     /// Creates a desktop loopback listener and returns its handle and redirect URI.
     fn begin_loopback(&self, client: &str, path: &str) -> Result<(u64, String), HostError>;
+    /// Creates a desktop loopback listener on an explicit unprivileged port (`1024..=65535`, or `0` for ephemeral; API 1.23).
+    fn begin_loopback_port(&self, client: &str, path: &str, port: u16) -> Result<(u64, String), HostError>;
     /// Awaits a browser redirect, excluded from the caller's execution budget.
     fn wait_loopback(
         &self,
+        client: &str,
         id: u64,
         timeout: Duration,
         cancel: &CancellationToken,
@@ -806,6 +809,21 @@ pub trait HostApi: Send + Sync {
     /// Opens a log tab `key` in `client`'s window following `log` (already
     /// checked against the plugin's grants and limits).
     fn open_log_tab(&self, client: &str, key: String, title: String, log: ServiceLog) -> Result<(), HostError>;
+    /// Opens or focuses a plugin web tab in `client`'s window (API 1.23).
+    fn open_web_tab(&self, client: &str, tab: crate::WebTab) -> Result<(), HostError>;
+    /// Updates an open web tab's title, icon, params, or trailing badge (API 1.23).
+    fn update_web_tab(
+        &self,
+        client: Option<&str>,
+        tab_id: &str,
+        key: &str,
+        patch: crate::WebTabPatch,
+    ) -> Result<(), HostError>;
+    /// Closes an open web tab in `client`'s window (API 1.23).
+    fn close_web_tab(&self, client: &str, tab_id: &str, key: &str) -> Result<(), HostError>;
+    /// Sends a message to a specific web tab instance `(tab_id, key)` (API 1.23).
+    fn post_tab_message(&self, client: Option<&str>, tab_id: &str, key: &str, message: String)
+    -> Result<(), HostError>;
     /// The IDE's UI language as a BCP 47 tag.
     fn locale(&self) -> String;
     /// A setting of the plugin as JSON (project over global over the schema default).
@@ -1078,7 +1096,7 @@ pub struct StoreData {
     /// The user ran it: a command, or a view action other than a web view message.
     /// Gates what must not happen unattended (`net:ask` prompts, reading the clipboard).
     pub(crate) user_invoked: bool,
-    /// Editor window for pick, pick-many, input and confirm during action resolution.
+    /// Editor window for pick, pick-many, input, confirm and message during action resolution.
     pub(crate) action_prompt_client: Option<String>,
     /// Tasks begun by the running call and not ended yet.
     pub(crate) open_tasks: Vec<u64>,
@@ -3183,6 +3201,18 @@ fn event_to_wit_view(e: ViewEvent) -> wit_vt::ViewEvent {
             data: format!(r#"{{"column":{column},"descending":{descending}}}"#),
         }),
         ViewEvent::Closed => W::Other(wit_types::Extension { kind: "closed".into(), data: "{}".into() }),
+        ViewEvent::TabMessage { key, text } => W::Other(wit_types::Extension {
+            kind: "tab-message".into(),
+            data: serde_json::json!({ "key": key, "text": text }).to_string(),
+        }),
+        ViewEvent::TabVisibility { key, visible } => W::Other(wit_types::Extension {
+            kind: "tab-visibility".into(),
+            data: serde_json::json!({ "key": key, "visible": visible }).to_string(),
+        }),
+        ViewEvent::TabClosed { key } => W::Other(wit_types::Extension {
+            kind: "tab-closed".into(),
+            data: serde_json::json!({ "key": key }).to_string(),
+        }),
     }
 }
 
@@ -3701,6 +3731,215 @@ mod tests {
     fn a_closed_dialog_leaves_as_an_other_event() {
         let wit_vt::ViewEvent::Other(extension) = event_to_wit_view(ViewEvent::Closed) else { panic!("other") };
         assert_eq!((extension.kind.as_str(), extension.data.as_str()), ("closed", "{}"));
+    }
+
+    #[test]
+    fn web_tab_events_leave_as_other_events() {
+        let wit_vt::ViewEvent::Other(msg) =
+            event_to_wit_view(ViewEvent::TabMessage { key: "ch:C123".into(), text: "hi \"there\"\n".into() })
+        else {
+            panic!("other");
+        };
+        assert_eq!(msg.kind, "tab-message");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&msg.data).unwrap(),
+            serde_json::json!({ "key": "ch:C123", "text": "hi \"there\"\n" })
+        );
+
+        let wit_vt::ViewEvent::Other(vis) =
+            event_to_wit_view(ViewEvent::TabVisibility { key: "ch:C123".into(), visible: true })
+        else {
+            panic!("other");
+        };
+        assert_eq!(vis.kind, "tab-visibility");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&vis.data).unwrap(),
+            serde_json::json!({ "key": "ch:C123", "visible": true })
+        );
+
+        let wit_vt::ViewEvent::Other(closed) = event_to_wit_view(ViewEvent::TabClosed { key: "ch:C123".into() }) else {
+            panic!("other");
+        };
+        assert_eq!(closed.kind, "tab-closed");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&closed.data).unwrap(),
+            serde_json::json!({ "key": "ch:C123" })
+        );
+
+        // Validation guards on tab_id, key, title, icon, icon_data, and patch fields.
+        let valid_png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
+        let valid_gif = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+        let valid_webp = "data:image/webp;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=";
+        let valid_jpeg = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAALCAABAAEBAREA/8QAFAAAAQAAAAAAAAAAAAAAAAAAAP/EABQQAAEAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8Af//Z";
+
+        let base_tab = || crate::WebTab {
+            tab_id: "conv".into(),
+            key: "ch:1".into(),
+            title: "#a".into(),
+            icon: None,
+            icon_data: None,
+            params: None,
+            badge: None,
+            badge_tooltip: None,
+            focus: true,
+            placement: crate::TabPlacement::Active,
+        };
+        let bad_id = crate::WebTab { tab_id: "x".repeat(65), ..base_tab() };
+        assert!(crate::validate_web_tab(&bad_id).unwrap_err().contains("1–64"));
+        assert!(crate::validate_web_tab_key("bad\nkey").is_err());
+        assert!(
+            crate::validate_web_tab_patch(&crate::WebTabPatch { title: Some("  ".into()), ..Default::default() })
+                .is_err()
+        );
+
+        // Package SVG paths and built-in icon names are accepted on `icon`; unsafe paths/URLs/non-SVG are rejected.
+        for ok in ["bell", "review-comment", "icons/slack.svg", "web/icons/brand.svg", "brand.svg"] {
+            assert!(crate::validate_web_tab(&crate::WebTab { icon: Some(ok.into()), ..base_tab() }).is_ok(), "{ok}");
+        }
+        assert!(crate::is_web_tab_svg_path("web/icons/brand.svg"));
+        assert!(!crate::is_web_tab_svg_path("bell"));
+        for bad in [
+            "",
+            "  ",
+            "../outside.svg",
+            "/etc/passwd.svg",
+            "./icons/a.svg",
+            "icons\\slack.svg",
+            "icons/slack.png",
+            "icons/slack.SVG",
+            "https://example.com/icon.svg",
+            valid_png,
+        ] {
+            assert!(
+                crate::validate_web_tab(&crate::WebTab { icon: Some(bad.into()), ..base_tab() }).is_err(),
+                "icon should be rejected: {bad}"
+            );
+        }
+        // Empty string clears `icon` and `icon_data` in patches, but is rejected in open.
+        assert!(
+            crate::validate_web_tab_patch(&crate::WebTabPatch {
+                icon: Some(String::new()),
+                icon_data: Some(String::new()),
+                ..Default::default()
+            })
+            .is_ok()
+        );
+        assert!(crate::validate_web_tab(&crate::WebTab { icon_data: Some(String::new()), ..base_tab() }).is_err());
+
+        // Real raster images in all four formats pass validation.
+        for ok in [valid_png, valid_gif, valid_webp, valid_jpeg] {
+            assert!(
+                crate::validate_web_tab(&crate::WebTab { icon_data: Some(ok.into()), ..base_tab() }).is_ok(),
+                "valid raster should pass: {ok}"
+            );
+        }
+
+        // Mislabeled MIME types, SVG, URLs, paths, truncated headers, bad base64, oversized dimensions/bytes fail.
+        let png_sig_only = "data:image/png;base64,iVBORw0KGgo="; // 8-byte PNG signature without IHDR/IDAT/IEND
+        let mislabeled_jpeg_as_png = valid_jpeg.replacen("image/jpeg", "image/png", 1);
+        let mislabeled_png_as_gif = valid_png.replacen("image/png", "image/gif", 1);
+        let mislabeled_webp_as_png = valid_webp.replacen("image/webp", "image/png", 1);
+        let mislabeled_gif_as_jpeg = valid_gif.replacen("image/gif", "image/jpeg", 1);
+        // Helper to build PNG chunks with valid IEEE CRCs and base64-encode test payloads.
+        fn b64(input: &[u8]) -> String {
+            const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let mut out = String::new();
+            for c in input.chunks(3) {
+                let b0 = c[0] as u32;
+                let b1 = *c.get(1).unwrap_or(&0) as u32;
+                let b2 = *c.get(2).unwrap_or(&0) as u32;
+                let n = (b0 << 16) | (b1 << 8) | b2;
+                out.push(T[((n >> 18) & 63) as usize] as char);
+                out.push(T[((n >> 12) & 63) as usize] as char);
+                out.push(if c.len() > 1 { T[((n >> 6) & 63) as usize] as char } else { '=' });
+                out.push(if c.len() > 2 { T[(n & 63) as usize] as char } else { '=' });
+            }
+            out
+        }
+        fn png_chunk(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+            let mut crc = 0xffff_ffffu32;
+            for &b in kind.iter().chain(data) {
+                crc ^= u32::from(b);
+                for _ in 0..8 {
+                    let mask = (crc & 1).wrapping_neg();
+                    crc = (crc >> 1) ^ (0xedb8_8320 & mask);
+                }
+            }
+            let mut out = Vec::with_capacity(12 + data.len());
+            out.extend_from_slice(&(data.len() as u32).to_be_bytes());
+            out.extend_from_slice(kind);
+            out.extend_from_slice(data);
+            out.extend_from_slice(&(!crc).to_be_bytes());
+            out
+        }
+        let make_png = |w: u32, h: u32, idat: &[u8]| {
+            let mut ihdr = Vec::with_capacity(13);
+            ihdr.extend_from_slice(&w.to_be_bytes());
+            ihdr.extend_from_slice(&h.to_be_bytes());
+            ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+            let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+            png.extend(png_chunk(b"IHDR", &ihdr));
+            png.extend(png_chunk(b"IDAT", idat));
+            png.extend(png_chunk(b"IEND", &[]));
+            format!("data:image/png;base64,{}", b64(&png))
+        };
+
+        // 257×1 PNG with valid CRCs and zlib payload (must hit the dimension cap error).
+        let oversized_dim_png = make_png(257, 1, &[0x78, 0x9c, 0x63, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01]);
+        assert!(
+            crate::validate_web_tab(&crate::WebTab { icon_data: Some(oversized_dim_png.clone()), ..base_tab() })
+                .unwrap_err()
+                .contains("256×256")
+        );
+        // 1×1 PNG with an empty IDAT chunk (valid CRCs) must be rejected.
+        let empty_idat_png = make_png(1, 1, &[]);
+        // 1×1 PNG with corrupt zlib bytes inside IDAT (valid CRCs) must be rejected.
+        let corrupt_idat_png = make_png(1, 1, &[0x78, 0x9c, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00]);
+        // GIF with valid header/trailer but an empty image descriptor LZW stream must be rejected.
+        let empty_lzw_gif = format!(
+            "data:image/gif;base64,{}",
+            b64(b"GIF89a\x01\x00\x01\x00\x00\x00\x00\x2c\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x00\x3b")
+        );
+        // JPEG with valid SOI + DQT + SOF0 + SOS + EOI but zero scan entropy bytes must be rejected.
+        let empty_scan_jpeg = {
+            let mut j = vec![0xff, 0xd8, 0xff, 0xdb, 0x00, 0x43, 0x00];
+            j.extend(std::iter::repeat_n(16u8, 64));
+            j.extend_from_slice(&[0xff, 0xc0, 0x00, 0x0b, 8, 0, 1, 0, 1, 1, 1, 0x11, 0]);
+            j.extend_from_slice(&[0xff, 0xda, 0x00, 0x08, 1, 1, 0, 0, 63, 0]);
+            j.extend_from_slice(&[0xff, 0xd9]);
+            format!("data:image/jpeg;base64,{}", b64(&j))
+        };
+        // WebP VP8L header-only (chunk_size == 5, zero image bitstream bytes) must be rejected.
+        let header_only_webp = format!(
+            "data:image/webp;base64,{}",
+            b64(b"RIFF\x12\x00\x00\x00WEBPVP8L\x05\x00\x00\x00\x2f\x00\x00\x00\x00\x00")
+        );
+        let oversized_bytes = format!("data:image/png;base64,{}", "AAAA".repeat(11_000)); // 33,000 decoded bytes > 32 KiB
+        for bad in [
+            png_sig_only,
+            &empty_idat_png,
+            &corrupt_idat_png,
+            &empty_lzw_gif,
+            &empty_scan_jpeg,
+            &header_only_webp,
+            &mislabeled_jpeg_as_png,
+            &mislabeled_png_as_gif,
+            &mislabeled_webp_as_png,
+            &mislabeled_gif_as_jpeg,
+            &oversized_dim_png,
+            &oversized_bytes,
+            "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=",
+            "data:image/svg+xml,<svg/>",
+            "https://example.com/avatar.png",
+            "icons/avatar.png",
+            "data:image/png;base64,not base64!",
+            "data:image/png;base64,AB==", // non-zero trailing pad bits
+        ] {
+            assert!(
+                crate::validate_web_tab(&crate::WebTab { icon_data: Some(bad.into()), ..base_tab() }).is_err(),
+                "icon_data should be rejected: {bad}"
+            );
+        }
     }
 
     #[test]

@@ -48,7 +48,10 @@ describe("the session header", () => {
       placement: "start",
       component: () => <i>StartItem</i>,
     });
-    const offInline = registerSessionHeaderItem({ id: "t.inline", component: () => <i>InlineItem</i> });
+    const offInline = registerSessionHeaderItem({
+      id: "t.inline",
+      component: () => <i>InlineItem</i>,
+    });
     render(<SessionHeader task={task} head={null} entriesRevision={0} entries={[]} onFocusComposer={() => {}} />);
     const header = screen.getByTestId("session-header").textContent ?? "";
     expect(header.indexOf("StartItem")).toBeLessThan(header.indexOf("claude"));
@@ -117,7 +120,13 @@ describe("the session header", () => {
     afterEach(() => useProject.setState({ project: null }));
     const workbench = { ...task, toolProfile: "workbench" as const };
     const at = (root: string) =>
-      useProject.setState({ project: { root, name: "caching", workspace: null } as unknown as ProjectInfo });
+      useProject.setState({
+        project: {
+          root,
+          name: "caching",
+          workspace: null,
+        } as unknown as ProjectInfo,
+      });
 
     it("names the worktree it works in when this window shows it", () => {
       at("/wt/caching");
@@ -138,7 +147,12 @@ describe("the session header", () => {
   });
 
   describe("for a session waiting on what it prepared", () => {
-    afterEach(() => useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set() }));
+    afterEach(() =>
+      useAgents.setState({
+        awaitingCommit: new Set(),
+        awaitingPush: new Set(),
+      }),
+    );
 
     it("says a commit waits, with the way to the Commit window", () => {
       useAgents.setState({ awaitingCommit: new Set([task.id]) });

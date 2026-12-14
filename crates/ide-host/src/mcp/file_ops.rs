@@ -230,7 +230,7 @@ deleted.",
             }
             let shown = call.display(&path);
             call.confirm(&format!("Delete {shown}"), None).await?;
-            crate::ops::fs::fs_delete(&call.host(), call.window(), path).await?;
+            crate::ops::fs::fs_delete(&call.host(), call.window(), path, None).await?;
             Ok(Output::text(format!("Moved {shown} to the Trash; Local History keeps its content.")))
         },
     )

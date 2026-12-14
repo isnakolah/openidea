@@ -318,6 +318,8 @@ describe("catalogs", () => {
     "App.xcodeproj",
     // The Swift settings field naming the Xcode a project uses.
     "Xcode",
+    // The Android settings page, named after the platform as in Android Studio.
+    "Android",
     // Apple platforms, the sections of the Xcode project wizard.
     "iOS",
     "macOS",
@@ -354,6 +356,8 @@ describe("catalogs", () => {
     // The OpenPGP signing format, in Configure GPG Signature.
     "OpenPGP",
     "URL",
+    // The sync protocol's name, kept as written in every locale.
+    "WebDAV",
     // The character set's name, as the Memory View's text column header.
     "ASCII",
     "ID:",

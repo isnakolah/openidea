@@ -37,9 +37,13 @@ describe("worktree card", () => {
     expect(screen.getByText("../Repo.worktrees/CRT-7")).toBeTruthy();
     expect(screen.getByText(/Your main checkout on feature\/CRT-6-farms is untouched\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Undo, stay in main checkout" }));
-    expect(runAction).toHaveBeenCalledWith("undo", { name: "Undo, stay in main checkout" });
+    expect(runAction).toHaveBeenCalledWith("undo", {
+      name: "Undo, stay in main checkout",
+    });
     fireEvent.click(screen.getByRole("button", { name: "Open in new window" }));
-    expect(runAction).toHaveBeenLastCalledWith("openWindow", { name: "Open in new window" });
+    expect(runAction).toHaveBeenLastCalledWith("openWindow", {
+      name: "Open in new window",
+    });
   });
 
   it("says what Undo did, without buttons", () => {
@@ -49,7 +53,12 @@ describe("worktree card", () => {
         cwd="/p"
         runAction={vi.fn()}
         fallback={<p>plain</p>}
-        card={card({ path: "/dev/Repo.worktrees/CRT-7", branch: "b", undone: true, removed: true })}
+        card={card({
+          path: "/dev/Repo.worktrees/CRT-7",
+          branch: "b",
+          undone: true,
+          removed: true,
+        })}
       />,
     );
     expect(screen.getByText("Back in the main checkout")).toBeTruthy();
@@ -85,7 +94,14 @@ describe("stage stepper", () => {
     });
     render(
       <StageStepper
-        task={task({ ticketKey: "CRT-7", tag: "task", stage: "build", round: 2, pr: null, worktreeSuggested: false })}
+        task={task({
+          ticketKey: "CRT-7",
+          tag: "task",
+          stage: "build",
+          round: 2,
+          pr: null,
+          worktreeSuggested: false,
+        })}
       />,
     );
     expect(screen.getByText("Build · round 2").closest("li")?.getAttribute("aria-current")).toBe("step");
@@ -100,7 +116,10 @@ describe("stage stepper", () => {
         azureDevops: null,
         worktree: { auto: true, path: "", branch: "", base: "" },
         stages,
-        review: { stages: ["intro", "worktree", "prereview", "comments", "send"], group: null },
+        review: {
+          stages: ["intro", "worktree", "prereview", "comments", "send"],
+          group: null,
+        },
         layers: [],
       },
       error: null,

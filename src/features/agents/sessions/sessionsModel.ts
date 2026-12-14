@@ -64,6 +64,8 @@ export interface ExternalRow {
   updatedMs: number;
   /** Open in another app: importing would let both write to it, so activating forks a copy. */
   inUse: boolean;
+  /** Whether its agent can fork it; one that can't (an ACP-listed session) is imported even in use. */
+  forkable: boolean;
   /** The agent's name, shown on the row; null for Claude, the usual case. */
   providerName: string | null;
   importing: boolean;
@@ -357,7 +359,7 @@ export function externalRows(input: ExternalInput): SessionRow[] {
         place: !cwd || cwd === input.root ? "" : input.root ? relativePath(input.root, cwd) : cwd,
         work: importing
           ? {
-              label: s.inUse ? "Forking…" : "Importing…",
+              label: s.inUse && s.forkable ? "Forking…" : "Importing…",
               tone: "grey" as const,
             }
           : s.inUse
@@ -369,6 +371,7 @@ export function externalRows(input: ExternalInput): SessionRow[] {
           cwd,
           updatedMs: s.updatedMs ?? 0,
           inUse: s.inUse,
+          forkable: s.forkable,
           providerName: s.provider === "claude" ? null : input.providerName(s.provider),
           importing,
         },

@@ -74,15 +74,26 @@ describe("workflow cards", () => {
       order.push("prompt");
       return { status: "ok", data: null };
     });
-    const off = registerAction({ id: chatCardActionId("decision", "b"), title: "Choose B", run });
+    const off = registerAction({
+      id: chatCardActionId("decision", "b"),
+      title: "Choose B",
+      run,
+    });
     render(<WorkflowCardEntry task="t1" cwd="/p" card={card()} />);
     fireEvent.click(screen.getByRole("button", { name: "Option B" }));
     await waitFor(() => expect(agentPrompt).toHaveBeenCalled());
-    expect(run.mock.calls[0]![0].arg).toMatchObject({ task: "t1", action: "b", card: { id: "d1" } });
+    expect(run.mock.calls[0]![0].arg).toMatchObject({
+      task: "t1",
+      action: "b",
+      card: { id: "d1" },
+    });
     expect(order).toEqual(["action", "prompt"]);
     const [task, prompt, now] = agentPrompt.mock.calls[0]!;
     expect(task).toBe("t1");
-    expect(prompt).toMatchObject({ text: 'Chose "Option B" on the decision card "Which store?" (id d1).', files: [] });
+    expect(prompt).toMatchObject({
+      text: 'Chose "Option B" on the decision card "Which store?" (id d1).',
+      files: [],
+    });
     expect(now).toBe(false);
     off();
 
@@ -96,16 +107,33 @@ describe("workflow cards", () => {
     const off = registerChatCardRenderer("decision", ({ fallback, runAction }) => (
       <div>
         {fallback}
-        <button onClick={() => runAction("choose", { name: "Backfill", note: "option b", value: "b" })}>pick</button>
+        <button
+          onClick={() =>
+            runAction("choose", {
+              name: "Backfill",
+              note: "option b",
+              value: "b",
+            })
+          }
+        >
+          pick
+        </button>
       </div>
     ));
     const run = vi.fn((_c: { arg?: unknown }) => {});
-    const offAction = registerAction({ id: chatCardActionId("decision", "choose"), title: "Choose", run });
+    const offAction = registerAction({
+      id: chatCardActionId("decision", "choose"),
+      title: "Choose",
+      run,
+    });
     render(<WorkflowCardEntry task="t1" cwd="/p" card={card()} ticketKey="CRT-1" />);
     expect(screen.getByText("In progress")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "pick" }));
     await waitFor(() => expect(agentPrompt).toHaveBeenCalled());
-    expect(run.mock.calls[0]![0].arg).toMatchObject({ action: "choose", value: "b" });
+    expect(run.mock.calls[0]![0].arg).toMatchObject({
+      action: "choose",
+      value: "b",
+    });
     expect(agentPrompt.mock.calls[0]![1]).toMatchObject({
       text: 'Chose "Backfill" on the decision card "Which store?" (id d1): option b.',
     });
@@ -115,7 +143,11 @@ describe("workflow cards", () => {
 
   it("don't tell the agent when the action cancels or fails", async () => {
     const run = vi.fn(({ arg }: { arg?: unknown }) => (arg as ChatCardActionArgs).cancel?.());
-    const off = registerAction({ id: chatCardActionId("decision", "b"), title: "Choose B", run });
+    const off = registerAction({
+      id: chatCardActionId("decision", "b"),
+      title: "Choose B",
+      run,
+    });
     const failing = registerAction({
       id: chatCardActionId("decision", "a"),
       title: "Choose A",

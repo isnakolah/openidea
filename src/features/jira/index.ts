@@ -7,12 +7,7 @@
  */
 import { registerActions } from "@/platform/actions";
 import { lazyComponent } from "@/ui";
-import {
-  registerChatCardRenderer,
-  registerEditorKind,
-  registerSettingsPage,
-  registerTicketSearchProvider,
-} from "@/workbench/contributions";
+import { registerChatCardRenderer, registerEditorKind, registerTicketSearchProvider } from "@/workbench/contributions";
 import { jiraActions } from "./actions";
 import { jiraTicketSearch } from "./search";
 import { TICKET_KIND } from "./ticket/ticketModel";
@@ -20,13 +15,6 @@ import { ticketTabTitle } from "./ticket/ticketTitle";
 
 export function activate(): () => void {
   const disposers = [
-    registerSettingsPage({
-      id: "vcs.jira",
-      title: "Jira",
-      order: 11,
-      keywords: ["jira", "ticket", "issue", "pat", "personal access token", "token", "keychain"],
-      component: lazyComponent(() => import("./settings/JiraSettingsPage").then((m) => m.JiraSettingsPage)),
-    }),
     registerChatCardRenderer(
       "ticket",
       lazyComponent(() => import("./ticket/TicketCard").then((m) => m.TicketCard)),

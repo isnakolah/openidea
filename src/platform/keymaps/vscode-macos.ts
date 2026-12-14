@@ -39,6 +39,7 @@ export const vscodeMacos: Record<string, string[]> = {
   "db.revertSelected": ["Meta+Alt+Z"],
   "db.copyAggregationResult": [],
   "db.exportData": [],
+  "db.goToRelatedRows": [],
   "db.editCell": [],
   "navigate.relatedSymbol": [],
   // vscode-clangd's clangd.switchheadersource.
@@ -282,6 +283,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "window.next": [],
   "window.previous": [],
   "file.reloadFromDisk": [],
+  "editor.copyPathWithLineNumber": [],
+  "editor.copyAbsolutePathWithLineNumber": [],
   "editor.copyPath": ["Meta+K P"],
   "navigate.searchText": [],
   "code.splitLine": [],
@@ -473,6 +476,7 @@ export const vscodeMacos: Record<string, string[]> = {
   "vcs.log.refresh": [],
   "vcs.log.focusTextFilter": [],
   "vcs.log.copyCommitSubject": [],
+  "vcs.log.copyCommitMessage": [],
   "vcs.log.goToRef": [],
   "vcs.log.editMessage": [],
   "vcs.log.newBranch": [],
@@ -489,6 +493,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "editor.increaseFontSizeAll": [],
   "editor.decreaseFontSizeAll": [],
   // Editing extras, image viewer (keyWhen: image focused) and Markdown editor layouts
+  "editor.resetFontSize": [],
+  "editor.resetFontSizeAll": [],
   "code.cyclicExpandWord": [],
   "code.cyclicExpandWordBackward": [],
   "editor.copyReference": [],

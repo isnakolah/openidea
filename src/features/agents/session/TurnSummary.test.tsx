@@ -37,9 +37,19 @@ const task: RowTask = {
 const report = (over: Partial<TurnReport> = {}): TurnReport => ({
   prompt: 4,
   files: [
-    { path: "/project/docs/architecture.md", change: "added", added: 128, removed: 0 },
+    {
+      path: "/project/docs/architecture.md",
+      change: "added",
+      added: 128,
+      removed: 0,
+    },
     { path: "/project/README.md", change: "modified", added: 9, removed: 34 },
-    { path: "/project/src/Generated.cs", change: "modified", added: 31, removed: 2 },
+    {
+      path: "/project/src/Generated.cs",
+      change: "modified",
+      added: 31,
+      removed: 2,
+    },
     { path: "/project/src/a.cs", change: "modified", added: 1, removed: 1 },
     { path: "/project/old.cs", change: "deleted", added: 0, removed: 3 },
   ],

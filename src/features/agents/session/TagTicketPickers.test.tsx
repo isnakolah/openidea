@@ -13,7 +13,14 @@ import { useAgents } from "../store";
 import { TagTicketPickers } from "./TagTicketPickers";
 
 const task = (patch: Partial<AgentTask> = {}) =>
-  ({ id: "t1", title: "t1", status: "ready", branch: "feature/CRT-636-farms", workflow: null, ...patch }) as AgentTask;
+  ({
+    id: "t1",
+    title: "t1",
+    status: "ready",
+    branch: "feature/CRT-636-farms",
+    workflow: null,
+    ...patch,
+  }) as AgentTask;
 
 afterEach(() => {
   cleanup();
@@ -48,11 +55,17 @@ describe("Tag and Ticket pickers", () => {
     fireEvent.click(screen.getByRole("button", { name: "Tag" }));
     expect(screen.getAllByText("Tag this chat").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("option", { name: /Research/ }));
-    expect(executeAction).toHaveBeenCalledWith("agents.setSessionTag", { task: "t1", tag: "research" });
+    expect(executeAction).toHaveBeenCalledWith("agents.setSessionTag", {
+      task: "t1",
+      tag: "research",
+    });
 
     fireEvent.click(screen.getByRole("button", { name: "Ticket" }));
     fireEvent.click(screen.getByRole("option", { name: /CRT-636/ }));
-    expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "t1", key: "CRT-636" });
+    expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", {
+      task: "t1",
+      key: "CRT-636",
+    });
   });
 
   it("name the workflow's review group for a review without a ticket", () => {
@@ -84,6 +97,9 @@ describe("Tag and Ticket pickers", () => {
     expect(executeAction).not.toHaveBeenCalled();
     fireEvent.change(search, { target: { value: "crt-42" } });
     fireEvent.keyDown(search, { key: "Enter" });
-    expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", { task: "t1", key: "CRT-42" });
+    expect(executeAction).toHaveBeenCalledWith("agents.groupUnderTicket", {
+      task: "t1",
+      key: "CRT-42",
+    });
   });
 });

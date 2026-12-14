@@ -9,11 +9,28 @@ const stages = ["ticket", "plan", "build", "prereview", "pr", "merge"].map((id) 
   id,
   label: id === "merge" ? "Merge" : id,
 }));
-const workflow = { version: 1, jira: null, azureDevops: null, stages, review: null } as unknown as Workflow_Serialize;
-const task = { id: "t1", title: "x", workflow: { ticketKey: "CRT-719", stage: "merge", round: 1 } } as AgentTask;
+const workflow = {
+  version: 1,
+  jira: null,
+  azureDevops: null,
+  stages,
+  review: null,
+} as unknown as Workflow_Serialize;
+const task = {
+  id: "t1",
+  title: "x",
+  workflow: { ticketKey: "CRT-719", stage: "merge", round: 1 },
+} as AgentTask;
 const completedCard = {
   type: "card",
-  card: { id: "done", kind: "completed", state: "active", data: {}, actions: [], updatedMs: 1 },
+  card: {
+    id: "done",
+    kind: "completed",
+    state: "active",
+    data: {},
+    actions: [],
+    updatedMs: 1,
+  },
 } as unknown as AgentEntry;
 
 afterEach(() => {

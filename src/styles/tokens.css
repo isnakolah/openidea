@@ -288,10 +288,10 @@ html[data-os="windows"] {
   --git-annotations-last-commit: var(--fg-emphasis);
   --git-branch-changed: var(--accent);
   --git-head-tags: var(--accent);
-  --git-local-branch: var(--accent);
-  --git-master-with-remote: var(--accent);
-  --git-master-without-remote: var(--accent);
-  --git-tracking-branch: var(--accent);
+  --git-local-branch: var(--fg-muted);
+  --git-master-with-remote: var(--fg-muted);
+  --git-master-without-remote: var(--fg-muted);
+  --git-tracking-branch: var(--fg-muted);
 
   /* terminal / console ANSI palette */
   --ansi-black: #000000;
@@ -525,6 +525,10 @@ html[data-os="windows"] {
   --bg-list-match: #ba9752;
   --fg-list-match: #191a1c;
   --bg-dialog: #191a1c;
+  /* AlertDialog.background uses the popup surface in Islands Dark. */
+  --bg-message-dialog: var(--bg-popup);
+  /* Button.default.startBackground and endBackground in Islands. */
+  --bg-message-dialog-primary: #3871e1;
   --bg-popup-inline: #26282c;
   --bg-popup-advertiser: #26282c;
   --bg-feedback-info: #233558;
@@ -913,6 +917,8 @@ html[data-os="windows"] {
   --bg-list-match: #fee6b1;
   --fg-list-match: #000000;
   --bg-dialog: #f7f8f9;
+  --bg-message-dialog: var(--bg-dialog);
+  --bg-message-dialog-primary: #3871e1;
   --bg-popup-inline: #f7f8f9;
   --bg-popup-advertiser: #f7f8f9;
   --bg-feedback-info: #f7f8ff;
@@ -1209,6 +1215,8 @@ html[data-os="windows"] {
   --bg-list-match: #e5bf5c;
   --fg-list-match: #000000;
   --bg-dialog: #0e0f11;
+  --bg-message-dialog: var(--bg-dialog);
+  --bg-message-dialog-primary: var(--bg-button-primary);
   --traffic-close: #ff5f57;
   --traffic-close-border: #e0443e;
   --traffic-close-pressed: #bf4942;
@@ -1249,6 +1257,8 @@ html[data-os="windows"] {
   --bg-control: var(--palette-bg);
   --bg-button: var(--palette-bg);
   --bg-dialog: var(--palette-bg);
+  --bg-message-dialog: var(--bg-dialog);
+  --bg-message-dialog-primary: var(--bg-button-primary);
   --bg-frame: var(--palette-panel);
   --bg-elev: var(--palette-panel);
   --bg-backdrop: var(--palette-panel);
@@ -1279,6 +1289,7 @@ html[data-os="windows"] {
   --bg-toolbar-selected-hover: var(--palette-selection);
   --bg-toolbar-pressed: var(--palette-selection);
   --bg-stripe-selected: var(--palette-selection);
+  /* Keep selected text distinct from the current line, including when the editor loses focus. */
   --bg-editor-selection: var(--palette-selection);
   --bg-editor-selection-inactive: var(--palette-selection);
   --bg-matched-brace: var(--palette-selection);
@@ -1520,8 +1531,10 @@ html[data-os="windows"] {
   --terminal-ansi-bright-white: var(--ansi-bright-white);
 }
 
-/* Plugin themes can opt into stripe colours; otherwise their base tooltip tokens win. */
+/* Plugin themes can opt into message and stripe colours; otherwise their base tokens win. */
 :root[data-plugin-theme] {
+  --bg-message-dialog: var(--bg-dialog);
+  --bg-message-dialog-primary: var(--bg-button-primary);
   --bg-stripe-tooltip: var(--bg-tooltip);
   --fg-stripe-tooltip: var(--fg-tooltip);
   --border-stripe-tooltip: var(--border-tooltip);
@@ -1578,9 +1591,6 @@ html[data-os="windows"] {
   --syn-markup-code: #2aa198;
   --syn-tag: #268bd2;
   --syn-escape: #dc322f;
-  /* Selection and hover differ from the panel and popup surfaces; the editor keeps Solarized's own selection. */
-  --bg-editor-selection: #eee8d5;
-  --bg-editor-selection-inactive: #eee8d5;
 }
 
 :root[data-color-theme="solarized-dark"] {
@@ -1630,9 +1640,6 @@ html[data-os="windows"] {
   --syn-markup-code: #2aa198;
   --syn-tag: #268bd2;
   --syn-escape: #dc322f;
-  /* Selection and hover differ from the panel and popup surfaces; the editor keeps Solarized's own selection. */
-  --bg-editor-selection: #073642;
-  --bg-editor-selection-inactive: #073642;
 }
 
 /*

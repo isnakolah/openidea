@@ -237,6 +237,7 @@ export async function attachDocument(
     ],
     save: (options) => model.save(options?.exact ? "exact" : "explicit"),
     synced: () => model.sync.whenIdle(),
+    flushDraft: () => model.sync.flushDraft(),
     dirty: () => model.getMeta().dirty,
     undo: () => historyCommand(undo),
     redo: () => historyCommand(redo),

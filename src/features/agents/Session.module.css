@@ -434,6 +434,30 @@
   background: var(--accent);
   opacity: 1;
 }
+.turnRailTick[data-edge="1"] .turnRailBar {
+  opacity: 0.2;
+}
+.turnRailTick[data-edge="2"] .turnRailBar {
+  opacity: 0.35;
+}
+.turnRailMore {
+  flex: none;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny, 11px);
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.turnRailMore:hover {
+  color: var(--fg-strong);
+}
+.turnRailMore:focus-visible {
+  outline: 1px solid var(--focus-ring);
+}
 .turnRailLabel {
   position: absolute;
   right: calc(100% + 6px);
@@ -592,7 +616,8 @@
   .worktreeChip {
     padding: 0 var(--space-1);
   }
-  .processBody {
+  .processBody,
+  .planBody {
     padding-left: var(--space-2);
   }
   .processBody > .thoughtEntry ~ .toolEntry {
@@ -1212,13 +1237,30 @@
   color: var(--fg-secondary);
 }
 
-.plan {
-  display: grid;
-  gap: var(--space-2);
+.planSummaryLabel {
+  flex: none;
+  font-size: var(--agent-fs-small, var(--fs-small));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
-.planTitle {
-  font-weight: 600;
-  color: var(--fg-strong);
+.planSummarySep {
+  flex: none;
+  color: var(--fg-subtle);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.planSummaryCurrent {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-subtle);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.planBody {
+  margin: var(--space-1) 0 var(--space-1) var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
 }
 
 .permissionLine {
@@ -1535,14 +1577,9 @@
 .queuedIcon {
   flex: none;
 }
-.queuedBody {
+.queuedText {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-}
-.queuedText {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1550,14 +1587,6 @@
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-.queuedAttachments {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny, 11px);
-  font-variant-numeric: tabular-nums;
 }
 .queuedActions {
   flex: none;
@@ -1695,6 +1724,25 @@
   object-fit: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
+}
+.mobileThumbnail {
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  color: var(--fg-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+}
+.mobileThumbnail img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.toolImages .mobileThumbnail {
+  max-width: 200px;
+  max-height: 96px;
 }
 /* Images a tool read (screenshots, crops): one row height whatever their size; a click shows the whole image. */
 .toolImages .image {
@@ -3439,4 +3487,33 @@ fieldset:disabled .questionOption {
   flex: none;
   align-items: center;
   gap: var(--space-0-5);
+}
+
+:global(:root[data-form-factor="phone"]) {
+  .session {
+    --agent-fs-ui: calc(max(var(--fs-ui), var(--fs-input-large)) + var(--agent-font-zoom, 0px));
+  }
+  .markdown,
+  .user {
+    line-height: 1.55;
+  }
+  .markdown :global(li + li) {
+    margin-top: var(--space-1);
+  }
+  .markdown :global(:not(pre) > code) {
+    font-size: var(--agent-fs-code, var(--fs-code));
+  }
+  /* Keep the first column compact. Wider data scrolls inside the table. */
+  .markdown :global(:is(th, td)) {
+    min-width: 8.5em;
+    padding: var(--space-1-5);
+  }
+  .markdown :global(:is(th, td):first-child) {
+    min-width: 4.5em;
+  }
+  .messageActions {
+    --size-icon-button-small: var(--h-list-row);
+    align-items: center;
+    gap: var(--space-0-5);
+  }
 }

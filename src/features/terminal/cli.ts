@@ -39,6 +39,7 @@ export interface CliData {
   cwd?: string;
   /** Live backend PTY id in a persistent remote session. */
   terminalId?: number;
+  desktopPty?: boolean;
   /** Default tab name beneath `customName`, preserved when moving back to Terminal. */
   baseName?: string;
   generatedName?: boolean;
@@ -60,6 +61,7 @@ export function cliData(input: EditorInput): CliData | null {
     command: typeof d.command === "string" ? d.command.trim() : "",
     ...(typeof d.cwd === "string" && d.cwd ? { cwd: d.cwd } : {}),
     ...(terminalId !== undefined ? { terminalId } : {}),
+    ...(d.desktopPty === true ? { desktopPty: true } : {}),
     ...(typeof d.baseName === "string" && d.baseName.trim() ? { baseName: d.baseName.trim() } : {}),
     ...(typeof d.generatedName === "boolean" ? { generatedName: d.generatedName } : {}),
     ...(typeof d.customName === "string" && d.customName.trim() ? { customName: d.customName.trim() } : {}),
@@ -125,6 +127,7 @@ export async function moveTerminalToEditor(id?: string, target?: EditorDropTarge
   const tid = session.persistedTerminalId ?? session.state.terminalId ?? undefined;
   const input = cliInput(name, "", session.state.cwd ?? undefined, tid);
   Object.assign(input.data as CliData, {
+    ...(session.desktopPty ? { desktopPty: true } : {}),
     baseName: tab.name,
     generatedName: tab.generatedName,
     ...(tab.customName ? { customName: tab.customName } : {}),
@@ -245,6 +248,7 @@ export async function startTab(input: EditorInput) {
   const root = useProject.getState().project?.root;
   if (!data || !root) return;
   const rt = await loadTerminalRuntime();
+  delete (input.data as CliData).desktopPty;
   rt.startCli(input.key, data.cwd ?? root, data.command, root);
   trackCliTerminalId(input);
 }
@@ -256,7 +260,7 @@ export async function reattachCliTab(input: EditorInput) {
   if (!data?.terminalId || !root) return;
   if (!isRemoteWindow() && !wasKept(data.terminalId)) return;
   const rt = await loadTerminalRuntime();
-  const ok = await rt.reattachCli(input.key, data.terminalId, data.cwd ?? root, root);
+  const ok = await rt.reattachCli(input.key, data.terminalId, data.cwd ?? root, root, data.desktopPty);
   if (!ok && input.data && typeof input.data === "object") {
     delete (input.data as CliData).terminalId;
   }

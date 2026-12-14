@@ -7,6 +7,8 @@
 import { intellijWindows } from "./intellij-windows";
 
 export const visualStudioWindows: Record<string, string[]> = {
+  "editor.copyPathWithLineNumber": [],
+  "editor.copyAbsolutePathWithLineNumber": [],
   ...intellijWindows,
   // Follow mode: Alt+Shift+F11 is Highlight Usages here.
   "agents.toggleFollow": ["Alt+Shift+F"],

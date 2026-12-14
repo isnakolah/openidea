@@ -13,7 +13,16 @@ import { groupTasks, isInterrupted, isWaitingForNetwork, taskGroupStatus } from 
 import { SessionComposer } from "./session/SessionComposer";
 import { WorkingRow } from "./session/WorkingRow";
 import { Entry } from "./session/messages";
-import { connect, disconnect, markVisible, resetRecoveryState, trackNetworkOnline, useAgents } from "./store";
+import {
+  connect,
+  composerDraft,
+  updateComposer,
+  disconnect,
+  markVisible,
+  resetRecoveryState,
+  trackNetworkOnline,
+  useAgents,
+} from "./store";
 
 const backend = vi.hoisted(() => ({
   active: null as EditorInput | null,
@@ -32,14 +41,35 @@ const backend = vi.hoisted(() => ({
   openInput: vi.fn(),
   closeInput: vi.fn(),
   showToolWindow: vi.fn(),
-  resumeTask: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
-  resumeAll: vi.fn(async () => ({ status: "ok" as const, data: [] as string[] })),
-  dismissInterrupted: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
-  markRead: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
-  setRecoveryWindow: vi.fn(async (_task: string, _minutes: number | null) => ({ status: "ok" as const, data: null })),
+  resumeTask: vi.fn(async (_task: string) => ({
+    status: "ok" as const,
+    data: null,
+  })),
+  resumeAll: vi.fn(async () => ({
+    status: "ok" as const,
+    data: [] as string[],
+  })),
+  dismissInterrupted: vi.fn(async (_task: string) => ({
+    status: "ok" as const,
+    data: null,
+  })),
+  markRead: vi.fn(async (_task: string) => ({
+    status: "ok" as const,
+    data: null,
+  })),
+  setRecoveryWindow: vi.fn(async (_task: string, _minutes: number | null) => ({
+    status: "ok" as const,
+    data: null,
+  })),
   pokeNetwork: vi.fn(async () => ({ status: "ok" as const, data: null })),
-  cancel: vi.fn(async (_task: string) => ({ status: "ok" as const, data: null })),
-  prompt: vi.fn(async (_task: string, _prompt: unknown, _now: boolean) => ({ status: "ok" as const, data: null })),
+  cancel: vi.fn(async (_task: string) => ({
+    status: "ok" as const,
+    data: null,
+  })),
+  prompt: vi.fn(async (_task: string, _prompt: unknown, _now: boolean) => ({
+    status: "ok" as const,
+    data: null,
+  })),
 }));
 
 vi.mock("@tauri-apps/api/core", async (original) => ({
@@ -68,11 +98,17 @@ vi.mock("@/platform/ipc", async (original) => {
       },
       agentProviders: async () => ({ status: "ok", data: [] }),
       agentChanges: async () => ({ status: "ok", data: [] }),
-      agentGroupedChanges: async () => ({ status: "ok", data: { uncommitted: [], commits: [] } }),
+      agentGroupedChanges: async () => ({
+        status: "ok",
+        data: { uncommitted: [], commits: [] },
+      }),
       agentEntries: async () => ({ status: "ok", data: backend.entries }),
       agentCommands: async () => ({ status: "ok", data: [] }),
       vcsRemotes: async () => ({ status: "ok", data: [] }),
-      agentReconcileInterrupted: async () => ({ status: "ok", data: backend.report }),
+      agentReconcileInterrupted: async () => ({
+        status: "ok",
+        data: backend.report,
+      }),
       agentResumeTask: (task: string) => backend.resumeTask(task),
       agentResumeAllInterrupted: () => backend.resumeAll(),
       agentDismissInterrupted: (task: string) => backend.dismissInterrupted(task),
@@ -127,7 +163,9 @@ beforeEach(() => {
   disconnect();
   resetRecoveryState();
   disableRemote();
-  useProject.setState({ project: { root: "/project", name: "project", trusted: true } } as never);
+  useProject.setState({
+    project: { root: "/project", name: "project", trusted: true },
+  } as never);
   backend.tasks = [];
   backend.entries = [];
   backend.report = {
@@ -143,6 +181,33 @@ afterEach(() => {
   resetRecoveryState();
   disableRemote();
   vi.restoreAllMocks();
+});
+
+it("refreshes the open conversation in place and ignores the old subscription", async () => {
+  backend.tasks = [makeTask("current")];
+  await connect();
+  const previous = backend.channel!;
+  updateComposer("current", { text: "unsent" });
+  const positions = useAgents.getState().scrollPositions;
+  useAgents.setState({ docked: "current" });
+  backend.entries = [{ type: "user", text: "during outage", attachments: [] }];
+  backend.tasks = [makeTask("current", { title: "fresh" })];
+  await connect(new AbortController().signal);
+  await vi.waitFor(() => expect(useAgents.getState().entries.get("current")).toEqual(backend.entries));
+  previous.onmessage({
+    type: "task",
+    task: makeTask("current", { title: "stale" }),
+  });
+  expect(useAgents.getState().tasks.get("current")?.title).toBe("fresh");
+  backend.channel!.onmessage({
+    type: "task",
+    task: makeTask("current", { title: "live" }),
+  });
+  expect(useAgents.getState().tasks.get("current")?.title).toBe("live");
+  expect(useAgents.getState().docked).toBe("current");
+  expect(useAgents.getState().scrollPositions).toBe(positions);
+  expect(composerDraft("current").text).toBe("unsent");
+  expect(backend.resumeTask).not.toHaveBeenCalled();
 });
 
 describe("interrupted task grouping", () => {
@@ -226,7 +291,14 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
     backend.tasks = [
       makeTask("bg-1", {
         title: "Build watcher",
-        background: [{ id: "b1", kind: "local_bash", description: "sleep 900", startedMs: Date.now() }],
+        background: [
+          {
+            id: "b1",
+            kind: "local_bash",
+            description: "sleep 900",
+            startedMs: Date.now(),
+          },
+        ],
       }),
     ];
     await connect();
@@ -307,7 +379,9 @@ describe("reopen balloons, remote daemon restart detection, and browser online w
     await connect();
     await vi.waitFor(() =>
       expect(backend.notify).toHaveBeenCalledWith(
-        expect.objectContaining({ title: "Remote host restarted — 1 agent task was interrupted" }),
+        expect.objectContaining({
+          title: "Remote host restarted — 1 agent task was interrupted",
+        }),
       ),
     );
   });
@@ -325,7 +399,12 @@ describe("reopen balloons, remote daemon restart detection, and browser online w
     });
     expect(isWaitingForNetwork(waiting)).toBe(true);
     backend.tasks = [waiting];
-    backend.report = { instanceId: "inst-1", firstReconcile: false, autoResumed: [], interrupted: [] };
+    backend.report = {
+      instanceId: "inst-1",
+      firstReconcile: false,
+      autoResumed: [],
+      interrupted: [],
+    };
     await connect();
     const off = trackNetworkOnline();
     try {
@@ -431,7 +510,12 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
     const task = makeTask("cursor-retry", {
       provider: "cursor",
       status: "running",
-      retry: { attempt: 2, maxRetries: 3, retryAtMs: Date.now() + 15_000, error: null },
+      retry: {
+        attempt: 2,
+        maxRetries: 3,
+        retryAtMs: Date.now() + 15_000,
+        error: null,
+      },
     });
     const view = render(<WorkingRow task={task} entries={[]} subagent={null} />);
     expect(screen.getByText(/retrying in .*s \(attempt 2\/3\)/)).toBeVisible();
@@ -482,7 +566,10 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
   });
 
   it("shows a failed task's error as an alert and retries its last message", async () => {
-    const failed = makeTask("f1", { status: "failed", error: "ENOENT: open '~/.gemini/settings.json'\nat line 2" });
+    const failed = makeTask("f1", {
+      status: "failed",
+      error: "ENOENT: open '~/.gemini/settings.json'\nat line 2",
+    });
     useAgents.setState({ tasks: new Map([[failed.id, failed]]) });
     const entries: AgentEntry[] = [
       {
@@ -494,7 +581,10 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         doneMs: 2,
         steered: false,
       } as AgentEntry,
-      { type: "error", message: "ENOENT: open '~/.gemini/settings.json'\nat line 2" },
+      {
+        type: "error",
+        message: "ENOENT: open '~/.gemini/settings.json'\nat line 2",
+      },
     ];
     renderComposer(failed, entries);
     const card = screen.getAllByRole("alert").find((el) => el.textContent?.includes("stopped with an error"))!;
@@ -552,6 +642,7 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
     };
     render(
       <Entry
+        index={0}
         task={t}
         entry={recoveryEntry}
         turn={1}

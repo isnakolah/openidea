@@ -164,7 +164,9 @@ it("leaves a scroll whose events are still to come when the next chunk renders",
   // WebKit scrolls off the main thread: the offset moved before the wheel and scroll events.
   scroller.scrollTop = 500;
   act(() => {
-    useAgents.setState({ entries: new Map([[task.id, [...entries, { type: "agent", text: "three" }]]]) });
+    useAgents.setState({
+      entries: new Map([[task.id, [...entries, { type: "agent", text: "three" }]]]),
+    });
   });
   expect(scroller.scrollTop).toBe(500);
 });
@@ -238,8 +240,14 @@ it("keeps text anchored when an earlier history batch prepends while pointer is 
   const rowsOf = () => [...scroller.querySelectorAll(`:scope > .${styles.conversationRow}`)];
   let top = 0;
   const totalHeight = () => rowsOf().length * rowHeight;
-  Object.defineProperty(scroller, "clientHeight", { value: viewport, configurable: true });
-  Object.defineProperty(scroller, "scrollHeight", { get: totalHeight, configurable: true });
+  Object.defineProperty(scroller, "clientHeight", {
+    value: viewport,
+    configurable: true,
+  });
+  Object.defineProperty(scroller, "scrollHeight", {
+    get: totalHeight,
+    configurable: true,
+  });
   Object.defineProperty(scroller, "scrollTop", {
     get: () => Math.max(0, Math.min(top, Math.max(0, totalHeight() - viewport))),
     set: (next: number) => {

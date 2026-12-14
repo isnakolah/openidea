@@ -31,12 +31,16 @@ import {
   hideToolWindow,
   jumpToLastToolWindow,
   lastUsedToolWindow,
+  openInActionId,
+  openInEnabled,
   resizeActiveToolWindow,
+  setToolWindowOpenIn,
   setToolWindowViewMode,
   toolWindowsRestorable,
   useToolWindowLayout,
   toggleMaximizeToolWindow,
   viewModeOf,
+  type ToolWindowSlot,
 } from "./store";
 
 export const BOTTOM_PANEL_UNDER_EDITOR = "toolwindow.bottomPanelUnderEditor";
@@ -382,6 +386,32 @@ export function installToolWindowActions(): () => void {
       run: ({ arg }) => {
         const id = viewModeTarget(arg);
         if (id) setToolWindowViewMode(id, mode);
+      },
+    })),
+    // Stripe button › Open In (Settings › Appearance › Choose where tool windows open).
+    ...(
+      [
+        [null, "Open Tool Window Where Its Button Is"],
+        ["left", "Open Tool Window in Left Top"],
+        ["left-split", "Open Tool Window in Left Bottom"],
+        ["bottom", "Open Tool Window in Bottom Left"],
+        ["bottom-split", "Open Tool Window in Bottom Right"],
+        ["right-split", "Open Tool Window in Right Bottom"],
+        ["right", "Open Tool Window in Right Top"],
+      ] as const satisfies ReadonlyArray<readonly [ToolWindowSlot | null, string]>
+    ).map(([slot, title]): Action => ({
+      id: openInActionId(slot),
+      title,
+      category: "Window",
+      keywords: ["tool window", "open in", "area"],
+      enabled: () => openInEnabled(),
+      toggled: () => {
+        const id = viewModeTarget();
+        return !!id && (useToolWindowLayout.getState().placements[id]?.openIn ?? null) === slot;
+      },
+      run: ({ arg }) => {
+        const id = viewModeTarget(arg);
+        if (id) setToolWindowOpenIn(id, slot);
       },
     })),
     ...(["left", "right", "up", "down"] as const).map((dir): Action => ({
