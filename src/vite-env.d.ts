@@ -4,3 +4,8 @@ declare module "virtual:mdx-guest-bundle" {
   const bundleCode: string;
   export default bundleCode;
 }
+
+interface ImportMetaEnv {
+  /** A local dogfood build's commit and What's New notes, as JSON (scripts/dogfoodNotes.ts). */
+  readonly VITE_DOGFOOD_BUILD?: string;
+}

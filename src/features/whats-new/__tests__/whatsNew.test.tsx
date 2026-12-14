@@ -59,7 +59,12 @@ beforeEach(() => {
   useProject.setState({ settings: settingsWith({}) });
 });
 
-afterEach(() => _resetI18nForTests());
+afterEach(() => {
+  _resetI18nForTests();
+  vi.unstubAllEnvs();
+});
+
+const DOGFOOD = { commit: "414d9e7", notes: "## Our changes\n\n- **Agents:** Steer" };
 
 describe("the first start after an update", () => {
   it("records the version and opens the page once", async () => {
@@ -107,6 +112,57 @@ describe("the first start after an update", () => {
     expect(openInput).toHaveBeenCalledWith(expect.objectContaining({ kind: "whatsNew", key: "whatsNew:0.1.41" }), {
       focus: true,
     });
+  });
+});
+
+describe("a dogfood build", () => {
+  beforeEach(() => {
+    appBuildInfo.mockResolvedValue({ version: "0.1.41", updates: false });
+    vi.stubEnv("VITE_DOGFOOD_BUILD", JSON.stringify(DOGFOOD));
+  });
+  afterEach(() => appBuildInfo.mockResolvedValue({ version: "0.1.41", updates: true }));
+
+  it("opens its notes on its first start, told apart from the last build by its commit", async () => {
+    useProject.setState({ settings: settingsWith({ lastRunVersion: "0.1.41+0b4ccf6" }) });
+    await checkAfterUpdate();
+    expect(settingsSet).toHaveBeenCalledWith("global", "general.lastRunVersion", JSON.stringify("0.1.41+414d9e7"));
+    expect(openInput.mock.calls[0]![0]).toMatchObject({
+      key: "whatsNew:0.1.41+414d9e7",
+      data: { version: "0.1.41", notes: DOGFOOD.notes, build: "414d9e7" },
+    });
+  });
+
+  it("opens them even when no start was recorded before", async () => {
+    useProject.setState({ settings: settingsWith({ lastRunVersion: "" }) });
+    await checkAfterUpdate();
+    expect(openInput).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing on a later start of the same build", async () => {
+    useProject.setState({ settings: settingsWith({ lastRunVersion: "0.1.41+414d9e7" }) });
+    await checkAfterUpdate();
+    expect(settingsSet).not.toHaveBeenCalled();
+    expect(openInput).not.toHaveBeenCalled();
+  });
+
+  it("records the start of a build without notes but opens nothing", async () => {
+    vi.stubEnv("VITE_DOGFOOD_BUILD", JSON.stringify({ commit: "414d9e7", notes: "" }));
+    await checkAfterUpdate();
+    expect(settingsSet).toHaveBeenCalledWith("global", "general.lastRunVersion", JSON.stringify("0.1.41+414d9e7"));
+    expect(openInput).not.toHaveBeenCalled();
+  });
+
+  it("shows the build's commit and its notes without reading the release manifest", async () => {
+    await setLocale("zh");
+    const input = {
+      kind: "whatsNew",
+      key: "k",
+      data: { version: "0.1.41", notes: DOGFOOD.notes, texts: null, build: "414d9e7" },
+    };
+    render(<WhatsNewPage input={input} />);
+    expect(document.body.textContent).toContain("0.1.41 · 414d9e7");
+    expect(document.body.textContent).toContain("Steer");
+    expect(appReleaseNotes).not.toHaveBeenCalled();
   });
 });
 
