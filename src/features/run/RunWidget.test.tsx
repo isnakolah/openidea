@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { executeAction, executeActionFrom, getAction, isActionEnabled, registerAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import type { ProjectInfo, RunConfig } from "@/platform/ipc";
@@ -463,9 +463,9 @@ it("allows another configuration to launch while the first launch is pending", a
   }
 });
 
-it("shows where the app runs once it answers, with every run as a dot and a popover of the runs", () => {
+it("shows where another configuration's app runs once it answers, with every run as a dot and a popover", () => {
   const tests = { ...config("Integration tests"), isTest: true };
-  useRun.setState({ configs: [app, npm, tests], sessions: [run(app, 1), run(tests, 2)], selectedId: app.id });
+  useRun.setState({ configs: [app, npm, tests], sessions: [run(app, 1), run(tests, 2)], selectedId: npm.id });
   render(<RunWidget />);
   // Still starting: the configuration chooser, as before.
   expect(screen.queryByText("localhost:57293")).toBeNull();
@@ -495,4 +495,104 @@ it("shows where the app runs once it answers, with every run as a dot and a popo
   expect(popover.textContent).toContain(npm.name);
   expect(screen.getByRole("button", { name: /Edit Configurations…/ })).toBeTruthy();
   act(() => useWebApps.setState({ apps: {} }));
+});
+
+/** The app of `c` as the run feature tracks it, at `url`. */
+const webApp = (c: RunConfig, url: string, answered = true) => ({
+  [c.id]: { sessionId: c.id, configId: c.id, name: c.name, startedAt: 1, url, answered },
+});
+const SWITCH = "Click to switch run configuration";
+
+it("turns into the dev server control while the selected configuration's app runs", async () => {
+  const open = vi.fn();
+  const unregister = registerAction({ id: "browser.openUrl", title: "Open URL", run: ({ arg }) => open(arg) });
+  const session = debug(app);
+  useDebugRunSessions.setState({ sessions: [session] });
+  try {
+    render(<RunWidget />);
+    // No application URL yet: the configuration chooser, as before.
+    expect(screen.queryByRole("group", { name: "Dev server" })).toBeNull();
+    act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
+    const group = screen.getByRole("group", { name: "Dev server" });
+    const name = `${app.name} server, running on localhost:3001. ${SWITCH}`;
+    const chooser = within(group).getByRole("button", { name });
+    expect(chooser.textContent).toBe(`${app.name}:3001`);
+    fireEvent.click(within(group).getByRole("button", { name: "Open localhost:3001 in a new tab" }));
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenCalledWith({ url: "http://localhost:3001/", reuse: false, focus: true, source: "user" }),
+    );
+    fireEvent.click(within(group).getByRole("button", { name: "Restart dev server" }));
+    expect(session.rerun).toHaveBeenCalledOnce();
+    fireEvent.click(within(group).getByRole("button", { name: "Stop dev server" }));
+    expect(session.stop).toHaveBeenCalledOnce();
+    // Its Stop is in the group, and Run / Debug are not offered while it runs.
+    expect(screen.queryByRole("button", { name: `Stop '${app.name}'` })).toBeNull();
+    expect(screen.queryByRole("button", { name: `Run '${app.name}'` })).toBeNull();
+    expect(screen.getByRole("button", { name: "More Actions" })).toBeTruthy();
+    fireEvent.click(chooser);
+    await vi.waitFor(() => expect(useRun.getState().chooserOpen).toBe(true));
+    expect(useRun.getState().chooserMode).toBe("select");
+  } finally {
+    unregister();
+    act(() => useWebApps.setState({ apps: {} }));
+  }
+});
+
+it("says which checkout the dev server runs in", () => {
+  useProject.setState({
+    project: {
+      root: "/work/harden-login",
+      name: "storefront",
+      trusted: true,
+      isGit: true,
+      settings: {} as ProjectInfo["settings"],
+    },
+  });
+  useRun.setState({ configs: [app, npm], selectedId: app.id, loaded: true, sessions: [run(app)] });
+  render(<RunWidget />);
+  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
+  const name = `${app.name} server, running in harden-login on localhost:3001. ${SWITCH}`;
+  expect(screen.getByRole("button", { name })).toBeTruthy();
+  act(() => useWebApps.setState({ apps: {} }));
+});
+
+it("offers to open the dev server only once it answers", () => {
+  useRun.setState({ sessions: [run(app)] });
+  render(<RunWidget />);
+  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/", false) }));
+  expect(screen.getByRole("button", { name: "Open localhost:3001 in a new tab" })).toBeDisabled();
+  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
+  expect(screen.getByRole("button", { name: "Open localhost:3001 in a new tab" })).toBeEnabled();
+  act(() => useWebApps.setState({ apps: {} }));
+});
+
+it("stops only the dev server from its group and keeps the Stop list for the other processes", () => {
+  useRun.setState({ sessions: [run(app), run(npm, 3)] });
+  render(<RunWidget />);
+  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
+  expect(screen.getByRole("button", { name: "Stop (2 running)" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Stop dev server" }));
+  expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
+  act(() => useWebApps.setState({ apps: {} }));
+});
+
+it("keeps the dev server control's shape, with Run and Debug, while the app is not running", () => {
+  const api: RunConfig = {
+    ...config("Storefront API"),
+    kind: "dotnet",
+    params: { launchProfile: "http", profiles: JSON.stringify({ http: { applicationUrl: "http://localhost:5080" } }) },
+  };
+  useRun.setState({ configs: [api, npm], selectedId: api.id, loaded: true });
+  render(<RunWidget />);
+  const group = screen.getByRole("group", { name: "Dev server" });
+  const chooser = within(group).getByRole("button", { name: `${api.name} server on localhost:5080. ${SWITCH}` });
+  expect(chooser.textContent).toBe(`${api.name}:5080`);
+  expect(within(group).getByRole("button", { name: `Run '${api.name}'` })).toBeEnabled();
+  expect(within(group).getByRole("button", { name: `Debug '${api.name}'` })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Stop dev server" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /in a new tab$/ })).toBeNull();
+  // Starting: the spinner takes Run's place in the group, and the title bar's Stop stays.
+  act(() => useDebugRunSessions.setState({ sessions: [{ ...debug(api), status: "starting" }] }));
+  expect(within(group).getByRole("status", { name: "Starting…" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: `Stop '${api.name}'` })).toBeEnabled();
 });

@@ -111,6 +111,15 @@ export function hostOf(url: string): string {
   }
 }
 
+/** The port `url` names (`57293`), or "" when it names none. */
+export function portOf(url: string): string {
+  try {
+    return new URL(url).port;
+  } catch {
+    return "";
+  }
+}
+
 // ---------------------------------------------------------------------------
 // URLs a dev server printed, remembered per project so its configuration keeps a globe.
 
