@@ -286,9 +286,12 @@ export function csprojFileScoped(text: string): boolean {
     .every((f) => Number(/^net(\d+)\.\d/.exec(f)?.[1] ?? 0) >= 6);
 }
 
-/** The namespace of a folder `relDir` below the .csproj: the root namespace plus each folder. */
+/**
+ * The namespace of a folder `relDir` below the .csproj: the root namespace plus each folder, a
+ * dotted folder (`Features.Todos`) adding one segment per part, as Visual Studio and Rider do.
+ */
 export function inferCsharpNamespace(relDir: string, rootNamespace: string): string {
-  const folders = relDir.split("/").filter(Boolean).map(csharpIdentifier);
+  const folders = relDir.split(/[/.]/).filter(Boolean).map(csharpIdentifier);
   return [...rootNamespace.split(".").filter(Boolean), ...folders].join(".");
 }
 
