@@ -220,6 +220,11 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     core(d("browser_screenshot", K::Read, None, None, "Screenshot", S::Browser)),
     core(d("browser_console", K::Read, None, None, "Browser console", S::Browser)),
     core(d("browser_network", K::Read, None, None, "Browser requests", S::Browser)),
+    core(d("browser_tabs", K::Read, None, None, "Browser tabs", S::Browser)),
+    core(d("browser_tab_new", K::Fetch, None, None, "Opened a new tab", S::Browser)),
+    core(d("browser_tab_select", K::Other, None, None, "Switched to tab {tab}", S::Browser)),
+    core(d("browser_tab_close", K::Other, None, None, "Closed a tab", S::Browser)),
+    core(d("browser_tab_request", K::Other, None, None, "Asked to use your tab", S::Browser)),
     // Dev containers.
     d("devcontainer_status", K::Read, None, None, "Dev container status", S::None),
     d("devcontainer_logs", K::Read, None, None, "Dev container logs", S::None),

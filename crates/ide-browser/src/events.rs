@@ -46,6 +46,11 @@ pub enum BrowserEvent {
         url: String,
         site: String,
     },
+    /// The page asked for another tab: a link or script opening a new window, or a link of a
+    /// pinned tab leading to another site. The pane opens `url` in a new tab; this one stays.
+    NewTab {
+        url: String,
+    },
     /// The page's web content process ended (it crashed or was killed); reloading starts a new one.
     Crashed,
 }

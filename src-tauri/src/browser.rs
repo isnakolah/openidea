@@ -47,6 +47,9 @@ pub struct ViewShared {
     /// Claude may not open are stopped.
     pub driving: AtomicBool,
     pub focused: AtomicBool,
+    /// A pinned tab keeps its site (`docs.stripe.com`, `localhost:3001`): a link to another one
+    /// opens in a new tab.
+    pub pinned_site: Mutex<Option<String>>,
     /// The method of the main-frame navigation under way (a form post is `POST`), by its URL.
     pub document_method: Mutex<Option<(String, String)>>,
 }
@@ -159,6 +162,7 @@ impl BrowserState {
             buffers: Mutex::new(Buffers::default()),
             driving: AtomicBool::new(false),
             focused: AtomicBool::new(false),
+            pinned_site: Mutex::new(None),
             document_method: Mutex::new(None),
         });
         self.views.lock().insert(id, view.clone());
