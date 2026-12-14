@@ -15,6 +15,7 @@ import {
   maybeAgentsService,
   maybeEditorService,
   notifications,
+  publishBrowserActivity,
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
@@ -23,7 +24,7 @@ import {
   type EditorInput,
 } from "@/workbench/contributions";
 import { release, releaseAll, runAgentTool, runOpened, type AgentRef } from "./agentTools";
-import { addressToUrl, projectPorts, tabToClose } from "./model";
+import { addressToUrl, chatActivity, projectPorts, tabToClose } from "./model";
 import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
 import { NetworkTraceStatus } from "./network/TraceStatus";
 import { browserNative } from "./native";
@@ -228,10 +229,10 @@ function handBack(arg: unknown) {
 }
 
 function answerRequest(arg: unknown) {
-  const a = arg as { tab?: string; choice?: "hand" | "copy" | "decline" } | undefined;
+  const a = arg as { tab?: string; choice?: "hand" | "copy" | "decline"; reason?: string } | undefined;
   const key = tabArg(arg);
   if (key === null || !a?.choice) return;
-  tabOf(key).request?.answer(a.choice);
+  tabOf(key).request?.answer(a.choice, a.reason);
 }
 
 async function openInspector(arg: unknown) {
@@ -596,6 +597,19 @@ export function activate() {
   disposers.push(useBrowser.subscribe((s, prev) => s.selected !== prev.selected && syncActive()));
   disposers.push(useActiveBrowser.subscribe(publishContexts), useBrowser.subscribe(publishContexts));
   publishContexts();
+
+  // What each chat does here, for Sessions in every window of the project.
+  const said = new Map<string, string>();
+  let published = "";
+  const publishActivity = () => {
+    const activity = chatActivity(orderedTabs(), said);
+    const now = JSON.stringify([...activity]);
+    if (now === published) return;
+    published = now;
+    publishBrowserActivity(activity);
+  };
+  disposers.push(useBrowser.subscribe(publishActivity), () => publishBrowserActivity(new Map()));
+  publishActivity();
 
   return () => disposers.reverse().forEach((d) => d());
 }

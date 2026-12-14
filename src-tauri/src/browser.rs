@@ -50,6 +50,8 @@ pub struct ViewShared {
     /// A pinned tab keeps its site (`docs.stripe.com`, `localhost:3001`): a link to another one
     /// opens in a new tab.
     pub pinned_site: Mutex<Option<String>>,
+    /// The page's own word of its address and title: the native view learns a new title late.
+    pub page_title: Mutex<(String, String)>,
     /// The method of the main-frame navigation under way (a form post is `POST`), by its URL.
     pub document_method: Mutex<Option<(String, String)>>,
 }
@@ -163,6 +165,7 @@ impl BrowserState {
             driving: AtomicBool::new(false),
             focused: AtomicBool::new(false),
             pinned_site: Mutex::new(None),
+            page_title: Mutex::new(Default::default()),
             document_method: Mutex::new(None),
         });
         self.views.lock().insert(id, view.clone());

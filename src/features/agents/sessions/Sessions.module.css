@@ -193,6 +193,28 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.browserDoing {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--fg-secondary);
+}
+.browserText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.browserAddress {
+  font-family: var(--font-mono);
+}
+.browserWhere {
+  flex: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
 .work {
   flex: none;
   font-family: var(--font-mono);

@@ -366,7 +366,11 @@ button.startRow:hover {
 .selectedNarrow:hover,
 .selectedNarrow:focus-within {
   flex: 1 1 150px;
-  min-width: 150px;
+  /* Beside Take over there is less than the 150px it asks for: it gives way and never runs under it. */
+  min-width: 0;
+}
+.selectedNarrow .chipName {
+  display: none;
 }
 .hint {
   display: none;

@@ -9,11 +9,13 @@ import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Icon, Spinner } from "@/ui";
+import { useBrowserActivity, type BrowserActivity } from "@/workbench/contributions";
 import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
 import { MiniStageBar } from "./StageBar";
 import { usePrThreadsOf } from "./prThreads";
 import { useAgents } from "../store";
+import { worksElsewhere } from "../sessionArrival";
 import {
   hasUnsentReview,
   prLabel,
@@ -106,6 +108,27 @@ function ThreadCount({ pr }: { pr: PrRef }) {
   return <span className={styles.threadCount}>{open === 1 ? tx("1 thread open") : tx`${open} threads open`}</span>;
 }
 
+/** `Typing into Email`, as a line of its own starts: the browser says it after "Claude · ". */
+const sentence = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1);
+
+/** What the session does in its workspace's browser, and whether that workspace is on screen. */
+function BrowserDoing({ activity, offScreen }: { activity: BrowserActivity; offScreen: boolean }) {
+  const tx = useTx();
+  const where = tx(offScreen ? "Off screen" : "On screen");
+  return (
+    <>
+      <span className={styles.browserDoing} title={`${activity.doing ?? tx("Browser")} · ${activity.address}`}>
+        <Icon name="web" size={10} />
+        <span className={styles.browserText}>
+          {sentence(activity.doing ?? tx("Browser"))} ·{" "}
+          <span className={styles.browserAddress}>{activity.address}</span>
+        </span>
+      </span>
+      <span className={styles.browserWhere}>{where}</span>
+    </>
+  );
+}
+
 /** Whether a row has a second line: an external session at the project root, by Claude, has none. */
 export function hasRowLine(row: SessionRow) {
   if (!row.external) return true;
@@ -124,6 +147,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
   const dotLabel = tx(outcome ?? "Unread");
   const when = stamp ? age(stamp) : null;
   const flow = useRowWorkflow(row);
+  const browser = useBrowserActivity((s) => (row.task ? s.byTask.get(row.task.id) : undefined));
   return (
     <span className={styles.rowBody}>
       <span className={styles.rowMark} data-row-mark="">
@@ -149,6 +173,7 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
           {/* A session at a stage says where it is; the branch would only crowd the line. */}
           {!flow?.progress && row.issue && <span className={styles.issue}>{row.issue}</span>}
           {!flow?.progress && <span className={styles.place}>{row.place}</span>}
+          {browser && row.task && <BrowserDoing activity={browser} offScreen={worksElsewhere(row.task)} />}
           <span className={styles.spacer} />
           {!flow?.progress && row.work && (
             <span className={clsx(styles.work, styles[`tone_${row.work.tone}`])}>{tx(row.work.label)}</span>

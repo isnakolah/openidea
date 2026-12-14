@@ -28,7 +28,7 @@ import {
   type MenuItem,
   type SelectOption,
 } from "@/ui";
-import { notifications, useAgentSideAsks, usePaneShown } from "@/workbench/contributions";
+import { notifications, useAgentSideAsks, useBrowserActivity, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
@@ -92,6 +92,7 @@ import {
   promptOf,
   NO_COMMANDS,
   draftConfig,
+  openTask,
   refreshModelsForProvider,
   removeQueued,
   respond,
@@ -121,6 +122,7 @@ import { MergeBackCard } from "../sessions/MergeBack";
 import { useQueuedAsks } from "../askBox/enqueue";
 import { QueuedAskRow } from "../askBox/QueuedAsk";
 import { SideAsk } from "./SideAsk";
+import { worksElsewhere } from "../sessionArrival";
 
 const STOP_PENDING_MAX_MS = 10_000;
 /** Ignore stray clicks on the button that replaces Stop right after cancellation lands. */
@@ -542,10 +544,12 @@ function ActivityBar({
     (e) => e.type === "subagent" && (e.status === "running" || e.status === "needsInput"),
   );
   const background = (task.background ?? []).filter((b) => b.kind !== "local_agent");
+  const offScreen = useOffScreenBrowsers(task.id);
   const hasSummaryRow = planShown || hasEdits;
   const hasAnything =
     !!pending ||
     !!sideAsk ||
+    offScreen.length > 0 ||
     hasSummaryRow ||
     workingSubagents ||
     background.length > 0 ||
@@ -683,6 +687,7 @@ function ActivityBar({
       )}
       <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
       {background.length > 0 && <BackgroundTasks key={task.id} task={task} running={background} />}
+      {offScreen.length > 0 && <OffScreenBrowsers chats={offScreen} />}
       {schedules.length > 0 && <SessionScheduleStrip schedules={schedules} />}
       {task.queue.length > 0 && <Queue task={task} />}
     </div>
@@ -1506,6 +1511,53 @@ function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBac
         </button>
       </div>
       {expanded && <div className={styles.activityDrawer}>{rows}</div>}
+    </div>
+  );
+}
+
+interface OffScreenChat {
+  id: string;
+  title: string;
+  /** Its checkout, its page, its browser's tabs and what it does there. */
+  line: string;
+}
+
+/** The other chats that use a browser in a checkout this window does not show. */
+function useOffScreenBrowsers(current: string): OffScreenChat[] {
+  const tx = useTx();
+  const byTask = useBrowserActivity((s) => s.byTask);
+  const tasks = useAgents((s) => s.tasks);
+  return useMemo(() => {
+    const chats: OffScreenChat[] = [];
+    for (const [id, activity] of byTask) {
+      const other = id === current ? undefined : tasks.get(id);
+      if (!other || !worksElsewhere(other)) continue;
+      const tabs = activity.tabs === 1 ? tx("1 tab") : tx("{count} tabs").replace("{count}", String(activity.tabs));
+      const line = [other.branch ?? basename(other.cwd), activity.address, tabs, activity.doing];
+      chats.push({ id, title: other.title, line: line.filter(Boolean).join(" · ") });
+    }
+    return chats;
+  }, [byTask, tasks, current, tx]);
+}
+
+/** "Also running, off screen": each chat at work in another checkout's browser, and the way to it. */
+function OffScreenBrowsers({ chats }: { chats: readonly OffScreenChat[] }) {
+  const tx = useTx();
+  const label = tx("Also running, off screen");
+  return (
+    <div className={styles.background} role="group" aria-label={label}>
+      <span className={styles.offScreenLabel}>{label}</span>
+      {chats.map((chat) => (
+        <div key={chat.id} className={styles.backgroundTask}>
+          <Icon name="web" size={12} className={styles.muted} />
+          <span className={styles.backgroundText} title={`${chat.title} · ${chat.line}`}>
+            <span className={styles.offScreenTitle}>{chat.title}</span> {chat.line}
+          </span>
+          <Button size="small" onClick={() => openTask(chat.id)}>
+            {tx("Switch to Session")}
+          </Button>
+        </div>
+      ))}
     </div>
   );
 }

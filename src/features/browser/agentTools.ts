@@ -405,6 +405,9 @@ type RequestChoice = { choice: "hand" | "copy" } | { choice: "decline"; reason?:
  * Claude asks to click and type in one of the user's tabs. The question shows in the chat's panel
  * and on the tab itself; until it is answered Claude only reads the tab.
  */
+/** `reason` as a sentence that the next one can follow. */
+const sentenceEnd = (text: string) => (/[.!?。！？…]$/.test(text) ? text : `${text}.`);
+
 async function requestTab(args: Record<string, unknown>, agent: AgentRef | null): Promise<string> {
   const key = targetOf(args, agent);
   if (key === null) throw new Error("Name the tab you ask for, by its id from browser_tabs.");
@@ -412,8 +415,9 @@ async function requestTab(args: Record<string, unknown>, agent: AgentRef | null)
   if (mayDrive(tab)) return `Tab ${key} is already yours.`;
   if (tab.pinned) return notYours(tab);
   if (tab.request) return `You already asked for tab ${key}: wait for the user's answer.`;
-  const reason = typeof args.reason === "string" ? args.reason.trim() : "";
-  if (!reason) throw new Error("Say why you need this tab in `reason`: the user reads it before answering.");
+  const why = typeof args.reason === "string" ? args.reason.trim() : "";
+  if (!why) throw new Error("Say why you need this tab in `reason`: the user reads it before answering.");
+  const reason = sentenceEnd(why);
   const title = tab.title || hostLabel(tab.url) || key;
   const answer = await new Promise<RequestChoice>((resolve) => {
     let withdraw = () => {};

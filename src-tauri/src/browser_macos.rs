@@ -197,10 +197,19 @@ fn page_url(web: &WKWebView) -> String {
 
 fn emit_navigation(h: &Handles) {
     let web = &h.web;
+    let url = page_url(web);
+    let mut title = string(unsafe { web.title() });
+    // The view's title trails the page: until it arrives, the page's own word for this address stands.
+    if title.is_empty() {
+        let said = h.shared.page_title.lock();
+        if said.0 == url {
+            title.clone_from(&said.1);
+        }
+    }
     let event = unsafe {
         BrowserEvent::Navigation {
-            url: page_url(web),
-            title: string(web.title()),
+            url,
+            title,
             can_go_back: web.canGoBack(),
             can_go_forward: web.canGoForward(),
             loading: web.isLoading(),
@@ -418,8 +427,9 @@ define_class!(
             let body = unsafe { message.body() };
             let Some(json) = body.downcast_ref::<NSString>().map(|s| s.to_string()) else { return };
             if let Ok(h) = handles(self.ivars().id)
-                && h.shared.on_page_message(&json).is_some()
+                && let Some(said) = h.shared.on_page_message(&json)
             {
+                *h.shared.page_title.lock() = said;
                 emit_navigation(&h);
             }
         }

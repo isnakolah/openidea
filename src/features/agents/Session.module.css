@@ -1549,6 +1549,14 @@
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
+.offScreenLabel {
+  padding: 0 8px;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+.offScreenTitle {
+  color: var(--fg);
+}
 .backgroundText {
   flex: 1;
   min-width: 0;

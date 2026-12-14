@@ -291,18 +291,20 @@ function onEvent(key: string, e: BrowserEvent) {
   switch (e.type) {
     case "navigation": {
       const before = tabOf(key);
-      const moved = before.title !== e.title || before.url !== e.url;
+      // A view with no page (its first load failed) has no address: the one asked for stands.
+      const url = e.url || before.url;
+      const moved = before.title !== e.title || before.url !== url;
       updateTab(key, {
-        url: e.url,
+        url,
         title: e.title,
         loading: e.loading,
         canGoBack: e.canGoBack,
         canGoForward: e.canGoForward,
         crashed: false,
-        ...(e.loading && e.url !== before.url ? { error: null, stopped: false } : {}),
+        ...(e.loading && url !== before.url ? { error: null, stopped: false } : {}),
         ...(moved && !e.loading && !onScreen(key) ? { changed: true } : {}),
       });
-      if (!e.loading && e.title) remember(e.url, e.title);
+      if (!e.loading && e.title) remember(url, e.title);
       if (moved) notifyTabTitlesChanged();
       break;
     }
