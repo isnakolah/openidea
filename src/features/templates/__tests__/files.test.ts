@@ -199,6 +199,9 @@ describe("C# namespaces", () => {
     expect(inferCsharpNamespace("/Services/Billing", "Acme.Shop")).toBe("Acme.Shop.Services.Billing");
     expect(inferCsharpNamespace("", "Acme.Shop")).toBe("Acme.Shop");
     expect(inferCsharpNamespace("/2024-data", "App")).toBe("App._2024_data");
+    expect(inferCsharpNamespace("/Features.Todos/Commands", "VerticalSlice.Api")).toBe(
+      "VerticalSlice.Api.Features.Todos.Commands",
+    );
   });
 
   it("are file-scoped from C# 10 and blocks before it (.NET Framework and Unity projects)", () => {
