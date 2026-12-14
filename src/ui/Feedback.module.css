@@ -69,6 +69,11 @@
   color: var(--fg-on-accent);
   --icon-color: currentColor;
 }
+.tone-claude {
+  background: var(--agent-claude);
+  color: var(--fg-on-agent);
+  --icon-color: currentColor;
+}
 
 .empty {
   height: 100%;

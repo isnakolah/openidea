@@ -39,6 +39,12 @@ export interface TabItem {
   /** With `onTogglePin`, the tab shows Unpin in the action slot. */
   pinned?: boolean;
   /**
+   * With `onTogglePin`, the action slot holds a pin toggle whether the tab is pinned or not, in
+   * place of the close button (close gestures stay). `pin` names the toggle of an unpinned tab,
+   * `unpin` of a pinned one.
+   */
+  pinToggle?: { pin: TabPinState; unpin: TabPinState };
+  /**
    * Visual only: hide this tab's close button without disabling its close
    * gestures (middle click, Shift+click, Delete). IDEA's "Close button
    * position: None" sets this to false; the tab stays closable.
@@ -65,6 +71,12 @@ export interface TabItem {
    * button so the field is not nested in it.
    */
   editor?: ReactNode;
+}
+
+/** Accessible name and tooltip of a tab's pin toggle in one state. */
+interface TabPinState {
+  label: string;
+  tooltip: string;
 }
 
 /**
@@ -456,7 +468,11 @@ export function Tabs({
           // Whether a tab can be closed at all (gestures and the button). A hidden
           // close button is visual only: middle click, Shift+click and Delete still work.
           const closable = !!onClose && canCloseTab(item, protectPinned);
-          const showClose = closable && !pinned && item.showCloseButton !== false;
+          // A tab with a pin toggle keeps it in the action slot in both states.
+          const toggle = onTogglePin ? item.pinToggle : undefined;
+          const pinSlot = pinned || !!toggle;
+          const pinText = toggle && (pinned ? toggle.unpin : toggle.pin);
+          const showClose = closable && !pinSlot && item.showCloseButton !== false;
           const pinModified = pinned && variant === "editor" && item.modified;
           return (
             <div
@@ -464,7 +480,7 @@ export function Tabs({
               className={clsx(
                 styles.tab,
                 selected && styles.selected,
-                (showClose || pinned) && styles.closable,
+                (showClose || pinSlot) && styles.closable,
                 dragging === item.id && styles.dragging,
                 marker === index && styles.dropBefore,
                 marker === items.length && index === items.length - 1 && styles.dropAfter,
@@ -595,15 +611,17 @@ export function Tabs({
                   )}
                 </button>
               )}
-              {pinned && (
+              {pinSlot && (
                 <span className={styles.closeSlot} data-tab-close>
                   <IconButton
-                    icon="pin"
-                    title="Unpin Tab"
+                    icon={toggle && pinned ? "pin-filled" : "pin"}
+                    title={pinText ? pinText.tooltip : "Unpin Tab"}
+                    aria-label={pinText?.label}
+                    pressed={toggle ? pinned : undefined}
                     size="small"
                     iconSize={14}
                     tabIndex={-1}
-                    className={styles.unpin}
+                    className={clsx(styles.unpin, toggle && styles.pinToggle)}
                     onClick={(e) => {
                       e.stopPropagation();
                       onTogglePin!(item.id);

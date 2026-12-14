@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Icon, type IconName } from "./icons";
 import { IconButton } from "./Button";
 import { Given } from "./T";
+import { tooltipAttrs } from "./Tooltip";
 import { useTx } from "@/platform/i18n";
 import { selectableText } from "./selectableText";
 import styles from "./Feedback.module.css";
@@ -39,19 +40,23 @@ export { Spinner } from "./Spinner";
 
 export interface BadgeProps {
   children: ReactNode;
-  tone?: "neutral" | "accent" | "danger" | "warning" | "success";
+  /** `claude`: Claude's own colour, for what Claude is doing (it is using a browser tab). */
+  tone?: "neutral" | "accent" | "danger" | "warning" | "success" | "claude";
   /** Small dot instead of a pill (`children` is used as the accessible label). */
   dot?: boolean;
+  /** A dot shows its label as a tooltip too. */
+  tooltip?: boolean;
   className?: string;
 }
 
-export function Badge({ children, tone = "neutral", dot, className }: BadgeProps) {
+export function Badge({ children, tone = "neutral", dot, tooltip, className }: BadgeProps) {
   if (dot)
     return (
       <span
         className={clsx(styles.dot, styles[`tone-${tone}`], className)}
         role="status"
         aria-label={String(children)}
+        {...(tooltip ? tooltipAttrs(String(children), undefined, true) : undefined)}
       />
     );
   return <span className={clsx(styles.badge, styles[`tone-${tone}`], className)}>{children}</span>;
