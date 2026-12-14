@@ -234,3 +234,160 @@ export function declinedMessage(site: string, reason: string | undefined): strin
     ? `The user didn't allow opening ${site}: ${reason}`
     : `The user didn't allow opening ${site}. Don't try it again; ask them if you need it.`;
 }
+
+/** The most tabs a workspace keeps: past it a new tab takes the place of an old one. */
+export const TAB_CAP = 12;
+
+/** What the tab row and the tab rules need to know of a tab. */
+export interface TabFacts {
+  key: string;
+  pinned: boolean;
+  /** Claude opened it, or the user handed it over. */
+  claudes: boolean;
+}
+
+/**
+ * The tab a new one replaces once the workspace is at its cap: the oldest that is neither pinned
+ * nor Claude's (`tabs` are in the order they were opened). None when every tab is one of those.
+ */
+export function tabToReplace(tabs: readonly TabFacts[], cap = TAB_CAP): string | null {
+  if (tabs.length < cap) return null;
+  return tabs.find((t) => !t.pinned && !t.claudes)?.key ?? null;
+}
+
+/** The tab ⌘W closes: the selected one, or (it is pinned) the next that is not. */
+export function tabToClose(order: readonly TabFacts[], selected: string | null): string | null {
+  const at = order.findIndex((t) => t.key === selected);
+  if (at < 0) return null;
+  for (let i = 0; i < order.length; i++) {
+    const tab = order[(at + i) % order.length]!;
+    if (!tab.pinned) return tab.key;
+  }
+  return null;
+}
+
+/** The tab shown after `closed` goes: its right neighbour, else its left. */
+export function tabAfterClose(order: readonly string[], closed: string, selected: string | null): string | null {
+  if (selected !== closed) return selected;
+  const at = order.indexOf(closed);
+  return order[at + 1] ?? order[at - 1] ?? null;
+}
+
+/** `order` with pinned tabs first, each group in its own order. */
+export function pinnedFirst<T extends { pinned: boolean }>(tabs: readonly T[]): T[] {
+  return [...tabs.filter((t) => t.pinned), ...tabs.filter((t) => !t.pinned)];
+}
+
+/** Widths of the tab row's parts, in CSS pixels (`Browser.module.css` draws them at these sizes). */
+export const ROW = {
+  gap: 2,
+  pin: 30,
+  divider: 9,
+  selectedMin: 200,
+  selectedNarrow: 150,
+  tabMin: 72,
+  tabIcon: 30,
+  newTab: 26,
+} as const;
+
+export interface RowLayout {
+  /** Inactive tabs show their favicon only; the selected tab's close and the page menu move into the overflow menu. */
+  narrow: boolean;
+  /** Tabs drawn in the row, after the pinned ones and the selected tab. */
+  shown: string[];
+  /** Tabs listed in the overflow menu. */
+  overflow: string[];
+}
+
+/**
+ * How the tabs fit a tab list `width` wide. Pinned tabs and the selected one always show; the
+ * others shrink to `ROW.tabMin`, then to their favicon, then move into the overflow menu.
+ */
+export function rowLayout(width: number, pinned: number, others: readonly string[]): RowLayout {
+  const step = (size: number) => size + ROW.gap;
+  const fixed = pinned * step(ROW.pin) + (pinned ? step(ROW.divider) : 0) + step(ROW.newTab);
+  if (width <= 0 || fixed + step(ROW.selectedMin) + others.length * step(ROW.tabMin) <= width)
+    return { narrow: false, shown: [...others], overflow: [] };
+  const room = width - fixed - step(ROW.selectedNarrow);
+  const fit = Math.max(0, Math.min(others.length, Math.floor(room / step(ROW.tabIcon))));
+  return { narrow: true, shown: others.slice(0, fit), overflow: others.slice(fit) };
+}
+
+/** A tab's stand-in favicon: a letter on one of a few colours, steady for a site. */
+export function tileOf(url: string, title: string): { letter: string; tone: number } {
+  const host = hostLabel(url);
+  const text = (title || host).replace(/[^\p{L}\p{N}]/gu, "");
+  let hash = 0;
+  for (const ch of host || title) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  return { letter: (text[0] ?? "").toUpperCase(), tone: hash % 4 };
+}
+
+/** `3/6` from Claude's `step` argument, when it is a sane done/total. */
+export function stepOf(value: unknown): string | null {
+  const m = typeof value === "string" ? /^\s*(\d{1,3})\s*(?:\/|of)\s*(\d{1,3})\s*$/.exec(value) : null;
+  if (!m) return null;
+  const done = Number(m[1]);
+  const total = Number(m[2]);
+  return total > 0 && done <= total ? `${done}/${total}` : null;
+}
+
+/** A saved tab: its address and whose it is. Pages load again when first shown. */
+export interface SavedTab {
+  url: string;
+  title: string;
+  pinned: boolean;
+  claudes: boolean;
+}
+
+export interface SavedTabs {
+  tabs: SavedTab[];
+  selected: number;
+  recent: { url: string; title: string }[];
+}
+
+/** Reads what `localStorage` holds for a workspace's tabs; anything malformed is dropped. */
+export function parseSavedTabs(raw: string | null): SavedTabs | null {
+  if (!raw) return null;
+  try {
+    const data = JSON.parse(raw) as Partial<SavedTabs> | null;
+    if (!data || !Array.isArray(data.tabs)) return null;
+    const tabs = data.tabs
+      .filter((t): t is SavedTab => !!t && typeof t.url === "string")
+      .slice(0, TAB_CAP)
+      .map((t) => ({
+        url: t.url,
+        title: typeof t.title === "string" ? t.title : "",
+        pinned: t.pinned === true,
+        // A pinned tab is always the user's.
+        claudes: t.claudes === true && t.pinned !== true,
+      }));
+    const recent = Array.isArray(data.recent)
+      ? data.recent.filter((r) => !!r && typeof r.url === "string" && typeof r.title === "string").slice(0, 8)
+      : [];
+    const selected = Number.isInteger(data.selected) ? Math.max(0, Math.min(data.selected!, tabs.length - 1)) : 0;
+    return { tabs: pinnedFirst(tabs), selected, recent };
+  } catch {
+    return null;
+  }
+}
+
+/** `browser_tabs`' answer: one line per tab, in the row's order. */
+export function tabsResult(
+  tabs: readonly { key: string; title: string; url: string; pinned: boolean; claudes: boolean; asked: boolean }[],
+  current: string | null,
+): string {
+  if (!tabs.length) return "No tabs are open in the browser. Open one with browser_navigate or browser_tab_new.";
+  const whose = (t: (typeof tabs)[number]) =>
+    t.pinned
+      ? "the user's, pinned (never yours)"
+      : t.claudes
+        ? "yours"
+        : t.asked
+          ? "the user's, you asked for it"
+          : "the user's (read only for you)";
+  const lines = tabs.map(
+    (t) =>
+      `${t.key}${t.key === current ? " (current)" : ""} · ${t.title || "Untitled"} · ${t.url || "start page"} · ${whose(t)}`,
+  );
+  return `Browser tabs · ${tabs.length}\n${lines.join("\n")}`;
+}

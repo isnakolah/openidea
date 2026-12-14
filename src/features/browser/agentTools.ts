@@ -1,16 +1,45 @@
 /**
- * Claude's browser tools (`browser_navigate`, `browser_read`…), run in the project's browser tab.
- * Each answers Claude with text (or, for a screenshot, JSON with the image). Sites outside the
- * project's localhost ask the user first, in the agent's panel; the project's run configuration
- * starts when Claude opens its app and it isn't running.
+ * Claude's browser tools (`browser_navigate`, `browser_read`, `browser_tabs`…). Each chat works in
+ * tabs of its own: its first page opens one, and the tools that name no tab use the chat's current
+ * tab. Claude may read any tab but clicks and types only in its own, or in one the user handed
+ * over; a pinned tab is always the user's. Each tool answers Claude with text (or, for a
+ * screenshot, JSON with the image). Sites outside the project's localhost ask the user first, in
+ * the agent's panel; the project's run configuration starts when Claude opens its app and it
+ * isn't running.
  */
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { askInAgentPanel, useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
-import { addressToUrl, configFor, consoleResult, declinedMessage, hostLabel, isLoopback, networkResult } from "./model";
+import {
+  addressToUrl,
+  configFor,
+  consoleResult,
+  declinedMessage,
+  hostLabel,
+  isLoopback,
+  networkResult,
+  stepOf,
+  tabsResult,
+} from "./model";
 import { browserNative } from "./native";
-import { ensureView, MAIN_TAB, showTab, tabOf, updateTab, type AgentUse } from "./store";
+import {
+  claudeTabs,
+  closeTab,
+  ensureView,
+  hasTab,
+  openTab,
+  orderedTabs,
+  selectedKey,
+  showBrowser,
+  showTab,
+  tabEvents,
+  tabOf,
+  updateTab,
+  useBrowser,
+  type AgentUse,
+  type BrowserTab,
+} from "./store";
 
 export interface AgentRef {
   taskId: string;
@@ -19,42 +48,122 @@ export interface AgentRef {
   branch: string | null;
 }
 
-/** How long Claude keeps the browser after its last call: then the pane is the user's again. */
+/** How long Claude keeps a tab after its last call in it: then the chip goes, and a handed tab is the user's again. */
 const IDLE_MS = 60_000;
 /** How long an app Claude started gets to answer. */
 const APP_START_MS = 180_000;
-const NO_PAGE = "No page is open in the browser: open one with browser_navigate first.";
+const NO_PAGE = "You have no tab open in the browser: open a page with browser_navigate first.";
 const TOOK_OVER =
-  "Paused, you took over. The user took over the browser; wait until they hand it back before using it again.";
+  "Paused, you took over. The user took over this tab; wait until they hand it back before using it again.";
+const PINNED_AWAY = "Stopped: you pinned my tab. Opening a new one";
 
-let idle: ReturnType<typeof setTimeout> | undefined;
+const taskOf = (agent: AgentRef | null) => agent?.taskId ?? "";
+
+/** Each tab Claude uses, until it has been idle in it for a while. */
+const idle = new Map<string, ReturnType<typeof setTimeout>>();
+/** What a chat is told with its next answer (its tab was pinned away from it). */
+const notices = new Map<string, string>();
 
 function reducedMotion(): boolean {
   return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Claude has the browser: the toolbar shows it, and the user's first click or key takes over. */
-async function claim(agent: AgentRef | null, doing: string | null): Promise<number> {
-  const view = await ensureView(MAIN_TAB);
-  const use: AgentUse = { taskId: agent?.taskId ?? null, title: agent?.title ?? "", doing };
-  updateTab(MAIN_TAB, { agent: use });
-  if (!tabOf(MAIN_TAB).tookOver) await browserNative.setDriving(view, true);
-  clearTimeout(idle);
-  idle = setTimeout(() => void release(), IDLE_MS);
+/** Whether the user is working in the browser pane: a tab Claude opens then stays behind theirs. */
+function userInBrowser(): boolean {
+  const key = selectedKey();
+  if (key === null) return false;
+  const tab = tabOf(key);
+  if (!tab.url) return false;
+  return tab.focused || !!document.activeElement?.closest("[data-browser-pane]");
+}
+
+/** Whether Claude may click and type in `tab`: one it opened or was handed, never a pinned one. */
+const mayDrive = (tab: BrowserTab) => tab.claudes && !tab.pinned;
+
+function notYours(tab: BrowserTab): string {
+  return tab.pinned
+    ? `Tab ${tab.key} is pinned: pinned tabs are the user's, and you never click or type in one. Work in your own tab (browser_tab_new).`
+    : `Tab ${tab.key} is the user's: you can read it, but not click or type in it. Work in your own tab (browser_tab_new), or ask for this one with browser_tab_request and say why you need it.`;
+}
+
+/** The tab a call is about: the one it names, else the chat's current tab. */
+function targetOf(args: Record<string, unknown>, agent: AgentRef | null): string | null {
+  const named = typeof args.tab === "string" ? args.tab.trim() : "";
+  if (named) {
+    if (!hasTab(named)) throw new Error(`There is no tab ${named}: list the tabs with browser_tabs.`);
+    return named;
+  }
+  const current = claudeTabs.get(taskOf(agent));
+  return current && hasTab(current) ? current : null;
+}
+
+/** A new tab of Claude's, the chat's current one. It shows unless the user is working in theirs. */
+function openClaudeTab(agent: AgentRef | null, url: string | null = null): string {
+  const key = openTab({ url, claudes: true, select: !userInBrowser() });
+  claudeTabs.set(taskOf(agent), key);
+  return key;
+}
+
+/** Claude has the tab: its chip shows, and the user's first click or key in the page takes over. */
+async function claim(key: string, agent: AgentRef | null, doing: string | null, step: unknown): Promise<number> {
+  const view = await ensureView(key);
+  const use: AgentUse = {
+    taskId: agent?.taskId ?? null,
+    title: agent?.title ?? "",
+    doing,
+    step: stepOf(step) ?? tabOf(key).agent?.step ?? null,
+  };
+  updateTab(key, { agent: use });
+  // Claude is at work again: the tab it was stopped in no longer says so.
+  for (const tab of orderedTabs()) if (tab.stoppedByPin) updateTab(tab.key, { stoppedByPin: false });
+  if (!tabOf(key).tookOver) await browserNative.setDriving(view, true);
+  clearTimeout(idle.get(key));
+  idle.set(
+    key,
+    setTimeout(() => void release(key), IDLE_MS),
+  );
   return view;
 }
 
-/** Claude is done with the browser (idle, or its task ended). */
-export async function release(): Promise<void> {
-  clearTimeout(idle);
-  const tab = tabOf(MAIN_TAB);
-  updateTab(MAIN_TAB, { agent: null, tookOver: false });
+/** Claude is done with a tab (idle, or its task ended): a tab the user handed over is theirs again. */
+export async function release(key: string): Promise<void> {
+  clearTimeout(idle.get(key));
+  idle.delete(key);
+  if (!hasTab(key)) return;
+  const tab = tabOf(key);
+  updateTab(key, { agent: null, tookOver: false, ...(tab.handed ? { claudes: false, handed: false } : {}) });
+  if (tab.handed) for (const [task, at] of claudeTabs) if (at === key) claudeTabs.delete(task);
   if (tab.view !== null) await browserNative.setDriving(tab.view, false).catch(() => {});
 }
 
-function doneDoing() {
-  updateTab(MAIN_TAB, (t) => (t.agent ? { agent: { ...t.agent, doing: null } } : {}));
+function doneDoing(key: string) {
+  updateTab(key, (t) => (t.agent ? { agent: { ...t.agent, doing: null } } : {}));
 }
+
+tabEvents.closed.add((key) => {
+  clearTimeout(idle.get(key));
+  idle.delete(key);
+});
+
+// The user pinned a tab Claude was using: it is theirs now, and Claude goes on in a tab of its own
+// at the same address. Claude learns of it with its next answer.
+tabEvents.pinnedAway.add((key, use) => {
+  clearTimeout(idle.get(key));
+  idle.delete(key);
+  const tasks = new Set<string>(use ? [use.taskId ?? ""] : []);
+  for (const [task, at] of claudeTabs) if (at === key) tasks.add(task);
+  const url = tabOf(key).url;
+  for (const task of tasks) {
+    const next = openTab({ url: /^https?:/.test(url) ? url : null, claudes: true, select: false, after: key });
+    claudeTabs.set(task, next);
+    if (use && (use.taskId ?? "") === task) updateTab(next, { agent: { ...use, doing: tx(PINNED_AWAY) } });
+    notices.set(
+      task,
+      `${PINNED_AWAY}. The user pinned tab ${key}, so it is theirs now; your current tab is ${next}, at the same address. Read it again before you go on.`,
+    );
+    void ensureView(next).catch(() => {});
+  }
+});
 
 const runOpens = new Map<string, () => void>();
 
@@ -132,24 +241,35 @@ function askSite(site: string, reason: string | null, agent: AgentRef | null): P
       });
       return;
     }
-    void showTab(MAIN_TAB, false);
-    updateTab(MAIN_TAB, {
-      ask: {
-        site,
-        reason,
-        answer: (choice, why) => {
-          updateTab(MAIN_TAB, { ask: null });
-          resolve(choice === "decline" ? { choice, reason: why } : { choice });
+    // No panel to ask in: the question shows over the tab on screen.
+    void showBrowser(false).then(() => {
+      const key = selectedKey();
+      if (key === null) return resolve({ choice: "decline" });
+      updateTab(key, {
+        ask: {
+          site,
+          reason,
+          answer: (choice, why) => {
+            updateTab(key, { ask: null });
+            resolve(choice === "decline" ? { choice, reason: why } : { choice });
+          },
         },
-      },
+      });
     });
   });
 }
 
-async function navigate(args: Record<string, unknown>, agent: AgentRef | null): Promise<string> {
+/** Opens `url` in the tab the call names, in the chat's own current tab, or in a new tab of Claude's. */
+async function navigate(args: Record<string, unknown>, agent: AgentRef | null, fresh = false): Promise<string> {
   const url = addressToUrl(String(args.url ?? ""));
   if (!url) throw new Error(`"${String(args.url ?? "")}" is not a web address.`);
-  if (tabOf(MAIN_TAB).tookOver) return TOOK_OVER;
+  let key = fresh ? null : targetOf(args, agent);
+  if (key !== null && !mayDrive(tabOf(key))) {
+    // A tab named outright is refused; the chat's current tab being the user's just means a new one.
+    if (typeof args.tab === "string" && args.tab.trim()) return notYours(tabOf(key));
+    key = null;
+  }
+  if (key !== null && tabOf(key).tookOver) return TOOK_OVER;
   const access = await browserNative.siteAccess(url);
   if (access.kind === "refused") throw new Error(access.reason);
   if (access.kind === "needsApproval") {
@@ -159,26 +279,38 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null): 
   }
   let started = "";
   const config = configFor(useWebRunConfigs.getState().configs, url);
+  const use = (doing: string): AgentUse => ({
+    taskId: agent?.taskId ?? null,
+    title: agent?.title ?? "",
+    doing,
+    step: stepOf(args.step),
+  });
   if (config) {
-    const app = await ensureApp(config, url, () =>
-      updateTab(MAIN_TAB, {
-        agent: { taskId: agent?.taskId ?? null, title: agent?.title ?? "", doing: tx`starting ${config.name}` },
-      }),
-    );
+    const app = await ensureApp(config, url, () => {
+      if (key !== null) updateTab(key, { agent: use(tx`starting ${config.name}`) });
+    });
     if (app === "timedOut")
       return `Started ${config.name}, but its app didn't answer at ${config.url} within 3 minutes: check the Run tool window.`;
     if (app === "started") started = `Started ${config.name}. `;
   }
-  await showTab(MAIN_TAB, false);
-  const view = await claim(agent, tx`opening ${hostLabel(url)}`);
+  // The tab may have closed, or been pinned, while the user or the app was waited for.
+  if (key !== null && (!hasTab(key) || !mayDrive(tabOf(key)))) key = null;
+  // Another call of this chat may have opened its tab meanwhile: they share it.
+  const current = fresh ? undefined : claudeTabs.get(taskOf(agent));
+  if (key === null && current && hasTab(current) && mayDrive(tabOf(current))) key = current;
+  const opened = key === null;
+  if (key === null) key = openClaudeTab(agent);
+  await showBrowser(false);
+  const view = await claim(key, agent, tx`opening ${hostLabel(url)}`, args.step);
   const state = await browserNative.navigate(view, url, true);
-  doneDoing();
-  const tab = tabOf(MAIN_TAB);
+  doneDoing(key);
+  const tab = tabOf(key);
+  const where = opened ? ` in a new tab (${key})` : "";
   switch (state.kind) {
     case "loaded":
-      return `${started}Opened ${tab.url || url}${tab.title ? ` (“${tab.title}”)` : ""}. Read it with browser_read.`;
+      return `${started}Opened ${tab.url || url}${tab.title ? ` (“${tab.title}”)` : ""}${where}. Read it with browser_read.`;
     case "loading":
-      return `${started}${url} is still loading. Read it with browser_read when it's ready.`;
+      return `${started}${url} is still loading${where}. Read it with browser_read when it's ready.`;
     case "failed":
       // A local app no configuration is known to serve: the IDE runs it, not a shell.
       if (!config && isLoopback(url))
@@ -190,8 +322,10 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null): 
 }
 
 async function act(tool: "click" | "type", args: Record<string, unknown>, agent: AgentRef | null): Promise<string> {
-  const tab = tabOf(MAIN_TAB);
-  if (tab.view === null) throw new Error(NO_PAGE);
+  const key = targetOf(args, agent);
+  if (key === null) throw new Error(NO_PAGE);
+  const tab = tabOf(key);
+  if (!mayDrive(tab)) return notYours(tab);
   if (tab.tookOver) return TOOK_OVER;
   const reference = String(args.ref ?? "");
   const element = typeof args.element === "string" && args.element.trim() ? args.element.trim() : null;
@@ -203,33 +337,135 @@ async function act(tool: "click" | "type", args: Record<string, unknown>, agent:
       : element
         ? tx`typing into ${element}`
         : tx("typing");
-  const view = await claim(agent, doing);
+  const view = await claim(key, agent, doing, args.step);
   const pill = tx`Claude · ${doing}`;
   const animate = !reducedMotion();
   const result =
     tool === "click"
       ? await browserNative.click(view, reference, pill, animate)
       : await browserNative.type(view, reference, String(args.text ?? ""), pill, animate);
-  doneDoing();
+  doneDoing(key);
   if (result.tookOver) {
-    updateTab(MAIN_TAB, { tookOver: true });
+    updateTab(key, { tookOver: true });
     return TOOK_OVER;
   }
   return result.message;
 }
 
-function needView(): number {
-  const view = tabOf(MAIN_TAB).view;
-  if (view === null) throw new Error(NO_PAGE);
-  return view;
+/** The tab a reading tool looks at, with its page open (a saved tab loads now). */
+async function reading(args: Record<string, unknown>, agent: AgentRef | null): Promise<{ key: string; view: number }> {
+  const key = targetOf(args, agent);
+  if (key === null) throw new Error(NO_PAGE);
+  const tab = tabOf(key);
+  if (tab.view !== null) return { key, view: tab.view };
+  if (!tab.pending) throw new Error(NO_PAGE);
+  return { key, view: await ensureView(key) };
 }
 
-/** Runs Claude's browser tool `tool` and answers with its result. */
-export async function runAgentTool(
-  tool: string,
-  args: Record<string, unknown>,
-  agent: AgentRef | null,
-): Promise<unknown> {
+function listTabs(agent: AgentRef | null): string {
+  return tabsResult(
+    orderedTabs().map((t) => ({
+      key: t.key,
+      title: t.title,
+      url: t.url,
+      pinned: t.pinned,
+      claudes: t.claudes,
+      asked: !!t.request,
+    })),
+    claudeTabs.get(taskOf(agent)) ?? null,
+  );
+}
+
+function selectForClaude(args: Record<string, unknown>, agent: AgentRef | null): string {
+  const key = targetOf(args, agent);
+  if (key === null) throw new Error("Name the tab to use, by its id from browser_tabs.");
+  claudeTabs.set(taskOf(agent), key);
+  const tab = tabOf(key);
+  const whose = mayDrive(tab)
+    ? "It is yours."
+    : tab.pinned
+      ? "It is the user's and pinned: you can only read it."
+      : "It is the user's: you can read it; ask with browser_tab_request before clicking or typing in it.";
+  return `Tab ${key} (${tab.url || "start page"}) is your current tab. ${whose}`;
+}
+
+function closeForClaude(args: Record<string, unknown>, agent: AgentRef | null): string {
+  const key = targetOf(args, agent);
+  if (key === null) throw new Error(NO_PAGE);
+  const tab = tabOf(key);
+  if (!mayDrive(tab) || tab.handed) return `Tab ${key} is the user's: it is theirs to close.`;
+  void release(key);
+  closeTab(key);
+  return `Closed tab ${key}.`;
+}
+
+type RequestChoice = { choice: "hand" | "copy" } | { choice: "decline"; reason?: string };
+
+/**
+ * Claude asks to click and type in one of the user's tabs. The question shows in the chat's panel
+ * and on the tab itself; until it is answered Claude only reads the tab.
+ */
+async function requestTab(args: Record<string, unknown>, agent: AgentRef | null): Promise<string> {
+  const key = targetOf(args, agent);
+  if (key === null) throw new Error("Name the tab you ask for, by its id from browser_tabs.");
+  const tab = tabOf(key);
+  if (mayDrive(tab)) return `Tab ${key} is already yours.`;
+  if (tab.pinned) return notYours(tab);
+  if (tab.request) return `You already asked for tab ${key}: wait for the user's answer.`;
+  const reason = typeof args.reason === "string" ? args.reason.trim() : "";
+  if (!reason) throw new Error("Say why you need this tab in `reason`: the user reads it before answering.");
+  const title = tab.title || hostLabel(tab.url) || key;
+  const answer = await new Promise<RequestChoice>((resolve) => {
+    let withdraw = () => {};
+    const done = (choice: RequestChoice) => {
+      withdraw();
+      updateTab(key, { request: null });
+      resolve(choice);
+    };
+    updateTab(key, {
+      request: {
+        taskId: agent?.taskId ?? null,
+        title: agent?.title ?? "",
+        reason,
+        answer: (choice, why) => done(choice === "decline" ? { choice, reason: why } : { choice }),
+      },
+    });
+    if (agent?.taskId) {
+      withdraw = askInAgentPanel({
+        id: `browser-tab:${agent.taskId}:${key}`,
+        taskId: agent.taskId,
+        title: tx`Let Claude use your tab “${title}”?`,
+        detail: tx`${reason} Until you answer, Claude only reads this tab.`,
+        options: [
+          { id: "hand", label: tx("Hand over this tab") },
+          { id: "copy", label: tx("Open a copy for Claude instead") },
+          { id: "decline", label: tx("Don't allow, tell Claude why…"), reason: tx("Why not? Claude reads this") },
+        ],
+        answer: (id, why) =>
+          done(id === "decline" ? { choice: "decline", reason: why } : { choice: id as "hand" | "copy" }),
+      });
+    } else {
+      // No panel to ask in: the tab's own row asks.
+      void showTab(key, false);
+    }
+  });
+  if (!hasTab(key)) return `Tab ${key} was closed before the user answered.`;
+  if (answer.choice === "decline")
+    return answer.reason
+      ? `The user didn't hand over tab ${key}: ${answer.reason}`
+      : `The user didn't hand over tab ${key}. Keep to your own tabs; you can still read theirs.`;
+  if (answer.choice === "hand") {
+    updateTab(key, { claudes: true, handed: true });
+    claudeTabs.set(taskOf(agent), key);
+    return `The user handed you tab ${key} (${tabOf(key).url}). You can click and type in it now; it is your current tab, and theirs again when you are done with it.`;
+  }
+  const url = tabOf(key).url;
+  const copy = openClaudeTab(agent, /^https?:/.test(url) ? url : null);
+  void ensureView(copy).catch(() => {});
+  return `The user kept tab ${key} and opened a copy of it for you: tab ${copy}, at ${url}. It is your current tab. It starts from the address only, without what they typed into theirs.`;
+}
+
+async function run(tool: string, args: Record<string, unknown>, agent: AgentRef | null): Promise<unknown> {
   const limit = (fallback: number) => {
     const n = Number(args.limit);
     return Number.isFinite(n) && n > 0 ? Math.min(n, 500) : fallback;
@@ -238,11 +474,11 @@ export async function runAgentTool(
     case "browser_navigate":
       return navigate(args, agent);
     case "browser_read": {
-      const page = await browserNative.read(needView());
+      const page = await browserNative.read((await reading(args, agent)).view);
       return `Read page · ${page.count} elements\n${page.text}`;
     }
     case "browser_find": {
-      const found = await browserNative.find(needView(), String(args.query ?? ""));
+      const found = await browserNative.find((await reading(args, agent)).view, String(args.query ?? ""));
       return found.text;
     }
     case "browser_click":
@@ -250,8 +486,9 @@ export async function runAgentTool(
     case "browser_type":
       return act("type", args, agent);
     case "browser_screenshot": {
-      const data = await browserNative.snapshot(needView(), true);
-      const tab = tabOf(MAIN_TAB);
+      const { key, view } = await reading(args, agent);
+      const data = await browserNative.snapshot(view, true);
+      const tab = tabOf(key);
       return {
         summary: `Screenshot of ${tab.url}`,
         url: tab.url,
@@ -260,16 +497,51 @@ export async function runAgentTool(
       };
     }
     case "browser_console": {
-      needView();
-      const { summary, lines } = consoleResult(tabOf(MAIN_TAB).console, args.level as string | undefined, limit(50));
+      const { key } = await reading(args, agent);
+      const { summary, lines } = consoleResult(tabOf(key).console, args.level as string | undefined, limit(50));
       return `${summary}\n${lines}`;
     }
     case "browser_network": {
-      needView();
-      const { summary, lines } = networkResult(tabOf(MAIN_TAB).network, limit(50));
+      const { key } = await reading(args, agent);
+      const { summary, lines } = networkResult(tabOf(key).network, limit(50));
       return `${summary}\n${lines}`;
     }
+    case "browser_tabs":
+      return listTabs(agent);
+    case "browser_tab_new": {
+      if (typeof args.url === "string" && args.url.trim()) return navigate(args, agent, true);
+      const key = openClaudeTab(agent);
+      await showBrowser(false);
+      return `Opened tab ${key}. It is your current tab: open a page in it with browser_navigate.`;
+    }
+    case "browser_tab_select":
+      return selectForClaude(args, agent);
+    case "browser_tab_close":
+      return closeForClaude(args, agent);
+    case "browser_tab_request":
+      return requestTab(args, agent);
     default:
       throw new Error(`Unknown browser tool ${tool}`);
   }
+}
+
+/** Runs Claude's browser tool `tool` and answers with its result. */
+export async function runAgentTool(
+  tool: string,
+  args: Record<string, unknown>,
+  agent: AgentRef | null,
+): Promise<unknown> {
+  const result = await run(tool, args, agent);
+  const notice = notices.get(taskOf(agent));
+  if (notice === undefined || typeof result !== "string") return result;
+  notices.delete(taskOf(agent));
+  return `${notice}\n${result}`;
+}
+
+/** Every tab is the user's again (the Browser tab closed). */
+export function releaseAll() {
+  for (const timer of idle.values()) clearTimeout(timer);
+  idle.clear();
+  notices.clear();
+  for (const tab of Object.values(useBrowser.getState().tabs)) if (tab.agent) void release(tab.key);
 }

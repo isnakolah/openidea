@@ -4,7 +4,7 @@
  */
 import { create } from "zustand";
 import type { NetworkEntry } from "../model";
-import { MAIN_TAB, tabOf, useBrowser, type BrowserTab } from "../store";
+import { tabOf, useBrowser, type BrowserTab } from "../store";
 import type { ListFilter } from "./model";
 
 export type DetailTab = "overview" | "headers" | "payload" | "response" | `log:${number}` | "sql" | "decoded";
@@ -29,26 +29,37 @@ export const useNetworkUi = create<NetworkUi>(() => ({
   consoleLevel: "all",
 }));
 
-/** The browser tabs in the order they were opened, the project's own first. */
-export function pageKeys(tabs: Record<string, BrowserTab>): string[] {
-  return Object.keys(tabs).sort((a, b) => (a === MAIN_TAB ? -1 : b === MAIN_TAB ? 1 : a.localeCompare(b)));
+/** The browser tabs, in the tab row's order. */
+export function pageKeys(tabs: Record<string, BrowserTab>, order: readonly string[]): string[] {
+  return order.filter((key) => key in tabs);
 }
 
-/** The browser tab a tool window shows: its chosen one while open, else the first. */
+/** The browser tab a tool window shows: its chosen one, else the selected tab (the windows follow it). */
 export function usePage(which: "network" | "console"): string | null {
   const chosen = useNetworkUi((s) => (which === "network" ? s.networkPage : s.consolePage));
-  const keys = useBrowser((s) => pageKeys(s.tabs).join("\n"));
+  const keys = useBrowser((s) => pageKeys(s.tabs, s.order).join("\n"));
+  const selected = useBrowser((s) => s.selected);
   const list = keys ? keys.split("\n") : [];
   if (chosen && list.includes(chosen)) return chosen;
-  return list[0] ?? null;
+  return selected && list.includes(selected) ? selected : (list[0] ?? null);
 }
 
 export function currentPage(which: "network" | "console"): string | null {
   const s = useNetworkUi.getState();
   const chosen = which === "network" ? s.networkPage : s.consolePage;
-  const list = pageKeys(useBrowser.getState().tabs);
-  return chosen && list.includes(chosen) ? chosen : (list[0] ?? null);
+  const browser = useBrowser.getState();
+  const list = pageKeys(browser.tabs, browser.order);
+  if (chosen && list.includes(chosen)) return chosen;
+  return browser.selected && list.includes(browser.selected) ? browser.selected : (list[0] ?? null);
 }
+
+// Console and Network follow the selected tab: choosing another tab in the row shows its page there.
+useBrowser.subscribe((s, prev) => {
+  if (s.selected === prev.selected) return;
+  const ui = useNetworkUi.getState();
+  if (ui.networkPage !== null || ui.consolePage !== null)
+    useNetworkUi.setState({ networkPage: null, consolePage: null });
+});
 
 export function selectRequest(tab: string, id: number | null) {
   useNetworkUi.setState((s) => ({ selected: { ...s.selected, [tab]: id } }));

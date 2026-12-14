@@ -51,6 +51,8 @@ describe("NetworkTraceStatus", () => {
     running = [true, false];
     useBrowser.setState({
       tabs: { browser: { key: "browser", url: "http://localhost:5173/", network: [ENTRY] } as BrowserTab },
+      order: ["browser"],
+      selected: "browser",
       recent: [],
     });
     useNetworkUi.setState({ networkPage: null, selected: { browser: 7 } });

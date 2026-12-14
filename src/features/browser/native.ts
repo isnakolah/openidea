@@ -15,6 +15,7 @@ export type BrowserEvent =
   | { type: "shortcut"; key: string; code: string; meta: boolean; shift: boolean; alt: boolean; ctrl: boolean }
   | { type: "focus"; focused: boolean }
   | { type: "blocked"; url: string; site: string }
+  | { type: "newTab"; url: string }
   | { type: "crashed" };
 
 export interface BrowserRead {
@@ -198,6 +199,8 @@ export const browserNative = {
   networkBody: (view: number, id: number) => callDesktop<NetworkBody>("browser_network_body", { view, id }),
   replay: (view: number, id: number) => callDesktop<number>("browser_replay", { view, id }),
   setDriving: (view: number, driving: boolean) => callDesktop<void>("browser_set_driving", { view, driving }),
+  /** Keeps the view on the site of `url` (links elsewhere ask for a new tab); `null` unpins it. */
+  setPinned: (view: number, url: string | null) => callDesktop<void>("browser_set_pinned", { view, url }),
   openInspector: (view: number) => callDesktop<void>("browser_open_inspector", { view }),
   focus: (view: number, focused: boolean) => callDesktop<void>("browser_focus", { view, focused }),
   siteData: () => callDesktop<SiteDataRecord[]>("browser_site_data", {}),

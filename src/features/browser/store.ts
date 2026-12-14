@@ -1,31 +1,57 @@
 /**
- * The built-in browser's tabs: each editor tab of kind `browser` owns one native web view for as
- * long as the tab is open (switching tabs only hides it). Claude uses the project's main tab.
+ * The built-in browser's tabs. One editor tab of kind `browser` holds them all: each browser tab
+ * owns a native web view once it has been shown (switching tabs only hides it), and the set is
+ * the workspace's own (a checkout keeps its tabs, saved as addresses under its folder). Claude
+ * works in tabs it opened or was handed; a pinned tab is always the user's.
  */
 import { create } from "zustand";
 import { dispatchForwardedKey } from "@/platform/keymap";
 import { tx } from "@/platform/i18n";
-import { maybeEditorService, notifyTabTitlesChanged } from "@/workbench/contributions";
-import { cssColorToRgb, hostLabel, type ConsoleEntry, type NetworkEntry } from "./model";
+import { maybeEditorService, notifyTabTitlesChanged, useWebRunConfigs } from "@/workbench/contributions";
+import {
+  cssColorToRgb,
+  hostLabel,
+  parseSavedTabs,
+  TAB_CAP,
+  tabAfterClose,
+  tabToReplace,
+  type ConsoleEntry,
+  type NetworkEntry,
+  type SavedTabs,
+} from "./model";
 import { browserNative, type BrowserEvent } from "./native";
 
 export const BROWSER_KIND = "browser";
-/** The project's browser tab: links, run configurations and Claude reuse it. */
+/** The key of the Browser editor tab: one per window, holding every browser tab of the workspace. */
 export const MAIN_TAB = "browser";
 
 const CONSOLE_CAP = 1000;
 const NETWORK_CAP = 500;
 const RECENT_CAP = 8;
+const SAVE_MS = 300;
+const STORAGE_PREFIX = "openidea.browserTabs.v1:";
 
-/** Claude using a tab: who, and what it does now (`clicking Execute`). */
+/** Claude using a tab: who, what it does now (`clicking Execute`) and how far along it is (`3/6`). */
 export interface AgentUse {
   taskId: string | null;
   title: string;
   doing: string | null;
+  step: string | null;
+}
+
+/** Claude asks to click and type in one of the user's tabs; until they answer it only reads it. */
+export interface TabRequest {
+  taskId: string | null;
+  /** The chat asking. */
+  title: string;
+  reason: string;
+  answer: (choice: "hand" | "copy" | "decline", reason?: string) => void;
 }
 
 export interface BrowserTab {
   key: string;
+  /** When it was opened, among this window's tabs: the oldest goes first at the cap. */
+  opened: number;
   view: number | null;
   url: string;
   title: string;
@@ -38,9 +64,18 @@ export interface BrowserTab {
   unavailable: string | null;
   console: ConsoleEntry[];
   network: NetworkEntry[];
+  /** Kept at the left as an icon, across restarts; never Claude's. */
+  pinned: boolean;
+  /** Claude opened it, or the user handed it over: Claude may click and type here. */
+  claudes: boolean;
+  /** One of the user's tabs, handed to Claude: theirs again when Claude is done with it. */
+  handed: boolean;
   agent: AgentUse | null;
   /** The user clicked or typed while Claude drove: Claude waits until they hand it back. */
   tookOver: boolean;
+  /** The user pinned the tab Claude was using: Claude stopped here and works in another. */
+  stoppedByPin: boolean;
+  request: TabRequest | null;
   /** The page has the keyboard. */
   focused: boolean;
   /** Its run configuration's app stopped: "App stopped" shows over the page. */
@@ -49,6 +84,10 @@ export interface BrowserTab {
   size: number;
   /** A site Claude asked for, waiting for the user here (no agent panel to ask in). */
   ask: PaneAsk | null;
+  /** A saved address not loaded yet: it loads when the tab is first shown. */
+  pending: string | null;
+  /** The page changed while the user was looking elsewhere. */
+  changed: boolean;
 }
 
 export interface PaneAsk {
@@ -59,13 +98,20 @@ export interface PaneAsk {
 
 interface BrowserState {
   tabs: Record<string, BrowserTab>;
+  /** The row's order: pinned tabs first. */
+  order: string[];
+  selected: string | null;
   recent: { url: string; title: string }[];
 }
 
-export const useBrowser = create<BrowserState>(() => ({ tabs: {}, recent: [] }));
+export const useBrowser = create<BrowserState>(() => ({ tabs: {}, order: [], selected: null, recent: [] }));
 
-const blank = (key: string): BrowserTab => ({
+let nextTab = 1;
+
+/** A tab with nothing in it yet. */
+export const blankTab = (key: string): BrowserTab => ({
   key,
+  opened: 0,
   view: null,
   url: "",
   title: "",
@@ -77,21 +123,34 @@ const blank = (key: string): BrowserTab => ({
   unavailable: null,
   console: [],
   network: [],
+  pinned: false,
+  claudes: false,
+  handed: false,
   agent: null,
   tookOver: false,
+  stoppedByPin: false,
+  request: null,
   focused: false,
   stopped: false,
   size: 0,
   ask: null,
+  pending: null,
+  changed: false,
 });
 
+/** The tab `key`, or an empty stand-in once it has closed. */
 export function tabOf(key: string): BrowserTab {
-  return useBrowser.getState().tabs[key] ?? blank(key);
+  return useBrowser.getState().tabs[key] ?? blankTab(key);
 }
 
+export const hasTab = (key: string) => key in useBrowser.getState().tabs;
+export const selectedKey = () => useBrowser.getState().selected;
+
+/** Changes an open tab; a tab that has closed stays closed. */
 export function updateTab(key: string, patch: Partial<BrowserTab> | ((tab: BrowserTab) => Partial<BrowserTab>)) {
   useBrowser.setState((s) => {
-    const tab = s.tabs[key] ?? blank(key);
+    const tab = s.tabs[key];
+    if (!tab) return s;
     const next = { ...tab, ...(typeof patch === "function" ? patch(tab) : patch) };
     return { tabs: { ...s.tabs, [key]: next } };
   });
@@ -100,7 +159,21 @@ export function updateTab(key: string, patch: Partial<BrowserTab> | ((tab: Brows
 /** The tab's name: the page title, else its host. */
 export function tabTitleOf(key: string): string {
   const tab = useBrowser.getState().tabs[key];
-  return tab?.title || (tab?.url ? hostLabel(tab.url) : "") || tx("Browser");
+  return tab?.title || (tab?.url ? hostLabel(tab.url) : "") || tx("New Tab");
+}
+
+export const browserTabCount = () => useBrowser.getState().order.length;
+/** Claude is using one of the tabs. */
+export const claudeInBrowser = () => Object.values(useBrowser.getState().tabs).some((t) => t.agent !== null);
+
+/** The tabs in the row's order. */
+export function orderedTabs(s: BrowserState = useBrowser.getState()): BrowserTab[] {
+  return s.order.map((key) => s.tabs[key]).filter((t): t is BrowserTab => !!t);
+}
+
+/** Where a new tab starts: the workspace's app when it runs, else the start page. */
+export function homeUrl(): string | null {
+  return useWebRunConfigs.getState().configs.find((c) => c.running)?.url ?? null;
 }
 
 function remember(url: string, title: string) {
@@ -110,10 +183,115 @@ function remember(url: string, title: string) {
   }));
 }
 
+/** What the tab row and Claude's tools are told about: a tab closing, and Claude losing one to a pin. */
+export const tabEvents = {
+  closed: new Set<(key: string) => void>(),
+  pinnedAway: new Set<(key: string, use: AgentUse | null) => void>(),
+};
+
+/** The tab each chat's tools use when they name none (`taskId`, or `""` outside a chat). */
+export const claudeTabs = new Map<string, string>();
+
+export interface OpenTab {
+  /** Shown as its address until the tab is first shown, then loaded. */
+  url?: string | null;
+  select?: boolean;
+  claudes?: boolean;
+  /** Opens next to this tab instead of at the end. */
+  after?: string | null;
+}
+
+/** Adds a tab to the row. At the cap it takes the place of the oldest that is neither pinned nor Claude's. */
+export function openTab(options: OpenTab = {}): string {
+  const s = useBrowser.getState();
+  const select = options.select ?? true;
+  if (s.order.length >= TAB_CAP) {
+    const oldestFirst = Object.values(s.tabs)
+      // A tab opened behind the one on screen never closes the one on screen.
+      .filter((t) => select || t.key !== s.selected)
+      .sort((a, b) => a.opened - b.opened);
+    const replaced = tabToReplace(oldestFirst, 0);
+    if (replaced) closeTab(replaced);
+  }
+  const opened = nextTab++;
+  const key = `t${opened}`;
+  const url = options.url ?? null;
+  useBrowser.setState((now) => {
+    const at = options.after && !now.tabs[options.after]?.pinned ? now.order.indexOf(options.after) : -1;
+    const order = [...now.order];
+    order.splice(at < 0 ? order.length : at + 1, 0, key);
+    const tab: BrowserTab = { ...blankTab(key), opened, url: url ?? "", pending: url, claudes: !!options.claudes };
+    return { tabs: { ...now.tabs, [key]: tab }, order, selected: select || !now.selected ? key : now.selected };
+  });
+  return key;
+}
+
+export function selectTab(key: string) {
+  if (!hasTab(key)) return;
+  useBrowser.setState((s) => ({ selected: key, tabs: { ...s.tabs, [key]: { ...s.tabs[key]!, changed: false } } }));
+}
+
+/** Closes a tab and its page. The tab shown next is its right neighbour. */
+export function closeTab(key: string) {
+  const tab = useBrowser.getState().tabs[key];
+  if (!tab) return;
+  tab.request?.answer("decline");
+  tab.ask?.answer("decline");
+  useBrowser.setState((s) => {
+    const tabs = { ...s.tabs };
+    delete tabs[key];
+    return { tabs, order: s.order.filter((k) => k !== key), selected: tabAfterClose(s.order, key, s.selected) };
+  });
+  for (const [task, at] of claudeTabs) if (at === key) claudeTabs.delete(task);
+  tabEvents.closed.forEach((fn) => fn(key));
+  if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
+}
+
+/**
+ * Pins a tab (an icon at the left, kept across restarts, on its own site) or unpins it. A pinned
+ * tab is the user's: Claude stops using one that gets pinned.
+ */
+export function setPinned(key: string, pinned: boolean) {
+  const tab = useBrowser.getState().tabs[key];
+  if (!tab || tab.pinned === pinned) return;
+  const use = tab.agent;
+  const wasClaudes = tab.claudes;
+  if (pinned) tab.request?.answer("decline");
+  useBrowser.setState((s) => {
+    const rest = s.order.filter((k) => k !== key);
+    const pins = rest.filter((k) => s.tabs[k]?.pinned).length;
+    const order = [...rest.slice(0, pins), key, ...rest.slice(pins)];
+    const next: BrowserTab = pinned
+      ? {
+          ...tab,
+          pinned: true,
+          claudes: false,
+          handed: false,
+          agent: null,
+          tookOver: false,
+          stoppedByPin: !!use || wasClaudes,
+          request: null,
+        }
+      : { ...tab, pinned: false, stoppedByPin: false };
+    return { order, tabs: { ...s.tabs, [key]: next } };
+  });
+  if (tab.view !== null) {
+    void browserNative.setPinned(tab.view, pinned ? tab.url || tab.pending : null).catch(() => {});
+    if (pinned && use) void browserNative.setDriving(tab.view, false).catch(() => {});
+  }
+  if (pinned && (use || wasClaudes)) tabEvents.pinnedAway.forEach((fn) => fn(key, use));
+}
+
+/** Whether the user is looking at tab `key` now. */
+function onScreen(key: string): boolean {
+  return useBrowser.getState().selected === key && document.hasFocus();
+}
+
 function onEvent(key: string, e: BrowserEvent) {
   switch (e.type) {
     case "navigation": {
       const before = tabOf(key);
+      const moved = before.title !== e.title || before.url !== e.url;
       updateTab(key, {
         url: e.url,
         title: e.title,
@@ -122,9 +300,10 @@ function onEvent(key: string, e: BrowserEvent) {
         canGoForward: e.canGoForward,
         crashed: false,
         ...(e.loading && e.url !== before.url ? { error: null, stopped: false } : {}),
+        ...(moved && !e.loading && !onScreen(key) ? { changed: true } : {}),
       });
       if (!e.loading && e.title) remember(e.url, e.title);
-      if (before.title !== e.title || before.url !== e.url) notifyTabTitlesChanged();
+      if (moved) notifyTabTitlesChanged();
       break;
     }
     case "loadFailed":
@@ -161,12 +340,33 @@ function onEvent(key: string, e: BrowserEvent) {
         true,
       );
       break;
+    case "newTab":
+      void openFromPage(key, e.url);
+      break;
     case "crashed":
       updateTab(key, { crashed: true, loading: false });
       break;
     case "blocked":
       break;
   }
+}
+
+/**
+ * The page of tab `from` asked for a new tab (a link opening a window, or a pinned tab's link to
+ * another site): it opens beside it and is selected. Opened by Claude's click, it is Claude's
+ * tab, and only for a site Claude may open.
+ */
+async function openFromPage(from: string, url: string) {
+  const source = tabOf(from);
+  const byClaude = !!source.agent && !source.tookOver && !source.pinned;
+  if (byClaude) {
+    const access = await browserNative.siteAccess(url).catch(() => null);
+    if (!access || (access.kind !== "free" && access.kind !== "approved")) return;
+  }
+  if (!hasTab(from)) return;
+  const key = openTab({ url, select: true, claudes: byClaude, after: from });
+  if (byClaude && source.agent) claudeTabs.set(source.agent.taskId ?? "", key);
+  void ensureView(key).catch(() => {});
 }
 
 const opening = new Map<string, Promise<number>>();
@@ -176,16 +376,24 @@ function pointerColor(): number[] | null {
   return cssColorToRgb(getComputedStyle(document.documentElement).getPropertyValue("--agent-claude"));
 }
 
-/** The tab's native view, opened on first use. */
+/** The tab's native view, opened on first use; a saved address loads with it. */
 export function ensureView(key: string, url: string | null = null): Promise<number> {
-  const view = tabOf(key).view;
-  if (view !== null) return Promise.resolve(view);
+  const tab = tabOf(key);
+  if (tab.view !== null) return Promise.resolve(tab.view);
   const pending = opening.get(key);
   if (pending) return pending;
+  const first = url ?? tab.pending;
+  updateTab(key, { pending: null });
   const open = browserNative
-    .open(url, pointerColor(), (e) => onEvent(key, e))
+    .open(first, pointerColor(), (e) => onEvent(key, e))
     .then((id) => {
-      updateTab(key, { view: id, unavailable: null, url: url ?? tabOf(key).url, loading: !!url });
+      if (!hasTab(key)) {
+        void browserNative.close(id).catch(() => {});
+        throw new Error(tx("This browser tab is closed"));
+      }
+      updateTab(key, { view: id, unavailable: null, url: first ?? tabOf(key).url, loading: !!first });
+      const now = tabOf(key);
+      if (now.pinned) void browserNative.setPinned(id, now.url).catch(() => {});
       return id;
     })
     .catch((error: unknown) => {
@@ -197,22 +405,131 @@ export function ensureView(key: string, url: string | null = null): Promise<numb
   return open;
 }
 
-/** The tab closed: its page goes with it. */
-export function disposeTab(key: string) {
-  const view = tabOf(key).view;
-  useBrowser.setState((s) => {
-    const tabs = { ...s.tabs };
-    delete tabs[key];
-    return { tabs };
-  });
-  if (view !== null) void browserNative.close(view).catch(() => {});
+const browserInput = () => ({ kind: BROWSER_KIND, key: MAIN_TAB, data: { key: MAIN_TAB } });
+
+/** Shows the Browser editor tab, with a first tab when it has none. */
+export async function showBrowser(focus: boolean): Promise<void> {
+  if (!useBrowser.getState().order.length) openTab({ url: homeUrl() });
+  await maybeEditorService()?.openInput(browserInput(), { focus });
 }
 
-/** Shows tab `key` in the editor (opening it when needed). */
+/** Shows browser tab `key` in the editor. */
 export async function showTab(key: string, focus: boolean): Promise<void> {
-  updateTab(key, {});
-  await maybeEditorService()?.openInput({ kind: BROWSER_KIND, key, data: { key } }, { focus });
+  selectTab(key);
+  await showBrowser(focus);
 }
 
-let nextTab = 1;
-export const newTabKey = () => `${MAIN_TAB}:${nextTab++}`;
+/**
+ * The Browser editor tab closed: every page goes with it, and the tabs stay as addresses that
+ * load again when the browser is next shown.
+ */
+export function closeBrowser() {
+  const s = useBrowser.getState();
+  const tabs: Record<string, BrowserTab> = {};
+  for (const tab of Object.values(s.tabs)) {
+    tab.request?.answer("decline");
+    tab.ask?.answer("decline");
+    if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
+    tabs[tab.key] = {
+      ...blankTab(tab.key),
+      opened: tab.opened,
+      url: tab.url,
+      title: tab.title,
+      pinned: tab.pinned,
+      claudes: tab.claudes && !tab.handed,
+      size: tab.size,
+      pending: /^https?:/.test(tab.url) ? tab.url : null,
+    };
+    tabEvents.closed.forEach((fn) => fn(tab.key));
+  }
+  claudeTabs.clear();
+  useBrowser.setState({ tabs });
+}
+
+// --- The workspace's tabs, saved as addresses. ---
+
+let workspace: string | null = null;
+let saved = "";
+let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+function snapshot(s: BrowserState): SavedTabs {
+  const tabs = orderedTabs(s);
+  return {
+    tabs: tabs.map((t) => ({ url: t.url, title: t.title, pinned: t.pinned, claudes: t.claudes && !t.handed })),
+    selected: Math.max(
+      0,
+      tabs.findIndex((t) => t.key === s.selected),
+    ),
+    recent: s.recent,
+  };
+}
+
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  if (workspace === null) return;
+  const text = JSON.stringify(snapshot(useBrowser.getState()));
+  if (text === saved) return;
+  saved = text;
+  try {
+    localStorage.setItem(STORAGE_PREFIX + workspace, text);
+  } catch {
+    // Storage is full or unavailable: the tabs last for this run only.
+  }
+}
+
+/**
+ * Makes `root`'s saved tabs the window's (a checkout keeps its own): the pages of the workspace
+ * left close, and every saved tab comes back as an address that loads when first shown.
+ */
+export function loadWorkspaceTabs(root: string | null) {
+  if (root === workspace) return;
+  save();
+  for (const tab of Object.values(useBrowser.getState().tabs)) {
+    tab.request?.answer("decline");
+    tab.ask?.answer("decline");
+    tabEvents.closed.forEach((fn) => fn(tab.key));
+    if (tab.view !== null) void browserNative.close(tab.view).catch(() => {});
+  }
+  claudeTabs.clear();
+  workspace = root;
+  let stored: string | null = null;
+  try {
+    stored = root === null ? null : localStorage.getItem(STORAGE_PREFIX + root);
+  } catch {
+    stored = null;
+  }
+  const data = parseSavedTabs(stored);
+  saved = stored ?? "";
+  const tabs: Record<string, BrowserTab> = {};
+  const order: string[] = [];
+  for (const entry of data?.tabs ?? []) {
+    const opened = nextTab++;
+    const key = `t${opened}`;
+    order.push(key);
+    tabs[key] = {
+      ...blankTab(key),
+      opened,
+      url: entry.url,
+      title: entry.title,
+      pinned: entry.pinned,
+      claudes: entry.claudes,
+      pending: /^https?:/.test(entry.url) ? entry.url : null,
+    };
+  }
+  useBrowser.setState({ tabs, order, selected: order[data?.selected ?? 0] ?? null, recent: data?.recent ?? [] });
+}
+
+useBrowser.subscribe((s, prev) => {
+  if (s.order.length !== prev.order.length || claudeInBrowser() !== Object.values(prev.tabs).some((t) => t.agent))
+    notifyTabTitlesChanged();
+  if (workspace !== null && !saveTimer) saveTimer = setTimeout(save, SAVE_MS);
+});
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", save);
+  // Back at the window: what changed in the tab on screen has been seen.
+  window.addEventListener("focus", () => {
+    const key = useBrowser.getState().selected;
+    if (key && tabOf(key).changed) updateTab(key, { changed: false });
+  });
+}
