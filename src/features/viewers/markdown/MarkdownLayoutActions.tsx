@@ -4,17 +4,18 @@ import { tx } from "@/platform/i18n";
 import { readingAppliesTo, useReadingSettings } from "@/platform/readingSettings";
 import { Icon, showContextMenu, tooltipAttrs, useContextMenuStore } from "@/ui";
 import { RenderedDocumentToolbar } from "@/workbench/contributions";
-import type { LayoutMode } from "../layoutModes";
-import { modeOf, useMarkdownModes } from "./modes";
+import { isMdxPath } from "../fileKinds";
+import { useMarkdownMode, type MarkdownLayoutMode } from "./modes";
 import { ReadingActions } from "./ReadingPopover";
 import styles from "./Markdown.module.css";
 
 /**
- * Source / Split / Read: the Editor Only / Editor and Preview / Preview Only actions as one button
- * showing the current view; its menu rows are the actions, with their names and shortcuts.
+ * Source / Split / Live / Read: the Editor Only / Editor and Preview / Live Preview / Preview Only
+ * actions as one button showing the current view; its menu rows are the actions, with their names
+ * and shortcuts.
  */
 const VIEWS: readonly {
-  mode: LayoutMode;
+  mode: MarkdownLayoutMode;
   action: string;
   icon: string;
   title: string;
@@ -32,6 +33,12 @@ const VIEWS: readonly {
     title: "Editor and Preview",
   },
   {
+    mode: "live",
+    action: "markdown.livePreview",
+    icon: "live-preview",
+    title: "Live Preview",
+  },
+  {
     mode: "preview",
     action: "markdown.previewOnly",
     icon: "markdown-read",
@@ -40,11 +47,12 @@ const VIEWS: readonly {
 ];
 
 export function MarkdownLayoutActions({ path, tabId }: { path: string; tabId: string }) {
-  const mode = useMarkdownModes((s) => modeOf(s, tabId));
+  const mode = useMarkdownMode(tabId, path);
+  const views = isMdxPath(path) ? VIEWS.filter((v) => v.mode !== "live") : VIEWS;
   const reading = readingAppliesTo(useReadingSettings(), path) && mode === "preview";
   const button = useRef<HTMLButtonElement>(null);
   const open = useContextMenuStore((s) => !!s.menu && s.menu.owner === button.current && !!button.current);
-  const current = VIEWS.find((v) => v.mode === mode) ?? VIEWS[0]!;
+  const current = views.find((v) => v.mode === mode) ?? VIEWS[0]!;
   const label = `${tx("Markdown view")} · ${tx(current.title)}`;
   return (
     <>
@@ -61,7 +69,7 @@ export function MarkdownLayoutActions({ path, tabId }: { path: string; tabId: st
             const r = e.currentTarget.getBoundingClientRect();
             showContextMenu(
               { x: r.left, y: r.bottom + 4 },
-              VIEWS.map((v) => ({
+              views.map((v) => ({
                 kind: "action",
                 action: v.action,
                 arg: tabId,

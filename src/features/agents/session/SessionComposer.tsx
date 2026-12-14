@@ -36,6 +36,7 @@ import { ComposerConfigPickers } from "../ConfigPickers";
 import { HermesProfilePicker } from "../HermesProfilePicker";
 import { McpPicker } from "../McpPicker";
 import { MemoryPicker } from "../MemoryPicker";
+import { summarizeEntriesUsage } from "../observabilityModel";
 import type { PickerAnchor } from "../SessionPicker";
 import { SkillsPicker } from "../SkillsPicker";
 import styles from "../Session.module.css";
@@ -878,6 +879,7 @@ export function SessionComposer({
   /** A request from the header's context meter to open the memory picker. */
   headerMemory?: MemoryRequest | null;
 }) {
+  const entryUsage = useMemo(() => summarizeEntriesUsage(entries), [entries]);
   const { sendWith, whileRunning } = useAgentSettings();
   const project = useProject((s) => s.project);
   const composer = useAgents((s) => s.composers.get(task.id)) ?? emptyDraft();
@@ -1234,6 +1236,17 @@ export function SessionComposer({
       )}
       <Composer
         id={task.id}
+        optimization={
+          !task.remote &&
+          !queuedEdit &&
+          project?.trusted !== false &&
+          provider?.installed &&
+          !unavailableModel &&
+          !configuring &&
+          !sending
+            ? { provider: replyProvider, config }
+            : undefined
+        }
         mentions={mentions}
         focusRequest={focusRequest}
         placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
@@ -1346,6 +1359,7 @@ export function SessionComposer({
               provider={task.provider}
               overrides={task.mcpOverrides}
               workbench={task.toolProfile === "workbench" ? "session" : null}
+              usageByServer={entryUsage.mcpByServer}
               disabled={task.status === "archived"}
               busy={busy}
               openRequest={mcpOpenRequest}
@@ -1363,6 +1377,7 @@ export function SessionComposer({
             <SkillsPicker
               provider={task.provider}
               overrides={task.skillOverrides}
+              usageBySkill={entryUsage.skillsByName}
               disabled={task.status === "archived"}
               busy={busy}
               openRequest={skillsOpenRequest}
@@ -1380,6 +1395,7 @@ export function SessionComposer({
             <MemoryPicker
               provider={task.provider}
               overrides={task.memoryOverrides}
+              usageByPath={entryUsage.memoryPaths}
               disabled={task.status === "archived"}
               busy={busy}
               openRequest={memory?.seq ?? 0}

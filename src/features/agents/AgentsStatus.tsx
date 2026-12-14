@@ -14,13 +14,14 @@ import {
 import { backgroundTaskIcon, hasBackgroundTasks, isInterrupted } from "./model";
 import { openSessions } from "./sessions/sessionsState";
 import { useAgents } from "./store";
+import { useListedTasks } from "./storeState";
 import styles from "./Agents.module.css";
 import autoStyles from "./Automations.module.css";
 
 export function AgentsStatus() {
   useAutomationsSync();
   const tx = useTx();
-  const tasks = useAgents((s) => s.tasks);
+  const tasks = useListedTasks();
   const unread = useAgents((s) => s.unread);
   const host = useAutomations((s) => s.snapshot.host);
   const schedulerBtnRef = useRef<HTMLButtonElement>(null);

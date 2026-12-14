@@ -38,6 +38,8 @@ export interface McpPickerProps {
   provider: string;
   swarm?: boolean;
   overrides: Readonly<Record<string, boolean>> | undefined;
+  /** Optional Level 0 usage counts per MCP server name (lowercase key). */
+  usageByServer?: ReadonlyMap<string, { calls: number; failures: number }>;
   onChange: (nextOverrides: Record<string, boolean>) => void;
   disabled?: boolean;
   /** True while the session is actively running a turn (changes apply on the next turn). */
@@ -60,6 +62,7 @@ export function McpPicker({
   provider,
   swarm = false,
   overrides,
+  usageByServer,
   onChange,
   disabled = false,
   busy = false,
@@ -148,13 +151,18 @@ export function McpPicker({
                 <PickerRow
                   name="openidea"
                   pills={
-                    resolved.ide.lockedReason === "workbench" ? (
-                      <PickerPill>
-                        <T>In use</T>
-                      </PickerPill>
-                    ) : (
-                      resolved.ide.overridden && <PickerSessionPill />
-                    )
+                    <>
+                      {resolved.ide.lockedReason === "workbench" ? (
+                        <PickerPill>
+                          <T>In use</T>
+                        </PickerPill>
+                      ) : (
+                        resolved.ide.overridden && <PickerSessionPill />
+                      )}
+                      {usageByServer && (
+                        <McpUsageBadge usage={usageByServer.get("openidea")} enabled={resolved.ide.enabled} />
+                      )}
+                    </>
                   }
                   sub={
                     resolved.ide.lockedReason === "workbench" ? (
@@ -189,6 +197,8 @@ export function McpPicker({
                   <SessionServerRow
                     key={`ws:${item.name}`}
                     item={item}
+                    usage={usageByServer?.get(item.name.toLowerCase())}
+                    showUsage={!!usageByServer}
                     onToggle={(on) => handleToggleItem(item, on)}
                     onOpenSettings={() => openSettings(MCP_PAGE)}
                   />
@@ -205,6 +215,8 @@ export function McpPicker({
                   <SessionServerRow
                     key={`user:${item.name}`}
                     item={item}
+                    usage={usageByServer?.get(item.name.toLowerCase())}
+                    showUsage={!!usageByServer}
                     onToggle={(on) => handleToggleItem(item, on)}
                     onOpenSettings={() => openSettings(MCP_PAGE)}
                   />
@@ -278,12 +290,30 @@ export function McpPicker({
   );
 }
 
+function McpUsageBadge({ usage, enabled }: { usage?: { calls: number; failures: number }; enabled: boolean }) {
+  if (usage && usage.calls > 0) {
+    return (
+      <PickerPill>{usage.failures > 0 ? `${usage.calls}× · ${usage.failures} err` : `${usage.calls}×`}</PickerPill>
+    );
+  }
+  if (!enabled) return null;
+  return (
+    <PickerPill>
+      <T>Unused</T>
+    </PickerPill>
+  );
+}
+
 function SessionServerRow({
   item,
+  usage,
+  showUsage,
   onToggle,
   onOpenSettings,
 }: {
   item: SessionMcpItem;
+  usage?: { calls: number; failures: number };
+  showUsage?: boolean;
   onToggle: (enabled: boolean) => void;
   onOpenSettings: () => void;
 }) {
@@ -299,6 +329,7 @@ function SessionServerRow({
       name={item.name}
       pills={
         <>
+          {showUsage && <McpUsageBadge usage={usage} enabled={item.enabled} />}
           <PickerPill>{srv.transport.toUpperCase()}</PickerPill>
           {item.shadowsGlobal && (
             <PickerPill>

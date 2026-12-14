@@ -14,6 +14,8 @@ import { editorService, notifications, SessionHeaderItems } from "@/workbench/co
 import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import { attemptDisplayLabel, collectBatchTasks } from "../compareModel";
+import obsStyles from "../Observability.module.css";
+import { summarizeEntriesUsage, type ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
@@ -70,9 +72,11 @@ function TurnTime({ since }: { since: number }) {
 function StatusMeter({
   task,
   onOpenMemory,
+  onOpenUsageFacet,
 }: {
   task: AgentTask;
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
+  onOpenUsageFacet?: (facet: ObservabilityFacet) => void;
 }) {
   const show = useAgentSettings();
   const busy = isBusy(task.status);
@@ -94,6 +98,7 @@ function StatusMeter({
         turnTokens={turnTokens}
         now={now}
         onOpenMemory={onOpenMemory}
+        onOpenUsageFacet={onOpenUsageFacet}
       />
     </span>
   );
@@ -265,6 +270,9 @@ export function SessionHeader({
   entries,
   entriesRevision,
   head,
+  usageOpen = false,
+  onToggleUsage,
+  onOpenUsageFacet,
   onFocusComposer,
   onOpenMemory,
 }: {
@@ -273,10 +281,18 @@ export function SessionHeader({
   /** Bumped when `entries` was grown in place. */
   entriesRevision: number;
   head: string | null;
+  usageOpen?: boolean;
+  onToggleUsage?: () => void;
+  onOpenUsageFacet?: (facet: ObservabilityFacet) => void;
   onFocusComposer: () => void;
   /** Opens the session's memory picker below the meter's button. */
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
 }) {
+  const usageSummary = useMemo(
+    () => summarizeEntriesUsage(entries),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `entriesRevision` marks in-place appends
+    [entries, entriesRevision],
+  );
   const tx = useTx();
   const { showWorkTime } = useAgentSettings();
   const icon = useAgents((s) => agentIcon(task.provider, s.providers));
@@ -420,7 +436,7 @@ export function SessionHeader({
           )}
           <AwaitingFact task={task} />
           <PauseControls task={task} />
-          <StatusMeter task={task} onOpenMemory={onOpenMemory} />
+          <StatusMeter task={task} onOpenMemory={onOpenMemory} onOpenUsageFacet={onOpenUsageFacet} />
           {since != null && <TurnTime since={since} />}
           {task.batch && batchGroup && (batchGroup.attempts.length > 1 || batchGroup.judge) && (
             <>
@@ -469,6 +485,25 @@ export function SessionHeader({
             placement="bottom-end"
             onFocusComposer={onFocusComposer}
           />
+          {onToggleUsage && (
+            <button
+              type="button"
+              className={clsx(obsStyles.usagePill, usageOpen && obsStyles.usagePillActive)}
+              aria-pressed={usageOpen}
+              aria-label={tx("Show Agent Session Usage")}
+              title={tx("Inspect MCP, tool, skill, memory, and plugin usage for this session")}
+              data-testid="session-usage-toggle"
+              onClick={onToggleUsage}
+            >
+              <Icon name="toolwindow-profiler" size={12} />
+              <span>
+                <T>Session Usage</T>
+              </span>
+              {usageSummary.totalCalls > 0 && (
+                <span className={obsStyles.usagePillCount}>{usageSummary.totalCalls}</span>
+              )}
+            </button>
+          )}
           <IconButton
             size="small"
             icon="list"

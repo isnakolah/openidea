@@ -1397,6 +1397,7 @@ impl AgentManager {
             memory_overrides: coordinator.memory_overrides.as_deref().cloned(),
             idle: false,
             ephemeral: false,
+            prompt_optimization: false,
             swarm: false,
             tool_profile: Some(AgentToolProfile::Native),
         };

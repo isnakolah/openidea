@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { AgentTask } from "@/bindings";
 import { automatedTaskVisible, latestAutomatedTaskIds, useAutomations } from "./automationsModel";
 import { groupTasks } from "./model";
-import { useAgents } from "./storeState";
+import { useAgents, useListedTasks } from "./storeState";
 import { swarmListTasks, useSwarms } from "./swarm";
 import { matchTask } from "./taskSearch";
 
@@ -26,7 +26,7 @@ export function membersByCoordinator(tasks: Iterable<AgentTask>) {
 /** The phone list's status groups. */
 // MERGE-DESIGN(P1): status groups only; upstream's pinned and custom sections are left out (O1).
 export function useTaskList(query: string) {
-  const taskRecords = useAgents((s) => s.tasks);
+  const taskRecords = useListedTasks();
   const swarms = useSwarms((s) => s.swarms);
   const tasks = useMemo(() => swarmListTasks(taskRecords, swarms), [taskRecords, swarms]);
   const unread = useAgents((s) => s.unread);

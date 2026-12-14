@@ -156,6 +156,7 @@ ide_command::domains!(
     unity: crate::ops::unity,
     vcs: crate::ops::vcs,
     vcs_commands: crate::ops::vcs::commands,
+    vcs_p4: crate::ops::vcs::p4,
     web: crate::ops::web,
     workflow: crate::ops::workflow,
     xcode_bsp: crate::ops::xcode_bsp,

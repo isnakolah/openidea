@@ -18,6 +18,7 @@ settle the case.
 | C1  | Model comparisons in the Agents panel (upstream #8925)    | A comparison row per status group; attempts nested and named by model    | Keep it                          |
 | DA1 | Plan entry in the session stream (upstream folded row)    | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
 | DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
+| UI1 | First view of an agent's Markdown vs Default view mode    | An agent's document opens in Read whatever the setting says              | Keep it; move the rule to modes  |
 
 A1 and G2 both need the same thing: a small slot in the session row that the Agents panel and
 the Sessions popup share. Doing it once settles both.
@@ -144,6 +145,18 @@ the Sessions popup share. Doing it once settles both.
 
 ---
 
+## UI1: First view of a Markdown document an agent wrote vs the Default view mode setting
+
+- Files: src/features/viewers/markdown/MarkdownEditor.tsx:203 (mode, pin effect)
+- Today (ours): 60d5f880d — a Markdown file an agent wrote (AGENT_FILE_DECORATIONS) opens in Read (Preview Only); the user's own files open in the layout chosen last. Done through an `initial` argument to `pin` in layoutModes.ts.
+- Upstream: b8ffbd330 (#9868, TipTap Live Preview) adds the `markdown.defaultViewMode` setting ("remember" or a fixed mode: editor / split / live / preview) and moves pinning into modes.ts (`pinMarkdownMode(tabId, path)`, `releaseMarkdownMode`, `resolveMarkdownMode`), which no longer uses `layoutModes.pin`.
+- Clash: two rules for a tab's first view. With a fixed default (e.g. Editor Only), should an agent's document still open in Read?
+- Interim resolution: ours wins. While the tab has no entry, an agent's document shows Preview Only; the pin effect writes "preview" for that tab before `pinMarkdownMode`, so `resolveMarkdownMode` treats it as an explicit choice (it is dropped on close by `releaseMarkdownMode` when the default is fixed). Our `pin(tabId, initial?)` stays in layoutModes.ts (now generic), though Markdown no longer calls it.
+- Options:
+  1. **Recommended.** Keep it: Read is the point of an agent's document, and the user can still switch. Move the agent rule into modes.ts (`pinMarkdownMode(tabId, path, initial?)`) so MarkdownEditor doesn't write the store itself, and drop the unused `initial` from layoutModes.ts (knip may flag nothing, but it is dead).
+  2. The setting wins when it is fixed; agent documents open in Read only under "remember".
+  3. Add "Agent documents open in Read" as its own option next to Default view mode on the Markdown settings page.
+
 ## Done during the merge (no decision needed)
 
 - **A2:** upstream's `closeInline` was the same function as our `showTaskList`. The phone view now uses `showTaskList`.
@@ -166,3 +179,11 @@ the Sessions popup share. Doing it once settles both.
 - **External sessions:** a session in use that its agent can't fork (`forkable: false`) is imported instead of forked. Upstream's history-popup paging is not taken (we replaced that popup).
 - **Settings pages:** Azure DevOps and Jira now register through `deferredSettingsPages`, like GitHub, so the phone and the Settings window get them without starting those features.
 - **Checkout parking** works with upstream's close-after-open and draft moving (#9749) through `Host::leave_for_open` (DR1).
+
+### Fourth sync (87 upstream commits, through #10213)
+
+- **Markdown view:** upstream's Live Preview (#9868) is a fourth entry of our single view menu, hidden for MDX; upstream's Default view mode setting applies, except for an agent's document (UI1). Upstream's tests that clicked separate layout buttons now use the menu.
+- **Session stream:** upstream's per-chunk performance work (#10050) is the base; our live step, turn summary and Trail view sit on it. The usage inspector opens from the header meter, since our composer has none.
+- **Prompt rewrites (#10006):** our Sessions list leaves quiet tasks out, like upstream's task list.
+- **Build problems:** upstream's general `build_problems` replaces our Xcode-only field.
+- **Tool calls:** IDE tool calls also carry upstream's attribution. Our `surface` field is a thin box so `AgentEvent::Entry` stays within clippy's size bound.
