@@ -118,6 +118,17 @@ fn git_dir(project: &Path) -> Option<PathBuf> {
     Some(if path.is_absolute() { path } else { project.join(path) })
 }
 
+/// Whether `project` is a linked worktree of a repository (its `.git` is a file whose git
+/// directory names a common one), read without running git. Remote locations never are.
+fn is_linked_worktree(project: &Path) -> bool {
+    if !project.is_absolute() || project.to_string_lossy().contains("://") {
+        return false;
+    }
+    let dot = project.join(".git");
+    std::fs::symlink_metadata(&dot).is_ok_and(|m| m.file_type().is_file())
+        && git_dir(project).is_some_and(|dir| dir.join("commondir").is_file())
+}
+
 /// Branch name, or a short commit when detached. `Err` when HEAD cannot be read (keep the stored value).
 fn read_head_branch(project: &Path) -> Result<Option<String>, ()> {
     let head = std::fs::read_to_string(git_dir(project).ok_or(())?.join("HEAD")).map_err(|_| ())?;
@@ -335,6 +346,52 @@ impl RecentProjects {
         self.persist(&items)
     }
 
+    /// Marks `path` as opened now, keeping the name and branch it is listed with; a project not
+    /// listed yet is added under its folder name. For a project opened through one of its
+    /// worktrees: the project is what was used, and its entry is what moves up.
+    pub fn bump(&self, path: &Path) -> IdeResult<()> {
+        let mut items = self.items.lock();
+        let entry = match items.iter().position(|p| p.path == path) {
+            Some(i) => {
+                let mut entry = items.remove(i);
+                entry.opened_at_ms = now_ms();
+                entry.missing = false;
+                entry
+            }
+            None => RecentProject {
+                path: path.into(),
+                name: folder_name(path),
+                opened_at_ms: now_ms(),
+                branch: None,
+                missing: false,
+            },
+        };
+        items.insert(0, entry);
+        cap(&mut items, &self.groups.lock());
+        self.persist(&items)
+    }
+
+    /// Drops the worktrees listed as projects of their own (a worktree is a checkout of its
+    /// repository's project, listed once). Whether any was listed.
+    pub fn prune_linked_worktrees(&self) -> IdeResult<bool> {
+        let mut items = self.items.lock();
+        let before = items.len();
+        items.retain(|p| !is_linked_worktree(p.path.as_ref()));
+        if items.len() == before {
+            return Ok(false);
+        }
+        self.persist(&items)?;
+        let mut groups = self.groups.lock();
+        let listed = |p: &ide_core::IpcPath| items.iter().any(|i| i.path == *p);
+        if groups.iter().any(|g| g.paths.iter().any(|p| !listed(p))) {
+            for g in groups.iter_mut() {
+                g.paths.retain(|p| listed(p));
+            }
+            write_json(&self.groups_file, &*groups)?;
+        }
+        Ok(true)
+    }
+
     /// Shows `path` as `name` (File › Rename Project…); `None` restores its folder name.
     pub fn rename(&self, path: &Path, name: Option<&str>) -> IdeResult<()> {
         let mut items = self.items.lock();
@@ -545,6 +602,44 @@ mod tests {
         recent.rename(Path::new("/p/app"), None).unwrap();
         assert_eq!(recent.list()[0].name, "app");
         assert_eq!(recent.list().len(), 1);
+    }
+
+    #[test]
+    fn a_worktree_is_never_a_recent_project_of_its_own() {
+        let tmp = tempfile::tempdir().unwrap();
+        let config = tmp.path().join("config");
+        std::fs::create_dir_all(&config).unwrap();
+        // A repository with one linked worktree, laid out as git does.
+        let main = tmp.path().join("app");
+        let worktree = tmp.path().join("app.worktrees").join("fix");
+        let admin = main.join(".git").join("worktrees").join("fix");
+        std::fs::create_dir_all(&admin).unwrap();
+        std::fs::create_dir_all(&worktree).unwrap();
+        std::fs::write(admin.join("commondir"), "../..\n").unwrap();
+        std::fs::write(worktree.join(".git"), format!("gitdir: {}\n", admin.display())).unwrap();
+        assert!(is_linked_worktree(&worktree));
+        assert!(!is_linked_worktree(&main));
+        assert!(!is_linked_worktree(Path::new("ssh://host/home/me/app")));
+
+        // Written by a version that listed worktrees: the worktree goes, the project stays.
+        let recent = RecentProjects::load(&config);
+        recent.touch(&main, Some("main".into())).unwrap();
+        recent.rename(&main, Some("Shop")).unwrap();
+        recent.touch(&worktree, Some("fix".into())).unwrap();
+        recent.touch(Path::new("/p/other"), None).unwrap();
+        assert!(recent.prune_linked_worktrees().unwrap());
+        assert!(!recent.prune_linked_worktrees().unwrap(), "nothing left to drop");
+        let paths = RecentProjects::load(&config).paths();
+        assert_eq!(paths, vec![PathBuf::from("/p/other"), main.clone()]);
+
+        // Working in a worktree moves its project up, under the name and branch it has.
+        recent.bump(&main).unwrap();
+        let first = &recent.list()[0];
+        assert_eq!((first.path.as_ref() as &Path, first.name.as_str()), (main.as_path(), "Shop"));
+        assert_eq!(first.branch.as_deref(), Some("main"));
+        // A project not listed yet is added under its folder name.
+        recent.bump(Path::new("/p/new")).unwrap();
+        assert_eq!(recent.list()[0].name, "new");
     }
 
     const JETBRAINS_RECENT: &str = r#"<application>
