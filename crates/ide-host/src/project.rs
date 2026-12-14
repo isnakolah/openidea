@@ -1796,6 +1796,18 @@ impl Project {
         self.trusted.load(Ordering::Acquire)
     }
 
+    /// The folder that identifies the project this checkout belongs to: the main checkout of a
+    /// worktree (an agent's, or one made in Git), else the project's own root. The checkouts of
+    /// one project share their agents, so this is where those are kept.
+    pub fn repository_root(&self) -> &Path {
+        self.agents.project_root()
+    }
+
+    /// Whether this is a worktree of its project rather than the main checkout.
+    pub fn is_linked_checkout(&self) -> bool {
+        !self.light && !same_dir(self.repository_root(), &self.root)
+    }
+
     pub fn require_trust(&self) -> IdeResult<()> {
         if self.is_trusted() { Ok(()) } else { Err(IdeError::unavailable(RESTRICTED_MODE)) }
     }
@@ -3718,6 +3730,16 @@ fn scope_java_workspace(cfg: &mut ide_language::LanguageServerConfig, window_roo
         data.push_str("-window-");
         data.push_str(&project_key(window_root));
     }
+}
+
+/// The folder that identifies the project the checkout at `root` belongs to, whether or not it is
+/// open: the project an agent's worktree was made for, else the main checkout of a worktree made
+/// in Git, else `root` itself. An open project answers [`Project::repository_root`].
+pub fn repository_root_of(root: &Path) -> PathBuf {
+    ide_agent::worktree_owner_root(root)
+        .or_else(|| ide_vcs::ref_state::linked_worktree_main(root))
+        .and_then(|main| dunce::canonicalize(main).ok())
+        .unwrap_or_else(|| root.to_path_buf())
 }
 
 pub(crate) fn project_key(root: &Path) -> String {

@@ -31,11 +31,16 @@ import { chooseProjectWindow, openRemoteProject, type ProjectWindowOverride } fr
 import { switchCheckout } from "@/workbench/switchCheckout";
 import { openTabColorPicker } from "@/workbench/TabColorPicker";
 import { cycleWindowTab, useWindowGroup } from "@/platform/windowGroups";
-import { editorSwitching } from "@/editor/api";
+import { editorSwitching, seedEditorSession } from "@/editor/api";
+import { adoptSavedToolWindowSizes } from "@/workbench/toolwindows/store";
 import { showWorkspaceDialog } from "./WorkspaceDialog";
 import { sharedWindowActions } from "./sharedWindowActions";
 
 export const LAUNCH_EVENT = "openidea://launch";
+/** The frame is about to show this window, a checkout of its project: `{ token, then }`. */
+const CHECKOUT_PRESENT_EVENT = "openidea://checkout-present";
+/** How long a checkout that opens out of sight waits for its saved tabs before it says it is ready. */
+const CHECKOUT_TABS_WAIT_MS = 800;
 
 function errorText(e: unknown) {
   return e instanceof Error ? e.message : String(e);
@@ -218,7 +223,9 @@ export async function openProjectWithPolicy(
   // Another checkout of this project (a worktree, or back to the main one) opens in place, as a
   // branch would, the one left going on in the background.
   if (current?.isGit && !isRemoteWindow() && (await call(commands.vcsSameRepository(path)).catch(() => false))) {
-    if (await switchCheckout(path)) await openInEditor(files);
+    // Its own window opens the files when it has one; else this window, once it is there.
+    const arrival = files.length ? { action: "file.openPaths", arg: [...files] } : undefined;
+    if ((await switchCheckout(path, undefined, undefined, arrival)) === "here") await openInEditor(files);
     return;
   }
   if (!isRemoteWindow() && current?.workspace?.projects.includes(path)) {
@@ -350,6 +357,43 @@ async function pickFiles(title: string): Promise<string[]> {
   return picked === null ? [] : Array.isArray(picked) ? picked : [picked];
 }
 
+type CheckoutThen = { action: string; arg?: string | null };
+
+/** Lets what was just asked of the workbench render: two turns of the task queue, not animation
+ * frames, which a window out of sight may not get. */
+const rendered = () =>
+  new Promise<void>((resolve) => {
+    setTimeout(() => setTimeout(resolve, 0), 0);
+  });
+
+/** Resolves once the editor has tabs, or after `CHECKOUT_TABS_WAIT_MS` (the checkout saved none). */
+async function tabsRestored(): Promise<void> {
+  const until = Date.now() + CHECKOUT_TABS_WAIT_MS;
+  while (Date.now() < until && !(maybeEditorService()?.openTabs?.().length ?? 0)) {
+    // oxlint-disable-next-line no-await-in-loop -- polls the editor's restore
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+/**
+ * What this window, a checkout of its project, does before the frame shows it: takes the pane
+ * widths of the checkout the frame showed, then runs `then` (open a chat, files), so the swap
+ * lands on the finished picture.
+ */
+async function arriveAsCheckout(then: CheckoutThen | null | undefined): Promise<void> {
+  adoptSavedToolWindowSizes();
+  if (then) {
+    let arg: unknown;
+    try {
+      arg = then.arg ? JSON.parse(then.arg) : undefined;
+    } catch {
+      arg = undefined;
+    }
+    await executeAction(then.action, arg ?? undefined).catch(() => false);
+  }
+  await rendered();
+}
+
 /** Takes this window's pending launch (if any) and opens its project, files or diff pair. */
 let launchQueue: Promise<void> = Promise.resolve();
 export function consumeLaunch(): Promise<void> {
@@ -379,8 +423,11 @@ async function consumePendingLaunch(): Promise<void> {
     if (launch.project) {
       // Another window took this checkout over: this one moves to the checkout it names.
       const project = launch.project;
+      // A checkout that opens for the first time starts with the tabs of the one the frame showed.
+      if (launch.checkout?.seedFrom) seedEditorSession(project, launch.checkout.seedFrom);
       const opened = launch.switchCheckout ? await switchCheckout(project) : await openHere(project);
       if (!opened) return;
+      if (launch.checkout) await tabsRestored();
     }
     if (launch.diff && launch.diffBeforeFiles) {
       const diff = launch.diff;
@@ -394,6 +441,8 @@ async function consumePendingLaunch(): Promise<void> {
       await connectRemote(target, path).catch((e) => openFailed(path, e));
     }
     if (launch.diff && !launch.diffBeforeFiles) await openCliDiff(launch.diff);
+    // The frame shows this checkout once its launch completes: it gets ready first.
+    if (launch.checkout) await arriveAsCheckout(launch.checkout.then);
   } finally {
     await call(commands.windowCompleteLaunch());
   }
@@ -771,6 +820,34 @@ export function installLightEditAutoClose(closeWindow: () => Promise<void> = clo
     void closeWindow().catch((e) => console.warn("could not close the window", e));
   });
   return () => off?.();
+}
+
+/**
+ * This window is a checkout of its project, and its frame is about to show it: it gets ready
+ * (`arriveAsCheckout`) and says so, which is what the frame waits for before the swap.
+ */
+export function installCheckoutArrival(): () => void {
+  if (!isTauri()) return () => {};
+  let disposed = false;
+  let unlisten: (() => void) | undefined;
+  void import("@tauri-apps/api/webviewWindow").then(async ({ getCurrentWebviewWindow }) => {
+    const off = await getCurrentWebviewWindow().listen<{ token: number; then?: CheckoutThen | null }>(
+      CHECKOUT_PRESENT_EVENT,
+      ({ payload }) => {
+        if (disposed) return;
+        // Answered whatever happens: the frame holds the swap for it.
+        void arriveAsCheckout(payload.then)
+          .catch(console.warn)
+          .then(() => commands.checkoutPresented(payload.token).catch(() => undefined));
+      },
+    );
+    if (disposed) off();
+    else unlisten = off;
+  });
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
 }
 
 export function installLaunchHandling(): () => void {

@@ -119,9 +119,13 @@ pub fn current(app: &AppHandle, caller: &str) -> Vec<WindowTab> {
     let state = app.state::<WindowsState>();
     let Some(group) = state.groups.lock().group(caller).cloned() else { return Vec::new() };
     let host = app.state::<AppState>();
+    // The caller's project is its tab, whichever of the project's checkouts the caller is.
+    let caller_tab = crate::checkouts::representative(app, caller);
     group
         .members
         .iter()
+        // A project is one tab: its checkouts behind the one shown are not listed.
+        .filter(|label| crate::checkouts::listed(app, label))
         .filter_map(|label| {
             let window = app.get_webview_window(label)?;
             let (name, root, remote_host) = if let Some(c) = host.remote_dev.get(label) {
@@ -152,7 +156,8 @@ pub fn current(app: &AppHandle, caller: &str) -> Vec<WindowTab> {
             } else {
                 (window.title().unwrap_or_default(), None, None)
             };
-            Some(WindowTab { label: label.clone(), name, root, current: label == caller, remote_host })
+            let current = label == caller || *label == caller_tab;
+            Some(WindowTab { label: label.clone(), name, root, current, remote_host })
         })
         .collect()
 }
@@ -185,6 +190,7 @@ pub fn focused(app: &AppHandle, label: &str) {
     let shown = groups.shown(label);
     drop(groups);
     if shown {
+        crate::checkouts::note_shown(app, label);
         changed(app);
         app.state::<AppState>().sink.emit(IdeEvent::WindowFullscreenChanged);
         let app = app.clone();
@@ -236,6 +242,9 @@ pub fn select(app: &AppHandle, caller: &str, target: &str) -> IdeResult<()> {
         #[cfg(not(target_os = "macos"))]
         frames::selected(app, target);
     }
+    if result.is_ok() {
+        crate::checkouts::note_shown(app, target);
+    }
     changed(app);
     // A tab shown in a fullscreen group is in full screen too; its title bar asks again.
     app.state::<AppState>().sink.emit(IdeEvent::WindowFullscreenChanged);
@@ -272,6 +281,39 @@ pub fn join(app: &AppHandle, anchor: &str, new_window: &str) -> IdeResult<()> {
         tracing::debug!(anchor, new_window, "window group join succeeded");
     }
     result
+}
+
+/// Adds `new_window` to `anchor`'s group behind the tab it shows: the group's selection, the
+/// front window and the focus stay as they are. For a window that works out of sight until it
+/// is selected (another checkout of a project the group shows, see [`crate::checkouts`]).
+pub fn join_background(app: &AppHandle, anchor: &str, new_window: &str) -> IdeResult<()> {
+    let state = app.state::<WindowsState>();
+    let group = {
+        let mut groups = state.groups.lock();
+        if app.get_webview_window(anchor).is_none() || app.get_webview_window(new_window).is_none() {
+            return Err(IdeError::not_found("Window closed"));
+        }
+        let selected = groups.group(anchor).map_or_else(|| anchor.to_owned(), |g| g.selected.clone());
+        groups.join(anchor, new_window)?;
+        groups.select(anchor, &selected)?;
+        groups.group(anchor).cloned().ok_or_else(|| IdeError::not_found("Window closed"))?
+    };
+    #[cfg(target_os = "macos")]
+    {
+        let members = group.members.iter().filter_map(|m| app.get_webview_window(m)).collect();
+        let shown = app.get_webview_window(&group.selected).ok_or_else(|| IdeError::not_found("Window closed"));
+        let joined = shown.and_then(|shown| {
+            crate::macos::join_tab_group_quietly(members, &shown).map_err(|e| IdeError::internal(e.to_string()))
+        });
+        if let Err(error) = joined {
+            state.groups.lock().detach(new_window);
+            return Err(error);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = group;
+    changed(app);
+    Ok(())
 }
 
 struct JoinRollback {
@@ -418,10 +460,26 @@ pub fn detach(app: &AppHandle, caller: &str) -> IdeResult<()> {
         DEFERRED_DETACH.lock().push(caller.to_owned());
         return Ok(());
     }
+    // The tab is the project: the windows of its other checkouts go where it goes.
+    let followers =
+        if crate::checkouts::listed(app, caller) { crate::checkouts::others(app, caller) } else { Vec::new() };
+    if !followers.is_empty() {
+        let mut groups = state.groups.lock();
+        let members = groups.group(caller).map(|g| g.members.clone()).unwrap_or_default();
+        // Alone in its frame but for its own checkouts: there is nothing to move it out of.
+        if members.iter().all(|m| m == caller || followers.contains(m)) {
+            return Ok(());
+        }
+        // They leave first, so the frame turns to a tab that stays.
+        for follower in &followers {
+            groups.detach(follower);
+        }
+    }
     let Some(next) = state.groups.lock().detach(caller) else {
         changed(app);
         return Ok(());
     };
+    let next = crate::checkouts::returning(app, &next);
     let window = app.get_webview_window(caller);
     // A tab moved out of a fullscreen group stays fullscreen in a Space of its own.
     #[cfg(target_os = "macos")]
@@ -444,6 +502,11 @@ pub fn detach(app: &AppHandle, caller: &str) -> IdeResult<()> {
         }
         windows::focus(&window);
     }
+    for follower in followers {
+        if let Err(error) = join_background(app, caller, &follower) {
+            tracing::warn!(%error, follower, "a checkout's window did not follow its project's tab");
+        }
+    }
     changed(app);
     Ok(())
 }
@@ -457,8 +520,14 @@ pub fn detach_deferred(app: &AppHandle) {
 }
 
 pub fn destroyed(app: &AppHandle, caller: &str) {
+    crate::checkouts::forget(caller);
     let Some(state) = app.try_state::<WindowsState>() else { return };
+    // A window that closes behind the tab its frame shows (a checkout no longer in use) leaves
+    // the frame, its focus and its place among the windows as they are.
+    let was_behind = state.groups.lock().group(caller).is_some_and(|g| g.selected != caller);
     let next = state.groups.lock().detach(caller);
+    // The frame turns to the next project as it was left: the checkout it showed last.
+    let next = next.map(|label| if was_behind { label } else { crate::checkouts::returning(app, &label) });
     let batch_done_keep = {
         let mut batch = state.tab_closes.lock();
         if let Some(b) = batch.as_mut()
@@ -479,7 +548,10 @@ pub fn destroyed(app: &AppHandle, caller: &str) {
             {
                 windows::focus(&window);
             }
-        } else if !next_closing && let Some(window) = next.as_deref().and_then(|label| app.get_webview_window(label)) {
+        } else if !next_closing
+            && !was_behind
+            && let Some(window) = next.as_deref().and_then(|label| app.get_webview_window(label))
+        {
             windows::focus(&window);
         }
         if !more_closing {
@@ -768,6 +840,10 @@ pub async fn persist(app: &AppHandle) -> IdeResult<()> {
     let groups = state.groups.lock().groups().to_vec();
     let windows = labels_in_order(app);
     let project_of = |label: &str| {
+        // A project is saved once, as the checkout its frame shows: the others open when used.
+        if !crate::checkouts::listed(app, label) {
+            return None;
+        }
         if let Some(path) = windows::window_project_path(app, label) {
             return Some(path);
         }

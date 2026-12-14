@@ -22,7 +22,7 @@ import { useProject } from "@/platform/project";
 import { projectActions, registerPowerSaveBanner } from "./projectActions";
 import { installAutoSync, settingsSyncActions } from "./settingsSync";
 import { installWindowTitle } from "./title";
-import { installLaunchHandling, installLightEditAutoClose, windowActions } from "./windows";
+import { installCheckoutArrival, installLaunchHandling, installLightEditAutoClose, windowActions } from "./windows";
 import { WorkspaceDialogHost } from "./WorkspaceDialog";
 import { installWindowGroups } from "@/platform/windowGroups";
 
@@ -64,6 +64,7 @@ export function activate(): () => void {
     installCloseGuard(),
     installCheckoutActivity(),
     installLaunchHandling(),
+    installCheckoutArrival(),
     installWindowGroups(),
     registerOverlay({ id: "app.workspace", component: WorkspaceDialogHost }),
     installLightEditAutoClose(),

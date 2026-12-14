@@ -14,6 +14,10 @@ use std::sync::Arc;
 pub struct ProjectInfo {
     pub trusted: bool,
     pub root: ide_core::IpcPath,
+    /// The main checkout of the project when `root` is a worktree of it: the two are one
+    /// project, shown one at a time. Absent for a main checkout and outside Git.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository_root: Option<ide_core::IpcPath>,
     pub name: String,
     #[serde(default)]
     pub display_name: String,
@@ -62,16 +66,25 @@ pub fn info(project: &Project) -> ProjectInfo {
         custom.to_owned()
     };
     let workspace = ide_workspace::workspace::Workspace::load(&project.root).ok().flatten();
+    // A worktree goes by its project's name (its own or its folder's), not its worktree folder's:
+    // the window is the project's, whichever checkout it shows.
+    let of_project = project.is_linked_checkout().then(|| {
+        let main = project.repository_root();
+        own_name(main).unwrap_or_else(|| main.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+    });
     ProjectInfo {
         trusted: project.is_trusted(),
-        display_name: workspace
-            .as_ref()
-            .map(|w| w.display_name(&project.root, &primary, own_name))
-            .unwrap_or_else(|| primary.clone()),
+        display_name: of_project.filter(|name| !name.is_empty()).unwrap_or_else(|| {
+            workspace
+                .as_ref()
+                .map(|w| w.display_name(&project.root, &primary, own_name))
+                .unwrap_or_else(|| primary.clone())
+        }),
         name: workspace.as_ref().filter(|w| w.is_container(&project.root)).map(|w| w.name.clone()).unwrap_or(primary),
         is_git: !project.repos.read().is_empty(),
         settings,
         root: project.root.clone().into(),
+        repository_root: project.is_linked_checkout().then(|| project.repository_root().to_path_buf().into()),
         workspace,
         unity: ide_workspace::unity::detect(&project.root),
         unreal: ide_workspace::unreal::detect(&project.root),
@@ -440,7 +453,11 @@ fn refresh_workspace(project: &Project) {
 }
 
 /// Records `project` in `recent` (its branch, unless attached to a workspace, and display name).
+/// A worktree is a checkout of its project, never listed itself: opening one moves the project up.
 pub fn record_recent(recent: &ide_workspace::RecentProjects, project: &Project) -> IdeResult<()> {
+    if project.is_linked_checkout() {
+        return recent.bump(project.repository_root());
+    }
     let info = info(project);
     let attached = info.workspace.as_ref().is_some_and(|w| !w.is_container(&project.root));
     let branch = if attached {

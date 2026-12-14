@@ -172,6 +172,18 @@ impl WarmProjects {
 }
 
 impl Host {
+    /// Sets what opens a window for a checkout no window has, behind the frame of its project
+    /// (the desktop shell; a server has no windows to open).
+    pub fn set_checkout_opener(&self, opener: crate::CheckoutOpener) {
+        *self.checkout_opener.write() = Some(opener);
+    }
+
+    /// Asks for a window on the checkout at `root`; whether one is being opened.
+    pub(crate) fn open_checkout(&self, root: &Path) -> bool {
+        let opener = self.checkout_opener.read().clone();
+        opener.is_some_and(|open| open(root))
+    }
+
     /// The window is about to open another checkout of its project: the open keeps the project
     /// it leaves warm.
     pub fn prepare_checkout_switch(&self, window: &str) {
@@ -240,6 +252,19 @@ impl Host {
             || project.as_ref().is_some_and(|p| self.terminals.has_busy_key(p.views.key()))
             || !self.debugger.sessions(Some(&key)).is_empty()
             || project.is_some_and(|p| p.documents.has_dirty())
+    }
+
+    /// Whether the checkout the window `window` has open is in use: a session at work in it or
+    /// waiting on the user there, a run, a terminal running a command, a debug session or an
+    /// unsaved document. A window that works behind its frame stays while this holds.
+    pub fn window_in_use(&self, window: &str) -> bool {
+        let Ok(project) = self.project(window) else { return false };
+        project.agents.has_active_task_in(&project.root)
+            || !self.processes.running_in(&project.root).is_empty()
+            || self.terminals.has_busy_key(window)
+            || self.terminals.has_busy_key(project.views.key())
+            || !self.debugger.sessions(Some(window)).is_empty()
+            || project.documents.has_dirty()
     }
 
     /// Takes `window`'s project out of the window before it shows another one: parked on a

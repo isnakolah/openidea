@@ -11,33 +11,20 @@ import { call, commands } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
 import { notifications } from "@/workbench/contributions";
 import { ask } from "@/workbench/messages";
-import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
-import { openTask, useAgents } from "./store";
+import {
+  checkoutsHaveWindows,
+  isOpenHere,
+  switchCheckout,
+  type CheckoutArrival,
+  type CheckoutShown,
+} from "@/workbench/switchCheckout";
+import { ARRIVE_ACTION, type SessionArrival } from "./sessionArrival";
+import { openTask, useAgents, whenTaskLoaded } from "./store";
 import { setPreviousItem, useWorkItemUi, workItemsNow } from "./workItemState";
 import { currentWorkItem, itemOfTask, leadTask, type WorkItem } from "./workItems";
 
 /** `workspace` moves the window into the item; `chat` only shows its session; `window` opens it in a new window. */
 export type SwitchMode = "workspace" | "chat" | "window";
-
-const LOAD_TIMEOUT_MS = 20_000;
-
-/** Resolves once this window's agent store lists `task` (after a project switch reconnects it). */
-function whenTaskLoaded(task: string): Promise<boolean> {
-  const ready = (s: ReturnType<typeof useAgents.getState>) => s.loaded && s.tasks.has(task);
-  if (ready(useAgents.getState())) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      stop();
-      resolve(false);
-    }, LOAD_TIMEOUT_MS);
-    const stop = useAgents.subscribe((s) => {
-      if (!ready(s)) return;
-      clearTimeout(timer);
-      stop();
-      resolve(true);
-    });
-  });
-}
 
 /** The branch the window's checkout is on, null when unknown or detached. */
 async function checkoutBranch(): Promise<string | null> {
@@ -86,14 +73,24 @@ function rememberLeaving(current: WorkItem | null, target: WorkItem) {
 }
 
 /**
- * The one place that moves this window onto a checkout for session `session`, in place: the chat
- * moves at once, the editor dims what it shows until the other checkout's tabs return, and the
- * status bar shows the progress (`label`). The agents keep running across the switch, and so
- * does what the checkout left runs. False when the user cancelled (Trust Project): the window
- * stays where it was.
+ * The one place that shows the checkout `place` for session `session`. Each checkout has a window
+ * of its own in the frame: the frame swaps to it with the session open there (`arrival` says
+ * what else that window is told), and this window stays as it is behind, its chat and its work
+ * going on. Where checkouts share one window (a remote project), the window moves in place: the
+ * chat moves at once and the status bar shows the progress (`label`). False when the checkout
+ * is not shown: the window stays where it was.
  */
-export async function moveWindowTo(session: Pick<AgentTask, "id">, place: string, label = basename(place)) {
-  if (isOpenHere(place)) return true;
+export async function moveWindowTo(
+  session: Pick<AgentTask, "id">,
+  place: string,
+  label = basename(place),
+  arrival: Omit<SessionArrival, "task"> = {},
+): Promise<CheckoutShown> {
+  if (isOpenHere(place)) return "here";
+  if (checkoutsHaveWindows()) {
+    const then: CheckoutArrival = { action: ARRIVE_ACTION, arg: { ...arrival, task: session.id } };
+    return switchCheckout(place, label, undefined, then);
+  }
   const s = useAgents.getState();
   const previousChat = s.sessionLocation === "toolWindow" ? s.docked : null;
   if (s.sessionLocation === "toolWindow") openTask(session.id, { focus: false });
@@ -109,7 +106,8 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
   const session = task ?? leadTask(item);
   if (!session) return;
   if (mode === "chat") {
-    openTask(session.id);
+    // Open Chat Only: the one way a chat is shown away from its checkout, when asked for by name.
+    openTask(session.id, { here: true });
     return;
   }
   const place = session.cwd;
@@ -122,7 +120,12 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
   const current = currentWorkItem(workItemsNow(), useProject.getState().project?.root, s.docked);
   const moved: string[] = [];
   if (place && !isOpenHere(place)) {
-    if (!(await moveWindowTo(session, place, session.branch ?? item.branch ?? basename(place)))) return;
+    const lead = current ? leadTask(current) : undefined;
+    const previous =
+      current && lead && current.id !== item.id ? { id: current.id, key: current.key, task: lead.id } : null;
+    const shown = await moveWindowTo(session, place, session.branch ?? item.branch ?? basename(place), { previous });
+    // The session's own window has it now, as quietly as a tab: this one keeps what it showed.
+    if (shown !== "here") return;
     moved.push(place);
   } else if (session.isolation === "local" && session.branch) {
     const outcome = await moveCheckoutTo(session.branch);

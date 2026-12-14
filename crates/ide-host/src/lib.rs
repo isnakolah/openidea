@@ -51,7 +51,11 @@ mod warm;
 pub mod web_server;
 mod xcode_env;
 
-pub use project::{OpenedProject, Project, history_retention};
+pub use project::{OpenedProject, Project, history_retention, repository_root_of};
+
+/// Opens a window for the checkout at the path, behind the frame that shows its project; false
+/// when no frame shows that project.
+pub type CheckoutOpener = Arc<dyn Fn(&Path) -> bool + Send + Sync>;
 pub use views::ProjectViews;
 
 use ide_core::{CancellationToken, IdeError, IdeResult, RequestId, SharedSink};
@@ -210,6 +214,8 @@ pub struct Host {
     open_locks: parking_lot::Mutex<HashMap<String, Arc<parking_lot::Mutex<()>>>>,
     /// Checkouts windows keep loaded across a switch ([`warm`]).
     warm: warm::WarmProjects,
+    /// Opens the window of a checkout an agent works in that no window shows ([`mcp::shown`]).
+    checkout_opener: parking_lot::RwLock<Option<CheckoutOpener>>,
     /// The window end of the runs the Run tool window started ([`ops::run::RunClients`]).
     run_clients: ops::run::RunClients,
     /// Debug consoles and stops kept for a window that reattaches ([`ops::debug::DebugConsoles`]).
@@ -424,6 +430,7 @@ impl Host {
             agent_shutdown_reason: parking_lot::Mutex::new(ide_agent::AgentShutdownReason::Quit),
             open_locks: Default::default(),
             warm: Default::default(),
+            checkout_opener: Default::default(),
             run_clients: Default::default(),
             debug_consoles: Default::default(),
             checkout_slots: checkout_ports::CheckoutSlots::new(&data_dir_for_slots),

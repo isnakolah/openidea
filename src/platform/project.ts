@@ -26,6 +26,34 @@ export const useProject = create<ProjectState>(() => ({
 
 useProject.subscribe((s) => setContext("projectOpening", s.openingPath !== null));
 
+type Identified = Pick<ProjectInfo, "root" | "repositoryRoot">;
+
+/**
+ * The folder that identifies `project` across its checkouts: its main checkout (a worktree names
+ * it), else its own root. What belongs to the project as a whole is kept under this.
+ */
+export function projectIdentity(project: Identified | null | undefined): string | null {
+  return project ? (project.repositoryRoot ?? project.root) : null;
+}
+
+/** Whether this window shows a worktree of its project rather than the main checkout. */
+export function isLinkedCheckout(project: Identified | null | undefined): boolean {
+  return !!project?.repositoryRoot && project.repositoryRoot !== project.root;
+}
+
+/**
+ * What changed between two projects of this window: nothing, the checkout it shows of the same
+ * project (a worktree, or back to the main one), or the project. A checkout change swaps what
+ * the window shows in place; only a project change starts over.
+ */
+export type ProjectChange = "none" | "checkout" | "project";
+
+export function projectChange(next: Identified | null | undefined, prev: Identified | null | undefined): ProjectChange {
+  if ((next?.root ?? null) === (prev?.root ?? null)) return "none";
+  const identity = projectIdentity(next);
+  return identity !== null && identity === projectIdentity(prev) ? "checkout" : "project";
+}
+
 /** `keepUntitled`: the window opens another project in place and keeps its untitled buffers. */
 type LeaveGuard = (keepUntitled: boolean, saveConfirmed: boolean) => Promise<boolean>;
 let leaveGuard: LeaveGuard | null = null;

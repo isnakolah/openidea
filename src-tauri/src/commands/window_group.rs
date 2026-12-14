@@ -77,6 +77,8 @@ pub fn window_group_cancel_close(window: WebviewWindow) {
 #[tauri::command]
 #[specta::specta]
 pub async fn window_group_reorder(window: WebviewWindow, labels: Vec<String>) -> IdeResult<()> {
+    // The tabs are the projects; the windows of a project's other checkouts move with its tab.
+    let labels = crate::checkouts::with_those_behind(window.app_handle(), labels);
     window.state::<WindowsState>().groups.lock().reorder(window.label(), labels)?;
     groups::select(window.app_handle(), window.label(), window.label())?;
     groups::persist(window.app_handle()).await

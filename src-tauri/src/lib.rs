@@ -11,6 +11,7 @@ mod browser;
 #[cfg(target_os = "macos")]
 mod browser_macos;
 mod built_in_server;
+mod checkouts;
 mod cli;
 mod commands;
 #[cfg(debug_assertions)]
@@ -323,6 +324,8 @@ pub fn run() {
             if let Some(w) = window.try_state::<WindowsState>() {
                 w.close_requested(window.label());
             }
+            // A project closes with all its checkouts.
+            checkouts::close_requested(window.app_handle(), window.label());
         }
         tauri::WindowEvent::Focused(true) => {
             application_focus::changed(window.app_handle(), true);

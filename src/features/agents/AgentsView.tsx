@@ -35,6 +35,7 @@ import { automatedTaskVisible, latestAutomatedTaskIds, useAutomations, useAutoma
 import { PanelHeader } from "./PanelHeader";
 import { useWorkItemUi, useWorkItems } from "./workItemState";
 import { pendingRequest } from "./workItems";
+import { worksElsewhere } from "./sessionArrival";
 import { awaitingMap, useAttention } from "./sessions/attention";
 import { activateExternalSession, externalMenu, useExternalRows } from "./sessions/externalSessions";
 import { hasRowLine, SessionRowBody } from "./sessions/SessionRow";
@@ -391,6 +392,11 @@ function AgentsDesktopView() {
     if (ext) void activateExternalSession(ext, root);
     else void executeAction("agents.openTask", id);
   };
+  // A session that works in another checkout of the project: opening it goes there.
+  const elsewhere = (id: string) => {
+    const task = tasks.get(id);
+    return !!task && worksElsewhere(task);
+  };
   // Enter or double-click switches to the session: the window moves to its worktree or branch.
   const activateTask = (id: string) => {
     if (externalById.has(id)) showTask(id);
@@ -398,7 +404,10 @@ function AgentsDesktopView() {
   };
   // A click or arrow key in the list opens the session but keeps focus in the list, so its
   // shortcuts (Delete) still act on the selection; Enter and double-click focus the session.
+  // A session of another checkout is only selected: opening it moves the frame there, which
+  // arrow keys through the list must not do. A click or Enter goes to it.
   const previewTask = (task: string) => {
+    if (elsewhere(task)) return;
     if (inline) showTask(task);
     else void executeAction("agents.openTask", { task, focus: false });
   };
@@ -463,7 +472,12 @@ function AgentsDesktopView() {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
         if ((e.target as Element).closest("button, input, textarea, [data-tree-toggle]")) return;
         const key = (e.target as Element).closest<HTMLElement>("[data-tree-key]")?.dataset.treeKey;
-        if (key && tasks.has(key)) previewTask(key);
+        // A click on a session of another checkout goes to it, as a click on a tab would;
+        // with Alt it only opens the chat here. Arrow keys never leave the checkout shown.
+        if (key && tasks.has(key) && e.altKey && elsewhere(key))
+          void executeAction("agents.openTask", { task: key, focus: false, here: true });
+        else if (key && tasks.has(key) && elsewhere(key)) activateTask(key);
+        else if (key && tasks.has(key)) previewTask(key);
         else if (key && externalById.has(key)) showTask(key);
         else if (key) {
           const batchId = comparisonBatchIdFromKey(key);

@@ -130,6 +130,9 @@ impl AppState {
         let announce = global_sink.clone();
         host.set_background_projects_observer(Arc::new(move || announce.emit(IdeEvent::McpBackgroundProjectsChanged)));
         host.start_background_sweeper();
+        let opener_app = app.clone();
+        host.set_checkout_opener(Arc::new(move |root| crate::checkouts::open_behind(&opener_app, root)));
+        crate::checkouts::start(&app);
         host.automations.start(&host);
         let askpass = start_askpass(&app);
         if let Some(server) = &askpass {
@@ -137,7 +140,14 @@ impl AppState {
             host.ssh.set_auth_prompt(server.prompter());
         }
         Ok(Self {
-            recent: RecentProjects::load(&config_dir),
+            recent: {
+                let recent = RecentProjects::load(&config_dir);
+                // Written by a version that listed worktrees as projects of their own.
+                if let Err(error) = recent.prune_linked_worktrees() {
+                    tracing::warn!(%error, "cannot drop worktrees from the recent projects");
+                }
+                recent
+            },
             updates: Default::default(),
             askpass,
             sink: global_sink,

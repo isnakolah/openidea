@@ -4,9 +4,10 @@
  */
 import { installToolWindowAvailability } from "./toolwindows/availability";
 import { openPolicy } from "./projectWindow";
+import type { ProjectInfo } from "@/bindings";
 import { setContext } from "@/platform/context";
 import { isRemoteWindow, projectLocation, useRemote } from "@/platform/remote";
-import { useProject } from "@/platform/project";
+import { projectIdentity, useProject } from "@/platform/project";
 import {
   provideNotificationService,
   provideToolWindowService,
@@ -51,7 +52,10 @@ export function activateWorkbench(): () => void {
     setContext("projectOpenAsk", openPolicy() === "ask");
   };
   // Synchronous so the frame's first render after opening already has the project's layout.
-  let prevLocation = projectLocation(useProject.getState().project?.root);
+  // A project's checkouts share one layout: its scope is the project, not the worktree shown.
+  const layoutScope = (project: ProjectInfo | null) =>
+    projectLocation(isRemoteWindow() ? project?.root : projectIdentity(project));
+  let prevLocation = layoutScope(useProject.getState().project);
   const onProject = (scope: string | null) => {
     setContext("projectOpen", scope !== null);
     syncProjectContext();
@@ -61,7 +65,7 @@ export function activateWorkbench(): () => void {
   onProject(prevLocation);
   const unsubProject = useProject.subscribe((s, prev) => {
     syncProjectContext();
-    const nextLocation = projectLocation(s.project?.root);
+    const nextLocation = layoutScope(s.project);
     if (nextLocation === prevLocation && s.lightEdit === prev.lightEdit) return;
     prevLocation = nextLocation;
     // The previous project's notifications (and their actions) no longer apply.

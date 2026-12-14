@@ -1935,6 +1935,7 @@ mod tests {
             Ok(serde_json::to_value(ide_host::ops::project::ProjectInfo {
                 trusted: true,
                 root: "/srv/app".into(),
+                repository_root: None,
                 name: "app".into(),
                 display_name: "app".into(),
                 is_git: false,

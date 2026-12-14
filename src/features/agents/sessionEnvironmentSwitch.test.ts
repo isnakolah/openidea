@@ -64,15 +64,17 @@ vi.mock("@/workbench/contributions", async (original) => ({
 }));
 vi.mock("@/workbench/switchCheckout", () => ({
   isOpenHere: (p: string) => useProject.getState().project?.root === p,
+  // Checkouts share this window, as on a remote project: it moves to them in place.
+  checkoutsHaveWindows: () => false,
   switchCheckout: vi.fn(async (p: string) => {
     useProject.setState({ project: { root: p, name: "C" } as unknown as ProjectInfo });
-    return true;
+    return "here";
   }),
 }));
 vi.mock("./workItemSwitch", () => ({
   moveWindowTo: vi.fn(async (_t: unknown, p: string) => {
     useProject.setState({ project: { root: p, name: "C" } as unknown as ProjectInfo });
-    return true;
+    return "here";
   }),
 }));
 vi.mock("./sessions/workflowActions", () => ({ undoWorktreeMove: vi.fn(async () => undefined) }));
@@ -144,7 +146,11 @@ describe("switching to a session attached to a PR branch", () => {
     setTask(task());
     await switchToSession("t1");
     expect(commands.agentMoveToBranchWorktree).toHaveBeenCalledWith("t1", "feature/CRT-719-round", "CRT-719");
-    expect(moveWindowTo).toHaveBeenCalledWith({ id: "t1" }, "/r/C.worktrees/CRT-719", "feature/CRT-719-round");
+    expect(moveWindowTo).toHaveBeenCalledWith({ id: "t1" }, "/r/C.worktrees/CRT-719", "feature/CRT-719-round", {
+      pull: true,
+      fetched: true,
+      moved: { from: "/r/C", created: true },
+    });
     expect(ipc.remoteOps).toEqual([
       { op: "fetch" },
       { op: "pull", rebase: false, expectedBranch: "feature/CRT-719-round" },
@@ -225,7 +231,9 @@ describe("a session whose checkout the window shows", () => {
     setTask(task({ isolation: "worktree", cwd: "/r/C.worktrees/CRT-719", branch: "feature/CRT-719-round" }));
     ipc.info = { ...ipc.info, behind: 0 };
     await switchToSession("t1");
-    expect(moveWindowTo).toHaveBeenCalledWith({ id: "t1" }, "/r/C.worktrees/CRT-719", "feature/CRT-719-round");
+    expect(moveWindowTo).toHaveBeenCalledWith({ id: "t1" }, "/r/C.worktrees/CRT-719", "feature/CRT-719-round", {
+      pull: true,
+    });
     expect(commands.agentMoveToBranchWorktree).not.toHaveBeenCalled();
     const notice = lastNotice();
     expect(notice.title).toBe("Switched to feature/CRT-719-round (worktree)");

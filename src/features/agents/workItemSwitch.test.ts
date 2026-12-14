@@ -126,7 +126,8 @@ describe("switchToWorkItem", () => {
   it("only shows the chat with Alt, and opens a new window with Cmd", async () => {
     await switchToWorkItem(item("there"), "chat");
     expect(opened).not.toHaveBeenCalled();
-    expect(openTask).toHaveBeenCalledWith("there");
+    // Open Chat Only keeps the session in this window, away from its checkout.
+    expect(openTask).toHaveBeenCalledWith("there", { here: true });
     await switchToWorkItem(item("there"), "window");
     expect(opened).toHaveBeenCalledWith({ path: "/project.worktrees/8423", newWindow: true });
     expect(useProject.getState().project?.root).toBe("/project");

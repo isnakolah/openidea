@@ -188,6 +188,14 @@ pub fn project_rename(window: Window, state: State<'_, AppState>, name: String) 
 // Not on the main thread: closing stops the project's language servers, runs and file watcher.
 pub(crate) fn close_project(window: Window) {
     let state = window.state::<AppState>();
+    // The project closes with all its checkouts: the windows of the others, behind this one.
+    if crate::checkouts::listed(window.app_handle(), window.label()) {
+        for other in crate::checkouts::others(window.app_handle(), window.label()) {
+            if let Some(other) = window.app_handle().get_webview_window(&other) {
+                let _ = other.close();
+            }
+        }
+    }
     crate::windows::close_auxiliary_windows(window.app_handle(), window.label());
     let _ = crate::window_groups::detach(window.app_handle(), window.label());
     state.close_project(window.label());

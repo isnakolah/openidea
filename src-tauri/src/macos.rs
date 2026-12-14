@@ -188,6 +188,8 @@ thread_local! {
     static DEFERRED_JOINS: RefCell<DeferredJoins> = const { RefCell::new(DeferredJoins { anchors: Vec::new() }) };
     static NEXT_SWITCH_GENERATION: Cell<u64> = const { Cell::new(0) };
     static PENDING_TAB_SWITCH: RefCell<Option<PendingTabSwitch>> = const { RefCell::new(None) };
+    /// The web views kept awake behind their frames ([`keep_awake_behind`]), by address.
+    static KEPT_AWAKE: RefCell<std::collections::HashSet<usize>> = RefCell::new(std::collections::HashSet::new());
 }
 
 fn next_switch_generation() -> u64 {
@@ -233,8 +235,36 @@ fn webview_supports_prewarm(webview: &NSView) -> bool {
         if !(has_setter && has_getter && has_update) {
             return false;
         }
-        msg_send![webview, _windowOcclusionDetectionEnabled]
+        let detecting: bool = msg_send![webview, _windowOcclusionDetectionEnabled];
+        // A view kept awake behind its frame has detection off for that, not for a switch in flight.
+        detecting || KEPT_AWAKE.with_borrow(|kept| kept.contains(&(std::ptr::from_ref(webview) as usize)))
     }
+}
+
+/// Keeps the page of a window that works behind the tab its frame shows awake (`behind`), or
+/// hands it back to WebKit's own judgement once it is the one shown. WebKit puts the page of a
+/// window it finds covered to sleep: timers slow down and frames stop, which would stall the
+/// work an agent has that window carry out (its editor, terminal, runs and browser).
+pub fn keep_awake_behind(window: &WebviewWindow, behind: bool) {
+    let target = window.clone();
+    let _ = on_main(window, move || {
+        let Some(native_window) = native(&target) else { return };
+        // The Window menu lists the project once, as the window its frame shows.
+        native_window.setExcludedFromWindowsMenu(behind);
+        let Some(webview) = web_view(native_window) else { return };
+        let supported: bool =
+            unsafe { msg_send![&*webview, respondsToSelector: sel!(_setWindowOcclusionDetectionEnabled:)] };
+        if !supported {
+            return;
+        }
+        let key = Retained::as_ptr(&webview) as usize;
+        if behind {
+            KEPT_AWAKE.with_borrow_mut(|kept| kept.insert(key));
+            set_window_occlusion_detection_enabled(&webview, false);
+        } else if KEPT_AWAKE.with_borrow_mut(|kept| kept.remove(&key)) {
+            set_window_occlusion_detection_enabled(&webview, true);
+        }
+    });
 }
 
 fn set_window_occlusion_detection_enabled(webview: &NSView, enabled: bool) {
@@ -323,6 +353,50 @@ fn switch_tab_group_now(members: &[WebviewWindow], anchor: &WebviewWindow, targe
         }
     });
     true
+}
+
+/// Adds `members` to the native tab group of `shown` and leaves `shown` its tab: nothing comes to
+/// the front and the key window stays where it is. For a window that joins a frame to work behind
+/// it (another checkout of the project the frame shows).
+pub fn join_tab_group_quietly(members: Vec<WebviewWindow>, shown: &WebviewWindow) -> tauri::Result<()> {
+    let target = shown.clone();
+    let joined = on_main(shown, move || {
+        let Some(anchor_window) = native(&target) else { return false };
+        without_animation(|| {
+            for member in members.iter().filter(|m| m.label() != target.label()) {
+                if let Some(window) = native(member)
+                    && !same_group(anchor_window, window)
+                {
+                    // As in `switch_tab_group_now`: AppKit cannot take a tab during a full-screen transition.
+                    if DEFERRED_JOINS.with_borrow_mut(|queue| {
+                        queue.defer(
+                            target.label(),
+                            members.iter().map(|w| w.label()),
+                            crate::titlebar::fullscreen_blocks_join,
+                        )
+                    }) {
+                        return;
+                    }
+                    anchor_window.addTabbedWindow_ordered(window, NSWindowOrderingMode::Above);
+                }
+            }
+            if let Some(group) = anchor_window.tabGroup()
+                && group
+                    .selectedWindow()
+                    .is_none_or(|current| !std::ptr::eq(Retained::as_ptr(&current), std::ptr::from_ref(anchor_window)))
+            {
+                group.setSelectedWindow(Some(anchor_window));
+            }
+            hide_tab_bar(anchor_window);
+            for member in &members {
+                if let Some(window) = native(member) {
+                    hide_tab_bar(window);
+                }
+            }
+        });
+        true
+    })?;
+    if joined { Ok(()) } else { Err(tauri::Error::WindowNotFound) }
 }
 
 /// Run on the main thread after the fullscreen notification has returned.

@@ -49,6 +49,30 @@ pub fn window_release_checkout(app: AppHandle, window: WebviewWindow, path: Path
     windows::release_checkout(&app, window.label(), &root)
 }
 
+/// Shows checkout `path` of this window's project in its frame: the checkout's window opens
+/// behind the frame if it has none, runs `then` (an action: open a chat, a file) and the frame
+/// swaps to it, already rendered. This window stays as it is behind the frame, its work going
+/// on. False when the checkout's window went away first (see [`crate::checkouts::show`]).
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn checkout_show(
+    app: AppHandle,
+    window: WebviewWindow,
+    path: PathBuf,
+    then: Option<windows::CheckoutThen>,
+) -> IdeResult<bool> {
+    crate::checkouts::show(&app, window.label(), &path, then).await
+}
+
+/// This window did what the frame asked of it before showing it (`openidea://checkout-present`).
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn checkout_presented(token: u32) {
+    crate::checkouts::presented(token);
+}
+
 /// Loose `files` opened from a window without a local project: a file inside a local project
 /// open in some window goes to that window, the others to the LightEdit window (this one,
 /// another, or a new one from a remote project window). Returns the files this window opens
@@ -375,10 +399,12 @@ pub fn window_open_projects(
     window: WebviewWindow,
     state: State<'_, AppState>,
 ) -> IdeResult<Vec<OpenProject>> {
-    Ok(windows::project_window_labels(&app)
+    // A project is listed once, as the checkout its frame shows.
+    let own = crate::checkouts::representative(&app, window.label());
+    Ok(crate::checkouts::only_listed(&app, windows::project_window_labels(&app))
         .into_iter()
         .filter_map(|label| {
-            let current = label == window.label();
+            let current = label == window.label() || label == own;
             // A remote window's project lives on the server: it has no local project here.
             if let Some(c) = state.remote_dev.get(&label) {
                 let root = PathBuf::from(&c.root);
@@ -386,8 +412,10 @@ pub fn window_open_projects(
                 return Some(OpenProject { name, root, current, remote: Some(c.target.clone()) });
             }
             let project = state.project(&label).ok().filter(|p| !p.light)?;
+            // Named after the project, not the worktree folder of the checkout shown.
+            let named = project.repository_root();
             Some(OpenProject {
-                name: project.root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                name: named.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
                 root: project.root.clone(),
                 current,
                 remote: None,
@@ -1214,6 +1242,8 @@ ide_command::desktop_domain!(
     app_update_announcement,
     app_update_status,
     app_update_window_ready,
+    checkout_presented,
+    checkout_show,
     menu_configure,
     menu_model,
     menu_refresh,
