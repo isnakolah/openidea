@@ -85,6 +85,22 @@ export function parseOrganize(saved: unknown): TaskOrganize {
   return Object.keys(order).length ? { groups, groupOf, pinned, order } : { groups, groupOf, pinned };
 }
 
+/** The storage key of the organisation saved for `root`. */
+export const organizeStorageKey = key;
+
+/**
+ * The organisation of the project `root`, shared by the windows of its checkouts. A worktree
+ * (`checkout`) that kept one of its own, from when it was a project of its own, gives it to
+ * the project when the project has none.
+ */
+export function loadProjectOrganize(root: string | null | undefined, checkout?: string | null): TaskOrganize {
+  const own = loadOrganize(root);
+  if (own !== EMPTY_ORGANIZE || !checkout || checkout === root) return own;
+  const carried = loadOrganize(checkout);
+  if (carried !== EMPTY_ORGANIZE) saveOrganize(root, carried);
+  return carried;
+}
+
 export function loadOrganize(root: string | null | undefined): TaskOrganize {
   if (!root) return EMPTY_ORGANIZE;
   try {

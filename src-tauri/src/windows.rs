@@ -96,6 +96,34 @@ pub struct Launch {
     /// place, keeping the one it leaves in the background.
     #[serde(default)]
     pub switch_checkout: bool,
+    /// The window is another checkout of a project a frame already shows ([`crate::checkouts`]):
+    /// it opens `project` out of sight and the frame shows it once it is ready.
+    #[serde(default)]
+    pub checkout: Option<Box<CheckoutLaunch>>,
+}
+
+/// How a window that opens as another checkout of a project starts.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckoutLaunch {
+    /// The checkout the frame showed when this one was asked for: a checkout that opens for the
+    /// first time starts with that one's editor tabs, at the same files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seed_from: Option<ide_core::IpcPath>,
+    /// What the window does once its project is open, before the frame shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub then: Option<CheckoutThen>,
+}
+
+/// An action a checkout's window runs when the frame is about to show it (open a chat, a file).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckoutThen {
+    /// The action's id.
+    pub action: String,
+    /// Its argument, as JSON.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arg: Option<String>,
 }
 
 /// What a lightweight editor window shows: a file, with optional caret / selection (0-based), or
@@ -1377,6 +1405,8 @@ enum TabPlacement<'a> {
     Restore,
     /// Join this specific window's tab group.
     Anchor(&'a str),
+    /// Join this window's tab group behind the tab it shows, out of sight until selected.
+    Background(&'a str),
     /// Normal new project window: follow `general.openProjectIn == "tab"` and macOS tabbing preference.
     Auto,
     /// Explicitly standalone (for example, detaching an editor tab into its own window).
@@ -1401,6 +1431,17 @@ fn create_window_with(
     create_window_for(app, title, Launch { project: project.map(Into::into), files, ..Default::default() }, placement)
 }
 
+/// Creates the window of another checkout of the project `anchor`'s frame shows: in that frame,
+/// behind the tab it shows, so nothing on screen changes until the frame selects it.
+pub fn create_checkout_window(
+    app: &AppHandle,
+    anchor: &str,
+    title: String,
+    launch: Launch,
+) -> IdeResult<WebviewWindow> {
+    create_window_for(app, Some(title), launch, TabPlacement::Background(anchor))
+}
+
 /// Restoring a saved group preserves its membership and selected tab.
 pub fn create_restored_window(app: &AppHandle, project: PathBuf) -> IdeResult<WebviewWindow> {
     create_window_with(app, Some(project), Vec::new(), TabPlacement::Restore)
@@ -1413,10 +1454,11 @@ fn create_window_for(
     placement: TabPlacement<'_>,
 ) -> IdeResult<WebviewWindow> {
     let explicit_anchor = matches!(placement, TabPlacement::Anchor(_));
+    let background = matches!(placement, TabPlacement::Background(_));
     let opens_project = launch.project.is_some() || launch.remote.is_some();
     let tab_target = match placement {
         TabPlacement::Restore | TabPlacement::Standalone => None,
-        TabPlacement::Anchor(label) => app.get_webview_window(label),
+        TabPlacement::Anchor(label) | TabPlacement::Background(label) => app.get_webview_window(label),
         TabPlacement::Auto if opens_project && crate::window_groups::open_in_tab_enabled(app) => {
             crate::window_groups::merge_anchor(app, None)
         }
@@ -1468,6 +1510,21 @@ fn create_window_for(
         let _ = app.run_on_main_thread(move || JOINING_GROUP.lock().retain(|l| *l != joined));
     }
     let window = window?;
+    if background {
+        // Never shown on its own: without the frame it was made for, there is nowhere for it to be.
+        let joined = match &tab_target {
+            Some(target) => crate::window_groups::join_background(app, target.label(), window.label()),
+            None => Err(IdeError::not_found("Window closed")),
+        };
+        return match joined {
+            Ok(()) => Ok(window),
+            Err(error) => {
+                app.state::<WindowsState>().forget(window.label());
+                let _ = window.destroy();
+                Err(error)
+            }
+        };
+    }
     if let Some(target) = tab_target {
         match crate::window_groups::join(app, target.label(), window.label()) {
             Ok(()) => {
@@ -2220,7 +2277,11 @@ pub fn cycle(app: &AppHandle, current: &str, forward: bool) {
     let order = window_cycle_order(
         windows
             .iter()
-            .filter(|(label, w)| auxiliary_parent(label).is_none() || w.is_visible().unwrap_or(false))
+            .filter(|(label, w)| match auxiliary_parent(label) {
+                // A project is one stop, whichever of its checkouts its frame shows.
+                None => crate::checkouts::listed(app, label),
+                Some(_) => w.is_visible().unwrap_or(false),
+            })
             .map(|(label, _)| label.as_str()),
     );
     if let Some(w) = cycle_target(&order, current, forward).and_then(|l| windows.get(&l)) {

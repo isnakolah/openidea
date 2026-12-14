@@ -31,7 +31,9 @@ import { routeToWindow, taskWindowDraft, taskWindowFocused, updateTaskWindowDraf
 import { clearAgentTaskFontZoom, resetAllAgentFontZoom } from "./fontZoom";
 import { clearDismissedAssets } from "./sessionAssetsModel";
 import { useSkillsCatalog, useSkillsCatalogSync } from "./skillsModel";
-import { basename, useProject } from "@/platform/project";
+import { basename, projectIdentity, useProject } from "@/platform/project";
+import { switchCheckout } from "@/workbench/switchCheckout";
+import { ARRIVE_ACTION, worksElsewhere } from "./sessionArrival";
 import { isRemoteWindow, projectLocation } from "@/platform/remote";
 import { defaultTaskProject } from "./project";
 import { worksIn } from "./follow/model";
@@ -61,7 +63,14 @@ import { highestImageNumber, prependImagePrompt, retainedImages } from "./compos
 import { withQuote } from "./conversation";
 import { loadSwarms, onSwarmEvent, resetSwarms, stripSwarmCommand } from "./swarm";
 // MERGE-DESIGN(O1): upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
-import { EMPTY_ORGANIZE, loadOrganize, pruneOrganize, saveOrganize } from "./organize";
+import {
+  EMPTY_ORGANIZE,
+  loadOrganize,
+  loadProjectOrganize,
+  organizeStorageKey,
+  pruneOrganize,
+  saveOrganize,
+} from "./organize";
 import {
   CHANGES_KIND,
   COMPARE_KIND,
@@ -673,7 +682,10 @@ export async function connect(resume?: AbortSignal): Promise<void> {
     return;
   }
   if (gen !== generation || resume?.aborted) return;
-  const organizeRoot = projectLocation(useProject.getState().project?.root);
+  // Groups and pins belong to the project, whichever of its checkouts this window is.
+  const opened = useProject.getState().project;
+  const checkoutRoot = projectLocation(opened?.root);
+  const organizeRoot = isRemoteWindow() ? checkoutRoot : projectLocation(projectIdentity(opened));
   const initialUnread = new Set<string>();
   for (const t of tasks) {
     if (t.unread && t.status !== "archived") {
@@ -716,7 +728,7 @@ export async function connect(resume?: AbortSignal): Promise<void> {
     // The previous list stays until the refresh below replaces it, so pickers don't flash empty.
     ...(useProject.getState().project?.trusted === false ? { providers: [] } : {}),
     organizeRoot,
-    organize: pruneOrganize(loadOrganize(organizeRoot), tasks),
+    organize: pruneOrganize(loadProjectOrganize(organizeRoot, checkoutRoot), tasks),
   });
   if (pending) {
     for (const key of refresh) {
@@ -1536,8 +1548,50 @@ export function useAgentCommands(
 }
 
 /** Opens the task's session; `focus: false` opens it in the editor without taking focus (a click in the task list). */
-export function openTask(task: string, options: { focus?: boolean } = {}) {
+const LOAD_TIMEOUT_MS = 20_000;
+
+/** Resolves once this window's agent store lists `task` (after a project switch reconnects it). */
+export function whenTaskLoaded(task: string): Promise<boolean> {
+  const ready = (s: ReturnType<typeof useAgents.getState>) => s.loaded && s.tasks.has(task);
+  if (ready(useAgents.getState())) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      stop();
+      resolve(false);
+    }, LOAD_TIMEOUT_MS);
+    const stop = useAgents.subscribe((s) => {
+      if (!ready(s)) return;
+      clearTimeout(timer);
+      stop();
+      resolve(true);
+    });
+  });
+}
+
+/**
+ * A session is shown where its changes happen: one that works in another checkout of the
+ * project opens in that checkout's own window, which the frame swaps to. True when it went
+ * there; it opens here after all if that checkout cannot be shown.
+ */
+function routeToCheckout(id: string, focus: boolean | undefined): boolean {
+  const task = useAgents.getState().tasks.get(id);
+  if (!task || auxiliaryWindow() || !worksElsewhere(task)) return false;
+  const here = () => openTask(id, { focus, here: true });
+  switchCheckout(task.cwd, task.branch ?? basename(task.cwd), undefined, { action: ARRIVE_ACTION, arg: { task: id } })
+    .then((shown) => {
+      if (!shown) here();
+    })
+    .catch(here);
+  return true;
+}
+
+/**
+ * Shows session `task`. One that works in another checkout of the project is shown there (the
+ * frame swaps to that checkout); `here` keeps it in this window (Open Chat Only).
+ */
+export function openTask(task: string, options: { focus?: boolean; here?: boolean } = {}) {
   if (routeToWindow(task)) return;
+  if (!options.here && routeToCheckout(task, options.focus)) return;
   forgetClosed(task);
   if (sessionLocation() === "toolWindow") {
     showDockedTask(task);
@@ -2171,10 +2225,16 @@ function remember(text: string) {
   save(HISTORY_KEY, history);
 }
 
-/** Prompts sent from the project's other windows join this window's history. */
+/**
+ * Prompts sent from the project's other windows join this window's history, and the groups and
+ * pins changed in the window of another checkout of the project show here too.
+ */
 export function trackPromptHistory(): () => void {
   const onStorage = (e: StorageEvent) => {
     if (e.key === HISTORY_KEY) useAgents.setState({ history: load<string[]>(HISTORY_KEY, []) });
+    const { organizeRoot, tasks } = useAgents.getState();
+    if (organizeRoot && e.key === organizeStorageKey(organizeRoot))
+      useAgents.setState({ organize: pruneOrganize(loadOrganize(organizeRoot), tasks.values()) });
   };
   window.addEventListener("storage", onStorage);
   return () => window.removeEventListener("storage", onStorage);

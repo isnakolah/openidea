@@ -277,9 +277,10 @@ export const taskActions: Action[] = [
     run: ({ arg }) => {
       if (typeof arg === "string") openTask(arg);
       // `{ task, focus: false }`: a click in the task list opens the session and keeps focus there.
+      // `here`: Open Chat Only, which keeps a session of another checkout in this window.
       else if (arg && typeof arg === "object" && typeof (arg as { task?: unknown }).task === "string") {
-        const { task, focus } = arg as { task: string; focus?: unknown };
-        openTask(task, { focus: focus !== false });
+        const { task, focus, here } = arg as { task: string; focus?: unknown; here?: unknown };
+        openTask(task, here === true ? { focus: focus !== false, here } : { focus: focus !== false });
       }
     },
   },

@@ -4572,6 +4572,16 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         self.tasks.read().contains_key(id)
     }
 
+    /// Whether a session that works in the checkout at `root` is at work or waits on the user
+    /// there: starting, in a turn, or asking for an answer.
+    pub fn has_active_task_in(&self, root: &Path) -> bool {
+        self.tasks.read().values().any(|t| {
+            let state = t.state.lock();
+            matches!(state.task.status, AgentStatus::Starting | AgentStatus::Running | AgentStatus::NeedsInput)
+                && state.task.cwd.starts_with(root)
+        })
+    }
+
     /// Listed agent provider IDs configured on this host (no subprocess probing).
     pub fn known_provider_ids(&self) -> Vec<String> {
         self.shared.providers.read().iter().filter(|p| !provider::is_unlisted(p)).map(|p| p.id.clone()).collect()

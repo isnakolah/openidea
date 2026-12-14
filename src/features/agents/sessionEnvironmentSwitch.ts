@@ -26,8 +26,10 @@ import {
 } from "./sessionEnvironment";
 import { retargetWindow } from "./retarget";
 import { undoWorktreeMove } from "./sessions/workflowActions";
-import { openTask, useAgents } from "./store";
+import { openTask, useAgents, whenTaskLoaded } from "./store";
+import { ARRIVE_ACTION, worksElsewhere, type SessionArrival } from "./sessionArrival";
 import { moveWindowTo } from "./workItemSwitch";
+import { setPreviousItem } from "./workItemState";
 
 const NOTICE_KEY = "agents.sessionEnvironment";
 const MOVE_WAIT_MS = 10_000;
@@ -235,18 +237,23 @@ function showNotice(task: string, o: Outcome, repo: string | null) {
   });
 }
 
-/** Carries out `plan` for session `id`; returns the checkout the window shows for it afterwards, or null when it stayed. */
+/**
+ * Carries out `plan` for session `id`; returns the checkout this window shows for it afterwards,
+ * `there` when the frame swapped to the checkout's own window (which settles the rest there),
+ * or null when nothing moved.
+ */
 async function carryOut(
   id: string,
   plan: WindowPlan,
   intended: IntendedCheckout,
   gen: number,
   o: Outcome,
-): Promise<{ repo: string | null; fetched: boolean } | null> {
+): Promise<{ repo: string | null; fetched: boolean } | "there" | null> {
   if (plan.kind === "stay") return { repo: plan.path, fetched: false };
   const before = useProject.getState().project?.root ?? null;
   if (plan.kind === "show") {
-    if (!(await moveWindowTo({ id }, plan.path, plan.branch ?? undefined))) return null;
+    const shown = await moveWindowTo({ id }, plan.path, plan.branch ?? undefined, { pull: true });
+    if (shown !== "here") return shown || null;
     o.previousRoot = before;
     return { repo: plan.path, fetched: false };
   }
@@ -271,7 +278,12 @@ async function carryOut(
     o.movedSession = true;
     o.createdWorktree = !moved.reused;
     const cwd = (await whenMoved(id, from)) ?? moved.cwd;
-    if (!(await moveWindowTo({ id }, cwd, intended.kind === "branch" ? intended.branch : undefined))) return null;
+    const shown = await moveWindowTo({ id }, cwd, intended.kind === "branch" ? intended.branch : undefined, {
+      pull: true,
+      fetched: true,
+      moved: { from: before, created: !moved.reused },
+    });
+    if (shown !== "here") return shown || null;
     o.previousRoot = before;
     return { repo: cwd, fetched: true };
   } catch (e) {
@@ -301,9 +313,20 @@ export async function switchToSession(id: string, options: SwitchOptions = {}): 
   const task = taskOf(id);
   if (!task) return void openTask(id);
   const gen = ++generation;
+  const policy = options.policy ?? sessionSwitchPolicy();
+  // A session is always shown where its changes happen. One that works in another checkout
+  // opens in that checkout's own window, which the frame swaps to, whatever the setting says
+  // (it decides what else a switch sets up); this window keeps the chat it shows.
+  if (worksElsewhere(task)) {
+    void adoptDetectedTicket(task);
+    const shown = await moveWindowTo({ id }, task.cwd, task.branch ?? undefined, { pull: policy === "switch" });
+    if (!shown && gen === generation) openTask(id, { here: true });
+    return;
+  }
+  const agents = useAgents.getState();
+  const chatBefore = agents.sessionLocation === "toolWindow" ? agents.docked : null;
   openTask(id);
   void adoptDetectedTicket(task);
-  const policy = options.policy ?? sessionSwitchPolicy();
   if (policy === "off") return;
   const intended = await resolveIntended(task);
   if (!intended || gen !== generation) return;
@@ -332,6 +355,12 @@ export async function switchToSession(id: string, options: SwitchOptions = {}): 
     pulled: 0,
   };
   const at = await carryOut(id, plan, intended, gen, outcome);
+  if (at === "there") {
+    // The session moved on with the frame: this window shows its own chat again.
+    if (chatBefore && chatBefore !== id && useAgents.getState().docked === id)
+      openTask(chatBefore, { focus: false, here: true });
+    return;
+  }
   if (!at || gen !== generation) return;
   openTask(id);
   if (at.repo) {
@@ -340,6 +369,47 @@ export async function switchToSession(id: string, options: SwitchOptions = {}): 
     outcome.pulled = pulled;
   }
   showNotice(id, outcome, at.repo);
+}
+
+/**
+ * This window is a checkout the frame is about to show for a session (`ARRIVE_ACTION`): the
+ * session opens here before the swap, so the frame lands on it. Bringing the checkout up to
+ * date, and the notice of what happened on the way, follow once it is on screen.
+ */
+export async function arriveAtSession(arrival: SessionArrival): Promise<void> {
+  if (!taskOf(arrival.task)) await whenTaskLoaded(arrival.task);
+  if (arrival.previous) setPreviousItem(arrival.previous);
+  openTask(arrival.task);
+  const task = taskOf(arrival.task);
+  const root = useProject.getState().project?.root ?? null;
+  if (!task || !root) return;
+  void adoptDetectedTicket(task);
+  if (!arrival.pull && !arrival.moved) return;
+  const gen = ++generation;
+  const outcome: Outcome = {
+    branch: task.branch ?? null,
+    worktree: true,
+    createdWorktree: arrival.moved?.created ?? false,
+    movedSession: !!arrival.moved,
+    previousRoot: arrival.moved?.from ?? null,
+    pull: null,
+    pulled: 0,
+  };
+  // Not awaited: the frame shows this window as soon as the session is open.
+  void (async () => {
+    if (arrival.pull) {
+      const { decision, pulled } = await pullIfSafe(arrival.task, root, arrival.fetched ?? false);
+      outcome.pull = decision;
+      outcome.pulled = pulled;
+    }
+    if (gen === generation) showNotice(arrival.task, outcome, root);
+  })();
+}
+
+function sessionArrival(arg: unknown): SessionArrival | null {
+  if (typeof arg === "string") return { task: arg };
+  const a = arg as Partial<SessionArrival> | null;
+  return a && typeof a === "object" && typeof a.task === "string" ? (a as SessionArrival) : null;
 }
 
 /**
@@ -378,6 +448,19 @@ export const sessionEnvironmentActions: Action[] = [
     run: ({ arg }) => {
       const id = typeof arg === "string" ? arg : (arg as { task?: unknown } | null)?.task;
       if (typeof id === "string") return switchToSession(id);
+    },
+  },
+  {
+    // Run in a checkout's window by the frame that is about to show it.
+    id: ARRIVE_ACTION,
+    title: "Show Session in Its Checkout",
+    description: "Opens the agent session in this window, the checkout it works in, as the frame switches to it.",
+    category: "Agents",
+    hidden: true,
+    when: "projectOpen",
+    run: ({ arg }) => {
+      const arrival = sessionArrival(arg);
+      if (arrival) return arriveAtSession(arrival);
     },
   },
 ];

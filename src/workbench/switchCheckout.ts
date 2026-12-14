@@ -1,21 +1,25 @@
 /**
- * Switching this window to another checkout of its project (a worktree, or back to the main
- * one) in place, as a branch switch would. The checkout it leaves keeps working in the
- * background: its runs, terminals, debug sessions, agents and unsaved edits come back when the
- * window does. A window that shows the target lets go of it first, so a checkout is in one
- * window at a time.
+ * Showing another checkout of this window's project (a worktree, or back to the main one), as
+ * a branch switch would. On the desktop each open checkout has a window of its own in the
+ * frame, with its own tabs, terminals, runs and browser, and the frame swaps to the one asked
+ * for, already rendered: nothing on screen is rebuilt, and this window goes on working behind
+ * it. Elsewhere (a remote project, the web) this window moves to the checkout in place, the one
+ * it leaves going on in the background.
  */
 import { executeAction } from "@/platform/actions";
 import { beginCheckoutSwitch } from "@/platform/checkoutSwitch";
 import { tx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { basename, setCheckoutSwitch, useProject } from "@/platform/project";
+import { isRemoteWindow } from "@/platform/remote";
 import { maybeEditorService } from "./contributions";
 import { upsertTask } from "./tasks";
 
 const SWITCH_TASK = "workbench.checkoutSwitch";
 /** How long a switch waits for the other checkout's tabs before it shows what is there. */
 const TABS_WAIT_MS = 800;
+/** How long a checkout's window may take to come up before the status bar mentions the switch. */
+const OPENING_NOTICE_MS = 250;
 /** How long a switch waits for another window to let go of the checkout. */
 const RELEASE_WAIT_MS = 20_000;
 
@@ -28,6 +32,23 @@ export function isOpenHere(path: string): boolean {
   const want = normalized(path);
   return [project.root, ...(project.workspace?.projects ?? [])].some((p) => normalized(p) === want);
 }
+
+/** Whether each checkout of this window's project has a window of its own in the frame. */
+export function checkoutsHaveWindows(): boolean {
+  return isTauri() && !isRemoteWindow() && !useProject.getState().lightEdit;
+}
+
+/** What a checkout's window does when the frame is about to show it: an action and its argument. */
+export interface CheckoutArrival {
+  action: string;
+  arg?: unknown;
+}
+
+/**
+ * How a checkout came to be shown: this window opened it (`here`), or the frame swapped to the
+ * checkout's own window and this one is behind it now (`there`); false when it is not shown.
+ */
+export type CheckoutShown = false | "here" | "there";
 
 /** Resolves once the editor shows tabs again after a switch, or after `TABS_WAIT_MS` (none were saved). */
 function whenTabsReturn(): Promise<void> {
@@ -69,16 +90,32 @@ export function showSwitching(target: string): () => void {
 }
 
 /**
- * Moves this window to checkout `path` in place; `target` names it while the switch runs (a
- * branch, else the folder). `whenOpen` runs once it is open, before the switch shows as done.
- * True when the window shows `path` afterwards; false when the user cancelled (Trust Project).
+ * Shows checkout `path`; `target` names it while a switch in place runs (a branch, else the
+ * folder). `arrival` is what the checkout's own window does before the frame shows it; when
+ * this window moves to the checkout itself, `whenOpen` runs once it is open instead. False
+ * when the checkout is not shown afterwards (the user cancelled Trust Project, or it is gone).
  */
 export async function switchCheckout(
   path: string,
   target = basename(path),
   whenOpen?: () => Promise<unknown>,
-): Promise<boolean> {
-  if (isOpenHere(path)) return true;
+  arrival?: CheckoutArrival,
+): Promise<CheckoutShown> {
+  if (isOpenHere(path)) return "here";
+  if (checkoutsHaveWindows()) {
+    const then = arrival ? { action: arrival.action, arg: JSON.stringify(arrival.arg ?? null) } : null;
+    // A checkout that has its window is shown at once. One that opens now takes a moment,
+    // out of sight: the status bar says so, and what is on screen stays as it is.
+    const title = tx`Switching to ${target}…`;
+    const task = { id: SWITCH_TASK, title, message: null, fraction: null };
+    const slow = setTimeout(() => upsertTask({ ...task, done: false }), OPENING_NOTICE_MS);
+    try {
+      return (await call(commands.checkoutShow(path, then))) ? "there" : false;
+    } finally {
+      clearTimeout(slow);
+      upsertTask({ ...task, done: true });
+    }
+  }
   const endSwitching = showSwitching(target);
   try {
     if (isTauri() && (await commands.windowReleaseCheckout(path).catch(() => false))) await whenReleased(path);
@@ -92,7 +129,7 @@ export async function switchCheckout(
     if (!isOpenHere(path)) return false;
     await whenOpen?.();
     await whenTabsReturn();
-    return true;
+    return "here";
   } finally {
     endSwitching();
   }

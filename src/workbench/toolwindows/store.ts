@@ -554,6 +554,22 @@ export function loadToolWindowLayout(scope: string, fallback?: ToolWindowLayoutS
   publishVisibility();
 }
 
+/**
+ * Takes the sizes last saved for this layout's scope, keeping which windows are open here. The
+ * windows of a project's checkouts share one saved layout: the one the frame is about to show
+ * takes the widths of the one it showed, so the panes stay where they are across the swap.
+ */
+export function adoptSavedToolWindowSizes() {
+  const s = useToolWindowLayout.getState();
+  if (!s.scope || s.distractionFreeStash || s.narrowStash) return;
+  const saved = readStorage(s.scope);
+  if (!saved) return;
+  const { sizes, windowSizes, splits } = sanitizeLayoutSnapshot(saved, typeof saved.v === "number" ? saved.v : 1);
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  if (same(sizes, s.sizes) && same(windowSizes, s.windowSizes) && same(splits, s.splits)) return;
+  useToolWindowLayout.setState({ sizes, windowSizes, splits });
+}
+
 function hasRegisteredVisibleOn(
   anchor: ToolWindowAnchor,
   visible: SlotRecord,
