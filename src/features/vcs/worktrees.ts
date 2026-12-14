@@ -88,7 +88,47 @@ export interface RepoWorktrees {
   error?: string;
 }
 
-export function useBranchWorktrees(enabled = true) {
+/** A checkout of a repository to switch to: its main folder or a linked worktree. */
+export interface CheckoutChoice {
+  path: string;
+  /** Its branch, or the folder's name while HEAD is detached. */
+  label: string;
+  main: boolean;
+  /** The checkout this window shows. */
+  current: boolean;
+}
+
+/**
+ * The checkouts of the project at `projectRoot` among its repository's `worktrees`, in Git's
+ * order (the main one first): those with files to show, so not a bare repository and not a
+ * worktree whose folder is gone. None unless the project is one of them and there is another
+ * to switch to: a project inside a repository, or around one, is not a checkout of it.
+ */
+export function checkoutChoices(
+  worktrees: readonly Worktree[],
+  projectRoot: string | null | undefined,
+): CheckoutChoice[] {
+  const choices = worktrees
+    .filter((tree) => !!tree.head && !tree.prunable)
+    .map((tree): CheckoutChoice => ({
+      path: tree.path,
+      label:
+        tree.branch ??
+        (tree.path
+          .replace(/[\\/]+$/, "")
+          .split(/[\\/]/)
+          .pop() ||
+          tree.path),
+      main: tree.main,
+      current: isCurrentWorktree(tree.path, projectRoot),
+    }));
+  return choices.length > 1 && choices.some((choice) => choice.current) ? choices : [];
+}
+
+type WorktreesOf = (repo: string | null) => readonly Worktree[] | undefined;
+
+/** Every root's worktrees, as its repository lists them; nothing until they are loaded. */
+export function useRepoWorktrees(enabled = true): WorktreesOf {
   const roots = useVcs((s) => s.roots);
   const branches = useVcs((s) => s.branches);
   const [loaded, setLoaded] = useState<{ roots: typeof roots; lists: Map<string, Worktree[]> }>();
@@ -104,12 +144,16 @@ export function useBranchWorktrees(enabled = true) {
       live = false;
     };
   }, [roots, branches, enabled]);
-  return (repo: string | null, branch: string) =>
-    enabled && repo && loaded?.roots === roots
-      ? loaded.lists
-          .get(repo)
-          ?.find((tree) => tree.branch === branch && !tree.prunable && !isCurrentWorktree(tree.path, repo))?.path
-      : undefined;
+  return (repo) => (enabled && repo && loaded?.roots === roots ? loaded.lists.get(repo) : undefined);
+}
+
+/** Finds the other worktree of `repo` that has `branch` checked out. */
+export const branchWorktreeIn = (worktreesOf: WorktreesOf) => (repo: string | null, branch: string) =>
+  worktreesOf(repo)?.find((tree) => tree.branch === branch && !tree.prunable && !isCurrentWorktree(tree.path, repo))
+    ?.path;
+
+export function useBranchWorktrees(enabled = true) {
+  return branchWorktreeIn(useRepoWorktrees(enabled));
 }
 
 /**

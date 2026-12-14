@@ -5,6 +5,7 @@ import { tx } from "@/platform/i18n";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { wordMatch } from "@/ui/match";
 import { isFavoriteBranch, sortTags, type BranchTreeNode } from "./log/branchTree";
+import type { CheckoutChoice } from "./worktrees";
 export {
   favoritesInAny,
   isFavoriteBranch,
@@ -69,7 +70,9 @@ export type BranchRow =
       matches: number[] | null;
       favorite: boolean;
     }
-  | { type: "tag"; key: string; tag: string; depth: number; matches: number[] | null };
+  | { type: "tag"; key: string; tag: string; depth: number; matches: number[] | null }
+  /** A checkout of the repository (its main folder or a linked worktree), picked to switch the window to it. */
+  | { type: "worktree"; key: string; checkout: CheckoutChoice; depth: number; matches: number[] | null };
 
 /** Branches popup options (the popup's gear menu). */
 export interface BranchTreeOptions {
@@ -265,7 +268,8 @@ function matchDegree(name: string, query: string): number {
 
 /**
  * The row to select while filtering, as IDEA's branches popup does: the best match of the
- * lowest-ranked kind that has one (matching actions, then local branches, remote ones, tags).
+ * lowest-ranked kind that has one (matching actions, then local branches, remote ones, tags,
+ * worktrees).
  * -1 without a query or a candidate.
  */
 export function preferredMatch<R>(
@@ -302,18 +306,21 @@ export function preferredBranchRow(rows: readonly BranchRow[], query: string): n
         ? { rank: GROUP_RANK[r.group], name: r.branch.name }
         : r.type === "tag"
           ? { rank: 4, name: r.tag }
-          : null,
+          : r.type === "worktree"
+            ? { rank: 5, name: r.checkout.label }
+            : null,
   );
 }
 
 /**
  * Rows for the Branches popup: actions (separated by group), then the collapsible
  * Recent (recently checked-out local branches, the current one first), Local,
- * Remote and Tags groups. Recent is open by default, Local only without Recent,
- * Remote and Tags closed; `options.expanded` holds the user's choices. Names are
- * grouped by prefix into folders unless `groupByPrefix` is off. With a query:
- * matching actions, branches and tags with every group open; the Recent group is
- * dropped so each branch appears once. Favorites (★) come right after the current branch.
+ * Remote, Worktrees and Tags groups. Recent and Worktrees (the project's `checkouts`,
+ * by branch) are open by default, Local only without Recent, Remote and Tags closed;
+ * `options.expanded` holds the user's choices. Names are grouped by prefix into
+ * folders unless `groupByPrefix` is off. With a query: matching actions, branches,
+ * worktrees and tags with every group open; the Recent group is dropped so each
+ * branch appears once. Favorites (★) come right after the current branch.
  */
 export function buildBranchRows(
   branches: readonly Branch[],
@@ -323,6 +330,7 @@ export function buildBranchRows(
   favorites: readonly string[] | null = null,
   tags: readonly string[] = [],
   options: BranchTreeOptions = {},
+  checkouts: readonly CheckoutChoice[] = [],
 ): BranchRow[] {
   const { expanded = new Map<string, boolean>(), groupByPrefix = true, showRecent = true, showTags = true } = options;
   const q = query.trim();
@@ -383,6 +391,15 @@ export function buildBranchRows(
   pushGroup("recent", "Recent", rec, true);
   pushGroup("local", "Local", local, !rec.length);
   pushGroup("remote", "Remote", sortRemote(branches, favorites), false);
+  const checkoutRows = checkouts.flatMap((checkout): BranchRow[] => {
+    const m = match(checkout.label);
+    return m === false ? [] : [{ type: "worktree", key: `worktree:${checkout.path}`, checkout, depth: 1, matches: m }];
+  });
+  if (checkoutRows.length) {
+    const expandedNow = open("group:worktrees", true);
+    tree.push({ type: "group", key: "group:worktrees", label: "Worktrees", expanded: expandedNow, depth: 0 });
+    if (expandedNow) tree.push(...checkoutRows);
+  }
   if (showTags) {
     const tagRows = sortTags(tags).flatMap((t): BranchRow[] => {
       const m = match(t);

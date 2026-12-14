@@ -59,6 +59,8 @@ const summary = (rows: BranchRow[]) =>
         return `${indent}${r.expanded ? "v" : ">"} ${r.label}`;
       case "tag":
         return `${indent}tag:${r.tag}`;
+      case "worktree":
+        return `${indent}worktree:${r.checkout.label}${r.checkout.current ? " (current)" : ""}`;
       default:
         return `${indent}${r.group}:${r.label}${r.favorite ? " ★" : ""}`;
     }
@@ -190,6 +192,33 @@ describe("buildBranchRows", () => {
     ]);
     expect(summary(buildBranchRows(branches, [], "v1.1", [], null, tags))).toEqual(["v Tags", "  tag:v1.10"]);
     expect(summary(buildBranchRows([], [], "", [], null, tags, { showTags: false }))).toEqual([]);
+  });
+
+  it("lists the project's checkouts in an open Worktrees group after the branches, filtered by the query", () => {
+    const checkouts = [
+      { path: "/work/app", label: "main", main: true, current: true },
+      { path: "/work/app-login", label: "feature/login", main: false, current: false },
+      { path: "/work/app-spike", label: "app-spike", main: false, current: false },
+    ];
+    const rows = (query: string, options = {}) =>
+      buildBranchRows([b("main", { current: true })], [], query, [], null, ["v1.0"], options, checkouts);
+    expect(summary(rows("", { expanded: new Map([["group:local", false]]) }))).toEqual([
+      "> Local",
+      "v Worktrees",
+      "  worktree:main (current)",
+      "  worktree:feature/login",
+      "  worktree:app-spike",
+      "> Tags",
+    ]);
+    expect(summary(rows("", { expanded: new Map([["group:worktrees", false]]) })).slice(-2)).toEqual([
+      "> Worktrees",
+      "> Tags",
+    ]);
+    expect(summary(rows("login"))).toEqual(["v Worktrees", "  worktree:feature/login"]);
+    expect(rows("login").at(-1)).toMatchObject({ key: "worktree:/work/app-login", matches: [8, 9, 10, 11, 12] });
+    // A branch of the same name stays the preferred match; a worktree is picked when nothing else matches.
+    expect(summary(rows("main"))[preferredBranchRow(rows("main"), "main")]).toBe("  local:main ★");
+    expect(summary(rows("spike"))[preferredBranchRow(rows("spike"), "spike")]).toBe("  worktree:app-spike");
   });
 });
 
