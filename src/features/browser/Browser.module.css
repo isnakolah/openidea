@@ -10,7 +10,7 @@
   color: var(--fg);
 }
 
-/* One row: history, address, Claude, page size, Web Inspector, Safari. */
+/* One row: history, the tabs (the selected one is the address field), Claude, the page menu. */
 .toolbar {
   display: flex;
   align-items: center;
@@ -25,40 +25,9 @@
   border-bottom-color: color-mix(in srgb, var(--agent-claude) 30%, var(--border));
 }
 
-/* One framed field: the lock, the address and "dev cert" sit inside it. */
-.address {
-  flex: 1 1 auto;
-  min-width: 120px;
-  height: var(--h-field, 28px);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-  position: relative;
-  border-radius: var(--radius-control, 4px);
-  background: var(--bg-field, var(--bg-button));
-  box-shadow: inset 0 0 0 1px var(--border-button);
-  transition: box-shadow var(--dur-fast) var(--ease);
-}
-.address:focus-within {
-  box-shadow:
-    inset 0 0 0 1px var(--focus-ring),
-    0 0 0 1px var(--focus-ring);
-}
-.addressInvalid,
-.addressInvalid:focus-within {
-  box-shadow:
-    inset 0 0 0 1px var(--danger),
-    0 0 0 1px var(--danger);
-}
 .addressInput {
   flex: 1;
   min-width: 0;
-}
-.badgeIcon {
-  flex: none;
-  color: var(--fg-muted);
 }
 .devCert {
   flex: none;
@@ -67,37 +36,6 @@
   white-space: nowrap;
 }
 
-/* Claude driving: a quiet warm chip left of the address ("Claude · clicking Execute"). */
-.claudeStatus {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 280px;
-  height: var(--h-field, 28px);
-  margin-inline-start: var(--space-1);
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-  border-radius: var(--radius-control, 4px);
-  background: color-mix(in srgb, var(--agent-claude) 16%, var(--bg-editor, var(--bg-island)));
-  color: color-mix(in srgb, var(--agent-claude) 55%, var(--fg-strong));
-  --icon-color: var(--agent-claude);
-  font-size: var(--fs-small);
-}
-.claudeText {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.claudeName {
-  font-weight: 600;
-  color: color-mix(in srgb, var(--agent-claude) 30%, var(--fg-strong));
-}
-.claudeDoing::before {
-  content: "·";
-  margin: 0 var(--space-1);
-}
 .takeOver {
   flex: none;
   white-space: nowrap;
@@ -116,14 +54,6 @@
   font-family: var(--font-keys, var(--font-ui));
   font-size: var(--fs-tiny);
   opacity: 0.8;
-}
-
-/* Page size: a bordered button, like the design's "1280 × 800 ▾". */
-.size {
-  flex: none;
-  gap: var(--space-1);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* A site approval asked in the pane (no agent panel to ask in). */
@@ -320,4 +250,292 @@ button.startRow:hover {
   align-self: flex-start;
   color: var(--danger);
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border-button));
+}
+
+/* --- The tab row: pinned icons, a divider, the tabs, New Tab. --- */
+.tabs {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  /* Room for the focus rings the hidden overflow would cut. */
+  padding: var(--space-0-5);
+  margin: calc(-1 * var(--space-0-5)) 0 calc(-1 * var(--space-0-5)) var(--space-0-5);
+  overflow: hidden;
+}
+.pin {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg-secondary);
+}
+.pin:hover {
+  background: var(--bg-hover);
+}
+.pinSelected,
+.pinSelected:hover {
+  background: var(--bg-tab-selected);
+  border-color: var(--border-tab-selected);
+}
+.pinPaused,
+.pinChanged {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--agent-claude);
+  box-shadow: 0 0 0 1.5px var(--bg-editor, var(--bg-island));
+}
+.pinChanged {
+  background: var(--accent);
+}
+.pinDivider {
+  flex: none;
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--space-1);
+  background: var(--border-strong);
+}
+
+/* The selected tab is the address field: 260px at rest, 460px while hovered or focused. */
+.selected {
+  flex: 0 1 260px;
+  min-width: 200px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 calc(var(--space-2) + 2px);
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--radius-control, 4px);
+  background: var(--bg-field, var(--bg-button));
+  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
+  transition:
+    flex-basis 180ms var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+.selected:hover,
+.selected:focus-within {
+  flex-basis: 460px;
+}
+.selected:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--focus-ring),
+    0 0 0 1px var(--focus-ring);
+}
+.selectedDriving {
+  background: color-mix(in srgb, var(--agent-claude) 8%, var(--bg-field, var(--bg-island)));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 40%, var(--border-strong));
+}
+.selectedInvalid,
+.selectedInvalid:focus-within {
+  box-shadow:
+    inset 0 0 0 1px var(--danger),
+    0 0 0 1px var(--danger);
+}
+/* One tab: the row is the address field alone. */
+.selectedOnly,
+.selectedOnly:hover,
+.selectedOnly:focus-within {
+  flex: 1 1 auto;
+}
+.selectedOnly:not(:focus-within) {
+  box-shadow: inset 0 0 0 1px var(--border-button);
+}
+.selectedOnly:not(:hover):not(:focus-within) .fieldButton {
+  display: none;
+}
+.selectedNarrow,
+.selectedNarrow:hover,
+.selectedNarrow:focus-within {
+  flex: 1 1 150px;
+  min-width: 150px;
+}
+.hint {
+  display: none;
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.selected:hover .hint,
+.selected:focus-within .hint,
+.selectedOnly .hint {
+  display: inline;
+}
+.selectedNarrow .hint {
+  display: none;
+}
+.fieldButton {
+  flex: none;
+}
+.pinOn {
+  background: var(--bg-tab-selected);
+  color: var(--link);
+  --icon-color: var(--link);
+}
+.mark {
+  flex: none;
+  color: var(--fg-muted);
+}
+.markSecure {
+  flex: none;
+  color: var(--success);
+  --icon-color: var(--success);
+}
+.markWarning {
+  flex: none;
+  color: var(--warning);
+  --icon-color: var(--warning);
+}
+.tile {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--tile, var(--fg-muted));
+  color: var(--fg-on-accent);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+.tone0 {
+  --tile: var(--accent);
+}
+.tone1 {
+  --tile: var(--success);
+}
+.tone2 {
+  --tile: var(--fg-muted);
+}
+.tone3 {
+  --tile: var(--warning);
+}
+
+/* Claude's chip in the address field: "Claude 3/6", "Paused", "Claude asks". */
+.chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 20px;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--agent-claude) 18%, var(--bg-field, var(--bg-island)));
+  color: color-mix(in srgb, var(--agent-claude) 55%, var(--fg-strong));
+  --icon-color: var(--agent-claude);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+.chipName {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--agent-claude) 30%, var(--fg-strong));
+}
+.chipAsks {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 45%, var(--border-strong));
+}
+
+/* The other tabs: favicon and title; they shrink before the address field does. */
+.tab {
+  flex: 0 100 170px;
+  min-width: 72px;
+  height: var(--h-field, 28px);
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  padding-right: var(--space-1);
+  border-radius: var(--radius-control, 4px);
+}
+.tab:hover,
+.tab:focus-within {
+  background: var(--bg-hover);
+}
+.tabButton {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control, 4px);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: left;
+}
+.tabTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tabClose {
+  flex: none;
+  visibility: hidden;
+}
+.tab:hover .tabClose,
+.tab:focus-within .tabClose {
+  visibility: visible;
+}
+.tabIcon {
+  flex: none;
+  width: 30px;
+  min-width: 0;
+  padding: 0;
+}
+.tabIcon .tabButton {
+  justify-content: center;
+  gap: var(--space-0-5);
+  padding: 0;
+}
+.claudeMark {
+  flex: none;
+  color: var(--agent-claude);
+  --icon-color: var(--agent-claude);
+}
+.claudeAsks {
+  flex: none;
+  color: var(--agent-claude);
+  --icon-color: var(--agent-claude);
+  opacity: 0.6;
+}
+.changed {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.newTab {
+  flex: none;
+}
+.overflow {
+  flex: none;
+  gap: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .selected {
+    transition: none;
+  }
 }

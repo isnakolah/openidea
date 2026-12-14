@@ -367,6 +367,11 @@ export const intellijWindows: Record<string, string[]> = {
   "browser.openInspector": [],
   "browser.handBack": [],
   "browser.takeOver": [],
+  "browser.newTab": [],
+  "browser.closeTab": [],
+  "browser.nextTab": [],
+  "browser.previousTab": [],
+  "browser.reload": [],
   // Network tool window: only while its request list or details have the keyboard (keyWhen browserNetworkFocus).
   "browser.network.openHandler": ["Ctrl+B"],
   "browser.network.replay": ["Ctrl+R"],

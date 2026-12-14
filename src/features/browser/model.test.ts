@@ -15,6 +15,14 @@ import {
   shortUrl,
   type ConsoleEntry,
   type NetworkEntry,
+  parseSavedTabs,
+  ROW,
+  rowLayout,
+  stepOf,
+  TAB_CAP,
+  tabAfterClose,
+  tabToClose,
+  tabToReplace,
 } from "./model";
 
 describe("browser model", () => {
@@ -141,5 +149,90 @@ describe("browser model", () => {
       "The user didn't allow opening docs.stripe.com: use the local docs",
     );
     expect(declinedMessage("x.com", undefined)).toContain("ask them");
+  });
+});
+
+describe("the tab row", () => {
+  const others = (n: number) => Array.from({ length: n }, (_, i) => `t${i + 1}`);
+
+  it("shows every tab with its title while they fit", () => {
+    expect(rowLayout(900, 2, others(3))).toEqual({ narrow: false, shown: others(3), overflow: [] });
+  });
+
+  it("at 400px shrinks tabs to their icons and moves the rest into the menu, never past the row", () => {
+    // 400px pane: less the padding, history buttons, Claude's control and the menu button.
+    const width = 400 - 16 - 92 - 8 - 44;
+    const layout = rowLayout(width, 0, others(5));
+    expect(layout.narrow).toBe(true);
+    expect(layout.shown.length + layout.overflow.length).toBe(5);
+    expect(layout.overflow.length).toBeGreaterThan(0);
+    const used = ROW.selectedNarrow + ROW.gap + layout.shown.length * (ROW.tabIcon + ROW.gap) + ROW.newTab + ROW.gap;
+    expect(used).toBeLessThanOrEqual(width);
+  });
+
+  it("keeps the pinned tabs and the selected one whatever the width", () => {
+    expect(rowLayout(120, 3, others(4))).toEqual({ narrow: true, shown: [], overflow: others(4) });
+  });
+});
+
+describe("tab rules", () => {
+  const tab = (key: string, pinned = false, claudes = false) => ({ key, pinned, claudes });
+
+  it("past the cap, a new tab replaces the oldest that is neither pinned nor Claude's", () => {
+    const tabs = [tab("t1", true), tab("t2", false, true), tab("t3"), tab("t4")];
+    expect(tabToReplace(tabs, 4)).toBe("t3");
+    expect(tabToReplace(tabs, 5)).toBeNull();
+    expect(tabToReplace([tab("t1", true), tab("t2", false, true)], 2)).toBeNull();
+    expect(TAB_CAP).toBe(12);
+  });
+
+  it("⌘W closes the selected tab, skipping pinned ones", () => {
+    const row = [tab("p1", true), tab("p2", true), tab("t1"), tab("t2")];
+    expect(tabToClose(row, "t2")).toBe("t2");
+    expect(tabToClose(row, "p1")).toBe("t1");
+    expect(tabToClose([tab("p1", true)], "p1")).toBeNull();
+  });
+
+  it("shows the right neighbour after a close, else the left", () => {
+    expect(tabAfterClose(["a", "b", "c"], "b", "b")).toBe("c");
+    expect(tabAfterClose(["a", "b", "c"], "c", "c")).toBe("b");
+    expect(tabAfterClose(["a", "b", "c"], "c", "a")).toBe("a");
+    expect(tabAfterClose(["a"], "a", "a")).toBeNull();
+  });
+
+  it("reads Claude's step only when it is a sane done/total", () => {
+    expect(stepOf("3/6")).toBe("3/6");
+    expect(stepOf(" 2 of 5 ")).toBe("2/5");
+    expect(stepOf("7/6")).toBeNull();
+    expect(stepOf("soon")).toBeNull();
+    expect(stepOf(3)).toBeNull();
+  });
+});
+
+describe("saved tabs", () => {
+  it("come back as addresses, pinned first, a pinned tab never Claude's", () => {
+    const saved = parseSavedTabs(
+      JSON.stringify({
+        tabs: [
+          { url: "http://localhost:3001/orders", title: "Orders", pinned: false, claudes: true },
+          { url: "https://docs.stripe.com/webhooks", title: "Webhooks", pinned: true, claudes: true },
+        ],
+        selected: 1,
+        recent: [{ url: "http://localhost:3001/", title: "Storefront" }],
+      }),
+    )!;
+    expect(saved.tabs.map((t) => [t.url, t.pinned, t.claudes])).toEqual([
+      ["https://docs.stripe.com/webhooks", true, false],
+      ["http://localhost:3001/orders", false, true],
+    ]);
+    expect(saved.selected).toBe(1);
+    expect(saved.recent).toHaveLength(1);
+  });
+
+  it("ignore what isn't a saved tab set", () => {
+    expect(parseSavedTabs(null)).toBeNull();
+    expect(parseSavedTabs("{")).toBeNull();
+    expect(parseSavedTabs('{"tabs":"no"}')).toBeNull();
+    expect(parseSavedTabs('{"tabs":[{"title":"no address"}]}')!.tabs).toEqual([]);
   });
 });

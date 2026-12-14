@@ -1,23 +1,24 @@
 /**
- * A browser tab: one toolbar row, the page (a native web view laid over a placeholder kept in
- * step with layout, zoom and visibility). Its console and requests show in the Console and Network
- * tool windows. While an IDE popup covers the pane the page shows as a still frame.
+ * The browser pane: one row (history, the tabs, Claude, the page menu) over the selected tab's
+ * page, a native web view laid over a placeholder kept in step with layout, zoom and visibility.
+ * Every tab keeps its own view once shown; only the selected one shows. Console and requests show
+ * in the Console and Network tool windows. While an IDE popup covers the pane the page shows as a
+ * still frame.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import clsx from "clsx";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
-import { shortcutLabel } from "@/platform/keymap";
 import { useProject } from "@/platform/project";
 import { clampZoom } from "@/platform/zoom";
-import { Button, EmptyState, Icon, IconButton, Input, Toolbar, showContextMenu } from "@/ui";
+import { Button, EmptyState, Icon, Input } from "@/ui";
 import { usePaneShown, useWebRunConfigs, type EditorInput } from "@/workbench/contributions";
-import { addressToUrl, displayUrl, hostLabel, pageRect, PAGE_SIZES, securityBadge } from "./model";
-import { browserNative } from "./native";
+import { displayUrl, hostLabel, pageRect, PAGE_SIZES } from "./model";
+import { browserNative, type Frame } from "./native";
 import { JsonDocument, jsonDocumentOf } from "./json/JsonDocument";
 import { useCovered } from "./stillFrame";
-import { ensureView, updateTab, useBrowser, type BrowserTab } from "./store";
+import { ensureView, openTab, updateTab, useBrowser, type BrowserTab } from "./store";
+import { TabRow } from "./TabRow";
 import styles from "./Browser.module.css";
 
 export const keyOf = (input: EditorInput) => (input.data as { key?: string } | undefined)?.key ?? input.key;
@@ -60,9 +61,36 @@ function useNativeFrame(view: number | null, placeholder: HTMLElement | null, vi
       resize.disconnect();
       window.removeEventListener("resize", schedule);
       clearInterval(moves);
-      void browserNative.setFrame(view, { x: 0, y: 0, width: 0, height: 0, zoom }, false).catch(() => {});
+      // Hidden where it was: a tab behind the selected one keeps its size, so Claude can go on in it.
+      const r = placeholder.getBoundingClientRect();
+      void browserNative
+        .setFrame(view, { x: r.left, y: r.top, width: r.width, height: r.height, zoom }, false)
+        .catch(() => {});
     };
   }, [view, placeholder, visible, zoom]);
+}
+
+/** Gives the views of tabs never shown the page's size: Claude reads and clicks in them behind the selected tab. */
+function useBackgroundSize(placeholder: HTMLElement | null, selected: string | null) {
+  const zoom = useProject((s) => clampZoom(s.settings?.appearance?.zoom) / 100);
+  const views = useBrowser((s) =>
+    s.order
+      .filter((key) => key !== selected && s.tabs[key]?.view != null)
+      .map((key) => s.tabs[key]!.view)
+      .join(","),
+  );
+  const sized = useRef(new Set<number>());
+  useEffect(() => {
+    if (!placeholder || !views) return;
+    const r = placeholder.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return;
+    const frame: Frame = { x: r.left, y: r.top, width: r.width, height: r.height, zoom };
+    for (const view of views.split(",").map(Number)) {
+      if (sized.current.has(view)) continue;
+      sized.current.add(view);
+      void browserNative.setFrame(view, frame, false).catch(() => {});
+    }
+  }, [placeholder, views, zoom]);
 }
 
 /** The page as a picture while it is hidden for an overlay. */
@@ -80,106 +108,6 @@ function useStill(view: number | null, covered: boolean) {
     };
   }, [covered, view]);
   return covered && still?.view === view ? still.src : null;
-}
-
-function Address({ tab }: { tab: BrowserTab }) {
-  const tx = useTx();
-  const [draft, setDraft] = useState<string | null>(null);
-  const [invalid, setInvalid] = useState(false);
-  const badge = securityBadge(tab.url);
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    const url = addressToUrl(draft ?? "");
-    if (!url) {
-      setInvalid(true);
-      return;
-    }
-    setDraft(null);
-    setInvalid(false);
-    void executeAction("browser.openUrl", { url, reuse: true, focus: true, source: "user", tab: tab.key });
-  };
-  return (
-    <form className={clsx(styles.address, invalid && styles.addressInvalid)} onSubmit={submit} role="search">
-      {badge === "secure" && (
-        <Icon name="lock" size={14} className={styles.badgeIcon} aria-label={tx("Secure connection")} />
-      )}
-      {badge === "insecure" && (
-        <Icon name="unlock" size={14} className={styles.badgeIcon} aria-label={tx("Not secure")} />
-      )}
-      <Input
-        data-browser-address
-        variant="bare"
-        className={styles.addressInput}
-        aria-label={tx("Address")}
-        placeholder={tx("Address")}
-        value={draft ?? displayUrl(tab.url)}
-        invalid={invalid}
-        autoSelect
-        onChange={(e) => {
-          setDraft(e.target.value);
-          setInvalid(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && draft !== null) {
-            e.preventDefault();
-            e.stopPropagation();
-            setDraft(null);
-            setInvalid(false);
-          }
-        }}
-        onBlur={() => setDraft(null)}
-      />
-      {badge === "devCert" && (
-        <span className={styles.devCert} title={tx("The local development certificate")}>
-          {tx("dev cert")}
-        </span>
-      )}
-    </form>
-  );
-}
-
-/** While Claude drives the tab: who, and what it is doing, left of the address. */
-function ClaudeStatus({ tab }: { tab: BrowserTab }) {
-  const tx = useTx();
-  if (!tab.agent || tab.tookOver) return null;
-  const doing = tab.agent.doing;
-  return (
-    <span className={styles.claudeStatus} role="status" aria-label={doing ? tx`Claude · ${doing}` : undefined}>
-      <Icon name="agent-claude" size={14} />
-      {doing ? (
-        <span className={styles.claudeText} aria-hidden="true">
-          <b className={styles.claudeName}>Claude</b>
-          <span className={styles.claudeDoing}>{doing}</span>
-        </span>
-      ) : (
-        <span className={styles.claudeText}>{tx("Claude is using the browser")}</span>
-      )}
-    </span>
-  );
-}
-
-/** Take over while Claude drives; Hand back once the user has taken over. Right of the address. */
-function ClaudeControl({ tab }: { tab: BrowserTab }) {
-  const tx = useTx();
-  if (tab.tookOver)
-    return (
-      <Button size="small" variant="primary" onClick={() => void executeAction("browser.handBack", { tab: tab.key })}>
-        {tx("Hand back to Claude")}
-        <kbd className={styles.kbdOnPrimary}>{shortcutLabel("browser.handBack")}</kbd>
-      </Button>
-    );
-  if (!tab.agent) return null;
-  return (
-    <Button
-      size="small"
-      className={styles.takeOver}
-      title={tx("Stop Claude using the browser so you can click and type in the page")}
-      onClick={() => void executeAction("browser.takeOver", { tab: tab.key })}
-    >
-      {tx("Take over")}
-      <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>
-    </Button>
-  );
 }
 
 function PaneAskBar({ tab }: { tab: BrowserTab }) {
@@ -225,7 +153,7 @@ function PaneAskBar({ tab }: { tab: BrowserTab }) {
   );
 }
 
-function StartPage() {
+function StartPage({ tab }: { tab: string }) {
   const tx = useTx();
   const configs = useWebRunConfigs((s) => s.configs);
   const recent = useBrowser((s) => s.recent);
@@ -240,7 +168,7 @@ function StartPage() {
               <span className={styles.startName}>{c.name}</span>
               <span className={styles.startUrl}>{c.url}</span>
               {c.running ? (
-                <Button size="small" onClick={() => void executeAction("browser.openUrl", { url: c.url, reuse: true })}>
+                <Button size="small" onClick={() => void executeAction("browser.openUrl", { url: c.url, tab })}>
                   {tx("Open")}
                 </Button>
               ) : (
@@ -260,7 +188,7 @@ function StartPage() {
               key={r.url}
               type="button"
               className={styles.startRow}
-              onClick={() => void executeAction("browser.openUrl", { url: r.url, reuse: true })}
+              onClick={() => void executeAction("browser.openUrl", { url: r.url, tab })}
             >
               <Icon name="clock" size={16} />
               <span className={styles.startName}>{r.title}</span>
@@ -276,10 +204,10 @@ function StartPage() {
   );
 }
 
-export function BrowserEditor({ input }: { input: EditorInput }) {
+export function BrowserEditor(_props: { input: EditorInput }) {
   const tx = useTx();
-  const key = keyOf(input);
-  const tab = useBrowser((s) => s.tabs[key]);
+  const key = useBrowser((s) => s.selected);
+  const tab = useBrowser((s) => (s.selected ? s.tabs[s.selected] : undefined));
   const shown = usePaneShown();
   const [pane, setPane] = useState<HTMLDivElement | null>(null);
   const [placeholder, setPlaceholder] = useState<HTMLDivElement | null>(null);
@@ -292,11 +220,24 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
   // A JSON document shows in the JSON viewer, with the native page hidden behind it.
   const jsonDoc = overlay ? null : jsonDocumentOf(tab);
   useNativeFrame(view, placeholder, shown && !covered && hasPage && !overlay && !tab?.unavailable && !jsonDoc);
+  useBackgroundSize(placeholder, key);
   const still = useStill(view, covered && hasPage && !jsonDoc);
 
+  // The Browser tab came back with the project before any browser tab did: it starts with one.
   useEffect(() => {
-    void ensureView(key).catch(() => {});
+    if (key === null) openTab();
   }, [key]);
+
+  // A tab's page opens when the tab is first shown (a restored tab is an address until then).
+  useEffect(() => {
+    if (key !== null && shown) void ensureView(key).catch(() => {});
+  }, [key, shown]);
+
+  // What changed in the tab on screen has been seen.
+  const changed = !!tab?.changed;
+  useEffect(() => {
+    if (key !== null && shown && changed && document.hasFocus()) updateTab(key, { changed: false });
+  }, [key, shown, changed]);
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -320,83 +261,17 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
   if (!tab) return null;
   const size = PAGE_SIZES[tab.size] ?? null;
   const rect = paneSize ? pageRect(paneSize, size) : null;
-  const driving = !!tab.agent && !tab.tookOver;
-
   return (
     <div
       ref={setPane}
+      data-browser-pane
       className={styles.pane}
       onFocus={() => setDomFocus(true)}
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDomFocus(false);
       }}
     >
-      <Toolbar aria-label={tx("Browser")} className={clsx(styles.toolbar, driving && styles.driving)}>
-        <IconButton
-          icon="arrow-left"
-          title={tx("Back")}
-          disabled={!tab.canGoBack || view === null}
-          onClick={() => view !== null && void browserNative.history(view, "back")}
-        />
-        <IconButton
-          icon="arrow-right"
-          title={tx("Forward")}
-          disabled={!tab.canGoForward || view === null}
-          onClick={() => view !== null && void browserNative.history(view, "forward")}
-        />
-        {tab.loading ? (
-          <IconButton
-            icon="close"
-            title={tx("Stop Loading")}
-            onClick={() => view !== null && void browserNative.history(view, "stop")}
-          />
-        ) : (
-          <IconButton
-            icon="refresh"
-            title={tx("Reload")}
-            disabled={view === null || !hasPage}
-            onClick={() => view !== null && void browserNative.history(view, "reload")}
-          />
-        )}
-        <ClaudeStatus tab={tab} />
-        <Address tab={tab} />
-        <ClaudeControl tab={tab} />
-        <Button
-          size="small"
-          className={styles.size}
-          aria-label={tx("Page size")}
-          title={tx("Page size")}
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            showContextMenu(
-              { clientX: r.left, clientY: r.bottom },
-              PAGE_SIZES.map((s, i) => ({
-                label: s ? `${s.width} × ${s.height}` : tx("Fill the pane"),
-                verbatim: !!s,
-                checked: i === tab.size,
-                run: () => updateTab(key, { size: i }),
-              })),
-            );
-          }}
-        >
-          {sizeLabel(size, paneSize)}
-          <Icon name="chevron-down" size={12} />
-        </Button>
-        <IconButton icon="toolwindow-browser-console" action="browser.showConsole" actionArg={{ tab: key }} />
-        <IconButton icon="toolwindow-browser-network" action="browser.showNetwork" actionArg={{ tab: key }} />
-        <IconButton
-          icon="web-inspector"
-          action="browser.openInspector"
-          actionArg={{ tab: key }}
-          disabled={view === null || !hasPage}
-        />
-        <IconButton
-          icon="browser-safari"
-          title={tx("Open in Safari")}
-          disabled={!hasPage}
-          onClick={() => void browserNative.openInSafari(tab.url)}
-        />
-      </Toolbar>
+      <TabRow sizeLabel={sizeLabel(size, paneSize)} />
       <PaneAskBar tab={tab} />
       <div ref={stage} className={styles.stage}>
         {rect && (
@@ -421,7 +296,7 @@ export function BrowserEditor({ input }: { input: EditorInput }) {
         {tab.unavailable ? (
           <EmptyState title={tx("The built-in browser isn't available on this platform")}>{tab.unavailable}</EmptyState>
         ) : !hasPage && !tab.loading ? (
-          <StartPage />
+          <StartPage tab={tab.key} />
         ) : tab.stopped ? (
           <EmptyState
             title={tx("App stopped")}

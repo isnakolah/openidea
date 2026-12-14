@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { registerActions } from "@/platform/actions";
 import { registerNetworkRequestLinker, type NetworkHandlerLink } from "@/workbench/contributions";
 import type { NetworkEntry } from "../model";
-import { useBrowser, type BrowserTab } from "../store";
+import { blankTab, useBrowser, type BrowserTab } from "../store";
 import { networkActions, requestMenu } from "./actions";
 import { requestKey, useNetworkLinks } from "./links";
 import { NetworkView } from "./NetworkView";
@@ -64,31 +64,17 @@ const HOPS: NetworkHandlerLink = {
 
 function page(network: NetworkEntry[]): BrowserTab {
   return {
-    key: "browser",
-    view: null,
+    ...blankTab("browser"),
     url: "http://localhost:5173/organizations/1/scopes/new",
     title: "create scope",
-    loading: false,
-    canGoBack: false,
-    canGoForward: false,
-    error: null,
-    crashed: false,
-    unavailable: null,
-    console: [],
     network,
-    agent: null,
-    tookOver: false,
-    focused: false,
-    stopped: false,
-    size: 0,
-    ask: null,
   };
 }
 
 describe("Network tool window", () => {
   let disposers: (() => void)[] = [];
   beforeEach(() => {
-    useBrowser.setState({ tabs: { browser: page(ENTRIES) }, recent: [] });
+    useBrowser.setState({ tabs: { browser: page(ENTRIES) }, order: ["browser"], selected: "browser", recent: [] });
     useNetworkUi.setState({
       networkPage: null,
       selected: {},
@@ -161,7 +147,12 @@ describe("Network tool window", () => {
       b2c(1, "SelfAsserted?tx=x", 0, 1830),
       b2c(2, "SelfAsserted/DisplayControlAction/vbeta/emailVerificationControl/SendCode", 2000, 21_000),
     ];
-    useBrowser.setState({ tabs: { browser: { ...page(list), url: list[0]!.url } }, recent: [] });
+    useBrowser.setState({
+      tabs: { browser: { ...page(list), url: list[0]!.url } },
+      order: ["browser"],
+      selected: "browser",
+      recent: [],
+    });
     useNetworkUi.setState({ selected: { browser: 2 } });
     render(<NetworkView />);
     expect(screen.getByText("Why it took 21.0 s")).toBeInTheDocument();

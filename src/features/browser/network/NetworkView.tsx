@@ -85,7 +85,8 @@ export function PageTabs({ which }: { which: "network" | "console" }) {
   const tx = useTx();
   const tabs = useBrowser((s) => s.tabs);
   const active = usePage(which);
-  const keys = pageKeys(tabs);
+  const order = useBrowser((s) => s.order);
+  const keys = pageKeys(tabs, order);
   if (!keys.length) return null;
   const items: TabItem[] = keys.map((key) => ({
     id: key,

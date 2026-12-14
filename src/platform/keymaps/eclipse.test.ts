@@ -86,6 +86,7 @@ const shared = [
   ],
   // The browser's key only applies while the browser pane has focus.
   ["refactor.inline", "browser.openInspector"],
+  ["debug.runToCursor", "browser.reload"],
   // The Network tool window's key only applies while its request list or details have focus.
   ["build.buildProject", "browser.network.openHandler"],
   ["debug.runToCursor", "browser.network.replay"],
