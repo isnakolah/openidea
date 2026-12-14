@@ -26,6 +26,7 @@ import {
   stageLocalDogfoodServer,
   type DogfoodRemoteArgs,
 } from "./dogfood-remote.ts";
+import { dogfoodBuildInfo, previousBuildCommit, writeInstallRecord } from "./dogfoodNotes.ts";
 
 export const DEFAULT_DOGFOOD_APP_NAME = "openidea_dogfood";
 
@@ -353,14 +354,23 @@ export function buildDogfoodServers(root: string, architectures: readonly Dogfoo
   return staged;
 }
 
-export function buildDogfood(root: string, appName: string) {
+/** Where the commit of the last installed dogfood build is kept, for the next build's What's New. */
+export function dogfoodInstallRecordPath(): string {
+  return join(resolveAppDirs().localDataDir, "dogfood-install.json");
+}
+
+/** Builds the app with the commits since the installed build as its What's New; returns its commit. */
+export function buildDogfood(root: string, appName: string): string | null {
   const iconsDir = join(root, "target", "dogfood-icons");
   const iconPaths = generateDogfoodIcons(root, iconsDir);
   const args = dogfoodCliArgs(appName, iconPaths);
+  const { installPath } = dogfoodPaths(cargoTargetDir(root), appName);
+  const build = dogfoodBuildInfo(root, previousBuildCommit(root, dogfoodInstallRecordPath(), installPath));
   runChecked(process.execPath, [join(root, "scripts", "tauri.ts"), ...args], {
     cwd: root,
-    env: dogfoodBuildEnv(),
+    env: { ...dogfoodBuildEnv(), ...(build ? { VITE_DOGFOOD_BUILD: JSON.stringify(build) } : {}) },
   });
+  return build?.commit ?? null;
 }
 
 const SHARED_DATA_NOTES = [
@@ -629,9 +639,10 @@ async function main() {
     return;
   }
   const appName = process.env.DOGFOOD_APP_NAME?.trim() || DEFAULT_DOGFOOD_APP_NAME;
-  buildDogfood(root, appName);
+  const commit = buildDogfood(root, appName);
   if (!parsed.buildOnly) {
     installDogfood(root, appName);
+    if (commit) writeInstallRecord(dogfoodInstallRecordPath(), commit);
   }
 }
 

@@ -7,6 +7,7 @@ import { call, commands, isTauri } from "@/platform/ipc";
 import { loadSettings, startupLaunchHandled, useProject } from "@/platform/project";
 import { recordedNotes } from "@/platform/releaseNotes";
 import { maybeEditorService, type EditorInput } from "@/workbench/contributions";
+import { dogfoodBuild } from "./dogfood";
 
 export const WHATS_NEW_KIND = "whatsNew";
 
@@ -16,9 +17,18 @@ export interface WhatsNewData {
   notes: string | null;
   /** Their translations by locale, when the manifest carried them. */
   texts: Record<string, string> | null;
+  /** A dogfood build's commit: the notes are the commits since the previous install, not a release's. */
+  build?: string | null;
 }
 
 export function whatsNewInput(version: string): EditorInput {
+  const dogfood = dogfoodBuild();
+  if (dogfood?.notes)
+    return {
+      kind: WHATS_NEW_KIND,
+      key: WHATS_NEW_KIND + ":" + version + "+" + dogfood.commit,
+      data: { version, notes: dogfood.notes, texts: null, build: dogfood.commit } satisfies WhatsNewData,
+    };
   const recorded = recordedNotes(version);
   return {
     kind: WHATS_NEW_KIND,
@@ -78,17 +88,21 @@ async function rememberRunVersion(version: string): Promise<void> {
 export async function checkAfterUpdate(): Promise<void> {
   if (!isTauri()) return;
   const info = await commands.appBuildInfo().catch(() => null);
-  // A build without an update endpoint never installed a version: nothing to show.
-  if (!info?.updates) return;
+  const dogfood = dogfoodBuild();
+  // A build without an update endpoint never installed a version: nothing to show,
+  // unless it is a dogfood build carrying the commits since the one installed before.
+  if (!info || (!info.updates && !dogfood)) return;
   // The Welcome screen has no settings loaded yet.
   if (!useProject.getState().settings) await loadSettings().catch(() => {});
+  // Dogfood builds share a version: each is told apart by its commit.
+  const run = dogfood ? info.version + "+" + dogfood.commit : info.version;
   const previous = useProject.getState().settings?.general?.lastRunVersion ?? "";
-  if (previous === info.version) return;
+  if (previous === run) return;
   // Record the start before opening: an update installed outside the app is
   // recognised the same way as one installed by the updater.
-  await rememberRunVersion(info.version);
-  // The first run has nothing to compare against.
-  if (!previous || !showAfterUpdate()) return;
+  await rememberRunVersion(run);
+  // The first run has nothing to compare against; a dogfood build compared at build time.
+  if ((dogfood ? !dogfood.notes : !previous) || !showAfterUpdate()) return;
   await windowReady();
   openWhatsNew(info.version);
 }
