@@ -51,7 +51,7 @@ export function WhatsNewPage({ input }: { input: EditorInput }) {
     return () => {
       live = false;
     };
-  }, [version, locale, manifestNotes, data?.notes, data?.texts]);
+  }, [version, locale, manifestNotes, data?.notes, data?.texts, data?.build]);
   // The manifest carries every language it has; a missing translation shows the English notes.
   const notes = manifestNotes?.[locale] ?? manifestNotes?.[DEFAULT_LOCALE] ?? recorded;
   const html = useMarkupHtml({ kind: "markdown", value: notes ?? "" });
