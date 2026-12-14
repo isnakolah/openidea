@@ -42,6 +42,8 @@ function readAll(was: ReadonlyMap<string, BrowserActivity>): ReadonlyMap<string,
   const all = new Map<string, BrowserActivity>();
   const now = Date.now();
   let changed = false;
+  const localStorage = globalThis.localStorage;
+  if (!localStorage) return was;
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
     if (!key?.startsWith(PREFIX)) continue;
@@ -74,7 +76,9 @@ export function publishBrowserActivity(tasks: ReadonlyMap<string, BrowserActivit
   refresh();
 }
 
-window.addEventListener("storage", (e) => {
-  if (e.key === null || e.key.startsWith(PREFIX)) refresh();
-});
-window.addEventListener("pagehide", () => publishBrowserActivity(new Map()));
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (e) => {
+    if (e.key === null || e.key.startsWith(PREFIX)) refresh();
+  });
+  window.addEventListener("pagehide", () => publishBrowserActivity(new Map()));
+}
