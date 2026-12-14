@@ -18,13 +18,19 @@ use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager};
 
 /// How long a switch waits for a checkout's window to open its project before the frame shows
-/// what it has: a first open of a worktree reads its files.
-const OPEN_WAIT: Duration = Duration::from_secs(30);
+/// what it has: a first open of a worktree reads its files. Long, because until then the frame
+/// keeps what it shows and the status bar says a switch is under way, while a window shown
+/// early is a blank one; past this something is stuck, and the window is where to see what.
+const OPEN_WAIT: Duration = Duration::from_secs(120);
 /// How long a switch waits for an open window to do what it was asked before it is shown.
 const PRESENT_WAIT: Duration = Duration::from_millis(1500);
 const POLL: Duration = Duration::from_millis(40);
 /// How often the windows that work behind the frames are looked over ([`trim`]).
 const TRIM_EVERY: Duration = Duration::from_secs(60);
+/// The idle windows the user looked at last that stay open behind the frames.
+const KEEP_VISITED: usize = 2;
+/// How long any other idle window stays behind its frame before it is closed.
+const IDLE_FOR: Duration = Duration::from_secs(5 * 60);
 
 /// Tells a checkout's window what to do before the frame shows it ([`Present`]).
 pub const PRESENT_EVENT: &str = "openidea://checkout-present";
@@ -369,9 +375,28 @@ pub struct Behind {
 /// costs a web page's memory (about 120 MB measured) and its checkout's language servers; a
 /// closed one opens again when its chat is shown or its agent next acts, at the cost of a
 /// first open (its tabs and terminals come back, its page is rebuilt).
-fn trim(_behind: &[Behind]) -> Vec<String> {
-    // TODO(human): decide which windows behind the frames to close.
-    Vec::new()
+///
+/// One in use is never closed. Of the idle ones, the [`KEEP_VISITED`] the user looked at last
+/// stay, so going back to them is a swap and not a first open; every other one goes once it has
+/// been idle behind its frame for [`IDLE_FOR`], which leaves an agent's next turn or a quick
+/// look back enough time to find it still open.
+fn trim(behind: &[Behind]) -> Vec<String> {
+    let mut idle: Vec<&Behind> = behind.iter().filter(|b| !b.in_use).collect();
+    // Most recently behind first; the label settles ties, so the same windows stay each time.
+    idle.sort_by(|a, b| a.behind_for.cmp(&b.behind_for).then_with(|| a.label.cmp(&b.label)));
+    let mut visited = 0;
+    idle.into_iter()
+        .filter(|b| {
+            if b.was_shown {
+                visited += 1;
+                if visited <= KEEP_VISITED {
+                    return false;
+                }
+            }
+            b.behind_for >= IDLE_FOR
+        })
+        .map(|b| b.label.clone())
+        .collect()
 }
 
 /// The windows that work behind the frames now, with what [`trim`] weighs.
@@ -431,4 +456,48 @@ pub fn start(app: &AppHandle) {
             let _ = app.run_on_main_thread(move || trim_now(&on_main));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn window(label: &str, minutes: u64, in_use: bool, was_shown: bool) -> Behind {
+        Behind { label: label.into(), behind_for: Duration::from_secs(minutes * 60), in_use, was_shown }
+    }
+
+    #[test]
+    fn a_window_in_use_is_never_closed() {
+        let behind = [window("a", 600, true, false), window("b", 600, true, true)];
+        assert!(trim(&behind).is_empty());
+    }
+
+    #[test]
+    fn the_two_checkouts_looked_at_last_stay_however_long() {
+        let behind = [window("a", 300, false, true), window("b", 90, false, true), window("c", 600, false, true)];
+        assert_eq!(trim(&behind), ["c"]);
+    }
+
+    #[test]
+    fn one_opened_only_for_an_agent_goes_once_it_has_been_idle() {
+        let behind = [window("fresh", 2, false, false), window("old", 5, false, false)];
+        assert_eq!(trim(&behind), ["old"]);
+    }
+
+    #[test]
+    fn a_third_visited_checkout_gets_the_same_grace() {
+        let behind = [
+            window("a", 1, false, true),
+            window("b", 2, false, true),
+            window("c", 3, false, true),
+            window("d", 30, false, true),
+        ];
+        assert_eq!(trim(&behind), ["d"]);
+    }
+
+    #[test]
+    fn a_working_checkout_does_not_take_a_kept_place() {
+        let behind = [window("busy", 1, true, true), window("a", 20, false, true), window("b", 40, false, true)];
+        assert!(trim(&behind).is_empty());
+    }
 }
