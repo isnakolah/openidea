@@ -1,11 +1,12 @@
 import { useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { BarButton, Chip, Icon, IconButton, Menu, Spinner, type MenuItem } from "@/ui";
-import { executeAction } from "@/platform/actions";
+import { executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { runExecutors, useRunExecutors, useDebugRunSessions } from "@/workbench/contributions";
+import { basename, useProject } from "@/platform/project";
+import { runExecutors, useRunExecutors, useDebugRunSessions, useWebRunConfigs } from "@/workbench/contributions";
 import { configIcon } from "./configs";
 import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
@@ -19,13 +20,25 @@ import { useRemoteLabel } from "./remote";
 import { CURRENT_FILE, useRun, isLive } from "./store";
 import { compoundTargets, selectedTarget } from "./sessionTargets";
 import { isDebugOnly } from "./types";
+import { openUrl } from "./navigate";
 import { popoverSessions, RunDots, RunPopover } from "./RunPopover";
-import { hostOf, useWebApps } from "./webApp";
+import { hostOf, portOf, useWebApps } from "./webApp";
 import styles from "./Run.module.css";
 import appStyles from "./RunPopover.module.css";
 import { useChromeIconSize } from "@/ui/density";
 
-/** Title bar: configuration chooser, Run / Debug, and Rerun / Stop while running. */
+/** A new tab of the IDE browser on `url`, or the system browser when there is none. */
+function openInNewTab(url: string) {
+  if (getAction("browser.openUrl")) {
+    void executeAction("browser.openUrl", { url, reuse: false, focus: true, source: "user" });
+  } else void openUrl(url);
+}
+
+/**
+ * Title bar: configuration chooser, Run / Debug, and Rerun / Stop while running. A configuration
+ * that serves a web app gets the dev server control instead: one group with its state, name and
+ * port, and Open / Restart / Stop while it runs.
+ */
 export function RunWidget() {
   const iconSize = useChromeIconSize();
   const tx = useTx();
@@ -79,6 +92,36 @@ export function RunWidget() {
       ? tx`${liveRuns.length} running: ${liveRuns.map((s) => s.config.name).join(", ")}`
       : (mainApp?.config.name ?? "");
   const appLabel = mainUrl ? [appTooltip, hostOf(mainUrl)].join(" · ") : appTooltip;
+  // The selected configuration serves a web app: the dev server control, running or not.
+  const web = useWebRunConfigs((s) => s.configs.find((c) => c.id === selectedId));
+  const checkout = useProject((s) => (s.project ? basename(s.project.root) : ""));
+  const devServer =
+    selected && web
+      ? {
+          name: label({ name: selectedName, target: selected.target }),
+          url: web.url,
+          host: hostOf(web.url),
+          port: portOf(web.url),
+        }
+      : null;
+  const devRunning = !!devServer && !!target && !showLoading;
+  // A Run session's app is tracked until it answers; a debug session's is not.
+  const devApps = Object.values(apps).filter((a) => a.configId === selectedId);
+  const devAnswers = devApps.length === 0 || devApps.some((a) => a.answered);
+  const devTooltip = !devServer
+    ? ""
+    : !devRunning
+      ? tx`${selectedName} server on ${devServer.host}. Click to switch run configuration`
+      : checkout
+        ? tx`${selectedName} server, running in ${checkout} on ${devServer.host}. Click to switch run configuration`
+        : tx`${selectedName} server, running on ${devServer.host}. Click to switch run configuration`;
+  // Its own Stop is in the group; the title bar's Stop is then for the other processes.
+  const othersStopping =
+    running.some((s) => s.status === "stopping" && s.config.id !== selectedId) ||
+    debug.some((s) => s.status === "stopping" && s.configId !== selectedId);
+  const showStop = count > 0 && !(devRunning && count === 1);
+  // In the group the buttons are smaller than the title bar's own.
+  const launchIconSize = devServer ? 16 : iconSize;
   const executors = useRunExecutors((s) => s.executors);
   // IDEA: the selected configuration's other executors (Run with Coverage, Profile) come first.
   const executorItems: MenuItem[] = selected
@@ -96,13 +139,174 @@ export function RunWidget() {
     { kind: "action", action: "run.reloadConfigs" },
   ];
 
+  // Run / Debug, the spinner while the selection starts, or Rerun while it runs.
+  const launchButtons = showLoading ? (
+    <>
+      {debugging && (
+        <IconButton
+          icon="run"
+          size="large"
+          iconSize={launchIconSize - 2}
+          className={clsx(styles.widgetButton, styles.widgetRun)}
+          title="Run"
+          disabled
+        />
+      )}
+      <span className={clsx(styles.widgetButton, styles.widgetLoading)}>
+        <Spinner variant="spokes" size={launchIconSize - 2} label={tx("Starting…")} />
+      </span>
+      {!debugging && !debugUnavailable && (
+        <IconButton
+          icon="debug"
+          size="large"
+          iconSize={launchIconSize - 2}
+          className={styles.widgetButton}
+          title="Debug"
+          disabled
+        />
+      )}
+    </>
+  ) : active && !selected?.allowParallel ? (
+    <>
+      {target?.paused && (
+        <IconButton
+          icon="resume"
+          size="large"
+          iconSize={launchIconSize}
+          className={styles.widgetButton}
+          title="Resume Program"
+          shortcut={shortcutLabel("debug.resume")}
+          onClick={() => target.resume()}
+        />
+      )}
+      <IconButton
+        icon={debugging ? "restart-debug-filled" : "rerun-filled"}
+        size="large"
+        iconSize={16}
+        className={clsx(styles.widgetButton, styles.widgetFilled, styles.widgetFilledRun)}
+        title={tx`Rerun '${selected?.name ?? target?.name ?? ""}'`}
+        shortcut={shortcutLabel("run.run")}
+        disabled={!!target && (!target.rerun || targetStopping)}
+        onClick={() => void launch("run.run")}
+      />
+    </>
+  ) : (
+    <>
+      <IconButton
+        icon="run"
+        size="large"
+        iconSize={launchIconSize}
+        className={clsx(styles.widgetButton, styles.widgetRun)}
+        title={
+          selected
+            ? debugOnly
+              ? tx`'${selected.name}' can only be debugged`
+              : tx`Run '${selectedName}'`
+            : currentFile
+              ? "Run Current File"
+              : "Run"
+        }
+        shortcut={shortcutLabel("run.run")}
+        disabled={(!selected && !currentFile) || debugOnly}
+        onClick={() => void launch("run.run")}
+      />
+      <IconButton
+        icon="debug"
+        size="large"
+        iconSize={launchIconSize}
+        className={styles.widgetButton}
+        title={selected ? tx`Debug '${selectedName}'` : currentFile ? "Debug Current File" : "Debug"}
+        shortcut={shortcutLabel("run.debug")}
+        disabled={(!selected && !currentFile) || debugUnavailable}
+        onClick={() => void launch("run.debug")}
+      />
+    </>
+  );
+  const killButton = (kill: () => void) => (
+    // Between Stop and the exit: a spinner says the process is shutting down, and the
+    // button kills it on the next click (IDEA's Stop turns into Kill process).
+    <button
+      type="button"
+      className={clsx(styles.widgetButton, styles.widgetFilled, styles.widgetFilledStop, styles.widgetStopping)}
+      title={tx`Kill process`}
+      aria-label={tx`Kill process`}
+      onClick={kill}
+    >
+      <Spinner size={14} />
+    </button>
+  );
+
   return (
     <div className={styles.widget}>
       <CMakeProfileChooser />
       <AndroidVariantChooser />
       <FlutterDeviceChooser />
       <IosSimulatorChooser />
-      {mainApp && mainUrl ? (
+      {devServer ? (
+        <div role="group" aria-label={tx("Dev server")} className={styles.devServer} data-run-dev-server="">
+          <BarButton
+            variant="title"
+            className={styles.devServerChooser}
+            tooltip={devTooltip}
+            shortcut={shortcutLabel("run.chooseConfig")}
+            aria-label={devTooltip}
+            aria-haspopup="listbox"
+            aria-expanded={chooserOpen}
+            data-run-chooser=""
+            onClick={() => void executeAction("run.chooseConfig", "select")}
+          >
+            <span className={styles.devServerDot} data-running={devRunning ? "" : undefined} aria-hidden="true" />
+            <span className={styles.devServerName} data-toolbar-label="">
+              {devServer.name}
+            </span>
+            {devServer.port && (
+              <span className={styles.devServerPort} data-toolbar-label="">
+                {`:${devServer.port}`}
+              </span>
+            )}
+            <Icon name="chevron-down" size={12} className={styles.devServerChevron} />
+          </BarButton>
+          <span className={styles.devServerDivider} aria-hidden="true" />
+          {devRunning ? (
+            <>
+              <IconButton
+                icon="web"
+                size="large"
+                iconSize={14}
+                className={clsx(styles.widgetButton, styles.devServerOpen)}
+                title={tx`Open ${devServer.host} in a new tab`}
+                disabled={!devAnswers}
+                onClick={() => openInNewTab(devServer.url)}
+              />
+              <IconButton
+                icon="restart"
+                size="large"
+                iconSize={14}
+                className={clsx(styles.widgetButton, styles.devServerRestart)}
+                title="Restart dev server"
+                shortcut={selected?.allowParallel ? undefined : shortcutLabel("run.run")}
+                disabled={!target?.rerun || targetStopping}
+                onClick={() => target?.rerun?.()}
+              />
+              {targetStopping ? (
+                killButton(() => target?.stop())
+              ) : (
+                <IconButton
+                  icon="stop-solid"
+                  size="large"
+                  iconSize={12}
+                  className={clsx(styles.widgetButton, styles.devServerStop)}
+                  title="Stop dev server"
+                  shortcut={count === 1 ? shortcutLabel("run.stop") : undefined}
+                  onClick={() => target?.stop()}
+                />
+              )}
+            </>
+          ) : (
+            launchButtons
+          )}
+        </div>
+      ) : mainApp && mainUrl ? (
         <BarButton
           ref={appRef}
           variant="title"
@@ -155,7 +359,7 @@ export function RunWidget() {
           <Icon name="chevron-down" size={16} className={styles.widgetChevron} />
         </BarButton>
       )}
-      {popoverOpen && mainApp && <RunPopover anchor={appRef} onClose={() => setPopoverOpen(false)} />}
+      {popoverOpen && mainApp && !devServer && <RunPopover anchor={appRef} onClose={() => setPopoverOpen(false)} />}
       {agent && (
         <span className={styles.widgetAgent} style={{ "--agent-color": agent.color } as CSSProperties}>
           <Chip
@@ -171,101 +375,10 @@ export function RunWidget() {
       )}
       <DeviceChooser config={selected} />
       <span className={styles.widgetButtons}>
-        {showLoading ? (
-          <>
-            {debugging && (
-              <IconButton
-                icon="run"
-                size="large"
-                iconSize={iconSize - 2}
-                className={clsx(styles.widgetButton, styles.widgetRun)}
-                title="Run"
-                disabled
-              />
-            )}
-            <span className={clsx(styles.widgetButton, styles.widgetLoading)}>
-              <Spinner variant="spokes" size={iconSize - 2} label={tx("Starting…")} />
-            </span>
-            {!debugging && !debugUnavailable && (
-              <IconButton
-                icon="debug"
-                size="large"
-                iconSize={iconSize - 2}
-                className={styles.widgetButton}
-                title="Debug"
-                disabled
-              />
-            )}
-          </>
-        ) : active && !selected?.allowParallel ? (
-          <>
-            {target?.paused && (
-              <IconButton
-                icon="resume"
-                size="large"
-                iconSize={iconSize}
-                className={styles.widgetButton}
-                title="Resume Program"
-                shortcut={shortcutLabel("debug.resume")}
-                onClick={() => target.resume()}
-              />
-            )}
-            <IconButton
-              icon={debugging ? "restart-debug-filled" : "rerun-filled"}
-              size="large"
-              iconSize={16}
-              className={clsx(styles.widgetButton, styles.widgetFilled, styles.widgetFilledRun)}
-              title={tx`Rerun '${selected?.name ?? target?.name ?? ""}'`}
-              shortcut={shortcutLabel("run.run")}
-              disabled={!!target && (!target.rerun || targetStopping)}
-              onClick={() => void launch("run.run")}
-            />
-          </>
-        ) : (
-          <>
-            <IconButton
-              icon="run"
-              size="large"
-              iconSize={iconSize}
-              className={clsx(styles.widgetButton, styles.widgetRun)}
-              title={
-                selected
-                  ? debugOnly
-                    ? tx`'${selected.name}' can only be debugged`
-                    : tx`Run '${selectedName}'`
-                  : currentFile
-                    ? "Run Current File"
-                    : "Run"
-              }
-              shortcut={shortcutLabel("run.run")}
-              disabled={(!selected && !currentFile) || debugOnly}
-              onClick={() => void launch("run.run")}
-            />
-            <IconButton
-              icon="debug"
-              size="large"
-              iconSize={iconSize}
-              className={styles.widgetButton}
-              title={selected ? tx`Debug '${selectedName}'` : currentFile ? "Debug Current File" : "Debug"}
-              shortcut={shortcutLabel("run.debug")}
-              disabled={(!selected && !currentFile) || debugUnavailable}
-              onClick={() => void launch("run.debug")}
-            />
-          </>
-        )}
-        {count > 0 &&
-          (stopping ? (
-            // Between Stop and the exit: a spinner says the process is shutting down, and the
-            // button kills it on the next click (IDEA's Stop turns into Kill process).
-            <button
-              type="button"
-              className={clsx(styles.widgetButton, styles.widgetFilled, styles.widgetFilledStop, styles.widgetStopping)}
-              title={tx`Kill process`}
-              aria-label={tx`Kill process`}
-              onClick={stop}
-            >
-              <Spinner size={14} />
-            </button>
+        {!devServer && launchButtons}
+        {showStop &&
+          ((devRunning ? othersStopping : stopping) ? (
+            killButton(stop)
           ) : (
             // With several processes Stop lists them (IDEA); the badge says how many.
             <span className={styles.stopButton} data-run-stop="">
