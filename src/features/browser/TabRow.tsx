@@ -298,7 +298,11 @@ function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; na
 }
 
 /** Take over while Claude drives; Hand back once the user has; an answer while Claude asks for the tab. */
-function ClaudeControl({ tab }: { tab: BrowserTab }) {
+/**
+ * What the user may do about Claude in the selected tab. A narrow pane keeps the one answer and
+ * drops the key hints; Decline is in the overflow menu there.
+ */
+function ClaudeControl({ tab, narrow }: { tab: BrowserTab; narrow: boolean }) {
   const tx = useTx();
   if (tab.request) {
     const who = tab.request.title || "Claude";
@@ -312,16 +316,18 @@ function ClaudeControl({ tab }: { tab: BrowserTab }) {
           onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "hand" })}
         >
           {tx("Hand over")}
-          <kbd className={styles.kbd}>{shortcutLabel("browser.handBack")}</kbd>
+          {!narrow && <kbd className={styles.kbd}>{shortcutLabel("browser.handBack")}</kbd>}
         </Button>
-        <Button
-          size="small"
-          variant="ghost"
-          title={tx("Claude keeps reading this tab and works in its own")}
-          onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "decline" })}
-        >
-          {tx("Decline")}
-        </Button>
+        {!narrow && (
+          <Button
+            size="small"
+            variant="ghost"
+            title={tx("Claude keeps reading this tab and works in its own")}
+            onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "decline" })}
+          >
+            {tx("Decline")}
+          </Button>
+        )}
       </>
     );
   }
@@ -334,7 +340,7 @@ function ClaudeControl({ tab }: { tab: BrowserTab }) {
         onClick={() => void executeAction("browser.handBack", { tab: tab.key })}
       >
         {tx("Hand back")}
-        <kbd className={styles.kbdOnPrimary}>{shortcutLabel("browser.handBack")}</kbd>
+        {!narrow && <kbd className={styles.kbdOnPrimary}>{shortcutLabel("browser.handBack")}</kbd>}
       </Button>
     );
   if (!driving(tab)) return null;
@@ -346,7 +352,7 @@ function ClaudeControl({ tab }: { tab: BrowserTab }) {
       onClick={() => void executeAction("browser.takeOver", { tab: tab.key })}
     >
       {tx("Take over")}
-      <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>
+      {!narrow && <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>}
     </Button>
   );
 }
@@ -427,6 +433,17 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
         run: () => void executeAction("browser.selectTab", { tab: tab.key }),
       });
     if (hidden.length) items.push({ kind: "separator" });
+    if (layout.narrow && selected.request) {
+      const decline = { tab: selected.key, choice: "decline" };
+      items.push(
+        {
+          label: tx("Decline"),
+          hint: tx("Claude keeps reading this tab and works in its own"),
+          run: () => void executeAction("browser.answerRequest", decline),
+        },
+        { kind: "separator" },
+      );
+    }
     if (layout.narrow && !selected.pinned) {
       items.push({ kind: "action", action: "browser.closeTab", arg: { tab: selected.key } }, { kind: "separator" });
     }
@@ -482,7 +499,7 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
         )}
         <IconButton icon="plus" size="small" className={styles.newTab} action="browser.newTab" />
       </div>
-      <ClaudeControl tab={selected} />
+      <ClaudeControl tab={selected} narrow={layout.narrow} />
       {layout.narrow ? (
         <Button
           ref={more}

@@ -1,28 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
+  tabAfterClose,
+  tabToClose,
+  tabToReplace,
   addressToUrl,
+  pageRect,
+  parseSavedTabs,
+  chatActivity,
   configFor,
+  type ConsoleEntry,
   consoleResult,
   cssColorToRgb,
   declinedMessage,
   displayUrl,
   hostLabel,
   intersects,
-  networkResult,
-  pageRect,
-  projectPorts,
-  securityBadge,
-  shortUrl,
-  type ConsoleEntry,
   type NetworkEntry,
-  parseSavedTabs,
+  networkResult,
+  projectPorts,
   ROW,
   rowLayout,
+  securityBadge,
+  shortUrl,
   stepOf,
   TAB_CAP,
-  tabAfterClose,
-  tabToClose,
-  tabToReplace,
 } from "./model";
 
 describe("browser model", () => {
@@ -41,7 +42,8 @@ describe("browser model", () => {
     expect(hostLabel("https://localhost:57293/swagger")).toBe("localhost:57293");
     expect(hostLabel("about:blank")).toBe("");
     expect(displayUrl("https://localhost:57293/swagger/")).toBe("localhost:57293/swagger");
-    expect(displayUrl("http://localhost:5173")).toBe("http://localhost:5173");
+    expect(displayUrl("http://localhost:5173/orders")).toBe("localhost:5173/orders");
+    expect(displayUrl("http://example.com/")).toBe("http://example.com");
     expect(securityBadge("https://localhost:57293")).toBe("devCert");
     expect(securityBadge("https://docs.stripe.com")).toBe("secure");
     expect(securityBadge("http://example.com")).toBe("insecure");
@@ -234,5 +236,30 @@ describe("saved tabs", () => {
     expect(parseSavedTabs("{")).toBeNull();
     expect(parseSavedTabs('{"tabs":"no"}')).toBeNull();
     expect(parseSavedTabs('{"tabs":[{"title":"no address"}]}')!.tabs).toEqual([]);
+  });
+});
+
+describe("what chats do in the browser", () => {
+  const using = (taskId: string | null, doing: string | null) => ({ taskId, doing });
+
+  it("names each chat by the tab it acts in, with the browser's tab count", () => {
+    const tabs = [
+      { url: "http://localhost:3001/orders", agent: null },
+      { url: "http://localhost:3001/", agent: using("a", null) },
+      { url: "http://localhost:3001/login", agent: using("a", "typing into Email") },
+      { url: "https://docs.stripe.com/", agent: using(null, "reading") },
+    ];
+    expect([...chatActivity(tabs, new Map())]).toEqual([
+      ["a", { doing: "typing into Email", address: "localhost:3001/login", tabs: 4 }],
+    ]);
+  });
+
+  it("keeps a chat's last action between two of them, and forgets a chat that left", () => {
+    const said = new Map<string, string>();
+    chatActivity([{ url: "http://localhost:3002/cart", agent: using("b", "clicking Add to cart") }], said);
+    const between = chatActivity([{ url: "http://localhost:3002/cart", agent: using("b", null) }], said);
+    expect(between.get("b")?.doing).toBe("clicking Add to cart");
+    expect(chatActivity([{ url: "http://localhost:3002/cart", agent: null }], said).size).toBe(0);
+    expect(said.size).toBe(0);
   });
 });

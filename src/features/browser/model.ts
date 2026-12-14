@@ -84,10 +84,14 @@ export function hostLabel(url: string): string {
   return u.host;
 }
 
-/** The address as shown in the field: without `https://`, keeping `http://` visible. */
+/**
+ * The address as shown in the field: without `https://`, keeping `http://` visible except for an
+ * app on this machine, where it is the usual case and the short field has no room for it.
+ */
 export function displayUrl(url: string): string {
   if (url === "about:blank") return "";
-  return url.replace(/^https:\/\//, "").replace(/\/$/, "");
+  const scheme = isLoopback(url) ? /^https?:\/\// : /^https:\/\//;
+  return url.replace(scheme, "").replace(/\/$/, "");
 }
 
 /** The address field's badge: a lock, the local development certificate, or not secure. */
@@ -390,4 +394,26 @@ export function tabsResult(
       `${t.key}${t.key === current ? " (current)" : ""} · ${t.title || "Untitled"} · ${t.url || "start page"} · ${whose(t)}`,
   );
   return `Browser tabs · ${tabs.length}\n${lines.join("\n")}`;
+}
+
+/**
+ * What each chat does in this browser, by task id, as Sessions shows it. A chat with several tabs
+ * is named by the one it acts in now. `said` remembers each chat's last action between calls, so
+ * the line doesn't blink between two of them; chats that left are forgotten.
+ */
+export function chatActivity(
+  tabs: readonly { url: string; agent: { taskId: string | null; doing: string | null } | null }[],
+  said: Map<string, string>,
+): Map<string, { doing: string | null; address: string; tabs: number }> {
+  const byTask = new Map<string, { doing: string | null; address: string; tabs: number }>();
+  for (const tab of tabs) {
+    const task = tab.agent?.taskId;
+    if (!task) continue;
+    const doing = tab.agent?.doing ?? null;
+    if (doing) said.set(task, doing);
+    if (byTask.has(task) && !doing) continue;
+    byTask.set(task, { doing: said.get(task) ?? null, address: displayUrl(tab.url), tabs: tabs.length });
+  }
+  for (const task of [...said.keys()]) if (!byTask.has(task)) said.delete(task);
+  return byTask;
 }
