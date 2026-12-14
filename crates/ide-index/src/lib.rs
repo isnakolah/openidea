@@ -135,6 +135,28 @@ impl From<Vec<PathBuf>> for IndexRoots {
     }
 }
 
+/// Another checkout of the same repository (the main one, for a linked worktree) whose index
+/// the first scan of a new one takes symbols from. Only for a file whose content, read here,
+/// has the hash recorded there, and which both checkouts read as the same language: the
+/// symbols are then the ones parsing it would give. Every file is still read and hashed.
+#[derive(Clone)]
+pub struct IndexSeed {
+    /// That checkout's root.
+    pub root: PathBuf,
+    /// The cache directory its index was opened with.
+    pub cache_dir: PathBuf,
+    /// Its language registry (its File Types may differ from this checkout's).
+    pub languages: Arc<LanguageRegistry>,
+}
+
+impl IndexSeed {
+    /// Whether nothing was stored at `cache_dir` yet while the index at `from` has a snapshot
+    /// to take from: the only case a seed is used in.
+    pub fn applies(cache_dir: &Path, from: &Path) -> bool {
+        store::Store::is_new(cache_dir) && store::Store::has_snapshot(from)
+    }
+}
+
 impl ProjectIndex {
     /// Opens (or creates) the persistent index at `cache_dir` and starts a
     /// background full scan that skips files whose content hash is unchanged.
@@ -148,14 +170,30 @@ impl ProjectIndex {
         syntax: Arc<Syntax>,
         sink: SharedSink,
     ) -> IdeResult<Arc<Self>> {
+        Self::open_seeded(root, cache_dir, content_roots, excludes, languages, syntax, sink, None)
+    }
+
+    /// [`Self::open`], with a `seed` for an index that has nothing stored yet.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_seeded(
+        root: &Path,
+        cache_dir: &Path,
+        content_roots: impl Into<IndexRoots>,
+        excludes: Vec<String>,
+        languages: Arc<LanguageRegistry>,
+        syntax: Arc<Syntax>,
+        sink: SharedSink,
+        seed: Option<IndexSeed>,
+    ) -> IdeResult<Arc<Self>> {
         let root = dunce::canonicalize(root).unwrap_or_else(|_| root.to_owned());
         if !root.is_dir() {
             return Err(ide_core::IdeError::not_found(format!("{} is not a directory", root.display())));
         }
         let store = store::Store::open(cache_dir, &root, &syntax.fingerprint());
         let filter = filter::PathFilter::new(&root, &content_roots.into(), &excludes);
-        let shared = Arc::new(Shared::new(filter, languages, syntax, sink, store));
-        Self::start(shared, root, true)
+        let mut shared = Shared::new(filter, languages, syntax, sink, store);
+        shared.seed_source = seed;
+        Self::start(Arc::new(shared), root, true)
     }
 
     /// An index that never scans or persists anything (a window editing loose

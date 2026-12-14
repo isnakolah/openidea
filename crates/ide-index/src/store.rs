@@ -17,6 +17,12 @@ const SCHEMA: &str = "openidea-index-6";
 /// the database is read once at startup and written incrementally.
 const DB_CACHE_BYTES: usize = 64 * 1024 * 1024;
 
+/// What the records of the index of `root` were made with, besides its files: the record
+/// layout, this crate's sources and the grammars (`fingerprint`).
+fn stamp_for(root: &Path, fingerprint: &str) -> String {
+    format!("{SCHEMA}\n{}\n{fingerprint}\n{}", env!("INDEX_SOURCE_HASH"), root.display())
+}
+
 /// The real Git directory for a checkout/worktree (`root/.git` may be a file
 /// containing `gitdir: ...`).
 fn git_dir(root: &Path) -> Option<std::path::PathBuf> {
@@ -302,9 +308,15 @@ impl Snapshot {
             let Some(container_end) = (s.container_start as usize).checked_add(s.container_len as usize) else {
                 return false;
             };
+            let Some(bases_end) = (s.bases_start as usize).checked_add(s.bases_len as usize) else {
+                return false;
+            };
             name_end <= self.text.len()
                 && self.text.is_char_boundary(s.name_start as usize)
                 && self.text.is_char_boundary(name_end)
+                && bases_end <= self.text.len()
+                && self.text.is_char_boundary(s.bases_start as usize)
+                && self.text.is_char_boundary(bases_end)
                 && (s.container_start == u32::MAX
                     || (s.container_start as usize <= self.text.len()
                         && container_end <= self.text.len()
@@ -369,10 +381,9 @@ impl Snapshot {
         &self.rels[start..self.rel_ends[file] as usize]
     }
 
-    pub(crate) fn entry(&self, file: usize, root: &Path) -> (FileEntry, Vec<StoredSymbol>) {
-        let meta = self.meta[file];
+    fn symbols_at(&self, file: usize) -> Vec<StoredSymbol> {
         let sym_start = if file == 0 { 0 } else { self.meta[file - 1].sym_end as usize };
-        let symbols = (sym_start..meta.sym_end as usize)
+        (sym_start..self.meta[file].sym_end as usize)
             .map(|i| {
                 let s = self.symbols[i];
                 let name_start = s.name_start as usize;
@@ -394,13 +405,65 @@ impl Snapshot {
                     flavor: s.flavor,
                 }
             })
-            .collect();
+            .collect()
+    }
+
+    pub(crate) fn entry(&self, file: usize, root: &Path) -> (FileEntry, Vec<StoredSymbol>) {
+        let meta = self.meta[file];
+        let symbols = self.symbols_at(file);
         let rel = self.rel(file);
         FileEntry::new(
             root.join(rel),
             rel.to_owned(),
             FileRecord { mtime: meta.mtime, size: meta.size, hash: meta.hash, symbols, ignored: meta.ignored },
         )
+    }
+}
+
+/// The start-up snapshot of another checkout of the same repository (the main one, for a
+/// linked worktree), read so that a first scan need not parse the files that are the same
+/// there. Its paths and file times say nothing about this checkout and are never used:
+/// [`Seed::file`] answers only for the hash of the content read from this checkout's own file.
+pub(crate) struct Seed {
+    snapshot: Snapshot,
+    /// File numbers, ordered by relative path.
+    by_rel: Vec<u32>,
+}
+
+impl Seed {
+    /// `None` unless `cache_dir` holds a snapshot of the index of `root` made by this build
+    /// with the same grammars (`fingerprint`): any other may hold different symbols for the
+    /// same content.
+    pub(crate) fn load(cache_dir: &Path, root: &Path, fingerprint: &str) -> Option<Self> {
+        let bytes = std::fs::read(cache_dir.join("index.snapshot")).ok()?;
+        Self::decode(&bytes, &stamp_for(root, fingerprint))
+    }
+
+    fn decode(bytes: &[u8], stamp: &str) -> Option<Self> {
+        let snapshot: Snapshot = postcard::from_bytes(bytes).ok()?;
+        if snapshot.stamp != stamp || !snapshot.valid() {
+            return None;
+        }
+        let mut by_rel: Vec<u32> = (0..u32::try_from(snapshot.len()).ok()?).collect();
+        by_rel.sort_unstable_by(|a, b| snapshot.rel(*a as usize).cmp(snapshot.rel(*b as usize)));
+        Some(Self { snapshot, by_rel })
+    }
+
+    pub(crate) fn len(&self) -> usize {
+        self.snapshot.len()
+    }
+
+    /// The file at `rel` there, when its symbols were extracted from content with this `hash`.
+    pub(crate) fn file(&self, rel: &str, hash: &[u8; 32]) -> Option<usize> {
+        let at = self.by_rel.binary_search_by(|file| self.snapshot.rel(*file as usize).cmp(rel)).ok()?;
+        let file = self.by_rel[at] as usize;
+        let meta = &self.snapshot.meta[file];
+        // An ignored, oversized or binary file was never hashed: its hash is all zeros.
+        (!meta.ignored && meta.hash == *hash && meta.hash != [0; 32]).then_some(file)
+    }
+
+    pub(crate) fn symbols(&self, file: usize) -> Vec<StoredSymbol> {
+        self.snapshot.symbols_at(file)
     }
 }
 
@@ -435,13 +498,22 @@ impl Store {
             tracing::warn!("index cache {}: {e}", cache_dir.display());
             return None;
         }
-        let stamp = format!("{SCHEMA}\n{}\n{fingerprint}\n{}", env!("INDEX_SOURCE_HASH"), root.display());
         Some(Self {
             db: RwLock::new(None),
             snapshot: cache_dir.join("index.snapshot"),
             recent_file: cache_dir.join("recent.snapshot"),
-            stamp,
+            stamp: stamp_for(root, fingerprint),
         })
+    }
+
+    /// Whether nothing was ever stored at `cache_dir`: the index opened there starts cold.
+    pub(crate) fn is_new(cache_dir: &Path) -> bool {
+        !cache_dir.join("index.redb").exists() && !cache_dir.join("index.snapshot").exists()
+    }
+
+    /// Whether the index at `cache_dir` has a start-up snapshot (see [`Seed`]).
+    pub(crate) fn has_snapshot(cache_dir: &Path) -> bool {
+        cache_dir.join("index.snapshot").is_file()
     }
 
     pub(crate) fn snapshot_exists(&self) -> bool {
@@ -846,6 +918,120 @@ mod tests {
 
         store.apply(&[], &[], false).unwrap();
         assert!(store.load_snapshot().is_none(), "a file change invalidates the snapshot");
+    }
+
+    /// A snapshot of the index of `root` in `cache`: `src/Order.rs` with one symbol and the
+    /// content hash `[7; 32]`, and an ignored `out/gen.rs`.
+    fn seed_source(cache: &Path, root: &Path, fingerprint: &str) {
+        use crate::data::{FileEntry, IndexData, StoredSymbol};
+        use ide_core::{Range, SymbolKind};
+
+        let store = Store::open(cache, root, fingerprint).unwrap();
+        let symbol = StoredSymbol {
+            name: "OrderController".into(),
+            kind: SymbolKind::Class,
+            container: None,
+            range: Range::default(),
+            definition: true,
+            bases: vec!["Base".into()],
+            flavor: None,
+        };
+        let mut data = IndexData::default();
+        for (rel, record) in [
+            ("src/Order.rs", FileRecord { mtime: 7, size: 3, hash: [7; 32], symbols: vec![symbol], ignored: false }),
+            ("out/gen.rs", FileRecord { mtime: 7, size: 3, ignored: true, ..Default::default() }),
+        ] {
+            let (entry, symbols) = FileEntry::new(root.join(rel), rel.into(), record);
+            data.insert(entry, symbols);
+        }
+        store.save_snapshot(&data, &PathFilter::new(root, &Vec::new().into(), &[]), SystemTime::now()).unwrap();
+        assert!(store.snapshot_exists());
+    }
+
+    #[test]
+    fn seed_answers_by_relative_path_and_content_hash_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = Path::new("/main");
+        seed_source(dir.path(), main, "fp");
+        assert!(Store::has_snapshot(dir.path()));
+        let seed = Seed::load(dir.path(), main, "fp").expect("the main checkout's snapshot");
+        assert_eq!(seed.len(), 2);
+
+        // The path is relative: the same file of another checkout is found without its root.
+        let file = seed.file("src/Order.rs", &[7; 32]).expect("same path, same content");
+        let symbols = seed.symbols(file);
+        assert_eq!(symbols.len(), 1);
+        assert_eq!(symbols[0].name, "OrderController");
+        assert_eq!(symbols[0].bases, vec!["Base".to_string()]);
+
+        assert!(seed.file("src/Order.rs", &[8; 32]).is_none(), "other content at the same path");
+        assert!(seed.file("src/Other.rs", &[7; 32]).is_none(), "the same content at another path");
+        assert!(seed.file("/main/src/Order.rs", &[7; 32]).is_none(), "an absolute path is no key");
+        assert!(seed.file("out/gen.rs", &[0; 32]).is_none(), "a file that was never hashed");
+    }
+
+    #[test]
+    fn seed_is_refused_for_another_root_grammar_or_schema() {
+        let dir = tempfile::tempdir().unwrap();
+        let main = Path::new("/main");
+        seed_source(dir.path(), main, "fp");
+        assert!(Seed::load(dir.path(), main, "fp").is_some());
+        assert!(Seed::load(dir.path(), Path::new("/other"), "fp").is_none(), "another checkout's index");
+        assert!(Seed::load(dir.path(), main, "fp2").is_none(), "other grammars");
+
+        let bytes = std::fs::read(dir.path().join("index.snapshot")).unwrap();
+        let stamp = stamp_for(main, "fp");
+        assert!(Seed::decode(&bytes, &stamp).is_some());
+        // The same records under an older record layout.
+        let mut old: Snapshot = postcard::from_bytes(&bytes).unwrap();
+        old.stamp = stamp.replacen(SCHEMA, "openidea-index-0", 1);
+        assert_ne!(old.stamp, stamp);
+        assert!(Seed::decode(&postcard::to_allocvec(&old).unwrap(), &stamp).is_none(), "another schema");
+        assert!(Seed::decode(b"garbage, not a snapshot", &stamp).is_none());
+
+        let empty = tempfile::tempdir().unwrap();
+        assert!(!Store::has_snapshot(empty.path()));
+        assert!(Seed::load(empty.path(), main, "fp").is_none(), "no snapshot");
+    }
+
+    #[test]
+    fn a_cache_is_new_until_something_is_stored() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("cache");
+        assert!(Store::is_new(&cache));
+        let store = Store::open(&cache, Path::new("/p"), "fp").unwrap();
+        assert!(Store::is_new(&cache), "opening stores nothing");
+        store.apply(&[("a.rs".into(), FileRecord::default())], &[], true).unwrap();
+        assert!(!Store::is_new(&cache));
+    }
+
+    #[test]
+    fn snapshot_validation_rejects_symbol_text_outside_the_arena() {
+        let symbol = |bases_start, bases_len| FlatSymbol {
+            name_start: 0,
+            name_len: 1,
+            container_start: u32::MAX,
+            container_len: 0,
+            bases_start,
+            bases_len,
+            kind: ide_core::SymbolKind::Class,
+            flavor: None,
+            range: ide_core::Range::default(),
+            definition: true,
+        };
+        let snapshot = |symbol| Snapshot {
+            rels: "a.rs".into(),
+            rel_ends: vec![4],
+            meta: vec![FileMeta { sym_end: 1, ..Default::default() }],
+            symbols: vec![symbol],
+            text: "AB".into(),
+            dir_ends: vec![0],
+            dir_mtimes: vec![0],
+            dir_counts: vec![0],
+            ..Default::default()
+        };
+        assert!(snapshot(symbol(1, 1)).valid());
+        assert!(!snapshot(symbol(1, 2)).valid(), "base names past the end of the text");
     }
 
     #[test]

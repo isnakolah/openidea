@@ -3,9 +3,9 @@
 
 use crate::data::{FileEntry, FileRecord, IndexData, StoredSymbol, safe_rel};
 use crate::filter::{Found, PathFilter, mtime_of};
-use crate::store::Store;
+use crate::store::{Seed, Store};
 use ide_core::event::IndexScan;
-use ide_core::{IdeEvent, SharedSink, TaskId};
+use ide_core::{IdeEvent, LanguageId, SharedSink, TaskId};
 use ide_language::{LanguageRegistry, Syntax};
 use parking_lot::{Condvar, Mutex, RwLock};
 use rayon::prelude::*;
@@ -98,6 +98,10 @@ pub(crate) struct Shared {
     /// Most recent first.
     pub recent: Mutex<Vec<PathBuf>>,
     pub store: Option<Store>,
+    /// The checkout whose index a first scan may take symbols from (see [`crate::IndexSeed`]).
+    pub seed_source: Option<crate::IndexSeed>,
+    /// That checkout's snapshot and root, held for the first scan only.
+    seed: RwLock<Option<(Seed, PathBuf)>>,
     pub indexing: AtomicBool,
     pub cancelled: AtomicBool,
     /// Non-cached content reads, including binary/unsupported files; used by tests.
@@ -136,6 +140,8 @@ impl Shared {
             data: RwLock::default(),
             recent: Mutex::default(),
             store,
+            seed_source: None,
+            seed: RwLock::new(None),
             indexing: AtomicBool::new(true),
             cancelled: AtomicBool::new(false),
             parsed: Default::default(),
@@ -252,6 +258,7 @@ impl Shared {
                 let walk_elapsed = walk_started.elapsed();
                 let hydration_started = Instant::now();
                 self.load_persisted(&found);
+                self.load_seed();
                 let hydration_elapsed = hydration_started.elapsed();
                 self.full_scan(Some(found), snapshot_guard);
                 if !self.is_cancelled() {
@@ -562,6 +569,43 @@ impl Shared {
         self.load_recent(store, &root);
     }
 
+    /// Reads the snapshot of the checkout to take symbols from, when this index has nothing of
+    /// its own yet (nothing persisted, or nothing of it still on disk).
+    fn load_seed(&self) {
+        let Some(source) = &self.seed_source else { return };
+        if self.data.read().file_count != 0 {
+            return;
+        }
+        let started = Instant::now();
+        let root = dunce::canonicalize(&source.root).unwrap_or_else(|_| source.root.clone());
+        let seed = Seed::load(&source.cache_dir, &root, &self.syntax.fingerprint());
+        tracing::info!(
+            from = %root.display(),
+            usable = seed.is_some(),
+            files = seed.as_ref().map_or(0, Seed::len),
+            elapsed_ms = started.elapsed().as_millis() as u64,
+            "index seed read"
+        );
+        *self.seed.write() = seed.map(|seed| (seed, root));
+    }
+
+    /// The symbols the seed holds for a file with this content, which are the ones parsing it
+    /// here would give: the same bytes, read as the same language by the same grammars.
+    fn seeded_symbols(
+        &self,
+        key: Option<&str>,
+        hash: &ContentHash,
+        lang: &LanguageId,
+        first_line: &str,
+    ) -> Option<Vec<StoredSymbol>> {
+        // Checked first: an index without a seed source takes no lock here.
+        let (source, key) = (self.seed_source.as_ref()?, key?);
+        let held = self.seed.read();
+        let (seed, root) = held.as_ref()?;
+        let file = seed.file(key, hash)?;
+        (source.languages.detect(&root.join(key), Some(first_line)) == *lang).then(|| seed.symbols(file))
+    }
+
     /// A cancelled scan (project closed) still ends its progress task and the indexing state.
     fn end_scan(&self, task: Option<TaskId>) {
         let Some(task) = task else { return };
@@ -592,6 +636,8 @@ impl Shared {
 
     fn full_scan(&self, found: Option<Vec<Found>>, guard: SystemTime) {
         self.scan(None, &[], found, guard);
+        // The seed serves the first scan only.
+        *self.seed.write() = None;
         // Parsing every file churns through far more memory than the index keeps.
         ide_core::memory::release_free_pages();
     }
@@ -796,6 +842,7 @@ impl Shared {
             metadata_reused = counts.metadata_reused,
             scheduled = counts.scheduled,
             hash_reused = outcomes.hash_reused,
+            seeded = outcomes.seeded,
             symbol_extractions = outcomes.symbol_extractions,
             ignored = outcomes.ignored,
             oversized = outcomes.oversized,
@@ -883,7 +930,7 @@ impl Shared {
         }
         let (rel, stored) = filter.relative(&f.path)?;
         let key = stored.then(|| rel.to_string());
-        let outcome = match self.extract(f, prev_hash) {
+        let outcome = match self.extract(f, prev_hash, key.as_deref()) {
             Extracted::Unchanged => ParsedOutcome::Unchanged { mtime: f.mtime, size: f.size, ignored: f.ignored },
             Extracted::New(rec, extraction) => {
                 let bytes = key.as_ref().and_then(|_| postcard::to_allocvec(&rec).ok());
@@ -1055,7 +1102,8 @@ impl Shared {
         }
     }
 
-    fn extract(&self, f: &Found, prev_hash: Option<[u8; 32]>) -> Extracted {
+    /// `key`: the file's key in the persistent store, under which a seed may hold its symbols.
+    fn extract(&self, f: &Found, prev_hash: Option<[u8; 32]>, key: Option<&str>) -> Extracted {
         let mut rec = FileRecord { mtime: f.mtime, size: f.size, ignored: f.ignored, ..Default::default() };
         if f.ignored {
             return Extracted::New(rec, Extraction::Ignored);
@@ -1088,10 +1136,15 @@ impl Shared {
         if prev_hash == Some(rec.hash) {
             return Extracted::Unchanged;
         }
-        self.parsed.fetch_add(1, Ordering::Relaxed);
         let text = String::from_utf8_lossy(&bytes);
         let lang = self.languages.detect(&f.path, Some(first_line(&text)));
-        if self.syntax.has_symbols(&lang) {
+        let has_symbols = self.syntax.has_symbols(&lang);
+        if has_symbols && let Some(symbols) = self.seeded_symbols(key, &rec.hash, &lang, first_line(&text)) {
+            rec.symbols = symbols;
+            return Extracted::New(rec, Extraction::Seeded);
+        }
+        self.parsed.fetch_add(1, Ordering::Relaxed);
+        if has_symbols {
             rec.symbols = self
                 .syntax
                 .tags(&lang, &text)
@@ -1472,6 +1525,9 @@ struct ParsedFile {
 #[derive(Clone, Copy)]
 enum Extraction {
     HashReused,
+    /// Content hash matches the version another checkout indexed (see [`Seed`]): its symbols
+    /// were taken, tags() was not called.
+    Seeded,
     Symbols,
     Ignored,
     Oversized,
@@ -1483,6 +1539,7 @@ enum Extraction {
 #[derive(Default, Debug, PartialEq, Eq)]
 struct ExtractionCounts {
     hash_reused: usize,
+    seeded: usize,
     symbol_extractions: usize,
     ignored: usize,
     oversized: usize,
@@ -1496,6 +1553,7 @@ struct ExtractionCounts {
 impl ExtractionCounts {
     fn total(&self) -> usize {
         self.hash_reused
+            + self.seeded
             + self.symbol_extractions
             + self.ignored
             + self.oversized
@@ -1508,6 +1566,7 @@ impl ExtractionCounts {
     fn record(&mut self, outcome: Extraction) {
         *match outcome {
             Extraction::HashReused => &mut self.hash_reused,
+            Extraction::Seeded => &mut self.seeded,
             Extraction::Symbols => &mut self.symbol_extractions,
             Extraction::Ignored => &mut self.ignored,
             Extraction::Oversized => &mut self.oversized,
@@ -1519,6 +1578,7 @@ impl ExtractionCounts {
 
     fn add(&mut self, other: Self) {
         self.hash_reused += other.hash_reused;
+        self.seeded += other.seeded;
         self.symbol_extractions += other.symbol_extractions;
         self.ignored += other.ignored;
         self.oversized += other.oversized;
@@ -1756,6 +1816,7 @@ mod metric_tests {
                 unsupported: 1,
                 read_failed: 1,
                 hash_reused: 0,
+                seeded: 0,
                 not_processed: 0,
             }
         );
@@ -1811,6 +1872,122 @@ mod metric_tests {
         assert_eq!((counts.discovered, counts.metadata_reused, counts.scheduled), (1, 1, 0));
         assert_eq!(counts.outcomes, ExtractionCounts::default());
         assert_eq!(index.data.read().symbol_count, 1);
+    }
+
+    /// A main checkout and a linked worktree's folder: `src/same.rs` is identical in both,
+    /// `src/changed.rs` differs and `src/added.rs` exists in the worktree only. The main
+    /// checkout is indexed into `cache-main` as by a build with the grammars `fingerprint`.
+    fn seeded_checkouts(base: &Path, fingerprint: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let (main, worktree) = (base.join("main"), base.join("worktree"));
+        for root in [&main, &worktree] {
+            std::fs::create_dir_all(root.join("src")).unwrap();
+            std::fs::write(root.join("src/same.rs"), "fn same() {}\n").unwrap();
+        }
+        std::fs::write(main.join("src/changed.rs"), "fn before() {}\n").unwrap();
+        std::fs::write(worktree.join("src/changed.rs"), "fn after() {}\n").unwrap();
+        std::fs::write(worktree.join("src/added.rs"), "fn added() {}\n").unwrap();
+        let cache = base.join("cache-main");
+        let mut index = shared(&main);
+        index.store = Some(Store::open(&cache, &main, fingerprint).unwrap());
+        // A guard after every write, so save_snapshot does not discard the file.
+        let counts = index.scan(None, &[], None, SystemTime::now() + Duration::from_secs(2)).unwrap();
+        assert_eq!(counts.outcomes, ExtractionCounts { symbol_extractions: 2, ..Default::default() });
+        assert!(index.store.as_ref().unwrap().snapshot_exists());
+        (main, worktree, cache)
+    }
+
+    fn symbol_names(index: &Shared, path: &Path) -> Vec<String> {
+        let data = index.data.read();
+        let entry = data.get(path).unwrap_or_else(|| panic!("{} is not indexed", path.display()));
+        data.symbols_of(entry).map(|s| s.name.to_owned()).collect()
+    }
+
+    #[test]
+    fn first_scan_of_a_worktree_takes_identical_files_from_the_main_checkout() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(dir.path()).unwrap();
+        let fingerprint = Syntax::new().fingerprint();
+        let (main, worktree, main_cache) = seeded_checkouts(&base, &fingerprint);
+
+        let mut index = shared(&worktree);
+        index.store = Some(Store::open(&base.join("cache-worktree"), &worktree, &fingerprint).unwrap());
+        index.seed_source =
+            Some(crate::IndexSeed { root: main.clone(), cache_dir: main_cache, languages: index.languages.clone() });
+        let found = index.walk_roots(None);
+        index.load_persisted(&found);
+        index.load_seed();
+        assert!(index.seed.read().is_some());
+        assert_eq!(index.data.read().file_count, 0, "nothing is served before a file's own content is read");
+        let counts = index.scan(None, &[], Some(found), SystemTime::now()).unwrap();
+        // Only the identical file is taken; the changed and the added one are parsed.
+        assert_eq!(counts.outcomes, ExtractionCounts { seeded: 1, symbol_extractions: 2, ..Default::default() });
+        assert_eq!(index.parsed.load(Ordering::Relaxed), 2);
+        assert_eq!(symbol_names(&index, &worktree.join("src/same.rs")), ["same"]);
+        assert_eq!(symbol_names(&index, &worktree.join("src/changed.rs")), ["after"]);
+        assert_eq!(symbol_names(&index, &worktree.join("src/added.rs")), ["added"]);
+        {
+            let data = index.data.read();
+            assert_eq!(data.file_count, 3);
+            assert!(data.paths().all(|path| path.starts_with(&worktree)), "every entry is the worktree's own file");
+            // The record is this checkout's: its own file's time and size, not the main one's.
+            let same = worktree.join("src/same.rs");
+            let meta = std::fs::metadata(&same).unwrap();
+            let entry = data.get(&same).unwrap();
+            assert_eq!((entry.mtime, entry.size), (mtime_of(&meta), meta.len()));
+        }
+        assert!(!main.join("src/added.rs").exists());
+
+        // The seeded records were stored as the worktree's own: reopened, nothing is read again.
+        drop(index);
+        let mut index = shared(&worktree);
+        index.store = Some(Store::open(&base.join("cache-worktree"), &worktree, &fingerprint).unwrap());
+        let found = index.walk_roots(None);
+        index.load_persisted(&found);
+        let counts = index.scan(None, &[], Some(found), SystemTime::now()).unwrap();
+        assert_eq!((counts.metadata_reused, counts.scheduled), (3, 0));
+        assert_eq!(symbol_names(&index, &worktree.join("src/same.rs")), ["same"]);
+    }
+
+    #[test]
+    fn seed_is_not_used_for_other_grammars_a_stored_index_or_another_language() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(dir.path()).unwrap();
+        let fingerprint = Syntax::new().fingerprint();
+        let cold = ExtractionCounts { symbol_extractions: 3, ..Default::default() };
+        let open = |main: &Path, cache: &Path, worktree: &Path, languages: Option<Arc<LanguageRegistry>>| {
+            let mut index = shared(worktree);
+            let languages = languages.unwrap_or_else(|| index.languages.clone());
+            index.seed_source =
+                Some(crate::IndexSeed { root: main.to_owned(), cache_dir: cache.to_owned(), languages });
+            index
+        };
+
+        // The main checkout's index was made with other grammars.
+        let (main, worktree, cache) = seeded_checkouts(&base.join("grammars"), "other-grammars");
+        let index = open(&main, &cache, &worktree, None);
+        index.load_seed();
+        assert!(index.seed.read().is_none());
+        assert_eq!(index.scan(None, &[], None, SystemTime::now()).unwrap().outcomes, cold);
+
+        // The worktree's index already holds files: they are checked against themselves.
+        let (main, worktree, cache) = seeded_checkouts(&base.join("stored"), &fingerprint);
+        let index = open(&main, &cache, &worktree, None);
+        assert_eq!(index.scan(None, &[], None, SystemTime::now()).unwrap().outcomes, cold);
+        index.load_seed();
+        assert!(index.seed.read().is_none());
+
+        // The main checkout reads `*.rs` as another language (its own File Types).
+        let (main, worktree, cache) = seeded_checkouts(&base.join("language"), &fingerprint);
+        let other = LanguageRegistry::load(None).unwrap();
+        assert!(other.set_file_types(ide_language::FileTypes {
+            overrides: [(main.join("src/same.rs"), LanguageId::new("python"))].into_iter().collect(),
+            ..Default::default()
+        }));
+        let index = open(&main, &cache, &worktree, Some(Arc::new(other)));
+        index.load_seed();
+        assert!(index.seed.read().is_some());
+        assert_eq!(index.scan(None, &[], None, SystemTime::now()).unwrap().outcomes, cold);
+        assert_eq!(symbol_names(&index, &worktree.join("src/same.rs")), ["same"]);
     }
 
     #[test]
