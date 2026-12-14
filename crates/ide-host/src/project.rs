@@ -254,6 +254,22 @@ impl Host {
             .map(|(_, p)| p.clone())
     }
 
+    /// The main checkout's index, for the first index of one of its linked worktrees: nearly all
+    /// of the worktree's files are the same there, and the index takes their symbols instead of
+    /// parsing them again (each file is still read and compared by content hash).
+    fn index_seed(&self, root: &Path, cache_dir: &Path) -> Option<ide_index::IndexSeed> {
+        let main = ide_vcs::ref_state::linked_worktree_main(root).and_then(|main| dunce::canonicalize(main).ok())?;
+        let from = self.local_data_dir.join("index").join(project_key(&main));
+        if main == root || !ide_index::IndexSeed::applies(cache_dir, &from) {
+            return None;
+        }
+        // What the main checkout's index read each file as: its own File Types, not this checkout's.
+        let languages = self.languages.fork();
+        let settings = SettingsStore::load(&self.config_dir, Some(&main)).effective();
+        languages.set_file_types(FileTypes::from_settings(&settings.files, Some(&main)));
+        Some(ide_index::IndexSeed { root: main, cache_dir: from, languages: Arc::new(languages) })
+    }
+
     /// The windows of a project `window` opens, and its sink.
     fn project_sink(&self, window: &str) -> (Arc<crate::ProjectViews>, SharedSink) {
         let views = Arc::new(crate::ProjectViews::new(window, (self.window_sink_for)(window)));
@@ -386,14 +402,16 @@ impl Host {
             })?;
         }
         let project_key = project_key(&root);
-        let index = ProjectIndex::open(
+        let index_cache = self.local_data_dir.join("index").join(&project_key);
+        let index = ProjectIndex::open_seeded(
             &root,
-            &self.local_data_dir.join("index").join(&project_key),
+            &index_cache,
             index_roots(&root, extra_roots.clone(), &settings.effective(), &member_excludes.read()),
             excludes.clone(),
             languages.clone(),
             self.syntax(),
             sink.clone(),
+            self.index_seed(&root, &index_cache),
         )?;
         mark("index");
         let lsp = LspManager::new(root.clone(), languages.clone(), sink.clone());
