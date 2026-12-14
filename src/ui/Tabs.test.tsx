@@ -261,6 +261,49 @@ describe("Tabs interactions", () => {
     expect(onTogglePin).toHaveBeenCalledWith("b");
   });
 
+  it("keeps a tab's pin toggle in the action slot in both states, in place of the close button", () => {
+    const onTogglePin = vi.fn();
+    const onClose = vi.fn();
+    const pinToggle = {
+      pin: { label: "Pin the Browser tab", tooltip: "Pin: keep the Browser first" },
+      unpin: { label: "Unpin the Browser tab", tooltip: "Click to unpin" },
+    };
+    const ui = (pinned: boolean) => (
+      <Tabs
+        variant="editor"
+        items={[
+          { id: "web", label: "Browser", text: "Browser · 4 tabs", pinned, pinToggle },
+          { id: "a", label: "A", text: "A" },
+        ]}
+        activeId="web"
+        onSelect={() => {}}
+        onClose={onClose}
+        onTogglePin={onTogglePin}
+        closeOnShiftClick
+      />
+    );
+    const { rerender } = render(ui(true));
+    const unpin = screen.getByRole("button", { name: "Unpin the Browser tab" });
+    expect(unpin.getAttribute("aria-pressed")).toBe("true");
+    expect(unpin.getAttribute("data-tooltip")).toBe("Click to unpin");
+    expect(screen.getByRole("tab", { name: "Browser · 4 tabs Pinned" })).toBeVisible();
+    // Only the other tab has a close button.
+    expect(screen.getAllByRole("button", { name: "Close Tab" })).toHaveLength(1);
+    fireEvent.click(unpin);
+    expect(onTogglePin).toHaveBeenCalledWith("web");
+
+    rerender(ui(false));
+    const pin = screen.getByRole("button", { name: "Pin the Browser tab" });
+    expect(pin.getAttribute("aria-pressed")).toBe("false");
+    expect(pin.getAttribute("data-tooltip")).toBe(pinToggle.pin.tooltip);
+    expect(screen.getAllByRole("button", { name: "Close Tab" })).toHaveLength(1);
+    fireEvent.click(pin);
+    expect(onTogglePin).toHaveBeenCalledTimes(2);
+    // It still closes by gesture.
+    fireEvent.click(screen.getByRole("tab", { name: "Browser" }), { shiftKey: true, detail: 1 });
+    expect(onClose).toHaveBeenCalledWith("web");
+  });
+
   it("a vertical strip moves with ↑/↓, shows actions above the tabs and has no overflow dropdown", () => {
     const onSelect = vi.fn();
     render(

@@ -140,6 +140,15 @@
 .unpin {
   color: var(--fg-muted);
 }
+/* A tab's pin toggle (`TabItem.pinToggle`): the filled pin in the accent while pinned, with no pressed background. */
+.closeSlot .pinToggle[aria-pressed="true"] {
+  background: none;
+  color: var(--link);
+}
+.closeSlot .pinToggle[aria-pressed="true"]:not(:disabled):hover {
+  background: var(--bg-toolbar-hover);
+  color: var(--link);
+}
 .pinModified {
   position: absolute;
   top: calc(50% - 7px);
