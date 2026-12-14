@@ -424,7 +424,7 @@ async function consumePendingLaunch(): Promise<void> {
       // Another window took this checkout over: this one moves to the checkout it names.
       const project = launch.project;
       // A checkout that opens for the first time starts with the tabs of the one the frame showed.
-      if (launch.checkout?.seedFrom) seedEditorSession(project, launch.checkout.seedFrom);
+      if (launch.checkout?.seedFrom) await seedEditorSession(project, launch.checkout.seedFrom);
       const opened = launch.switchCheckout ? await switchCheckout(project) : await openHere(project);
       if (!opened) return;
       if (launch.checkout) await tabsRestored();

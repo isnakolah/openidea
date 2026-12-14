@@ -44,7 +44,6 @@ import { isVirtualUri } from "@/platform/virtualDocs";
 import { cornerInset } from "@/editor/core/cm/cornerInset";
 export { iconAreaSource, mapLineStart, type IconAreaSource } from "@/editor/core/cm/iconArea";
 export { keepRevealed } from "@/editor/core/cm/revealAnchor";
-export { seedSession as seedEditorSession } from "@/editor/core/model/session";
 export { lineNumberOption, setLineNumberOptions, type LineNumberOptions } from "@/editor/core/cm/lineNumberOptions";
 export { gutterIconsOn } from "@/editor/core/cm/localAppearance";
 export {
@@ -1264,3 +1263,12 @@ export const workspaceEditFollowUps = Facet.define<(state: EditorState, id: numb
 
 /** Asks an editor to finish an interactive edit (an in-place rename) before refactoring `id` is undone. */
 export const settleWorkspaceEdit = StateEffect.define<number>();
+
+/**
+ * Seeds a first-time checkout's editor session from `from` (`seedSession`). Loaded on demand: the
+ * session module reaches the remote platform, which importers of this API should not load.
+ */
+export async function seedEditorSession(root: string, from: string): Promise<boolean> {
+  const { seedSession } = await import("@/editor/core/model/session");
+  return seedSession(root, from);
+}

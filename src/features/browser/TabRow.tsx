@@ -468,13 +468,7 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
       ) : (
         <IconButton icon="refresh" action="browser.reload" actionArg={{ tab: selected.key }} disabled={!hasPage} />
       )}
-      <div
-        ref={listRef}
-        role="tablist"
-        aria-label={tx("Browser tabs")}
-        className={clsx(styles.tabs, layout.narrow && styles.tabsNarrow)}
-        onKeyDown={onListKey}
-      >
+      <div ref={listRef} role="tablist" aria-label={tx("Browser tabs")} className={styles.tabs} onKeyDown={onListKey}>
         {pins.map((tab) => (
           <PinnedTab key={tab.key} tab={tab} selected={tab.key === selectedKey} />
         ))}

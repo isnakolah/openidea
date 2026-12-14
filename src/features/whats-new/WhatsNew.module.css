@@ -102,12 +102,6 @@
   text-decoration: underline;
 }
 
-.notes :where(hr) {
-  margin: 24px 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-}
-
 .notes :where(code) {
   padding: 1px 4px;
   border-radius: var(--radius-small);
