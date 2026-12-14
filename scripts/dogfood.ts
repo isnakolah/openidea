@@ -365,7 +365,10 @@ export function buildDogfood(root: string, appName: string): string | null {
   const iconPaths = generateDogfoodIcons(root, iconsDir);
   const args = dogfoodCliArgs(appName, iconPaths);
   const { installPath } = dogfoodPaths(cargoTargetDir(root), appName);
-  const build = dogfoodBuildInfo(root, previousBuildCommit(root, dogfoodInstallRecordPath(), installPath));
+  // DOGFOOD_NOTES_SINCE=<commit> lists the changes since that commit instead of the installed build.
+  const since =
+    process.env.DOGFOOD_NOTES_SINCE?.trim() || previousBuildCommit(root, dogfoodInstallRecordPath(), installPath);
+  const build = dogfoodBuildInfo(root, since);
   runChecked(process.execPath, [join(root, "scripts", "tauri.ts"), ...args], {
     cwd: root,
     env: { ...dogfoodBuildEnv(), ...(build ? { VITE_DOGFOOD_BUILD: JSON.stringify(build) } : {}) },
