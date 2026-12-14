@@ -1635,7 +1635,7 @@ fn browser_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
     if tool.surface != ide_mcp::descriptors::Surface::Browser {
         return None;
     }
-    if mode == "plan" && matches!(tool.name, "browser_click" | "browser_type") {
+    if mode == "plan" && matches!(tool.name, "browser_click" | "browser_type" | "browser_tab_request") {
         return Some(EditModeAnswer::Deny(
             "Plan mode: read pages only. Present the plan with ExitPlanMode before clicking or typing in the browser.",
         ));
@@ -2115,6 +2115,9 @@ act with browser_click and browser_type by ref, never by coordinates, and read a
 browser_console and browser_network to debug and browser_screenshot only when the layout matters. Other sites than \
 the project's localhost ask the user first, so give a reason. Never type into password or one-time-code fields: ask \
 the user to. If a result says the user took over, stop using the browser until they hand it back. \
+The browser has tabs: you work in tabs you opened (browser_tab_new, or your first browser_navigate), and \
+browser_tabs lists them all. You may read the user's tabs but click and type there only after browser_tab_request \
+is approved; never ask for a pinned tab. \
 When a message is a comment from the user's document or code, handle it through the IDE's tools and answer with \
 comment_reply in a line or two. \
 Once the session's topic is clear, name it with rename_session in a few words; rename it when the work turns to \

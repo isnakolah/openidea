@@ -277,7 +277,8 @@ impl ToolRegistry for Registry {
         let Some(caller) = self.0.automations.resolve_mcp_caller(&self.0, session_nonce) else {
             return Some(Err(ToolCallError::Failed("invalid or expired MCP session nonce".into())));
         };
-        // A session that works through the IDE acts only in a window that shows its checkout.
+        // A session that works through the IDE acts in a window on its checkout, opened now if
+        // none has it (behind what the project's frame shows).
         if caller.workbench
             && let Err(why) = shown::wait_until_shown(&self.0, &caller.cwd, &cancel)
         {
@@ -358,8 +359,8 @@ impl ToolRegistry for Registry {
             ),
             None => None,
         };
-        // A session that works through the IDE acts only in a window that shows its checkout, not
-        // in a parked or background copy of it (a call naming `projectPath` comes here directly).
+        // A session that works through the IDE acts in a window on its checkout, not in a parked
+        // or background copy of it (a call naming `projectPath` comes here directly).
         if let Some(caller) = caller_session.as_ref().filter(|c| c.workbench) {
             shown::wait_until_shown(&self.0, &caller.cwd, &cancel).map_err(ToolCallError::Failed)?;
         }

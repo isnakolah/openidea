@@ -17,9 +17,14 @@ use std::time::Duration;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State, WebviewWindow};
 
-/// The project a window's browser tabs belong to: its root, or the window itself.
+/// The project a window's browser tabs belong to: its root, or the window itself. The checkouts
+/// of one project are that project: its worktrees share its sign-ins and allowed sites, each
+/// with browser pages of its own.
 fn project_key(state: &AppState, window: &str) -> String {
-    state.host.project(window).map_or_else(|_| window.to_owned(), |p| p.root.to_string_lossy().into_owned())
+    state
+        .host
+        .project(window)
+        .map_or_else(|_| window.to_owned(), |p| p.repository_root().to_string_lossy().into_owned())
 }
 
 fn project(state: &AppState, browser: &BrowserState, window: &str) -> std::sync::Arc<crate::browser::ProjectBrowser> {
@@ -421,6 +426,17 @@ pub async fn browser_set_driving(
     Ok(())
 }
 
+/// Pins the view to the site of `url` (a link to another site then asks for a new tab,
+/// `BrowserEvent::NewTab`), or unpins it with `None`.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn browser_set_pinned(browser: State<'_, BrowserState>, view: u32, url: Option<String>) -> IdeResult<()> {
+    let site = url.as_deref().and_then(ide_browser::Origin::parse).map(|origin| ide_browser::policy::site_of(&origin));
+    *browser.view(view)?.pinned_site.lock() = site;
+    Ok(())
+}
+
 #[desktop_command(trust = always)]
 #[tauri::command]
 #[specta::specta]
@@ -560,6 +576,7 @@ ide_command::desktop_domain!(
     browser_read,
     browser_replay,
     browser_set_driving,
+    browser_set_pinned,
     browser_set_frame,
     browser_set_project_ports,
     browser_site_access,

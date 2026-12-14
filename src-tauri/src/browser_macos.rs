@@ -6,9 +6,9 @@
 use crate::browser::{BrowserFrame, HistoryOp, LoadState, ViewShared};
 use base64::Engine as _;
 use block2::RcBlock;
-use ide_browser::policy::Access;
+use ide_browser::policy::{Access, site_of};
 use ide_browser::site_data::SiteDataRecord;
-use ide_browser::{BrowserEvent, scripts};
+use ide_browser::{BrowserEvent, Origin, scripts};
 use ide_core::{IdeError, IdeResult};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
@@ -22,9 +22,9 @@ use objc2_foundation::{
     NSURLRequest, NSUUID,
 };
 use objc2_web_kit::{
-    WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKScriptMessage,
-    WKScriptMessageHandler, WKUIDelegate, WKUserContentController, WKUserScript, WKUserScriptInjectionTime, WKWebView,
-    WKWebViewConfiguration, WKWebsiteDataStore, WKWindowFeatures,
+    WKFrameInfo, WKNavigation, WKNavigationAction, WKNavigationActionPolicy, WKNavigationDelegate, WKNavigationType,
+    WKScriptMessage, WKScriptMessageHandler, WKUIDelegate, WKUserContentController, WKUserScript,
+    WKUserScriptInjectionTime, WKWebView, WKWebViewConfiguration, WKWebsiteDataStore, WKWindowFeatures,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -45,6 +45,10 @@ const KEY_L: u16 = 0x25;
 const KEY_I: u16 = 0x22;
 const KEY_RETURN: u16 = 0x24;
 const KEY_ENTER: u16 = 0x4C;
+const KEY_T: u16 = 0x11;
+const KEY_W: u16 = 0x0D;
+const KEY_R: u16 = 0x0F;
+const KEY_TAB: u16 = 0x30;
 
 /// The objects of one view, cloned out of the registry so no borrow is held while WebKit runs
 /// (it calls the delegate back synchronously from some calls).
@@ -387,7 +391,7 @@ define_class!(
     }
 
     unsafe impl WKUIDelegate for Delegate {
-        /// A link or script opening a new window opens in this tab.
+        /// A link or script opening a new window opens a new tab of the pane.
         #[unsafe(method_id(webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:))]
         fn create_web_view(
             &self,
@@ -396,7 +400,14 @@ define_class!(
             action: &WKNavigationAction,
             _features: &WKWindowFeatures,
         ) -> Option<Retained<WKWebView>> {
-            unsafe { web.loadRequest(&action.request()) };
+            let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
+            match handles(self.ivars().id) {
+                Ok(h) if !url.is_empty() => h.shared.emit(BrowserEvent::NewTab { url }),
+                // No pane to open it in: the page keeps working in this tab.
+                _ => unsafe {
+                    web.loadRequest(&action.request());
+                },
+            }
             None
         }
     }
@@ -434,10 +445,19 @@ impl Delegate {
             let url = string(request.URL().and_then(|u| u.absoluteString()));
             *h.shared.document_method.lock() = Some((url, string(method).to_ascii_uppercase()));
         }
+        let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
+        if main_frame && unsafe { action.navigationType() } == WKNavigationType::LinkActivated {
+            let pinned = h.shared.pinned_site.lock().clone();
+            if let Some(site) = pinned
+                && Origin::parse(&url).is_some_and(|origin| site_of(&origin) != site)
+            {
+                h.shared.emit(BrowserEvent::NewTab { url });
+                return WKNavigationActionPolicy::Cancel;
+            }
+        }
         if !main_frame || !h.shared.driving.load(Ordering::SeqCst) {
             return WKNavigationActionPolicy::Allow;
         }
-        let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
         let access = h.shared.project.policy.lock().check(&url);
         match access {
             Access::Free | Access::Approved => WKNavigationActionPolicy::Allow,
@@ -657,6 +677,10 @@ fn on_user_event(event: &NSEvent) -> bool {
                 KEY_L if meta && !alt && !ctrl && !shift => Some(("l", "KeyL")),
                 KEY_I if meta && alt && !ctrl => Some(("i", "KeyI")),
                 KEY_RETURN | KEY_ENTER if meta && shift && !ctrl && !alt => Some(("Enter", "Enter")),
+                KEY_T if meta && !alt && !ctrl && !shift => Some(("t", "KeyT")),
+                KEY_W if meta && !alt && !ctrl && !shift => Some(("w", "KeyW")),
+                KEY_R if meta && !alt && !ctrl && !shift => Some(("r", "KeyR")),
+                KEY_TAB if ctrl && !meta && !alt => Some(("Tab", "Tab")),
                 _ => None,
             };
             let Some((key, code)) = shortcut else { return true };
