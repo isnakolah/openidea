@@ -2,9 +2,11 @@
  * What's New for local dogfood builds: the commits since the build installed before this one,
  * as Markdown the app shows on its first start (src/features/whats-new). `pnpm dogfood:local`
  * bakes them into the frontend through `VITE_DOGFOOD_BUILD` and records each install's commit.
+ * Claude Code's CLI, when installed, writes an overview that leads the notes.
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 
 export interface DogfoodCommit {
@@ -117,6 +119,60 @@ export function previousBuildCommit(root: string, recordPath: string, installPat
   return git(root, ["rev-list", "-1", "--first-parent", `--before=${installed}`, "HEAD"]) || null;
 }
 
+const OVERVIEW_PROMPT = `You write the overview at the top of the What's New page of an IDE build that its developer installs for daily use. You are given the build's change list (Markdown, grouped by our changes and upstream's) and the messages of the merges.
+
+Write only this Markdown, with no preamble and no closing remarks:
+
+1. A lead paragraph of two or three sentences: what this build is about as a whole.
+2. Three to six themed sections, ordered by how much they change daily work. Each is a "### " heading naming the theme, one sentence on why it matters, then up to five bullets. Each bullet starts with the feature in bold, then a dash and what you can now do, in one line.
+3. If the merges changed how our own features behave, end with a "### Our features after the merge" section listing those changes the same way.
+
+Rules: use only facts from the input; never invent features. Plain, concrete English addressed to the user ("you can now…"). No pull request numbers, commit hashes, emoji or marketing words. Leave out tests, chores and minor fixes unless they fix something a user would notice.`;
+
+/** Headings the overview may use sit under the page's own; a leading Overview heading is the page's. */
+export function tidyOverview(text: string): string {
+  return text
+    .trim()
+    .replace(/^#{1,2}\s+overview\s*\n+/i, "")
+    .replace(/^#{1,2}(?=\s)/gm, "###")
+    .trim();
+}
+
+/** The notes led by `overview`, after their first line (which names the build compared with). */
+export function withOverview(notes: string, overview: string | null): string {
+  if (!overview?.trim()) return notes;
+  const [first = "", ...rest] = notes.split("\n");
+  return [first, "", "## Overview", "", tidyOverview(overview), "", "---", "", ...rest]
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+}
+
+/**
+ * An overview of the changes written by Claude Code's CLI (`claude -p`, no tools, run outside the
+ * repository), or null when it is missing, switched off with `DOGFOOD_NOTES_AI=0`, or fails.
+ */
+export function aiOverview(input: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!input.trim() || env.DOGFOOD_NOTES_AI === "0") return null;
+  const args = ["-p", "--tools", "", "--no-session-persistence", "--strict-mcp-config", "--output-format", "text"];
+  if (env.DOGFOOD_NOTES_MODEL?.trim()) args.push("--model", env.DOGFOOD_NOTES_MODEL.trim());
+  args.push("--system-prompt", OVERVIEW_PROMPT, "Write the overview of this build.");
+  console.log("Writing the What's New overview with Claude...");
+  const result = spawnSync(env.DOGFOOD_NOTES_CLAUDE?.trim() || "claude", args, {
+    cwd: tmpdir(),
+    input,
+    encoding: "utf8",
+    timeout: 5 * 60_000,
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const text = result.status === 0 ? result.stdout.trim() : "";
+  if (!text) {
+    const why = result.error?.message ?? (result.stderr?.trim().split("\n").pop() || `exit ${result.status}`);
+    console.log(`No What's New overview (${why}); the notes list the changes only.`);
+    return null;
+  }
+  return text;
+}
+
 /** This build's `VITE_DOGFOOD_BUILD`: its commit and the notes since `since` (none on a first install). */
 export function dogfoodBuildInfo(root: string, since: string | null): { commit: string; notes: string } | null {
   const commit = git(root, ["rev-parse", "--short", "HEAD"]);
@@ -138,12 +194,13 @@ export function dogfoodBuildInfo(root: string, since: string | null): { commit: 
   const merges = (git(root, ["log", "--merges", "--first-parent", "--format=%s", `${since}..HEAD`]) ?? "")
     .split("\n")
     .filter(Boolean);
-  return {
-    commit,
-    notes: formatDogfoodNotes(commits, {
-      since: short,
-      merges,
-      pullUrl: pullUrlOf(git(root, ["remote", "get-url", "upstream"])),
-    }),
-  };
+  const notes = formatDogfoodNotes(commits, {
+    since: short,
+    merges,
+    pullUrl: pullUrlOf(git(root, ["remote", "get-url", "upstream"])),
+  });
+  if (!notes) return { commit, notes };
+  const mergeMessages = git(root, ["log", "--merges", "--first-parent", "--format=%B%n---", `${since}..HEAD`]) ?? "";
+  const input = mergeMessages ? `${notes}\n# Merge messages\n\n${mergeMessages}\n` : notes;
+  return { commit, notes: withOverview(notes, aiOverview(input)) };
 }

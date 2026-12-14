@@ -1,9 +1,18 @@
 // @vitest-environment node
-import { mkdtempSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { formatDogfoodNotes, noteLine, pullUrlOf, readInstallRecord, writeInstallRecord } from "./dogfoodNotes.ts";
+import {
+  aiOverview,
+  formatDogfoodNotes,
+  noteLine,
+  pullUrlOf,
+  readInstallRecord,
+  tidyOverview,
+  withOverview,
+  writeInstallRecord,
+} from "./dogfoodNotes.ts";
 
 const PULL = "https://github.com/l0ng-ai/openidea/pull";
 
@@ -97,6 +106,48 @@ describe("dogfood What's New notes", () => {
       expect(readInstallRecord(path)).toBeNull();
       writeInstallRecord(path, "414d9e7", new Date("2026-12-14T08:00:00Z"));
       expect(readInstallRecord(path)).toEqual({ commit: "414d9e7", installedAt: "2026-12-14T08:00:00.000Z" });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("leads the notes with the overview, under the page's own heading", () => {
+    const notes = "Changes since the dogfood build of `0b4ccf6`.\n\n## From upstream\n\n- A\n";
+    expect(
+      withOverview(notes, "## Overview\n\nThis build is about agents.\n\n## Agents\n\n- **Steer** - talk mid-turn"),
+    ).toBe(
+      [
+        "Changes since the dogfood build of `0b4ccf6`.",
+        "",
+        "## Overview",
+        "",
+        "This build is about agents.",
+        "",
+        "### Agents",
+        "",
+        "- **Steer** - talk mid-turn",
+        "",
+        "---",
+        "",
+        "## From upstream",
+        "",
+        "- A",
+        "",
+      ].join("\n"),
+    );
+    expect(withOverview(notes, null)).toBe(notes);
+    expect(tidyOverview("# Title\ntext")).toBe("### Title\ntext");
+  });
+
+  it("asks the claude command for the overview with the changes on its input", () => {
+    const dir = mkdtempSync(join(tmpdir(), "dogfood-claude-"));
+    try {
+      const fake = join(dir, "claude");
+      writeFileSync(fake, '#!/bin/sh\necho "Lead: $(cat | head -1)"\n');
+      chmodSync(fake, 0o755);
+      expect(aiOverview("- feat: one\n", { DOGFOOD_NOTES_CLAUDE: fake })).toBe("Lead: - feat: one");
+      expect(aiOverview("- feat: one\n", { DOGFOOD_NOTES_CLAUDE: fake, DOGFOOD_NOTES_AI: "0" })).toBeNull();
+      expect(aiOverview("- feat: one\n", { DOGFOOD_NOTES_CLAUDE: join(dir, "missing") })).toBeNull();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
