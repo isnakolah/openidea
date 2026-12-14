@@ -236,7 +236,8 @@ export function promoteTab(s: TabsState, paneId: string, tabId: string): TabsSta
   return withPane(s, { ...pane, tabs: pane.tabs.map((t) => (t.id === tabId ? { ...t, preview: false } : t)) });
 }
 
-export function togglePin(s: TabsState, paneId: string, tabId: string): TabsState {
+/** `unpinToEnd`: an unpinned tab goes to the end of the tabs (`EditorKindContribution.unpinToEnd`). */
+export function togglePin(s: TabsState, paneId: string, tabId: string, unpinToEnd = false): TabsState {
   const pane = paneOf(s, paneId);
   const tab = pane.tabs.find((t) => t.id === tabId);
   if (!tab) return s;
@@ -244,7 +245,7 @@ export function togglePin(s: TabsState, paneId: string, tabId: string): TabsStat
   const updated: Tab = { ...tab, pinned: !tab.pinned, preview: false };
   const pins = rest.filter((t) => t.pinned).length;
   // Pinning moves the tab to the end of the pinned group; unpinning right after it.
-  rest.splice(pins, 0, updated);
+  rest.splice(tab.pinned && unpinToEnd ? rest.length : pins, 0, updated);
   return withPane(s, { ...pane, tabs: rest });
 }
 
@@ -293,9 +294,14 @@ export function closeOthers(s: TabsState, paneId: string, tabId: string): TabsSt
   return next.panes[paneId] ? activateTab(next, paneId, tabId) : next;
 }
 
-export function closeAll(s: TabsState, paneId: string, keepPinned = false): TabsState {
+/** `keep`: tabs that stay whatever `keepPinned` says (pinned tabs of a kind that opens pinned). */
+export function closeAll(s: TabsState, paneId: string, keepPinned = false, keep?: (tab: Tab) => boolean): TabsState {
   const pane = paneOf(s, paneId);
-  return removeTabs(s, paneId, new Set(pane.tabs.filter((t) => !keepPinned || !t.pinned).map((t) => t.id)));
+  return removeTabs(
+    s,
+    paneId,
+    new Set(pane.tabs.filter((t) => !(keepPinned && t.pinned) && !keep?.(t)).map((t) => t.id)),
+  );
 }
 
 export function closeToRight(s: TabsState, paneId: string, tabId: string): TabsState {

@@ -250,6 +250,54 @@ export function loadSession(root: string): EditorSession | null {
   }
 }
 
+/**
+ * A checkout that opens for the first time starts where the checkout the window showed is: the
+ * same file tabs, at the same files of its own tree, with their carets. Tabs that are not files
+ * of that checkout (a diff, a library source) stay behind. False when `root` has a session
+ * already, or `from` has none to give.
+ */
+export function seedSession(root: string, from: string): boolean {
+  if (root === from || loadSession(root)) return false;
+  const source = loadSession(from);
+  if (!source) return false;
+  const prefix = `${from.replace(/\/+$/, "")}/`;
+  const base = `${root.replace(/\/+$/, "")}/`;
+  const moved = (path: string) => (path.startsWith(prefix) ? base + path.slice(prefix.length) : null);
+  const seed = (l: SessionLayout): SessionLayout | null => {
+    if (l.kind === "split") {
+      const children = l.children.map(seed).filter((c): c is SessionLayout => c !== null);
+      return children.length > 1 ? { ...l, children } : (children[0] ?? null);
+    }
+    const tabs: SessionTab[] = [];
+    let active = 0;
+    l.tabs.forEach((t, i) => {
+      const path = t.path !== undefined && !t.library ? moved(t.path) : null;
+      if (!path) return;
+      if (i === l.active) active = tabs.length;
+      tabs.push({ ...t, path });
+    });
+    return tabs.length ? { kind: "pane", tabs, active } : null;
+  };
+  const layout = seed(source.layout);
+  if (!layout) return false;
+  const views = (files: Record<string, FileViewState> | undefined) => {
+    const out: Record<string, FileViewState> = {};
+    for (const [path, view] of Object.entries(files ?? {})) {
+      const to = moved(path);
+      if (to) out[to] = view;
+    }
+    return out;
+  };
+  storeSession(root, {
+    version: 1,
+    layout,
+    activePane: source.activePane,
+    files: views(source.files),
+    closed: views(source.closed),
+  });
+  return true;
+}
+
 function legacyWindowsSession(root: string): string | null {
   if (!/^[A-Za-z]:\//.test(root)) return null;
   const native = root.replace(/\//g, "\\");

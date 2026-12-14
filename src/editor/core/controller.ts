@@ -275,8 +275,25 @@ export function requestTabRename(paneId: string, tabId: string) {
   useTabRename.setState((s) => ({ target: { paneId, tabId, nonce: (s.target?.nonce ?? 0) + 1 } }));
 }
 
-/** Tab title of an editor input: the file name, or what its editor kind calls it. */
+/** Tab title of an editor input in plain text, a kind's `detail` included: "Browser · 4 tabs". */
 export function tabTitle(input: EditorInput, kinds: EditorKinds): string {
+  const name = tabName(input, kinds);
+  const detail = tabDetail(input, kinds);
+  return detail ? `${name} · ${detail}` : name;
+}
+
+/** The muted second part of a kind's tab label; `undefined` when it has none. */
+export function tabDetail(input: EditorInput, kinds: EditorKinds): string | undefined {
+  const kind = kinds.get(input.kind);
+  try {
+    return kind?.detail?.(input) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Name on the tab of an editor input: the file name, or what its editor kind calls it. */
+export function tabName(input: EditorInput, kinds: EditorKinds): string {
   if (input.kind === "file") return basename(input.path ?? input.key);
   if (input.kind === "untitled") return untitledTitle(input.path ?? input.key);
   if (input.kind === "virtual")
@@ -327,6 +344,11 @@ function tabModified(tab: Tab): boolean {
     (inputDirty(tab.input, useContributions.getState().editorKinds) ?? false) ||
     !!(tab.input.path && (useDocMeta.getState()[tab.input.path]?.dirty || getFileDecoration(tab.input.path)?.color))
   );
+}
+
+/** A pinned tab of a kind that opens pinned (the Browser) stays through Close All Tabs. */
+function staysOnCloseAll(tab: Tab): boolean {
+  return tab.pinned && !!useContributions.getState().editorKinds.get(tab.input.kind)?.pinnedByDefault;
 }
 
 /** Whether `input` opens in the preview tab when asked: always for kinds that reuse one, else per the setting. */
@@ -1658,7 +1680,7 @@ export class EditorController implements SlotHost {
           const tabs = editorPrefs().tabs;
           const r = openTab(s, paneId, input, {
             preview,
-            pinned: o.pinned,
+            pinned: o.pinned ?? kind?.pinnedByDefault,
             activate,
             preservePreview: !activate,
             keepPreview: (t) => !isTextInput(t.input),
@@ -2091,8 +2113,8 @@ export class EditorController implements SlotHost {
     });
   }
   closeAll(paneId: string, keepPinned = false): Promise<boolean> {
-    return this.removeGuarded((s) => (s.panes[paneId] ? closeAll(s, paneId, keepPinned) : s), {
-      protect: (tab) => keepPinned && tab.pinned,
+    return this.removeGuarded((s) => (s.panes[paneId] ? closeAll(s, paneId, keepPinned, staysOnCloseAll) : s), {
+      protect: (tab) => (keepPinned && tab.pinned) || staysOnCloseAll(tab),
     });
   }
   closeToRight(paneId: string, tabId: string): Promise<boolean> {
@@ -2201,7 +2223,11 @@ export class EditorController implements SlotHost {
     }
   }
   togglePin(paneId: string, tabId: string) {
-    this.apply((s) => togglePin(s, paneId, tabId));
+    const kinds = useContributions.getState().editorKinds;
+    this.apply((s) => {
+      const tab = s.panes[paneId]?.tabs.find((t) => t.id === tabId);
+      return togglePin(s, paneId, tabId, !!tab && !!kinds.get(tab.input.kind)?.unpinToEnd);
+    });
   }
   /** Turns a preview tab into a regular one (double-click on the tab). */
   keepTab(paneId: string, tabId: string) {
@@ -2474,10 +2500,10 @@ export class EditorController implements SlotHost {
     return this.removeGuarded(
       (s) => {
         let next = s;
-        for (const id of paneIds(s)) if (next.panes[id]) next = closeAll(next, id);
+        for (const id of paneIds(s)) if (next.panes[id]) next = closeAll(next, id, false, staysOnCloseAll);
         return next;
       },
-      { clearHistory: true },
+      { clearHistory: true, protect: staysOnCloseAll },
     );
   }
 
