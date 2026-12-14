@@ -33,7 +33,13 @@ export function WhatsNewPage({ input }: { input: EditorInput }) {
   const show = useProject((s) => s.settings?.general?.showWhatsNewAfterUpdate !== false);
   // Installed outside the app, or the recorded notes lack this language: read the update manifest.
   useEffect(() => {
-    if (!version || manifestNotes || (data?.notes && (locale === DEFAULT_LOCALE || data?.texts?.[locale]))) return;
+    if (
+      !version ||
+      data?.build ||
+      manifestNotes ||
+      (data?.notes && (locale === DEFAULT_LOCALE || data?.texts?.[locale]))
+    )
+      return;
     let live = true;
     void call(commands.appReleaseNotes(version, updateSource()))
       .catch(() => null)
@@ -54,7 +60,9 @@ export function WhatsNewPage({ input }: { input: EditorInput }) {
       <header className={styles.header}>
         <div className={styles.column}>
           <h1 className={styles.title}>{t("app.whatsNew.title")}</h1>
-          <div className={styles.version}>{t("app.whatsNew.version", { version })}</div>
+          <div className={styles.version}>
+            {t("app.whatsNew.version", { version: data?.build ? version + " · " + data.build : version })}
+          </div>
         </div>
       </header>
       <div className={styles.body}>
