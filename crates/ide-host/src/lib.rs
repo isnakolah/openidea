@@ -6,6 +6,7 @@
 pub mod agent_secrets;
 pub mod android_env;
 pub mod automations;
+mod build_problems;
 pub mod catalogue;
 mod checkout_ports;
 pub mod clients;
@@ -121,7 +122,7 @@ pub struct Host {
     /// How agent sessions that work through the IDE reach its sessions-only MCP server.
     pub(crate) workbench_mcp: Arc<RwLock<Option<ide_agent::WorkbenchMcp>>>,
     pub mcp: mcp::McpService,
-    plugin_host: RwLock<std::sync::Weak<plugins::PluginHost>>,
+    plugin_host: Arc<RwLock<std::sync::Weak<plugins::PluginHost>>>,
     /// Every `Diagnostics` event the host ever emitted, per file and producer:
     /// the snapshot plugins read (`problems`), independent of windows and reports.
     pub diagnostics: Arc<diagnostics_store::DiagnosticsStore>,
@@ -356,7 +357,7 @@ impl Host {
         let global_sink = (sink_for)("main");
         let data_dir_for_slots = data_dir.clone();
         let host = Self {
-            plugin_host: RwLock::default(),
+            plugin_host: Arc::default(),
             local_desktop: false,
             local_database_tunnels: false,
             vcs_providers: Vec::new(),

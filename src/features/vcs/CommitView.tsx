@@ -27,6 +27,7 @@ import {
 } from "react";
 import { tx, txPart, txTemplate } from "@/platform/i18n";
 import clsx from "clsx";
+import { useFormFactor } from "@/platform/formFactor";
 import { EditorSelection } from "@codemirror/state";
 import { TextField, fieldEcho, type TextFieldHandle } from "@/editor/TextField";
 import { useCommitTrailerCompletion } from "./CommitTrailerCompletion";
@@ -187,6 +188,7 @@ import {
   refreshNow,
   repoOf,
   useAnyGit,
+  usePerforce,
   useVcs,
   vcsKindOf,
 } from "./store";
@@ -760,6 +762,8 @@ function CheckMark({
         e.preventDefault();
         onToggle();
       }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => e.stopPropagation()}
       onDoubleClick={(e) => e.stopPropagation()}
     >
       {indeterminate ? <Icon name="minus" size={10} /> : checked ? <Icon name="check" size={10} /> : null}
@@ -992,6 +996,7 @@ function ChangesTreeContent({ mode, amended, storageKey }: ChangesTreeProps & { 
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState(() => new Set(loadCollapsed(storageKey)));
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const phone = useFormFactor((s) => s.formFactor === "phone");
   const treeRef = useRef<TreeHandle>(null);
   const viewRef = useRef<HTMLButtonElement>(null);
   // The modal dialog's tree publishes its own selection; the shared store may hold
@@ -1349,7 +1354,8 @@ function ChangesTreeContent({ mode, amended, storageKey }: ChangesTreeProps & { 
       >
         <Tree<ChangeNode>
           handleRef={treeRef}
-          horizontalScroll
+          horizontalScroll={!phone}
+          showPhoneMenu={() => true}
           roots={roots}
           getKey={(n) => n.key}
           getLabel={nodeText}
@@ -1503,7 +1509,12 @@ function ChangesTreeContent({ mode, amended, storageKey }: ChangesTreeProps & { 
                   />
                 )}
                 {repo && (
-                  <span onMouseDown={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                  <span
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onDoubleClick={(e) => e.stopPropagation()}
+                  >
                     <Checkbox
                       tabIndex={-1}
                       aria-label={tx`Include ${n.label} in commit`}
@@ -1999,7 +2010,8 @@ function CommitMessageActions() {
 }
 
 /** Label of the Commit button. */
-export function commitLabel(amend: boolean, problems: boolean, all = false): string {
+export function commitLabel(amend: boolean, problems: boolean, all = false, perforce = false): string {
+  if (perforce) return problems ? "Submit Anyway" : "Submit";
   return problems ? "Commit Anyway" : amend ? "Amend Commit" : all ? "Commit All" : "Commit";
 }
 
@@ -2009,6 +2021,7 @@ export const commitAndPushLabel = (amend: boolean) => (amend ? "Amend and Push�
 /** The message and the Commit buttons of the Commit tool window. */
 function CommitPanel({ included }: { included: number }) {
   const git = useCommitTargetsGit();
+  const perforce = usePerforce();
   const amend = useCommit((s) => s.amend);
   const author = useCommit((s) => s.author.trim());
   const authorDate = useCommit((s) => s.authorDate);
@@ -2068,7 +2081,7 @@ function CommitPanel({ included }: { included: number }) {
       )}
       <div className={styles.commitActions}>
         <Button variant="primary" disabled={!canCommit} onClick={() => void runner.run(false)} title="⌘↩">
-          <T>{commitLabel(amend, blocked, commitAll)}</T>
+          <T>{commitLabel(amend, blocked, commitAll, perforce)}</T>
         </Button>
         {fixup ? (
           <Button

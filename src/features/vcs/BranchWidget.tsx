@@ -6,6 +6,7 @@ import { create } from "zustand";
 import type { Branch } from "@/bindings";
 import { executeAction, useActions } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
+import { useFormFactor } from "@/platform/formFactor";
 import { call, commands, isCancelled } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { bindingsFor, normalizeBinding, registerKeyClaim, shortcutLabel, strokeOf } from "@/platform/keymap";
@@ -18,7 +19,7 @@ import {
   listNavigate,
   Menu,
   MenuList,
-  Popup,
+  PickerPopup,
   SearchField,
   firstSelectable,
   type MenuItem,
@@ -487,7 +488,7 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
   const worktrees = worktreesOf(current);
   const checkouts = useMemo(() => (worktrees ? checkoutChoices(worktrees, root) : NO_CHECKOUTS), [worktrees, root]);
   return (
-    <Popup
+    <PickerPopup
       open
       anchor={anchor}
       onClose={onClose}
@@ -511,7 +512,7 @@ function BranchesPopup({ anchor, onClose }: { anchor: PopupAnchor; onClose: () =
           root={current !== selected ? (current ?? undefined) : undefined}
         />
       )}
-    </Popup>
+    </PickerPopup>
   );
 }
 
@@ -556,7 +557,8 @@ function BranchesPanel({
   fallback,
   onBack,
 }: BranchesPanelProps) {
-  const rowHeight = useRowHeight(ROW_HEIGHT);
+  const phone = useFormFactor((s) => s.formFactor === "phone");
+  const rowHeight = useRowHeight(phone ? 32 : ROW_HEIGHT);
   const selected = useVcs((s) => s.repo);
   const live = root === undefined || selected === root;
   const storeBranches = useVcs((s) => s.branches);
@@ -703,7 +705,7 @@ function BranchesPanel({
     }
   };
 
-  const label = root ? `Search branches of ${repoName(root)}` : "Search branches and actions";
+  const label = root && !phone ? `Search branches of ${repoName(root)}` : "Search branches and actions";
   return (
     <>
       <div className={styles.search}>
@@ -740,7 +742,7 @@ function BranchesPanel({
           onActiveChange={setActive}
           onActivate={(_r, i) => activate(i)}
           focusable={false}
-          hoverSelects
+          hoverSelects={!phone}
           rowHeight={rowHeight}
           aria-label="Branches"
           className={styles.list}
@@ -767,7 +769,9 @@ function SubMenu({
   onClose: () => void;
 }) {
   return (
-    <Popup
+    <PickerPopup
+      phoneView="actions"
+      aria-label={label}
       open
       anchor={el}
       placement="right-start"
@@ -778,7 +782,7 @@ function SubMenu({
       className={styles.menuPopup}
     >
       <MenuList items={items} onDone={onClose} onCloseLevel={onClose} aria-label={label} />
-    </Popup>
+    </PickerPopup>
   );
 }
 
@@ -797,7 +801,8 @@ function MultiRepoPanel({
   roots: readonly string[];
   current: string | null;
 }) {
-  const rowHeight = useRowHeight(ROW_HEIGHT);
+  const phone = useFormFactor((s) => s.formFactor === "phone");
+  const rowHeight = useRowHeight(phone ? 32 : ROW_HEIGHT);
   const branchRoots = useVcs((s) => s.branchRoots);
   const heads = useVcs((s) => s.heads);
   const operations = useVcs((s) => s.operations);
@@ -831,7 +836,7 @@ function MultiRepoPanel({
   /** Back from a repository's submenu to the search field. */
   const closeRepoMenu = () => {
     setRepoMenu(null);
-    searchRef.current?.focus();
+    if (!phone) searchRef.current?.focus();
   };
 
   // Every repository's branches (common ones, submenus, search); refreshed after operations.
@@ -1122,10 +1127,10 @@ function MultiRepoPanel({
             )
           }
           activeIndex={activeIndex}
-          onActiveChange={hover}
+          onActiveChange={phone ? setActive : hover}
           onActivate={(_r, i) => activate(i)}
           focusable={false}
-          hoverSelects
+          hoverSelects={!phone}
           rowHeight={rowHeight}
           aria-label="Repositories and branches"
           className={styles.list}
@@ -1153,7 +1158,8 @@ function MultiRepoPanel({
       </div>
       {menuFor && <SubMenu {...menuFor} onClose={() => setMenuFor(null)} />}
       {repoMenu && (
-        <Popup
+        <PickerPopup
+          phoneView="detail"
           open
           anchor={repoMenu.el}
           placement="right-start"
@@ -1178,7 +1184,7 @@ function MultiRepoPanel({
             onClose={closeAll}
             onBack={closeRepoMenu}
           />
-        </Popup>
+        </PickerPopup>
       )}
     </>
   );

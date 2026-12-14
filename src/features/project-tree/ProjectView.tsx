@@ -930,10 +930,11 @@ export function ProjectView() {
     setExpanded(next);
   }, []);
 
-  const onSelectionChange = useCallback((next: Set<string>, lead: ProjectNode | null) => {
+  const onSelectionChange = useCallback((next: Set<string>, lead: ProjectNode | null, reason?: "contextMenu") => {
     setSelection(next, lead?.key ?? null);
     const { options: o } = useProjectTree.getState();
     if (
+      reason === "contextMenu" ||
       revealing.current ||
       !o.autoscrollToSource ||
       !lead ||
@@ -1442,6 +1443,7 @@ export function ProjectView() {
         selected={selected}
         onSelectionChange={onSelectionChange}
         onActivate={onActivate}
+        showPhoneMenu={(n) => !n.placeholder && !n.member && (!n.group || !!n.virtualFolder)}
         onContextMenu={onContextMenu}
       />
       {drag &&

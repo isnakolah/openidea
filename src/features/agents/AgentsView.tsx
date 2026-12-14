@@ -24,6 +24,7 @@ import {
 } from "@/ui";
 import { REGISTRY_PAGE, SESSION_KIND, TASK_DRAG, sessionKey } from "./model";
 import { openComparison, openHome, showImportSessions, showTaskList, useAgents } from "./store";
+import { useListedTasks } from "./storeState";
 import { swarmListTasks, useSwarms } from "./swarm";
 import { attemptDisplayLabel, comparisonBatchIdFromKey, comparisonRowKey, summarizeBatchCounts } from "./compareModel";
 import { taskMenu } from "./taskActions";
@@ -216,7 +217,7 @@ function AgentsDesktopView() {
   const tx = useTx();
   const loaded = useAgents((s) => s.loaded);
   const error = useAgents((s) => s.error);
-  const taskRecords = useAgents((s) => s.tasks);
+  const taskRecords = useListedTasks();
   const swarms = useSwarms((s) => s.swarms);
   const tasks = useMemo(() => swarmListTasks(taskRecords, swarms), [taskRecords, swarms]);
   const unread = useAgents((s) => s.unread);

@@ -25,6 +25,7 @@ import {
   type Settings,
 } from "@/platform/ipc";
 import { t, tx } from "@/platform/i18n";
+import { usePairedHost } from "@/platform/hostCommands";
 import { suspendKeyboardDispatch } from "@/platform/keymap";
 import { basename, closeProject, leavingForCheckout, provideLeaveProjectGuard, useProject } from "@/platform/project";
 import { isRemoteWindow, shutdownRemoteBackend, useRemote } from "@/platform/remote";
@@ -582,21 +583,26 @@ export async function confirmLeave(
   if (!(await closeDocumentWindows())) return false;
   // A switch to another checkout ends none of them: they keep running there.
   const switching = leavingForCheckout();
-  const local = !saveConfirmed && !isRemoteWindow();
-  const shared = local && !switching && (await isShared(deps));
-  const stopsProject = local && !switching && !shared;
-  const confirmTerminate = stopsProject && workflowSettings().run.confirmTerminate;
-  const confirmTerminateAgents = stopsProject && confirmTerminateAgentsEnabled(useProject.getState().settings);
+  // The phone opens with keepOpen on desktops with an explicit Close Project action.
+  const retained = usePairedHost.getState()?.commands.includes("mobile_close_project");
+  const local = !saveConfirmed && !isRemoteWindow() && !retained;
+  const stops = local && !switching;
+  const confirmTerminate = stops && workflowSettings().run.confirmTerminate;
+  const processes = confirmTerminate ? await processNames(deps) : [];
+  const agentTasks =
+    stops && confirmTerminateAgentsEnabled(useProject.getState().settings) ? await agentTasksForClose(deps) : [];
+  // Sharing only affects draft transfer and whether leaving would stop running work.
+  const shared = stops && (keepUntitled || processes.length > 0 || agentTasks.length > 0) && (await isShared(deps));
   // Only the last local viewer can transfer drafts into another desktop project.
   const keep = keepUntitled && local && shared === false;
   const input: CloseInput = {
     quitting: false,
     windows: 2,
     confirmExit: false,
-    confirmTerminate,
-    processes: confirmTerminate ? await processNames(deps) : [],
-    confirmTerminateAgents,
-    agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
+    confirmTerminate: confirmTerminate && !shared,
+    processes: shared ? [] : processes,
+    confirmTerminateAgents: !shared && agentTasks.length > 0,
+    agentTasks,
     saveConfirmed,
     keepUntitled: keep,
     // The edits stay with the checkout left: unsaved, there for when the window comes back.

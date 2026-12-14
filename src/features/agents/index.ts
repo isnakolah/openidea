@@ -47,6 +47,7 @@ import {
   COMPARE_KIND,
   HOME_KIND,
   MCP_PAGE,
+  OBSERVABILITY_KIND,
   REGISTRY_PAGE,
   SESSION_KIND,
   SWARM_KIND,
@@ -62,6 +63,7 @@ import {
   setAutomatedRunFilter,
   useAutomations,
 } from "./automationsModel";
+import { openWorkspaceObservability, useObservabilityUi } from "./observabilityModel";
 import { sendPaths, sendSelection, trackEditorCopies } from "./references";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
@@ -69,6 +71,15 @@ import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest"
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { publishTicketSessions } from "./ticketSessions";
 import { editsAfterCard, sessionCards, subscribeSessionCards } from "./sessionCards";
+import {
+  cancelOptimization,
+  canOptimizePrompt,
+  canUndoOptimization,
+  composerKeyOf,
+  isOptimizing,
+  optimizePrompt,
+  undoOptimization,
+} from "./optimizePrompt";
 import { focusedSession, inputSession } from "./sessionFocus";
 import { cycleFocusedEffort } from "./effortFocus";
 import { clearAgentTabFontZoom } from "./fontZoom";
@@ -271,6 +282,16 @@ export function activate(): () => void {
       component: lazyComponent(() => import("./AutomationsEditor").then((m) => m.AutomationsEditor)),
       title: () => "Agent Automations",
       icon: () => "clock",
+      restorable: true,
+      keepAlive: true,
+    }),
+    registerEditorKind({
+      kind: OBSERVABILITY_KIND,
+      component: lazyComponent(() =>
+        import("./WorkspaceObservabilityEditor").then((m) => m.WorkspaceObservabilityEditor),
+      ),
+      title: () => "Agent Observability",
+      icon: () => "toolwindow-profiler",
       restorable: true,
       keepAlive: true,
     }),
@@ -537,6 +558,40 @@ export function activate(): () => void {
         run: cycleFocusedEffort,
       },
       {
+        id: "agents.showUsage",
+        title: "Show Agent Session Usage",
+        description: "Toggles the Session Usage & Trace Inspector for the active agent task.",
+        category: "Agents",
+        icon: "toolwindow-profiler",
+        when: "projectOpen",
+        keywords: ["observability", "usage", "trace", "waterfall", "mcp", "skills", "memory", "plugins"],
+        enabled: ({ arg }) =>
+          typeof arg === "string" ||
+          maybeEditorService()?.activeInput?.()?.kind === SESSION_KIND ||
+          !!useAgents.getState().docked,
+        run: ({ arg }) => {
+          const input = maybeEditorService()?.activeInput?.();
+          const task =
+            typeof arg === "string"
+              ? arg
+              : input?.kind === SESSION_KIND
+                ? (input.data as { task: string }).task
+                : useAgents.getState().docked;
+          if (task) useObservabilityUi.getState().toggleInspector(task);
+        },
+      },
+      {
+        id: "agents.openObservability",
+        title: "Open Agent Observability",
+        description:
+          "Opens the Workspace Agent Observability tab (Dead-Weight Report, Hotspots, Plugin Impact, OTel Export).",
+        category: "Agents",
+        icon: "toolwindow-profiler",
+        when: "projectOpen",
+        keywords: ["observability", "analytics", "telemetry", "otel", "mcp", "skills", "memory", "plugins"],
+        run: () => openWorkspaceObservability(),
+      },
+      {
         id: "agents.newTask",
         title: "New Agent Task",
         description:
@@ -757,6 +812,35 @@ export function activate(): () => void {
           const { generateCommitMessage } = await import("./commitMessage");
           await generateCommitMessage();
         },
+      },
+      {
+        id: "agents.optimizePrompt",
+        title: "Optimize Prompt",
+        description:
+          "Has the coding agent rewrite the prompt in the message box so it is clearer and more actionable, without changing what it asks for.",
+        category: "Agents",
+        icon: "optimize-prompt",
+        keywords: ["agent", "prompt", "optimize", "improve", "rewrite", "ai"],
+        enabled: ({ arg }) => canOptimizePrompt(arg),
+        run: async ({ arg }) => {
+          await optimizePrompt(composerKeyOf(arg));
+        },
+      },
+      {
+        id: "agents.cancelOptimizePrompt",
+        title: "Cancel Prompt Optimization",
+        category: "Agents",
+        icon: "stop",
+        enabled: ({ arg }) => isOptimizing(composerKeyOf(arg)),
+        run: ({ arg }) => cancelOptimization(composerKeyOf(arg)),
+      },
+      {
+        id: "agents.undoOptimizePrompt",
+        title: "Undo Prompt Optimization",
+        category: "Agents",
+        icon: "undo",
+        enabled: ({ arg }) => canUndoOptimization(composerKeyOf(arg)),
+        run: ({ arg }) => undoOptimization(composerKeyOf(arg)),
       },
       {
         id: "agents.showToolWindow",

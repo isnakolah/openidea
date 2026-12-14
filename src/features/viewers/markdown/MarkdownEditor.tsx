@@ -88,7 +88,7 @@ import { declaresMathMacros } from "@/editor/lsp/markdownMath";
 import { renderMath } from "@/editor/lsp/renderMarkdownMath";
 import type { renderMathSvg } from "./mathSvg";
 import { renderParallelMath } from "./parallelMathSvg";
-import { pinMarkdownMode, useMarkdownModes } from "./modes";
+import { pinMarkdownMode, releaseMarkdownMode, useMarkdownMode, useMarkdownModes } from "./modes";
 import { MarkdownLayoutActions } from "./MarkdownLayoutActions";
 import {
   ANCHOR_PREFIX,
@@ -130,6 +130,9 @@ import { SymbolPeek } from "./SymbolPeek";
 import readingStyles from "./Reading.module.css";
 
 const LazyMdxLivePreview = lazyComponent(() => import("./MdxLivePreview").then((m) => m.MdxLivePreview));
+const LazyMarkdownRichEditor = lazyComponent(() =>
+  import("./richEditor/MarkdownRichEditor").then((m) => m.MarkdownRichEditor),
+);
 
 type MdxTabChoice = "run" | "safe";
 
@@ -194,12 +197,22 @@ export function MarkdownEditor({
 }) {
   // A document an agent wrote opens in Read; the user's own keep the layout chosen last.
   const byAgent = useFileDecorations((s) => !!s.providers.get(AGENT_FILE_DECORATIONS)?.has(path));
-  const mode = useMarkdownModes((s) => s.byTab[tabId] ?? (byAgent ? "preview" : s.fallback));
+  const isMdx = isMdxPath(path);
+  const resolved = useMarkdownMode(tabId, path);
+  const unpinned = useMarkdownModes((s) => !(tabId in s.byTab));
+  // MERGE-DESIGN(UI1): an agent's document opens in Read even when Default view mode names another.
+  const mode = byAgent && unpinned ? "preview" : resolved;
   const tabError = useTabErrors((s) => s[tabId]);
   const shown = usePaneShown();
   const stacked = useMarkdownPreviewLayout() === "stacked";
   const sourcePath = usePreviewSourcePath(path, tabId, shown && mode !== "editor");
-  useEffect(() => pinMarkdownMode(tabId, byAgent ? "preview" : undefined), [tabId, byAgent]);
+  useEffect(() => {
+    if (byAgent && !(tabId in useMarkdownModes.getState().byTab)) {
+      useMarkdownModes.setState((s) => ({ byTab: { ...s.byTab, [tabId]: "preview" } }));
+    }
+    pinMarkdownMode(tabId, path);
+  }, [tabId, path, byAgent]);
+  useEffect(() => () => releaseMarkdownMode(tabId), [tabId]);
   const ref = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -284,10 +297,14 @@ export function MarkdownEditor({
         storageKey={mode === "split" ? storageKey : undefined}
         defaultLayout={mode === "split" ? DEFAULT_SPLIT_LAYOUT : undefined}
       >
-        {/* Hidden but mounted in Preview only (its caret drives the preview). Disabled, it leaves the group a
-            single resizable panel: two enabled panels without a separator get an implicit resize region between
-            them, which for a hidden panel spans everything left of the preview. */}
-        <SplitPanel id="editor" style={{ overflow: "hidden" }} disabled={mode === "preview"} {...splitBounds}>
+        {/* Hidden but mounted in Preview only and Live Preview (its DocModel backs saves, dirty state,
+            and external sync). Disabled, it leaves the group a single resizable panel. */}
+        <SplitPanel
+          id="editor"
+          style={{ overflow: "hidden" }}
+          disabled={mode === "preview" || mode === "live"}
+          {...splitBounds}
+        >
           <div ref={editorRef} className={styles.editor}>
             {children}
           </div>
@@ -302,7 +319,9 @@ export function MarkdownEditor({
                 </div>
               }
             >
-              {isMdxPath(path) ? (
+              {mode === "live" && !isMdx ? (
+                <LazyMarkdownRichEditor path={sourcePath} filePath={path} tabId={tabId} />
+              ) : isMdx ? (
                 <MdxPreviewPane
                   path={sourcePath}
                   filePath={path}

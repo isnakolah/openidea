@@ -29,7 +29,12 @@ test("the Read view has the view menu, Contents, the Aa popover and the status i
   const view = markdownViewButton(page);
   await view.click();
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitemcheckbox")).toHaveText(["Editor Only", "Editor and Preview", "Preview Only"]);
+  await expect(menu.getByRole("menuitemcheckbox")).toHaveText([
+    "Editor Only",
+    "Editor and Preview",
+    "Live Preview",
+    "Preview Only",
+  ]);
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
   await expect(view).toBeFocused();

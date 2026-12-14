@@ -38,6 +38,7 @@ import {
   comparisonPaneIds,
   type BranchComparisonData,
 } from "./CompareBranches";
+import { registerPerforce } from "./perforce";
 import {
   controlLabel,
   controlOperation,
@@ -487,6 +488,7 @@ export function activate(): () => void {
       (signOff) => useCommit.setState({ signOff }),
     ),
     registerVcsActions(),
+    registerPerforce(),
     activateSettingsPages(),
     registerLocalHistoryActions(),
     installChangelists(),

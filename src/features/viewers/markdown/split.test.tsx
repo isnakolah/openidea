@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import type { EditorView } from "@codemirror/view";
 import { _addEditor, _removeEditor, type TextEditorHandle } from "@/editor/api";
+import { useProject } from "@/platform/project";
+import { useContextMenuStore } from "@/ui/Menu";
 import { MarkdownEditor } from "./MarkdownEditor";
 import { setMarkdownMode, useMarkdownModes } from "./modes";
 
@@ -19,6 +21,7 @@ describe("Markdown split resizer", () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
+    useProject.setState({ settings: null });
   });
 
   it("shows the separator only in split mode without remounting the editor across mode changes", () => {
@@ -39,6 +42,11 @@ describe("Markdown split resizer", () => {
     expect(mounts).toBe(1);
 
     act(() => setMarkdownMode("t", "preview"));
+    expect(screen.queryByRole("separator", { name: "Resize Markdown preview" })).toBeNull();
+    expect(screen.getByTestId("editor-probe")).toBeInTheDocument();
+    expect(mounts).toBe(1);
+
+    act(() => setMarkdownMode("t", "live"));
     expect(screen.queryByRole("separator", { name: "Resize Markdown preview" })).toBeNull();
     expect(screen.getByTestId("editor-probe")).toBeInTheDocument();
     expect(mounts).toBe(1);
@@ -81,6 +89,79 @@ describe("Markdown split resizer", () => {
     expect(flexGrowOf(second.container, "editor")).toBe(50);
     expect(flexGrowOf(second.container, "preview")).toBe(50);
     expect(JSON.parse(localStorage.getItem(SPLIT_KEY)!)).toEqual({ editor: 50, preview: 50 });
+  });
+
+  it("opens every new or reopened Markdown tab in the configured fixed defaultViewMode regardless of last-used fallback", () => {
+    useMarkdownModes.setState({ byTab: {}, fallback: "live" });
+    useProject.setState({
+      settings: { languages: { markdown: { defaultViewMode: "preview" } } } as never,
+    });
+
+    const first = render(
+      <MarkdownEditor path={PATH} tabId="t-fixed">
+        <div data-testid="fixed-source" />
+      </MarkdownEditor>,
+    );
+
+    // Starts in Preview Only even though last-used fallback was "live".
+    expect(screen.getByRole("button", { name: "Markdown view · Preview Only" })).toBeInTheDocument();
+    expect(screen.queryByRole("separator", { name: "Resize Markdown preview" })).toBeNull();
+
+    // Switching the open tab to Split works while it remains open.
+    act(() => setMarkdownMode("t-fixed", "split"));
+    expect(screen.getByRole("separator", { name: "Resize Markdown preview" })).toBeInTheDocument();
+
+    // Opening a second Markdown tab still starts in Preview Only (ignores the prior switch to Split).
+    const second = render(
+      <MarkdownEditor path={OTHER_PATH} tabId="t-fixed-2">
+        <div />
+      </MarkdownEditor>,
+    );
+    expect(within(second.container).getByRole("button", { name: "Markdown view · Preview Only" })).toBeInTheDocument();
+
+    // Closing and reopening the first tab resets it back to Preview Only.
+    first.unmount();
+    second.unmount();
+    render(
+      <MarkdownEditor path={PATH} tabId="t-fixed">
+        <div />
+      </MarkdownEditor>,
+    );
+    expect(screen.getByRole("button", { name: "Markdown view · Preview Only" })).toBeInTheDocument();
+  });
+
+  it("lists the Markdown views from raw source to rendered preview with Live Preview after Editor and Preview", () => {
+    render(
+      <MarkdownEditor path={PATH} tabId="t-order">
+        <div />
+      </MarkdownEditor>,
+    );
+    const toolbar = screen.getByRole("toolbar", { name: "Markdown editor layout" });
+    fireEvent.click(within(toolbar).getByRole("button", { name: /^Markdown view · / }));
+    const actions = useContextMenuStore.getState().menu?.items.map((item) => ("action" in item ? item.action : null));
+    expect(actions).toEqual([
+      "markdown.editorOnly",
+      "markdown.editorAndPreview",
+      "markdown.livePreview",
+      "markdown.previewOnly",
+    ]);
+    act(() => useContextMenuStore.setState({ menu: null }));
+  });
+
+  it("hides Live Preview for MDX files and falls back to split preview even when default mode is live", () => {
+    useMarkdownModes.setState({ byTab: {}, fallback: "live" });
+    render(
+      <MarkdownEditor path="/p/docs/page.mdx" tabId="mdx-tab">
+        <div data-testid="mdx-source" />
+      </MarkdownEditor>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /^Markdown view · / }));
+    const actions = useContextMenuStore.getState().menu?.items.map((item) => ("action" in item ? item.action : null));
+    expect(actions).not.toContain("markdown.livePreview");
+    act(() => useContextMenuStore.setState({ menu: null }));
+    expect(screen.getByRole("separator", { name: "Resize Markdown preview" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Rich Markdown editor" })).toBeNull();
   });
 
   it("re-measures the backing CodeMirror view whenever the editor pane width changes", () => {

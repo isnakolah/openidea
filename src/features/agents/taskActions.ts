@@ -82,6 +82,12 @@ export function useAgentsHeaderMenu(): MenuItem[] {
       icon: "clock",
     },
     {
+      kind: "action",
+      action: "agents.openObservability",
+      label: "Observability…",
+      icon: "toolwindow-profiler",
+    },
+    {
       kind: "item",
       id: "automated-runs-filter",
       label: "Automated Runs",
