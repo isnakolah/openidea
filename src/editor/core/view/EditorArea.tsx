@@ -59,6 +59,7 @@ import {
 import { useDistractionFree } from "@/workbench/distractionFree";
 import { useFileColors } from "@/workbench/fileColors";
 import { EmptyEditor } from "@/workbench/EditorArea";
+import { EDITOR_AREA_SELECTOR, onFocusElement } from "@/workbench/focus";
 import {
   acquirePopup,
   EmptyState,
@@ -109,6 +110,25 @@ function droppedFiles(payload: string): string[] {
 export function EditorAreaView() {
   const layout = useTabs((s) => s.layout);
   const empty = useTabs((s) => Object.values(s.panes).every((p) => p.tabs.length === 0));
+
+  // Sandboxed plugin iframes do not bubble `focusin` to their parent `<section data-pane-id>`,
+  // so subscribe to explicit focus reports to keep `activePane` and `editorFocus` in sync.
+  useEffect(
+    () =>
+      onFocusElement((el) => {
+        const paneId = el?.closest?.("[data-pane-id]")?.getAttribute("data-pane-id");
+        const ctrl = editorController();
+        if (!paneId || !useTabs.getState().panes[paneId]) {
+          if (el && !el.closest?.(EDITOR_AREA_SELECTOR)) setContext("editorFocus", false);
+          return;
+        }
+        setContext("editorFocus", true);
+        if (useTabs.getState().activePane !== paneId) ctrl.focusPane(paneId);
+        ctrl.publishContext();
+      }),
+    [],
+  );
+
   if (empty && layout.kind === "pane") return <EmptyEditorArea />;
   return (
     <div className={styles.area}>
@@ -436,7 +456,7 @@ function PaneView({ paneId }: { paneId: string }) {
           editing?.tabId === t.id ? (
             <TabRenameField
               key={editing.nonce}
-              initial={name}
+              initial={kinds.get(t.input.kind)?.renameInitial?.(t.input) ?? name}
               onCommit={(title) => commitRename(t.id, title)}
               onCancel={() => cancelRename(t.id)}
             />
@@ -547,6 +567,9 @@ function PaneView({ paneId }: { paneId: string }) {
   };
   const onBlur = (e: FocusEvent) => {
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setContext("editorFocus", false);
+    // CodeMirror reports a blur only for a focus it has registered: focus a menu gives back and
+    // another field takes at once would otherwise leave `editorTextFocus` set.
+    ctrl.publishContext();
   };
 
   const hidden = tabPrefs.placement === "none" || distractionFree;
@@ -834,13 +857,14 @@ function EditorTabActions({ paneId, tab }: { paneId: string; tab: Tab }) {
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const phone = useFormFactor((s) => s.formFactor === "phone");
+  const touch = useFormFactor((s) => s.touch);
   const editing = useTouchEditing((s) => s.editing);
   return (
     <div className={styles.tabActions}>
       <ContributedToolbar slot="editor.title" />
       {LayoutActions && <LayoutActions path={tab.input.path!} tabId={tab.id} />}
-      {phone ? (
-        // A phone has no room for splits; its editors open for reading (`touchReadMode`).
+      {touch && (
+        // A touch screen's editors open for reading (`touchReadMode`).
         <IconButton
           icon={editing ? "check" : "edit"}
           title={editing ? "Done" : "Edit"}
@@ -854,7 +878,9 @@ function EditorTabActions({ paneId, tab }: { paneId: string; tab: Tab }) {
             else content?.blur();
           }}
         />
-      ) : (
+      )}
+      {/* A phone has no room for splits. */}
+      {!phone && (
         <IconButton
           icon="split"
           title="Split Right"

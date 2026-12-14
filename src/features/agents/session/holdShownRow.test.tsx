@@ -85,7 +85,10 @@ function attachScrollGeometry(el: HTMLElement, viewport = 400) {
   scroller = el;
   let top = el.scrollTop;
   const totalHeight = () => childrenOf(el).reduce((sum, child) => sum + height(child), 0) + slackOf(el);
-  Object.defineProperty(el, "clientHeight", { value: viewport, configurable: true });
+  Object.defineProperty(el, "clientHeight", {
+    value: viewport,
+    configurable: true,
+  });
   Object.defineProperty(el, "scrollHeight", {
     get: totalHeight,
     configurable: true,
@@ -265,8 +268,16 @@ it("keeps following the end with zero slack after submitting an inline QuestionF
           question: "Which visual style?",
           multiSelect: false,
           options: [
-            { label: "Layered SVG (Recommended)", description: "Crisp vector layout", preview: null },
-            { label: "Hand-drawn", description: "Sketchy strokes", preview: null },
+            {
+              label: "Layered SVG (Recommended)",
+              description: "Crisp vector layout",
+              preview: null,
+            },
+            {
+              label: "Hand-drawn",
+              description: "Sketchy strokes",
+              preview: null,
+            },
           ],
         },
       ],

@@ -258,6 +258,7 @@ function TerminalOptions() {
         <Grid
           left={
             <>
+              <BoundToggle k="terminal.keepSshTabName" label="Keep SSH connection name as tab name" />
               <BoundToggle k="terminal.audibleBell" label="Audible bell" />
               <BoundToggle k="terminal.closeOnExit" label="Close session when it ends" />
               <BoundToggle k="terminal.mouseReporting" label="Mouse reporting" />
@@ -925,6 +926,7 @@ export const TOOLS_PAGES: PageSpec[] = [
             kind: "custom",
             label: "Audible bell",
             keywords: [
+              "Keep SSH connection name as tab name",
               "Close session when it ends",
               "Mouse reporting",
               "Copy to clipboard on selection",

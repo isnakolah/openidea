@@ -141,7 +141,10 @@ export function QuestionRecord({
 
   if (questions.length > 0) {
     items = questions
-      .map((q) => ({ header: q.header?.trim() || undefined, text: shortTitle(task, q.question.trim()) }))
+      .map((q) => ({
+        header: q.header?.trim() || undefined,
+        text: shortTitle(task, q.question.trim()),
+      }))
       .filter((item) => item.text);
     if (!items.length && fallbackTitle) items = [{ text: fallbackTitle }];
     const single = items.length === 1 ? items[0]! : null;
@@ -398,7 +401,11 @@ export function QuestionForm({
   const [answers, setAnswers] = useState<QuestionAnswer[]>(
     () =>
       drafts.current.get(cacheKey) ??
-      questions.map((question) => ({ question, picked: [], other: question.options.length ? null : "" })),
+      questions.map((question) => ({
+        question,
+        picked: [],
+        other: question.options.length ? null : "",
+      })),
   );
   useLayoutEffect(() => {
     drafts.current.set(cacheKey, answers);

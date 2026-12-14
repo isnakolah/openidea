@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+import * as phoneRoute from "@/phone/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentTask, ProjectInfo } from "@/bindings";
 import { useProject } from "@/platform/project";
@@ -11,6 +13,7 @@ import {
   retrySubmittedDraft,
   sendMessage,
   startTask,
+  setTasksUnread,
   submittedDraft,
   updateComposer,
   updateDraft,
@@ -22,6 +25,9 @@ const backend = vi.hoisted(() => ({
   fork: vi.fn(),
   prompt: vi.fn(),
   subscribe: vi.fn(),
+  providers: vi.fn(),
+  mobileSubscribe: vi.fn(),
+  markUnread: vi.fn(),
   open: vi.fn(),
   close: vi.fn(),
   show: vi.fn(),
@@ -39,10 +45,12 @@ vi.mock("@/platform/ipc", async (original) => ({
   isTauri: () => true,
   commands: {
     agentCreate: backend.create,
+    agentMarkUnread: backend.markUnread,
     agentFork: backend.fork,
     agentPrompt: backend.prompt,
     agentSubscribe: backend.subscribe,
-    agentProviders: async () => ({ status: "ok", data: [] }),
+    agentSubscribeMobile: backend.mobileSubscribe,
+    agentProviders: backend.providers,
   },
 }));
 vi.mock("@/workbench/contributions", async (original) => ({
@@ -91,9 +99,11 @@ const setProject = (root: string | null) =>
 
 beforeEach(() => {
   disconnect();
+  localStorage.clear();
   vi.resetAllMocks();
   backend.closeAvailable = true;
   backend.close.mockResolvedValue(true);
+  backend.providers.mockResolvedValue(ok([]));
   backend.tasks = [task("source")];
   backend.subscribe.mockImplementation(async () => ok(backend.tasks));
   setProject("/project-a");
@@ -117,9 +127,67 @@ beforeEach(() => {
 });
 afterEach(() => disconnect());
 
+it("restores every task field from the phone subscription without a second subscription", async () => {
+  const served = vi.spyOn(phoneRoute, "phoneServes").mockImplementation((name) => name === "agent_subscribe_mobile");
+  try {
+    const tasks = [task("一个会话"), task("second")];
+    const shared = { name: "shared", description: "相同", hint: null };
+    const other = { name: "shared", description: "different", hint: null };
+    const packed = [
+      tasks,
+      [shared, other],
+      [
+        [0, 1],
+        [1, 0],
+      ],
+    ];
+    backend.mobileSubscribe.mockResolvedValue(ok(gzipSync(JSON.stringify(packed)).toString("base64")));
+    tasks[0]!.commands = [shared, other];
+    tasks[1]!.commands = [other, shared];
+    await connect();
+    expect([...useAgents.getState().tasks.values()]).toEqual(tasks);
+    expect(backend.subscribe).not.toHaveBeenCalled();
+  } finally {
+    served.mockRestore();
+  }
+});
+
+it("shares manual unread marks and clears completed tasks read on another device", async () => {
+  backend.markUnread.mockResolvedValue(ok(null));
+  await connect();
+  setTasksUnread(["source"], true);
+  expect(backend.markUnread).toHaveBeenCalledWith("source");
+  const channel = backend.subscribe.mock.calls[0]![0];
+  channel.onmessage({
+    type: "task",
+    task: { ...task("source"), unread: true },
+  });
+  channel.onmessage({
+    type: "task",
+    task: { ...task("source"), unread: false },
+  });
+  expect(useAgents.getState().unread.has("source")).toBe(false);
+});
+
+it("shows the project tasks while provider discovery is pending", async () => {
+  useAgents.setState({ loaded: false, tasks: new Map() });
+  const lookup = deferred();
+  backend.providers.mockReturnValueOnce(lookup.promise);
+  const connected = connect();
+  await vi.waitFor(() => expect(backend.providers).toHaveBeenCalledOnce());
+  expect(useAgents.getState().loaded).toBe(true);
+  expect(useAgents.getState().tasks.has("source")).toBe(true);
+  lookup.resolve(ok([{ id: "codex" }]));
+  await connected;
+  expect(useAgents.getState().providers[0]?.id).toBe("codex");
+});
+
 it("retains the submitted file paths for retry without consuming a newer draft", async () => {
   backend.prompt.mockResolvedValue(ok(null));
-  updateComposer("source", { text: "inspect", files: [{ path: "/project-a/a.txt", rel: "a.txt", attached: true }] });
+  updateComposer("source", {
+    text: "inspect",
+    files: [{ path: "/project-a/a.txt", rel: "a.txt", attached: true }],
+  });
   await sendMessage("source", false);
   const sent = backend.prompt.mock.calls[0]![1];
   const original = submittedDraft("source", sent.text)!;
@@ -145,7 +213,9 @@ async function transition(change: (typeof transitions)[number]) {
   if (change !== "replace connection") disconnect();
   if (change.startsWith("A to B")) setProject("/project-b");
   if (change === "trust change")
-    useProject.setState({ project: { root: "/project-a", trusted: false } as ProjectInfo });
+    useProject.setState({
+      project: { root: "/project-a", trusted: false } as ProjectInfo,
+    });
   if (change === "close project") setProject(null);
   backend.tasks = [task("current", useProject.getState().project?.root ?? "")];
   if (change !== "disconnect" && change !== "close project") await connect();
@@ -155,20 +225,53 @@ async function transition(change: (typeof transitions)[number]) {
     backend.tasks = [task("current", useProject.getState().project!.root)];
     await connect();
   }
-  updateDraft({ projectRoot: "/current/member", provider: "current-agent", config: { model: "current-model" } });
+  updateDraft({
+    projectRoot: "/current/member",
+    provider: "current-agent",
+    config: { model: "current-model" },
+  });
   updateComposer(HOME, {
     text: "current project draft",
     files: [{ path: "/current/next.ts", rel: "next.ts", attached: true }],
     images: [{ mimeType: "image/png", data: "next", name: "next.png" }],
   });
-  useAgents.setState({ history: ["current history"], docked: "current", homeOpen: true, lastTask: "current" });
+  useAgents.setState({
+    history: ["current history"],
+    docked: "current",
+    homeOpen: true,
+    lastTask: "current",
+  });
 }
 
 const paths = [
-  { name: "create local task", create: true, run: () => startTask("local"), mock: backend.create, turns: null },
-  { name: "create worktree task", create: true, run: () => startTask("worktree"), mock: backend.create, turns: null },
-  { name: "fork entire task", create: false, run: () => forkTask("source", null), mock: backend.fork, turns: null },
-  { name: "fork selected turns", create: false, run: () => forkTask("source", 2), mock: backend.fork, turns: 2 },
+  {
+    name: "create local task",
+    create: true,
+    run: () => startTask("local"),
+    mock: backend.create,
+    turns: null,
+  },
+  {
+    name: "create worktree task",
+    create: true,
+    run: () => startTask("worktree"),
+    mock: backend.create,
+    turns: null,
+  },
+  {
+    name: "fork entire task",
+    create: false,
+    run: () => forkTask("source", null),
+    mock: backend.fork,
+    turns: null,
+  },
+  {
+    name: "fork selected turns",
+    create: false,
+    run: () => forkTask("source", 2),
+    mock: backend.fork,
+    turns: 2,
+  },
 ];
 
 describe.each(paths)("$name project ownership", (path) => {
@@ -194,7 +297,11 @@ describe.each(paths)("$name project ownership", (path) => {
     expect(useAgents.getState().tasks.get("completed")).toEqual(task("completed"));
     if (location === "editor") {
       expect(backend.open).toHaveBeenCalledWith(
-        { kind: SESSION_KIND, key: sessionKey("completed"), data: { task: "completed", title: "completed" } },
+        {
+          kind: SESSION_KIND,
+          key: sessionKey("completed"),
+          data: { task: "completed", title: "completed" },
+        },
         { focus: true },
       );
     } else {
@@ -221,7 +328,10 @@ describe.each(paths)("$name project ownership", (path) => {
   it("leaves a current task with a colliding id and its conversation untouched", async () => {
     const response = begin();
     await transition("A to B");
-    const currentTask = { ...task("completed", "/project-b"), title: "B's task" };
+    const currentTask = {
+      ...task("completed", "/project-b"),
+      title: "B's task",
+    };
     useAgents.setState({
       tasks: new Map([[currentTask.id, currentTask]]),
       entries: new Map([[currentTask.id, [{ type: "agent", text: "B's conversation" }]]]),
@@ -240,7 +350,10 @@ describe.each(paths)("$name project ownership", (path) => {
     const failure = switched
       ? expect(response.pending).resolves.toBeUndefined()
       : expect(response.pending).rejects.toThrow("operation failed");
-    response.resolve({ status: "error", error: { kind: "internal", message: "operation failed" } });
+    response.resolve({
+      status: "error",
+      error: { kind: "internal", message: "operation failed" },
+    });
     await failure;
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
@@ -263,7 +376,11 @@ describe.each(paths)("$name project ownership", (path) => {
 
   it("keeps task and conversation events that arrived before the same-project reply", async () => {
     const response = begin();
-    const newer = { ...task("completed"), title: "Newer title", status: "running" as const };
+    const newer = {
+      ...task("completed"),
+      title: "Newer title",
+      status: "running" as const,
+    };
     useAgents.setState({
       tasks: new Map([[newer.id, newer]]),
       entries: new Map([[newer.id, [{ type: "agent", text: "new entry" }]]]),

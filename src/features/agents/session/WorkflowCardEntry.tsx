@@ -141,6 +141,14 @@ export function WorkflowCardEntry({
   );
   const plain = <PlainWorkflowCard card={card} runAction={runAction} />;
   // A registered component, not one made here: createElement keeps its state across renders.
-  if (Renderer) return createElement(Renderer, { task, cwd, card, ticketKey, runAction, fallback: plain });
+  if (Renderer)
+    return createElement(Renderer, {
+      task,
+      cwd,
+      card,
+      ticketKey,
+      runAction,
+      fallback: plain,
+    });
   return plain;
 }

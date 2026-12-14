@@ -1,3 +1,5 @@
+import { gzipSync } from "node:zlib";
+import * as phoneRoute from "@/phone/route";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { registerActions } from "@/platform/actions";
@@ -15,6 +17,7 @@ import { CHANGES_KIND, changesKey, entriesKey, SESSION_KIND, sessionKey, type Su
 import { ChangesTab } from "./session/ChangesTab";
 import {
   acceptChanges,
+  loadEarlierEntries,
   disconnect,
   updateComposer,
   cancelQueuedEdit,
@@ -59,6 +62,7 @@ const backend = vi.hoisted(() => ({
     title: string;
     cwd: string | null;
     updatedMs: number;
+    createdMs?: number | null;
     inUse?: boolean;
   }>,
   imported: [] as Array<[string, string]>,
@@ -84,6 +88,7 @@ const backend = vi.hoisted(() => ({
 vi.mock("@/platform/ipc", async (original) => ({
   ...(await original<typeof import("@/platform/ipc")>()),
   commands: {
+    agentEntriesMobile: vi.fn(),
     agentPrompt: backend.retryPrompt,
     agentFork: backend.forkTask,
     fsProbe: async () => ({
@@ -353,11 +358,22 @@ it("offers recovery for a Codex writer conflict and keeps the failed message in 
   const message = "thread s1 already has an active writer";
   const failed: AgentTask = { ...task("A"), status: "failed", error: message };
   const entries: AgentEntry[] = [
-    { type: "user", text: "Please continue", attachments: [], images: [], steered: false, sentMs: null, doneMs: null },
+    {
+      type: "user",
+      text: "Please continue",
+      attachments: [],
+      images: [],
+      steered: false,
+      sentMs: null,
+      doneMs: null,
+    },
     { type: "error", message },
   ];
   backend.entries.set("A", entries);
-  useAgents.setState({ tasks: new Map([["A", failed]]), entries: new Map(backend.entries) });
+  useAgents.setState({
+    tasks: new Map([["A", failed]]),
+    entries: new Map(backend.entries),
+  });
   render(<SessionEditor input={input("A")} />);
   // The conversation's error entry offers it; the failed task's recovery card above the composer has its own Retry.
   fireEvent.click(await waitFor(() => within(stream()).getByRole("button", { name: "Retry" })));
@@ -372,10 +388,18 @@ it("offers recovery for a Codex writer conflict and keeps the failed message in 
 it("queues the next message for the chosen agent and preserves earlier reply authors", async () => {
   setContext("projectOpen", true);
   try {
-    const active = { ...task("A"), status: "running" as const, previousAgents: [{ provider: "claude", endEntry: 1 }] };
+    const active = {
+      ...task("A"),
+      status: "running" as const,
+      previousAgents: [{ provider: "claude", endEntry: 1 }],
+    };
     const providers = ["claude", "codex"].map((id) => ({ id, name: id, installed: true }) as AgentProvider);
     backend.entries.set("A", [{ type: "agent", text: "First agent's answer" }]);
-    useAgents.setState({ providers, tasks: new Map([["A", active]]), entries: new Map(backend.entries) });
+    useAgents.setState({
+      providers,
+      tasks: new Map([["A", active]]),
+      entries: new Map(backend.entries),
+    });
     render(<SessionEditor input={input("A")} />);
     expect((await screen.findByText("First agent's answer")).closest("[data-author]")).toHaveTextContent("claude");
     fireEvent.click(screen.getByRole("button", { name: "Choose Agent for Next Message" }));
@@ -400,7 +424,15 @@ it("queues the next message for the chosen agent and preserves earlier reply aut
 
 it("restores the recipient when cancelling an edit of a queued handoff", async () => {
   const active = task("A");
-  const original = { id: "queued", prompt: { text: "For Claude", files: [], images: [], targetProvider: "claude" } };
+  const original = {
+    id: "queued",
+    prompt: {
+      text: "For Claude",
+      files: [],
+      images: [],
+      targetProvider: "claude",
+    },
+  };
   const stashed = { text: "For Codex", files: [], images: [] };
   useAgents.setState({ queuedEdits: new Map([["A", { original, stashed }]]) });
   updateComposer("A", {
@@ -411,11 +443,18 @@ it("restores the recipient when cancelling an edit of a queued handoff", async (
   await cancelQueuedEdit("A");
   const restored = useAgents.getState().composers.get("A")!;
   expect(restored.text).toBe(stashed.text);
-  expect(replySettings(active, restored)).toMatchObject({ recipient: "codex", handoff: false, choices: [] });
+  expect(replySettings(active, restored)).toMatchObject({
+    recipient: "codex",
+    handoff: false,
+    choices: [],
+  });
 });
 
 it("shows the original provider on an archived subagent's reply", async () => {
-  const active = { ...task("A"), previousAgents: [{ provider: "claude", endEntry: 2 }] };
+  const active = {
+    ...task("A"),
+    previousAgents: [{ provider: "claude", endEntry: 2 }],
+  };
   useAgents.setState({ tasks: new Map([["A", active]]), providers: [] });
   render(<SessionEditor input={input("A")} />);
   fireEvent.click(screen.getByRole("button", { name: /Explore task A/ }));
@@ -549,6 +588,30 @@ describe("conversation rows", () => {
     ).not.toBeNull();
   });
 
+  it("ends a multi-click selection in the reply text before its footer", async () => {
+    backend.entries.set("A", [
+      {
+        type: "user",
+        text: "Question",
+        attachments: [],
+        steered: false,
+        sentMs: 1,
+        doneMs: 2,
+      },
+      { type: "agent", text: "Final reply" },
+    ]);
+    useAgents.setState({ entries: new Map(backend.entries) });
+    render(<SessionEditor input={input("A")} />);
+    const reply = await screen.findByText("Final reply");
+    const text = reply.firstChild!;
+    const footer = stream().querySelector(`.${styles.messageFooter}`)!;
+    const selection = document.getSelection()!;
+    selection.setBaseAndExtent(text, 0, footer, 0);
+    fireEvent.mouseUp(reply, { detail: 3 });
+    expect(selection.focusNode).toBe(text);
+    expect(selection.toString()).toBe("Final reply");
+  });
+
   it("builds only the requested tail, with absolute indexes", () => {
     const entries = Array.from({ length: 45 }, (_, i) => ({ type: "agent", text: `reply ${i}` }) as AgentEntry);
     const rows = conversationRows(entries, 40);
@@ -591,12 +654,26 @@ describe("tool result images", () => {
     useProject.setState({ settings: { agents: { toolCalls } } as never });
     const image = { mimeType: "image/png", data: "aW1hZ2U=", name: null };
     backend.entries.set("A", [
-      { type: "user", text: "Render a preview", attachments: [], steered: false, sentMs: 1000, doneMs: 2000 },
+      {
+        type: "user",
+        text: "Render a preview",
+        attachments: [],
+        steered: false,
+        sentMs: 1000,
+        doneMs: 2000,
+      },
       { type: "thought", text: "Rendering" },
       tool("preview", { images: [image] }),
       tool("inspect", { output: "Preview ready" }),
       { type: "agent", text: "Here is the result." },
-      { type: "user", text: "Thanks", attachments: [], steered: false, sentMs: 3000, doneMs: 4000 },
+      {
+        type: "user",
+        text: "Thanks",
+        attachments: [],
+        steered: false,
+        sentMs: 3000,
+        doneMs: 4000,
+      },
       { type: "agent", text: "You're welcome." },
     ]);
     useAgents.setState({ entries: new Map(backend.entries) });
@@ -675,7 +752,14 @@ describe("turn layout", () => {
 describe("working status", () => {
   const running = (entries: AgentEntry[]) => {
     backend.entries.set("A", [
-      { type: "user", text: "Question", attachments: [], steered: false, sentMs: 1000, doneMs: null },
+      {
+        type: "user",
+        text: "Question",
+        attachments: [],
+        steered: false,
+        sentMs: 1000,
+        doneMs: null,
+      },
       ...entries,
     ]);
     useAgents.setState({
@@ -783,7 +867,10 @@ describe("folded content", () => {
     }
     try {
       backend.entries.set("A", [
-        { type: "thought", text: "Reviewing Changes\n\nConfirm the branch state before rebasing." },
+        {
+          type: "thought",
+          text: "Reviewing Changes\n\nConfirm the branch state before rebasing.",
+        },
         tool("one", { title: "stop_bash", output: "stopped" }),
         { type: "agent", text: "Confirmed—PR is merged." },
       ]);
@@ -802,7 +889,11 @@ describe("folded content", () => {
       const findBox = await screen.findByLabelText("Find in Conversation");
       fireEvent.change(findBox, { target: { value: "confirm" } });
 
-      const registry = (globalThis as unknown as { CSS: { highlights: Map<string, Set<Range>> } }).CSS.highlights;
+      const registry = (
+        globalThis as unknown as {
+          CSS: { highlights: Map<string, Set<Range>> };
+        }
+      ).CSS.highlights;
       await waitFor(() => expect(screen.getByText("1/2")).toBeInTheDocument());
       await waitFor(() => expect([...(registry.get("agent-find") ?? [])]).toHaveLength(1));
       expect([...(registry.get("agent-find") ?? [])][0]!.startContainer.textContent).toContain("Confirmed");
@@ -841,7 +932,9 @@ describe("message code blocks", () => {
     ]);
     useAgents.setState({ entries: new Map(backend.entries) });
     render(<SessionEditor input={input("A")} />);
-    const card = await within(stream()).findByRole("group", { name: "Terminal · zsh" });
+    const card = await within(stream()).findByRole("group", {
+      name: "Terminal · zsh",
+    });
     expect(card).toHaveTextContent("20 lines");
     expect(card.querySelector("pre")!.textContent!.split("\n")).toHaveLength(12);
     fireEvent.click(within(card).getByRole("button", { name: "Show 8 more lines" }));
@@ -911,8 +1004,14 @@ describe("scrolling", () => {
     await screen.findByText("Answer A");
     const el = stream();
     let height = 1000;
-    Object.defineProperty(el, "scrollHeight", { configurable: true, get: () => height });
-    Object.defineProperty(el, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(el, "scrollHeight", {
+      configurable: true,
+      get: () => height,
+    });
+    Object.defineProperty(el, "clientHeight", {
+      configurable: true,
+      value: 400,
+    });
     el.style.paddingBottom = "12px";
     el.scrollTop = 599.75;
     fireEvent.scroll(el);
@@ -972,8 +1071,14 @@ describe("scrolling", () => {
     const slack = () => parseFloat(el.style.getPropertyValue("--stream-slack")) || 0;
     const height = () => (fold.children.length > 1 ? 1000 + openHeight : 1000) + slack();
     let top = 0;
-    Object.defineProperty(el, "scrollHeight", { configurable: true, get: height });
-    Object.defineProperty(el, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(el, "scrollHeight", {
+      configurable: true,
+      get: height,
+    });
+    Object.defineProperty(el, "clientHeight", {
+      configurable: true,
+      value: 400,
+    });
     Object.defineProperty(el, "scrollTop", {
       configurable: true,
       get: () => Math.max(0, Math.min(top, height() - 400)),
@@ -1072,14 +1177,26 @@ describe("scrolling", () => {
     useAgents.setState({ entries: new Map([["A", transcript]]) });
     render(<SessionEditor input={input("A")} />);
     const el = stream();
-    Object.defineProperty(el, "scrollHeight", { configurable: true, value: 1000 });
-    Object.defineProperty(el, "clientHeight", { configurable: true, value: 400 });
+    Object.defineProperty(el, "scrollHeight", {
+      configurable: true,
+      value: 1000,
+    });
+    Object.defineProperty(el, "clientHeight", {
+      configurable: true,
+      value: 400,
+    });
     el.scrollTop = 600;
     fireEvent.scroll(el);
     const output = screen.getByText("Tool output");
     output.style.overflowY = "auto";
-    Object.defineProperty(output, "scrollHeight", { configurable: true, value: 300 });
-    Object.defineProperty(output, "clientHeight", { configurable: true, value: 100 });
+    Object.defineProperty(output, "scrollHeight", {
+      configurable: true,
+      value: 300,
+    });
+    Object.defineProperty(output, "clientHeight", {
+      configurable: true,
+      value: 100,
+    });
     let now = 0;
     vi.spyOn(performance, "now").mockImplementation(() => now);
     // At its top, scrolling up over it stays with it.
@@ -1249,8 +1366,14 @@ describe("scrolling", () => {
       value: 400,
     });
     output.style.overflowY = "auto";
-    Object.defineProperty(output, "scrollHeight", { configurable: true, value: 300 });
-    Object.defineProperty(output, "clientHeight", { configurable: true, value: 100 });
+    Object.defineProperty(output, "scrollHeight", {
+      configurable: true,
+      value: 300,
+    });
+    Object.defineProperty(output, "clientHeight", {
+      configurable: true,
+      value: 100,
+    });
     output.scrollTop = 100;
     el.scrollTop = 600;
     fireEvent.scroll(el);
@@ -1295,7 +1418,10 @@ describe("scrolling", () => {
   });
 
   it("defers prepending during a pointer drag and preserves the first row's viewport position", async () => {
-    const entries = Array.from({ length: 90 }, (_, i): AgentEntry => ({ type: "agent", text: `History ${i}` }));
+    const entries = Array.from({ length: 90 }, (_, i): AgentEntry => ({
+      type: "agent",
+      text: `History ${i}`,
+    }));
     useAgents.setState({ entries: new Map([["A", entries]]) });
     const view = render(<SessionEditor input={input("A")} />);
     const el = stream();
@@ -1422,7 +1548,12 @@ describe("tool calls", () => {
 
   it.each(["pnpm dev:app", null])("renders ANSI diagnostics with command %s", (command) => {
     const output = "\x1b[1m\x1b[33mwarning\x1b[0m: 未使用的字段\n\x1b[94m12 |\x1b[0m authors";
-    const entry = tool("cargo", { kind: "execute", status: "running", command, output });
+    const entry = tool("cargo", {
+      kind: "execute",
+      status: "running",
+      command,
+      output,
+    });
     useAgents.setState({ entries: new Map([["A", [entry]]]) });
     render(<SessionEditor input={input("A")} />);
     fireEvent.click(screen.getByRole("button", { name: "Copy Command" }).closest("summary")!);
@@ -1435,7 +1566,11 @@ describe("tool calls", () => {
     backend.entries.set("A", [
       tool("done one"),
       tool("done two"),
-      tool("live", { status, output: "Reading files…", locations: ["/project/src/live.ts"] }),
+      tool("live", {
+        status,
+        output: "Reading files…",
+        locations: ["/project/src/live.ts"],
+      }),
     ]);
     useAgents.setState({
       entries: new Map(backend.entries),
@@ -1537,7 +1672,15 @@ describe("an asynchronous Codex question", () => {
       id: "free",
       title: "What deadline?",
       chosen: null,
-      questions: [{ answerKey, header: "", question: "What deadline?", multiSelect: false, options: [] }],
+      questions: [
+        {
+          answerKey,
+          header: "",
+          question: "What deadline?",
+          multiSelect: false,
+          options: [],
+        },
+      ],
     };
     backend.entries.set("A", [entry]);
     useAgents.setState({ entries: new Map(backend.entries) });
@@ -1551,7 +1694,9 @@ describe("an asynchronous Codex question", () => {
     expect(within(card).queryByRole("radio")).toBeNull();
     const submit = within(card).getByRole("button", { name: "Submit" });
     expect(submit).toBeDisabled();
-    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), { target: { value: "Tomorrow" } });
+    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), {
+      target: { value: "Tomorrow" },
+    });
     fireEvent.click(submit);
     await waitFor(() =>
       expect(backend.questionAnswers).toEqual([["A", "free", JSON.stringify({ [answerKey]: ["Tomorrow"] })]]),
@@ -1568,7 +1713,14 @@ describe("an asynchronous Codex question", () => {
       title: "Blocking question",
       options: [],
       chosen: null,
-      questions: [{ header: "", question: "Blocking question", multiSelect: false, options: [] }],
+      questions: [
+        {
+          header: "",
+          question: "Blocking question",
+          multiSelect: false,
+          options: [],
+        },
+      ],
     } as AgentEntry;
     act(() => useAgents.setState({ entries: new Map([["A", [blocking]]]) }));
     expect(await screen.findByRole("form", { name: "Blocking question" })).not.toHaveClass(styles.questionCardPinned!);
@@ -1581,7 +1733,16 @@ describe("an asynchronous Codex question", () => {
       title: "Project details",
       options: [],
       chosen: null,
-      form: { fields: [{ name: "project", title: "Project name", kind: "text", required: true }] },
+      form: {
+        fields: [
+          {
+            name: "project",
+            title: "Project name",
+            kind: "text",
+            required: true,
+          },
+        ],
+      },
     };
     backend.entries.set("A", [entry]);
     useAgents.setState({ entries: new Map(backend.entries) });
@@ -1599,7 +1760,9 @@ describe("an asynchronous Codex question", () => {
   it("preserves a draft while a blocking question takes priority", async () => {
     freeQuestion();
     const card = await screen.findByRole("form", { name: "What deadline?" });
-    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), { target: { value: "Tomorrow" } });
+    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), {
+      target: { value: "Tomorrow" },
+    });
     const asyncEntry = backend.entries.get("A")![0]!;
     const blocking = {
       type: "permission",
@@ -1607,12 +1770,25 @@ describe("an asynchronous Codex question", () => {
       title: "Blocking question",
       options: [],
       chosen: null,
-      questions: [{ header: "", question: "Blocking question", multiSelect: false, options: [] }],
+      questions: [
+        {
+          header: "",
+          question: "Blocking question",
+          multiSelect: false,
+          options: [],
+        },
+      ],
     } as AgentEntry;
     act(() => useAgents.setState({ entries: new Map([["A", [asyncEntry, blocking]]]) }));
     expect(await screen.findByRole("form", { name: "Blocking question" })).toBeInTheDocument();
-    act(() => useAgents.setState({ entries: new Map([["A", [asyncEntry, { ...blocking, chosen: "Cancelled" }]]]) }));
-    const restored = await screen.findByRole("form", { name: "What deadline?" });
+    act(() =>
+      useAgents.setState({
+        entries: new Map([["A", [asyncEntry, { ...blocking, chosen: "Cancelled" }]]]),
+      }),
+    );
+    const restored = await screen.findByRole("form", {
+      name: "What deadline?",
+    });
     expect(within(restored).getByPlaceholderText("Type your answer")).toHaveValue("Tomorrow");
   });
 
@@ -1620,7 +1796,12 @@ describe("an asynchronous Codex question", () => {
     freeQuestion();
     await screen.findByRole("form", { name: "What deadline?" });
     act(() =>
-      useAgents.setState((s) => ({ tasks: new Map(s.tasks).set("A", { ...s.tasks.get("A")!, status: "archived" }) })),
+      useAgents.setState((s) => ({
+        tasks: new Map(s.tasks).set("A", {
+          ...s.tasks.get("A")!,
+          status: "archived",
+        }),
+      })),
     );
     expect(screen.queryByRole("form", { name: "What deadline?" })).toBeNull();
   });
@@ -1628,7 +1809,9 @@ describe("an asynchronous Codex question", () => {
   it("keeps the typed answer after a failed submission and allows retry", async () => {
     freeQuestion();
     const card = await screen.findByRole("form", { name: "What deadline?" });
-    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), { target: { value: "Tomorrow" } });
+    fireEvent.change(within(card).getByPlaceholderText("Type your answer"), {
+      target: { value: "Tomorrow" },
+    });
     backend.questionError = "reply unavailable";
     fireEvent.click(within(card).getByRole("button", { name: "Submit" }));
     expect(await within(card).findByRole("alert")).toHaveTextContent("reply unavailable");
@@ -1666,7 +1849,9 @@ describe("an asynchronous Codex question", () => {
       tasks: new Map(s.tasks).set("A", { ...s.tasks.get("A")!, status }),
     }));
     render(<SessionEditor input={input("A")} />);
-    const card = await screen.findByRole("form", { name: "Include retries?" });
+    const card = await screen.findByRole("form", {
+      name: "Include retries?",
+    });
     fireEvent.click(within(card).getByRole("radio", { name: /^Yes/ }));
     fireEvent.click(within(card).getByRole("button", { name: "Submit" }));
     await waitFor(() =>
@@ -1694,7 +1879,14 @@ describe("a settled question or form record", () => {
           { id: "submit", name: "Submit", kind: "allow_once" },
           { id: "cancel", name: "Cancel", kind: "reject_once" },
         ],
-        questions: [{ header: "Worktree location", question: longQuestion, multiSelect: false, options: [] }],
+        questions: [
+          {
+            header: "Worktree location",
+            question: longQuestion,
+            multiSelect: false,
+            options: [],
+          },
+        ],
         chosen: longChoice,
       },
       {
@@ -1702,7 +1894,14 @@ describe("a settled question or form record", () => {
         id: 22,
         title: shortQuestion,
         options: [{ id: "submit", name: "Submit", kind: "allow_once" }],
-        questions: [{ header: "", question: shortQuestion, multiSelect: false, options: [] }],
+        questions: [
+          {
+            header: "",
+            question: shortQuestion,
+            multiSelect: false,
+            options: [],
+          },
+        ],
         chosen: shortChoice,
       },
       {
@@ -1711,8 +1910,18 @@ describe("a settled question or form record", () => {
         title: "Please answer the following questions.",
         options: [],
         questions: [
-          { header: "Layout", question: "Which layout should we use?", multiSelect: false, options: [] },
-          { header: "Checks", question: "Which checks should run?", multiSelect: true, options: [] },
+          {
+            header: "Layout",
+            question: "Which layout should we use?",
+            multiSelect: false,
+            options: [],
+          },
+          {
+            header: "Checks",
+            question: "Which checks should run?",
+            multiSelect: true,
+            options: [],
+          },
         ],
         chosen: "Compact table; Verify clean index and validate git version",
       },
@@ -1720,7 +1929,15 @@ describe("a settled question or form record", () => {
         type: "question",
         id: "async-24",
         title: asyncQuestion,
-        questions: [{ answerKey: "q1", header: "", question: asyncQuestion, multiSelect: false, options: [] }],
+        questions: [
+          {
+            answerKey: "q1",
+            header: "",
+            question: asyncQuestion,
+            multiSelect: false,
+            options: [],
+          },
+        ],
         chosen: `${asyncQuestion}: ${asyncChoice}`,
       },
       {
@@ -1728,7 +1945,13 @@ describe("a settled question or form record", () => {
         id: "async-25",
         title: "Include optional benchmarks?",
         questions: [
-          { answerKey: "q2", header: "", question: "Include optional benchmarks?", multiSelect: false, options: [] },
+          {
+            answerKey: "q2",
+            header: "",
+            question: "Include optional benchmarks?",
+            multiSelect: false,
+            options: [],
+          },
         ],
         chosen: "Skipped",
       },
@@ -1737,7 +1960,9 @@ describe("a settled question or form record", () => {
     render(<SessionEditor input={input("A")} />);
 
     // Long single question: choice rendered inline in full, question folded until expanded.
-    const longRegion = await screen.findByRole("region", { name: longQuestion });
+    const longRegion = await screen.findByRole("region", {
+      name: longQuestion,
+    });
     const longAnswer = within(longRegion).getByText(longChoice);
     expect(longAnswer).toHaveClass(styles.questionRecordAnswer!);
     expect(longAnswer).not.toHaveClass(styles.questionRecordDismissed!);
@@ -1752,13 +1977,17 @@ describe("a settled question or form record", () => {
     ).toBeInTheDocument();
 
     // Short single question: question sits inline above choice without a fold.
-    const shortRegion = within(stream()).getByRole("region", { name: shortQuestion });
+    const shortRegion = within(stream()).getByRole("region", {
+      name: shortQuestion,
+    });
     expect(shortRegion.querySelector("details")).toBeNull();
     expect(within(shortRegion).getByText(shortQuestion)).toHaveClass(styles.questionRecordInlinePrompt!);
     expect(within(shortRegion).getByText(shortChoice)).toHaveClass(styles.questionRecordAnswer!);
 
     // Multi-question record: folds all questions under a count + headers summary.
-    const multiRegion = within(stream()).getByRole("region", { name: "Please answer the following questions." });
+    const multiRegion = within(stream()).getByRole("region", {
+      name: "Please answer the following questions.",
+    });
     expect(within(multiRegion).getByText("2 questions · Layout, Checks")).toBeInTheDocument();
     expect(within(multiRegion).getByText("Compact table; Verify clean index and validate git version")).toHaveClass(
       styles.questionRecordAnswer!,
@@ -1768,12 +1997,16 @@ describe("a settled question or form record", () => {
     expect(within(multiRegion).getByText("Which checks should run?")).toBeInTheDocument();
 
     // Async single question: strips the duplicated "${question}: " prefix and wraps the choice.
-    const asyncRegion = within(stream()).getByRole("region", { name: asyncQuestion });
+    const asyncRegion = within(stream()).getByRole("region", {
+      name: asyncQuestion,
+    });
     expect(within(asyncRegion).getByText(asyncQuestion)).toHaveClass(styles.questionRecordInlinePrompt!);
     expect(within(asyncRegion).getByText(asyncChoice)).toHaveClass(styles.questionRecordAnswer!);
 
     // Skipped async question: marked dismissed.
-    const skippedRegion = within(stream()).getByRole("region", { name: "Include optional benchmarks?" });
+    const skippedRegion = within(stream()).getByRole("region", {
+      name: "Include optional benchmarks?",
+    });
     expect(within(skippedRegion).getByText("Skipped")).toHaveClass(styles.questionRecordDismissed!);
   });
 });
@@ -1963,11 +2196,21 @@ describe("a pending agent form", () => {
           required: true,
           kind: "choice" as const,
           options: [
-            { value: "safe", label: "Conservative", description: "Small steps" },
+            {
+              value: "safe",
+              label: "Conservative",
+              description: "Small steps",
+            },
             { value: "bold", label: "Aggressive" },
           ],
         },
-        { name: "count", title: "Files", kind: "integer" as const, min: 1, max: 5 },
+        {
+          name: "count",
+          title: "Files",
+          kind: "integer" as const,
+          min: 1,
+          max: 5,
+        },
         { name: "tests", title: "Run tests", kind: "boolean" as const },
       ],
     },
@@ -2150,7 +2393,9 @@ describe("a pending permission request above the composer", () => {
     useAgents.setState({ entries: new Map(backend.entries) });
     render(<SessionEditor input={input("A")} />);
     await screen.findByRole("region", { name: "codex wants to run a command" });
-    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), { key: "Escape" });
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+      key: "Escape",
+    });
     expect(backend.answers).toEqual([]);
     fireEvent.keyDown(stream(), { key: "Escape" });
     await waitFor(() => expect(backend.answers).toEqual([["A", 12, "opaque-stop"]]));
@@ -2207,6 +2452,37 @@ describe("a pending permission request above the composer", () => {
 
 describe("conversation loading", () => {
   beforeEach(() => useAgents.setState({ entries: new Map() }));
+
+  it("opens just the latest phone page and prepends an earlier page once", async () => {
+    vi.spyOn(phoneRoute, "phoneServes").mockReturnValue(true);
+    const history = backend.entries.get("A")!;
+    const page = (start: number, entries: AgentEntry[]) => ({
+      status: "ok" as const,
+      data: {
+        start,
+        earlier: [],
+        entries: gzipSync(JSON.stringify(entries)).toString("base64"),
+        images: [],
+      },
+    });
+    const older: AgentEntry[] = [{ type: "agent", text: "Earlier answer" }];
+    const request = vi
+      .mocked(commands.agentEntriesMobile)
+      .mockResolvedValueOnce(page(1, history))
+      .mockResolvedValueOnce(page(0, older));
+    render(<SessionEditor input={input("A")} />);
+    expect(await screen.findByText("Answer A")).toBeInTheDocument();
+    expect(request).toHaveBeenCalledExactlyOnceWith("A", null, null, null);
+    const answer = screen.getByText("Answer A");
+    await act(async () => {
+      await Promise.all([loadEarlierEntries("A", null), loadEarlierEntries("A", null)]);
+    });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenLastCalledWith("A", null, 1, null);
+    expect(screen.getByText("Answer A")).toBe(answer);
+    expect(useAgents.getState().entries.get("A")).toEqual([...older, ...history]);
+    expect(await screen.findByText("Earlier answer")).toBeInTheDocument();
+  });
 
   it.each(["Remote host disconnected", ""])(
     "shows load errors (%s) in the conversation and retries the same task",
@@ -2310,14 +2586,20 @@ describe("session state across tasks and hosts", () => {
     act(() => conversation.focus());
     act(() =>
       useAgents.setState((s) => ({
-        tasks: new Map(s.tasks).set("A", { ...s.tasks.get("A")!, status: "archived" }),
+        tasks: new Map(s.tasks).set("A", {
+          ...s.tasks.get("A")!,
+          status: "archived",
+        }),
       })),
     );
     act(() => focusedSession()?.focusInput?.());
     expect(conversation).toHaveFocus();
     act(() =>
       useAgents.setState((s) => ({
-        tasks: new Map(s.tasks).set("A", { ...s.tasks.get("A")!, status: "running" }),
+        tasks: new Map(s.tasks).set("A", {
+          ...s.tasks.get("A")!,
+          status: "running",
+        }),
       })),
     );
     act(() => focusedSession()?.focusInput?.());
@@ -2355,7 +2637,10 @@ describe("session state across tasks and hosts", () => {
   });
 
   it("opens a long conversation at its end and renders the earlier entries after it", async () => {
-    const entries = Array.from({ length: 150 }, (_, i): AgentEntry => ({ type: "agent", text: `Reply ${i}` }));
+    const entries = Array.from({ length: 150 }, (_, i): AgentEntry => ({
+      type: "agent",
+      text: `Reply ${i}`,
+    }));
     useAgents.setState({
       entries: new Map(useAgents.getState().entries).set("A", entries),
     });
@@ -2503,17 +2788,36 @@ describe("session state across tasks and hosts", () => {
     const baseTask = useAgents.getState().tasks.get("A")!;
     for (let i = 1; i <= 7; i++) {
       const id = `T${i}`;
-      tasks.set(id, { ...baseTask, id, title: id, status: i === 2 ? "running" : "ready" });
+      tasks.set(id, {
+        ...baseTask,
+        id,
+        title: id,
+        status: i === 2 ? "running" : "ready",
+      });
       entries.set(id, [{ type: "agent", text: `Reply ${id}` }]);
       entries.set(`${id}/sub`, [{ type: "agent", text: `Sub ${id}` }]);
       entryLoads.set(id, { error: "err" });
       changes.set(id, [
-        { path: "a.ts", relPath: "a.ts", oldPath: null, repo: null, kind: "modified", added: 1, removed: 0 },
+        {
+          path: "a.ts",
+          relPath: "a.ts",
+          oldPath: null,
+          repo: null,
+          kind: "modified",
+          added: 1,
+          removed: 0,
+        },
       ]);
       scrollPositions.set(id, { top: 10, stick: false });
     }
     entries.set("gone", [{ type: "agent", text: "Deleted reply" }]);
-    useAgents.setState({ tasks, entries, entryLoads, changes, scrollPositions });
+    useAgents.setState({
+      tasks,
+      entries,
+      entryLoads,
+      changes,
+      scrollPositions,
+    });
     for (let i = 1; i <= 5; i++) releaseClosedTaskCache(`T${i}`);
     // A deleted task's tab closing drops its data without taking one of the cached slots.
     releaseClosedTaskCache("gone");
@@ -2547,7 +2851,10 @@ describe("session state across tasks and hosts", () => {
       },
     ];
     useAgents.setState((s) => ({
-      tasks: new Map(s.tasks).set("A", { ...s.tasks.get("A")!, status: "archived" }),
+      tasks: new Map(s.tasks).set("A", {
+        ...s.tasks.get("A")!,
+        status: "archived",
+      }),
     }));
     releaseClosedTaskCache("A");
     expect(useAgents.getState().entries.has("A")).toBe(false);
@@ -2578,10 +2885,30 @@ describe("meters in the task header", () => {
         isAutoCompactEnabled: true,
         autoCompactThreshold: 800_000,
         categories: [
-          { name: "System prompt", tokens: 20_000, kind: "used", group: "System" },
-          { name: "Tool Definitions", tokens: 203_000, kind: "used", group: "System" },
-          { name: "Tool Results", tokens: 69_000, kind: "used", group: "User Context" },
-          { name: "Messages", tokens: 113_200, kind: "used", group: "User Context" },
+          {
+            name: "System prompt",
+            tokens: 20_000,
+            kind: "used",
+            group: "System",
+          },
+          {
+            name: "Tool Definitions",
+            tokens: 203_000,
+            kind: "used",
+            group: "System",
+          },
+          {
+            name: "Tool Results",
+            tokens: 69_000,
+            kind: "used",
+            group: "User Context",
+          },
+          {
+            name: "Messages",
+            tokens: 113_200,
+            kind: "used",
+            group: "User Context",
+          },
           { name: "Free space", tokens: 530_800, kind: "free", group: null },
         ],
       },
@@ -2589,12 +2916,21 @@ describe("meters in the task header", () => {
     const reported: AgentTask = {
       ...task("A"),
       capabilities: { contextUsage: true },
-      commands: [{ name: "compact", description: "Compact", source: "command", hint: null }],
+      commands: [
+        {
+          name: "compact",
+          description: "Compact",
+          source: "command",
+          hint: null,
+        },
+      ],
       usage: { used: 405_200, size: 1_000_000, cost: null },
     };
     useAgents.setState({ tasks: new Map([["A", reported]]) });
     render(<SessionEditor input={input("A")} />);
-    const meter = await screen.findByRole("button", { name: /^Context window/ });
+    const meter = await screen.findByRole("button", {
+      name: /^Context window/,
+    });
     expect(commands.agentContextUsage).not.toHaveBeenCalled();
     fireEvent.click(meter);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
@@ -2615,7 +2951,10 @@ describe("meters in the task header", () => {
 
   it("says when a stopped session has no context details yet, without an error", async () => {
     const { commands } = await import("@/platform/ipc");
-    vi.mocked(commands.agentContextUsage).mockResolvedValueOnce({ status: "ok", data: null });
+    vi.mocked(commands.agentContextUsage).mockResolvedValueOnce({
+      status: "ok",
+      data: null,
+    });
     const reported: AgentTask = {
       ...task("A"),
       capabilities: { contextUsage: true },
@@ -2673,7 +3012,10 @@ describe("meters in the task header", () => {
         size: 200_000,
         cost: { amount: 0.42, currency: "USD" },
       },
-      stats: { tokens: { input: 12_000, cached: 4_000, output: 500 }, compressions: 0 },
+      stats: {
+        tokens: { input: 12_000, cached: 4_000, output: 500 },
+        compressions: 0,
+      },
     };
     const limits = [
       { window: "five_hour", usedPercent: 19, resetsMs: null },
@@ -2719,7 +3061,9 @@ describe("meters in the task header", () => {
     );
     const infoButton = screen.getByRole("button", { name: "Session Info" });
     fireEvent.click(infoButton);
-    const costOnly = await screen.findByRole("dialog", { name: "Session Info" });
+    const costOnly = await screen.findByRole("dialog", {
+      name: "Session Info",
+    });
     expect(within(costOnly).getByText("$0.42")).toBeInTheDocument();
     expect(within(costOnly).queryByText("5-hour limit")).toBeNull();
     expect(within(costOnly).queryByText("Context Window")).toBeNull();
@@ -2731,7 +3075,11 @@ describe("meters in the task header", () => {
       usage: { used: 84_000, size: 200_000, cost: null },
     };
     const limits = [
-      { window: "five_hour", usedPercent: 92, resetsMs: Date.now() + 2 * 3_600_000 },
+      {
+        window: "five_hour",
+        usedPercent: 92,
+        resetsMs: Date.now() + 2 * 3_600_000,
+      },
       { window: "seven_day", usedPercent: 40, resetsMs: null },
     ];
     useAgents.setState({
@@ -2787,7 +3135,11 @@ describe("meters in the task header", () => {
       usage: { used: 164_000, size: 200_000, cost: null },
     };
     const limits = [
-      { window: "five_hour", usedPercent: 82, resetsMs: Date.now() + 2 * 3_600_000 },
+      {
+        window: "five_hour",
+        usedPercent: 82,
+        resetsMs: Date.now() + 2 * 3_600_000,
+      },
       { window: "seven_day", usedPercent: 95, resetsMs: null },
     ];
     useAgents.setState({
@@ -2866,7 +3218,10 @@ describe("meters in the task header", () => {
   });
 
   it("always renders conversation rows near the view, whatever WebKit decides about off-screen rows", async () => {
-    const observers: { callback: IntersectionObserverCallback; targets: Set<Element> }[] = [];
+    const observers: {
+      callback: IntersectionObserverCallback;
+      targets: Set<Element>;
+    }[] = [];
     class FakeIntersectionObserver {
       targets = new Set<Element>();
       constructor(callback: IntersectionObserverCallback) {
@@ -2908,7 +3263,11 @@ describe("meters in the task header", () => {
   it("hides the status-bar Terminal button in the local checkout and opens the worktree's terminal otherwise", async () => {
     const opened: unknown[] = [];
     const disposeTerminal = registerActions([
-      { id: "terminal.openAt", title: "Open in Terminal", run: ({ arg }) => void opened.push(arg) },
+      {
+        id: "terminal.openAt",
+        title: "Open in Terminal",
+        run: ({ arg }) => void opened.push(arg),
+      },
     ]);
     try {
       const view = render(<SessionEditor input={input("A")} />);
@@ -2917,7 +3276,17 @@ describe("meters in the task header", () => {
 
       act(() =>
         useAgents.setState({
-          tasks: new Map([["A", { ...task("A"), isolation: "worktree", cwd: "/worktrees/a", branch: "agent/a" }]]),
+          tasks: new Map([
+            [
+              "A",
+              {
+                ...task("A"),
+                isolation: "worktree",
+                cwd: "/worktrees/a",
+                branch: "agent/a",
+              },
+            ],
+          ]),
         }),
       );
       fireEvent.click(screen.getByRole("button", { name: "Terminal" }));
@@ -2936,7 +3305,9 @@ describe("batch import", () => {
     title,
     cwd: null,
     updatedMs: 0,
+    createdMs: null,
     inUse: false,
+    forkable: true,
   });
   const a = session("a", "First");
   const b = session("b", "Second");
@@ -3040,7 +3411,15 @@ describe("batch import", () => {
 
 describe("fork external session", () => {
   it("forks a recorded session into a new task and opens it", async () => {
-    backend.external = [{ provider: "claude", sessionId: "a", title: "First", cwd: "/work/app", updatedMs: 0 }];
+    backend.external = [
+      {
+        provider: "claude",
+        sessionId: "a",
+        title: "First",
+        cwd: "/work/app",
+        updatedMs: 0,
+      },
+    ];
     useAgents.setState({ sessionLocation: "toolWindow", docked: null });
     await act(() => forkExternalSession("claude", "a", "/work/app"));
     expect(backend.forked).toEqual([["claude", "a", "/work/app"]]);
@@ -3053,9 +3432,30 @@ describe("fork external session", () => {
 
 describe("import sessions dialog", () => {
   const sessions = [
-    { provider: "claude", sessionId: "abc", title: "Login fix", cwd: "/work/app", updatedMs: 0 },
-    { provider: "codex", sessionId: "thread-1", title: "Add tests", cwd: null, updatedMs: 0 },
-    { provider: "jcode", sessionId: "session_one", title: "Parser fix", cwd: "/work/app", updatedMs: 0 },
+    {
+      provider: "claude",
+      sessionId: "abc",
+      title: "Login fix",
+      cwd: "/work/app",
+      updatedMs: 0,
+      forkable: true,
+    },
+    {
+      provider: "codex",
+      sessionId: "thread-1",
+      title: "Add tests",
+      cwd: null,
+      updatedMs: 0,
+      forkable: true,
+    },
+    {
+      provider: "jcode",
+      sessionId: "session_one",
+      title: "Parser fix",
+      cwd: "/work/app",
+      updatedMs: 0,
+      forkable: true,
+    },
   ];
   const third = {
     provider: "claude",
@@ -3063,7 +3463,9 @@ describe("import sessions dialog", () => {
     title: "Fix flaky test",
     cwd: "/work/api",
     updatedMs: 0,
+    createdMs: null,
     inUse: false,
+    forkable: true,
   };
   const open = () => {
     render(<ImportSessionsOverlay />);
@@ -3082,7 +3484,9 @@ describe("import sessions dialog", () => {
 
   it("labels a jcode session with its provider name", async () => {
     backend.external = sessions;
-    useAgents.setState({ providers: [{ ...claudeProvider, id: "jcode", name: "Jcode" }] });
+    useAgents.setState({
+      providers: [{ ...claudeProvider, id: "jcode", name: "Jcode" }],
+    });
     try {
       open();
       await listed("Parser fix");
@@ -3161,12 +3565,18 @@ describe("import sessions dialog", () => {
     backend.external = [...sessions, third];
     open();
     await listed("Login fix");
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "fix" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "fix" },
+    });
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "a", ...primary });
     expect(screen.getByRole("button", { name: "Import 3" })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "" },
+    });
     expect(screen.getByRole("button", { name: "Import 3" })).toBeEnabled();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "fix" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "fix" },
+    });
     fireEvent.click(row(/Login fix/));
     expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Select All" }));
@@ -3192,7 +3602,9 @@ describe("import sessions dialog", () => {
     backend.external = sessions;
     open();
     await listed("Login fix");
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "zzz" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "zzz" },
+    });
     expect(screen.getByText("No matching sessions")).toBeInTheDocument();
     expect(screen.queryByText("No sessions from other apps")).toBeNull();
   });
@@ -3229,15 +3641,23 @@ describe("import sessions dialog", () => {
     open();
     await listed("Login fix");
     expect(screen.queryByText("Storage team work summary")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "work/api" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "work/api" },
+    });
     expect(screen.queryByText("Login fix")).toBeNull();
     expect(screen.getByText("Fix flaky test")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "ADD" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "ADD" },
+    });
     expect(screen.getByText("Add tests")).toBeInTheDocument();
     expect(screen.queryByText("Fix flaky test")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "THREAD-1" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "THREAD-1" },
+    });
     expect(screen.getByText("Add tests")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "Storage team" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "Storage team" },
+    });
     expect(screen.getByText("Storage team work summary")).toBeInTheDocument();
     expect(screen.queryByText("Only the 50 most recent sessions are shown.")).toBeNull();
   });
@@ -3248,7 +3668,9 @@ describe("import sessions dialog", () => {
     await listed("Login fix");
     fireEvent.click(row(/Login fix/));
     fireEvent.click(row(/Add tests/), primary);
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "login" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "login" },
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Import" }));
     });
@@ -3261,7 +3683,9 @@ describe("import sessions dialog", () => {
     await listed("Login fix");
     fireEvent.click(row(/Login fix/));
     fireEvent.click(row(/Add tests/), primary);
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "flaky" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "flaky" },
+    });
     expect(screen.getByRole("button", { name: "Import" })).toBeDisabled();
     expect(highlighted()).toEqual([]);
   });
@@ -3278,7 +3702,9 @@ describe("import sessions dialog", () => {
     await listed("Login fix");
     fireEvent.click(row(/Fix flaky test/));
     fireEvent.click(row(/Login fix/), primary);
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "test" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "test" },
+    });
     expect(highlighted()).toEqual([expect.stringContaining("Fix flaky test")]);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Import" }));
@@ -3349,8 +3775,8 @@ describe("import sessions dialog", () => {
     await listed("Login fix");
     expect(
       row(/Login fix/)
-        .querySelector("[title]")
-        ?.getAttribute("title"),
+        .querySelector("[data-tooltip]")
+        ?.getAttribute("data-tooltip"),
     ).toBe("Login fix\n/work/app");
   });
 
@@ -3370,7 +3796,9 @@ describe("import sessions dialog", () => {
     // Select All covers every session, not a first page of them.
     fireEvent.click(screen.getByRole("button", { name: "Select All" }));
     expect(screen.getByRole("button", { name: /^Import/ })).toHaveTextContent("120");
-    fireEvent.change(screen.getByLabelText("Filter sessions"), { target: { value: "Storage team" } });
+    fireEvent.change(screen.getByLabelText("Filter sessions"), {
+      target: { value: "Storage team" },
+    });
     expect(await screen.findByRole("option", { name: /Storage team work summary/ })).toBeInTheDocument();
   });
 
@@ -3444,7 +3872,17 @@ describe("changes refresh", () => {
       active--;
       return {
         status: "ok",
-        data: [{ path: "/project/a", relPath: "a", kind: "modified", added, removed: 0, oldPath: null, repo: null }],
+        data: [
+          {
+            path: "/project/a",
+            relPath: "a",
+            kind: "modified",
+            added,
+            removed: 0,
+            oldPath: null,
+            repo: null,
+          },
+        ],
       };
     });
     for (let i = 0; i < 6; i++) {
@@ -3455,7 +3893,11 @@ describe("changes refresh", () => {
     }
     await vi.runAllTimersAsync();
     const finalRevision = useAgents.getState().changes.get("A")?.[0]?.added;
-    expect({ starts: reads.mock.calls.length, peak, finalRevision }).toEqual({ starts: 2, peak: 1, finalRevision: 6 });
+    expect({ starts: reads.mock.calls.length, peak, finalRevision }).toEqual({
+      starts: 2,
+      peak: 1,
+      finalRevision: 6,
+    });
   });
 
   it("accept and rollback await their trailing read, not an earlier read or the next burst", async () => {
@@ -3477,7 +3919,15 @@ describe("changes refresh", () => {
     expect(rolledBack).not.toHaveBeenCalled();
 
     backend.changes = [
-      { path: "/project/b", relPath: "b", kind: "deleted", added: 0, removed: 1, oldPath: null, repo: null },
+      {
+        path: "/project/b",
+        relPath: "b",
+        kind: "deleted",
+        added: 0,
+        removed: 1,
+        oldPath: null,
+        repo: null,
+      },
     ];
     scheduleChanges("A"); // Fresh demand during the trailing read needs another pass.
     await vi.advanceTimersByTimeAsync(1000);
@@ -3490,7 +3940,9 @@ describe("changes refresh", () => {
 
   it("waits for both change views, samples options on rerun, and doesn't block another task", async () => {
     vi.useFakeTimers();
-    useAgents.setState((s) => ({ tasks: new Map(s.tasks).set("A", { ...task("A"), isolation: "worktree" }) }));
+    useAgents.setState((s) => ({
+      tasks: new Map(s.tasks).set("A", { ...task("A"), isolation: "worktree" }),
+    }));
     useChangesOptions.setState({ groupByCommit: true, scope: "turn" });
     const lastTurn = deferred<Awaited<ReturnType<typeof commands.agentChanges>>>();
     const flat = vi.spyOn(commands, "agentChanges").mockImplementationOnce(() => lastTurn.promise);
@@ -3634,7 +4086,9 @@ describe("last turn changes", () => {
   it("lists and rolls back only what the last turn changed, the session still counting the whole task", async () => {
     backend.changes = [change("a.ts"), change("b.ts")];
     backend.turnChanges = [change("b.ts")];
-    useAgents.setState({ tasks: new Map([["A", { ...task("A"), status: "ready" }]]) });
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), status: "ready" }]]),
+    });
     render(<SessionEditor input={input("A")} />);
     renderChanges("A");
     const pane = await changedFiles();

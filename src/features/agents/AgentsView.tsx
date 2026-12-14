@@ -28,6 +28,7 @@ import { swarmListTasks, useSwarms } from "./swarm";
 import { attemptDisplayLabel, comparisonBatchIdFromKey, comparisonRowKey, summarizeBatchCounts } from "./compareModel";
 import { taskMenu } from "./taskActions";
 import { notifyTaskListSelectionChanged, setFocusedTaskList } from "./taskListFocus";
+import { membersByCoordinator } from "./useTaskList";
 import { SessionEditor } from "./SessionEditor";
 import { HomeEditor } from "./HomeEditor";
 import { automatedTaskVisible, latestAutomatedTaskIds, useAutomations, useAutomationsSync } from "./automationsModel";
@@ -86,7 +87,13 @@ const GROUP_LABEL: Record<PanelGroup, string> = {
 // MERGE-DESIGN(C1): a model comparison is a row kind of the Sessions groups, its attempts nested under it.
 type Node =
   | { kind: "group"; group: PanelGroup; rows: SessionRow[] }
-  | { kind: "comparison"; key: string; batchId: string; title: string; rows: SessionRow[] }
+  | {
+      kind: "comparison";
+      key: string;
+      batchId: string;
+      title: string;
+      rows: SessionRow[];
+    }
   | { kind: "row"; row: SessionRow };
 
 const groupKey = (group: PanelGroup) => `sg:${group}`;
@@ -124,7 +131,7 @@ function groupChildren(group: PanelGroup, rows: SessionRow[], tx: (s: string) =>
       kind: "comparison",
       key: comparisonRowKey(groupKey(group), batchId),
       batchId,
-      title: first.title,
+      title: first.task?.batch?.role === "judge" ? first.title.replace(/^Judge:\s*/, "") : first.title,
       rows: sorted.map((r) => (r.task ? { ...r, title: comparisonMemberTitle(r.task, tx) } : r)),
     });
   }
@@ -165,23 +172,6 @@ function ComparisonRow({ title, tasks }: { title: string; tasks: AgentTask[] }) 
       <span className={styles.detail}>{detail}</span>
     </span>
   );
-}
-
-/** Swarm members by their coordinator's task, and the ids that list under one. */
-function membersByCoordinator(tasks: Iterable<AgentTask>) {
-  const all = [...tasks];
-  const coordinators = new Map<string, string>();
-  for (const t of all) if (t.swarm?.member === "coordinator") coordinators.set(t.swarm.swarmId, t.id);
-  const byCoordinator = new Map<string, AgentTask[]>();
-  const nested = new Set<string>();
-  for (const t of all) {
-    const coordinator = t.swarm && t.swarm.member !== "coordinator" ? coordinators.get(t.swarm.swarmId) : undefined;
-    if (!coordinator) continue;
-    nested.add(t.id);
-    byCoordinator.set(coordinator, [...(byCoordinator.get(coordinator) ?? []), t]);
-  }
-  for (const list of byCoordinator.values()) list.sort((a, b) => (a.createdMs ?? 0) - (b.createdMs ?? 0));
-  return { byCoordinator, nested };
 }
 
 const sessionTask = (input: EditorInput | null | undefined) =>
@@ -562,7 +552,7 @@ function AgentsDesktopView() {
         }}
         onContextMenu={(n, sel, e) => {
           if (n?.kind === "comparison") {
-            showContextMenu(e, taskMenu(nodeTasks(n)));
+            showContextMenu(e, taskMenu(nodeTasks(n), [], { comparisonBatchId: n.batchId }));
             return;
           }
           if (n?.kind !== "row") return;

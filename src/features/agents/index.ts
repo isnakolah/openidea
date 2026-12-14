@@ -4,6 +4,8 @@
  * editor tab (its changed files in a Changes tab beside it), and New Task is an editor page.
  */
 import { createElement } from "react";
+import { onPhoneReconnect } from "@/phone/session";
+import { phoneServes } from "@/phone/route";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { installProjectWorkflow } from "@/platform/projectWorkflow";
@@ -93,7 +95,13 @@ import {
 } from "./store";
 import { useSwarms } from "./swarm";
 import { TaskStatusMark } from "./TaskStatusMark";
-import { commitSessionTitle, taskActions, trackComparisonAvailability, useAgentsHeaderMenu } from "./taskActions";
+import {
+  commitComparisonTitle,
+  commitSessionTitle,
+  taskActions,
+  trackComparisonAvailability,
+  useAgentsHeaderMenu,
+} from "./taskActions";
 import { installReadAloud } from "./readAloud";
 import { replyActions } from "./replyActions";
 import { codeBlockActions } from "./codeBlockActions";
@@ -148,7 +156,11 @@ export function activate(): () => void {
     trackPromptHistory(),
     trackNetworkOnline(),
     publishTicketSessions(),
-    installReadAloud(),
+    onPhoneReconnect({
+      async resume(signal) {
+        if (phoneServes("agent_subscribe") || phoneServes("agent_subscribe_mobile")) await connect(signal);
+      },
+    }),
     registerRunningAgentTasksProvider({
       running: activeAgentTasks,
       setAutoResumeOnce,
@@ -211,7 +223,10 @@ export function activate(): () => void {
             category: "Agents",
             hidden: true,
             run: async ({ arg }) => {
-              const { tasks = 2, turns = 150 } = (arg ?? {}) as { tasks?: number; turns?: number };
+              const { tasks = 2, turns = 150 } = (arg ?? {}) as {
+                tasks?: number;
+                turns?: number;
+              };
               const { openSampleConversations } = await import("./sampleConversation");
               openSampleConversations(tasks, turns);
             },
@@ -275,7 +290,10 @@ export function activate(): () => void {
         return task ? agentIcon(task.provider) : "toolwindow-agents";
       },
       // Busy / done marker in the tab's trailing slot (#2233).
-      trailing: (input) => createElement(TaskStatusMark, { task: (input.data as { task: string }).task }),
+      trailing: (input) =>
+        createElement(TaskStatusMark, {
+          task: (input.data as { task: string }).task,
+        }),
       // Tabs of tasks deleted meanwhile are closed when the tasks load (`connect`).
       restorable: true,
       canNavigate: (input, open) => {
@@ -295,7 +313,9 @@ export function activate(): () => void {
       },
       ...(auxiliaryWindow()
         ? {}
-        : { openInWindow: (input) => moveTaskToWindow((input.data as { task: string }).task) }),
+        : {
+            openInWindow: (input) => moveTaskToWindow((input.data as { task: string }).task),
+          }),
       // Rebuilding a long conversation on every switch back is slow.
       keepAlive: true,
     }),
@@ -322,6 +342,16 @@ export function activate(): () => void {
         const { title } = collectBatchTasks(useAgents.getState().tasks.values(), data.batchId, true);
         const resolved = title || data.title;
         return resolved ? tx("Compare: {task}").replace("{task}", resolved) : tx("Model Comparison");
+      },
+      renameInitial: (input) => {
+        const data = input.data as { batchId?: string; title?: string } | undefined;
+        if (!data?.batchId) return data?.title ?? "";
+        const { title } = collectBatchTasks(useAgents.getState().tasks.values(), data.batchId, true);
+        return title || data.title || "";
+      },
+      rename: (input, title) => {
+        const batchId = (input.data as { batchId?: string } | undefined)?.batchId;
+        if (batchId) return commitComparisonTitle(batchId, title);
       },
       icon: () => "scale",
       restorable: true,
@@ -403,7 +433,13 @@ export function activate(): () => void {
         () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
       ),
     }),
-    registerStatusItem({ id: "agents.status", align: "right", priority: 3, title: "Agents", component: AgentsStatus }),
+    registerStatusItem({
+      id: "agents.status",
+      align: "right",
+      priority: 3,
+      title: "Agents",
+      component: AgentsStatus,
+    }),
     registerMenuGroup({
       id: "agents.send",
       menus: ["editor", "editorTab", "projectView"],
@@ -457,7 +493,12 @@ export function activate(): () => void {
             {
               kind: SWARM_KIND,
               key: swarmKey(swarmId),
-              data: { swarmId, member, task: swarm?.coordinator, title: swarm?.title },
+              data: {
+                swarmId,
+                member,
+                task: swarm?.coordinator,
+                title: swarm?.title,
+              },
             },
             { focus: true },
           );
@@ -728,6 +769,11 @@ export function activate(): () => void {
       },
     ]),
   ];
+  try {
+    disposers.push(installReadAloud());
+  } catch (error) {
+    console.warn("Read Aloud unavailable", error);
+  }
   provideAgentsService({
     openTaskWithPrompt,
     sendToTask,

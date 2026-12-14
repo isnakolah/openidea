@@ -16,7 +16,11 @@ const stepOf = (item: AgentPlanItem): Step =>
  */
 export function PlanSteps({ items, className }: { items: readonly AgentPlanItem[]; className?: string }) {
   const tx = useTx();
-  const label: Record<Step, string> = { done: tx("Done"), current: tx("In progress"), pending: tx("Not started") };
+  const label: Record<Step, string> = {
+    done: tx("Done"),
+    current: tx("In progress"),
+    pending: tx("Not started"),
+  };
   return (
     <ol className={clsx(styles.steps, className)}>
       {items.map((item, i) => {

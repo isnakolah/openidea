@@ -16,7 +16,11 @@ const NO_TAG = "";
 
 const TAG_OPTIONS: SelectOption[] = [
   { value: "\u0000heading", label: "Tag this chat", section: true },
-  ...SESSION_TAGS.map((tag) => ({ value: tag, label: TAG_LABEL[tag], detail: TAG_DETAIL[tag] })),
+  ...SESSION_TAGS.map((tag) => ({
+    value: tag,
+    label: TAG_LABEL[tag],
+    detail: TAG_DETAIL[tag],
+  })),
   { value: NO_TAG, label: "No tag" },
 ];
 
@@ -52,7 +56,10 @@ export function TagTicketPickers({ task }: { task: AgentTask }) {
       <TicketSelect
         task={task}
         onChoose={(key) =>
-          void executeAction("agents.groupUnderTicket", { task: task.id, key } satisfies GroupUnderTicketArgs)
+          void executeAction("agents.groupUnderTicket", {
+            task: task.id,
+            key,
+          } satisfies GroupUnderTicketArgs)
         }
       />
     </span>

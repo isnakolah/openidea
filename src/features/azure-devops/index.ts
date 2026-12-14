@@ -25,7 +25,6 @@ import { lazyComponent } from "@/ui";
 import {
   registerChatCardRenderer,
   registerEditorKind,
-  registerSettingsPage,
   registerToolWindow,
   toolWindowService,
 } from "@/workbench/contributions";
@@ -153,15 +152,6 @@ export function activate(): () => void {
         component: lazyView("AzureDevOpsPullRequestsToolWindow"),
         headerContent: lazyView("AzureDevOpsPullRequestsTabs"),
         headerActions: lazyView("AzureDevOpsPullRequestsHeaderActions"),
-      }),
-      registerSettingsPage({
-        id: "vcs.azureDevOps",
-        title: "Azure DevOps",
-        order: 10,
-        keywords: ["azure", "devops", "pull request", "pat", "personal access token", "az", "token"],
-        component: lazyComponent(() =>
-          import("./settings/AzureDevOpsSettingsPage").then((m) => m.AzureDevOpsSettingsPage),
-        ),
       }),
       registerActions(actions()),
       trackProject(),

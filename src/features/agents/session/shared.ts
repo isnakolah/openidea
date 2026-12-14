@@ -23,20 +23,51 @@ export type UserEntry = Extract<AgentEntry, { type: "user" }>;
 /** The fields conversation rows read: usage, queue and settings updates must not render every row again. */
 export type RowTask = Pick<
   AgentTask,
-  "id" | "provider" | "cwd" | "status" | "error" | "isolation" | "branch" | "base"
+  "id" | "provider" | "cwd" | "status" | "error" | "isolation" | "branch" | "base" | "expiredCheckpoints"
 > & {
+  projectRoot?: AgentTask["projectRoot"];
   capabilities?: Pick<AgentCapabilities, "fork" | "rollback">;
   /** The session's ticket (`task.workflow.ticketKey`), for its workflow cards. */
   ticketKey?: string | null;
 };
 
 export function useRowTask(task: AgentTask): RowTask {
-  const { id, provider, cwd, status, error, isolation, branch, base } = task;
+  const { id, provider, cwd, projectRoot, status, error, isolation, branch, base } = task;
+  const expiredTurns = task.expiredCheckpoints?.turns;
+  const expiredBaseline = task.expiredCheckpoints?.baseline;
   const { fork, rollback } = task.capabilities ?? {};
   const ticketKey = task.workflow?.ticketKey ?? null;
   return useMemo(
-    () => ({ id, provider, cwd, status, error, isolation, branch, base, capabilities: { fork, rollback }, ticketKey }),
-    [id, provider, cwd, status, error, isolation, branch, base, fork, rollback, ticketKey],
+    () => ({
+      id,
+      provider,
+      cwd,
+      projectRoot,
+      status,
+      error,
+      isolation,
+      branch,
+      base,
+      expiredCheckpoints: expiredTurns === undefined ? undefined : { turns: expiredTurns, baseline: !!expiredBaseline },
+      capabilities: { fork, rollback },
+      ticketKey,
+    }),
+    [
+      id,
+      provider,
+      cwd,
+      projectRoot,
+      status,
+      error,
+      isolation,
+      branch,
+      base,
+      expiredTurns,
+      expiredBaseline,
+      fork,
+      rollback,
+      ticketKey,
+    ],
   );
 }
 
@@ -88,7 +119,9 @@ export function commandTitle(
  * `memo`'s comparison for props rebuilt with every render without changing: a prop named in
  * `by` is equal when its rule says so, any other prop when it is the same value.
  */
-export function samePropsExcept<P extends object>(by: { [K in keyof P]?: (a: P, b: P) => boolean }) {
+export function samePropsExcept<P extends object>(by: {
+  [K in keyof P]?: (a: P, b: P) => boolean;
+}) {
   return (a: P, b: P) => {
     const keys = Object.keys(a) as Array<keyof P>;
     if (keys.length !== Object.keys(b).length) return false;

@@ -24,6 +24,7 @@ import {
   useAgents,
 } from "./store";
 import { useSessionsUi } from "./sessions/sessionsState";
+import { useAutomations } from "./automationsModel";
 import { taskActions, taskMenu, useAgentsHeaderMenu } from "./taskActions";
 import styles from "./Agents.module.css";
 import { activateDeepLinks } from "./deepLinks";
@@ -65,7 +66,9 @@ vi.mock("./store", async (original) => ({
   forkExternalSessions: vi.fn(async () => {}),
 }));
 
-vi.mock("./SessionEditor", () => ({ SessionEditor: () => <div data-testid="docked-session" /> }));
+vi.mock("./SessionEditor", () => ({
+  SessionEditor: () => <div data-testid="docked-session" />,
+}));
 
 vi.mock("@/workbench/messages", () => ({
   ask: vi.fn(async () => ({ button: "ok", checked: false })),
@@ -229,7 +232,13 @@ describe("Agents selection", () => {
     select("three", { shiftKey: true });
     expect(selectedTasks()).toEqual(["one", "two", "three"]);
     expect(openTask).toHaveBeenCalledTimes(1);
-    act(() => editor.listener?.({ kind: SESSION_KIND, key: "one", data: { task: "one" } }));
+    act(() =>
+      editor.listener?.({
+        kind: SESSION_KIND,
+        key: "one",
+        data: { task: "one" },
+      }),
+    );
     expect(selectedTasks()).toEqual(["one", "two", "three"]);
     select("two", { shiftKey: true });
     expect(selectedTasks()).toEqual(["one", "two"]);
@@ -291,7 +300,10 @@ describe("Agents docked view", () => {
   });
 
   it("gives the whole tool window to the conversation when the docked task is the only one", () => {
-    useAgents.setState({ tasks: new Map([task("one")].map((t) => [t.id, t])), docked: "one" });
+    useAgents.setState({
+      tasks: new Map([task("one")].map((t) => [t.id, t])),
+      docked: "one",
+    });
     setup();
     expect(screen.queryByRole("tree", { name: "Agent tasks" })).toBeNull();
     expect(screen.getByTestId("docked-session")).toBeTruthy();
@@ -301,10 +313,20 @@ describe("Agents docked view", () => {
     useAgents.setState({ sessionLocation: "toolWindow" });
     const { result } = renderHook(() => useAgentsHeaderMenu());
     expect(result.current).toEqual([
-      { kind: "action", action: "agents.useToolWindow", icon: "", checked: true },
+      {
+        kind: "action",
+        action: "agents.useToolWindow",
+        icon: "",
+        checked: true,
+      },
       { kind: "action", action: "agents.useEditor", icon: "", checked: false },
       { kind: "separator" },
-      { kind: "action", action: "agents.automations", label: "Automations…", icon: "clock" },
+      {
+        kind: "action",
+        action: "agents.automations",
+        label: "Automations…",
+        icon: "clock",
+      },
       {
         kind: "item",
         id: "automated-runs-filter",
@@ -441,7 +463,9 @@ describe("Agents bulk actions", () => {
   it("deletes the agent's own session history only when asked", async () => {
     vi.mocked(ask).mockImplementation(async (request) => {
       const shown = render(<>{request.body}</>);
-      const option = screen.getByRole("checkbox", { name: "Also move the agents' own session histories to the Trash" });
+      const option = screen.getByRole("checkbox", {
+        name: "Also move the agents' own session histories to the Trash",
+      });
       expect(option).not.toBeChecked();
       fireEvent.click(option);
       shown.unmount();
@@ -498,7 +522,12 @@ describe("Agents task menu", () => {
     await taskActions.find((action) => action.id === "agents.markTasksUnread")!.run({ ctx: {}, arg: ["one"] });
     expect(useAgents.getState().unread.has("one")).toBe(true);
     const menu = taskMenu([useAgents.getState().tasks.get("one")!]);
-    expect(menu).toContainEqual(expect.objectContaining({ action: "agents.markTasksRead", label: "Mark as Read" }));
+    expect(menu).toContainEqual(
+      expect.objectContaining({
+        action: "agents.markTasksRead",
+        label: "Mark as Read",
+      }),
+    );
     await taskActions.find((action) => action.id === "agents.markTasksRead")!.run({ ctx: {}, arg: ["one"] });
     expect(useAgents.getState().unread.has("one")).toBe(false);
   });
@@ -512,7 +541,10 @@ describe("Agents drag & drop", () => {
     const view = document.querySelector(`.${styles.view}`)!;
     const restore = pointAt(view);
     try {
-      const session = dragSession({ type: EDITOR_TAB_MIME, payload: JSON.stringify({ paneId: "p", tabId: "t" }) });
+      const session = dragSession({
+        type: EDITOR_TAB_MIME,
+        payload: JSON.stringify({ paneId: "p", tabId: "t" }),
+      });
       act(() => session.move(10, 10));
       expect(view.className).toContain(styles.dropTarget);
       act(() => session.drop(10, 10));
@@ -530,7 +562,10 @@ describe("Agents drag & drop", () => {
     const view = document.querySelector(`.${styles.view}`)!;
     const restore = pointAt(view);
     try {
-      const session = dragSession({ type: EDITOR_TAB_MIME, payload: JSON.stringify({ paneId: "p", tabId: "t" }) });
+      const session = dragSession({
+        type: EDITOR_TAB_MIME,
+        payload: JSON.stringify({ paneId: "p", tabId: "t" }),
+      });
       act(() => session.move(10, 10));
       expect(view.className).not.toContain(styles.dropTarget);
       act(() => session.drop(10, 10));
@@ -579,10 +614,13 @@ describe("Agents session list", () => {
   it("names where a session works on its second line, never 'Not linked yet'", () => {
     useAgents.setState({
       tasks: new Map(
-        [{ ...task("Harden login", "ready", "worktree"), branch: "agent/harden-login" }, task("Notes")].map((t) => [
-          t.id,
-          t,
-        ]),
+        [
+          {
+            ...task("Harden login", "ready", "worktree"),
+            branch: "agent/harden-login",
+          },
+          task("Notes"),
+        ].map((t) => [t.id, t]),
       ),
     });
     setup();
@@ -604,14 +642,18 @@ describe("Agents session list", () => {
       tasks: new Map([task("Fix login"), task("Write docs"), task("Fix logout", "archived")].map((t) => [t.id, t])),
     });
     setup();
-    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "fix" } });
+    fireEvent.change(screen.getByLabelText("Search sessions"), {
+      target: { value: "fix" },
+    });
     const titles = within(tree())
       .getAllByRole("treeitem")
       .map((item) => item.querySelector("[title]")?.getAttribute("title"))
       .filter(Boolean);
     expect(titles).toEqual(["Fix login", "Fix logout"]);
     expect(tree().querySelectorAll("mark").length).toBeGreaterThan(0);
-    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "nothing like it" } });
+    fireEvent.change(screen.getByLabelText("Search sessions"), {
+      target: { value: "nothing like it" },
+    });
     expect(screen.getByText("No matching sessions")).toBeTruthy();
   });
 
@@ -667,7 +709,9 @@ describe("Agents Not imported group", () => {
     title: sessionId,
     cwd: null,
     updatedMs: 0,
+    createdMs: null,
     inUse: false,
+    forkable: true,
     ...over,
   });
   const titles = () =>
@@ -738,20 +782,31 @@ describe("Agents Not imported group", () => {
     expect(importExternalSessions).not.toHaveBeenCalled();
     select("From terminal");
     expect(importExternalSessions).toHaveBeenCalledExactlyOnceWith([
-      { provider: "claude", sessionId: "From terminal", title: "From terminal" },
+      {
+        provider: "claude",
+        sessionId: "From terminal",
+        title: "From terminal",
+      },
     ]);
     expect(openTask).not.toHaveBeenCalled();
     expect(actions.executeAction).not.toHaveBeenCalledWith("agents.openTask", expect.anything());
   });
 
   it("forks a session another app has open when activated with Enter", () => {
-    useAgents.setState({ external: [external("Shared", { inUse: true, cwd: "/elsewhere" })] });
+    useAgents.setState({
+      external: [external("Shared", { inUse: true, cwd: "/elsewhere" })],
+    });
     setup();
     select("Shared");
     vi.mocked(forkExternalSessions).mockClear();
     fireEvent.keyDown(row("Shared"), { key: "Enter" });
     expect(forkExternalSessions).toHaveBeenCalledWith([
-      { provider: "claude", sessionId: "Shared", cwd: "/elsewhere", title: "Shared" },
+      {
+        provider: "claude",
+        sessionId: "Shared",
+        cwd: "/elsewhere",
+        title: "Shared",
+      },
     ]);
     expect(importExternalSessions).not.toHaveBeenCalled();
   });
@@ -766,9 +821,13 @@ describe("Agents Not imported group", () => {
 
   it("filters the group by the search and hides it when nothing matches", () => {
     setup();
-    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "codex" } });
+    fireEvent.change(screen.getByLabelText("Search sessions"), {
+      target: { value: "codex" },
+    });
     expect(titles()).toEqual([expect.stringContaining("Not imported"), "Codex run"]);
-    fireEvent.change(screen.getByLabelText("Search sessions"), { target: { value: "kept" } });
+    fireEvent.change(screen.getByLabelText("Search sessions"), {
+      target: { value: "kept" },
+    });
     expect(titles()).toEqual([expect.stringContaining("Ready"), "Kept"]);
   });
 
@@ -782,4 +841,35 @@ describe("Agents Not imported group", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: /^Import and Open/ }));
     expect(importExternalSessions).toHaveBeenCalledTimes(1);
   });
+});
+
+// MERGE-DESIGN(P1): the phone lists status groups only, so upstream's pinned and custom sections are not asserted.
+it("hides filtered automated runs on the phone, and finds them by search", async () => {
+  const { AgentsPhone } = await import("./AgentsPhone");
+  const run = (n: number): AgentTask => ({
+    ...task("auto-" + n),
+    automation: {
+      automationName: "Daily",
+      automationId: "daily",
+      runId: "run" + n,
+      runNumber: n,
+      triggerSummary: "Daily",
+    },
+  });
+  const records = [task("one"), task("two"), task("three"), task("four"), task("five"), run(1), run(2)];
+  useAgents.setState({
+    tasks: new Map(records.map((t) => [t.id, t])),
+    unread: new Set(),
+  });
+  useAutomations.setState({ automatedRunFilter: "attention" });
+  render(<AgentsPhone />);
+  const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+  expect(rows).toHaveLength(6);
+  for (const title of ["one", "two", "three", "four", "five", "auto-2"])
+    expect(rows).toContainEqual(expect.stringContaining(title));
+  fireEvent.change(screen.getByLabelText("Search tasks"), {
+    target: { value: "auto-1" },
+  });
+  expect(screen.getAllByRole("listitem")).toHaveLength(1);
+  expect(screen.getByRole("listitem")).toHaveTextContent("auto-1");
 });

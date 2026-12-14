@@ -5,7 +5,12 @@ import type { AgentTask } from "@/bindings";
 import { useAgents } from "../store";
 import { WorkingRow } from "./WorkingRow";
 
-const task = { id: "t1", status: "running", provider: "claude", title: "Fix" } as AgentTask;
+const task = {
+  id: "t1",
+  status: "running",
+  provider: "claude",
+  title: "Fix",
+} as AgentTask;
 
 afterEach(() => useAgents.setState({ awaitingCommit: new Set(), awaitingPush: new Set() }));
 

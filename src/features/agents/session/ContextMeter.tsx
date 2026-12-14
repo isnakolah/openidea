@@ -82,7 +82,12 @@ export function ContextMeter({
 }) {
   const tx = useTx();
   const label = usage ? usageLabel(usage) : null;
-  const windowLimits = shownLimits(limits.map((limit) => ({ window: limit.window, ...limitParts(limit, now) })));
+  const windowLimits = shownLimits(
+    limits.map((limit) => ({
+      window: limit.window,
+      ...limitParts(limit, now),
+    })),
+  );
   const windowDetails = windowLimits.map((item) => item.detail).join(" · ");
   const baseHint = label ? `${tx("Context window")} · ${label.short}` : tx("Session Info");
   const hint = windowDetails ? `${baseHint} · ${windowDetails}` : baseHint;
@@ -238,7 +243,10 @@ function SessionInfoDetails({
     effectiveMax > 0 && reservedTokens != null && reservedTokens > 0
       ? Math.max(0, Math.min(100 - usedBarPct, (reservedTokens / effectiveMax) * 100))
       : 0;
-  const limitItems = limits.map((limit) => ({ window: limit.window, ...limitParts(limit, now) }));
+  const limitItems = limits.map((limit) => ({
+    window: limit.window,
+    ...limitParts(limit, now),
+  }));
   const canCompact = Boolean(usage && task.commands.some((c) => c.name === "compact"));
   const contextSeverity = summary ? meterTone(summary.percent) : undefined;
   const contextSeverityClass = summary ? severityClassName(summary.percent) : undefined;

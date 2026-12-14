@@ -22,7 +22,7 @@ export const liveTool = (entry: AgentEntry) =>
  * their own row so their output remains open.
  */
 export const isProcessEntry = (entry: AgentEntry) =>
-  entry.type === "thought" || (entry.type === "tool" && !entry.id.startsWith("shell-"));
+  entry.type === "thought" || entry.type === "plan" || (entry.type === "tool" && !entry.id.startsWith("shell-"));
 
 /**
  * A workflow tool call (`workflow_card`, `workflow_stage`): the card it posts is the row, so the

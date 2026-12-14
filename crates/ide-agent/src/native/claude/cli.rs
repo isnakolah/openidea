@@ -19,7 +19,7 @@ pub(super) const BASE_ARGS: &[&str] = &[
     "--include-partial-messages",
     "--thinking-display",
     "summarized",
-    "--allow-dangerously-skip-permissions",
+    ALLOW_BYPASS,
 ];
 
 /// The built-in tools a session that works through the IDE keeps (`--tools`, an allowlist):
@@ -44,6 +44,15 @@ pub(super) const WORKBENCH_FORBIDDEN: &[&str] = &[
     "EnterWorktree",
     "ExitWorktree",
 ];
+
+/// Offers the bypass permission mode. Claude Code refuses it as root (see [`refuses_root`]).
+pub(super) const ALLOW_BYPASS: &str = "--allow-dangerously-skip-permissions";
+
+/// Claude Code's output when it exits because it was asked to allow bypassing permissions as root
+/// (a container's or server's root user), unless `IS_SANDBOX=1` says it runs in a sandbox.
+pub(super) fn refuses_root<'a>(output: impl IntoIterator<Item = &'a String>) -> bool {
+    output.into_iter().any(|l| l.contains("cannot be used with root/sudo privileges"))
+}
 
 /// How a session's process starts.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-import type { AgentEntry } from "@/bindings";
+import type { AgentEntry, AgentPlanItem } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
 import { Icon, IconButton, Spinner, T, copyText, fileIconName } from "@/ui";
@@ -19,6 +19,7 @@ import { toolDuration, toolRun } from "../timeline";
 import { cancelTask, useAgents } from "../store";
 import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
 import { Fold } from "./Folds";
+import { PlanSteps } from "./PlanSteps";
 import { liveTool } from "./conversationRows";
 import { commandTitle, type RowTask, shortTitle, useNow } from "./shared";
 
@@ -49,12 +50,16 @@ function thoughtPreview(text: string): string {
 /** The agent's reasoning: open while it streams, folded after, as Settings › Agents › Chat says. */
 export function ThoughtEntry({
   task,
+  sessionKey,
+  entryIndex,
   text,
   took,
   working,
   onDiagramDrawn,
 }: {
   task: RowTask;
+  sessionKey?: string;
+  entryIndex?: number;
   text: string;
   /** How long the finished thought took, when its times are known. */
   took: number | null;
@@ -90,7 +95,16 @@ export function ThoughtEntry({
         }
       >
         <div className={styles.thoughtBody}>
-          <Markdown text={shown} streaming={working} cwd={task.cwd} onDiagramDrawn={onDiagramDrawn} />
+          <Markdown
+            text={shown}
+            streaming={working}
+            cwd={task.cwd}
+            projectRoot={task.projectRoot}
+            isolation={task.isolation}
+            sessionKey={sessionKey ?? task.id}
+            entryIndex={entryIndex}
+            onDiagramDrawn={onDiagramDrawn}
+          />
         </div>
       </Fold>
     </div>
@@ -337,7 +351,12 @@ export const ToolEntry = memo(function ToolEntry({
               <IconButton
                 size="small"
                 icon="revert"
-                title="Rollback Changes"
+                title={
+                  task.expiredCheckpoints?.baseline
+                    ? "File rollback is unavailable because this checkpoint expired."
+                    : "Rollback Changes"
+                }
+                disabled={task.expiredCheckpoints?.baseline}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -481,7 +500,10 @@ export const ToolEntry = memo(function ToolEntry({
   // Weight 1: Quiet single-line tool (read, search, fetch, think, other).
   // No completed checkmark, duration tucked into tooltip, hover-only chevron.
   const locations = entry.locations.slice(0, 3);
-  const named = locations.map((path) => ({ path, span: pathInTitle(title, path) }));
+  const named = locations.map((path) => ({
+    path,
+    span: pathInTitle(title, path),
+  }));
   const inTitle = named.find((n) => n.span);
   const links = named.filter((n) => !n.span).map((n) => n.path);
   const rowTooltip = took != null ? `${fullTitle} (${formatDuration(took)})` : fullTitle;
@@ -619,11 +641,15 @@ function SubagentStatusIcon({ status }: { status: SubagentEntry["status"] }) {
  * its task and result folded under it, drawn as the chat draws them. */
 export function SubagentCard({
   task,
+  sessionKey,
+  entryIndex,
   entry,
   onOpen,
   onDiagramDrawn,
 }: {
   task: RowTask;
+  sessionKey?: string;
+  entryIndex?: number;
   entry: SubagentEntry;
   onOpen: () => void;
   onDiagramDrawn: () => void;
@@ -710,6 +736,8 @@ export function SubagentCard({
             streaming={shown === "result" && working}
             cwd={task.cwd}
             task={task}
+            sessionKey={sessionKey}
+            entryIndex={entryIndex}
             onDiagramDrawn={onDiagramDrawn}
           />
         </div>
@@ -717,6 +745,53 @@ export function SubagentCard({
     </div>
   );
 }
+
+// MERGE-DESIGN(DA1): upstream's plan fold row, with our PlanSteps as its steps (upstream's PlanList dropped).
+/** A quiet collapsible row for an agent's plan update, expandable to inspect every step. */
+export const PlanEntry = memo(function PlanEntry({
+  items,
+  foldId,
+}: {
+  items: readonly AgentPlanItem[];
+  foldId?: string;
+}) {
+  const tx = useTx();
+  if (!items.length) return null;
+  const done = items.filter((item) => item.status === "completed").length;
+  const current =
+    items.find((item) => item.status === "in_progress") ?? items.find((item) => item.status !== "completed") ?? null;
+  const label = tx`Plan ${done}/${items.length}`;
+  const fullSummary = current ? `${label} · ${current.content}` : label;
+  return (
+    <div className={styles.toolEntry}>
+      <Fold
+        id={foldId}
+        className={styles.toolDetails}
+        summary={
+          <summary className={styles.tool}>
+            <Icon name="chevron-right" size={12} className={styles.toolChevron} />
+            <Icon name="todo" size={13} className={styles.toolKindIcon} />
+            <span className={styles.planSummaryLabel}>{label}</span>
+            {current && (
+              <>
+                <span className={styles.planSummarySep} aria-hidden="true">
+                  ·
+                </span>
+                <span className={styles.planSummaryCurrent} title={fullSummary}>
+                  {current.content}
+                </span>
+              </>
+            )}
+          </summary>
+        }
+      >
+        <div className={styles.planBody}>
+          <PlanSteps items={items} />
+        </div>
+      </Fold>
+    </div>
+  );
+});
 
 /** The subagents of the latest turn, at work or done, until the next message: to look in on. */
 export function WorkingSubagents({ entries, onOpen }: { entries: AgentEntry[] | null; onOpen: (id: string) => void }) {

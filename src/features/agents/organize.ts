@@ -38,7 +38,11 @@ export interface TaskOrganize {
   order?: Record<string, string[]>;
 }
 
-export const EMPTY_ORGANIZE: TaskOrganize = { groups: [], groupOf: {}, pinned: [] };
+export const EMPTY_ORGANIZE: TaskOrganize = {
+  groups: [],
+  groupOf: {},
+  pinned: [],
+};
 
 function isKnownSection(section: string, knownGroups: ReadonlySet<string>): boolean {
   return (

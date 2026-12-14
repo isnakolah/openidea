@@ -22,8 +22,8 @@ function allCliSessions(): TerminalSession[] {
   return [...sessions.values()];
 }
 
-export function cliSessionForTerminalId(id: number): TerminalSession | undefined {
-  return allCliSessions().find((s) => s.terminalId === id);
+export function cliSessionForTerminalId(id: number, desktop = false): TerminalSession | undefined {
+  return allCliSessions().find((s) => s.terminalId === id && !!s.desktopPty === desktop);
 }
 
 /** Session whose DOM contains `el` (the focused xterm of an editor tab). */
@@ -106,6 +106,7 @@ export async function reattachCli(
   terminalId: number,
   cwd: string,
   fallbackRoot?: string,
+  attachDesktopPty = false,
 ): Promise<boolean> {
   if (sessions.has(key)) return true;
   const session = new TerminalSession({
@@ -113,6 +114,7 @@ export async function reattachCli(
     cwd,
     fallbackRoot,
     attachTerminalId: terminalId,
+    attachDesktopPty,
     onlyAttach: true,
     onChange,
     onFocus() {},

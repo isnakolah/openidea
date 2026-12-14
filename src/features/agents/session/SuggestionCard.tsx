@@ -39,11 +39,21 @@ export function defaultChoices(card: WorkflowCard): Choice[] {
   if (tag)
     return [
       { id: "dismiss", label: tx("Dismiss"), name: "Dismiss" },
-      { id: "group", label: tx`Group as ${tx(TAG_LABEL[tag])}`, name: `Group as ${TAG_LABEL[tag]}`, primary: true },
+      {
+        id: "group",
+        label: tx`Group as ${tx(TAG_LABEL[tag])}`,
+        name: `Group as ${TAG_LABEL[tag]}`,
+        primary: true,
+      },
     ];
   return [
     { id: "dismiss", label: tx("Not Now"), name: "Not Now" },
-    { id: "moveToWorktree", label: tx("Move to Worktree"), name: "Move to Worktree", primary: true },
+    {
+      id: "moveToWorktree",
+      label: tx("Move to Worktree"),
+      name: "Move to Worktree",
+      primary: true,
+    },
   ];
 }
 

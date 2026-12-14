@@ -18,9 +18,13 @@ const session = (sessionId: string, over: Partial<ExternalSession> = {}): Extern
   title: sessionId,
   cwd: "/project",
   updatedMs: 0,
+  createdMs: null,
   inUse: false,
+  forkable: true,
   ...over,
 });
+
+const labelOf = (item: ReturnType<typeof externalMenu>[number]) => ("label" in item ? item.label : item.kind);
 
 const input = (over: Partial<ExternalInput> = {}): ExternalInput => ({
   external: [],
@@ -133,6 +137,14 @@ describe("opening a Not imported row", () => {
     expect(forkExternalSessions).toHaveBeenCalledWith([
       { provider: "claude", sessionId: "s3", cwd: "/project", title: "s3" },
     ]);
+  });
+
+  it("imports a session in use that its agent can't fork", async () => {
+    const [row] = externalRows(input({ external: [session("s5", { inUse: true, forkable: false })] }));
+    await activateExternalSession(row!, "/project");
+    expect(importExternalSessions).toHaveBeenCalledWith([{ provider: "claude", sessionId: "s5", title: "s5" }]);
+    expect(forkExternalSessions).not.toHaveBeenCalled();
+    expect(labelOf(externalMenu(row!, "/project")[0]!)).toBe("Import and Open");
   });
 
   it("does nothing while the session is already being imported", async () => {

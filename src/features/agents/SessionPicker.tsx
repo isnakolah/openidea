@@ -20,7 +20,7 @@ import styles from "./SessionPicker.module.css";
 export interface PickerAnchor {
   button: RefObject<HTMLButtonElement | null>;
   /** Below the button for one in the session header. */
-  placement: "top-start" | "top-end" | "bottom-end";
+  placement: "top-start" | "top-end" | "bottom-start" | "bottom-end";
 }
 
 export interface PickerCounts {
@@ -160,7 +160,7 @@ export function SessionPicker({
       <Popup
         open={open}
         anchor={externalAnchor?.button ?? trigger}
-        placement={externalAnchor?.placement ?? "top-start"}
+        placement={externalAnchor?.placement ?? "bottom-start"}
         offset={6}
         onClose={(reason) => {
           close();
@@ -240,7 +240,10 @@ export function PickerSessionPill() {
 export function PickerInlineLink({
   children,
   ...rest
-}: { children: ReactNode } & Pick<ComponentPropsWithoutRef<"button">, "disabled" | "title" | "onClick">) {
+}: { children: ReactNode } & Pick<
+  ComponentPropsWithoutRef<"button">,
+  "disabled" | "title" | "aria-label" | "onClick"
+>) {
   return (
     <button type="button" className={styles.inlineLink} {...rest}>
       {children}

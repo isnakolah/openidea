@@ -185,7 +185,10 @@ export function LiveStep({ task, entry }: { task: RowTask; entry: ToolEntryData 
   const full = entry.type !== "tool" || file ? null : (command ?? (entry.title !== entry.kind ? entry.title : null));
   const detail = full && (command ? purpose || commandTitle(task, full).title : shortTitle(task, full));
   const open = (path: string, line: number | null) =>
-    openPathLink({ path: isAbsolute(path) ? path : `${task.cwd}/${path}`, line: line ?? undefined });
+    openPathLink({
+      path: isAbsolute(path) ? path : `${task.cwd}/${path}`,
+      line: line ?? undefined,
+    });
   return (
     <div className={live.liveStep}>
       <Spinner size={12} label={verb} />

@@ -27,7 +27,7 @@ export async function activateExternalSession(row: SessionRow, root: string | un
   if (!ext || ext.importing) return;
   try {
     // Importing a session another app has open would let both write to it: a fork is a safe copy.
-    if (ext.inUse)
+    if (ext.inUse && ext.forkable)
       await forkExternalSessions([
         { provider: ext.provider, sessionId: ext.sessionId, cwd: ext.cwd ?? root ?? "", title: row.title },
       ]);
@@ -45,8 +45,8 @@ export function externalMenu(row: SessionRow, root: string | undefined): MenuIte
     {
       kind: "item",
       id: "external:open",
-      label: ext.inUse ? "Fork and Open" : "Import and Open",
-      icon: ext.inUse ? "branch" : "download",
+      label: ext.inUse && ext.forkable ? "Fork and Open" : "Import and Open",
+      icon: ext.inUse && ext.forkable ? "branch" : "download",
       disabled: ext.importing,
       run: () => void activateExternalSession(row, root),
     },

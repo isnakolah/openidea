@@ -804,6 +804,7 @@
   "Evaluate in the debug console": "Oblicz w konsoli debugowania",
   "Evaluation result": "Wynik obliczenia",
   "Everything is up to date": "Wszystko jest aktualne",
+  "Exception": "Wyjątek",
   "Exception Breakpoints": "Punkty przerwania wyjątków",
   "Exception breakpoints": "Punkty przerwania wyjątków",
   "Exclude": "Wyklucz",
@@ -3709,8 +3710,6 @@
   "<data source>": "<źródło danych>",
   "Cannot explain the statement": "Nie można wygenerować planu zapytania dla tej instrukcji",
   "Cannot get the definition of {name}": "Nie można pobrać definicji {name}",
-  "Script finished: {length} statement": "Skrypt zakończony: {length} instrukcja",
-  "Script finished: {length} statements": "Skrypt zakończony: {length} instrukcji",
   "Import from Clipboard": "Importuj ze schowka",
   "No data source on the clipboard": "Brak źródła danych w schowku",
   "Import/Export": "Import/Eksport",
@@ -6069,5 +6068,11 @@
   "Cannot compare the value": "Nie można porównać wartości",
   "The clipboard could not be read": "Nie można odczytać schowka",
   "Aspire Dashboard is ready": "Pulpit Aspire jest gotowy",
-  "Open Dashboard": "Otwórz pulpit"
+  "Open Dashboard": "Otwórz pulpit",
+  "Script finished: {ran} statement on {databases} database.": "Skrypt zakończony: {ran} zapytanie na {databases} bazie danych.",
+  "Script finished: {ran} statements on {databases} database.": "Skrypt zakończony: {ran} zapytania na {databases} bazie danych.",
+  "Script finished: {ran} statement on {databases} databases.": "Skrypt zakończony: {ran} zapytanie na {databases} bazach danych.",
+  "Script finished: {ran} statements on {databases} databases.": "Skrypt zakończony: {ran} zapytania na {databases} bazach danych.",
+  "{failedQueries} statement failed.": "{failedQueries} zapytanie nie powiodło się.",
+  "{failedQueries} statements failed.": "{failedQueries} zapytań nie powiodło się."
 }
