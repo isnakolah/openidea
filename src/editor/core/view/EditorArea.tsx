@@ -80,8 +80,9 @@ import {
 import {
   editorController,
   isTextInput,
+  tabDetail,
   tabIcon,
-  tabTitle,
+  tabName,
   tabTint,
   tabTrailing,
   useTabRename,
@@ -378,7 +379,7 @@ function PaneView({ paneId }: { paneId: string }) {
     // A kind's tab tint comes from its own store (a data source's colour), which the tab
     // state knows nothing about: `tintRevision` says it moved.
     void tintRevision;
-    const names = tabs.map((t) => tabTitle(t.input, kinds));
+    const names = tabs.map((t) => tabName(t.input, kinds));
     return tabs.map((t, i) => {
       const origin = t.input.kind === "file" ? origins[i] : null;
       const rawName = names[i]!;
@@ -398,6 +399,9 @@ function PaneView({ paneId }: { paneId: string }) {
             ? (gitRevisionOf(t.input.path)?.revision.slice(0, 8) ?? basename(dirname(t.input.path)))
             : null;
       const kindMark = tabTrailing(t.input, kinds);
+      // A kind's muted second part ("4 tabs"); plain text reads "Browser · 4 tabs".
+      const detail = tabDetail(t.input, kinds);
+      const plain = detail ? `${name} · ${detail}` : name;
       const file = t.input.kind === "file" && t.input.path ? files.get(t.input.path) : undefined;
       const title = markModified && dirty[i] ? `*${name}` : name;
       const prefix = t.input.kind === "file" && dupe ? (dupe.endsWith("/") ? dupe : `${dupe}/`) : null;
@@ -418,10 +422,11 @@ function PaneView({ paneId }: { paneId: string }) {
         ) : (
           <>
             {file?.deprecated ? <span className={styles.deprecated}>{title}</span> : title}
+            {detail && <span className={styles.tabDetail}>{detail}</span>}
             {dupe && <span className={styles.dupe}>{dupe}</span>}
           </>
         ),
-        text: prefix ? `${prefix}${name}` : dupe ? `${name} — ${dupe}` : name,
+        text: prefix ? `${prefix}${name}` : dupe ? `${plain} — ${dupe}` : plain,
         verbatim: true,
         icon: showFileIcon
           ? t.input.kind === "file" && t.input.path
@@ -430,6 +435,7 @@ function PaneView({ paneId }: { paneId: string }) {
           : undefined,
         italic: t.preview,
         pinned: t.pinned,
+        pinToggle: kinds.get(t.input.kind)?.pinToggle,
         error: t.input.kind === "file" && errors[i],
         modified: dirty[i],
         // IDEA: hiding the close button is visual only. Keep close gestures
@@ -440,7 +446,8 @@ function PaneView({ paneId }: { paneId: string }) {
         // A decoration-tinted tab keeps the full `--tint-strength`; only the softer file
         // colour drops to `--file-tint-strength`, so a table matches its console.
         tintStrength: tints[i] || kindTint ? undefined : "var(--file-tint-strength)",
-        tooltip: originTooltip ?? virtualTooltip(t.input) ?? (showFullPathOnHover ? (t.input.path ?? name) : undefined),
+        tooltip:
+          originTooltip ?? virtualTooltip(t.input) ?? (showFullPathOnHover ? (t.input.path ?? plain) : undefined),
         trailing:
           kindMark ??
           (t.input.kind === "file" && dots[i] ? (

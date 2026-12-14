@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { executeAction, getAction } from "@/platform/actions";
-import { setFileDecorations } from "@/workbench/contributions";
+import { registerEditorKind, setFileDecorations } from "@/workbench/contributions";
 import { resolveActionId } from "@/features/vim/rc";
 import { registerEditorActions } from "./actions";
 import { editorController, useTabs } from "./controller";
@@ -113,5 +113,74 @@ describe("Window › Editor Tabs close actions", () => {
     await executeAction("editor.closeTabsToLeft");
     expect(names()).toEqual(["x"]);
     expect(useTabs.getState().panes[left]!.tabs).toHaveLength(5);
+  });
+});
+
+describe("a kind whose tabs open pinned", () => {
+  const web = { kind: "pinned-web", key: "web", data: { key: "web" } };
+  let stop: () => void;
+  beforeEach(() => {
+    stop = registerEditorKind({
+      kind: "pinned-web",
+      component: () => null,
+      title: () => "Web",
+      detail: () => "2 tabs",
+      singleton: true,
+      pinnedByDefault: true,
+      unpinToEnd: true,
+    });
+  });
+  afterEach(() => stop());
+
+  const shown = () =>
+    pane().tabs.map((t) => `${t.input.path?.slice("/tabs/".length) ?? t.input.key}${t.pinned ? "^" : ""}`);
+  const webTab = () => pane().tabs.find((t) => t.input.key === "web")!;
+
+  it("opens pinned at the front and stays through Close Others and Close All Tabs", async () => {
+    await ctrl.openInput(web, { focus: false });
+    expect(shown()).toEqual(["web^", "a", "b", "c", "d", "e"]);
+    expect(ctrl.openTabs().find((t) => t.input.key === "web")).toMatchObject({ title: "Web · 2 tabs", pinned: true });
+    await ctrl.closeOthers(pane().id, tabOf("c").id);
+    expect(shown()).toEqual(["web^", "c"]);
+    // The tab menu's Close All Tabs, then the action's.
+    expect(await ctrl.closeAll(pane().id)).toBe(true);
+    expect(shown()).toEqual(["web^"]);
+    await ctrl.openFile("/tabs/a", { focus: false });
+    expect(await ctrl.closeEverything()).toBe(true);
+    expect(shown()).toEqual(["web^"]);
+    // Closing the tab itself still closes it.
+    expect(await ctrl.closeInput("web")).toBe(true);
+    expect(shown()).toEqual([]);
+  });
+
+  it("closes with the others once the user unpinned it", async () => {
+    await ctrl.openInput(web, { focus: false });
+    ctrl.togglePin(pane().id, webTab().id);
+    expect(await ctrl.closeAll(pane().id)).toBe(true);
+    expect(shown()).toEqual([]);
+  });
+
+  it("unpins to the end of the tabs, stays unpinned while open and is pinned when opened anew", async () => {
+    await ctrl.openInput(web, { focus: false });
+    ctrl.togglePin(pane().id, webTab().id);
+    expect(shown()).toEqual(["a", "b", "c", "d", "e", "web"]);
+    // Showing the open tab again leaves it as the user put it.
+    activate("a");
+    await ctrl.openInput(web, { focus: false });
+    expect(shown()).toEqual(["a", "b", "c", "d", "e", "web"]);
+    expect(pane().active).toBe(webTab().id);
+    ctrl.togglePin(pane().id, webTab().id);
+    expect(shown()).toEqual(["web^", "a", "b", "c", "d", "e"]);
+    ctrl.togglePin(pane().id, webTab().id);
+    await ctrl.closeTab(pane().id, webTab().id);
+    await ctrl.openInput(web, { focus: false });
+    expect(shown()).toEqual(["web^", "a", "b", "c", "d", "e"]);
+  });
+
+  it("unpins other kinds' tabs right after the pinned ones", () => {
+    pin("c");
+    pin("d");
+    pin("c");
+    expect(shown()).toEqual(["d^", "c", "a", "b", "e"]);
   });
 });

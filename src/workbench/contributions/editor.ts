@@ -22,6 +22,12 @@ export interface EditorInput {
   data?: unknown;
 }
 
+/** Accessible name and tooltip of a tab's pin toggle in each state (`EditorKindContribution.pinToggle`). */
+interface EditorTabPinToggle {
+  pin: { label: string; tooltip: string };
+  unpin: { label: string; tooltip: string };
+}
+
 /** Editor tab types other than text files: diff viewer, settings, welcome… */
 export interface EditorKindContribution {
   kind: string;
@@ -37,9 +43,30 @@ export interface EditorKindContribution {
    * `title` (for example a Model Comparison tab displays `"Compare: <name>"` while editing `<name>`).
    */
   renameInitial?(input: EditorInput): string;
+  /**
+   * Second part of the tab's label, muted after `title` (the Browser's "4 tabs"). Plain-text
+   * titles (tooltips, the Switcher, window lists) read `"<title> · <detail>"`. Like `title`, it is
+   * read again after `notifyTabTitlesChanged`.
+   */
+  detail?: (input: EditorInput) => string | undefined;
   icon?: (input: EditorInput) => string;
   /** Small marker rendered in the tab's trailing slot (a status dot for live state). */
   trailing?: (input: EditorInput) => ReactNode;
+  /**
+   * Its tabs open pinned (the built-in Browser): among the pinned tabs at the front, kept by Close
+   * Others. While pinned they stay through Close All Tabs too; closing the tab itself still closes
+   * it. A tab the user unpinned is an ordinary one, in this session and when it is restored; the
+   * next one opened is pinned again.
+   */
+  pinnedByDefault?: boolean;
+  /** Unpinning its tab moves it to the end of the tabs instead of right after the pinned ones. */
+  unpinToEnd?: boolean;
+  /**
+   * Its tabs show a pin toggle in the tab, pinned or not, where other tabs have their close button
+   * (they still close by middle click, Shift+click, the tab menu and Close Tab). `pin` names the
+   * toggle of an unpinned tab, `unpin` of a pinned one.
+   */
+  pinToggle?: EditorTabPinToggle;
   /**
    * CSS colour tinting the tab, for kinds that are not files and so have no path for
    * `setFileDecorations` to hang a decoration on (a table shows its data source's colour).

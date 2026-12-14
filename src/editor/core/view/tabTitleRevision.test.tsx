@@ -80,6 +80,44 @@ describe("editor tab titles", () => {
     expect(screen.getAllByLabelText("Modified")).toEqual(modified);
   });
 
+  it("shows a kind's detail after its title, its trailing mark and its pin toggle, and reads them again", () => {
+    let count = 4;
+    let busy = false;
+    const stop = registerEditorKind({
+      kind: "counted",
+      component: () => null,
+      title: () => "Web",
+      detail: () => (count === 1 ? "1 tab" : `${count} tabs`),
+      trailing: () => (busy ? <span role="img" aria-label="In use" /> : null),
+      pinToggle: {
+        pin: { label: "Pin the Web tab", tooltip: "Pin" },
+        unpin: { label: "Unpin the Web tab", tooltip: "Pinned" },
+      },
+    });
+    const web: Tab = { id: "t2", input: { kind: "counted", key: "web" }, preview: false, pinned: true };
+    act(() =>
+      useTabs.setState({
+        layout: { kind: "pane", paneId: "p1" },
+        panes: { p1: { id: "p1", tabs: [web], active: web.id, mru: [web.id] } },
+        activePane: "p1",
+        closed: [],
+      }),
+    );
+    render(<EditorAreaView />);
+    expect(screen.getByRole("tab", { name: "Web · 4 tabs Pinned" })).toBeVisible();
+    expect(screen.getByText("4 tabs").tagName).toBe("SPAN");
+    expect(screen.getByRole("button", { name: "Unpin the Web tab" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Close Tab" })).toBeNull();
+    expect(screen.queryByLabelText("In use")).toBeNull();
+
+    count = 1;
+    busy = true;
+    act(() => notifyTabTitlesChanged());
+    expect(screen.getByRole("tab", { name: "Web · 1 tab Pinned" })).toBeVisible();
+    expect(screen.getByLabelText("In use")).toBeVisible();
+    act(() => stop());
+  });
+
   it("refreshes the same input in every split pane", () => {
     show();
     act(() =>

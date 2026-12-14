@@ -223,6 +223,12 @@
   color: var(--fg-faint);
   margin-left: 4px;
 }
+/* A kind's second part of the label (`EditorKindContribution.detail`): the Browser's "4 tabs". */
+.tabDetail {
+  margin-left: var(--space-1-5);
+  font-size: var(--fs-tiny);
+  color: var(--fg-secondary);
+}
 .banner {
   flex: none;
   display: flex;

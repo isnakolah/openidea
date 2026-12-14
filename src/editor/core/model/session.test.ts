@@ -13,6 +13,7 @@ import {
   loadSession,
   parseSession,
   restoreTabsState,
+  seedSession,
   serializeSession,
   sessionLibraryFiles,
   slashPath,
@@ -101,6 +102,30 @@ describe("editor session", () => {
       },
     })!;
     expect(junk.layout).toEqual({ kind: "pane", tabs: [{ input: { kind: "x", key: "y" } }], active: 0 });
+  });
+
+  it("restores a restorable kind's tab pinned or unpinned, as it was left", () => {
+    const browser = { kind: "browser", key: "browser", data: { key: "browser" } };
+    const restorable = (i: { kind: string }) => i.kind === "browser";
+    const roundTrip = (s: TabsState) => {
+      const saved = JSON.stringify(serializeSession(s, {}, restorable));
+      const r = restoreTabsState(parseSession(JSON.parse(saved))!, fileKey);
+      return r.panes[paneIds(r)[0]!]!.tabs.map((t) => [t.input, t.pinned]);
+    };
+    let s = initialTabsState();
+    s = open(s, "/p/a.ts");
+    const opened = openTab(s, s.activePane, browser, { pinned: true });
+    s = opened.state;
+    expect(roundTrip(s)).toEqual([
+      [browser, true],
+      [file("/p/a.ts"), false],
+    ]);
+    // Unpinned to the end of the tabs: it comes back there, unpinned.
+    s = togglePin(s, s.activePane, opened.tabId, true);
+    expect(roundTrip(s)).toEqual([
+      [file("/p/a.ts"), false],
+      [browser, false],
+    ]);
   });
 
   it("remembers the view state of files whose tab is not open", () => {
@@ -293,5 +318,63 @@ describe("splitAtEdge", () => {
     expect(r.state.panes[r.paneId]!.tabs).toEqual([]);
     expect(r.state.activePane).toBe(r.paneId);
     expect(paths(r.state, pane)).toEqual(["/a"]);
+  });
+});
+
+describe("a checkout that opens for the first time", () => {
+  const main = "/p/app";
+  const worktree = "/p/app.worktrees/fix";
+  const session: EditorSession = {
+    version: 1,
+    layout: {
+      kind: "split",
+      dir: "row",
+      children: [
+        {
+          kind: "pane",
+          tabs: [{ path: "/p/app/src/a.ts" }, { path: "/sdk/lib.d.ts", library: true }, { path: "/p/app/b.ts" }],
+          active: 2,
+        },
+        { kind: "pane", tabs: [{ path: "/elsewhere/notes.md" }], active: 0 },
+      ],
+    },
+    activePane: 0,
+    files: { "/p/app/b.ts": { anchor: 4, head: 9, topLine: 2 }, "/elsewhere/notes.md": { anchor: 0, head: 0 } },
+    closed: { "/p/app/old.ts": { anchor: 1, head: 1 } },
+  };
+
+  afterEach(() => {
+    storeSession(main, null);
+    storeSession(worktree, null);
+  });
+
+  it("starts with the tabs the window showed, at the same files of its own tree", () => {
+    storeSession(main, session);
+    expect(seedSession(worktree, main)).toBe(true);
+    const seeded = loadSession(worktree)!;
+    // The pane left with no file of the checkout is gone, and its split with it.
+    expect(seeded.layout).toEqual({
+      kind: "pane",
+      tabs: [{ path: `${worktree}/src/a.ts` }, { path: `${worktree}/b.ts` }],
+      active: 1,
+    });
+    expect(seeded.files).toEqual({ [`${worktree}/b.ts`]: { anchor: 4, head: 9, topLine: 2 } });
+    expect(seeded.closed).toEqual({ [`${worktree}/old.ts`]: { anchor: 1, head: 1 } });
+    expect(loadSession(main)).toEqual(session);
+  });
+
+  it("keeps the tabs a checkout already has, and gives nothing without a source", () => {
+    expect(seedSession(worktree, main)).toBe(false);
+    storeSession(main, session);
+    const own: EditorSession = {
+      version: 1,
+      layout: { kind: "pane", tabs: [{ path: `${worktree}/own.ts` }], active: 0 },
+      activePane: 0,
+      files: {},
+    };
+    storeSession(worktree, own);
+    expect(seedSession(worktree, main)).toBe(false);
+    expect(loadSession(worktree)?.layout).toEqual(own.layout);
+    expect(seedSession(main, main)).toBe(false);
   });
 });

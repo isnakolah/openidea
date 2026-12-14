@@ -87,6 +87,42 @@ describe("tab model", () => {
     expect(labels(s)).toEqual([]);
   });
 
+  it("opens a tab pinned at the front, where bulk closes and a kept Close All leave it", () => {
+    let s = initialTabsState();
+    for (const p of ["a", "b", "c"]) s = open(s, p);
+    s = togglePin(s, s.activePane, s.panes[s.activePane]!.tabs[0]!.id);
+    // A kind that opens pinned (`pinnedByDefault`): after the pinned tabs, whatever the asked index.
+    s = open(s, "web", { pinned: true, index: 4 });
+    expect(labels(s)).toEqual(["a^", "web^", "b", "c"]);
+    expect(active(s)).toBe("web");
+    const c = s.panes[s.activePane]!.tabs[3]!;
+    s = closeOthers(s, s.activePane, c.id);
+    expect(labels(s)).toEqual(["a^", "web^", "c"]);
+    // Close All Tabs closes pinned tabs, except the ones `keep` names.
+    s = closeAll(s, s.activePane, false, (t) => t.pinned && t.input.path === "web");
+    expect(labels(s)).toEqual(["web^"]);
+    expect(active(s)).toBe("web");
+    // Unpinned, it is a tab like any other.
+    s = togglePin(s, s.activePane, s.panes[s.activePane]!.tabs[0]!.id);
+    s = closeAll(s, s.activePane, false, (t) => t.pinned && t.input.path === "web");
+    expect(labels(s)).toEqual([]);
+  });
+
+  it("unpins a tab right after the pinned ones, or at the end of the tabs when asked", () => {
+    let s = initialTabsState();
+    for (const p of ["a", "b", "c", "d"]) s = open(s, p);
+    const id = (path: string) => s.panes[s.activePane]!.tabs.find((t) => t.input.path === path)!.id;
+    s = togglePin(s, s.activePane, id("a"));
+    s = togglePin(s, s.activePane, id("b"));
+    expect(labels(s)).toEqual(["a^", "b^", "c", "d"]);
+    expect(labels(togglePin(s, s.activePane, id("a")))).toEqual(["b^", "a", "c", "d"]);
+    s = togglePin(s, s.activePane, id("a"), true);
+    expect(labels(s)).toEqual(["b^", "c", "d", "a"]);
+    // Pinning again goes to the end of the pinned group either way.
+    s = togglePin(s, s.activePane, id("a"), true);
+    expect(labels(s)).toEqual(["b^", "a^", "c", "d"]);
+  });
+
   it("closes tabs to the left and unmodified tabs, keeping pinned ones", () => {
     let s = initialTabsState();
     for (const p of ["a", "b", "c", "d"]) s = open(s, p);
