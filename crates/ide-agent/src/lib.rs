@@ -4259,6 +4259,53 @@ impl AgentManager {
         }
     }
 
+    /// The agent's answer to `question` from the conversation of task `id`, beside the turn it
+    /// may be running: neither joins the conversation. A released agent is started for it.
+    pub async fn side_question(
+        &self,
+        id: &str,
+        question: &str,
+        cancel: ide_core::CancellationToken,
+    ) -> IdeResult<String> {
+        #[derive(Deserialize)]
+        struct Reply {
+            answer: String,
+        }
+        let question = question.trim();
+        if question.is_empty() {
+            return Err(IdeError::invalid("the question is empty"));
+        }
+        let task = self.task(id)?;
+        // A release scheduled before this question must not stop the agent while it answers.
+        task.idle_epoch.fetch_add(1, Ordering::AcqRel);
+        let running = task.live.lock().clone().filter(|l| !l.peer.is_closed());
+        let live = match running {
+            Some(live) => live,
+            None => {
+                if task.state.lock().session_id.is_none() {
+                    return Err(IdeError::invalid("the conversation hasn't started yet"));
+                }
+                // As for its history: a failed start must not give up the recorded conversation.
+                let epoch = self.shared.shutdown_epoch();
+                task.ensure_session_for(epoch, OpenFor::History).await.map_err(IdeError::internal)?
+            }
+        };
+        let answer = if live.capabilities.side_question {
+            let params = json!({ "sessionId": live.session, "question": question });
+            match live.peer.request::<_, Reply>("_openidea/side_question", params, Some(cancel)).await {
+                Ok(reply) => Ok(reply.answer),
+                Err(RpcError::Cancelled) => Err(IdeError::cancelled()),
+                Err(error) => Err(IdeError::internal(task.describe(error))),
+            }
+        } else {
+            Err(IdeError::invalid("this agent can't answer beside its work"))
+        };
+        if !task.state.lock().busy {
+            task.release_when_idle();
+        }
+        answer
+    }
+
     /// Stops background task `background` of task `id`.
     pub async fn stop_background(&self, id: &str, background: &str) -> IdeResult<()> {
         let task = self.task(id)?;
@@ -10627,6 +10674,7 @@ fn capabilities_of(init: &acp::Negotiated) -> (AgentCapabilities, bool) {
         steer: steer_method(init).is_some(),
         background_tasks: meta("/openidea/backgroundTasks"),
         context_usage: meta("/openidea/contextUsage"),
+        side_question: meta("/openidea/sideQuestion"),
     };
     (capabilities, init.prompt("embeddedContext"))
 }

@@ -122,6 +122,8 @@ import { openSessions, useWorkStatus } from "../sessions/sessionsState";
 import { MergeBackCard } from "../sessions/MergeBack";
 import { useQueuedAsks } from "../askBox/enqueue";
 import { QueuedAskRow } from "../askBox/QueuedAsk";
+import { SideQuestions } from "../sideQuestion/SideQuestions";
+import { askBtw, canAskAside, parseBtw, useTaskSideQuestions } from "../sideQuestion/store";
 import { SideAsk } from "./SideAsk";
 import { worksElsewhere } from "../sessionArrival";
 
@@ -549,10 +551,12 @@ function ActivityBar({
   );
   const background = (task.background ?? []).filter((b) => b.kind !== "local_agent");
   const offScreen = useOffScreenBrowsers(task.id);
+  const asksAside = useTaskSideQuestions(task.id).length > 0;
   const hasSummaryRow = planShown || hasEdits;
   const hasAnything =
     !!pending ||
     !!sideAsk ||
+    asksAside ||
     offScreen.length > 0 ||
     hasSummaryRow ||
     workingSubagents ||
@@ -576,6 +580,7 @@ function ActivityBar({
     <div className={styles.activityBar} data-testid="activity-bar">
       {pending && <PendingPermission task={task} entry={pending} />}
       {!pending && sideAsk && <SideAsk key={sideAsk.id} ask={sideAsk} />}
+      <SideQuestions task={task} />
       {hasSummaryRow && (
         <div className={styles.activityStrip}>
           <div className={styles.activityStripMain}>
@@ -972,8 +977,18 @@ export function SessionComposer({
     changingAgent ? null : task.id,
     changingAgent ? (provider?.commands ?? NO_COMMANDS) : task.commands,
   );
+  const asksAside = !changingAgent && canAskAside(task);
   const agentCommands = useMemo<AgentCommand[]>(() => {
     const builtins: AgentCommand[] = [
+      ...(asksAside
+        ? [
+            {
+              name: "btw",
+              description: tx("Ask a side question without interrupting the agent"),
+              hint: "<question>",
+            },
+          ]
+        : []),
       {
         name: "loop",
         description: tx("Repeat a prompt in this session on an interval"),
@@ -992,7 +1007,7 @@ export function SessionComposer({
     ];
     const existing = new Set(rawAgentCommands.map((c) => c.name));
     return [...rawAgentCommands, ...builtins.filter((b) => !existing.has(b.name))];
-  }, [rawAgentCommands]);
+  }, [rawAgentCommands, asksAside]);
   const busy = isBusy(task.status);
   const shellRunning = useAgents((s) => s.shellRunning.has(task.id));
   const queuedEdit = useAgents((s) => s.queuedEdits.get(task.id) ?? null);
@@ -1069,6 +1084,14 @@ export function SessionComposer({
       return;
     }
     if (!canSend(composer) || unavailableModel || sending || configChange.current || task.status === "archived") return;
+    const aside = asksAside && !queuedEdit && composer.images.length === 0 ? parseBtw(composer.text) : null;
+    if (aside !== null) {
+      // Only `/btw`: wait for the question.
+      if (!aside) return;
+      updateComposer(task.id, emptyDraft());
+      void askBtw(task.id, aside);
+      return;
+    }
     const rawSlashName = /^\/([a-z0-9_-]+)/i.exec(composer.text.trim())?.[1]?.toLowerCase();
     const providerOwnsSlash = !!rawSlashName && rawAgentCommands.some((c) => c.name.toLowerCase() === rawSlashName);
     const parsedSchedule =

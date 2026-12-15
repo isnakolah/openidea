@@ -59,6 +59,8 @@ pub struct AgentCapabilities {
     pub background_tasks: bool,
     /// The connected agent can report a breakdown of its context window.
     pub context_usage: bool,
+    /// It answers a question about the conversation beside the running turn (`/btw`).
+    pub side_question: bool,
 }
 
 /// Why `AgentManager` is shutting down its live tasks.

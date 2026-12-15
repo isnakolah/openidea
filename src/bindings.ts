@@ -476,6 +476,11 @@ export const commands = {
 	 *  starting a turn; its output goes to the agent with the next message.
 	 */
 	agentShell: (task: string, command: string, request: RequestId) => typedError<null, IdeError>(__TAURI_INVOKE("agent_shell", { task, command, request })),
+	/**
+	 *  Answers `question` from `task`'s conversation beside its running turn; neither joins the
+	 *  conversation. Cancel with `cancel_request(request)`.
+	 */
+	agentSideQuestion: (task: string, question: string, request: RequestId) => typedError<string, IdeError>(__TAURI_INVOKE("agent_side_question", { task, question, request })),
 	/**  Resolves a GitHub `owner/repo[/path][@ref]` source and lists the `SKILL.md` skills in it. */
 	agentSkillsBrowse: (source: string, request: RequestId) => typedError<RemoteSkillBrowseResult, IdeError>(__TAURI_INVOKE("agent_skills_browse", { source, request })),
 	/**  Installs the selected skill subtree into `~/.agents/skills` (User) or `<workspace>/.agents/skills` (Workspace). */
@@ -4682,6 +4687,8 @@ export type AgentCapabilities = {
 	backgroundTasks?: boolean,
 	/**  The connected agent can report a breakdown of its context window. */
 	contextUsage?: boolean,
+	/**  It answers a question about the conversation beside the running turn (`/btw`). */
+	sideQuestion?: boolean,
 };
 
 /**
