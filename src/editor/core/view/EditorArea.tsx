@@ -16,7 +16,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type FocusEvent,
   type ReactNode,
 } from "react";
@@ -64,6 +63,7 @@ import {
   acquirePopup,
   EmptyState,
   fileIconName,
+  Icon,
   IconButton,
   Menu,
   SplitGroup,
@@ -324,8 +324,8 @@ function PaneView({ paneId }: { paneId: string }) {
   const tabLabels = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabTitle)));
   const tabIcons = useFileDecorations(useShallow(() => paths.map((p) => getFileDecoration(p)?.tabIcon)));
   const errors = useFileDecorations(useShallow(() => paths.map((p) => !!p && !!getFileDecoration(p)?.error)));
-  const dots = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.dot ?? "") : ""))));
-  const dotTitles = useFileDecorations(
+  const marks = useFileDecorations(useShallow(() => paths.map((p) => (p ? (getFileDecoration(p)?.mark ?? "") : ""))));
+  const markTitles = useFileDecorations(
     useShallow(() => paths.map((p) => (p ? getFileDecoration(p)?.tooltip : undefined))),
   );
   const fileColors = useFileColors("editorTabs");
@@ -451,14 +451,10 @@ function PaneView({ paneId }: { paneId: string }) {
           originTooltip ?? virtualTooltip(t.input) ?? (showFullPathOnHover ? (t.input.path ?? plain) : undefined),
         trailing:
           kindMark ??
-          (t.input.kind === "file" && dots[i] ? (
-            <span
-              className={styles.tabDot}
-              style={{ "--tab-dot": dots[i] } as CSSProperties}
-              title={dotTitles[i]}
-              aria-label={dotTitles[i]}
-              role="img"
-            />
+          (t.input.kind === "file" && marks[i] ? (
+            <span className={styles.tabMark} title={markTitles[i]} aria-label={markTitles[i]} role="img">
+              <Icon name={marks[i]} size={12} />
+            </span>
           ) : undefined),
         editor:
           editing?.tabId === t.id ? (
@@ -480,8 +476,8 @@ function PaneView({ paneId }: { paneId: string }) {
     dirty,
     colors,
     errors,
-    dots,
-    dotTitles,
+    marks,
+    markTitles,
     tints,
     tabLabels,
     tabIcons,

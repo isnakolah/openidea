@@ -211,13 +211,10 @@
   flex: none;
   max-width: calc(100% - var(--tab-directory-min));
 }
-/* An agent changed the file (`FileDecoration.dot`). */
-.tabDot {
+/* The agent that changed the file (`FileDecoration.mark`). */
+.tabMark {
+  display: inline-flex;
   flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--tab-dot);
 }
 .dupe {
   color: var(--fg-faint);

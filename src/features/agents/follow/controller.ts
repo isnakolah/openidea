@@ -19,7 +19,7 @@ import {
   type FileDecoration,
 } from "@/workbench/contributions";
 import { SESSION_KIND, TOOL_WINDOW, isBusy } from "../model";
-import { loadEntries, useAgents } from "../store";
+import { agentIcon, loadEntries, useAgents } from "../store";
 import { markEdit as markInEditor } from "./editor";
 import { editLine, type EditText } from "./ranges";
 import { isFollowing } from "./followState";
@@ -68,9 +68,10 @@ const sameTargets = (a: ReadonlyMap<string, EditTarget>, b: ReadonlyMap<string, 
   });
 
 const sameStyles = (a: ReadonlyMap<string, TaskStyle>, b: ReadonlyMap<string, TaskStyle>) =>
-  a.size === b.size && [...a].every(([id, s]) => b.get(id)?.label === s.label && b.get(id)?.color === s.color);
+  a.size === b.size &&
+  [...a].every(([id, s]) => b.get(id)?.label === s.label && b.get(id)?.color === s.color && b.get(id)?.icon === s.icon);
 
-/** The Project view and tab marks: the agent's name after files it changed, a dot on their tabs. */
+/** The Project view and tab marks: the agent's logo after files it changed, and on their tabs. */
 function fileMarks(
   tasks: readonly AgentTask[],
   entries: ReadonlyMap<string, AgentEntry[]>,
@@ -95,9 +96,9 @@ function fileMarks(
     if (!style) return;
     const tooltip = now ? tx`${style.label} is editing` : tx`Changed by ${style.label}`;
     out.set(path, {
-      suffix: [{ text: now ? tx`${style.label} · editing` : style.label, color: style.color }],
+      suffix: [{ text: "", icon: style.icon, label: tooltip }],
       tooltip,
-      dot: style.color,
+      mark: style.icon,
     });
   };
   for (const [path, task] of changed) mark(path, task, false);
@@ -106,7 +107,7 @@ function fileMarks(
 }
 
 const marksKey = (m: ReadonlyMap<string, FileDecoration>) =>
-  [...m].map(([p, d]) => `${p}\u0000${d.tooltip}\u0000${d.dot}`).join("\u0001");
+  [...m].map(([p, d]) => `${p}\u0000${d.tooltip}\u0000${d.mark}`).join("\u0001");
 
 /** The file the followed agent changed last in this turn while it works and is followed: its caret rests there. */
 function caretPathOf(task: string | null, busy: boolean, entries: readonly AgentEntry[] | undefined): string | null {
@@ -375,6 +376,7 @@ export function activateFollowController(): () => void {
         styles.set(t.id, {
           label: s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
           color: agentColor(t.provider),
+          icon: agentIcon(t.provider, s.providers),
         });
       if (!sameStyles(styles, f.styles)) patch.styles = styles;
 

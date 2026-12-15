@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEntry, AgentTask } from "@/bindings";
-import { provideEditorService, type EditorService } from "@/workbench/contributions";
+import { getFileDecoration, provideEditorService, type EditorService } from "@/workbench/contributions";
 
 const mocks = vi.hoisted(() => ({ files: new Set<string>() }));
 vi.mock("@/bindings", async (original) => {
@@ -130,4 +130,13 @@ describe("Follow opens only what it can open", () => {
     await flush();
     expect(opened()).toEqual([A]);
   });
+});
+
+it("marks the files an agent changed with its logo, in the Project view and on the tab", () => {
+  start([user, edit("e1", A, "completed"), edit("e2", NEW, "running")]);
+  expect(getFileDecoration(A)).toMatchObject({
+    suffix: [{ text: "", icon: "agent-claude", label: "Changed by claude" }],
+    mark: "agent-claude",
+  });
+  expect(getFileDecoration(NEW)).toMatchObject({ mark: "agent-claude", tooltip: "claude is editing" });
 });

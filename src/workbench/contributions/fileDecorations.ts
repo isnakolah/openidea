@@ -37,8 +37,8 @@ export interface FileDecoration {
   /** Short badge text, e.g. a problem count. */
   badge?: string;
   tooltip?: string;
-  /** CSS colour of a dot at the end of the file's editor tab (an agent changed it); `tooltip` is its title. */
-  dot?: string;
+  /** Icon at the end of the file's editor tab (the agent that changed it); `tooltip` is its title. */
+  mark?: string;
   /** Wavy-underline style emphasis for files with errors (IDEA red underline). */
   error?: boolean;
   /** Dim the entry (ignored/excluded). */
