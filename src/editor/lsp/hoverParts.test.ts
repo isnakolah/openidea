@@ -121,4 +121,18 @@ describe("commitsOf", () => {
     const blame = Array.from({ length: 9 }, (_, i) => line(`c${i}`, i));
     expect(commitsOf(blame, 0, 8, 3)).toHaveLength(3);
   });
+
+  it("reads the container of the name, not of the types around it", () => {
+    const of = (signature: string, body?: string) => containerOf(signature, body).join(".");
+    expect(of("bool Dictionary<string, int>.TryGetValue(string key, out int value)")).toBe("Dictionary");
+    expect(
+      of("SortKeys<A, B> SortKeys<A, B>.AddDefault<DateTime>(System.Linq.Expressions.Expression<Func<B>> m)"),
+    ).toBe("SortKeys");
+    expect(of("struct App.Kernel.Outcome<T>\n    where T : App.Kernel.Errors.Error")).toBe("App.Kernel");
+    expect(of("(awaitable) Task<Page<T>?> Svc.Get<T>(int id)")).toBe("Svc");
+    expect(of("List<T> Page<T>.Data { get; set; }")).toBe("Page");
+    expect(of("(parameter) string? Status", "[`UserStatus`](#source-ref:1,2:%2Fw%2FQuery.cs). See App.Users.")).toBe(
+      "",
+    );
+  });
 });

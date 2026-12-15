@@ -84,6 +84,7 @@ mod replace_all;
 mod roslyn_doc_comment;
 mod roslyn_editorconfig;
 mod roslyn_hints;
+mod roslyn_hover_docs;
 mod roslyn_metadata_as_source;
 mod roslyn_project_references;
 mod roslyn_unity;

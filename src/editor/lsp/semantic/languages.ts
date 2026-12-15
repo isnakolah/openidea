@@ -6,6 +6,7 @@
 import type { EditorState, Text } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { Tree } from "@lezer/common";
+import type { Location, Markup } from "@/bindings";
 import type { ContributedIntention } from "@/editor/api";
 
 /** One decorated range; `source` says which parse-tree pass produced it. */
@@ -43,6 +44,13 @@ export interface ConstructDoc {
   externalUrl?: string;
 }
 
+export interface SourceDocs {
+  markup: Markup;
+  /** A type's declaration as written, for the hover card's signature. */
+  declaration?: string;
+  namespace?: string;
+}
+
 export interface LanguageSemantics {
   /** Classifies identifiers from the parse tree (`"from:to"` → kind). */
   symbolKinds?(tree: Tree, doc: Text): Map<string, string>;
@@ -75,6 +83,11 @@ export interface LanguageSemantics {
   isLocal?(token: Pick<SemanticToken, "type" | "modifiers" | "kind">): boolean;
   /** Display the leading signature in Quick Documentation without changing the server response. */
   formatDocSignature?(text: string): string;
+  /**
+   * The documentation as the declaration's source has it, for a server whose hover (`markup`) leaves
+   * part of it out; null when the source has none to add.
+   */
+  sourceDocs?(markup: Markup, declared: Location): Promise<SourceDocs | null>;
   /** Documentation of the language construct called at `pos`, if there is one. */
   constructAt?(state: EditorState, pos: number): ConstructDoc | null;
   /** Construct documentation by name (completion item detail). */

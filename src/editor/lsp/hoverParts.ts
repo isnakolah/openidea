@@ -63,17 +63,34 @@ export function kindOf(signature: string | null): string | null {
 
 const QUALIFIED = /[A-Za-z_][\w]*(?:(?:\.|::)[A-Za-z_][\w]*)+/g;
 
+/** Where a declaration stops naming its symbol: base types, constraints, accessors, a value. */
+const AFTER_NAME = /\s(?:where|extends|implements)\s|:\s|[{=]/;
+
+/** The signature up to its parameters, without generics: `bool Dictionary.TryGetValue`. */
+function declaredName(signature: string): string {
+  let s = signature.replace(/^\([a-z][a-z, ]*\)\s+/, "");
+  for (let before = ""; before !== s;) {
+    before = s;
+    s = s.replace(/<[^<>]*>/g, "");
+  }
+  const params = s.indexOf("(");
+  if (params > 0) s = s.slice(0, params);
+  const end = s.search(AFTER_NAME);
+  return end > 0 ? s.slice(0, end) : s;
+}
+
 /**
  * The containers of the declared symbol, outermost first (`["App", "Features", "Users"]`
- * for `App.Features.Users.CreateUser`): the longest qualified name in the signature,
- * else in the documentation. Member access in a default value is not a container.
+ * for `App.Features.Users.CreateUser`): the longest qualified name in what the signature
+ * declares, else the documentation's first line when it only says that (`in record App.Users.CreateUser`).
  */
 export function containerOf(signature: string | null, body = ""): string[] {
   const pick = (text: string) => {
-    const names = (text.replace(/=\s*[^,)]*/g, "").match(QUALIFIED) ?? []).map((n) => n.split(/\.|::/));
+    const names = (text.match(QUALIFIED) ?? []).map((n) => n.split(/\.|::/));
     return names.sort((a, b) => b.length - a.length)[0] ?? null;
   };
-  const parts = (signature && pick(signature)) ?? pick(body.split("\n")[0] ?? "");
+  const first = /^(?:in (?:[a-z]+ ){0,2})?[`*_]*([\w.:]+)[`*_]*$/.exec((body.split("\n")[0] ?? "").trim())?.[1] ?? "";
+  const parts = (signature && pick(declaredName(signature))) ?? pick(first);
   return parts ? parts.slice(0, -1) : [];
 }
 

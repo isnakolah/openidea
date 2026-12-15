@@ -4,6 +4,7 @@
   display: flex;
   flex-direction: column;
   width: min(560px, 90vw);
+  max-width: 100%;
   max-height: 520px;
   min-height: 0;
   color: var(--fg);
@@ -319,7 +320,8 @@
   font-size: var(--hc-code, var(--fs-code));
 }
 
-.signature :global(pre) {
+/* Over the documentation popup's own code blocks, which are inset. */
+.card .signature :global(.cm-lsp-markdown pre) {
   margin: 0;
   padding: 0;
   background: none;
@@ -335,11 +337,14 @@
   text-overflow: ellipsis;
 }
 
-/* 4 · documentation: the only slot that scrolls */
-.docs {
+/* 4 and 5 · documentation and its sections: the only part that scrolls, as one */
+.scroll {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+.docs {
   padding-top: 0;
   overflow-wrap: anywhere;
 }
@@ -374,17 +379,20 @@
   min-width: 0;
 }
 
-/* Type parameter, then what it stands for: two aligned columns. */
-.typeArgs {
+/* A name, then what it stands for or means: two aligned columns. */
+.named {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: var(--space-0-5) var(--space-3);
   align-items: baseline;
   min-width: 0;
 }
-.typeArgName {
-  color: var(--fg-muted);
+/* A section's Markdown, on the row of its label. */
+.metaText {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
+
 .inlineCode {
   color: var(--fg-emphasis);
   font-family: var(--openidea-editor-font, var(--font-mono));
@@ -462,6 +470,11 @@
   border-radius: var(--radius-control);
   font: inherit;
   cursor: pointer;
+  /* A fix can name something longer than the card. */
+  box-sizing: border-box;
+  max-width: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .primary {

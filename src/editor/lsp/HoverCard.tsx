@@ -39,7 +39,14 @@ import type { DocEntry } from "./popupStore";
 import { DocView, DomContent } from "./DocView";
 import { highlightInto, renderMarkup } from "./markdown";
 import { containerOf, kindOf, splitHover, type HoverCommit } from "./hoverParts";
-import { cleanSignature, docSections, kindOfTags, layoutSignature, type DocSections } from "./hoverSignature";
+import {
+  cleanSignature,
+  docSections,
+  kindOfTags,
+  layoutSignature,
+  type DocSections,
+  type NamedText,
+} from "./hoverSignature";
 import {
   layoutType,
   messageParts,
@@ -101,8 +108,7 @@ function usagesText(tx: ReturnType<typeof useTx>, n: number): string {
   return n === 1 ? tx("1 usage") : tx`${n} usages`;
 }
 
-const hasSections = (s: DocSections) =>
-  s.params.length > 0 || !!s.returns || s.throws.length > 0 || !!s.value || s.typeArgs.length > 0;
+const hasSections = ({ body: _, ...sections }: DocSections) => Object.values(sections).some((s) => !!s?.length);
 
 /** The syntax colour the editor gives a name of this kind. */
 function nameColour(kind: string | null): "function" | "type" | "property" | "variable" | "constant" | "plain" {
@@ -393,6 +399,38 @@ function MetaRow({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+type RenderMarkdown = (text: string) => ReactNode;
+
+/** Names and what the documentation says of each, in two aligned columns. */
+function NamedRow({ label, rows, render }: { label: string; rows: NamedText[]; render: RenderMarkdown }) {
+  if (!rows.length) return null;
+  return (
+    <MetaRow label={label}>
+      <div className={styles.named}>
+        {rows.map((row) => (
+          <Fragment key={row.name}>
+            <code className={styles.inlineCode}>{row.name}</code>
+            {render(row.text)}
+          </Fragment>
+        ))}
+      </div>
+    </MetaRow>
+  );
+}
+
+function ListRow({ label, rows, render }: { label: string; rows: string[]; render: RenderMarkdown }) {
+  if (!rows.length) return null;
+  return (
+    <MetaRow label={label}>
+      <div className={styles.metaList}>
+        {rows.map((row) => (
+          <Fragment key={row}>{render(row)}</Fragment>
+        ))}
+      </div>
+    </MetaRow>
+  );
+}
+
 type DocHistoryState = ReturnType<HoverDoc["getState"]>;
 
 /** A card with documentation follows its history (links followed in it, Back). */
@@ -446,7 +484,7 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
     );
 
   const minimal = style === "minimal";
-  const signature = clean ? layoutSignature(clean.signature) : null;
+  const signature = clean ? layoutSignature(entry?.declaration ?? clean.signature) : null;
   const letter = kindLetter(kind);
   const name = input.symbol;
   const latest = commits.state === "done" ? (commits.value?.[0] ?? null) : null;
@@ -460,6 +498,15 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
       sources.pin();
     }
   };
+  const markdown: RenderMarkdown = (text) => (
+    <DomContent
+      key={text}
+      className={clsx(styles.metaText, selectableText)}
+      build={() =>
+        renderMarkup({ kind: "markdown", value: text }, entry?.language ?? null, doc ? docLinkHandler(doc) : undefined)
+      }
+    />
+  );
   const showHeader = !!(letter || container.length || (name && doc));
   const ariaLabel = name
     ? tx(doc ? "{name} documentation" : "{name} problem").replace("{name}", name)
@@ -521,80 +568,70 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
         />
       )}
 
-      {!minimal && doc && entry && sections.body && (
-        <DomContent
-          key={sections.body}
-          className={clsx(styles.slot, styles.docs, selectableText)}
-          build={() => renderMarkup({ kind: "markdown", value: sections.body }, entry.language, docLinkHandler(doc))}
-        />
-      )}
+      {!minimal && doc && (sections.body || hasSections(sections) || latest) && (
+        <div className={styles.scroll}>
+          {entry && sections.body && (
+            <DomContent
+              key={sections.body}
+              className={clsx(styles.slot, styles.docs, selectableText)}
+              build={() =>
+                renderMarkup({ kind: "markdown", value: sections.body }, entry.language, docLinkHandler(doc))
+              }
+            />
+          )}
 
-      {!minimal && doc && (hasSections(sections) || latest) && (
-        <dl className={clsx(styles.slot, styles.meta)}>
-          {sections.params.length > 0 && (
-            <MetaRow label={tx("Parameters")}>
-              <span className={styles.metaList}>
-                {sections.params.map((p) => (
-                  <span key={p.name}>
-                    <code className={styles.inlineCode}>{p.name}</code>
-                    {p.text && ` — ${p.text}`}
+          {(hasSections(sections) || latest) && (
+            <dl className={clsx(styles.slot, styles.meta)}>
+              <NamedRow label={tx("Type parameters")} rows={sections.typeParams} render={markdown} />
+              {sections.typeArgs.length > 0 && (
+                <MetaRow label={tx("Type arguments")}>
+                  <div className={styles.named}>
+                    {sections.typeArgs.map((a) => (
+                      <Fragment key={a.name}>
+                        <code className={styles.inlineCode}>{a.name}</code>
+                        <HighlightedCode text={a.type} language={entry?.language ?? null} />
+                      </Fragment>
+                    ))}
+                  </div>
+                </MetaRow>
+              )}
+              <NamedRow label={tx("Parameters")} rows={sections.params} render={markdown} />
+              {sections.value && <MetaRow label={tx("Value")}>{markdown(sections.value)}</MetaRow>}
+              {sections.returns && <MetaRow label={tx("Returns")}>{markdown(sections.returns)}</MetaRow>}
+              <ListRow label={tx("Responses")} rows={sections.responses} render={markdown} />
+              <ListRow label={tx("Throws")} rows={sections.throws} render={markdown} />
+              <ListRow label={tx("See also")} rows={sections.seeAlso} render={markdown} />
+              {latest && (
+                <MetaRow label={tx("Blame")}>
+                  <span className={styles.blame}>
+                    <Icon name="commit" size={14} className={styles.blameIcon} />
+                    <span className={styles.author}>{latest.author}</span>
+                    {latest.timeMs > 0 && (
+                      <span className={styles.muted} title={new Date(latest.timeMs).toLocaleString()}>
+                        {new Date(latest.timeMs).toLocaleDateString(undefined, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      className={clsx(styles.link, styles.sha)}
+                      title={tx("Show Commit in Git Log")}
+                      onClick={() => void executeAction("vcs.showCommit", latest.commit)}
+                    >
+                      {latest.commit.slice(0, 7)}
+                    </button>
+                    <span className={styles.summary} title={latest.summary}>
+                      {latest.summary}
+                    </span>
                   </span>
-                ))}
-              </span>
-            </MetaRow>
+                </MetaRow>
+              )}
+            </dl>
           )}
-          {sections.typeArgs.length > 0 && (
-            <MetaRow label={tx("Type arguments")}>
-              <span className={styles.typeArgs}>
-                {sections.typeArgs.map((a) => (
-                  <Fragment key={a.name}>
-                    <code className={clsx(styles.inlineCode, styles.typeArgName)}>{a.name}</code>
-                    <HighlightedCode text={a.type} language={entry?.language ?? null} />
-                  </Fragment>
-                ))}
-              </span>
-            </MetaRow>
-          )}
-          {sections.value && <MetaRow label={tx("Value")}>{sections.value}</MetaRow>}
-          {sections.returns && <MetaRow label={tx("Returns")}>{sections.returns}</MetaRow>}
-          {sections.throws.length > 0 && (
-            <MetaRow label={tx("Throws")}>
-              <span className={styles.metaList}>
-                {sections.throws.map((t) => (
-                  <span key={t}>{t}</span>
-                ))}
-              </span>
-            </MetaRow>
-          )}
-          {latest && (
-            <MetaRow label={tx("Blame")}>
-              <span className={styles.blame}>
-                <Icon name="commit" size={14} className={styles.blameIcon} />
-                <span className={styles.author}>{latest.author}</span>
-                {latest.timeMs > 0 && (
-                  <span className={styles.muted} title={new Date(latest.timeMs).toLocaleString()}>
-                    {new Date(latest.timeMs).toLocaleDateString(undefined, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className={clsx(styles.link, styles.sha)}
-                  title={tx("Show Commit in Git Log")}
-                  onClick={() => void executeAction("vcs.showCommit", latest.commit)}
-                >
-                  {latest.commit.slice(0, 7)}
-                </button>
-                <span className={styles.summary} title={latest.summary}>
-                  {latest.summary}
-                </span>
-              </span>
-            </MetaRow>
-          )}
-        </dl>
+        </div>
       )}
 
       {actions && <Actions actions={actions} />}

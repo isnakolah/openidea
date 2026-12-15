@@ -39,6 +39,7 @@ mod plugin_requests;
 mod pull;
 mod razor;
 mod roslyn;
+mod roslyn_docs;
 mod scope;
 mod server;
 mod source_actions;
@@ -2612,6 +2613,9 @@ impl LspManager {
         }
         let mut out = item;
         convert::overlay_completion(&self.conv(t.enc()), &snap.path, &mut out, resolved, false);
+        if t.server.name == roslyn::NAME {
+            roslyn_docs::clean_markup(&mut out.documentation);
+        }
         if !self.bound_completion(doc, &mut out) {
             return Err(IdeError::cancelled());
         }
@@ -2632,6 +2636,9 @@ impl LspManager {
                 Err(e) if e.kind == ErrorKind::TimedOut && t.server.is_loading() => out.value = Some(None),
                 Ok(Some(h)) => {
                     if let Some(mut h) = convert::hover(&self.conv(t.enc()), &snap.path, h) {
+                        if t.server.name == roslyn::NAME {
+                            h.contents.value = roslyn_docs::clean(&h.contents.value);
+                        }
                         if let Some(range) = h.range {
                             let Some(range) = self.clip_injected_range(doc, range) else { continue };
                             h.range = Some(range);
@@ -2659,7 +2666,10 @@ impl LspManager {
                 .await
             {
                 Ok(Some(h)) => {
-                    if let Some(h) = convert::signature_help(t.enc(), h) {
+                    if let Some(mut h) = convert::signature_help(t.enc(), h) {
+                        if t.server.name == roslyn::NAME {
+                            h.signatures.iter_mut().for_each(|s| roslyn_docs::clean_markup(&mut s.documentation));
+                        }
                         return Ok(Some(h));
                     }
                     out.value = Some(None);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanSignature, docSections, kindOfTags, layoutSignature } from "./hoverSignature";
+import { cleanSignature, docSections, kindOfTags, layoutSignature, withDeclaration } from "./hoverSignature";
 
 const ROSLYN =
   "(awaitable, extension) Task IDistributedCache.SetStringAsync(string key, string value, DistributedCacheEntryOptions options, [CancellationToken token = default]) (+ 1 overload)";
@@ -15,6 +15,14 @@ describe("hover signature", () => {
     expect(kindOfTags(clean.tags)).toBe("method");
     expect(kindOfTags(cleanSignature("(local variable) string title").tags)).toBe("variable");
     expect(cleanSignature("(field) int Todo.MaxTitleLength").signature).toBe("int Todo.MaxTitleLength");
+  });
+
+  it("names a type without its namespace, which the header shows", () => {
+    expect(cleanSignature("record Vertical.Slice.Queries.Outcome<T, TError>").signature).toBe(
+      "record Outcome<T, TError>",
+    );
+    expect(cleanSignature("class System.Net.Http.HttpClient").signature).toBe("class HttpClient");
+    expect(cleanSignature("class Foo extends a.b.Bar").signature).toBe("class Foo extends a.b.Bar");
   });
 
   it("keeps generic return types and leaves other servers' signatures alone", () => {
@@ -35,6 +43,14 @@ describe("hover signature", () => {
         "    [CancellationToken token = default])",
     );
     expect(layoutSignature("void Run(int a)")).toBe("void Run(int a)");
+    const query =
+      "record ListQuery(int Limit) : IPagedRequest<ListQuery, User, Page<User>>, IAuthorized where T : class";
+    expect(layoutSignature(query)).toBe(
+      "record ListQuery(\n    int Limit)\n    : IPagedRequest<ListQuery, User, Page<User>>, IAuthorized\n    where T : class",
+    );
+    expect(withDeclaration("```csharp\nrecord A.B\n```\n\nDocs", "record B(int X)", "A")).toBe(
+      "```csharp\nnamespace A;\nrecord B(int X)\n```\n\nDocs",
+    );
   });
 
   it("moves Roslyn's Returns and Exceptions sections to meta rows", () => {
@@ -75,6 +91,51 @@ describe("hover signature", () => {
     expect(docSections("The cache is full of entries that expire.").typeArgs).toEqual([]);
     expect(docSections("Note is: important").typeArgs).toEqual([]);
     expect(docSections("It is fine").typeArgs).toEqual([]);
+  });
+
+  it("takes every section of a C# comment out, their items whole", () => {
+    const s = docSections(
+      [
+        "Gets it.",
+        "",
+        "```csharp",
+        "Returns:",
+        "T is int",
+        "```",
+        "",
+        "**Parameters:**",
+        "- `id` — The id.",
+        "",
+        "  Never `0`.",
+        "- `ct` — Cancels.",
+        "",
+        "**Returns:**  ",
+        "The page.",
+        "",
+        "  - one",
+        "",
+        "**Responses:**",
+        "- `404` — None.",
+        "",
+        "**Exceptions:**",
+        "- [`IOException`](#x) — On *failure*.",
+        "",
+        "**See also:**",
+        "- `Other`",
+        "",
+        "'q' is not null here.",
+      ].join("\n"),
+    );
+    expect(s.body).toBe("Gets it.\n\n```csharp\nReturns:\nT is int\n```\n\n'q' is not null here.");
+    expect(s.params).toEqual([
+      { name: "id", text: "The id.\n\nNever `0`." },
+      { name: "ct", text: "Cancels." },
+    ]);
+    expect(s.returns).toBe("The page.\n\n- one");
+    expect(s.responses).toEqual(["`404` — None."]);
+    expect(s.throws).toEqual(["[`IOException`](#x) — On *failure*."]);
+    expect(s.seeAlso).toEqual(["`Other`"]);
+    expect(s.typeArgs).toEqual([]);
   });
 
   it("reads JSDoc's @param, @returns and @throws", () => {

@@ -34,6 +34,7 @@ import { DocFindBar } from "./DocFindBar";
 import type { DocEntry } from "./popupStore";
 import { activateDocMatch, clearDocSearch, highlightDocSearch, type DocSearchMatch } from "./docSearch";
 import { renderMarkup } from "./markdown";
+import { withDeclaration } from "./hoverSignature";
 import { useDocumentationFontZoomSurface } from "./fontZoom";
 import styles from "./Popups.module.css";
 
@@ -231,7 +232,11 @@ export function DocView({ host, history, themeClasses }: { host: DocHost; histor
           contentRef={contentRef}
           className={clsx(styles.docBody, selectableText)}
           build={() => {
-            const dom = renderMarkup(entry.markup, entry.language, docLinkHandler(host), prepareDocSignature);
+            const { markup, declaration, namespace } = entry;
+            const shown = declaration
+              ? { ...markup, value: withDeclaration(markup.value, declaration, namespace) }
+              : markup;
+            const dom = renderMarkup(shown, entry.language, docLinkHandler(host), prepareDocSignature);
             linkSignatureTypes(dom, host, entry);
             return dom;
           }}

@@ -15,6 +15,7 @@ import { closePopup, updatePopup, useLspPopup, type DocEntry } from "./popupStor
 import { isEmptyMarkup, languageForPath, openDocLink, sourceLink, type DocLinkHandler } from "./markdown";
 import { resolveGoRef, signatureRef } from "./docLinks/go";
 import { docUrlResolver } from "./docLinks";
+import { followSourceRef, sourceRef } from "./docLinks/sourceRef";
 import { signatureNameTarget } from "./docLinks/signature";
 import type { DocTarget } from "./docLinks/symbols";
 import { languageSemantics } from "./semantic/languages";
@@ -168,6 +169,23 @@ export function hoverCandidates(lineText: string, col: number): number[] {
   return out;
 }
 
+/** How long documentation waits for its declaration's source, which the server may still be loading. */
+const SOURCE_DOCS_WAIT_MS = 400;
+
+/** `entry` with the documentation its declaration has in the source, for a language whose server leaves part of it out. */
+export async function withSourceDocs(entry: DocEntry): Promise<DocEntry> {
+  const read = languageSemantics(entry.language)?.sourceDocs;
+  const source = entry.source;
+  if (!read || !source) return entry;
+  const found = (async () => {
+    const declared = await source();
+    return declared && (await read(entry.markup, declared));
+  })().catch(() => null);
+  const late = new Promise<null>((resolve) => setTimeout(resolve, SOURCE_DOCS_WAIT_MS, null));
+  const docs = await Promise.race([found, late]);
+  return docs ? { ...entry, ...docs } : entry;
+}
+
 async function docAt(target: { path: string; line: number; col: number }): Promise<DocEntry | null> {
   const line = (await readFileLines(target.path))?.[target.line] ?? "";
   return withDocument(target.path, async (doc) => {
@@ -181,12 +199,12 @@ async function docAt(target: { path: string; line: number; col: number }): Promi
           path: target.path,
           range: { start: { line: target.line, col }, end: { line: target.line, col } },
         };
-        return {
+        return withSourceDocs({
           markup: hover.contents,
           language: languageForPath(target.path),
           file: target.path,
           source: async () => location,
-        };
+        });
       }
     }
     return null;
@@ -212,6 +230,17 @@ async function followTo(host: DocHost, target: DocTarget) {
  */
 export function docLinkHandler(host: DocHost): DocLinkHandler {
   return (href, e) => {
+    const ref = sourceRef(href);
+    if (ref) {
+      const open = hasPrimaryModifier(e);
+      void followSourceRef(ref).then((found) => {
+        if (!found) return;
+        if (!open) return followTo(host, found);
+        closeHost(host);
+        void openCodeLocation(found.path, { line: found.line, col: found.col });
+      });
+      return true;
+    }
     const target = sourceLink(href);
     const web = target ? null : docUrlResolver(href);
     if ((!target && !web) || hasPrimaryModifier(e)) {

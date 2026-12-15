@@ -79,6 +79,16 @@ function matchInlineDollar(src: string, protectedDollar: RegExp): { end: number;
  */
 const isPaddedBracketMath = (text: string) => /^\s/.test(text) && /\s$/.test(text) && !text.includes("\\[");
 
+/**
+ * With `strictBrackets`, `\( ... \)` is math only when it reads as a formula. Servers such as Roslyn
+ * escape every parenthesis of their prose (`\(default Paging\.Limit\)`), so a word of more than
+ * one letter that isn't a TeX command, or no letter at all, makes it text.
+ */
+const isFormula = (text: string) => {
+  const bare = text.replace(/\\[A-Za-z]+(?:\{[^{}]*\})?/g, "x");
+  return /[A-Za-z]/.test(bare) && !/[A-Za-z]{2}/.test(bare);
+};
+
 /** Matches inline `$$...$$`, `$...$`, `\(...\)`, or `\[...\]` starting at index 0 of `src`. */
 function matchInlineMath(
   src: string,
@@ -107,6 +117,7 @@ function matchInlineMath(
     const close = findClosingDelimiter(src, 2, "\\)");
     if (close > 2) {
       const text = src.slice(2, close);
+      if (strictBrackets && !isFormula(text)) return null;
       if (text.trim()) return { raw: src.slice(0, close + 2), text, display: false };
     }
     return null;
@@ -164,7 +175,7 @@ export function* inlineMathSpans(src: string, protectedDollar = PROTECTED_INLINE
   }
 }
 
-/** `strictBrackets`: single-line `\[...\]` is math only when padded (LSP hovers, see `isPaddedBracketMath`). */
+/** `strictBrackets`, for LSP hovers: escaped brackets are math only as `isPaddedBracketMath` and `isFormula` say. */
 export function mathExtension({ strictBrackets = false }: { strictBrackets?: boolean } = {}): MarkedExtension {
   return {
     hooks: {

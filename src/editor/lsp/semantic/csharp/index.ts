@@ -6,6 +6,7 @@
  */
 import type { Text } from "@codemirror/state";
 import { registerLanguageSemantics, type LanguageSemantics } from "../languages";
+import { csharpSourceDocs } from "./sourceDocs";
 
 const TYPE_KIND_CLASS: Record<string, string> = {
   interface: "cm-sem-csharp-interface",
@@ -105,3 +106,5 @@ const csharpSemantics: LanguageSemantics = {
 };
 
 registerLanguageSemantics("csharp", csharpSemantics);
+// Documentation names the language as the editor's UI does, and Razor files show C# symbols.
+registerLanguageSemantics(["csharp", "c#", "razor"], { sourceDocs: csharpSourceDocs });
