@@ -187,3 +187,12 @@ the Sessions popup share. Doing it once settles both.
 - **Prompt rewrites (#10006):** our Sessions list leaves quiet tasks out, like upstream's task list.
 - **Build problems:** upstream's general `build_problems` replaces our Xcode-only field.
 - **Tool calls:** IDE tool calls also carry upstream's attribution. Our `surface` field is a thin box so `AgentEvent::Entry` stays within clippy's size bound.
+
+### Fifth sync (92 upstream commits, through #10364)
+
+- **Rule from now on:** our designs and flows are canon. Upstream supplements them; a replacement is taken only when it is a major improvement, and only after asking.
+- **Close guard (fixes the fourth sync):** a background checkout's runs are again left out of the leave prompt when another window keeps the project. Upstream's lazy "is it shared" check stays: it now also counts the background checkouts' runs. A test covers both.
+- **Question context (was FE1):** upstream's Markdown (#10256), with its inline code as our branch and path chips.
+- **Edit cards:** upstream's per-file card (#10353) with our outside-commit mark; the card was upstream's design before.
+- **Diffs:** upstream's preview budget counts lines; our old/new texts stay on every diff for Follow.
+- **Subversion (#9636):** our two Git-only callers of `read_changes` use the new working-copy form.
