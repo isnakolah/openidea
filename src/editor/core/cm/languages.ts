@@ -230,7 +230,9 @@ const OWN_MODES = [
         const base =
           name === "Groovy"
             ? (await import("@codemirror/legacy-modes/mode/groovy")).groovy
-            : modes[name === "C#" ? "csharp" : (name.toLowerCase() as "kotlin" | "scala" | "dart")];
+            : name === "C#"
+              ? (await import("./csharpMode")).csharpMode
+              : modes[name.toLowerCase() as "kotlin" | "scala" | "dart"];
         return new LanguageSupport(StreamLanguage.define(interpolationParser(base, name)));
       },
     }),

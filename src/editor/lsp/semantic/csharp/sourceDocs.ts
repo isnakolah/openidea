@@ -1,10 +1,11 @@
 /** C# documentation from the declaration's source, in place of what the server's hover keeps of it. */
 import type { Location, Markup } from "@/bindings";
+import { sourceRefHref } from "../../docLinks/sourceRef";
 import { readFileLines } from "../../files";
 import { splitHover } from "../../hoverParts";
 import type { SourceDocs } from "../languages";
 import { declarationAt } from "./declaration";
-import { xmlDocMarkdown } from "./xmlDoc";
+import { xmlDocMarkdown, xmlDocParts } from "./xmlDoc";
 
 /** What the server says of this use rather than of the declaration: type arguments, nullability, anonymous types. */
 const OF_THIS_USE = /^(?:T\w* is \S|'.+' (?:is|may be) |\*\*Types:\*\*|- `'\w+ is new )/;
@@ -23,9 +24,12 @@ export async function csharpSourceDocs(markup: Markup, declared: Location): Prom
   const same = type ? { markup, ...type } : null;
   if (!found.comment) return same;
   const { from, to } = found.comment;
-  const doc = xmlDocMarkdown({ path: declared.path, lines: lines.slice(from, to + 1), firstLine: from });
+  const doc = xmlDocParts({
+    lines: lines.slice(from, to + 1),
+    refHref: (at, start) => sourceRefHref({ path: declared.path, line: from + at, col: start }),
+  });
   const name = /^@?([\p{L}\p{N}_]+)/u.exec((lines[line] ?? "").slice(col))?.[1] ?? "";
-  const docs = found.parameter ? doc?.params.get(name) : doc?.markdown;
+  const docs = found.parameter ? doc?.params.get(name) : doc && xmlDocMarkdown(doc);
   if (!docs) return same;
   const { signature, signatureLanguage, body } = splitHover(markup.value);
   const fence = signature && `\`\`\`${signatureLanguage ?? ""}\n${signature}\n\`\`\``;

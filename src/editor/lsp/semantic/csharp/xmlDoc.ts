@@ -6,13 +6,11 @@
  *
  * The sections after the prose are headed as `hoverSignature.ts` reads them.
  */
-import { sourceRefHref } from "../../docLinks/sourceRef";
-
 interface Source {
-  path: string;
-  /** The comment's `///` lines, and the line of the first. */
+  /** The comment's `///` lines. */
   lines: readonly string[];
-  firstLine: number;
+  /** The link to the name spelled at `col` of `lines[line]`. */
+  refHref: (line: number, col: number) => string;
 }
 
 /** A name in documentation: `Page{T}.Data` is how XML spells `Page<T>.Data`. */
@@ -220,18 +218,54 @@ class Renderer {
   }
 }
 
-export interface XmlDoc {
-  /** The whole comment. */
-  markdown: string;
+/** One entry of a section: what it documents (Markdown, `""` for none) and what is said of it. */
+export interface XmlDocRow {
+  head: string;
+  text: string;
+}
+
+export interface XmlDocSection {
+  title: "Type parameters" | "Parameters" | "Value" | "Returns" | "Responses" | "Exceptions" | "See also";
+  rows: XmlDocRow[];
+}
+
+/** A comment by its parts, each Markdown. */
+export interface XmlDocParts {
+  summary: string;
+  /** Remarks, examples and text outside any tag. */
+  details: string;
+  sections: XmlDocSection[];
   /** What `<param name>` says of each parameter. */
   params: ReadonlyMap<string, string>;
 }
 
-/** The comment as Markdown; null when it can't be read here, and the server's answer is better. */
-export function xmlDocMarkdown(source: Source): XmlDoc | null {
-  const text = source.lines.map((l) => l.replace(/^\s*\/\/\/ ?/, "")).join("\n");
-  // The server resolves what these take from elsewhere.
-  if (/<(?:inheritdoc|include)\b/i.test(text)) return null;
+/** Tags whose content the compiler or the server takes from elsewhere. */
+const ELSEWHERE = /<(?:inheritdoc|include)\b/i;
+
+const stripSlashes = (line: string) => line.replace(/^\s*\/\/\/ ?/, "");
+
+/** Whether `lines` are XML documentation: rustdoc and others write Markdown after their `///`. */
+export function isXmlDoc(lines: readonly string[]): boolean {
+  const first = lines.map(stripSlashes).find((l) => l.trim()) ?? "";
+  return /^\s*<(?:summary|remarks|(?:type)?param|returns|value|example|exception|response|seealso|permission|inheritdoc|include)\b/.test(
+    first,
+  );
+}
+
+/** Whether XML documentation says anything of its own, without reading it as XML. */
+export function xmlDocSays(lines: readonly string[]): boolean {
+  const text = lines.map(stripSlashes).join("\n");
+  if (ELSEWHERE.test(text)) return false;
+  return /\b(?:cref|href|langword)\s*=/.test(text) || !!text.replace(/<[^>]*>/g, "").trim();
+}
+
+/** One row as a line of Markdown: `head — text`. */
+export const xmlDocRow = ({ head, text }: XmlDocRow) => [head, text].filter(Boolean).join(" — ");
+
+/** The comment's parts; null when it can't be read here, and the server's answer is better. */
+export function xmlDocParts(source: Source): XmlDocParts | null {
+  const text = source.lines.map(stripSlashes).join("\n");
+  if (ELSEWHERE.test(text)) return null;
   const xml = new DOMParser().parseFromString(`<doc>${text}</doc>`, "text/xml");
   if (xml.getElementsByTagName("parsererror").length) return null;
   const root = xml.documentElement;
@@ -239,52 +273,57 @@ export function xmlDocMarkdown(source: Source): XmlDoc | null {
 
   const top = [...root.children];
   const named = (tag: string) => top.filter((el) => el.localName === tag);
-  const prose = (tag: string) => named(tag).flatMap((el) => render.blocks(el));
+  const prose = (tag: string) =>
+    named(tag)
+      .flatMap((el) => render.blocks(el))
+      .join("\n\n");
   const joined = (el: Element) => render.blocks(el).join("\n\n");
-  const described = (head: string, text: string) => [head, text].filter(Boolean).join(" — ");
-  const list = (title: string, rows: string[]) =>
-    rows.length ? [`**${title}:**\n${rows.map((r) => `- ${indentRest(r)}`).join("\n")}`] : [];
   const byName = (tag: string) =>
     named(tag).flatMap((el) => {
       const name = el.getAttribute("name");
-      const text = joined(el);
-      return name && text ? [[name, text] as const] : [];
+      const said = joined(el);
+      return name && said ? [[name, said] as const] : [];
     });
-  const value = (title: string, tag: string) => {
-    const text = prose(tag).join("\n\n");
-    return text ? [`**${title}:**  \n${indentRest(text)}`] : [];
-  };
+  const rows = (entries: Iterable<readonly [string, string]>) =>
+    [...entries].map(([name, said]) => ({ head: codeSpan(name), text: said }));
 
   // Text outside any tag is documentation too, if not to the compiler.
   const loose = xml.createElement("doc");
   for (const node of root.childNodes) if (node.nodeType === Node.TEXT_NODE) loose.append(node.cloneNode());
   const params = new Map(byName("param"));
-  const rows = (entries: Iterable<readonly [string, string]>) =>
-    [...entries].map(([name, text]) => described(codeSpan(name), text));
-
-  const blocks = [
-    ...render.blocks(loose),
-    ...prose("summary"),
-    ...prose("remarks"),
-    ...prose("example"),
-    ...list("Type parameters", rows(byName("typeparam"))),
-    ...list("Parameters", rows(params)),
-    ...value("Value", "value"),
-    ...value("Returns", "returns"),
-    ...list(
-      "Responses",
-      named("response").map((el) => described(codeSpan(el.getAttribute("code") ?? ""), joined(el))),
-    ),
-    ...list(
-      "Exceptions",
-      named("exception").map((el) => described(exceptionName(render, el), joined(el))),
-    ),
-    ...list(
-      "See also",
-      named("seealso").map((el) => render.reference(el)),
-    ),
+  const sections: XmlDocSection[] = [
+    { title: "Type parameters", rows: rows(byName("typeparam")) },
+    { title: "Parameters", rows: rows(params) },
+    { title: "Value", rows: [{ head: "", text: prose("value") }] },
+    { title: "Returns", rows: [{ head: "", text: prose("returns") }] },
+    {
+      title: "Responses",
+      rows: named("response").map((el) => ({ head: codeSpan(el.getAttribute("code") ?? ""), text: joined(el) })),
+    },
+    {
+      title: "Exceptions",
+      rows: named("exception").map((el) => ({ head: exceptionName(render, el), text: joined(el) })),
+    },
+    { title: "See also", rows: named("seealso").map((el) => ({ head: render.reference(el), text: "" })) },
   ];
-  return blocks.length ? { markdown: blocks.join("\n\n"), params } : null;
+  const parts: XmlDocParts = {
+    summary: prose("summary"),
+    details: [joined(loose), prose("remarks"), prose("example")].filter(Boolean).join("\n\n"),
+    sections: sections
+      .map((section) => ({ ...section, rows: section.rows.filter((row) => row.head || row.text) }))
+      .filter((section) => section.rows.length),
+    params,
+  };
+  return parts.summary || parts.details || parts.sections.length ? parts : null;
+}
+
+/** The whole comment as Markdown. */
+export function xmlDocMarkdown({ summary, details, sections }: XmlDocParts): string {
+  const section = ({ title, rows }: XmlDocSection) =>
+    title === "Value" || title === "Returns"
+      ? `**${title}:**  \n${indentRest(rows.map(xmlDocRow).join("\n\n"))}`
+      : `**${title}:**\n${rows.map((row) => `- ${indentRest(xmlDocRow(row))}`).join("\n")}`;
+  return [summary, details, ...sections.map(section)].filter(Boolean).join("\n\n");
 }
 
 /** The exception's type as a link of its own, apart from the description inside the tag. */
@@ -300,7 +339,7 @@ function crefLinks(source: Source, root: Element): Map<Element, string> {
   const at = source.lines.flatMap((line, i) =>
     [...line.matchAll(/\bcref\s*=\s*(["'])(.*?)\1/g)].map((m) => ({
       cref: m[2]!,
-      line: source.firstLine + i,
+      line: i,
       col: m.index + m[0].length - 1 - m[2]!.length,
     })),
   );
@@ -309,7 +348,7 @@ function crefLinks(source: Source, root: Element): Map<Element, string> {
   return new Map(
     elements.map((el, i) => {
       const { cref, line, col } = at[i]!;
-      return [el, sourceRefHref({ path: source.path, line, col: col + crefNameOffset(cref) })];
+      return [el, source.refHref(line, col + crefNameOffset(cref))];
     }),
   );
 }

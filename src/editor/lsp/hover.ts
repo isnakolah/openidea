@@ -37,10 +37,26 @@ import { docOf, lspRequest, reportLspError } from "./lsp";
 import { requestNavigation } from "./configurationNavigation";
 import { offsetToPos, rangeToOffsets } from "./positions";
 import { showHint } from "./hint";
-import { caretAnchor, focusPopup, openPopup, useLspPopup, type DefinitionTarget, type DocEntry } from "./popupStore";
+import {
+  caretAnchor,
+  focusPopup,
+  openPopup,
+  useLspPopup,
+  type DefinitionTarget,
+  type DocEntry,
+  type PopupPoint,
+} from "./popupStore";
 import { selectedLookupDoc, showLookupDocs } from "./completion";
 import { readFileLines, targetLabel, withDocument } from "./files";
-import { docWindowVisible, hoverDoc, moveDocPopupToWindow, showInDocWindow, withSourceDocs } from "./docs";
+import { openCodeLocation } from "@/editor/api";
+import {
+  docOfReference,
+  docWindowVisible,
+  hoverDoc,
+  moveDocPopupToWindow,
+  showInDocWindow,
+  withSourceDocs,
+} from "./docs";
 import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
 import { commitsOf, type HoverCommit } from "./hoverParts";
 import { structure } from "@/editor/structure";
@@ -57,6 +73,7 @@ import {
 import { navigationModifierHeld, onNavigationModifier, pointerTarget } from "@/platform/navigationModifier";
 import { languageSemantics } from "./semantic";
 import { cssVariableHover } from "./cssVariables";
+import { followDocReference } from "@/editor/core/cm/renderedDocs";
 import { tooltipBounds } from "@/editor/core/cm/setup";
 
 let hoverRequest: RequestId | null = null;
@@ -443,6 +460,7 @@ export function hoverExtension(): Extension {
       hideOnChange: true,
     }),
     hoverYieldsToNavigation,
+    followDocReference.of((view, pos, link, open) => void followReference(view, pos, link, open)),
   ];
 }
 
@@ -474,14 +492,26 @@ function docEntry(view: EditorView, pos: number, hover: Hover): DocEntry {
   };
 }
 
-function showDoc(view: EditorView, entry: DocEntry, at: number) {
+/** A link in a rendered comment: the documentation of the symbol spelled at `pos`, or its source (`open`). */
+async function followReference(view: EditorView, pos: number, link: Element, open: boolean) {
+  const path = docOf(view)?.path;
+  if (!path || pos > view.state.doc.length) return;
+  const { left, bottom } = link.getBoundingClientRect();
+  const found = await docOfReference({ path, ...offsetToPos(view.state.doc, pos) });
+  if (!view.dom.isConnected) return;
+  if (!found) showHint(view, "No documentation found", { pos });
+  else if (open || !found.entry) void openCodeLocation(found.target.path, found.target);
+  else showDoc(view, found.entry, pos, { x: left, y: bottom });
+}
+
+function showDoc(view: EditorView, entry: DocEntry, at: number, anchor?: PopupPoint) {
   if (docWindowVisible()) {
     showInDocWindow(entry, view.themeClasses);
     return;
   }
   openPopup({
     kind: "doc",
-    anchor: caretAnchor(view, at),
+    anchor: anchor ?? caretAnchor(view, at),
     entries: [entry],
     index: 0,
     themeClasses: view.themeClasses,

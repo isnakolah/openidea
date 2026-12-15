@@ -58,15 +58,23 @@ import { syntaxTree } from "@codemirror/language";
 import { gutterIconMarkup } from "@/ui/icons";
 import { iconAreaSource } from "./iconArea";
 import { tx, useI18n } from "@/platform/i18n";
-import { loadMarkdown, markupToHtml } from "@/editor/lsp/markdown";
+import { hasPrimaryModifier } from "@/platform/keymap";
+import { highlightInto, linkClickHandler, loadMarkdown, markupToHtml } from "@/editor/lsp/markdown";
 import { hasContent, renderDoc, type DocComment, type DocStyle, type RenderedDoc } from "./docRender";
 import { LINE_INSET } from "./lineInset";
+import { docRefOffset, renderXmlDoc, xmlDocContent } from "./xmlDocRender";
 import { SPACE, spaceWidth } from "./spaceWidth";
 
 /** The file's default: render its doc comments or not. */
 export const renderDocComments = Facet.define<boolean, boolean>({
   combine: (values) => values[0] ?? false,
 });
+
+/**
+ * Follows a link in a rendered comment to the symbol it names, spelled at `pos` in the source:
+ * shows its documentation below `link`, or opens its declaration (`open`).
+ */
+export const followDocReference = Facet.define<(view: EditorView, pos: number, link: Element, open: boolean) => void>();
 
 /** Flips the comment starting at this position away from the file's default. */
 export const toggleRenderedView = StateEffect.define<number>();
@@ -316,7 +324,7 @@ class DocWidget extends WidgetType {
     return Math.max(1, this.style === "block" ? lines - 2 : lines) * ESTIMATED_LINE_HEIGHT;
   }
 
-  override toDOM(): HTMLElement {
+  override toDOM(view: EditorView): HTMLElement {
     const doc = renderCached(this.style, this.text) ?? { description: "", sections: [] };
     const titles = doc.sections.map(sectionTitle);
     const dom = document.createElement("div");
@@ -329,6 +337,12 @@ class DocWidget extends WidgetType {
     // which its indent is part of, as in IDEA. The widest one until the editor is measured.
     dom.style.maxWidth = `calc(var(--openidea-doc-width, ${DOC_MAX_WIDTH}px) - ${left})`;
     dom.setAttribute("role", "note");
+    if (doc.summary) {
+      const summary = document.createElement("div");
+      summary.className = "cm-openidea-renderedDocSummary";
+      summary.innerHTML = doc.summary;
+      dom.appendChild(summary);
+    }
     if (doc.description) {
       const body = document.createElement("div");
       body.className = "cm-openidea-renderedDocBody";
@@ -367,6 +381,22 @@ class DocWidget extends WidgetType {
       });
       dom.appendChild(list);
     }
+    for (const code of dom.querySelectorAll<HTMLElement>('pre > code[class*="language-"]')) {
+      const language = /\blanguage-(\S+)/.exec(code.className)![1]!;
+      void highlightInto(code, (code.textContent ?? "").trimEnd(), language);
+    }
+    dom.addEventListener(
+      "click",
+      linkClickHandler((href, e) => {
+        const offset = docRefOffset(href);
+        if (offset === null) return false;
+        const line = view.state.doc.lineAt(view.posAtDOM(dom));
+        const start = line.from + line.text.length - line.text.trimStart().length;
+        const link = (e.target as Element).closest("a")!;
+        view.state.facet(followDocReference)[0]?.(view, start + offset, link, hasPrimaryModifier(e));
+        return true;
+      }),
+    );
     return dom;
   }
 
@@ -485,7 +515,9 @@ function renderCached(style: DocStyle, text: string): RenderedDoc | null {
   const key = style + "\u0000" + text;
   let rendered = renderCache.get(key);
   if (rendered === undefined) {
-    rendered = renderDoc(text, style, (md) => markupToHtml({ kind: "markdown", value: md }));
+    const markdown = (md: string) => markupToHtml({ kind: "markdown", value: md });
+    const xml = xmlDocContent(text, style) === null ? text : renderXmlDoc(text, markdown);
+    rendered = typeof xml === "string" ? renderDoc(xml, style, markdown) : xml;
     if (renderCache.size >= RENDER_CACHE_SIZE) renderCache.delete(renderCache.keys().next().value!);
   } else {
     // Move it to the most recently used end.
@@ -506,7 +538,9 @@ function hasContentCached(style: DocStyle, text: string): boolean {
   const key = style + "\u0000" + text;
   let content = contentCache.get(key);
   if (content === undefined) {
-    content = renderCache.has(key) ? renderCache.get(key) !== null : hasContent(text, style);
+    content = renderCache.has(key)
+      ? renderCache.get(key) !== null
+      : (xmlDocContent(text, style) ?? hasContent(text, style));
     if (contentCache.size >= RENDER_CACHE_SIZE * 5) contentCache.delete(contentCache.keys().next().value!);
     contentCache.set(key, content);
   }
@@ -892,6 +926,9 @@ const docsTheme = EditorView.theme({
     WebkitUserSelect: "text",
     userSelect: "text",
   },
+  ".cm-openidea-renderedDocSummary": { marginBottom: "6px", fontWeight: "600" },
+  ".cm-openidea-renderedDoc a": { color: "var(--link)", textDecoration: "none" },
+  ".cm-openidea-renderedDoc a:hover": { textDecoration: "underline" },
   ".cm-openidea-renderedDoc p": { margin: "0 0 6px" },
   ".cm-openidea-renderedDoc p:last-child": { marginBottom: "0" },
   ".cm-openidea-renderedDoc code": {
@@ -913,6 +950,8 @@ const docsTheme = EditorView.theme({
   },
   ".cm-openidea-renderedDoc pre code": { padding: "0", background: "none", border: "none" },
   ".cm-openidea-renderedDoc ul, .cm-openidea-renderedDoc ol": { margin: "0 0 6px", paddingLeft: "20px" },
+  // A sentence full of references reads as a sentence, not as a row of chips.
+  ".cm-openidea-renderedDoc a code": { padding: "0", background: "none", border: "none", color: "inherit" },
   // As specific as the code rule it must beat, or a link takes the plain code colour.
   ".cm-openidea-renderedDoc code.cm-openidea-docLink": { color: "var(--accent)" },
   ".cm-openidea-renderedDocSections": {

@@ -383,7 +383,7 @@
 .named {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-0-5) var(--space-3);
+  gap: var(--space-1-5) var(--space-3);
   align-items: baseline;
   min-width: 0;
 }
