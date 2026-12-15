@@ -12,6 +12,7 @@ import { LanguageDescription, type Language } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { classHighlighter, highlightTree } from "@lezer/highlight";
 import type { Markup } from "@/bindings";
+import { findLanguageDescription } from "@/editor/core/cm/languages";
 import { isTauri } from "@/platform/ipc";
 import { onOtherShare } from "@/platform/paths";
 import { useProject } from "@/platform/project";
@@ -98,7 +99,11 @@ const langCache = new Map<string, LanguageDescription | null>();
 
 function findLanguage(name: string): LanguageDescription | null {
   const key = name.toLowerCase();
-  if (!langCache.has(key)) langCache.set(key, LanguageDescription.matchLanguageName(languages, key, true));
+  if (!langCache.has(key)) {
+    const found = LanguageDescription.matchLanguageName(languages, key, true);
+    // The editor's own C# tells a parameter named `group` from the keyword.
+    langCache.set(key, found?.name === "C#" ? findLanguageDescription(found.name, "") : found);
+  }
   return langCache.get(key) ?? null;
 }
 
@@ -262,7 +267,7 @@ export function openDocLink(href: string) {
 /** Handles a link click itself (true) or leaves it to `openDocLink` (false). */
 export type DocLinkHandler = (href: string, e: MouseEvent) => boolean;
 
-function linkClickHandler(onLink?: DocLinkHandler) {
+export function linkClickHandler(onLink?: DocLinkHandler) {
   return (e: MouseEvent) => {
     const a = (e.target as Element | null)?.closest?.("a");
     if (!a) return;

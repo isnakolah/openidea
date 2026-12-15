@@ -211,6 +211,12 @@ async function docAt(target: { path: string; line: number; col: number }): Promi
   });
 }
 
+/** The declaration of the name spelled at `ref`, and its documentation. */
+export async function docOfReference(ref: DocTarget): Promise<{ target: DocTarget; entry: DocEntry | null } | null> {
+  const target = await followSourceRef(ref);
+  return target && { target, entry: await docAt(target).catch(() => null) };
+}
+
 /** Shows `target`'s documentation as the next history step; without any, opens its source. */
 async function followTo(host: DocHost, target: DocTarget) {
   const entry = await docAt(target).catch(() => null);

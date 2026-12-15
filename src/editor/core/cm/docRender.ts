@@ -313,6 +313,8 @@ export function restoreInlineTags(html: string, tags: string[]): string {
 }
 
 export interface RenderedDoc {
+  /** The opening line of a comment that goes on to say more, as HTML, when the comment marks it as such. */
+  summary?: string;
   /** The description, as HTML. */
   description: string;
   /**
