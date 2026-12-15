@@ -1195,7 +1195,7 @@ pub async fn run_attach(host: &Host, window: &str, id: RunId, on_output: Channel
 mod android;
 pub mod commands;
 pub(crate) mod container;
-mod java_file;
+pub(crate) mod java_file;
 pub use commands::*;
 
 #[cfg(test)]

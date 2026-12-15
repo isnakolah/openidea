@@ -173,6 +173,7 @@ export const visualStudioWindows: Record<string, string[]> = {
   "toolwindow.resizeDown": [],
   "toolwindow.resizeUp": [],
   "vcs.shelveSilently": [],
+  "navigate.methodHierarchy": [],
   "window.nextTab": [],
   "window.previousTab": [],
 };

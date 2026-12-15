@@ -2390,7 +2390,13 @@
   "Usages of element at caret": "Użycia elementu przy kursorze",
   "Use \"CamelHumps\" words": "Używaj słów w formacie \"CamelHumps\"",
   "Use 24-hour time format": "Używaj 24-godzinnego formatu czasu",
-  "Use Call Hierarchy (⌃⌥H) or Type Hierarchy (⌃H) on a symbol to see its hierarchy here": "Użyj Hierarchii Wywołań (⌃⌥H) lub Hierarchii Typów (⌃H) na symbolu, aby zobaczyć jego hierarchię tutaj",
+  "Use Call Hierarchy (⌃⌥H), Type Hierarchy (⌃H) or Method Hierarchy (⇧⌘H) on a symbol to see its hierarchy here": "Użyj Hierarchii Wywołań (⌃⌥H), Hierarchii Typów (⌃H) lub Hierarchii Metod (⇧⌘H) na symbolu, aby zobaczyć jego hierarchię tutaj",
+  "Method Hierarchy": "Hierarchia metod",
+  "Method hierarchy": "Hierarchia metod",
+  "Method Hierarchy of {name}": "Hierarchia metod dla {name}",
+  "defines {method}": "definiuje {method}",
+  "inherits {method}": "dziedziczy {method}",
+  "doesn't declare {method}": "nie deklaruje {method}",
   "Use DROP CASCADE syntax": "Używaj składni DROP CASCADE",
   "Use Default Theme": "Używaj domyślnego motywu",
   "Use Find Usages (⌥F7) on a symbol to see its usages here": "Użyj Znajdź Użycia (⌥F7) na symbolu, aby zobaczyć jego użycia tutaj",
@@ -2965,7 +2971,6 @@
   "Import from .vscode/launch.json": "Zaimportuj z .vscode/launch.json",
   "Import Run Configurations from .vscode/launch.json": "Zaimportuj konfiguracje uruchamiania z .vscode/launch.json",
   "Cannot import run configurations": "Nie można zaimportować konfiguracji uruchamiania",
-  "No run configurations imported from {file}": "Nie zaimportowano żadnych konfiguracji uruchamiania z pliku {file}",
   "Imported {n} run configuration from {file}": "Zaimportowano {n} konfigurację uruchamiania z pliku {file}",
   "Imported {n} run configurations from {file}": "Zaimportowano konfiguracji uruchamiania: {n} z pliku {file}",
   "Skipped '{name}': {reason}": "Pominięto '{name}': {reason}",
@@ -6073,5 +6078,9 @@
   "Script finished: {ran} statement on {databases} databases.": "Skrypt zakończony: {ran} zapytanie na {databases} bazach danych.",
   "Script finished: {ran} statements on {databases} databases.": "Skrypt zakończony: {ran} zapytania na {databases} bazach danych.",
   "{failedQueries} statement failed.": "{failedQueries} zapytanie nie powiodło się.",
-  "{failedQueries} statements failed.": "{failedQueries} zapytań nie powiodło się."
+  "{failedQueries} statements failed.": "{failedQueries} zapytań nie powiodło się.",
+  "Show Bytecode": "Pokaż kod bajtowy",
+  "Shows the javap output of the compiled class at the caret": "Pokazuje wynik javap dla skompilowanej klasy przy kursorze",
+  "{name} is not compiled yet": "{name} nie jest jeszcze skompilowana",
+  "{name} changed since it was compiled": "{name} zmieniła się od kompilacji"
 }

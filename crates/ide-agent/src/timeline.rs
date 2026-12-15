@@ -468,6 +468,7 @@ fn merge_content(
 ) -> Option<u32> {
     let mut text = String::new();
     let mut new_diffs = Vec::new();
+    let mut budget = crate::tool_diff::PreviewBudget::default();
     let mut new_images = Vec::new();
     for item in content {
         match item.get("type").and_then(Value::as_str) {
@@ -482,14 +483,7 @@ fn merge_content(
                     text.push_str(&t);
                 }
             }
-            Some("diff") => {
-                let old = item.get("oldText").and_then(Value::as_str).unwrap_or_default();
-                let new = item.get("newText").and_then(Value::as_str).unwrap_or_default();
-                let (added, removed) = line_stats(old, new);
-                new_diffs.push(
-                    AgentToolDiff::new(IpcPath(str_field(item, "path").into()), added, removed).with_texts(old, new),
-                );
-            }
+            Some("diff") => new_diffs.push(budget.diff(item)),
             _ => {}
         }
     }
@@ -625,10 +619,6 @@ fn focus(v: Option<&Value>) -> Option<AgentToolFocus> {
     let path = pick.get("path")?.as_str()?;
     let line = pick.get("line").and_then(Value::as_u64).map(|l| l.saturating_sub(1) as u32);
     Some(AgentToolFocus { path: IpcPath(path.into()), line })
-}
-
-fn line_stats(old: &str, new: &str) -> (u32, u32) {
-    ide_vcs::diff_hunks(old, new).iter().fold((0, 0), |(a, r), h| (a + h.lines, r + h.old_lines))
 }
 
 fn tail(mut text: String) -> String {
@@ -858,8 +848,14 @@ mod tests {
         assert_eq!(applied.changed, vec![0]);
         let AgentEntry::Tool { status, diffs, output, locations, .. } = &t.entries[0] else { panic!() };
         assert_eq!(*status, AgentToolStatus::Completed);
-        assert_eq!(diffs, &vec![AgentToolDiff::new(IpcPath("/p/a.rs".into()), 2, 1).with_texts("a\nb\n", "a\nB\nc\n")]);
+        let [diff] = diffs.as_slice() else { panic!() };
+        assert_eq!(diff.path, IpcPath("/p/a.rs".into()));
+        assert_eq!((diff.added, diff.removed), (2, 1));
+        assert_eq!((diff.old_text.as_deref(), diff.new_text.as_deref()), (Some("a\nb\n"), Some("a\nB\nc\n")));
         assert_eq!(output.as_deref(), Some("done"));
+        let preview = diff.preview.as_ref().unwrap();
+        assert!(!preview.numbered);
+        assert_eq!(preview.patch, "@@ -1,2 +1,3 @@\n a\n-b\n+B\n+c\n");
         assert_eq!(locations, &vec![IpcPath("/p/a.rs".into())]);
         // Unknown calls are ignored.
         assert!(t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "zz"})).changed.is_empty());

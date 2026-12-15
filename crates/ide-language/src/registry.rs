@@ -113,6 +113,7 @@ const BUILTIN: &[(&str, &str)] = &[
     ("wgsl", include_str!("../../../languages/wgsl.toml")),
     ("xcconfig", include_str!("../../../languages/xcconfig.toml")),
     ("xml", include_str!("../../../languages/xml.toml")),
+    ("unity-yaml", include_str!("../../../languages/unity-yaml.toml")),
     ("yaml", include_str!("../../../languages/yaml.toml")),
     ("zig", include_str!("../../../languages/zig.toml")),
 ];
@@ -776,6 +777,29 @@ mod tests {
             let schema = settings["json"]["schemas"].as_array().unwrap().iter().find(|s| s["fileMatch"][0] == name);
             assert_eq!(schema.unwrap()["url"], url, "{path}");
         }
+    }
+
+    #[test]
+    fn unity_assembly_definitions_get_schemas() {
+        let registry = LanguageRegistry::load(None).unwrap();
+        for (path, pattern) in [("Assets/Core/Game.asmdef", "*.asmdef"), ("Assets/Ref.asmref", "*.asmref")] {
+            let language = registry.detect(Path::new(path), None);
+            assert_eq!(language.as_str(), "jsonc", "{path}");
+            let config = registry.get(&language).unwrap();
+            let settings = config.language_servers[0].settings.as_ref().unwrap();
+            let schema = settings["json"]["schemas"].as_array().unwrap().iter().find(|s| s["fileMatch"][0] == pattern);
+            assert!(schema.unwrap()["schema"]["properties"].is_object(), "{path}");
+        }
+    }
+
+    #[test]
+    fn unity_yaml_is_highlighting_only() {
+        let reg = reg();
+        let language = reg.get(&LanguageId::new("unity-yaml")).unwrap();
+        assert_eq!(language.ui_mode.as_deref(), Some("YAML"));
+        assert!(language.language_servers.is_empty(), "Unity YAML must not start the generic YAML server");
+        assert_eq!(detect(&reg, "Assets/Scenes/Main.unity"), "unity-yaml");
+        assert_eq!(detect(&reg, "Assets/Data/Hero.asset"), "unity-yaml");
     }
 
     #[test]
@@ -1687,6 +1711,8 @@ mod tests {
             ("package.json", "json"),
             ("tsconfig.json", "jsonc"),
             ("tsconfig.app.json", "jsonc"),
+            ("Assets/Core/Game.asmdef", "jsonc"),
+            ("Assets/Ref.asmref", "jsonc"),
             ("ci.yml", "yaml"),
             ("Cargo.toml", "toml"),
             ("Cargo.lock", "toml"),
@@ -1727,6 +1753,13 @@ mod tests {
             ("Lighting.hlsl", "hlsl"),
             ("UnityCG.cginc", "hlsl"),
             ("Blur.compute", "hlsl"),
+            ("Assets/Scenes/Main.unity", "unity-yaml"),
+            ("Assets/Data/Hero.asset", "unity-yaml"),
+            ("Assets/Prefabs/Player.prefab", "unity-yaml"),
+            ("Assets/UI/Theme.mat", "unity-yaml"),
+            ("Assets/Anim/Idle.anim", "unity-yaml"),
+            ("Assets/Anim/Idle.controller", "unity-yaml"),
+            ("Assets/Anim/Idle.overrideController", "unity-yaml"),
             ("app-window.slint", "slint"),
             ("notes.txt", "plaintext"),
         ];
