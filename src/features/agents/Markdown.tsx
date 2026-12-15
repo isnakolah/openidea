@@ -790,6 +790,7 @@ export function Markdown({
   entryIndex,
   onDiagramDrawn,
   boardPost,
+  codeClass,
 }: {
   text: string;
   streaming?: boolean;
@@ -805,6 +806,8 @@ export function Markdown({
   entryIndex?: number;
   /** A diagram drew after the message rendered: the conversation may follow the end. */
   onDiagramDrawn?: () => void;
+  /** A class for each inline code span, by its text. Stable: it is an effect's dependency. */
+  codeClass?: (code: string) => string;
 }) {
   const home = useAgentsHomeDir();
   const ref = useRef<HTMLDivElement>(null);
@@ -839,7 +842,10 @@ export function Markdown({
       painted.current.map((b) => b.source),
     );
     paintBlocks(root, painted.current, sources, cwd, home, images.current, boardSeq);
-  }, [text, cwd, home, boardSeq, projectRoot, isolation]);
+    if (codeClass)
+      for (const code of root.querySelectorAll(":not(pre) > code"))
+        code.classList.add(codeClass(code.textContent ?? ""));
+  }, [text, cwd, home, boardSeq, projectRoot, isolation, codeClass]);
   useLayoutEffect(() => {
     const blocks = painted.current;
     return () => clearBlocks(blocks, 0);

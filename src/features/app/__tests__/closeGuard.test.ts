@@ -305,6 +305,24 @@ it("confirmLeave does not ask about processes or agent tasks another window keep
   expect(asked).toHaveLength(0);
 });
 
+it("confirmLeave asks about a background checkout's runs only when no other window keeps the project", async () => {
+  const { confirmLeave } = await import("../closeGuard");
+  const work = [
+    { root: "/p-feature", branch: "feature", unsaved: 0, runs: ["dev"], debugSessions: [], busyTerminals: 0 },
+  ];
+  const alone = deps([{ button: "cancel", checked: false }]);
+  alone.d.backgroundWork = vi.fn(async () => work);
+  alone.d.projectShared = vi.fn(async () => false);
+  await expect(confirmLeave(alone.d, "openidea", false)).resolves.toBe(false);
+  expect(alone.asked[0]?.body).toContain("dev · feature");
+
+  const shared = deps([]);
+  shared.d.backgroundWork = vi.fn(async () => work);
+  shared.d.projectShared = vi.fn(async () => true);
+  await expect(confirmLeave(shared.d, "openidea", false)).resolves.toBe(true);
+  expect(shared.asked).toHaveLength(0);
+});
+
 it("counts untitled buffers when leaving a project another window keeps open", async () => {
   const service = await import("@/workbench/contributions");
   const { confirmLeave } = await import("../closeGuard");

@@ -26,7 +26,7 @@ import {
 } from "../permission";
 import { answerQuestion, respond } from "../store";
 import { Fold } from "./Folds";
-import { splitQuestion, textParts } from "./questionText";
+import { codeKind, splitQuestion, textParts } from "./questionText";
 import { providerName, type RowTask, shortTitle } from "./shared";
 
 /**
@@ -618,6 +618,7 @@ export function QuestionForm({
                       isolation={task.isolation}
                       sessionKey={task.id}
                       onDiagramDrawn={onDiagramDrawn}
+                      codeClass={chipClass}
                     />
                   </div>
                 )}
@@ -720,6 +721,8 @@ export function QuestionForm({
   );
 }
 
+const chipClass = (code: string) => (codeKind(code) === "branch" ? styles.codeBranch! : styles.codeRef!);
+
 /** Agent text with its backtick-quoted code as chips: branches blue, commits and paths grey. */
 export function QuestionText({ text }: { text: string }) {
   // Keyed by where each part starts in the text: parts never move, and repeat freely.
@@ -732,7 +735,7 @@ export function QuestionText({ text }: { text: string }) {
     <>
       {parts.map((part) =>
         part.code ? (
-          <code key={part.start} className={part.code === "branch" ? styles.codeBranch : styles.codeRef}>
+          <code key={part.start} className={chipClass(part.text)}>
             {part.text}
           </code>
         ) : (

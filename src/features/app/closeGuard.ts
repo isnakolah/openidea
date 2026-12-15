@@ -162,8 +162,14 @@ export interface CloseDeps {
  * `input` and `deps` with the work of the checkouts this window keeps in the background: a
  * close of the window, or a move to another project, ends it with the shown one.
  */
-async function withBackground(input: CloseInput, deps: CloseDeps): Promise<[CloseInput, CloseDeps]> {
-  const work = (await deps.backgroundWork?.().catch(() => [])) ?? [];
+const backgroundWorkOf = async (deps: CloseDeps) => (await deps.backgroundWork?.().catch(() => [])) ?? [];
+
+async function withBackground(
+  input: CloseInput,
+  deps: CloseDeps,
+  known?: readonly BackgroundCheckout[],
+): Promise<[CloseInput, CloseDeps]> {
+  const work = known ?? (await backgroundWorkOf(deps));
   if (!work.length) return [input, deps];
   const names = work.flatMap((w) => {
     const where = w.branch ?? basename(w.root);
@@ -603,8 +609,13 @@ export async function confirmLeave(
   const processes = confirmTerminate ? await processNames(deps) : [];
   const agentTasks =
     stops && confirmTerminateAgentsEnabled(useProject.getState().settings) ? await agentTasksForClose(deps) : [];
-  // Sharing only affects draft transfer and whether leaving would stop running work.
-  const shared = stops && (keepUntitled || processes.length > 0 || agentTasks.length > 0) && (await isShared(deps));
+  const background = switching ? [] : await backgroundWorkOf(deps);
+  const backgroundRuns = background.some((w) => w.runs.length + w.debugSessions.length + w.busyTerminals > 0);
+  // Sharing affects draft transfer and whether leaving would stop running work, the background checkouts' included.
+  const shared =
+    stops &&
+    (keepUntitled || processes.length > 0 || agentTasks.length > 0 || (confirmTerminate && backgroundRuns)) &&
+    (await isShared(deps));
   // Only the last local viewer can transfer drafts into another desktop project.
   const keep = keepUntitled && local && shared === false;
   const input: CloseInput = {
@@ -622,7 +633,7 @@ export async function confirmLeave(
     project,
   };
   // A switch keeps the other checkouts going; another project ends them.
-  return decideClose(...(switching ? ([input, deps] as const) : await withBackground(input, deps)));
+  return decideClose(...(switching ? ([input, deps] as const) : await withBackground(input, deps, background)));
 }
 
 /**

@@ -2095,6 +2095,7 @@ describe("a pending AskUserQuestion", () => {
     expect([...table.querySelectorAll("th")].map((th) => th.textContent)).toEqual(["#", "Branch", "PR"]);
     expect([...table.querySelectorAll("td")].map((td) => td.textContent)).toEqual(["1", "fix/scroll", "#412"]);
     expect([...card.querySelectorAll("code")].map((code) => code.textContent)).toEqual(["acme-api", "fix/scroll"]);
+    expect(card.querySelector("td code")).toHaveClass(styles.codeBranch!);
     expect(card.querySelector("strong")?.textContent).toBe("#1");
 
     fireEvent.click(within(card).getByRole("radio", { name: /^Cancel \(delete nothing\)/ }));
