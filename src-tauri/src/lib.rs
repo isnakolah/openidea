@@ -35,6 +35,7 @@ mod plugin_web;
 mod relaunch;
 mod remote_container;
 mod remote_dev;
+mod remote_iroh;
 mod remote_wsl;
 mod system_notifications;
 

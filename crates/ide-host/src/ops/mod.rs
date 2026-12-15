@@ -119,6 +119,7 @@ ide_command::domains!(
     http: crate::ops::http,
     ios: crate::ops::ios,
     java: crate::ops::java,
+    java_bytecode: crate::ops::java::bytecode,
     jira: crate::ops::jira,
     jvm_icons: crate::ops::jvm_icons,
     lsp: crate::ops::lsp,
