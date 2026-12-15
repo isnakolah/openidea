@@ -40,7 +40,7 @@ import { showHint } from "./hint";
 import { caretAnchor, focusPopup, openPopup, useLspPopup, type DefinitionTarget, type DocEntry } from "./popupStore";
 import { selectedLookupDoc, showLookupDocs } from "./completion";
 import { readFileLines, targetLabel, withDocument } from "./files";
-import { docWindowVisible, hoverDoc, moveDocPopupToWindow, showInDocWindow } from "./docs";
+import { docWindowVisible, hoverDoc, moveDocPopupToWindow, showInDocWindow, withSourceDocs } from "./docs";
 import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
 import { commitsOf, type HoverCommit } from "./hoverParts";
 import { structure } from "@/editor/structure";
@@ -310,6 +310,7 @@ export async function hoverSource(view: EditorView, pos: number) {
     } catch (e) {
       reportLspError(view, e, false);
     }
+  const entry = hover && (await withSourceDocs(docEntry(view, pos, hover)));
   // ⌘/Ctrl pressed while the server answered.
   if (hoverYields()) return null;
   if (!diags.length && !hover) return null;
@@ -321,7 +322,6 @@ export async function hoverSource(view: EditorView, pos: number) {
     const word = view.state.wordAt(pos);
     if (word) ({ from, to } = word);
   }
-  const entry = hover && docEntry(view, pos, hover);
   return {
     pos: from,
     end: to,
@@ -533,7 +533,9 @@ export async function quickDocumentation(view: EditorView) {
       showHint(view, "No documentation found");
       return;
     }
-    showDoc(view, docEntry(view, pos, hover), hover.range ? rangeToOffsets(view.state.doc, hover.range).from : pos);
+    const entry = await withSourceDocs(docEntry(view, pos, hover));
+    if (stale()) return;
+    showDoc(view, entry, hover.range ? rangeToOffsets(view.state.doc, hover.range).from : pos);
   } catch (e) {
     if (!stale()) reportLspError(view, e, true);
   }

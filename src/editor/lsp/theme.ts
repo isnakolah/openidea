@@ -59,6 +59,8 @@ const markdown = {
     fontSize: "calc(var(--fs-small) + var(--documentation-font-zoom, 0px))",
     color: "var(--fg-emphasis)",
   },
+  // A name in prose that links: the link's colour, not the code's.
+  ".cm-lsp-markdown a code": { color: "inherit" },
   ".cm-lsp-markdown pre, .cm-lsp-code": {
     fontFamily: "var(--openidea-editor-font, var(--font-mono))",
     fontWeight: "var(--fw-code, 400)",

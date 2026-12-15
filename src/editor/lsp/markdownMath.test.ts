@@ -143,6 +143,18 @@ describe("markdown LaTeX math", () => {
       expect([...root.querySelectorAll("p")].at(-1)!.textContent).toBe("list[int]");
     });
 
+    it("keeps Roslyn's escaped parentheses as prose", () => {
+      const root = parseHover(
+        "descending \\(default&nbsp;ViewModel\\.CreatedAt, oldest first\\)\\. At least 1 \\(default&nbsp;Paging\\.Limit\\); one \\(1\\)",
+      );
+      expect(root.querySelector(".katex")).toBeNull();
+      expect(root.textContent?.replace(/\u00a0/g, " ").trim()).toBe(
+        "descending (default ViewModel.CreatedAt, oldest first). At least 1 (default Paging.Limit); one (1)",
+      );
+      expect(parseHover("\\(\\frac{a}{b} + \\alpha_1\\)").querySelector(".katex")).not.toBeNull();
+      expect(parseSafe("\\(default\\)").querySelector(".katex")).not.toBeNull();
+    });
+
     it("leaves code spans and fences alone", () => {
       const root = parseHover("`f(a\\[, b\\])`\n\n```\n\\[ x \\]\n```");
       expect(root.querySelector(".katex")).toBeNull();

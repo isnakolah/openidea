@@ -55,6 +55,10 @@ export interface DiffLine {
 export interface DocEntry {
   markup: Markup;
   language: string | null;
+  /** A type's declaration as its source has it, where the server's signature only names the type. */
+  declaration?: string;
+  /** The namespace `declaration` is in. */
+  namespace?: string;
   /** The file the documentation was asked about in (its imports qualify Go signatures). */
   file?: string;
   /** Declaration of the documented element (Edit Source), resolved on demand. */
