@@ -1,0 +1,52 @@
+.group {
+  --toolbar-group-control: calc(var(--h-toolbar-widget) - 6px);
+  position: relative;
+  box-sizing: border-box;
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: calc(var(--h-toolbar-widget) - 2px);
+  gap: var(--space-0-5);
+  padding: 0 var(--space-0-5);
+  border-radius: var(--radius-toolbar-group);
+  background: var(--bg-island);
+  font-size: var(--fs-chrome);
+}
+.group button {
+  height: var(--toolbar-group-control);
+  border-radius: var(--radius-toolbar-button);
+}
+/* The title bar may narrow the name in a small window (workbench/toolbarLabelWidth), never widen it. */
+.name {
+  --toolbar-label-max: var(--toolbar-name-width);
+  inline-size: var(--toolbar-name-width);
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--border-popup);
+}
+/* As TitleBar's smallest spacing: the buttons close up and the divider goes. */
+@media (max-width: 480px) {
+  .group {
+    gap: 0;
+  }
+  .group button {
+    width: var(--h-control-small);
+  }
+  .divider {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .group {
+    border: 1px solid ButtonText;
+  }
+}

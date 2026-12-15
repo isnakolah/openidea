@@ -4054,7 +4054,6 @@
   "{name} output": "Dane wyjściowe {name}",
   "Finished in {duration}, exit code {code}": "Zakończono w {duration}, kod wyjścia {code}",
   "{name} terminal": "Terminal {name}",
-  "Stop ({count} running)": "Zatrzymaj (uruchomione: {count})",
   "Rerun '{name}'": "Uruchom ponownie '{name}'",
   "Stop '{name}'": "Zatrzymaj '{name}'",
   "Comparison Failure: {name}": "Błąd porównania: {name}",

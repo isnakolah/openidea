@@ -20,7 +20,7 @@ import {
 import { useRowHeight } from "@/ui/density";
 import type { RunConfig } from "@/platform/ipc";
 import { useWorkflowSettings } from "@/platform/workflowSettings";
-import { useDebugRunSessions } from "@/workbench/contributions";
+import { runExecutors, useRunExecutors } from "@/workbench/contributions";
 import { commandLine, configIcon, groupConfigs } from "./configs";
 import { appUrlOf } from "./webApp";
 import {
@@ -44,7 +44,9 @@ import {
   togglePinned,
   useRun,
 } from "./store";
-import { selectedTarget } from "./sessionTargets";
+import { showRunConsole, useRunProcesses, type RunProcess } from "./processes";
+import { ProcessRow, processMenu, useMinuteClock } from "./ProcessRow";
+import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
 import { tx } from "@/platform/i18n";
 import { confirm } from "@/workbench/messages";
@@ -60,6 +62,8 @@ type Row =
       collapsed?: boolean;
       count?: number;
     }
+  | { type: "running"; key: string; count: number }
+  | { type: "process"; key: string; process: RunProcess }
   | { type: "config"; key: string; config: RunConfig; indices: number[] | null }
   | { type: "all"; key: string; count: number; expanded: boolean }
   | { type: "edit"; key: string }
@@ -69,7 +73,7 @@ type Row =
 const ROW = 24;
 const SEPARATOR = 9;
 const CURRENT_FILE_LABEL = "Current File";
-const MIN_WIDTH = 310;
+const MIN_WIDTH = 400;
 const MAX_WIDTH = 500;
 // Space beside a name for the icon, metadata, inline actions and list insets.
 const ROW_CHROME_WIDTH = 160;
@@ -83,6 +87,8 @@ export function buildRows(
   recent: readonly string[] = [],
   allExpanded = false,
   collapsedGroups: readonly string[] = [],
+  /** Configurations listed as running processes instead. */
+  running: ReadonlySet<string> = new Set(),
 ): Row[] {
   const rows: Row[] = [];
   const cmake = configs.some(isCMakeProjectConfig);
@@ -91,6 +97,7 @@ export function buildRows(
   if (!query && selected && temporary.includes(selected.id)) rows.push({ type: "save", key: "save", config: selected });
   const matching = (list: readonly RunConfig[]) =>
     list
+      .filter((c) => !running.has(c.id))
       .map((c) => ({ c, indices: query ? fuzzyMatch(cmakeConfigName(c), query) : null }))
       .filter((x) => !query || x.indices);
   const pushGroup = (label: string | null, key: string, list: readonly RunConfig[], prefix = "c", group?: string) => {
@@ -113,11 +120,12 @@ export function buildRows(
   const rest = configs.filter((c) => !pinnedConfigs.includes(c) && !recentConfigs.includes(c));
   // IDEA: once there are pinned or recent configurations, the others fold under "All Configurations"
   // (collapsed by default). Expanded, it lists every configuration by type; a search finds the folded ones.
+  const listedCount = configs.filter((c) => !running.has(c.id)).length;
   const folded = (pinnedConfigs.length > 0 || recentConfigs.length > 0) && configs.length >= MAX_RECENT;
   if (cmake) {
-    if (!query && configs.length) {
+    if (!query && listedCount) {
       if (rows.length) rows.push({ type: "section", key: "sep:all", label: "" });
-      rows.push({ type: "all", key: "all", count: configs.length, expanded: allExpanded });
+      rows.push({ type: "all", key: "all", count: listedCount, expanded: allExpanded });
     }
     if (query || allExpanded) {
       const listed = query ? rest : configs;
@@ -138,7 +146,7 @@ export function buildRows(
         pushGroup(group.label, `a:${group.kind}`, group.configs, "a", `kind:${group.kind}`);
     }
   } else if (folded && !query) {
-    rows.push({ type: "all", key: "all", count: configs.length, expanded: allExpanded });
+    if (listedCount) rows.push({ type: "all", key: "all", count: listedCount, expanded: allExpanded });
     if (allExpanded)
       for (const group of groupConfigs(configs))
         pushGroup(group.label, `a:${group.kind}`, group.configs, "a", `kind:${group.kind}`);
@@ -157,6 +165,19 @@ export function buildRows(
   return rows;
 }
 
+/** "Running · 2" and the processes whose name matches, above the configurations. */
+export function processRows(processes: readonly RunProcess[], query: string): Row[] {
+  const matched = processes.filter((p) => !query || fuzzyMatch(p.name, query));
+  if (matched.length === 0) return [];
+  return [
+    { type: "running", key: "s:running", count: matched.length },
+    ...matched.map((process): Row => ({ type: "process", key: process.key, process })),
+    { type: "section", key: "sep:running", label: "" },
+  ];
+}
+
+const runningTitle = (count: number) => tx`Running · ${count}`;
+
 const heightOf = (r: Row, rowHeight: number) => (r.type === "section" && !r.label ? SEPARATOR : rowHeight);
 
 let closedAt = 0;
@@ -164,9 +185,13 @@ let closedAt = 0;
 export function chooserJustClosed(): boolean {
   return Date.now() - closedAt < 250;
 }
+function close() {
+  closedAt = Date.now();
+  useRun.setState({ chooserOpen: false });
+}
 
 function anchorElement(): Element | { x: number; y: number } {
-  return document.querySelector("[data-run-chooser]") ?? { x: Math.round(window.innerWidth / 2) - 150, y: 40 };
+  return document.querySelector("[data-run-control]") ?? { x: Math.round(window.innerWidth / 2) - 150, y: 40 };
 }
 
 function chooserWidth(configs: readonly RunConfig[], anchor: ReturnType<typeof anchorElement>): number {
@@ -228,10 +253,16 @@ function ConfigChooser() {
   const allExpanded = useRun((s) => s.allExpanded);
   const collapsedGroups = useRun((s) => s.collapsedGroups);
   const runTargets = useWorkflowSettings((s) => s.runTargets);
-  const sessions = useRun((s) => s.sessions);
-  const debugSessions = useDebugRunSessions((s) => s.sessions);
+  const executors = useRunExecutors((s) => s.executors);
+  const processes = useRunProcesses();
+  const now = useMinuteClock();
   const [query, setQuery] = useState("");
-  const rows = useMemo(
+  // A running configuration is its process; one that allows several instances can still start another.
+  const runningIds = configs
+    .filter((c) => !c.allowParallel && processes.some((p) => p.configId === c.id))
+    .map((c) => c.id)
+    .join("\n");
+  const configRows = useMemo(
     () =>
       buildRows(
         configs,
@@ -242,29 +273,29 @@ function ConfigChooser() {
         recent,
         allExpanded,
         collapsedGroups,
+        new Set(runningIds.split("\n")),
       ),
-    [configs, query, selectedId, temporary, pinned, recent, allExpanded, collapsedGroups],
+    [configs, query, selectedId, temporary, pinned, recent, allExpanded, collapsedGroups, runningIds],
   );
-  const isSection = (r: Row) => r.type === "section";
+  const rows = [...processRows(processes, query), ...configRows];
+  const isSection = (r: Row) => r.type === "section" || r.type === "running";
   const [active, setActive] = useState(() =>
     rows.findIndex(
       (r) =>
-        (r.type === "config" && r.config.id === selectedId) || (r.type === "current" && selectedId === CURRENT_FILE),
+        (r.type === "config" && r.config.id === selectedId) ||
+        (r.type === "process" && r.process.configId !== null && r.process.configId === selectedId) ||
+        (r.type === "current" && selectedId === CURRENT_FILE),
     ),
   );
   // The configuration whose actions menu (⋮) is open.
   const [menu, setMenu] = useState<{ name: string; anchor: Element; items: MenuItem[] } | null>(null);
   const [anchor] = useState(anchorElement);
   const width = useMemo(() => chooserWidth(cmakeChooserConfigs(configs), anchor), [configs, anchor]);
-  const close = () => {
-    closedAt = Date.now();
-    useRun.setState({ chooserOpen: false });
-  };
   // Negative: the first row that can be selected (on opening without a visible selection, after a search).
   const clamped = active < 0 ? firstSelectable(rows, isSection) : Math.min(active, rows.length - 1);
   const numbers = useMemo(
-    () => (mode === "select" || query ? new Map<string, number>() : mnemonics(rows)),
-    [mode, query, rows],
+    () => (mode === "select" || query ? new Map<string, number>() : mnemonics(configRows)),
+    [mode, query, configRows],
   );
   // IDEA: holding Shift switches to the alternative executor (Run ⇄ Debug) and updates the caption.
   const [shift, setShift] = useState(false);
@@ -306,6 +337,17 @@ function ConfigChooser() {
         );
       return;
     }
+    if (row.type === "process") {
+      const { configId, session, rerun } = row.process;
+      const known = configs.some((c) => c.id === configId);
+      if (known) selectConfig(configId);
+      if (how === "edit" && known) void executeAction("run.editConfigs", configId);
+      else if (how === "run") rerun?.();
+      else if (how === "debug" && known) void executeAction("run.debug");
+      // Nothing to select (a command an agent ran): its output is what there is to see.
+      else if (!known && session) showRunConsole(session.id);
+      return;
+    }
     if (row.type !== "config") return;
     selectConfig(row.config.id);
     if (how === "edit") void executeAction("run.editConfigs", row.config.id);
@@ -323,15 +365,20 @@ function ConfigChooser() {
       return;
     }
     // IDEA: → opens the configuration's actions, as its ⋮ button does.
-    if (e.key === "ArrowRight" && row?.type === "config" && input().selectionStart === query.length) {
+    if (
+      e.key === "ArrowRight" &&
+      (row?.type === "config" || row?.type === "process") &&
+      input().selectionStart === query.length
+    ) {
       const anchor = document.querySelector("[data-lead] [data-chooser-more]")?.closest("[role='option']");
       if (anchor) {
         e.preventDefault();
-        openMenu(row.config, anchor);
+        if (row.type === "config") openMenu(row.config, anchor);
+        else openProcessMenu(row.process, anchor);
         return;
       }
     }
-    if (e.key === "F4" && row?.type === "config") {
+    if (e.key === "F4" && (row?.type === "config" || row?.type === "process")) {
       e.preventDefault();
       activate(row, "edit");
       return;
@@ -368,20 +415,47 @@ function ConfigChooser() {
     (configs.some(isCMakeProjectConfig) ? 26 : 14) * rowHeight,
   );
 
+  const pinItem = (c: RunConfig): MenuItem => ({
+    label: pinned.includes(c.id) ? "Unpin" : "Pin",
+    icon: "pin",
+    run: () => togglePinned(c.id),
+  });
   // IDEA: a configuration's submenu lists its executors, then Edit and Pin.
   const menuItems = (c: RunConfig): MenuItem[] => {
     const row: Row = { type: "config", key: `c:${c.id}`, config: c, indices: null };
     return [
       { label: "Run", icon: "run", run: () => activate(row, "run") },
       ...(cmakeDebugUnavailable(c) ? [] : [{ label: "Debug", icon: "debug", run: () => activate(row, "debug") }]),
+      // Run with Coverage, Profile…: their actions run the selected configuration.
+      ...runExecutors(executors)
+        .filter((e) => e.supports(c))
+        .map((e): MenuItem => ({
+          label: e.label(c.name),
+          verbatim: true,
+          icon: e.icon,
+          run: () => {
+            close();
+            selectConfig(c.id);
+            void executeAction(e.action);
+          },
+        })),
       { kind: "header", label: "Configuration" },
       { label: "Edit…", icon: "edit", run: () => activate(row, "edit") },
-      { label: pinned.includes(c.id) ? "Unpin" : "Pin", icon: "pin", run: () => togglePinned(c.id) },
+      pinItem(c),
       ...(canDeleteConfig(c.id) ? [{ label: "Delete", danger: true, run: () => void askDeleteConfig(c) }] : []),
     ];
   };
   const openMenu = (c: RunConfig, at: Element) =>
     setMenu({ name: cmakeConfigName(c), anchor: at, items: menuItems(c) });
+  const openProcessMenu = (p: RunProcess, at: Element) => {
+    const config = configs.find((c) => c.id === p.configId);
+    const row: Row = { type: "process", key: p.key, process: p };
+    const items = processMenu(p, config, close, [
+      { label: "Edit…", icon: "edit", run: () => activate(row, "edit") },
+      ...(config ? [pinItem(config)] : []),
+    ]);
+    if (items.length) setMenu({ name: p.name, anchor: at, items });
+  };
   const more = (c: RunConfig) => (
     <IconButton
       icon="more"
@@ -403,7 +477,7 @@ function ConfigChooser() {
       open
       anchor={anchor}
       onClose={close}
-      placement="bottom-start"
+      placement="bottom-end"
       aria-label="Run/Debug Configurations"
       className={styles.chooser}
       style={{ width }}
@@ -427,6 +501,7 @@ function ConfigChooser() {
           onKeyDown={onKeyDown}
           variant="bare"
         />
+        <IconButton action="run.reloadConfigs" icon="refresh" size="small" />
       </div>
       <div className={styles.chooserViewport} style={{ height }}>
         <List<Row>
@@ -437,7 +512,23 @@ function ConfigChooser() {
           isSection={isSection}
           sectionHeightOf={(r) => (r.type === "section" && !r.label ? SEPARATOR : undefined)}
           renderSection={(r) =>
-            r.type === "section" && r.label ? (
+            r.type === "running" ? (
+              <span className={controlStyles.running}>
+                <span>{runningTitle(r.count)}</span>
+                {r.count > 1 && (
+                  <button
+                    type="button"
+                    className={controlStyles.stopAll}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      for (const row of rows) if (row.type === "process") row.process.stop();
+                    }}
+                  >
+                    <T>Stop All</T>
+                  </button>
+                )}
+              </span>
+            ) : r.type === "section" && r.label ? (
               r.group ? (
                 <button
                   type="button"
@@ -469,6 +560,18 @@ function ConfigChooser() {
           rowHeight={rowHeight}
           onActivate={(r) => activate(r)}
           renderItem={(r, { active: isActive }) => {
+            if (r.type === "process") {
+              const { process } = r;
+              return (
+                <ProcessRow
+                  process={process}
+                  now={now}
+                  selected={process.configId !== null && process.configId === selectedId}
+                  onClose={close}
+                  onMore={process.session || process.configId ? (at) => openProcessMenu(process, at) : undefined}
+                />
+              );
+            }
             if (r.type === "save") {
               return (
                 <span className={clsx(styles.chooserRow, styles.chooserEdit)}>
@@ -517,10 +620,9 @@ function ConfigChooser() {
             const c = r.config;
             const name = cmakeConfigName(c);
             const target = c.target ? targetName(c, runTargets) : null;
-            const running = selectedTarget(c.id, sessions, debugSessions);
             return (
               <span className={styles.chooserRow} title={commandLine(c)}>
-                <span className={clsx(styles.chooserIcon, running && styles.chooserRunning)}>
+                <span className={styles.chooserIcon}>
                   <Icon
                     name={configIcon(c)}
                     size={13}
@@ -552,37 +654,8 @@ function ConfigChooser() {
                     <T>temporary</T>
                   </span>
                 )}
-                {phone && !running && <span className={styles.chooserActions}>{more(c)}</span>}
-                {(phone || isActive) && running && (
-                  <span className={styles.chooserActions}>
-                    <IconButton
-                      icon={running.debug ? "restart-debug-filled" : "rerun-filled"}
-                      size="small"
-                      iconSize={11}
-                      title={tx`Rerun '${c.name}'`}
-                      tabIndex={-1}
-                      disabled={!running.rerun}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        close();
-                        running.rerun?.();
-                      }}
-                    />
-                    <IconButton
-                      icon="stop-filled"
-                      size="small"
-                      iconSize={11}
-                      title={tx`Stop '${c.name}'`}
-                      tabIndex={-1}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        running.stop();
-                      }}
-                    />
-                    {more(c)}
-                  </span>
-                )}
-                {!phone && isActive && !running && (
+                {phone && <span className={styles.chooserActions}>{more(c)}</span>}
+                {!phone && isActive && (
                   <span className={styles.chooserActions}>
                     <IconButton
                       icon="run"

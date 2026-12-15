@@ -26,13 +26,9 @@ for (const theme of ["light", "dark"] as const) {
       ...["Select Opened File", "Expand Selected", "Collapse All", "Options", "Hide"].map((name) =>
         project.getByRole("button", { name, exact: true }),
       ),
-      ...[
-        "Run Current File",
-        "Debug Current File",
-        "More Actions",
-        "Search Everywhere",
-        "IDE and Project Settings",
-      ].map((name) => toolbar.getByRole("button", { name, exact: true })),
+      ...["Run Current File", "Debug Current File", "Search Everywhere", "IDE and Project Settings"].map((name) =>
+        toolbar.getByRole("button", { name, exact: true }),
+      ),
     ];
     for (const button of buttons) {
       await page.mouse.move(700, 500);
@@ -85,9 +81,6 @@ for (const theme of ["light", "dark"] as const) {
 
     await project.getByRole("button", { name: "Options", exact: true }).click();
     await expect(page.getByRole("menu", { name: "Project options", exact: true })).toBeVisible();
-    await page.keyboard.press("Escape");
-    await toolbar.getByRole("button", { name: "More Actions", exact: true }).click();
-    await expect(page.getByRole("menuitem", { name: /^Edit Configurations…/ })).toBeVisible();
     await page.keyboard.press("Escape");
     await toolbar.getByRole("button", { name: "Search Everywhere", exact: true }).click();
     await expect(page.getByRole("dialog", { name: "Search Everywhere", exact: true })).toBeVisible();

@@ -3993,7 +3993,6 @@
   "{name} output": "Sortie de {name}",
   "Finished in {duration}, exit code {code}": "Terminé en {duration}, code de sortie {code}",
   "{name} terminal": "Terminal de {name}",
-  "Stop ({count} running)": "Arrêter ({count} en cours)",
   "Rerun '{name}'": "Réexécuter '{name}'",
   "Stop '{name}'": "Arrêter '{name}'",
   "Comparison Failure: {name}": "Échec de la comparaison : {name}",

@@ -125,7 +125,7 @@ describe("session widget", () => {
       name: "Switch Session. 2 sessions finished",
     });
     expect(widget).toHaveTextContent("Task a");
-    expect(widget).toHaveTextContent("2");
+    expect(widget.closest("[role='group']")).toHaveTextContent(/2$/);
     fireEvent.click(widget);
     expect(useSessionsUi.getState()).toMatchObject({ open: true, select: "b" });
   });
@@ -139,7 +139,7 @@ describe("session widget", () => {
     const widget = screen.getByRole("button", {
       name: "Switch Session. 1 session needs you · 1 session finished",
     });
-    expect(widget).toHaveTextContent("2");
+    expect(widget.closest("[role='group']")).toHaveTextContent(/2$/);
     fireEvent.click(widget);
     expect(useSessionsUi.getState().select).toBe("c");
   });
@@ -181,7 +181,7 @@ describe("session widget", () => {
     const widget = screen.getByRole("button", {
       name: "Switch Session. Waiting for you · press Commit in the Commit window · 1 session needs you",
     });
-    expect(widget).toHaveTextContent("1");
+    expect(widget.closest("[role='group']")).toHaveTextContent(/1$/);
     fireEvent.click(widget);
     expect(useSessionsUi.getState().select).toBe("b");
   });

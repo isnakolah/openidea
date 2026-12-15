@@ -377,12 +377,6 @@
 
 /* Title bar widget */
 
-.widget {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  gap: var(--space-1);
-}
 .widgetChooser {
   min-width: 0;
   display: inline-flex;
@@ -394,74 +388,6 @@
 .widgetDevice {
   composes: widgetChooser;
   max-width: 180px;
-}
-.widgetButton {
-  width: var(--titlebar-tool-button);
-  height: var(--titlebar-tool-button);
-  border-radius: var(--radius-toolbar-button);
-}
-.widgetLoading {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-.widgetConfigIcon {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-/* Static, on the icon's top-right corner like IDEA. */
-.widgetStatusDot {
-  position: absolute;
-  top: -2px;
-  right: -2px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-}
-.widgetFilled {
-  /* Solid buttons need more room between them than the ghost ones. */
-  margin-inline: 2px;
-  color: var(--fg-on-accent, white);
-  --icon-color: currentColor;
-}
-.widgetFilledRun,
-.widgetFilledRun:hover:not(:disabled) {
-  background: var(--success);
-}
-.widgetFilledStop,
-.widgetFilledStop:hover:not(:disabled) {
-  background: var(--danger);
-}
-.stopButton {
-  position: relative;
-  display: inline-flex;
-}
-.stopCount {
-  position: absolute;
-  right: 6px;
-  bottom: 3px;
-  font-size: var(--fs-tiny);
-  font-weight: 600;
-  line-height: 1;
-  color: var(--fg-on-accent, white);
-  pointer-events: none;
-}
-.widgetStopping {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  line-height: 0;
-}
-/* Stays the red Stop button, like IDEA. White is too faint on the dark theme's --danger. */
-.widgetStopping svg {
-  color: var(--bg-elev);
-}
-.widgetFilled:hover:not(:disabled) {
-  filter: brightness(0.94);
 }
 .widgetName {
   overflow: hidden;
@@ -481,105 +407,7 @@
   color: var(--fg-subtle);
   flex: none;
 }
-.widgetButtons {
-  flex: none;
-  display: flex;
-  align-items: center;
-  /* Run, Debug and More keep the main toolbar's 40px button pitch (MainToolbar.Icon.insets 6,5,4,5). */
-  gap: var(--toolbar-item-gap);
-}
-.widgetRun:not(:disabled) {
-  color: var(--success);
-}
 
-/* Dev server control: the selected configuration serves a web app. One bordered group holds the
-   chooser (state dot, name, port) and the app's buttons. */
-.devServer {
-  --dev-server-button: calc(var(--h-toolbar-widget) - 6px);
-  box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  height: calc(var(--h-toolbar-widget) - 2px);
-  gap: 1px;
-  padding: 0 1px;
-  border: 1px solid var(--border-button);
-  border-radius: var(--radius-toolbar-dropdown);
-  background: var(--bg-field);
-}
-.devServer .devServerChooser {
-  max-width: 260px;
-  height: var(--dev-server-button);
-  gap: var(--space-2);
-  padding: 0 var(--space-2) 0 9px;
-  border-radius: calc(var(--radius-toolbar-dropdown) - 1px);
-}
-.devServerDot {
-  box-sizing: border-box;
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border: 1px solid var(--fg-secondary);
-  border-radius: 50%;
-}
-.devServerDot[data-running] {
-  border: 0;
-  background: var(--success);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, var(--bg-field));
-}
-.devServerName {
-  composes: widgetName;
-  font-weight: 500;
-}
-/* The title bar narrows its labels to the room there is: the name gives way first (it is the
-   longer one). A port that no longer fits wraps out of sight whole, never cut to another number. */
-.devServerPort {
-  display: inline-flex;
-  flex-wrap: wrap;
-  height: 16px;
-  overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  line-height: 16px;
-  white-space: nowrap;
-  color: var(--fg-secondary);
-}
-.devServerPort::before {
-  content: "";
-  width: 0;
-  height: 100%;
-}
-.devServerChevron {
-  flex: none;
-  color: var(--fg-secondary);
-}
-.devServerDivider {
-  flex: none;
-  width: 1px;
-  height: 14px;
-  background: var(--border);
-}
-.devServer .widgetButton {
-  width: 26px;
-  height: var(--dev-server-button);
-  border-radius: calc(var(--radius-toolbar-dropdown) - 1px);
-}
-.devServer .devServerOpen,
-.devServer .devServerOpen:hover:not(:disabled) {
-  color: var(--link);
-  --icon-color: currentColor;
-}
-.devServer .devServerRestart {
-  color: var(--fg-secondary);
-}
-.devServer .devServerRestart:hover:not(:disabled) {
-  color: var(--fg-strong);
-}
-.devServer .devServerStop,
-.devServer .devServerStop:hover:not(:disabled) {
-  color: var(--danger);
-  --icon-color: currentColor;
-}
 /* Configuration chooser */
 
 .chooser {
@@ -593,9 +421,15 @@
   color: var(--accent);
 }
 .chooserSearch {
+  display: flex;
+  align-items: center;
   flex: none;
   padding: 6px 8px;
   border-bottom: 1px solid var(--border-popup);
+}
+.chooserSearch > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 /* The list fills what is left of the viewport once the popup is capped by the window, not its full height. */
 .chooserViewport {
@@ -622,22 +456,6 @@
 .chooserIcon {
   flex: none;
   color: var(--fg-subtle);
-}
-/* A running configuration: a dot on its icon. */
-.chooserRunning {
-  position: relative;
-  display: inline-flex;
-}
-.chooserRunning::after {
-  content: "";
-  position: absolute;
-  right: -2px;
-  bottom: -1px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 1px var(--bg-popup);
 }
 .chooserName {
   flex: 1;
@@ -2013,28 +1831,10 @@ html[data-os="linux"] .formSettings {
 /* Runs an agent started (MCP `run_command`, `execute_run_configuration`). Motion shows the
    process is alive or a line just arrived, and stops under Reduce Motion. */
 
-/* Title bar: the running dot pulses (ring 0 → 4px) while the agent's process runs. */
-.widgetStatusPulse {
-  animation: agentRunPulse 1.6s ease-in-out infinite;
-}
 @keyframes agentRunPulse {
   50% {
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 18%, transparent);
   }
-}
-.widgetAgent {
-  display: inline-flex;
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 180px;
-  animation: agentFadeIn 200ms ease-out;
-}
-.widgetAgentChip {
-  height: 18px;
-  border-radius: var(--radius-small);
-  background: color-mix(in srgb, var(--agent-color) 16%, transparent);
-  color: var(--agent-color);
-  font-size: var(--fs-tiny);
 }
 
 /* Run tabs: state dot, the agent's logo, and a dot for output not seen yet. */
@@ -2141,8 +1941,6 @@ html[data-os="linux"] .formSettings {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .widgetStatusPulse,
-  .widgetAgent,
   .agentTabState[data-state="running"],
   .fadeIn,
   .freshLine {

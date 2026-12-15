@@ -206,6 +206,21 @@ it("folds the other configurations under All Configurations once some are pinned
     "---",
     "edit",
   ]);
+  // Running ones are listed above as processes: neither repeated here nor counted.
+  expect(names(buildRows(many, "", null, [], ["b"], ["d"], true, [], new Set(["b", "c"])))).toEqual([
+    "[Recent]",
+    "d",
+    "all 4 v",
+    "[npm]",
+    "a",
+    "d",
+    "e",
+    "f",
+    "---",
+    "current",
+    "---",
+    "edit",
+  ]);
   // A search finds the folded ones, once each.
   expect(names(buildRows(many, "e", null, [], ["b"], ["d"]))).toEqual(["[npm]", "e", "---", "current", "---", "edit"]);
 });

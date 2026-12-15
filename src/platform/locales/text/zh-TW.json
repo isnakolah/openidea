@@ -5183,7 +5183,6 @@
   "{name} output": "{name} 輸出",
   "Finished in {duration}, exit code {code}": "已完成，用時 {duration}，結束代碼 {code}",
   "{name} terminal": "{name} 終端機",
-  "Stop ({count} running)": "停止（{count} 個正在執行）",
   "Rerun '{name}'": "重新執行 '{name}'",
   "Stop '{name}'": "停止 '{name}'",
   "Terminating {length} processes": "正在終止 {length} 個處理程序",

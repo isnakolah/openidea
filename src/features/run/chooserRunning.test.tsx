@@ -52,12 +52,19 @@ afterEach(() => {
   stop.mockReset();
 });
 
-const row = (name: string) => screen.getByRole("option", { name: new RegExp(`^${name}`) });
+const row = (name: string) => screen.getByRole("option", { name: new RegExp(`^(Running)?\\s*${name}`) });
 
-it("marks running and debugged configurations", () => {
+it("lists running and debugged configurations first, once each", () => {
   render(<ConfigChooserOverlay />);
-  const marked = (name: string) => !!row(name).querySelector("[class*='chooserRunning']");
+  const marked = (name: string) => !!row(name).querySelector("[data-phase='running']");
   expect([marked("server"), marked("worker"), marked("idle")]).toEqual([true, true, false]);
+  expect(screen.getAllByRole("option").map((o) => /^[a-z]+/.exec(o.textContent ?? "")?.[0])).toEqual([
+    "server",
+    "worker",
+    "idle",
+    undefined,
+    undefined,
+  ]);
 });
 
 it("offers Rerun and Stop for a running configuration instead of Run and Debug", () => {
@@ -70,6 +77,21 @@ it("offers Rerun and Stop for a running configuration instead of Run and Debug",
   fireEvent.click(screen.getByRole("button", { name: "Rerun 'worker'" }));
   expect(rerun).toHaveBeenCalledOnce();
   expect(useRun.getState().chooserOpen).toBe(false);
+});
+
+it("still offers another instance of a running configuration that allows several", () => {
+  useRun.setState({ configs: [{ ...server, allowParallel: true }, worker, idle] });
+  render(<ConfigChooserOverlay />);
+  expect(screen.getAllByRole("option", { name: /server/ })).toHaveLength(2);
+});
+
+it("selects a running configuration with Enter, and filters processes with the search", () => {
+  render(<ConfigChooserOverlay />);
+  const search = screen.getByLabelText("Search configurations");
+  fireEvent.change(search, { target: { value: "work" } });
+  expect(screen.queryByRole("option", { name: /server/ })).not.toBeInTheDocument();
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(useRun.getState().selectedId).toBe(worker.id);
 });
 
 it("keeps Run and Debug for a configuration that isn't running", () => {

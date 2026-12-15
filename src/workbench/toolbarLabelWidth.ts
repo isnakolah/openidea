@@ -38,8 +38,10 @@ function measureLabelWidth(toolbar: HTMLElement) {
   const labelWidth = labels.reduce((sum, label) => sum + label.getBoundingClientRect().width, 0);
   const available = toolbar.clientWidth - padding - gaps - occupied + labelWidth;
   const preferredWidths = labels.map((label) => {
-    const localMax = getComputedStyle(label).getPropertyValue("--toolbar-label-max");
-    return Math.min(label.scrollWidth, pixels(localMax) || Infinity);
+    const localMax = pixels(getComputedStyle(label).getPropertyValue("--toolbar-label-max"));
+    // A fixed-width label wants that width whatever its text is; its scrollWidth is only what it has now.
+    if (localMax && label.dataset.toolbarLabel === "fixed") return localMax;
+    return Math.min(label.scrollWidth, localMax || Infinity);
   });
   const limit = labelLimit(preferredWidths, available);
   // Below one em, the icon and tooltip identify the control more clearly than clipped text.
