@@ -47,6 +47,29 @@ describe("findOutputLinks", () => {
     expect(link).toEqual({ path: "app/main.py", line: 3, resolve: "path", text: 'File "app/main.py", line 3' });
   });
 
+  it(".NET frames, whose paths may have spaces", () => {
+    expect(
+      files(
+        "   at Acme.Mail.EmailService.SendAsync[T](String to, T body) in /Users/me/my app/Mail/EmailService.cs:line 48",
+      ),
+    ).toEqual([
+      {
+        path: "/Users/me/my app/Mail/EmailService.cs",
+        line: 48,
+        resolve: "path",
+        text: "/Users/me/my app/Mail/EmailService.cs:line 48",
+      },
+    ]);
+    expect(files("   at Acme.Program.Main() in C:\\src\\App\\Program.fs:line 7")[0]).toMatchObject({
+      path: "C:\\src\\App\\Program.fs",
+      line: 7,
+    });
+    // The framework's own frames name no file.
+    expect(files("   at System.Net.Mail.SmtpClient.SendAsyncInternal[T](MailMessage message, Object token)")).toEqual(
+      [],
+    );
+  });
+
   it("java / kotlin frames resolve by fully qualified class name", () => {
     const [link] = files("\tat com.acme.orders.OrderController.list(OrderController.kt:22)");
     expect(link).toEqual({

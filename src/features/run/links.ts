@@ -53,6 +53,8 @@ const num = (s: string | undefined) => (s ? Number(s) : undefined);
 const URL_RE = /\bhttps?:\/\/[^\s<>"'`]+/g;
 const PYTHON_RE = /File "([^"]+)", line (\d+)/g;
 const JVM_FRAME_RE = /\(([\w$.-]+\.(?:java|kt|kts|scala|groovy|clj)):(\d+)\)/g;
+/** The end of a .NET frame that has its source: `at App.Mail.Send(String to) in /src/Mail.cs:line 48`. */
+const DOTNET_SUFFIX_RE = /\.[A-Za-z]\w{0,9}:line (\d+)/g;
 const NODE_SUFFIX_RE = /(\.[A-Za-z]\w{0,9}):(\d+):(\d+)/g;
 const GENERIC_SUFFIX_RE = /(\.[A-Za-z]\w{0,9})(?::\[?(\d+)(?::(\d+)|,(\d+)\])?|\((\d+)(?:,(\d+))?\))/g;
 
@@ -243,6 +245,26 @@ export function findOutputLinks(text: string): OutputLink[] {
           target: jvmFrameTarget(jvmClassBefore(text, parenIdx), file, num(lineStr)),
         });
       }
+    }
+    links = mergeLinks(links, added);
+  }
+
+  if (hasParen && hasColon && text.includes(") in ")) {
+    const free = makeOverlapFilter(links);
+    const added: OutputLink[] = [];
+    DOTNET_SUFFIX_RE.lastIndex = 0;
+    let from = 0;
+    for (let m = DOTNET_SUFFIX_RE.exec(text); m; m = DOTNET_SUFFIX_RE.exec(text)) {
+      const at = text.indexOf(") in ", from);
+      if (at < 0) break;
+      const start = at + ") in ".length;
+      const end = m.index + m[0].length;
+      if (start > m.index) continue;
+      from = end;
+      // The path is the rest of the frame, spaces included.
+      const path = text.slice(start, text.indexOf(":line ", m.index));
+      if (free(start, end))
+        added.push({ kind: "file", start, end, target: { path, line: num(m[1]), resolve: "path" } });
     }
     links = mergeLinks(links, added);
   }
