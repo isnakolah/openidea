@@ -638,6 +638,9 @@ pub struct AgentToolDiff {
     pub old_text: Option<String>,
     #[serde(default)]
     pub new_text: Option<String>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub preview: Option<AgentDiffPreview>,
 }
 
 impl AgentToolDiff {
@@ -645,7 +648,7 @@ impl AgentToolDiff {
     pub const MAX_TEXT: usize = 32 * 1024;
 
     pub fn new(path: IpcPath, added: u32, removed: u32) -> Self {
-        Self { path, added, removed, old_text: None, new_text: None }
+        Self { path, added, removed, old_text: None, new_text: None, preview: None }
     }
 
     /// With the edit's texts, when both are short enough to keep.
@@ -656,6 +659,16 @@ impl AgentToolDiff {
         }
         self
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentDiffPreview {
+    /// Unified hunks from this call, independent of subsequent edits.
+    pub patch: String,
+    /// Fragment comparisons have no reliable file coordinates.
+    pub numbered: bool,
+    pub truncated: bool,
 }
 
 /// What a subagent is doing, as its parent reports it.

@@ -37,6 +37,7 @@ pub mod wsl;
 
 use crate::mobile;
 use crate::remote_dev;
+use crate::remote_iroh;
 use ide_host::catalogue::{Command, Placement, TrustClass};
 use std::sync::LazyLock;
 
@@ -211,6 +212,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop plugin;
         desktop profiler;
         desktop remote_dev;
+        desktop remote_iroh;
         desktop ssh;
         desktop vcs;
         desktop web;

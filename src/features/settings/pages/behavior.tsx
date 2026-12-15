@@ -561,6 +561,11 @@ const ANCHOR_OPTIONS: SelectOption<BackgroundImageAnchor>[] = [
   { value: "bottom-right", label: "Bottom right" },
 ];
 
+const SCOPE_OPTIONS: readonly { value: BackgroundImageValid["scope"]; label: string }[] = [
+  { value: "surfaces", label: "Editor and tool windows" },
+  { value: "window", label: "Entire window" },
+];
+
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 
 /** Appearance › Background Image: an image shown through the project window. */
@@ -643,6 +648,15 @@ function BackgroundImageRows() {
             disabled={off}
             onChange={(anchor) => set({ anchor })}
             aria-label="Anchor"
+          />
+        </Row>
+        <Row label="Apply to">
+          <Select
+            value={bg.scope}
+            options={SCOPE_OPTIONS}
+            disabled={off}
+            onChange={(scope) => set({ scope })}
+            aria-label="Apply to"
           />
         </Row>
       </Indented>

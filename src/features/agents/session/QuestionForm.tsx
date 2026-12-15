@@ -14,6 +14,7 @@ import {
   type RefObject,
 } from "react";
 import { FormCard } from "../FormCard";
+import { Markdown } from "../Markdown";
 import styles from "../Session.module.css";
 import {
   asksInCard,
@@ -102,12 +103,14 @@ export function QuestionRecord({
   regionRef,
   onFocusCapture,
   onBlurCapture,
+  onDiagramDrawn,
 }: {
   task: RowTask;
   entry: PermissionEntry | AsyncQuestionEntry;
   regionRef?: Ref<HTMLDivElement>;
   onFocusCapture?: FocusEventHandler<HTMLDivElement>;
   onBlurCapture?: FocusEventHandler<HTMLDivElement>;
+  onDiagramDrawn?: () => void;
 }) {
   const tx = useTx();
   const chosen = entry.chosen ?? "";
@@ -226,7 +229,18 @@ export function QuestionRecord({
             }
           >
             <div className={styles.questionRecordContext}>
-              {leadMessage && <div className={styles.questionRecordPrompt}>{leadMessage}</div>}
+              {leadMessage && (
+                <div className={styles.questionRecordPrompt}>
+                  <Markdown
+                    text={leadMessage}
+                    cwd={task.cwd}
+                    projectRoot={task.projectRoot}
+                    isolation={task.isolation}
+                    sessionKey={task.id}
+                    onDiagramDrawn={onDiagramDrawn}
+                  />
+                </div>
+              )}
               {items.map((item, i) => {
                 const showHeader = !!item.header && (items.length > 1 || !!leadMessage);
                 const showPrompt = !showHeader || item.text !== item.header;
@@ -234,14 +248,36 @@ export function QuestionRecord({
                   // oxlint-disable-next-line react/no-array-index-key -- question/field wording can repeat; position is identity
                   <div key={i} className={styles.questionRecordContextItem}>
                     {showHeader && <span className={styles.questionRecordContextHeader}>{item.header}</span>}
-                    {showPrompt && <span className={styles.questionRecordPrompt}>{item.text}</span>}
+                    {showPrompt && (
+                      <div className={styles.questionRecordPrompt}>
+                        <Markdown
+                          text={item.text}
+                          cwd={task.cwd}
+                          projectRoot={task.projectRoot}
+                          isolation={task.isolation}
+                          sessionKey={task.id}
+                          onDiagramDrawn={onDiagramDrawn}
+                        />
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </Fold>
         ) : (
-          items[0] && <span className={styles.questionRecordInlinePrompt}>{items[0].text}</span>
+          items[0] && (
+            <div className={styles.questionRecordInlinePrompt}>
+              <Markdown
+                text={items[0].text}
+                cwd={task.cwd}
+                projectRoot={task.projectRoot}
+                isolation={task.isolation}
+                sessionKey={task.id}
+                onDiagramDrawn={onDiagramDrawn}
+              />
+            </div>
+          )
         )}
         <span className={clsx(styles.questionRecordAnswer, !answered && styles.questionRecordDismissed)}>
           {answerText}
@@ -252,7 +288,15 @@ export function QuestionRecord({
 }
 
 /** A single inline decision, reduced to a compact record after it is answered. */
-export function PermissionLine({ task, entry }: { task: RowTask; entry: PermissionEntry }) {
+export function PermissionLine({
+  task,
+  entry,
+  onDiagramDrawn,
+}: {
+  task: RowTask;
+  entry: PermissionEntry;
+  onDiagramDrawn?: () => void;
+}) {
   const tx = useTx();
   const ref = useRef<HTMLDivElement>(null);
   const hadFocus = useRef(false);
@@ -268,6 +312,7 @@ export function PermissionLine({ task, entry }: { task: RowTask; entry: Permissi
         regionRef={ref}
         task={task}
         entry={entry}
+        onDiagramDrawn={onDiagramDrawn}
         onFocusCapture={() => {
           hadFocus.current = true;
         }}
@@ -386,6 +431,7 @@ export function QuestionForm({
   drafts,
   pinned = false,
   actionsStart,
+  onDiagramDrawn,
 }: {
   task: RowTask;
   entry: PermissionEntry | AsyncQuestionEntry;
@@ -395,6 +441,7 @@ export function QuestionForm({
   pinned?: boolean;
   /** Before Skip, at the start of the button row (Sessions' Switch to Session). */
   actionsStart?: ReactNode;
+  onDiagramDrawn?: () => void;
 }) {
   const tx = useTx();
   const cacheKey = `${entry.type}:${entry.id}`;
@@ -559,11 +606,20 @@ export function QuestionForm({
               className={clsx(styles.questionPanel, !shown && styles.questionPanelHidden)}
             >
               <fieldset className={styles.question} disabled={busy}>
-                <legend className={styles.questionTitle}>{title}</legend>
+                <legend className={styles.questionTitle}>
+                  <QuestionText text={title} />
+                </legend>
                 {context && (
-                  <p className={styles.questionContext}>
-                    <QuestionText text={context} />
-                  </p>
+                  <div className={styles.questionContext}>
+                    <Markdown
+                      text={context}
+                      cwd={task.cwd}
+                      projectRoot={task.projectRoot}
+                      isolation={task.isolation}
+                      sessionKey={task.id}
+                      onDiagramDrawn={onDiagramDrawn}
+                    />
+                  </div>
                 )}
                 <div className={clsx(styles.questionBody, hasPreviews && styles.questionBodyWithPreview)}>
                   <div className={styles.questionChoices} role={multi ? "group" : "radiogroup"} aria-label={title}>
