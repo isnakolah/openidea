@@ -148,6 +148,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("search_file", K::Search, None, None, "Find file {q}", S::Find),
     d("get_symbol_info", K::Read, Some("filePath"), Some("line"), "Symbol info in {filePath}", S::Editor),
     d("find_references", K::Search, Some("filePath"), Some("line"), "Find usages in {filePath}", S::Find),
+    d("find_implementations", K::Search, Some("filePath"), Some("line"), "Find implementations in {filePath}", S::Find),
     d("get_call_hierarchy", K::Search, Some("filePath"), Some("line"), "Call hierarchy in {filePath}", S::Find),
     d("check_files", K::Read, Some("filePaths"), None, "Check {filePaths}", S::Problems),
     d("get_file_problems", K::Read, Some("filePath"), None, "Problems in {filePath}", S::Problems),

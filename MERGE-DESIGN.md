@@ -6,19 +6,20 @@ that needed a decision. Each case has an interim resolution that compiles and pa
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-| Id  | Topic                                                     | Interim                                                                  | Recommended                      |
-| --- | --------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------- |
-| A1  | Swarm members in the Agents panel                         | Members are nested under their coordinator, with no swarm icon or status | Give the session row a swarm cue |
-| A3  | Archive button on row hover (upstream #9088)              | Left out                                                                 | Keep it out                      |
-| P1  | Phone task list grouping                                  | Status groups only                                                       | Keep it                          |
-| O1  | Upstream `storeOrganize.ts` (pins, groups, reordering)    | Removed                                                                  | Keep it removed                  |
-| G2  | Background-work icon on rows (upstream #8934)             | Status bar only; one test assertion dropped                              | Give the session row a cue       |
-| R1  | Groups for our MCP tools in Settings                      | Existing groups plus Terminal, Sessions and Browser                      | Keep it                          |
-| R2  | Swarm agents on another machine versus our workbench mode | Remote agents get no workbench and no command routing                    | Keep it, and skip the adopt step |
-| C1  | Model comparisons in the Agents panel (upstream #8925)    | A comparison row per status group; attempts nested and named by model    | Keep it                          |
-| DA1 | Plan entry in the session stream (upstream folded row)    | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
-| DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
-| UI1 | First view of an agent's Markdown vs Default view mode    | An agent's document opens in Read whatever the setting says              | Keep it; move the rule to modes  |
+| Id  | Topic                                                       | Interim                                                                  | Recommended                      |
+| --- | ----------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------- |
+| A1  | Swarm members in the Agents panel                           | Members are nested under their coordinator, with no swarm icon or status | Give the session row a swarm cue |
+| A3  | Archive button on row hover (upstream #9088)                | Left out                                                                 | Keep it out                      |
+| P1  | Phone task list grouping                                    | Status groups only                                                       | Keep it                          |
+| O1  | Upstream `storeOrganize.ts` (pins, groups, reordering)      | Removed                                                                  | Keep it removed                  |
+| G2  | Background-work icon on rows (upstream #8934)               | Status bar only; one test assertion dropped                              | Give the session row a cue       |
+| R1  | Groups for our MCP tools in Settings                        | Existing groups plus Terminal, Sessions and Browser                      | Keep it                          |
+| R2  | Swarm agents on another machine versus our workbench mode   | Remote agents get no workbench and no command routing                    | Keep it, and skip the adopt step |
+| C1  | Model comparisons in the Agents panel (upstream #8925)      | A comparison row per status group; attempts nested and named by model    | Keep it                          |
+| DA1 | Plan entry in the session stream (upstream folded row)      | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
+| DR1 | Untitled drafts when a window switches checkout             | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
+| UI1 | First view of an agent's Markdown vs Default view mode      | An agent's document opens in Read whatever the setting says              | Keep it; move the rule to modes  |
+| FE1 | Question context: our chips vs upstream's Markdown (#10256) | Ours: plain text with branch/ref chips; upstream's Markdown test skipped | Ask: chips inside Markdown?      |
 
 A1 and G2 both need the same thing: a small slot in the session row that the Agents panel and
 the Sessions popup share. Doing it once settles both.
@@ -157,6 +158,18 @@ the Sessions popup share. Doing it once settles both.
   2. The setting wins when it is fixed; agent documents open in Read only under "remember".
   3. Add "Agent documents open in Read" as its own option next to Default view mode on the Markdown settings page.
 
+## FE1: The context of an agent's question — our chips vs upstream's Markdown
+
+- Files: src/features/agents/session/QuestionForm.tsx (question panel), src/features/agents/sessionState.test.tsx (skipped test)
+- Today (ours): the title is plain; the context is plain text where `code` spans become our blue branch / grey path chips (`QuestionText`).
+- Upstream: #10256 renders the question context (and settled records) as Markdown: tables, emphasis, lists, diagrams.
+- Clash: Markdown rendering would replace our chips, so it replaces part of our design.
+- Interim resolution: ours stays. Upstream's test "renders Markdown tables, inline code, and emphasis in pending question prompts" is skipped with a MERGE-DESIGN(FE1) marker. Settled question records use upstream's Markdown (they were never ours).
+- Options:
+  1. **Recommended.** Supplement: render the context as Markdown and colour its inline code with our branch/path chips, so both survive. Then re-enable the test.
+  2. Keep ours as it is.
+  3. Take upstream's Markdown as is (loses the chips).
+
 ## Done during the merge (no decision needed)
 
 - **A2:** upstream's `closeInline` was the same function as our `showTaskList`. The phone view now uses `showTaskList`.
@@ -187,3 +200,12 @@ the Sessions popup share. Doing it once settles both.
 - **Prompt rewrites (#10006):** our Sessions list leaves quiet tasks out, like upstream's task list.
 - **Build problems:** upstream's general `build_problems` replaces our Xcode-only field.
 - **Tool calls:** IDE tool calls also carry upstream's attribution. Our `surface` field is a thin box so `AgentEvent::Entry` stays within clippy's size bound.
+
+### Fifth sync (92 upstream commits, through #10364)
+
+- **Rule from now on:** our designs and flows are canon. Upstream supplements them; a replacement is taken only when it is a major improvement, and only after asking.
+- **Close guard (fixes the fourth sync):** a background checkout's runs are again left out of the leave prompt when another window keeps the project. Upstream's lazy "is it shared" check stays: it now also counts the background checkouts' runs. A test covers both.
+- **Question context:** ours kept (FE1).
+- **Edit cards:** upstream's per-file card (#10353) with our outside-commit mark; the card was upstream's design before.
+- **Diffs:** upstream's preview budget counts lines; our old/new texts stay on every diff for Follow.
+- **Subversion (#9636):** our two Git-only callers of `read_changes` use the new working-copy form.

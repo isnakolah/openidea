@@ -315,6 +315,8 @@ describe("catalogs", () => {
   const SAME_AS_ENGLISH = new Set([
     // The feature name, as the agents call it.
     "Swarm",
+    // Java's term: IDEA's Lambda gutter icon option keeps it untranslated.
+    "Lambda",
     "SCREAMING_SNAKE_CASE",
     "camelCase",
     // Microsoft's product name, the .NET project menu's EF Core submenu.
@@ -464,6 +466,8 @@ describe("catalogs", () => {
     "add",
     // Protocol acronym used as the Settings › Agents › MCP page title.
     "MCP",
+    // Example URL placeholder for Settings › Tools › Mobile Pairing › Relay URLs.
+    "https://relay.example:3340",
   ]);
   const translated = SUPPORTED_LOCALES.filter((locale) => locale !== "en").sort();
 

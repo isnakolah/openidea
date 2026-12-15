@@ -84,6 +84,8 @@ pub struct Settings {
     pub database: DatabaseSettings,
     /// Settings › Settings Sync (global only, never synced itself).
     pub settings_sync: SettingsSyncSettings,
+    /// Tools › Mobile Pairing: the relay servers phones pair through.
+    pub mobile: MobileSettings,
     /// Plugin settings (`[contributes.settings]`): plugin id → its values by key.
     #[specta(type = BTreeMap<String, BTreeMap<String, specta_typescript::Unknown>>)]
     pub plugins: BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
@@ -870,6 +872,23 @@ pub struct ToolDownloadSettings {
     pub vue_language_server_version: String,
 }
 
+/// Tools › Mobile Pairing: how phones pair with this machine (`[mobile]`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MobileSettings {
+    /// The relay URLs pairing tries, separated by commas or whitespace
+    /// (`https://relay.example:3340`); defaults to the built-in relay. For a self-hosted
+    /// relay, to cut latency or when the built-in one is unreachable. Takes effect on restart.
+    pub relay_urls: String,
+}
+
+impl Default for MobileSettings {
+    fn default() -> Self {
+        // Must match ide_pair::OPENIDEA_RELAY: ide-core does not depend on ide-pair.
+        Self { relay_urls: "https://122.51.164.233".to_string() }
+    }
+}
+
 /// The store Settings Sync keeps the settings repository in.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -1179,6 +1198,7 @@ impl Default for Settings {
             file_colors: FileColorSettings::default(),
             database: DatabaseSettings::default(),
             settings_sync: SettingsSyncSettings::default(),
+            mobile: MobileSettings::default(),
             plugins: BTreeMap::new(),
         }
     }
@@ -1711,6 +1731,8 @@ pub struct EditorSettings {
     pub inline_completion: InlineCompletionSettings,
     /// Gutter icon groups turned off (`run`, `breakpoints`, `bookmarks`, `vcs`, `blame`).
     pub gutter_icons_disabled: Vec<String>,
+    /// Opt-in gutter icon groups (off by default, `lambda`) turned on.
+    pub gutter_icons_enabled: Vec<String>,
     pub show_gutter_icons: bool,
     pub code_style: CodeStyleSettings,
     pub encodings: EncodingSettings,
@@ -1771,6 +1793,7 @@ impl Default for EditorSettings {
             inlay: InlayHintsSettings::default(),
             inline_completion: InlineCompletionSettings::default(),
             gutter_icons_disabled: Vec::new(),
+            gutter_icons_enabled: Vec::new(),
             show_gutter_icons: true,
             code_style: CodeStyleSettings::default(),
             encodings: EncodingSettings::default(),
@@ -1896,6 +1919,8 @@ pub struct LanguagesSettings {
     pub swift: SwiftSettings,
     pub android: AndroidSettings,
     pub unity: UnitySettings,
+    /// Build Tools › sbt.
+    pub sbt: SbtSettings,
 }
 
 impl Default for LanguagesSettings {
@@ -1932,6 +1957,7 @@ impl Default for LanguagesSettings {
             swift: SwiftSettings::default(),
             android: AndroidSettings::default(),
             unity: UnitySettings::default(),
+            sbt: SbtSettings::default(),
         }
     }
 }
@@ -2440,6 +2466,18 @@ pub enum GradleDistribution {
     #[default]
     Wrapper,
     Local,
+}
+
+/// Build Tools › sbt.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct SbtSettings {
+    /// Linked build directories; absent preserves automatic discovery, empty unlinks all builds.
+    /// Inside the opened project a folder is project-relative with forward slashes; outside it,
+    /// the canonical absolute path.
+    pub linked_projects: Option<Vec<String>>,
+    /// sbt home (or its `sbt` executable); empty = the build's `sbt` script, else `sbt` on `PATH`.
+    pub home: String,
 }
 
 /// Build Tools › Maven.
@@ -3644,6 +3682,32 @@ mod gradle_settings_tests {
             let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
             assert_eq!(restored.languages.java.gradle, settings.languages.java.gradle);
         }
+    }
+}
+
+#[cfg(test)]
+mod sbt_settings_tests {
+    use super::*;
+
+    #[test]
+    fn absent_and_explicitly_empty_sbt_links_remain_distinct() {
+        let automatic: SbtSettings = serde_json::from_str("{}").unwrap();
+        let unlinked: SbtSettings = serde_json::from_str(r#"{"linkedProjects":[]}"#).unwrap();
+        assert_eq!(automatic.linked_projects, None);
+        assert_eq!(unlinked.linked_projects, Some(vec![]));
+        let restored: SbtSettings = serde_json::from_str(&serde_json::to_string(&unlinked).unwrap()).unwrap();
+        assert_eq!(restored.linked_projects, Some(vec![]));
+    }
+
+    #[test]
+    fn sbt_links_survive_a_settings_round_trip() {
+        let mut settings = Settings::default();
+        settings.languages.sbt.linked_projects = Some(vec!["backend".into(), "../shared".into()]);
+        let restored: Settings = serde_json::from_str(&serde_json::to_string(&settings).unwrap()).unwrap();
+        assert_eq!(restored.languages.sbt.linked_projects, Some(vec!["backend".into(), "../shared".into()]));
+        assert!(serde_json::to_string(&Settings::default()).unwrap().contains("\"sbt\""));
+        let home: SbtSettings = serde_json::from_str(r#"{"home":"/opt/sbt"}"#).unwrap();
+        assert_eq!(home.home, "/opt/sbt");
     }
 }
 
