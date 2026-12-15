@@ -44,6 +44,7 @@ export { fuzzyMatch, wordMatch } from "./match";
 export { badgeKind } from "./symbolKind";
 export { acquirePopup, isPopupOpen } from "./popupState";
 export * from "./BarButton";
+export * from "./ToolbarGroup";
 export { lazyComponent, lazyWhen, prefetchLazyComponents, type LazyComponent } from "./lazy";
 export { Given, T } from "./T";
 export { selectableText, copyMenuFor, copyText, textFieldMenuFor } from "./selectableText";

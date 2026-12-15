@@ -1,13 +1,13 @@
 /**
- * The title bar's session widget: the name of the session this window is in, which never
- * changes for news. Its icon is that session's own state; the widget tints green with a count
+ * The title bar's session control: the name of the session this window is in, which never
+ * changes for news and never changes the control's width. Its icon is that session's own state; the widget tints green with a count
  * when another session finishes and orange when one needs the user. It and + open Sessions.
  */
 import clsx from "clsx";
 import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { BarButton, Icon, IconButton } from "@/ui";
+import { BarButton, Icon, IconButton, ToolbarGroup, ToolbarGroupDivider, ToolbarGroupName } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { providerIcon } from "../model";
 import { useWorkflowTitle } from "../session/useWorkflowTitle";
@@ -55,10 +55,11 @@ export function SessionWidget() {
   // The top dotted row: Sessions lists each group newest first.
   const first = (newest(needs) ?? newest(finished))?.id ?? null;
   return (
-    <div className={styles.root}>
+    <ToolbarGroup aria-label="Session" className={clsx(tone && styles[tone])}>
       <BarButton
         variant="title"
-        className={clsx(styles.widget, tone && styles[tone])}
+        className={styles.widget}
+        data-toolbar-icon-dropdown=""
         tooltip={news ? `${name} · ${news}` : name}
         shortcut={shortcutLabel("agents.switchWorkItem")}
         aria-label={label}
@@ -73,16 +74,10 @@ export function SessionWidget() {
             <Icon name={provider ? providerIcon(provider.id, provider.base) : "toolwindow-agents"} size={iconSize} />
           )}
         </span>
-        <span className={styles.name} data-toolbar-label="">
-          {name}
-        </span>
-        <Icon name="chevron-down" size={10} className={styles.chevron} />
-        {count > 0 && (
-          <span className={styles.badge} aria-hidden="true">
-            {count}
-          </span>
-        )}
+        <ToolbarGroupName>{name}</ToolbarGroupName>
+        <Icon name="chevron-down" size={12} className={styles.chevron} />
       </BarButton>
+      <ToolbarGroupDivider />
       <IconButton
         icon="plus"
         className={styles.plus}
@@ -91,7 +86,12 @@ export function SessionWidget() {
         aria-haspopup="dialog"
         onClick={() => openSessions()}
       />
-    </div>
+      {count > 0 && (
+        <span className={styles.badge} aria-hidden="true">
+          {count}
+        </span>
+      )}
+    </ToolbarGroup>
   );
 }
 

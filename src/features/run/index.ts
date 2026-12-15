@@ -96,6 +96,7 @@ import { invalidateCargoTargets } from "./cargoTargets";
 import { invalidateGoModules } from "./goModules";
 import { invalidatePythonPackages } from "./pythonPackages";
 import { RunWidget } from "./RunWidget";
+import { RunningItem } from "./RunningItem";
 import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
@@ -540,17 +541,17 @@ function configFromArg(arg: unknown): RunConfig | undefined {
 }
 
 /**
- * Stop. In the Run tool window: its active tab. Elsewhere (the run widget, shortcut, menu, Find
- * Action), like IDEA's Stop: the only stoppable process, or a list of them with Stop All when
- * there are several (under the widget's Stop when it was clicked).
+ * Stop. In the Run tool window: its active tab. Elsewhere (shortcut, menu, Find Action), like IDEA's
+ * Stop: the only stoppable process, or a list of them with Stop All when there are several. The run
+ * control's own Stop stops the selected configuration.
  */
-function stopAction(arg?: unknown) {
+function stopAction() {
   const ctx = getContext();
   if (ctx.toolWindowFocus && ctx.activeToolWindow === "debug" && getAction("debug.stop")) {
     void executeAction("debug.stop");
     return;
   }
-  if (arg !== "widget" && triggerFocusedServices(["stop", "stop-all"], { onlyEnabled: true })) return;
+  if (triggerFocusedServices(["stop", "stop-all"], { onlyEnabled: true })) return;
   const running = runningSessions();
   if (ctx.toolWindowFocus && ctx.activeToolWindow === "run") {
     const active = running.find((s) => s.id === useRun.getState().activeSession);
@@ -581,7 +582,7 @@ function stopAction(arg?: unknown) {
       debug[0]!.stop();
       return;
     }
-    const at = stopMenuAt(arg === "widget");
+    const at = stopMenuAt();
     showContextMenu(at, [
       { kind: "header", label: "Stop Process" },
       ...debug.map((s): MenuItem => ({ label: s.name, verbatim: true, icon: "debug", run: () => s.stop() })),
@@ -592,7 +593,7 @@ function stopAction(arg?: unknown) {
     items[0]!.run();
     return;
   }
-  const at = stopMenuAt(arg === "widget");
+  const at = stopMenuAt();
   showContextMenu(at, [
     { kind: "header", label: "Stop Process" },
     ...items,
@@ -601,11 +602,9 @@ function stopAction(arg?: unknown) {
   ]);
 }
 
-/** Under the run widget's Stop when it was clicked, else under the configuration chooser. */
-function stopMenuAt(fromWidget: boolean) {
-  const anchor =
-    (fromWidget && document.querySelector("[data-run-stop]")) || document.querySelector("[data-run-chooser]");
-  const box = anchor?.getBoundingClientRect();
+/** Under the run control. */
+function stopMenuAt() {
+  const box = document.querySelector("[data-run-control]")?.getBoundingClientRect();
   return box ? { x: box.left, y: box.bottom + 4 } : { x: window.innerWidth / 2 - 120, y: 44 };
 }
 
@@ -735,6 +734,15 @@ export function activate(): () => void {
       align: "right",
       priority: 0,
       component: RunWidget,
+    }),
+    registerTitleItem({
+      id: "run.others",
+      title: "Other Running Processes",
+      icon: "run",
+      align: "right",
+      // Left of Build (-1), so only the empty space beside it moves when it comes and goes.
+      priority: -2,
+      component: RunningItem,
     }),
     registerRunAnythingProvider(runConfigsRunAnything),
     registerRunAnythingProvider(packageBinsRunAnything),
@@ -884,7 +892,7 @@ export function activate(): () => void {
         category: "Run",
         icon: "stop",
         when: "projectOpen",
-        run: ({ arg }) => stopAction(arg),
+        run: () => stopAction(),
       },
       {
         id: "run.stopProcess",

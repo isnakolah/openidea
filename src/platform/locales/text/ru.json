@@ -5544,7 +5544,6 @@
   "{name} output": "Вывод {name}",
   "Finished in {duration}, exit code {code}": "Завершено за {duration}, код выхода {code}",
   "{name} terminal": "Терминал {name}",
-  "Stop ({count} running)": "Остановить (запущено: {count})",
   "Rerun '{name}'": "Перезапустить '{name}'",
   "Stop '{name}'": "Остановить '{name}'",
   "Terminating {length} processes": "Завершение процессов ({length})",

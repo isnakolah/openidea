@@ -368,6 +368,8 @@ html[data-os="windows"] {
   --toolbar-dropdown-pad-end: 6px;
   --toolbar-dropdown-gap: var(--space-1-5);
   --toolbar-dropdown-chevron-gap: 2px;
+  /* The name in the run and session controls: one width for every configuration and session. */
+  --toolbar-name-width: 160px;
   /* tool window stripe button, icons only */
   --stripe-icon-button: 30px;
   /* StripeToolbar.Button.leftStripeIcon.padding 5,5,5,2: 5 to the window edge; on the island
@@ -412,6 +414,8 @@ html[data-os="windows"] {
   --radius-toolbar-button: 6px;
   /* main toolbar dropdowns (MainToolbar.Dropdown.arc 12): unchanged in compact mode */
   --radius-toolbar-dropdown: 6px;
+  /* a group of toolbar buttons: the buttons' 6px corners plus the group's 2px padding */
+  --radius-toolbar-group: 8px;
   --radius-floating-toolbar: 3px;
   --h-floating-toolbar-button: 22px;
   --floating-toolbar-top: 25px;

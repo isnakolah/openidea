@@ -9,7 +9,11 @@ A run configuration describes how to start something: a command line, a main cla
 - **User** configurations you create or save in **Run/Debug Configurations**.
 - **Temporary** configurations, created when you run the code at the caret or a file. The five most recent are kept.
 
-The selected configuration is shown in the run widget in the title bar, with Run, Debug and Stop buttons next to it.
+The selected configuration is shown in the run widget in the title bar, with Run, Debug and Stop buttons next to it. These buttons act on the selected configuration and keep their places: while it runs, Run becomes **Rerun**.
+
+Between the name and the buttons, the control shows what the configuration is doing: its port (click it to open the app in a new browser tab), **Starting…**, **Paused**, or the exit code of a failed run (click it to show the log). When other processes run too, **+N running** appears to the left. Click it, or the configuration name, to see them all.
+
+The list starts with **Running**, where each process has its address, **Rerun**, **Stop** and a ⋮ menu, and **Stop All** stops every one. Your other configurations follow.
 
 ## Detected configurations
 
@@ -81,7 +85,7 @@ In the configuration chooser, hold `Shift` to debug the configuration instead of
 
 ## Edit configurations
 
-Open **Run › Edit Configurations…** (also in the run widget menu). The **Run/Debug Configurations** dialog lists configurations on the left, grouped by folder.
+Open **Run › Edit Configurations…** (also at the bottom of the run widget's list). The **Run/Debug Configurations** dialog lists configurations on the left, grouped by folder.
 
 - **Add New Configuration** (`⌘N` / `Ctrl+N`, or `Alt+Insert`) opens the list of configuration types.
 - **Copy Configuration**, **Create New Folder**, **Move Up** / **Move Down** organize the list. `Delete` removes the selection.

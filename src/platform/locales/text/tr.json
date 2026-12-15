@@ -6681,7 +6681,6 @@
   "{name} output": "{name} çıktısı",
   "Finished in {duration}, exit code {code}": "{duration} sürede tamamlandı, çıkış kodu {code}",
   "{name} terminal": "{name} terminali",
-  "Stop ({count} running)": "Durdur ({count} çalışıyor)",
   "Rerun '{name}'": "'{name}' yeniden çalıştır",
   "Stop '{name}'": "'{name}' durdur",
   "Comparison Failure: {name}": "Karşılaştırma Başarısız: {name}",

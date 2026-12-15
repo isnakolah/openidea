@@ -4154,7 +4154,6 @@
   "{name} output": "{name} 출력",
   "Finished in {duration}, exit code {code}": "{duration} 만에 완료, 종료 코드 {code}",
   "{name} terminal": "{name} 터미널",
-  "Stop ({count} running)": "중지({count}개 실행 중)",
   "Rerun '{name}'": "'{name}' 다시 실행",
   "Stop '{name}'": "'{name}' 중지",
   "Comparison Failure: {name}": "비교 실패: {name}",

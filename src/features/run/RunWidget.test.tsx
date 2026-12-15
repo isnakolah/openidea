@@ -13,6 +13,8 @@ import { useContextMenuStore } from "@/ui";
 import { useProject } from "@/platform/project";
 import { applicationConfig } from "./application";
 import { activate } from "./index";
+import { ConfigChooserOverlay } from "./ConfigChooser";
+import { RunningItem } from "./RunningItem";
 import { RunWidget } from "./RunWidget";
 import { resetRuns, useRun, type RunSession } from "./store";
 import { selectedTarget } from "./sessionTargets";
@@ -110,21 +112,54 @@ it("attaches when the Unity configuration is debugged", async () => {
   }
 });
 
-/** With several processes the widget's Stop lists them (IDEA): picks `label` there. */
-async function stopFromList(label: string) {
-  fireEvent.click(screen.getByRole("button", { name: /^Stop \(\d+ running\)$/ }));
-  await vi.waitFor(() => expect(useContextMenuStore.getState().menu).toBeTruthy());
-  const item = useContextMenuStore.getState().menu!.items.find((i) => "label" in i && i.label === label);
-  act(() => useContextMenuStore.setState({ menu: null }));
-  (item as { run: () => void }).run();
-}
+/** What runs besides the selection, as the title bar shows it. */
+const others = () => document.querySelector<HTMLButtonElement>("[data-run-others]");
+const slot = () => document.querySelector<HTMLButtonElement>("[data-run-slot]")!;
 
-it("reruns the selected configuration among several running sessions and lists them on Stop", async () => {
+it("stops only the selected configuration among several running sessions, and counts the others", () => {
   useRun.setState({ sessions: [run(app), run(npm, 3)] });
-  render(<RunWidget />);
-  expect(screen.getByRole("button", { name: `Rerun '${app.name}'` })).toBeTruthy();
-  await stopFromList(app.name);
+  render(
+    <>
+      <RunningItem />
+      <RunWidget />
+    </>,
+  );
+  expect(screen.getByRole("button", { name: `Rerun '${app.name}'` })).toBeEnabled();
+  expect(others()).toHaveTextContent("+1 running");
+  expect(others()).toHaveAccessibleName(`Also running: ${npm.name}`);
+  fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
+});
+
+it("keeps Run, Debug and Stop in place whatever the state", () => {
+  render(<RunWidget />);
+  const group = screen.getByRole("group", { name: "Run" });
+  const shape = () => within(group).getAllByRole("button").length;
+  expect(shape()).toBe(5);
+  expect(within(group).getByRole("button", { name: "Stop" })).toBeDisabled();
+  for (const status of ["starting", "running", "stopping", "failed", "finished"] as const) {
+    act(() => useRun.setState({ sessions: [{ ...run(app), status }] }));
+    expect(shape()).toBe(5);
+  }
+  act(() => {
+    useRun.setState({ sessions: [] });
+    useDebugRunSessions.setState({ sessions: [{ ...debug(app), paused: true }] });
+  });
+  expect(shape()).toBe(5);
+  expect(within(group).getByRole("button", { name: "Resume Program" })).toBeEnabled();
+  expect(within(group).getByRole("button", { name: `Debug '${app.name}'` })).toHaveAttribute("aria-pressed", "true");
+  expect(slot()).toHaveTextContent("Paused");
+});
+
+it("says how the last run ended when it failed, not when it was stopped, and shows its log", () => {
+  const ended = { ...run(app), status: "finished" as const, exitCode: 134, endedAt: 2 };
+  useRun.setState({ sessions: [ended] });
+  render(<RunWidget />);
+  expect(slot()).toHaveTextContent("Exit 134");
+  expect(slot()).toBeEnabled();
+  act(() => useRun.setState({ sessions: [{ ...ended, stopped: true }] }));
+  expect(slot()).not.toHaveTextContent("Exit 134");
+  expect(slot()).toBeDisabled();
 });
 
 it("says which agent started the selected configuration's process, and keeps Stop", () => {
@@ -136,18 +171,19 @@ it("says which agent started the selected configuration's process, and keeps Sto
   };
   useRun.setState({ sessions: [run(withAgentStart(app, agent))] });
   render(<RunWidget />);
-  const chip = screen.getByText("started by Claude Code");
-  expect(chip.closest("[title]")?.getAttribute("title")).toBe("Started by Claude Code · Check the cache");
-  expect(screen.getByRole("img", { name: "Running" }).className).toMatch(/widgetStatusPulse/);
+  expect(
+    screen.getByRole("button", { name: `${app.name} · Started by Claude Code · Check the cache` }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Running" }).className).toMatch(/pulse/);
   fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
   expect(useRun.getState().sessions[0]?.stopped).toBe(true);
 });
 
-it("shows no agent chip for a process the user started", () => {
+it("names no agent for a process the user started", () => {
   useRun.setState({ sessions: [run(app)] });
   render(<RunWidget />);
-  expect(screen.queryByText(/started by/)).toBeNull();
-  expect(screen.getByRole("img", { name: "Running" }).className).not.toMatch(/widgetStatusPulse/);
+  expect(screen.getByRole("button", { name: app.name })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Running" }).className).not.toMatch(/pulse/);
 });
 
 it("offers Run for another instance of a running configuration that allows multiple instances", () => {
@@ -160,22 +196,34 @@ it("offers Run for another instance of a running configuration that allows multi
   expect(screen.getByRole("button", { name: `Stop '${app.name}'` })).toBeTruthy();
 });
 
-it("offers Run/Debug for an idle selection and Stop for the other process", () => {
-  useRun.setState({ sessions: [run(npm)] });
-  render(<RunWidget />);
-  expect(screen.getByRole("button", { name: `Run '${app.name}'` })).toBeTruthy();
-  expect(screen.getByRole("button", { name: `Debug '${app.name}'` })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Rerun/ })).toBeNull();
+it("offers Run and Debug for an idle selection; another process stops from the chooser", () => {
+  useRun.setState({ sessions: [run(npm)], chooserOpen: true });
+  render(
+    <>
+      <RunWidget />
+      <ConfigChooserOverlay />
+    </>,
+  );
+  expect(screen.getAllByRole("button", { name: `Run '${app.name}'` })[0]).toBeEnabled();
+  expect(screen.getAllByRole("button", { name: `Debug '${app.name}'` })[0]).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: `Stop '${npm.name}'` }));
   expect(useRun.getState().sessions[0]?.stopped).toBe(true);
 });
 
-it("offers Stop while a build runs in the Build window, as CLion", () => {
+it("lists a build running in the Build window with the other processes, with its Stop", () => {
   const stopBuild = vi.fn();
   const unregister = registerAction({ id: "build.stop", title: "Stop Build", run: stopBuild });
   setContext("build.running", true);
+  useRun.setState({ chooserOpen: true });
   try {
-    render(<RunWidget />);
+    render(
+      <>
+        <RunningItem />
+        <ConfigChooserOverlay />
+      </>,
+    );
+    expect(others()).toHaveAccessibleName("Also running: Build");
     fireEvent.click(screen.getByRole("button", { name: "Stop 'Build'" }));
     expect(stopBuild).toHaveBeenCalled();
   } finally {
@@ -184,14 +232,15 @@ it("offers Stop while a build runs in the Build window, as CLion", () => {
   }
 });
 
-it("offers a stop list when the selection is idle and several other sessions run", () => {
-  useRun.setState({ sessions: [run(npm), run(config("other"))] });
-  render(<RunWidget />);
-  expect(screen.getByRole("button", { name: "Stop (2 running)" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Rerun/ })).toBeNull();
+it("stops every process from the chooser's Running header", () => {
+  useRun.setState({ sessions: [run(npm), run(config("other"))], chooserOpen: true });
+  render(<ConfigChooserOverlay />);
+  expect(screen.getByText("Running · 2")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Stop All" }));
+  expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, true]);
 });
 
-it("targets the selected debug session while npm runs, and Stop lists both", async () => {
+it("targets the selected debug session while npm runs", async () => {
   const session = debug(app);
   useRun.setState({ sessions: [run(npm, 3)] });
   useDebugRunSessions.setState({ sessions: [session] });
@@ -200,32 +249,9 @@ it("targets the selected debug session while npm runs, and Stop lists both", asy
   await vi.waitFor(() => expect(session.rerun).toHaveBeenCalledOnce());
   await executeAction("run.run");
   expect(session.rerun).toHaveBeenCalledTimes(2);
-  // Two processes: Stop lists them under the button, as IDEA's does, with a count badge.
-  const unregister = registerMenuGroup({
-    id: "test.stopDebugWidget",
-    menus: ["stopProcess"],
-    items: () => [{ label: app.name, run: () => session.stop() }],
-  });
-  try {
-    const stopButton = await screen.findByRole("button", { name: "Stop (2 running)" });
-    expect(stopButton.closest("[data-run-stop]")?.textContent).toBe("2");
-    fireEvent.click(stopButton);
-    await vi.waitFor(() => expect(useContextMenuStore.getState().menu).toBeTruthy());
-    const items = useContextMenuStore.getState().menu!.items;
-    expect(items.map((i) => ("label" in i ? i.label : i.kind))).toEqual([
-      "Stop Process",
-      npm.name,
-      app.name,
-      "separator",
-      "Stop All",
-    ]);
-    (items[2] as { run: () => void }).run();
-    expect(session.stop).toHaveBeenCalledOnce();
-    expect(useRun.getState().sessions[0]?.stopped).toBeUndefined();
-  } finally {
-    unregister();
-    useContextMenuStore.setState({ menu: null });
-  }
+  fireEvent.click(await screen.findByRole("button", { name: `Stop '${app.name}'` }));
+  expect(session.stop).toHaveBeenCalledOnce();
+  expect(useRun.getState().sessions[0]?.stopped).toBeUndefined();
 });
 
 it("turns Stop into Kill process while the process is shutting down", () => {
@@ -328,12 +354,12 @@ it("does not replay startup feedback when selecting an already running debugger"
   expect(screen.getByRole("button", { name: `Rerun '${npm.name}'` })).toBeEnabled();
 });
 
-it("stops the selected starting process while other Run and Debug sessions remain live", async () => {
+it("stops the selected starting process while other Run and Debug sessions remain live", () => {
   const session = debug(npm);
   useRun.setState({ sessions: [{ ...run(app), status: "starting" }, run(npm)] });
   useDebugRunSessions.setState({ sessions: [session] });
   render(<RunWidget />);
-  await stopFromList(app.name);
+  fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
   expect(session.stop).not.toHaveBeenCalled();
 });
@@ -347,23 +373,14 @@ it("stops every child of a starting compound, including its starting debugger", 
     sessions: [{ ...run(app), status: "starting" }],
   });
   useDebugRunSessions.setState({ sessions: [session] });
-  const unregister = registerMenuGroup({
-    id: "test.stopCompoundDebug",
-    menus: ["stopProcess"],
-    items: () => [{ label: session.name, run: () => session.stop() }],
-  });
-  try {
-    render(<RunWidget />);
-    expect(screen.getByRole("status", { name: "Starting…" })).toBeTruthy();
-    await stopFromList("Stop All");
-    await vi.waitFor(() => expect(session.stop).toHaveBeenCalledOnce());
-    expect(useRun.getState().sessions[0]?.stopped).toBe(true);
-  } finally {
-    unregister();
-  }
+  render(<RunWidget />);
+  expect(screen.getByRole("status", { name: "Starting…" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Stop 'compound'" }));
+  await vi.waitFor(() => expect(session.stop).toHaveBeenCalledOnce());
+  expect(useRun.getState().sessions[0]?.stopped).toBe(true);
 });
 
-it("keeps the selected starting session stoppable after switching configurations", async () => {
+it("keeps the selected starting session stoppable after switching configurations", () => {
   useRun.setState({ sessions: [{ ...run(app), status: "starting" }, run(npm)] });
   render(<RunWidget />);
   act(() => useRun.setState({ selectedId: npm.id }));
@@ -371,7 +388,7 @@ it("keeps the selected starting session stoppable after switching configurations
   expect(screen.getByRole("button", { name: `Rerun '${npm.name}'` })).toBeEnabled();
   act(() => useRun.setState({ selectedId: app.id }));
   expect(screen.getByRole("status", { name: "Starting…" })).toBeTruthy();
-  await stopFromList(app.name);
+  fireEvent.click(screen.getByRole("button", { name: `Stop '${app.name}'` }));
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
 });
 
@@ -463,72 +480,79 @@ it("allows another configuration to launch while the first launch is pending", a
   }
 });
 
-it("shows where another configuration's app runs once it answers, with every run as a dot and a popover", () => {
-  const tests = { ...config("Integration tests"), isTest: true };
-  useRun.setState({ configs: [app, npm, tests], sessions: [run(app, 1), run(tests, 2)], selectedId: npm.id });
-  render(<RunWidget />);
-  // Still starting: the configuration chooser, as before.
-  expect(screen.queryByText("localhost:57293")).toBeNull();
-  act(() =>
-    useWebApps.setState({
-      apps: {
-        [app.id]: {
-          sessionId: app.id,
-          configId: app.id,
-          name: app.name,
-          startedAt: 1,
-          url: "https://localhost:57293/swagger",
-          answered: true,
-        },
-      },
-    }),
-  );
-  const widget = screen.getByRole("button", { name: `2 running: ${app.name}, Integration tests · localhost:57293` });
-  expect(widget.textContent).toContain("localhost:57293");
-  fireEvent.click(widget);
-  const popover = screen.getByRole("dialog", { name: "Running and configurations" });
-  expect(popover.textContent).toContain("Running · 2");
-  expect(popover.textContent).toContain("https://localhost:57293/swagger");
-  expect(screen.getByRole("button", { name: "Opens in the OpenIDEA browser — change" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Server log" })).toBeTruthy();
-  // The configuration that isn't running is listed below, with Edit Configurations.
-  expect(popover.textContent).toContain(npm.name);
-  expect(screen.getByRole("button", { name: /Edit Configurations…/ })).toBeTruthy();
-  act(() => useWebApps.setState({ apps: {} }));
-});
-
 /** The app of `c` as the run feature tracks it, at `url`. */
 const webApp = (c: RunConfig, url: string, answered = true) => ({
   [c.id]: { sessionId: c.id, configId: c.id, name: c.name, startedAt: 1, url, answered },
 });
 const SWITCH = "Click to switch run configuration";
 
-it("turns into the dev server control while the selected configuration's app runs", async () => {
+it("lists the running processes above the configurations, with each app's address", async () => {
   const open = vi.fn();
   const unregister = registerAction({ id: "browser.openUrl", title: "Open URL", run: ({ arg }) => open(arg) });
-  const session = debug(app);
-  useDebugRunSessions.setState({ sessions: [session] });
+  const tests = { ...config("Integration tests"), isTest: true };
+  useRun.setState({
+    configs: [app, npm, tests],
+    sessions: [run(app, 1), run(tests, 2)],
+    selectedId: npm.id,
+    chooserOpen: true,
+  });
+  useWebApps.setState({ apps: webApp(app, "https://localhost:57293/swagger") });
+  try {
+    render(
+      <>
+        <RunningItem />
+        <ConfigChooserOverlay />
+      </>,
+    );
+    expect(others()).toHaveTextContent("+2 running");
+    const rows = screen.getAllByRole("option").map((o) => o.textContent);
+    expect(rows[0]).toContain(app.name);
+    expect(rows[0]).toContain(":57293");
+    expect(rows[1]).toContain("Integration tests");
+    // Once each: a running configuration is not repeated below.
+    expect(rows.filter((t) => t?.startsWith(app.name))).toHaveLength(1);
+    expect(rows.some((t) => t?.startsWith(npm.name))).toBe(true);
+    fireEvent.click(screen.getAllByRole("button", { name: "More Actions" })[0]!);
+    expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
+      "After launch, open the URL in",
+      "Show Log",
+      "Edit…",
+      "Pin",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Open localhost:57293" }));
+    await vi.waitFor(() =>
+      expect(open).toHaveBeenCalledWith({
+        url: "https://localhost:57293/swagger",
+        reuse: true,
+        source: "run",
+        runConfigId: app.id,
+      }),
+    );
+    expect(useRun.getState().chooserOpen).toBe(false);
+  } finally {
+    unregister();
+    act(() => useWebApps.setState({ apps: {} }));
+  }
+});
+
+it("opens the selected configuration's app from its port once it answers", async () => {
+  const open = vi.fn();
+  const unregister = registerAction({ id: "browser.openUrl", title: "Open URL", run: ({ arg }) => open(arg) });
+  useRun.setState({ sessions: [run(app)] });
   try {
     render(<RunWidget />);
-    // No application URL yet: the configuration chooser, as before.
-    expect(screen.queryByRole("group", { name: "Dev server" })).toBeNull();
+    expect(slot()).toHaveTextContent("Running");
+    act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/", false) }));
+    expect(slot()).toHaveTextContent(":3001");
+    expect(slot()).toBeDisabled();
     act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
-    const group = screen.getByRole("group", { name: "Dev server" });
-    const name = `${app.name} server, running on localhost:3001. ${SWITCH}`;
-    const chooser = within(group).getByRole("button", { name });
-    expect(chooser.textContent).toBe(`${app.name}:3001`);
-    fireEvent.click(within(group).getByRole("button", { name: "Open localhost:3001 in a new tab" }));
+    const chooser = screen.getByRole("button", { name: `${app.name} server, running on localhost:3001. ${SWITCH}` });
+    fireEvent.click(screen.getByRole("button", { name: "Open localhost:3001 in a new tab" }));
     await vi.waitFor(() =>
       expect(open).toHaveBeenCalledWith({ url: "http://localhost:3001/", reuse: false, focus: true, source: "user" }),
     );
-    fireEvent.click(within(group).getByRole("button", { name: "Restart dev server" }));
-    expect(session.rerun).toHaveBeenCalledOnce();
-    fireEvent.click(within(group).getByRole("button", { name: "Stop dev server" }));
-    expect(session.stop).toHaveBeenCalledOnce();
-    // Its Stop is in the group, and Run / Debug are not offered while it runs.
-    expect(screen.queryByRole("button", { name: `Stop '${app.name}'` })).toBeNull();
-    expect(screen.queryByRole("button", { name: `Run '${app.name}'` })).toBeNull();
-    expect(screen.getByRole("button", { name: "More Actions" })).toBeTruthy();
+    // A click within 250ms of the last test's chooser closing would count as closing it.
+    await new Promise((resolve) => setTimeout(resolve, 260));
     fireEvent.click(chooser);
     await vi.waitFor(() => expect(useRun.getState().chooserOpen).toBe(true));
     expect(useRun.getState().chooserMode).toBe("select");
@@ -538,7 +562,7 @@ it("turns into the dev server control while the selected configuration's app run
   }
 });
 
-it("says which checkout the dev server runs in", () => {
+it("says which checkout the server runs in", () => {
   useProject.setState({
     project: {
       root: "/work/harden-login",
@@ -556,27 +580,7 @@ it("says which checkout the dev server runs in", () => {
   act(() => useWebApps.setState({ apps: {} }));
 });
 
-it("offers to open the dev server only once it answers", () => {
-  useRun.setState({ sessions: [run(app)] });
-  render(<RunWidget />);
-  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/", false) }));
-  expect(screen.getByRole("button", { name: "Open localhost:3001 in a new tab" })).toBeDisabled();
-  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
-  expect(screen.getByRole("button", { name: "Open localhost:3001 in a new tab" })).toBeEnabled();
-  act(() => useWebApps.setState({ apps: {} }));
-});
-
-it("stops only the dev server from its group and keeps the Stop list for the other processes", () => {
-  useRun.setState({ sessions: [run(app), run(npm, 3)] });
-  render(<RunWidget />);
-  act(() => useWebApps.setState({ apps: webApp(app, "http://localhost:3001/") }));
-  expect(screen.getByRole("button", { name: "Stop (2 running)" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Stop dev server" }));
-  expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, false]);
-  act(() => useWebApps.setState({ apps: {} }));
-});
-
-it("keeps the dev server control's shape, with Run and Debug, while the app is not running", () => {
+it("shows a server's port before it runs, and the state in the same place while it starts", () => {
   const api: RunConfig = {
     ...config("Storefront API"),
     kind: "dotnet",
@@ -584,15 +588,11 @@ it("keeps the dev server control's shape, with Run and Debug, while the app is n
   };
   useRun.setState({ configs: [api, npm], selectedId: api.id, loaded: true });
   render(<RunWidget />);
-  const group = screen.getByRole("group", { name: "Dev server" });
-  const chooser = within(group).getByRole("button", { name: `${api.name} server on localhost:5080. ${SWITCH}` });
-  expect(chooser.textContent).toBe(`${api.name}:5080`);
-  expect(within(group).getByRole("button", { name: `Run '${api.name}'` })).toBeEnabled();
-  expect(within(group).getByRole("button", { name: `Debug '${api.name}'` })).toBeEnabled();
-  expect(screen.queryByRole("button", { name: "Stop dev server" })).toBeNull();
-  expect(screen.queryByRole("button", { name: /in a new tab$/ })).toBeNull();
-  // Starting: the spinner takes Run's place in the group, and the title bar's Stop stays.
+  expect(screen.getByRole("button", { name: `${api.name} server on localhost:5080. ${SWITCH}` })).toBeTruthy();
+  expect(slot()).toHaveTextContent(":5080");
+  expect(slot()).toBeDisabled();
+  expect(screen.getByRole("button", { name: `Run '${api.name}'` })).toBeEnabled();
   act(() => useDebugRunSessions.setState({ sessions: [{ ...debug(api), status: "starting" }] }));
-  expect(within(group).getByRole("status", { name: "Starting…" })).toBeTruthy();
+  expect(slot()).toHaveTextContent("Starting…");
   expect(screen.getByRole("button", { name: `Stop '${api.name}'` })).toBeEnabled();
 });

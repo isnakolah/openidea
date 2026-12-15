@@ -54,3 +54,34 @@ it.each([
   // 200 wide, 30 (clipped: 2) for the squeezed item, the label item's other content 0: the rest for the label.
   expect(getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe(expected);
 });
+
+it("gives a fixed-width label its width back, whatever its text needs", () => {
+  function Fixed() {
+    const [bar, setBar] = useState<HTMLElement | null>(null);
+    useToolbarLabelWidth(bar);
+    return (
+      <header ref={setBar} data-testid="bar">
+        <span
+          data-toolbar-label="fixed"
+          ref={(el) => {
+            el?.style.setProperty("--toolbar-label-max", "160px");
+          }}
+        >
+          api
+        </span>
+      </header>
+    );
+  }
+  let available = 100;
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => available);
+  // Squeezed to 40px, where the short name still fits: its scrollWidth says nothing about the 160px it wants.
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => 40);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => box(40) as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockImplementation(() => [box(1)] as unknown as DOMRectList);
+  const first = render(<Fixed />);
+  expect(first.getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe("100px");
+  first.unmount();
+  available = 300;
+  const { getByTestId } = render(<Fixed />);
+  expect(getByTestId("bar").style.getPropertyValue("--toolbar-label-width")).toBe("");
+});

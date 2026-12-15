@@ -507,7 +507,6 @@ describe("Services shortcuts", () => {
     trigger.mockClear();
     await executeAction("run.run", "widget");
     await executeAction("run.debug", "widget");
-    await executeAction("run.stop", "widget");
     expect(trigger).not.toHaveBeenCalled();
   });
 

@@ -4060,7 +4060,6 @@
   "{name} output": "Saída de {name}",
   "Finished in {duration}, exit code {code}": "Concluído em {duration}, código de saída {code}",
   "{name} terminal": "Terminal de {name}",
-  "Stop ({count} running)": "Parar ({count} em execução)",
   "Rerun '{name}'": "Executar '{name}' novamente",
   "Stop '{name}'": "Parar '{name}'",
   "Comparison Failure: {name}": "Falha na comparação: {name}",

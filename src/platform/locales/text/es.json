@@ -4094,7 +4094,6 @@
   "{name} output": "Salida de {name}",
   "Finished in {duration}, exit code {code}": "Finalizado en {duration}, código de salida {code}",
   "{name} terminal": "Terminal de {name}",
-  "Stop ({count} running)": "Detener ({count} en ejecución)",
   "Rerun '{name}'": "Volver a ejecutar '{name}'",
   "Stop '{name}'": "Detener '{name}'",
   "Comparison Failure: {name}": "Fallo de comparación: {name}",

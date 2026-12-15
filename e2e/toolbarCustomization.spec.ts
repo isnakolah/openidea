@@ -96,9 +96,9 @@ test("the Center group is centred in the main toolbar", async ({ workbench: page
   });
   const group = bar.locator("[data-toolbar-center]");
   await expect(group).toContainText("acme-api");
-  // 932: the narrow case where the group still fits between the fixed groups, which keep IDEA's
-  // 10px item gaps (MainToolbar.Icon.insets 6,5,4,5) and so need 6px more per gap than the old 4px.
-  for (const width of [1400, 932]) {
+  // 1160: the narrow case where the group still fits between the fixed groups: the run control keeps
+  // one width for every name, and items keep IDEA's 10px gaps (MainToolbar.Icon.insets 6,5,4,5).
+  for (const width of [1400, 1160]) {
     await page.setViewportSize({ width, height: 700 });
     await expect(async () => {
       const [barBox, groupBox] = await Promise.all([bar.boundingBox(), group.boundingBox()]);
