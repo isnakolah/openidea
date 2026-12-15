@@ -593,6 +593,44 @@ async fn a_compaction_without_its_token_count_reads_the_context_usage() {
     assert_eq!(usage.last().map(|u| (u["used"].clone(), u["size"].clone())), Some((json!(4200), json!(200000))));
 }
 
+/// A side question is answered while the turn still runs, and neither joins the conversation.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_side_question_is_answered_beside_the_running_turn() {
+    let mut processes = load_fixture("simple");
+    let result = processes[0].iter().position(|f| matches!(f, Frame::Cli(m) if m["type"] == "result")).unwrap();
+    let ask = |id: &str| {
+        Frame::Shim(json!({"type": "control_request", "request_id": id,
+            "request": {"subtype": "side_question", "question": "why?"}}))
+    };
+    let reply = |id: &str, response: Value| {
+        Frame::Cli(json!({"type": "control_response", "response": {"subtype": "success", "request_id": id,
+            "response": {"response": response, "synthetic": false}}}))
+    };
+    // The turn's result comes only after both questions were asked and answered.
+    let asked = [ask("req_3"), reply("req_3", json!("Because.")), ask("req_4"), reply("req_4", Value::Null)];
+    processes[0].splice(result..result, asked);
+    let cli = replay_cli(processes);
+    let (config, cwd) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let cwd_path = std::fs::canonicalize(cwd.path()).unwrap();
+    let h =
+        Harness::connect(cli.clone(), config.path().into(), config.path().join("pending"), cwd_path, Vec::new()).await;
+    let session = h.new_session().await;
+    let question = || h.request("_openidea/side_question", json!({ "sessionId": session, "question": "why?" }));
+    let aside = async {
+        // After the prompt, which the recording expects first.
+        while h.text(&session, "agent_message_chunk").is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        (question().await, question().await)
+    };
+    let (turn, (answer, none)) = tokio::join!(h.prompt(&session, "Reply with exactly: hello there"), aside);
+    assert!(cli.errors.lock().is_empty(), "{:?}", cli.errors.lock());
+    assert_eq!(turn.unwrap()["stopReason"], "end_turn");
+    assert_eq!(answer.unwrap(), json!({ "answer": "Because." }));
+    assert!(none.is_err(), "no answer is an error");
+    assert!(!h.text(&session, "agent_message_chunk").contains("Because."));
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn replay_multi_turn() {
     let r = replay("multi_turn").await;

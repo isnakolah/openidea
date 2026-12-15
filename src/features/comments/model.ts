@@ -70,11 +70,13 @@ export interface CommentMessage {
   criterion?: string;
   /** The user added `criterion` to the ticket's local copy. */
   criterionAdded?: boolean;
+  /** Claude wrote it beside the chat, whose conversation doesn't have it. */
+  aside?: boolean;
 }
 
 /**
  * - `draft`: a plain comment (no `@Claude`), saved on the text and not sent;
- * - `sent`: sent to Claude, no reply yet;
+ * - `sent`: sent to Claude, no reply yet (`aside` while it is being answered beside the chat);
  * - `replied`: Claude answered in the thread;
  * - `resolved`: done; `reopenTo` is what Reopen goes back to.
  */
@@ -97,6 +99,8 @@ export interface CommentThread {
   section: string[];
   messages: CommentMessage[];
   status: ThreadStatus;
+  /** Sent, and being answered beside the chat: it isn't in the chat's queue. */
+  aside?: boolean;
   reopenTo?: Exclude<ThreadStatus, "resolved">;
   /** Short text after "Resolved ·". */
   summary?: string;
@@ -113,6 +117,10 @@ export type ThreadAction =
   /** Sending failed: back to drafts. */
   | { type: "unsend"; ids: string[]; at: number }
   | { type: "claudeReply"; id: string; message: CommentMessage }
+  /** Sent threads are being answered beside the chat, or (`on` false) wait for the chat. */
+  | { type: "aside"; ids: string[]; on: boolean }
+  /** Claude's note beside the chat that the comment goes on to it: no answer yet. */
+  | { type: "handOn"; id: string; message: CommentMessage }
   | { type: "choose"; id: string; messageId: string; index: number; at: number }
   | { type: "criterionAdded"; id: string; messageId: string; at: number }
   | { type: "resolve"; id: string; summary?: string; at: number }
@@ -149,13 +157,26 @@ export function reduceThreads(threads: CommentThread[], action: ThreadAction): C
       );
     case "unsend":
       return threads.map((t) =>
-        action.ids.includes(t.id) && t.status === "sent" ? { ...t, status: "draft", updatedAt: action.at } : t,
+        action.ids.includes(t.id) && t.status === "sent"
+          ? { ...t, status: "draft", aside: undefined, updatedAt: action.at }
+          : t,
       );
     case "claudeReply":
       return update(threads, action.id, (t) => ({
         ...t,
         messages: [...t.messages, action.message],
         status: "replied",
+        aside: undefined,
+        updatedAt: action.message.at,
+      }));
+    case "aside":
+      return threads.map((t) =>
+        action.ids.includes(t.id) && t.status === "sent" ? { ...t, aside: action.on || undefined } : t,
+      );
+    case "handOn":
+      return update(threads, action.id, (t) => ({
+        ...t,
+        messages: [...t.messages, action.message],
         updatedAt: action.message.at,
       }));
     case "choose":
@@ -268,13 +289,20 @@ export function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** A side answer doesn't outlive the window that asked: the comment can be sent again. */
+function unanswered(t: CommentThread): CommentThread {
+  if (!t.aside) return t;
+  const replied = t.messages.some((m) => m.author === "claude");
+  return { ...t, aside: undefined, status: t.status === "sent" ? (replied ? "replied" : "draft") : t.status };
+}
+
 /** Validates threads read from storage, dropping malformed ones. */
 export function parseThreads(json: string | null): CommentThread[] {
   if (!json) return [];
   try {
     const data = JSON.parse(json) as { version?: number; threads?: unknown };
     if (!Array.isArray(data.threads)) return [];
-    return data.threads.filter(
+    const threads = data.threads.filter(
       (t): t is CommentThread =>
         !!t &&
         typeof t === "object" &&
@@ -283,6 +311,7 @@ export function parseThreads(json: string | null): CommentThread[] {
         Array.isArray((t as CommentThread).messages) &&
         !!(t as CommentThread).target,
     );
+    return threads.map(unanswered);
   } catch {
     return [];
   }

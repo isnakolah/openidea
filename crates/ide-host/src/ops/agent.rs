@@ -1132,6 +1132,24 @@ pub async fn agent_context_usage(host: &Host, window: &str, task: String) -> Ide
     host.project(window)?.agents.context_usage(&task).await
 }
 
+/// Answers `question` from `task`'s conversation beside its running turn; neither joins the
+/// conversation. Cancel with `cancel_request(request)`.
+#[command(trust = trusted)]
+pub async fn agent_side_question(
+    host: &Host,
+    window: &str,
+    task: String,
+    question: String,
+    request: RequestId,
+) -> IdeResult<String> {
+    host.require_trust(window)?;
+    let project = host.project(window)?;
+    let cancel = host.begin_project_request(window, request);
+    let answer = project.agents.side_question(&task, &question, cancel).await;
+    host.end_request(request);
+    answer
+}
+
 /// Stops the task's current turn, or with `subagent` only that subagent's work.
 #[command(trust = always)]
 pub fn agent_cancel(host: &Host, window: &str, task: String, subagent: Option<String>) -> IdeResult<()> {
@@ -4084,6 +4102,7 @@ ide_command::domain!(
     agent_set_recovery_window,
     agent_set_skill_overrides,
     agent_set_workflow,
+    agent_side_question,
     agent_skills_browse,
     agent_skills_install,
     agent_skills_list,

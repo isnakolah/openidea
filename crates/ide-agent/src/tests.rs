@@ -340,7 +340,7 @@ impl Handler for FakeAgent {
                         "_meta": {"steering": {"supported": true}}}));
                 }
                 let mut reply = json!({"protocolVersion": 1, "authMethods": self.auth_methods, "agentCapabilities": {"loadSession": !self.no_load, "mcpCapabilities": { "http": self.mcp_http },
-                    "sessionCapabilities": {"fork": {}}, "_meta": {"openidea": {"rollback": true, "steer": true, "backgroundTasks": true}}}});
+                    "sessionCapabilities": {"fork": {}}, "_meta": {"openidea": {"rollback": true, "steer": true, "backgroundTasks": true, "sideQuestion": true}}}});
                 if !self.listed.is_empty() {
                     reply["agentCapabilities"]["sessionCapabilities"]["list"] = json!({});
                 }
@@ -379,6 +379,9 @@ impl Handler for FakeAgent {
                     reply["_meta"] = json!({ "openidea": { "forkTurns": turns } });
                 }
                 Ok(reply)
+            }
+            "_openidea/side_question" => {
+                Ok(json!({"answer": format!("about {}", params["question"].as_str().unwrap_or_default())}))
             }
             "_openidea/stop_task" => {
                 self.calls.lock().push(format!("{method} {}", params["taskId"]));
@@ -5965,6 +5968,39 @@ async fn a_background_task_is_stopped_on_its_own() {
     mgr.stop_background(&task.id, "b1").await.unwrap();
     assert!(agent.calls.lock().contains(&"_openidea/stop_task \"b1\"".to_owned()));
     mgr.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_side_question_stays_out_of_the_conversation() {
+    let tmp = tempfile::tempdir().unwrap();
+    let agent = Arc::new(FakeAgent::default());
+    let mgr = manager(tmp.path(), agent.clone());
+    let _down = ShutDown(&mgr);
+    let ask = |id: String, question: &'static str| {
+        let mgr = &mgr;
+        async move { mgr.side_question(&id, question, ide_core::CancellationToken::new()).await }
+    };
+    let task = mgr
+        .create(NewAgentTask { prompt: text("again"), provider: "claude".into(), ..Default::default() })
+        .await
+        .unwrap();
+    wait_for(&mgr, &task.id, AgentStatus::Ready).await;
+    let before = mgr.entries(&task.id, None).unwrap().len();
+    assert_eq!(ask(task.id.clone(), " why? ").await.unwrap(), "about why?");
+    assert!(ask(task.id.clone(), "  ").await.is_err(), "nothing asked");
+
+    // Released after idling: a reload that fails keeps the conversation, and the next one answers.
+    let handle = mgr.task(&task.id).unwrap();
+    handle.live.lock().take().unwrap().peer.kill();
+    agent.open_errors.lock().push_back((codes::INTERNAL_ERROR, "busy".into(), None));
+    assert!(ask(task.id.clone(), "still there?").await.is_err());
+    assert!(!handle.start_fresh.load(Ordering::Acquire), "the conversation is not given up");
+    assert_eq!(ask(task.id.clone(), "still there?").await.unwrap(), "about still there?");
+    assert_eq!(mgr.entries(&task.id, None).unwrap().len(), before);
+    assert_eq!(mgr.task_snapshot(&task.id).unwrap().status, AgentStatus::Ready);
+
+    handle.live.lock().as_mut().unwrap().capabilities.side_question = false;
+    assert!(ask(task.id.clone(), "why?").await.is_err(), "only agents that can");
 }
 
 /// Deleting a task whose agent still runs in the worktree removes both and leaves no

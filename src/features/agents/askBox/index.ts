@@ -15,6 +15,7 @@ import { agentIcon, useAgents } from "../store";
 import { AskBox } from "./AskBox";
 import { enqueue, enqueueDestination, pruneQueuedAsks } from "./enqueue";
 import { isEnqueueArg } from "./model";
+import { askAside, isAskAsideArg } from "../sideQuestion/store";
 
 /** The agent a question asked now would go to: the destination chat's, else New Task's. */
 function destinationAgent(): { agent: string; icon: string } {
@@ -59,6 +60,18 @@ export function activateAskBox(): () => void {
             throw e;
           }
         },
+      },
+      {
+        id: "agents.askAside",
+        title: "Ask Beside the Current Chat",
+        description:
+          "Asks the agent of the chat `agents.enqueue` would send to, beside the turn it is running; the question and the answer stay out of the conversation. `arg.text`: the question; `arg.onAnswer` gets the answer, and isn't called when no chat can answer aside.",
+        category: "Agents",
+        icon: "toolwindow-agents",
+        when: "projectOpen",
+        hidden: true,
+        enabled: ({ arg }) => isAskAsideArg(arg),
+        run: ({ arg }) => (isAskAsideArg(arg) ? askAside(arg) : undefined),
       },
     ]),
     registerContextMenuHeader({

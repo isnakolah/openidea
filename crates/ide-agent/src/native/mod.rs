@@ -11,7 +11,10 @@
 //!   (`{ sessionId, turns }`: drops the last `turns` user turns from the session);
 //! - `agentCapabilities._meta.openidea.steer` and `_openidea/steer`
 //!   (`{ sessionId, prompt }`: adds ACP content blocks to the running turn; fails when
-//!   no turn runs).
+//!   no turn runs);
+//! - `agentCapabilities._meta.openidea.sideQuestion` and `_openidea/side_question`
+//!   (`{ sessionId, question }` → `{ answer }`: answered from the conversation beside the
+//!   running turn, without tools; neither joins the conversation).
 
 pub(crate) mod claude;
 pub(crate) mod codex;

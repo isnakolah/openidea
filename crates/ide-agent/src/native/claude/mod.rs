@@ -36,6 +36,8 @@ use crate::provider::ProviderSpec;
 
 /// How long the CLI gets to answer a control request.
 const CONTROL_TIMEOUT: Duration = Duration::from_secs(60);
+/// A side question is a whole model answer over the conversation so far.
+const SIDE_QUESTION_TIMEOUT: Duration = Duration::from_secs(180);
 /// A stop that arrives this long before its prompt (the two race) still stops it.
 const EARLY_CANCEL: Duration = Duration::from_secs(2);
 
@@ -342,6 +344,10 @@ impl Proc {
     }
 
     async fn control(&self, request: Value) -> Result<Value, String> {
+        self.control_within(request, CONTROL_TIMEOUT).await
+    }
+
+    async fn control_within(&self, request: Value, timeout: Duration) -> Result<Value, String> {
         let id = format!("req_{}", self.next.fetch_add(1, Ordering::Relaxed));
         let (tx, rx) = oneshot::channel();
         self.pending.lock().insert(id.clone(), tx);
@@ -349,7 +355,7 @@ impl Proc {
             self.pending.lock().remove(&id);
             return Err("Claude Code is not running".into());
         }
-        match tokio::time::timeout(CONTROL_TIMEOUT, rx).await {
+        match tokio::time::timeout(timeout, rx).await {
             Ok(Ok(r)) => r,
             Ok(Err(_)) => Err("Claude Code exited".into()),
             Err(_) => {
@@ -563,7 +569,7 @@ impl Shim {
                         "promptCapabilities": { "image": true, "embeddedContext": true },
                         "sessionCapabilities": { "fork": {}, "additionalDirectories": {} },
                         "mcpCapabilities": { "stdio": true, "http": true, "sse": true },
-                        "_meta": { "openidea": { "rollback": true, "steer": true, "backgroundTasks": true, "contextUsage": true } },
+                        "_meta": { "openidea": { "rollback": true, "steer": true, "backgroundTasks": true, "contextUsage": true, "sideQuestion": true } },
                     },
                     "agentInfo": { "name": "claude", "title": "Claude Code", "version": self.version() },
                     "authMethods": [],
@@ -705,6 +711,17 @@ impl Shim {
                     }
                 }
                 Ok(usage)
+            }
+            "_openidea/side_question" => {
+                let session = self.session(&params)?;
+                let question = params.get("question").and_then(Value::as_str).ok_or_else(|| invalid("no question"))?;
+                let proc = session.st.lock().proc.clone().ok_or_else(|| internal("Claude Code is not running"))?;
+                let request = json!({ "subtype": "side_question", "question": question });
+                let reply = rt.block_on(proc.control_within(request, SIDE_QUESTION_TIMEOUT)).map_err(internal)?;
+                // `null` when the CLI had nothing to answer from or the answer was stopped.
+                let answer = reply.get("response").and_then(Value::as_str).map(str::trim).filter(|a| !a.is_empty());
+                let answer = answer.ok_or_else(|| internal("Claude Code gave no answer"))?;
+                Ok(json!({ "answer": answer }))
             }
             "_openidea/stop_task" => {
                 let session = self.session(&params)?;

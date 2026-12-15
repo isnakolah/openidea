@@ -144,9 +144,11 @@ export function ThreadCard({
       {thread.status === "sent" && (
         <span className={styles.sent} role="status">
           <Icon name="agent-claude" size={12} />
-          {editing(thread)
-            ? tx("Sent to Claude · editing the file…")
-            : tx("Sent to Claude · Claude is reading the section…")}
+          {thread.aside
+            ? tx("Claude is answering on the side…")
+            : editing(thread)
+              ? tx("Sent to Claude · editing the file…")
+              : tx("Sent to Claude · Claude is reading the section…")}
         </span>
       )}
       {thread.status === "draft" && rest.length === 0 && (

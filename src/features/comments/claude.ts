@@ -1,5 +1,6 @@
 /**
- * Comments that go to Claude: the message a thread becomes in the agent's queue (file, section,
+ * Comments that go to Claude: first beside the chat (`side.ts`), which answers what only asks
+ * something; the rest as the message a thread becomes in the agent's queue (file, section,
  * quote, comment and the thread id it replies to with `comment_reply`), the replies coming back,
  * and what Claude changed in the file meanwhile (+N lines, Show diff, Undo).
  */
@@ -12,6 +13,7 @@ import { basename, relativePath, useProject } from "@/platform/project";
 import { maybeEditorService, notifications } from "@/workbench/contributions";
 import {
   type ClaudeChange,
+  type CommentMessage,
   type CommentThread,
   clip,
   commentText,
@@ -20,6 +22,7 @@ import {
   quoteOf,
   withoutClaudeTag,
 } from "./model";
+import { earlierMessages, plainlyForChat, readSideAnswer, sideQuestion } from "./side";
 import { dispatch, setActive, setAfterText, setBaseText, snapshotOf, threadById, useComments } from "./store";
 
 /** The kind of diff context for "Show diff" (its tab gets the thread like any diff of the file). */
@@ -60,9 +63,16 @@ function threadBlock(t: CommentThread, text: string): string {
     `Comment on ${displayPath(t.path)}${where ? ` › ${where}` : ""} (thread ${t.id}):`,
     quote ? `> ${quote}` : "",
     text,
+    earlierAside(t, text),
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** What was said in the thread beside the chat, which the chat hasn't seen. */
+function earlierAside(t: CommentThread, text: string): string {
+  const earlier = t.messages.some((m) => m.aside) ? earlierMessages(t, text) : "";
+  return earlier && `\nEarlier in the thread, outside this conversation:\n${earlier}`;
 }
 
 /** The message for threads sent together (one, or the drafts of "Send N drafts to Claude"). */
@@ -102,22 +112,89 @@ function failed(error: unknown) {
   });
 }
 
-/** Sends threads to Claude in one message; drafts that fail to send stay drafts. */
+/** Side questions asked at a time, when many comments are sent together. */
+const SIDE_LIMIT = 3;
+
+/**
+ * Asks about a comment beside the chat, which goes on with its work. True once its thread has
+ * the answer; false when it needs the chat (a change, more reading), or no chat answers aside.
+ */
+async function answeredAside(t: CommentThread, text: string): Promise<boolean> {
+  if (plainlyForChat(text)) return false;
+  let answer: string | undefined;
+  try {
+    const question = sideQuestion(t, text, `${displayPath(t.path)} (${anchorLabel(t)})`, await currentText(t.path));
+    await executeActionOrThrow("agents.askAside", {
+      text: question,
+      preferSessionForPath: t.path,
+      onAnswer: (a: string) => (answer = a),
+    });
+  } catch (e) {
+    console.warn("comments: not answered aside, sending to the chat", e);
+  }
+  if (!answer) return false;
+  const { text: reply, forChat } = readSideAnswer(answer);
+  const message: CommentMessage = { id: newId("m"), author: "claude", text: reply, at: Date.now(), aside: true };
+  if (forChat) {
+    if (reply) dispatch({ type: "handOn", id: t.id, message });
+    return false;
+  }
+  if (!reply) return false;
+  dispatch({ type: "claudeReply", id: t.id, message });
+  showReplied(t.id);
+  return true;
+}
+
+/** Sends comments to Claude: beside the chat first, and those that need it to the chat in one message. */
+async function deliver(threads: CommentThread[], texts: readonly string[]): Promise<void> {
+  const ids = threads.map((t) => t.id);
+  dispatch({ type: "aside", ids, on: true });
+  const forChat: number[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    const i = next++;
+    if (i >= threads.length) return;
+    if (!(await answeredAside(threads[i]!, texts[i]!))) forChat.push(i);
+    return worker();
+  };
+  await Promise.all(Array.from({ length: SIDE_LIMIT }, worker));
+  // As they are now: a note from the side was added, or the thread was resolved or deleted meanwhile.
+  const left = forChat
+    .sort((a, b) => a - b)
+    .flatMap((i) => {
+      const t = threadById(ids[i]!);
+      return t?.status === "sent" ? [{ t, text: texts[i]! }] : [];
+    });
+  if (!left.length) return;
+  dispatch({ type: "aside", ids: left.map(({ t }) => t.id), on: false });
+  const bases = await Promise.all(left.map(({ t }) => currentText(t.path)));
+  left.forEach(({ t }, i) => {
+    const base = bases[i];
+    if (base != null) setBaseText(t.id, base);
+  });
+  await enqueue(
+    left.map(({ t }) => t),
+    claudeMessage(
+      left.map(({ t }) => t),
+      left.map(({ text }) => text),
+    ),
+  );
+}
+
+/** Sends threads to Claude; drafts that fail to send stay drafts. */
 export async function sendToClaude(ids: readonly string[], texts?: readonly string[]): Promise<boolean> {
   const threads = ids.map(threadById).filter((t): t is CommentThread => !!t);
   if (!threads.length) return false;
   const before = new Map(threads.map((t) => [t.id, t.status]));
-  const bases = await Promise.all(threads.map((t) => currentText(t.path)));
-  threads.forEach((t, i) => {
-    const base = bases[i];
-    if (base != null) setBaseText(t.id, base);
-  });
   dispatch({ type: "send", ids: threads.map((t) => t.id), at: Date.now() });
   try {
-    await enqueue(threads, claudeMessage(threads, texts));
+    await deliver(
+      threads,
+      threads.map((t, i) => texts?.[i] ?? commentText(t)),
+    );
     return true;
   } catch (e) {
-    // Nothing reached Claude: drafts stay drafts.
+    // Those not answered aside didn't reach the chat: drafts stay drafts.
     dispatch({
       type: "unsend",
       ids: threads.filter((t) => before.get(t.id) === "draft").map((t) => t.id),
@@ -135,10 +212,9 @@ export async function replyInThread(id: string, text: string): Promise<void> {
   const message = { id: newId("m"), author: "user" as const, text, at: Date.now() };
   dispatch({ type: "reply", id, message });
   if (goesToClaude(text)) {
-    const base = await currentText(t.path);
-    if (base !== null) setBaseText(id, base);
+    const asked = threadById(id);
     try {
-      await enqueue([t], claudeMessage([t], [withoutClaudeTag(text)]));
+      if (asked) await deliver([asked], [withoutClaudeTag(text)]);
     } catch (e) {
       failed(e);
     }
@@ -189,10 +265,14 @@ export async function receiveReply(r: ReplyRequest): Promise<void> {
       ...(criterion ? { criterion } : {}),
     },
   });
-  // Don't take the card away from a comment the user is writing.
-  const writing = useComments.getState().composers.some((c) => c.text.trim() && !/^\s*@claude\s*$/i.test(c.text));
-  if (!writing) setActive(t.id);
+  showReplied(t.id);
   await recordChange(t.id);
+}
+
+/** Opens the card of a thread Claude replied in, unless that takes it away from a comment being written. */
+function showReplied(id: string) {
+  const writing = useComments.getState().composers.some((c) => c.text.trim() && !/^\s*@claude\s*$/i.test(c.text));
+  if (!writing) setActive(id);
 }
 
 /** Lines changed between `base` and `after`. */
