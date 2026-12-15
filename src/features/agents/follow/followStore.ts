@@ -14,6 +14,8 @@ export interface TaskStyle {
   label: string;
   /** Colour token, `var(--agent-…)`. */
   color: string;
+  /** The agent's logo. */
+  icon: string;
 }
 
 /** Lines the agent just read, banded until `until`. */
@@ -103,7 +105,7 @@ export const resumeFollow = () => setFollow(onResume());
 export const toggleFollow = (now = Date.now()) => setFollow(onToggle(useFollow.getState().follow, now));
 
 export const taskStyle = (task: string): TaskStyle =>
-  useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)" };
+  useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)", icon: "toolwindow-agents" };
 
 /** An editor of `path` draws the caret of `task` on `line` (0-based), or none (`line` null). */
 export function setCaretLine(path: string, task: string | null, line: number | null) {

@@ -35,7 +35,7 @@ const decoratedLines = (state: EditorState, doc: Text) => {
 function writing(task: string | null) {
   useFollow.setState({
     targets: task ? new Map([[PATH, { task, running: true, endedAt: 0 }]]) : new Map(),
-    styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)" }]]),
+    styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)", icon: "agent-claude" }]]),
   });
 }
 
@@ -176,7 +176,7 @@ describe("revealing the followed agent's change", () => {
     useFollow.setState({
       task: "t1",
       targets: new Map([[PATH, { task: "t1", running: false, endedAt: now }]]),
-      styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)" }]]),
+      styles: new Map([["t1", { label: "Claude Code", color: "var(--agent-claude)", icon: "agent-claude" }]]),
     });
   }
 
