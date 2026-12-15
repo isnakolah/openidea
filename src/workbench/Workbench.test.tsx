@@ -608,6 +608,7 @@ describe("workbench shell", () => {
     const previousTauri = tauriWindow.__TAURI_INTERNALS__;
     tauriWindow.__TAURI_INTERNALS__ = {
       invoke,
+      transformCallback: () => 1,
       metadata: { currentWindow: { label: "project-2" }, currentWebview: { windowLabel: "project-2" } },
     };
     const dispose = registerActions(windowActions());
