@@ -52,6 +52,8 @@ struct FakeAgent {
     hold_late_mode: bool,
     mcp_http: bool,
     swarm_entries: Mutex<Vec<Value>>,
+    /// The IDE's server as an HTTP entry (a member on another machine reaches it so).
+    ide_http_entries: Mutex<Vec<Value>>,
     empty_config: AtomicBool,
     /// Text sent as an agent message when a session opens, before any prompt (pi-acp's startup info).
     startup_notice: Mutex<Option<String>>,
@@ -322,6 +324,12 @@ impl Handler for FakeAgent {
                 .and_then(|servers| servers.iter().find(|s| s["name"] == swarm_mcp::NAME))
             {
                 self.swarm_entries.lock().push(entry.clone());
+            }
+            if let Some(entry) = params["mcpServers"]
+                .as_array()
+                .and_then(|servers| servers.iter().find(|s| s["name"] == "OpenIDEA" && s["type"] == "http"))
+            {
+                self.ide_http_entries.lock().push(entry.clone());
             }
             self.mcp_calls.lock().push((method.to_owned(), names));
             self.memory_calls.lock().push((method.to_owned(), params.pointer("/_meta/openidea/memory").cloned()));
@@ -9863,8 +9871,11 @@ async fn a_workbench_session_gets_the_ides_tools_whatever_the_external_server_se
     assert!(why.starts_with("Session not started"), "{why}");
 
     // The sessions-only server: the bridge goes to it, with the session's nonce.
-    let server =
-        WorkbenchMcp { executable: "/app/openidea".into(), discovery: "/data/mcp/sessions/server.json".into() };
+    let server = WorkbenchMcp {
+        executable: "/app/openidea".into(),
+        discovery: "/data/mcp/sessions/server.json".into(),
+        forwarded: Default::default(),
+    };
     let published = server.clone();
     mgr.set_workbench_mcp_hook(Box::new(move || Some(published.clone())));
     let mcp = mgr.shared.workbench_mcp_servers("claude", &init, &none, Some("n1"), &root).unwrap();
@@ -10694,6 +10705,8 @@ struct FakeMachines {
     launches: Mutex<Vec<(String, String)>>,
     /// How long checking for a program takes, as over SSH.
     probe_ms: AtomicU64,
+    /// Forwards to this port here fail, as when the SSH server refuses them.
+    refuse_forward_to: Mutex<Option<u16>>,
 }
 
 impl crate::machines::Machines for FakeMachines {
@@ -10765,7 +10778,14 @@ impl crate::machines::Machines for FakeMachines {
         _: &'a str,
         port: u16,
     ) -> crate::machines::BoxFuture<'a, IdeResult<crate::machines::SwarmForward>> {
-        Box::pin(async move { Ok(crate::machines::SwarmForward { port, lease: Box::new(()) }) })
+        let refused = *self.refuse_forward_to.lock() == Some(port);
+        Box::pin(async move {
+            if refused {
+                return Err(IdeError::unavailable("the SSH server refused the forward"));
+            }
+            // The port there: another than the one here, as an SSH server picks it.
+            Ok(crate::machines::SwarmForward { port: port ^ 1, lease: Box::new(()) })
+        })
     }
 }
 
@@ -10796,6 +10816,7 @@ fn swarm_with_machine(root: &Path) -> (Arc<AgentManager>, Arc<FakeMachines>) {
         pulled_after_cancel: Mutex::default(),
         launches: Mutex::default(),
         probe_ms: AtomicU64::new(0),
+        refuse_forward_to: Mutex::default(),
     });
     mgr.set_machines(machines.clone());
     (mgr, machines)
@@ -11334,4 +11355,115 @@ async fn restoring_tasks_does_not_read_provider_secrets() {
     assert!(restored.has_provider("claude"));
     assert_eq!(reads.0.load(std::sync::atomic::Ordering::Relaxed), 0);
     assert!(restored.shared.spec("claude").unwrap().env.contains(&("EXAMPLE".into(), "resolved".into())));
+}
+
+/// A swarm on a git project with a member sent to Build 01, the IDE's sessions-only server
+/// published at `port` with token `tok`; returns the member's task and the server's forwarded ports.
+async fn remote_member_with_ide_server(
+    root: &Path,
+    port: u16,
+    refuse: bool,
+) -> (Arc<AgentManager>, Arc<FakeMachines>, String, ide_mcp::ForwardedPorts) {
+    let git = |args: &[&str]| {
+        let out = std::process::Command::new("git").arg("-C").arg(root).args(args).output().unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+    };
+    git(&["init", "-q", "-b", "main"]);
+    git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "start"]);
+    let (mgr, machines) = swarm_with_machine(root);
+    machines.fail_checkout.store(false, Ordering::Release);
+    if refuse {
+        *machines.refuse_forward_to.lock() = Some(port);
+    }
+    let data = tempfile::tempdir().unwrap().keep();
+    let discovery = data.join("server.json");
+    let info = json!({ "address": "127.0.0.1", "port": port, "token": "tok", "pid": 1, "version": "0" });
+    std::fs::write(&discovery, info.to_string()).unwrap();
+    let forwarded = ide_mcp::ForwardedPorts::default();
+    let server = WorkbenchMcp { executable: "/app/openidea".into(), discovery, forwarded: forwarded.clone() };
+    mgr.set_workbench_mcp_hook(Box::new(move || Some(server.clone())));
+    // A swarm gets the IDE's tools when it asks for them; its members then do too.
+    let coordinator = mgr
+        .create(NewAgentTask {
+            prompt: text("again"),
+            provider: "claude".into(),
+            swarm: true,
+            mcp_overrides: [(mcp::BUILTIN_MCP_NAME.to_owned(), true)].into(),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let swarm = coordinator.swarm.clone().unwrap().swarm_id;
+    wait_for(&mgr, &coordinator.id, AgentStatus::Ready).await;
+    let add = json!({ "action": "add", "members": [
+        { "name": "api", "brief": "again", "agent": "gemini", "machine": "@build-01" }
+    ]});
+    mgr.swarm_tool(&coordinator.id, "swarm", add).await.unwrap();
+    let api = mgr.swarm(&swarm).unwrap().swarm.members[1].task.clone().unwrap();
+    assert!(mgr.task_snapshot(&api).unwrap().remote.is_some(), "api runs on Build 01");
+    wait_for(&mgr, &api, AgentStatus::Ready).await;
+    (mgr, machines, api, forwarded)
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_on_another_machine_reaches_the_ide_server_over_a_forward_with_its_session_key() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mgr, machines, api, forwarded) = remote_member_with_ide_server(tmp.path(), 40122, false).await;
+    let entry = machines.agent.ide_http_entries.lock().last().cloned().expect("the IDE's server reaches the member");
+    let url = entry["url"].as_str().unwrap();
+    assert!(url.starts_with("http://127.0.0.1:40123/mcp?project="), "the forwarded port there: {url}");
+    assert!(forwarded.contains(40123), "the server accepts requests addressed to that port");
+    assert_eq!(entry["headers"][0], json!({ "name": "Authorization", "value": "Bearer tok" }));
+    let nonce = entry["headers"][1]["value"].as_str().unwrap().to_owned();
+    assert_eq!(entry["headers"][1]["name"], ide_mcp::SESSION_NONCE_HEADER);
+    let caller = mgr.resolve_mcp_session_nonce(&nonce).expect("the session key names the member");
+    assert_eq!(caller.task_id, api);
+    assert!(!caller.workbench, "it keeps its own tools on the checkout there");
+    assert_eq!(mgr.task_snapshot(&api).unwrap().tool_profile, AgentToolProfile::Native);
+
+    // Its session ends: the key and the forward go with it.
+    mgr.task(&api).unwrap().kill();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while forwarded.contains(40123) || mgr.resolve_mcp_session_nonce(&nonce).is_some() {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("the forward closes with the session");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_member_whose_forward_fails_starts_without_the_ide_tools_and_says_so_once() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mgr, machines, api, forwarded) = remote_member_with_ide_server(tmp.path(), 40122, true).await;
+    assert!(machines.agent.ide_http_entries.lock().is_empty());
+    assert!(!forwarded.contains(40123));
+    assert!(
+        machines.agent.mcp_calls.lock().iter().any(|(_, names)| names == &["OpenIDEASwarm".to_owned()]),
+        "it still joins the swarm: {:?}",
+        machines.agent.mcp_calls.lock()
+    );
+    let handle = mgr.task(&api).unwrap();
+    let warnings = || {
+        handle
+            .state
+            .lock()
+            .history
+            .conversation
+            .main
+            .entries
+            .iter()
+            .filter(|e| matches!(e, AgentEntry::Error { message } if message.starts_with("Started without the IDE's tools: the SSH server refused the forward")))
+            .count()
+    };
+    assert_eq!(warnings(), 1);
+    assert_eq!(handle.state.lock().task.status, AgentStatus::Ready, "the member still works");
+
+    // Its session opens again: still one warning.
+    let launches = machines.launches.lock().len();
+    handle.kill();
+    mgr.prompt(&api, text("again"), false).await.unwrap();
+    wait_for(&mgr, &api, AgentStatus::Ready).await;
+    assert!(machines.launches.lock().len() > launches, "the agent was started again");
+    assert_eq!(warnings(), 1);
 }

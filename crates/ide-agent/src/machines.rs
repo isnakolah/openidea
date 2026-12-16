@@ -99,7 +99,8 @@ pub trait Machines: Send + Sync {
     ) -> BoxFuture<'a, IdeResult<bool>>;
     /// Starts a program there.
     fn launch<'a>(&'a self, machine: &'a str, launch: RemoteLaunch) -> BoxFuture<'a, IdeResult<RemoteIo>>;
-    /// Forward the private board endpoint for the lifetime of a remote member connection.
+    /// Forwards a loopback port of `machine` to `port` here (the private board endpoint, or the
+    /// IDE's MCP server for agent sessions) for the lifetime of a remote member connection.
     fn forward_swarm<'a>(&'a self, machine: &'a str, port: u16) -> BoxFuture<'a, IdeResult<SwarmForward>>;
     /// Removes a remote working folder created for a swarm member (worktree or scratch folder).
     fn remove_dir<'a>(&'a self, _machine: &'a str, _remote_cwd: &'a str) -> BoxFuture<'a, IdeResult<()>> {
