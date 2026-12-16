@@ -77,6 +77,7 @@ test("New Worktree keeps form fields aligned and creates the selected worktree i
       commitish: "refs/heads/main",
       newBranch: "review/ledger-batch",
       copyConfig: true,
+      copyDependencies: true,
       setup: null,
     },
   ]);

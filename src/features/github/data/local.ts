@@ -206,7 +206,7 @@ export async function openInWorktree(number: number): Promise<void> {
     failure: tx`Couldn't create the worktree for #${number}`,
   };
   const added = await withBusy(op, async () => {
-    await call(commands.vcsAddWorktree(revs.root, path, pr.headRefOid, null, null, null));
+    await call(commands.vcsAddWorktree(revs.root, path, pr.headRefOid, null, null, null, null));
     return true;
   });
   if (added) await executeAction("file.openInNewWindow", path);

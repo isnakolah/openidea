@@ -17,6 +17,9 @@ pub struct VcsSettings {
     /// Stop file history (Show History) after `history_limit` commits.
     pub limit_history: bool,
     pub history_limit: u32,
+    /// New worktrees get copy-on-write clones of the main checkout's dependency folders
+    /// (`node_modules`), so they run without installing again. Global.
+    pub copy_worktree_dependencies: bool,
     pub git: GitSettings,
     pub commit: CommitSettings,
     pub confirmation: VcsConfirmationSettings,
@@ -124,6 +127,7 @@ impl Default for VcsSettings {
             diff_as_editor_tab: true,
             limit_history: true,
             history_limit: 1000,
+            copy_worktree_dependencies: true,
             git: GitSettings::default(),
             commit: CommitSettings::default(),
             confirmation: VcsConfirmationSettings::default(),

@@ -392,6 +392,6 @@ async fn worktree_checkout_hook_reloads_clean_open_documents() {
     std::fs::write(&hook, "#!/bin/sh\nprintf 'SELECT hook;' > ../project/node_modules/query.sql\n").unwrap();
     std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
     let linked = f.project.root.parent().unwrap().join("linked");
-    vcs::vcs_add_worktree(&f.host, "main", None, linked, "other".into(), None, None, None).await.unwrap();
+    vcs::vcs_add_worktree(&f.host, "main", None, linked, "other".into(), None, None, None, None).await.unwrap();
     f.assert_clean("SELECT hook;");
 }
