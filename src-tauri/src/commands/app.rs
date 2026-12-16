@@ -364,6 +364,7 @@ fn global_settings_replaced(window: &Window, state: &AppState) -> Settings {
     state.host.mcp.apply(&state.host);
     state.host.apply_proxy();
     state.host.apply_git_executable();
+    state.host.apply_worktree_dependencies();
     state.updates.wake.notify_one();
     state.sink.emit(ide_core::IdeEvent::SettingsChanged { key: String::new() });
     ide_host::ops::project::settings_get(&state.host, window.label())

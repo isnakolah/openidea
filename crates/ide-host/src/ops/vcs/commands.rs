@@ -2947,6 +2947,7 @@ pub async fn vcs_add_worktree(
     commitish: String,
     new_branch: Option<String>,
     copy_config: Option<bool>,
+    copy_dependencies: Option<bool>,
     setup: Option<WorktreeSetup>,
 ) -> IdeResult<WorktreeCreation> {
     host.require_trust(window)?;
@@ -2962,8 +2963,12 @@ pub async fn vcs_add_worktree(
         let result = project.with_repo_recorded(repo.as_deref(), None, |r| {
             r.add_worktree(&path, &commitish, new_branch.as_deref())?;
             // Setup warnings report partial success without offering to repeat checkout.
+            let dependencies = copy_dependencies.unwrap_or_else(ide_vcs::copy_worktree_dependencies_enabled);
             let copy_warning = if copy_config == Some(true) {
-                r.copy_worktree_config(&path).err().map(|error| error.to_string())
+                r.copy_worktree_config(&path, dependencies).err().map(|error| error.to_string())
+            } else if dependencies {
+                r.clone_dependencies(&r.root().join(&path))
+                    .map_or_else(|error| Some(error.to_string()), |copy| copy.warning)
             } else {
                 None
             };

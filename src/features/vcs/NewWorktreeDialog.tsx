@@ -7,6 +7,7 @@ import { tx } from "@/platform/i18n";
 import { effectiveContentRoots, validateProjectStructure } from "@/platform/languageSettings";
 import { call, commands, isErrorKind, nextRequestId } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
+import { workflowSettings } from "@/platform/workflowSettings";
 import { Button, Checkbox, Dialog, IconButton, Input, Select, T, useSanitizedField } from "@/ui";
 import { editorService, notifications } from "@/workbench/contributions";
 import { branchRef, validateBranchName } from "./branchOps";
@@ -118,6 +119,7 @@ function WorktreeForm({
   const [includeError, setIncludeError] = useState<string>();
   const [includeStage, setIncludeStage] = useState<"idle" | "opening" | "editing">("idle");
   const [copyConfig, setCopyConfig] = useState<boolean>();
+  const [copyDependencies, setCopyDependencies] = useState(() => workflowSettings().vcs.copyWorktreeDependencies);
   const [runSetup, setRunSetup] = useState(false);
   const [setupPath, setSetupPath] = useState("");
   const [setupRequest, setSetupRequest] = useState<RequestId>();
@@ -215,7 +217,7 @@ function WorktreeForm({
       const setup = script ? { script, request: nextRequestId() } : null;
       setSetupRequest(setup?.request);
       const ref = !createLocal && source.kind === "local" ? source.name : source.ref;
-      result = await call(commands.vcsAddWorktree(repo, target, ref, localBranch, copyLocal, setup));
+      result = await call(commands.vcsAddWorktree(repo, target, ref, localBranch, copyLocal, copyDependencies, setup));
     } catch (e) {
       if (projectRoot !== useProject.getState().project?.root) {
         onClose();
@@ -479,6 +481,12 @@ function WorktreeForm({
                 {includeError}
               </div>
             )}
+            <Checkbox
+              label="Copy dependencies (node_modules) from the main checkout"
+              disabled={formBusy}
+              checked={copyDependencies}
+              onChange={setCopyDependencies}
+            />
             <Checkbox
               label="Run setup script"
               disabled={formBusy}
