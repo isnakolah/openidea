@@ -150,6 +150,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("find_references", K::Search, Some("filePath"), Some("line"), "Find usages in {filePath}", S::Find),
     d("find_implementations", K::Search, Some("filePath"), Some("line"), "Find implementations in {filePath}", S::Find),
     d("get_call_hierarchy", K::Search, Some("filePath"), Some("line"), "Call hierarchy in {filePath}", S::Find),
+    d("get_type_hierarchy", K::Search, Some("filePath"), Some("line"), "Type hierarchy in {filePath}", S::Find),
     d("check_files", K::Read, Some("filePaths"), None, "Check {filePaths}", S::Problems),
     d("get_file_problems", K::Read, Some("filePath"), None, "Problems in {filePath}", S::Problems),
     d("get_project_problems", K::Read, None, None, "Project problems", S::Problems),
