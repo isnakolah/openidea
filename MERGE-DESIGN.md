@@ -7,25 +7,11 @@ that needed a decision. Each case has an interim resolution that compiles and pa
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-| Id  | Topic                                                     | Interim                                                    | Recommended                      |
-| --- | --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------- |
-| R2  | Swarm agents on another machine versus our workbench mode | Remote agents get no workbench and no command routing      | Keep it, and skip the adopt step |
-| DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it | Keep it; check in the app        |
+| Id  | Topic                                           | Interim                                                    | Recommended               |
+| --- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------- |
+| DR1 | Untitled drafts when a window switches checkout | Drafts stay with the parked checkout and come back with it | Keep it; check in the app |
 
 ---
-
-## R2: Swarm agents on another machine versus our workbench mode
-
-- **Where:** `crates/ide-agent/src/lib.rs:7212`
-- **Today (ours):**
-  - Claude sessions get an early session key, so their commands go to the Run window.
-  - Claude sessions work through the IDE's own MCP server (the workbench profile).
-- **Upstream (27b393d46):** a swarm member can run on another machine over SSH, where the IDE's sessions-only MCP server can't be reached.
-- **Interim:** an agent on another machine gets no session key, no command routing and no workbench profile while it runs there. Swarm members always start with native tools.
-- **Options:**
-  1. **Recommended.** Keep it, and also skip the adopt step for remote tasks, so their saved profile stays unchanged.
-  2. Forward the sessions-only MCP server over the swarm's SSH forward, so remote Claude members also work through the IDE. This is a larger feature.
-  3. Don't allow a workbench task to move to another machine.
 
 ## DR1: Untitled drafts when a window switches checkout (parking)
 
@@ -48,6 +34,7 @@ settle the case.
 - **A1, G2:** the session row has optional swarm and background cues, shared by the Agents panel and the Sessions popup; swarm members are indented under their coordinator.
 - **DA1:** upstream's folded "Plan n/m" row, with our plan step bars in place of the todo icon.
 - **UI1:** an agent's Markdown document opens in Read; the rule lives in the Markdown modes module.
+- **R2:** a swarm member on another machine reaches the IDE's sessions-only MCP server through the swarm's SSH reverse forward (remote loopback only), with every IDE tool listed; edits and runs through those tools land in the local worktree. Remote members get no workbench profile or command routing, and keep their saved profile. If the forward fails, the member starts without the IDE's tools and the task shows one warning.
 - **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
