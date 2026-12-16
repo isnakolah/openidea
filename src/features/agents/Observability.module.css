@@ -503,12 +503,6 @@ button.wfRow:enabled:hover {
   color: var(--fg-strong);
 }
 
-.usagePillActive {
-  background: var(--bg-selected);
-  color: var(--fg-strong);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-}
-
 .usagePillCount {
   padding: 0 4px;
   border-radius: var(--radius-control);

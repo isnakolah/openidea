@@ -270,8 +270,7 @@ export function SessionHeader({
   entries,
   entriesRevision,
   head,
-  usageOpen = false,
-  onToggleUsage,
+  onOpenUsage,
   onOpenUsageFacet,
   onFocusComposer,
   onOpenMemory,
@@ -281,8 +280,8 @@ export function SessionHeader({
   /** Bumped when `entries` was grown in place. */
   entriesRevision: number;
   head: string | null;
-  usageOpen?: boolean;
-  onToggleUsage?: () => void;
+  /** Opens the session usage tab. */
+  onOpenUsage?: () => void;
   onOpenUsageFacet?: (facet: ObservabilityFacet) => void;
   onFocusComposer: () => void;
   /** Opens the session's memory picker below the meter's button. */
@@ -485,15 +484,14 @@ export function SessionHeader({
             placement="bottom-end"
             onFocusComposer={onFocusComposer}
           />
-          {onToggleUsage && (
+          {onOpenUsage && (
             <button
               type="button"
-              className={clsx(obsStyles.usagePill, usageOpen && obsStyles.usagePillActive)}
-              aria-pressed={usageOpen}
+              className={obsStyles.usagePill}
               aria-label={tx("Show Agent Session Usage")}
               title={tx("Inspect MCP, tool, skill, memory, and plugin usage for this session")}
               data-testid="session-usage-toggle"
-              onClick={onToggleUsage}
+              onClick={onOpenUsage}
             >
               <Icon name="toolwindow-profiler" size={12} />
               <span>
