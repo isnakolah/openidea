@@ -4,6 +4,7 @@
 
 pub mod agent;
 pub mod analysis;
+pub mod android_resources;
 pub mod assembly;
 pub mod azure_devops;
 pub mod bdd;

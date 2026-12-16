@@ -63,6 +63,18 @@ pub enum McpUiRequest {
         path: crate::IpcPath,
         line: Option<u32>,
         column: Option<u32>,
+        /// 1-based end of the range to select, exclusive; the window and the host may be of
+        /// different builds in remote development, so the newer fields default.
+        #[serde(default)]
+        end_line: Option<u32>,
+        #[serde(default)]
+        end_column: Option<u32>,
+        /// `None` preserves agent focus and otherwise focuses the editor.
+        #[serde(default)]
+        focus: Option<bool>,
+        /// `None` opens a regular tab.
+        #[serde(default)]
+        preview: Option<bool>,
     },
     AgentRun {
         name: String,
@@ -89,23 +101,15 @@ pub enum McpUiRequest {
     },
     /// Sets one line breakpoint in the window's own list, by absolute editor path. The window
     /// applies the edit to its current list, so a user's pending edit is not overwritten.
-    SetBreakpoint {
-        path: String,
-        breakpoint: McpBreakpoint,
-    },
+    SetBreakpoint { path: String, breakpoint: McpBreakpoint },
     /// Removes breakpoints from the window's own list. With no path, removes every line
     /// breakpoint; with a path but no line, removes all of that file's breakpoints.
-    RemoveBreakpoints {
-        path: Option<String>,
-        line: Option<u32>,
-    },
+    RemoveBreakpoints { path: Option<String>, line: Option<u32> },
     /// Flushes the editor's pending breakpoint syncs before an agent reads the backend list.
     FlushBreakpoints,
     /// Shows an HTML file an agent made for the user (a page, diagram, report, prototype) in the
     /// editor's built-in preview beside its text, without taking the focus. Answered once shown.
-    ShowPreview {
-        path: crate::IpcPath,
-    },
+    ShowPreview { path: crate::IpcPath },
     /// One of Claude's built-in browser tools (`browser_navigate`, `browser_click`…), run in the
     /// window's browser tab: `args` are the tool's arguments. Answered with the tool's JSON result.
     Browser {
@@ -142,33 +146,19 @@ pub enum McpUiRequest {
     /// The results of test runs in the Run tool window's test tree, once each run's results are
     /// complete (the window waits up to `wait_ms` for a run still reading its reports). `runs`:
     /// the runs' ids; empty: the latest run with tests. Answered with a JSON value.
-    TestResults {
-        runs: Vec<crate::RunId>,
-        wait_ms: u32,
-    },
+    TestResults { runs: Vec<crate::RunId>, wait_ms: u32 },
     /// "Rerun Failed Tests" of run `run` (none: the latest run with failed tests), prepared and
     /// not started: answered with a JSON value naming the run's tab (`session`) and the
     /// configurations that run only its failed tests (`configs`). The tool starts them itself.
-    RerunFailedTests {
-        run: Option<crate::RunId>,
-    },
+    RerunFailedTests { run: Option<crate::RunId> },
     /// Shows the backend terminal `terminal` an agent session runs commands in as a tab of the
     /// Terminal tool window named `title`, without taking the focus. Answered once shown.
-    ShowTerminal {
-        terminal: crate::TerminalId,
-        title: String,
-        cwd: crate::IpcPath,
-    },
+    ShowTerminal { terminal: crate::TerminalId, title: String, cwd: crate::IpcPath },
     /// Opens the IDE's Push dialog for the agent session `agent`, filled in with `remote` and
     /// `branch` (none: the dialog's defaults), and leaves the push to the user. Answered with a
     /// JSON outcome once there is one (`pushed`, `failed`, `declined`); the window reports one that
     /// comes after the request closed to the agent as its next message.
-    PreparePush {
-        repo: Option<crate::IpcPath>,
-        remote: Option<String>,
-        branch: Option<String>,
-        agent: McpRunAgent,
-    },
+    PreparePush { repo: Option<crate::IpcPath>, remote: Option<String>, branch: Option<String>, agent: McpRunAgent },
     /// An agent session's edit is about to land (stage before execute): a window that follows
     /// the session reveals where it lands first, without taking the focus, and answers once
     /// shown. The tool runs when it answers or after a short wait, whichever comes first.
@@ -303,6 +293,8 @@ pub enum IdeEvent {
     McpBackgroundProjectsChanged,
     /// A phone paired with this desktop, connected, disconnected or was removed.
     MobileDevicesChanged,
+    /// The embedded web server started or stopped (any window may show its state).
+    WebServerStatusChanged,
     /// Agent automations, run history, or session schedules changed on the host.
     AutomationsChanged,
     /// A window entered or left full screen, itself or as a member of a full-screen window group.
@@ -342,6 +334,10 @@ pub enum IdeEvent {
     /// The Unity Editor that has the project open started, stopped, or changed state.
     UnityEditor {
         state: UnityEditorState,
+    },
+    /// The running Unity Editor's com.unity.pipeline service changed state.
+    UnityPipeline {
+        state: UnityPipelineState,
     },
     /// Files or directories changed on disk (after debouncing, ignore rules applied).
     FsChanged {
@@ -677,6 +673,45 @@ pub enum UnityEditorState {
     },
 }
 
+/// Unity Editor play mode, as the pipeline service reports it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum UnityPlayMode {
+    #[default]
+    Stopped,
+    Playing,
+    Paused,
+}
+
+/// The running Unity Editor's com.unity.pipeline service for the project.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum UnityPipelineState {
+    /// No pipeline service answers for this project.
+    #[default]
+    NotConnected,
+    /// The service answered before and is restarting or reloading the domain.
+    Reconnecting,
+    Connected {
+        play_mode: UnityPlayMode,
+        compiling: bool,
+        /// Unity is reloading the editor domain after compiling or entering Play mode.
+        domain_reload: bool,
+    },
+}
+
+/// The outcome of a Recompile Scripts command sent through the pipeline service.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum UnityRecompileResult {
+    Completed,
+    UpToDate,
+    Failed {
+        /// Number of compiler errors Unity reported.
+        errors: u32,
+    },
+}
+
 /// See [`IdeEvent::Direnv`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -914,6 +949,17 @@ mod tests {
             json!({"kind": "jvmBackend", "state": {"kind": "degraded", "detail": "x"}})
         );
         assert_eq!(serde_json::to_value(DebugEvent::Capabilities).unwrap(), json!({"kind": "capabilities"}));
+    }
+
+    #[test]
+    fn open_file_request_without_range_focus_and_preview_still_parses() {
+        let request: McpUiRequest =
+            serde_json::from_value(json!({"type": "openFile", "path": "/p/a.rs", "line": 1, "column": 1})).unwrap();
+        let McpUiRequest::OpenFile { line, column, end_line, end_column, focus, preview, .. } = request else {
+            panic!("not an openFile request");
+        };
+        assert_eq!((line, column), (Some(1), Some(1)));
+        assert_eq!((end_line, end_column, focus, preview), (None, None, None, None));
     }
 
     #[test]

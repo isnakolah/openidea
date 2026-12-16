@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, screen } from "@testing-library/react";
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { defineLineInlays } from "../lineInlays";
+import { defineLineInlays } from "@/workbench/review/lineInlays";
 
 afterEach(cleanup);
 

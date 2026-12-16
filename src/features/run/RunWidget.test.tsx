@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { executeAction, executeActionFrom, getAction, isActionEnabled, registerAction } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import type { ProjectInfo, RunConfig } from "@/platform/ipc";
@@ -16,6 +16,7 @@ import { activate } from "./index";
 import { ConfigChooserOverlay } from "./ConfigChooser";
 import { RunningItem } from "./RunningItem";
 import { RunWidget } from "./RunWidget";
+import { useRunProcesses } from "./processes";
 import { resetRuns, useRun, type RunSession } from "./store";
 import { selectedTarget } from "./sessionTargets";
 import { withAgentStart } from "./agentConfig";
@@ -60,7 +61,7 @@ beforeEach(() => {
   useProject.setState({ project: null });
   resetRuns();
   useRun.setState({ configs: [app, npm], selectedId: app.id, loaded: true });
-  useDebugRunSessions.setState({ sessions: [] });
+  useDebugRunSessions.setState({ sessions: [], serviceSessions: [] });
   setContext("projectOpen", true);
   dispose = activate();
 });
@@ -68,7 +69,7 @@ afterEach(() => {
   cleanup();
   dispose();
   useProject.setState({ project: null });
-  useDebugRunSessions.setState({ sessions: [] });
+  useDebugRunSessions.setState({ sessions: [], serviceSessions: [] });
 });
 
 function openUnity() {
@@ -238,6 +239,27 @@ it("stops every process from the chooser's Running header", () => {
   expect(screen.getByText("Running · 2")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Stop All" }));
   expect(useRun.getState().sessions.map((s) => !!s.stopped)).toEqual([true, true]);
+});
+
+it("counts a process with an attached debugger once (#10381)", () => {
+  useRun.setState({ sessions: [{ ...run(app), runId: 7 }] });
+  useDebugRunSessions.setState({
+    sessions: [debug(app)],
+    serviceSessions: [
+      {
+        id: 1,
+        config: app,
+        startedAt: 2,
+        status: "running",
+        processId: 7,
+        rerun: null,
+        stop: async () => {},
+        show: () => {},
+      },
+    ],
+  });
+  const { result } = renderHook(() => useRunProcesses());
+  expect(result.current.map((p) => p.key)).toEqual(["debug:1"]);
 });
 
 it("targets the selected debug session while npm runs", async () => {

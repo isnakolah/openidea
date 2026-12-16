@@ -13,7 +13,7 @@
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { EditorDocContext } from "@/editor/api";
-import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
+import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
 import { call, commands, type LineHunk } from "@/platform/ipc";
 import { baseCommit, pushedCommit, useBranchPr } from "../data/branchPr";
 import { loadPullRequest, usePullRequests } from "../data/pullRequest";

@@ -92,3 +92,17 @@ for (const [preset, send] of [
     });
   }
 }
+
+test("switching editor tabs leaves the agent composer free of automatic attachments", async ({ workbench: page }) => {
+  await openFromTree(page, "README.md");
+  await seed(page, "toolWindow", "intellij-windows");
+  const box = messageBox(page);
+  await expect(box).toBeVisible();
+  const remove = page.getByRole("button", { name: "Remove Open File" });
+  await expect(remove).toHaveCount(0);
+  await box.focus();
+  await page.keyboard.insertText("explain");
+  await openFromTree(page, "App.tsx");
+  await expect(box).toHaveText("explain");
+  await expect(remove).toHaveCount(0);
+});

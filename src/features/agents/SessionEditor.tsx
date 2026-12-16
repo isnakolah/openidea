@@ -48,8 +48,7 @@ import { SessionHeader } from "./session/SessionHeader";
 import { Stream } from "./session/Stream";
 import { Trail } from "./session/Trail";
 import { useTrailView } from "./trailView";
-import { SessionUsageInspector } from "./SessionUsageInspector";
-import { taskInspectorUi, useObservabilityUi } from "./observabilityModel";
+import { openSessionUsage, useObservabilityUi } from "./observabilityModel";
 import {
   focusedSession,
   registerReachableSession,
@@ -88,11 +87,6 @@ function SessionStream({ session, ...props }: Omit<ComponentProps<typeof Stream>
 function LiveHeader(props: Omit<ComponentProps<typeof SessionHeader>, "entriesRevision">) {
   const revision = useAgentsWhileShown(usePaneShown(), (s) => s.entryRevisions.get(props.task.id) ?? 0);
   return <SessionHeader {...props} entriesRevision={revision} />;
-}
-
-function LiveUsageInspector(props: Omit<ComponentProps<typeof SessionUsageInspector>, "entriesRevision">) {
-  const revision = useAgentsWhileShown(usePaneShown(), (s) => s.entryRevisions.get(props.task.id) ?? 0);
-  return <SessionUsageInspector {...props} entriesRevision={revision} />;
 }
 
 function TaskSession({ id, docked }: { id: string; docked: boolean }) {
@@ -138,6 +132,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const drafts = useRef(new Map<string, QuestionAnswer[]>());
   const [finding, setFinding] = useState(false);
   const [findFocus, setFindFocus] = useState(0);
+  const [turnsRequest, setTurnsRequest] = useState(0);
   const [inputFocus, setInputFocus] = useState(0);
   const [headerMemory, setHeaderMemory] = useState<MemoryRequest | null>(null);
   const { fitWindowWidth } = useAgentSettings();
@@ -152,6 +147,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
         setFinding(true);
         setFindFocus((n) => n + 1);
       },
+      openTurns: () => setTurnsRequest((n) => n + 1),
       focusInput: canFocusInput ? () => setInputFocus((n) => n + 1) : undefined,
     }),
     [canFocusInput, id],
@@ -169,36 +165,15 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   useForwardComposerFocus(sessionRoot, canFocusInput, requestComposerFocus);
   const seat = task?.swarm ?? null;
   const coordinating = seat?.member === "coordinator";
-  const usageOpen = useObservabilityUi((s) => taskInspectorUi(s, id).open);
-  const openUsage = useObservabilityUi((s) => s.openInspector);
-  const toggleUsage = useObservabilityUi((s) => s.toggleInspector);
-  const handleJumpToEntry = useCallback((entryIndex: number) => {
-    const root = sessionRoot.current;
-    if (!root) return;
-    // Direct match first (top-level entry or already-expanded grouped tool).
-    const direct = root.querySelectorAll<HTMLElement>(`[data-entry-index="${entryIndex}"]`);
-    const exactInner = [...direct].find((el) => !el.hasAttribute("data-entry-end"));
-    if (exactInner) {
-      exactInner.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    // Otherwise locate the containing grouped ProcessRun row, expand its <details> fold if closed,
-    // and scroll to the inner tool entry mounted synchronously by Fold.
-    const groupedRows = root.querySelectorAll<HTMLElement>("[data-entry-index][data-entry-end]");
-    for (const group of groupedRows) {
-      const start = Number(group.getAttribute("data-entry-index"));
-      const end = Number(group.getAttribute("data-entry-end"));
-      if (!Number.isFinite(start) || !Number.isFinite(end) || entryIndex < start || entryIndex > end) continue;
-      const details = group.querySelector<HTMLDetailsElement>("details");
-      if (details && !details.open) {
-        details.querySelector<HTMLElement>(":scope > summary")?.click();
-      }
-      const nested = group.querySelector<HTMLElement>(`details [data-entry-index="${entryIndex}"]`);
-      (nested ?? group).scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
-    }
-    direct[0]?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, []);
+  const jump = useObservabilityUi((s) => (s.jump?.task === id ? s.jump : undefined));
+  if (shown && jump) {
+    if (typeof jump.target === "string") {
+      if (path.length !== 1 || view !== jump.target) setPath([jump.target]);
+    } else if (view) setPath([]);
+  }
+  useLayoutEffect(() => {
+    if (shown && typeof jump?.target === "string") useObservabilityUi.setState({ jump: undefined });
+  }, [shown, jump]);
   if (!task) return <EmptyState title="This agent task no longer exists" />;
   return (
     <div
@@ -213,75 +188,67 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
         }
       }}
     >
-      <div className={clsx(styles.sessionGrid, usageOpen && !view && styles.sessionGridWithInspector)}>
-        <div className={styles.conversation}>
-          {!view && (
-            <LiveHeader
-              task={task}
-              entries={entries ?? null}
-              head={head}
-              usageOpen={usageOpen}
-              onToggleUsage={() => toggleUsage(id)}
-              onOpenUsageFacet={(facet) => openUsage(id, { facet })}
-              onFocusComposer={() => setInputFocus((n) => n + 1)}
-              onOpenMemory={
-                task.status === "archived"
-                  ? undefined
-                  : (button) => setHeaderMemory(memoryRequestAt({ button, placement: "bottom-end" }))
-              }
-            />
-          )}
-          {seat && !coordinating && !view && <MemberBanner swarmId={seat.swarmId} member={seat.member} />}
-          {task.automation && <AutomationProvenanceBanner task={task} />}
-          {view && <SubagentBar task={task} path={path} cards={cards} onNavigate={setPath} />}
-          {trail && !view ? (
-            <Trail task={task} entries={entries ?? null} />
-          ) : (
-            <FoldedContent.Provider value={finding && shown}>
-              <ReportContentContext.Provider value={finding && shown}>
-                <SessionStream
-                  key={view ?? ""}
-                  task={task}
-                  entries={viewEntries ?? null}
-                  session={entriesKey(id, view)}
-                  loadError={loadError}
-                  subagent={view ? (cards.at(-1) ?? null) : null}
-                  rootCardIndex={cards[0] && entries && firstEntry(entries) + entries.indexOf(cards[0])}
-                  onOpenSubagent={openSubagent}
-                  onInspectTurn={!view ? (turn) => openUsage(id, { scope: { kind: "turn", turn } }) : undefined}
-                  finding={finding}
-                  findFocus={findFocus}
-                  fontZoom={fontZoom}
-                  onCloseFind={() => setFinding(false)}
-                />
-              </ReportContentContext.Provider>
-            </FoldedContent.Provider>
-          )}
-          {view ? (
-            <div className={styles.readOnly}>
-              <T>Subagents take their instructions from the agent that started them.</T>
-            </div>
-          ) : (
-            <SessionComposer
-              task={task}
-              focusRequest={inputFocus}
-              focusRoot={sessionRoot}
-              entries={entries ?? null}
-              drafts={drafts}
-              changes={changes ?? null}
-              commits={commits}
-              onOpenChanges={() => openTaskChanges(id)}
-              onOpenSubagent={openSubagent}
-              headerMemory={headerMemory}
-            />
-          )}
-        </div>
-        {usageOpen && !view && (
-          <LiveUsageInspector
+      <div className={styles.conversation}>
+        {!view && (
+          <LiveHeader
             task={task}
             entries={entries ?? null}
-            onJumpToEntry={handleJumpToEntry}
+            head={head}
+            // MERGE-DESIGN(U1): our Session Usage pill opens upstream's usage tab.
+            onToggleUsage={() => openSessionUsage(id)}
+            onOpenUsageFacet={(facet) => openSessionUsage(id, facet)}
+            onFocusComposer={() => setInputFocus((n) => n + 1)}
+            onOpenMemory={
+              task.status === "archived"
+                ? undefined
+                : (button) => setHeaderMemory(memoryRequestAt({ button, placement: "bottom-end" }))
+            }
+          />
+        )}
+        {seat && !coordinating && !view && <MemberBanner swarmId={seat.swarmId} member={seat.member} />}
+        {task.automation && <AutomationProvenanceBanner task={task} />}
+        {view && <SubagentBar task={task} path={path} cards={cards} onNavigate={setPath} />}
+        {trail && !view ? (
+          <Trail task={task} entries={entries ?? null} />
+        ) : (
+          <FoldedContent.Provider value={finding && shown}>
+            <ReportContentContext.Provider value={finding && shown}>
+              <SessionStream
+                key={view ?? ""}
+                task={task}
+                entries={viewEntries ?? null}
+                session={entriesKey(id, view)}
+                loadError={loadError}
+                subagent={view ? (cards.at(-1) ?? null) : null}
+                rootCardIndex={cards[0] && entries && firstEntry(entries) + entries.indexOf(cards[0])}
+                onOpenSubagent={openSubagent}
+                onInspectTurn={!view ? (turn) => openSessionUsage(id, "trace", { kind: "turn", turn }) : undefined}
+                traceEntry={shown && !view && typeof jump?.target === "number" ? jump.target : undefined}
+                turnsRequest={turnsRequest}
+                finding={finding}
+                findFocus={findFocus}
+                fontZoom={fontZoom}
+                onCloseFind={() => setFinding(false)}
+              />
+            </ReportContentContext.Provider>
+          </FoldedContent.Provider>
+        )}
+        {view ? (
+          <div className={styles.readOnly}>
+            <T>Subagents take their instructions from the agent that started them.</T>
+          </div>
+        ) : (
+          <SessionComposer
+            task={task}
+            focusRequest={inputFocus}
+            focusRoot={sessionRoot}
+            entries={entries ?? null}
+            drafts={drafts}
+            changes={changes ?? null}
+            commits={commits}
+            onOpenChanges={() => openTaskChanges(id)}
             onOpenSubagent={openSubagent}
+            headerMemory={headerMemory}
           />
         )}
       </div>

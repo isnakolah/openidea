@@ -25,13 +25,14 @@ import {
   nextRequestId,
   type Hover,
   type Location,
+  type Markup,
   type Pos,
   type Range,
   type RequestId,
 } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
 import { diagnosticsAt, type PlacedDiagnostic } from "./diagnostics";
-import { isEmptyMarkup, languageForPath } from "./markdown";
+import { isEmptyMarkup, languageForPath, renderMarkup } from "./markdown";
 import { selectableText } from "@/ui/selectableText";
 import { docOf, lspRequest, reportLspError } from "./lsp";
 import { requestNavigation } from "./configurationNavigation";
@@ -59,6 +60,7 @@ import {
 } from "./docs";
 import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
 import { commitsOf, type HoverCommit } from "./hoverParts";
+import { appendHoverDocumentation } from "./hoverAppend";
 import { structure } from "@/editor/structure";
 import { basename } from "@/platform/project";
 import { applyCodeAction, quickFixesAt } from "./intentions";
@@ -219,7 +221,14 @@ function constructAt(state: EditorView["state"], pos: number, language: string |
   return languageSemantics(language)?.constructAt?.(state, pos) ?? null;
 }
 
-export async function requestHover(view: EditorView, pos: number, includeCommentDocs = false): Promise<Hover | null> {
+type NativeHoverSource = [revision: number, markup: Markup];
+
+export async function requestHover(
+  view: EditorView,
+  pos: number,
+  includeCommentDocs = false,
+  onNativeSource?: (source: NativeHoverSource) => void,
+): Promise<Hover | null> {
   for (const own of contributedAtAll<ContributedHover>(view.state, CONTRIBUTED_HOVER, pos)) {
     const h = own(view.state, pos);
     if (!h) continue;
@@ -241,10 +250,26 @@ export async function requestHover(view: EditorView, pos: number, includeComment
   const id = (hoverRequest = nextRequestId());
   try {
     const state = view.state;
-    const h = await lspRequest(
-      () => commands.lspHover(id, doc.doc, offsetToPos(state.doc, pos)),
-      () => hoverRequest === id,
-    );
+    const at = offsetToPos(state.doc, pos);
+    const wanted = () => hoverRequest === id;
+    const h = onNativeSource
+      ? await lspRequest(() => commands.lspMouseHover(id, doc.doc, at), wanted)
+          .then(([hover, source]) => {
+            if (source) onNativeSource(source);
+            return hover;
+          })
+          .catch((error: unknown) => {
+            // An older remote backend may not expose the mouse-only command.
+            // That must not remove its ordinary quick documentation.
+            if (
+              !(error instanceof Error) ||
+              !error.message.includes("command lsp_mouse_hover is not available remotely")
+            ) {
+              throw error;
+            }
+            return lspRequest(() => commands.lspHover(id, doc.doc, at), wanted);
+          })
+      : await lspRequest(() => commands.lspHover(id, doc.doc, at), wanted);
     if (!h || isEmptyMarkup(h.contents)) return null;
     return includeCommentDocs && view.state.doc === state.doc && docOf(view) === doc
       ? await addCommentDocs(view, doc.language, pos, h)
@@ -320,16 +345,21 @@ export async function hoverSource(view: EditorView, pos: number) {
     })),
     ...diagnosticsAt(view, pos).map((d) => ({ ...d, contributed: false })),
   ];
+  const documentAtHover = view.state.doc;
+  const contextAtHover = docOf(view);
+  let source: NativeHoverSource | undefined;
   let hover: Hover | null = null;
   if (editorPrefs().codeEditing.quickDocOnHover)
     try {
-      hover = await requestHoverWithCommentDocs(view, pos);
+      hover = await requestHover(view, pos, true, (native) => {
+        source = native;
+      });
     } catch (e) {
       reportLspError(view, e, false);
     }
   const entry = hover && (await withSourceDocs(docEntry(view, pos, hover)));
   // ⌘/Ctrl pressed while the server answered.
-  if (hoverYields()) return null;
+  if (hoverYields() || view.state.doc !== documentAtHover || docOf(view) !== contextAtHover) return null;
   if (!diags.length && !hover) return null;
   let from = pos,
     to = pos;
@@ -423,10 +453,54 @@ export async function hoverSource(view: EditorView, pos: number) {
         actions,
         showSource: editorPrefs().codeEditing.showDiagnosticSourceOnHover,
       });
+      let cleanup = () => {};
       tooltip.destroy = () => {
+        cleanup();
         for (const id of requests) void commands.cancelRequest(id).catch(() => {});
         unmount();
       };
+      // MERGE-DESIGN(H1): documentation plugins append below the card, not inside it.
+      if (entry && doc && source && contextAtHover) {
+        const native = source;
+        const mount = tooltip.mount;
+        tooltip.mount = (mountedView) => {
+          mount?.(mountedView);
+          const isCurrent = () => {
+            const state = doc.getState();
+            return (
+              dom.isConnected &&
+              view.state.doc === documentAtHover &&
+              docOf(view) === contextAtHover &&
+              state.entries[state.index] === entry
+            );
+          };
+          const stop = appendHoverDocumentation(contextAtHover.doc, native, isCurrent, (items) => {
+            for (const markdown of items) {
+              const section = renderMarkup(
+                { kind: "markdown", value: markdown },
+                entry.language,
+                undefined,
+                undefined,
+                true,
+              );
+              section.classList.add("cm-lsp-hover-append");
+              dom.append(section);
+            }
+            repositionTooltips(view);
+          });
+          const off = doc.subscribe((state) => {
+            if (state.entries[state.index] === entry) return;
+            stop();
+            const contributions = dom.querySelectorAll(".cm-lsp-hover-append");
+            for (const section of contributions) section.remove();
+            if (contributions.length) repositionTooltips(view);
+          });
+          cleanup = () => {
+            stop();
+            off();
+          };
+        };
+      }
       return tooltip;
     },
   };

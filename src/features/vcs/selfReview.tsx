@@ -15,7 +15,7 @@ import { Button, IconButton, iconMarkup } from "@/ui";
 import { maybeAgentsService, type AgentFileEdit } from "@/workbench/contributions";
 import type { DiffData } from "./diffInput";
 import type { DiffPaneInfo, DiffViewerContribution, DiffViewerHost, DiffViewerProvider } from "./diffViewerProviders";
-import { defineLineInlays, type LineInlay } from "./lineInlays";
+import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
 import { editNote, setNote, useSelfReviewNotes, type SelfReviewNote } from "./selfReviewNotes";
 import styles from "./ChangesToPush.module.css";
 

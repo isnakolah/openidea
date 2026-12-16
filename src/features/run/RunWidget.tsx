@@ -12,6 +12,7 @@ import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { cmakeConfigName, cmakeDebugUnavailable } from "./cmake";
 import { AndroidVariantChooser } from "./AndroidVariantChooser";
+import { currentFlutterDevice, useFlutterDevices } from "@/workbench/flutterDevices";
 import { CMakeProfileChooser } from "./CMakeProfileChooser";
 import { FlutterDeviceChooser } from "./FlutterDeviceChooser";
 import { IosSimulatorChooser } from "./IosSimulatorChooser";
@@ -72,7 +73,9 @@ export function RunWidget() {
   const running = sessions.filter((s) => isLive(s));
   const debug = useDebugRunSessions((s) => s.sessions);
   const compoundRunning = compoundTargets(selected, running, debug);
-  const target = selectedTarget(selectedId, running, debug);
+  // A Flutter configuration's target is its instance on the toolbar's device.
+  useFlutterDevices((s) => (selected?.kind === "flutter" ? currentFlutterDevice(s)?.id : null));
+  const target = selectedTarget(selectedId, running, debug, selected);
   const { active, debugging, starting, stopping, launch } = useLaunchFeedback(selectedId, target, compoundRunning);
   const building = useContextKeys((s) => !!s["build.running"]);
   const processCount = useRunProcesses().length;

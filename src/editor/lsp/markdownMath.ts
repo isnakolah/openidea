@@ -176,7 +176,14 @@ export function* inlineMathSpans(src: string, protectedDollar = PROTECTED_INLINE
 }
 
 /** `strictBrackets`, for LSP hovers: escaped brackets are math only as `isPaddedBracketMath` and `isFormula` say. */
-export function mathExtension({ strictBrackets = false }: { strictBrackets?: boolean } = {}): MarkedExtension {
+export function mathExtension({
+  strictBrackets = false,
+  blockStarts = true,
+}: {
+  strictBrackets?: boolean;
+  /** False only when the complete input has no block-math delimiters. Inline and fenced math stay enabled. */
+  blockStarts?: boolean;
+} = {}): MarkedExtension {
   return {
     hooks: {
       emStrongMask(src) {
@@ -194,6 +201,7 @@ export function mathExtension({ strictBrackets = false }: { strictBrackets?: boo
         name: "blockMath",
         level: "block",
         start(src) {
+          if (!blockStarts) return undefined;
           const m = /\n {0,3}(?:\$\$|\\\[)/.exec(src);
           return m ? m.index : undefined;
         },
