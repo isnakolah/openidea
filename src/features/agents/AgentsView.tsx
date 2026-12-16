@@ -299,7 +299,7 @@ function AgentsDesktopView() {
       .map((t) => taskRow(t, input));
     if (external.length) groups.push({ kind: "group", group: "external", rows: external });
     if (archived.length) groups.push({ kind: "group", group: "archived", rows: archived });
-    // MERGE-DESIGN(A1): members nest under their coordinator's row; the row itself does not show swarm state yet.
+    // Members nest under their coordinator's row, named by their seat.
     const members = new Map<string, SessionRow[]>();
     if (!searching)
       for (const [coordinator, list] of swarmMembers.byCoordinator)
@@ -328,6 +328,7 @@ function AgentsDesktopView() {
     latestAutomated,
     swarmMembers,
   ]);
+  const nested = useMemo(() => new Set([...memberRows.values()].flat().map((r) => r.id)), [memberRows]);
   const expanded = useMemo(() => {
     const keys = roots.flatMap((r) => [
       nodeKey(r),
@@ -588,10 +589,9 @@ function AgentsDesktopView() {
             <ComparisonRow title={n.title} tasks={nodeTasks(n)} />
           ) : (
             <span
-              className={styles.sessionRow}
+              className={clsx(styles.sessionRow, nested.has(n.row.id) && styles.memberRow)}
               title={n.row.task?.error ?? (n.row.external?.cwd ? `${n.row.title}\n${n.row.external.cwd}` : n.row.title)}
             >
-              {/* MERGE-DESIGN(G2): upstream #8934's "Running in the background" row icon has no slot in SessionRowBody */}
               <SessionRowBody
                 row={n.row}
                 dot={dotted.has(n.row.id)}

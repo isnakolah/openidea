@@ -47,3 +47,34 @@ describe("a session's browser activity on its row", () => {
     expect(screen.queryByText("Off screen")).toBeNull();
   });
 });
+
+describe("a swarm coordinator's row", () => {
+  const coordinator = (status?: string) => ({ ...row, swarm: { coordinator: true, status } }) as unknown as SessionRow;
+
+  it("shows the swarm and that a member needs input", () => {
+    render(<SessionRowBody row={coordinator("needsInput")} />);
+    expect(screen.getByRole("img", { name: "Swarm" })).toBeInTheDocument();
+    expect(screen.getByText("A member needs input")).toBeInTheDocument();
+  });
+
+  it("says a stopped swarm is stopped", () => {
+    render(<SessionRowBody row={coordinator("stopped")} />);
+    expect(screen.getByText("Stopped")).toBeInTheDocument();
+  });
+
+  it("shows nothing of the swarm on a member's row", () => {
+    render(<SessionRowBody row={{ ...row, swarm: { coordinator: false } } as unknown as SessionRow} />);
+    expect(screen.queryByRole("img", { name: "Swarm" })).toBeNull();
+  });
+});
+
+describe("work running in the background", () => {
+  it("shows its icon beside the time", () => {
+    render(<SessionRowBody row={{ ...row, background: "terminal" } as unknown as SessionRow} />);
+    expect(screen.getByRole("img", { name: "Running in the background" })).toHaveAttribute("aria-label");
+    expect(screen.getByRole("img", { name: "Running in the background" }).parentElement).toHaveAttribute(
+      "data-tooltip",
+      "Running in the background",
+    );
+  });
+});

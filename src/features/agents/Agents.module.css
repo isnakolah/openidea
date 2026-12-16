@@ -268,3 +268,7 @@
   min-width: 0;
   padding: 3px var(--space-3) 3px 0;
 }
+/* A swarm member, under its coordinator. */
+.memberRow {
+  padding-left: var(--space-4);
+}

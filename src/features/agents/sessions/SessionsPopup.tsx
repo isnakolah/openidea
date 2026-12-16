@@ -49,6 +49,7 @@ import {
 import { canArchive, taskMenu } from "../taskActions";
 import { useProbe } from "../useProbe";
 import { switchToSession } from "../sessionEnvironmentSwitch";
+import { swarmListTasks, useSwarms } from "../swarm";
 import { switchToWorkItem } from "../workItemSwitch";
 import { useWorkItemUi, useWorkItems } from "../workItemState";
 import { currentWorkItem, itemOfTask, pendingRequest } from "../workItems";
@@ -191,6 +192,9 @@ function SessionsPopup() {
   const history = useAgents((s) => s.history);
   const composer = useAgents((s) => s.composers.get(HOME)) ?? emptyDraft();
   const tasks = useAgents((s) => s.tasks);
+  const swarms = useSwarms((s) => s.swarms);
+  // Coordinators carry their team's status, as in the Agents panel.
+  const listed = useMemo(() => swarmListTasks(tasks, swarms), [tasks, swarms]);
   const entries = useAgents((s) => s.entries);
   const docked = useAgents((s) => s.docked);
   const project = useProject((s) => s.project);
@@ -256,7 +260,7 @@ function SessionsPopup() {
   const groups = useMemo(
     () => [
       ...sessionGroups({
-        tasks: [...tasks.values()],
+        tasks: [...listed.values()],
         status,
         items,
         waiting,
@@ -276,7 +280,7 @@ function SessionsPopup() {
         : []),
     ],
     [
-      tasks,
+      listed,
       status,
       items,
       waiting,

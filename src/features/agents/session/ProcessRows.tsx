@@ -165,7 +165,7 @@ export const ProcessRun = memo(function ProcessRun({
               "skills",
               usage.skills,
               usage.skillNames.length === 1
-                ? formatMessage(tx("Skill: {name}"), { name: usage.skillNames[0]! })
+                ? tx`Skill: ${usage.skillNames[0]!}`
                 : formatMessage(tx("{count} skills"), { count: usage.skillNames.length }),
             )}
           {usage.memory.length > 0 && stat("memory", usage.memory, memoryLabel(usage.memory, tx))}

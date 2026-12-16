@@ -8,7 +8,7 @@ import type { MouseEvent, ReactNode } from "react";
 import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { Icon, Spinner } from "@/ui";
+import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { useBrowserActivity, type BrowserActivity } from "@/workbench/contributions";
 import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
@@ -129,6 +129,31 @@ function BrowserDoing({ activity, offScreen }: { activity: BrowserActivity; offS
   );
 }
 
+/** A swarm coordinator's cue: the swarm icon, then the team's status when it stands out. */
+function SwarmCue({ row }: { row: SessionRow }) {
+  const tx = useTx();
+  const status = row.swarm?.status;
+  if (!row.task || !row.swarm?.coordinator) return null;
+  const label =
+    status === "needsInput"
+      ? tx("A member needs input")
+      : status === "stopped"
+        ? tx("Stopped")
+        : status
+          ? tx(taskStatusLabel({ ...row.task, status }))
+          : null;
+  return (
+    <>
+      <span className={styles.rowCue} {...tooltipAttrs(tx("Swarm"))}>
+        <Icon name="swarm" size={12} label={tx("Swarm")} />
+      </span>
+      {label && (
+        <span className={clsx(styles.rowSwarm, status === "needsInput" && styles.rowSwarmAttention)}>{label}</span>
+      )}
+    </>
+  );
+}
+
 /** Whether a row has a second line: an external session at the project root, by Claude, has none. */
 export function hasRowLine(row: SessionRow) {
   if (!row.external) return true;
@@ -159,8 +184,14 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
         </span>
         {row.tag && <span className={styles.rowTag}>{tx(row.tag)}</span>}
         {dot && <span className={styles.rowDot} role="img" aria-label={dotLabel} title={dotLabel} />}
+        <SwarmCue row={row} />
       </span>
       <span className={styles.rowWhen} data-row-when="">
+        {row.background && (
+          <span className={styles.rowCue} {...tooltipAttrs(tx("Running in the background"))}>
+            <Icon name={row.background} size={12} label={tx("Running in the background")} />
+          </span>
+        )}
         {when}
       </span>
       {hasRowLine(row) && (
