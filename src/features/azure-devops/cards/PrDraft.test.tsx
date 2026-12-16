@@ -8,6 +8,7 @@ import {
   provideEditorService,
   type ChatCardActionArgs,
   type ChatCardChoice,
+  type ChatCardProps,
   type EditorInput,
   type SessionCards,
 } from "@/workbench/contributions";
@@ -146,7 +147,7 @@ afterEach(() => {
   useCardEdits.setState({ drafts: new Map(), reviews: new Map(), busy: new Set() });
 });
 
-function showCard(c = draft()) {
+function showCard(c = draft(), surface: ChatCardProps["surface"] = "dock") {
   const runAction = vi.fn((_id: string, _choice?: ChatCardChoice) => {});
   const view = render(
     <PrDraftCard
@@ -154,6 +155,7 @@ function showCard(c = draft()) {
       cwd="/repo"
       card={c}
       ticketKey="CRT-719"
+      surface={surface}
       runAction={runAction}
       fallback={<div>plain</div>}
     />,
@@ -173,11 +175,10 @@ describe("linkIssueKeys", () => {
 });
 
 describe("PrDraftCard", () => {
-  it("shows the title field, each section rendered, the checkbox, Edit in editor and Create", async () => {
+  it("asks with the title field, the first section, the checkbox, Edit in editor and Create", async () => {
     showCard();
     expect(screen.getByLabelText("Title")).toHaveValue(DATA.title);
-    expect(screen.getByText("into main · Azure DevOps")).toBeInTheDocument();
-    expect(screen.getByText("Why")).toBeInTheDocument();
+    expect(screen.getByText("into main")).toBeInTheDocument();
     expect(await screen.findByText(/gives each certification round its own row/)).toBeInTheDocument();
     expect(document.querySelector("textarea")).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Move CRT-719 to Review once the PR exists" })).toBeChecked();

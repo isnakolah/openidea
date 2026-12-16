@@ -29,10 +29,11 @@ import {
   toolWindowService,
 } from "@/workbench/contributions";
 import { cardActions } from "./cards/actions";
+import { prDraftAsks, reviewSendAsks, reviewThreadAsks, THREAD_ACTIONS } from "./cards/asks";
 import { PrDraftCard } from "./cards/PrDraftCard";
-import { PR_DRAFT_KIND, prDraftTabTitle } from "./cards/prDraftModel";
+import { CREATE_ACTION, PR_DRAFT_KIND, prDraftTabTitle } from "./cards/prDraftModel";
 import { PrStatusCard } from "./cards/PrStatusCard";
-import { ReviewSendCard } from "./cards/ReviewSendCard";
+import { ReviewSendCard, SEND_ACTION } from "./cards/ReviewSendCard";
 import { ReviewThreadCard } from "./cards/ReviewThreadCard";
 import { reloadBranchPr, trackBranchPr, useBranchPr } from "./data/branchPr";
 import { detect, refreshConnection, resetConnection, useAdoConnection } from "./data/connection";
@@ -181,9 +182,9 @@ export function activate(): () => void {
         icon: () => "toolwindow-pull-requests",
       }),
       registerChatCardRenderer("prStatus", PrStatusCard),
-      registerChatCardRenderer("prDraft", PrDraftCard),
-      registerChatCardRenderer("reviewSend", ReviewSendCard),
-      registerChatCardRenderer("reviewThread", ReviewThreadCard),
+      registerChatCardRenderer("prDraft", PrDraftCard, prDraftAsks, [CREATE_ACTION]),
+      registerChatCardRenderer("reviewSend", ReviewSendCard, reviewSendAsks, [SEND_ACTION]),
+      registerChatCardRenderer("reviewThread", ReviewThreadCard, reviewThreadAsks, THREAD_ACTIONS),
     ];
     return () => disposers.reverse().forEach((d) => d());
   });

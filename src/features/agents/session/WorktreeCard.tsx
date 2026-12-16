@@ -1,16 +1,13 @@
 /**
  * The `worktree` card the IDE posts when Start task (or a suggestion) moves the session into its
- * ticket's worktree: where it works now, on which branch, and that the main checkout is left
- * alone. Undo runs `workflow.card.worktree.undo`; Open in new window `…openWindow`.
+ * ticket's worktree: one line that opens to where it works now, on which branch, and that the main
+ * checkout is left alone. Undo runs `workflow.card.worktree.undo`; Open in new window `…openWindow`.
  */
 import type { WorkflowCard } from "@/bindings";
+import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { Button } from "@/ui";
-import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
-import type { ChatCardProps } from "@/workbench/contributions";
-import clsx from "clsx";
-import styles from "./WorkflowCard.module.css";
-import own from "./WorktreeCard.module.css";
+import { ChatCardFrame } from "@/workbench/ChatCard";
+import { chatCardActionId, type ChatCardActionArgs, type ChatCardProps } from "@/workbench/contributions";
 
 export interface WorktreeData {
   path: string;
@@ -47,53 +44,60 @@ export function shortPath(path: string): string {
   return parts.length >= 2 ? `../${parts.slice(-2).join("/")}` : path;
 }
 
-export function WorktreeCard({ card, runAction, fallback }: ChatCardProps) {
+export function WorktreeCard(props: ChatCardProps) {
   const t = useTx();
+  const { task, card, cwd, runAction } = props;
   const data = worktreeData(card);
-  if (!data) return fallback;
-  const key = data.ticketKey;
-  const title = data.undone
-    ? t("Back in the main checkout")
-    : key
-      ? t`Switched to a worktree for ${key}`
-      : t("Switched to a worktree");
-  const active = card.state === "active" && !data.undone;
+  if (!data) return props.fallback;
+  const path = shortPath(data.path);
+  const title = data.undone ? t("Back in the main checkout") : t("Moved to a worktree");
+  const open = () => {
+    const args: ChatCardActionArgs = { task, card, action: "openWindow", cwd };
+    void executeAction(chatCardActionId("worktree", "openWindow"), args);
+  };
   return (
-    <section
-      className={clsx(styles.card, active && own.moved, card.state === "dismissed" && styles.dismissed)}
-      data-workflow-card="worktree"
-      aria-label={title}
+    <ChatCardFrame
+      // Undo changes the line itself: no "Undo" answer next to it.
+      props={{ ...props, request: undefined }}
+      title={title}
+      figure={data.ticketKey}
+      icon="branch"
+      buttons={
+        card.state === "active" && !data.undone
+          ? [
+              {
+                id: "openWindow",
+                label: t("Open in new window"),
+                kind: "link",
+                run: open,
+              },
+              {
+                id: "undo",
+                label: t("Undo"),
+                kind: "link",
+                detail: t("Back to the main checkout"),
+                run: () => runAction("undo", { name: "Undo, stay in main checkout" }),
+              },
+            ]
+          : []
+      }
     >
-      <div className={styles.head}>
-        <span className={styles.title}>{title}</span>
-        <ChatCardUpdated updatedMs={card.updatedMs} />
-      </div>
-      {data.undone ? (
-        <p className={own.text}>
-          {data.removed
-            ? t`The session works in the main checkout again. The worktree ${shortPath(data.path)} had no changes and was removed.`
-            : t`The session works in the main checkout again. The worktree ${shortPath(data.path)} has changes, so it was kept.`}
-        </p>
-      ) : (
-        <p className={own.text}>
-          <span className={own.mono}>{shortPath(data.path)}</span>
-          <br />
-          {data.base ? t`On ${data.branch}, from ${data.base}.` : t`On ${data.branch}.`}{" "}
+      <span>
+        {data.undone
+          ? data.removed
+            ? t`The worktree ${path} had no changes and was removed.`
+            : t`The worktree ${path} has changes, so it was kept.`
+          : data.base
+            ? t`${path}, on ${data.branch} from ${data.base}.`
+            : t`${path}, on ${data.branch}.`}
+      </span>
+      {!data.undone && (
+        <span>
           {data.mainBranch
             ? t`Your main checkout on ${data.mainBranch} is untouched.`
             : t("Your main checkout is untouched.")}
-        </p>
+        </span>
       )}
-      {active && (
-        <div className={clsx(styles.actions, own.actions)}>
-          <Button size="small" onClick={() => runAction("undo", { name: "Undo, stay in main checkout" })}>
-            {t("Undo, stay in main checkout")}
-          </Button>
-          <Button size="small" onClick={() => runAction("openWindow", { name: "Open in new window" })}>
-            {t("Open in new window")}
-          </Button>
-        </div>
-      )}
-    </section>
+    </ChatCardFrame>
   );
 }

@@ -75,20 +75,3 @@
 .done .text {
   color: var(--fg-muted);
 }
-
-.progress {
-  flex: none;
-}
-.progressTrack,
-.progressFill {
-  fill: none;
-  stroke-width: 2;
-}
-.progressTrack {
-  stroke: var(--border-strong);
-}
-.progressFill {
-  stroke: var(--accent);
-  stroke-linecap: round;
-  transition: stroke-dasharray var(--dur-fast) var(--ease);
-}

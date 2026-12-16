@@ -1,0 +1,46 @@
+.text {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.commands {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-0-5) var(--space-1) var(--space-0-5) 10px;
+  border-radius: var(--radius-row);
+  background: var(--bg-elev);
+  list-style: none;
+}
+.command {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 30px;
+}
+.line {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
+  overflow-wrap: anywhere;
+}
+.line > code {
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.note {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.state {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.state[data-state="ran"] {
+  color: var(--success);
+}
+.state[data-state="failed"] {
+  color: var(--danger);
+}

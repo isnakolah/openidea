@@ -73,45 +73,49 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const show = (runAction = vi.fn()) => {
-  const props: ChatCardProps = { task: "t1", cwd: "/p", card, runAction, fallback: <p>plain</p> };
+const show = (surface: ChatCardProps["surface"]) => {
+  const runAction = vi.fn();
+  const props: ChatCardProps = { task: "t1", cwd: "/p", card, surface, runAction, fallback: <p>plain</p> };
   render(<TicketCard {...props} />);
   return runAction;
 };
 
 describe("ticket card", () => {
-  it("shows the ticket with links, three criteria and the open questions", async () => {
-    show();
-    expect(screen.getByRole("link", { name: "CRT-719" }).getAttribute("href")).toBe(
-      "https://jira.example.org/browse/CRT-719",
-    );
+  it("opens from its line to the ticket with links, three criteria and the open questions", () => {
+    show("chat");
+    const line = document.querySelector("summary")!;
+    expect(line).toHaveTextContent("CRT-719 Store the roundTo Do");
+    fireEvent.click(line);
     expect(screen.getByRole("link", { name: "CRT-586" }).getAttribute("href")).toBe(
       "https://jira.example.org/browse/CRT-586",
     );
-    expect(screen.getByText("Store the round")).toBeTruthy();
-    expect(screen.getByText(".NET BE API · GoLive · Dana")).toBeTruthy();
+    expect(screen.getByText("Story · Major · .NET BE API · GoLive · Dana")).toBeTruthy();
     expect(screen.queryByText("four")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show all 4 criteria" }));
     expect(screen.getByText("four")).toBeTruthy();
     expect(screen.getByText("Drop the column now?")).toBeTruthy();
-    await waitFor(() => expect(screen.getByText("CRT-719 · feature/CRT-719-store-round")).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "Start task" })).toBeNull();
   });
 
-  it("starts the task with the choices on click only", () => {
-    const runAction = show();
-    expect(ipc.jiraTransition).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("radio", { name: "Pair" }));
+  it("asks how to work on it and starts with the choices on click only", async () => {
+    const runAction = show("dock");
+    expect(screen.getByText("Store the round · 4 acceptance criteria · 1 open question")).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("CRT-719 · feature/CRT-719-store-round")).toBeTruthy());
+    fireEvent.click(screen.getByRole("radio", { name: /In this checkout/ }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Move to In Progress" }));
+    expect(runAction).not.toHaveBeenCalled();
+    expect(ipc.jiraTransition).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Start task" }));
-    expect(runAction).toHaveBeenCalledWith(
+    expect(runAction).toHaveBeenLastCalledWith(
       "start",
       expect.objectContaining({
         name: "Start task",
-        value: expect.objectContaining({ key: "CRT-719", mode: "pair", worktree: true, transition: false }),
+        value: expect.objectContaining({ key: "CRT-719", mode: "guided", worktree: false, transition: false }),
       }),
     );
-    expect(screen.queryByRole("button", { name: "Start task" })).toBeNull();
-    expect(screen.getByText("Started in Pair mode")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to answer" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start as a pair" }));
+    expect(runAction.mock.calls.at(-1)![1]).toMatchObject({ name: "Start as a pair", value: { mode: "pair" } });
   });
 
   it("falls back to the plain card without a key", () => {

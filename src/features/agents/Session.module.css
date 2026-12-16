@@ -1229,6 +1229,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.processFailed {
+  flex: none;
+  color: var(--danger);
+}
+.processAbout {
+  padding: 2px var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--agent-fs-small, var(--fs-small));
+  overflow-wrap: anywhere;
+}
 /* An open run stays bounded and scrolls on its own, so a long one doesn't push the reply away. */
 .processBody {
   display: flex;
@@ -1547,7 +1557,8 @@
 }
 
 .composerArea {
-  flex: none;
+  flex: 0 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -1556,6 +1567,33 @@
   max-width: calc(var(--session-content-width) + var(--space-3) * 2);
   box-sizing: border-box;
   padding: var(--space-1-5) var(--space-3) var(--space-3);
+}
+
+/* The message box and everything that waits above the message, in one frame. */
+.messageFrame {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-popup-large);
+  background: var(--bg-field, var(--bg-button));
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.messageFrame:hover {
+  border-color: var(--border-strong);
+}
+.messageFrame:has(:global(.cm-focused)),
+.messageFrame:has([data-file-over]) {
+  border-color: var(--focus-ring);
+}
+/* The frame is the composer's too: it keeps none of its own. */
+.messageFrame .framedComposer.framedComposer {
+  flex: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .background {
@@ -1593,10 +1631,13 @@
 
 .queue {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--space-0-5);
-  max-height: 180px;
+  max-height: min(180px, 25vh);
+  padding: var(--space-1);
   overflow-y: auto;
+  border-bottom: 1px solid var(--border);
 }
 .queued {
   display: flex;
@@ -2116,6 +2157,27 @@
   text-overflow: ellipsis;
 }
 
+/* What the user answered on a workflow card: a line, not a message they typed. */
+.cardAnswer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-secondary);
+  font-size: var(--agent-fs-small, var(--fs-small));
+}
+.cardAnswer > svg {
+  flex: none;
+  color: var(--success);
+}
+.cardAnswerLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Questions and forms use the same inset selection rows as the workbench lists. */
 .questionCard {
   display: flex;
@@ -2128,23 +2190,24 @@
   font-size: var(--agent-fs-ui, var(--fs-ui));
   container: question-card / inline-size;
 }
-/* A question that outlived its turn waits above the composer, at the composer's width. It scrolls within at most
-   half the window, and less when the session is shorter, so the composer and the card's buttons stay in view. */
-.questionCardPinned {
+/* Among the requests above the message box, whose frame it shares: the questions scroll, the answers stay. */
+.questionCardDocked {
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.questionCardDocked > .questionPanels,
+.questionCardDocked > .formFields {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: 50vh;
+  margin-inline: calc(-1 * var(--space-3));
+  padding-inline: var(--space-3);
   overflow-y: auto;
-  width: calc(100% - var(--space-3) * 2);
-  max-width: var(--session-content-width);
-  margin: 0 auto 8px;
 }
-.fitWidth .questionCardPinned {
-  max-width: none;
-}
-/* In a panel shorter than the window, half the window would leave the conversation no room: it
-   keeps a share of the panel, and the card scrolls in what is left (#7359). */
-.conversation:has(.questionCardPinned) .streamArea {
+/* In a panel shorter than the window the conversation keeps a share of it, and the request
+   scrolls in what is left (#7359). */
+.conversation:has([data-requests]) .streamArea {
   min-height: min(35%, 200px);
 }
 .questionHead {
@@ -2154,13 +2217,6 @@
   min-width: 0;
   color: var(--fg-muted);
   font-size: var(--agent-fs-small, var(--fs-small));
-}
-.questionDot {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--warning);
 }
 .questionHeadSpacer {
   flex: 1;
@@ -2194,6 +2250,7 @@
   border: 0;
 }
 .questionTitle {
+  margin-bottom: var(--space-2);
   padding: 0;
   color: var(--fg-strong);
   font-size: calc(var(--agent-fs-ui, var(--fs-ui)) + 1px);
@@ -2443,12 +2500,6 @@ fieldset:disabled .questionOption {
   color: var(--fg-subtle);
   font-size: var(--agent-fs-small, var(--fs-small));
 }
-.questionActions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-}
 /* An agent's form (ACP elicitation): its message, then every field at once, in the question card. */
 .formMessage {
   margin: 0;
@@ -2473,143 +2524,6 @@ fieldset:disabled .questionOption {
   display: flex;
   flex-direction: column-reverse;
   mask-image: linear-gradient(to bottom, transparent, black 40%);
-}
-
-.trayAsk {
-  min-width: 0;
-}
-/* A pending approval: what it asks, its answers as full-width rows on 1, 2, 3…, then Decline and Stop on Esc. */
-.approval {
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2);
-  border: 1px solid var(--border-feedback-warning);
-  border-radius: var(--island-radius);
-  background: var(--bg-feedback-warning);
-  color: var(--fg-secondary);
-}
-.approvalHead {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.approvalHead > .permissionTitle {
-  flex: 1;
-  min-width: 0;
-}
-.approvalIcon {
-  flex: none;
-  margin-top: calc((1.4em - 14px) / 2);
-  color: var(--warning);
-}
-.approvalOptions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.approvalOption {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-width: 0;
-  min-height: 32px;
-  padding: var(--space-1) var(--space-2);
-  border: none;
-  border-radius: var(--radius-control);
-  background: var(--bg-button);
-  box-shadow: inset 0 0 0 1px var(--border-button);
-  color: var(--fg-strong);
-  font: inherit;
-  text-align: start;
-  transition: background var(--dur-fast) var(--ease);
-}
-.approvalOption:not(:disabled):hover {
-  background: color-mix(in srgb, var(--bg-button) 94%, var(--fg-strong));
-}
-.approvalPrimary {
-  background: var(--bg-button-primary);
-  box-shadow: none;
-  color: var(--fg-button-primary);
-}
-.approvalPrimary:not(:disabled):hover {
-  background: var(--bg-button-primary-hover);
-}
-.approvalOption:disabled {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--border);
-  color: var(--fg-faint);
-}
-.approvalOption:focus-visible,
-.approvalStop:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
-}
-.approvalText {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.approvalLabel {
-  overflow-wrap: anywhere;
-}
-.approvalScope {
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-  overflow-wrap: anywhere;
-}
-.approvalPrimary .approvalScope {
-  color: inherit;
-  opacity: 0.8;
-}
-.approvalCode {
-  font-family: var(--agent-font-code, var(--font-mono));
-  font-size: var(--agent-fs-small, var(--fs-small));
-}
-/* Declining and ending the turn is a quiet line under the answers, never a row among them. */
-.approvalStop {
-  display: inline-flex;
-  align-self: flex-start;
-  align-items: center;
-  gap: var(--space-2);
-  max-width: 100%;
-  min-height: var(--h-control);
-  padding: 0 var(--space-1);
-  border: none;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: var(--fs-small);
-  text-align: start;
-}
-.approvalStop:not(:disabled):hover {
-  background: var(--bg-toolbar-hover);
-  color: var(--fg-strong);
-}
-/* The key that answers: 1, 2, 3… or Esc. */
-.keyBadge {
-  flex: none;
-  box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  font-family: var(--font-keys);
-  font-size: var(--fs-tiny);
-  line-height: 16px;
-  text-align: center;
-  color: var(--fg-secondary);
-}
-.approvalPrimary .keyBadge {
-  border-color: currentColor;
-  color: inherit;
 }
 
 /* Work in progress: the label pulses softly on the compositor (`opacity` only — animating
@@ -3019,6 +2933,12 @@ fieldset:disabled .questionOption {
   height: 100%;
   padding: 0 var(--space-2);
 }
+/* Too narrow for both words: the button says how it sends, the modifier picks the other way. */
+@container (max-width: 380px) {
+  .sendMode {
+    display: none;
+  }
+}
 /* Session header: environment metadata, PR/Resources popovers, and terminal shortcut. */
 .sessionHeader {
   flex: none;
@@ -3052,12 +2972,13 @@ fieldset:disabled .questionOption {
 /* Unified Activity bar attached above the composer (priority-ordered live state). */
 .activityBar {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-tab);
-  background: var(--bg-elev);
-  overflow: hidden;
+  gap: var(--space-0-5);
+  max-height: min(180px, 25vh);
+  padding: var(--space-1);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
 }
 .activityStrip {
   display: flex;
@@ -3070,20 +2991,6 @@ fieldset:disabled .questionOption {
 }
 .activityStrip + .background {
   margin-block-start: calc(-1 * var(--space-1));
-}
-.activityStripMain {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  overflow: hidden;
-}
-.activityStripActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
 }
 .activityChip {
   display: inline-flex;
@@ -3120,30 +3027,6 @@ fieldset:disabled .questionOption {
 .activityChevronOpen {
   transform: rotate(90deg);
 }
-.activitySep {
-  flex: none;
-  width: 1px;
-  height: 12px;
-  background: var(--border);
-}
-.activityAction {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  font-size: var(--fs-small);
-  font-weight: 500;
-  white-space: nowrap;
-}
-.activityAction:hover {
-  background: var(--bg-toolbar-hover);
-  color: var(--fg-strong);
-}
 .activityDrawer {
   display: flex;
   flex-direction: column;
@@ -3154,76 +3037,6 @@ fieldset:disabled .questionOption {
   border-top: 1px solid var(--border);
   background: var(--bg-app);
   font-size: var(--fs-small);
-}
-.planDrawer {
-  max-height: 240px;
-  padding: var(--space-2) var(--space-3);
-}
-.activityFileRow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: 24px;
-  padding: 0 var(--space-1) 0 var(--space-1-5);
-  border-radius: var(--radius-row);
-}
-.activityFileRow:hover {
-  background: var(--bg-tree-hover);
-}
-.activityFileMain {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.activityFileActions {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  opacity: 0;
-  transition: opacity var(--dur-fast) var(--ease);
-}
-.activityFileRow:hover .activityFileActions,
-.activityFileRow:focus-within .activityFileActions {
-  opacity: 1;
-}
-@media (hover: none) {
-  .activityFileActions {
-    opacity: 1;
-  }
-}
-.activityFileIcon {
-  flex: none;
-}
-.activityFileName {
-  flex: none;
-  font-family: var(--agent-font-code, var(--font-mono));
-  color: var(--fg-strong);
-}
-.activityFileDir {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-subtle);
-}
-.activityFileStats {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-family: var(--agent-font-code, var(--font-mono));
-  font-variant-numeric: tabular-nums;
 }
 
 .srOnly {
@@ -3588,16 +3401,6 @@ fieldset:disabled .questionOption {
   margin-right: 3px;
   vertical-align: -1px;
   color: var(--fg-muted);
-}
-
-.processSteps {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 3px;
-  color: var(--fg-subtle);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 /* A comment from the user's document or code, queued by the comments feature. */

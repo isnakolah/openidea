@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { WorkflowCard } from "@/bindings";
 import type { AdoThread } from "@/platform/ipc";
-import { provideEditorService, type ChatCardChoice, type EditorInput } from "@/workbench/contributions";
+import {
+  provideEditorService,
+  type ChatCardChoice,
+  type ChatCardProps,
+  type EditorInput,
+} from "@/workbench/contributions";
 
 const api = vi.hoisted(() => ({
   reply: vi.fn(async (..._a: unknown[]) => ({})),
@@ -71,9 +76,20 @@ function card(data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard {
 
 const opened: Array<{ path?: string; input?: EditorInput; line?: number }> = [];
 
-function show(c: WorkflowCard) {
+function show(c: WorkflowCard, surface: ChatCardProps["surface"] = "chat") {
   const runAction = vi.fn((_id: string, _choice?: ChatCardChoice) => {});
-  render(<ReviewThreadCard task="t1" cwd="/repo" card={c} runAction={runAction} fallback={<div>plain card</div>} />);
+  render(
+    <ReviewThreadCard
+      task="t1"
+      cwd="/repo"
+      card={c}
+      surface={surface}
+      runAction={runAction}
+      fallback={<div>plain card</div>}
+    />,
+  );
+  const line = document.querySelector("summary");
+  if (line) fireEvent.click(line);
   return runAction;
 }
 
@@ -158,7 +174,6 @@ describe("reviewThreadData", () => {
 describe("ReviewThreadCard", () => {
   it("shows the thread the agent sent and opens it in the pull request tab", async () => {
     show(card(SENT));
-    expect(screen.getByText("PR 8768 · thread 66944")).toBeTruthy();
     expect(screen.getByText("Tim Rodham")).toBeTruthy();
     expect(screen.getByText(/Have all paths been tested/)).toBeTruthy();
     fireEvent.click(screen.getByText("Open in PR"));
@@ -175,10 +190,10 @@ describe("ReviewThreadCard", () => {
     const where = [8768, SENT.file.path, 491, 66944];
     await waitFor(() => expect(nav.located).toEqual([[...where, { focus: false }]]));
     expect(screen.getByText("Have all paths been tested to make sure this never fires?")).toBeTruthy();
-    // The reply box and the buttons that post live in the editor's thread, not in the chat.
-    expect(screen.queryByLabelText("Suggested reply")).toBeNull();
-    expect(screen.queryByText("Post and resolve")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Open at line" }));
+    // Without a reply to post there is nothing to answer.
+    expect(screen.queryByLabelText("Reply")).toBeNull();
+    expect(screen.queryByText("Post reply")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Open .*ScopeExtensions\.cs at line 492$/ }));
     expect(nav.located.at(-1)).toEqual(where);
     cleanup();
     nav.located.length = 0;
@@ -186,14 +201,22 @@ describe("ReviewThreadCard", () => {
     expect(nav.located).toEqual([]);
   });
 
-  it("keeps the agent's suggested reply as the thread's draft and says it is ready", async () => {
-    const runAction = show(card({ ...SENT, suggestedReply: "Yes, each path is covered." }));
+  it("asks whether to post the agent's suggested reply, in the draft the editor's thread edits", async () => {
+    const runAction = show(card({ ...SENT, suggestedReply: "Yes, each path is covered." }), "dock");
     await waitFor(() =>
       expect(useThreadDrafts.getState().drafts.get("8768:66944")?.text).toBe("Yes, each path is covered."),
     );
-    expect(screen.getByText(/Suggested reply ready in the thread/)).toBeTruthy();
     expect(api.reply).not.toHaveBeenCalled();
     expect(runAction).not.toHaveBeenCalled();
+    const box = screen.getByLabelText("Reply");
+    expect(box).toHaveValue("Yes, each path is covered.");
+    fireEvent.change(box, { target: { value: "Yes, all of them." } });
+    expect(useThreadDrafts.getState().drafts.get("8768:66944")?.text).toBe("Yes, all of them.");
+    fireEvent.click(screen.getByRole("button", { name: "Post reply" }));
+    expect(runAction).toHaveBeenCalledWith(
+      "post",
+      expect.objectContaining({ value: { pr: 8768, thread: 66944, text: "Yes, all of them." } }),
+    );
   });
 
   it("shows the live thread's status and replies once loaded", async () => {
@@ -250,7 +273,7 @@ describe("ReviewThreadCard", () => {
     expect(screen.getByText("Resolved")).toBeTruthy();
     expect(screen.getByText("Live comment")).toBeTruthy();
     expect(screen.getByText("1 reply")).toBeTruthy();
-    expect(screen.getByText("ScopeExtensions.cs:492")).toBeTruthy();
+    expect(screen.getAllByText("ScopeExtensions.cs:492").length).toBeGreaterThan(0);
     // A resolved thread doesn't open the editor on its own.
     expect(nav.located).toEqual([]);
   });

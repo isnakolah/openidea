@@ -76,10 +76,13 @@ test("a long pinned form leaves room for the conversation", async ({ workbench: 
     return {
       conversation: conversation.getBoundingClientRect().height,
       stream: stream.getBoundingClientRect().height,
-      scrolls: el.scrollHeight > el.clientHeight,
+      // The fields scroll; the title and the buttons stay in view.
+      scrolls: [...el.querySelectorAll("*")].some(
+        (child) => getComputedStyle(child).overflowY === "auto" && child.scrollHeight > child.clientHeight,
+      ),
     };
   });
   expect(sizes.stream).toBeGreaterThanOrEqual(Math.min(sizes.conversation * 0.35, 200) - 1);
   expect(sizes.scrolls).toBe(true);
-  await expect(card.getByRole("button", { name: "Submit" })).toBeAttached();
+  await expect(card.getByRole("button", { name: "Submit" })).toBeInViewport({ ratio: 1 });
 });

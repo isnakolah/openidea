@@ -1,7 +1,7 @@
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
+import { ChatCardFrame } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
-import { CardFrame } from "./CardFrame";
 import { Checklist } from "./Checklist";
 import { readBackToBuild } from "./data";
 import { PrLinkView, slot, TicketLink, withSlots } from "./links";
@@ -26,16 +26,23 @@ export function BackToBuildCard(props: ChatCardProps) {
     pr: data.pr ? <PrLinkView pr={data.pr} /> : t("PR"),
     key: ticketKey ? <TicketLink ticketKey={ticketKey} /> : null,
   };
-  const badge = <span className={styles.round}>{t`Round ${data.round}`}</span>;
+  const count = data.checklist.length;
+  const done = data.checklist.filter((i) => i.status === "done").length;
   return (
-    <CardFrame props={props} title={props.card.title ?? t("Back to Build")} badge={badge}>
-      <p className={styles.text}>
+    <ChatCardFrame
+      props={props}
+      title={props.card.title ?? t`Back to build, round ${data.round}`}
+      progress={count > 0 ? t`${done} of ${count} done` : undefined}
+      tone={count > 0 && done === count ? "good" : "none"}
+      icon={count > 0 && done === count ? undefined : "undo"}
+    >
+      <p className={styles.note}>
         {withSlots(
           ticketKey ? t`Same branch, same ${pr}. ${key} stays in ${status} in Jira.` : t`Same branch, same ${pr}.`,
           links,
         )}
       </p>
-      {data.checklist.length > 0 && <Checklist cwd={props.cwd} items={data.checklist} />}
-    </CardFrame>
+      {count > 0 && <Checklist cwd={props.cwd} items={data.checklist} />}
+    </ChatCardFrame>
   );
 }

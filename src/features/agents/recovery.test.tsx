@@ -425,6 +425,7 @@ function renderComposer(task: AgentTask, entries: AgentEntry[] = [], changes: Ag
       entries={entries}
       changes={changes}
       commits={[]}
+      drafts={{ current: new Map() }}
       onOpenChanges={() => {}}
       onOpenSubagent={() => {}}
     />,
@@ -447,6 +448,7 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         entries={[]}
         changes={null}
         commits={[]}
+        drafts={{ current: new Map() }}
         onOpenChanges={() => {}}
         onOpenSubagent={() => {}}
       />,
@@ -486,6 +488,7 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
           entries={[]}
           changes={null}
           commits={[]}
+          drafts={{ current: new Map() }}
           onOpenChanges={() => {}}
           onOpenSubagent={() => {}}
         />
@@ -534,6 +537,7 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         entries={[]}
         changes={null}
         commits={[]}
+        drafts={{ current: new Map() }}
         onOpenChanges={() => {}}
         onOpenSubagent={() => {}}
       />,
@@ -629,7 +633,6 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
 
   it("renders synthetic recovery User entries as a compact separator pill instead of a chat bubble", () => {
     const t = makeTask("m1");
-    const drafts = { current: new Map() };
     const recoveryEntry: AgentEntry = {
       type: "user",
       text: "The previous turn was interrupted because the project window was closed.",
@@ -648,7 +651,6 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
         turn={1}
         turnCount={2}
         working={false}
-        drafts={drafts}
         onOpenSubagent={() => {}}
         onDiagramDrawn={() => {}}
       />,

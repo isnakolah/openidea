@@ -889,7 +889,8 @@ pub async fn agent_prompt(host: &Host, window: &str, task: String, prompt: Agent
 }
 
 /// Runs a `!` line of the composer in the task's folder with the user's shell, without
-/// starting a turn; its output goes to the agent with the next message.
+/// starting a turn; its output goes to the agent with the next message. Returns the exit code,
+/// `None` when it was stopped or didn't start.
 #[command(trust = trusted)]
 pub async fn agent_shell(
     host: &Host,
@@ -897,7 +898,7 @@ pub async fn agent_shell(
     task: String,
     command: String,
     request: RequestId,
-) -> IdeResult<()> {
+) -> IdeResult<Option<i32>> {
     host.require_trust(window)?;
     let agents = host.project(window)?.agents.clone();
     let cancel = host.begin_request(request);

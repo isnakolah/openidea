@@ -80,7 +80,7 @@ import chipStyles from "./ReferenceChip.module.css";
 import { setCaret, textOf, typeIn } from "./composerTesting";
 import { composerDraft, HOME, setDraftSkillOverrides, updateComposer, useAgents } from "./store";
 import { useSkillsCatalog } from "./skillsModel";
-import { commandMenu, emptyDraft, showsEmptyCommandMenu, slashInsertion } from "./composerModel";
+import { commandMenu, emptyDraft, showsEmptyCommandMenu } from "./composerModel";
 import { FOCUSABLE } from "@/ui/popupState";
 
 const command = (name: string, description: string, source: "command" | "skill" = "command"): AgentCommand => ({
@@ -634,28 +634,6 @@ describe("the / command menu", () => {
     expect(screen.getByRole("textbox", { name: "Message" }).matches(FOCUSABLE)).toBe(true);
   });
 
-  it("opens from the / button in an empty message", async () => {
-    agentCommands.mockResolvedValue({ status: "ok", data: [command("compact", "Free up context")] });
-    render(<HomeEditor />);
-    await waitFor(() => expect(agentCommands).toHaveBeenCalled());
-    const button = screen.getByRole("button", { name: "Commands" });
-    expect(button).toHaveAttribute("data-tooltip", "Commands (/)");
-    fireEvent.click(button);
-    const box = screen.getByRole("textbox", { name: "Message" });
-    expect(textOf(box)).toBe("/");
-    const list = await screen.findByRole("listbox", { name: "Commands" });
-    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("/compact");
-  });
-
-  it("starts a command after a space when the message has text", async () => {
-    agentCommands.mockResolvedValue({ status: "ok", data: [command("compact", "")] });
-    render(<HomeEditor />);
-    const box = screen.getByRole("textbox", { name: "Message" });
-    typeIn(box, "then");
-    fireEvent.click(screen.getByRole("button", { name: "Commands" }));
-    expect(textOf(box)).toBe("then /");
-  });
-
   it("says when nothing matches, and Escape keeps the text", async () => {
     agentCommands.mockResolvedValue({ status: "ok", data: [] });
     render(<HomeEditor />);
@@ -688,13 +666,6 @@ describe("the / command menu", () => {
     expect(groups("lo")).toEqual([["openidea", ["loop"]]]);
     // `tri` starts `triage` (a skill) but is only inside `strict`: the skills come first.
     expect(commandMenu([command("strict", ""), command("triage", "", "skill")], "tri")[0]!.group).toBe("skill");
-  });
-
-  it("puts the button's / where a command can start", () => {
-    expect(slashInsertion("", 0, 0)).toEqual({ from: 0, to: 0, insert: "/" });
-    expect(slashInsertion("fix it ", 7, 7)).toEqual({ from: 7, to: 7, insert: "/" });
-    expect(slashInsertion("fix it", 6, 6)).toEqual({ from: 6, to: 6, insert: " /" });
-    expect(slashInsertion("fix it", 0, 3)).toEqual({ from: 0, to: 3, insert: "/" });
   });
 
   it("shows the empty menu only for a command name at the start", () => {

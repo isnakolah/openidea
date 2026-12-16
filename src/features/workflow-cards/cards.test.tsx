@@ -11,9 +11,9 @@ import {
   type ChatCardChoice,
   type ChatCardProps,
 } from "@/workbench/contributions";
+import { commitsAsks, completedAsks, decisionAsks, findingsAsks, planAsks } from "./asks";
 import { BackToBuildCard } from "./BackToBuildCard";
 import { ChecksCard } from "./ChecksCard";
-import { useCompletedChoices } from "./choices";
 import { CommitsCard } from "./CommitsCard";
 import { CompletedCard } from "./CompletedCard";
 import { DecisionCard } from "./DecisionCard";
@@ -38,27 +38,43 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   provideEditorService(undefined);
-  useCompletedChoices.setState({ choices: new Map() });
   useFindingMarks.setState({ byCard: new Map() });
 });
 
+let cards = 0;
+/** A card of its own id: what the user ticked or typed is kept by card while the window is open. */
 function card(kind: WorkflowCard["kind"], data: unknown, patch: Partial<WorkflowCard> = {}): WorkflowCard {
-  return { id: `${kind}-1`, kind, state: "active", data, actions: [], updatedMs: Date.now(), ...patch };
+  return { id: `${kind}-${++cards}`, kind, state: "active", data, actions: [], updatedMs: Date.now(), ...patch };
 }
 
-function show(Card: ComponentType<ChatCardProps>, c: WorkflowCard, ticketKey?: string) {
+function show(
+  Card: ComponentType<ChatCardProps>,
+  c: WorkflowCard,
+  { surface = "dock", ...more }: Partial<ChatCardProps> = {},
+) {
   const runAction = vi.fn((_id: string, _choice?: ChatCardChoice) => {});
   render(
     <Card
       task="t1"
       cwd="/repo"
       card={c}
-      ticketKey={ticketKey}
+      surface={surface}
       runAction={runAction}
       fallback={<div>plain card</div>}
+      {...more}
     />,
   );
   return runAction;
+}
+
+const inChat = (more: Partial<ChatCardProps> = {}): Partial<ChatCardProps> => ({ surface: "chat", ...more });
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+/** Opens a card's line in the conversation. */
+const unfold = () => fireEvent.click(document.querySelector("summary")!);
+/** Picks from the menu beside the main answer. */
+function pressVariant(name: string) {
+  press("More ways to answer");
+  fireEvent.click(screen.getByRole("menuitem", { name }));
 }
 
 describe("workflow card renderers", () => {
@@ -79,6 +95,31 @@ describe("workflow card renderers", () => {
     }
   });
 
+  it("show one line in the conversation while the request waits below, which leads to it", () => {
+    const shown = vi.fn();
+    show(
+      PlanCard,
+      card("plan", { steps: ["One", "Two"] }),
+      inChat({ request: { state: "open", answer: null, show: shown } }),
+    );
+    expect(screen.queryByText("One")).toBeNull();
+    press("PlanWaiting below");
+    expect(shown).toHaveBeenCalledOnce();
+  });
+
+  it("keep the answer on the line, and offer to change it inside", () => {
+    const ask = vi.fn();
+    show(
+      DecisionCard,
+      card("decision", { question: "Q?", options: [{ id: "a", label: "A" }] }),
+      inChat({ request: { state: "none", answer: "A", show: () => {}, ask } }),
+    );
+    expect(document.querySelector("summary")).toHaveTextContent("Q?A");
+    unfold();
+    press("Change Answer");
+    expect(ask).toHaveBeenCalledOnce();
+  });
+
   it("draw the plan; a step's link opens its file at the line and selects the step", () => {
     show(
       PlanCard,
@@ -89,41 +130,47 @@ describe("workflow card renderers", () => {
         ],
       }),
     );
-    expect(screen.getByText("updated by the agent · just now")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open src/ScopeConfiguration.cs:24" }));
+    press("Open src/ScopeConfiguration.cs:24");
     expect(opened).toEqual([{ path: "/repo/src/ScopeConfiguration.cs", line: 23 }]);
     const step = screen.getByText("AutoInclude the round").closest("li")!;
     expect(step.getAttribute("aria-current")).toBe("step");
   });
 
-  it("ask for the plan's approval with Change the plan and Approve plan, and name the expanded story", () => {
+  it("ask for the plan's approval, or what should change", () => {
     const run = show(PlanCard, card("plan", { steps: ["Round table"], document: "docs/CRT-719 expanded story.md" }));
-    expect(screen.getByText("Needs you")).toBeTruthy();
-    expect(screen.getByText(/Not posted to Jira/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open docs/CRT-719 expanded story.md" }));
+    expect(screen.getByRole("region", { name: "Build it this way?" })).toBeTruthy();
+    press("Open in editor");
     expect(opened).toEqual([{ path: "/repo/docs/CRT-719 expanded story.md", line: undefined }]);
-    fireEvent.click(screen.getByRole("button", { name: "Approve plan" }));
+    press("Approve plan");
     expect(run).toHaveBeenCalledWith("approve", {
       name: "Approve plan",
       note: "the plan is approved; start building it",
     });
-    expect(screen.queryByRole("button", { name: "Change the plan" })).toBeNull();
-    expect(screen.getByText("Approved")).toBeTruthy();
+    press("Change…");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Keep Cycle" } });
+    press("Send");
+    expect(run).toHaveBeenLastCalledWith("change", {
+      name: "Change the plan",
+      note: "the user wants a different plan: Keep Cycle",
+    });
     cleanup();
-    const again = show(PlanCard, card("plan", { steps: ["Round table"] }));
-    fireEvent.click(screen.getByRole("button", { name: "Change the plan" }));
-    expect(again.mock.calls[0]?.[0]).toBe("change");
-    cleanup();
-    show(PlanCard, card("plan", { steps: ["Round table"], approved: true }));
+    show(PlanCard, card("plan", { steps: ["Round table"], approved: true }), inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("PlanApproved");
     expect(screen.queryByRole("button", { name: "Approve plan" })).toBeNull();
   });
 
-  it("number a decision among the plan's questions", () => {
-    show(DecisionCard, card("decision", { question: "Q?", options: [{ id: "a", label: "A" }], index: 1, total: 2 }));
-    expect(screen.getByText("Decision 1 of 2")).toBeTruthy();
+  it("keep what was typed while another request shows", () => {
+    const c = card("plan", { steps: ["Round table"] });
+    show(PlanCard, c);
+    press("Change…");
+    fireEvent.change(screen.getByLabelText("What should change?"), { target: { value: "Half a thought" } });
+    cleanup();
+    show(PlanCard, c);
+    expect(screen.getByLabelText("What should change?")).toHaveValue("Half a thought");
   });
 
-  it("draw a decision's options; choosing one tells the agent and marks it", () => {
+  it("mark a decision's option on a click and send it with Answer", () => {
     const run = show(
       DecisionCard,
       card("decision", {
@@ -132,46 +179,57 @@ describe("workflow card renderers", () => {
           { id: "backfill", label: "Backfill from Cycle", recommended: true },
           { id: "legacy", label: "One legacy round" },
         ],
+        index: 1,
+        total: 2,
       }),
     );
-    expect(screen.getByText("Needs you")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /One legacy round/ }));
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(screen.getByText("Recommended")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /One legacy round/ }));
+    expect(run).not.toHaveBeenCalled();
+    press("Answer");
     expect(run).toHaveBeenCalledWith("choose", { name: "One legacy round", note: "option legacy", value: "legacy" });
-    expect(screen.getByRole("button", { name: /One legacy round/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.queryByText("Needs you")).toBeNull();
-    expect((screen.getByRole("button", { name: /Backfill/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Another answer"), { target: { value: "Leave them\nempty" } });
+    press("Answer");
+    expect(run.mock.calls.at(-1)![1]).toMatchObject({ note: "the user's own answer" });
+    press("Skip");
+    expect(run).toHaveBeenLastCalledWith("skip", { name: "Skip", note: "decide it yourself" });
   });
 
   it("show a decision the agent recorded as chosen", () => {
-    show(DecisionCard, card("decision", { question: "Q?", options: [{ id: "a", label: "A" }], chosen: "a" }));
-    expect(screen.getByText("Chosen")).toBeTruthy();
-    expect(screen.queryByText("Needs you")).toBeNull();
+    show(DecisionCard, card("decision", { question: "Q?", options: [{ id: "a", label: "A" }], chosen: "a" }), inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("Q?A");
+    expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
   });
 
-  it("draw check chips with status and output links", () => {
-    show(
-      ChecksCard,
-      card("checks", {
-        checks: [
-          { id: "build", label: "dotnet build", status: "passed" },
-          { id: "api", label: "API tests", status: "failed", detail: "657", output: { path: "out/api.log", line: 3 } },
-          { id: "lint", label: "lint", status: "running" },
-        ],
-      }),
-    );
-    expect(screen.getByText("dotnet build")).toBeTruthy();
+  it("say how the checks went in one line; a failure opens it", () => {
+    const checks = [
+      { id: "build", label: "dotnet build", status: "passed" },
+      { id: "api", label: "API tests", status: "failed", detail: "657", output: { path: "out/api.log", line: 3 } },
+      { id: "lint", label: "lint", status: "running" },
+    ];
+    show(ChecksCard, card("checks", { checks }), inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("1 of 3 checks failed");
     expect(screen.getByText("657")).toBeTruthy();
-    expect(screen.getByRole("status", { name: "Running" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Open the output of API tests (Failed)" }));
+    press("Open the output of API tests (Failed)");
     expect(opened).toEqual([{ path: "/repo/out/api.log", line: 2 }]);
+    cleanup();
+
+    const passed = checks.slice(0, 2).map((c) => ({ ...c, status: "passed" }));
+    show(ChecksCard, card("checks", { checks: passed }), inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("dotnet build and API tests passed");
+    expect(screen.queryByText("657")).toBeNull();
+    cleanup();
+
+    show(ChecksCard, card("checks", { checks: [passed[0], checks[2]] }), inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("Running lint1 of 2");
   });
 
-  it("draw findings; Fix selected sends the ticked ones and Skip all the open ones", () => {
+  it("ask which findings to fix: Fix sends the ticked ones and Skip all the open ones", () => {
     const run = show(
       FindingsCard,
       card("findings", {
         base: "origin/main",
-        checkCount: 13,
         verdict: "Ready after two fixes. Nothing blocks the PR.",
         findings: [
           { id: "f1", severity: "major", text: "Tests check Cycle", file: { path: "T.cs", line: 41 } },
@@ -181,44 +239,39 @@ describe("workflow card renderers", () => {
         ],
       }),
     );
-    expect(screen.getByText("Pre-review against origin/main")).toBeTruthy();
-    expect(screen.getByText("13 checks")).toBeTruthy();
     expect(screen.getByText("Ready after two fixes. Nothing blocks the PR.")).toBeTruthy();
-    expect(screen.getByText("Fixed")).toBeTruthy();
+    // What is fixed already isn't asked about.
+    expect(screen.queryByText("Done already")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Fix finding 2" }));
-    fireEvent.click(screen.getByRole("button", { name: "Fix selected (1)" }));
-    expect(run).toHaveBeenLastCalledWith("fixSelected", {
-      name: "Fix selected",
-      note: "fix findings f1",
-      value: ["f1"],
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Skip all" }));
+    press("Fix 1");
+    expect(run).toHaveBeenLastCalledWith("fixSelected", { name: "Fix 1", note: "fix findings f1", value: ["f1"] });
+    press("Skip all");
     expect(run).toHaveBeenLastCalledWith("skipAll", { name: "Skip all", note: "skip findings f1, f2, f3" });
-    fireEvent.click(screen.getByRole("button", { name: "Open T.cs:41" }));
+    press("Open T.cs:41");
     expect(opened).toEqual([{ path: "/repo/T.cs", line: 40 }]);
   });
 
-  it("name findings by the pre-review's severities, point at the Commit tool window and mark their lines", () => {
-    show(
-      FindingsCard,
-      card("findings", {
-        changedFiles: 9,
-        findings: [
-          { id: "f1", severity: "major", text: "Tests check Cycle", file: { path: "T.cs", line: 41 } },
-          { id: "f2", severity: "minor", text: "Second" },
-          { id: "f3", severity: "info", text: "A note", file: "U.cs:3", fixed: true },
-        ],
-      }),
-    );
+  it("report findings in one line, named by severity, and mark their lines in the editor", () => {
+    const c = card("findings", {
+      base: "origin/main",
+      findings: [
+        { id: "f1", severity: "major", text: "Tests check Cycle", file: { path: "T.cs", line: 41 } },
+        { id: "f2", severity: "minor", text: "Second" },
+        { id: "f3", severity: "info", text: "A note", file: "U.cs:3", fixed: true },
+      ],
+    });
+    show(FindingsCard, c, inChat());
+    expect(document.querySelector("summary")).toHaveTextContent("Review against origin/main1 of 3 fixed");
+    unfold();
     expect(screen.getByText("Medium")).toBeTruthy();
     expect(screen.getByText("Low")).toBeTruthy();
     expect(screen.getByText("Note")).toBeTruthy();
-    expect(screen.getByText(/9 changed files are in the/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Commit tool window" })).toBeTruthy();
-    // Only the open finding with a line is marked in the editor.
-    expect([...useFindingMarks.getState().byCard.values()].flat()).toEqual([
-      { path: "/repo/T.cs", line: 41, n: 1, severity: "major", text: "Tests check Cycle" },
-    ]);
+    expect(screen.getByRole("button", { name: "Show changes" })).toBeTruthy();
+    // Only the open finding with a line is marked, and once: the request above the box is the same card.
+    const marks = [{ path: "/repo/T.cs", line: 41, n: 1, severity: "major", text: "Tests check Cycle" }];
+    expect([...useFindingMarks.getState().byCard.values()].flat()).toEqual(marks);
+    show(FindingsCard, c);
+    expect([...useFindingMarks.getState().byCard.values()].flat()).toEqual(marks);
     cleanup();
     expect(useFindingMarks.getState().byCard.size).toBe(0);
   });
@@ -232,16 +285,16 @@ describe("workflow card renderers", () => {
           { subject: "Cover each path in tests", files: 1 },
         ],
       }),
+      inChat(),
     );
-    expect(screen.getByText("2 commits")).toBeTruthy();
+    expect(document.querySelector("summary")).toHaveTextContent("2 commitsPlanned");
+    unfold();
     expect(screen.getByText("01234567")).toBeTruthy();
     expect(screen.getByText("6 files")).toBeTruthy();
     expect(screen.getByText("1 file")).toBeTruthy();
-    // Made, or planned without their files: nothing to commit.
-    expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
   });
 
-  it("offer Commit and Commit and Push while commits are planned with their files", () => {
+  it("ask to make the planned commits, with Commit and Push in the button's menu", () => {
     const planned = {
       commits: [
         { sha: "abc", subject: "Made", files: 1 },
@@ -249,17 +302,15 @@ describe("workflow card renderers", () => {
       ],
     };
     const run = show(CommitsCard, card("commits", planned));
-    fireEvent.click(screen.getByRole("button", { name: "Commit" }));
-    fireEvent.click(screen.getByRole("button", { name: "Commit and Push" }));
+    expect(screen.getByRole("region", { name: "Make this commit?" })).toBeTruthy();
+    expect(screen.queryByText("Made")).toBeNull();
+    press("Commit");
+    pressVariant("Commit and Push");
     expect(run.mock.calls.map((c) => c[0])).toEqual(["commit", "commitAndPush"]);
     cleanup();
 
     show(CommitsCard, card("commits", planned, { state: "dismissed" }));
     expect(screen.queryByRole("button", { name: "Commit" })).toBeNull();
-    cleanup();
-
-    show(CommitsCard, card("commits", { commits: [{ sha: "abc", subject: "Made", files: ["a.ts"] }] }));
-    expect(screen.queryByRole("button", { name: "Commit and Push" })).toBeNull();
   });
 
   it("show a commit's files alone in Changes to push when its row is selected", () => {
@@ -274,7 +325,6 @@ describe("workflow card renderers", () => {
         ],
       }),
     );
-    expect(screen.queryByRole("button", { name: /Made/ })).toBeNull();
     const row = screen.getByRole("button", { name: /Store the round/ });
     fireEvent.click(row);
     expect(row.getAttribute("aria-pressed")).toBe("true");
@@ -283,52 +333,41 @@ describe("workflow card renderers", () => {
   });
 
   it("ask before moving the ticket on a completed PR", () => {
-    const run = show(
-      CompletedCard,
-      card("completed", {
-        pr: { provider: "azureDevOps", id: "8768", url: "https://dev.azure.com/o/p/_git/r/pullrequest/8768" },
-        target: "main",
-        checklist: [{ text: "Review the migration SQL", done: true }, { text: "Check the API identity" }],
-      }),
-      "CRT-719",
-    );
+    const completed = {
+      pr: { provider: "azureDevOps", id: "8768", url: "https://dev.azure.com/o/p/_git/r/pullrequest/8768" },
+      target: "main",
+      checklist: [{ text: "Review the migration SQL", done: true }, { text: "Check the API identity" }],
+    };
+    const run = show(CompletedCard, card("completed", completed), { ticketKey: "CRT-719" });
+    expect(screen.getByRole("region", { name: "Move CRT-719 to Testing?" })).toBeTruthy();
     expect(screen.getByText("PR 8768").getAttribute("href")).toBe("https://dev.azure.com/o/p/_git/r/pullrequest/8768");
-    expect(screen.getByText("CRT-719").getAttribute("href")).toBe("https://jira.ra.org/browse/CRT-719");
-    expect(screen.getByRole("checkbox")).toHaveProperty("checked", true);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    press("Move to Testing");
     expect(run).toHaveBeenCalledWith("confirm", {
-      name: "Confirm",
+      name: "Move to Testing",
       note: "move CRT-719 to Testing (the IDE has no Jira transition yet, so nothing changed in Jira)",
-      value: { moveTicket: true, ticketKey: "CRT-719" },
+      value: { ticketKey: "CRT-719" },
     });
+    press("Not now");
+    expect(run).toHaveBeenLastCalledWith("notNow", { name: "Not now", note: "leave CRT-719 where it is" });
     cleanup();
 
-    const again = show(CompletedCard, card("completed", {}), "CRT-719");
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(again.mock.calls[0]![1]).toMatchObject({ note: "leave CRT-719 where it is", value: { moveTicket: false } });
+    show(CompletedCard, card("completed", completed), inChat({ ticketKey: "CRT-719" }));
+    expect(document.querySelector("summary")).toHaveTextContent("Pull request 8768 completed1 of 2 done");
   });
 
-  it("confirm records the answer and runs the ticket transition when one is registered", async () => {
-    const c = card("completed", {});
+  it("confirm runs the ticket transition when one is registered", async () => {
     const args: ChatCardActionArgs = {
       task: "t1",
-      card: c,
+      card: card("completed", {}),
       action: "confirm",
-      value: { moveTicket: true, ticketKey: "CRT-719" },
+      value: { ticketKey: "CRT-719" },
     };
     await confirmCompleted(args);
-    expect(useCompletedChoices.getState().choices.size).toBe(1);
-
     const transition = vi.fn();
     const off = registerAction({ id: TICKET_TRANSITION_ACTION, title: "Move Ticket", run: transition });
     await confirmCompleted(args);
     expect(transition.mock.calls[0]![0].arg).toEqual({ task: "t1", ticketKey: "CRT-719", step: "merged" });
     off();
-
-    show(CompletedCard, c, "CRT-719");
-    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
-    expect(screen.getByText(/You chose to move/)).toBeTruthy();
     expect(chatCardActionId("completed", "confirm")).toBe("workflow.card.completed.confirm");
   });
 
@@ -344,28 +383,52 @@ describe("workflow card renderers", () => {
           { text: "Commit and push to the PR" },
         ],
       }),
-      "CRT-719",
+      inChat({ ticketKey: "CRT-719" }),
     );
-    expect(screen.getByText("Round 2")).toBeTruthy();
+    expect(document.querySelector("summary")).toHaveTextContent("Back to build, round 21 of 3 done");
+    unfold();
     expect(screen.getByText(/stays in Review in Jira/)).toBeTruthy();
     expect(screen.getByRole("img", { name: "Done" })).toBeTruthy();
     expect(screen.getByRole("status", { name: "In progress" })).toBeTruthy();
     expect(screen.getByRole("img", { name: "To do" })).toBeTruthy();
   });
 
-  it("show the agent's own buttons only while the card is active", () => {
+  it("put the agent's own buttons in the main answer's menu, only while the card is active", () => {
     const actions = [
       { id: "rerun", label: "Run again", primary: true },
       { id: "approve", label: "Approve plan" },
     ];
     const run = show(PlanCard, card("plan", { steps: ["One"] }, { actions }));
-    fireEvent.click(screen.getByRole("button", { name: "Run again" }));
-    expect(run).toHaveBeenCalledWith("rerun");
     // The card's own Approve plan, not a second one from the agent.
     expect(screen.getAllByRole("button", { name: "Approve plan" })).toHaveLength(1);
+    pressVariant("Run again");
+    expect(run).toHaveBeenCalledWith("rerun");
     cleanup();
     show(PlanCard, card("plan", { steps: ["One"] }, { actions, state: "done" }));
-    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
-    expect(screen.getByText("Done")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More ways to answer" })).toBeNull();
+  });
+});
+
+describe("what the cards ask", () => {
+  const where = { task: "t1", ticketKey: null };
+
+  it("only while there is something to answer", () => {
+    expect(planAsks(card("plan", { steps: ["One"] }), where)?.title).toBe("Build it this way?");
+    expect(planAsks(card("plan", { steps: ["One"], approved: true }), where)).toBeNull();
+    expect(planAsks(card("plan", { steps: [{ text: "One", done: true }] }), where)).toBeNull();
+    const options = [{ id: "a", label: "A" }];
+    expect(decisionAsks(card("decision", { question: "Q?", options }), where)?.title).toBe("Q?");
+    expect(decisionAsks(card("decision", { question: "Q?", options, chosen: "a" }), where)).toBeNull();
+    const finding = { id: "f1", severity: "major", text: "Cycle" };
+    expect(findingsAsks(card("findings", { findings: [finding] }), where)?.parts).toEqual(["f1\nCycle"]);
+    expect(findingsAsks(card("findings", { findings: [{ ...finding, fixed: true }] }), where)).toBeNull();
+    // Made, or planned without their files: nothing to commit.
+    expect(commitsAsks(card("commits", { commits: [{ sha: "a", subject: "S", files: ["a"] }] }), where)).toBeNull();
+    expect(commitsAsks(card("commits", { commits: [{ subject: "S", files: 1 }] }), where)).toBeNull();
+    expect(commitsAsks(card("commits", { commits: [{ subject: "S", files: ["a"] }] }), where)?.parts).toEqual(["S"]);
+    expect(completedAsks(card("completed", {}), where)).toBeNull();
+    expect(completedAsks(card("completed", {}), { task: "t1", ticketKey: "CRT-7" })?.title).toBe(
+      "Move CRT-7 to Testing?",
+    );
   });
 });

@@ -682,7 +682,7 @@ test("running composer keeps Stop dedicated alongside Queue and keeps the Agents
   });
   await expect(page.getByRole("button", { name: "Agent Settings", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Agent Automations", exact: true })).toHaveCount(0);
-  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  const stop = page.locator("[data-agent-task]").getByRole("button", { name: "Stop", exact: true });
   await expect(stop).toBeEnabled();
   await expect(page.getByRole("button", { name: "Queue", exact: true })).toHaveCount(0);
   await page.locator('[data-toolwindow="agents"] header').hover();
@@ -1207,7 +1207,7 @@ test("requires McpConfirmHost confirmation even when MCP brave mode is enabled a
   await expect(provenance).toContainText("#4");
 
   // Expand the collapsed process group inside the visible scheduled run session, then expand the failed tool entry
-  const processGroup = page.locator("summary:visible", { hasText: /Read 1 file · 1 other tool call/ });
+  const processGroup = page.locator("summary:visible", { hasText: /^Worked/ });
   await expect(processGroup).toBeVisible();
   await processGroup.click();
 
@@ -1735,17 +1735,19 @@ test("configures effort level and context window in Edit Automation dialog and p
 
   const dialog = page.getByRole("dialog", { name: "Edit Automation" });
   await expect(dialog.getByRole("button", { name: "Model", exact: true })).toContainText("Gemini 4 Neon");
-  const settingsChip = dialog.getByRole("button", { name: /^Model settings:/ });
+  const settingsChip = dialog.getByRole("button", { name: "Model", exact: true });
   await expect(settingsChip).toContainText("Medium · 200K");
 
   // Pick Extra High effort + 1M context size and save
   await settingsChip.click();
-  const settingsPopup = page.getByRole("dialog", { name: "Model settings" });
+  const settingsPopup = page.getByRole("dialog", { name: "Model", exact: true });
   await expect(settingsPopup).toContainText("Effort Level");
   await expect(settingsPopup).toContainText("Context Size");
-  await settingsPopup.getByRole("option", { name: /Extra High/ }).click();
-  await settingsPopup.getByRole("option", { name: /1M/ }).click();
-  await expect(dialog.getByRole("button", { name: /^Model settings:/ })).toContainText("Extra High · 1M");
+  const value = (name: RegExp) =>
+    settingsPopup.getByRole("radio", { name }).or(settingsPopup.getByRole("option", { name }));
+  await value(/Extra High/).click();
+  await value(/1M/).click();
+  await expect(settingsChip).toContainText("Extra High · 1M");
 
   // Dismiss popup then save
   await page.keyboard.press("Escape");
@@ -1755,7 +1757,7 @@ test("configures effort level and context window in Edit Automation dialog and p
 
   // Reopen Edit Automation -> Extra High · 1M is restored!
   await row.getByRole("button", { name: "Edit Automation" }).click();
-  await expect(dialog.getByRole("button", { name: /^Model settings:/ })).toContainText("Extra High · 1M");
+  await expect(settingsChip).toContainText("Extra High · 1M");
 });
 
 test("scrolls overflowing Schedules and Run History lists without clipping while keeping header, tabs, and footer pinned", async ({

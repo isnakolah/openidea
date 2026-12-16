@@ -314,14 +314,17 @@ export function TicketTab({ input }: { input: EditorInput }) {
     }
   }, [file, popHistory, write]);
 
-  // The `ticketEdit` card's Show diff and Undo run the tab's own.
-  useEffect(() => {
-    if (!key || !file) return;
-    return registerOpenTicket(key, { showDiff, undo });
-  }, [key, file, showDiff, undo]);
+  // Told how the update the dialog asks about ended.
+  const updateDone = useRef<((updated: boolean) => void) | null>(null);
+  const endUpdate = useCallback((updated: boolean) => {
+    setPreview(null);
+    updateDone.current?.(updated);
+    updateDone.current = null;
+  }, []);
+  useEffect(() => () => updateDone.current?.(false), []);
 
   const prepareUpdate = useCallback(async () => {
-    if (!file || text === null || !key) return;
+    if (!file || text === null || !key) return endUpdate(false);
     const now = ticketBody(text);
     const before = ticketBody(file.base);
     try {
@@ -337,8 +340,25 @@ export function TicketTab({ input }: { input: EditorInput }) {
       });
     } catch (e) {
       notifications().notify({ level: "error", title: tx`Couldn't prepare ${key} for Jira`, body: message(e) });
+      endUpdate(false);
     }
-  }, [file, text, key]);
+  }, [file, text, key, endUpdate]);
+
+  const update = useCallback(
+    () =>
+      new Promise<boolean>((resolve) => {
+        updateDone.current?.(false);
+        updateDone.current = resolve;
+        void prepareUpdate();
+      }),
+    [prepareUpdate],
+  );
+
+  // The `ticketEdit` card's buttons run the tab's own.
+  useEffect(() => {
+    if (!key || !file) return;
+    return registerOpenTicket(key, { showDiff, undo, update });
+  }, [key, file, showDiff, undo, update]);
 
   const sendUpdate = useCallback(async () => {
     if (!preview || !key || text === null) return;
@@ -352,7 +372,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
       );
       await write(text, text);
       clearHistory();
-      setPreview(null);
+      endUpdate(true);
       notifications().notify({ level: "info", title: tx`Updated ${key} in Jira` });
       void load();
     } catch (e) {
@@ -360,7 +380,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
     } finally {
       setSending(false);
     }
-  }, [preview, key, text, write, clearHistory, load]);
+  }, [preview, key, text, write, clearHistory, load, endUpdate]);
 
   if (!key) return <div className={styles.empty}>{t("Not a Jira issue key")}</div>;
   if (!file)
@@ -601,7 +621,7 @@ export function TicketTab({ input }: { input: EditorInput }) {
           preview={preview}
           sending={sending}
           onSend={() => void sendUpdate()}
-          onClose={() => !sending && setPreview(null)}
+          onClose={() => !sending && endUpdate(false)}
         />
       )}
     </div>

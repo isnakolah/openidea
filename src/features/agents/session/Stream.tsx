@@ -52,7 +52,6 @@ import { FindBar } from "./FindBar";
 import { KeepFoldHeader, OpenFolds } from "./Folds";
 import { Entry, UserMessage } from "./messages";
 import { ProcessRun } from "./ProcessRows";
-import { type QuestionAnswer } from "./QuestionForm";
 import { useRowTask } from "./shared";
 import streamStyles from "./Stream.module.css";
 import { createStreamFollow } from "./streamFollow";
@@ -327,8 +326,6 @@ interface StreamProps {
   findFocus: number;
   fontZoom: number;
   onCloseFind: () => void;
-  /** Answers in flight, kept across entry reloads so a refresh doesn't lose what was typed. */
-  drafts: RefObject<Map<string, QuestionAnswer[]>>;
 }
 
 /** Entries rendered at a time when a conversation opens at its end. */
@@ -415,7 +412,6 @@ export function Stream({
   findFocus,
   fontZoom,
   onCloseFind,
-  drafts,
 }: StreamProps) {
   const ref = useRef<HTMLDivElement>(null);
   // Hidden behind another tab, it has no layout to scroll; shown again, it follows the end again.
@@ -1046,34 +1042,16 @@ export function Stream({
         time={times?.get(row.index) ?? null}
         thoughtMs={thinking?.get(row.index) ?? null}
         working={row.index === lastIndex && busy}
-        drafts={drafts}
         onOpenSubagent={onOpenSubagent}
         onDiagramDrawn={onDiagramDrawn}
       />
     ),
-    [
-      rowTask,
-      key,
-      turns,
-      replies,
-      times,
-      thinking,
-      lastIndex,
-      busy,
-      drafts,
-      onOpenSubagent,
-      onDiagramDrawn,
-      turnCount,
-      offset,
-    ],
+    [rowTask, key, turns, replies, times, thinking, lastIndex, busy, onOpenSubagent, onDiagramDrawn, turnCount, offset],
   );
-  // Latest plan progress and 1-based turn index for each process row.
-  const { runPlans, runTurns } = useMemo(() => {
-    const plans = new Map<number, { done: number; total: number }>();
+  // 1-based turn index for each process row.
+  const runTurns = useMemo(() => {
     const turnMap = new Map<number, number>();
-    if (!entries?.length) return { runPlans: plans, runTurns: turnMap };
-    let latestPlan: { done: number; total: number } | null = null;
-    const pendingRuns: number[] = [];
+    if (!entries?.length) return turnMap;
     // Seed currentTurn from the latest non-steered prompt before the rendered slice so a
     // ProcessRun whose prompt is scrolled out of the initial window still maps to its real turn.
     let currentTurn = 0;
@@ -1086,34 +1064,13 @@ export function Stream({
         break;
       }
     }
-    const flushTurn = () => {
-      if (latestPlan) {
-        for (const idx of pendingRuns) plans.set(idx, latestPlan);
-      }
-      latestPlan = null;
-      pendingRuns.length = 0;
-    };
     for (const row of rows) {
       if (row.kind === "entry" && row.entry.type === "user" && !row.entry.steered) {
-        flushTurn();
         const zeroBasedTurn = turns?.get(row.index);
         currentTurn = zeroBasedTurn !== undefined ? zeroBasedTurn + 1 : currentTurn + 1;
-      } else if (row.kind === "entry" && row.entry.type === "plan" && row.entry.items.length > 0) {
-        const done = row.entry.items.filter((i) => i.status === "completed").length;
-        latestPlan = { done, total: row.entry.items.length };
-      } else if (row.kind === "process") {
-        for (const { entry } of row.entries) {
-          if (entry.type === "plan" && entry.items.length > 0) {
-            const done = entry.items.filter((i) => i.status === "completed").length;
-            latestPlan = { done, total: entry.items.length };
-          }
-        }
-        pendingRuns.push(row.index);
-        turnMap.set(row.index, Math.max(1, currentTurn));
-      }
+      } else if (row.kind === "process") turnMap.set(row.index, Math.max(1, currentTurn));
     }
-    flushTurn();
-    return { runPlans: plans, runTurns: turnMap };
+    return turnMap;
   }, [entries, rows, turns]);
   // The step the run at the end is on shows under its summary, in place of the working row's label.
   const lastRow = rows.at(-1);
@@ -1130,7 +1087,6 @@ export function Stream({
             lastIndex={lastIndex}
             busy={busy}
             thinking={thinking}
-            planSteps={runPlans.get(row.index) ?? null}
             turnIndex={runTurns.get(row.index) ?? 1}
             onInspectTurn={onInspectTurn}
             onDiagramDrawn={onDiagramDrawn}
@@ -1146,7 +1102,6 @@ export function Stream({
       lastIndex,
       busy,
       thinking,
-      runPlans,
       runTurns,
       onInspectTurn,
       onDiagramDrawn,

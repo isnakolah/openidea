@@ -175,7 +175,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -202,7 +201,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -246,7 +244,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -301,7 +298,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -352,7 +348,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -390,7 +385,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -412,7 +406,6 @@ describe("Stream TurnRail", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}

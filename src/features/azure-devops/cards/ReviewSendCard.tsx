@@ -1,15 +1,14 @@
 /**
- * The `reviewSend` card ("Your review of PR n"): the overall comment, the line comments (each
- * editable and removable), the vote, and Send review. The agent drafts; nothing is posted until
+ * The `reviewSend` card ("Send your review?"): the line comments (each editable and removable),
+ * the overall comment, the vote, and Send review. The agent drafts; nothing is posted until
  * the user presses Send review (`workflow.card.reviewSend.send`).
  */
-import clsx from "clsx";
 import { useEffect, useId, useState } from "react";
 import type { CardLineComment } from "@/platform/ipc";
 import { tx, useTx } from "@/platform/i18n";
-import { Button, Spinner } from "@/ui";
+import { IconButton, Select } from "@/ui";
+import { ChatCardFrame, type ChatCardButton } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
-import { Frame } from "./Frame";
 import { VOTE_CHOICES, absolutePath, cardPrId, fileRefLabel, parseVote, reviewSummary } from "./model";
 import { openAt } from "./open";
 import { publishLineDrafts } from "../review/lineDrafts";
@@ -69,7 +68,6 @@ export function ReviewSendCard(props: ChatCardProps) {
   const key = cardKey(task, card.id);
   const stored = useCardEdits((s) => s.reviews.get(key));
   const busy = useCardEdits((s) => s.busy.has(key));
-  const overallId = useId();
   const id = cardPrId(card);
   const edits = stored ?? initialReview(data);
   const update = (patch: Partial<ReviewEdits>) => setReviewEdits(key, { ...edits, ...patch });
@@ -79,7 +77,10 @@ export function ReviewSendCard(props: ChatCardProps) {
   const empty = !summary.overall && !summary.lines && !summary.vote;
   // The editor shows the comments under their lines until the review is sent.
   const active = card.state === "active";
+  const docked = props.surface === "dock";
   useEffect(() => {
+    // The conversation's line publishes them; the request above the message box is the same card.
+    if (docked) return;
     publishLineDrafts(
       key,
       active
@@ -94,75 +95,100 @@ export function ReviewSendCard(props: ChatCardProps) {
             }))
         : [],
     );
-  }, [key, active, edits.comments, task, cwd]);
+  }, [docked, key, active, edits.comments, task, cwd]);
+
+  const buttons: ChatCardButton[] = active
+    ? [
+        {
+          id: SEND_ACTION,
+          label: t("Send review"),
+          kind: "main",
+          disabled: !editable || empty,
+          busy,
+          detail: summaryText(edits),
+          run: () =>
+            props.runAction(SEND_ACTION, {
+              name: "Send review",
+              note: summaryText(edits),
+              value: { cwd },
+            }),
+        },
+      ]
+    : [];
+  const comments = count === 1 ? t("1 comment") : tx`${count} comments`;
 
   return (
-    <Frame
+    <ChatCardFrame
       props={props}
       title={id === null ? t("Your review") : tx`Your review of PR ${id}`}
-      caption={card.state === "active" ? t("not sent · edit anything") : undefined}
+      ask={active ? t("Send your review?") : undefined}
+      caption={comments}
+      tone={card.state === "done" ? "good" : undefined}
+      icon={card.state === "done" ? undefined : "review-comment"}
       own={[SEND_ACTION]}
-      buttons={
-        <>
-          <span className={styles.muted}>{summaryText(edits)}</span>
-          <Button
-            size="small"
-            variant="primary"
-            disabled={!editable || empty}
-            onClick={() =>
-              props.runAction(SEND_ACTION, { name: "Send review", note: summaryText(edits), value: { cwd } })
-            }
-          >
-            {busy && <Spinner size={12} />}
-            {t("Send review")}
-          </Button>
-        </>
-      }
+      buttons={buttons}
     >
-      <div className={styles.field}>
-        <label htmlFor={overallId} className={styles.label}>
-          {t("Overall comment")}
-        </label>
-        <textarea
-          id={overallId}
-          className={styles.textarea}
-          value={edits.overall}
-          readOnly={!editable}
-          rows={Math.min(6, Math.max(2, edits.overall.split("\n").length))}
-          onChange={(e) => update({ overall: e.target.value })}
-          onKeyDown={(e) => e.stopPropagation()}
-        />
-      </div>
-      <p className={styles.sectionHead}>{tx`Line comments · ${count}`}</p>
-      {edits.comments.map((c) => (
-        <LineComment
-          key={c.id}
-          comment={c}
-          cwd={cwd}
-          editable={editable}
-          onChange={(text) => update({ comments: edits.comments.map((x) => (x.id === c.id ? { ...x, text } : x)) })}
-          onRemove={() => update({ comments: edits.comments.filter((x) => x.id !== c.id) })}
-        />
-      ))}
-      <p className={styles.sectionHead}>{t("Vote")}</p>
-      <div className={styles.votes} role="group" aria-label={tx("Vote")}>
-        {VOTE_CHOICES.map((v) => (
-          <button
-            key={v.vote}
-            type="button"
-            className={styles.vote}
-            aria-pressed={edits.vote === v.vote}
-            disabled={!editable}
-            onClick={() => update({ vote: edits.vote === v.vote ? null : v.vote })}
-          >
-            {t(v.label)}
-          </button>
-        ))}
-      </div>
-    </Frame>
+      {docked && active ? (
+        <>
+          {edits.comments.length > 0 && (
+            <ul className={styles.comments}>
+              {edits.comments.map((c) => (
+                <LineComment
+                  key={c.id}
+                  comment={c}
+                  cwd={cwd}
+                  editable={editable}
+                  onChange={(text) =>
+                    update({ comments: edits.comments.map((x) => (x.id === c.id ? { ...x, text } : x)) })
+                  }
+                  onRemove={() => update({ comments: edits.comments.filter((x) => x.id !== c.id) })}
+                />
+              ))}
+            </ul>
+          )}
+          <textarea
+            className={styles.textarea}
+            aria-label={tx("Overall comment")}
+            placeholder={tx("Overall comment")}
+            value={edits.overall}
+            readOnly={!editable}
+            rows={Math.min(6, Math.max(1, edits.overall.split("\n").length))}
+            onChange={(e) => update({ overall: e.target.value })}
+          />
+          <div className={styles.vote}>
+            <span aria-hidden="true">{t("Vote")}</span>
+            <Select
+              aria-label="Vote"
+              disabled={!editable}
+              value={String(edits.vote ?? 0)}
+              options={VOTES}
+              onChange={(v) => update({ vote: Number(v) || null })}
+            />
+          </div>
+        </>
+      ) : (
+        <>
+          {edits.overall.trim() && <p className={styles.text}>{edits.overall}</p>}
+          {edits.comments.length > 0 && (
+            <ul className={styles.comments}>
+              {edits.comments.map((c) => (
+                <LineComment key={c.id} comment={c} cwd={cwd} editable={false} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </ChatCardFrame>
   );
 }
 
+/** The votes, and none. */
+const VOTES = [
+  { value: "0", label: "No vote" },
+  ...VOTE_CHOICES.map((v) => ({ value: String(v.vote), label: v.label })),
+];
+
+/** One line comment: its text, then its severity and line; its text can be edited in place. */
 function LineComment({
   comment,
   cwd,
@@ -173,23 +199,37 @@ function LineComment({
   comment: CardLineComment;
   cwd: string;
   editable: boolean;
-  onChange: (text: string) => void;
-  onRemove: () => void;
+  onChange?: (text: string) => void;
+  onRemove?: () => void;
 }) {
   const t = useTx();
   const [editing, setEditing] = useState(false);
   const fieldId = useId();
   return (
-    <div className={styles.comment}>
+    <li className={styles.comment}>
+      {editing && editable ? (
+        <textarea
+          id={fieldId}
+          aria-label={t("Comment")}
+          className={styles.textarea}
+          value={comment.text}
+          rows={Math.min(8, Math.max(2, comment.text.split("\n").length))}
+          autoFocus
+          onChange={(e) => onChange?.(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Escape") return;
+            e.stopPropagation();
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <p className={styles.text}>{comment.text}</p>
+      )}
       <div className={styles.commentHead}>
-        {comment.severity && (
-          <span className={clsx(styles.severity, styles[`severity_${comment.severity}`])}>
-            {t(SEVERITY_TITLES[comment.severity])}
-          </span>
-        )}
+        {comment.severity && <span className={styles.muted}>{t(SEVERITY_TITLES[comment.severity])}</span>}
         <button
           type="button"
-          className={clsx(styles.link, styles.mono)}
+          className={`${styles.link} ${styles.mono}`}
           title={comment.file.path}
           onClick={() =>
             void openAt(absolutePath(cwd, comment.file.path), comment.file.line ? comment.file.line - 1 : null)
@@ -200,36 +240,16 @@ function LineComment({
         <span className={styles.spacer} />
         {editable && (
           <>
-            <Button size="small" variant="ghost" onClick={() => setEditing((e) => !e)}>
-              {t(editing ? "Done" : "Edit")}
-            </Button>
-            <Button size="small" variant="ghost" onClick={onRemove}>
-              {t("Remove")}
-            </Button>
+            <IconButton
+              icon={editing ? "check" : "edit"}
+              size="small"
+              title={editing ? "Done" : "Edit Comment"}
+              onClick={() => setEditing((e) => !e)}
+            />
+            <IconButton icon="close" size="small" title="Remove Comment" onClick={onRemove} />
           </>
         )}
       </div>
-      {editing && editable ? (
-        <>
-          <label htmlFor={fieldId} className={styles.label}>
-            {t("Comment")}
-          </label>
-          <textarea
-            id={fieldId}
-            className={styles.textarea}
-            value={comment.text}
-            rows={Math.min(8, Math.max(2, comment.text.split("\n").length))}
-            autoFocus
-            onChange={(e) => onChange(e.target.value)}
-            onKeyDown={(e) => {
-              e.stopPropagation();
-              if (e.key === "Escape") setEditing(false);
-            }}
-          />
-        </>
-      ) : (
-        <p className={styles.text}>{comment.text}</p>
-      )}
-    </div>
+    </li>
   );
 }

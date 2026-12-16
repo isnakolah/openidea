@@ -14,28 +14,11 @@ import {
   type PushCurrentBranchArgs,
 } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
-import { create } from "zustand";
 import styles from "./WorkflowCards.module.css";
 
 /** The commits card's own buttons: `workflow.card.commits.<id>`. */
 export const COMMIT_ACTION = "commit";
 export const COMMIT_AND_PUSH_ACTION = "commitAndPush";
-
-const keyOf = (task: string, cardId: string) => `${task}\u0000${cardId}`;
-
-/** The commits cards whose commits are being made, by task and card id. */
-const useCommitting = create<{ keys: ReadonlySet<string> }>(() => ({ keys: new Set() }));
-
-function setCommitting(key: string, on: boolean) {
-  useCommitting.setState((s) => {
-    const keys = new Set(s.keys);
-    if (on) keys.add(key);
-    else keys.delete(key);
-    return { keys };
-  });
-}
-
-export const useIsCommitting = (task: string, cardId: string) => useCommitting((s) => s.keys.has(keyOf(task, cardId)));
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -132,11 +115,9 @@ export async function commitPlanned(args: ChatCardActionArgs, push: boolean): Pr
   });
   if (!ok) return args.cancel?.();
 
-  const key = keyOf(args.task, args.card.id);
   const staged = statuses.filter((s) => s.staged !== null).map((s) => trimSlashes(s.path));
   const made: { sha: string; subject: string }[] = [];
   const committed = new Set<string>();
-  setCommitting(key, true);
   try {
     for (const c of plan.commits) {
       const files = new Set(c.files);
@@ -161,8 +142,6 @@ export async function commitPlanned(args: ChatCardActionArgs, push: boolean): Pr
     if (!made.length) return args.cancel?.();
     args.report?.(`${madeNote(made)}; the next planned commit failed (${message(e)}), so nothing was pushed`);
     return;
-  } finally {
-    setCommitting(key, false);
   }
 
   const others = plan.rest.length;

@@ -10,6 +10,7 @@ import { lazyComponent } from "@/ui";
 import { registerChatCardRenderer, registerEditorKind, registerTicketSearchProvider } from "@/workbench/contributions";
 import { jiraActions } from "./actions";
 import { jiraTicketSearch } from "./search";
+import { SHOW_DIFF_ACTION, START_ACTION, ticketAsks, ticketEditAsks, UNDO_ACTION, UPDATE_ACTION } from "./ticket/asks";
 import { TICKET_KIND } from "./ticket/ticketModel";
 import { ticketTabTitle } from "./ticket/ticketTitle";
 
@@ -18,10 +19,14 @@ export function activate(): () => void {
     registerChatCardRenderer(
       "ticket",
       lazyComponent(() => import("./ticket/TicketCard").then((m) => m.TicketCard)),
+      ticketAsks,
+      [START_ACTION],
     ),
     registerChatCardRenderer(
       "ticketEdit",
       lazyComponent(() => import("./ticket/TicketEditCard").then((m) => m.TicketEditCard)),
+      ticketEditAsks,
+      [UPDATE_ACTION, UNDO_ACTION, SHOW_DIFF_ACTION],
     ),
     registerEditorKind({
       kind: TICKET_KIND,

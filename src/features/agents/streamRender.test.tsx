@@ -2,7 +2,7 @@
  * A streamed chunk changes the last message only: the rows of the history above it must
  * not render again, however long the conversation is.
  */
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentEntry, AgentEvent, AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
@@ -313,7 +313,8 @@ describe("streaming into a long conversation", () => {
     useProject.setState({ settings: { agents: { smoothText: false } } as never });
     const { stream } = await openStreaming(3);
     stream(3);
-    const added = () => within(document.body).queryAllByText("+7").length;
+    const added = () => screen.queryAllByText("+7").length;
+    for (const run of document.querySelectorAll("[data-process] summary")) fireEvent.click(run);
     expect(added()).toBe(0);
 
     // Turn 1's edit (index 8) is rewritten, and so is the reply of turn 2 (index 14).
@@ -405,7 +406,8 @@ describe("what the conversation adds as it goes", () => {
     render(<SessionEditor input={input} />);
     const card = await screen.findByRole("region", { name: "Turn summary" });
     expect(screen.getAllByRole("region", { name: "Turn summary" })).toHaveLength(1);
-    expect(card).toHaveTextContent("1 file+2 −1");
+    expect(card).toHaveTextContent("Changed 1 file+2 −1");
+    fireEvent.click(within(card).getByText("Changed 1 file"));
     expect(within(card).getByTitle("/project/src/file1.ts")).toHaveTextContent("src/file1.ts+2−1");
     expect(within(card).getByText("No tests were run")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Review Changes" })).toBeInTheDocument();

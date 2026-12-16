@@ -23,14 +23,13 @@ import {
   SegmentedControl,
   Select,
   T,
-  fileIconName,
   type IconName,
   type MenuItem,
   type SelectOption,
 } from "@/ui";
-import { notifications, useAgentSideAsks, useBrowserActivity, usePaneShown } from "@/workbench/contributions";
+import { notifications, useBrowserActivity, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Composer } from "../Composer";
 import { ComposerConfigPickers } from "../ConfigPickers";
 import { HermesProfilePicker } from "../HermesProfilePicker";
@@ -40,7 +39,7 @@ import { summarizeEntriesUsage } from "../observabilityModel";
 import type { PickerAnchor } from "../SessionPicker";
 import { SkillsPicker } from "../SkillsPicker";
 import styles from "../Session.module.css";
-import { PlanProgress, PlanSteps } from "./PlanSteps";
+import { Shelf } from "./Shelf";
 import autoStyles from "../Automations.module.css";
 import { SubmitButton } from "../SubmitButton";
 import { useAgentSettings } from "@/platform/agentSettings";
@@ -74,14 +73,9 @@ import {
   isWaitingForNetwork,
   providerIcon,
 } from "../model";
-import {
-  alwaysAllowScope,
-  asksInCard,
-  permissionDetails,
-  permissionOption,
-  trayOptions,
-  type PermissionEntry,
-} from "../permission";
+import { readCardMessage } from "../requests/cardAnswers";
+import { clearRound } from "../requests/dockState";
+import { RequestDock } from "../requests/RequestDock";
 import {
   cancelQueuedEdit,
   clearQueuedEdit,
@@ -96,7 +90,6 @@ import {
   openTask,
   refreshModelsForProvider,
   removeQueued,
-  respond,
   resumeTask,
   retrySubmittedDraft,
   sendMessage,
@@ -112,10 +105,10 @@ import {
   useAgentCommands,
   useAgents,
 } from "../store";
-import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
+import type { QuestionAnswer } from "./QuestionForm";
 import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
-import { providerName, shortTitle, useNow, type UserEntry } from "./shared";
+import { useNow, type UserEntry } from "./shared";
 import { useSwarmMentions } from "../swarmMentions";
 import { WorkingSubagents } from "./toolEntries";
 import { openSessions, useWorkStatus } from "../sessions/sessionsState";
@@ -123,9 +116,10 @@ import { MergeBackCard } from "../sessions/MergeBack";
 import { useQueuedAsks } from "../askBox/enqueue";
 import { QueuedAskRow } from "../askBox/QueuedAsk";
 import { SideQuestions } from "../sideQuestion/SideQuestions";
-import { askBtw, canAskAside, parseBtw, useTaskSideQuestions } from "../sideQuestion/store";
-import { SideAsk } from "./SideAsk";
+import { askBtw, canAskAside, parseBtw } from "../sideQuestion/store";
 import { worksElsewhere } from "../sessionArrival";
+
+const NO_CHANGES: readonly AgentChange[] = [];
 
 const STOP_PENDING_MAX_MS = 10_000;
 /** Ignore stray clicks on the button that replaces Stop right after cancellation lands. */
@@ -506,349 +500,32 @@ function UsageLimitCard({
   );
 }
 
-/**
- * Unified Activity bar attached flush above the composer: priority-ordered live state only
- * (1. pending approval, 2. plan + edits summary with inline drawers, 3. running subagents,
- * background tasks, schedules, and queued messages). Disappears completely when empty.
+/** What runs or waits beside the conversation: subagents, background tasks, other chats' browsers, schedules.
  */
 function ActivityBar({
   task,
   entries,
-  changes,
-  commits,
   schedules,
-  onOpenChanges,
   onOpenSubagent,
-  sendQueuedKey,
 }: {
   task: AgentTask;
   entries: AgentEntry[] | null;
-  changes: AgentChange[] | null;
-  commits: readonly AgentCommit[];
   schedules: readonly SessionSchedule[];
-  onOpenChanges: () => void;
   onOpenSubagent: (id: string) => void;
-  /** The key that sends the oldest queued message from an empty composer, when it does. */
-  sendQueuedKey?: string;
 }) {
-  const tx = useTx();
-  const pending = entries?.find((e): e is PermissionEntry => e.type === "permission" && !e.chosen && !asksInCard(e));
-  const sideAsk = useAgentSideAsks((s) => s.asks.find((a) => a.taskId === task.id));
-  const plan = entries?.findLast((e): e is Extract<AgentEntry, { type: "plan" }> => e.type === "plan");
-  const [drawer, setDrawer] = useState<"plan" | "edits" | null>(null);
-  const done = plan?.items.filter((i) => i.status === "completed").length ?? 0;
-  const planShown = !!plan && plan.items.length > 0 && done < plan.items.length;
-  const activeStep = plan?.items.find((i) => i.status === "in_progress")?.content ?? null;
-
-  const changeCount = changes?.length ?? 0;
-  const commitCount = commits.length;
-  const added = changes?.reduce((n, c) => n + c.added, 0) ?? 0;
-  const removed = changes?.reduce((n, c) => n + c.removed, 0) ?? 0;
-  const hasEdits = changeCount > 0 || commitCount > 0;
-
   const workingSubagents = (entries ?? []).some(
     (e) => e.type === "subagent" && (e.status === "running" || e.status === "needsInput"),
   );
   const background = (task.background ?? []).filter((b) => b.kind !== "local_agent");
   const offScreen = useOffScreenBrowsers(task.id);
-  const asksAside = useTaskSideQuestions(task.id).length > 0;
-  const hasSummaryRow = planShown || hasEdits;
-  const hasAnything =
-    !!pending ||
-    !!sideAsk ||
-    asksAside ||
-    offScreen.length > 0 ||
-    hasSummaryRow ||
-    workingSubagents ||
-    background.length > 0 ||
-    schedules.length > 0 ||
-    task.queue.length > 0;
-
-  if (!hasAnything) return null;
-
-  const openDrawer = (drawer === "plan" && planShown) || (drawer === "edits" && changeCount > 0) ? drawer : null;
-  const filesLabel =
-    changeCount > 0
-      ? tx(changeCount === 1 ? "1 changed file" : "{count} changed files").replace("{count}", String(changeCount))
-      : "";
-  const commitsLabel =
-    commitCount > 0
-      ? tx(commitCount === 1 ? "1 commit" : "{count} commits").replace("{count}", String(commitCount))
-      : "";
+  if (!workingSubagents && !background.length && !offScreen.length && !schedules.length) return null;
 
   return (
-    <div className={styles.activityBar} data-testid="activity-bar">
-      {pending && <PendingPermission task={task} entry={pending} />}
-      {!pending && sideAsk && <SideAsk key={sideAsk.id} ask={sideAsk} />}
-      <SideQuestions task={task} />
-      {hasSummaryRow && (
-        <div className={styles.activityStrip}>
-          <div className={styles.activityStripMain}>
-            {planShown && (
-              <button
-                type="button"
-                className={styles.activityChip}
-                aria-expanded={openDrawer === "plan"}
-                onClick={() => setDrawer((d) => (d === "plan" ? null : "plan"))}
-              >
-                <Icon
-                  name="chevron-right"
-                  size={11}
-                  className={clsx(styles.activityChevron, openDrawer === "plan" && styles.activityChevronOpen)}
-                />
-                <PlanProgress done={done} total={plan.items.length} />
-                {/* Open, the steps below show the current one: the summary doesn't repeat it. */}
-                <span className={styles.activityChipText}>
-                  {activeStep && openDrawer !== "plan" ? activeStep : tx("Plan")}
-                </span>
-                <span className={styles.muted}>{tx`${done} of ${plan.items.length}`}</span>
-              </button>
-            )}
-            {planShown && hasEdits && <span className={styles.activitySep} aria-hidden="true" />}
-            {changeCount > 0 && (
-              <button
-                type="button"
-                className={styles.activityChip}
-                aria-expanded={openDrawer === "edits"}
-                title={filesLabel}
-                onClick={() => setDrawer((d) => (d === "edits" ? null : "edits"))}
-              >
-                <Icon
-                  name="chevron-right"
-                  size={11}
-                  className={clsx(styles.activityChevron, openDrawer === "edits" && styles.activityChevronOpen)}
-                />
-                <Icon name="edit" size={12} />
-                <span className={styles.activityChipText}>{filesLabel}</span>
-                {added > 0 && <span className={styles.added}>+{added}</span>}
-                {removed > 0 && <span className={styles.removed}>−{removed}</span>}
-              </button>
-            )}
-            {commitCount > 0 && (
-              <button type="button" className={styles.activityChip} title={commitsLabel} onClick={onOpenChanges}>
-                <Icon name="commit" size={12} />
-                <span className={styles.activityChipText}>{commitsLabel}</span>
-              </button>
-            )}
-          </div>
-          {hasEdits && (
-            <div className={styles.activityStripActions}>
-              <button type="button" className={styles.activityAction} onClick={onOpenChanges}>
-                <T>Review</T>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-      {openDrawer === "plan" && plan && (
-        <div className={clsx(styles.activityDrawer, styles.planDrawer)}>
-          <PlanSteps items={plan.items} />
-        </div>
-      )}
-      {openDrawer === "edits" && changes && changes.length > 0 && (
-        <div className={styles.activityDrawer}>
-          {changes.map((c) => {
-            const rel = c.relPath || c.path;
-            const name = basename(rel);
-            const slash = rel.lastIndexOf("/");
-            const dir = slash > 0 ? rel.slice(0, slash) : "";
-            return (
-              <div key={c.path} className={styles.activityFileRow}>
-                <button
-                  type="button"
-                  className={styles.activityFileMain}
-                  title={rel}
-                  onClick={() => void openChangeDiff(task, c.path)}
-                >
-                  <Icon name={fileIconName(name, c.path)} size={13} className={styles.activityFileIcon} />
-                  <span className={styles.activityFileName}>{name}</span>
-                  {dir && <span className={styles.activityFileDir}>{dir}</span>}
-                  <span className={styles.activityFileStats}>
-                    {c.added > 0 && <span className={styles.added}>+{c.added}</span>}
-                    {c.removed > 0 && <span className={styles.removed}>−{c.removed}</span>}
-                  </span>
-                </button>
-                <span className={styles.activityFileActions}>
-                  {task.isolation === "worktree" && (
-                    <IconButton
-                      size="small"
-                      icon="check"
-                      title="Accept Changes"
-                      onClick={() => void acceptTaskFile(task, c.relPath)}
-                    />
-                  )}
-                  <IconButton
-                    size="small"
-                    icon="revert"
-                    title={
-                      task.expiredCheckpoints?.baseline
-                        ? "File rollback is unavailable because this checkpoint expired."
-                        : "Rollback Changes"
-                    }
-                    disabled={task.expiredCheckpoints?.baseline}
-                    onClick={() => void rollbackTaskFile(task, c.relPath)}
-                  />
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
+    <div className={styles.activityBar}>
       <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
       {background.length > 0 && <BackgroundTasks key={task.id} task={task} running={background} />}
       {offScreen.length > 0 && <OffScreenBrowsers chats={offScreen} />}
       {schedules.length > 0 && <SessionScheduleStrip schedules={schedules} />}
-      {task.queue.length > 0 && <Queue task={task} sendKey={sendQueuedKey} />}
-    </div>
-  );
-}
-
-/** "Commands like `dotnet …`", with the command prefix set as code. */
-function ScopeLine({ id, prefix }: { id: string; prefix: string }) {
-  const tx = useTx();
-  const [before, after = ""] = tx("Commands like {command}").split("{command}");
-  return (
-    <span id={id} className={styles.approvalScope}>
-      {before}
-      <code className={styles.approvalCode}>{prefix}</code>
-      {after}
-    </span>
-  );
-}
-
-/**
- * The approval the agent waits for: its answers as a list on 1, 2, 3…, the first "allow once"
- * one primary, and Decline and Stop on Esc under it (keys work while the focus isn't in a text
- * field of this session).
- */
-function PendingPermission({ task, entry }: { task: AgentTask; entry: PermissionEntry }) {
-  const tx = useTx();
-  const ref = useRef<HTMLDivElement>(null);
-  const shown = usePaneShown();
-  const scopeId = useId();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const pending = useRef(false);
-  const { title, detail, command } = permissionDetails(entry, providerName(task.provider));
-  const { numbered, stop } = trayOptions(entry.options);
-  const primary = numbered.find((o) => o.kind === "allow_once");
-  const answer = (option: string | null) => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError(null);
-    void respond(task.id, entry.id, option)
-      .catch((e: unknown) => setError(String(e)))
-      .finally(() => {
-        pending.current = false;
-        setBusy(false);
-      });
-  };
-  useEffect(() => {
-    if (!shown) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = ref.current;
-      if (!el || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      // Only while this session holds the focus: keys typed elsewhere never answer for it.
-      if (!target || !el.closest(`.${styles.session}`)?.contains(target)) return;
-      if (target.closest("input, textarea, [contenteditable='true'], .cm-editor")) return;
-      const button =
-        e.key === "Escape"
-          ? el.querySelector<HTMLButtonElement>(`.${styles.approvalStop}`)
-          : Number.isInteger(Number(e.key)) && Number(e.key) >= 1
-            ? el.querySelectorAll<HTMLButtonElement>(`.${styles.approvalOption}`)[Number(e.key) - 1]
-            : undefined;
-      if (!button || button.disabled) return;
-      e.preventDefault();
-      button.click();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [shown]);
-  // Answered, the card goes: the focus it had moves on to the composer.
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const area = el?.closest(`.${styles.composerArea}`);
-    return () => {
-      if (!el?.contains(document.activeElement) && document.activeElement !== document.body) return;
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body || !document.activeElement?.isConnected)
-          area?.querySelector<HTMLElement>(".cm-content")?.focus({ preventScroll: true });
-      });
-    };
-  }, []);
-  const stopLabel = stop ? permissionOption(stop, !!command).label : "";
-  return (
-    <div ref={ref} role="region" aria-label={title} className={clsx(styles.trayAsk, styles.approval)}>
-      <div className={styles.approvalHead}>
-        <Icon name="warning" size={14} className={styles.approvalIcon} />
-        <span className={styles.permissionTitle}>{title}</span>
-      </div>
-      {command ? (
-        <pre className={styles.permissionCommand} tabIndex={0} aria-label={tx("Command")}>
-          <code>{command}</code>
-        </pre>
-      ) : (
-        <span className={styles.permissionDetail}>{shortTitle(task, detail)}</span>
-      )}
-      {entry.options.length ? (
-        <div className={styles.approvalOptions}>
-          {numbered.map((o, i) => {
-            const { label } = permissionOption(o, !!command);
-            const scope = alwaysAllowScope(o, command);
-            const describedBy = scope ? `${scopeId}-${i}` : undefined;
-            return (
-              <button
-                key={o.id}
-                type="button"
-                className={clsx(styles.approvalOption, o === primary && styles.approvalPrimary)}
-                aria-label={label}
-                aria-describedby={describedBy}
-                title={o.name}
-                disabled={busy}
-                onClick={() => answer(o.id)}
-              >
-                {i < 9 && (
-                  <kbd className={styles.keyBadge} aria-hidden>
-                    {i + 1}
-                  </kbd>
-                )}
-                <span className={styles.approvalText}>
-                  <span className={styles.approvalLabel}>{label}</span>
-                  {scope && describedBy && <ScopeLine id={describedBy} prefix={scope} />}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className={styles.approvalOptions}>
-          <Button variant="ghost" size="small" disabled={busy} onClick={() => answer(null)}>
-            <T>Cancel</T>
-          </Button>
-        </div>
-      )}
-      {stop && (
-        <button
-          type="button"
-          className={styles.approvalStop}
-          aria-label={stopLabel}
-          title={stop.name}
-          disabled={busy}
-          onClick={() => answer(stop.id)}
-        >
-          <kbd className={styles.keyBadge} aria-hidden>
-            Esc
-          </kbd>
-          {stopLabel}
-        </button>
-      )}
-      {error && (
-        <span className={styles.error} role="alert">
-          {error}
-        </span>
-      )}
     </div>
   );
 }
@@ -870,6 +547,7 @@ export function SessionComposer({
   focusRequest,
   focusRoot,
   entries,
+  drafts,
   changes,
   commits,
   onOpenChanges,
@@ -880,6 +558,8 @@ export function SessionComposer({
   focusRequest: number;
   focusRoot: RefObject<HTMLDivElement | null>;
   entries: AgentEntry[] | null;
+  /** Answers being typed to the agent's questions. */
+  drafts: RefObject<Map<string, QuestionAnswer[]>>;
   changes: AgentChange[] | null;
   commits: readonly AgentCommit[];
   onOpenChanges: () => void;
@@ -905,6 +585,9 @@ export function SessionComposer({
       verbatim: true,
       disabled: !p.installed,
     }));
+  // A chat with Claude needs no agent picker (Choose Agent for Next Message still changes it);
+  // one with another agent keeps it, as the way back.
+  const showsAgents = agentOptions.length > 1 && (provider?.base ?? replyProvider) !== "claude";
   const catalog = useAgents((s) => s.modelCatalogs.get(replyProvider));
   const requestingModels = useAgents((s) => s.modelRequests.has(replyProvider));
   const model = task.config.find((o) => o.category === "model");
@@ -1016,10 +699,13 @@ export function SessionComposer({
   const hasDraft = canSend(composer);
   const submitDisabled = !hasDraft || unavailableModel || sending || configuring !== null || task.status === "archived";
   const showStopButton = canStop || stopPhase === "pending" || stopPhase === "timedOut";
-  const showSubmitButton = !showStopButton || hasDraft;
+  const showSubmitButton = hasDraft || sending;
   // ↑ recalls this conversation's messages, newest first (excluding synthetic recovery turns).
   const history = useMemo(
-    () => (entries ?? []).flatMap((e) => (e.type === "user" && !e.recovery && e.text ? [e.text] : [])).reverse(),
+    () =>
+      (entries ?? [])
+        .flatMap((e) => (e.type === "user" && !e.recovery && e.text && !readCardMessage(e.text) ? [e.text] : []))
+        .reverse(),
     [entries],
   );
   // Only a running turn of an agent that takes messages mid-turn can be steered: otherwise
@@ -1075,6 +761,7 @@ export function SessionComposer({
   // With nothing typed, the send-now key sends the oldest queued message instead, one per press.
   const sendsQueued = canAlternate && !hasDraft && task.queue.length > 0 && !queuedEdit;
   const send = (now: boolean) => {
+    if (hasDraft) clearRound(task.id);
     const next = task.queue[0];
     if (now && sendsQueued && next && !sending) {
       setSending(true);
@@ -1223,16 +910,6 @@ export function SessionComposer({
   return (
     <div ref={areaRef} className={styles.composerArea}>
       <MergeBackCard task={task} />
-      <ActivityBar
-        task={task}
-        entries={entries}
-        changes={changes}
-        commits={commits}
-        schedules={taskSchedules}
-        onOpenChanges={onOpenChanges}
-        onOpenSubagent={onOpenSubagent}
-        sendQueuedKey={sendsQueued ? (whileRunning === "steer" ? primaryKey : alternateKey) : undefined}
-      />
       {hasBanners && (
         <div className={styles.bannerStack} data-composer-banner-stack="">
           {task.status === "archived" && (
@@ -1264,233 +941,253 @@ export function SessionComposer({
           {queuedEdit && <QueuedEditBanner taskId={task.id} hasStashed={!!queuedEdit.stashed} />}
         </div>
       )}
-      <Composer
-        id={task.id}
-        optimization={
-          !task.remote &&
-          !queuedEdit &&
-          project?.trusted !== false &&
-          provider?.installed &&
-          !unavailableModel &&
-          !configuring &&
-          !sending
-            ? { provider: replyProvider, config }
-            : undefined
-        }
-        mentions={mentions}
-        focusRequest={focusRequest}
-        placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
-        root={task.cwd}
-        projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
-        commands={agentCommands}
-        history={history}
-        config={changingAgent ? config : task.config}
-        onConfig={setOption}
-        onSubmit={submitFromKeys}
-        onEditLastQueued={task.queue.length > 0 ? onEditLastQueued : undefined}
-        addContextRef={addContextRef}
-        onOpenMcp={openMcp}
-        onOpenSkills={openSkills}
-        onOpenMemory={openMemory}
-        suggestions={!busy && !queuedEdit && task.status !== "archived" ? task.promptSuggestions : undefined}
-        disabled={task.status === "archived" || worktreeGone}
-        addMenu={[
-          {
-            id: "mcp",
-            label: "MCP Servers…",
-            icon: "plugin",
-            disabled: task.status === "archived",
-            run: openMcp,
-          },
-          {
-            id: "skills",
-            label: "Skills…",
-            icon: "skills",
-            disabled: task.status === "archived",
-            run: openSkills,
-          },
-          {
-            id: "memory",
-            label: "Memory…",
-            icon: "memory",
-            disabled: task.status === "archived",
-            run: openMemory,
-          },
-          { kind: "separator" },
-          {
-            id: "schedule",
-            label: "Schedule or Loop Message",
-            icon: "clock",
-            disabled: task.status === "archived",
-            submenu: scheduleMenuItems(task, composer),
-          },
-        ]}
-        toolbar={
-          <>
-            <ComposerConfigPickers
-              agentName={provider?.name ?? replyProvider}
-              agentPicker={(phone) =>
-                agentOptions.length > 1 && (
-                  <Select
-                    variant="ghost"
-                    aria-label="Choose Agent for Next Message"
-                    aria-description={provider?.name ?? replyProvider}
-                    title={provider?.name ?? replyProvider}
-                    value={replyProvider}
-                    options={agentOptions}
-                    disabled={task.status === "archived" || sending}
-                    renderValue={(option) =>
-                      phone ? (
-                        (option?.label ?? replyProvider)
-                      ) : (
-                        <Icon name={option?.icon ?? providerIcon(replyProvider)} size={14} />
-                      )
-                    }
-                    onChange={(id) =>
-                      void executeAction("agents.chooseReplyAgent", {
-                        task: task.id,
-                        provider: id,
-                      })
-                    }
-                  />
-                )
-              }
-              extraControls={(phone) => <HermesProfilePicker phone={phone} provider={replyProvider} />}
-              config={config}
-              provider={replyProvider}
-              onChange={setOption}
-              modelRefresh={
-                changingAgent && provider?.installed
-                  ? {
-                      draft: true,
-                      refreshing: requestingModels || !!catalog?.refreshing,
-                      loadingSettings:
-                        !!selectedModel &&
-                        !(catalog ?? provider).thoughtLevels?.[selectedModel] &&
-                        (requestingModels || !!catalog?.refreshing),
-                      retryAtMs: catalog?.retryAtMs ?? null,
-                      error: requestingModels ? null : (catalog?.error ?? null),
-                      onRefresh: () => void refreshModelsForProvider(replyProvider, true, selectedModel),
-                    }
-                  : canRefreshModels
+      {/* One frame from the top down: progress, what runs, what waits for the user, the message. */}
+      <div className={styles.messageFrame} data-testid="activity-bar">
+        <Shelf
+          task={task}
+          entries={entries}
+          changes={changes ?? NO_CHANGES}
+          commits={commits}
+          onOpenChanges={onOpenChanges}
+        />
+        <ActivityBar task={task} entries={entries} schedules={taskSchedules} onOpenSubagent={onOpenSubagent} />
+        <SideQuestions task={task} />
+        <RequestDock task={task} entries={entries} drafts={drafts} />
+        {task.queue.length > 0 && (
+          <Queue
+            task={task}
+            sendKey={sendsQueued ? (whileRunning === "steer" ? primaryKey : alternateKey) : undefined}
+          />
+        )}
+        <Composer
+          id={task.id}
+          className={styles.framedComposer}
+          optimization={
+            !task.remote &&
+            !queuedEdit &&
+            project?.trusted !== false &&
+            provider?.installed &&
+            !unavailableModel &&
+            !configuring &&
+            !sending
+              ? { provider: replyProvider, config }
+              : undefined
+          }
+          mentions={mentions}
+          focusRequest={focusRequest}
+          placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
+          root={task.cwd}
+          projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
+          commands={agentCommands}
+          history={history}
+          config={changingAgent ? config : task.config}
+          onConfig={setOption}
+          onSubmit={submitFromKeys}
+          onEditLastQueued={task.queue.length > 0 ? onEditLastQueued : undefined}
+          addContextRef={addContextRef}
+          onOpenMcp={openMcp}
+          onOpenSkills={openSkills}
+          onOpenMemory={openMemory}
+          suggestions={!busy && !queuedEdit && task.status !== "archived" ? task.promptSuggestions : undefined}
+          disabled={task.status === "archived" || worktreeGone}
+          addMenu={[
+            {
+              id: "mcp",
+              label: "MCP Servers…",
+              icon: "plugin",
+              disabled: task.status === "archived",
+              run: openMcp,
+            },
+            {
+              id: "skills",
+              label: "Skills…",
+              icon: "skills",
+              disabled: task.status === "archived",
+              run: openSkills,
+            },
+            {
+              id: "memory",
+              label: "Memory…",
+              icon: "memory",
+              disabled: task.status === "archived",
+              run: openMemory,
+            },
+            { kind: "separator" },
+            {
+              id: "schedule",
+              label: "Schedule or Loop Message",
+              icon: "clock",
+              disabled: task.status === "archived",
+              submenu: scheduleMenuItems(task, composer),
+            },
+          ]}
+          toolbar={
+            <>
+              <ComposerConfigPickers
+                agentName={provider?.name ?? replyProvider}
+                agentPicker={(phone) =>
+                  showsAgents && (
+                    <Select
+                      variant="ghost"
+                      aria-label="Choose Agent for Next Message"
+                      aria-description={provider?.name ?? replyProvider}
+                      title={provider?.name ?? replyProvider}
+                      value={replyProvider}
+                      options={agentOptions}
+                      disabled={task.status === "archived" || sending}
+                      renderValue={(option) =>
+                        phone ? (
+                          (option?.label ?? replyProvider)
+                        ) : (
+                          <Icon name={option?.icon ?? providerIcon(replyProvider)} size={14} />
+                        )
+                      }
+                      onChange={(id) =>
+                        void executeAction("agents.chooseReplyAgent", {
+                          task: task.id,
+                          provider: id,
+                        })
+                      }
+                    />
+                  )
+                }
+                extraControls={(phone) => <HermesProfilePicker phone={phone} provider={replyProvider} />}
+                config={config}
+                provider={replyProvider}
+                onChange={setOption}
+                modelRefresh={
+                  changingAgent && provider?.installed
                     ? {
-                        refreshing: requestingModels || (catalog?.refreshing ?? false),
-                        loadingSettings: configuring?.loadingModel,
+                        draft: true,
+                        refreshing: requestingModels || !!catalog?.refreshing,
+                        loadingSettings:
+                          !!selectedModel &&
+                          !(catalog ?? provider).thoughtLevels?.[selectedModel] &&
+                          (requestingModels || !!catalog?.refreshing),
                         retryAtMs: catalog?.retryAtMs ?? null,
                         error: requestingModels ? null : (catalog?.error ?? null),
-                        onOpen: () => void refreshTaskModels(task.id, false),
-                        onRefresh: () => void executeAction("agents.refreshModels", task.id),
+                        onRefresh: () => void refreshModelsForProvider(replyProvider, true, selectedModel),
                       }
-                    : undefined
-              }
-            />
-            <McpPicker
-              swarm={!!task.swarm}
-              provider={task.provider}
-              overrides={task.mcpOverrides}
-              workbench={task.toolProfile === "workbench" ? "session" : null}
-              usageByServer={entryUsage.mcpByServer}
-              disabled={task.status === "archived"}
-              busy={busy}
-              openRequest={mcpOpenRequest}
-              externalAnchor={addAnchor}
-              onChange={(next) =>
-                void setTaskMcpOverrides(task.id, next).catch((e: unknown) =>
-                  notifications().notify({
-                    level: "error",
-                    title: "Couldn't change the setting",
-                    body: String(e),
-                  }),
-                )
-              }
-            />
-            <SkillsPicker
-              provider={task.provider}
-              overrides={task.skillOverrides}
-              usageBySkill={entryUsage.skillsByName}
-              disabled={task.status === "archived"}
-              busy={busy}
-              openRequest={skillsOpenRequest}
-              externalAnchor={addAnchor}
-              onChange={(next) =>
-                void setTaskSkillOverrides(task.id, next).catch((e: unknown) =>
-                  notifications().notify({
-                    level: "error",
-                    title: "Couldn't change the setting",
-                    body: String(e),
-                  }),
-                )
-              }
-            />
-            <MemoryPicker
-              provider={task.provider}
-              overrides={task.memoryOverrides}
-              usageByPath={entryUsage.memoryPaths}
-              disabled={task.status === "archived"}
-              busy={busy}
-              openRequest={memory?.seq ?? 0}
-              externalAnchor={memory?.anchor ?? addAnchor}
-              onChange={(next) =>
-                void setTaskMemoryOverrides(task.id, next).catch((e: unknown) =>
-                  notifications().notify({
-                    level: "error",
-                    title: "Couldn't change the setting",
-                    body: String(e),
-                  }),
-                )
-              }
-            />
-          </>
-        }
-        actions={
-          <>
-            {canAlternate && !queuedEdit && (
-              <SegmentedControl
-                aria-label={tx("When to send")}
-                className={styles.sendMode}
-                value={modeNow ? "now" : "queue"}
-                options={[
-                  {
-                    value: "queue",
-                    label: "Queue",
-                    detail: tx`Send when the agent is done (${queueKey})`,
-                  },
-                  {
-                    value: "now",
-                    label: nowLabel,
-                    detail: canSteer
-                      ? tx`Send into the agent's turn (${nowKey})`
-                      : tx`Stop the turn and send (${nowKey})`,
-                  },
-                ]}
-                onChange={(mode) => setChosenMode({ taskId: task.id, now: mode === "now" })}
+                    : canRefreshModels
+                      ? {
+                          refreshing: requestingModels || (catalog?.refreshing ?? false),
+                          loadingSettings: configuring?.loadingModel,
+                          retryAtMs: catalog?.retryAtMs ?? null,
+                          error: requestingModels ? null : (catalog?.error ?? null),
+                          onOpen: () => void refreshTaskModels(task.id, false),
+                          onRefresh: () => void executeAction("agents.refreshModels", task.id),
+                        }
+                      : undefined
+                }
               />
-            )}
-            {showSubmitButton && (
-              <SubmitButton
-                label={submitLabel}
-                tooltip={submitTooltip}
-                pending={sending}
-                variant={submitLabel === "Queue" ? "ghost" : "primary"}
-                disabled={submitDisabled}
-                onClick={() => {
-                  if (stopPhase === "landed") return;
-                  send(effectiveNow);
-                }}
+              <McpPicker
+                swarm={!!task.swarm}
+                provider={task.provider}
+                overrides={task.mcpOverrides}
+                workbench={task.toolProfile === "workbench" ? "session" : null}
+                usageByServer={entryUsage.mcpByServer}
+                disabled={task.status === "archived"}
+                busy={busy}
+                openRequest={mcpOpenRequest}
+                externalAnchor={addAnchor}
+                onChange={(next) =>
+                  void setTaskMcpOverrides(task.id, next).catch((e: unknown) =>
+                    notifications().notify({
+                      level: "error",
+                      title: "Couldn't change the setting",
+                      body: String(e),
+                    }),
+                  )
+                }
               />
-            )}
-            {showStopButton && (
-              <SubmitButton
-                label={stopPhase === "pending" ? "Stopping…" : "Stop"}
-                pending={stopPhase === "pending"}
-                variant="secondary"
-                disabled={stopPhase === "pending"}
-                onClick={onStop}
+              <SkillsPicker
+                provider={task.provider}
+                overrides={task.skillOverrides}
+                usageBySkill={entryUsage.skillsByName}
+                disabled={task.status === "archived"}
+                busy={busy}
+                openRequest={skillsOpenRequest}
+                externalAnchor={addAnchor}
+                onChange={(next) =>
+                  void setTaskSkillOverrides(task.id, next).catch((e: unknown) =>
+                    notifications().notify({
+                      level: "error",
+                      title: "Couldn't change the setting",
+                      body: String(e),
+                    }),
+                  )
+                }
               />
-            )}
-          </>
-        }
-      />
+              <MemoryPicker
+                provider={task.provider}
+                overrides={task.memoryOverrides}
+                usageByPath={entryUsage.memoryPaths}
+                disabled={task.status === "archived"}
+                busy={busy}
+                openRequest={memory?.seq ?? 0}
+                externalAnchor={memory?.anchor ?? addAnchor}
+                onChange={(next) =>
+                  void setTaskMemoryOverrides(task.id, next).catch((e: unknown) =>
+                    notifications().notify({
+                      level: "error",
+                      title: "Couldn't change the setting",
+                      body: String(e),
+                    }),
+                  )
+                }
+              />
+            </>
+          }
+          actions={
+            <>
+              {canAlternate && hasDraft && !queuedEdit && (
+                <SegmentedControl
+                  aria-label={tx("When to send")}
+                  className={styles.sendMode}
+                  value={modeNow ? "now" : "queue"}
+                  options={[
+                    {
+                      value: "queue",
+                      label: "Queue",
+                      detail: tx`Send when the agent is done (${queueKey})`,
+                    },
+                    {
+                      value: "now",
+                      label: nowLabel,
+                      detail: canSteer
+                        ? tx`Send into the agent's turn (${nowKey})`
+                        : tx`Stop the turn and send (${nowKey})`,
+                    },
+                  ]}
+                  onChange={(mode) => setChosenMode({ taskId: task.id, now: mode === "now" })}
+                />
+              )}
+              {showSubmitButton && (
+                <SubmitButton
+                  label={submitLabel}
+                  tooltip={submitTooltip}
+                  pending={sending}
+                  variant={submitLabel === "Queue" ? "ghost" : "primary"}
+                  disabled={submitDisabled}
+                  onClick={() => {
+                    if (stopPhase === "landed") return;
+                    send(effectiveNow);
+                  }}
+                />
+              )}
+              {showStopButton && (
+                <SubmitButton
+                  label={stopPhase === "pending" ? "Stopping…" : "Stop"}
+                  pending={stopPhase === "pending"}
+                  variant="secondary"
+                  disabled={stopPhase === "pending"}
+                  onClick={onStop}
+                />
+              )}
+            </>
+          }
+        />
+      </div>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
         {effortAnnouncement ? tx("Effort: {level}").replace("{level}", effortAnnouncement) : ""}
       </span>
@@ -1620,6 +1317,7 @@ function Queue({ task, sendKey }: { task: AgentTask; sendKey?: string }) {
     <div className={styles.queue} aria-label={tx("Queued messages")}>
       {task.queue.map((q, i) => {
         const ask = asks?.get(q.prompt.text);
+        const given = readCardMessage(q.prompt.text);
         return ask ? (
           <QueuedAskRow key={q.id} task={task} item={q} ask={ask} />
         ) : (
@@ -1627,7 +1325,7 @@ function Queue({ task, sendKey }: { task: AgentTask; sendKey?: string }) {
             key={q.id}
             task={task.id}
             item={q}
-            text={queuedPromptText(q.prompt, roots)}
+            text={given ? `${given.label} · ${given.title}` : queuedPromptText(q.prompt, roots)}
             sendKey={i === 0 ? sendKey : undefined}
           />
         );

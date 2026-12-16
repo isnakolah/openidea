@@ -1612,11 +1612,12 @@ describe("tool calls", () => {
     const fold = summary.closest("details")!;
     expect(fold).toHaveClass(styles.processRun!);
     expect(fold.open).toBe(false);
-    expect(fold).toHaveTextContent("+4");
-    expect(fold).toHaveTextContent("−2");
     expect(screen.queryByText("pnpm test")).toBeNull();
   });
 });
+
+/** The requests above the message box. */
+const dock = () => document.querySelector<HTMLElement>("[data-requests]")!;
 
 describe("a pending question", () => {
   it("shows the whole question once inline, with every answer, and sends the chosen one", async () => {
@@ -1648,13 +1649,10 @@ describe("a pending question", () => {
     });
     expect(within(card).getByText(question.replaceAll("\n", " "))).toBeInTheDocument();
     expect(screen.getAllByText(question.replaceAll("\n", " "))).toHaveLength(1);
-    const answers = within(card).getAllByRole("button");
-    expect(answers.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Ship it as is and record it (Recommended)",
-      "Detect the request in code",
-      "Skip",
-    ]);
-    fireEvent.click(answers[1]!);
+    expect(within(card).getByRole("button", { name: "Ship it as is and record it (Recommended)" })).toBeVisible();
+    expect(within(card).getByRole("button", { name: "Skip" })).toBeVisible();
+    fireEvent.click(within(card).getByRole("button", { name: "More ways to answer" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Detect the request in code" }));
     await waitFor(() => expect(backend.answers).toEqual([["A", 7, "b"]]));
   });
 });
@@ -1703,30 +1701,42 @@ describe("an asynchronous Codex question", () => {
     );
   });
 
-  it("waits above the composer at its width, while a blocking question sits in the conversation", async () => {
+  it("waits above the message box, and one that pauses the agent is next", async () => {
     freeQuestion();
     const card = await screen.findByRole("form", { name: "What deadline?" });
-    expect(card).toHaveClass(styles.questionCardPinned!);
+    expect(dock()).toContainElement(card);
     const blocking = {
       type: "permission",
       id: 100,
       title: "Blocking question",
       options: [],
       chosen: null,
-      questions: [
-        {
-          header: "",
-          question: "Blocking question",
-          multiSelect: false,
-          options: [],
-        },
-      ],
+      questions: [{ header: "", question: "Blocking question", multiSelect: false, options: [] }],
     } as AgentEntry;
-    act(() => useAgents.setState({ entries: new Map([["A", [blocking]]]) }));
-    expect(await screen.findByRole("form", { name: "Blocking question" })).not.toHaveClass(styles.questionCardPinned!);
+    act(() => useAgents.setState({ entries: new Map([["A", [backend.entries.get("A")![0]!, blocking]]]) }));
+    expect(within(dock()).getByText("0 of 2 answered")).toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "What deadline?" })).toBe(card);
+    expect(within(dock()).getByRole("button", { name: /Blocking question.*Next/ })).toBeInTheDocument();
   });
 
-  it("uses the same pinned container for ACP forms as asynchronous questions", async () => {
+  it("never takes the request the user is answering away from them", async () => {
+    freeQuestion();
+    const card = await screen.findByRole("form", { name: "What deadline?" });
+    act(() => within(card).getByPlaceholderText("Type your answer").focus());
+    const blocking = {
+      type: "permission",
+      id: 100,
+      title: "Run ls",
+      command: "ls",
+      options: [{ id: "once", name: "Allow Once", kind: "allow_once" }],
+      chosen: null,
+    } as AgentEntry;
+    act(() => useAgents.setState({ entries: new Map([["A", [backend.entries.get("A")![0]!, blocking]]]) }));
+    expect(screen.getByRole("form", { name: "What deadline?" })).toBe(card);
+    expect(within(dock()).getByRole("button", { name: /Run ls.*Next/ })).toBeInTheDocument();
+  });
+
+  it("asks ACP forms in the same place as questions", async () => {
     const entry: AgentEntry = {
       type: "permission",
       id: 101,
@@ -1747,7 +1757,7 @@ describe("an asynchronous Codex question", () => {
     backend.entries.set("A", [entry]);
     useAgents.setState({ entries: new Map(backend.entries) });
     render(<SessionEditor input={input("A")} />);
-    expect(await screen.findByRole("form", { name: "Project details" })).toHaveClass(styles.questionCardPinned!);
+    expect(dock()).toContainElement(await screen.findByRole("form", { name: "Project details" }));
   });
 
   it("skips without submitting an answer", async () => {
@@ -1757,7 +1767,7 @@ describe("an asynchronous Codex question", () => {
     await waitFor(() => expect(backend.questionAnswers).toEqual([["A", "free", null]]));
   });
 
-  it("preserves a draft while a blocking question takes priority", async () => {
+  it("preserves a draft while another question is answered first", async () => {
     freeQuestion();
     const card = await screen.findByRole("form", { name: "What deadline?" });
     fireEvent.change(within(card).getByPlaceholderText("Type your answer"), {
@@ -1780,6 +1790,7 @@ describe("an asynchronous Codex question", () => {
       ],
     } as AgentEntry;
     act(() => useAgents.setState({ entries: new Map([["A", [asyncEntry, blocking]]]) }));
+    fireEvent.click(within(dock()).getByRole("button", { name: /Blocking question.*Next/ }));
     expect(await screen.findByRole("form", { name: "Blocking question" })).toBeInTheDocument();
     act(() =>
       useAgents.setState({
@@ -2185,7 +2196,7 @@ describe("a pending AskUserQuestion", () => {
     render(<SessionEditor input={input("A")} />);
     const card = await screen.findByRole("form", { name: "Which layout?" });
     expect(screen.queryByRole("alert")).toBeNull();
-    expect(within(card).getByText("Question 1 of 2")).toBeTruthy();
+    expect(within(card).getByText("1 of 2")).toBeTruthy();
     expect(within(card).getByText("Layout")).toBeTruthy();
     // Every question stays mounted (one grid cell), so paging keeps the card's height.
     expect(card.querySelectorAll(`.${styles.questionPanel}`)).toHaveLength(2);
@@ -2198,9 +2209,9 @@ describe("a pending AskUserQuestion", () => {
     fireEvent.click(within(card).getByRole("radio", { name: /^List/ }));
     // Picking marks the answer; Next moves on.
     expect(within(card).getByRole("radio", { name: /^List/ })).toHaveAttribute("aria-checked", "true");
-    expect(within(card).getByText("Question 1 of 2")).toBeTruthy();
+    expect(within(card).getByText("1 of 2")).toBeTruthy();
     fireEvent.click(next);
-    expect(within(card).getByText("Question 2 of 2")).toBeTruthy();
+    expect(within(card).getByText("2 of 2")).toBeTruthy();
     expect(within(card).getByText("Checks")).toBeTruthy();
     const submit = within(card).getByRole("button", { name: "Submit" });
     fireEvent.click(within(card).getByRole("checkbox", { name: /^Disk/ }));
@@ -2337,13 +2348,13 @@ describe("a pending agent form", () => {
     );
   });
 
-  it("declines with Decline and cancels with Escape", async () => {
+  it("declines with Decline, which is on Escape", async () => {
     const card = await open();
     fireEvent.click(within(card).getByRole("button", { name: "Decline" }));
     await waitFor(() => expect(backend.answers).toEqual([["A", 12, "decline"]]));
     backend.answers = [];
     fireEvent.keyDown(within(card).getByRole("radio", { name: /^Conservative/ }), { key: "Escape" });
-    await waitFor(() => expect(backend.answers).toEqual([["A", 12, null]]));
+    await waitFor(() => expect(backend.answers).toEqual([["A", 12, "decline"]]));
   });
 });
 
@@ -2389,25 +2400,18 @@ describe("a pending permission request above the composer", () => {
     expect(screen.getAllByRole("region", { name: "codex wants to run a command" })).toHaveLength(1);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(stream()).not.toContainElement(card);
-    expect(card.closest(`.${styles.activityBar}`)).not.toBeNull();
+    expect(dock()).toContainElement(card);
     expect(card.querySelector("pre")?.textContent).toBe(command);
-    const buttons = within(card).getAllByRole("button");
-    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Allow Once",
-      "Always Allow",
-      "Decline",
-      "Decline and Stop",
+    expect(within(card).getByText("codex is paused until you answer")).toBeInTheDocument();
+    // One row: the answer Enter gives and the no, with the others in their menus.
+    expect(within(card).getAllByRole("button")).toEqual([
+      within(card).getByRole("button", { name: "Allow Once" }),
+      within(card).getByRole("button", { name: "More ways to answer" }),
+      within(card).getByRole("button", { name: "Decline" }),
+      within(card).getByRole("button", { name: "More ways to decline" }),
     ]);
-    expect(buttons.every((b) => b.tabIndex === 0)).toBe(true);
-    // A list of rows on 1, 2, 3 with Allow Once primary; the always row says what it covers.
-    expect(buttons.slice(0, 3).map((b) => b.querySelector("kbd")?.textContent)).toEqual(["1", "2", "3"]);
-    expect(buttons[0]?.className).toMatch(/approvalPrimary/);
-    expect(buttons[1]?.textContent).toBe("2Always AllowCommands like python3 …");
-    expect(buttons[1]).toHaveAccessibleDescription("Commands like python3 …");
-    expect(buttons[1]?.title).toBe(options[1]?.name);
-    // Decline and Stop is the quiet line under the list, on Esc.
-    expect(buttons[3]?.className).toMatch(/approvalStop/);
-    expect(buttons[3]?.textContent).toBe("EscDecline and Stop");
+    fireEvent.click(within(card).getByRole("button", { name: "More ways to answer" }));
+    expect(screen.getByRole("menuitem", { name: /Always Allow: Commands like python3 …/ })).toBeInTheDocument();
   });
 
   it.each(options)("sends the original $kind option id, then records it in the conversation", async (option) => {
@@ -2426,9 +2430,15 @@ describe("a pending permission request above the composer", () => {
     const card = await screen.findByRole("region", {
       name: "codex wants to run a command",
     });
-    const button = within(card).getAllByRole("button")[options.indexOf(option)]!;
-    button.focus();
-    fireEvent.click(button);
+    const more = { allow_always: "More ways to answer", reject_always: "More ways to decline" }[option.kind];
+    if (more) {
+      fireEvent.click(within(card).getByRole("button", { name: more }));
+      fireEvent.click(screen.getByRole("menuitem"));
+    } else {
+      const button = within(card).getByRole("button", { name: option.name });
+      button.focus();
+      fireEvent.click(button);
+    }
     await waitFor(() => expect(backend.answers).toEqual([["A", 12, option.id]]));
     act(() =>
       useAgents.setState({
@@ -2524,9 +2534,8 @@ describe("a pending permission request above the composer", () => {
     const line = await screen.findByRole("region", {
       name: "codex wants to run a command",
     });
-    const answers = within(line.querySelector<HTMLElement>(`.${styles.approvalOptions}`)!).getAllByRole("button");
-    expect(answers.map((b) => b.getAttribute("aria-label"))).toEqual(["Allow Once", "Decline"]);
-    fireEvent.click(answers[0]!);
+    expect(within(line).getByRole("button", { name: "Decline" })).toBeInTheDocument();
+    fireEvent.click(within(line).getByRole("button", { name: "Allow Once" }));
     await waitFor(() => expect(backend.answers).toEqual([["A", 3, "once"]]));
     unmount();
 
@@ -2783,10 +2792,10 @@ describe("session state across tasks and hosts", () => {
     const message = screen.getByRole("textbox", { name: "Message" });
     typeIn(message, "Draft to keep");
     editors.openInput.mockClear();
-    // Clicking the changed files chip toggles the inline drawer; clicking Review opens the Changes tab.
+    // The changed files open in place; All changes opens the Changes tab.
     fireEvent.click(await screen.findByRole("button", { name: /1 changed file/ }));
     expect(screen.getByText("very-long-file-name.ts")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "All changes" }));
     expect(editors.openInput).toHaveBeenCalledWith(
       { kind: CHANGES_KIND, key: changesKey("A"), data: { task: "A" } },
       { focus: true },

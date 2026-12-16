@@ -1,17 +1,16 @@
 /**
- * The `reviewThread` card: a pointer at one pull request thread, which lives in the editor. PR and
- * thread id, the file:line chip, author · date, the status, the comment's first line, "Suggested
- * reply ready" while the thread's box holds a draft, Open at line (the file at the thread's line,
- * where the Suggested reply box and Discard / Post / Post and resolve are) and Open in PR. The first
- * time the card shows, the editor opens at the thread without taking the focus. The live thread
- * wins over what the agent wrote; the agent's suggested reply goes into the thread's draft.
+ * The `reviewThread` card: one pull request thread. With a suggested reply it asks above the
+ * message box whether to post it, in the same draft the editor's box under the line edits; its
+ * line in the conversation leads to the thread. The first time the card shows, the editor opens
+ * at the thread without taking the focus. The live thread wins over what the agent wrote.
  */
 import clsx from "clsx";
 import { useEffect } from "react";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Button, Icon } from "@/ui";
+import { Icon } from "@/ui";
+import { ChatCardFrame, type ChatCardButton } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
 import { loadPullRequest, rootOfPr, useThread } from "../data/pullRequest";
 import { isOpenThread, parseThreadStatus, anchorLine, fileName } from "../pr/model";
@@ -19,7 +18,7 @@ import { openPrLocation, openPrTab } from "../pr/open";
 import { draftKey, setDraft, useThreadDrafts } from "../review/drafts";
 import { statusText } from "../review/ThreadInlay";
 import { openThreadOnFirstSight } from "./threadOpen";
-import { Frame } from "./Frame";
+import { POST_ACTION, POST_AND_RESOLVE_ACTION, THREAD_ACTIONS } from "./asks";
 import { repoRelative, reviewThreadData } from "./model";
 import styles from "./Cards.module.css";
 
@@ -82,6 +81,17 @@ export function ReviewThreadCard(props: ChatCardProps) {
     if (showsNow) openThreadOnFirstSight(props.task, card.id, pr!, path!, line0, threadId!);
   }, [showsNow, props.task, card.id, pr, path, line0, threadId]);
 
+  const docked = props.surface === "dock";
+  const last = live?.comments.at(-1);
+  const replied = !!card.updatedMs && !!last && Date.parse(last.publishedAt ?? "") > card.updatedMs;
+  // Answered or resolved in the editor or on the web meanwhile: nothing is left to ask.
+  const settled = docked && !!live && (!open || replied);
+  const { dismiss } = props;
+  useEffect(() => {
+    if (settled) dismiss?.();
+    // oxlint-disable-next-line react/exhaustive-deps -- once, when it settles
+  }, [settled]);
+
   if (!pr || !threadId) return <>{props.fallback}</>;
 
   const author = first?.author.displayName ?? data.author;
@@ -89,23 +99,58 @@ export function ReviewThreadCard(props: ChatCardProps) {
   const comment = excerpt(first?.content ?? data.comment);
   const line = line0 === null ? null : line0 + 1;
   const n = (live?.comments.length ?? 1) - 1;
-  const ready = !!draft?.text.trim();
+  const reply = draft?.text ?? "";
+  const asks = card.state === "active" && !!data.suggestedReply;
   const openAtLine = () => path && void openPrLocation(pr, path, line0, threadId);
+  const url = live?.webUrl ?? data.url;
+  const post = (resolve: boolean) =>
+    props.runAction(resolve ? POST_AND_RESOLVE_ACTION : POST_ACTION, {
+      name: resolve ? "Post and resolve" : "Post reply",
+      note: `posted the reply to thread ${threadId} of PR ${pr}`,
+      value: { pr, thread: threadId, text: reply },
+    });
+  const buttons: ChatCardButton[] = [];
+  if (asks)
+    buttons.push(
+      {
+        id: POST_ACTION,
+        label: t("Post reply"),
+        kind: "main",
+        disabled: !reply.trim(),
+        run: () => post(false),
+      },
+      {
+        id: POST_AND_RESOLVE_ACTION,
+        label: t("Post and resolve"),
+        kind: "variant",
+        disabled: !reply.trim(),
+        run: () => post(true),
+      },
+    );
+  if (!docked)
+    buttons.push({
+      id: "openInPr",
+      label: t("Open in PR"),
+      kind: "link",
+      run: () => void openPrTab(pr, { thread: threadId }),
+    });
 
   return (
-    <Frame
+    <ChatCardFrame
       props={props}
-      title={tx`PR ${pr} · thread ${threadId}`}
-      caption={status ? t(statusText(status)) : (data.status ?? undefined)}
-      own={["post", "postAndResolve", "openInPr", "openAtLine"]}
-      buttons={
-        path ? (
-          <Button size="small" variant={ready && open ? "primary" : "secondary"} onClick={openAtLine}>
-            {t("Open at line")}
-          </Button>
-        ) : undefined
-      }
+      title={path ? (line === null ? fileName(path) : `${fileName(path)}:${line}`) : tx`Thread ${threadId}`}
+      ask={asks ? t("Reply to this comment?") : undefined}
+      caption={docked ? undefined : status ? t(statusText(status)) : (data.status ?? undefined)}
+      tone={open ? undefined : "good"}
+      icon={open ? "review-comment" : undefined}
+      own={THREAD_ACTIONS}
+      buttons={buttons}
     >
+      {comment && (
+        <p className={clsx(styles.text, styles.muted)} title={first?.content ?? data.comment ?? undefined}>
+          {comment}
+        </p>
+      )}
       <div className={styles.commentHead}>
         {path && (
           <button
@@ -118,33 +163,38 @@ export function ReviewThreadCard(props: ChatCardProps) {
             {line !== null ? `${fileName(path)}:${line}` : fileName(path)}
           </button>
         )}
-        {author && <span className={styles.strong}>{author}</span>}
+        {author && <span className={styles.muted}>{author}</span>}
         {date && <span className={styles.muted}>{day(date)}</span>}
         {n > 0 && <span className={styles.muted}>{n === 1 ? t("1 reply") : tx`${n} replies`}</span>}
         <span className={styles.spacer} />
-        <button type="button" className={styles.link} onClick={() => void openPrTab(pr, { thread: threadId })}>
-          {t("Open in PR")}
-        </button>
-        {(live?.webUrl ?? data.url) && (
+        {url && (
           <button
             type="button"
             className={styles.link}
             aria-label={tx("Open the thread on Azure DevOps")}
             data-tooltip={tx("Open the thread on Azure DevOps")}
-            onClick={() => void openExternalUrl((live?.webUrl ?? data.url)!)}
+            onClick={() => void openExternalUrl(url)}
           >
             <Icon name="external-link" size={12} />
           </button>
         )}
       </div>
-      {comment && (
-        <p className={styles.excerpt} title={first?.content ?? data.comment ?? undefined}>
-          {comment}
-        </p>
+      {docked && asks && (
+        <textarea
+          className={styles.textarea}
+          aria-label={tx("Reply")}
+          placeholder={tx("Write a reply")}
+          value={reply}
+          rows={Math.min(6, Math.max(2, reply.split("\n").length))}
+          onChange={(e) => setDraft(pr, threadId, e.target.value, "user")}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || !(e.metaKey || e.ctrlKey) || !reply.trim()) return;
+            e.preventDefault();
+            e.stopPropagation();
+            post(false);
+          }}
+        />
       )}
-      {ready && open && (
-        <p className={styles.hint}>{t("Suggested reply ready in the thread. Nothing is posted until you post it.")}</p>
-      )}
-    </Frame>
+    </ChatCardFrame>
   );
 }

@@ -392,9 +392,11 @@ test("a task's changes open in a tab of their own", async ({ workbench: page }) 
   await seedChanges(page);
   const box = messageBox(page);
   await expect(box).toBeVisible();
-  // The changed-files chip lists the files; Review opens the Changes pane.
-  const review = page.getByTestId("activity-bar").getByRole("button", { name: "Review", exact: true });
-  await review.click();
+  // The changed-files button lists the files, and All changes opens them together.
+  const bar = page.getByTestId("activity-bar");
+  const allChanges = bar.getByRole("button", { name: "All changes", exact: true });
+  await bar.getByRole("button", { name: "1 changed file", exact: true }).click();
+  await allChanges.click();
   const changes = page.getByRole("region", { name: "Changes", exact: true });
   await expect(changes).toBeVisible();
   await expect(changes.getByRole("tree", { name: "Changed files" }).getByText("file.ts")).toBeVisible();
@@ -405,7 +407,7 @@ test("a task's changes open in a tab of their own", async ({ workbench: page }) 
   await expect(box).toBeVisible();
 
   // Again: the same tab, not another one.
-  await review.click();
+  await allChanges.click();
   await expect(changes).toBeVisible();
   await expect(page.getByRole("tab", { name: `Changes: ${firstTask.title}` })).toHaveCount(1);
 });
@@ -415,7 +417,9 @@ test("a docked task's changes open in the editor, the conversation staying in pl
   const box = messageBox(page);
   await selectDraft(box, true);
   await seedChanges(page);
-  await page.getByTestId("activity-bar").getByRole("button", { name: "Review", exact: true }).click();
+  const bar = page.getByTestId("activity-bar");
+  await bar.getByRole("button", { name: "1 changed file", exact: true }).click();
+  await bar.getByRole("button", { name: "All changes", exact: true }).click();
   await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
   await expect(box).toBeVisible();
   await expect(box).toHaveText(draft);

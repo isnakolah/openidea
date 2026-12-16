@@ -419,7 +419,7 @@ it("names the model the default entry runs, without the Default wrapper", () => 
     "Haiku 4.5",
   );
   expect(chip([value("default", "Default (recommended)")])).toBe("Default (recommended)");
-  // With an effort level, the model chip sits beside the model settings chip.
+  // The model's effort follows its name on the same button.
   render(
     <ConfigPickers
       config={[
@@ -429,7 +429,7 @@ it("names the model the default entry runs, without the Default wrapper", () => 
       onChange={vi.fn()}
     />,
   );
-  expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent(/^claude-opus-5-5$/);
+  expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent(/^claude-opus-5-5Medium$/);
 });
 
 it("lists ACP models by their reported names and sends the complete id", () => {
@@ -593,49 +593,44 @@ describe("model settings", () => {
     render(<ConfigPickers config={copilotConfig()} onChange={onChange} />);
     const model = screen.getByRole("button", { name: "Model" });
     expect(model).toHaveTextContent("Claude Sonnet 5.5");
-    const settings = screen.getByRole("button", { name: "Model settings: medium" });
+    expect(model).toHaveTextContent("medium");
     expect(screen.getByRole("button", { name: "Mode" })).toHaveTextContent("AgentAllow All");
-    fireEvent.click(settings);
-    const dialog = screen.getByRole("dialog", { name: "Model settings" });
-    const effort = within(dialog).getByRole("listbox", { name: "Effort Level" });
-    expect(within(effort).getByRole("option", { name: "medium" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(effort).getByRole("option", { name: "XHigh" }));
+    fireEvent.click(model);
+    const dialog = screen.getByRole("dialog", { name: "Model" });
+    const effort = within(dialog).getByRole("radiogroup", { name: "Effort Level" });
+    expect(within(effort).getByRole("radio", { name: "medium" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(effort).getByRole("radio", { name: "XHigh" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("reasoning_effort", "xhigh");
-    // The only setting: choosing it closes the popup.
-    expect(screen.queryByRole("dialog", { name: "Model settings" })).not.toBeInTheDocument();
+    // The models and their settings share the popup, which stays for the next choice.
+    expect(screen.getByRole("dialog", { name: "Model" })).toBeInTheDocument();
   });
 
-  it("renders effort levels consistently as a vertical list regardless of option count", () => {
+  it("shows few levels as segments, and more than fit on a line as a list", () => {
     const onChange = vi.fn();
-    const config = copilotConfig().map((o) =>
-      o.category === "thought_level"
-        ? {
-            ...o,
-            values: ["Low", "Medium", "High", "Extra high", "Max", "Ultra"].map((name) =>
-              value(name.toLowerCase().replace(" ", "-"), name),
-            ),
-            current: "max",
-          }
-        : o,
+    const withLevels = (names: string[], current: string) =>
+      copilotConfig().map((o) =>
+        o.category === "thought_level"
+          ? { ...o, values: names.map((name) => value(name.toLowerCase().replaceAll(" ", "-"), name)), current }
+          : o,
+      );
+    const { unmount } = render(
+      <ConfigPickers config={withLevels(["Low", "Medium", "High", "Extra high", "Max"], "max")} onChange={onChange} />,
     );
-    render(<ConfigPickers config={config} onChange={onChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "Model settings: Max" }));
-    const dialog = screen.getByRole("dialog", { name: "Model settings" });
-    expect(within(dialog).queryByRole("radiogroup")).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole("button", { name: /Reasoning Effort/ })).not.toBeInTheDocument();
-    const levels = within(dialog).getByRole("listbox", { name: "Effort Level" });
-    expect(within(levels).getByRole("option", { name: /Max/ })).toHaveAttribute("aria-selected", "true");
-    // Clicking the already-selected value in a single-setting popup closes it without emitting a redundant change.
-    fireEvent.click(within(levels).getByRole("option", { name: /Max/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    const segments = screen.getByRole("radiogroup", { name: "Effort Level" });
+    expect(within(segments).getByRole("radio", { name: "Max" })).toHaveAttribute("aria-checked", "true");
+    // The one chosen already: no redundant change.
+    fireEvent.click(within(segments).getByRole("radio", { name: "Max" }));
     expect(onChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog", { name: "Model settings" })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Model settings: Max" }));
-    const reopened = screen.getByRole("dialog", { name: "Model settings" });
-    fireEvent.click(within(reopened).getByRole("option", { name: /Extra high/ }));
+    fireEvent.click(within(segments).getByRole("radio", { name: "Extra high" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("reasoning_effort", "extra-high");
-    // The only setting: choosing it is done.
-    expect(screen.queryByRole("dialog", { name: "Model settings" })).not.toBeInTheDocument();
+    unmount();
+
+    const long = ["Minimal reasoning", "Balanced reasoning", "Extended reasoning"];
+    render(<ConfigPickers config={withLevels(long, "balanced-reasoning")} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    const list = screen.getByRole("listbox", { name: "Effort Level" });
+    expect(within(list).getByRole("option", { name: "Balanced reasoning" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("keeps agent effort labels as written in every UI language", () => {
@@ -654,11 +649,11 @@ describe("model settings", () => {
           : o,
       );
       render(<ConfigPickers config={config} onChange={vi.fn()} />);
-      fireEvent.click(screen.getByRole("button", { name: /: High$/ }));
-      const levels = within(screen.getByRole("dialog")).getByRole("listbox", { name: "推理强度" });
-      expect(within(levels).getByRole("option", { name: "High" })).toHaveAttribute("aria-selected", "true");
+      fireEvent.click(screen.getByRole("button", { name: "Model" }));
+      const levels = within(screen.getByRole("dialog")).getByRole("radiogroup", { name: "推理强度" });
+      expect(within(levels).getByRole("radio", { name: "High" })).toHaveAttribute("aria-checked", "true");
       for (const name of ["Low", "Medium", "Extra high", "Max", "Ultra"])
-        expect(within(levels).getByRole("option", { name })).toBeInTheDocument();
+        expect(within(levels).getByRole("radio", { name })).toBeInTheDocument();
       expect(within(levels).queryByText(/低|高|最大值/)).not.toBeInTheDocument();
     } finally {
       useI18n.setState({ texts: previous });
@@ -687,7 +682,7 @@ describe("model settings", () => {
       ];
       const onChange = vi.fn();
       render(<ConfigPickers config={config} onChange={onChange} />);
-      fireEvent.click(screen.getByRole("button", { name: `Model settings: ${label}: Off` }));
+      fireEvent.click(screen.getByRole("button", { name: "Model" }));
       const dialog = within(screen.getByRole("dialog"));
       const toggle = dialog.getByRole("switch", { name: label });
       expect(toggle).toHaveAttribute("aria-checked", "false");
@@ -718,8 +713,8 @@ describe("model settings", () => {
     ];
     render(<ConfigPickers config={config} onChange={vi.fn()} />);
     expect(screen.queryByRole("switch", { name: "Fast" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Model settings: Fast: Off" }));
-    const dialog = screen.getByRole("dialog", { name: "Model settings" });
+    fireEvent.click(screen.getByRole("button", { name: "Model" }));
+    const dialog = screen.getByRole("dialog", { name: "Model" });
     expect(within(dialog).getByRole("switch", { name: "Fast" })).toHaveAttribute("aria-checked", "false");
   });
 
@@ -748,7 +743,7 @@ describe("model settings", () => {
     expect(onChange).toHaveBeenLastCalledWith(option.id, "false");
   });
 
-  it("keeps the model list to models and the settings chip to every model setting", () => {
+  it("lists the models, then every setting of the chosen one", () => {
     const onChange = vi.fn();
     const cfg = copilotConfig().map((o) =>
       o.id === "model"
@@ -773,14 +768,12 @@ describe("model settings", () => {
     render(<ConfigPickers config={cfg} onChange={onChange} />);
     const model = screen.getByRole("button", { name: "Model" });
     expect(model).toHaveTextContent("Claude Sonnet 5.5");
-    const settings = screen.getByRole("button", { name: /^Model settings:/ });
-    expect(settings).toHaveTextContent("medium · 1M");
+    expect(model).toHaveTextContent("medium · 1M");
 
     fireEvent.click(model);
     const models = screen.getByRole("dialog", { name: "Model" });
     expect(within(models).queryByText("Balanced")).not.toBeInTheDocument();
     expect(within(models).getByText("Medium cost")).toBeVisible();
-    expect(within(models).queryByRole("radio")).not.toBeInTheDocument();
     expect(within(models).queryByRole("button", { name: /^Configure/ })).not.toBeInTheDocument();
     // Short model lists omit search and pin clutter.
     expect(within(models).queryByPlaceholderText("Search…")).not.toBeInTheDocument();
@@ -790,17 +783,15 @@ describe("model settings", () => {
     expect(screen.queryByRole("dialog", { name: "Model" })).not.toBeInTheDocument();
 
     onChange.mockClear();
-    fireEvent.click(settings);
-    const dialog = screen.getByRole("dialog", { name: "Model settings" });
-    expect(within(dialog).queryByRole("button", { name: "Back to models" })).not.toBeInTheDocument();
-    const effortList = within(dialog).getByRole("listbox", { name: "Effort Level" });
-    expect(within(effortList).getByRole("option", { name: "medium" })).toHaveAttribute("aria-selected", "true");
-    const contextList = within(dialog).getByRole("listbox", { name: "Context Size" });
-    expect(within(contextList).getByRole("option", { name: "1M" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(contextList).getByRole("option", { name: "200K" }));
+    fireEvent.click(model);
+    const dialog = screen.getByRole("dialog", { name: "Model" });
+    const effort = within(dialog).getByRole("radiogroup", { name: "Effort Level" });
+    expect(within(effort).getByRole("radio", { name: "medium" })).toHaveAttribute("aria-checked", "true");
+    const context = within(dialog).getByRole("radiogroup", { name: "Context Size" });
+    expect(within(context).getByRole("radio", { name: "1M" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(within(context).getByRole("radio", { name: "200K" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("contextTier", "default");
-    // Several settings: the popup stays for the next one.
-    expect(screen.getByRole("dialog", { name: "Model settings" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Model" })).toBeInTheDocument();
   });
 
   it("shows search and pin on long model lists and filters with the keyboard", () => {
@@ -871,12 +862,13 @@ describe("model settings", () => {
       values: [value("300k", "300K"), value("1m", "1M")],
     });
     render(<ConfigPickers config={cfg} onChange={onChange} />);
-    const settings = screen.getByRole("button", { name: /^Model settings:/ });
-    expect(settings).toHaveTextContent("medium · 1M");
-    fireEvent.click(settings);
-    const dialog = screen.getByRole("dialog", { name: "Model settings" });
-    const contextList = within(dialog).getByRole("listbox", { name: "Context Size" });
-    fireEvent.click(within(contextList).getByRole("option", { name: "300K" }));
+    const model = screen.getByRole("button", { name: "Model" });
+    expect(model).toHaveTextContent("medium · 1M");
+    fireEvent.click(model);
+    const context = within(screen.getByRole("dialog", { name: "Model" })).getByRole("radiogroup", {
+      name: "Context Size",
+    });
+    fireEvent.click(within(context).getByRole("radio", { name: "300K" }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith("context", "300k");
   });
 
@@ -908,12 +900,12 @@ describe("model settings", () => {
       },
     );
     const { rerender } = render(<ConfigPickers config={cfg} onChange={vi.fn()} />);
-    const settings = screen.getByRole("button", { name: /^Model settings:/ });
+    const settings = screen.getByRole("button", { name: "Model" });
     expect(settings).toHaveTextContent("medium · 500K");
     expect(settings).toHaveAttribute("title", expect.stringContaining("Fast: Off"));
 
     rerender(<ConfigPickers config={cfg} values={{ fast: "true" }} onChange={vi.fn()} />);
-    expect(screen.getByRole("button", { name: /^Model settings:/ })).toHaveTextContent("medium · 500K · Fast");
+    expect(screen.getByRole("button", { name: "Model" })).toHaveTextContent("medium · 500K · Fast");
   });
 });
 

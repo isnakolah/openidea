@@ -1,9 +1,8 @@
 /**
- * The `ticket` card (Stage 1 · Ticket): key, type, status and priority, components, labels and
- * assignee, the summary, what and why, the acceptance criteria (three, then "Show all"), the open
- * questions and a link to the full ticket; under it, how to work (Guided, Pair, Solo), "Work in a
- * worktree", "Move to In Progress" and Start task. Nothing changes in Jira or on disk until Start
- * task is clicked: it runs `workflow.card.ticket.start` with the choices.
+ * The `ticket` card (Stage 1 · Ticket). Above the message box it asks how to work on the ticket:
+ * in a worktree or in this checkout, moving it to In Progress, and Start task (Guided, or as a
+ * pair or solo from its menu). In the conversation its line opens to the ticket at a glance.
+ * Nothing changes in Jira or on disk until Start task: it runs `workflow.card.ticket.start`.
  */
 import { useEffect, useState } from "react";
 import type { TicketWorktreeNames } from "@/bindings";
@@ -12,18 +11,17 @@ import { useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { Button, Checkbox, SegmentedControl } from "@/ui";
-import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
+import { Checkbox, NumberedChoices } from "@/ui";
+import { ChatCardFrame, useKept, type ChatCardButton } from "@/workbench/ChatCard";
 import { editorService, type ChatCardProps } from "@/workbench/contributions";
-import clsx from "clsx";
 import { browseUrl } from "../site";
+import { START_ACTION } from "./asks";
 import { InlineText, inlineNodes } from "./InlineText";
 import {
   CRITERIA_SHOWN,
   keyed,
   OPEN_TICKET_ACTION,
   startNote,
-  statusTone,
   ticketView,
   transitionTarget,
   WORK_MODES,
@@ -49,8 +47,6 @@ function useWorktreeNames(key: string | null, summary: string, type: string | nu
   return names;
 }
 
-const modeLabel = (mode: WorkMode) => WORK_MODES.find((m) => m.value === mode)?.label ?? "Guided";
-
 /** Opens a source the agent found: the page in the browser, or the file at its line. */
 function openFound(f: FoundSource, cwd: string) {
   if (f.url) return void openExternalUrl(f.url);
@@ -62,68 +58,124 @@ function openFound(f: FoundSource, cwd: string) {
   void editorService().openFile(path, { selection, focus: true });
 }
 
-export function TicketCard({ card, cwd, runAction, fallback }: ChatCardProps) {
+/** What Start task is called in each way of working; Guided is the main button. */
+const START_LABELS: Record<WorkMode, string> = {
+  guided: "Start task",
+  pair: "Start as a pair",
+  solo: "Start solo",
+};
+
+export function TicketCard(props: ChatCardProps) {
   const t = useTx();
+  const { card, cwd, runAction } = props;
   const workflow = useProjectWorkflow((s) => s.workflow);
   const ticket = ticketView(card);
   const base = workflow?.jira?.baseUrl?.replace(/\/+$/, "") ?? null;
+  const kept = `${props.task}\u0000${card.id}`;
   const [allCriteria, setAllCriteria] = useState(false);
-  const [mode, setMode] = useState<WorkMode>("guided");
-  const [worktree, setWorktree] = useState(workflow?.worktree?.auto ?? true);
-  const [transition, setTransition] = useState(true);
-  const [started, setStarted] = useState<WorkMode | null>(null);
-  const names = useWorktreeNames(ticket?.key ?? null, ticket?.summary ?? "", ticket?.type ?? null);
-  if (!ticket) return fallback;
+  const [worktree, setWorktree] = useKept(`${kept}\u0000worktree`, workflow?.worktree?.auto ?? true);
+  const [transition, setTransition] = useKept(`${kept}\u0000transition`, true);
+  const docked = props.surface === "dock";
+  const names = useWorktreeNames(docked ? (ticket?.key ?? null) : null, ticket?.summary ?? "", ticket?.type ?? null);
+  if (!ticket) return props.fallback;
 
   const url = ticket.url ?? browseUrl(ticket.key, base);
   const inProgress = transitionTarget(workflow?.jira?.transitions, "start") ?? "In Progress";
-  const shown = allCriteria ? ticket.acceptance : ticket.acceptance.slice(0, CRITERIA_SHOWN);
-  const meta = [...ticket.components, ...ticket.labels, ticket.assignee].filter(Boolean).join(" · ");
-  const active = card.state === "active" && !started;
-
-  const start = () => {
+  const active = card.state === "active";
+  const start = (mode: WorkMode) => {
     const choices: StartChoices = { mode, worktree, transition };
     const value: StartValue = { ...choices, key: ticket.key, summary: ticket.summary, issueType: ticket.type };
-    setStarted(mode);
-    runAction("start", { name: "Start task", note: startNote(ticket.key, choices, inProgress), value });
+    runAction(START_ACTION, {
+      name: START_LABELS[mode],
+      note: startNote(ticket.key, choices, inProgress),
+      value,
+    });
   };
+  const read: ChatCardButton = {
+    id: "read",
+    label: t("Open ticket"),
+    kind: "link",
+    run: () => void executeAction(OPEN_TICKET_ACTION, { key: ticket.key, url }),
+  };
+  const criteria = ticket.acceptance.length;
+  const questions = ticket.questions.length;
 
-  return (
-    <div className={styles.wrap}>
-      <section
-        className={clsx(styles.card, card.state === "dismissed" && styles.dismissed)}
-        data-workflow-card="ticket"
-        aria-label={`${ticket.key} ${ticket.summary}`}
+  if (docked)
+    return (
+      <ChatCardFrame
+        props={props}
+        title={ticket.key}
+        ask={t`How do you want to work on ${ticket.key}?`}
+        own={[START_ACTION]}
+        digits={[() => setWorktree(true), () => setWorktree(false)]}
+        buttons={
+          active
+            ? [
+                ...WORK_MODES.map((m): ChatCardButton => ({
+                  id: `${START_ACTION}:${m.value}`,
+                  label: t(START_LABELS[m.value]),
+                  kind: m.value === "guided" ? "main" : "variant",
+                  run: () => start(m.value),
+                })),
+                read,
+              ]
+            : [read]
+        }
       >
-        <div className={styles.head}>
-          {url ? (
-            <a
-              className={clsx(styles.link, styles.key)}
-              href={url}
-              onClick={(e) => {
-                e.preventDefault();
-                void openExternalUrl(url);
-              }}
-            >
-              {ticket.key}
-            </a>
-          ) : (
-            <span className={styles.key}>{ticket.key}</span>
-          )}
-          {ticket.type && <span className={styles.pill}>{ticket.type}</span>}
-          {ticket.status && (
-            <span className={clsx(styles.pill, styles[statusTone(ticket.status)])}>{ticket.status}</span>
-          )}
-          {ticket.priority && <span className={styles.pill}>{ticket.priority}</span>}
-          <span className={styles.spacer} />
-          <ChatCardUpdated updatedMs={card.updatedMs} />
-          {url && (
-            <button type="button" className={styles.link} onClick={() => void openExternalUrl(url)}>
-              {t("Open in Jira")}
-            </button>
-          )}
-        </div>
-        <p className={styles.summary}>{ticket.summary}</p>
+        <p className={styles.text}>
+          {[
+            ticket.summary,
+            criteria === 1 ? t("1 acceptance criterion") : criteria > 1 ? t`${criteria} acceptance criteria` : null,
+            questions === 1 ? t("1 open question") : questions > 1 ? t`${questions} open questions` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+        <NumberedChoices
+          label={t`How do you want to work on ${ticket.key}?`}
+          selected={worktree ? 0 : 1}
+          onChoose={(i) => setWorktree(i === 0)}
+          choices={[
+            {
+              label: t("In a worktree"),
+              detail: names ? `${names.folder} · ${names.branch}` : t("Your current checkout stays as it is."),
+            },
+            {
+              label: t("In this checkout"),
+              detail: t("Stays on the branch that is checked out."),
+            },
+          ]}
+        />
+        <Checkbox checked={transition} onChange={setTransition} label={t`Move to ${inProgress}`} />
+      </ChatCardFrame>
+    );
+
+  const shown = allCriteria ? ticket.acceptance : ticket.acceptance.slice(0, CRITERIA_SHOWN);
+  const meta = [ticket.type, ticket.priority, ...ticket.components, ...ticket.labels, ticket.assignee]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <ChatCardFrame
+      props={props}
+      title={`${ticket.key} ${ticket.summary}`}
+      figure={ticket.status}
+      icon="issue-open"
+      buttons={[
+        read,
+        ...(url
+          ? [
+              {
+                id: "web",
+                label: t("Open in Jira"),
+                kind: "link" as const,
+                run: () => void openExternalUrl(url),
+              },
+            ]
+          : []),
+      ]}
+    >
+      <div className={styles.details}>
+        <span className={styles.summary}>{ticket.summary}</span>
         {(meta || ticket.parent) && (
           <span className={styles.meta}>
             {meta}
@@ -194,56 +246,7 @@ export function TicketCard({ card, cwd, runAction, fallback }: ChatCardProps) {
             </ul>
           </>
         )}
-        <button
-          type="button"
-          className={styles.link}
-          onClick={() => void executeAction(OPEN_TICKET_ACTION, { key: ticket.key, url })}
-        >
-          {t("Read the full ticket in the editor")}
-        </button>
-      </section>
-      {active ? (
-        <div className={styles.start}>
-          <div className={styles.row}>
-            <span className={styles.ask}>{t("How do you want to work?")}</span>
-            <SegmentedControl
-              aria-label={t("How do you want to work?")}
-              value={mode}
-              options={WORK_MODES.map((m) => ({ value: m.value, label: m.label }))}
-              onChange={setMode}
-            />
-          </div>
-          <Checkbox
-            checked={worktree}
-            onChange={setWorktree}
-            label={
-              <>
-                {t("Work in a worktree")}
-                {names && (
-                  <>
-                    {": "}
-                    <span className={styles.folder} title={names.branch}>
-                      {names.folder} · {names.branch}
-                    </span>
-                  </>
-                )}
-              </>
-            }
-          />
-          <div className={styles.row}>
-            <Checkbox checked={transition} onChange={setTransition} label={t`Move to ${inProgress}`} />
-            <Button size="small" variant="primary" onClick={start}>
-              {t("Start task")}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        started && (
-          <span className={styles.started} role="status">
-            {t`Started in ${t(modeLabel(started))} mode`}
-          </span>
-        )
-      )}
-    </div>
+      </div>
+    </ChatCardFrame>
   );
 }

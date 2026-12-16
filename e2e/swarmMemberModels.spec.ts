@@ -62,25 +62,28 @@ test("member models pick a model and effort and go back to the default", async (
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings.getByText("No models reported by this agent yet")).toBeVisible();
   const modelChip = settings.getByRole("button", { name: "Model", exact: true });
-  await expect(modelChip).toHaveText("Default");
+  const modelName = modelChip.locator("[class*='_chipValue_']");
+  const effort = modelChip.locator("[class*='_modelDetail_']");
+  await expect(modelName).toHaveText("Default");
   await modelChip.click();
   const modelPopup = page.getByRole("dialog", { name: "Model", exact: true });
   await modelPopup.getByRole("option", { name: "GPT-5", exact: true }).click();
-  await expect(modelChip).toHaveText("GPT-5");
+  await expect(modelName).toHaveText("GPT-5");
   expect(await staged("agents.swarm.memberModels")).toEqual({ codex: "gpt-5" });
 
-  await settings.getByRole("button", { name: /^Model settings/ }).click();
-  await page.getByRole("option", { name: "High", exact: true }).click();
+  await effort.click();
+  await modelPopup.getByRole("radio", { name: "High", exact: true }).click();
   expect(await staged("agents.swarm.memberEfforts")).toEqual({ codex: "high" });
-  await expect(settings.getByRole("button", { name: /^Model settings/ })).toHaveText("High");
+  await expect(effort).toHaveText("High");
+  await page.keyboard.press("Escape");
   await settings.screenshot({ path: info.outputPath("01-chosen.png"), animations: "disabled" });
 
   await modelChip.click();
   await modelPopup.getByRole("option", { name: "Default", exact: true }).click();
-  await expect(modelChip).toHaveText("Default");
+  await expect(modelName).toHaveText("Default");
   // Back to the saved (empty) value: nothing left staged.
   expect(await staged("agents.swarm.memberModels")).toBeUndefined();
-  await settings.getByRole("button", { name: /^Model settings/ }).click();
-  await page.getByRole("option", { name: "Default", exact: true }).click();
+  await effort.click();
+  await modelPopup.getByRole("radio", { name: "Default", exact: true }).click();
   expect(await staged("agents.swarm.memberEfforts")).toBeUndefined();
 });

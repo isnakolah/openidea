@@ -83,15 +83,15 @@ for (const theme of ["light", "dark"] as const) {
     const box = page.getByRole("textbox", { name: "Message", exact: true });
     const send = page.getByRole("button", { name: "Send" });
     const optimize = page.getByRole("button", { name: "Optimize Prompt" });
-    await expect(optimize).toBeVisible();
-    await expect(optimize).toBeDisabled();
+    // Both appear with a draft.
+    await expect(optimize).toHaveCount(0);
+    await box.fill("add logout to the settings page");
+    await expect(optimize).toBeEnabled();
     // The user finds it next to the send button, on its left.
     const sendBox = await send.boundingBox();
     const optimizeBox = await optimize.boundingBox();
     expect(sendBox && optimizeBox && optimizeBox.x < sendBox.x).toBe(true);
 
-    await box.fill("add logout to the settings page");
-    await expect(optimize).toBeEnabled();
     await page
       .locator("[data-agent-composer]")
       .screenshot({ path: testInfo.outputPath(`optimize-${theme}.png`), animations: "disabled" });

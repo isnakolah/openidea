@@ -1,0 +1,189 @@
+/* The requests above the message box, in its frame. */
+.dock {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--agent-fs-ui, var(--fs-ui));
+}
+.dock:focus {
+  outline: none;
+}
+.dock:focus-visible {
+  box-shadow: inset 2px 0 0 var(--focus-ring);
+}
+.queue {
+  flex: none;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 var(--space-1-5) 0 var(--space-3);
+}
+.dock > .head {
+  min-height: 36px;
+  background: var(--bg-elev);
+}
+.progress {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  margin-inline-start: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.progress:hover {
+  background: var(--bg-toolbar-hover);
+}
+.receipt ~ .progress {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+.progress:focus-visible,
+.row:focus-visible,
+.change:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.spacer,
+.receipt {
+  flex: 1;
+  min-width: 0;
+}
+.foldedTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 180px;
+  margin: 0;
+  padding: 0 var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+}
+.row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 26px;
+  padding: 2px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  text-align: start;
+}
+button.row:hover {
+  background: var(--bg-tree-hover);
+  color: var(--fg);
+}
+.rowCurrent {
+  color: var(--fg-strong);
+}
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.side {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.change {
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+.change:hover {
+  text-decoration: underline;
+}
+.dot {
+  flex: none;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  border: 1.5px solid var(--fg-muted);
+  border-radius: 50%;
+}
+.dotBlocking {
+  border-color: var(--warning);
+  background: var(--warning);
+}
+.done {
+  display: inline-flex;
+  flex: none;
+  color: var(--success);
+}
+.current {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: min(400px, 50vh);
+}
+.current[aria-busy] {
+  opacity: 0.6;
+}
+/* A permission's command or detail. */
+.command {
+  max-height: 180px;
+  margin: 0;
+  padding: var(--space-2) 10px;
+  overflow: auto;
+  border-radius: var(--radius-row);
+  background: var(--bg-elev);
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.detail {
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}
+.error {
+  color: var(--danger);
+  font-size: var(--fs-small);
+}

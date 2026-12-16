@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { AgentTask, WorkflowCard } from "@/bindings";
+import { registerAction } from "@/platform/actions";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { StageStepper } from "./StageStepper";
 import { shortPath, WorktreeCard } from "./WorktreeCard";
@@ -22,6 +23,7 @@ describe("worktree card", () => {
       <WorktreeCard
         task="t1"
         cwd="/p"
+        surface="chat"
         runAction={runAction}
         fallback={<p>plain</p>}
         card={card({
@@ -33,17 +35,20 @@ describe("worktree card", () => {
         })}
       />,
     );
-    expect(screen.getByText("Switched to a worktree for CRT-7")).toBeTruthy();
-    expect(screen.getByText("../Repo.worktrees/CRT-7")).toBeTruthy();
+    const line = document.querySelector("summary")!;
+    expect(line).toHaveTextContent("Moved to a worktreeCRT-7");
+    fireEvent.click(line);
+    expect(screen.getByText("../Repo.worktrees/CRT-7, on feature/CRT-7-round from origin/main.")).toBeTruthy();
     expect(screen.getByText(/Your main checkout on feature\/CRT-6-farms is untouched\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Undo, stay in main checkout" }));
-    expect(runAction).toHaveBeenCalledWith("undo", {
-      name: "Undo, stay in main checkout",
-    });
+    const opened = vi.fn();
+    const off = registerAction({ id: "workflow.card.worktree.openWindow", title: "Open", run: opened });
     fireEvent.click(screen.getByRole("button", { name: "Open in new window" }));
-    expect(runAction).toHaveBeenLastCalledWith("openWindow", {
-      name: "Open in new window",
-    });
+    // Looking at it in a window answers nothing, so the agent isn't told.
+    expect(opened).toHaveBeenCalledOnce();
+    expect(runAction).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(runAction).toHaveBeenCalledExactlyOnceWith("undo", { name: "Undo, stay in main checkout" });
+    off();
   });
 
   it("says what Undo did, without buttons", () => {
@@ -51,6 +56,7 @@ describe("worktree card", () => {
       <WorktreeCard
         task="t1"
         cwd="/p"
+        surface="chat"
         runAction={vi.fn()}
         fallback={<p>plain</p>}
         card={card({
