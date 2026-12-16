@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentTask, AgentWorkStatus } from "@/bindings";
 import { deriveWorkItems } from "../workItems";
-import { initialRow, sessionGroups, similarSession, workOf, type ListInput } from "./sessionsModel";
+import { initialRow, sessionGroups, similarSession, taskRow, workOf, type ListInput } from "./sessionsModel";
 
 function task(id: string, patch: Partial<AgentTask> = {}): AgentTask {
   return {
@@ -201,5 +201,29 @@ describe("sessionGroups by ticket", () => {
     const suggestions = [{ id: "todo", icon: "bulb", text: "Fix it", source: "TODO", prompt: "Fix it" }];
     expect(shape(input(tasks, { tag: "research", suggestions }))).toEqual([["ready", ["research"]]]);
     expect(shape(input(tasks, { tag: "all", suggestions })).map(([g]) => g)).toEqual(["ready", "suggestions"]);
+  });
+});
+
+describe("taskRow cues", () => {
+  const input = { tasks: [], status: new Map(), items: [], waiting: new Set() } as unknown as ListInput;
+
+  it("marks a swarm's coordinator with the team's status, and its members as members", () => {
+    const lead = taskRow(
+      {
+        ...task("c", { swarm: { swarmId: "s", member: "coordinator" } as AgentTask["swarm"] }),
+        swarmStatus: "needsInput",
+      },
+      input,
+    );
+    expect(lead.swarm).toEqual({ coordinator: true, status: "needsInput" });
+    const seat = taskRow(task("m", { swarm: { swarmId: "s", member: "api" } as AgentTask["swarm"] }), input);
+    expect(seat.swarm).toEqual({ coordinator: false, status: undefined });
+    expect(taskRow(task("plain"), input).swarm).toBeUndefined();
+  });
+
+  it("gives a ready session with background work the icon of what runs", () => {
+    const bg = [{ id: "b", kind: "local_bash" }] as unknown as AgentTask["background"];
+    expect(taskRow(task("r", { background: bg }), input).background).toBe("terminal");
+    expect(taskRow(task("x", { status: "running", background: bg }), input).background).toBeUndefined();
   });
 });

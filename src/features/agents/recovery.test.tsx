@@ -313,7 +313,7 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
       );
 
       expect(screen.getByText("Build watcher")).toBeInTheDocument();
-      // MERGE-DESIGN(G2): Sessions-style panel rows have no slot for the background-work icon yet; the status bar shows it.
+      expect(screen.getByRole("img", { name: "Running in the background" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /1 in background/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /1 running/i })).not.toBeInTheDocument();
     } finally {

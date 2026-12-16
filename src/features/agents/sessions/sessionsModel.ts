@@ -5,7 +5,8 @@
  */
 import type { AgentTask, AgentWorkStatus, ExternalSession } from "@/bindings";
 import { relativePath } from "@/platform/project";
-import { isInterrupted, taskDisplayTitle } from "../model";
+import type { IconName } from "@/ui/icons";
+import { backgroundTaskIcon, hasBackgroundTasks, isInterrupted, taskDisplayTitle, type TaskListState } from "../model";
 import { matchWorkItem, type WorkItem } from "../workItems";
 import type { Awaiting } from "./attention";
 import { tagOf, ticketKeyOf, type SessionsGrouping, type TagFilter } from "./workflowModel";
@@ -54,6 +55,10 @@ export interface SessionRow {
   work: { label: string; tone: Tone } | null;
   /** A session of this project that another app recorded and no task holds yet. */
   external?: ExternalRow;
+  /** A swarm's seat: its coordinator shows the swarm, with the team's status when one stands out. */
+  swarm?: { coordinator: boolean; status?: TaskListState["swarmStatus"] };
+  /** A ready session whose work still runs in the background: the icon that says what runs. */
+  background?: IconName;
 }
 
 /** What a Not imported row needs to show, import and fork its session. */
@@ -150,7 +155,7 @@ export const AWAITING_WORK: Record<Awaiting, string> = {
 };
 
 /** The row of `task`, as Sessions' list shows it. */
-export function taskRow(task: AgentTask, input: ListInput): SessionRow {
+export function taskRow(task: AgentTask & TaskListState, input: ListInput): SessionRow {
   const status = input.status.get(task.id);
   const awaits = task.status === "archived" ? undefined : input.awaiting?.get(task.id);
   const kind = rowKind(task, status, input.waiting.has(task.id) || !!awaits);
@@ -165,6 +170,8 @@ export function taskRow(task: AgentTask, input: ListInput): SessionRow {
     issue: issueOf(input.items, task.id),
     place: placeOf(task, status),
     work: awaits && kind === "waiting" ? { label: AWAITING_WORK[awaits], tone: "orange" } : workOf(task, status),
+    ...(task.swarm ? { swarm: { coordinator: task.swarm.member === "coordinator", status: task.swarmStatus } } : {}),
+    ...(task.status === "ready" && hasBackgroundTasks(task) ? { background: backgroundTaskIcon(task) } : {}),
   };
 }
 
