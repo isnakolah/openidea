@@ -231,6 +231,6 @@ for (const theme of ["light", "dark"] as const) {
     await expect(toggle).toHaveCount(0);
     await expect(bar.getByText("pnpm build")).toBeVisible();
     await update(0);
-    await expect(bar).toHaveCount(0);
+    await expect(bar.getByText("pnpm build")).toHaveCount(0);
   });
 }

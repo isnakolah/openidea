@@ -6,8 +6,8 @@ import clsx from "clsx";
 import type { AgentConfigOption, AgentConfigValue } from "@/bindings";
 import { useFormFactor } from "@/platform/formFactor";
 import { providerIcon } from "./model";
-import { useTx } from "@/platform/i18n";
-import { Dialog, Icon, IconButton, Popup, Select, T, Toggle } from "@/ui";
+import { useTx, VerbatimTextContext } from "@/platform/i18n";
+import { Dialog, Icon, IconButton, Popup, SegmentedControl, Select, T, Toggle } from "@/ui";
 import { SelectListbox, type SelectOption } from "@/ui/Select";
 import { Spinner } from "@/ui/Spinner";
 import {
@@ -268,6 +268,9 @@ export function computeOverflowLayout({
   return { compactDetail: false, collapsedCount: secondaryWidths.length };
 }
 
+/** The mode picker shortens its name down to this before it moves into the settings menu. */
+const MODE_MIN_WIDTH = 76;
+
 const selected = (option: AgentConfigOption, value: string | null) =>
   option.values.find((v) => v.value === value) ?? null;
 
@@ -501,7 +504,8 @@ export function ConfigPickers({ config, values, onChange, modelRefresh }: Config
         }
         if (child.hasAttribute("data-config-secondary")) {
           const idx = secondaryWidths.length;
-          secondaryWidths.push(child.getBoundingClientRect().width);
+          const width = child.getBoundingClientRect().width;
+          secondaryWidths.push(child.hasAttribute("data-config-mode") ? Math.min(width, MODE_MIN_WIDTH) : width);
           const detail = child.querySelector<HTMLElement>("[data-chip-detail]");
           if (detail) {
             const chipGap = parseFloat(getComputedStyle(detail.parentElement!).columnGap) || 0;
@@ -566,6 +570,7 @@ export function ConfigPickers({ config, values, onChange, modelRefresh }: Config
           <span
             key={o.id}
             data-config-secondary={isSecondary ? "" : undefined}
+            data-config-mode={o === mode ? "" : undefined}
             data-model-picker={o === model ? "" : undefined}
             className={clsx(styles.configPicker, isSecondary && styles.inlineSetting, collapsed && styles.collapsed)}
           >
@@ -787,8 +792,7 @@ function ModelPicker({
   modelRefresh?: ModelRefresh;
 }) {
   const tx = useTx();
-  // The model chip picks a model; the settings chip next to it holds the model's settings.
-  const [open, setOpen] = useState<"models" | "settings" | null>(null);
+  const [open, setOpen] = useState(false);
   const pinnedModels = useAgents((s) => s.pinnedModels);
   const longList = isLongModelList(model);
   const anchor = useRef<HTMLSpanElement>(null);
@@ -802,138 +806,99 @@ function ModelPicker({
   const shown = settings.filter((o) => o.values.length > 0);
   const summary = settingsSummary(shown, tx);
   const fullSummary = settingsSummary(shown, tx, true);
-  const toggle = (which: "models" | "settings") => {
-    if (open === which) return setOpen(null);
-    if (which === "models") modelRefresh?.onOpen?.();
-    setOpen(which);
+  const loading = !unavailable && !!modelRefresh?.loadingSettings;
+  const configurable = !unavailable && !loading && shown.length > 0;
+  const toggle = () => {
+    if (!open) modelRefresh?.onOpen?.();
+    setOpen(!open);
   };
-
-  const hasSettingsChip = !unavailable && !modelRefresh?.loadingSettings && !!summary;
 
   return (
     <span ref={anchor} className={styles.modelControl}>
       <button
         type="button"
-        className={clsx(styles.chip, styles.modelPrimary, hasSettingsChip && styles.modelPrimarySplit)}
+        className={clsx(styles.chip, styles.modelPrimary)}
         aria-label={tx(model.name)}
         aria-haspopup="dialog"
-        aria-expanded={open === "models"}
-        title={`${tx(model.name)}: ${modelName}`}
-        onClick={() => toggle("models")}
+        aria-expanded={open}
+        title={[`${tx(model.name)}: ${modelName}`, configurable && fullSummary].filter(Boolean).join(" · ")}
+        onClick={toggle}
       >
         <span className={styles.chipValue}>{modelName}</span>
-        {!hasSettingsChip && <Icon name="chevron-down" size={12} className={styles.chipChevron} />}
+        {configurable && summary && <span className={styles.modelDetail}>{summary}</span>}
+        <Icon name="chevron-down" size={12} className={styles.chipChevron} />
       </button>
-      {!unavailable && modelRefresh?.loadingSettings ? (
-        <LoadingSettingsChip />
-      ) : (
-        hasSettingsChip && (
-          <>
-            <span className={styles.modelDot} aria-hidden="true">
-              ·
-            </span>
-            <button
-              type="button"
-              className={clsx(styles.chip, styles.modelSettingsChip)}
-              aria-label={tx`Model settings: ${summary}`}
-              title={
-                fullSummary && fullSummary !== summary
-                  ? `${tx`Configure ${modelName}…`} (${fullSummary})`
-                  : tx`Configure ${modelName}…`
-              }
-              aria-haspopup="dialog"
-              aria-expanded={open === "settings"}
-              onClick={() => toggle("settings")}
-            >
-              <span className={styles.chipValue}>{summary}</span>
-              <Icon name="chevron-down" size={12} className={styles.chipChevron} />
-            </button>
-          </>
-        )
-      )}
+      {loading && <LoadingSettingsChip />}
       <Popup
-        open={!!open}
+        open={open}
         anchor={anchor}
-        onClose={() => setOpen(null)}
-        aria-label={tx(open === "settings" ? "Model settings" : "Model")}
+        onClose={() => setOpen(false)}
+        aria-label={tx("Model")}
         className={styles.modelEffortPopup}
       >
-        {open === "settings" ? (
-          <ModelSettings settings={shown} onChange={onChange} onDone={() => setOpen(null)} />
-        ) : (
-          <>
-            {unavailable && (
-              <p className={styles.catalogError} role="alert">
-                <T>Choose another model before starting.</T>
-              </p>
-            )}
-            {model.values.length > 0 || !modelRefresh ? (
-              <SelectListbox
-                aria-label={tx(model.name)}
-                value={modelValue}
-                options={configPickerOptions(model, pinnedModels, false)}
-                searchable={longList}
-                alignDetails
-                listClassName={styles.modelList}
-                onChoose={(v) => {
-                  onChange(model.id, v);
-                  setOpen(null);
-                }}
-                renderAction={(opt) => {
-                  const raw = model.values.find((v) => v.value === opt.value);
-                  if (!raw) return null;
-                  const pinned = pinnedModels.includes(raw.value);
-                  const showPin = longList || pinned;
-                  if (!raw.costCategory && !showPin) return null;
-                  return (
-                    <>
-                      <CostBadge category={raw.costCategory} />
-                      {showPin && (
-                        <button
-                          type="button"
-                          className={clsx(styles.modelRowConfigure, pinned && styles.pinnedButton)}
-                          aria-label={pinned ? tx("Unpin model") : tx("Pin model")}
-                          aria-pressed={pinned}
-                          title={pinned ? tx("Unpin model") : tx("Pin model")}
-                          onClick={() => togglePinnedModel(raw.value)}
-                        >
-                          <Icon name="pin" size={12} />
-                        </button>
-                      )}
-                    </>
-                  );
-                }}
-              />
-            ) : (
-              <p className={styles.catalogNote} role="status">
-                {modelRefresh?.refreshing ? <T>Loading models…</T> : <T>No models reported by this agent.</T>}
-              </p>
-            )}
-            {modelRefresh && <ModelRefreshFooter key={modelRefresh.retryAtMs} {...modelRefresh} />}
-          </>
+        {unavailable && (
+          <p className={styles.catalogError} role="alert">
+            <T>Choose another model before starting.</T>
+          </p>
         )}
+        {model.values.length > 0 || !modelRefresh ? (
+          <SelectListbox
+            aria-label={tx(model.name)}
+            value={modelValue}
+            options={configPickerOptions(model, pinnedModels, false)}
+            searchable={longList}
+            alignDetails
+            listClassName={styles.modelList}
+            onChoose={(v) => {
+              onChange(model.id, v);
+              setOpen(false);
+            }}
+            renderAction={(opt) => {
+              const raw = model.values.find((v) => v.value === opt.value);
+              if (!raw) return null;
+              const pinned = pinnedModels.includes(raw.value);
+              const showPin = longList || pinned;
+              if (!raw.costCategory && !showPin) return null;
+              return (
+                <>
+                  <CostBadge category={raw.costCategory} />
+                  {showPin && (
+                    <button
+                      type="button"
+                      className={clsx(styles.modelRowConfigure, pinned && styles.pinnedButton)}
+                      aria-label={pinned ? tx("Unpin model") : tx("Pin model")}
+                      aria-pressed={pinned}
+                      title={pinned ? tx("Unpin model") : tx("Pin model")}
+                      onClick={() => togglePinnedModel(raw.value)}
+                    >
+                      <Icon name="pin" size={12} />
+                    </button>
+                  )}
+                </>
+              );
+            }}
+          />
+        ) : (
+          <p className={styles.catalogNote} role="status">
+            {modelRefresh?.refreshing ? <T>Loading models…</T> : <T>No models reported by this agent.</T>}
+          </p>
+        )}
+        {configurable && <ModelSettings settings={shown} onChange={onChange} />}
+        {modelRefresh && <ModelRefreshFooter key={modelRefresh.retryAtMs} {...modelRefresh} />}
       </Popup>
     </span>
   );
 }
 
-/**
- * The current model's settings (effort, context size, fast mode…), each a click away: on/off
- * settings as a switch row, and choice settings consistently as a vertical list so every model
- * shares the same layout, description display, and close behavior. A model with one setting
- * closes on a choice.
- */
-function ModelSettings({
-  settings,
-  onChange,
-  onDone,
-}: {
-  settings: AgentConfigOption[];
-  onChange: ChangeOption;
-  onDone: () => void;
-}) {
+/** Choices that fit on one line are segments; more, or longer ones, are a list. */
+const fitsSegments = (option: AgentConfigOption) =>
+  option.values.length > 1 &&
+  option.values.length <= 6 &&
+  option.values.reduce((n, v) => n + v.name.length + 2, 0) <= 44;
+
+/** The current model's settings under the models: effort, context size, fast mode… */
+function ModelSettings({ settings, onChange }: { settings: AgentConfigOption[]; onChange: ChangeOption }) {
   const tx = useTx();
-  const only = settings.length === 1;
   return (
     <div className={styles.quickSettings}>
       {settings.map((o) => {
@@ -951,21 +916,38 @@ function ModelSettings({
           );
         }
         const currentValue = settingValue(o)?.value ?? null;
+        const choose = (v: string) => {
+          if (v !== currentValue) onChange(o.id, v);
+        };
         return (
           <div key={o.id} className={styles.quickRow}>
             <span className={styles.quickLabel} title={description}>
               {label}
             </span>
-            <SelectListbox
-              aria-label={label}
-              alignDetails
-              value={currentValue}
-              options={o.values.map((v) => pickerValueOption(o, v))}
-              onChoose={(v) => {
-                if (v !== currentValue) onChange(o.id, v);
-                if (only) onDone();
-              }}
-            />
+            {fitsSegments(o) ? (
+              // The agent's own words, except for OpenIDEA's approval options.
+              <VerbatimTextContext value={!isClientApproval(o)}>
+                <SegmentedControl
+                  aria-label={label}
+                  className={styles.quickSegments}
+                  value={currentValue}
+                  options={o.values.map((v) => ({
+                    value: v.value,
+                    label: v.name,
+                    detail: v.description ?? undefined,
+                  }))}
+                  onChange={choose}
+                />
+              </VerbatimTextContext>
+            ) : (
+              <SelectListbox
+                aria-label={label}
+                alignDetails
+                value={currentValue}
+                options={o.values.map((v) => pickerValueOption(o, v))}
+                onChoose={choose}
+              />
+            )}
           </div>
         );
       })}
@@ -973,7 +955,7 @@ function ModelSettings({
   );
 }
 
-/** Where the model's settings chip appears once they arrive. */
+/** Beside the model while its settings load. */
 function LoadingSettingsChip() {
   const tx = useTx();
   return (
@@ -1072,12 +1054,9 @@ function ModePicker({
         onClick={() => setOpen((v) => !v)}
       >
         <Icon name={bypass ? "unlock" : modeIcon(current?.value ?? "")} size={13} />
-        <span className={clsx(styles.chipValue, pickerStyles.modeValue)}>{current?.name ?? tx("Default")}</span>
+        <span className={styles.chipValue}>{current?.name ?? tx("Default")}</span>
         {on && (
-          <span
-            className={clsx(styles.chipDetail, compactDetail && styles.compactDetail, pickerStyles.modeValue)}
-            data-chip-detail=""
-          >
+          <span className={clsx(styles.chipDetail, compactDetail && styles.compactDetail)} data-chip-detail="">
             {tx(toggle.chipLabel)}
           </span>
         )}

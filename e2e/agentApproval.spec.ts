@@ -108,14 +108,13 @@ for (const choice of ["codex-trust-project", "codex-keep-untrusted"]) {
     await expect(
       page.getByText("Project-local config is disabled until the project is trusted in Codex."),
     ).toBeVisible();
-    await expect(card.getByRole("button")).toHaveText(["Trust Project in Codex", "Keep Untrusted"]);
+    await expect(card.getByRole("button")).toHaveText([/^Trust Project in Codex/, /^Keep Untrusted/]);
     await expect(card).toContainText("MCP servers, hooks and exec policies");
     expect(await page.evaluate(() => (window as unknown as { trustAnswer?: unknown }).trustAnswer)).toBeUndefined();
     await page.screenshot({ path: testInfo.outputPath("project-trust-confirmation.png"), animations: "disabled" });
     await card
       .getByRole("button", {
         name: choice === "codex-trust-project" ? "Trust Project in Codex" : "Keep Untrusted",
-        exact: true,
       })
       .click();
     await expect
@@ -148,7 +147,16 @@ for (const theme of ["dark", "light"] as const) {
       const card = page.getByRole("region", { name: "codex wants to run a command" });
       await expect(card).toHaveCount(1);
       await expect(card.locator("pre")).toHaveText(command);
-      await expect(card.getByRole("button")).toHaveText(["Allow Once", "Always Allow", "Decline", "Decline and Stop"]);
+      await expect(card.getByRole("button")).toHaveText([/^Allow Once/, "", /^Decline/, ""]);
+      // The other answers are one click away, in each button's menu.
+      for (const [more, item] of [
+        ["More ways to answer", /^Always Allow/],
+        ["More ways to decline", /^Decline and Stop/],
+      ] as const) {
+        await card.getByRole("button", { name: more, exact: true }).click();
+        await expect(page.getByRole("menuitem", { name: item })).toBeVisible();
+        await page.keyboard.press("Escape");
+      }
       const geometry = await card.evaluate((el) => {
         // Asked above the composer, below the conversation.
         const area = el.closest('[class*="_composerArea_"]')!;
@@ -193,7 +201,7 @@ for (const theme of ["dark", "light"] as const) {
       expect(geometry.replyFooter).toBe(false);
       if (width === 760) expect(geometry.cardWidth).toBeGreaterThan(geometry.available * 0.8);
       await card.locator("pre").focus();
-      for (const label of ["Allow Once", "Always Allow", "Decline", "Decline and Stop"]) {
+      for (const label of ["Allow Once", "More ways to answer", "Decline", "More ways to decline"]) {
         await page.keyboard.press("Tab");
         await expect(card.getByRole("button", { name: label, exact: true })).toBeFocused();
       }

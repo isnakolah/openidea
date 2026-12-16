@@ -19,6 +19,9 @@ import {
 import { confirm } from "@/workbench/messages";
 import { reloadBranchPr, useBranchPr } from "../data/branchPr";
 import { connectedRoot } from "../data/connection";
+import { replyToThread } from "../data/pullRequest";
+import { clearDraft } from "../review/drafts";
+import { POST_ACTION, POST_AND_RESOLVE_ACTION } from "./asks";
 import { cardPrId, prDescription, repoRelative } from "./model";
 import { CREATE_ACTION, draftEdits, type PrDraftData } from "./prDraftModel";
 import { SEND_ACTION, reviewEdits, summaryText, type ReviewSendData } from "./ReviewSendCard";
@@ -173,6 +176,25 @@ export async function sendReview(args: ChatCardActionArgs): Promise<void> {
   }
 }
 
+/** What Post reply passes along: the thread and the reply as the user left it. */
+export interface PostValue {
+  pr: number;
+  thread: number;
+  text: string;
+}
+
+async function postReply(args: ChatCardActionArgs, resolve: boolean): Promise<void> {
+  const value = args.value as PostValue | undefined;
+  if (!value?.text.trim()) return args.cancel?.();
+  try {
+    await replyToThread(value.pr, value.thread, value.text, resolve);
+    clearDraft(value.pr, value.thread);
+  } catch (e) {
+    args.cancel?.();
+    fail(tx("Couldn't post the reply"), e);
+  }
+}
+
 export function cardActions(): Action[] {
   const isArgs = (arg: unknown): arg is ChatCardActionArgs =>
     !!arg && typeof arg === "object" && "task" in arg && "card" in arg;
@@ -192,6 +214,22 @@ export function cardActions(): Action[] {
       hidden: true,
       enabled: ({ arg }) => isArgs(arg),
       run: ({ arg }) => (isArgs(arg) ? sendReview(arg) : undefined),
+    },
+    {
+      id: chatCardActionId("reviewThread", POST_ACTION),
+      title: "Post Reply",
+      category: "Azure DevOps",
+      hidden: true,
+      enabled: ({ arg }) => isArgs(arg),
+      run: ({ arg }) => (isArgs(arg) ? postReply(arg, false) : undefined),
+    },
+    {
+      id: chatCardActionId("reviewThread", POST_AND_RESOLVE_ACTION),
+      title: "Post Reply and Resolve",
+      category: "Azure DevOps",
+      hidden: true,
+      enabled: ({ arg }) => isArgs(arg),
+      run: ({ arg }) => (isArgs(arg) ? postReply(arg, true) : undefined),
     },
   ];
 }

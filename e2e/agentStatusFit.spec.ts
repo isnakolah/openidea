@@ -67,7 +67,7 @@ test("the session header and activity bar fit a narrow session instead of overfl
   await expect(header).toBeVisible();
   await expect(provider).toBeVisible();
   await expect(chip).toBeVisible();
-  await expect(chip.getByText("3 changed files")).toBeVisible();
+  await expect(chip.getByText("3 files")).toBeVisible();
   await expect(chip.getByText("+12")).toBeVisible();
 
   // Narrow: the icon stands for the provider in the header, while the activity bar keeps the changes readable.

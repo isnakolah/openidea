@@ -11,10 +11,3 @@
 .bypass[aria-expanded="true"] {
   background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
 }
-
-/* The narrowest composer: the mode picker keeps its icon (and the warning tone) and drops its name. */
-@container agent-composer (max-width: 340px) {
-  .modeValue {
-    display: none;
-  }
-}

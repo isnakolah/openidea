@@ -167,8 +167,8 @@ for (const theme of ["dark", "light"] as const) {
         const card = page.getByRole("form", { name: "Plan the change" });
         await expect(card).toBeVisible();
         const submit = card.getByRole("button", { name: "Submit", exact: true });
-        await expect(submit).toBeDisabled();
         if (count === 1) {
+          await expect(submit).toBeDisabled();
           await expect(card.getByRole("tablist")).toHaveCount(0);
           await expect(card.getByRole("button", { name: "Next", exact: true })).toHaveCount(0);
           await card.getByRole("radio", { name: /^Table/ }).check();
@@ -182,50 +182,31 @@ for (const theme of ["dark", "light"] as const) {
           );
           return;
         }
-        const tabs = card.getByRole("tab");
-        await expect(tabs).toHaveCount(3);
-        await expect(card.getByRole("button", { name: "Next", exact: true })).toBeInViewport({ ratio: 1 });
+        // One question at a time: picking only selects, Next or Enter moves on.
+        const next = card.getByRole("button", { name: "Next", exact: true });
+        const back = card.getByRole("button", { name: "Back", exact: true });
+        await expect(submit).toHaveCount(0);
+        await expect(back).toHaveCount(0);
+        await expect(card.getByText("1 of 3", { exact: true })).toBeVisible();
+        await expect(next).toBeDisabled();
+        await expect(next).toBeInViewport({ ratio: 1 });
         const initial = await card.boundingBox();
-        await tabs.first().focus();
-        await page.keyboard.press("ArrowRight");
-        await expect(tabs.nth(1)).toBeFocused();
-        await expect(tabs.nth(1)).toHaveAttribute("aria-selected", "true");
-        await page.keyboard.press("Tab");
-        await expect(card.getByRole("tabpanel", { name: "Checks" })).toBeFocused();
-        await expect(card.getByRole("tabpanel")).toHaveCount(1);
-        await expect(card.getByText("| check | result |", { exact: true })).toBeHidden();
-        const geometry = await card.evaluate((el) => ({
-          width: el.clientWidth,
-          scroll: el.scrollWidth,
-          panelWidth: el.querySelector('[role="tabpanel"][aria-hidden="false"]')!.clientWidth,
-          panelScroll: el.querySelector('[role="tabpanel"][aria-hidden="false"]')!.scrollWidth,
-        }));
-        expect(geometry.scroll).toBe(geometry.width);
-        expect(geometry.panelScroll).toBe(geometry.panelWidth);
-        await card.getByRole("checkbox", { name: /^LongOption/ }).check();
-        const panels = card.getByRole("tabpanel", { name: "Checks" }).locator("..");
-        await panels.evaluate((el) => (el.scrollTop = el.scrollHeight));
-        await expect(tabs.nth(1)).toBeInViewport({ ratio: 1 });
-        await card.getByRole("button", { name: "Next", exact: true }).click();
-        await expect(card.getByRole("tabpanel", { name: "Delivery" })).toBeFocused();
-        expect(
-          await card
-            .getByRole("tabpanel", { name: "Delivery" })
-            .locator("..")
-            .evaluate((el) => el.scrollTop),
-        ).toBe(0);
-        await card.getByRole("radio", { name: /^Today/ }).check();
-        await card.getByRole("button", { name: "Previous", exact: true }).click();
-        await expect(card.getByRole("tabpanel", { name: "Checks" })).toBeFocused();
-        await expect(card.getByRole("checkbox", { name: /^LongOption/ })).toBeChecked();
-        await tabs.nth(1).focus();
-        await page.keyboard.press("Home");
-        await expect(tabs.first()).toBeFocused();
-        await page.keyboard.press("Tab");
-        await expect(card.getByRole("tabpanel", { name: "Layout" })).toBeFocused();
+        await card.getByRole("radio", { name: /^Table/ }).focus();
         await page.keyboard.press("1");
-        // Picking an option answers the single-select question: the next one opens, focused.
-        await expect(card.getByRole("tabpanel", { name: "Checks" })).toBeFocused();
+        await expect(card.getByRole("radio", { name: /^Table/ })).toBeChecked();
+        await expect(card.getByText("1 of 3", { exact: true })).toBeVisible();
+        await page.keyboard.press("Enter");
+        await expect(card.getByText("2 of 3", { exact: true })).toBeVisible();
+        await expect(card.getByText("| check | result |", { exact: true })).toBeHidden();
+        expect(await card.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+        await card.getByRole("checkbox", { name: /^LongOption/ }).check();
+        await next.click();
+        await expect(card.getByText("3 of 3", { exact: true })).toBeVisible();
+        await expect(submit).toBeDisabled();
+        await back.click();
+        await expect(card.getByRole("checkbox", { name: /^LongOption/ })).toBeChecked();
+        await next.click();
+        await card.getByRole("radio", { name: /^Today/ }).check();
         await expect(submit).toBeEnabled();
         expect((await card.boundingBox())!.height).toBeCloseTo(initial!.height, 0);
         await submit.focus();

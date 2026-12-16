@@ -62,6 +62,7 @@ const report = (over: Partial<TurnReport> = {}): TurnReport => ({
 });
 
 const card = () => screen.getByRole("region", { name: "Turn summary" });
+const line = (text: RegExp | string) => screen.getByText(text).closest("summary")!;
 
 beforeEach(() => {
   calls.diffs = [];
@@ -69,10 +70,10 @@ beforeEach(() => {
 });
 
 describe("TurnSummary", () => {
-  it("sums up the turn: totals, the most changed files, and what it checked in one line until opened", () => {
+  it("sums up the turn in two lines that open to the most changed files and the checks", () => {
     render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
-    expect(card()).toHaveTextContent("5 files+169 −40");
-    expect(screen.queryByText(/Finished/)).toBeNull();
+    expect(card()).toHaveTextContent(/^1 check passedChanged 5 files\+169 −40$/);
+    fireEvent.click(line("Changed 5 files"));
     const files = within(card())
       .getAllByRole("button")
       .filter((b) => b.title.startsWith("/project/"));
@@ -83,8 +84,7 @@ describe("TurnSummary", () => {
     ]);
     expect(within(files[0]!).getByRole("img", { name: "Added" })).toBeInTheDocument();
     expect(card()).toHaveTextContent("No tests were run");
-    expect(screen.queryByRole("list", { name: "Checks" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "1 check passed" }));
+    fireEvent.click(line("1 check passed"));
     const checks = within(card()).getByRole("list", { name: "Checks" });
     // The folder the agent moved to first is the task's own: only the command shows.
     expect(
@@ -96,6 +96,7 @@ describe("TurnSummary", () => {
 
   it("reviews the files it lists, against the turn's start, from the one clicked", () => {
     render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
+    fireEvent.click(line("Changed 5 files"));
     const all = report().files.map((f) => f.path);
     fireEvent.click(screen.getByTitle("/project/README.md"));
     fireEvent.click(screen.getByRole("button", { name: "2 more files" }));
@@ -109,6 +110,7 @@ describe("TurnSummary", () => {
 
   it("rolls the turn back through the conversation's own action; Fork stays on the reply's line", () => {
     render(<TurnSummary task={task} report={report()} turn={2} canRollBack />);
+    fireEvent.click(line("Changed 5 files"));
     fireEvent.click(screen.getByRole("button", { name: "Roll Back This Turn" }));
     expect(screen.queryByRole("button", { name: "Fork" })).toBeNull();
     expect(calls.actions).toEqual([["agents.rollBackToMessage", { task: "T", turn: 2 }]]);
@@ -127,9 +129,11 @@ describe("TurnSummary", () => {
         canRollBack={false}
       />,
     );
-    expect(card()).toHaveTextContent("1 file+169 −40");
-    fireEvent.click(screen.getByRole("button", { name: "1 of 1 checks failed" }));
+    expect(line("Changed 1 file")).toHaveTextContent("+169 −40");
+    // A failure is open from the start.
+    expect(line("1 of 1 checks failed")).toBeVisible();
     expect(within(card()).getByRole("listitem")).toHaveTextContent("cargo testfailed");
+    fireEvent.click(line("Changed 1 file"));
     expect(screen.queryByText("No tests were run")).toBeNull();
     expect(screen.queryByRole("button", { name: /more file/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Roll Back This Turn" })).toBeNull();
@@ -140,8 +144,8 @@ describe("TurnSummary", () => {
     render(
       <TurnSummary task={task} report={report({ files: [], added: 0, removed: 0 })} turn={0} canRollBack={false} />,
     );
-    expect(screen.queryByRole("button", { name: "Review Changes" })).toBeNull();
-    expect(screen.queryByText("No tests were run")).toBeNull();
+    fireEvent.click(line("1 check passed"));
+    expect(screen.queryByText(/^Changed/)).toBeNull();
     expect(within(card()).getByRole("listitem")).toHaveTextContent("pnpm docs:buildpassed");
   });
 });

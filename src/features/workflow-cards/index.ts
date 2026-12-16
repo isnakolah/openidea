@@ -13,29 +13,36 @@ import {
   type ChatCardActionArgs,
   type TicketTransitionArgs,
 } from "@/workbench/contributions";
+import {
+  CHOOSE_ACTION,
+  commitsAsks,
+  completedAsks,
+  CONFIRM_ACTION,
+  decisionAsks,
+  findingsAsks,
+  MERGED_STEP,
+  planAsks,
+  PLAN_ACTIONS,
+} from "./asks";
 import { BackToBuildCard } from "./BackToBuildCard";
 import { ChecksCard } from "./ChecksCard";
-import { readChoiceValue, recordCompletedChoice } from "./choices";
 import { COMMIT_ACTION, COMMIT_AND_PUSH_ACTION, commitPlanned } from "./commitActions";
 import { CommitsCard } from "./CommitsCard";
-import { CompletedCard, CONFIRM_ACTION, MERGED_STEP, NOT_NOW_ACTION } from "./CompletedCard";
+import { CompletedCard, type CompletedChoice } from "./CompletedCard";
 import { DecisionCard } from "./DecisionCard";
 import { findingMarksExtension } from "./findingMarks";
 import { FindingsCard } from "./FindingsCard";
 import { PlanCard } from "./PlanCard";
 
 /**
- * Confirm on a "PR completed" card: records the answer, and when the user kept "Move <KEY> to
- * Testing" ticked, runs the tracker's ticket transition if a feature registered one. The agent
- * is told the answer afterwards either way.
+ * "Move to Testing" on a "PR completed" card: runs the tracker's ticket transition if a feature
+ * registered one. The agent is told the answer afterwards either way.
  */
 export async function confirmCompleted(args: ChatCardActionArgs): Promise<void> {
-  const choice = readChoiceValue(args.value);
-  if (choice.moveTicket && choice.ticketKey && getAction(TICKET_TRANSITION_ACTION)) {
-    const transition: TicketTransitionArgs = { task: args.task, ticketKey: choice.ticketKey, step: MERGED_STEP };
-    await executeAction(TICKET_TRANSITION_ACTION, transition);
-  }
-  recordCompletedChoice(args.task, args.card.id, choice);
+  const ticketKey = (args.value as Partial<CompletedChoice> | undefined)?.ticketKey;
+  if (typeof ticketKey !== "string" || !getAction(TICKET_TRANSITION_ACTION)) return;
+  const transition: TicketTransitionArgs = { task: args.task, ticketKey, step: MERGED_STEP };
+  await executeAction(TICKET_TRANSITION_ACTION, transition);
 }
 
 function cardArgs(arg: unknown): ChatCardActionArgs | null {
@@ -45,12 +52,12 @@ function cardArgs(arg: unknown): ChatCardActionArgs | null {
 
 export function activate(): () => void {
   const off = [
-    registerChatCardRenderer("plan", PlanCard),
-    registerChatCardRenderer("decision", DecisionCard),
+    registerChatCardRenderer("plan", PlanCard, planAsks, PLAN_ACTIONS),
+    registerChatCardRenderer("decision", DecisionCard, decisionAsks, [CHOOSE_ACTION]),
     registerChatCardRenderer("checks", ChecksCard),
-    registerChatCardRenderer("findings", FindingsCard),
-    registerChatCardRenderer("commits", CommitsCard),
-    registerChatCardRenderer("completed", CompletedCard),
+    registerChatCardRenderer("findings", FindingsCard, findingsAsks),
+    registerChatCardRenderer("commits", CommitsCard, commitsAsks),
+    registerChatCardRenderer("completed", CompletedCard, completedAsks),
     registerChatCardRenderer("backToBuild", BackToBuildCard),
     registerEditorContribution({ id: "workflowCards.findingMarks", order: 60, extensions: findingMarksExtension }),
     registerActions([
@@ -79,16 +86,6 @@ export function activate(): () => void {
         run: async (c) => {
           const args = cardArgs(c.arg);
           if (args) await confirmCompleted(args);
-        },
-      },
-      {
-        id: chatCardActionId("completed", NOT_NOW_ACTION),
-        title: "Not Now for Completed Pull Request",
-        hidden: true,
-        run: (c) => {
-          const args = cardArgs(c.arg);
-          if (args)
-            recordCompletedChoice(args.task, args.card.id, { ...readChoiceValue(args.value), moveTicket: false });
         },
       },
     ]),

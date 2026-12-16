@@ -1,9 +1,8 @@
 import { useTx } from "@/platform/i18n";
 import { Icon, Spinner } from "@/ui";
-import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
+import { ChatCardFrame } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
 import clsx from "clsx";
-import { CardFrame } from "./CardFrame";
 import { readChecks, type Check, type CheckStatus } from "./data";
 import { TargetLink } from "./links";
 import styles from "./WorkflowCards.module.css";
@@ -16,72 +15,72 @@ const STATUS_TITLES: Record<CheckStatus, string> = {
   skipped: "Skipped",
 };
 
-function StatusMark({ status }: { status: CheckStatus }) {
-  const t = useTx();
-  if (status === "running") return <Spinner size={12} label={t("Running")} className={styles.spin} />;
-  const icon =
-    status === "passed"
-      ? "test-passed"
-      : status === "failed"
-        ? "test-failed"
-        : status === "skipped"
-          ? "test-ignored"
-          : "test-pending";
-  return <Icon name={icon} size={12} />;
-}
+const STATUS_ICONS: Record<Exclude<CheckStatus, "running">, string> = {
+  pending: "test-pending",
+  passed: "test-passed",
+  failed: "test-failed",
+  skipped: "test-ignored",
+};
 
-function CheckChip({ check, cwd }: { check: Check; cwd: string }) {
+function CheckRow({ check, cwd }: { check: Check; cwd: string }) {
   const t = useTx();
   const status = t(STATUS_TITLES[check.status]);
-  const text = (
-    <>
-      <StatusMark status={check.status} />
-      <span className={styles.chipLabel}>{check.label}</span>
-      {check.detail && <span className={styles.chipDetail}>{check.detail}</span>}
-      {check.status !== "running" && <span className={styles.srOnly}>{status}</span>}
-    </>
-  );
-  const className = clsx(styles.check, styles[`check_${check.status}`]);
-  if (!check.output)
-    return (
-      <span className={className} title={status}>
-        {text}
-      </span>
-    );
   return (
-    <span className={className} title={status}>
-      <TargetLink cwd={cwd} target={check.output} label={t`Open the output of ${check.label} (${status})`}>
-        {text}
-      </TargetLink>
-    </span>
+    <li className={clsx(styles.check, check.status === "failed" && styles.checkFailed)} title={status}>
+      {check.status === "running" ? (
+        <Spinner size={12} label={t("Running")} />
+      ) : (
+        <Icon name={STATUS_ICONS[check.status]} size={12} />
+      )}
+      <span className={styles.checkLabel}>{check.label}</span>
+      {check.status !== "running" && <span className={styles.srOnly}>{status}</span>}
+      {check.detail && <span className={styles.caption}>{check.detail}</span>}
+      {check.output && (
+        <TargetLink cwd={cwd} target={check.output} label={t`Open the output of ${check.label} (${status})`}>
+          {t("Output")}
+        </TargetLink>
+      )}
+    </li>
   );
 }
 
-/** The results of the stage's checks (build, unit tests, lint…), one chip each. */
+/** The stage's checks (build, unit tests, lint…) in one line; a failure opens it. */
 export function ChecksCard(props: ChatCardProps) {
   const t = useTx();
-  const data = readChecks(props.card.data);
-  if (!data) return props.fallback;
-  const chips = (
-    <div className={styles.checks} role="list" aria-label={props.card.title ?? t("Checks")}>
-      {data.checks.map((c) => (
-        <span role="listitem" key={c.id}>
-          <CheckChip check={c} cwd={props.cwd} />
-        </span>
-      ))}
-    </div>
-  );
-  // Like the mockups: bare chips in the conversation, unless the agent titled them or gave buttons.
-  if (!props.card.title && !props.card.actions?.length)
-    return (
-      <div className={styles.bareChecks} data-workflow-card="checks">
-        {chips}
-        <ChatCardUpdated updatedMs={props.card.updatedMs} />
-      </div>
-    );
+  const checks = readChecks(props.card.data)?.checks;
+  if (!checks) return props.fallback;
+  const count = checks.length;
+  const only = count === 1 ? checks[0]! : null;
+  const failed = checks.filter((c) => c.status === "failed").length;
+  const passed = checks.filter((c) => c.status === "passed").length;
+  const running = checks.find((c) => c.status === "running");
+  const [first, second] = checks.map((c) => c.label);
+  const result = failed
+    ? only
+      ? t`${only.label} failed`
+      : t`${failed} of ${count} checks failed`
+    : running
+      ? t`Running ${running.label}`
+      : passed === count
+        ? only
+          ? t`${only.label} passed`
+          : count === 2
+            ? t`${first} and ${second} passed`
+            : t`${count} checks passed`
+        : t`${passed} of ${count} checks passed`;
   return (
-    <CardFrame props={props} title={props.card.title ?? t("Checks")}>
-      {chips}
-    </CardFrame>
+    <ChatCardFrame
+      props={props}
+      title={props.card.title ?? result}
+      progress={props.card.title ? result : running ? t`${passed} of ${count}` : only?.detail}
+      tone={failed ? "bad" : running ? "running" : passed > 0 ? "good" : "none"}
+      defaultOpen={failed > 0}
+    >
+      <ul className={styles.items} aria-label={props.card.title ?? t("Checks")}>
+        {checks.map((c) => (
+          <CheckRow key={c.id} check={c} cwd={props.cwd} />
+        ))}
+      </ul>
+    </ChatCardFrame>
   );
 }

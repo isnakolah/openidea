@@ -1,96 +1,83 @@
 import { getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
-import { Button, Checkbox } from "@/ui";
+import { ChatCardFrame } from "@/workbench/ChatCard";
 import { TICKET_TRANSITION_ACTION, type ChatCardProps } from "@/workbench/contributions";
-import { useState } from "react";
-import { CardFrame } from "./CardFrame";
+import { CONFIRM_ACTION, mergedStatus, NOT_NOW_ACTION } from "./asks";
 import { Checklist } from "./Checklist";
-import { useCompletedChoice, type CompletedChoice } from "./choices";
 import { readCompleted } from "./data";
-import { PrLinkView, slot, TicketLink, withSlots } from "./links";
+import { PrLinkView, slot, withSlots } from "./links";
 import styles from "./WorkflowCards.module.css";
 
-/** The actions of the completed card's own buttons: `workflow.card.completed.<id>`. */
-export const CONFIRM_ACTION = "confirm";
-export const NOT_NOW_ACTION = "notNow";
-
-/** The `[jira] transitions` step a merged PR moves its ticket by, and its status when the file has none. */
-export const MERGED_STEP = "merged";
-const MERGED_STATUS = "Testing";
+/** What the card's buttons pass to their actions: the ticket to move on. */
+export interface CompletedChoice {
+  ticketKey: string;
+}
 
 /**
- * The PR is completed: asks before moving the ticket on (to Testing), then lists what to check
- * after the next deploy, which the agent ticks off.
+ * The pull request is completed: asks before moving the ticket on (to Testing), and lists what to
+ * check after the next deploy, which the agent ticks off.
  */
 export function CompletedCard(props: ChatCardProps) {
   const t = useTx();
   const data = readCompleted(props.card.data);
-  const status = useProjectWorkflow((s) => s.workflow?.jira?.transitions?.[MERGED_STEP]) || MERGED_STATUS;
-  const answered = useCompletedChoice(props.task, props.card.id);
-  const [move, setMove] = useState(true);
+  const status = useProjectWorkflow(mergedStatus);
   if (!data) return props.fallback;
-  const ticketKey = data.ticketKey ?? props.ticketKey ?? undefined;
-  const asking = props.card.state === "active" && !!ticketKey && !answered;
+  const key = data.ticketKey ?? props.ticketKey ?? undefined;
+  const asking = props.card.state === "active" && !!key;
+  const docked = props.surface === "dock";
+  // Said plainly, so the agent doesn't take the click for a change in Jira when none was made.
+  const note = getAction(TICKET_TRANSITION_ACTION)
+    ? `move ${key} to ${status}`
+    : `move ${key} to ${status} (the IDE has no Jira transition yet, so nothing changed in Jira)`;
+  const done = data.checklist.filter((i) => i.status === "done").length;
+  const count = data.checklist.length;
   const pr = slot("pr");
-  const key = slot("key");
-  const links = {
-    pr: data.pr ? <PrLinkView pr={data.pr} /> : null,
-    key: ticketKey ? <TicketLink ticketKey={ticketKey} /> : null,
-  };
-  const answer = (action: string, moveTicket: boolean) => {
-    const value: CompletedChoice = { moveTicket, ticketKey };
-    const name = action === CONFIRM_ACTION ? "Confirm" : "Not now";
-    if (!moveTicket) {
-      props.runAction(action, { name, note: `leave ${ticketKey} where it is`, value });
-      return;
-    }
-    // Said plainly, so the agent doesn't take the click for a change in Jira when none was made.
-    const note = getAction(TICKET_TRANSITION_ACTION)
-      ? `move ${ticketKey} to ${status}`
-      : `move ${ticketKey} to ${status} (the IDE has no Jira transition yet, so nothing changed in Jira)`;
-    props.runAction(action, { name, note, value });
-  };
-  const buttons = asking && (
-    <>
-      <Button size="small" onClick={() => answer(NOT_NOW_ACTION, false)}>
-        {t("Not now")}
-      </Button>
-      <Button size="small" variant="primary" onClick={() => answer(CONFIRM_ACTION, move)}>
-        {t("Confirm")}
-      </Button>
-    </>
-  );
   return (
-    <CardFrame props={props} title={props.card.title ?? t("PR completed")} buttons={buttons}>
+    <ChatCardFrame
+      props={props}
+      title={props.card.title ?? (data.pr ? t`Pull request ${data.pr.id} completed` : t("Pull request completed"))}
+      ask={asking ? t`Move ${key} to ${status}?` : undefined}
+      figure={count > 0 ? t`${done} of ${count} done` : undefined}
+      tone="good"
+      buttons={
+        asking
+          ? [
+              {
+                id: CONFIRM_ACTION,
+                label: t`Move to ${status}`,
+                kind: "main",
+                run: () =>
+                  props.runAction(CONFIRM_ACTION, {
+                    name: `Move to ${status}`,
+                    note,
+                    value: { ticketKey: key } satisfies CompletedChoice,
+                  }),
+              },
+              {
+                id: NOT_NOW_ACTION,
+                label: t("Not now"),
+                kind: "no",
+                run: () =>
+                  props.runAction(NOT_NOW_ACTION, {
+                    name: "Not now",
+                    note: `leave ${key} where it is`,
+                  }),
+              },
+            ]
+          : []
+      }
+    >
       {data.pr && (
-        <p className={styles.text}>
-          {withSlots(data.target ? t`${pr} was completed into ${data.target}.` : t`${pr} was completed.`, links)}
+        <p className={styles.note}>
+          {withSlots(data.target ? t`${pr} was completed into ${data.target}.` : t`${pr} was completed.`, {
+            pr: <PrLinkView pr={data.pr} />,
+          })}
         </p>
       )}
-      {asking && (
-        <Checkbox
-          checked={move}
-          onChange={setMove}
-          label={<span>{withSlots(t`Move ${key} to ${status}`, links)}</span>}
-        />
+      {!docked && count > 0 && (
+        <Checklist cwd={props.cwd} title={data.checklistTitle ?? t("After the next deploy")} items={data.checklist} />
       )}
-      {answered && ticketKey && (
-        <p className={styles.text}>
-          {withSlots(
-            answered.moveTicket ? t`You chose to move ${key} to ${status}.` : t`${key} stays where it is for now.`,
-            links,
-          )}
-        </p>
-      )}
-      {data.checklist.length > 0 && (
-        <Checklist
-          cwd={props.cwd}
-          title={data.checklistTitle ?? t("After the next deploy")}
-          caption={t("the agent ticks these")}
-          items={data.checklist}
-        />
-      )}
-    </CardFrame>
+    </ChatCardFrame>
   );
 }

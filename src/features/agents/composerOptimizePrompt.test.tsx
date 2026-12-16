@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { registerActions } from "@/platform/actions";
 import { Composer } from "./Composer";
 import { updateComposer } from "./store";
@@ -61,10 +61,12 @@ describe("composer optimize prompt", () => {
     expect(run).toHaveBeenCalledWith(expect.objectContaining({ arg: KEY }));
   });
 
-  it("is disabled while the draft is empty", () => {
+  it("appears once there is something to optimize", () => {
     registerOptimize();
     renderComposer();
-    expect(screen.getByRole("button", { name: "Optimize Prompt" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Optimize Prompt" })).toBeNull();
+    act(() => updateComposer(KEY, { text: "add logout" }));
+    expect(screen.getByRole("button", { name: "Optimize Prompt" })).toBeEnabled();
   });
 
   it("explains why a provider without read-only mode is disabled", () => {

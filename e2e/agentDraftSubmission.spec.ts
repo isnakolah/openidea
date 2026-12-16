@@ -134,9 +134,10 @@ for (const home of [false, true]) {
             ),
           )
           .toBe(expected);
-        await expect(page.getByRole("button", { name: home ? "Start" : "Send", exact: true })).toBeEnabled({
-          enabled: !!expected,
-        });
+        const submit = page.getByRole("button", { name: home ? "Start" : "Send", exact: true });
+        // Send appears once there is something to send.
+        if (!home && !expected) await expect(submit).toHaveCount(0);
+        else await expect(submit).toBeEnabled({ enabled: !!expected });
       });
     }
   }

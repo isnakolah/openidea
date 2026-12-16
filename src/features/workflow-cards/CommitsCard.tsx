@@ -3,10 +3,11 @@ import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { absolutePath } from "@/platform/plannedCommits";
-import { Button, Icon } from "@/ui";
+import { Icon } from "@/ui";
+import { ChatCardFrame, type ChatCardButton } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
-import { CardFrame } from "./CardFrame";
-import { COMMIT_ACTION, COMMIT_AND_PUSH_ACTION, useIsCommitting } from "./commitActions";
+import { commitsTitle } from "./asks";
+import { COMMIT_ACTION, COMMIT_AND_PUSH_ACTION } from "./commitActions";
 import { plansCommits, readCommits, type Commit } from "./data";
 import styles from "./WorkflowCards.module.css";
 
@@ -47,60 +48,62 @@ function CommitRow({ commit, selected, onSelect }: { commit: Commit; selected: b
 }
 
 /**
- * The commits the PR will carry, each with how many files it changes; a commit that lists its
- * files shows them alone in Changes to push. While some are only planned, Commit and Commit and
- * Push make them.
+ * The commits the PR will carry; one that lists its files shows them alone in Changes to push.
+ * While some are only planned it asks to make them: Commit, or Commit and Push.
  */
 export function CommitsCard(props: ChatCardProps) {
   const t = useTx();
-  const committing = useIsCommitting(props.task, props.card.id);
   const [selected, setSelected] = useState<number | null>(null);
   const data = readCommits(props.card.data);
   if (!data) return props.fallback;
+  const asking = props.card.state !== "dismissed" && plansCommits(data);
+  const docked = props.surface === "dock";
+  const shown = data.commits.flatMap((commit, i) => (docked && asking && commit.sha ? [] : [{ commit, i }]));
   const count = data.commits.length;
-  const buttons = props.card.state !== "dismissed" && plansCommits(data) && (
-    <>
-      <Button
-        size="small"
-        disabled={committing}
-        onClick={() => props.runAction(COMMIT_ACTION, { name: "Commit", note: "make the planned commits" })}
-      >
-        {t("Commit")}
-      </Button>
-      <Button
-        size="small"
-        disabled={committing}
-        onClick={() =>
-          props.runAction(COMMIT_AND_PUSH_ACTION, {
-            name: "Commit and Push",
-            note: "make the planned commits and push the branch",
-          })
-        }
-      >
-        {t("Commit and Push")}
-      </Button>
-    </>
-  );
+  const made = data.commits.filter((c) => c.sha).length;
+  const buttons: ChatCardButton[] = asking
+    ? [
+        {
+          id: COMMIT_ACTION,
+          label: t("Commit"),
+          kind: "main",
+          run: () => props.runAction(COMMIT_ACTION, { name: "Commit", note: "make the planned commits" }),
+        },
+        {
+          id: COMMIT_AND_PUSH_ACTION,
+          label: t("Commit and Push"),
+          kind: "variant",
+          run: () =>
+            props.runAction(COMMIT_AND_PUSH_ACTION, {
+              name: "Commit and Push",
+              note: "make the planned commits and push the branch",
+            }),
+        },
+      ]
+    : [];
   return (
-    <CardFrame
+    <ChatCardFrame
       props={props}
-      title={props.card.title ?? t("Commits")}
-      caption={count === 1 ? t("1 commit") : t`${count} commits`}
+      title={props.card.title ?? (count === 1 ? t("1 commit") : t`${count} commits`)}
+      ask={asking ? commitsTitle(shown.length) : undefined}
+      figure={made === count ? t("Made") : t("Planned")}
+      tone={made === count ? "good" : undefined}
+      icon="commit"
       buttons={buttons}
     >
       <ul className={styles.commits}>
-        {data.commits.map((c, i) => (
-          <li key={c.sha ?? i}>
+        {shown.map(({ commit, i }) => (
+          <li key={commit.sha ?? i}>
             <CommitRow
-              commit={c}
+              commit={commit}
               selected={selected === i}
               onSelect={
-                c.paths?.length
+                commit.paths?.length
                   ? () => {
                       setSelected(i);
                       void executeAction(CHANGES_TO_PUSH_ACTION, {
-                        only: c.paths!.map((p) => absolutePath(props.cwd, p)),
-                        label: c.subject,
+                        only: commit.paths!.map((p) => absolutePath(props.cwd, p)),
+                        label: commit.subject,
                         task: props.task,
                       });
                     }
@@ -110,6 +113,6 @@ export function CommitsCard(props: ChatCardProps) {
           </li>
         ))}
       </ul>
-    </CardFrame>
+    </ChatCardFrame>
   );
 }

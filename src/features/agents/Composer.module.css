@@ -167,13 +167,6 @@
   align-items: center;
   gap: var(--space-0-5);
 }
-.leadingDivider {
-  flex: none;
-  width: 1px;
-  height: 14px;
-  margin: 0 2px;
-  background: var(--border);
-}
 .stashButton {
   display: inline-flex;
   align-items: center;
@@ -283,41 +276,6 @@
   width: var(--h-control);
   height: var(--h-control);
 }
-/* The `/` button: an icon button whose glyph is the key it stands for. */
-.commandButton {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--h-control);
-  height: var(--h-control);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-toolbar-button);
-  background: transparent;
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-ui);
-  line-height: 1;
-  transition:
-    background var(--dur-fast) var(--ease),
-    color var(--dur-fast) var(--ease);
-}
-.commandButton:not(:disabled):hover,
-.commandButton[aria-expanded="true"] {
-  background: var(--bg-toolbar-hover);
-  color: var(--fg-strong);
-}
-.commandButton:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
-}
-.commandButton:disabled {
-  opacity: 0.4;
-}
-.spacer {
-  display: none;
-}
 .configPicker,
 .modelControl {
   display: flex;
@@ -335,20 +293,13 @@
   color: var(--fg-strong);
   font-weight: 500;
 }
-.modelPrimarySplit {
-  padding-right: 4px;
-}
-.modelDot {
-  flex: none;
-  color: var(--fg-faint);
-  font-size: var(--fs-small);
-  line-height: 1;
-  user-select: none;
-  pointer-events: none;
-}
-.modelSettingsChip {
-  padding-left: 4px;
+.modelDetail {
+  flex: 0 3 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--fg-muted);
+  font-weight: 400;
+  text-overflow: ellipsis;
 }
 .configPicker > button {
   min-width: 0;
@@ -359,6 +310,20 @@
 }
 .inlineSetting {
   flex: none;
+}
+/* A long mode name shortens before the mode leaves the row. */
+.inlineSetting[data-config-mode] {
+  flex: 0 1000 auto;
+  min-width: 0;
+}
+/* In the narrowest chat the mode's name takes the room of its icon. */
+@container (max-width: 320px) {
+  .inlineSetting[data-config-mode] > button {
+    gap: var(--space-1);
+  }
+  .inlineSetting[data-config-mode] > button > svg:first-child {
+    display: none;
+  }
 }
 .collapsed {
   display: none;
@@ -474,6 +439,22 @@
 /* The list takes the height of its models; with many it scrolls inside the popup. */
 .modelEffortPopup .modelList {
   max-height: 240px;
+}
+.modelEffortPopup .quickSettings {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.quickSegments {
+  display: flex;
+  flex-wrap: nowrap;
+  margin: 0 14px 4px;
+}
+.quickSegments > button {
+  flex: 1 1 0;
+  justify-content: center;
+  min-width: max-content;
+  padding-inline: var(--space-1);
 }
 .catalogFooter {
   margin-top: 6px;
@@ -793,9 +774,6 @@
   .popup.popup[data-positioned] {
     animation: none;
   }
-  .commandButton {
-    transition: none;
-  }
 }
 .popupEmpty {
   padding: 6px 12px;
@@ -917,10 +895,7 @@
 :global(:root[data-form-factor="phone"]) .bar {
   padding: 0 var(--space-1) var(--space-1);
 }
-:global(:root[data-form-factor="phone"]) .leadingDivider {
-  display: none;
-}
-:global(:root[data-form-factor="phone"]) .composerButton,
+:global(:root[data-form-factor="phone"]) :global(:root[data-form-factor="phone"]) .composerButton,
 :global(:root[data-form-factor="phone"]) .actions > button {
   min-width: 44px;
   min-height: 44px;

@@ -23,7 +23,7 @@ import { promptInput } from "@/workbench/inputDialogs";
 import { browseUrl } from "./site";
 import { addCriterion, ticketInput, ticketKeyOfPath } from "./ticket/ticketModel";
 import { openTicket } from "./ticket/openTickets";
-import { ticketEditData } from "./ticket/TicketEditCard";
+import { ticketEditData } from "./ticket/ticketEdit";
 import { isIssueKey, OPEN_TICKET_ACTION, startStage, transitionTarget, type StartValue } from "./ticket/ticketData";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -173,6 +173,16 @@ export const jiraActions: Action[] = [
     hidden: true,
     run: async ({ arg }) => {
       (await editedTicket(arg))?.showDiff();
+    },
+  },
+  {
+    id: "workflow.card.ticketEdit.update",
+    title: "Update the Edited Ticket in Jira",
+    category: "Jira",
+    hidden: true,
+    run: async ({ arg }) => {
+      const tab = await editedTicket(arg);
+      if (tab && !(await tab.update())) (arg as Partial<ChatCardActionArgs>).cancel?.();
     },
   },
   {

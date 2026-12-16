@@ -41,7 +41,8 @@ import { canSend, emptyDraft } from "./composerModel";
 import { useAgentFontZoomSurface } from "./fontZoom";
 import { branchLabel, compareKey, isBusy, isInterrupted, sessionKey } from "./model";
 import { ComparisonChangesView, useChangesRefresh } from "./session/ChangesTab";
-import { QuestionCard, type QuestionAnswer } from "./session/QuestionForm";
+import type { QuestionAnswer } from "./session/QuestionForm";
+import { RequestDock } from "./requests/RequestDock";
 import { Stream } from "./session/Stream";
 import { SubmitButton } from "./SubmitButton";
 import {
@@ -249,9 +250,8 @@ function AttemptTile({
           findFocus={0}
           fontZoom={fontZoom}
           onCloseFind={() => {}}
-          drafts={drafts}
         />
-        <QuestionCard task={task} entries={entries} drafts={drafts} />
+        <RequestDock task={task} entries={entries} drafts={drafts} className={styles.requests} />
       </div>
     </section>
   );
@@ -861,8 +861,8 @@ function ParallelComparisonBody({ batchId, fallbackTitle }: { batchId: string; f
                     findFocus={0}
                     fontZoom={fontZoom}
                     onCloseFind={() => {}}
-                    drafts={judgeDrafts}
                   />
+                  <RequestDock task={judge} entries={judgeEntries} drafts={judgeDrafts} className={styles.requests} />
                 </div>
               </div>
             )}
@@ -1083,7 +1083,6 @@ function ParallelComparisonBody({ batchId, fallbackTitle }: { batchId: string; f
                     findFocus={0}
                     fontZoom={fontZoom}
                     onCloseFind={() => {}}
-                    drafts={judgeDrafts}
                   />
                 </div>
               </div>

@@ -10,10 +10,9 @@ import type { CardNamedStatus } from "@/platform/ipc";
 import { formatPrettyDay } from "@/platform/dateFormat";
 import { tx, useTx } from "@/platform/i18n";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Icon } from "@/ui";
+import { ChatCardFrame } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
 import { fixedFileThreads, openFileThreads, pushedCommit, useBranchPr } from "../data/branchPr";
-import { Frame } from "./Frame";
 import {
   cardPrId,
   checkStateText,
@@ -137,29 +136,42 @@ export function PrStatusCard(props: ChatCardProps) {
   const count = threads.length;
   const root = live?.root ?? null;
 
+  const reviewers = pr ? pr.pr.reviewers.length : (data.votes ?? []).length;
+  const approved = pr
+    ? pr.pr.reviewers.filter((r) => r.vote > 0).length
+    : (data.votes ?? []).filter((v) => wordTone(v.status) === "good").length;
+  const rejected = pr
+    ? pr.pr.reviewers.some((r) => r.vote < 0)
+    : (data.votes ?? []).some((v) => wordTone(v.status) === "bad");
+  const completed = pr ? pr.pr.status === "completed" : /^complete/i.test(data.status ?? "");
+
   return (
-    <Frame
+    <ChatCardFrame
       props={props}
-      title={
-        <button
-          type="button"
-          className={styles.link}
-          data-tooltip={tx("Open the pull request in the editor")}
-          onClick={() => void openPrTab(id)}
-        >
-          {tx`PR ${id}`}
-        </button>
-      }
-      caption={state ?? undefined}
-      buttons={
-        url ? (
-          <button type="button" className={styles.link} onClick={() => void openExternalUrl(url)}>
-            {t("Open on Azure DevOps")}
-            <Icon name="external-link" size={12} />
-          </button>
-        ) : undefined
-      }
+      title={tx`Pull request ${id}`}
+      figure={reviewers > 0 && !completed ? tx`${approved} of ${reviewers} approved` : state}
+      tone={completed ? "good" : rejected ? "warn" : "none"}
+      icon={completed || rejected ? undefined : "toolwindow-pull-requests"}
+      buttons={[
+        {
+          id: "open",
+          label: t("Open in editor"),
+          kind: "link",
+          run: () => void openPrTab(id),
+        },
+        ...(url
+          ? [
+              {
+                id: "web",
+                label: t("Open on Azure DevOps"),
+                kind: "link" as const,
+                run: () => void openExternalUrl(url),
+              },
+            ]
+          : []),
+      ]}
     >
+      {state && <p className={styles.text}>{state}</p>}
       <p className={styles.sectionHead}>{t("Votes")}</p>
       <ul className={styles.rows}>
         {pr
@@ -247,6 +259,6 @@ export function PrStatusCard(props: ChatCardProps) {
           {threads.length > 0 && <ThreadRows threads={threads} root={root} />}
         </>
       )}
-    </Frame>
+    </ChatCardFrame>
   );
 }

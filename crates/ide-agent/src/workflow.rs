@@ -211,6 +211,7 @@ pub enum WorkflowCardKind {
     ReviewSend,
     Suggestion,
     TicketEdit,
+    Commands,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -532,6 +533,27 @@ pub enum WorkflowCardData {
         #[serde(default)]
         fields: Vec<String>,
     },
+    /// Commands the user has to run themselves, in order. The IDE runs them on the user's click.
+    Commands {
+        #[serde(default)]
+        commands: Vec<CardCommand>,
+        /// Why the user runs them, in a sentence.
+        #[serde(default)]
+        text: Option<String>,
+    },
+}
+
+/// A shell command of a `commands` card, run in the session's folder.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CardCommand {
+    pub command: String,
+    /// What it does, when the command doesn't say.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+    /// It asks questions or stays running, so it needs a terminal.
+    #[serde(default)]
+    pub interactive: bool,
 }
 
 /// A string, or a number written as one (a thread id).

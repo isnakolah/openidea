@@ -2957,7 +2957,8 @@ async fn shell_commands_show_in_the_conversation_and_go_with_the_next_message() 
     wait_for(&mgr, &task.id, AgentStatus::Ready).await;
     let turns = agent.prompts.lock().len();
 
-    mgr.run_shell(&task.id, " echo shell-out ", ide_core::CancellationToken::new()).await.unwrap();
+    let code = mgr.run_shell(&task.id, " echo shell-out ", ide_core::CancellationToken::new()).await.unwrap();
+    assert_eq!(code, Some(0));
     assert_eq!(agent.prompts.lock().len(), turns, "a `!` command starts no turn");
     let entries = mgr.entries(&task.id, None).unwrap();
     let Some(AgentEntry::Tool { title, kind, status, output, .. }) = entries.last() else {

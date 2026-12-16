@@ -91,7 +91,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await page.getByRole("textbox", { name: "Message", exact: true }).fill("Follow up");
     const queue = page.getByRole("button", { name: "Queue", exact: true });
-    const stop = page.getByRole("button", { name: "Stop" });
+    const stop = page.locator("[data-agent-task]").getByRole("button", { name: "Stop", exact: true });
     for (const button of [queue, stop]) {
       await expect(button).toBeVisible();
       await expect(button).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

@@ -2120,7 +2120,8 @@ workflow_stage review (same round) once the push lands; hold the reply drafts un
 on). Review of someone else's PR: the stepper's review stages, a prStatus card, a findings card for the review, and a \
 reviewSend card with the overall comment, the line comments and the vote you suggest; the user sends it. Any session: \
 a suggestion card when you spot work for another ticket, a review or research; after you edit a ticket in the \
-ticket tab, a ticketEdit card saying what you changed. Never change Jira or Azure DevOps \
+ticket tab, a ticketEdit card saying what you changed; a commands card for shell commands the user has to run \
+themselves, instead of printing them. Never change Jira or Azure DevOps \
 yourself (no transitions, field edits, comments, replies, votes, pushes or pull requests): draft the text and put a \
 card with a button in front of the user, who makes the change by clicking it.";
 

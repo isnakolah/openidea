@@ -8,7 +8,7 @@ import { basename, useProject } from "@/platform/project";
 import { Button, copyText, fileIconName, Icon, IconButton, T } from "@/ui";
 import { notifications, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
-import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { memo, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { AgentReply, MessageActions, ReplyActions } from "../AgentReply";
 import { LongReplyFooter } from "../ReadingReply";
 import { CliSignInDialog } from "@/workbench/CliSignInDialog";
@@ -50,7 +50,12 @@ import {
   useAgentCommands,
   useAgents,
 } from "../store";
-import { PermissionLine, QuestionForm, QuestionRecord, type QuestionAnswer } from "./QuestionForm";
+import { ReportLine } from "@/workbench/ChatCard";
+import type { PermissionEntry } from "../permission";
+import { readCardMessage } from "../requests/cardAnswers";
+import { showRequest } from "../requests/dockState";
+import { entryRequestId, type QuestionEntry } from "../requests/requests";
+import { PermissionLine, QuestionRecord } from "./QuestionForm";
 import { providerName, type RowTask, samePropsExcept, type UserEntry } from "./shared";
 import { PlanEntry, SubagentCard, ThoughtEntry, ToolEntry } from "./toolEntries";
 import { WorkflowCardEntry } from "./WorkflowCardEntry";
@@ -157,8 +162,6 @@ interface EntryProps {
   /** How long a finished thought took. */
   thoughtMs?: number | null;
   working: boolean;
-  /** Answers in flight, kept across entry reloads so a refresh doesn't lose what was typed. */
-  drafts: RefObject<Map<string, QuestionAnswer[]>>;
   onOpenSubagent: (id: string) => void;
   onDiagramDrawn: () => void;
 }
@@ -174,7 +177,6 @@ function EntryView({
   time,
   thoughtMs,
   working,
-  drafts,
   onOpenSubagent,
   onDiagramDrawn,
 }: EntryProps) {
@@ -248,35 +250,30 @@ function EntryView({
         </div>
       );
     case "permission":
-      // An open AskUserQuestion is the card itself, scrolling with the conversation; answered,
-      // the record stays. Permission forms and plain approvals wait above the composer.
+      // Open ones wait above the message box; an approval's tool call already stands here.
       if (entry.chosen) return <PermissionLine task={task} entry={entry} onDiagramDrawn={onDiagramDrawn} />;
-      if (!entry.questions?.length) return null;
-      return (
-        <QuestionForm
-          key={entry.id}
-          task={task}
-          entry={entry}
-          questions={entry.questions}
-          drafts={drafts}
-          onDiagramDrawn={onDiagramDrawn}
-        />
-      );
+      return entry.questions?.length ? <AskedBelow task={task.id} entry={entry} /> : null;
     case "question":
       if (entry.chosen) return <QuestionRecord task={task} entry={entry} onDiagramDrawn={onDiagramDrawn} />;
-      return (
-        <div className={clsx(styles.permissionLine, styles.permissionAsking)}>
-          <Icon name="warning" size={14} />
-          <div className={styles.permissionBody}>
-            <span className={styles.permissionTitle}>{entry.title}</span>
-          </div>
-        </div>
-      );
+      return <AskedBelow task={task.id} entry={entry} />;
     case "error":
       return <AgentErrorEntry task={task} message={entry.message} />;
     case "card":
-      return <WorkflowCardEntry task={task.id} cwd={task.cwd} card={entry.card} ticketKey={task.ticketKey} />;
+      return <WorkflowCardEntry task={task} card={entry.card} />;
   }
+}
+
+/** Where an open question was asked; it is answered above the message box. */
+function AskedBelow({ task, entry }: { task: string; entry: PermissionEntry | QuestionEntry }) {
+  const tx = useTx();
+  return (
+    <ReportLine
+      title={entry.questions?.[0]?.question ?? entry.title}
+      figure={tx("Waiting below")}
+      icon="arrow-down"
+      onShow={() => showRequest(task, entryRequestId(entry))}
+    />
+  );
 }
 
 /** The reply and its times are rebuilt from the conversation with every chunk: what they say is what counts. */
@@ -385,6 +382,16 @@ function AgentErrorEntry({ task, message }: { task: RowTask; message: string }) 
   );
 }
 
+/** What pressing a workflow card's button told the agent, as the answer it was. */
+function CardAnswerLine({ label, title }: { label: string; title: string }) {
+  return (
+    <div className={styles.cardAnswer} title={title}>
+      <Icon name="check" size={12} />
+      <span className={styles.cardAnswerLabel}>{label}</span>
+    </div>
+  );
+}
+
 export function UserMessage({
   task,
   entry,
@@ -430,6 +437,8 @@ export function UserMessage({
   if (isApiNotice(entry.text)) return <SwarmNotice text={swarmNotice(entry.text)!} api />;
   const notice = swarmNotice(entry.text);
   if (notice !== null) return <SwarmNotice text={notice} />;
+  const given = readCardMessage(entry.text);
+  if (given) return <CardAnswerLine label={given.label} title={given.title} />;
   const failed = (title: string) => (e: unknown) => notifications().notify({ level: "error", title, body: String(e) });
   const fail = failed("Couldn't send the message");
   const archived = task.status === "archived";

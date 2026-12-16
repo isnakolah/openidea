@@ -252,8 +252,8 @@ export interface SessionCards {
 /**
  * A question another feature asks about an agent task's tool call, shown in that task's panel
  * like its permission prompts (the browser asks before Claude opens a site outside the project).
- * Answers are numbered 1, 2, 3…; the first is primary. An answer with `reason` asks for a line of
- * text first (its placeholder), sent with it.
+ * Answers are on 1, 2, 3…; the first is the main one. An answer with `reason` declines: it asks for
+ * a line of text first (its placeholder), sent with it.
  */
 export interface AgentSideAsk {
   id: string;
@@ -346,9 +346,46 @@ export interface ChatCardProps {
    * renderer draws itself (not one of `card.actions`) passes `choice`.
    */
   runAction: (actionId: string, choice?: ChatCardChoice) => void;
+  /**
+   * Where it draws: `dock` above the message box, where the card asks and its buttons are;
+   * `chat` (or left out) in the conversation, where it reports. A card that asks is drawn in both.
+   */
+  surface?: "dock" | "chat";
+  /** In the conversation: whether the card is asked above the message box, and what was answered. */
+  request?: ChatCardRequestState;
+  /** Above the message box: puts the request away without telling the agent. */
+  dismiss?: () => void;
   /** The plain card (title, state, buttons): what a renderer shows when the card's data is unusable. */
   fallback: ReactNode;
 }
+
+export interface ChatCardRequestState {
+  /** `open`: it waits above the message box. `none`: it asks nothing, or no longer. */
+  state: "open" | "none";
+  /** What the user chose, as the conversation shows it; null when nothing was. */
+  answer: string | null;
+  /** Shows the open request above the message box. */
+  show: () => void;
+  /** Asks again: an answer that can still change, or a card left unanswered. */
+  ask?: () => void;
+}
+
+/** What a card asks the user, for the queue above the message box. */
+export interface ChatCardRequest {
+  /** Translated; the request's line in the queue. */
+  title: string;
+  /**
+   * What exactly is asked: an answer covers the parts it was given for, so an agent update that
+   * adds one (a new finding, a different plan) asks again, and one that only ticks some off doesn't.
+   */
+  parts: readonly string[];
+}
+
+/** Whether `card` waits for the user, and what it asks; null when it only reports. */
+export type ChatCardAsks = (
+  card: WorkflowCard,
+  context: { task: string; ticketKey: string | null },
+) => ChatCardRequest | null;
 
 /**
  * A button a card renderer draws from the card's data (a decision's option, "Fix selected"):
@@ -415,22 +452,37 @@ export interface PushCurrentBranchArgs {
   onDone?: (pushed: boolean) => void;
 }
 
-export const useChatCardRenderers = create<{ renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>> }>(
-  () => ({ renderers: new Map() }),
-);
+export const useChatCardRenderers = create<{
+  renderers: ReadonlyMap<WorkflowCardKind, ComponentType<ChatCardProps>>;
+  asks: ReadonlyMap<WorkflowCardKind, { asks: ChatCardAsks; own: readonly string[] }>;
+}>(() => ({ renderers: new Map(), asks: new Map() }));
 
 /**
  * Renders agent session cards of `kind` (posted with the `workflow_card` tool). The agents
- * feature draws a plain card (title and state) for a kind nobody renders.
+ * feature draws a plain card (title and state) for a kind nobody renders. With `asks`, a card
+ * waiting for the user joins the queue above the message box; a card with buttons of the agent's
+ * own always does, unless they are all in `own`: ids the renderer draws itself.
  */
-export function registerChatCardRenderer(kind: WorkflowCardKind, component: ComponentType<ChatCardProps>): () => void {
-  useChatCardRenderers.setState((s) => ({ renderers: new Map(s.renderers).set(kind, component) }));
+export function registerChatCardRenderer(
+  kind: WorkflowCardKind,
+  component: ComponentType<ChatCardProps>,
+  asks?: ChatCardAsks,
+  own: readonly string[] = [],
+): () => void {
+  useChatCardRenderers.setState((s) => {
+    const next = new Map(s.asks);
+    if (asks) next.set(kind, { asks, own });
+    else next.delete(kind);
+    return { renderers: new Map(s.renderers).set(kind, component), asks: next };
+  });
   return () =>
     useChatCardRenderers.setState((s) => {
       if (s.renderers.get(kind) !== component) return s;
       const renderers = new Map(s.renderers);
+      const rest = new Map(s.asks);
       renderers.delete(kind);
-      return { renderers };
+      rest.delete(kind);
+      return { renderers, asks: rest };
     });
 }
 

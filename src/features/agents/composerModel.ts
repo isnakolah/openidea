@@ -219,15 +219,6 @@ export function commandMenu(
 }
 
 /**
- * Where a `/` button press puts the `/`: at the caret when it starts the message or follows a
- * space, else after a space. `from`/`to` is the selection it replaces.
- */
-export function slashInsertion(text: string, from: number, to: number): { from: number; to: number; insert: string } {
-  const before = text.slice(0, from);
-  return { from, to, insert: before === "" || /\s$/.test(before) ? "/" : " /" };
-}
-
-/**
  * Whether a `/` completion with nothing to offer still shows the menu (to say so): only for a
  * command name typed at the start of the message, not a path such as `/usr/bin` in a sentence.
  */

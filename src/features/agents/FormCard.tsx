@@ -1,7 +1,9 @@
 import { useId, useState } from "react";
 import clsx from "clsx";
 import type { AgentForm, AgentFormField } from "@/bindings";
-import { Button, Checkbox, Input, Radio, T } from "@/ui";
+import { useTx } from "@/platform/i18n";
+import { Checkbox, Input, Radio, T } from "@/ui";
+import { RequestActions } from "@/workbench/ChatCard";
 import type { PermissionEntry } from "./permission";
 import type { RowTask } from "./session/shared";
 import { respond } from "./store";
@@ -31,8 +33,9 @@ function isValid(field: AgentFormField, value: string[]) {
   }
 }
 
-/** An agent's open form (ACP elicitation), answered above the composer like a question. */
+/** An agent's open form (ACP elicitation), among the requests above the message box. */
 export function FormCard({ task, entry, form }: { task: RowTask; entry: PermissionEntry; form: AgentForm }) {
+  const tx = useTx();
   const [values, setValues] = useState<Values>(() =>
     Object.fromEntries(
       form.fields.map((field) => [
@@ -48,16 +51,26 @@ export function FormCard({ task, entry, form }: { task: RowTask; entry: Permissi
     setBusy(true);
     void respond(task.id, entry.id, reply).finally(() => setBusy(false));
   };
+  const submit = () => {
+    if (complete && !busy) send(JSON.stringify(values));
+  };
   return (
     <form
-      className={clsx(styles.questionCard, styles.questionCardPinned)}
+      className={clsx(styles.questionCard, styles.questionCardDocked)}
       aria-label={entry.title}
       onSubmit={(event) => {
         event.preventDefault();
-        if (complete) send(JSON.stringify(values));
+        submit();
       }}
       onKeyDown={(event) => {
-        if (event.key === "Escape") send(null);
+        if (event.nativeEvent.isComposing || event.defaultPrevented) return;
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
+          event.preventDefault();
+          submit();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          send("decline");
+        }
       }}
     >
       {/* A one-question form often titles its field with the message; it is shown once, as the field's. */}
@@ -74,17 +87,33 @@ export function FormCard({ task, entry, form }: { task: RowTask; entry: Permissi
           />
         ))}
       </fieldset>
-      <div className={styles.questionActions}>
-        <Button variant="ghost" disabled={busy} onClick={() => send(null)}>
-          Cancel
-        </Button>
-        <Button disabled={busy} onClick={() => send("decline")}>
-          Decline
-        </Button>
-        <Button type="submit" variant="primary" disabled={busy || !complete}>
-          Submit
-        </Button>
-      </div>
+      <RequestActions
+        digits={[]}
+        buttons={[
+          {
+            id: "submit",
+            label: tx("Submit"),
+            kind: "main",
+            disabled: busy || !complete,
+            busy,
+            run: submit,
+          },
+          {
+            id: "decline",
+            label: tx("Decline"),
+            kind: "no",
+            disabled: busy,
+            run: () => send("decline"),
+          },
+          {
+            id: "cancel",
+            label: tx("Cancel"),
+            kind: "no",
+            disabled: busy,
+            run: () => send(null),
+          },
+        ]}
+      />
     </form>
   );
 }

@@ -5,6 +5,7 @@ import type { AgentTask } from "@/bindings";
 import { formatMessage, useTx } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
 import { Button, EmptyState, Icon, IconButton, T } from "@/ui";
+import { ReportContentContext } from "@/workbench/ChatCard";
 import { usePaneShown, type EditorInput } from "@/workbench/contributions";
 import clsx from "clsx";
 import {
@@ -41,7 +42,7 @@ import {
 } from "./model";
 import { openTaskChanges, useChangesRefresh, useLocalHead, useTaskChanges } from "./session/ChangesTab";
 import { FoldedContent } from "./session/Folds";
-import { QuestionCard, type QuestionAnswer } from "./session/QuestionForm";
+import type { QuestionAnswer } from "./session/QuestionForm";
 import { SessionComposer, memoryRequestAt, type MemoryRequest } from "./session/SessionComposer";
 import { SessionHeader } from "./session/SessionHeader";
 import { Stream } from "./session/Stream";
@@ -237,22 +238,23 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
             <Trail task={task} entries={entries ?? null} />
           ) : (
             <FoldedContent.Provider value={finding && shown}>
-              <SessionStream
-                key={view ?? ""}
-                task={task}
-                entries={viewEntries ?? null}
-                session={entriesKey(id, view)}
-                loadError={loadError}
-                subagent={view ? (cards.at(-1) ?? null) : null}
-                rootCardIndex={cards[0] && entries && firstEntry(entries) + entries.indexOf(cards[0])}
-                onOpenSubagent={openSubagent}
-                onInspectTurn={!view ? (turn) => openUsage(id, { scope: { kind: "turn", turn } }) : undefined}
-                finding={finding}
-                findFocus={findFocus}
-                fontZoom={fontZoom}
-                onCloseFind={() => setFinding(false)}
-                drafts={drafts}
-              />
+              <ReportContentContext.Provider value={finding && shown}>
+                <SessionStream
+                  key={view ?? ""}
+                  task={task}
+                  entries={viewEntries ?? null}
+                  session={entriesKey(id, view)}
+                  loadError={loadError}
+                  subagent={view ? (cards.at(-1) ?? null) : null}
+                  rootCardIndex={cards[0] && entries && firstEntry(entries) + entries.indexOf(cards[0])}
+                  onOpenSubagent={openSubagent}
+                  onInspectTurn={!view ? (turn) => openUsage(id, { scope: { kind: "turn", turn } }) : undefined}
+                  finding={finding}
+                  findFocus={findFocus}
+                  fontZoom={fontZoom}
+                  onCloseFind={() => setFinding(false)}
+                />
+              </ReportContentContext.Provider>
             </FoldedContent.Provider>
           )}
           {view ? (
@@ -260,20 +262,18 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
               <T>Subagents take their instructions from the agent that started them.</T>
             </div>
           ) : (
-            <>
-              <QuestionCard task={task} entries={entries ?? null} drafts={drafts} />
-              <SessionComposer
-                task={task}
-                focusRequest={inputFocus}
-                focusRoot={sessionRoot}
-                entries={entries ?? null}
-                changes={changes ?? null}
-                commits={commits}
-                onOpenChanges={() => openTaskChanges(id)}
-                onOpenSubagent={openSubagent}
-                headerMemory={headerMemory}
-              />
-            </>
+            <SessionComposer
+              task={task}
+              focusRequest={inputFocus}
+              focusRoot={sessionRoot}
+              entries={entries ?? null}
+              drafts={drafts}
+              changes={changes ?? null}
+              commits={commits}
+              onOpenChanges={() => openTaskChanges(id)}
+              onOpenSubagent={openSubagent}
+              headerMemory={headerMemory}
+            />
           )}
         </div>
         {usageOpen && !view && (

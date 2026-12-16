@@ -547,12 +547,13 @@ describe("session composer submission", () => {
         }}
       />,
     );
+    // Nothing to send: no button for it.
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    const box = screen.getByRole("textbox", { name: "Message" });
+    typeIn(box, "Follow up");
     const send = screen.getByRole("button", { name: "Send" });
     expect(send.textContent).toBe("");
     expect(send).toHaveAttribute("data-tooltip", "Send");
-    expect(send).toBeDisabled();
-    const box = screen.getByRole("textbox", { name: "Message" });
-    typeIn(box, "Follow up");
     expect(send).toBeEnabled();
     if (method === "click") fireEvent.click(send);
     else fireEvent.keyDown(box, { key: "Enter" });
@@ -626,6 +627,8 @@ describe("session composer submission", () => {
     render(<SessionEditor input={{ kind: "agent-session", key: task.id, data: { task: task.id } }} />);
     const box = screen.getByRole("textbox", { name: "Message" });
     expect(box.closest(".cm-editor")?.textContent).toContain("Message the agent");
+    expect(screen.queryByRole("radiogroup", { name: "When to send" })).toBeNull();
+    typeIn(box, "Look at the tests first");
     const mode = screen.getByRole("radiogroup", { name: "When to send" });
     const queue = within(mode).getByRole("radio", { name: "Queue" });
     const steer = within(mode).getByRole("radio", { name: "Steer" });
@@ -636,7 +639,6 @@ describe("session composer submission", () => {
     fireEvent.click(steer);
     expect(steer).toHaveAttribute("aria-checked", "true");
     expect(steer).toHaveAttribute("data-tooltip", "Send into the agent's turn (↵)");
-    typeIn(box, "Look at the tests first");
     expect(screen.getByRole("button", { name: "Steer" })).toBeEnabled();
     fireEvent.keyDown(box, { key: "Enter" });
     await waitFor(() =>

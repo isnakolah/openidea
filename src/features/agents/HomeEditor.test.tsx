@@ -94,7 +94,6 @@ beforeEach(() => {
 });
 
 const modelButton = () => screen.getByRole("button", { name: "Model" });
-const settingsButton = () => screen.getByRole("button", { name: /^Model settings:/ });
 
 async function chooseModel(model: string) {
   if (!screen.queryByRole("dialog", { name: "Model" })) fireEvent.click(modelButton());
@@ -103,9 +102,10 @@ async function chooseModel(model: string) {
 }
 
 async function chooseEffort(effort: string) {
-  fireEvent.click(settingsButton());
-  const list = screen.getByRole("listbox", { name: "Effort Level" });
-  fireEvent.click(within(list).getByRole("option", { name: effort }));
+  fireEvent.click(modelButton());
+  const levels = screen.getByRole("radiogroup", { name: "Effort Level" });
+  fireEvent.click(within(levels).getByRole("radio", { name: effort }));
+  fireEvent.pointerDown(document.body);
 }
 
 function codexWithFast(current = "false") {
@@ -156,7 +156,7 @@ it("allows scheduling even with an empty New Task draft", () => {
 it.each(["false", "true"])("leaves an untouched Codex Fast default (%s) to the runtime", async (current) => {
   codexWithFast(current);
   render(<HomeEditor />);
-  fireEvent.click(settingsButton());
+  fireEvent.click(modelButton());
   expect(screen.getByRole("switch", { name: "Fast" })).toHaveAttribute("aria-checked", current);
   fireEvent.keyDown(document, { key: "Escape" });
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
@@ -167,7 +167,7 @@ it.each(["false", "true"])("leaves an untouched Codex Fast default (%s) to the r
 it.each(["true", "false"])("sends an explicit Codex Fast selection (%s) before the first prompt", async (value) => {
   codexWithFast();
   render(<HomeEditor />);
-  fireEvent.click(settingsButton());
+  fireEvent.click(modelButton());
   fireEvent.click(screen.getByRole("switch", { name: "Fast" }));
   if (value === "false") fireEvent.click(screen.getByRole("switch", { name: "Fast" }));
   expect(useAgents.getState().draft.thoughtLevels?.big?.service_tier).toBe(value);
@@ -183,19 +183,19 @@ it.each(["true", "false"])("sends an explicit Codex Fast selection (%s) before t
 it("keeps Codex Fast choices per model and omits them for models without Fast", async () => {
   codexWithFast();
   render(<HomeEditor />);
-  fireEvent.click(settingsButton());
+  fireEvent.click(modelButton());
   fireEvent.click(screen.getByRole("switch", { name: "Fast" }));
   fireEvent.keyDown(document, { key: "Escape" });
   await chooseModel("small");
-  fireEvent.click(settingsButton());
+  fireEvent.click(modelButton());
   expect(screen.getByRole("switch", { name: "Fast" })).toHaveAttribute("aria-checked", "false");
   fireEvent.keyDown(document, { key: "Escape" });
   await chooseModel("big");
-  fireEvent.click(settingsButton());
+  fireEvent.click(modelButton());
   expect(screen.getByRole("switch", { name: "Fast" })).toHaveAttribute("aria-checked", "true");
   fireEvent.keyDown(document, { key: "Escape" });
   await chooseModel("plain");
-  expect(screen.queryByRole("button", { name: /^Model settings:/ })).not.toBeInTheDocument();
+  expect(modelButton()).toHaveTextContent(/^plain$/);
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(backend.create).toHaveBeenCalled());
   expect(backend.create.mock.calls[0]![0].config).toEqual([{ id: "model", value: "plain" }]);
@@ -204,14 +204,14 @@ it("keeps Codex Fast choices per model and omits them for models without Fast", 
 it("switches model-specific levels and restores each draft effort before starting", async () => {
   render(<HomeEditor />);
   expect(modelButton()).toHaveTextContent("big");
-  expect(settingsButton()).toHaveTextContent("high");
+  expect(modelButton()).toHaveTextContent("high");
   await chooseModel("small");
-  expect(settingsButton()).toHaveTextContent("minimal");
+  expect(modelButton()).toHaveTextContent("minimal");
   await chooseEffort("medium");
   await chooseModel("big");
-  expect(settingsButton()).toHaveTextContent("high");
+  expect(modelButton()).toHaveTextContent("high");
   await chooseModel("small");
-  expect(settingsButton()).toHaveTextContent("medium");
+  expect(modelButton()).toHaveTextContent("medium");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(backend.create).toHaveBeenCalled());
   expect(backend.create.mock.calls[0]![0].config).toEqual([
@@ -240,10 +240,10 @@ it("uses GitHub Copilot's own defaults and preserves per-model context tier and 
   useAgents.setState({ providers: [copilot], draft: savedDraft({ provider: "copilot", config: {} }) });
   render(<HomeEditor />);
   expect(modelButton()).toHaveTextContent("gemini-4-carbon");
-  expect(settingsButton()).toHaveTextContent("medium · default");
+  expect(modelButton()).toHaveTextContent("medium · default");
   await chooseModel("gpt-5.6-sol");
   expect(modelButton()).toHaveTextContent("gpt-5.6-sol");
-  expect(settingsButton()).toHaveTextContent("medium · default");
+  expect(modelButton()).toHaveTextContent("medium · default");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(backend.create).toHaveBeenCalled());
   expect(backend.create.mock.calls[0]![0].config).toEqual([
@@ -277,7 +277,7 @@ it("ignores old provider-wide effort choices and refreshes unsupported per-model
     draft: savedDraft({ provider: "fake", config: { effort: "low" }, thoughtLevels: { big: { effort: "removed" } } }),
   });
   render(<HomeEditor />);
-  expect(settingsButton()).toHaveTextContent("high");
+  expect(modelButton()).toHaveTextContent("high");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(backend.create).toHaveBeenCalled());
   expect(backend.create.mock.calls[0]![0].config).toContainEqual({ id: "effort", value: "high" });
@@ -345,9 +345,9 @@ it("switches Cursor per-model context and fast options cleanly without sending s
   useAgents.setState({ providers: [cursor], draft: savedDraft({ provider: "cursor", config: {} }) });
   render(<HomeEditor />);
   // Cursor defaults fast off even though the agent reported true, and omits off switches from multi-setting summaries.
-  expect(settingsButton()).toHaveTextContent("high · 256k");
+  expect(modelButton()).toHaveTextContent("high · 256k");
   await chooseModel("gemini-4-neon");
-  expect(settingsButton()).toHaveTextContent("high · 300k");
+  expect(modelButton()).toHaveTextContent("high · 300k");
   fireEvent.click(screen.getByRole("button", { name: "Start" }));
   await waitFor(() => expect(backend.create).toHaveBeenCalled());
   expect(backend.create.mock.calls[0]![0].config).toEqual([

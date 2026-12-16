@@ -1,8 +1,8 @@
 import { useTx } from "@/platform/i18n";
-import { Icon, T } from "@/ui";
+import { Icon } from "@/ui";
+import { TextButtons } from "@/workbench/ChatCard";
 import clsx from "clsx";
 import { memo } from "react";
-import obsStyles from "../Observability.module.css";
 import { summarizeProcessEntries } from "../observabilityModel";
 import styles from "../Session.module.css";
 import { formatDuration } from "../conversation";
@@ -40,8 +40,6 @@ interface ProcessRunProps {
   busy: boolean;
   /** How long each finished thought took, by entry index. */
   thinking: ReadonlyMap<number, number> | null;
-  /** Latest plan step progress within this turn, when a plan exists. */
-  planSteps?: { done: number; total: number } | null;
   /** 1-based turn index owning this process run. */
   turnIndex?: number;
   /** Opens the Level 1 Session Usage Inspector scoped to this turn. */
@@ -58,7 +56,6 @@ const sameRun = samePropsExcept<ProcessRunProps>({
   row: (a, b) => sameRow(a.row, b.row),
   busy: () => true,
   lastIndex: (a, b) => holdsLive(a) === holdsLive(b),
-  planSteps: (a, b) => a.planSteps?.done === b.planSteps?.done && a.planSteps?.total === b.planSteps?.total,
   turnIndex: (a, b) => a.turnIndex === b.turnIndex,
   onInspectTurn: () => true,
   thinking: (a, b) =>
@@ -75,7 +72,6 @@ export const ProcessRun = memo(function ProcessRun({
   lastIndex,
   busy,
   thinking,
-  planSteps,
   turnIndex = 1,
   onInspectTurn,
   onDiagramDrawn,
@@ -88,7 +84,6 @@ export const ProcessRun = memo(function ProcessRun({
   const work = summarizeWork(rawEntries);
   const attrSummary = summarizeProcessEntries(rawEntries, turnIndex);
   const elapsed = runDuration(rawEntries);
-  const { added, removed } = work;
   const working = busy && row.entries.some(({ index }) => index === lastIndex);
   const hasPlan = row.entries.some(({ entry }) => entry.type === "plan" && entry.items.length > 0);
   const parts = workSummaryText(work, tx, tools.length, hasPlan);
@@ -99,10 +94,15 @@ export const ProcessRun = memo(function ProcessRun({
     !working && elapsed != null && elapsed >= 1000
       ? tx("Worked {duration}").replace("{duration}", formatDuration(elapsed))
       : null;
-  const summaryLabel = durationLabel ? `${durationLabel} · ${parts.join(" · ")}` : parts.join(" · ");
-  const hasTelemetryChips =
-    attrSummary.mcpCalls > 0 || attrSummary.skills.length > 0 || attrSummary.memoryOps > 0 || attrSummary.failures > 0;
-  const showTraceBtn = !working && !!onInspectTurn && tools.length > 0;
+  const steps = parts.join(" · ");
+  const servers = attrSummary.mcpCalls
+    ? `${attrSummary.mcpServers.length === 1 ? attrSummary.mcpServers[0] : "MCP"} ×${attrSummary.mcpCalls}`
+    : null;
+  // The row says how long it took and whether something failed; what it did is inside.
+  const about = [durationLabel ? steps : null, servers, ...attrSummary.skills.map((sk) => tx`Skill: ${sk}`)].filter(
+    Boolean,
+  );
+  const showTrace = !working && !!onInspectTurn && tools.length > 0;
   return (
     <Fold
       id={`run:${row.index}`}
@@ -110,56 +110,17 @@ export const ProcessRun = memo(function ProcessRun({
       summary={
         <summary className={styles.processSummary}>
           <Icon name="chevron-right" size={12} className={styles.processChevron} />
-          <span className={clsx(styles.processParts, working && !stepping && styles.shimmer)}>{summaryLabel}</span>
-          {planSteps && planSteps.total > 0 && (
-            <span className={styles.processSteps}>
-              <Icon name="todo" size={11} />
-              {tx("{done}/{total} steps")
-                .replace("{done}", String(planSteps.done))
-                .replace("{total}", String(planSteps.total))}
-            </span>
-          )}
-          {hasTelemetryChips && (
-            <span className={obsStyles.processMetaChips}>
-              {attrSummary.mcpCalls > 0 && (
-                <span className={clsx(obsStyles.chip, obsStyles.chipAccent)}>
-                  {attrSummary.mcpServers.length === 1
-                    ? `${attrSummary.mcpServers[0]} ×${attrSummary.mcpCalls}`
-                    : `MCP ×${attrSummary.mcpCalls}`}
-                </span>
-              )}
-              {attrSummary.skills.slice(0, 2).map((sk) => (
-                <span key={sk} className={clsx(obsStyles.chip, obsStyles.chipObserved)}>
-                  skill: {sk}
-                </span>
-              ))}
-              {attrSummary.memoryOps > 0 && <span className={obsStyles.chip}>{attrSummary.memoryOps} mem</span>}
-              {attrSummary.failures > 0 && (
-                <span className={clsx(obsStyles.chip, obsStyles.chipError)}>{attrSummary.failures} fail</span>
-              )}
-            </span>
-          )}
-          {added > 0 && <span className={styles.added}>+{added}</span>}
-          {removed > 0 && <span className={styles.removed}>−{removed}</span>}
-          {showTraceBtn && (
-            <button
-              type="button"
-              className={obsStyles.processTraceBtn}
-              title={tx("Inspect turn trace and tool attribution")}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                onInspectTurn(turnIndex);
-              }}
-            >
-              <Icon name="toolwindow-profiler" size={10} />
-              <T>Trace</T>
-            </button>
+          <span className={clsx(styles.processParts, working && !stepping && styles.shimmer)}>
+            {durationLabel ?? steps}
+          </span>
+          {attrSummary.failures > 0 && (
+            <span className={styles.processFailed}>{tx`${attrSummary.failures} failed`}</span>
           )}
         </summary>
       }
     >
       <div className={styles.processBody}>
+        {about.length > 0 && <div className={styles.processAbout}>{about.join(" · ")}</div>}
         {row.entries.map(({ index, entry }) =>
           entry.type === "tool" ? (
             <ToolEntry key={index} task={task} entry={entry} entryIndex={index} />
@@ -177,6 +138,19 @@ export const ProcessRun = memo(function ProcessRun({
           ) : entry.type === "plan" ? (
             <PlanEntry key={index} items={entry.items} foldId={`plan:${index}`} />
           ) : null,
+        )}
+        {showTrace && (
+          <TextButtons
+            buttons={[
+              {
+                id: "trace",
+                label: tx("Open Trace"),
+                detail: tx("Inspect turn trace and tool attribution"),
+                kind: "link",
+                run: () => onInspectTurn(turnIndex),
+              },
+            ]}
+          />
         )}
       </div>
     </Fold>

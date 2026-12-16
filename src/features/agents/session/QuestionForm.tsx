@@ -1,6 +1,7 @@
 import type { AgentEntry, AgentQuestion } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { Button, Icon, Input, T } from "@/ui";
+import { RequestActions, type ChatCardButton } from "@/workbench/ChatCard";
 import clsx from "clsx";
 import {
   useEffect,
@@ -13,7 +14,6 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { FormCard } from "../FormCard";
 import { Markdown } from "../Markdown";
 import styles from "../Session.module.css";
 import {
@@ -382,66 +382,23 @@ const plainLabel = (label: string) => (isRecommended(label) ? label.slice(0, -RE
 
 type AsyncQuestionEntry = Extract<AgentEntry, { type: "question" }>;
 
-/** Permission forms and questions that outlive their turn: pinned above the composer. */
-export function QuestionCard({
-  task,
-  entries,
-  drafts,
-}: {
-  task: RowTask;
-  entries: AgentEntry[] | null;
-  drafts: RefObject<Map<string, QuestionAnswer[]>>;
-}) {
-  useEffect(() => {
-    const open = new Set(
-      entries
-        ?.filter(
-          (entry): entry is PermissionEntry | AsyncQuestionEntry =>
-            (entry.type === "question" || entry.type === "permission") && !entry.chosen,
-        )
-        .map((entry) => `${entry.type}:${entry.id}`),
-    );
-    for (const key of drafts.current.keys()) if (!open.has(key)) drafts.current.delete(key);
-  }, [entries]);
-  if (task.status === "archived") return null;
-  const entry =
-    entries?.find(
-      (candidate): candidate is PermissionEntry =>
-        candidate.type === "permission" && !candidate.chosen && !!candidate.form,
-    ) ??
-    entries?.find((candidate): candidate is AsyncQuestionEntry => candidate.type === "question" && !candidate.chosen);
-  if (entry?.type === "permission" && entry.form)
-    return <FormCard key={entry.id} task={task} entry={entry} form={entry.form} />;
-  return entry?.questions ? (
-    <QuestionForm
-      key={`${entry.type}:${entry.id}`}
-      task={task}
-      entry={entry}
-      questions={entry.questions}
-      drafts={drafts}
-      pinned
-    />
-  ) : null;
-}
-
+/** The questions an agent asks, one at a time: in the chat's requests (`docked`) or in a Sessions row. */
 export function QuestionForm({
   task,
   entry,
   questions,
   drafts,
-  pinned = false,
+  docked = false,
   actionsStart,
-  onDiagramDrawn,
 }: {
   task: RowTask;
   entry: PermissionEntry | AsyncQuestionEntry;
   questions: AgentQuestion[];
   drafts: RefObject<Map<string, QuestionAnswer[]>>;
-  /** Above the composer rather than in the conversation. */
-  pinned?: boolean;
-  /** Before Skip, at the start of the button row (Sessions' Switch to Session). */
+  /** Among the requests above the message box, which frame it and give it its keys. */
+  docked?: boolean;
+  /** Between the answers, in the button row (Sessions' Switch to Session). */
   actionsStart?: ReactNode;
-  onDiagramDrawn?: () => void;
 }) {
   const tx = useTx();
   const cacheKey = `${entry.type}:${entry.id}`;
@@ -537,29 +494,59 @@ export function QuestionForm({
       if (complete) submit();
     } else goTo(position + 1, true);
   };
+  const buttons: ChatCardButton[] = [
+    {
+      id: "answer",
+      label: last ? tx("Submit") : tx("Next"),
+      kind: "main",
+      disabled: busy || !current || !isAnswered(current) || (last && !complete),
+      busy,
+      run: next,
+    },
+    {
+      id: "skip",
+      label: tx("Skip"),
+      kind: "no",
+      disabled: busy,
+      run: () => send("reject"),
+    },
+    ...(position > 0
+      ? [{ id: "back", label: tx("Back"), kind: "link" as const, disabled: busy, run: () => goTo(position - 1, true) }]
+      : []),
+  ];
   return (
     <form
-      className={clsx(styles.questionCard, pinned && styles.questionCardPinned)}
+      className={clsx(styles.questionCard, docked && styles.questionCardDocked)}
       aria-label={entry.title}
       onSubmit={(event) => {
         event.preventDefault();
         next();
       }}
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
         const typing = event.target instanceof HTMLInputElement && event.target.type === "text";
-        if (event.key === "Escape") send("reject");
-        else if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
+        // A choice is picked with the pointer, Space or its number; Enter sends the answer.
+        const picking =
+          event.target instanceof HTMLElement && !!event.target.closest("[role='radio'], [role='checkbox']");
+        if (event.key === "Enter" && (typing || picking)) {
+          event.preventDefault();
+          next();
+        } else if (event.key === "Escape") {
+          event.preventDefault();
+          send("reject");
+        } else if (!typing && !event.ctrlKey && !event.metaKey && !event.altKey && /^[1-9]$/.test(event.key)) {
           event.preventDefault();
           chooseByNumber(Number(event.key));
         }
       }}
     >
-      <div className={styles.questionHead}>
-        <span className={styles.questionDot} aria-hidden="true" />
-        <span>{multiple ? tx`Question ${position + 1} of ${answers.length}` : tx("Question")}</span>
-        <span className={styles.questionHeadSpacer} />
-        {current?.question.header?.trim() && <span>{current.question.header.trim()}</span>}
-      </div>
+      {(multiple || current?.question.header?.trim()) && (
+        <div className={styles.questionHead}>
+          <span>{current?.question.header?.trim()}</span>
+          <span className={styles.questionHeadSpacer} />
+          {multiple && <span>{tx`${position + 1} of ${answers.length}`}</span>}
+        </div>
+      )}
       {/* All questions stay mounted in one grid cell, so the card keeps the tallest one's height. */}
       <div className={styles.questionPanels}>
         {answers.map((item, index) => {
@@ -617,7 +604,6 @@ export function QuestionForm({
                       projectRoot={task.projectRoot}
                       isolation={task.isolation}
                       sessionKey={task.id}
-                      onDiagramDrawn={onDiagramDrawn}
                       codeClass={chipClass}
                     />
                   </div>
@@ -635,7 +621,7 @@ export function QuestionForm({
                         onMouseEnter={() => setHovered(choice.key)}
                         onMouseLeave={() => setHovered(null)}
                       >
-                        <span className={clsx(multi ? styles.questionBox : styles.questionRadio)} aria-hidden="true">
+                        <span className={multi ? styles.questionBox : styles.questionRadio} aria-hidden="true">
                           {multi && choice.checked && <Icon name="check" size={10} />}
                         </span>
                         <span className={styles.questionLabel}>
@@ -697,29 +683,23 @@ export function QuestionForm({
           );
         })}
       </div>
-      <div className={styles.questionActions}>
-        {actionsStart}
-        <span className={styles.questionHeadSpacer} />
-        {error && (
-          <span className={styles.error} role="alert">
-            {error}
-          </span>
-        )}
-        <Button variant="ghost" size="small" disabled={busy} onClick={() => send("reject")}>
-          Skip
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="small"
-          disabled={busy || !current || !isAnswered(current) || (last && !complete)}
-        >
-          {last ? "Submit" : "Next"}
-        </Button>
-      </div>
+      {error && (
+        <span className={styles.error} role="alert">
+          {error}
+        </span>
+      )}
+      <RequestActions
+        buttons={buttons}
+        digits={choicesOf(current).map((_, i) => () => chooseByNumber(i + 1))}
+        extra={actionsStart}
+      />
     </form>
   );
 }
+
+/** The current question's options, and "Other" after them. */
+const choicesOf = (answer: QuestionAnswer | undefined) =>
+  answer?.question.options.length ? [...answer.question.options, null] : [];
 
 const chipClass = (code: string) => (codeKind(code) === "branch" ? styles.codeBranch! : styles.codeRef!);
 

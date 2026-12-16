@@ -37,6 +37,7 @@ import { AgentsStatus } from "./AgentsStatus";
 import { useAttentionCount } from "./sessions/attention";
 import { SessionWidget } from "./sessions/SessionWidget";
 import { newSession, useSessionsUi } from "./sessions/sessionsState";
+import { commandsAsks, suggestionAsks } from "./requests/cardAsks";
 import { workflowActions } from "./sessions/workflowActions";
 import { activateSettingsPages } from "./settingsPages";
 import { activateFollow } from "./follow";
@@ -194,6 +195,12 @@ export function activate(): () => void {
     registerChatCardRenderer(
       "suggestion",
       lazyComponent(() => import("./session/SuggestionCard").then((m) => m.SuggestionCard)),
+      suggestionAsks,
+    ),
+    registerChatCardRenderer(
+      "commands",
+      lazyComponent(() => import("./session/CommandsCard").then((m) => m.CommandsCard)),
+      commandsAsks,
     ),
     registerSessionHeaderItem({
       id: "agents.tagTicketPickers",

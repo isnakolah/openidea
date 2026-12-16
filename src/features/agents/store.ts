@@ -2284,11 +2284,12 @@ async function runShell(task: string, composer: ComposerDraft, command: string) 
   await execShell(task, command);
 }
 
-async function execShell(task: string, command: string) {
+/** Runs `command` in the task's folder and shows it in the conversation; its exit code, null when it was stopped. */
+export async function execShell(task: string, command: string): Promise<number | null> {
   const request = nextRequestId();
   trackShell(task, request, true);
   try {
-    await call(commands.agentShell(task, command, request));
+    return await call(commands.agentShell(task, command, request));
   } finally {
     trackShell(task, request, false);
   }

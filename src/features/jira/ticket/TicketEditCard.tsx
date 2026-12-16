@@ -1,78 +1,93 @@
 /**
- * The `ticketEdit` card: the agent edited the ticket tab's local copy of a ticket. It says what
- * changed and offers the tab's Show diff and Undo (`workflow.card.ticketEdit.showDiff` / `.undo`);
- * nothing reaches Jira until the user clicks Update in Jira in the tab.
+ * The `ticketEdit` card: the agent edited the ticket tab's local copy of a ticket. It asks whether
+ * to update Jira, which shows the change once more before anything is sent; Show diff and Undo
+ * edit run the tab's own (`workflow.card.ticketEdit.<id>`).
  */
-import clsx from "clsx";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import { Button } from "@/ui";
-import { ChatCardUpdated } from "@/workbench/ChatCardUpdated";
-import type { ChatCardProps } from "@/workbench/contributions";
-import { isIssueKey, OPEN_TICKET_ACTION } from "./ticketData";
-import { ticketChipLabel } from "./ticketModel";
+import { ChatCardFrame, type ChatCardButton } from "@/workbench/ChatCard";
+import { chatCardActionId, type ChatCardActionArgs, type ChatCardProps } from "@/workbench/contributions";
+import { SHOW_DIFF_ACTION, UNDO_ACTION, UPDATE_ACTION } from "./asks";
+import { OPEN_TICKET_ACTION } from "./ticketData";
+import { ticketEditData } from "./ticketEdit";
 import styles from "./TicketCard.module.css";
 
-interface TicketEditData {
-  ticketKey?: unknown;
-  summary?: unknown;
-  fields?: unknown;
-}
-
-export function ticketEditData(data: unknown): { key: string; summary: string | null; fields: string[] } | null {
-  const d = (typeof data === "object" && data !== null ? data : {}) as TicketEditData;
-  const key = typeof d.ticketKey === "string" ? d.ticketKey.trim().toUpperCase() : "";
-  if (!isIssueKey(key)) return null;
-  const fields = Array.isArray(d.fields)
-    ? d.fields.filter((f): f is string => typeof f === "string" && !!f.trim())
-    : [];
-  return { key, summary: typeof d.summary === "string" && d.summary.trim() ? d.summary : null, fields };
-}
-
-export function TicketEditCard({ card, runAction, fallback }: ChatCardProps) {
+export function TicketEditCard(props: ChatCardProps) {
   const t = useTx();
+  const { task, card, cwd, runAction } = props;
   const data = ticketEditData(card.data);
-  if (!data) return fallback;
+  if (!data) return props.fallback;
+  const { key } = data;
   const active = card.state === "active";
+  const showDiff = () => {
+    const args: ChatCardActionArgs = {
+      task,
+      card,
+      action: SHOW_DIFF_ACTION,
+      cwd,
+    };
+    void executeAction(chatCardActionId("ticketEdit", SHOW_DIFF_ACTION), args);
+  };
+  const buttons: ChatCardButton[] = active
+    ? [
+        {
+          id: UPDATE_ACTION,
+          label: t("Update in Jira"),
+          kind: "main",
+          run: () =>
+            runAction(UPDATE_ACTION, {
+              name: "Update in Jira",
+              note: `${key} is updated in Jira`,
+            }),
+        },
+        {
+          id: SHOW_DIFF_ACTION,
+          label: t("Show diff"),
+          kind: "link",
+          run: showDiff,
+        },
+        ...(props.dismiss
+          ? [
+              {
+                id: "dismiss",
+                label: t("Not now"),
+                kind: "no" as const,
+                run: props.dismiss,
+              },
+            ]
+          : []),
+        {
+          id: UNDO_ACTION,
+          label: t("Undo edit"),
+          kind: "no",
+          run: () =>
+            runAction(UNDO_ACTION, {
+              name: "Undo edit",
+              note: `the edit to ${key} is undone`,
+            }),
+        },
+      ]
+    : [
+        {
+          id: "open",
+          label: t("Open ticket"),
+          kind: "link",
+          run: () => void executeAction(OPEN_TICKET_ACTION, { key }),
+        },
+      ];
   return (
-    <section
-      className={clsx(styles.card, card.state === "dismissed" && styles.dismissed)}
-      data-workflow-card="ticketEdit"
-      aria-label={card.title ?? t("Edited the ticket tab")}
+    <ChatCardFrame
+      props={props}
+      title={card.title ?? t`Edited ${key}`}
+      ask={active ? t`Update ${key} in Jira?` : undefined}
+      figure={data.fields.join(", ")}
+      icon="edit"
+      own={[UPDATE_ACTION, UNDO_ACTION, SHOW_DIFF_ACTION]}
+      buttons={buttons}
     >
-      <div className={styles.head}>
-        <button
-          type="button"
-          className={clsx(styles.link, styles.key)}
-          onClick={() => void executeAction(OPEN_TICKET_ACTION, { key: data.key })}
-        >
-          {ticketChipLabel(data.key)}
-        </button>
-        <span className={styles.meta}>{card.title ?? t("Edited the ticket tab")}</span>
-        <span className={styles.spacer} />
-        <ChatCardUpdated updatedMs={card.updatedMs} />
-      </div>
-      {data.summary && <p className={styles.text}>{data.summary}</p>}
-      {data.fields.length > 0 && (
-        <div className={styles.head}>
-          {data.fields.map((f) => (
-            <span key={f} className={styles.pill}>
-              {f}
-            </span>
-          ))}
-        </div>
-      )}
-      <span className={styles.meta}>{t("Nothing is sent to Jira until you click Update in Jira.")}</span>
-      {active && (
-        <div className={styles.head}>
-          <Button size="small" onClick={() => runAction("showDiff", { name: "Show diff" })}>
-            {t("Show diff")}
-          </Button>
-          <Button size="small" onClick={() => runAction("undo", { name: "Undo" })}>
-            {t("Undo")}
-          </Button>
-        </div>
-      )}
-    </section>
+      <p className={styles.text}>
+        {data.summary ?? t`Claude edited your local copy of ${key}. Jira still has the old text.`}
+      </p>
+    </ChatCardFrame>
   );
 }

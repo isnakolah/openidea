@@ -1,5 +1,5 @@
 /**
- * The ticket tabs open now, by ticket key, with what their banner does (Show diff, Undo), so
+ * The ticket tabs open now, by ticket key, with what their banner does (Show diff, Undo, Update in Jira), so
  * the `ticketEdit` card's buttons and other actions can run them. A tab that isn't open is
  * opened first.
  */
@@ -9,6 +9,8 @@ import { ticketInput } from "./ticketModel";
 export interface OpenTicket {
   showDiff: () => void;
   undo: () => Promise<void>;
+  /** Asks, then updates Jira; whether it was updated. */
+  update: () => Promise<boolean>;
 }
 
 const open = new Map<string, OpenTicket>();

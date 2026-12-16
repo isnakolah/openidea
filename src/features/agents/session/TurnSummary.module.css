@@ -1,53 +1,10 @@
-/* In the stream like a row: the card itself keeps to the start, as replies do. */
 .row {
   display: flex;
   min-width: 0;
 }
-/* The end of the latest finished turn, a card like a subagent's: header, files, checks, actions. */
-.card {
-  display: flex;
+.lines {
   flex: 1 1 auto;
-  flex-direction: column;
   min-width: 0;
-  max-width: min(var(--session-card-width, 100%), 560px);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-popup);
-  background: var(--bg-elev);
-  font-size: var(--agent-fs-ui, var(--fs-ui));
-}
-.card > :not(:first-child) {
-  border-top: 1px solid var(--border);
-}
-
-.head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: 28px;
-  padding: var(--space-1-5) var(--space-2) var(--space-1-5) var(--space-3);
-}
-.headActions {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  margin-inline-start: auto;
-}
-.title {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--fg-strong);
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.totals {
-  flex: none;
-  color: var(--fg-muted);
-  font-size: var(--agent-fs-small, var(--fs-small));
-  white-space: nowrap;
 }
 .done {
   flex: none;
@@ -56,10 +13,6 @@
 .failed {
   flex: none;
   color: var(--danger);
-}
-.muted {
-  flex: none;
-  color: var(--fg-muted);
 }
 .added {
   color: var(--vcs-added);
@@ -71,15 +24,9 @@
 .files {
   display: flex;
   flex-direction: column;
-  padding: var(--space-1) var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
 }
-/* "No tests were run": a quiet line under the files, not a section of its own. */
 .note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--h-row);
-  padding: 0 var(--space-1);
   color: var(--fg-muted);
   font-size: var(--agent-fs-small, var(--fs-small));
 }
@@ -116,14 +63,14 @@
   height: 6px;
   border-radius: 50%;
 }
-.dot.added {
-  background: var(--vcs-added);
-}
 .dot.modified {
   background: var(--vcs-modified);
 }
 .dot.deleted {
   background: var(--vcs-deleted);
+}
+.dot.added {
+  background: var(--vcs-added);
 }
 /* The folder gives way first, then the file name. */
 .path {
@@ -152,37 +99,12 @@
   font-size: var(--agent-fs-small, var(--fs-small));
 }
 
-.checks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2) var(--space-3);
-}
-.checks + .checks {
-  padding-top: 0;
-}
-.checksToggle {
-  all: unset;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  border-radius: var(--radius-small);
-  cursor: pointer;
-}
-.checksToggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-.checksToggle:hover .result {
-  color: var(--fg-strong);
-}
 .checkList {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
-  padding: 0 0 0 calc(12px + var(--space-2));
+  padding: 0;
   list-style: none;
 }
 .check {

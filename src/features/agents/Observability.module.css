@@ -664,33 +664,3 @@
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
-
-.processMetaChips {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-
-.processTraceBtn {
-  margin-left: auto;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  height: 18px;
-  padding: 0 5px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--fg-muted);
-  font: inherit;
-  font-size: 10.5px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.processTraceBtn:hover {
-  background: var(--bg-hover);
-  color: var(--fg-strong);
-}

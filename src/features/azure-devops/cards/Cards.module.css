@@ -1,46 +1,5 @@
-/* The pull request cards: the same frame as the other workflow cards. */
-.card {
-  box-sizing: border-box;
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  background: var(--bg-elev);
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-.dismissed {
-  opacity: 0.6;
-}
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-.title {
-  min-width: 0;
-  color: var(--fg-strong);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
 .spacer {
   flex: 1;
-}
-.caption {
-  flex: none;
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 .link {
   display: inline-flex;
@@ -63,8 +22,7 @@
   color: var(--link-hover);
   text-decoration: underline;
 }
-.link:focus-visible,
-.vote:focus-visible {
+.link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
   border-radius: var(--radius-small);
@@ -113,19 +71,6 @@
   color: var(--fg-secondary);
   overflow-wrap: anywhere;
 }
-/* A review thread card's one line of the comment; the whole comment is in the editor. */
-.excerpt {
-  margin: 0;
-  overflow: hidden;
-  color: var(--fg-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.hint {
-  margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
-}
 .sectionHead {
   margin: 0;
   color: var(--fg-muted);
@@ -134,17 +79,7 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.field {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-}
-.label {
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
-}
-.textarea,
-.input {
+.textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 4px 8px;
@@ -159,20 +94,23 @@
 .textarea {
   resize: vertical;
 }
-.textarea:focus,
-.input:focus {
+.textarea:focus {
   outline: none;
   box-shadow:
     inset 0 0 0 1px var(--focus-ring),
     0 0 0 1px var(--focus-ring);
 }
+.comments {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .comment {
   display: grid;
-  gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  background: var(--bg-editor);
+  gap: var(--space-0-5);
+  min-width: 0;
 }
 .commentHead {
   display: flex;
@@ -180,29 +118,11 @@
   gap: var(--space-2);
   min-width: 0;
 }
-.votes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
 .vote {
-  padding: 2px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--bg-control);
-  color: var(--fg);
-  font: inherit;
-  cursor: pointer;
-}
-.vote[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--fg-strong);
-}
-.error {
-  margin: 0;
-  color: var(--danger);
-  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
 }
 .text {
   margin: 0;
@@ -288,25 +208,4 @@
   display: grid;
   gap: var(--space-0-5);
   min-width: 0;
-}
-.severity {
-  flex: none;
-  padding: 0 6px;
-  border-radius: var(--radius-control);
-  font-size: var(--fs-tiny);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.severity_blocker {
-  background: var(--bg-feedback-error);
-  color: var(--fg-strong);
-}
-.severity_major {
-  background: var(--bg-feedback-warning);
-  color: var(--fg-strong);
-}
-.severity_minor,
-.severity_info {
-  background: var(--bg-control);
-  color: var(--fg-secondary);
 }

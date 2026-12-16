@@ -10,7 +10,7 @@ const ITEM_TITLES: Record<ItemStatus, string> = { done: "Done", running: "In pro
 
 function ItemMark({ status }: { status: ItemStatus }) {
   const t = useTx();
-  if (status === "running") return <Spinner size={12} label={t(ITEM_TITLES.running)} className={styles.spin} />;
+  if (status === "running") return <Spinner size={12} label={t(ITEM_TITLES.running)} />;
   return (
     <span
       className={clsx(styles.itemBox, status === "done" && styles.itemBoxDone)}

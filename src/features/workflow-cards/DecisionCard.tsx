@@ -1,60 +1,118 @@
 import { useTx } from "@/platform/i18n";
-import { Icon } from "@/ui";
+import { Input, NumberedChoices } from "@/ui";
+import { ChatCardFrame, useKept } from "@/workbench/ChatCard";
 import type { ChatCardProps } from "@/workbench/contributions";
-import clsx from "clsx";
-import { useState } from "react";
-import { CardFrame } from "./CardFrame";
+import { CHOOSE_ACTION, SKIP_ACTION } from "./asks";
 import { readDecision } from "./data";
 import styles from "./WorkflowCards.module.css";
 
-/** The action a decision's option button runs: `workflow.card.decision.choose`, with the option id. */
-export const CHOOSE_ACTION = "choose";
-
-/** A question for the user with one button per option; the chosen one stays marked. */
+/** A question for the user: picking an option marks it, Answer sends it; or another answer is typed. */
 export function DecisionCard(props: ChatCardProps) {
   const t = useTx();
   const decision = readDecision(props.card.data);
-  const [picked, setPicked] = useState<string | null>(null);
+  const key = `${props.task}\u0000${props.card.id}`;
+  const [picked, setPicked] = useKept<string | null>(`${key}\u0000picked`, null);
+  const [other, setOther] = useKept(`${key}\u0000other`, "");
   if (!decision) return props.fallback;
-  const chosen = decision.chosen ?? picked ?? undefined;
-  const open = props.card.state === "active" && chosen === undefined;
+  const { options, question } = decision;
+  const asking = props.card.state === "active" && decision.chosen === undefined;
+  const marked = other.trim()
+    ? undefined
+    : options.find((o) => o.id === (picked ?? options.find((x) => x.recommended)?.id));
+  const chosen = options.find((o) => o.id === decision.chosen);
+  const pick = (i: number) => {
+    const option = options[i];
+    if (!option) return;
+    setPicked(option.id);
+    setOther("");
+  };
+  const answer = () => {
+    const text = other.trim();
+    if (text)
+      props.runAction(CHOOSE_ACTION, {
+        name: text.replace(/\s+/g, " "),
+        note: "the user's own answer",
+        value: text,
+      });
+    else if (marked)
+      props.runAction(CHOOSE_ACTION, {
+        name: marked.label,
+        note: `option ${marked.id}`,
+        value: marked.id,
+      });
+  };
   return (
-    <CardFrame
+    <ChatCardFrame
       props={props}
-      title={
-        props.card.title ??
-        (decision.index && decision.total ? t`Decision ${decision.index} of ${decision.total}` : t("Decision"))
+      title={props.card.title ?? question}
+      ask={question}
+      caption={decision.index && decision.total ? t`${decision.index} of ${decision.total}` : undefined}
+      figure={chosen?.label}
+      tone={chosen ? "good" : undefined}
+      own={[CHOOSE_ACTION]}
+      digits={options.map((_, i) => () => pick(i))}
+      buttons={
+        asking
+          ? [
+              {
+                id: CHOOSE_ACTION,
+                label: t("Answer"),
+                kind: "main",
+                disabled: !marked && !other.trim(),
+                run: answer,
+              },
+              {
+                id: SKIP_ACTION,
+                label: t("Skip"),
+                kind: "no",
+                run: () =>
+                  props.runAction(SKIP_ACTION, {
+                    name: "Skip",
+                    note: "decide it yourself",
+                  }),
+              },
+            ]
+          : []
       }
-      needsYou={open}
     >
-      <p className={styles.question}>{decision.question}</p>
-      <div className={styles.options} role="group" aria-label={decision.question}>
-        {decision.options.map((o) => {
-          const isChosen = o.id === chosen;
-          return (
-            <button
-              key={o.id}
-              type="button"
-              className={clsx(styles.option, isChosen && styles.chosen)}
-              aria-pressed={isChosen}
-              disabled={!open && !isChosen}
-              onClick={() => {
-                if (!open) return;
-                setPicked(o.id);
-                props.runAction(CHOOSE_ACTION, { name: o.label, note: `option ${o.id}`, value: o.id });
-              }}
-            >
-              <span className={styles.optionHead}>
-                {isChosen && <Icon name="check" size={12} />}
-                <span className={styles.optionLabel}>{o.label}</span>
-                {o.recommended && <span className={styles.tag}>{t("Recommended")}</span>}
-                {isChosen && <span className={styles.tag}>{t("Chosen")}</span>}
-              </span>
-              {o.description && <span className={styles.optionDesc}>{o.description}</span>}
-            </button>
-          );
-        })}
-      </div>
-    </CardFrame>
+      {props.surface === "dock" && asking ? (
+        <>
+          <NumberedChoices
+            label={question}
+            choices={options.map((o) => ({
+              label: o.label,
+              detail: o.description,
+              badge: o.recommended ? t("Recommended") : undefined,
+            }))}
+            selected={marked ? options.indexOf(marked) : null}
+            onChoose={pick}
+          />
+          <Input
+            aria-label="Another answer"
+            placeholder="Or type another answer"
+            value={other}
+            onChange={(e) => setOther(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+              e.preventDefault();
+              e.stopPropagation();
+              answer();
+            }}
+          />
+        </>
+      ) : (
+        <>
+          {props.card.title && <p className={styles.text}>{question}</p>}
+          <ul className={styles.items}>
+            {options.map((o) => (
+              <li key={o.id} className={o === chosen ? styles.strong : undefined}>
+                {o.label}
+                {o.description && <span className={styles.optionDesc}>{o.description}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </ChatCardFrame>
   );
 }

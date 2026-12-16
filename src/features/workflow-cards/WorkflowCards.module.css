@@ -1,83 +1,21 @@
-/* The frame matches the agents feature's plain workflow card. */
-.card {
-  box-sizing: border-box;
-  display: grid;
-  gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  background: var(--bg-elev);
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-.dismissed {
-  opacity: 0.6;
-}
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-  min-width: 0;
-}
-.title {
-  min-width: 0;
-  color: var(--fg-strong);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.spacer {
-  flex: 1;
-}
+/* The bodies of the workflow cards; `ChatCard` in the workbench draws their frames. */
 .caption {
   flex: none;
   color: var(--fg-muted);
   font-size: var(--fs-tiny);
 }
-.pill,
-.round,
-.tag {
-  flex: none;
-  padding: 0 6px;
-  border-radius: var(--radius-control);
-  font-size: var(--fs-tiny);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.pill {
-  background: var(--bg-feedback-warning);
-  color: var(--fg-strong);
-  border: 1px solid var(--border-feedback-warning);
-}
-.round {
-  background: var(--accent-soft);
-  color: var(--fg-strong);
-}
-.tag {
-  background: var(--bg-control);
-  color: var(--fg-muted);
-}
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.text,
-.question,
-.verdict {
+.text {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.question {
-  color: var(--fg-strong);
 }
 .note {
   margin: 0;
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
   overflow-wrap: anywhere;
+}
+.strong {
+  color: var(--fg-strong);
 }
 .link {
   padding: 0;
@@ -91,23 +29,11 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.link:hover,
-.textLink:hover {
+.link:hover {
   color: var(--link-hover);
   text-decoration: underline;
 }
-/* A link inside a sentence: the sentence's own font. */
-.textLink {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  cursor: pointer;
-}
-.textLink:focus-visible,
-.link:focus-visible,
-.option:focus-visible {
+.link:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
   border-radius: var(--radius-small);
@@ -125,10 +51,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.spin {
-  flex: none;
-}
-
 /* plan */
 .steps,
 .findings,
@@ -144,8 +66,14 @@
   display: flex;
   align-items: baseline;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  margin-inline: calc(-1 * var(--space-1));
+  padding: 2px var(--space-1);
   border-radius: var(--radius-row);
+}
+.stepFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
 }
 .selected {
   background: var(--bg-selected);
@@ -168,97 +96,28 @@
 }
 
 /* decision */
-.options {
-  display: grid;
-  gap: var(--space-1-5);
-}
-.option {
-  display: grid;
-  gap: var(--space-0-5);
-  padding: var(--space-1-5) var(--space-2);
-  border: 1px solid var(--border-button);
-  border-radius: var(--radius-control);
-  background: var(--bg-button);
-  color: var(--fg-secondary);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-.option:hover:not(:disabled) {
-  background: var(--bg-hover);
-}
-.option:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-.chosen {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-.optionHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-}
-.optionLabel {
-  color: var(--fg-strong);
-  font-weight: 600;
-}
 .optionDesc {
+  display: block;
   color: var(--fg-muted);
 }
 
 /* checks */
-.bareChecks {
+.check {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  min-height: 20px;
 }
-.checks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-.check {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--bg-elev);
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-  line-height: 22px;
-}
-.check .link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-}
-.check_failed {
-  border-color: var(--border-feedback-error);
-}
-.check_running {
-  border-color: var(--border-feedback-info);
-}
-.chipLabel {
+.checkLabel {
+  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chipDetail {
-  color: var(--fg-muted);
-}
-.chipDetail::before {
-  content: "· ";
+.checkFailed {
+  color: var(--fg-strong);
 }
 
 /* findings */
@@ -277,30 +136,24 @@
   font-size: var(--fs-tiny);
   line-height: 18px;
 }
-.severity {
-  flex: none;
-  padding: 0 6px;
-  border-radius: var(--radius-control);
-  font-size: var(--fs-tiny);
-  line-height: 18px;
-  white-space: nowrap;
-}
-.severity_blocker {
-  background: var(--bg-feedback-error);
-  color: var(--fg-strong);
-}
-.severity_major {
-  background: var(--bg-feedback-warning);
-  color: var(--fg-strong);
-}
-.severity_minor,
-.severity_info {
-  background: var(--bg-control);
-  color: var(--fg-secondary);
-}
 .findingText {
+  display: grid;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.findingAbout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.severity_blocker {
+  color: var(--danger);
+}
+.severity_major {
+  color: var(--warning);
 }
 
 /* commits */

@@ -1,0 +1,194 @@
+.shelf {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 var(--space-1);
+}
+.item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: transparent;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.item:hover,
+.item[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+  color: var(--fg-strong);
+}
+.item:focus-visible,
+.fileMain:focus-visible,
+.link:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+.plan {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.short {
+  display: none;
+}
+/* The bars say it already: the words leave (screen readers keep them) before they would be cut. */
+@container (max-width: 320px) {
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  .short {
+    display: inline;
+  }
+}
+.spacer {
+  flex: 1;
+}
+.item.review {
+  color: var(--link);
+}
+.bars {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.bars > span {
+  width: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
+}
+.bars > .barDone {
+  background: var(--success);
+}
+.bars > .barNow {
+  background: var(--accent);
+}
+.counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.added {
+  color: var(--success);
+}
+.removed {
+  color: var(--danger);
+}
+.drawer {
+  display: flex;
+  flex-direction: column;
+  max-height: min(240px, 30vh);
+  padding: var(--space-1-5);
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+.drawer > ol {
+  padding-inline: var(--space-1);
+}
+.file {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 26px;
+  padding-inline-end: var(--space-1);
+  border-radius: var(--radius-row);
+}
+.file:hover {
+  background: var(--bg-tree-hover);
+}
+.fileMain {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  height: 26px;
+  padding: 0 var(--space-1-5);
+  border: 0;
+  border-radius: var(--radius-row);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dir {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.seen {
+  display: inline-flex;
+  flex: none;
+  color: var(--success);
+}
+/* Takes no room until it shows: the name and the counts keep theirs in a narrow panel. */
+.fileActions {
+  display: none;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.file:hover .fileActions,
+.file:focus-within .fileActions {
+  display: inline-flex;
+}
+@media (hover: none) {
+  .fileActions {
+    display: inline-flex;
+  }
+}
+.foot {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1-5) 0;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+}
+.link:hover {
+  text-decoration: underline;
+}

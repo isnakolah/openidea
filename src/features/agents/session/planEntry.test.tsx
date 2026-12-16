@@ -80,7 +80,6 @@ describe("PlanEntry", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -92,13 +91,13 @@ describe("PlanEntry", () => {
     expect(screen.getByText("Inspect backend")).toBeInTheDocument();
 
     rerender(stream([plan, tool]));
-    fireEvent.click(screen.getByText("1/3 steps").closest("summary")!);
+    fireEvent.click(screen.getByText("Read 1 file").closest("summary")!);
     const planDetails = screen.getByText("Plan 1/3").closest("details")!;
     expect(planDetails).toHaveAttribute("open");
     expect(within(planDetails).getByText("Inspect backend")).toBeInTheDocument();
   });
 
-  it("folds plan updates inside a process run and keeps step progress on the run summary", () => {
+  it("folds plan updates inside a process run", () => {
     const entries: AgentEntry[] = [
       {
         type: "user",
@@ -139,7 +138,6 @@ describe("PlanEntry", () => {
         loadError={null}
         subagent={null}
         fontZoom={0}
-        drafts={{ current: new Map() }}
         finding={false}
         findFocus={0}
         onCloseFind={() => {}}
@@ -147,7 +145,7 @@ describe("PlanEntry", () => {
       />,
     );
 
-    const runSummary = screen.getByText("1/3 steps").closest("summary")!;
+    const runSummary = screen.getByText(/^Ran 1 command · Read 1 file$/).closest("summary")!;
     expect(screen.queryByText("Plan 1/3")).not.toBeInTheDocument();
 
     fireEvent.click(runSummary);

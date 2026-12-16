@@ -752,14 +752,14 @@ describe("Agent Automations model & UI", () => {
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Daily Farm" } });
     fireEvent.change(within(dialog).getByLabelText("Prompt Instructions"), { target: { value: "Run farm." } });
 
-    const settingsChip = within(dialog).getByRole("button", { name: /^Model settings:/ });
+    const settingsChip = within(dialog).getByRole("button", { name: "Model" });
     expect(settingsChip.textContent).toContain("Medium · 200K");
     fireEvent.click(settingsChip);
 
-    const settingsPopup = await screen.findByRole("dialog", { name: "Model settings" });
-    fireEvent.click(within(settingsPopup).getByRole("option", { name: "Extra High" }));
-    fireEvent.click(within(settingsPopup).getByRole("option", { name: "1M" }));
-    expect(within(dialog).getByRole("button", { name: /^Model settings:/ }).textContent).toContain("Extra High · 1M");
+    const settingsPopup = await screen.findByRole("dialog", { name: "Model" });
+    fireEvent.click(within(settingsPopup).getByRole("radio", { name: "Extra High" }));
+    fireEvent.click(within(settingsPopup).getByRole("radio", { name: "1M" }));
+    expect(within(dialog).getByRole("button", { name: "Model" }).textContent).toContain("Extra High · 1M");
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Create Automation" }));
     await waitFor(() =>
@@ -780,34 +780,28 @@ describe("Agent Automations model & UI", () => {
     const savedAuto = (await vi.mocked(backend.save).mock.results.at(-1)!.value) as AgentAutomation_Serialize;
     openAutomationDialog({ editing: savedAuto });
     const editDialog = await screen.findByRole("dialog", { name: "Edit Automation" });
-    expect(within(editDialog).getByRole("button", { name: /^Model settings:/ }).textContent).toContain(
-      "Extra High · 1M",
-    );
+    expect(within(editDialog).getByRole("button", { name: "Model" }).textContent).toContain("Extra High · 1M");
 
     fireEvent.click(within(editDialog).getByRole("button", { name: "Model" }));
     fireEvent.click(
       within(await screen.findByRole("dialog", { name: "Model" })).getByRole("option", { name: "GPT-5" }),
     );
-    expect(within(editDialog).getByRole("button", { name: /^Model settings:/ }).textContent).toBe("Low");
+    expect(within(editDialog).getByRole("button", { name: "Model" }).textContent).toBe("GPT-5Low");
 
     // Switching back to Gemini 4 Neon preserves the per-model choices
     fireEvent.click(within(editDialog).getByRole("button", { name: "Model" }));
     fireEvent.click(
       within(await screen.findByRole("dialog", { name: "Model" })).getByRole("option", { name: "Gemini 4 Neon" }),
     );
-    expect(within(editDialog).getByRole("button", { name: /^Model settings:/ }).textContent).toContain(
-      "Extra High · 1M",
-    );
+    expect(within(editDialog).getByRole("button", { name: "Model" }).textContent).toContain("Extra High · 1M");
 
     // Switching to GPT-5 and saving only persists GPT-5's valid config (no stale context_tier)
     fireEvent.click(within(editDialog).getByRole("button", { name: "Model" }));
     fireEvent.click(
       within(await screen.findByRole("dialog", { name: "Model" })).getByRole("option", { name: "GPT-5" }),
     );
-    fireEvent.click(within(editDialog).getByRole("button", { name: /^Model settings:/ }));
-    fireEvent.click(
-      within(await screen.findByRole("dialog", { name: "Model settings" })).getByRole("option", { name: "High" }),
-    );
+    fireEvent.click(within(editDialog).getByRole("button", { name: "Model" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Model" })).getByRole("radio", { name: "High" }));
     fireEvent.click(within(editDialog).getByRole("button", { name: "Save Changes" }));
     await waitFor(() =>
       expect(backend.save).toHaveBeenLastCalledWith(
@@ -828,7 +822,7 @@ describe("Agent Automations model & UI", () => {
     fireEvent.click(within(switchDialog).getByRole("button", { name: "Agent" }));
     fireEvent.click(await screen.findByRole("option", { name: "Claude Code" }));
     expect(within(switchDialog).getByRole("button", { name: "Model" }).textContent).toContain("Claude Sonnet 4.6");
-    expect(within(switchDialog).getByRole("button", { name: /^Model settings:/ }).textContent).toContain("Default");
+    expect(within(switchDialog).getByRole("button", { name: "Model" }).textContent).toContain("Default");
     fireEvent.click(within(switchDialog).getByRole("button", { name: "Save Changes" }));
     await waitFor(() =>
       expect(backend.save).toHaveBeenLastCalledWith(

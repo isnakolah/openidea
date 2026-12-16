@@ -3245,7 +3245,12 @@ impl AgentManager {
     /// Runs `command` (a composer line starting with `!`) in the task's folder with the user's
     /// shell, without starting a turn: it shows as one entry with its output and exit code,
     /// and goes to the agent with the next message.
-    pub async fn run_shell(&self, id: &str, command: &str, cancel: ide_core::CancellationToken) -> IdeResult<()> {
+    pub async fn run_shell(
+        &self,
+        id: &str,
+        command: &str,
+        cancel: ide_core::CancellationToken,
+    ) -> IdeResult<Option<i32>> {
         let task = self.task(id)?;
         let command = command.trim();
         if command.is_empty() {
@@ -3259,8 +3264,7 @@ impl AgentManager {
             }
             s.task.cwd.0.clone()
         };
-        task.shell(command, &cwd, &cancel).await;
-        Ok(())
+        Ok(task.shell(command, &cwd, &cancel).await)
     }
 
     /// Drops a queued message.
@@ -7192,7 +7196,7 @@ impl Task {
         self.mark_dirty(changed);
     }
 
-    async fn shell(self: &Arc<Self>, command: &str, cwd: &Path, cancel: &ide_core::CancellationToken) {
+    async fn shell(self: &Arc<Self>, command: &str, cwd: &Path, cancel: &ide_core::CancellationToken) -> Option<i32> {
         let call = format!("shell-{}", uuid::Uuid::new_v4().simple());
         self.apply_local(&json!({
             "sessionUpdate": "tool_call",
@@ -7211,6 +7215,7 @@ impl Task {
         }));
         self.state.lock().shell_context.push(ran.context(command));
         self.persist();
+        ran.code
     }
 
     /// Removes the task's own entries and returns them.

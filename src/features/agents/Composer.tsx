@@ -74,7 +74,6 @@ import {
   fileIconName,
   registerDropTarget,
   showContextMenu,
-  tooltipAttrs,
 } from "@/ui";
 import {
   IMAGE_EXTENSIONS,
@@ -92,7 +91,6 @@ import {
   resolveTyped,
   completionAt,
   showsEmptyCommandMenu,
-  slashInsertion,
   fenced,
   LONG_PASTE_LINES,
   looksLikeTrace,
@@ -1775,15 +1773,6 @@ export function Composer(props: ComposerProps) {
     replace(from, to, before && !/\s/.test(before) ? " @" : "@");
     view.focus();
   };
-  /** The `/` button: starts a command where it can run, then the menu lists them. */
-  const insertCommand = () => {
-    const view = viewRef.current;
-    if (!view || view.state.readOnly) return;
-    const end = view.state.doc.length;
-    const { from, to } = view.hasFocus ? view.state.selection.main : { from: end, to: end };
-    const at = slashInsertion(view.state.doc.toString(), from, to);
-    replace(at.from, at.to, at.insert);
-  };
   const showContext = unplacedImages.length > 0 || attached.length > 0;
   const showExpand = expanded || text.includes("\n") || text.length >= 120;
 
@@ -1800,6 +1789,7 @@ export function Composer(props: ComposerProps) {
       data-agent-composer=""
       data-completing={popupShown ? "" : undefined}
       data-expanded={expanded ? "" : undefined}
+      data-file-over={fileOver ? "" : undefined}
       data-escape-owner={props.onEscape ? "" : undefined}
       {...OWNS_FILE_DROP}
       onDragOverCapture={(e) => {
@@ -2126,31 +2116,6 @@ export function Composer(props: ComposerProps) {
             className={styles.composerButton}
             onClick={() => setAddOpen((v) => !v)}
           />
-          <button
-            type="button"
-            className={styles.commandButton}
-            aria-label={tx("Commands")}
-            aria-haspopup="listbox"
-            aria-expanded={popupShown && (completion?.kind === "command" || completion?.kind === "commandArg")}
-            disabled={props.readOnly}
-            {...tooltipAttrs(tx("Commands (/)"), undefined, true)}
-            // The message keeps the focus, so the menu it opens stays open.
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={insertCommand}
-          >
-            <span aria-hidden="true">/</span>
-          </button>
-          {canDictate && (
-            <IconButton
-              icon="microphone"
-              action={DICTATION}
-              className={styles.composerButton}
-              disabled={props.readOnly}
-              // The system types into the focused field: keep (or put) the caret in the prompt.
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => viewRef.current?.focus()}
-            />
-          )}
           <Menu
             open={addOpen}
             anchor={addAnchor}
@@ -2214,14 +2179,23 @@ export function Composer(props: ComposerProps) {
               e.target.value = "";
             }}
           />
-          {props.toolbar && <span className={styles.leadingDivider} aria-hidden="true" />}
         </div>
         <div className={styles.toolbar} data-composer-toolbar="">
           {props.toolbar}
         </div>
         <div className={styles.actions}>
-          <span className={styles.spacer} />
-          {(target || optimizing) && (
+          {canDictate && !text.trim() && (
+            <IconButton
+              icon="microphone"
+              action={DICTATION}
+              className={styles.composerButton}
+              disabled={props.readOnly}
+              // The system types into the focused field: keep (or put) the caret in the prompt.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => viewRef.current?.focus()}
+            />
+          )}
+          {(optimizing || canUndoOptimize || (target && !!text.trim())) && (
             <IconButton
               icon={optimizing ? "stop" : canUndoOptimize ? "undo" : "optimize-prompt"}
               title={

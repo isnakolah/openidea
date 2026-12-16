@@ -1002,7 +1002,7 @@ export function ToolWindowView({ tw, hidden }: { tw: ToolWindowContribution; hid
       // focusing a hidden element (e.g. a file input or inactive tab panel) is a silent no-op
       // that leaves focus stranded in the previous window.
       const isVisibleTarget = (el: HTMLElement) => {
-        if (el.matches('input[type="hidden"]') || el.closest("[hidden], [inert]")) return false;
+        if (el.matches('input[type="hidden"]') || el.closest("[hidden], [inert], [data-skip-autofocus]")) return false;
         for (let cur: HTMLElement | null = el; cur && cur !== body; cur = cur.parentElement) {
           const style = getComputedStyle(cur);
           if (style.display === "none" || style.visibility === "hidden") return false;

@@ -1,8 +1,9 @@
 import { useTx } from "@/platform/i18n";
 import { basename } from "@/platform/project";
-import { Button, Icon, IconButton } from "@/ui";
+import { executeAction } from "@/platform/actions";
+import { Icon } from "@/ui";
+import { ReportLine, TextButtons } from "@/workbench/ChatCard";
 import clsx from "clsx";
-import { useState } from "react";
 import type { FileChange, TurnReport } from "../timeline";
 import { openTurnDiffs } from "./ChangesTab";
 import { commandTitle, type RowTask } from "./shared";
@@ -25,9 +26,9 @@ function pathParts(cwd: string, path: string): { dir: string; name: string } {
 }
 
 /**
- * The end of the latest finished turn: the files it changed, the builds and tests it ran (one line
- * until opened), and what to do next (review, roll back). Its time and Fork are on the reply's own
- * line above. Review opens the listed files' diffs against the turn's start, whatever the Changes
+ * The end of the latest finished turn, a line each: the builds and tests it ran (open when one
+ * failed) and the files it changed, with what to do next inside (review, roll back). Its time and
+ * Fork are on the reply's own line above. Review opens the listed files' diffs against the turn's start, whatever the Changes
  * tab shows.
  */
 export function TurnSummary({
@@ -48,8 +49,6 @@ export function TurnSummary({
   const more = files.length - shown.length;
   const tested = checks.some((c) => c.kind === "test");
   const failed = checks.filter((c) => !c.passed).length;
-  // With no files the checks are all there is to show.
-  const [checksOpen, setChecksOpen] = useState(files.length === 0);
   const review = (at: number) =>
     void openTurnDiffs(
       task,
@@ -57,108 +56,102 @@ export function TurnSummary({
       at,
     );
   return (
-    // `Stream` fades the card in when the turn finishes while it shows.
+    // `Stream` fades the lines in when the turn finishes while it shows.
     <div className={styles.row} data-turn-summary="">
-      <section className={styles.card} aria-label={tx("Turn summary")}>
-        <div className={styles.head}>
-          <span className={styles.title}>
-            {files.length === 0 ? tx("Checks") : files.length === 1 ? tx("1 file") : tx`${files.length} files`}
-          </span>
-          {files.length > 0 && (
-            <span className={styles.totals}>
-              <span className={styles.added}>+{report.added}</span>{" "}
-              <span className={styles.removed}>−{report.removed}</span>
-            </span>
-          )}
-          {files.length > 0 && (
-            <span className={styles.headActions}>
-              <Button variant="primary" size="small" onClick={() => review(0)}>
-                Review Changes
-              </Button>
-              {canRollBack && (
-                <IconButton
-                  icon="diff-revert"
-                  iconSize={14}
-                  size="small"
-                  title="Roll Back This Turn"
-                  action="agents.rollBackToMessage"
-                  actionArg={{ task: task.id, turn }}
-                />
-              )}
-            </span>
-          )}
-        </div>
-        {files.length > 0 && (
-          <div className={styles.files}>
-            {shown.map((f, at) => {
-              const { dir, name } = pathParts(task.cwd, f.path);
-              return (
-                <button key={f.path} type="button" className={styles.file} title={f.path} onClick={() => review(at)}>
-                  <span
-                    className={clsx(styles.dot, styles[f.change])}
-                    role="img"
-                    aria-label={tx(CHANGE_LABEL[f.change])}
-                  />
-                  <span className={styles.path}>
-                    {dir && <span className={styles.dir}>{dir}</span>}
-                    <span className={styles.name}>{name}</span>
-                  </span>
-                  <span className={styles.counts}>
-                    {f.added > 0 && <span className={styles.added}>+{f.added}</span>}
-                    {f.removed > 0 && <span className={styles.removed}>−{f.removed}</span>}
-                  </span>
-                </button>
-              );
-            })}
-            {more > 0 && (
-              <button type="button" className={clsx(styles.file, styles.more)} onClick={() => review(SHOWN_FILES)}>
-                {more === 1 ? tx("1 more file") : tx`${more} more files`}
-              </button>
-            )}
-            {!tested && (
-              <span className={styles.note}>
-                <Icon name="info" size={12} className={styles.muted} />
-                {tx("No tests were run")}
-              </span>
-            )}
-          </div>
-        )}
+      <section className={styles.lines} aria-label={tx("Turn summary")}>
         {checks.length > 0 && (
-          <div className={styles.checks}>
-            <button
-              type="button"
-              className={styles.checksToggle}
-              aria-expanded={checksOpen}
-              onClick={() => setChecksOpen((open) => !open)}
-            >
-              <Icon name={checksOpen ? "chevron-down" : "chevron-right"} size={12} className={styles.muted} />
-              <Icon name={failed ? "error" : "check"} size={12} className={failed ? styles.failed : styles.done} />
-              <span className={styles.result}>
-                {failed
-                  ? tx`${failed} of ${checks.length} checks failed`
-                  : checks.length === 1
-                    ? tx("1 check passed")
-                    : tx`${checks.length} checks passed`}
-              </span>
-            </button>
-            {checksOpen && (
-              <ul className={styles.checkList} aria-label={tx("Checks")}>
-                {checks.map((c) => (
-                  <li key={c.command} className={styles.check}>
-                    <Icon
-                      name={c.passed ? "check" : "error"}
-                      size={12}
-                      className={c.passed ? styles.done : styles.failed}
+          <ReportLine
+            title={
+              failed
+                ? tx`${failed} of ${checks.length} checks failed`
+                : checks.length === 1
+                  ? tx("1 check passed")
+                  : tx`${checks.length} checks passed`
+            }
+            tone={failed ? "bad" : "good"}
+            defaultOpen={failed > 0}
+          >
+            <ul className={styles.checkList} aria-label={tx("Checks")}>
+              {checks.map((c) => (
+                <li key={c.command} className={styles.check}>
+                  <Icon
+                    name={c.passed ? "check" : "error"}
+                    size={12}
+                    className={c.passed ? styles.done : styles.failed}
+                  />
+                  <code className={styles.command} title={c.command}>
+                    {commandTitle(task, c.command).title}
+                  </code>
+                  <span className={styles.result}>{c.passed ? tx("passed") : tx("failed")}</span>
+                </li>
+              ))}
+            </ul>
+          </ReportLine>
+        )}
+        {files.length > 0 && (
+          <ReportLine
+            title={files.length === 1 ? tx("Changed 1 file") : tx`Changed ${files.length} files`}
+            icon="edit"
+            figure={
+              <>
+                <span className={styles.added}>+{report.added}</span>{" "}
+                <span className={styles.removed}>−{report.removed}</span>
+              </>
+            }
+          >
+            <div className={styles.files}>
+              {shown.map((f, at) => {
+                const { dir, name } = pathParts(task.cwd, f.path);
+                return (
+                  <button key={f.path} type="button" className={styles.file} title={f.path} onClick={() => review(at)}>
+                    <span
+                      className={clsx(styles.dot, styles[f.change])}
+                      role="img"
+                      aria-label={tx(CHANGE_LABEL[f.change])}
                     />
-                    <code className={styles.command} title={c.command}>
-                      {commandTitle(task, c.command).title}
-                    </code>
-                    <span className={styles.result}>{c.passed ? tx("passed") : tx("failed")}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                    <span className={styles.path}>
+                      {dir && <span className={styles.dir}>{dir}</span>}
+                      <span className={styles.name}>{name}</span>
+                    </span>
+                    <span className={styles.counts}>
+                      {f.added > 0 && <span className={styles.added}>+{f.added}</span>}
+                      {f.removed > 0 && <span className={styles.removed}>−{f.removed}</span>}
+                    </span>
+                  </button>
+                );
+              })}
+              {more > 0 && (
+                <button type="button" className={clsx(styles.file, styles.more)} onClick={() => review(SHOWN_FILES)}>
+                  {more === 1 ? tx("1 more file") : tx`${more} more files`}
+                </button>
+              )}
+            </div>
+            {!tested && <span className={styles.note}>{tx("No tests were run")}</span>}
+            <TextButtons
+              buttons={[
+                {
+                  id: "review",
+                  label: tx("Review Changes"),
+                  kind: "link",
+                  run: () => review(0),
+                },
+                ...(canRollBack
+                  ? [
+                      {
+                        id: "rollBack",
+                        label: tx("Roll Back This Turn"),
+                        kind: "link" as const,
+                        run: () =>
+                          void executeAction("agents.rollBackToMessage", {
+                            task: task.id,
+                            turn,
+                          }),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </ReportLine>
         )}
       </section>
     </div>
