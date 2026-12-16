@@ -107,6 +107,8 @@ export interface VcsSettingsValid {
   diffAsEditorTab: boolean;
   limitHistory: boolean;
   historyLimit: number;
+  /** New worktrees get copy-on-write clones of the main checkout's `node_modules`. */
+  copyWorktreeDependencies: boolean;
   git: GitSettingsValid;
   commit: CommitSettingsValid;
   confirmation: {
@@ -341,6 +343,7 @@ export const DEFAULT_WORKFLOW: WorkflowSettings = {
     diffAsEditorTab: true,
     limitHistory: true,
     historyLimit: 1000,
+    copyWorktreeDependencies: true,
     git: {
       enabled: true,
       annotate: { ignoreWhitespace: true, movement: "none" },
@@ -542,6 +545,7 @@ export function validateVcs(raw: unknown): VcsSettingsValid {
     diffAsEditorTab: bool(v.diffAsEditorTab, d.diffAsEditorTab),
     limitHistory: bool(v.limitHistory, d.limitHistory),
     historyLimit: num(v.historyLimit, d.historyLimit, L.historyLimit, true),
+    copyWorktreeDependencies: bool(v.copyWorktreeDependencies, d.copyWorktreeDependencies),
     git: {
       enabled: bool(g.enabled, d.git.enabled),
       annotate: {

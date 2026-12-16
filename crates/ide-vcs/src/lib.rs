@@ -1070,6 +1070,8 @@ pub mod ref_state;
 mod worktree_config;
 pub use ops::UNSTAGED_CHANGES_PREVENT_REBASE;
 pub use worktree_config::{copy_worktree_includes, copy_worktree_includes_from_main};
+mod worktree_deps;
+pub use worktree_deps::{DependencyCopy, copy_worktree_dependencies_enabled, set_copy_worktree_dependencies};
 mod incoming;
 mod refs;
 mod remotes;

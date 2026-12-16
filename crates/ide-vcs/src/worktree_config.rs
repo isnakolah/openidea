@@ -1,4 +1,5 @@
-//! `.worktreeinclude`: local files (git-ignored settings, SDK pins) a new worktree gets a copy of.
+//! `.worktreeinclude`: local files (git-ignored settings, SDK pins) a new worktree gets a copy of,
+//! together with the dependency folders of [`crate::worktree_deps`].
 
 use crate::Repo;
 use crate::cli::run;
@@ -13,21 +14,27 @@ use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf};
 
 const INCLUDE: &str = ".worktreeinclude";
-/// Bounds for one copy: an include pattern that matches a build tree must not stall a checkout.
+/// Bounds for one file-by-file copy: an include pattern that matches a build tree must not stall
+/// a checkout. A listed ignored folder that can be cloned whole is not counted.
 const MAX_FILES: usize = 1000;
 const MAX_BYTES: u64 = 256 << 20;
 const MAX_VISITED: usize = 200_000;
 
 /// Copies the local files `<main_checkout>/.worktreeinclude` lists into `worktree`: files that
 /// match its gitignore-style patterns, exist in the main checkout and are not committed there.
-/// Files already in `worktree` are kept. Returns the copied files (absolute, in `worktree`);
-/// files that could not be copied are logged.
+/// With [`crate::copy_worktree_dependencies_enabled`], the main checkout's dependency folders
+/// are cloned too. Files already in `worktree` are kept. Returns what was copied (absolute, in
+/// `worktree`; a cloned folder as itself); what could not be copied is logged.
 pub fn copy_worktree_includes(main_checkout: &Path, worktree: &Path) -> IdeResult<Vec<PathBuf>> {
+    copy_into_worktree(main_checkout, worktree, crate::copy_worktree_dependencies_enabled())
+}
+
+fn copy_into_worktree(main_checkout: &Path, worktree: &Path, dependencies: bool) -> IdeResult<Vec<PathBuf>> {
     let Some(repo) = Repo::discover(main_checkout)? else { return Ok(Vec::new()) };
-    if !repo.worktree_include()?.1 || same_dir(repo.root(), worktree) {
+    if same_dir(repo.root(), worktree) {
         return Ok(Vec::new());
     }
-    let (copied, failures) = repo.copy_includes(worktree)?;
+    let (copied, failures) = repo.copy_local(worktree, dependencies)?;
     for failure in failures {
         tracing::warn!("{INCLUDE}: {failure}");
     }
@@ -61,28 +68,65 @@ impl Repo {
         }
     }
 
-    /// Copies local files listed in the source worktree's .worktreeinclude after checkout.
-    pub fn copy_worktree_config(&self, target: &Path) -> IdeResult<()> {
-        if !self.worktree_include()?.1 {
-            return Ok(());
-        }
-        let (_, failures) = self.copy_includes(&self.root().join(target))?;
+    /// After checkout: copies the local files listed in the source worktree's .worktreeinclude
+    /// and, with `dependencies`, clones its dependency folders.
+    pub fn copy_worktree_config(&self, target: &Path, dependencies: bool) -> IdeResult<()> {
+        let (_, failures) = self.copy_local(&self.root().join(target), dependencies)?;
         if failures.is_empty() { Ok(()) } else { Err(IdeError::invalid(failures.join("\n"))) }
     }
 
+    /// [`Self::copy_includes`] when there is a .worktreeinclude, then
+    /// [`Self::clone_dependencies`] with `dependencies`.
+    fn copy_local(&self, target: &Path, dependencies: bool) -> IdeResult<(Vec<PathBuf>, Vec<String>)> {
+        let (mut copied, mut failures) =
+            if self.worktree_include()?.1 { self.copy_includes(target)? } else { Default::default() };
+        if dependencies {
+            let deps = self.clone_dependencies(target)?;
+            if !deps.cloned.is_empty() {
+                tracing::info!("cloned {} dependency folder(s) into {}", deps.cloned.len(), target.display());
+            }
+            copied.extend(deps.cloned);
+            failures.extend(deps.warning);
+        }
+        Ok((copied, failures))
+    }
+
     /// Copies what [`Self::local_includes`] finds into `target`; the copied files and the
-    /// failures (one line each).
+    /// failures (one line each). A listed ignored folder is cloned whole when the file system
+    /// can and `target` has none yet; otherwise it is copied file by file, within the bounds.
     fn copy_includes(&self, target: &Path) -> IdeResult<(Vec<PathBuf>, Vec<String>)> {
         let meta = fs::symlink_metadata(target)?;
         if !meta.is_dir() || is_link(&meta) {
             return Err(IdeError::invalid("worktree location is not a regular directory"));
         }
-        let (files, mut failures) = self.local_includes()?;
+        let (mut files, folders, mut failures) = self.local_includes()?;
         let root = self.root();
-        let (mut copied, mut bytes) = (Vec::new(), 0u64);
+        let mut copied = Vec::new();
+        let mut by_file = Vec::new();
+        for rel in folders {
+            match crate::worktree_deps::clone_into(root, target, Path::new(&rel)) {
+                Ok(Some(path)) => copied.push(path),
+                Ok(None) => by_file.push(rel),
+                Err(error) if error.kind() == ErrorKind::Unsupported => by_file.push(rel),
+                Err(error) => failures.push(format!("{rel}: {error}")),
+            }
+        }
+        if !by_file.is_empty() {
+            let include = Include::read(&root.join(INCLUDE))?;
+            let ignored: HashSet<String> = by_file.iter().map(|rel| format!("{rel}/")).collect();
+            let mut walk = Walk::new(root, &include, &ignored, false);
+            for rel in &by_file {
+                walk.dir(rel);
+            }
+            files.extend(walk.found.iter().map(PathBuf::from));
+            files.sort();
+            files.dedup();
+        }
+        let mut bytes = 0u64;
+        let cloned = copied.len();
         for rel in files {
-            if copied.len() >= MAX_FILES || bytes >= MAX_BYTES {
-                failures.push(format!("stopped after {} files ({} MiB)", copied.len(), bytes >> 20));
+            if copied.len() - cloned >= MAX_FILES || bytes >= MAX_BYTES {
+                failures.push(format!("stopped after {} files ({} MiB)", copied.len() - cloned, bytes >> 20));
                 break;
             }
             match copy_local_file(root, target, &rel, MAX_BYTES - bytes) {
@@ -100,7 +144,8 @@ impl Repo {
     /// The files of this worktree its .worktreeinclude matches that are not in HEAD: untracked
     /// files and staged additions. Folders git leaves untracked as a whole are walked only where
     /// a pattern can match inside them, so an ignored `node_modules` or `target` costs nothing.
-    fn local_includes(&self) -> IdeResult<(Vec<PathBuf>, Vec<String>)> {
+    /// An ignored folder a pattern matches as a whole is returned as a folder, not walked.
+    fn local_includes(&self) -> IdeResult<(Vec<PathBuf>, Vec<String>, Vec<String>)> {
         let root = self.root();
         let _scope = self.execution_scope();
         let include = Include::read(&root.join(INCLUDE))?;
@@ -122,7 +167,7 @@ impl Repo {
         let staged =
             list(&["diff", "--cached", "--name-only", "--diff-filter=A", "--no-renames", "--no-ext-diff", "-z"])?;
 
-        let mut walk = Walk { root, include: &include, ignored_dirs: &ignored_dirs, visited: 0, found: Vec::new() };
+        let mut walk = Walk::new(root, &include, &ignored_dirs, true);
         for entry in untracked.iter().chain(&staged) {
             match entry.strip_suffix('/') {
                 Some(dir) => walk.dir(dir),
@@ -147,7 +192,7 @@ impl Repo {
         }
         files.sort();
         files.dedup();
-        Ok((files, failures))
+        Ok((files, walk.folders, failures))
     }
 }
 
@@ -216,9 +261,22 @@ struct Walk<'a> {
     ignored_dirs: &'a HashSet<String>,
     visited: usize,
     found: Vec<String>,
+    /// Whether an ignored folder a pattern matches as a whole goes to `folders` (to be cloned)
+    /// instead of being walked.
+    whole: bool,
+    folders: Vec<String>,
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
+    fn new(root: &'a Path, include: &'a Include, ignored_dirs: &'a HashSet<String>, whole: bool) -> Self {
+        Walk { root, include, ignored_dirs, visited: 0, found: Vec::new(), whole, folders: Vec::new() }
+    }
+
+    fn in_ignored(&self, rel: &str) -> bool {
+        let dir = format!("{rel}/");
+        self.ignored_dirs.iter().any(|ignored| dir.starts_with(ignored.as_str()))
+    }
+
     fn file(&mut self, rel: &str) {
         if self.include.matches(rel, false) && rel.split('/').all(|part| !part.eq_ignore_ascii_case(".git")) {
             self.found.push(rel.to_owned());
@@ -235,6 +293,10 @@ impl Walk<'_> {
         let dir = self.root.join(rel);
         // A nested repository keeps its own files.
         if is_nested_repo(&dir) {
+            return;
+        }
+        if self.whole && self.include.matches(rel, true) && self.in_ignored(rel) {
+            self.folders.push(rel.to_owned());
             return;
         }
         let Ok(entries) = fs::read_dir(&dir) else { return };
@@ -403,8 +465,51 @@ mod tests {
         write(&main, "app/secret.local.json", "{}");
         write(&main, "node_modules/pkg/.env", "dependency");
         write(&main, "target/debug/.env", "build output");
-        let copied = copy_worktree_includes(&main, &wt).unwrap();
+        let copied = copy_into_worktree(&main, &wt, false).unwrap();
         assert_eq!(rels(&wt, &copied), [".env", "app/.env", "app/appsettings.local.json"]);
+    }
+
+    #[test]
+    fn dependency_folders_come_with_the_listed_files_unless_turned_off() {
+        let (_tmp, main, wt) = fixture();
+        write(&main, ".worktreeinclude", "/global.json\n");
+        write(&main, "global.json", "{}");
+        write(&main, "node_modules/pkg/index.js", "pkg");
+        let copied = copy_into_worktree(&main, &wt, true).unwrap();
+        if !wt.join("node_modules").exists() {
+            // A file system without clones: the listed files still come.
+            assert_eq!(rels(&wt, &copied), ["global.json"]);
+            return;
+        }
+        assert_eq!(rels(&wt, &copied), ["global.json", "node_modules"]);
+        assert_eq!(fs::read_to_string(wt.join("node_modules/pkg/index.js")).unwrap(), "pkg");
+        // Without an include file the dependencies still come; turned off, nothing does.
+        let (_tmp, main, wt) = fixture();
+        write(&main, "node_modules/pkg/index.js", "pkg");
+        assert!(copy_into_worktree(&main, &wt, false).unwrap().is_empty());
+        assert_eq!(rels(&wt, &copy_into_worktree(&main, &wt, true).unwrap()), ["node_modules"]);
+    }
+
+    #[test]
+    fn a_listed_ignored_folder_is_cloned_whole_beyond_the_file_bounds() {
+        let (_tmp, main, wt) = fixture();
+        write(&main, ".gitignore", "cache/\n");
+        write(&main, "app/keep.txt", "tracked");
+        git(&main, &["add", "."]);
+        git(&main, &["commit", "-q", "-m", "app"]);
+        git(&wt, &["merge", "-q", "main"]);
+        write(&main, ".worktreeinclude", "/app/cache/\n");
+        for i in 0..MAX_FILES + 5 {
+            write(&main, &format!("app/cache/{i}.bin"), "x");
+        }
+        let copied = copy_into_worktree(&main, &wt, false).unwrap();
+        if copied.len() == 1 {
+            assert_eq!(rels(&wt, &copied), ["app/cache"]);
+            assert_eq!(fs::read_dir(wt.join("app/cache")).unwrap().count(), MAX_FILES + 5);
+        } else {
+            // A file system without clones: file by file, within the bounds.
+            assert_eq!(copied.len(), MAX_FILES);
+        }
     }
 
     #[test]

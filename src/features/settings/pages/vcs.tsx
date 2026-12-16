@@ -1089,6 +1089,12 @@ export const VCS_PAGES: PageSpec[] = [
             label: "Open diff as editor tab",
             hint: "When off, diffs you open (changes, history, Compare) show in a separate window.",
           },
+          {
+            kind: "toggle",
+            key: "vcs.copyWorktreeDependencies",
+            label: "Copy dependencies into new worktrees",
+            hint: "New worktrees get a copy-on-write clone of the main checkout's node_modules, so they run without installing again.",
+          },
         ],
       },
       {

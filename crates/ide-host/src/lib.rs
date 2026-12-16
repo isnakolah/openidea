@@ -443,6 +443,7 @@ impl Host {
         host.apply_proxy();
         host.apply_added_jdks();
         host.apply_git_executable();
+        host.apply_worktree_dependencies();
         // Before any project starts jdtls; the deleting itself can take a while.
         let unused = ide_sdk::jdtls_workspaces::take_unused(
             &host.local_data_dir,
@@ -1132,6 +1133,14 @@ impl Host {
     pub fn apply_git_executable(&self) {
         let exe = self.global_settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());
         ide_vcs::set_default_git_executable((!exe.is_empty()).then(|| Path::new(&exe)));
+    }
+
+    /// Global Settings › Version Control › Copy dependencies into new worktrees, for every way a
+    /// worktree is made (the Create Worktree dialog, agents, a worktree opened later).
+    pub fn apply_worktree_dependencies(&self) {
+        ide_vcs::set_copy_worktree_dependencies(
+            self.global_settings.read_effective(|s| s.vcs.copy_worktree_dependencies),
+        );
     }
 
     /// Settings › Version Control › Git › Enable Git integration, as it applies to `window`
