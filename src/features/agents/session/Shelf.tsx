@@ -10,12 +10,10 @@ import { fileIconName, Icon, IconButton } from "@/ui";
 import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
-import { PlanSteps } from "./PlanSteps";
+import { PlanBars, PlanSteps } from "./PlanSteps";
 import { changeSignature, editCounts, markReviewed, useReviewed } from "./reviewed";
 import styles from "./Shelf.module.css";
 
-/** Steps drawn as bars; a longer plan shows its share of them. */
-const MAX_BARS = 8;
 const NONE: ReadonlyMap<string, string> = new Map();
 
 export function Shelf({
@@ -61,8 +59,6 @@ export function Shelf({
     else onOpenChanges();
   };
   const started = tracked && left.length > 0 && left.length < changes.length;
-  const bars = Math.min(steps.length, MAX_BARS);
-  const filled = Math.floor((done / Math.max(steps.length, 1)) * bars);
   const filesLabel =
     changes.length === 1
       ? tx("1 changed file")
@@ -78,12 +74,7 @@ export function Shelf({
             title={now ?? tx("Plan")}
             onClick={() => setDrawer(open === "plan" ? null : "plan")}
           >
-            <span className={styles.bars} aria-hidden="true">
-              {Array.from({ length: bars }, (_, i) => (
-                // oxlint-disable-next-line react/no-array-index-key -- a bar is its position
-                <span key={i} className={clsx(i < filled ? styles.barDone : i === filled && styles.barNow)} />
-              ))}
-            </span>
+            <PlanBars items={steps} />
             <span className={styles.label}>{tx`Step ${step} of ${steps.length}`}</span>
             <span className={styles.short} aria-hidden="true">
               {step}/{steps.length}

@@ -6,6 +6,9 @@ import styles from "./PlanSteps.module.css";
 
 type Step = "done" | "current" | "pending";
 
+/** Steps drawn as bars; a longer plan shows its share of them. */
+const MAX_BARS = 8;
+
 const stepOf = (item: AgentPlanItem): Step =>
   item.status === "completed" ? "done" : item.status === "in_progress" ? "current" : "pending";
 
@@ -40,5 +43,20 @@ export function PlanSteps({ items, className }: { items: readonly AgentPlanItem[
         );
       })}
     </ol>
+  );
+}
+
+/** How far a plan is, as a row of bars: done, the current one, then those to come. */
+export function PlanBars({ items, className }: { items: readonly AgentPlanItem[]; className?: string }) {
+  const done = items.filter((i) => i.status === "completed").length;
+  const bars = Math.min(items.length, MAX_BARS);
+  const filled = Math.floor((done / Math.max(items.length, 1)) * bars);
+  return (
+    <span className={clsx(styles.bars, className)} aria-hidden="true">
+      {Array.from({ length: bars }, (_, i) => (
+        // oxlint-disable-next-line react/no-array-index-key -- a bar is its position
+        <span key={i} className={clsx(i < filled ? styles.barDone : i === filled && styles.barNow)} />
+      ))}
+    </span>
   );
 }
