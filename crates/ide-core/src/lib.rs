@@ -11,6 +11,7 @@ pub mod editor_settings;
 pub mod error;
 pub mod event;
 pub mod go;
+pub mod http_run;
 pub mod ids;
 pub mod ignored;
 pub mod input;

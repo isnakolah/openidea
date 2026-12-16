@@ -1,0 +1,530 @@
+/* Pieces the panel, the request tab, the flow editor and Claude's requests share. */
+.method {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.get {
+  color: var(--info);
+}
+.post {
+  color: var(--success);
+}
+.put {
+  color: var(--warning);
+}
+.delete {
+  color: var(--danger);
+}
+.ok {
+  color: var(--success);
+}
+.bad {
+  color: var(--danger);
+}
+.warn {
+  color: var(--warning);
+}
+.muted {
+  color: var(--fg-muted);
+}
+.mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.spacer {
+  flex: 1;
+}
+
+.host {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--fg-faint);
+}
+.dotOn {
+  background: var(--success);
+}
+.dotWarn {
+  background: var(--warning);
+}
+
+/* A value passed between steps. */
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 160px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--syn-property) 22%, transparent);
+  color: var(--syn-property);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A part of a result: its heading line, then what it says. */
+.section {
+  border-top: 1px solid var(--border);
+}
+.section:first-child {
+  border-top: none;
+}
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 34px;
+  padding: 0 12px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.compact .sectionHead {
+  min-height: 24px;
+}
+button.sectionHead,
+.sectionToggle {
+  cursor: pointer;
+}
+.sectionToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.sectionTitle {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.compact .sectionTitle {
+  color: var(--fg);
+  font-weight: 400;
+}
+.sectionNote {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.sectionBody {
+  padding: 0 12px 10px 36px;
+}
+.compact .sectionBody {
+  padding: 0 12px 8px 36px;
+}
+.flush {
+  padding: 0;
+}
+
+/* A line about what to do, with its buttons. */
+.banner {
+  margin: 10px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 0;
+}
+.bannerInfo {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.bannerWarn {
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+}
+.bannerBad {
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.bannerLine {
+  display: flex;
+  flex: 1 1 260px;
+  min-width: 0;
+  align-items: flex-start;
+  gap: var(--space-2);
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.bannerLine > svg,
+.bannerLine > img {
+  margin-top: 1px;
+}
+.bannerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: 24px;
+}
+
+/* Asking Claude, in place. */
+.ask {
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+}
+/* The same field at the top of a right-click menu. */
+.askHeader {
+  /* The rows set the menu's width; the hint wraps in it. */
+  contain: inline-size;
+  min-width: 300px;
+}
+.askHeader .askRow {
+  height: var(--h-field);
+  padding: 0 var(--space-0-5) 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--bg-field);
+}
+.askHeader .askRow:focus-within {
+  border-color: var(--accent);
+}
+.askRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.askInput {
+  flex: 1;
+  min-width: 0;
+}
+.askAbout {
+  padding: 2px 8px 6px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.askItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 24px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.askItem:hover {
+  background: var(--bg-hover);
+}
+.askItem span:first-of-type {
+  flex: 1;
+}
+.askWhere {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.answer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-popup);
+  background: var(--bg-elev);
+}
+.question {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 24px;
+  color: var(--fg-muted);
+}
+.inChat {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+/* A chat's answer can be long; the chat has all of it. */
+.reply {
+  max-height: 180px;
+  overflow-y: auto;
+}
+.replyLine {
+  display: block;
+}
+.replyLine:has(> :empty) {
+  height: 6px;
+}
+.replyItem {
+  display: flex;
+  gap: var(--space-2);
+}
+.answerText {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: 4px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Text of a response, a body, a log. */
+.code {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  white-space: pre;
+  color: var(--fg-editor);
+  tab-size: 2;
+}
+.codeScroll {
+  overflow-x: auto;
+  padding: 4px 12px 10px;
+}
+.diffLine {
+  width: max-content;
+  min-width: 100%;
+  min-height: 20px;
+}
+.diffSign {
+  display: inline-block;
+  width: 14px;
+  color: var(--fg-muted);
+  user-select: none;
+}
+.diffAdded {
+  background: var(--diff-inserted);
+}
+.diffRemoved {
+  background: var(--diff-deleted);
+}
+.match {
+  background: var(--bg-text-search-result);
+  color: inherit;
+}
+.matchCurrent {
+  background: var(--bg-text-search-result-current);
+}
+.find {
+  padding: 0 12px 6px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.checkText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.checkSays {
+  margin: 0 0 4px 24px;
+  overflow-wrap: anywhere;
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-2);
+  margin: 4px 0 8px 24px;
+}
+.compareBox {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-popup);
+}
+.compareBox > div:first-child {
+  margin-bottom: 2px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.compareBox > div:last-child {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}
+
+.logLine {
+  display: flex;
+  gap: var(--space-2);
+  min-height: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+}
+.logTime {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.logText {
+  overflow-wrap: anywhere;
+}
+
+.used {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.usedValue {
+  flex: 1;
+  color: var(--fg-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+/* Columns an update changed. */
+.row {
+  margin: 4px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-popup);
+  overflow: hidden;
+}
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  border-bottom: 1px solid var(--border);
+}
+.rowColumn {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: 0 10px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.rowValues {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.rowBefore {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.statusHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 6px 0 12px;
+}
+.statusText {
+  flex: none;
+  font-weight: 600;
+}
+
+/* A request tab's result: what it did on the left, the response on the right, stacked when narrow. */
+.wide {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+.wide > .statusHead {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.columns {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+.column {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.column + .column {
+  border-left: 1px solid var(--border);
+}
+@container (max-width: 620px) {
+  .columns {
+    display: block;
+    overflow: auto;
+  }
+  .column {
+    overflow: visible;
+  }
+  .column + .column {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
+.linkButton {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}
+.notice {
+  border-top: 1px solid var(--border);
+}
+.seen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: 4px 12px 8px;
+  font-size: var(--fs-small);
+}

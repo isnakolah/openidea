@@ -100,6 +100,10 @@ html[data-os="windows"] {
   /* charts (IDEA's first series colour) */
   --chart-series: #e07a7c;
   --chart-series-secondary: #d59637;
+  /* waterfall of a request: the API's code, its SQL, signing in */
+  --trace-code: #3871e1;
+  --trace-sql: #2aa395;
+  --trace-sign-in: #6f737a;
 
   /* status */
   --danger: #f57e84;
@@ -230,6 +234,14 @@ html[data-os="windows"] {
   --syn-bracket-3: #4ea7f0;
   --syn-bracket-4: #6fc28b;
   --syn-bracket-5: #e5906f;
+  /* syntax of SQL in editors, consoles, the terminal and a request's results */
+  --syn-sql-keyword: var(--syn-keyword);
+  --syn-sql-string: var(--syn-string);
+  --syn-sql-number: var(--syn-number);
+  --syn-sql-table: var(--syn-variable);
+  --syn-sql-column: var(--syn-property);
+  --syn-sql-parameter: var(--syn-number);
+  --syn-sql-comment: var(--syn-comment);
 
   /* editor (scheme colours) */
   --fg-editor: #bcbec4;
@@ -672,6 +684,10 @@ html[data-os="windows"] {
   /* charts */
   --chart-series: #d9686a;
   --chart-series-secondary: #b55e12;
+  /* waterfall of a request: the API's code, its SQL, signing in */
+  --trace-code: #3871e1;
+  --trace-sql: #1f9483;
+  --trace-sign-in: #a8adbd;
 
   /* status */
   --danger: #c54e58;
@@ -800,6 +816,14 @@ html[data-os="windows"] {
   --syn-bracket-3: #7b3814;
   --syn-bracket-4: #a3157f;
   --syn-bracket-5: #00737d;
+  /* syntax of SQL in editors, consoles, the terminal and a request's results */
+  --syn-sql-keyword: var(--syn-keyword);
+  --syn-sql-string: var(--syn-string);
+  --syn-sql-number: var(--syn-number);
+  --syn-sql-table: var(--syn-variable);
+  --syn-sql-column: var(--syn-property);
+  --syn-sql-parameter: var(--syn-number);
+  --syn-sql-comment: var(--syn-comment);
 
   /* editor */
   --fg-editor: #080808;
@@ -1013,6 +1037,10 @@ html[data-os="windows"] {
 
   --chart-series: #ff9b9f;
   --chart-series-secondary: #f2c55c;
+  /* waterfall of a request: the API's code, its SQL, signing in */
+  --trace-code: #8fb3ff;
+  --trace-sql: #4ad9c0;
+  --trace-sign-in: #9da0a8;
 
   --danger: #ff9b9f;
   --warning: #f2c55c;
@@ -1134,6 +1162,14 @@ html[data-os="windows"] {
   --syn-bracket-3: #87cefa;
   --syn-bracket-4: #8fef8f;
   --syn-bracket-5: #ffa07a;
+  /* syntax of SQL in editors, consoles, the terminal and a request's results */
+  --syn-sql-keyword: var(--syn-keyword);
+  --syn-sql-string: var(--syn-string);
+  --syn-sql-number: var(--syn-number);
+  --syn-sql-table: var(--syn-variable);
+  --syn-sql-column: var(--syn-property);
+  --syn-sql-parameter: var(--syn-number);
+  --syn-sql-comment: var(--syn-comment);
 
   --fg-editor: #e3e4e8;
   --caret: #ffffff;
@@ -1419,6 +1455,10 @@ html[data-os="windows"] {
   --syn-invalid: var(--palette-red);
   --chart-series: var(--palette-red);
   --chart-series-secondary: var(--palette-yellow);
+  /* waterfall of a request: the API's code, its SQL, signing in */
+  --trace-code: var(--palette-blue);
+  --trace-sql: var(--palette-green);
+  --trace-sign-in: var(--fg-faint);
   --warning: var(--palette-yellow);
   --wave-warning: var(--palette-yellow);
   --fg-bulb: var(--palette-yellow);
@@ -1546,6 +1586,14 @@ html[data-os="windows"] {
   --syn-bracket-3: var(--palette-blue);
   --syn-bracket-4: var(--palette-green);
   --syn-bracket-5: var(--palette-orange);
+  /* syntax of SQL in editors, consoles, the terminal and a request's results */
+  --syn-sql-keyword: var(--syn-keyword);
+  --syn-sql-string: var(--syn-string);
+  --syn-sql-number: var(--syn-number);
+  --syn-sql-table: var(--syn-variable);
+  --syn-sql-column: var(--syn-property);
+  --syn-sql-parameter: var(--syn-number);
+  --syn-sql-comment: var(--syn-comment);
   --ansi-black: var(--palette-ansi-black);
   --ansi-bright-black: var(--palette-ansi-bright-black);
   --ansi-red: var(--palette-ansi-red);

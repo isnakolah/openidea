@@ -1,0 +1,32 @@
+.context {
+  margin-top: var(--space-1);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  list-style: none;
+}
+.head::-webkit-details-marker {
+  display: none;
+}
+.chevron {
+  flex: none;
+}
+.context[open] .chevron {
+  transform: rotate(90deg);
+}
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body {
+  max-height: 320px;
+  margin-top: var(--space-1);
+  overflow: auto;
+  color: var(--fg-secondary);
+  overflow-wrap: anywhere;
+}

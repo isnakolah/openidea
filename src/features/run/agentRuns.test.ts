@@ -13,6 +13,7 @@ import {
   agentIconOf,
   agentStarted,
   agentTabState,
+  agentCommandsLike,
   archivedAgentSessions,
   findReadyLine,
   markReadyLine,
@@ -95,6 +96,21 @@ describe("agent tabs", () => {
     expect(archivedAgentSessions(sessions, 1).map((s) => s.id)).toEqual(["failed", "old"]);
     expect(archivedAgentSessions(sessions, 3)).toEqual([]);
     expect(archivedAgentSessions(sessions, 0).map((s) => s.id)).toEqual(["new", "failed", "old"]);
+  });
+});
+
+describe("the runs of a command", () => {
+  it("are its live agent tabs, whatever the IDE put before it", () => {
+    const at = (id: string, command: string, live: boolean) =>
+      session(id, agentConfig(`_agent_${id}`, command, "/p", {}, { kind: "host" }), live ? "running" : "finished", 1);
+    const sessions = [
+      at("a", "python3 seed.py", true),
+      at("b", "in dev container app: python3 seed.py", true),
+      at("c", "python3 seed.py", false),
+      at("d", "python3 other.py", true),
+      session("user", { ...plain, command: "python3 seed.py" }, "running", null),
+    ];
+    expect(agentCommandsLike(sessions, "python3 seed.py ").map((s) => s.id)).toEqual(["a", "b"]);
   });
 });
 

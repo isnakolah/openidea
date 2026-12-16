@@ -117,6 +117,16 @@ pub enum McpUiRequest {
         #[specta(optional)]
         agent: Option<McpRunAgent>,
     },
+    /// One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
+    /// Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
+    Api {
+        tool: String,
+        #[specta(type = specta_typescript::Unknown)]
+        args: serde_json::Value,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional)]
+        agent: Option<McpRunAgent>,
+    },
     /// Prepares a commit for the agent session `agent` and leaves it to the user: the files
     /// collected into the session's changelist and ticked, the message set (a draft the user
     /// edited is kept), the Commit window shown, its checks run, and a notice with Commit and
@@ -253,6 +263,10 @@ pub enum AgentGitChange {
 pub enum IdeEvent {
     /// Project data source settings changed; reload the Database tree.
     DbSourcesChanged,
+    /// HTTP requests of the project being sent, by the user or an agent: see [`crate::http_run`].
+    HttpRun {
+        event: crate::http_run::HttpRunEvent,
+    },
     /// A Python run saved a matplotlib figure for the Plots tool window (a PNG file).
     PlotAdded {
         path: String,

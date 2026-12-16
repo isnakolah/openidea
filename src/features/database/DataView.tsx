@@ -235,7 +235,7 @@ export interface DataViewProps extends Pick<
   /** A header dragged onto another column (IDEA's CSV table editor reorders the file's columns). */
   onMoveColumn?: GridProps["onMoveColumn"];
   /** A new object selects that cell of the loaded rows, wherever sorting put it; nothing when a filter hides it. */
-  revealCell?: { row: number; col: number } | null;
+  revealCell?: GridProps["revealCell"];
   /** A new object opens and focuses the search bar, or moves to the next or previous match. */
   findRequest?: { action: "find.inFile" | "find.next" | "find.previous" } | null;
   /** The search bar's state, when its owner keeps it (a file's table outlives its view); otherwise the view does. */
@@ -305,7 +305,7 @@ export function DataView(props: DataViewProps) {
   const gridReveal = useMemo(() => {
     if (!revealCell) return null;
     const row = order ? order.indexOf(revealCell.row) : revealCell.row;
-    return row < 0 ? null : { row, col: revealCell.col };
+    return row < 0 ? null : { ...revealCell, row };
     // A new request only, not a reshaped table.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealCell]);

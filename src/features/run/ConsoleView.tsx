@@ -18,6 +18,7 @@ import { Icon, showContextMenu } from "@/ui";
 import { spanStyle } from "@/ui/ansi";
 import { logLineColor } from "@/ui/logColors";
 import { colorPlainSpans } from "@/ui/outputColors";
+import { sqlInLine, type SqlInLine } from "@/ui/sqlTokens";
 import {
   compileConsoleLinks,
   compileConsoleRules,
@@ -60,6 +61,7 @@ const Line = memo(
     container,
     currentLink,
     semantic,
+    sql = null,
   }: {
     line: ConsoleLine;
     marks?: readonly SegmentMark[];
@@ -75,10 +77,12 @@ const Line = memo(
     currentLink?: number;
     /** Meaning colours for a line without colours of its own (Settings › Tools › Terminal › Colour plain output). */
     semantic?: boolean;
+    /** The SQL in the line, which can have started lines above it. */
+    sql?: SqlInLine | null;
   }) {
     // Not memoised: the open (last) line mutates in place; `memo` below re-renders on length changes only.
     const ruledSpans = rules ? styleSpans(line.spans, rules) : line.spans;
-    const spans = semantic ? colorPlainSpans(ruledSpans) : ruledSpans;
+    const spans = semantic ? colorPlainSpans(ruledSpans, sql) : ruledSpans;
     const links = line.kind === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
@@ -148,7 +152,8 @@ const Line = memo(
     a.rules === b.rules &&
     a.pluginLinks === b.pluginLinks &&
     a.currentLink === b.currentLink &&
-    a.semantic === b.semantic,
+    a.semantic === b.semantic &&
+    a.sql === b.sql,
 );
 
 /** A file link in the output, by its line's id (stable across trimming). */
@@ -973,6 +978,7 @@ export function ConsoleView({
             const ruled = matchConsoleRules(line.text, line.kind, consoleRules);
             const pluginLinks = matchConsoleLinks(line.text, line.kind, consoleLinks);
             const color = ruled?.line ? ruled.line.fg : logLineColor(line.text, line.kind, logColors);
+            const semantic = outputColors && !ruled && !color && (line.kind === "stdout" || line.kind === "stderr");
             return (
               <div
                 key={item.key}
@@ -997,7 +1003,8 @@ export function ConsoleView({
                   module={module}
                   container={container}
                   currentLink={currentLink?.lineId === line.id ? currentLink.start : undefined}
-                  semantic={outputColors && !ruled && !color && (line.kind === "stdout" || line.kind === "stderr")}
+                  semantic={semantic}
+                  sql={semantic ? sqlInLine(lines, row.index) : null}
                 />
                 {row.fold && !row.fold.expanded && foldButton(row.fold, true)}
                 {line.id === readyLineId && (

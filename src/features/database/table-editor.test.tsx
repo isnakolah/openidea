@@ -8,7 +8,7 @@ import { installKeyboardDispatcher, shortcutLabel, useKeymap } from "@/platform/
 import { activeCellGrid, installCellActions } from "./cellActions";
 import { getContext } from "@/platform/context";
 import { ContextMenuHost, useContextMenuStore } from "@/ui";
-import { TableEditor, _resetTableViewStates } from "./TableEditor";
+import { TableEditor, _resetTableViewStates, openTableRow } from "./TableEditor";
 import { activeTableEditor, installTableEditorFocus, type TableCommand } from "./tableEditorFocus";
 import { tableInput } from "./tableInput";
 import { provideEditorService, type EditorService } from "@/workbench/contributions";
@@ -703,5 +703,57 @@ describe("go to related rows (#9089)", () => {
     } finally {
       uninstall();
     }
+  });
+});
+
+describe("opening a table at a row", () => {
+  const rows = (...list: string[][]) => ({
+    status: "ok",
+    data: { ...page, result: { ...page.result, rows: list } },
+  });
+  const input = tableInput("source", "app", "users");
+  const opened: unknown[] = [];
+  beforeEach(() => {
+    opened.length = 0;
+    backend.driver = "sqlite";
+    backend.page.mockReset();
+    provideEditorService({ openInput: async (i: unknown) => void opened.push(i) } as unknown as EditorService);
+  });
+  const selected = () =>
+    screen
+      .getAllByRole("gridcell")
+      .filter((c) => c.getAttribute("aria-selected") === "true")
+      .map((c) => c.textContent);
+
+  it("selects the whole row once the rows are there", async () => {
+    backend.page.mockResolvedValue(rows(["1", "Ann"], ["2", "Ben"], ["3", "Cas"]));
+    openTableRow("source", "app", "users", { id: "2" });
+    expect(opened).toEqual([input]);
+    await act(async () => void render(<TableEditor input={input} />));
+    expect(selected()).toEqual(["2", "Ben"]);
+    expect(backend.page).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads an open table again, so a row just added is there", async () => {
+    backend.page.mockResolvedValueOnce(rows(["1", "Ann"]));
+    await act(async () => void render(<TableEditor input={input} />));
+    expect(selected()).toEqual([]);
+    backend.page.mockResolvedValueOnce(rows(["1", "Ann"], ["9", "New"]));
+    await act(async () => openTableRow("source", "app", "users", { id: "9" }));
+    expect(selected()).toEqual(["9", "New"]);
+  });
+
+  it("shows just that row when it is on another page, and asks for it once", async () => {
+    backend.page.mockResolvedValueOnce(rows(["1", "Ann"])).mockResolvedValueOnce(rows(["700", "Zoe"]));
+    openTableRow("source", "app", "users", { id: "700" });
+    await act(async () => void render(<TableEditor input={input} />));
+    expect(selected()).toEqual(["700", "Zoe"]);
+    expect(backend.page.mock.calls[1]![4]).toMatch(/id"? = 700/);
+    backend.page.mockResolvedValue(rows());
+    await act(async () => openTableRow("source", "app", "users", { id: "gone" }));
+    const asked = backend.page.mock.calls.length;
+    await act(async () => {});
+    expect(backend.page.mock.calls.length).toBe(asked);
+    expect(asked).toBeLessThanOrEqual(4);
   });
 });

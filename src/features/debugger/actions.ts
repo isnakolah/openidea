@@ -33,6 +33,7 @@ import {
   removeFileBreakpoints,
   setFileBreakpoints,
   setMuted,
+  stopOnce,
   toggleBreakpoint,
   toggleTemporaryBreakpoint,
   updateBreakpoint,
@@ -743,6 +744,21 @@ export function registerDebugActions(): () => void {
             }),
           ]),
         );
+        await flushBreakpoints();
+      },
+    },
+    {
+      id: "debug.stopOnce",
+      title: "Stop Once",
+      description:
+        "Stops at `{ path, line }` until `onPlaced`'s function is called, which puts back what was on that line.",
+      category: "Debug",
+      hidden: true,
+      when: "projectOpen",
+      run: async ({ arg }) => {
+        const { path, line, onPlaced } = arg as { path: string; line: number; onPlaced: (undo: () => void) => void };
+        await flushBreakpoints();
+        onPlaced(stopOnce(path, line));
         await flushBreakpoints();
       },
     },

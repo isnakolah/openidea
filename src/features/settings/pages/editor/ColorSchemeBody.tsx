@@ -1295,6 +1295,19 @@ const SAMPLES: Record<string, CodeSample> = {
       [["}", "cpp.operator"]],
     ],
   },
+  SQL: {
+    code: [
+      [["-- Open todos of an organization", "sql.comment"]],
+      [["SELECT ", "sql.keyword"], ["t."], ['"Id"', "sql.column"], [", t."], ['"Title"', "sql.column"]],
+      [["FROM ", "sql.keyword"], ['"Todo"', "sql.table"], [" AS ", "sql.keyword"], ["t"]],
+      [["WHERE ", "sql.keyword"], ["t."], ['"OrganizationId"', "sql.column"], [" = "], ["@org", "sql.parameter"]],
+      [["  AND ", "sql.keyword"], ["t."], ['"Title"', "sql.column"], [" = "], ["'Plan'", "sql.string"]],
+      [
+        ["LIMIT ", "sql.keyword"],
+        ["20", "sql.number"],
+      ],
+    ],
+  },
   PHP: {
     code: [
       [["<?php", "php.scriptTag"]],
@@ -1441,6 +1454,8 @@ function AttributeEditor({
   value: TextAttributesOverride | undefined;
   onChange: (v: TextAttributesOverride | undefined) => void;
 }) {
+  const parent = attr.inherit && ATTRIBUTES.find((a) => a.token === attr.inherit && !a.language);
+  const source = parent ? tx(parent.name.split(" › ").at(-1)!) : null;
   const v = value ?? {};
   const set = (patch: Partial<TextAttributesOverride>) => {
     const next: TextAttributesOverride = { ...v, ...patch };
@@ -1543,7 +1558,11 @@ function AttributeEditor({
         </>
       )}
       <div className={styles.inherited}>
-        <T>The controls show the scheme's actual appearance; changes override it.</T>
+        {source ? (
+          tx`Until you change it: ${source}, from Language Defaults.`
+        ) : (
+          <T>The controls show the scheme's actual appearance; changes override it.</T>
+        )}
       </div>
     </div>
   );

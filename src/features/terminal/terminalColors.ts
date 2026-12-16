@@ -3,20 +3,32 @@
  * - Show command blocks: a separator above each command, a gutter bar coloured by its exit
  *   status (running, succeeded, failed) and an exit code and duration badge on its command row.
  * - Colour typed commands: the command between OSC 133 B and C, by `tokenizeCommand`.
- * - Colour plain output: meaning colours (`classifyOutputLine`) for lines without colours of their own.
+ * - Colour plain output: meaning colours (`classifyOutputLine`) for lines without colours of their own,
+ *   and the Color Scheme's SQL colours for SQL in them (a log's queries, what is typed at `psql`).
  *
  * Like the link highlights, only the viewport is decorated, once per animation frame, and
  * nothing in the alternate buffer. Colours are the terminal theme's ANSI palette; cells that
  * already have a colour of their own (zsh-syntax-highlighting, a program's SGR) are left alone.
  */
-import type { IBufferCell, IBufferLine, IDecoration, IDisposable, IMarker, ITheme, Terminal } from "@xterm/xterm";
+import type {
+  IBuffer,
+  IBufferCell,
+  IBufferLine,
+  IDecoration,
+  IDisposable,
+  IMarker,
+  ITheme,
+  Terminal,
+} from "@xterm/xterm";
 import { tx } from "@/platform/i18n";
 import { workflowSettings } from "@/platform/workflowSettings";
 import { classifyOutputLine, OUTPUT_COLOR_ANSI, type OutputColorRange } from "@/ui/outputColors";
+import { sqlInOutput, type SqlTokenKind, type SqlTokenRange } from "@/ui/sqlTokens";
 import { blockStatus, formatDuration, type CommandBlock, type CommandBlocks } from "./commandBlocks";
 import { tokenizeCommand, type CommandTokenKind } from "./commandSyntax";
-import { linkCells, rangeSegments, wrappedLine } from "./linkHighlights";
+import { linkCells, rangeSegments, wrappedLine, type WrappedLine } from "./linkHighlights";
 import { typedCommand } from "./smartCommands";
+import { readSqlColors } from "./theme";
 
 export const BLOCK_BAR_CLASS = "openidea-terminal-block-bar";
 export const BLOCK_SEPARATOR_CLASS = "openidea-terminal-block-separator";
@@ -128,12 +140,38 @@ function commandCells(
   return out;
 }
 
+/** Lines a statement can have above the one that is drawn (`sqlInOutput` looks no further). */
+const ABOVE = 250;
+
+/** The program's lines around `wrapped`, numbered from it: `ABOVE` is `wrapped` itself. */
+function linesAround(
+  buf: IBuffer,
+  wrapped: WrappedLine,
+  isOutput: (row: number) => boolean,
+): (index: number) => string | undefined {
+  const known = new Map<number, WrappedLine | null>([[ABOVE, wrapped]]);
+  const at = (index: number): WrappedLine | null => {
+    const have = known.get(index);
+    if (have !== undefined) return have;
+    const near = at(index < ABOVE ? index + 1 : index - 1);
+    const row = near ? (index < ABOVE ? near.first - 1 : near.rows.at(-1)!.row + 1) : -1;
+    const line = row >= 0 && isOutput(row) ? wrappedLine(buf, row) : null;
+    known.set(index, line);
+    return line;
+  };
+  return (index) => at(index)?.text;
+}
+
 /** Recently classified lines: a screen redrawn while nothing changed classifies nothing again. */
 const CLASSIFIED_CACHE = 512;
+
+type ColoredRange = OutputColorRange | (SqlTokenRange & { sql: SqlTokenKind });
 
 export function installTerminalColors(term: Terminal, opts: TerminalColorsOptions = {}): TerminalColorsController {
   const rows = new Set<Row>();
   const classified = new Map<string, OutputColorRange[]>();
+  /** Read from the page once per theme or scheme change (`refresh`). */
+  let sqlColors: Partial<Record<SqlTokenKind, string>> | null = null;
   let rafId = 0;
   let disposed = false;
 
@@ -209,20 +247,32 @@ export function installTerminalColors(term: Terminal, opts: TerminalColorsOption
 
     // Output rows: everything that is neither a prompt nor a typed command.
     if (settings.outputColors) {
-      const seen = new Map<number, ReturnType<typeof rangeSegments<OutputColorRange>>>();
+      const seen = new Map<number, ReturnType<typeof rangeSegments<ColoredRange>>>();
+      const isOutput = (row: number) => !commandRows.has(row) && !promptRows.has(row);
       for (let y = top; y < bottom; y++) {
         if (commandRows.has(y) || promptRows.has(y)) continue;
         const wrapped = wrappedLine(buf, y);
         if (!wrapped) continue;
         let found = seen.get(wrapped.first);
         if (!found) {
-          const ranges = classify(wrapped.text);
+          const sql = sqlInOutput(ABOVE, linesAround(buf, wrapped, isOutput));
+          const ranges: ColoredRange[] = sql
+            ? [
+                ...classify(wrapped.text.slice(0, sql.from)),
+                ...sql.ranges.map((r) => ({ ...r, sql: r.kind })),
+                ...classify(wrapped.text.slice(sql.to)).map((r) => ({
+                  ...r,
+                  start: r.start + sql.to,
+                  end: r.end + sql.to,
+                })),
+              ]
+            : classify(wrapped.text);
           const plain = ranges.length > 0 && wrapped.rows.every((r) => plainCells(r.line, 0, r.line.length, cell));
           found = plain ? rangeSegments(wrapped, ranges) : [];
           seen.set(wrapped.first, found);
         }
         for (const { range, segments } of found) {
-          const fg = theme[OUTPUT_COLOR_ANSI[range.kind]];
+          const fg = "sql" in range ? (sqlColors ??= readSqlColors())[range.sql] : theme[OUTPUT_COLOR_ANSI[range.kind]];
           if (typeof fg !== "string") continue;
           for (const s of segments) if (s.row === y) add(y, { x: s.start, width: s.end - s.start, fg });
         }
@@ -283,6 +333,7 @@ export function installTerminalColors(term: Terminal, opts: TerminalColorsOption
     refresh() {
       clear();
       classified.clear();
+      sqlColors = null;
       schedule();
     },
     update,

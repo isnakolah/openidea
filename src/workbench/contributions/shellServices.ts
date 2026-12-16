@@ -132,6 +132,10 @@ export interface WebRunConfig {
   name: string;
   url: string;
   running: boolean;
+  /** The run configuration's kind: `dotnet`, `spring-boot`, `npm`. */
+  kind?: string;
+  /** What restarts it when its code changes: `dotnet watch`, `uvicorn --reload`. */
+  reloads?: string;
 }
 
 /** Run configurations with an application URL, kept up to date by the run feature. */

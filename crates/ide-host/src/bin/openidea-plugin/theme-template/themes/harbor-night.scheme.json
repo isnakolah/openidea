@@ -82,6 +82,15 @@
     "--syn-bracket-4": "#93d48a",
     "--syn-bracket-5": "#ef9f7f",
 
+    // Syntax of SQL in editors, consoles, the terminal and a request's results
+    "--syn-sql-keyword": "#e0a46e",
+    "--syn-sql-string": "#9ccc7a",
+    "--syn-sql-number": "#7fc8f8",
+    "--syn-sql-table": "#d9dfe8",
+    "--syn-sql-column": "#b9a3f0",
+    "--syn-sql-parameter": "#7fc8f8",
+    "--syn-sql-comment": "#6b7a8f",
+
     // Editor
     "--fg-editor": "#d9dfe8",
     "--caret": "#5ce0d2",

@@ -1,0 +1,104 @@
+.list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: 34px;
+  padding: 0 12px 0 8px;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: default;
+}
+.row:hover {
+  background: var(--bg-tree-hover);
+}
+.on,
+.on:hover {
+  background: var(--bg-tree-selected-inactive);
+}
+.on:focus-visible {
+  background: var(--bg-tree-selected);
+}
+.verb {
+  flex: none;
+  min-width: 54px;
+}
+.path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.effect {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+.status {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.ms {
+  flex: none;
+  min-width: 48px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.open {
+  border-bottom: 1px solid var(--border);
+}
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.notice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.command {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+}
+.slips {
+  flex: none;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.slipHead,
+.slip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.slip {
+  padding-left: 24px;
+}
+.steps > div > .row {
+  padding-left: 28px;
+}

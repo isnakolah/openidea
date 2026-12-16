@@ -5,6 +5,7 @@
  */
 import { HighlightStyle, type TagStyle } from "@codemirror/language";
 import { Tag, tags as t } from "@lezer/highlight";
+import { sqlComment, sqlKeyword, sqlNumber, sqlString } from "../../sqlEditorLanguage";
 import { inlineTokenBackground } from "./inlineBg";
 
 /** Log warnings: the UI warning colour, since no syntax token reads as one in every scheme. */
@@ -49,6 +50,10 @@ export const openideaHighlightStyle = HighlightStyle.define([
   ),
   // JetBrains colours them as keywords; Literal keyword sets them apart.
   token([t.null, t.bool], "literal", { color: "keyword" }),
+  token(sqlKeyword, "sql-keyword", { color: "keyword" }),
+  token(sqlString, "sql-string", { color: "string" }),
+  token(sqlNumber, "sql-number", { color: "number" }),
+  token(sqlComment, "sql-comment", { color: "comment", italic: "var(--syn-comment-style)" }),
   token(t.self, "self"),
   token([t.string, t.special(t.string), t.character, t.attributeValue], "string"),
   token(t.docString, "docstring", { italic: "italic" }),

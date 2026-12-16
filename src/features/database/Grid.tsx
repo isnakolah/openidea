@@ -117,7 +117,7 @@ export interface GridProps {
   /** Go to Column: a new object selects that column's cell in the current row, scrolls to it and focuses the grid. */
   revealColumn?: { col: number } | null;
   /** A new object selects that cell, scrolls to it and focuses the grid (a navigation into the text behind it). */
-  revealCell?: { row: number; col: number } | null;
+  revealCell?: { row: number; col: number; wholeRow?: boolean } | null;
   /** Horizontal scroll offset to restore on mount, when a caller keeps view state across mounts. */
   initialScrollLeft?: number;
   /** Reports horizontal scroll changes to a caller that keeps view state across mounts. */
@@ -335,8 +335,8 @@ export function Grid(props: GridProps) {
   const focusRevealed = useRef(false);
   useEffect(() => {
     if (!revealCell || revealCell.row >= rowCount) return;
-    const { row, col } = revealCell;
-    setSel({ r0: row, c0: col, r1: row, c1: col });
+    const { row, col, wholeRow } = revealCell;
+    setSel(wholeRow ? { r0: row, c0: 0, r1: row, c1: columns.length - 1 } : { r0: row, c0: col, r1: row, c1: col });
     focusRevealed.current = true;
     virtualizer.scrollToIndex(row, { align: "center" });
     scrollColumnIntoView(col);

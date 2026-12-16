@@ -98,6 +98,64 @@ pub fn shared_without_redirects() -> IdeResult<reqwest::Client> {
     cached_client(&CLIENT, |proxy| build_with_redirect(proxy, reqwest::redirect::Policy::none()), system_proxy)
 }
 
+/// [`shared_without_redirects`] without certificate checks. Only for addresses of this machine,
+/// where a development certificate is often untrusted; callers check the host.
+pub(crate) fn shared_trusting_local() -> IdeResult<reqwest::Client> {
+    static CLIENT: Mutex<Option<Cached>> = Mutex::new(None);
+    let build = |proxy: &ProxySettings| {
+        let mut tls = tls_config()?;
+        tls.dangerous().set_certificate_verifier(Arc::new(AnyCertificate));
+        let builder = base_builder(reqwest::redirect::Policy::none())?.tls_backend_preconfigured(tls);
+        with_proxy(builder, proxy).build().map_err(|e| IdeError::internal(format!("HTTP client: {e}")))
+    };
+    cached_client(&CLIENT, build, system_proxy)
+}
+
+/// Accepts every certificate; the handshake's signatures are still checked.
+#[derive(Debug)]
+struct AnyCertificate;
+
+impl AnyCertificate {
+    fn algorithms() -> rustls::crypto::WebPkiSupportedAlgorithms {
+        rustls::crypto::ring::default_provider().signature_verification_algorithms
+    }
+}
+
+impl rustls::client::danger::ServerCertVerifier for AnyCertificate {
+    fn verify_server_cert(
+        &self,
+        _end_entity: &rustls::pki_types::CertificateDer<'_>,
+        _intermediates: &[rustls::pki_types::CertificateDer<'_>],
+        _server_name: &rustls::pki_types::ServerName<'_>,
+        _ocsp_response: &[u8],
+        _now: rustls::pki_types::UnixTime,
+    ) -> Result<rustls::client::danger::ServerCertVerified, rustls::Error> {
+        Ok(rustls::client::danger::ServerCertVerified::assertion())
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls12_signature(message, cert, dss, &Self::algorithms())
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &rustls::pki_types::CertificateDer<'_>,
+        dss: &rustls::DigitallySignedStruct,
+    ) -> Result<rustls::client::danger::HandshakeSignatureValid, rustls::Error> {
+        rustls::crypto::verify_tls13_signature(message, cert, dss, &Self::algorithms())
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<rustls::SignatureScheme> {
+        Self::algorithms().supported_schemes()
+    }
+}
+
 /// The system proxy (the environment's, then macOS / Windows settings, including
 /// any active macOS PAC configuration) as reqwest reads it when a client is built,
 /// re-read at most every few seconds. A client in Auto mode keeps the proxy it

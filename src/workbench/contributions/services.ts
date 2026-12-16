@@ -168,6 +168,8 @@ export interface DatabaseService {
   /** The console with `sql` filled in, not run. */
   openConsoleWith(sourceId: string, sql: string, schema?: string): Promise<void>;
   openTableData(sourceId: string, schema: string, table: string, catalog?: string): void;
+  /** The table's rows with the one `key` names (its key columns' values) selected and in view. */
+  openTableRow(sourceId: string, schema: string, table: string, key: Readonly<Record<string, string | null>>): void;
 }
 
 let databaseServiceImpl: DatabaseService | undefined;
@@ -193,6 +195,27 @@ export interface AgentsService {
   editsAfterCard?(taskId: string, kind: WorkflowCardKind): readonly AgentFileEdit[] | null;
   /** Presses a card's button the way its chat card does: runs the IDE action, then tells the agent. */
   runCardAction?(taskId: string, card: WorkflowCard, actionId: string, choice?: ChatCardChoice): Promise<void>;
+  /** Calls `listener` when a task's agent ended its turn. */
+  onTurnEnd?(listener: (turn: AgentTurnEnd) => void): () => void;
+  onAgentCommand?(listener: (event: AgentCommandEvent) => void): () => void;
+  /** Stops the task's turn and sends `message`, which says why; without one it just stops. */
+  interrupt?(taskId: string, message?: string): Promise<void>;
+}
+
+/** A turn an agent ended by itself: what it edited and ran since the last message. */
+export interface AgentTurnEnd {
+  taskId: string;
+  /** Absolute paths. */
+  edited: readonly string[];
+  commands: readonly string[];
+}
+
+/** A shell command of an agent, when it starts and when it ends. */
+export interface AgentCommandEvent {
+  taskId: string;
+  id: string;
+  command: string;
+  running: boolean;
 }
 
 /** An edit an agent's tool made to a file: the text it replaced and what it wrote, when known. */
@@ -201,6 +224,21 @@ export interface AgentFileEdit {
   path: string;
   oldText: string | null;
   newText: string | null;
+}
+
+/** Where a message sent to a chat with `agents.enqueue` stands. */
+export interface EnqueueProgress {
+  /** `gone`: taken out of the queue, or its chat was archived. */
+  state: "queued" | "working" | "done" | "gone";
+  taskId: string;
+  /** The chat's title; empty while a new one has none of its own yet. */
+  chat: string;
+  /** Messages before it in the queue. */
+  ahead: number;
+  /** The agent's last message of the turn, once done. */
+  reply: string;
+  /** What the turn changed, in order, once done. */
+  edits: readonly AgentFileEdit[];
 }
 
 /** An agent session's workflow cards, for the editor tabs that show one of them (the pull request draft). */
@@ -403,10 +441,12 @@ export interface SessionHeaderItemContribution {
   order?: number;
   /**
    * `inline` (the default) sits after the header's facts, `start` before them (what the chat is
-   * about, read first); `below` gets a full-width row under the header.
+   * about, read first); `below` gets a full-width row under the header, `transcript` one after
+   * the conversation's last message.
    */
-  placement?: "start" | "inline" | "below";
-  component: ComponentType<{ task: AgentTask }>;
+  placement?: "start" | "inline" | "below" | "transcript";
+  /** `since`: when the running or last turn started, in `transcript`. */
+  component: ComponentType<{ task: AgentTask; since?: number | null }>;
 }
 
 export const useSessionHeaderItems = create<{ items: ReadonlyMap<string, SessionHeaderItemContribution> }>(() => ({
@@ -462,9 +502,11 @@ export function registerTicketSearchProvider(provider: TicketSearchProvider): ()
 export function SessionHeaderItems({
   task,
   placement = "inline",
+  since,
 }: {
   task: AgentTask;
-  placement?: "start" | "inline" | "below";
+  placement?: SessionHeaderItemContribution["placement"];
+  since?: number | null;
 }) {
   const items = useSessionHeaderItems((s) => s.items);
   const sorted = [...items.values()]
@@ -473,7 +515,7 @@ export function SessionHeaderItems({
   return createElement(
     Fragment,
     null,
-    sorted.map((i) => createElement(i.component, { key: i.id, task })),
+    sorted.map((i) => createElement(i.component, { key: i.id, task, since })),
   );
 }
 
@@ -753,6 +795,8 @@ export interface EndpointEntry {
   rel: string;
   line: number;
   col: number;
+  /** Where a generated file maps it, when `path` is the code that declares it. */
+  mapped?: { path: string; line: number };
 }
 
 export interface EndpointProvider {
@@ -801,3 +845,25 @@ export async function searchEndpoints(
  * The run provider (another feature) keeps it current; `null` hides the badge.
  */
 export const useServicesRunningCount = create<{ count: number | null }>(() => ({ count: null }));
+
+/** A request the built-in browser's pages sent, oldest first. */
+export interface BrowserRequest {
+  /** The browser tab and the request's number in it. */
+  tab: string;
+  id: number;
+  method: string;
+  url: string;
+  status: number | null;
+  startedMs: number;
+}
+
+/** The built-in browser's traffic, for turning what someone did in the app into an API flow. */
+export interface BrowserTraffic {
+  since: (ms: number) => BrowserRequest[];
+  onChange: (changed: () => void) => () => void;
+  bodies: (r: Pick<BrowserRequest, "tab" | "id">) => Promise<{ sent: string | null; received: string | null } | null>;
+}
+
+let browserTrafficImpl: BrowserTraffic | undefined;
+export const provideBrowserTraffic = (s: BrowserTraffic | undefined) => void (browserTrafficImpl = s);
+export const maybeBrowserTraffic = (): BrowserTraffic | undefined => browserTrafficImpl;

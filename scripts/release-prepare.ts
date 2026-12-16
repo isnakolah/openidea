@@ -4,11 +4,14 @@
  * when wit/ carries a newer plugin API than the released snapshot, copies wit/*.wit
  * over sdk/rust/openidea-plugin/tests/api/released/ (the release workflow refuses a
  * tag whose wit/ and snapshot versions differ). Commit the result as `chore: v<version>`.
+ * It refuses when `pnpm eval:flows` wasn't run on this code, or scored worse than before;
+ * `--skip-flow-eval` releases anyway.
  */
 import { spawnSync } from "node:child_process";
-import { copyFileSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sourcesHash } from "../evals/flows/sources.ts";
 
 export const SNAPSHOT = "sdk/rust/openidea-plugin/tests/api/released";
 
@@ -82,11 +85,27 @@ export function edit(path: string, change: (text: string) => string) {
   writeFileSync(path, after);
 }
 
+/** Why the flows Claude builds keep this from being released; null when they don't. */
+export function flowEvalProblem(last: string | null, sources: string): string | null {
+  const run = "Run `pnpm eval:flows`, or pass --skip-flow-eval.";
+  if (last === null) return `no score of the flows Claude builds (evals/flows/last.json). ${run}`;
+  const score = JSON.parse(last) as { sources?: string; worse?: string[] };
+  if (score.sources !== sources) return `how Claude builds flows changed since it was last scored. ${run}`;
+  if (score.worse?.length)
+    return `Claude builds worse flows than before: ${score.worse.join("; ")}. Fix it, or pass --skip-flow-eval.`;
+  return null;
+}
+
 function main() {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const version = parseVersion(process.argv[2]);
   const current = cargoVersion(readFileSync(join(root, "Cargo.toml"), "utf8"));
   if (compare(version, current) <= 0) throw new Error(`${version} is not newer than the current ${current}`);
+  if (!process.argv.includes("--skip-flow-eval")) {
+    const last = join(root, "evals/flows/last.json");
+    const problem = flowEvalProblem(existsSync(last) ? readFileSync(last, "utf8") : null, sourcesHash());
+    if (problem) throw new Error(problem);
+  }
 
   edit(join(root, "Cargo.toml"), (text) => setCargoVersion(text, version));
   edit(join(root, "package.json"), (text) => setJsonVersion(text, version));

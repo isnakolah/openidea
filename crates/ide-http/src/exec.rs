@@ -53,7 +53,7 @@ pub struct RedirectHop {
     pub location: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct HttpResponse {
     pub status: u16,
@@ -421,6 +421,13 @@ fn request_to(
     builder.build().map_err(|e| IdeError::invalid(format!("invalid request: {e}")))
 }
 
+/// Whether `url` is served by this machine.
+pub fn is_loopback(url: &reqwest::Url) -> bool {
+    let Some(host) = url.host_str() else { return false };
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    host.eq_ignore_ascii_case("localhost") || host.parse::<std::net::IpAddr>().is_ok_and(|ip| ip.is_loopback())
+}
+
 /// Fails as [`execute`] would when `req` cannot be put on the wire at all.
 pub(crate) fn check_sendable(req: &PreparedRequest) -> IdeResult<()> {
     let client = crate::client::shared_without_redirects()?;
@@ -453,8 +460,11 @@ async fn send(
 /// Sensitive headers (Authorization, cookies, proxy credentials) are not
 /// re-sent across hosts. The followed hops are reported in the response.
 /// Cancelled when `cancel` fires.
-pub async fn execute(req: &PreparedRequest, cancel: &CancellationToken) -> IdeResult<HttpResponse> {
-    let client = crate::client::shared_without_redirects()?;
+///
+/// `trust_local`: an HTTPS server of this machine may have a certificate nobody vouches for (a
+/// development certificate). Other hosts are always verified, a redirect's too.
+pub async fn execute(req: &PreparedRequest, trust_local: bool, cancel: &CancellationToken) -> IdeResult<HttpResponse> {
+    let verified = crate::client::shared_without_redirects()?;
     let method = reqwest::Method::from_bytes(req.method.as_bytes())
         .map_err(|_| IdeError::invalid(format!("invalid method {}", req.method)))?;
     let original = req.url.parse::<reqwest::Url>().map_err(|e| IdeError::invalid(format!("invalid request: {e}")))?;
@@ -465,6 +475,11 @@ pub async fn execute(req: &PreparedRequest, cancel: &CancellationToken) -> IdeRe
     let started = Instant::now();
     let mut response;
     loop {
+        let client = if trust_local && url.scheme() == "https" && is_loopback(&url) {
+            crate::client::shared_trusting_local()?
+        } else {
+            verified.clone()
+        };
         let request = request_to(&client, &method, req, body, &original, &url)?;
         response = send(&client, request, cancel).await?;
         let status = response.status();
@@ -796,7 +811,7 @@ mod tests {
             headers: vec![("Content-Type".into(), "application/json".into())],
             body: Some("{}".into()),
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         assert_eq!(r.status, 201);
         assert_eq!(r.status_text, "Created");
         assert_eq!(r.body.as_deref(), Some("{\"ok\":true}"));
@@ -827,7 +842,7 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
             c.cancel();
         });
-        let err = execute(&req, &cancel).await.unwrap_err();
+        let err = execute(&req, false, &cancel).await.unwrap_err();
         assert_eq!(err.kind, ide_core::error::ErrorKind::Cancelled);
     }
 
@@ -844,7 +859,7 @@ mod tests {
                 headers: vec![("Content-Type".into(), "application/json".into())],
                 body: Some("{\"a\":1}".into()),
             };
-            let r = execute(&req, &CancellationToken::new()).await.unwrap();
+            let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
             let seen = server.await.unwrap();
             let (head, body) = &seen[1];
             assert_eq!(head.lines().next().unwrap(), "POST /landing HTTP/1.1", "{status_line}");
@@ -875,7 +890,7 @@ mod tests {
             headers: vec![],
             body: Some("{\"a\":1}".into()),
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen = server.await.unwrap();
         assert_eq!(seen[1].0.lines().next().unwrap(), "GET /after HTTP/1.1");
         assert_eq!(seen[1].1, "");
@@ -898,7 +913,7 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: None,
         };
-        execute(&req, &CancellationToken::new()).await.unwrap();
+        execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen = server.await.unwrap();
         assert!(seen[1].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen[1].0);
     }
@@ -919,7 +934,7 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: Some("{\"a\":1}".into()),
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen_a = server_a.await.unwrap();
         let seen_b = server_b.await.unwrap();
         assert!(seen_a[0].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen_a[0].0);
@@ -942,7 +957,7 @@ mod tests {
             headers: vec![],
             body: None,
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen = server.await.unwrap();
         assert_eq!(r.status, 301);
         assert_eq!(r.status_text, "Moved Permanently");
@@ -965,7 +980,7 @@ mod tests {
             headers: vec![],
             body: None,
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen = server.await.unwrap();
         assert_eq!(r.status, 200);
         assert_eq!(r.body.as_deref(), Some("end"));

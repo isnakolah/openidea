@@ -20,6 +20,7 @@ import {
   updateComposer,
   useAgents,
 } from "../store";
+import { followMessage } from "./progress";
 import { enqueueMessage, pickSession, type EnqueueArg, type EnqueueContext, type EnqueueResult } from "./model";
 
 /** A message waiting in a task's queue that came from `agents.enqueue`: what it is about. */
@@ -159,11 +160,19 @@ async function startWith(message: string): Promise<EnqueueResult> {
  */
 export async function enqueue(arg: EnqueueArg): Promise<EnqueueResult> {
   const context = arg.context ?? [];
-  const { taskId, open } = enqueueDestination(arg.preferSessionForPath);
-  const task = taskId ? (useAgents.getState().tasks.get(taskId) ?? null) : null;
+  const { tasks } = useAgents.getState();
+  const { taskId: picked, open } = enqueueDestination(arg.preferSessionForPath);
+  const asked = arg.task ? tasks.get(arg.task) : undefined;
+  const taskId = asked && asked.status !== "archived" ? asked.id : picked;
+  const task = taskId ? (tasks.get(taskId) ?? null) : null;
   const message = enqueueMessage(arg.text, context, mentionFor(task));
   if (!message) return { taskId, queued: false };
-  if (!task) return startWith(message);
+  const follow = arg.onProgress && (await followMessage(task?.id ?? null, message, arg.onProgress));
+  if (!task) {
+    const started = await startWith(message);
+    if (started.taskId) follow?.(started.taskId);
+    return started;
+  }
   const queued = isBusy(task.status);
   if (queued)
     rememberAsk(task.id, message, {
@@ -177,6 +186,7 @@ export async function enqueue(arg: EnqueueArg): Promise<EnqueueResult> {
     forgetAsk(task.id, message);
     throw e;
   }
+  follow?.(task.id);
   if (!open.has(task.id)) openTask(task.id, { focus: false });
   return { taskId: task.id, queued };
 }

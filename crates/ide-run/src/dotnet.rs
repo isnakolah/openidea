@@ -10,6 +10,8 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Project {
+    /// Uses the web SDK: it serves HTTP.
+    pub web: bool,
     pub executable: bool,
     pub frameworks: Vec<String>,
     pub test: bool,
@@ -178,7 +180,7 @@ fn parse_project_tags(tags: &[Element]) -> Option<Project> {
     let aspire_host = flag("IsAspireHost").unwrap_or_else(|| {
         uses_sdk("Aspire.AppHost.Sdk") || packages.iter().any(|p| p.eq_ignore_ascii_case("Aspire.Hosting.AppHost"))
     });
-    Some(Project { executable, frameworks, test, aspire_host })
+    Some(Project { executable, web, frameworks, test, aspire_host })
 }
 
 /// A package only a test project references: the test SDK, or a test framework's main package.

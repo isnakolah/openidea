@@ -548,7 +548,7 @@ fn reset_moves_branch(args: &[String]) -> bool {
 /// The simple commands of a shell line, each as its words with quotes and escapes removed. A
 /// command substitution (`$(…)`, backticks) is a command of its own; so is the script of
 /// `sh -c` (see [`command_writes`]). Comments are left out.
-fn simple_commands(line: &str) -> Vec<Vec<String>> {
+pub(crate) fn simple_commands(line: &str) -> Vec<Vec<String>> {
     let mut commands = Vec::new();
     let mut words: Vec<String> = Vec::new();
     let mut word = String::new();

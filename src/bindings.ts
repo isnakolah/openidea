@@ -648,7 +648,7 @@ export const commands = {
 	appUpdateWindowReady: (ready: boolean, systemLocale: string) => typedError<null, IdeError>(__TAURI_INVOKE("app_update_window_ready", { ready, systemLocale })),
 	/**  Applies a (previewed) workspace edit, e.g. after rename confirmation. */
 	applyWorkspaceEdit: (edit: WorkspaceEdit) => typedError<null, IdeError>(__TAURI_INVOKE("apply_workspace_edit", { edit })),
-	/**  ASP.NET Core route sources (controllers, Minimal APIs, Razor Pages) for the request-path index. */
+	/**  Every ASP.NET Core route source of the project, for the request-path index. */
 	aspnetRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("aspnet_route_sources")),
 	/**  `type_name` (at `member`, when given) decompiled to a read-only C# file, or IL with `il`. */
 	assemblyDecompile: (request: RequestId, path: string, typeName: string, member: string | null, il: boolean) => typedError<DecompiledType, IdeError>(__TAURI_INVOKE("assembly_decompile", { request, path, typeName, member, il })),
@@ -1477,6 +1477,15 @@ export const commands = {
 	 *  `include_processes` is true, the process breakdown of OpenIDEA and top host processes.
 	 */
 	hostMetrics: (includeProcesses: boolean) => typedError<HostMetrics, IdeError>(__TAURI_INVOKE("host_metrics", { includeProcesses })),
+	/**  Whether something accepts connections at the host and port of `address`: the API has started. */
+	httpAnswers: (address: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("http_answers", { address })),
+	/**
+	 *  The requests that reached the project's APIs after `since`, whoever sent them; without it, only
+	 *  the host's time, to ask with next.
+	 */
+	httpArrivals: (since: number | null) => typedError<HttpArrivals, IdeError>(__TAURI_INVOKE("http_arrivals", { since })),
+	/**  Lets a run that waits before its last request go on. */
+	httpContinue: (hold: string) => typedError<null, IdeError>(__TAURI_INVOKE("http_continue", { hold })),
 	/**
 	 *  Convert to cURL and Copy: request `index` of `text` (the editor buffer of `path`), with
 	 *  the variables of `env` substituted, as a cURL command.
@@ -1499,13 +1508,38 @@ export const commands = {
 	httpHistory: () => typedError<HttpHistoryEntry[], IdeError>(__TAURI_INVOKE("http_history")),
 	httpHistoryClear: () => typedError<null, IdeError>(__TAURI_INVOKE("http_history_clear")),
 	httpHistoryGet: (id: string) => typedError<HttpExchange_Serialize, IdeError>(__TAURI_INVOKE("http_history_get", { id })),
+	/**  The process that serves `address` on this machine, for an API started outside the IDE. */
+	httpPortHolder: (address: string) => typedError<{
+	pid: number,
+	/**  `node`. */
+	name: string,
+	/**  A container engine or a tunnel: only its own tool can stop what is behind it. */
+	forwarder: boolean,
+} | null, IdeError>(__TAURI_INVOKE("http_port_holder", { address })),
+	/**  Stops the process `http_port_holder` named, once the user agreed, and waits until its port is free. */
+	httpPortRelease: (address: string, pid: number) => typedError<null, IdeError>(__TAURI_INVOKE("http_port_release", { address, pid })),
+	/**  The sign-in profiles that apply to `path`, and which are signed in. */
+	httpProfiles: (path: string | null, env: string | null) => typedError<HttpProfileState[], IdeError>(__TAURI_INVOKE("http_profiles", { path, env })),
 	/**  The requests of an `.http` file (gutter run icons, Run All). */
 	httpRequests: (text: string) => typedError<HttpRequestBlock[], IdeError>(__TAURI_INVOKE("http_requests", { text })),
+	/**
+	 *  Sends a request with everything it needs first, or a whole flow, each request as its sign-in
+	 *  profile. Every step is announced as [`ide_core::event::IdeEvent::HttpRun`] as it happens.
+	 *  Cancel with `cancel_request(request)`.
+	 */
+	httpRun: (request: RequestId, run: HttpRunRequest, agent: string | null) => typedError<HttpRunResult, IdeError>(__TAURI_INVOKE("http_run", { request, run, agent })),
 	/**
 	 *  Expands the `run` directive at `index` into the requests it sends. Does not send them.
 	 *  File reads happen on the blocking pool.
 	 */
 	httpRunSteps: (request: RequestId, path: string | null, text: string, index: number) => typedError<RunStep[], IdeError>(__TAURI_INVOKE("http_run_steps", { request, path, text, index })),
+	/**
+	 *  Signs `profile` in now, whatever it has; `sign_out` only forgets what it has. `address` is where
+	 *  the API answers when its setup file doesn't say.
+	 */
+	httpSignIn: (request: RequestId, path: string | null, env: string | null, address: string | null, profile: string, signOut: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("http_sign_in", { request, path, env, address, profile, signOut })),
+	/**  What the API did for the request sent with `trace_id`, when the IDE started it. */
+	httpTrace: (traceId: string) => typedError<HttpTrace, IdeError>(__TAURI_INVOKE("http_trace", { traceId })),
 	/**
 	 *  Where `{{name}}` is defined in the environment files that apply to request file `path`
 	 *  (Navigate › Declaration on a variable), private file first. With `env`, only the key a request
@@ -2200,7 +2234,7 @@ export const commands = {
 	p4Workspaces: () => typedError<P4WorkspaceInfo[], IdeError>(__TAURI_INVOKE("p4_workspaces")),
 	/**  Files and folders that continue `prefix`, a path being typed in `from`. */
 	pathCompletions: (from: IpcPath, prefix: string) => typedError<PathCompletion[], IdeError>(__TAURI_INVOKE("path_completions", { from, prefix })),
-	/**  Laravel and Symfony route sources for the request-path index of Search Everywhere. */
+	/**  Every Laravel / Symfony route source of the project, for the request-path index. */
 	phpRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("php_route_sources")),
 	/**  Deletes figures the Plots tool window dropped; only figures in this project's plots folder. */
 	plotsDelete: (paths: string[]) => typedError<null, IdeError>(__TAURI_INVOKE("plots_delete", { paths })),
@@ -2602,7 +2636,7 @@ export const commands = {
 	/**  Lines every install from this manifest starts with (its indexes, constraints, hash mode). */
 	options: string[],
 } | null, IdeError>(__TAURI_INVOKE("python_requirements", { doc, request })),
-	/**  Flask and FastAPI sources for the request-path index of Search Everywhere. */
+	/**  Every Flask / FastAPI source of the project, for the request-path index. */
 	pythonRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("python_route_sources")),
 	/**  Recently opened files, most recent first (⌘E). */
 	recentFiles: () => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("recent_files")),
@@ -3173,7 +3207,10 @@ export const commands = {
 	spellSaveToDictionary: (dictionary: string, word: string) => typedError<string, IdeError>(__TAURI_INVOKE("spell_save_to_dictionary", { dictionary, word })),
 	/**  Replacements for a misspelt `word`, best first (Typo › Change to…). */
 	spellSuggest: (word: string) => typedError<string[], IdeError>(__TAURI_INVOKE("spell_suggest", { word })),
-	/**  Spring Web mapping sources for the request-path index of Search Everywhere. */
+	/**
+	 *  Every mapping source of the project, for the request-path index. Walks the whole tree,
+	 *  so it runs on the blocking pool.
+	 */
 	springRouteSources: () => typedError<RouteSource[], IdeError>(__TAURI_INVOKE("spring_route_sources")),
 	/**  Answers an `IdeEvent::Askpass` prompt (`None`: cancelled); every window drops it. */
 	sshAskpassAnswer: (id: number, answer: string | null, remember: boolean) => __TAURI_INVOKE<void>("ssh_askpass_answer", { id, answer, remember }),
@@ -13590,6 +13627,26 @@ export type HoverCardStyle =
 /**  Kind and container, the signature on one line and the usage count. */
 "minimal";
 
+/**  A request that reached one of the project's APIs, whoever sent it. */
+export type HttpArrival = {
+	/**  Empty when it was sent without a W3C trace id. */
+	trace: string,
+	/**  When it was answered, in ms since 1970. */
+	at: number | null,
+	ms: number | null,
+	status: number | null,
+	method: string,
+	path: string,
+	/**  The client's `User-Agent`. */
+	agent: string | null,
+};
+
+export type HttpArrivals = {
+	/**  The host's clock, in ms since 1970: what to ask with next time. */
+	now: number | null,
+	requests: HttpArrival[],
+};
+
 /**  One request with its outcome. */
 export type HttpExchange = HttpExchange_Serialize | HttpExchange_Deserialize;
 
@@ -13650,6 +13707,16 @@ export type HttpPreScriptResult = {
 	logs: string[],
 };
 
+/**  A profile as the UI lists it. */
+export type HttpProfileState = {
+	name: string,
+	/**  A profile with a fixed value is always signed in. */
+	signedIn: boolean,
+	expiresMs: number | null,
+	/**  What the server said when it refused the last sign-in. */
+	error: string | null,
+};
+
 /**  One request of a file, as shown by the gutter and the Run All list. */
 export type HttpRequestBlock = {
 	/**  0-based index among the file's requests. */
@@ -13689,6 +13756,100 @@ export type HttpResponse = {
 	totalMs: number | null,
 };
 
+/**  One `client.test` of a step. */
+export type HttpRunCheck = {
+	name: string,
+	passed: boolean,
+	message: string | null,
+};
+
+export type HttpRunEvent = { type: "started"; run: HttpRunInfo } | { type: "stepStarted"; run: string; step: number; startMs: number | null } | 
+/**  It is on its way: its trace can be followed while the server works, or waits at a breakpoint. */
+{ type: "stepSent"; run: string; step: number; traceId: string } | 
+/**  Waiting for `http_continue`, with everything the last request needs done. */
+{ type: "held"; run: string; hold: string } | { type: "stepDone"; run: string; result: HttpStepResult } | { type: "finished"; run: string; passed: boolean; stopped: boolean; totalMs: number | null };
+
+export type HttpRunInfo = {
+	id: string,
+	/**  The flow's name, else the request's. */
+	title: string,
+	file: IpcPath | null,
+	/**  The one request asked for; `None` when the whole file runs. */
+	only: number | null,
+	/**  Unix epoch, ms. */
+	startedMs: number | null,
+	/**  The agent task that runs it; `None` for the user. */
+	agent: string | null,
+	steps: HttpRunStep[],
+};
+
+/**  What to run and how, as the UI or an agent asks for it. */
+export type HttpRunRequest = {
+	/**  The file `text` is the buffer of; `None` for a request that is in no file yet. */
+	path: IpcPath | null,
+	text: string,
+	/**  One request (and what it needs); every request of the file without it. */
+	only: number | null,
+	/**  Start at this request, with the values the last run left. */
+	from: number | null,
+	env: string | null,
+	/**  The profile `only` is sent as, over the file's own; `none` sends it signed out. */
+	profile: string | null,
+	overrides: ([string, string])[],
+	/**  What `{{host}}` is when nothing in the files says. */
+	address: string | null,
+	/**  Also try each step's checks on broken answers, to find the ones that notice nothing. */
+	prove: boolean,
+	/**  The run's name when the file has none. */
+	title: string | null,
+	/**
+	 *  Before the last request, wait until [`Holds::release`] is called with this name: the
+	 *  database is read then, after what the request needs was created.
+	 */
+	hold: string | null,
+	/**  Wait before this request of the file instead, be it the first. */
+	holdAt: number | null,
+};
+
+/**  A finished run. */
+export type HttpRunResult = {
+	run: HttpRunInfo,
+	results: HttpStepResult[],
+	passed: boolean,
+	stopped: boolean,
+	totalMs: number | null,
+};
+
+/**  One request of a run, before it is sent. */
+export type HttpRunStep = {
+	/**  The file that holds the request (an imported one for a request another needs). */
+	file: IpcPath | null,
+	/**  0-based index of the request in that file. */
+	request: number,
+	/**  0-based line of the request line. */
+	line: number,
+	name: string | null,
+	/**  The text of its `###` line, for people. */
+	title: string | null,
+	method: string,
+	/**  As written, variables not substituted. */
+	url: string,
+	/**  The sign-in profile it is sent as. */
+	profile: string | null,
+	/**  The step that asked for this one with `# @needs`. */
+	neededBy: string | null,
+};
+
+/**  A variable a step read or set. */
+export type HttpRunValue = {
+	name: string,
+	/**  Dots for a secret (a token, a password). */
+	value: string,
+	secret: boolean,
+	/**  The step of this run that set it. */
+	from: number | null,
+};
+
 /**  Logs, tests and errors from the handlers of one request. */
 export type HttpScriptResult = {
 	tests: HttpScriptTest[],
@@ -13702,6 +13863,83 @@ export type HttpScriptTest = {
 	passed: boolean,
 	message: string | null,
 };
+
+export type HttpSignInAction = 
+/**  The token was still good. */
+"reused" | "refreshed" | "signedIn";
+
+export type HttpSignInUse = {
+	profile: string,
+	action: HttpSignInAction,
+	ms: number | null,
+};
+
+export type HttpStepResult = {
+	step: number,
+	state: HttpStepState,
+	/**  Its exchange in the response history. */
+	exchange: string | null,
+	/**  ms after the run started. */
+	startMs: number | null,
+	totalMs: number | null,
+	/**  Until the response headers. */
+	ttfbMs: number | null,
+	status: number | null,
+	statusText: string,
+	size: number | null,
+	/**  Why it could not be sent or answered. */
+	error: string | null,
+	checks: HttpRunCheck[],
+	scriptError: string | null,
+	uses: HttpRunValue[],
+	saved: HttpRunValue[],
+	/**  The W3C trace id it was sent with, to find its server log. */
+	traceId: string | null,
+	signIn: HttpSignInUse | null,
+	/**  A 401 got a new token and the request was sent once more. */
+	resent: boolean,
+	/**  Broken answers its checks were tried on (asked for with `prove`). */
+	tried: string[],
+	/**  Those its checks did not notice. */
+	unnoticed: string[],
+};
+
+export type HttpStepState = "passed" | "failed" | 
+/**  Not sent: an earlier request failed or the run was stopped. */
+"skipped";
+
+export type HttpTrace = {
+	/**  An API of this project was started with the hook: no entries means nothing happened. */
+	watching: boolean,
+	entries: HttpTraceEntry[],
+};
+
+/**  One thing the API did for a request. */
+export type HttpTraceEntry = {
+	kind: HttpTraceKind,
+	/**  When it ended, in ms since 1970. */
+	at: number | null,
+	/**  How long the query or the request took. */
+	ms: number | null,
+	/**  The statement, the log message, or the route that served the request. */
+	text: string | null,
+	/**  The line of the project that ran the query, 1-based. */
+	file: string | null,
+	line: number | null,
+	level: string | null,
+	category: string | null,
+	/**  The exception with its stack, or what the database said. */
+	error: string | null,
+	status: number | null,
+	/**  The values bound to the statement, by the name of their place in it; a secret's is hidden. */
+	values?: ([string, string | null])[],
+};
+
+export type HttpTraceKind = 
+/**  The API was started with the hook in it. */
+"start" | "sql" | "log" | 
+/**  The request ended. */
+"request";
 
 export type HunkKind = "added" | "modified" | "deleted";
 
@@ -13731,6 +13969,8 @@ export type IdeEvent = IdeEvent_Serialize | IdeEvent_Deserialize;
 export type IdeEvent_Deserialize = 
 /**  Project data source settings changed; reload the Database tree. */
 ({ type: "dbSourcesChanged" }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  HTTP requests of the project being sent, by the user or an agent: see [`crate::http_run`]. */
+({ type: "httpRun"; event: HttpRunEvent }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A Python run saved a matplotlib figure for the Plots tool window (a PNG file). */
 ({ type: "plotAdded"; path: string }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "mcpRequest"; id: number; request: McpUiRequest_Deserialize }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "mcpRequestClosed"; id: number }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
@@ -13914,6 +14154,8 @@ id: string; path: IpcPath; state: string; message: string | null }) & { actions?
 export type IdeEvent_Serialize = 
 /**  Project data source settings changed; reload the Database tree. */
 ({ type: "dbSourcesChanged" }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
+/**  HTTP requests of the project being sent, by the user or an agent: see [`crate::http_run`]. */
+({ type: "httpRun"; event: HttpRunEvent }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**  A Python run saved a matplotlib figure for the Plots tool window (a PNG file). */
 ({ type: "plotAdded"; path: string }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; id?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "mcpRequest"; id: number; request: McpUiRequest_Serialize }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | ({ type: "mcpRequestClosed"; id: number }) & { actions?: never; activity?: never; baseVersion?: never; body?: never; byAgent?: never; cancellable?: never; cancelled?: never; changes?: never; code?: never; created?: never; deleted?: never; dest?: never; dirs?: never; dirty?: never; doc?: never; done?: never; encoding?: never; error?: never; event?: never; files?: never; fraction?: never; hasBom?: never; host?: never; ignoreRules?: never; indexing?: never; installTool?: never; items?: never; key?: never; kind?: never; label?: never; language?: never; level?: never; line?: never; lineEnding?: never; list?: never; message?: never; modified?: never; moves?: never; name?: never; oomConfigPath?: never; oomMessage?: never; path?: never; paths?: never; prompt?: never; provider?: never; readOnly?: never; remember?: never; removed?: never; request?: never; root?: never; run?: never; scan?: never; selection?: never; server?: never; session?: never; source?: never; state?: never; status?: never; symbols?: never; takeFocus?: never; takenOver?: never; taskId?: never; terminal?: never; title?: never; trusted?: never; uiMode?: never; update?: never; uri?: never; vcs?: never; version?: never; workspaceEdit?: never } | 
 /**
@@ -16756,6 +16998,11 @@ agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: nev
 /**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
 agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
+ *  One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
+ *  Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
+ */
+({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+/**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
  *  edited is kept), the Commit window shown, its checks run, and a notice with Commit and
@@ -16861,6 +17108,11 @@ agent?: McpRunAgent | null }) & { args?: never; background?: never; branch?: nev
 ({ type: "browser"; tool: string; args: unknown; 
 /**  The agent session calling, when an OpenIDEA agent task is (its site approvals show in its panel). */
 agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
+/**
+ *  One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
+ *  Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
+ */
+({ type: "api"; tool: string; args: unknown; agent?: McpRunAgent | null }) & { background?: never; branch?: never; breakpoint?: never; choices?: never; client?: never; column?: never; command?: never; config?: never; criterion?: never; cwd?: never; detail?: never; env?: never; files?: never; kind?: never; line?: never; message?: never; name?: never; path?: never; project?: never; remote?: never; repo?: never; run?: never; runs?: never; subject?: never; surface?: never; target?: never; taskId?: never; terminal?: never; text?: never; threadId?: never; title?: never; toolUseId?: never; waitMs?: never } | 
 /**
  *  Prepares a commit for the agent session `agent` and leaves it to the user: the files
  *  collected into the session's changelist and ticked, the message set (a draft the user
@@ -18675,6 +18927,14 @@ export type PomManagedDeclaration = {
 	version: string | null,
 	/**  The management entry, possibly in a parent POM or an imported BOM. */
 	target: PomGoto,
+};
+
+export type PortHolder = {
+	pid: number,
+	/**  `node`. */
+	name: string,
+	/**  A container engine or a tunnel: only its own tool can stop what is behind it. */
+	forwarder: boolean,
 };
 
 /**  A 0-based line / UTF-16 column position. */

@@ -54,6 +54,19 @@ pub async fn debug_start(host: &Host, window: &str, mut config: LaunchConfig) ->
         Some(Err(note)) => agents.notes.push(note),
         None => {}
     }
+    if config.request == "launch" {
+        let (data_dir, root) = (host.local_data_dir.clone(), project.root.clone());
+        let dir = config.cwd.as_deref().map(|c| c.to_path_buf()).unwrap_or_else(|| root.clone());
+        let (name, adapter, mut env) = (config.name.clone(), config.adapter.clone(), std::mem::take(&mut config.env));
+        let option;
+        (option, config.env) = host
+            .blocking(move || {
+                let option = crate::api_trace::attach_debug(&data_dir, &root, &dir, &name, &adapter, &mut env);
+                Ok((option, env))
+            })
+            .await?;
+        agents.options.extend(option);
+    }
     let config = add_java_agents(config, &agents.options);
     let config = start_java_attach_listener(config, cfg!(windows));
     let mut config = keep_vm_argfiles_on_command_line(config);

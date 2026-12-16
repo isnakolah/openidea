@@ -62,6 +62,20 @@ export function registerCommitCheckProvider(p: CommitCheckProvider): () => void 
   return () => useCommitCheckProviders.setState((s) => ({ providers: s.providers.filter((x) => x !== p) }));
 }
 
+/** A line above the Commit buttons about what is being committed. It never blocks the commit. */
+export interface CommitNotice {
+  id: string;
+  /** Renders nothing when it has nothing to say. `files`: the absolute paths checked for commit. */
+  component: ComponentType<{ files: readonly string[] }>;
+}
+
+export const useCommitNotices = create<{ notices: readonly CommitNotice[] }>(() => ({ notices: [] }));
+
+export function registerCommitNotice(notice: CommitNotice): () => void {
+  useCommitNotices.setState((s) => ({ notices: [...s.notices.filter((n) => n.id !== notice.id), notice] }));
+  return () => useCommitNotices.setState((s) => ({ notices: s.notices.filter((n) => n !== notice) }));
+}
+
 // ---------------------------------------------------------------------------
 // Local changes: the VCS provider publishes its change lists (IDEA's
 // ChangeListManager) for features that filter by changed files (TODO › Changes,

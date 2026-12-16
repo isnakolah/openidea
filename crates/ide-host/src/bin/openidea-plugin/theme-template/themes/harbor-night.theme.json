@@ -46,6 +46,10 @@
     // Charts
     "--chart-series": "#e07a7c",
     "--chart-series-secondary": "#d59637",
+    // Waterfall of a request: the API's code, its SQL, signing in
+    "--trace-code": "#2b9e93",
+    "--trace-sql": "#7fc8f8",
+    "--trace-sign-in": "#515f72",
 
     // Status
     "--danger": "#f57e84",

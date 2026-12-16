@@ -8,7 +8,9 @@ import { create } from "zustand";
 import type { AgentTask } from "@/bindings";
 import { call, commands, isErrorKind, nextRequestId } from "@/platform/ipc";
 import { enqueueDestination } from "../askBox/enqueue";
-import { useAgents } from "../store";
+import { pickAgent } from "../commitMessage";
+import { runOneShot } from "../oneShot";
+import { homeProjectRoot, useAgents } from "../store";
 
 export interface SideQuestion {
   /** The request answering it, which `cancelRequest` stops. */
@@ -77,9 +79,11 @@ export function dismissSideQuestion(task: string, q: SideQuestion) {
 /** The `arg` of `agents.askAside`. */
 export interface AskAsideArg {
   text: string;
+  /** What a short hidden task is asked when no chat can answer; without it nobody is. */
+  alone?: string;
   /** The open session that wrote this file is asked, when there is one. */
   preferSessionForPath?: string;
-  /** Gets the answer; not called when no chat can answer aside. */
+  /** Gets the answer; not called when nobody can answer aside. */
   onAnswer: (answer: string) => void;
 }
 
@@ -92,6 +96,13 @@ export function isAskAsideArg(arg: unknown): arg is AskAsideArg {
 export async function askAside(arg: AskAsideArg): Promise<void> {
   const { taskId } = enqueueDestination(arg.preferSessionForPath);
   const task = taskId ? useAgents.getState().tasks.get(taskId) : undefined;
-  if (!task || !canAskAside(task)) return;
-  arg.onAnswer(await call(commands.agentSideQuestion(task.id, arg.text, nextRequestId())));
+  if (task && canAskAside(task))
+    return arg.onAnswer(await call(commands.agentSideQuestion(task.id, arg.text, nextRequestId())));
+  const projectRoot = homeProjectRoot();
+  if (!arg.alone || !projectRoot) return;
+  const { tasks, providers, draft } = useAgents.getState();
+  const agent = pickAgent(tasks.values(), providers, draft);
+  if (!agent) return;
+  const { signal } = new AbortController();
+  arg.onAnswer(await runOneShot({ prompt: arg.alone, ...agent, projectRoot, signal, toolless: false }));
 }

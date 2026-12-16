@@ -37,8 +37,21 @@ pub const PREV_ENV_FILE_ENV: &str = "OPENIDEA_AGENT_PREV_CLAUDE_ENV_FILE";
 const SHIM_MARKER: &str = "# openidea-agent-shim";
 
 /// The tools the shims stand in for. Only some of their commands are routed ([`classify`]).
-pub const ROUTED_TOOLS: &[&str] =
-    &["cargo", "dotnet", "go", "npm", "pnpm", "yarn", "bun", "mvn", "make", "just", "swift", "zig", "mix", "pytest"];
+pub const ROUTED_TOOLS: &[&str] = &[
+    "cargo", "dotnet", "go", "npm", "pnpm", "yarn", "bun", "mvn", "make", "just", "swift", "zig", "mix", "pytest",
+    "curl", "wget", "http", "https", "xh",
+];
+
+/// Whether `tool` sends HTTP requests: one at the project's API is sent from the Endpoints window.
+pub fn is_http_client(tool: &str) -> bool {
+    tool_name(tool).is_some_and(|t| matches!(t, "curl" | "wget" | "http" | "https" | "xh"))
+}
+
+/// Whether an argument names an address of this machine, so the IDE is worth asking.
+fn names_this_machine(args: &[String]) -> bool {
+    args.iter()
+        .any(|a| ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].iter().any(|h| a.contains(h)) || a.starts_with(':'))
+}
 
 /// Longest tab label made from a command.
 const MAX_LABEL_CHARS: usize = 48;
@@ -365,7 +378,11 @@ const LAST_OUTPUT_GRACE: Duration = Duration::from_millis(300);
 
 /// `None` when the command isn't run in the IDE (the caller runs the real tool), else the exit code.
 fn forward(discovery: &Path, tool: &str, args: &[String]) -> Option<i32> {
-    classify(tool, args)?;
+    if is_http_client(tool) {
+        names_this_machine(args).then_some(())?;
+    } else {
+        classify(tool, args)?;
+    }
     // Only an agent session OpenIDEA started (which the nonce proves) has commands routed.
     std::env::var(crate::SESSION_NONCE_ENV).ok().filter(|n| !n.trim().is_empty())?;
     let cwd = std::env::current_dir().ok()?;
@@ -470,6 +487,16 @@ async fn follow(discovery: &Path, project: &Path, arguments: Value) -> Option<i3
     let (info, started) = taken?;
     if started.get("routed").and_then(Value::as_bool) != Some(true) {
         return None;
+    }
+    // Answered at once: a request sent from the Endpoints window.
+    if let Some(code) = started.get("exitCode").and_then(Value::as_i64) {
+        if let Some(error) = started.get("error").and_then(Value::as_str) {
+            eprintln!("{error}");
+        }
+        use std::io::Write as _;
+        let output = started.get("output").and_then(Value::as_str).unwrap_or_default();
+        let _ = std::io::stdout().write_all(output.as_bytes());
+        return Some(i32::try_from(code).unwrap_or(1));
     }
     let server = Server { info, project: project.to_owned(), scope };
     let target = match (started.get("runId"), started.get("name")) {

@@ -305,6 +305,18 @@ up, `agent_exec_stop` stops it.",
             let Some((tool, args)) = argv.split_first() else {
                 return Err(IdeError::invalid("command must not be empty"));
             };
+            if ide_mcp::agent_exec::is_http_client(tool) {
+                let line = argv.iter().map(|word| quote(word)).collect::<Vec<_>>().join(" ");
+                return match crate::mcp::api::instead(&call, &line).await {
+                    Ok(Some(sent)) => {
+                        let output = sent.get("body").and_then(Value::as_str).unwrap_or_default();
+                        let failed = sent.get("status").and_then(Value::as_u64).is_none();
+                        Output::json(json!({ "routed": true, "output": output, "exitCode": i32::from(failed) * 7 }))
+                    }
+                    Ok(None) => not_routed("not a request to the project's API"),
+                    Err(e) => Output::json(json!({ "routed": true, "error": e.message, "exitCode": 1 })),
+                };
+            }
             let Some(label) = ide_mcp::agent_exec::classify(tool, args) else {
                 return not_routed("not a build, test or run command");
             };

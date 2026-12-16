@@ -5,6 +5,7 @@
 
 pub mod agent_secrets;
 pub mod android_env;
+pub mod api_trace;
 pub mod automations;
 mod build_problems;
 pub mod catalogue;
@@ -31,6 +32,7 @@ pub mod ops;
 pub mod phones;
 mod phpstan;
 pub mod plugins;
+pub mod port_holder;
 mod project;
 mod proxy;
 mod python_move;

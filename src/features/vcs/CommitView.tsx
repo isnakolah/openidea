@@ -86,6 +86,7 @@ import {
   menuGroupItems,
   vcsMenuLabel,
   type EditorInput,
+  useCommitNotices,
   useMenuSlotItems,
 } from "@/workbench/contributions";
 import { evaluateWhen, useContextKeys } from "@/platform/context";
@@ -1966,6 +1967,7 @@ export function CommitMessageField({
           </div>
         )}
         <AgentCommitNotice onDeclined={() => field.current?.focus()} />
+        <CommitNotices />
         <CommitCheckFeedback canRun={runner.canCommit} onOpenToolWindow={onOpenToolWindow} />
       </div>
     </>
@@ -1976,6 +1978,15 @@ export function CommitMessageField({
  * "Prepared by Claude Code": an agent's `prepare_commit` waits for the user, who commits with the
  * window's own Commit button or declines here (`onDeclined` then moves focus to the message).
  */
+/** Lines other features add about what is being committed. */
+function CommitNotices() {
+  const notices = useCommitNotices((s) => s.notices);
+  const included = useIncludedFiles();
+  const key = included.map((f) => f.path).join("\n");
+  const files = useMemo(() => (key ? key.split("\n") : []), [key]);
+  return notices.map(({ id, component: Notice }) => <Notice key={id} files={files} />);
+}
+
 function AgentCommitNotice({ onDeclined }: { onDeclined: () => void }) {
   const provider = useAgentCommit((s) => s.prepared?.provider);
   if (!provider) return null;

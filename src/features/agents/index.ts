@@ -71,6 +71,7 @@ import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest"
 import { diagnoseTestFailure, isTestFailure } from "./testFailure";
 import { publishTicketSessions } from "./ticketSessions";
 import { editsAfterCard, sessionCards, subscribeSessionCards } from "./sessionCards";
+import { interrupt, onAgentCommand, onTurnEnd } from "./turnEnds";
 import {
   cancelOptimization,
   canOptimizePrompt,
@@ -865,6 +866,9 @@ export function activate(): () => void {
     subscribeSessionCards,
     loadSession: (task) => loadEntries(task),
     editsAfterCard,
+    onTurnEnd,
+    onAgentCommand,
+    interrupt: (task, message) => interrupt(task, message, sendToTask),
     runCardAction: (task, card, actionId, choice) =>
       import("./session/WorkflowCardEntry").then((m) => m.runCardAction(task, card, actionId, choice)),
   });

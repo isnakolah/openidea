@@ -4,6 +4,7 @@ import { EditorState } from "@codemirror/state";
 import { highlightTree, tags as t, type Tag } from "@lezer/highlight";
 import { toggleComment } from "@codemirror/commands";
 import { findLanguageDescription, loadSupport } from "./languages";
+import { sqlKeyword } from "../../sqlEditorLanguage";
 import { openideaHighlightStyle } from "./highlight";
 
 const supports: Record<string, LanguageSupport> = {};
@@ -135,9 +136,9 @@ describe("template literal languages", () => {
       'const view = html`<button class="primary" @click=${go}>Go</button>`;',
     ].join("\n");
     expectTokens("JavaScript", doc, [
-      ["SELECT", t.keyword],
-      ["FROM", t.keyword],
-      ["WHERE", t.keyword],
+      ["SELECT", sqlKeyword],
+      ["FROM", sqlKeyword],
+      ["WHERE", sqlKeyword],
       ["button", t.tagName],
       ["class", t.attributeName],
       ['"primary"', t.attributeValue],
@@ -149,7 +150,7 @@ describe("template literal languages", () => {
     expectTokens("TSX", "const q = /* GraphQL */ `query Q { a }`;\nconst s = /* sql */ `SELECT 1`;", [
       ["query", t.keyword],
       ["Q", t.function(t.variableName)],
-      ["SELECT", t.keyword],
+      ["SELECT", sqlKeyword],
     ]);
   });
 

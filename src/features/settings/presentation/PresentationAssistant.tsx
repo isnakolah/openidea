@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { onActionExecuted } from "@/platform/actions";
 import { useProject } from "@/platform/project";
+import { floatsOverPanes } from "@/ui";
 import { validateSettings } from "../model/schema";
 import { presentAction, type PresentedAction } from "./presentation";
 import styles from "./PresentationAssistant.module.css";
@@ -46,6 +47,7 @@ export function PresentationAssistant() {
   const { action, leaving } = shown;
   return (
     <div
+      ref={floatsOverPanes}
       className={[styles.popup, styles[settings.size], styles[settings.position], leaving && styles.leaving]
         .filter(Boolean)
         .join(" ")}

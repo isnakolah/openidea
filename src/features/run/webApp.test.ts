@@ -10,11 +10,13 @@ import {
   logEntries,
   opensIn,
   publishWebRunConfigs,
+  reloadsWith,
+  requestNotOpened,
   trackWebApps,
+  type WebAppHooks,
   urlFromOutput,
   useWebApps,
   withOpensIn,
-  type WebAppHooks,
 } from "./webApp";
 
 const dotnet = (params: Record<string, string> = {}): RunConfig => ({
@@ -170,6 +172,18 @@ describe("running an app with a URL", () => {
     expect(hooks.open).toHaveBeenCalledTimes(2);
   });
 
+  it("stays closed once when it was started for something else", async () => {
+    const config = dotnet();
+    answers = [true, true];
+    requestNotOpened(config.id);
+    useRun.setState({ configs: [config], sessions: [session(config)] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hooks.open).toHaveBeenLastCalledWith("https://localhost:57293/swagger", "none", config);
+    useRun.setState({ sessions: [session(config, { startedAt: 5 })] });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(hooks.open).toHaveBeenLastCalledWith("https://localhost:57293/swagger", "ide", config);
+  });
+
   it("ignores tests and commit checks", async () => {
     const tests = { ...dotnet(), id: "t", isTest: true };
     const check = { ...dotnet(), id: "c" };
@@ -194,10 +208,30 @@ describe("the browser's Run and open list", () => {
     const plain = { ...npmDev, id: "npm:lint", name: "lint" };
     useRun.setState({ configs: [dotnet(), plain], sessions: [session(dotnet())] });
     expect(useWebRunConfigs.getState().configs).toEqual([
-      { id: dotnet().id, name: "Api: https", url: "https://localhost:57293/swagger", running: true },
+      { id: dotnet().id, name: "Api: https", url: "https://localhost:57293/swagger", running: true, kind: "dotnet" },
     ]);
     dispose();
     expect(useWebRunConfigs.getState().configs).toEqual([]);
+  });
+});
+
+describe("what restarts an app when its code changes", () => {
+  const uses = (kind: string, command: string, args: string[] = [], params = {}) =>
+    reloadsWith({ kind, command, args, params });
+
+  it("names the reloader of each stack", () => {
+    expect(uses("dotnet", "dotnet", ["watch", "run"])).toBe("dotnet watch");
+    expect(uses("dotnet", "dotnet", ["run"], { watch: "true" })).toBe("dotnet watch");
+    expect(uses("shell", "uvicorn", ["app:app", "--reload"])).toBe("uvicorn --reload");
+    expect(uses("python", "python", ["manage.py", "runserver"])).toBe("runserver");
+    expect(uses("npm", "nest", ["start", "--watch"])).toBe("nest --watch");
+    expect(uses("npm", "node", ["--watch", "server.js"])).toBe("--watch");
+  });
+
+  it("says nothing for an app that has to be restarted", () => {
+    expect(uses("dotnet", "dotnet", ["run"])).toBeUndefined();
+    expect(uses("shell", "uvicorn", ["app:app"])).toBeUndefined();
+    expect(uses("python", "python", ["manage.py", "runserver", "--noreload"])).toBeUndefined();
   });
 });
 

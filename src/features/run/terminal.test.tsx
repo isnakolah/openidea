@@ -36,6 +36,7 @@ import { optionPatch } from "./ConfigForm";
 import { resetRuns, resizeTerminal, runtime, startRun, useRun, writeTerminal } from "./store";
 import { TerminalConsole } from "./TerminalConsole";
 import { TerminalOutput, terminalText } from "./terminalOutput";
+import { consoleLinesMatching, consoleSessionLinesMatching } from "./webApp";
 import { terminalApplies, withParams } from "./types";
 
 const config = (extra: Partial<RunConfig> = {}): RunConfig => ({
@@ -140,6 +141,27 @@ describe("Emulate terminal in output console", () => {
     opts!.onData("\r");
     expect(onData).toHaveBeenCalledWith("\r");
     expect(useRun.getState().sessions).toEqual([]);
+  });
+
+  it("keeps its lines as text, for finding one", () => {
+    const output = new TerminalOutput();
+    output.append({ kind: "stdout", text: "\x1b[32minfo\x1b[0m: one\r\n 10%\r 100%\r\nhalf " });
+    expect(output.textLines).toEqual(["info: one", " 100%"]);
+    output.append({ kind: "stdout", text: "a line\x1b]0;title\x07\r\n" });
+    expect(output.textLines[2]).toBe("half a line");
+    output.clear();
+    expect(output.textLines).toEqual([]);
+  });
+
+  it("is searched like any console", async () => {
+    const session = (await startRun(config({ emulateTerminal: true })))!;
+    runtime(session.id)!.terminal!.append({
+      kind: "stdout",
+      text: "\x1b[1mNow listening on: http://x\x1b[0m\r\nother\r\n",
+    });
+    const is = (l: string) => l.startsWith("Now listening");
+    expect(consoleLinesMatching(is)).toEqual(["Now listening on: http://x"]);
+    expect(consoleSessionLinesMatching(is)[0]!.lines).toEqual(["Now listening on: http://x"]);
   });
 
   it("dims IDE messages and colours errors", () => {

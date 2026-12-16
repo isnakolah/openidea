@@ -1655,6 +1655,17 @@ fn edit_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
 /// its calls don't ask again. Plan mode only reads pages.
 fn browser_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
     let tool = tools::ide_tool(name)?;
+    // The API testing tools: the IDE asks before a request leaves this machine.
+    let testing = ["list_endpoints", "get_request_details", "send_request", "run_flow", "plan_flows", "propose_flow"];
+    if testing.contains(&tool.name) {
+        return Some(
+            if mode == "plan" && !matches!(tool.name, "list_endpoints" | "get_request_details" | "plan_flows") {
+                EditModeAnswer::Deny("Plan mode: read the endpoints only. Present the plan before sending requests.")
+            } else {
+                EditModeAnswer::Allow
+            },
+        );
+    }
     if tool.surface != ide_mcp::descriptors::Surface::Browser {
         return None;
     }
@@ -2033,6 +2044,8 @@ mcp__OpenIDEA__get_run_configurations and start the one that fits with mcp__Open
 (waitForExit false for a server or an app that keeps running). It runs in the IDE's Run tool window, where the \
 user watches, stops and reruns it, and in your worktree when you work in one. Use your own shell for it only \
 when no configuration fits; the builds, tests and runs you type there open in the Run tool window too. \
+To test the project's API, use mcp__OpenIDEA__list_endpoints, send_request, run_flow and get_request_details, never \
+curl or a script; when you add or change an endpoint, finish with a flow that covers it (propose_flow). \
 When the work produces something for the user to read or keep (a plan, proposal, design note, report or \
 checklist), write it as a Markdown file in the project, where the user names a place or otherwise next to the \
 code it is about, and open it with mcp__OpenIDEA__open_file_in_editor so it shows in the IDE. Don't publish it \
@@ -2146,6 +2159,10 @@ the user to. If a result says the user took over, stop using the browser until t
 The browser has tabs: you work in tabs you opened (browser_tab_new, or your first browser_navigate), and \
 browser_tabs lists them all. You may read the user's tabs but click and type there only after browser_tab_request \
 is approved; never ask for a pinned tab. \
+To test the project's API, use list_endpoints, send_request, run_flow and get_request_details: the user follows \
+each request in the Endpoints window. Never call the API another way (curl, wget, a script). When you add or change \
+an endpoint, finish with a flow that covers it (propose_flow) and, when the project has a test suite, that flow as a \
+test that compiles and passes (save_flow_as_test writes, builds and runs it). \
 When a message is a comment from the user's document or code, handle it through the IDE's tools and answer with \
 comment_reply in a line or two. \
 Once the session's topic is clear, name it with rename_session in a few words; rename it when the work turns to \

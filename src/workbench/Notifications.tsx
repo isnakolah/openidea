@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTxTemplate, VerbatimTextContext } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import { EmptyState, Toast, T } from "@/ui";
+import { EmptyState, floatsOverPanes, Toast, T } from "@/ui";
 import {
   balloonTimeout,
   canSuppress,
@@ -83,6 +83,7 @@ function Balloon({ n }: { n: IdeNotification }) {
   return (
     <VerbatimTextContext.Provider value={!!n.verbatim}>
       <Toast
+        ref={floatsOverPanes}
         className={styles.balloon}
         level={n.level}
         title={shown.title}

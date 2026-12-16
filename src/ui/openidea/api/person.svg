@@ -1,0 +1,5 @@
+<!-- OpenIDEA: who a request is signed in as -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<circle cx="8" cy="5" r="2.5" stroke="#6C707E"/>
+<path d="M3 13.5c0-2.5 2.2-4 5-4s5 1.5 5 4" stroke="#6C707E" stroke-linecap="round"/>
+</svg>

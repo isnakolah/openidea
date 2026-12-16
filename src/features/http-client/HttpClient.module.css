@@ -15,6 +15,11 @@
   cursor: pointer;
 }
 
+/* A route no flow covers. */
+.runMarker[data-covered="false"] svg {
+  color: var(--warning);
+}
+
 /* The globe before a Spring mapping's path. */
 .urlIcon {
   display: inline-flex;

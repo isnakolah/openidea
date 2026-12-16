@@ -239,6 +239,8 @@ export const intellijWindows: Record<string, string[]> = {
   "refactor.extractVariable": ["Ctrl+Alt+V"],
   "refactor.extractMethod": ["Ctrl+Alt+M"],
   "refactor.extractConstant": ["Ctrl+Alt+C"],
+  // In the Endpoints window, where nothing can be extracted.
+  "http.createFlow": ["Ctrl+Alt+F"],
   "refactor.extractField": ["Ctrl+Alt+F"],
   "refactor.extractParameter": ["Ctrl+Alt+P"],
   // Git.CreateNewBranch shares Inline's key (see intellij-macos).

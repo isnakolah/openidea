@@ -4,6 +4,7 @@
 //! the parsers and the index they feed, so this side stays a cheap scan.
 
 use crate::Host;
+use ide_command::command;
 use ide_core::IdeResult;
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -209,21 +210,25 @@ fn scan_roots(root: &Path, content_roots: Vec<PathBuf>) -> Vec<PathBuf> {
 
 /// Every mapping source of the project, for the request-path index. Walks the whole tree,
 /// so it runs on the blocking pool.
+#[command(trust = trusted)]
 pub async fn spring_route_sources(host: &Host, window: &str) -> IdeResult<Vec<RouteSource>> {
     route_sources(host, window, SPRING, "spring").await
 }
 
 /// Every Flask / FastAPI source of the project, for the request-path index.
+#[command(trust = trusted)]
 pub async fn python_route_sources(host: &Host, window: &str) -> IdeResult<Vec<RouteSource>> {
     route_sources(host, window, PYTHON, "python").await
 }
 
 /// Every Laravel / Symfony route source of the project, for the request-path index.
+#[command(trust = trusted)]
 pub async fn php_route_sources(host: &Host, window: &str) -> IdeResult<Vec<RouteSource>> {
     route_sources(host, window, PHP, "php").await
 }
 
 /// Every ASP.NET Core route source of the project, for the request-path index.
+#[command(trust = trusted)]
 pub async fn aspnet_route_sources(host: &Host, window: &str) -> IdeResult<Vec<RouteSource>> {
     route_sources(host, window, ASPNET, "aspnet").await
 }
@@ -250,6 +255,13 @@ async fn route_sources(
     })
     .await
 }
+
+ide_command::domain!(
+    routes: aspnet_route_sources,
+    php_route_sources,
+    python_route_sources,
+    spring_route_sources
+);
 
 #[cfg(test)]
 mod tests {

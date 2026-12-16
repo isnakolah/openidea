@@ -7,6 +7,7 @@ import {
   SNAPSHOT,
   apiVersion,
   cargoVersion,
+  flowEvalProblem,
   parseVersion,
   setCargoVersion,
   setJsonVersion,
@@ -29,6 +30,20 @@ function repo(wit: Record<string, string>, snapshot: Record<string, string>): st
   return root;
 }
 const pkg = (version: string) => `package openidea:plugin@${version};\n`;
+
+describe("the flows Claude builds", () => {
+  const score = (over: object) => JSON.stringify({ sources: "a1", scores: {}, worse: [], ...over });
+
+  it("may be released when this code was scored and isn't worse", () => {
+    expect(flowEvalProblem(score({}), "a1")).toBeNull();
+  });
+
+  it("holds a release back without a score, with an old one, or with a worse one", () => {
+    expect(flowEvalProblem(null, "a1")).toContain("no score");
+    expect(flowEvalProblem(score({}), "b2")).toContain("changed since");
+    expect(flowEvalProblem(score({ worse: ["Planted bugs found: 50%, was 100%"] }), "a1")).toContain("50%, was 100%");
+  });
+});
 
 describe("versions", () => {
   it("accepts x.y.z with or without a leading v", () => {

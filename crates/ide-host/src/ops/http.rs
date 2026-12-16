@@ -62,7 +62,7 @@ pub async fn http_execute(
             )
         })
         .await?;
-        ide_http::execute_prepared(prepared, path.as_deref(), &globals, &cancel).await
+        ide_http::execute_prepared(prepared, path.as_deref(), &globals, false, &cancel).await
     }
     .await;
     host.end_request(request);
@@ -306,14 +306,167 @@ pub async fn http_run_steps(
     result
 }
 
+/// Sends a request with everything it needs first, or a whole flow, each request as its sign-in
+/// profile. Every step is announced as [`ide_core::event::IdeEvent::HttpRun`] as it happens.
+/// Cancel with `cancel_request(request)`.
+#[command(trust = trusted)]
+pub async fn http_run(
+    host: &Host,
+    window: &str,
+    request: RequestId,
+    run: ide_http::HttpRunRequest,
+    agent: Option<String>,
+) -> IdeResult<ide_core::http_run::HttpRunResult> {
+    let project = host.project(window)?;
+    let cancel = host.begin_request(request);
+    let sink = project.sink.clone();
+    let runner = ide_http::flow::Runner {
+        root: &project.root,
+        sessions: &project.http_sessions,
+        history: project.http_history.clone(),
+        globals: &project.http_globals,
+        agent,
+        holds: &project.http_holds,
+        report: &|event| sink.emit(ide_core::event::IdeEvent::HttpRun { event }),
+    };
+    let result = ide_http::flow::run(&runner, run, &cancel).await;
+    host.end_request(request);
+    result
+}
+
+/// Lets a run that waits before its last request go on.
+#[command(trust = trusted)]
+pub fn http_continue(host: &Host, window: &str, hold: String) -> IdeResult<()> {
+    host.project(window)?.http_holds.release(&hold);
+    Ok(())
+}
+
+/// Whether something accepts connections at the host and port of `address`: the API has started.
+#[command(trust = trusted)]
+pub async fn http_answers(address: String) -> IdeResult<bool> {
+    let url = url::Url::parse(&address).map_err(|e| ide_core::IdeError::invalid(format!("{address}: {e}")))?;
+    let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else { return Ok(false) };
+    let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
+    let connect = tokio::net::TcpStream::connect((host, port));
+    Ok(tokio::time::timeout(std::time::Duration::from_secs(2), connect).await.is_ok_and(|r| r.is_ok()))
+}
+
+/// The process that serves `address` on this machine, for an API started outside the IDE.
+#[command(trust = trusted)]
+pub async fn http_port_holder(address: String) -> IdeResult<Option<crate::port_holder::PortHolder>> {
+    let Some(port) = crate::port_holder::local_port(&address) else { return Ok(None) };
+    blocking(move || Ok(crate::port_holder::find(port))).await
+}
+
+/// Stops the process `http_port_holder` named, once the user agreed, and waits until its port is free.
+#[command(trust = trusted)]
+pub async fn http_port_release(address: String, pid: u32) -> IdeResult<()> {
+    let Some(port) = crate::port_holder::local_port(&address) else { return Ok(()) };
+    blocking(move || crate::port_holder::stop(port, pid)).await
+}
+
+/// What the API did for the request sent with `trace_id`, when the IDE started it.
+#[command(trust = trusted)]
+pub async fn http_trace(host: &Host, window: &str, trace_id: String) -> IdeResult<crate::api_trace::HttpTrace> {
+    let project = host.project(window)?;
+    let data_dir = host.local_data_dir.clone();
+    blocking(move || Ok(crate::api_trace::read(&data_dir, &project.root, &trace_id))).await
+}
+
+/// The requests that reached the project's APIs after `since`, whoever sent them; without it, only
+/// the host's time, to ask with next.
+#[command(trust = trusted)]
+pub async fn http_arrivals(host: &Host, window: &str, since: Option<f64>) -> IdeResult<crate::api_trace::HttpArrivals> {
+    let project = host.project(window)?;
+    let data_dir = host.local_data_dir.clone();
+    blocking(move || Ok(crate::api_trace::arrivals(&data_dir, &project.root, since))).await
+}
+
+/// The sign-in profiles that apply to `path`, and which are signed in.
+#[command(trust = trusted)]
+pub async fn http_profiles(
+    host: &Host,
+    window: &str,
+    path: Option<IpcPath>,
+    env: Option<String>,
+) -> IdeResult<Vec<ide_http::HttpProfileState>> {
+    let project = host.project(window)?;
+    let Some(setup) = http_setup(&project.root, path).await? else { return Ok(Vec::new()) };
+    let env = env.or_else(|| setup.environment.clone());
+    let (globals, cancel) = (Default::default(), ide_core::CancellationToken::new());
+    let cx = ide_http::sign_in::Context {
+        setup: &setup,
+        root: &project.root,
+        env: env.as_deref(),
+        globals: &globals,
+        cancel: &cancel,
+    };
+    Ok(project.http_sessions.list(&cx).await)
+}
+
+/// Signs `profile` in now, whatever it has; `sign_out` only forgets what it has. `address` is where
+/// the API answers when its setup file doesn't say.
+#[allow(clippy::too_many_arguments)]
+#[command(trust = trusted)]
+pub async fn http_sign_in(
+    host: &Host,
+    window: &str,
+    request: RequestId,
+    path: Option<IpcPath>,
+    env: Option<String>,
+    address: Option<String>,
+    profile: String,
+    sign_out: bool,
+) -> IdeResult<()> {
+    let project = host.project(window)?;
+    let mut setup = http_setup(&project.root, path)
+        .await?
+        .ok_or_else(|| ide_core::IdeError::not_found("the project has no http/api.json"))?;
+    setup.address = setup.address.or(address);
+    let env = env.or_else(|| setup.environment.clone());
+    let globals = project.http_globals.lock().clone();
+    let cancel = host.begin_request(request);
+    let cx = ide_http::sign_in::Context {
+        setup: &setup,
+        root: &project.root,
+        env: env.as_deref(),
+        globals: &globals,
+        cancel: &cancel,
+    };
+    project.http_sessions.sign_out(&cx, &profile).await;
+    let signed = if sign_out {
+        Ok(())
+    } else {
+        project.http_sessions.headers(&cx, &profile, None).await.map(|signed| {
+            signed.globals.apply(&mut project.http_globals.lock());
+        })
+    };
+    host.end_request(request);
+    signed
+}
+
+async fn http_setup(root: &std::path::Path, path: Option<IpcPath>) -> IdeResult<Option<ide_http::sign_in::Setup>> {
+    let root = root.to_path_buf();
+    blocking(move || ide_http::sign_in::setup(path.as_deref(), &root)).await
+}
+
 ide_command::domain!(
-    http: http_curl,
+    http: http_answers,
+    http_continue,
+    http_curl,
     http_environment_file,
     http_environments,
     http_execute,
     http_history,
     http_history_clear,
     http_history_get,
+    http_port_holder,
+    http_port_release,
+    http_profiles,
+    http_run,
     http_run_steps,
+    http_sign_in,
+    http_trace,
+    http_arrivals,
     http_variable_definitions,
 );

@@ -192,6 +192,13 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     // HTTP Client.
     d("http_list_requests", K::Read, Some("path"), None, "HTTP requests in {path}", S::Http),
     d("http_run_request", K::Fetch, Some("path"), None, "Send request {index} of {path}", S::Http),
+    core(d("list_endpoints", K::Read, None, None, "Endpoints {query}", S::Http)),
+    core(d("get_request_details", K::Read, None, None, "Request details", S::Http)),
+    core(d("send_request", K::Fetch, None, None, "{method} {path}", S::Http)),
+    core(d("run_flow", K::Execute, Some("path"), None, "Run flow {path}", S::Http)),
+    core(d("plan_flows", K::Other, None, None, "Plan flows", S::Http)),
+    core(d("propose_flow", K::Other, None, None, "Propose flow {title}", S::Http)),
+    core(d("save_flow_as_test", K::Edit, Some("path"), None, "Save {path} as a test", S::Http)),
     // Database.
     d("list_database_connections", K::Read, None, None, "Database connections", S::Database),
     d("list_database_schemas", K::Read, None, None, "Database schemas", S::Database),

@@ -592,6 +592,7 @@ export function activate(): () => void {
     openConsole,
     openConsoleWith,
     openTableData,
+    openTableRow: (...row) => void import("./TableEditor").then((m) => m.openTableRow(...row)),
     parseJetBrainsDataSources: parseJetbrainsDataSources,
   });
   return () => {

@@ -191,6 +191,22 @@ export async function handleMcpRequest(
     }
     return;
   }
+  if (request.type === "api") {
+    // The API testing tools: run by the Endpoints window, where the user follows them.
+    try {
+      let result = "";
+      await executeActionOrThrow("http.mcpTool", {
+        tool: request.tool,
+        args: request.args,
+        agent: request.agent ?? null,
+        onResult: (value: string) => (result = value),
+      });
+      await respondValue(id, true, null, result);
+    } catch (error) {
+      await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
+    }
+    return;
+  }
   if (request.type === "runConfiguration") {
     // A run configuration an agent started: a Run tool window tab, as if the user pressed Run.
     try {

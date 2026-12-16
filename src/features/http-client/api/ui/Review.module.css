@@ -1,0 +1,120 @@
+.summary {
+  margin: 0;
+  padding: 12px;
+  line-height: 18px;
+  border-bottom: 1px solid var(--border);
+  user-select: text;
+}
+.stepBlock:has(.checks) {
+  border-bottom: 1px solid var(--border);
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  padding-right: 12px;
+}
+.step:hover {
+  background: var(--bg-tree-hover);
+}
+.on,
+.on:hover {
+  background: var(--bg-tree-selected-inactive);
+}
+.on:focus-within {
+  background: var(--bg-tree-selected);
+}
+.out .name {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.stepMain {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: 100%;
+  padding: 0 0 0 12px;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+.stepMain:focus-visible {
+  outline: none;
+}
+.verb {
+  flex: none;
+  min-width: 54px;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  text-overflow: ellipsis;
+}
+.checks {
+  padding: 6px 12px 10px 36px;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.ask {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 12px 12px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+}
+.ask:focus-within {
+  border-color: var(--accent);
+}
+.askInput {
+  flex: 1;
+  min-width: 0;
+}
+.status {
+  flex: none;
+}
+.effect {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+/* Seen on the row it belongs to, and whenever the keyboard reaches it. */
+.step .quiet {
+  opacity: 0;
+}
+.step:hover .quiet,
+.step .quiet:focus-visible {
+  opacity: 1;
+}
+.untested {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 2px 0 4px;
+  color: var(--fg-muted);
+  line-height: 18px;
+  list-style: none;
+}
+.number {
+  flex: none;
+  min-width: 14px;
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}

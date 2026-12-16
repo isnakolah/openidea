@@ -21,6 +21,7 @@ import { useConsoleFont } from "@/platform/consoleFont";
 import { spanStyle } from "@/ui/ansi";
 import { logLineColor } from "@/ui/logColors";
 import { colorPlainSpans } from "@/ui/outputColors";
+import { sqlInLine, type SqlInLine } from "@/ui/sqlTokens";
 import { executeAction } from "@/platform/actions";
 import {
   compileConsoleLinks,
@@ -80,6 +81,7 @@ const DebugLine = memo(
     module,
     container,
     semantic,
+    sql = null,
   }: {
     line: ConsoleLine;
     marks?: readonly SegmentMark[];
@@ -93,9 +95,11 @@ const DebugLine = memo(
     container?: string | null;
     /** Meaning colours for a line without colours of its own (Settings › Tools › Terminal › Colour plain output). */
     semantic?: boolean;
+    /** The SQL in the line, which can have started lines above it. */
+    sql?: SqlInLine | null;
   }) {
     const ruledSpans = rules ? styleSpans(line.spans, rules) : line.spans;
-    const spans = semantic ? colorPlainSpans(ruledSpans) : ruledSpans;
+    const spans = semantic ? colorPlainSpans(ruledSpans, sql) : ruledSpans;
     const links = line.category === "system" ? [] : mergeSegmentLinks(findOutputLinks(line.text), pluginLinks);
     const segments = segmentLine(spans, links, marks);
     const activate = (e: MouseEvent, link: SegmentLink) => {
@@ -162,7 +166,8 @@ const DebugLine = memo(
     a.marks === b.marks &&
     a.rules === b.rules &&
     a.pluginLinks === b.pluginLinks &&
-    a.semantic === b.semantic,
+    a.semantic === b.semantic &&
+    a.sql === b.sql,
 );
 
 export function DebugServiceConsole({ sessionId }: { sessionId: number }) {
@@ -601,6 +606,7 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
               const ruled = matchConsoleRules(l.text, l.category, consoleRules);
               const pluginLinks = matchConsoleLinks(l.text, l.category, consoleLinks);
               const color = ruled?.line ? ruled.line.fg : logLineColor(l.text, l.category, logColors);
+              const semantic = outputColors && !ruled && !color && (l.category === "stdout" || l.category === "stderr");
               return (
                 <span
                   key={item.key}
@@ -618,7 +624,8 @@ export function DebugConsole({ session, interactive = true }: { session: DebugSe
                     cwd={cwd}
                     module={module}
                     container={container}
-                    semantic={outputColors && !ruled && !color && (l.category === "stdout" || l.category === "stderr")}
+                    semantic={semantic}
+                    sql={semantic && lines ? sqlInLine(lines, item.index) : null}
                   />
                   {atPrompt && (
                     <input

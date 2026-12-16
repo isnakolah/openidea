@@ -165,6 +165,7 @@ const UNTRANSLATED = new Set<string>([
   "<prompt>",
   '---\nversion: 1\nname: "Morning Triage"\nschedule:\n  kind: cron\n  expression: "0 9 * * MON-FRI"\n  timeZone: "local"\n---\n\nCheck open PRs and CI status.',
   // Products, tools and formats
+  "API",
   "Amazon Aurora MySQL",
   "Amazon Redshift",
   "basedpyright",

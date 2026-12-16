@@ -13,6 +13,7 @@ mod crypto;
 pub mod curl;
 pub mod env;
 pub mod exec;
+pub mod flow;
 pub mod history;
 mod import_run;
 #[cfg(target_os = "macos")]
@@ -21,15 +22,18 @@ mod pac;
 pub use pac::system_pac_route;
 pub mod parse;
 mod script;
+pub mod sign_in;
 pub mod tunnel;
 
 pub use body::RequestBody;
 pub use env::Environments;
 pub use exec::{HttpResponse, PreparedRequest};
+pub use flow::HttpRunRequest;
 pub use history::{History, HistoryEntry, HttpExchange};
 pub use import_run::{RunStep, resolve_run, resolve_run_cancellable};
 pub use parse::HttpRequestBlock;
 pub use script::{GlobalsDelta, HttpPreScriptResult, HttpScriptResult, HttpScriptTest};
+pub use sign_in::{HttpProfileState, Sessions};
 
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use std::cell::RefCell;
@@ -66,6 +70,7 @@ impl<'a> RunInput<'a> {
 }
 
 /// Prepared request plus response-handler sources to run after the exchange.
+#[derive(Clone)]
 pub struct PreparedRun {
     pub request: PreparedRequest,
     pub handlers: Vec<parse::Script>,
@@ -114,22 +119,23 @@ pub async fn run(
     })
     .await
     .map_err(|e| IdeError::internal(e.to_string()))??;
-    execute_prepared(prepared, input.file, globals, cancel).await
+    execute_prepared(prepared, input.file, globals, false, cancel).await
 }
 
 /// Sends an already prepared request (one the user approved as shown); `file` is the
 /// request file it came from, for the history. Runs response handlers against a copy of
-/// `globals` and returns what they changed.
+/// `globals` and returns what they changed. `trust_local`: see [`exec::execute`].
 pub async fn execute_prepared(
     prepared: PreparedRun,
     file: Option<&Path>,
     globals: &HashMap<String, String>,
+    trust_local: bool,
     cancel: &CancellationToken,
 ) -> IdeResult<(HttpExchange, GlobalsDelta)> {
     // A request that cannot be built is a preparation error: it stops a `run`, leaves no history
     // entry and applies nothing its pre-request script set.
     exec::check_sendable(&prepared.request)?;
-    let mut exchange = send(prepared.request, file, cancel).await?;
+    let mut exchange = send(prepared.request, file, trust_local, cancel).await?;
     let mut after = globals.clone();
     prepared.pre_globals.apply(&mut after);
     exchange.script =
@@ -142,13 +148,14 @@ pub async fn execute_prepared(
 pub async fn send(
     request: PreparedRequest,
     file: Option<&Path>,
+    trust_local: bool,
     cancel: &CancellationToken,
 ) -> IdeResult<HttpExchange> {
     let time_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs_f64() * 1000.0)
         .unwrap_or_default();
-    let result = exec::execute(&request, cancel).await;
+    let result = exec::execute(&request, trust_local, cancel).await;
     if let Err(e) = &result
         && e.kind == ide_core::error::ErrorKind::Cancelled
     {

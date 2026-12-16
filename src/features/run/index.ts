@@ -18,6 +18,7 @@ import {
   onRunSessionsChange,
   OPENS_IN_CHOICES,
   publishWebRunConfigs,
+  requestNotOpened,
   runAndOpen,
   setOpensIn,
   switchLaunchProfile,
@@ -76,6 +77,7 @@ import { runWithExecutor } from "./executors";
 import { notifyCwdError, withExpandedCwd } from "./cwdMacros";
 import { debugPluginJava, debugWithAgent, jdwpLaunch } from "./javaDebug";
 import { debugDotnetTest } from "./dotnetDebug";
+import { requestWatched } from "./dotnetTypes";
 import { debugXcodeApp } from "./xcodeDebug";
 import { androidDebugRefused, debugAndroidRun } from "./androidDebug";
 import { ANDROID_KIND } from "./androidType";
@@ -176,6 +178,7 @@ import {
   debugSingleInstance,
   startSampleOutput,
   stopSession,
+  waitForExit,
   subscribeOutput,
   trackRecentConfigurations,
   useRun,
@@ -183,7 +186,14 @@ import {
 } from "./store";
 import { rerunFailedConfigs } from "./testing/rerun";
 import { TEST_TREE_FOCUS, testTree } from "./testTree";
-import { agentStarted, startAgentRun, trimAgentArchive, watchAgentTabs, type AgentRunRequest } from "./agentRuns";
+import {
+  agentCommandsLike,
+  agentStarted,
+  startAgentRun,
+  trimAgentArchive,
+  watchAgentTabs,
+  type AgentRunRequest,
+} from "./agentRuns";
 import { selectedTarget } from "./sessionTargets";
 import { withChosenVariant } from "./androidVariantRun";
 import { loadDeviceProviders, onDevice } from "./devices";
@@ -1498,6 +1508,44 @@ export function activate(): () => void {
           if (typeof arg !== "string") return;
           await ensureConfigs();
           await runAndOpen(arg, (id) => executeAction("run.runConfig", id));
+        },
+      },
+      {
+        id: "run.startInBackground",
+        title: "Start Without Opening",
+        description:
+          "Starts run configuration `{ id, debug?, watch? }` without opening its page in a browser, for a request that needs the app. `watch` restarts a running one without asking, under `dotnet watch` for a .NET project.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { id, debug, watch } = (arg ?? {}) as { id?: string; debug?: boolean; watch?: boolean };
+          if (!id) return;
+          if (watch) {
+            const live = useRun.getState().sessions.filter((s) => s.config.id === id && isLive(s));
+            await Promise.all(live.map((s) => stopSession(s.id)));
+            await waitForExit(
+              live.map((s) => s.id),
+              null,
+            );
+            requestWatched(id);
+          }
+          requestNotOpened(id);
+          await executeActionOrThrow(debug ? "run.debugConfig" : "run.runConfig", id);
+        },
+      },
+      {
+        id: "run.stopAgentCommand",
+        title: "Stop Agent Command",
+        description:
+          "Stops the running `run_command` tabs of `{ command }`: stopping an agent's turn leaves its commands running.",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: async ({ arg }) => {
+          const { command } = (arg ?? {}) as { command?: string };
+          if (!command) return;
+          await Promise.all(agentCommandsLike(useRun.getState().sessions, command).map((s) => stopSession(s.id)));
         },
       },
       {

@@ -2,11 +2,13 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AgentTask } from "@/bindings";
+import { useProject } from "@/platform/project";
 import { useAgents } from "../store";
 import { SideQuestions } from "./SideQuestions";
 import { askAside, askBtw, canAskAside, parseBtw } from "./store";
 
-const backend = vi.hoisted(() => ({ side: vi.fn(), cancel: vi.fn(), prompt: vi.fn() }));
+const backend = vi.hoisted(() => ({ side: vi.fn(), cancel: vi.fn(), prompt: vi.fn(), alone: vi.fn() }));
+vi.mock("../oneShot", () => ({ runOneShot: backend.alone }));
 vi.mock("@/platform/ipc", async (original) => ({
   ...(await original<typeof import("@/platform/ipc")>()),
   commands: {
@@ -102,4 +104,22 @@ it("doesn't answer for a chat whose agent can't", async () => {
   useAgents.setState({ tasks: new Map([["t", task("t")]]) });
   await askAside({ text: "why?", onAnswer });
   expect(onAnswer).toHaveBeenCalledWith("Yes.");
+});
+
+it("asks a hidden task when no chat is open, and only when it may", async () => {
+  const onAnswer = vi.fn();
+  backend.alone.mockResolvedValue('{"title": "x"}');
+  useProject.setState({ project: { root: "/w", name: "w" } as never });
+  useAgents.setState({
+    tasks: new Map(),
+    providers: [{ id: "claude", name: "Claude", installed: true, config: [] } as never],
+  });
+  await askAside({ text: "why?", onAnswer });
+  expect(backend.alone).not.toHaveBeenCalled();
+  await askAside({ text: "why?", alone: "why, alone?", onAnswer });
+  expect(backend.alone).toHaveBeenCalledWith(
+    expect.objectContaining({ prompt: "why, alone?", provider: "claude", projectRoot: "/w", toolless: false }),
+  );
+  expect(onAnswer).toHaveBeenCalledWith('{"title": "x"}');
+  expect(backend.prompt).not.toHaveBeenCalled();
 });

@@ -14,7 +14,14 @@ pub async fn run_dotnet_resolve(host: &Host, window: &str, config: RunConfig, de
         return Err(IdeError::invalid(".NET Project requires the local machine"));
     }
     let project = host.project(window)?;
-    let mut config = host.blocking(move || ide_run::dotnet::resolve(&project.root, config)).await?;
+    let data_dir = host.local_data_dir.clone();
+    let mut config = host
+        .blocking(move || {
+            let mut config = ide_run::dotnet::resolve(&project.root, config)?;
+            crate::api_trace::attach(&data_dir, &project.root, &mut config);
+            Ok(config)
+        })
+        .await?;
     if debug {
         let root = host.project(window)?.root.clone();
         let target = ide_run::dotnet::target_path(&root, &config).await?;

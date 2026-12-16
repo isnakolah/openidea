@@ -13,7 +13,7 @@
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { useContextKeys } from "@/platform/context";
-import { layerElements } from "@/ui/popupState";
+import { floatingElements, layerElements, onFloatingChange } from "@/ui/popupState";
 import { intersects, type Rect } from "./model";
 import { framePresenter as presenter, type Frame, type FrameWant } from "./native";
 
@@ -79,6 +79,12 @@ let frame = 0;
 let frameCount = 0;
 let observer: MutationObserver | null = null;
 let offContext: (() => void) | null = null;
+let offFloating: (() => void) | null = null;
+/**
+ * Floating elements the user clicked past: a balloon may stay for long, and its page must stay
+ * usable. They are in the notifications list as well.
+ */
+const passed = new WeakSet<Element>();
 
 const now = () => performance.now();
 /** How `BrowserEditor` shows a still frame's JPEG. */
@@ -114,6 +120,7 @@ function candidates(): Element[] {
   return [
     ...[...document.body.children].filter((el) => el !== root),
     ...layerElements(),
+    ...floatingElements().filter((el) => !passed.has(el)),
     ...document.querySelectorAll("[data-slot]"),
   ];
 }
@@ -394,7 +401,20 @@ function start() {
   offContext = useContextKeys.subscribe((s, prev) => {
     if (s.popupOpen !== prev.popupOpen) schedule();
   });
+  offFloating = onFloatingChange(schedule);
   window.addEventListener("resize", schedule);
+  document.addEventListener("pointerdown", passFloating, true);
+}
+
+/** A click on a still frame means its page: what merely floats over it goes under. */
+function passFloating(e: PointerEvent) {
+  const target = e.target as Node;
+  for (const [pane, w] of panes) {
+    if (w.phase === "live" || !pane.contains(target)) continue;
+    const area = rectOf(pane);
+    for (const el of floatingElements()) if (!el.contains(target) && overlaps(el, pane, area, 0)) passed.add(el);
+    schedule();
+  }
 }
 
 function stop() {
@@ -402,7 +422,10 @@ function stop() {
   observer = null;
   offContext?.();
   offContext = null;
+  offFloating?.();
+  offFloating = null;
   window.removeEventListener("resize", schedule);
+  document.removeEventListener("pointerdown", passFloating, true);
   if (frame) cancelAnimationFrame(frame);
   frame = 0;
 }

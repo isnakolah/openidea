@@ -57,6 +57,7 @@ import {
 import { moduleDir } from "./endpointsWindow/model";
 import { installEndpointsStore, refreshEndpoints } from "./endpointsWindow/store";
 import type { EndpointEntry } from "@/workbench/contributions";
+import { activateApi } from "./api/activate";
 import { registerAspnetEndpointProvider } from "./aspnet/routeIndex";
 import { registerPhpEndpointProvider } from "./php/routeIndex";
 import { registerPythonEndpointProvider } from "./python/routeIndex";
@@ -175,6 +176,7 @@ export function activate(): () => void {
     registerPythonEndpointProvider(),
     registerPhpEndpointProvider(),
     registerAspnetEndpointProvider(),
+    activateApi(),
     registerFeignNavigation(),
     registerVariableNavigation(),
     registerUrlNavigation(),

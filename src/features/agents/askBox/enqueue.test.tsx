@@ -116,6 +116,14 @@ describe("agents.enqueue", () => {
     expect(backend.prompt.mock.calls[0]![0]).toBe("t");
   });
 
+  it("goes on in the chat it is asked for, unless that was archived", async () => {
+    setup([task("t", "ready"), task("w", "ready", 5), task("old", "archived")]);
+    await enqueue({ text: "Fix", origin: "askBox", task: "w" });
+    await enqueue({ text: "Fix", origin: "askBox", task: "old" });
+    await enqueue({ text: "Fix", origin: "askBox", task: "gone" });
+    expect(backend.prompt.mock.calls.map((c) => c[0])).toEqual(["w", "t", "t"]);
+  });
+
   it("starts a session when there is none, keeping a New Task draft being written", async () => {
     setup([], HOME);
     backend.create.mockResolvedValue({ status: "ok", data: task("n", "starting") });

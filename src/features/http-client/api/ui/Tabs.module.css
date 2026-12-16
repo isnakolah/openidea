@@ -1,0 +1,346 @@
+/* Tabs in the editor area: API Setup, run as everyone, save as test, review, Claude's requests. */
+.tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  background: var(--bg-editor);
+}
+.head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 46px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.title {
+  flex: none;
+  overflow: hidden;
+  max-width: 45%;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.note {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+}
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.banner {
+  padding: 10px 12px 0;
+}
+.banner > div {
+  margin: 0;
+}
+.foot {
+  margin: 0;
+  padding: 12px;
+  color: var(--fg-muted);
+  line-height: 18px;
+}
+.mark {
+  flex: none;
+  color: var(--fg-muted);
+}
+.ok {
+  color: var(--success);
+}
+.warn {
+  color: var(--warning);
+}
+.bad {
+  color: var(--danger);
+}
+.mono {
+  font-family: var(--font-mono);
+}
+
+/* Rows with one button each */
+.parts {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.parts th,
+.parts td {
+  height: 38px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.parts thead th {
+  height: 28px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.parts tbody th {
+  font-weight: 400;
+}
+.partName {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.partFrom {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.parts td.partAction {
+  text-align: right;
+}
+
+/* Run as everyone */
+.grid {
+  width: 100%;
+  border-collapse: collapse;
+}
+.grid th,
+.grid td {
+  height: 32px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  white-space: nowrap;
+}
+.grid thead th {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+.gridRoute {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  font-weight: 400;
+}
+.gridPath {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 24px;
+  padding: 0 6px;
+  margin-left: -6px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-family: var(--font-mono);
+  cursor: pointer;
+}
+.cell:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.cell:disabled {
+  cursor: default;
+}
+.cellOk {
+  color: var(--success);
+}
+.cellWrong {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+.was {
+  color: var(--fg-muted);
+  font-family: var(--font-ui);
+  font-size: var(--fs-small);
+}
+
+/* A wide part and a column about it */
+.two {
+  flex: 1;
+  min-height: 0;
+}
+.code {
+  height: 100%;
+  overflow: auto;
+  padding: 8px 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: 22px;
+}
+.codeLine {
+  display: flex;
+  min-width: max-content;
+  padding-right: 16px;
+  white-space: pre;
+}
+.codeLine > :first-child {
+  flex: none;
+  width: 44px;
+  padding-right: 16px;
+  color: var(--fg-muted);
+  text-align: right;
+  user-select: none;
+}
+.codeOn {
+  background: var(--bg-tree-selected-inactive);
+}
+.side {
+  height: 100%;
+  overflow: auto;
+  border-left: 1px solid var(--border);
+}
+.sideBlock {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-0-5);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sideTitle {
+  margin: 0 0 2px;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 24px;
+}
+.lineText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.under {
+  margin: 0;
+  padding-left: 24px;
+  color: var(--fg-muted);
+  line-height: 18px;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 28px;
+  padding: 0 6px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.step:hover {
+  background: var(--bg-hover);
+}
+.stepOn,
+.stepOn:hover {
+  background: var(--bg-tree-selected);
+}
+.stepNumber {
+  flex: none;
+  width: 14px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+.time {
+  flex: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.stepVerb {
+  flex: none;
+  min-width: 52px;
+}
+
+/* Sign-In Profiles */
+.profiles {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  min-height: 400px;
+}
+.profileList {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+}
+.profileRows {
+  flex: 1;
+  min-height: 0;
+  padding: 6px;
+  overflow: auto;
+}
+.profileTools {
+  display: flex;
+  gap: var(--space-1);
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+}
+.profileForm {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-content: start;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  padding: 14px 16px;
+  overflow: auto;
+}
+.profileGroup {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.profileNote {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--fg-muted);
+  line-height: 18px;
+}
+.profileTest {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.linkButton {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+}
+.linkButton:hover {
+  text-decoration: underline;
+}
+.secret {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.secret > :first-child {
+  flex: 1;
+  min-width: 0;
+}

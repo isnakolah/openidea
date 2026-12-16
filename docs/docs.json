@@ -86,6 +86,7 @@
                   "en/guide/terminal",
                   "en/guide/database",
                   "en/guide/http-client",
+                  "en/guide/api-testing",
                   "en/guide/services",
                   "en/guide/notebook",
                   "en/guide/android"
@@ -321,6 +322,7 @@
                   "zh/guide/terminal",
                   "zh/guide/database",
                   "zh/guide/http-client",
+                  "zh/guide/api-testing",
                   "zh/guide/services",
                   "zh/guide/notebook",
                   "zh/guide/android"

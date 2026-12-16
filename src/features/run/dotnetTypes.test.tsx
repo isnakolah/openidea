@@ -3,7 +3,13 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { commands } from "@/platform/ipc";
 import type { RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { dotnetProjectFile, dotnetProjectProduction, dotnetProjectType, dotnetTestType } from "./dotnetTypes";
+import {
+  dotnetProjectFile,
+  dotnetProjectProduction,
+  dotnetProjectType,
+  dotnetTestType,
+  requestWatched,
+} from "./dotnetTypes";
 import { ConfigForm } from "./ConfigForm";
 import { validateConfig } from "./configs";
 import { formParams, newConfigOfType, registerBuiltinTypes, withParams } from "./types";
@@ -190,6 +196,23 @@ describe(".NET configurations", () => {
     );
     const field = screen.getByLabelText("After launch, open the URL in");
     expect(field.textContent).toContain("OpenIDEA browser");
+  });
+
+  it("runs under dotnet watch when a code change should reach the app, that one time", async () => {
+    const c = config();
+    const data = (given: RunConfig) => ({
+      ...given,
+      params: { ...given.params, ...(given.params?.watch ? { watchEnv: "DOTNET_STARTUP_HOOKS=/trace.dll" } : {}) },
+    });
+    resolveDotnet.mockImplementation((given: RunConfig) => Promise.resolve({ status: "ok", data: data(given) }));
+    requestWatched(c.id);
+    const watched = await dotnetProjectType.prepareLaunch!(c);
+    expect(watched.args.slice(0, 3)).toEqual(["watch", "--non-interactive", "run"]);
+    expect(watched.args.join(" ")).toContain("-e DOTNET_STARTUP_HOOKS=/trace.dll");
+    expect(watched.emulateTerminal).toBe(true);
+    const next = await dotnetProjectType.prepareLaunch!(c);
+    expect(next.args[0]).toBe("run");
+    expect(next.args).not.toContain("-e");
   });
 
   it("prepares Run from the freshly resolved profile while keeping explicit argument overrides", async () => {

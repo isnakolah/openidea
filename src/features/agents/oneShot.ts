@@ -59,12 +59,15 @@ export async function runOneShot({
   config,
   projectRoot,
   signal,
+  toolless = true,
 }: {
   projectRoot: string;
   signal: AbortSignal;
   prompt: string;
   provider: string;
   config: AgentConfigChoice[];
+  /** It only rewrites what it is given. Otherwise it may read, and anything it has to ask for ends it. */
+  toolless?: boolean;
 }): Promise<string> {
   let task: AgentTask | undefined;
   let release = () => {};
@@ -72,7 +75,7 @@ export async function runOneShot({
     const created = await call(
       commands.agentCreate({
         projectRoot,
-        promptOptimization: true,
+        ...(toolless && { promptOptimization: true }),
         prompt: { text: prompt, files: [], images: [] },
         provider,
         config,

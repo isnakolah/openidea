@@ -690,6 +690,13 @@ async fn start_inner(
     java_file::prepare(project.documents.clone(), &project.root, root, &settings, &mut config, &on_output, cancel)
         .await?;
     add_java_agents(&mut config, &on_output, Some(&run_dir));
+    let (data_dir, trace_root, trace_dir) = (host.local_data_dir.clone(), project.root.clone(), run_dir.clone());
+    config = host
+        .blocking(move || {
+            crate::api_trace::attach_run(&data_dir, &trace_root, &trace_dir, &mut config);
+            Ok(config)
+        })
+        .await?;
     if config.command == ide_sdk::godot::COMMAND {
         return Err(IdeError::unavailable(ide_sdk::godot::NOT_FOUND));
     }

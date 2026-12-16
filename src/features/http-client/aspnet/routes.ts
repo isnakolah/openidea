@@ -25,13 +25,15 @@ export interface AspnetRoute {
   url: string;
   /** The controller, the class holding a Minimal API call (`Program` for top-level statements), or the page's model. */
   controller: string;
-  /** The action, a Minimal API's method group; empty for a lambda or a page. */
+  /** The action, a Minimal API's method group or the request type that declares its route; empty for a lambda or a page. */
   handler: string;
   path: string;
   rel: string;
   /** 0-based line and UTF-16 column of the action's name, the `Map…` call or the `@page` directive. */
   line: number;
   col: number;
+  /** The `Map…` call, for a route its request type declares. */
+  mapped?: { path: string; line: number };
 }
 
 /** The words the backend picks route sources by: a file with none of them declares no route. */
@@ -64,6 +66,8 @@ type Span = [number, number];
 
 interface Attribute {
   name: string;
+  /** Offset of the name. */
+  offset: number;
   positional: Span[];
   named: Map<string, Span>;
 }
@@ -92,9 +96,11 @@ interface ClassDecl {
 export interface AspnetFile {
   source: AspnetSource;
   code: string;
-  /** Each string literal by its first character: its end, and its value (`null`: interpolated). */
-  strings: Map<number, { end: number; value: string | null }>;
+  /** Each string literal by its first character: its end, and its value (`null`: interpolated, with its pieces). */
+  strings: Map<number, { end: number; value: string | null; pieces?: Piece[] }>;
   classes: ClassDecl[];
+  /** Types with an attribute that takes an argument: a request may declare its own route. */
+  requests: Array<{ name: string; attributes: Attribute[] }>;
   /** `const string` / `static readonly string` fields: `Class.Name` and the value expression. */
   constants: Array<{ cls: string; name: string; value: Span }>;
   /** `@page` of a Razor Page: the template (`""` without one) and the offset. */
@@ -102,6 +108,9 @@ export interface AspnetFile {
   /** A `.csproj`: its folder is a project's. */
   csproj: boolean;
 }
+
+/** A part of an interpolated string: text, or the constant named in a hole. */
+type Piece = string | { cls: string | null; name: string };
 
 // ------------------------------------------------------------------ the text
 
@@ -164,6 +173,9 @@ export function maskCSharp(text: string): Pick<AspnetFile, "code" | "strings"> {
       const end = stringEnd(text, quote, verbatim, interpolated);
       const raw = text.startsWith('"""', quote);
       let value: string | null = null;
+      let pieces: Piece[] | undefined;
+      if (interpolated && !raw && literal[1]!.length + literal[3]!.length === 1)
+        pieces = piecesOf(text.slice(quote + 1, end - 1), verbatim);
       if (!interpolated) {
         const body = raw ? /^"{3,}/.exec(text.slice(quote))![0].length : 1;
         const inner = text.slice(quote + body, end - body);
@@ -175,7 +187,7 @@ export function maskCSharp(text: string): Pick<AspnetFile, "code" | "strings"> {
             ? inner.replace(/""/g, '"')
             : inner.replace(/\\(.)/g, "$1");
       }
-      strings.set(i, { end, value });
+      strings.set(i, pieces ? { end, value, pieces } : { end, value });
       blank(quote + 1, end - 1);
       i = end;
       continue;
@@ -183,6 +195,25 @@ export function maskCSharp(text: string): Pick<AspnetFile, "code" | "strings"> {
     i++;
   }
   return { code: out.join(""), strings };
+}
+
+/** `$"{Item}/complete"`: its text, and the name in each hole. Undefined when a hole holds more than a name. */
+function piecesOf(inner: string, verbatim: boolean): Piece[] | undefined {
+  const out: Piece[] = [];
+  for (const [whole, hole] of inner.matchAll(/\{\{|\}\}|\{([^{}]*)\}|[^{}]+|[{}]/g)) {
+    if (hole === undefined) {
+      if (whole === "{" || whole === "}") return undefined;
+      const text = whole === "{{" || whole === "}}" ? whole[0]! : whole;
+      out.push(verbatim ? text.replace(/""/g, '"') : text.replace(/\\(.)/g, "$1"));
+      continue;
+    }
+    const of = /^\s*nameof\(\s*(?:[\w.]+\.)?(\w+)\s*\)\s*$/.exec(hole);
+    const name = /^\s*(?:([\w.]+)\.)?(\w+)\s*$/.exec(hole);
+    if (of) out.push(of[1]!);
+    else if (name) out.push({ cls: name[1] ?? null, name: name[2]! });
+    else return undefined;
+  }
+  return out;
 }
 
 const eol = (text: string, from: number) => {
@@ -277,7 +308,7 @@ function attributesAt(code: string, from: number): { attributes: Attribute[]; en
           .pop()!
           .replace(/Attribute$/, "");
         const parsed = m[2] ? args(code, a + m[0].length - 1) : { positional: [], named: new Map<string, Span>() };
-        attributes.push({ name, ...parsed });
+        attributes.push({ name, offset: a, ...parsed });
       }
     }
     i = close + 1;
@@ -404,9 +435,27 @@ function parseClasses(code: string): ClassDecl[] {
   return classes;
 }
 
+function parseRequests(code: string): AspnetFile["requests"] {
+  const found: AspnetFile["requests"] = [];
+  for (const m of code.matchAll(/\b(?:class|struct|record(?:\s+(?:class|struct))?)\s+(\w+)/g)) {
+    const attributes = declarationPrefix(code, m.index).attributes.filter((a) => a.positional.length);
+    if (attributes.length) found.push({ name: m[1]!, attributes });
+  }
+  return found;
+}
+
 /** Parses one source for `aspnetRoutes`. */
 export function parseAspnet(source: AspnetSource): AspnetFile {
-  const empty = { source, code: "", strings: new Map(), classes: [], constants: [], page: null, csproj: false };
+  const empty = {
+    source,
+    code: "",
+    strings: new Map(),
+    classes: [],
+    requests: [],
+    constants: [],
+    page: null,
+    csproj: false,
+  };
   if (/\.csproj$/i.test(source.rel)) return { ...empty, csproj: true };
   if (/\.cshtml$/i.test(source.rel)) {
     const page = /^[ \t]*@page\b[ \t]*(?:"([^"\n]*)")?[ \t]*\r?$/m.exec(source.text);
@@ -421,15 +470,26 @@ export function parseAspnet(source: AspnetSource): AspnetFile {
   const constants: AspnetFile["constants"] = [];
   for (const m of code.matchAll(/\b(?:const|static\s+readonly)\s+string\s+(\w+)\s*=\s*([^;]*);/g)) {
     const at = m.index + m[0].length - 1 - m[2]!.length;
-    constants.push({ cls: enclosing(classes, m.index)?.name ?? "", name: m[1]!, value: [at, at + m[2]!.length] });
+    constants.push({ cls: classPath(classes, m.index), name: m[1]!, value: [at, at + m[2]!.length] });
   }
-  return { source, code, strings, classes, constants, page: null, csproj: false };
+  return { source, code, strings, classes, requests: parseRequests(code), constants, page: null, csproj: false };
 }
 
 /** The innermost class whose body holds `offset`. */
 function enclosing(classes: readonly ClassDecl[], offset: number): ClassDecl | undefined {
   return classes.filter((c) => c.body[0] < offset && offset < c.body[1]).sort((a, b) => b.body[0] - a.body[0])[0];
 }
+
+/** The classes around `offset`, the outermost first: `Routes.Todos`. */
+const classPath = (classes: readonly ClassDecl[], offset: number): string =>
+  classes
+    .filter((c) => c.body[0] < offset && offset < c.body[1])
+    .sort((a, b) => a.body[0] - b.body[0])
+    .map((c) => c.name)
+    .join(".");
+
+/** Whether one of two dotted names ends with the other: code may leave out outer classes, or name a namespace. */
+const sameEnd = (a: string, b: string): boolean => a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
 
 // ------------------------------------------------------------------ values
 
@@ -444,6 +504,7 @@ class Project {
   readonly prefixMemo = new Map<string, Array<string | null>>();
   readonly callMemo = new Map<string, Array<{ file: AspnetFile; index: number; length: number }>>();
   private readonly scopes: string[];
+  private readonly requests = new Map<string, Array<{ file: AspnetFile; attributes: Attribute[] }>>();
 
   constructor(readonly files: readonly AspnetFile[]) {
     this.scopes = files
@@ -453,6 +514,8 @@ class Project {
     const partials = new Map<string, ClassDecl>();
     for (const file of files) {
       const scope = this.scope(file);
+      for (const { name, attributes } of file.requests)
+        this.requests.set(name, [...(this.requests.get(name) ?? []), { file, attributes }]);
       for (const decl of file.classes) {
         for (const a of decl.attributes) this.fileOf.set(a, file);
         for (const m of decl.methods) {
@@ -480,6 +543,23 @@ class Project {
         this.classes.set(decl.name, copy);
       }
     }
+  }
+
+  /**
+   * Where the request type a mapping takes declares the mapping's own route:
+   * `[ActionCommand(Routes.Todos.Archive)] record TodoArchiveCommand`, with the mapping written by a
+   * generator. That attribute is the code someone edits.
+   */
+  declaredAt(file: AspnetFile, [a, b]: Span, urls: readonly string[]) {
+    for (const [name] of file.code.slice(a, b).matchAll(/\b[A-Z]\w*/g))
+      for (const type of this.requests.get(name) ?? [])
+        for (const attribute of type.attributes)
+          for (const span of attribute.positional) {
+            const value = this.value(type.file, span);
+            if (value !== null && urls.includes(normalizeTemplate(join("", value))))
+              return { file: type.file, name, offset: attribute.offset };
+          }
+    return null;
   }
 
   /** The folder of the `.csproj` a file belongs to; `""` when the sources name none. */
@@ -522,26 +602,42 @@ class Project {
       while (y > x && /\s/.test(file.code[y - 1]!)) y--;
       const literal = file.strings.get(x);
       if (literal) {
-        if (literal.end !== y || literal.value === null) return null;
-        out += literal.value;
+        if (literal.end !== y) return null;
+        for (const piece of literal.pieces ?? [literal.value]) {
+          const text = piece && typeof piece === "object" ? this.named(file, x, piece, depth) : piece;
+          if (text === null) return null;
+          out += text;
+        }
         continue;
       }
       const name = /^(?:([\w.]+)\.)?(\w+)$/.exec(file.code.slice(x, y));
-      const found = name && this.constant(file, x, name[1]?.split(".").pop() ?? null, name[2]!);
-      const value = found ? this.value(found.file, found.value, depth + 1) : null;
+      const value = name && this.named(file, x, { cls: name[1] ?? null, name: name[2]! }, depth);
       if (value === null) return null;
       out += value;
     }
     return out;
   }
 
-  private constant(file: AspnetFile, at: number, cls: string | null, name: string) {
-    const own = cls ?? enclosing(file.classes, at)?.name ?? "";
-    for (const f of [file, ...this.files]) {
-      const c = f.constants.find((k) => k.name === name && k.cls === own);
-      if (c) return { file: f, value: c.value };
-    }
-    return null;
+  private named(file: AspnetFile, at: number, { cls, name }: Exclude<Piece, string>, depth: number): string | null {
+    const found = this.constant(file, at, cls, name);
+    return found && this.value(found.file, found.value, depth + 1);
+  }
+
+  private constant(
+    file: AspnetFile,
+    at: number,
+    cls: string | null,
+    name: string,
+  ): { file: AspnetFile; value: Span } | null {
+    const own = cls ?? classPath(file.classes, at);
+    for (const matches of [(k: string) => k === own, (k: string) => k !== "" && own !== "" && sameEnd(k, own)])
+      for (const f of [file, ...this.files]) {
+        const c = f.constants.find((k) => k.name === name && matches(k.cls));
+        if (c) return { file: f, value: c.value };
+      }
+    // A nested class sees the constants of the classes around it.
+    const outer = own.lastIndexOf(".");
+    return cls === null && outer > 0 ? this.constant(file, at, own.slice(0, outer), name) : null;
   }
 
   /** The class `decl` and its bases among the project's sources, nearest first. */
@@ -943,6 +1039,30 @@ const STATEMENTS = new Set([
   "when",
 ]);
 
+/** The method around `offset` in the extension block opened by the `{` at `open`; null outside of one. */
+function blockMethod(code: string, open: number, offset: number): { name: string; at: number } | null {
+  if (code[open] !== "{" || offset > closing(code, open)) return null;
+  let found: { name: string; at: number } | null = null;
+  let depth = 0;
+  let from = open + 1;
+  const declaration = /\b(\w+)\s*(?:<[^<>()]*>)?\s*\(/;
+  for (let i = open + 1; i < offset; i++) {
+    const c = code[i];
+    // The first `name(` of a member is its declaration; its body comes after.
+    if (depth === 0 && c === "(" && !found) {
+      const m = declaration.exec(code.slice(from, i + 1));
+      if (m) found = { name: m[1]!, at: from + m.index };
+    }
+    if (c === "{" || c === "(" || c === "[") depth++;
+    else if (c === "}" || c === ")" || c === "]") depth--;
+    if (depth === 0 && (c === "}" || c === ";")) {
+      found = null;
+      from = i + 1;
+    }
+  }
+  return found;
+}
+
 function rootPrefixes(
   project: Project,
   file: AspnetFile,
@@ -976,6 +1096,12 @@ function rootPrefixes(
     const params = m[2]!.split(",").map((p) => p.replace(/=.*$/, "").trim());
     const index = params.findIndex((p) => new RegExp(`\\s${root}$`).test(p));
     if (index < 0) continue;
+    if (m[1] === "extension") {
+      // A C# 14 `extension(WebApplication app) { … }` block: `app` is the receiver of the method around `before`.
+      const method = blockMethod(code, m.index + m[0].length - 1, before);
+      if (method) declared = { ...method, index: 0, param: params[index]!, extension: true };
+      continue;
+    }
     declared = { name: m[1]!, index, at: m.index, param: params[index]!, extension: /^this\s/.test(params[index]!) };
   }
   if (!declared) return [""];
@@ -1021,16 +1147,23 @@ function minimalApiRoutes(project: Project, file: AspnetFile): AspnetRoute[] {
     const at = position(file.source.text, nameAt);
     for (const prefix of prefixes) {
       if (prefix === null) continue;
+      const url = normalizeTemplate(join(prefix, pattern));
+      const declared = group
+        ? null
+        : project.declaredAt(file, [open, closing(code, open)], [url, normalizeTemplate(join("", pattern))]);
+      const source = declared?.file.source ?? file.source;
       for (const verb of verbs) {
         out.push({
           framework: "ASP.NET Core",
           method: verb,
-          url: normalizeTemplate(join(prefix, pattern)),
+          url,
           controller: group?.[1]?.split(".").pop() ?? enclosing(file.classes, m.index)?.name ?? "Program",
-          handler: group ? group[2]! : "",
-          path: file.source.path,
-          rel: file.source.rel,
-          ...at,
+          handler: group ? group[2]! : (declared?.name ?? ""),
+          path: source.path,
+          rel: source.rel,
+          ...(declared
+            ? { ...position(source.text, declared.offset), mapped: { path: file.source.path, line: at.line } }
+            : at),
         });
       }
     }

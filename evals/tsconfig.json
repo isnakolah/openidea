@@ -1,4 +1,5 @@
 {
   "extends": "../perf/tsconfig.json",
-  "include": ["./**/*.ts", "../perf/lib/**/*.ts", "../smoke/server.ts", "../smoke/tauriShim.ts"]
+  "include": ["./**/*.ts", "../perf/lib/**/*.ts", "../smoke/server.ts", "../smoke/tauriShim.ts"],
+  "exclude": ["./flows"]
 }

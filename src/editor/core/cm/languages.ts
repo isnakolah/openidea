@@ -30,6 +30,7 @@ import { JS_TAGS } from "./jsTags";
 import { docCommentTags } from "./docCommentTags";
 import type { FencedCodeMode } from "./markdown";
 import { sqlEditorLanguage } from "../../sqlEditorLanguage";
+import { sqlNames } from "./sqlNames";
 
 let infos: Map<string, LanguageInfo> | null = null;
 let infosPromise: Promise<Map<string, LanguageInfo>> | null = null;
@@ -148,7 +149,7 @@ const OWN_MODES = [
     load: async () => {
       const { sql, StandardSQL } = await import("@codemirror/lang-sql");
       const support = sql({ dialect: StandardSQL });
-      return new LanguageSupport(sqlEditorLanguage(StandardSQL), support.support);
+      return new LanguageSupport(sqlEditorLanguage(StandardSQL), [support.support, sqlNames]);
     },
   }),
   LanguageDescription.of({

@@ -451,6 +451,23 @@ export function registerDebugSessionExtension(kind: string, provider: DebugSessi
   };
 }
 
+/** A line under the Debug window's toolbar: why the program is stopped, when a feature knows. */
+export interface DebugNotice {
+  id: string;
+  component: ComponentType<{
+    configId: string | null;
+    paused: boolean;
+    /** Where it is paused, in the user's own code when a frame is. */
+    at: { path: string; line: number } | null;
+    showConsole: () => void;
+  }>;
+}
+export const useDebugNotices = create<{ list: readonly DebugNotice[] }>(() => ({ list: [] }));
+export function registerDebugNotice(notice: DebugNotice): () => void {
+  useDebugNotices.setState((s) => ({ list: [...s.list.filter((n) => n.id !== notice.id), notice] }));
+  return () => useDebugNotices.setState((s) => ({ list: s.list.filter((n) => n !== notice) }));
+}
+
 /** Optional plugin test parser; the Run feature keeps the existing test tree. */
 type PluginTestParser = (config: string, chunk: string) => Promise<import("@/bindings").PluginTestEvent[] | null>;
 let pluginTestParser: PluginTestParser | null = null;

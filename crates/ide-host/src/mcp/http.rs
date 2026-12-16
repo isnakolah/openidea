@@ -236,11 +236,23 @@ The `url` field in the result is as written in the file (unsubstituted); transpo
             // Exactly the request the user approved: preparing it again would read the
             // environment files again, which may name another destination by now.
             let redact_url = prepared.request.url.clone();
-            let (exchange, delta) = ide_http::execute_prepared(prepared, Some(&path), &globals, &call.cancel).await?;
+            let sink = call.project().sink.clone();
+            let report = move |event| sink.emit(ide_core::event::IdeEvent::HttpRun { event });
+            let agent = call.caller_session.as_ref().map(|c| c.task_id.clone());
+            let announced = ide_http::flow::Announced::start(block, &path, agent, &report);
+            let sent = ide_http::execute_prepared(prepared, Some(&path), &globals, false, &call.cancel).await;
+            let (exchange, delta) = match sent {
+                Ok(sent) => sent,
+                Err(e) => {
+                    announced.done(None, &report);
+                    return Err(e);
+                }
+            };
             delta.apply(&mut call.project().http_globals.lock());
             let history = call.project().http_history.clone();
             let saved = exchange.clone();
             let _ = call.host().blocking(move || history.add(&saved)).await;
+            announced.done(Some(&exchange), &report);
 
             let (body, body_truncated) = match exchange.response.as_ref().and_then(|r| r.body.as_deref()) {
                 Some(b) => {
