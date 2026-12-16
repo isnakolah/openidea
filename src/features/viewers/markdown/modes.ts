@@ -38,11 +38,16 @@ export function resolveMarkdownMode(
 
 export const useMarkdownModes = markdown.useModes;
 
-export function useMarkdownMode(tabId: string, path: string): MarkdownLayoutMode {
+/** `initial` is the mode a tab opens in before it is pinned (see `pinMarkdownMode`). */
+export function useMarkdownMode(tabId: string, path: string, initial?: MarkdownLayoutMode): MarkdownLayoutMode {
   const defaultViewMode = useMarkdownDefaultViewMode();
   const draft = path.startsWith(DRAFT_SCHEME);
   const useModes = draft ? drafts.useModes : useMarkdownModes;
-  return useModes((s) => (draft ? modeOf(s, tabId) : resolveMarkdownMode(s, tabId, defaultViewMode, path)));
+  return useModes((s) => {
+    if (draft) return modeOf(s, tabId);
+    if (initial && !(tabId in s.byTab)) return effectiveMarkdownMode(initial, path);
+    return resolveMarkdownMode(s, tabId, defaultViewMode, path);
+  });
 }
 
 export function useMarkdownSourceHidden(tabId: string): boolean {
@@ -50,10 +55,20 @@ export function useMarkdownSourceHidden(tabId: string): boolean {
   return useMarkdownModes((s) => resolveMarkdownMode(s, tabId, defaultViewMode) === "preview");
 }
 
-export function pinMarkdownMode(tabId: string, path?: string): void {
+/**
+ * Fixes a shown tab's mode. `initial` opens a tab that has none yet in that mode whatever Default
+ * view mode says, as an explicit choice (an agent's document opens in Read).
+ */
+export function pinMarkdownMode(tabId: string, path?: string, initial?: MarkdownLayoutMode): void {
   if (path?.startsWith(DRAFT_SCHEME)) return drafts.pin(tabId);
   const defaultViewMode = currentMarkdownDefaultViewMode();
   const cur = useMarkdownModes.getState().byTab[tabId];
+  if (!cur && initial) {
+    useMarkdownModes.setState((s) => ({
+      byTab: { ...s.byTab, [tabId]: path ? effectiveMarkdownMode(initial, path) : initial },
+    }));
+    return;
+  }
   if (cur) {
     if (path) {
       const clamped = effectiveMarkdownMode(cur, path);
