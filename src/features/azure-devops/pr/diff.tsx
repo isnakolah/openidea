@@ -6,7 +6,7 @@
 import type { Extension } from "@codemirror/state";
 import type { DiffData } from "@/features/vcs/diffInput";
 import type { DiffViewerContribution, DiffViewerHost, DiffViewerProvider } from "@/features/vcs/diffViewerProviders";
-import type { LineInlay } from "@/features/vcs/lineInlays";
+import type { LineInlay } from "@/workbench/review/lineInlays";
 import type { AdoThread } from "@/platform/ipc";
 import { loadPullRequest, usePullRequests } from "../data/pullRequest";
 import { adoThreadInlays } from "../review/editor";

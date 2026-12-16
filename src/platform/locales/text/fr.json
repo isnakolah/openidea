@@ -5480,7 +5480,7 @@
   ".NET Project requires the local machine": "Un projet .NET nécessite la machine locale",
   "Select a .NET project": "Sélectionnez un projet .NET",
   "Invalid .NET project path": "Chemin de projet .NET non valide",
-  ".NET launch profile '{profile_name}' is missing or is not a Project profile": "Le profil de lancement .NET '{profile_name}' est manquant ou n'est pas un profil Project",
+  ".NET launch profile '{profile_name}' is missing or not runnable": "Le profil de lancement .NET '{profile_name}' est introuvable ou ne peut pas être exécuté",
   ".NET output resolution timed out": "La résolution de la sortie .NET a expiré",
   "Remote server does not support image paste.": "Le serveur distant ne prend pas en charge le collage d'images.",
   "Clipboard image reading is unavailable.": "La lecture d'image depuis le presse-papiers n'est pas disponible.",
@@ -5997,5 +5997,17 @@
   "Show Bytecode": "Afficher le bytecode",
   "Shows the javap output of the compiled class at the caret": "Affiche la sortie javap de la classe compilée sous le curseur",
   "{name} is not compiled yet": "{name} n'est pas encore compilée",
-  "{name} changed since it was compiled": "{name} a changé depuis sa compilation"
+  "{name} changed since it was compiled": "{name} a changé depuis sa compilation",
+  "Check for language server updates": "Rechercher les mises à jour des serveurs de langage",
+  "Once a day, for the language servers and debuggers OpenIDEA installed. Each new version is announced once.": "Une fois par jour, pour les serveurs de langage et les débogueurs installés par OpenIDEA. Chaque nouvelle version est annoncée une seule fois.",
+  "Download updates automatically": "Télécharger les mises à jour automatiquement",
+  "OpenIDEA downloads release archives and installs them at the next startup. Update npm packages manually.": "OpenIDEA télécharge les archives de publication et les installe au prochain démarrage. Mettez à jour les paquets npm manuellement.",
+  "Language server updates are ready to install": "Des mises à jour de serveurs de langage sont prêtes à être installées",
+  "Install All": "Tout installer",
+  "Downloading the {display} update": "Téléchargement de la mise à jour de {display}",
+  "Installing language server updates": "Installation des mises à jour des serveurs de langage",
+  "Language servers updated": "Serveurs de langage mis à jour",
+  "{updates}. They are installed the next time OpenIDEA starts.": "{updates}. Elles seront installées au prochain démarrage d'OpenIDEA.",
+  "Download Release Updates": "Télécharger les mises à jour des archives",
+  "No updates to download": "Aucune mise à jour à télécharger"
 }

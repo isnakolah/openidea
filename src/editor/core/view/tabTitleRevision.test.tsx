@@ -1,8 +1,8 @@
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { notifyTabTitlesChanged, registerEditorKind } from "@/workbench/contributions";
+import { notifyTabTitlesChanged, registerEditorKind, registerEditorTabViewTitle } from "@/workbench/contributions";
 import { useTabs } from "../controller";
-import type { Tab } from "../model/tabs";
+import { splitPane, type Tab } from "../model/tabs";
 import { EditorAreaView } from "./EditorArea";
 
 vi.mock("../controller", async (original) => ({
@@ -116,6 +116,23 @@ describe("editor tab titles", () => {
     expect(screen.getByRole("tab", { name: "Web · 1 tab Pinned" })).toBeVisible();
     expect(screen.getByLabelText("In use")).toBeVisible();
     act(() => stop());
+  });
+
+  it("limits a view title to its tab and restores the kind title on disposal", () => {
+    show();
+    act(() => useTabs.setState(splitPane(useTabs.getState(), "p1", "row").state));
+    render(<EditorAreaView />);
+    let dispose: () => void;
+    act(() => {
+      dispose = registerEditorTabViewTitle(tab.id, tab.input, "Reversed");
+    });
+    const labels = () => screen.getAllByRole("tab").map((el) => el.textContent);
+    try {
+      expect(labels()).toEqual(["Reversed", "Alpha"]);
+    } finally {
+      act(() => dispose());
+    }
+    expect(labels()).toEqual(["Alpha", "Alpha"]);
   });
 
   it("refreshes the same input in every split pane", () => {

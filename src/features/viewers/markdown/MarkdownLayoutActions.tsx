@@ -5,7 +5,7 @@ import { readingAppliesTo, useReadingSettings } from "@/platform/readingSettings
 import { Icon, showContextMenu, tooltipAttrs, useContextMenuStore } from "@/ui";
 import { RenderedDocumentToolbar } from "@/workbench/contributions";
 import { isMdxPath } from "../fileKinds";
-import { useMarkdownMode, type MarkdownLayoutMode } from "./modes";
+import { DRAFT_SCHEME, useMarkdownMode, type MarkdownLayoutMode } from "./modes";
 import { ReadingActions } from "./ReadingPopover";
 import styles from "./Markdown.module.css";
 
@@ -47,8 +47,9 @@ const VIEWS: readonly {
 ];
 
 export function MarkdownLayoutActions({ path, tabId }: { path: string; tabId: string }) {
+  const isMdx = !path.startsWith(DRAFT_SCHEME) && isMdxPath(path);
   const mode = useMarkdownMode(tabId, path);
-  const views = isMdxPath(path) ? VIEWS.filter((v) => v.mode !== "live") : VIEWS;
+  const views = isMdx ? VIEWS.filter((v) => v.mode !== "live") : VIEWS;
   const reading = readingAppliesTo(useReadingSettings(), path) && mode === "preview";
   const button = useRef<HTMLButtonElement>(null);
   const open = useContextMenuStore((s) => !!s.menu && s.menu.owner === button.current && !!button.current);

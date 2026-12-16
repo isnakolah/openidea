@@ -367,6 +367,7 @@ export class EditorController implements SlotHost {
   /** Caret explicitly placed by a user click/navigation, protected from passive `shownLine` scroll overwrites. */
   private pinnedNavCaret: { slot: EditorSlot; line: number } | null = null;
   activeSlot: EditorSlot | null = null;
+  private lastTextTabId: string | null = null;
   private previousPane: string | null = null;
   private statusScheduled = false;
   private disposers: Array<() => void> = [];
@@ -638,6 +639,7 @@ export class EditorController implements SlotHost {
     this.pinnedNavCaret = null;
     for (const slot of this.slots.values()) slot.dispose();
     this.slots.clear();
+    this.lastTextTabId = null;
     clearBreadcrumbOverrides();
     this.selectionRequests.clear();
     this.manager.stop();
@@ -670,6 +672,7 @@ export class EditorController implements SlotHost {
     for (const [id, slot] of this.slots) {
       if (!live.has(id)) {
         this.slots.delete(id);
+        if (this.lastTextTabId === id) this.lastTextTabId = null;
         if (this.activeSlot === slot) this.setActiveSlot(null);
         // Remember the view state of a file that loses its last tab, so
         // reopening it can come back where it was (IDEA's editor history).
@@ -980,6 +983,7 @@ export class EditorController implements SlotHost {
     const changed = slot !== this.activeSlot;
     if (changed) this.pinnedNavCaret = null;
     this.activeSlot = slot;
+    if (slot) this.lastTextTabId = slot.tabId;
     _setActiveEditor(slot?.handle ?? null);
     if (changed) {
       _emitEditorEvent({
@@ -1730,6 +1734,7 @@ export class EditorController implements SlotHost {
       if (
         o.selection &&
         this.selectionRequests.get(tabId) === generation.sequence &&
+        (!o.selectionDoc || o.selectionDoc.eq(slot.currentState().doc)) &&
         generation.activation === this.activationGeneration
       ) {
         const state = slot.currentState();
@@ -2100,8 +2105,17 @@ export class EditorController implements SlotHost {
     });
   }
 
+  /** Non-text tabs have no slot view. Only the active tab owns the pane's editor surface. */
+  private focusedTab(): Tab | null {
+    const paneId = document.activeElement
+      ?.closest<HTMLElement>("[data-editor-focus]")
+      ?.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId;
+    const pane = paneId && useTabs.getState().panes[paneId];
+    return pane ? (pane.tabs.find((tab) => tab.id === pane.active) ?? null) : null;
+  }
+
   async closeTab(paneId: string, tabId: string): Promise<boolean> {
-    const hadFocus = this.slots.get(tabId)?.view?.hasFocus ?? false;
+    const hadFocus = this.slots.get(tabId)?.view?.hasFocus || this.focusedTab()?.id === tabId;
     const closed = await this.removeGuarded((s) => (s.panes[paneId] ? closeTab(s, paneId, tabId) : s));
     // The closed editor had the keyboard: hand it to the tab that took its place.
     if (closed && hadFocus) await this.focusActiveEditor();
@@ -2415,7 +2429,7 @@ export class EditorController implements SlotHost {
           const from = state.doc.lineAt(main.from);
           const to = state.doc.lineAt(main.to);
           try {
-            await openLightweightEditor(
+            const shown = await openLightweightEditor(
               {
                 path,
                 line: from.number - 1,
@@ -2425,7 +2439,9 @@ export class EditorController implements SlotHost {
               },
               windowBackgroundHex(),
             );
-            slot.model.handoffRelease = true;
+            // The path can lead to another document by now (a symlink retargeted since this tab
+            // opened it): this one is then released like a closed tab, keeping its changes.
+            slot.model.handoffRelease = shown.doc === slot.model.doc;
             return true;
           } catch (e) {
             notifications().notify({
@@ -2460,7 +2476,7 @@ export class EditorController implements SlotHost {
   /** Shows `input` in a lightweight window of this project; resolves to the window's label once it is shown. */
   openInWindow(input: EditorInput): Promise<string> {
     if (!isTauri() || isRemoteWindow()) return Promise.reject(new Error(t("app.window.desktopOnly")));
-    return openLightweightEditor({ input: JSON.stringify(input) }, windowBackgroundHex(), input.key);
+    return openLightweightEditor({ input: JSON.stringify(input) }, windowBackgroundHex()).then((shown) => shown.label);
   }
   /** IDEA "Open in Opposite Group": the tab stays and a copy opens next door (or in a new split). */
   openInOpposite(paneId: string, tabId: string) {
@@ -2622,8 +2638,12 @@ export class EditorController implements SlotHost {
     });
   }
 
-  closeInput(key: string): Promise<boolean> {
-    return this.removeGuarded((s) => closeKey(s, key));
+  async closeInput(key: string): Promise<boolean> {
+    const hadFocus = this.focusedTab()?.input.key === key;
+    const closed = await this.removeGuarded((s) => closeKey(s, key));
+    // The closed input had the keyboard: hand it to the tab that took its place.
+    if (closed && hadFocus) await this.focusActiveEditor();
+    return closed;
   }
 
   activeInput(options?: { previewOnly?: boolean }): EditorInput | null {
@@ -2658,6 +2678,13 @@ export class EditorController implements SlotHost {
     if (!model || model.closed || model.virtual || isUntitledUri(path)) return null;
     await model.sync.whenIdle();
     return this.manager.backend.copyAs(model.doc, target);
+  }
+
+  lastTextEditor() {
+    const slot = this.lastTextTabId ? this.slots.get(this.lastTextTabId) : null;
+    if (!slot) return null;
+    const path = this.locateTab(slot.tabId)?.tab.input.path ?? slot.model.path;
+    return { path, state: slot.currentState() };
   }
 
   activeCursor() {

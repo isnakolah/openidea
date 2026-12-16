@@ -11,7 +11,7 @@ import type {
   DiffViewerHost,
   DiffViewerProvider,
 } from "@/features/vcs/diffViewerProviders";
-import type { LineInlay } from "@/features/vcs/lineInlays";
+import type { LineInlay } from "@/workbench/review/lineInlays";
 import { call, commands, type LineHunk } from "@/platform/ipc";
 import { baseCommit, pushedCommit, useBranchPr } from "../data/branchPr";
 import { baseHunksFor, placeThreads, relativeTo } from "./anchors";

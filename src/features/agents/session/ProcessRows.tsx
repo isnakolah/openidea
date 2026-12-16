@@ -82,7 +82,7 @@ export const ProcessRun = memo(function ProcessRun({
   );
   const rawEntries = row.entries.map(({ entry }) => entry);
   const work = summarizeWork(rawEntries);
-  const attrSummary = summarizeProcessEntries(rawEntries, turnIndex);
+  const usage = summarizeProcessEntries(rawEntries);
   const elapsed = runDuration(rawEntries);
   const working = busy && row.entries.some(({ index }) => index === lastIndex);
   const hasPlan = row.entries.some(({ entry }) => entry.type === "plan" && entry.items.length > 0);
@@ -95,11 +95,11 @@ export const ProcessRun = memo(function ProcessRun({
       ? tx("Worked {duration}").replace("{duration}", formatDuration(elapsed))
       : null;
   const steps = parts.join(" · ");
-  const servers = attrSummary.mcpCalls
-    ? `${attrSummary.mcpServers.length === 1 ? attrSummary.mcpServers[0] : "MCP"} ×${attrSummary.mcpCalls}`
+  const servers = usage.mcp.length
+    ? `${usage.servers.length === 1 ? usage.servers[0] : "MCP"} ×${usage.mcp.length}`
     : null;
   // The row says how long it took and whether something failed; what it did is inside.
-  const about = [durationLabel ? steps : null, servers, ...attrSummary.skills.map((sk) => tx`Skill: ${sk}`)].filter(
+  const about = [durationLabel ? steps : null, servers, ...usage.skillNames.map((sk) => tx`Skill: ${sk}`)].filter(
     Boolean,
   );
   const showTrace = !working && !!onInspectTurn && tools.length > 0;
@@ -113,9 +113,7 @@ export const ProcessRun = memo(function ProcessRun({
           <span className={clsx(styles.processParts, working && !stepping && styles.shimmer)}>
             {durationLabel ?? steps}
           </span>
-          {attrSummary.failures > 0 && (
-            <span className={styles.processFailed}>{tx`${attrSummary.failures} failed`}</span>
-          )}
+          {usage.failed.length > 0 && <span className={styles.processFailed}>{tx`${usage.failed.length} failed`}</span>}
         </summary>
       }
     >

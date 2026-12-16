@@ -1,6 +1,7 @@
 # Upstream merge: design decisions
 
-Branch `chore/sync-upstream-main` merges `l0ng-ai/openidea` main (1c74e0112) into `dogfood`.
+Branch `sync/upstream-2026-12-16` merges `l0ng-ai/openidea` main (bc901c3b0, through #10690) into
+`dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
@@ -19,6 +20,8 @@ settle the case.
 | DA1 | Plan entry in the session stream (upstream folded row)    | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
 | DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
 | UI1 | First view of an agent's Markdown vs Default view mode    | An agent's document opens in Read whatever the setting says              | Keep it; move the rule to modes  |
+| U1  | Session usage: inline inspector vs usage tab (upstream)   | Our header pill, meter and trace button open upstream's usage tab        | Keep it; check the pill's label  |
+| H1  | Plugin hover documentation (#10339) vs our hover card     | Plugin sections are appended below the card                              | Give the card a plugin slot      |
 
 A1 and G2 both need the same thing: a small slot in the session row that the Agents panel and
 the Sessions popup share. Doing it once settles both.
@@ -157,6 +160,29 @@ the Sessions popup share. Doing it once settles both.
   2. The setting wins when it is fixed; agent documents open in Read only under "remember".
   3. Add "Agent documents open in Read" as its own option next to Default view mode on the Markdown settings page.
 
+## U1: Session usage: our inline inspector controls vs upstream's usage tab
+
+- **Where:** `src/features/agents/SessionEditor.tsx` (`onToggleUsage`, `onOpenUsageFacet`, `onInspectTurn`), `src/features/agents/session/ProcessRows.tsx`
+- **Today (ours):** the session header has a "Session Usage" pill (`aria-pressed`) that toggled the Session Usage & Trace Inspector beside the conversation; the status meter opened it on a facet; a process row's trace button opened it on that turn. Our process rows say duration, MCP servers and skills in one muted line, with "n failed".
+- **Upstream (2853fab44, "open turn traces in a dedicated session usage tab"):** the inspector becomes its own editor tab (`agent-usage:<task>`); the header shows an icon button, process rows get per-facet stat buttons (MCP, skills, memory, failed) that open the tab, and replies get "View Trace". The inline grid and `toggleInspector` are gone.
+- **Clash:** the panel our pill toggled no longer exists; upstream's process-row stats replace our row layout.
+- **Interim:** our header, pill, meter and process rows are kept. They now open upstream's usage tab (`openSessionUsage`): the pill opens it on the session, the meter on a facet, the trace button on the turn. The pill no longer shows as pressed. Upstream's tab, `agents.showUsage` and View Trace are taken.
+- **Options:**
+  1. **Recommended.** Keep it, and drop the pill's pressed state (it opens a tab now, like the Changes tab).
+  2. Take upstream's process-row stat buttons as well.
+  3. Bring the inline inspector back (revert upstream's change to the observability files).
+
+## H1: Plugin hover documentation (upstream #10339) and our hover card
+
+- **Where:** `src/editor/lsp/hover.ts` (`MERGE-DESIGN(H1)`), `src/editor/lsp/theme.ts`
+- **Today (ours):** the hover is our card (`mountHoverCard`): documentation, problems, usages, history and quick-fix slots.
+- **Upstream (#10339):** plugins append Markdown documentation to a hover asynchronously (`appendHoverDocumentation`), as sections after upstream's plain documentation view.
+- **Clash:** our card has no slot for appended sections, and it clips its own overflow (`overflow: hidden`, max 520px).
+- **Interim:** the sections are appended after the card in the hover popup, with upstream's style (top border, own scroll, max 11rem). Not checked in the app; a long card may push them out of view.
+- **Options:**
+  1. **Recommended.** Give `HoverCard` a slot for plugin documentation under its documentation tab.
+  2. Keep them below the card, and let the popup scroll as a whole.
+
 ## Done during the merge (no decision needed)
 
 - **A2:** upstream's `closeInline` was the same function as our `showTaskList`. The phone view now uses `showTaskList`.
@@ -196,3 +222,18 @@ the Sessions popup share. Doing it once settles both.
 - **Edit cards:** upstream's per-file card (#10353) with our outside-commit mark; the card was upstream's design before.
 - **Diffs:** upstream's preview budget counts lines; our old/new texts stay on every diff for Follow.
 - **Subversion (#9636):** our two Git-only callers of `read_changes` use the new working-copy form.
+
+### Sixth sync (173 upstream commits, through #10690)
+
+- **Run widget:** our fixed-width control is kept. Upstream's Flutter device target (#10632) is taken; its count of a process with an attached debugger once (#10390) moved into our process list (`runProcesses`), with upstream's test adapted.
+- **Line inlays and review (#10520):** upstream moved `lineInlays`, `reviewGutter` and the review components to `src/workbench/review/`; our per-owner inlays (`defineLineInlays`) moved with them. `inlineReview` and `ReviewInlays.effects` take an owner, so GitHub review mode keeps its own inlays beside comments.
+- **Markdown:** upstream's draft editor (#10551) works beside our view menu and Read view. Our fix for a clipped revealed heading moved into upstream's `previewGeometry.ts` (#10313).
+- **Edit cards:** upstream's `EditCards` (#10428, closed by default, remembered folds) with our outside-commit mark.
+- **Conversation rows:** upstream's command-written diff previews (#10428) with our hidden workflow calls.
+- **Turn rail:** upstream's outline popover (#10280) replaces the windowed rail, which was upstream's design before.
+- **Commit message:** upstream's file-name completion (#10563) in our message-feedback layout.
+- **New Task settings per project (#10544):** upstream's tests for pins and groups are left out (O1).
+- **Tab titles:** upstream's per-view title (`editorTabViewTitle`) before our `tabName`.
+- **language= comments (#10414):** upstream's tests expect our SQL keyword tag (`sqlKeyword`) for SQL; JPQL keeps `t.keyword`.
+- **`organizationSync.ts`:** stays deleted; nothing imports it.
+- **`src/bindings.ts`:** merged by hand; regenerate it with `pnpm gen:bindings` after the first build.

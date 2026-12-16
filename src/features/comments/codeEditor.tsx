@@ -9,13 +9,13 @@
 import { Compartment, type Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 import type { EditorDocContext } from "@/editor/api";
-import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
+import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
 import {
   EMPTY_REVIEW_GUTTER,
   reviewGutter,
   setReviewGutterState,
   type ReviewGutterState,
-} from "@/features/vcs/reviewGutter";
+} from "@/workbench/review/reviewGutter";
 import { lineTarget, locateLines } from "./anchor";
 import { sendToClaude } from "./claude";
 import { CommentBox } from "./CommentBox";

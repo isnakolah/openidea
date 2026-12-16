@@ -61,6 +61,9 @@ import { PlanEntry, SubagentCard, ThoughtEntry, ToolEntry } from "./toolEntries"
 import { WorkflowCardEntry } from "./WorkflowCardEntry";
 
 const NO_IMAGES: AgentImage[] = [];
+// The transcript stores Codex review notices as errors and keeps only their text.
+const CODEX_APPROVED =
+  /^Automatic approval review approved \(risk: (?:low|medium|high|critical), authorization: (?:unknown|low|medium|high)\)(?:: |$)/;
 
 /** When a message was sent, or when the turn behind a reply finished, and how long it took. */
 function MessageTime({
@@ -150,6 +153,7 @@ function AgentMessage({
 interface EntryProps {
   index: number;
   task: RowTask;
+  authorBase?: string;
   /** Conversation entries key (`task.id` or `entriesKey(task.id, subagent.id)`). */
   sessionKey?: string;
   entry: AgentEntry;
@@ -169,6 +173,7 @@ interface EntryProps {
 function EntryView({
   index,
   task,
+  authorBase,
   sessionKey,
   entry,
   turn,
@@ -257,6 +262,14 @@ function EntryView({
       if (entry.chosen) return <QuestionRecord task={task} entry={entry} onDiagramDrawn={onDiagramDrawn} />;
       return <AskedBelow task={task.id} entry={entry} />;
     case "error":
+      if (authorBase === "codex" && CODEX_APPROVED.test(entry.message)) {
+        return (
+          <div className={clsx(styles.permissionLine, styles.permissionDone)} role="status">
+            <Icon name="green-checkmark" size={14} />
+            <span className={styles.permissionDetail}>{entry.message}</span>
+          </div>
+        );
+      }
       return <AgentErrorEntry task={task} message={entry.message} />;
     case "card":
       return <WorkflowCardEntry task={task} card={entry.card} />;
@@ -351,7 +364,7 @@ function AgentErrorEntry({ task, message }: { task: RowTask; message: string }) 
       <div className={styles.errorContent}>
         <span>{text}</span>
         {locked && (
-          <div>
+          <div className={styles.errorActions}>
             <Button size="small" disabled={recovering || !lastUser} onClick={() => void recover(false)}>
               <T>Retry</T>
             </Button>

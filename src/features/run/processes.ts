@@ -70,10 +70,13 @@ export function runProcesses(
   debug: readonly DebugRunSession[],
   apps: Readonly<Record<string, WebApp>>,
   building: boolean,
+  /** `configId\u0000processId` of debuggers attached to a process Run started: that process is listed once. */
+  attached: ReadonlySet<string> = new Set(),
 ): RunProcess[] {
   const list: RunProcess[] = [
     ...sessions
       .filter((s) => isLive(s) && !s.backgroundCheck)
+      .filter((s) => s.runId === null || !attached.has(`${s.config.id}\u0000${s.runId}`))
       .map((s): RunProcess => ({
         key: `run:${s.id}`,
         name: s.config.name,
@@ -134,8 +137,14 @@ export function useRunProcesses(): RunProcess[] {
   const sessions = useRun((s) => s.sessions);
   const debug = useDebugRunSessions((s) => s.sessions);
   const apps = useWebApps((s) => s.apps);
+  const services = useDebugRunSessions((s) => s.serviceSessions);
   const building = useContextKeys((s) => !!s["build.running"]);
-  return runProcesses(sessions, debug, apps, building);
+  const attached = new Set(
+    services
+      .filter((d) => d.status !== "terminated" && d.processId !== null)
+      .map((d) => `${d.config.id}\u0000${d.processId}`),
+  );
+  return runProcesses(sessions, debug, apps, building, attached);
 }
 
 /** Launches the run control started whose session doesn't exist yet (before-launch tasks). */

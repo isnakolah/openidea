@@ -8,7 +8,7 @@ import { EditorView, ViewPlugin } from "@codemirror/view";
 import clsx from "clsx";
 import { create } from "zustand";
 import type { EditorDocContext } from "@/editor/api";
-import { defineLineInlays, type LineInlay } from "@/features/vcs/lineInlays";
+import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import styles from "./Review.module.css";
