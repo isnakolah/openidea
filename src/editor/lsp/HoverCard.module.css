@@ -34,7 +34,9 @@
 }
 
 .followed {
-  display: contents;
+  max-height: 520px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   font-size: var(--hc-text, var(--fs-ui));
 }
 
@@ -347,6 +349,17 @@
 .docs {
   padding-top: 0;
   overflow-wrap: anywhere;
+}
+
+/* 4b · documentation that plugins add after the card opened */
+.pluginDocs {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-popup);
+}
+
+.scroll > .pluginDocs:first-child {
+  border-top: none;
+  padding-top: 0;
 }
 
 .docs :global(p) {

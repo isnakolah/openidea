@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -78,7 +79,18 @@ export function DomContent({
   return <div ref={ref} className={className} />;
 }
 
-export function DocView({ host, history, themeClasses }: { host: DocHost; history: DocHistory; themeClasses: string }) {
+export function DocView({
+  host,
+  history,
+  themeClasses,
+  after,
+}: {
+  host: DocHost;
+  history: DocHistory;
+  themeClasses: string;
+  /** More documentation below the entry's own, inside the same frame (a hover's plugin sections). */
+  after?: ReactNode;
+}) {
   const entry = history.entries[history.index];
   const tx = useTx();
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -242,6 +254,7 @@ export function DocView({ host, history, themeClasses }: { host: DocHost; histor
           }}
         />
       )}
+      {after}
       {host === "window" && findOpen && (
         <DocFindBar
           query={query}

@@ -83,6 +83,30 @@ describe("deferred mouse-hover documentation", () => {
     pending.resolve(["异步翻译内容"]);
     await vi.waitFor(() => expect(dom.querySelector(".cm-lsp-hover-append")?.textContent?.trim()).toBe("异步翻译内容"));
     expect(dom.querySelector("[data-lsp-doc]")).toBe(original);
+    // Inside the documentation, so it scrolls with it instead of being clipped below the card.
+    expect(original?.contains(dom.querySelector(".cm-lsp-hover-append"))).toBe(true);
+  });
+
+  it("puts the sections in the card's documentation when the hover has a signature", async () => {
+    const pending = deferred();
+    const signed = { kind: "markdown", value: "```java\nWidget create()\n```\nCreates a widget." };
+    invoke.mockImplementation((cmd) => {
+      if (cmd === "lsp_mouse_hover") return Promise.resolve([{ contents: signed, range: null }, [3, signed]]);
+      if (cmd === "lsp_hover_append") return pending.promise;
+      return Promise.resolve(null);
+    });
+    const dom = await mount();
+    pending.resolve(["From a plugin"]);
+    const section = await vi.waitFor(() => {
+      const found = dom.querySelector(".cm-lsp-hover-append");
+      expect(found?.textContent?.trim()).toBe("From a plugin");
+      return found!;
+    });
+    // The card itself (a dialog), not the plain documentation view.
+    expect(dom.querySelector('[role="dialog"]')?.contains(section)).toBe(true);
+    const scroll = section.parentElement!;
+    expect(scroll.textContent).toContain("Creates a widget.");
+    expect(scroll.textContent?.indexOf("Creates a widget.")).toBeLessThan(scroll.textContent!.indexOf("From a plugin"));
   });
 
   it.each(["close", "edit", "new hover"] as const)("drops a reply after %s", async (reason) => {
