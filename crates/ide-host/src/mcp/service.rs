@@ -77,12 +77,14 @@ impl McpService {
             ide_mcp::ServerOptions { sessions_only: true, ..Default::default() },
         ) {
             Ok(started) => {
+                let forwarded = started.forwarded_ports();
                 *sessions = Some(started);
                 drop(sessions);
                 // The link is written when a session first needs it (`session_executable`).
                 host.set_workbench_mcp(Some(ide_agent::WorkbenchMcp {
                     executable: self.stdio_executable(),
                     discovery,
+                    forwarded,
                 }));
             }
             Err(e) => {

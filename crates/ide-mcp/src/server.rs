@@ -45,7 +45,7 @@ enum Registry {
 
 struct Shared {
     registry: Registry,
-    forwarded_ports: Arc<std::sync::RwLock<Vec<u16>>>,
+    forwarded_ports: ForwardedPorts,
     token: String,
     /// The address listened on (`0.0.0.0` / `::`: every address).
     address: IpAddr,
@@ -58,7 +58,7 @@ struct Shared {
 /// The running server. Stopping it (or dropping it) closes the port and
 /// removes its discovery file.
 pub struct McpServer {
-    forwarded_ports: Arc<std::sync::RwLock<Vec<u16>>>,
+    forwarded_ports: ForwardedPorts,
     address: IpAddr,
     port: u16,
     /// Why the port asked for in [`ServerOptions::port`] was not used.
@@ -68,6 +68,44 @@ pub struct McpServer {
     shutdown: watch::Sender<bool>,
     cancel: CancellationToken,
 }
+
+/// Loopback ports of other machines forwarded to a server (an SSH reverse forward): a request
+/// there names the server by that port in its `Host`, which the DNS-rebinding check then accepts.
+#[derive(Clone, Default)]
+pub struct ForwardedPorts(Arc<std::sync::RwLock<Vec<u16>>>);
+
+impl ForwardedPorts {
+    pub fn accept(&self, port: u16) {
+        self.0.write().unwrap().push(port);
+    }
+
+    /// Stops accepting `port` (once, for each [`Self::accept`] of it).
+    pub fn remove(&self, port: u16) {
+        let mut ports = self.0.write().unwrap();
+        if let Some(i) = ports.iter().position(|p| *p == port) {
+            ports.swap_remove(i);
+        }
+    }
+
+    pub fn contains(&self, port: u16) -> bool {
+        self.0.read().unwrap().contains(&port)
+    }
+}
+
+impl std::fmt::Debug for ForwardedPorts {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("ForwardedPorts").field(&*self.0.read().unwrap()).finish()
+    }
+}
+
+/// The same server's ports.
+impl PartialEq for ForwardedPorts {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for ForwardedPorts {}
 
 /// How [`McpServer::start_with`] listens.
 #[derive(Clone, Debug, Default)]
@@ -110,15 +148,16 @@ impl McpServer {
     }
 
     pub fn accept_forwarded_port(&self, port: u16) {
-        let mut ports = self.forwarded_ports.write().unwrap();
-        ports.push(port);
+        self.forwarded_ports.accept(port);
     }
 
     pub fn remove_forwarded_port(&self, port: u16) {
-        let mut ports = self.forwarded_ports.write().unwrap();
-        if let Some(i) = ports.iter().position(|p| *p == port) {
-            ports.swap_remove(i);
-        }
+        self.forwarded_ports.remove(port);
+    }
+
+    /// The ports forwarded to this server from other machines, for whoever sets those forwards up.
+    pub fn forwarded_ports(&self) -> ForwardedPorts {
+        self.forwarded_ports.clone()
     }
 
     fn listen(
@@ -164,7 +203,7 @@ impl McpServer {
         }
         let (shutdown, stopped) = watch::channel(false);
         let cancel = CancellationToken::new();
-        let forwarded_ports = Arc::<std::sync::RwLock<Vec<u16>>>::default();
+        let forwarded_ports = ForwardedPorts::default();
         let shared = Arc::new(Shared {
             forwarded_ports: forwarded_ports.clone(),
             registry,
@@ -278,7 +317,7 @@ async fn respond(req: Request<Incoming>, shared: &Arc<Shared>, scope: String) ->
     if req.uri().path() != "/mcp" {
         return plain(StatusCode::NOT_FOUND, "not found: the endpoint is /mcp");
     }
-    if !local_request(req.headers(), shared.address, shared.port, &shared.forwarded_ports.read().unwrap()) {
+    if !local_request(req.headers(), shared.address, shared.port, &shared.forwarded_ports.0.read().unwrap()) {
         return plain(StatusCode::FORBIDDEN, "requests from web pages are refused");
     }
     let credential = bearer(req.headers()).unwrap_or_default().to_owned();
@@ -642,6 +681,20 @@ mod tests {
         })
         .await
         .expect("the call was cancelled");
+    }
+
+    #[test]
+    fn a_forwarded_port_is_accepted_until_each_of_its_forwards_is_removed() {
+        let ports = ForwardedPorts::default();
+        let handle = ports.clone();
+        assert_eq!(ports, handle);
+        assert_ne!(ports, ForwardedPorts::default());
+        handle.accept(40123);
+        handle.accept(40123);
+        ports.remove(40123);
+        assert!(ports.contains(40123), "a second forward to the same port still holds");
+        ports.remove(40123);
+        assert!(!handle.contains(40123));
     }
 
     #[test]

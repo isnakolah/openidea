@@ -36,6 +36,7 @@ pub mod observability;
 pub mod plugins;
 mod provider;
 pub mod registry;
+mod remote_mcp;
 mod resume;
 pub mod security;
 mod shell;
@@ -328,6 +329,8 @@ pub type McpExecutableFn = dyn Fn() -> Option<PathBuf> + Send + Sync;
 pub struct WorkbenchMcp {
     pub executable: PathBuf,
     pub discovery: PathBuf,
+    /// The server's ports forwarded from other machines, where swarm members reach it.
+    pub forwarded: ide_mcp::ForwardedPorts,
 }
 
 /// Returns how workbench sessions reach the IDE's tools, if they can.
@@ -1403,6 +1406,8 @@ struct Live {
     init: acp::Negotiated,
     mcp_nonce: Option<Arc<McpSessionNonceGuard>>,
     _swarm_session: Option<Arc<swarm_mcp::SwarmSession>>,
+    /// How a member on another machine reaches the IDE's tools.
+    _ide_mcp_forward: Option<Arc<remote_mcp::IdeMcpForward>>,
 }
 
 static NEXT_TASK_INSTANCE: AtomicU64 = AtomicU64::new(1);
@@ -8882,11 +8887,11 @@ impl Task {
         });
         // Minted before the agent starts, so the commands it runs carry it too.
         let builtin_mcp_off = self.state.lock().task.mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false);
-        // MERGE-DESIGN(R2): an agent on another machine gets no IDE session key, command routing or workbench profile.
-        let early_nonce = if builtin_mcp_off || remote.is_some() { None } else { ide_mcp::mint_session_nonce().ok() };
+        let early_nonce = if builtin_mcp_off { None } else { ide_mcp::mint_session_nonce().ok() };
         // Every Claude session works through the IDE: one made before that, or as native, switches
-        // when it next opens, by the rule a new task follows.
-        let adopted = {
+        // when it next opens, by the rule a new task follows. Not one on another machine: its own
+        // tools work on the checkout there, and its profile is kept for when it comes back.
+        let adopted = remote.is_none() && {
             let mut s = self.state.lock();
             let unattended = s.ephemeral || s.task.automation.is_some();
             let wanted = self.shared.tool_profile_for_new_task(
@@ -8907,9 +8912,11 @@ impl Task {
             self.emit_task();
         }
         // The IDE's tools are the only way to run anything in that profile: nothing to route.
+        // An agent on another machine runs its commands there.
         let workbench = remote.is_none() && self.state.lock().task.tool_profile == AgentToolProfile::Workbench;
         if let Some(nonce) = &early_nonce
             && !workbench
+            && remote.is_none()
         {
             self.shared.route_commands(&mut spec.env, cwd, nonce);
         }
@@ -8956,7 +8963,7 @@ impl Task {
             let s = self.state.lock();
             (s.task.session_mcp_overrides(), s.task.project_root.clone().map(|p| p.0))
         };
-        let mcp_nonce = if optimizing || remote.is_some() || mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false) {
+        let mcp_nonce = if optimizing || mcp_overrides.get(mcp::BUILTIN_MCP_NAME) == Some(&false) {
             None
         } else {
             early_nonce.map(|nonce| {
@@ -8968,9 +8975,15 @@ impl Task {
             })
         };
         let nonce = mcp_nonce.as_ref().map(|g| g.nonce.as_str());
+        let (remote_servers, ide_mcp_forward) = match (&remote, nonce) {
+            (Some(remote), Some(nonce)) => {
+                self.remote_ide_mcp(remote, &init, spec.driver, nonce, project_root.as_deref(), epoch).await
+            }
+            _ => (Vec::new(), None),
+        };
         let (mut mcp_servers, roots, skills_delivery, memory_delivery, cwd_s) = match &remote {
             Some(remote) => {
-                (McpForSession { servers: Vec::new(), off: Vec::new() }, Vec::new(), None, None, remote.cwd.clone())
+                (McpForSession { servers: remote_servers, off: Vec::new() }, Vec::new(), None, None, remote.cwd.clone())
             }
             None if optimizing => {
                 // No IDE tools, project MCP servers, skills, memory or additional workspace roots.
@@ -9482,6 +9495,7 @@ impl Task {
             init,
             mcp_nonce,
             _swarm_session: swarm_session,
+            _ide_mcp_forward: ide_mcp_forward,
         })
     }
 
