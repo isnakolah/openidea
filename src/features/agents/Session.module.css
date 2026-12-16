@@ -1308,9 +1308,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Usage counts after the summary; each opens the usage tab on its facet. */
+.processStat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  max-width: 26%;
+  white-space: nowrap;
+}
+.processStat > :last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.processStat button:is(:hover, :focus-visible) {
+  border-radius: var(--radius-row);
+  background: var(--bg-toolbar-hover);
+  box-shadow: 0 0 0 var(--space-0-5) var(--bg-toolbar-hover);
+}
 .processFailed {
   flex: none;
+}
+.processFailed > :last-child {
   color: var(--danger);
+}
+@container (max-width: 580px) {
+  .processStat:not(.processFailed) {
+    display: none;
+  }
 }
 .processAbout {
   padding: 2px var(--space-1);

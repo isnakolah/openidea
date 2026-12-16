@@ -1,9 +1,9 @@
-import { useTx } from "@/platform/i18n";
-import { Icon } from "@/ui";
+import { formatMessage, useTx } from "@/platform/i18n";
+import { Icon, tooltipAttrs } from "@/ui";
 import { TextButtons } from "@/workbench/ChatCard";
 import clsx from "clsx";
 import { memo } from "react";
-import { summarizeProcessEntries } from "../observabilityModel";
+import { formatLatencyMs, summarizeProcessEntries, type ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
 import { formatDuration } from "../conversation";
 import { runDuration, summarizeWork, workParts, type WorkSummary } from "../timeline";
@@ -31,6 +31,12 @@ function workSummaryText(
   return top;
 }
 
+function memoryLabel(calls: ToolEntryData[], tx: ReturnType<typeof useTx>) {
+  const reads = calls.every((call) => (call.attribution?.memoryOp ?? call.kind) === "read");
+  if (!reads) return formatMessage(tx("Memory ×{count}"), { count: calls.length });
+  return calls.length === 1 ? tx("1 memory read") : formatMessage(tx("{count} memory reads"), { count: calls.length });
+}
+
 interface ProcessRunProps {
   row: ProcessRow;
   task: RowTask;
@@ -42,8 +48,10 @@ interface ProcessRunProps {
   thinking: ReadonlyMap<number, number> | null;
   /** 1-based turn index owning this process run. */
   turnIndex?: number;
-  /** Opens the Level 1 Session Usage Inspector scoped to this turn. */
-  onInspectTurn?: (turn: number) => void;
+  /** Index of the first loaded entry; entry indexes in `row` count from it. */
+  offset?: number;
+  /** Opens the session usage tab on this turn, on one facet and entry when given. */
+  onInspectTurn?: (turn: number, facet?: ObservabilityFacet, focusEntry?: number) => void;
   onDiagramDrawn: () => void;
 }
 
@@ -57,6 +65,7 @@ const sameRun = samePropsExcept<ProcessRunProps>({
   busy: () => true,
   lastIndex: (a, b) => holdsLive(a) === holdsLive(b),
   turnIndex: (a, b) => a.turnIndex === b.turnIndex,
+  offset: (a, b) => a.offset === b.offset,
   onInspectTurn: () => true,
   thinking: (a, b) =>
     a.row.entries.every(
@@ -73,6 +82,7 @@ export const ProcessRun = memo(function ProcessRun({
   busy,
   thinking,
   turnIndex = 1,
+  offset = 0,
   onInspectTurn,
   onDiagramDrawn,
 }: ProcessRunProps) {
@@ -95,13 +105,42 @@ export const ProcessRun = memo(function ProcessRun({
       ? tx("Worked {duration}").replace("{duration}", formatDuration(elapsed))
       : null;
   const steps = parts.join(" · ");
-  const servers = usage.mcp.length
-    ? `${usage.servers.length === 1 ? usage.servers[0] : "MCP"} ×${usage.mcp.length}`
-    : null;
-  // The row says how long it took and whether something failed; what it did is inside.
-  const about = [durationLabel ? steps : null, servers, ...usage.skillNames.map((sk) => tx`Skill: ${sk}`)].filter(
-    Boolean,
-  );
+  // The row says how long it took and what it used; the steps are inside once the duration replaces them.
+  const about = durationLabel ? steps : null;
+  // Each count opens the usage tab on its facet; its tooltip lists the calls behind it.
+  const stat = (facet: ObservabilityFacet, calls: ToolEntryData[], label: string) => {
+    const failed = facet === "trace";
+    const details = calls.slice(0, 5).map((call) => {
+      const duration =
+        call.startedMs != null && call.endedMs != null
+          ? formatLatencyMs(Math.max(0, call.endedMs - call.startedMs))
+          : null;
+      const reason = call.status === "failed" ? call.output?.trim().slice(0, 160).split("\n")[0] : null;
+      return [call.title || call.kind, duration, reason].filter(Boolean).join(" · ");
+    });
+    if (calls.length > details.length) details.push(`+${calls.length - details.length}`);
+    const focusEntry = failed ? offset + tools.find((t) => t.entry === calls[0])!.index : undefined;
+    return (
+      <span className={clsx(styles.processStat, failed && styles.processFailed)}>
+        <span aria-hidden>·</span>
+        {onInspectTurn ? (
+          <button
+            type="button"
+            {...tooltipAttrs(details.join("\n"), undefined, true)}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onInspectTurn(turnIndex, facet, focusEntry);
+            }}
+          >
+            {label}
+          </button>
+        ) : (
+          <span {...tooltipAttrs(details.join("\n"), undefined, true)}>{label}</span>
+        )}
+      </span>
+    );
+  };
   const showTrace = !working && !!onInspectTurn && tools.length > 0;
   return (
     <Fold
@@ -113,12 +152,30 @@ export const ProcessRun = memo(function ProcessRun({
           <span className={clsx(styles.processParts, working && !stepping && styles.shimmer)}>
             {durationLabel ?? steps}
           </span>
-          {usage.failed.length > 0 && <span className={styles.processFailed}>{tx`${usage.failed.length} failed`}</span>}
+          {usage.mcp.length > 0 &&
+            stat(
+              "mcp",
+              usage.mcp,
+              usage.servers.length > 1
+                ? formatMessage(tx("{count} MCP servers"), { count: usage.servers.length })
+                : `${usage.servers[0] ?? tx("MCP")} ×${usage.mcp.length}`,
+            )}
+          {usage.skills.length > 0 &&
+            stat(
+              "skills",
+              usage.skills,
+              usage.skillNames.length === 1
+                ? formatMessage(tx("Skill: {name}"), { name: usage.skillNames[0]! })
+                : formatMessage(tx("{count} skills"), { count: usage.skillNames.length }),
+            )}
+          {usage.memory.length > 0 && stat("memory", usage.memory, memoryLabel(usage.memory, tx))}
+          {usage.failed.length > 0 &&
+            stat("trace", usage.failed, formatMessage(tx("{name} failed"), { name: usage.failed.length }))}
         </summary>
       }
     >
       <div className={styles.processBody}>
-        {about.length > 0 && <div className={styles.processAbout}>{about.join(" · ")}</div>}
+        {about && <div className={styles.processAbout}>{about}</div>}
         {row.entries.map(({ index, entry }) =>
           entry.type === "tool" ? (
             <ToolEntry key={index} task={task} entry={entry} entryIndex={index} />

@@ -194,8 +194,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
             task={task}
             entries={entries ?? null}
             head={head}
-            // MERGE-DESIGN(U1): our Session Usage pill opens upstream's usage tab.
-            onToggleUsage={() => openSessionUsage(id)}
+            onOpenUsage={() => openSessionUsage(id)}
             onOpenUsageFacet={(facet) => openSessionUsage(id, facet)}
             onFocusComposer={() => setInputFocus((n) => n + 1)}
             onOpenMemory={
@@ -222,7 +221,12 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
                 subagent={view ? (cards.at(-1) ?? null) : null}
                 rootCardIndex={cards[0] && entries && firstEntry(entries) + entries.indexOf(cards[0])}
                 onOpenSubagent={openSubagent}
-                onInspectTurn={!view ? (turn) => openSessionUsage(id, "trace", { kind: "turn", turn }) : undefined}
+                onInspectTurn={
+                  !view
+                    ? (turn, facet = "trace", focusEntry) =>
+                        openSessionUsage(id, facet, { kind: "turn", turn }, focusEntry)
+                    : undefined
+                }
                 traceEntry={shown && !view && typeof jump?.target === "number" ? jump.target : undefined}
                 turnsRequest={turnsRequest}
                 finding={finding}

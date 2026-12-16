@@ -33,7 +33,7 @@ import { ImageStrip } from "../ImageStrip";
 import { entriesKey, isBusy, replyTimes, replyTurns, subagentWorking, turnNumbers, type SubagentEntry } from "../model";
 import { selectionIn } from "../selection";
 import styles from "../Session.module.css";
-import { useObservabilityUi } from "../observabilityModel";
+import { useObservabilityUi, type ObservabilityFacet } from "../observabilityModel";
 import { agentIcon, loadEarlierEntries, useAgents } from "../store";
 import { loadBoard, swarmBriefReply, useBoard, useSwarm } from "../swarm";
 import { thoughtDurations, turnReport } from "../timeline";
@@ -321,8 +321,8 @@ interface StreamProps {
   subagent: SubagentEntry | null;
   rootCardIndex?: number;
   onOpenSubagent: (id: string) => void;
-  /** Opens the usage of a turn (its trace) from its process rows. */
-  onInspectTurn?: (turn: number) => void;
+  /** Opens the usage of a turn from its process rows: its trace, or one facet and entry. */
+  onInspectTurn?: (turn: number, facet?: ObservabilityFacet, focusEntry?: number) => void;
   traceEntry?: number;
   finding: boolean;
   /** Bumped by Find in Conversation: focus the find field again. */
@@ -1121,6 +1121,7 @@ export function Stream({
             busy={busy}
             thinking={thinking}
             turnIndex={runTurns.get(row.index) ?? 1}
+            offset={offset}
             onInspectTurn={onInspectTurn}
             onDiagramDrawn={onDiagramDrawn}
           />
@@ -1136,6 +1137,7 @@ export function Stream({
       busy,
       thinking,
       runTurns,
+      offset,
       onInspectTurn,
       onDiagramDrawn,
       renderRow,
