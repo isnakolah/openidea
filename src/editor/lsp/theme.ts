@@ -341,13 +341,6 @@ export const lspTheme = EditorView.theme({
     overflow: "hidden",
     padding: "0",
   },
-  // MERGE-DESIGN(H1): what documentation plugins append below the card.
-  ".cm-lsp-hover-doc > .cm-lsp-hover-append": {
-    borderTop: "1px solid var(--border-popup)",
-    maxHeight: "min(11rem, 26vh)",
-    overflow: "auto",
-    padding: "var(--space-2)",
-  },
   ".cm-lsp-link-button": {
     display: "inline-flex",
     flexWrap: "wrap",

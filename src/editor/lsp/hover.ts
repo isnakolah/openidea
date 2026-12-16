@@ -32,7 +32,7 @@ import {
 } from "@/platform/ipc";
 import { executeAction } from "@/platform/actions";
 import { diagnosticsAt, type PlacedDiagnostic } from "./diagnostics";
-import { isEmptyMarkup, languageForPath, renderMarkup } from "./markdown";
+import { isEmptyMarkup, languageForPath } from "./markdown";
 import { selectableText } from "@/ui/selectableText";
 import { docOf, lspRequest, reportLspError } from "./lsp";
 import { requestNavigation } from "./configurationNavigation";
@@ -60,7 +60,7 @@ import {
 } from "./docs";
 import { mountHoverCard, type HoverCardActions, type HoverCardSources } from "./HoverCard";
 import { commitsOf, type HoverCommit } from "./hoverParts";
-import { appendHoverDocumentation } from "./hoverAppend";
+import { appendHoverDocumentation, hoverPluginDocs } from "./hoverAppend";
 import { structure } from "@/editor/structure";
 import { basename } from "@/platform/project";
 import { applyCodeAction, quickFixesAt } from "./intentions";
@@ -437,8 +437,10 @@ export async function hoverSource(view: EditorView, pos: number) {
             },
           }
         : null;
+      const pluginDocs = entry && source ? hoverPluginDocs() : null;
       const unmount = mountHoverCard(dom.appendChild(document.createElement("div")), {
         doc,
+        pluginDocs,
         problems: diags.map(({ diagnostic: d, contributed }) => ({
           severity: d.severity,
           message: d.message,
@@ -459,9 +461,10 @@ export async function hoverSource(view: EditorView, pos: number) {
         for (const id of requests) void commands.cancelRequest(id).catch(() => {});
         unmount();
       };
-      // MERGE-DESIGN(H1): documentation plugins append below the card, not inside it.
-      if (entry && doc && source && contextAtHover) {
+      // Documentation plugins answer after the card opened; the card shows them in its documentation.
+      if (entry && doc && source && contextAtHover && pluginDocs) {
         const native = source;
+        const docs = pluginDocs;
         const mount = tooltip.mount;
         tooltip.mount = (mountedView) => {
           mount?.(mountedView);
@@ -475,25 +478,11 @@ export async function hoverSource(view: EditorView, pos: number) {
             );
           };
           const stop = appendHoverDocumentation(contextAtHover.doc, native, isCurrent, (items) => {
-            for (const markdown of items) {
-              const section = renderMarkup(
-                { kind: "markdown", value: markdown },
-                entry.language,
-                undefined,
-                undefined,
-                true,
-              );
-              section.classList.add("cm-lsp-hover-append");
-              dom.append(section);
-            }
+            docs.append(items);
             repositionTooltips(view);
           });
           const off = doc.subscribe((state) => {
-            if (state.entries[state.index] === entry) return;
-            stop();
-            const contributions = dom.querySelectorAll(".cm-lsp-hover-append");
-            for (const section of contributions) section.remove();
-            if (contributions.length) repositionTooltips(view);
+            if (state.entries[state.index] !== entry) stop();
           });
           cleanup = () => {
             stop();

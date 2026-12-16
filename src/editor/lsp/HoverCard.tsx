@@ -12,6 +12,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -39,6 +40,7 @@ import type { DocEntry } from "./popupStore";
 import { DocView, DomContent } from "./DocView";
 import { highlightInto, renderMarkup } from "./markdown";
 import { containerOf, kindOf, splitHover, type HoverCommit } from "./hoverParts";
+import type { HoverPluginDocs, HoverPluginSection } from "./hoverAppend";
 import {
   cleanSignature,
   docSections,
@@ -89,6 +91,8 @@ export interface HoverCardActions {
 export interface HoverCardInput {
   /** The quick documentation; null for a hover with problems only. */
   doc: HoverDoc | null;
+  /** Documentation that plugins add after the card opened; shown with the hovered entry's documentation. */
+  pluginDocs?: HoverPluginDocs | null;
   problems: HoverCardProblem[];
   /** The hovered name, for the header when the documentation does not name it. */
   symbol: string | null;
@@ -431,6 +435,25 @@ function ListRow({ label, rows, render }: { label: string; rows: string[]; rende
   );
 }
 
+const NO_PLUGIN_DOCS: readonly HoverPluginSection[] = [];
+const noSubscription = () => () => {};
+const noPluginDocs = () => NO_PLUGIN_DOCS;
+
+function usePluginDocs(docs: HoverPluginDocs | null | undefined): readonly HoverPluginSection[] {
+  return useSyncExternalStore(docs?.subscribe ?? noSubscription, docs?.get ?? noPluginDocs);
+}
+
+/** Plugin documentation, one section per contribution, below the entry's own documentation. */
+function PluginDocs({ items, language }: { items: readonly HoverPluginSection[]; language: string | null }) {
+  return items.map((section) => (
+    <DomContent
+      key={section.id}
+      className={clsx(styles.slot, styles.docs, styles.pluginDocs, "cm-lsp-hover-append", selectableText)}
+      build={() => renderMarkup({ kind: "markdown", value: section.markdown }, language, undefined, undefined, true)}
+    />
+  ));
+}
+
 type DocHistoryState = ReturnType<HoverDoc["getState"]>;
 
 /** A card with documentation follows its history (links followed in it, Back). */
@@ -456,6 +479,9 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
   const [usages, setUsages] = useState<Loaded<number | null>>({ state: "loading" });
   const [commits, setCommits] = useState<Loaded<HoverCommit[] | null>>({ state: "loading" });
   const live = useRef(true);
+  const appended = usePluginDocs(input.pluginDocs);
+  // Plugins documented the hovered entry; a followed link shows without them.
+  const pluginDocs = history?.index === 0 && entry ? appended : NO_PLUGIN_DOCS;
 
   useEffect(() => {
     live.current = true;
@@ -479,7 +505,12 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
   if (doc && history && (history.index > 0 || history.entries.length > 1 || (!parts?.signature && !problems.length)))
     return (
       <div className={styles.followed} style={sizes}>
-        <DocView host={doc} history={history} themeClasses="" />
+        <DocView
+          host={doc}
+          history={history}
+          themeClasses=""
+          after={pluginDocs.length > 0 && <PluginDocs items={pluginDocs} language={entry?.language ?? null} />}
+        />
       </div>
     );
 
@@ -568,7 +599,7 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
         />
       )}
 
-      {!minimal && doc && (sections.body || hasSections(sections) || latest) && (
+      {!minimal && doc && (sections.body || hasSections(sections) || latest || pluginDocs.length > 0) && (
         <div className={styles.scroll}>
           {entry && sections.body && (
             <DomContent
@@ -579,6 +610,8 @@ function Card({ input, history }: { input: HoverCardInput; history: DocHistorySt
               }
             />
           )}
+
+          {pluginDocs.length > 0 && <PluginDocs items={pluginDocs} language={entry?.language ?? null} />}
 
           {(hasSections(sections) || latest) && (
             <dl className={clsx(styles.slot, styles.meta)}>

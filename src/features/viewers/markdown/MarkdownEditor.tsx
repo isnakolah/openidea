@@ -89,7 +89,7 @@ import { declaresMathMacros } from "@/editor/lsp/markdownMath";
 import { renderMath } from "@/editor/lsp/renderMarkdownMath";
 import type { renderMathSvg } from "./mathSvg";
 import { renderParallelMath } from "./parallelMathSvg";
-import { pinMarkdownMode, releaseMarkdownMode, useMarkdownMode, useMarkdownModes } from "./modes";
+import { pinMarkdownMode, releaseMarkdownMode, useMarkdownMode } from "./modes";
 import { MarkdownLayoutActions } from "./MarkdownLayoutActions";
 import {
   ANCHOR_PREFIX,
@@ -205,21 +205,14 @@ export function MarkdownEditor({
   // A document an agent wrote opens in Read; the user's own keep the layout chosen last.
   const byAgent = useFileDecorations((s) => !!s.providers.get(AGENT_FILE_DECORATIONS)?.has(path));
   const isMdx = !draftView && isMdxPath(path);
-  const resolved = useMarkdownMode(tabId, path);
-  const unpinned = useMarkdownModes((s) => !(tabId in s.byTab));
-  // MERGE-DESIGN(UI1): an agent's document opens in Read even when Default view mode names another.
-  const mode = byAgent && unpinned ? "preview" : resolved;
+  const initial = byAgent ? "preview" : undefined;
+  const mode = useMarkdownMode(tabId, path, initial);
   const tabError = useTabErrors((s) => s[tabId]);
   const shown = usePaneShown();
   const stacked = useMarkdownPreviewLayout() === "stacked";
   const sourcePath = usePreviewSourcePath(path, tabId, !draftView && shown && mode !== "editor");
   const filePath = draftView ? "" : path;
-  useEffect(() => {
-    if (byAgent && !(tabId in useMarkdownModes.getState().byTab)) {
-      useMarkdownModes.setState((s) => ({ byTab: { ...s.byTab, [tabId]: "preview" } }));
-    }
-    pinMarkdownMode(tabId, path);
-  }, [tabId, path, byAgent]);
+  useEffect(() => pinMarkdownMode(tabId, path, initial), [tabId, path, initial]);
   useEffect(() => () => releaseMarkdownMode(tabId), [tabId]);
   const ref = useRef<HTMLDivElement>(null);
   const editorRef = useRef<HTMLDivElement>(null);

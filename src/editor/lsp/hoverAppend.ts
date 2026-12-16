@@ -33,3 +33,31 @@ export function appendHoverDocumentation(
     });
   return close;
 }
+
+/** One plugin's section of a hover's documentation. */
+export interface HoverPluginSection {
+  id: number;
+  markdown: string;
+}
+
+/** The documentation plugins appended to one hover, read by the hover card. */
+export interface HoverPluginDocs {
+  get: () => readonly HoverPluginSection[];
+  subscribe: (listener: () => void) => () => void;
+}
+
+export function hoverPluginDocs(): HoverPluginDocs & { append: (markdown: string[]) => void } {
+  let items: readonly HoverPluginSection[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    get: () => items,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    append: (markdown) => {
+      items = [...items, ...markdown.map((text, i) => ({ id: items.length + i, markdown: text }))];
+      for (const listener of listeners) listener();
+    },
+  };
+}
