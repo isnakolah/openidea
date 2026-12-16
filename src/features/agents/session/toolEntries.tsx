@@ -20,7 +20,7 @@ import { cancelTask, useAgents } from "../store";
 import { acceptTaskFile, openChangeDiff, rollbackTaskFile } from "./ChangesTab";
 import { EditPreview } from "./EditPreview";
 import { Fold } from "./Folds";
-import { PlanSteps } from "./PlanSteps";
+import { PlanBars, PlanSteps } from "./PlanSteps";
 import { liveTool } from "./conversationRows";
 import { commandTitle, type RowTask, shortTitle, useNow } from "./shared";
 
@@ -793,8 +793,7 @@ export function SubagentCard({
   );
 }
 
-// MERGE-DESIGN(DA1): upstream's plan fold row, with our PlanSteps as its steps (upstream's PlanList dropped).
-/** A quiet collapsible row for an agent's plan update, expandable to inspect every step. */
+/** A quiet collapsible row for an agent's plan update, with the composer strip's bars; it opens on every step. */
 export const PlanEntry = memo(function PlanEntry({
   items,
   foldId,
@@ -817,7 +816,7 @@ export const PlanEntry = memo(function PlanEntry({
         summary={
           <summary className={styles.tool}>
             <Icon name="chevron-right" size={12} className={styles.toolChevron} />
-            <Icon name="todo" size={13} className={styles.toolKindIcon} />
+            <PlanBars items={items} />
             <span className={styles.planSummaryLabel}>{label}</span>
             {current && (
               <>

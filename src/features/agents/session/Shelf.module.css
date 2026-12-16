@@ -70,23 +70,6 @@
 .item.review {
   color: var(--link);
 }
-.bars {
-  display: inline-flex;
-  flex: none;
-  gap: var(--space-0-5);
-}
-.bars > span {
-  width: 8px;
-  height: 4px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
-}
-.bars > .barDone {
-  background: var(--success);
-}
-.bars > .barNow {
-  background: var(--accent);
-}
 .counts {
   display: inline-flex;
   flex: none;

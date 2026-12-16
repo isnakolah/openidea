@@ -49,7 +49,18 @@ describe("PlanEntry", () => {
     expect(screen.getByText("Run tests")).toBeInTheDocument();
   });
 
-  // MERGE-DESIGN(DA1): the steps are our PlanSteps (a ring, the current one marked, a check), not upstream's PlanList icons.
+  it("shows the plan's progress as the composer strip's bars", () => {
+    render(<PlanEntry items={sampleItems} />);
+    const bars = screen
+      .getByText("Plan 1/3")
+      .closest("summary")!
+      .querySelector("[aria-hidden='true'] > span")!.parentElement!;
+    expect(bars.children).toHaveLength(3);
+    expect(bars.children[0]!.className).toMatch(/barDone/);
+    expect(bars.children[1]!.className).toMatch(/barNow/);
+    expect(bars.children[2]!.className).toBe("");
+  });
+
   it("marks each step done, current or to come", () => {
     render(<PlanEntry items={sampleItems} />);
     fireEvent.click(screen.getByText("Plan 1/3").closest("summary")!);
