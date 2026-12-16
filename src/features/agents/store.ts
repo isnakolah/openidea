@@ -62,7 +62,7 @@ import {
 import { highestImageNumber, prependImagePrompt, retainedImages } from "./composerImages";
 import { withQuote } from "./conversation";
 import { loadSwarms, onSwarmEvent, resetSwarms, stripSwarmCommand } from "./swarm";
-// MERGE-DESIGN(O1): upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
+// Upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
 import {
   EMPTY_ORGANIZE,
   loadOrganize,
