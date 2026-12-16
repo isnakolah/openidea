@@ -337,7 +337,7 @@ a token.
 
 <!-- BEGIN GENERATED TOKEN REFERENCE: pnpm gen:theme-docs -->
 
-303 themeable tokens: 150 in the UI theme file, 153 in the editor colour scheme file.
+313 themeable tokens: 153 in the UI theme file, 160 in the editor colour scheme file.
 
 ### Surfaces (UI theme)
 
@@ -393,6 +393,14 @@ a token.
 |---|---|---|
 | `--chart-series` | `#e07a7c` | `#d9686a` |
 | `--chart-series-secondary` | `#d59637` | `#b55e12` |
+
+### Waterfall of a request: the API's code, its SQL, signing in (UI theme)
+
+| Token | Islands Dark | Islands Light |
+|---|---|---|
+| `--trace-code` | `#3871e1` | `#3871e1` |
+| `--trace-sql` | `#2aa395` | `#1f9483` |
+| `--trace-sign-in` | `#6f737a` | `#a8adbd` |
 
 ### Status (UI theme)
 
@@ -537,6 +545,18 @@ a token.
 | `--syn-bracket-3` | `#4ea7f0` | `#7b3814` |
 | `--syn-bracket-4` | `#6fc28b` | `#a3157f` |
 | `--syn-bracket-5` | `#e5906f` | `#00737d` |
+
+### Syntax of SQL in editors, consoles, the terminal and a request's results (editor scheme)
+
+| Token | Islands Dark | Islands Light |
+|---|---|---|
+| `--syn-sql-keyword` | `var(--syn-keyword)` | `var(--syn-keyword)` |
+| `--syn-sql-string` | `var(--syn-string)` | `var(--syn-string)` |
+| `--syn-sql-number` | `var(--syn-number)` | `var(--syn-number)` |
+| `--syn-sql-table` | `var(--syn-variable)` | `var(--syn-variable)` |
+| `--syn-sql-column` | `var(--syn-property)` | `var(--syn-property)` |
+| `--syn-sql-parameter` | `var(--syn-number)` | `var(--syn-number)` |
+| `--syn-sql-comment` | `var(--syn-comment)` | `var(--syn-comment)` |
 
 ### Editor (editor scheme)
 

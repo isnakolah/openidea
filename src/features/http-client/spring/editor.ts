@@ -22,6 +22,7 @@ import {
   type ContributedIntention,
   type EditorDocContext,
 } from "@/editor/api";
+import { gutterFlows } from "../gutterMenu";
 import { appendGeneratedRequests } from "../generatedRequests";
 import { executeAction } from "@/platform/actions";
 import { writeClipboardText } from "@/platform/clipboard";
@@ -466,7 +467,11 @@ export function springEditorExtension(ctx: EditorDocContext): Extension {
         if (!el || !mark) return false;
         const rect = el.getBoundingClientRect();
         event.preventDefault();
-        showContextMenu({ x: rect.left, y: rect.bottom + 2 }, mark.items(path, view.state.doc.toString()));
+        const found = gutterFlows()?.at(path, view.state.doc.lineAt(block.from).number - 1) ?? [];
+        showContextMenu({ x: rect.left, y: rect.bottom + 2 }, [
+          ...(found.length ? [...gutterFlows()!.items(found), { kind: "separator" as const }] : []),
+          ...mark.items(path, view.state.doc.toString()),
+        ]);
         return true;
       },
     }),

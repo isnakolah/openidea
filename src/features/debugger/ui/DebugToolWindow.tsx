@@ -32,7 +32,7 @@ import {
 import type { SelectOption } from "@/ui/Select";
 import { revealVertically } from "@/ui/Tabs";
 import { setMuted, useBreakpoints } from "../breakpoints/store";
-import { frameLabel, frameSourceNote, groupFrames } from "../frames";
+import { frameLabel, frameSourceNote, groupFrames, isLibraryFrame } from "../frames";
 import { blurDebugView, focusDebugView } from "./focusedView";
 import { useActionEnabled } from "./useActionEnabled";
 import {
@@ -70,7 +70,7 @@ import { useExpressionCompletion } from "./ExpressionCompletion";
 import { pushHistory, readHistory } from "./expressionHistory";
 import { sortVariables } from "../values";
 import { workflowSettings } from "@/platform/workflowSettings";
-import { useDebugSessionExtensions, usePaneShown } from "@/workbench/contributions";
+import { useDebugNotices, useDebugSessionExtensions, usePaneShown } from "@/workbench/contributions";
 import { useToolWindowPanelAnchor } from "@/workbench/toolwindows/store";
 import styles from "./DebugToolWindow.module.css";
 import { tx, useTx } from "@/platform/i18n";
@@ -228,6 +228,7 @@ function DebugView({ consolePane, sideDocked = false }: { consolePane?: ReactNod
   const tx = useTx();
   const active = useDebug((s) => (s.active != null ? s.sessions[s.active] : undefined));
   const extensionProviders = useDebugSessionExtensions((s) => s.providers);
+  const notices = useDebugNotices((s) => s.list);
   const muted = useBreakpoints((s) => s.muted);
   const [view, setView] = useState<{
     session: number | undefined;
@@ -292,6 +293,9 @@ function DebugView({ consolePane, sideDocked = false }: { consolePane?: ReactNod
   // So does the Disassembly view, its `disassemble` support.
   const hasDisassembly = !!active && sessionSupports("disassemble", active);
   const rootSession = active ? rootOf(active) : undefined;
+  const projectRoot = useProject((s) => s.project?.root ?? null);
+  const ownFrame = active?.frames.find((f) => !isLibraryFrame(f, projectRoot));
+  const stoppedAt = ownFrame?.path ? { path: ownFrame.path, line: ownFrame.line } : null;
   const extension =
     rootSession?.runConfig && extensionProviders.get(rootSession.runConfig.kind)
       ? extensionProviders.get(rootSession.runConfig.kind)!(rootSession.runConfig, rootSession.process)
@@ -415,6 +419,18 @@ function DebugView({ consolePane, sideDocked = false }: { consolePane?: ReactNod
           ))}
         </div>
       </div>
+      {notices.map(({ id, component: Notice }) => (
+        <Notice
+          key={id}
+          configId={rootSession?.runConfig?.id ?? null}
+          paused={active.status === "paused"}
+          at={stoppedAt}
+          showConsole={() => {
+            chosenTab = "console";
+            setView({ session: active.startedAt, status: active.status, tab: "console" });
+          }}
+        />
+      ))}
       <div role="tabpanel" id={`debug-panel-${tab}`} aria-labelledby={`debug-tab-${tab}`} className={styles.panel}>
         {tab === "variables" ? (
           <ThreadsAndVariables session={active} sideDocked={sideDocked} />

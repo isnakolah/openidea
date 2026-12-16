@@ -142,6 +142,10 @@ Shared agent skills live in `.agents/skills/` (`.claude/skills/` links to them):
   jdtls: time to feedback / first result / complete, results vs `evals/<language>/golden/`.
   Report: `target/eval/report.json`. Goldens and `evals/budgets.json` are changed by people only.
   Tool versions: `.github/tool-versions.env` (shared with Language smoke).
+- `pnpm eval:flows [-t <sample>]` — how well Claude builds API flows: it builds them for the sample
+  APIs in `evals/flows/samples/`, then bugs are planted and the flows must find them. Uses your Claude
+  account. Writes `evals/flows/last.json` (committed; `release:prepare` refuses a score older than the
+  sources it tests); `SAVE_BASELINE=1` also writes `baseline.json`, the score later runs are compared with.
 - `pnpm release:prepare <version>` — the release commit's changes: app version everywhere,
   `Cargo.lock`, and the plugin API snapshot when `wit/` moved to a new version.
 

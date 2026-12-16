@@ -18,6 +18,10 @@ function profile(p: Readonly<Record<string, string>>): {
   }
 }
 
+const watchedOnce = new Set<string>();
+/** The next run of this configuration takes code changes, whatever it is set to. */
+export const requestWatched = (configId: string) => void watchedOnce.add(configId);
+
 export function dotnetCommand(p: Readonly<Record<string, string>>, test = false) {
   return {
     command: p.executable || "dotnet",
@@ -25,6 +29,8 @@ export function dotnetCommand(p: Readonly<Record<string, string>>, test = false)
       // Without `--non-interactive`, an edit hot reload can't apply stops to ask before restarting.
       ...(!test && p.watch ? ["watch", "--non-interactive"] : []),
       ...(test ? ["test", p.project || ""] : ["run", "--project", p.project || ""]),
+      // The request trace's hook, which `dotnet watch` would leave out otherwise.
+      ...(!test && p.watch && p.watchEnv ? ["-e", p.watchEnv] : []),
       ...(p.framework ? ["--framework", p.framework] : []),
       ...(p.configuration ? ["--configuration", p.configuration] : []),
       ...(!test ? (p.launchProfile ? ["--launch-profile", p.launchProfile] : ["--no-launch-profile"]) : []),
@@ -178,7 +184,8 @@ export const dotnetProjectType: RunConfigTypeContribution = {
   ],
   commandLine: (p) => dotnetCommand(p),
   paramsFrom: dotnetRunParams,
-  async prepareLaunch(config) {
+  async prepareLaunch(saved) {
+    const config = watchedOnce.delete(saved.id) ? { ...saved, params: { ...saved.params, watch: "true" } } : saved;
     const resolved = await call(commands.runDotnetResolve(config, false));
     const p = resolved.params ?? {};
     // Materialize the profile so explicit environment/cwd edits also apply on older SDKs.

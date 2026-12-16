@@ -6,16 +6,16 @@ import styles from "../Swarm.module.css";
 
 const PREVIEW_LINES = 6;
 
-export function SwarmNotice({ text }: { text: string }) {
+export function SwarmNotice({ text, api = false }: { text: string; api?: boolean }) {
   const tx = useTx();
   const lines = text.split("\n");
   const long = lines.length > PREVIEW_LINES;
   const [open, setOpen] = useState(false);
   return (
-    <div className={styles.notice} role="note" aria-label={tx("Swarm notice")}>
+    <div className={styles.notice} role="note" aria-label={api ? tx("API testing") : tx("Swarm notice")}>
       <div className={styles.noticeHead}>
-        <Icon name="swarm" size={12} />
-        <span>{tx("Swarm")}</span>
+        <Icon name={api ? "api-flow" : "swarm"} size={12} />
+        <span>{api ? tx("API testing") : tx("Swarm")}</span>
       </div>
       <div className={styles.noticeText}>{open || !long ? text : lines.slice(0, PREVIEW_LINES).join("\n")}</div>
       {long && (

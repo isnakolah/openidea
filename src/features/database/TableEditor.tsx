@@ -35,7 +35,7 @@ import {
 } from "./model";
 import { loadCompletion, openDialog, openDdl, prefetchDdl, sourceById, useDatabase, withConnection } from "./store";
 import { tableInput, type TableRef } from "./tableInput";
-import { relatedRows, type RelatedRows } from "./relatedRows";
+import { relatedRows, whereEquals, type RelatedRows } from "./relatedRows";
 import styles from "./Database.module.css";
 import { registerTableEditor, tableEditorChanged, type TableEditorHandle } from "./tableEditorFocus";
 import { tx } from "@/platform/i18n";
@@ -83,6 +83,22 @@ export function openTableRows(id: string, schema: string, table: string, catalog
       filter: where,
       horizontalScrollLeft: 0,
     });
+  void editorService().openInput(input, { focus: true });
+}
+
+/** A row by the values of its key columns. */
+export type RowKey = Readonly<Record<string, Cell>>;
+
+/** Rows to select, of tabs about to open and (the functions) of those that are. */
+const rowsToShow = new Map<string, RowKey>();
+const rowRequests = new Map<string, (key: RowKey) => void>();
+
+/** Opens a table's tab with the row `key` names selected and in view. */
+export function openTableRow(id: string, schema: string, table: string, key: RowKey, catalog?: string) {
+  const input = tableInput(id, schema, table, catalog);
+  const show = rowRequests.get(input.key);
+  if (show) show(key);
+  else rowsToShow.set(input.key, key);
   void editorService().openInput(input, { focus: true });
 }
 
@@ -140,6 +156,13 @@ export function TableEditor({ input }: { input: EditorInput }) {
   const page = loadedPage?.page ?? null;
   const error = loadedPage?.error ?? null;
   const reload = () => setNonce((n) => n + 1);
+  // The row to select once its page is there; `filtered` when the filter was set to find it.
+  const [seek, setSeek] = useState<{ key: RowKey; filtered: boolean } | null>(() => {
+    const asked = rowsToShow.get(input.key);
+    return asked ? { key: asked, filtered: false } : null;
+  });
+  const [revealCell, setRevealCell] = useState<{ row: number; col: number; wholeRow: true } | null>(null);
+  useEffect(() => void rowsToShow.delete(input.key), [input.key]);
 
   useEffect(() => {
     const id: RequestId = nextRequestId();
@@ -295,13 +318,42 @@ export function TableEditor({ input }: { input: EditorInput }) {
   };
   const showRowsRef = useRef(showRows);
   showRowsRef.current = showRows;
+  const dirtyRef = useRef(false);
+  dirtyRef.current = hasEdits(edits);
   useEffect(() => {
     filterRequests.set(input.key, (where) => {
       setFilterText(where);
       showRowsRef.current({ offset: 0, filter: where });
     });
-    return () => void filterRequests.delete(input.key);
+    rowRequests.set(input.key, (row) => {
+      setSeek({ key: row, filtered: false });
+      // What it shows may be older than the row, unless edits would be lost.
+      if (!dirtyRef.current) setNonce((n) => n + 1);
+    });
+    return () => {
+      filterRequests.delete(input.key);
+      rowRequests.delete(input.key);
+    };
   }, [input.key]);
+  useEffect(() => {
+    if (!seek || loading || !page) return;
+    const columnsOf = Object.keys(seek.key);
+    const at = columnsOf.map((c) => names.indexOf(c));
+    const row = page.result.rows.findIndex((r) => at.every((i, n) => r[i] === seek.key[columnsOf[n]!]));
+    if (row >= 0) setRevealCell({ row, col: 0, wholeRow: true });
+    const type = (i: number) => gridColumns[at[i]!]?.type ?? "";
+    const where =
+      row >= 0 || seek.filtered || at.includes(-1)
+        ? null
+        : whereEquals(columnsOf, Object.values(seek.key), type, source?.driver);
+    if (where === null) return setSeek(null);
+    // On another page, or hidden by the filter: the table shows just that row.
+    setSeek({ ...seek, filtered: true });
+    setFilterText(where);
+    showRowsRef.current({ offset: 0, filter: where });
+    // Looks once per page that arrives; the rest derives from `page`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seek, loading, page]);
   // Referencing rows come from the source's schema model (cached per source).
   const hasPage = !!page;
   useEffect(() => {
@@ -584,6 +636,7 @@ export function TableEditor({ input }: { input: EditorInput }) {
             rowCount={rowCount}
             fixedRows={loaded}
             revealColumn={revealColumn}
+            revealCell={revealCell}
             value={value}
             panel={panel}
             onPanelChange={setPanel}

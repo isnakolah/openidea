@@ -47,6 +47,18 @@ pub fn status(root: &Path) -> DotnetStatus {
     status_with(root, ide_core::process::find_executable("dotnet", &path).as_deref())
 }
 
+/// The major version of the SDK `dotnet` runs in `dir`.
+pub fn sdk_major(dotnet: &str, dir: &Path) -> Option<u32> {
+    let path = ide_core::tool_path::search_path_in(dir);
+    let dotnet = ide_core::process::find_executable(dotnet, &path)?;
+    let env = [("DOTNET_CLI_UI_LANGUAGE", "en"), ("DOTNET_NOLOGO", "1")];
+    major(&query_in(&dotnet, &["--version"], Some(dir), &env, TIMEOUT)?)
+}
+
+fn major(version: &str) -> Option<u32> {
+    version.lines().last()?.trim().split('.').next()?.parse().ok()
+}
+
 fn status_with(root: &Path, dotnet: Option<&Path>) -> DotnetStatus {
     let run = |arg: &str| {
         let env = [("DOTNET_CLI_UI_LANGUAGE", "en"), ("DOTNET_NOLOGO", "1")];
@@ -202,6 +214,14 @@ pub fn user_secrets(id: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_major_version() {
+        assert_eq!(major("Welcome to .NET!\n11.0.100-rc.1.26425.128\n"), Some(11));
+        assert_eq!(major("9.0.321"), Some(9));
+        assert_eq!(major("no SDK was found"), None);
+        assert_eq!(major(""), None);
+    }
 
     #[test]
     fn user_secrets_live_under_appdata_on_windows_and_the_home_folder_elsewhere() {

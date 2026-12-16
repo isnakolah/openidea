@@ -131,6 +131,32 @@ public class TodoItemsController : ControllerBase
     ).toEqual(expected);
   });
 
+  it("reads interpolated route constants", () => {
+    const list = routes({
+      "Routes.cs": `public static class Routes {
+  public const string Api = "api/v1";
+  public static class Todos {
+    public const string Item = "todos/{id:int}";
+    public const string Complete = $"{Item}/complete";
+    public const string Share = $"{Api}/{{id}}/{nameof(Share)}";
+    public static readonly string Later = $"{Now()}/x";
+  }
+}`,
+      "TodosController.cs": `
+[ApiController, Route($"/{Routes.Api}")]
+public class TodosController : ControllerBase
+{
+    [HttpPost(Routes.Todos.Complete)] public IActionResult Complete(int id) => Ok();
+    [HttpPost("/" + Routes.Todos.Share)] public IActionResult Share(int id) => Ok();
+    [HttpGet(Routes.Todos.Later)] public IActionResult Later() => Ok();
+}`,
+    });
+    expect(shown(list)).toEqual([
+      "POST /api/v1/todos/{id}/complete TodosController.Complete",
+      "POST /api/v1/{id}/Share TodosController.Share",
+    ]);
+  });
+
   it("reads route templates from constants, concatenations and other classes' constants", () => {
     const list = routes({
       "Routes.cs": `public static class ApiRoutes { public const string Root = "api/v1"; public static readonly string Users = Root + "/users"; }`,
@@ -349,6 +375,59 @@ public static class TodoEndpoints
     ]);
   });
 
+  it("follows the receiver of C# 14 extension blocks, one per file", () => {
+    const block = (cls: string, type: string, body: string) => `
+internal static class ${cls}
+{
+    extension(${type} app)
+    {
+${body}
+    }
+}`;
+    const list = routes({
+      "Program.cs": `
+var app = builder.Build();
+app.MapGet("/health", () => 1);
+app.MapEndpoints();
+app.MapGroup("/v2").MapTodosEndpoints();
+`,
+      "EndpointMappings.cs": block(
+        "EndpointMappings",
+        "WebApplication",
+        `        public WebApplication MapEndpoints()
+        {
+            app.MapAuthEndpoints();
+            return app;
+        }`,
+      ),
+      "AuthEndpoints.cs": block(
+        "AuthEndpoints",
+        "WebApplication",
+        `        public WebApplication MapAuthEndpoints()
+        {
+            RouteGroupBuilder endpoints = app.MapGroup("").WithTags("Auth").AddEndpointFilter<ErrorFilter>();
+            endpoints.MapPost("api/v1/auth/login", static async ([AsParameters] Login request) => 1);
+            return app;
+        }`,
+      ),
+      "TodosEndpoints.cs": block(
+        "TodosEndpoints",
+        "IEndpointRouteBuilder",
+        `        public void MapTodosEndpoints()
+        {
+            app.MapGet("todos", () => 1);
+        }
+        public void MapUncalledEndpoints() => app.MapGet("uncalled", () => 1);`,
+      ),
+    });
+    expect(shown(list)).toEqual([
+      "GET /health Program",
+      "POST /api/v1/auth/login AuthEndpoints",
+      "GET /v2/todos TodosEndpoints",
+      "GET /uncalled TodosEndpoints",
+    ]);
+  });
+
   it("leaves out a route under a prefix only known at runtime", () => {
     expect(
       one(`var g = app.MapGroup(Config.Prefix()); g.MapGet("/x", () => 1); app.MapGet("/y", () => 1);`, "Program.cs"),
@@ -519,6 +598,76 @@ static void Configure(WebApplication web) { web.MapGet("/y", () => 1); }`,
       "* /x XController.Pair",
       "GET /x/{code} XController.Code",
       "GET /crud/{id} ItemsController.Get",
+    ]);
+  });
+});
+
+describe("routes a request type declares", () => {
+  const command = `
+namespace Api.Todos;
+[Authorize]
+[ActionCommand(Routes.Todos.Archive)]
+public sealed record TodoArchiveCommand([FromRoute] TodoId Id);`;
+  const mapping = (type: string) => `
+public static class TodosEndpoints
+{
+    public static void MapTodos(this WebApplication app)
+    {
+        app.MapPost("/api/v1/todos/{id}/archive", static async (
+            [FromServices] IRequestPipeline<${type}, Outcome<TodoViewModel>> pipeline,
+            [AsParameters] ${type} request) => await pipeline.SendAsync(request));
+    }
+}`;
+  const constants = `public static class Routes { public static class Todos { public const string Archive = "/api/v1/todos/{id}/archive"; } }`;
+
+  it("points at the attribute someone wrote, not at the generated mapping", () => {
+    const [route, ...rest] = routes({
+      "Routes.cs": constants,
+      "TodoArchiveCommand.cs": command,
+      "TodosEndpoints.cs": mapping("TodoArchiveCommand"),
+    });
+    expect(rest).toEqual([]);
+    expect(route).toMatchObject({
+      method: "POST",
+      url: "/api/v1/todos/{id}/archive",
+      controller: "TodosEndpoints",
+      handler: "TodoArchiveCommand",
+      path: "/p/TodoArchiveCommand.cs",
+      rel: "TodoArchiveCommand.cs",
+      line: 3,
+      col: 1,
+      mapped: { path: "/p/TodosEndpoints.cs", line: 5 },
+    });
+  });
+
+  it("tells apart constants of the same name in other classes", () => {
+    const keys = `public static class FeatureKeys { public static class Todos { public const string Archive = "Todos.Archive"; } }`;
+    const flagged = command.replace("[ActionCommand", "[FeatureFlag(FeatureKeys.Todos.Archive)]\n[ActionCommand");
+    for (const files of [{ "Keys.cs": keys, "Routes.cs": constants }, { "Routes.cs": constants }] as Record<
+      string,
+      string
+    >[])
+      expect(routes({ ...files, "C.cs": flagged, "TodosEndpoints.cs": mapping("TodoArchiveCommand") })).toMatchObject([
+        { path: "/p/C.cs", line: 4 },
+      ]);
+    expect(
+      one(`${keys}\n${constants}\npublic static class E { public static void Map(this WebApplication app)
+        { app.MapPost(Api.Routes.Todos.Archive, () => 1); } }`),
+    ).toEqual(["POST /api/v1/todos/{id}/archive E"]);
+  });
+
+  it("stays at the mapping when the type's attributes name another route, or no route", () => {
+    const other = command.replace("Routes.Todos.Archive", '"/api/v1/todos/{id}"');
+    for (const text of [other, command.replace("Routes.Todos.Archive", '"Todos"'), "public record TodoArchiveCommand;"])
+      expect(
+        routes({ "Routes.cs": constants, "C.cs": text, "TodosEndpoints.cs": mapping("TodoArchiveCommand") }),
+      ).toMatchObject([{ path: "/p/TodosEndpoints.cs", handler: "", line: 5 }]);
+  });
+
+  it("accepts a literal route with constraints, on a class", () => {
+    const text = `[Endpoint("api/v1/todos/{id:int}/archive")]\npublic class TodoArchiveCommand { }`;
+    expect(routes({ "C.cs": text, "TodosEndpoints.cs": mapping("TodoArchiveCommand") })).toMatchObject([
+      { path: "/p/C.cs", handler: "TodoArchiveCommand", line: 0 },
     ]);
   });
 });

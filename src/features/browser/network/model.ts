@@ -3,6 +3,7 @@
  * how it reads (path, B2C step, decoded `tx`), how it is copied (cURL, `.http`, with credentials
  * redacted), and what the server logs say about it (error, SQL, time split).
  */
+import { requestFinishedMs, sqlCommands } from "@/platform/serverLog";
 import type { NetworkEntry } from "../model";
 
 const LOOPBACK = /^(?:localhost|127(?:\.\d{1,3}){3}|\[::1\]|(?:[\w-]+\.)*localhost)$/i;
@@ -222,74 +223,7 @@ export function filterEntries<T extends NetworkEntry>(entries: readonly T[], fil
 }
 
 // ---------------------------------------------------------------------------
-// Server logs
-
-export interface SqlCommand {
-  ms: number | null;
-  text: string;
-}
-
-/** EF Core's `Executed DbCommand (12ms) [Parameters=…]` entries, each with the SQL lines under it. */
-export function sqlCommands(lines: readonly string[]): SqlCommand[] {
-  const out: SqlCommand[] = [];
-  let current: SqlCommand | null = null;
-  for (const line of lines) {
-    const m = /Executed DbCommand \((\d+(?:\.\d+)?)\s*ms\)/i.exec(line);
-    if (m) {
-      current = { ms: Number(m[1]), text: line.slice(m.index).trim() };
-      out.push(current);
-    } else if (current && /^\s/.test(line) && line.trim()) {
-      current.text += `\n${line.trim()}`;
-    } else {
-      current = null;
-    }
-  }
-  return out;
-}
-
-export interface LogFrame {
-  symbol: string;
-  path: string;
-  /** 1-based, as the stack trace prints it. */
-  line: number;
-}
-
-export interface LogError {
-  message: string;
-  frames: LogFrame[];
-}
-
-const ERROR_LINE =
-  /\bfail:|\[(?:ERR|Error|FTL|Fatal|Critical)\]|\b(?:ERROR|CRITICAL)\b|"Level"\s*:\s*"(?:Error|Fatal|Critical)"|Exception\b/;
-const FRAME = /\bat\s+([\w.<>`[\]+, ]+?)(?:\([^)]*\))?\s+in\s+(.+?):line\s+(\d+)/;
-
-/** The first error in a service's log for a request, with the stack frames in project files. */
-export function logError(lines: readonly string[]): LogError | null {
-  const at = lines.findIndex((l) => ERROR_LINE.test(l));
-  if (at < 0) return null;
-  const frames: LogFrame[] = [];
-  let message = lines[at]!.trim();
-  for (const line of lines.slice(at + 1, at + 80)) {
-    const frame = FRAME.exec(line);
-    if (frame) {
-      frames.push({ symbol: frame[1]!.trim(), path: frame[2]!.trim(), line: Number(frame[3]) });
-      continue;
-    }
-    // The exception's own line (`System.InvalidOperationException: …`) follows the log line.
-    if (frames.length === 0 && /^\s*[\w.]+(?:Exception|Error):/.test(line)) message = `${message} ${line.trim()}`;
-  }
-  return { message, frames: frames.slice(0, 8) };
-}
-
-/** `Request finished HTTP/1.1 POST … - 500 - 1180.2ms` (or `in 1180.2ms`): the service's own time. */
-export function requestFinishedMs(lines: readonly string[]): number | null {
-  for (const line of lines) {
-    if (!/Request finished/i.test(line)) continue;
-    const m = /(?:\bin\s+|-\s*)(\d+(?:\.\d+)?)\s*ms\b/i.exec(line);
-    if (m) return Number(m[1]);
-  }
-  return null;
-}
+// Server logs (read in `@/platform/serverLog`)
 
 export interface TimeSplit {
   total: number;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EndpointEntry } from "@/workbench/contributions";
-import { endpointRow, filterEndpoints, groupBy, navigationTarget, relativeTo } from "./model";
+import { byPath, endpointRow, filterEndpoints, groupBy, navigationTarget, relativeTo } from "./model";
 
 function entry(overrides: Partial<EndpointEntry> = {}): EndpointEntry {
   return {
@@ -38,6 +38,19 @@ describe("Endpoints tool window model", () => {
       line: 0,
       col: 0,
     });
+  });
+
+  it("lists a resource's own routes before the ones below it", () => {
+    const rows = ["POST /todos/{id}/reopen", "DELETE /todos/{id}", "POST /todos", "GET /todos/{id}", "GET /todos"].map(
+      (r, i) => endpointRow(entry({ method: r.split(" ")[0]!, url: r.split(" ")[1]! }), i, null),
+    );
+    expect(byPath(rows).map((r) => `${r.method} ${r.path}`)).toEqual([
+      "GET /todos",
+      "POST /todos",
+      "GET /todos/{id}",
+      "DELETE /todos/{id}",
+      "POST /todos/{id}/reopen",
+    ]);
   });
 
   it("defaults built-in endpoints to Spring and plugin endpoints to Plugin", () => {

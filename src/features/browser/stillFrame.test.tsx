@@ -13,6 +13,7 @@ vi.mock("@tauri-apps/api/core", () => ({
   },
 }));
 
+import { floatsOverPanes } from "@/ui/popupState";
 import { browserNative } from "./native";
 import { useCovered } from "./stillFrame";
 
@@ -357,6 +358,39 @@ describe("still frame while an overlay covers the browser pane", () => {
     expect(count("snapshot", mark)).toBe(2);
     expect(count("show", mark)).toBe(0);
     expect(log.slice(mark)).not.toContain("live");
+  });
+
+  it("gives way to a balloon inside the app, until the user clicks the page", async () => {
+    const root = document.createElement("div");
+    root.id = "root";
+    document.body.appendChild(root);
+    const { container } = render(<Pane view={1} />, { container: root });
+    await frames(2);
+    const balloon = document.createElement("div");
+    place(balloon, { left: 600, top: 500, right: 780, bottom: 600 });
+    root.appendChild(balloon);
+    await settle();
+    // Nothing tells the browser about it yet.
+    expect(lastCovered()).toBe(false);
+    const gone = floatsOverPanes(balloon)!;
+    await settle();
+    expect(lastCovered()).toBe(true);
+    expect(log.filter((e) => e === "show" || e === "hide").at(-1)).toBe("hide");
+    stillImage(container as HTMLElement)!.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    await settle();
+    expect(lastCovered()).toBe(false);
+    expect(log.filter((e) => e === "show" || e === "hide").at(-1)).toBe("show");
+    gone();
+    // The next one is seen again.
+    const next = document.createElement("div");
+    place(next, { left: 600, top: 500, right: 780, bottom: 600 });
+    root.appendChild(next);
+    const closed = floatsOverPanes(next)!;
+    await settle();
+    expect(lastCovered()).toBe(true);
+    closed();
+    await settle();
+    expect(lastCovered()).toBe(false);
   });
 });
 

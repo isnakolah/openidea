@@ -158,6 +158,7 @@ const entry = (r: AspnetRoute): EndpointEntry => ({
   rel: r.rel,
   line: r.line,
   col: r.col,
+  ...(r.mapped ? { mapped: r.mapped } : {}),
 });
 
 /**

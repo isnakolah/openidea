@@ -112,46 +112,58 @@
   margin-left: 4px;
 }
 
-/* `/photos/:id [GET]` … PhotosController */
+/* `GET /photos/:id`, and whether a flow covers it. */
 .endpoint {
-  display: grid;
-  grid-template-columns: auto minmax(0, 5fr) auto minmax(0, 2fr);
+  display: flex;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: 14px;
   flex: 1;
   min-width: 0;
   white-space: nowrap;
 }
-.endpointIcon {
-  color: var(--fg-muted);
-}
-.path,
-.controller {
+.path {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .verb {
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-  font-weight: 600;
-}
-.endpoint .verb {
   min-width: var(--endpoint-method-width);
 }
-.get {
-  color: var(--info);
-}
-.post {
-  color: var(--success, var(--info));
-}
-.put {
-  color: var(--warning);
-}
-.delete {
-  color: var(--danger);
-}
-.controller {
+.mark {
+  flex: none;
   color: var(--fg-muted);
+}
+.markOk {
+  flex: none;
+  color: var(--success);
+}
+.endpoints {
+  display: flex;
+  flex-direction: column;
+}
+.endpoints > :last-child {
+  flex: 1;
+  min-height: 0;
+}
+.sectionHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 26px;
+  padding: 0 12px 0 10px;
+  border: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sectionTitle {
+  color: var(--fg-strong);
+  font-weight: 600;
 }
 
 /* Details pane. */
@@ -162,24 +174,12 @@
   min-height: 0;
   border-top: 1px solid var(--border);
 }
-.detailTabs {
-  flex: none;
-  border: 0;
-  background: none;
-  border-bottom: 1px solid var(--border);
-}
 .detailEmpty {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--fg-muted);
-}
-.httpTab {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 .request {
   flex: 1;
@@ -190,81 +190,7 @@
   font-size: var(--fs-code, var(--fs-ui));
   background: var(--bg-editor);
 }
-.requestLine {
-  display: flex;
-  align-items: center;
-  min-height: 22px;
-  white-space: pre;
-}
-.requestMain {
-  background: var(--bg-tree-hover, color-mix(in srgb, var(--fg-strong) 4%, transparent));
-}
-.requestGutter {
-  flex: none;
-  width: 34px;
-  display: flex;
-  justify-content: center;
-}
-.requestText {
-  flex: 1;
-  min-width: 0;
-  padding-right: 8px;
-  color: var(--fg-muted);
-}
-.requestMain .requestText {
-  color: var(--fg);
-}
-.detailButtons {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  padding: 8px;
-  border-top: 1px solid var(--border);
-}
-
 /* Documentation tab. */
-.docs {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 8px 12px;
-}
-.docList {
-  margin: 0;
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: var(--space-1) var(--space-4);
-}
-.docRow {
-  display: contents;
-}
-.docRow dt {
-  color: var(--fg-muted);
-}
-.docRow dd {
-  margin: 0;
-  font-family: var(--font-mono);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.link {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: bottom;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--link, var(--info));
-  font: inherit;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
 .loading {
   display: flex;
   align-items: center;

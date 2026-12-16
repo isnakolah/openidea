@@ -20,6 +20,7 @@ import {
   SplitPanel,
   Tabs,
   showContextMenu,
+  SqlText,
   type MenuItem,
   type TabItem,
 } from "@/ui";
@@ -30,6 +31,7 @@ import {
   type NetworkHop,
   type NetworkHopLog,
 } from "@/workbench/contributions";
+import { logError, sqlCommands } from "@/platform/serverLog";
 import { JsonView } from "../json/JsonView";
 import { isJsonContentType } from "../json/model";
 import { formatDuration, hostLabel, type NetworkEntry } from "../model";
@@ -44,9 +46,7 @@ import {
   displayPath,
   filterEntries,
   isFailed,
-  logError,
   slowRemote,
-  sqlCommands,
   timeSplit,
   type RequestKind,
 } from "./model";
@@ -787,7 +787,9 @@ function Details({ tab, entry }: { tab: BrowserTab; entry: NetworkEntry }) {
     content = sql.length ? (
       sql.map((c) => (
         <pre key={`${c.ms}:${c.text}`} className={styles.pre}>
-          {c.text}
+          {c.text.split("\n", 1)[0]}
+          {c.text.includes("\n") && "\n"}
+          <SqlText sql={c.text.slice(c.text.indexOf("\n") + 1 || c.text.length)} />
         </pre>
       ))
     ) : (

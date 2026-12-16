@@ -238,6 +238,9 @@ process) and its output so far.{OUTPUT}{SEQUENCE}{INTERVENTIONS}"
             if command.trim().is_empty() {
                 return Err(IdeError::invalid("command must not be empty"));
             }
+            if let Some(sent) = crate::mcp::api::instead(&call, &command).await? {
+                return Output::json(sent);
+            }
             let cwd = match call.opt_str("workingDirectory")?.filter(|d| !d.trim().is_empty()) {
                 Some(dir) => {
                     let path = call.resolve_inside(&dir)?;

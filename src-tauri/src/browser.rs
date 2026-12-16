@@ -288,3 +288,24 @@ pub enum HistoryOp {
     Reload,
     Stop,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_lets_go_of_its_own_views_only() {
+        let state = BrowserState::default();
+        let project = state.project("/p", std::path::Path::new("/nowhere"));
+        let open = |window: &str| state.add_view(window, project.clone(), Channel::new(|_| Ok(()))).id;
+        let (first, other, second) = (open("main"), open("project-1"), open("main"));
+        let mut gone = state.remove_window("main");
+        gone.sort_unstable();
+        assert_eq!(gone, [first, second]);
+        assert!(state.view(first).is_err());
+        assert!(state.view(other).is_ok());
+        assert!(state.remove_window("main").is_empty());
+        // Ids aren't used again: a late call of the old page can't reach a new view.
+        assert!(open("main") > second);
+    }
+}

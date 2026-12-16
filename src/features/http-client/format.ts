@@ -137,5 +137,6 @@ export function formatSize(value: number | null): string {
 
 export function formatMs(value: number | null): string {
   const ms = value ?? 0;
+  if (ms > 0 && ms < 0.5) return "<1 ms";
   return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(2)} s`;
 }

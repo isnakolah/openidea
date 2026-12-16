@@ -2,7 +2,13 @@ import { foldInside, foldNodeProp, type LRLanguage } from "@codemirror/language"
 import type { SQLDialect } from "@codemirror/lang-sql";
 import type { EditorState } from "@codemirror/state";
 import type { SyntaxNode } from "@lezer/common";
-import { styleTags, tags } from "@lezer/highlight";
+import { styleTags, Tag, tags } from "@lezer/highlight";
+
+/** SQL has its own scheme page; its names get their roles from `sqlNames`. */
+export const sqlKeyword = Tag.define(tags.keyword);
+export const sqlString = Tag.define(tags.string);
+export const sqlNumber = Tag.define(tags.number);
+export const sqlComment = Tag.define(tags.comment);
 
 /** Fold the SELECT body after its own keyword, including in INSERT … SELECT. */
 function foldSelectPart(node: SyntaxNode, state: EditorState) {
@@ -17,7 +23,14 @@ function foldSelectPart(node: SyntaxNode, state: EditorState) {
 export function sqlEditorLanguage(dialect: SQLDialect): LRLanguage {
   return dialect.language.configure({
     props: [
-      styleTags({ QuotedIdentifier: tags.name }),
+      styleTags({
+        "Keyword Bool Null": sqlKeyword,
+        String: sqlString,
+        Number: sqlNumber,
+        "LineComment BlockComment": sqlComment,
+        // `sqlNames` tells tables from columns.
+        "QuotedIdentifier SpecialVar": tags.name,
+      }),
       foldNodeProp.add({ Parens: foldInside, Statement: foldSelectPart }),
     ],
   });

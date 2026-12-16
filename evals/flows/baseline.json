@@ -1,0 +1,25 @@
+{
+  "scores": {
+    "aspnet": {
+      "found": 1,
+      "firstTry": 0.8,
+      "falseAlarms": 0,
+      "secondsPerFlow": 12,
+      "tokensPerFlow": 5485
+    },
+    "spring": {
+      "found": 1,
+      "firstTry": 0.8,
+      "falseAlarms": 0,
+      "secondsPerFlow": 11,
+      "tokensPerFlow": 4057
+    },
+    "fastapi": {
+      "found": 1,
+      "firstTry": 0.5,
+      "falseAlarms": 0,
+      "secondsPerFlow": 15,
+      "tokensPerFlow": 5231
+    }
+  }
+}

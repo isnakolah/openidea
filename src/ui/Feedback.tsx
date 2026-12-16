@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import clsx from "clsx";
 import { Icon, type IconName } from "./icons";
 import { IconButton } from "./Button";
@@ -95,6 +95,7 @@ export interface ToastProps {
   className?: string;
   onPointerEnter?: () => void;
   onPointerLeave?: () => void;
+  ref?: Ref<HTMLDivElement>;
 }
 
 const LEVEL_ICON: Record<ToastLevel, IconName> = { info: "info", warning: "warning", error: "error", success: "check" };
@@ -111,10 +112,12 @@ export function Toast({
   className,
   onPointerEnter,
   onPointerLeave,
+  ref,
 }: ToastProps) {
   const tx = useTx();
   return (
     <div
+      ref={ref}
       className={clsx(styles.toast, variant === "history" && styles.toastHistory, className)}
       role={level === "error" ? "alert" : "status"}
       data-level={level}

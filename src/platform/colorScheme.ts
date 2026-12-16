@@ -455,6 +455,14 @@ const BASE_ATTRIBUTES: readonly AttributeDef[] = [
   syn("mdCode", "Code span", ["Markdown"], "markup-code"),
   syn("mdLink", "Link", ["Markdown"], "link", { defaultEffect: "underline" }),
   syn("regexp", "Regular expression", ["RegExp"], "regexp"),
+  // Not scoped to SQL editors: queries in the consoles, the terminal and a request's results follow them too.
+  syn("sql.keyword", "Keyword", ["SQL"], "sql-keyword", { inherit: "keyword" }),
+  syn("sql.string", "String", ["SQL"], "sql-string", { inherit: "string" }),
+  syn("sql.number", "Number", ["SQL"], "sql-number", { inherit: "number" }),
+  syn("sql.table", "Table", ["SQL"], "sql-table", { inherit: "variable" }),
+  syn("sql.column", "Column", ["SQL"], "sql-column", { inherit: "property" }),
+  syn("sql.parameter", "Parameter", ["SQL"], "sql-parameter", { inherit: "number" }),
+  syn("sql.comment", "Comment", ["SQL"], "sql-comment", { inherit: "comment" }),
 ];
 
 const JS = "JavaScript and TypeScript";

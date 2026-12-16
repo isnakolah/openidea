@@ -237,6 +237,8 @@ export const intellijMacos: Record<string, string[]> = {
   "refactor.extractVariable": ["Meta+Alt+V"],
   "refactor.extractMethod": ["Meta+Alt+M"],
   "refactor.extractConstant": ["Meta+Alt+C"],
+  // In the Endpoints window, where nothing can be extracted.
+  "http.createFlow": ["Meta+Alt+F"],
   "refactor.extractField": ["Meta+Alt+F"],
   "refactor.extractParameter": ["Meta+Alt+P"],
   // Git.CreateNewBranch shares Inline's key in IDEA. Listed first, so Inline wins in a text

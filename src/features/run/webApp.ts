@@ -219,11 +219,16 @@ const defaultHooks: WebAppHooks = {
   },
 };
 
-/** Configurations whose next answer opens in the IDE browser whatever their setting ("Run and open"). */
-const openRequested = new Set<string>();
+/** Where the next answer of a configuration opens, whatever its setting ("Run and open"). */
+const openRequested = new Map<string, OpensIn>();
 
 export function requestOpenInIde(configId: string) {
-  openRequested.add(configId);
+  openRequested.set(configId, "ide");
+}
+
+/** Started for something else than looking at it: its page stays closed this time. */
+export function requestNotOpened(configId: string) {
+  openRequested.set(configId, "none");
 }
 
 interface Watcher {
@@ -289,9 +294,10 @@ function watch(session: RunSession, hooks: WebAppHooks): Watcher {
       answered = true;
       patchApp(sessionId, { answered: true });
       if (!declared) remember(config.id, target);
-      const forced = openRequested.delete(config.id);
+      const forced = openRequested.get(config.id);
+      openRequested.delete(config.id);
       // Tomcat keeps its own "Open browser after launch".
-      if (forced || config.kind !== "tomcat") hooks.open(target, forced ? "ide" : opensIn(config), config);
+      if (forced || config.kind !== "tomcat") hooks.open(target, forced ?? opensIn(config), config);
       return;
     }
     if (Date.now() > deadline) return;
@@ -394,6 +400,27 @@ export async function runAndOpen(configId: string, run: (id: string) => Promise<
   await run(configId);
 }
 
+const RELOADERS: readonly [RegExp, string][] = [
+  [/\buvicorn\b.*--reload\b/, "uvicorn --reload"],
+  [/\bfastapi\s+dev\b/, "fastapi dev"],
+  [/\bflask\b.*(?:--debug|--reload)\b/, "flask --debug"],
+  [/\bmanage\.py\s+runserver\b(?!.*--noreload)/, "runserver"],
+  [/\bgunicorn\b.*--reload\b/, "gunicorn --reload"],
+  [/\bnodemon\b/, "nodemon"],
+  [/\b(?:tsx|node|bun)\b.*\s--?watch\b/, "--watch"],
+  [/\bnest\s+start\b.*--watch\b/, "nest --watch"],
+  [/\bquarkus(?::|\s+)dev\b|\bquarkusDev\b/, "quarkus dev"],
+  [/\bair\b(?:\s|$)/, "air"],
+];
+
+/** What restarts the app when its code changes, or undefined. */
+export function reloadsWith(config: Pick<RunConfig, "kind" | "command" | "args" | "params">): string | undefined {
+  if (config.kind === "dotnet")
+    return config.args[0] === "watch" || config.params?.watch === "true" ? "dotnet watch" : undefined;
+  const command = [config.command, ...config.args, ...Object.values(config.params ?? {})].join(" ");
+  return RELOADERS.find(([pattern]) => pattern.test(command))?.[1];
+}
+
 /** Keeps `useWebRunConfigs` (the browser's "Run and open" list) in step with configurations and runs. */
 export function publishWebRunConfigs(): () => void {
   const publish = () => {
@@ -409,6 +436,8 @@ export function publishWebRunConfigs(): () => void {
         name: c.name,
         url,
         running: sessions.some((s) => s.config.id === c.id && isLive(s)),
+        kind: c.kind,
+        reloads: reloadsWith(c),
       });
     }
     const before = useWebRunConfigs.getState().configs;
@@ -426,6 +455,12 @@ export function publishWebRunConfigs(): () => void {
   };
 }
 
+/** The lines of a session's console, a terminal one's too. */
+function consoleTexts(sessionId: string): readonly string[] {
+  const rt = runtime(sessionId);
+  return rt?.terminal?.textLines ?? rt?.console.lines.map((l) => l.text) ?? [];
+}
+
 /**
  * Console lines of the Run sessions that `matches` accepts, newest session first, at most
  * `limit`: a request's server log, found by its trace id.
@@ -434,10 +469,9 @@ export function consoleLinesMatching(matches: (line: string) => boolean, limit =
   const out: string[] = [];
   const sessions = [...useRun.getState().sessions].sort((a, b) => b.startedAt - a.startedAt);
   for (const s of sessions) {
-    const lines = runtime(s.id)?.console.lines ?? [];
-    for (const line of lines) {
-      if (!matches(line.text)) continue;
-      out.push(line.text);
+    for (const line of consoleTexts(s.id)) {
+      if (!matches(line)) continue;
+      out.push(line);
       if (out.length >= limit) return out;
     }
   }
@@ -465,8 +499,7 @@ export function consoleSessionLinesMatching(matches: (line: string) => boolean, 
   return sessions.map((s) => {
     const lines: string[] = [];
     let left = limit;
-    const texts = (runtime(s.id)?.console.lines ?? []).map((l) => l.text);
-    for (const entry of logEntries(texts)) {
+    for (const entry of logEntries(consoleTexts(s.id))) {
       if (left <= 0) break;
       if (!entry.some(matches)) continue;
       const taken = entry.slice(0, left);

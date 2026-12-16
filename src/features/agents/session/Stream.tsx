@@ -14,7 +14,7 @@ import {
   useSelectionBoundary,
   useSelectionVisibility,
 } from "@/ui";
-import { usePaneShown } from "@/workbench/contributions";
+import { SessionHeaderItems, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import {
   startTransition,
@@ -873,7 +873,8 @@ export function Stream({
     const watch = () => {
       for (let i = 0; i < el.children.length; i++) {
         const row = el.children[i]!;
-        if (row.classList.contains(styles.conversationRow!) && !observed.has(row)) {
+        const grows = row.classList.contains(styles.conversationRow!) || row.hasAttribute("data-transcript-item");
+        if (grows && !observed.has(row)) {
           observed.add(row);
           resize.observe(row);
         }
@@ -1525,6 +1526,9 @@ export function Stream({
                 <UserMessage task={rowTask} entry={pending} turn={null} turnCount={0} pending />
               </div>
             )}
+            {!subagent && entries !== null && (
+              <SessionHeaderItems task={task} placement="transcript" since={turnSince(entries)} />
+            )}
             <WorkingRow task={task} entries={entries} subagent={subagent} stepShown={liveStep !== null} />
           </div>
           {userTurns.length >= 3 && <TurnRail turns={userTurns} activeRow={effectiveActiveTurn} onJump={jumpToTurn} />}
@@ -1541,6 +1545,12 @@ interface TurnMarker {
   preview: string;
   steered?: boolean;
   subIndex?: number;
+}
+
+/** When the running or last turn started. */
+function turnSince(entries: readonly AgentEntry[]): number | null {
+  const asked = entries.findLast((e) => isVisibleUserMessage(e) && !e.steered);
+  return (asked?.type === "user" ? asked.sentMs : null) ?? null;
 }
 
 /** Whether an entry renders as a user-authored prompt in the conversation stream. */

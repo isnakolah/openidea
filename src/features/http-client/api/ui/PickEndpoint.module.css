@@ -1,0 +1,41 @@
+.chooser {
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+}
+.list {
+  max-height: 320px;
+  padding: 4px;
+  overflow: auto;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+}
+.on {
+  background: var(--bg-selected);
+}
+.verb {
+  flex: none;
+  min-width: 54px;
+}
+.path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.none {
+  padding: 8px;
+  color: var(--fg-muted);
+}

@@ -301,3 +301,13 @@ export function setMuted(muted: boolean) {
   persist();
   for (const path of Object.keys(useBreakpoints.getState().byFile)) scheduleSync(path);
 }
+
+/** A plain stop on `line` until the returned function is called, which puts back what was there. */
+export function stopOnce(path: string, line: number): () => void {
+  const before = breakpointsOf(path).filter((b) => b.line === line);
+  // Temporary, so one that is hit doesn't outlive an IDE closed while it is paused there.
+  const stop = makeBreakpoint(line, { temporary: true });
+  setFileBreakpoints(path, sortByLine([...breakpointsOf(path).filter((b) => b.line !== line), stop]));
+  return () =>
+    setFileBreakpoints(path, sortByLine([...breakpointsOf(path).filter((b) => b.id !== stop.id), ...before]));
+}

@@ -1,0 +1,121 @@
+.panel {
+  flex: none;
+  max-height: 60%;
+  overflow: auto;
+  border-bottom: 1px solid var(--border);
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 32px;
+  padding: 0 8px 0 12px;
+}
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.steps {
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+  max-height: 202px;
+  list-style: none;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius-row);
+  white-space: nowrap;
+}
+.number {
+  flex: none;
+  min-width: 18px;
+  color: var(--fg-muted);
+  text-align: right;
+}
+.on {
+  background: var(--bg-tree-selected-inactive);
+}
+.verb {
+  flex: none;
+  width: 54px;
+}
+.name,
+.link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.link {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.link:hover {
+  text-decoration: underline;
+}
+.stop,
+.waiting {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 3px;
+  border-radius: 50%;
+  background: var(--danger);
+}
+.waiting {
+  width: 4px;
+  height: 4px;
+  margin: 0 6px;
+  background: var(--fg-faint);
+}
+.through {
+  padding: 10px 6px 6px;
+  border-top: 1px solid var(--border);
+}
+.through > b {
+  padding: 0 6px;
+}
+.note {
+  margin: 0;
+  padding: 8px 12px 12px;
+  color: var(--fg-muted);
+}
+.notice {
+  flex: none;
+  border-bottom: 1px solid var(--border);
+}
+.noticeHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  padding: 0 12px;
+}
+.noticeHead .link {
+  text-align: left;
+}
+.noticeLog {
+  max-height: 120px;
+  padding: 0 12px 8px;
+  overflow: auto;
+}

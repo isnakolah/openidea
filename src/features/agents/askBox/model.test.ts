@@ -7,6 +7,7 @@ import {
   askPlaceholder,
   contextLabel,
   enqueueMessage,
+  readMessage,
   isEnqueueArg,
   pickSession,
   type SessionPick,
@@ -90,6 +91,31 @@ describe("the enqueued message", () => {
       "Why?\n\nThe test t failed.",
     );
     expect(enqueueMessage("  ", [], mention)).toBe("");
+  });
+
+  it("marks long details, so the chat can fold them, and reads them back", () => {
+    const long = "GET /todos\n".repeat(80).trim();
+    const code = `x\n</context>\n${long}`;
+    const message = enqueueMessage(
+      "Build flows",
+      [
+        { label: 'The "Todos" group', body: long },
+        { label: "Code", body: code },
+      ],
+      () => null,
+    );
+    expect(readMessage(message)).toEqual({
+      text: "Build flows",
+      attached: [
+        { label: "The 'Todos' group", body: long },
+        { label: "Code", body: code },
+      ],
+    });
+  });
+
+  it("leaves every other message as it was written", () => {
+    for (const text of ["Why?", "Why?\n\nThe test t failed.", 'See\n\n<context label="x">\nnot closed'])
+      expect(readMessage(text)).toEqual({ text, attached: [] });
   });
 
   it("accepts the shared contract's argument only", () => {

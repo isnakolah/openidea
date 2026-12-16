@@ -62,6 +62,16 @@ export interface EndpointGroup<K extends string = string> {
   endpoints: EndpointRow[];
 }
 
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+/** A resource's own routes first, then the ones below it, whatever file maps them. */
+export const byPath = (list: readonly EndpointRow[]): EndpointRow[] =>
+  list.toSorted((a, b) => {
+    const [x, y] = [a.path.split("/"), b.path.split("/")];
+    for (let i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i]! < y[i]! ? -1 : 1;
+    return x.length - y.length || METHODS.indexOf(a.method) - METHODS.indexOf(b.method);
+  });
+
 /** Endpoints per `key`, in the order the keys are first used. */
 export function groupBy<K extends string>(
   endpoints: readonly EndpointRow[],

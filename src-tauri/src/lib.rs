@@ -309,6 +309,15 @@ pub fn run() {
         jump_list::refresh(app.handle(), app.state::<AppState>().recent.list());
         Ok(())
     })
+    .on_page_load(|webview, payload| {
+        // The page that placed these views is gone (a reload, or WebKit restarting it): left alone
+        // they would stay on top of the new page, which doesn't know them.
+        if payload.event() == tauri::webview::PageLoadEvent::Started
+            && let Some(browser) = webview.try_state::<browser::BrowserState>()
+        {
+            browser::native::close_window(webview.app_handle(), browser.remove_window(webview.label()));
+        }
+    })
     .on_window_event(|window, event| match event {
         tauri::WindowEvent::CloseRequested { .. } => {
             // Close and exit paths are logged: a window that closes on its own is otherwise silent.

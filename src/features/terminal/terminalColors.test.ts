@@ -101,6 +101,38 @@ describe("terminal colours", () => {
     colors.dispose();
   });
 
+  it("colours SQL with the scheme's colours, over the lines of a query", async () => {
+    const root = document.documentElement.style;
+    for (const [name, color] of [
+      ["keyword", "#cc7700"],
+      ["table", "#cccccc"],
+      ["column", "#cc77bb"],
+      ["parameter", "#2299bb"],
+    ])
+      root.setProperty(`--syn-sql-${name}`, color!);
+    const term = createTerm();
+    const colors = installTerminalColors(term);
+    await write(term, 'SELECT t."Id"\r\nFROM "Todo" AS t\r\nWHERE t."Id" = @id\r\n\r\nselect a file from the list');
+    colors.update();
+    expect(live(term)).toEqual([
+      [0, "SELECT", "#cc7700"],
+      [0, '"Id"', "#cc77bb"],
+      [1, "FROM", "#cc7700"],
+      [1, '"Todo"', "#cccccc"],
+      [1, "AS", "#cc7700"],
+      [2, "WHERE", "#cc7700"],
+      [2, '"Id"', "#cc77bb"],
+      [2, "@id", "#2299bb"],
+    ]);
+    // The scheme changed while the terminal is open.
+    root.setProperty("--syn-sql-keyword", "#1177ff");
+    colors.refresh();
+    colors.update();
+    expect(live(term)[0]).toEqual([0, "SELECT", "#1177ff"]);
+    colors.dispose();
+    root.cssText = "";
+  });
+
   it("draws command blocks and colours the typed command", async () => {
     const term = createTerm();
     const blocks = blocksOf(term);

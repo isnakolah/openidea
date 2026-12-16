@@ -1,4 +1,5 @@
 //! Built-in IDE tools. Transport and discovery live in `ide-mcp`.
+pub(crate) mod api;
 mod automations;
 mod background;
 mod branches;
@@ -79,7 +80,7 @@ fn tool_groups(local_desktop: bool) -> Vec<(&'static str, Vec<tool::Tool>)> {
         ("Debug", debug::tools()),
         ("Version Control", join([vcs::tools(), branches::tools(), commit::tools(), push::tools()])),
         ("Sessions", join([vec![session::rename_session()], workflow::tools()])),
-        ("HTTP Client", http::tools()),
+        ("HTTP Client", join([http::tools(), api::tools()])),
         ("Database", database::tools()),
         ("Browser", browser::tools()),
     ];

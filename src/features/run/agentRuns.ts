@@ -24,6 +24,10 @@ export async function startAgentRun(request: AgentRunRequest): Promise<void> {
 
 const endedAt = (s: RunSession) => s.endedAt ?? s.startedAt;
 
+/** The live `run_command` tabs of `command`. The IDE may have put something before it (`in dev container …:`). */
+export const agentCommandsLike = (sessions: readonly RunSession[], command: string): RunSession[] =>
+  sessions.filter((s) => isLive(s) && agentName(s.config) !== null && s.config.command.endsWith(command.trim()));
+
 /** Finished agent tabs beyond the newest `limit`: the archive, newest first. Running ones never are. */
 export function archivedAgentSessions(sessions: readonly RunSession[], limit: number): RunSession[] {
   return sessions

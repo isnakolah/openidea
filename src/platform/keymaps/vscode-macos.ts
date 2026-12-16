@@ -539,6 +539,8 @@ export const vscodeMacos: Record<string, string[]> = {
   "http.runRequest": ["Meta+Enter"],
   "graphql.runQuery": ["Meta+Enter"],
   "http.runAll": [],
+  // Replace in File has its shortcut here.
+  "http.createFlow": [],
   "db.toggleBooleanCell": ["Space"],
   "db.setCellNull": ["Meta+Backspace"],
   "db.setCellDefault": ["Meta+Shift+Backspace"],

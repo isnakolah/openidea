@@ -38,11 +38,14 @@ public static class TodoEndpoints
             .WithName("GetTodoQuery");
 
         // POST api/v1/todos
-        todos.MapPost(Routes.Todos.Collection, async (
+        todos.MapPost(Routes.Todos.Collection, async Task<Results<Created<Todo>, ValidationProblem>> (
                 [FromServices] IRequestHandler<CreateTodoCommand, Todo> handler,
                 CreateTodoCommand request,
                 CancellationToken cancellationToken) =>
             {
+                if (string.IsNullOrWhiteSpace(request.Title))
+                    return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["title"] = ["A title is required."] });
+
                 var todo = await handler.HandleAsync(request, cancellationToken);
                 return TypedResults.Created($"/{Routes.Api}/{Routes.Todos.Collection}/{todo.Id}", todo);
             })

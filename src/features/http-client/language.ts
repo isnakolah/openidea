@@ -1,10 +1,11 @@
 /**
  * Highlighting for `.http` / `.rest` request files (registered for the
  * `HTTP` ui-mode): `###` separators, comments and `# @name`, `@var = value`,
- * request lines, headers, `{{variables}}`, `< file` includes and `< {% %}` /
- * `> {% %}` script blocks.
+ * request lines, headers, `{{variables}}`, `< file` includes and the JavaScript in
+ * `< {% %}` / `> {% %}` script blocks.
  */
 import { LanguageDescription, LanguageSupport, StreamLanguage, type StreamParser } from "@codemirror/language";
+import { javascript } from "@codemirror/legacy-modes/mode/javascript";
 import { INLINE_SCRIPT, METHODS, scriptEnd } from "./scriptScan";
 
 export { METHODS };
@@ -13,6 +14,7 @@ interface State {
   phase: "preamble" | "headers" | "body";
   /** Inside a `< {% … %}` or `> {% … %}` script. */
   handler: boolean;
+  script: Record<string, unknown> | null;
   json: boolean | null;
   string: "propertyName" | "string" | null;
   /** Position within the current line's structure. */
@@ -41,28 +43,47 @@ function urlToken(stream: Parameters<StreamParser<State>["token"]>[0], state: St
 
 type TokenStream = Parameters<StreamParser<State>["token"]>[0];
 
-/**
- * The `< {%` / `> {%` marker is already consumed. A `%}` later on this line
- * closes the script; otherwise the following lines stay comments until `%}`.
- */
+/** The `< {%` / `> {%` marker is already consumed; what follows is a script until `%}`. */
 function beginInlineScript(stream: TokenStream, state: State): string {
   state.urlOpen = false;
-  state.handler = scriptEnd(stream.string.slice(stream.pos)) < 0;
-  stream.skipToEnd();
+  state.handler = true;
+  state.script = javascript.startState!(stream.indentUnit) as Record<string, unknown>;
   return "meta";
 }
+
+/** A piece of a script; the first `%}` closes it, wherever it stands. */
+function scriptToken(stream: TokenStream, state: State): string | null {
+  const end = scriptEnd(stream.string.slice(stream.pos));
+  if (end === 2) {
+    stream.match("%}");
+    state.handler = false;
+    state.script = null;
+    state.part = "rest";
+    return "meta";
+  }
+  const from = stream.pos;
+  const style = javascript.token(stream, state.script);
+  // A string or a comment left open doesn't reach past the script.
+  if (end >= 0 && stream.pos > from + end - 2) stream.backUp(stream.pos - (from + end - 2));
+  return style;
+}
+
+/** As CodeMirror copies a parser's state when it has no `copyState` of its own. */
+const copyScript = (script: State["script"]) =>
+  script && Object.fromEntries(Object.entries(script).map(([k, v]) => [k, Array.isArray(v) ? v.slice() : v]));
 
 export const httpParser: StreamParser<State> = {
   name: "http",
   startState: () => ({
     phase: "preamble",
     handler: false,
+    script: null,
     json: null,
     string: null,
     part: "start",
     urlOpen: false,
   }),
-  copyState: (s) => ({ ...s }),
+  copyState: (s) => ({ ...s, script: copyScript(s.script) }),
   blankLine(state) {
     if (state.handler) return;
     if (state.phase === "headers" || (state.phase === "preamble" && state.part === "url")) state.phase = "body";
@@ -81,16 +102,7 @@ export const httpParser: StreamParser<State> = {
         return "heading";
       }
     }
-    if (state.handler) {
-      const end = scriptEnd(stream.string.slice(stream.pos));
-      if (end >= 0) {
-        stream.skipToEnd();
-        state.handler = false;
-        return "meta";
-      }
-      stream.skipToEnd();
-      return "comment";
-    }
+    if (state.handler) return scriptToken(stream, state);
     if (stream.sol() && stream.match(INLINE_SCRIPT)) return beginInlineScript(stream, state);
     const v = variable(stream);
     if (v) {

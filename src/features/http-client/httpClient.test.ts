@@ -85,6 +85,7 @@ describe("response bodies", () => {
     expect(formatSize(2048)).toBe("2.0 KB");
     expect(formatSize(null)).toBe("0 B");
     expect(formatMs(12.4)).toBe("12 ms");
+    expect([formatMs(0.2), formatMs(0)]).toEqual(["<1 ms", "0 ms"]);
     expect(formatMs(1500)).toBe("1.50 s");
   });
 });
@@ -196,7 +197,7 @@ describe("http highlighting", () => {
   it.each(["<", ">"])("an indented %s script ends URL continuation and preserves headers", (marker) => {
     const t = tokens(`POST /?\n  ${marker} {%\n\nX: hidden\n%}\nY: visible`);
     expect(t).toContainEqual(["meta", `  ${marker} {%`]);
-    expect(t).toContainEqual(["comment", "X: hidden"]);
+    expect(t).not.toContainEqual(["propertyName", "X"]);
     expect(t).toContainEqual(["propertyName", "Y"]);
     expect(t.filter(([name]) => name === "link")).toEqual([["link", "/?"]]);
   });
@@ -254,16 +255,16 @@ describe("http highlighting", () => {
     expect(body).not.toContainEqual(["keyword", "run"]);
 
     const script = tokens("< {%\nimport ./a.http\nrun #login\n%}\nGET /a\n");
-    expect(script).toContainEqual(["comment", "import ./a.http"]);
-    expect(script).toContainEqual(["comment", "run #login"]);
-    expect(script).not.toContainEqual(["keyword", "import"]);
+    expect(script).toContainEqual(["variableName", "run"]);
     expect(script).not.toContainEqual(["keyword", "run"]);
+    expect(script).toContainEqual(["keyword", "GET"]);
   });
 
-  it("highlights the body of `< {%` in the preamble as a comment", () => {
+  it("highlights the body of `< {%` in the preamble as JavaScript", () => {
     const t = tokens('< {%\nconst path = "/x";\n%}\nGET https://example.test/a\n');
     expect(t).toContainEqual(["meta", "< {%"]);
-    expect(t).toContainEqual(["comment", 'const path = "/x";']);
+    expect(t).toContainEqual(["keyword", "const"]);
+    expect(t).toContainEqual(["string", '"/x"']);
     expect(t).toContainEqual(["meta", "%}"]);
     expect(t).toContainEqual(["keyword", "GET"]);
     expect(t).toContainEqual(["link", "https://example.test/a"]);
@@ -271,17 +272,25 @@ describe("http highlighting", () => {
 
   it("does not highlight a `/x` line inside `< {%` as a url", () => {
     const t = tokens("< {%\n/x\n{{host}}/items\n%}\nGET https://example.test/a\n");
-    expect(t).toContainEqual(["comment", "/x"]);
-    expect(t).toContainEqual(["comment", "{{host}}/items"]);
     expect(t).not.toContainEqual(["link", "/x"]);
     expect(t).not.toContainEqual(["link", "{{host}}/items"]);
     expect(t).toContainEqual(["keyword", "GET"]);
   });
 
   it("ends a script at the first `%}` and at a `###` line, as the parser splits", () => {
-    const t = tokens('GET /a\n\n> {% const r = /`/; %}\n### next\nGET /b\n> {%\nx = "`\n### last\nGET /c\n');
+    const t = tokens('GET /a\n\n> {% r = /`/; %}\n### next\nGET /b\n> {%\nx = "`\n### last\nGET /c\n');
     expect(t.filter(([name]) => name === "heading")).toHaveLength(2);
     expect(t.filter(([name]) => name === "keyword")).toHaveLength(3);
+  });
+
+  it("ends a script inside an open string, and goes on with the request below it", () => {
+    const t = tokens('> {% x = "open %}\nGET /a\nAccept: json\n');
+    expect(t.filter(([name]) => name === "meta")).toEqual([
+      ["meta", "> {%"],
+      ["meta", "%}"],
+    ]);
+    expect(t).toContainEqual(["keyword", "GET"]);
+    expect(t).toContainEqual(["propertyName", "Accept"]);
   });
 
   it("keeps input files and response scripts out of JSON highlighting", () => {
@@ -290,7 +299,9 @@ describe("http highlighting", () => {
     );
     expect(t).toContainEqual(["meta", "< ./payload.json"]);
     expect(t).toContainEqual(["meta", "> {%"]);
-    expect(t).toContainEqual(["comment", 'client.test("status", function () { client.assert(true); });']);
+    expect(t).toContainEqual(["propertyName", "test"]);
+    expect(t).toContainEqual(["string", '"status"']);
+    expect(t).toContainEqual(["keyword", "function"]);
     expect(t).toContainEqual(["meta", "%}"]);
     expect(t).toContainEqual(["propertyName", '"ok"']);
   });

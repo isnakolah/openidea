@@ -4,7 +4,7 @@
  */
 import type { AgentChange, AgentEntry, AgentTask } from "@/bindings";
 import { tx } from "@/platform/i18n";
-import type { ContextMenuTarget } from "@/workbench/contributions";
+import type { ContextMenuTarget, EnqueueProgress } from "@/workbench/contributions";
 import { failureDetails } from "../testFailure";
 
 /** Something the message is about: shown as `label` in the chat, sent as a reference and details. */
@@ -24,7 +24,11 @@ export interface EnqueueArg {
   context?: EnqueueContext[];
   /** The open session that wrote this file gets the message, when there is one. */
   preferSessionForPath?: string;
+  /** The chat to go on in, when it is still there. */
+  task?: string;
   origin: "askBox" | "comment";
+  /** Told where the message stands, up to the agent's answer. */
+  onProgress?: (p: EnqueueProgress) => void;
 }
 
 export interface EnqueueResult {
@@ -130,8 +134,34 @@ export function enqueueMessage(
   mention: (c: EnqueueContext) => string | null,
 ): string {
   const refs = [...new Set(context.map(mention).filter((m): m is string => !!m))];
-  const bodies = context.map((c) => c.body?.trim()).filter((b): b is string => !!b);
+  const bodies = context.flatMap((c) => {
+    const body = c.body?.trim();
+    if (!body) return [];
+    return body.length > SHOWN_WHOLE ? `<context label="${c.label.replaceAll('"', "'")}">\n${body}\n</context>` : body;
+  });
   return [refs.join(" "), text.trim(), ...bodies].filter(Boolean).join("\n\n");
+}
+
+/** Details longer than this are for the agent: the chat folds them into a line. */
+const SHOWN_WHOLE = 600;
+
+export interface AttachedBody {
+  label: string;
+  body: string;
+}
+
+/** A message as it is shown: what was written, and what `enqueueMessage` attached to it. */
+export function readMessage(message: string): { text: string; attached: AttachedBody[] } {
+  const start = message.search(/\n\n<context label="[^"\n]*">\n/);
+  if (start < 0 || !message.endsWith("\n</context>")) return { text: message, attached: [] };
+  const attached = message
+    .slice(start + 2, -"\n</context>".length)
+    .split(/\n<\/context>\n\n(?=<context label="[^"\n]*">\n)/)
+    .flatMap((part) => {
+      const m = /^<context label="([^"\n]*)">\n([^]*)$/.exec(part);
+      return m ? [{ label: m[1]!, body: m[2]! }] : [];
+    });
+  return { text: message.slice(0, start), attached };
 }
 
 const samePath = (a: string, b: string) => a.replace(/\\/g, "/") === b.replace(/\\/g, "/");

@@ -1,15 +1,14 @@
 /**
- * Endpoints tool window: Module / Type / Framework filters, search, endpoints
- * grouped by module, and details with the generated HTTP Client request.
+ * Endpoints tool window: flows on top, then the project's endpoints by group with what covers
+ * them, and the selected one's request, sent from here.
  */
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { create } from "zustand";
 import clsx from "clsx";
 import { tx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
-import { editorService, notifications, useOccurrenceNavigator } from "@/workbench/contributions";
+import { editorService, useOccurrenceNavigator, type EndpointEntry } from "@/workbench/contributions";
 import {
-  Button,
   Chip,
   EmptyState,
   Icon,
@@ -20,23 +19,32 @@ import {
   SplitGroup,
   SplitHandle,
   SplitPanel,
-  Tabs,
   Tree,
   T,
   type MenuItem,
   type TreeHandle,
   type TreeRowState,
 } from "@/ui";
-import { endpointRequest, renderEndpoint } from "../endpoints";
-import { appendGeneratedRequests } from "../generatedRequests";
-import { runRequest } from "../store";
+import { routeName, type Covered } from "../api/cover";
+import { groupOf } from "../api/needs";
+import { ENDPOINTS_DRAG, openProfiles, openSetup } from "../api/open";
+import { currentCoverage, useApi } from "../api/project";
+import { useRuns, type FlowResult } from "../api/runs";
+import { DebugPanel } from "../api/ui/DebugPanel";
+import { FlowsSection } from "../api/ui/FlowsSection";
+import { NoEndpoints } from "../api/ui/NoEndpoints";
+import { Method } from "../api/ui/Parts";
+import { PickedPanel, RequestPanel } from "../api/ui/RequestPanel";
+import { askEndpointRow, askGroup } from "../api/ui/asking";
+import { endpointMenu, groupMenu } from "../api/ui/endpointMenu";
+import { showAskMenu } from "../api/ui/Parts";
 import {
+  byPath,
   distinct,
   filterEndpoints,
   groupBy,
   moduleDir,
   navigationTarget,
-  relativeTo,
   type EndpointGroup,
   type EndpointRow,
 } from "./model";
@@ -75,7 +83,9 @@ useEndpointsViewOptions.subscribe((s) => {
   }
 });
 
-type DetailsTab = "http" | "docs";
+/** What a flow says about an endpoint: the Status filter. */
+type Status = "Covered" | "Failing" | "No flow";
+const STATUSES: readonly Status[] = ["No flow", "Covered", "Failing"];
 
 interface ViewState {
   query: string;
@@ -83,7 +93,9 @@ interface ViewState {
   hiddenTypes: Set<string>;
   hiddenFrameworks: Set<string>;
   collapsed: Set<string>;
-  tab: DetailsTab;
+  hiddenStatuses: Set<string>;
+  /** The selected endpoints; more than one makes a flow. */
+  picked: ReadonlySet<string>;
   currentId: string | null;
   /** Show All Endpoints of Module: only the endpoints of this module folder. */
   scope: string | null;
@@ -95,7 +107,8 @@ export const useEndpointsView = create<ViewState>(() => ({
   hiddenTypes: new Set(),
   hiddenFrameworks: new Set(),
   collapsed: new Set(),
-  tab: "http",
+  hiddenStatuses: new Set(),
+  picked: new Set(),
   currentId: null,
   scope: null,
 }));
@@ -106,7 +119,9 @@ export function resetEndpointsView(): void {
     hiddenModules: new Set(),
     hiddenTypes: new Set(),
     hiddenFrameworks: new Set(),
+    hiddenStatuses: new Set(),
     collapsed: new Set(),
+    picked: new Set(),
     currentId: null,
     scope: null,
   });
@@ -125,12 +140,16 @@ export function useEndpointsHeaderMenu(): MenuItem[] {
     { id: "group", label: "Group by File", checked: o.groupByFile, run: toggle("groupByFile") },
     { id: "details", label: "Show Details", checked: o.details, run: toggle("details") },
     { id: "autoscroll", label: "Autoscroll to Source", checked: o.autoscroll, run: toggle("autoscroll") },
+    { kind: "separator" },
+    { id: "setup", label: "API Setup", run: openSetup },
+    { id: "profiles", label: "Sign-In Profiles…", run: () => openProfiles() },
   ];
 }
 
 type Node =
   | { kind: "module"; key: string; name: string; endpoints: EndpointRow[] }
-  | { kind: "file"; key: string; group: EndpointGroup }
+  /** A controller's, a file's or a route prefix's endpoints. */
+  | { kind: "group"; key: string; name: string; group: EndpointGroup }
   | { kind: "endpoint"; key: string; endpoint: EndpointRow };
 
 export function openEndpointSource(e: EndpointRow, focus: boolean) {
@@ -144,8 +163,11 @@ export function useVisibleEndpoints(): EndpointRow[] {
   const hiddenModules = useEndpointsView((s) => s.hiddenModules);
   const hiddenTypes = useEndpointsView((s) => s.hiddenTypes);
   const hiddenFrameworks = useEndpointsView((s) => s.hiddenFrameworks);
+  const hiddenStatuses = useEndpointsView((s) => s.hiddenStatuses);
   const scope = useEndpointsView((s) => s.scope);
   const project = useProject((s) => s.project);
+  const flows = useApi((s) => s.flows);
+  const results = useRuns((s) => s.flows);
   return useMemo(
     () =>
       filterEndpoints(
@@ -154,11 +176,12 @@ export function useVisibleEndpoints(): EndpointRow[] {
             !hiddenModules.has(e.module) &&
             !hiddenTypes.has(e.type) &&
             !hiddenFrameworks.has(e.framework) &&
+            (!hiddenStatuses.size || !hiddenStatuses.has(statusOf(e.entry, currentCoverage(flows), results))) &&
             (scope === null || moduleDir(e.file, project) === scope),
         ),
         query,
       ),
-    [endpoints, query, hiddenModules, hiddenTypes, hiddenFrameworks, scope, project],
+    [endpoints, query, hiddenModules, hiddenTypes, hiddenFrameworks, hiddenStatuses, scope, project, flows, results],
   );
 }
 
@@ -222,7 +245,7 @@ const toggleIn = (set: Set<string>, entry: string): Set<string> => {
 function FilterBar() {
   const endpoints = useEndpoints((s) => s.endpoints);
   const project = useProject((s) => s.project?.name ?? "");
-  const { hiddenModules, hiddenTypes, hiddenFrameworks } = useEndpointsView();
+  const { hiddenModules, hiddenTypes, hiddenFrameworks, hiddenStatuses } = useEndpointsView();
   const details = useEndpointsViewOptions((o) => o.details);
   const scope = useEndpointsView((s) => s.scope);
   const modules = distinct([project, ...endpoints.map((e) => e.module)].filter(Boolean));
@@ -232,7 +255,7 @@ function FilterBar() {
     label: string,
     entries: string[],
     hidden: ReadonlySet<string>,
-    key: "hiddenModules" | "hiddenTypes" | "hiddenFrameworks",
+    key: "hiddenModules" | "hiddenTypes" | "hiddenFrameworks" | "hiddenStatuses",
   ) => (
     <FilterMenu
       label={label}
@@ -246,6 +269,7 @@ function FilterBar() {
       {filter("Module", modules, hiddenModules, "hiddenModules")}
       {filter("Type", types, hiddenTypes, "hiddenTypes")}
       {filter("Framework", frameworks, hiddenFrameworks, "hiddenFrameworks")}
+      {filter("Status", endpoints.length ? [...STATUSES] : [], hiddenStatuses, "hiddenStatuses")}
       {scope !== null && (
         <Chip icon="module" title={tx("Show all modules")} onClick={() => useEndpointsView.setState({ scope: null })}>
           <span className={styles.scope}>
@@ -274,8 +298,8 @@ function SearchBar() {
       <Input
         variant="bare"
         className={styles.search}
-        placeholder="Search endpoints"
-        aria-label="Search endpoints"
+        placeholder="Search endpoints and flows"
+        aria-label="Search endpoints and flows"
         value={query}
         onChange={(e) => useEndpointsView.setState({ query: e.target.value })}
       />
@@ -283,182 +307,47 @@ function SearchBar() {
   );
 }
 
-function methodClass(method: string): string | undefined {
-  switch (method) {
-    case "GET":
-      return styles.get;
-    case "POST":
-      return styles.post;
-    case "PUT":
-    case "PATCH":
-      return styles.put;
-    case "DELETE":
-      return styles.delete;
-    default:
-      return undefined;
-  }
-}
+const statusOf = (entry: EndpointEntry, covered: Covered, results: Readonly<Record<string, FlowResult>>): Status => {
+  const flows = covered.byRoute.get(routeName(entry));
+  if (!flows) return "No flow";
+  return flows.some((f) => results[f]?.passed === false) ? "Failing" : "Covered";
+};
 
-function EndpointRowView({ endpoint: e }: { endpoint: EndpointRow }) {
+function EndpointRowView({ endpoint: e, status, live }: { endpoint: EndpointRow; status: Status; live: boolean }) {
   return (
     <span className={styles.endpoint} title={`${e.method} ${e.path} → ${e.target}`}>
-      <Icon name="toolwindow-endpoints" size={16} className={styles.endpointIcon} />
+      <Method method={e.method} className={styles.verb} />
       <span className={styles.path}>{e.path}</span>
-      <span className={clsx(styles.verb, methodClass(e.method))}>[{e.method}]</span>
-      <span className={styles.controller}>{e.targetClass}</span>
+      {live ? (
+        <Icon name="run" size={16} className={styles.mark} />
+      ) : (
+        <Icon
+          name={status === "Covered" ? "check" : status === "Failing" ? "warning" : "api-uncovered"}
+          size={16}
+          label={tx(status)}
+          className={status === "Covered" ? styles.markOk : styles.mark}
+        />
+      )}
     </span>
   );
 }
-
-function HttpClientTab({ endpoint: e }: { endpoint: EndpointRow }) {
-  const [block, setBlock] = useState<string | null>(null);
-  useEffect(() => {
-    let live = true;
-    endpointRequest(e.entry)
-      .catch(() => renderEndpoint(e.entry))
-      .then((text) => {
-        if (live) setBlock(text);
-      });
-    return () => {
-      live = false;
-    };
-  }, [e]);
-  const lines = useMemo(() => {
-    const seen = new Map<string, number>();
-    return (block ?? "")
-      .trimEnd()
-      .split("\n")
-      .map((line, i) => {
-        const occurrence = seen.get(line) ?? 0;
-        seen.set(line, occurrence + 1);
-        return { key: `${line}:${occurrence}`, line, number: i };
-      });
-  }, [block]);
-  const submit = () => {
-    if (block) void runRequest(null, block, 0);
-  };
-  const openInEditor = () => {
-    if (!block) return;
-    void appendGeneratedRequests([block]).catch((err) => {
-      notifications().notify({ level: "error", title: tx("Cannot generate the HTTP request"), body: String(err) });
-    });
-  };
-  const displayMethod = e.method === "*" ? "GET" : e.method;
-  return (
-    <div className={styles.httpTab}>
-      <div className={styles.request} role="region" aria-label={tx("HTTP request")}>
-        {!block ? (
-          <div className={styles.loading}>
-            <Spinner size={14} /> <T>Reading endpoints…</T>
-          </div>
-        ) : (
-          lines.map(({ key, line, number }) => (
-            <div key={key} className={clsx(styles.requestLine, number === 1 && styles.requestMain)}>
-              <span className={styles.requestGutter}>
-                {number === 0 && <IconButton icon="run" size="small" title="Submit Request" onClick={submit} />}
-              </span>
-              <span className={styles.requestText}>
-                {number === 1 ? (
-                  <>
-                    <span className={clsx(styles.verb, methodClass(displayMethod))}>{displayMethod}</span>{" "}
-                    {line.replace(/^\S+\s+/, "")}
-                  </>
-                ) : (
-                  line
-                )}
-              </span>
-            </div>
-          ))
-        )}
-      </div>
-      <div className={styles.detailButtons}>
-        <Button disabled={!block} onClick={submit}>
-          Submit Request
-        </Button>
-        <Button disabled={!block} onClick={openInEditor}>
-          Open in Editor
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function DocumentationTab({ endpoint: e }: { endpoint: EndpointRow }) {
-  const root = useProject((s) => s.project?.root ?? "");
-  const rows: [string, string][] = [
-    ["Path", e.path],
-    ["Method", e.method],
-    ["Handler", e.target],
-    ["Framework", e.framework],
-  ];
-  return (
-    <div className={styles.docs}>
-      <dl className={styles.docList}>
-        {rows.map(([k, v]) => (
-          <div key={k} className={styles.docRow}>
-            <dt>
-              <T>{k}</T>
-            </dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-        <div className={styles.docRow}>
-          <dt>
-            <T>Defined in</T>
-          </dt>
-          <dd>
-            <button type="button" className={styles.link} onClick={() => openEndpointSource(e, true)}>
-              {relativeTo(root, e.file)}:{e.line + 1}
-            </button>
-          </dd>
-        </div>
-      </dl>
-    </div>
-  );
-}
-
-function DetailsPane({ endpoint }: { endpoint: EndpointRow | null }) {
-  const tab = useEndpointsView((s) => s.tab);
-  return (
-    <div className={styles.details}>
-      <Tabs
-        variant="compact"
-        aria-label="Endpoint details"
-        className={styles.detailTabs}
-        activeId={tab}
-        onSelect={(id) => useEndpointsView.setState({ tab: id as DetailsTab })}
-        items={[
-          { id: "http", label: "HTTP Client" },
-          { id: "docs", label: "Documentation" },
-        ]}
-      />
-      {!endpoint ? (
-        <div className={styles.detailEmpty}>
-          <T>Select an endpoint</T>
-        </div>
-      ) : tab === "http" ? (
-        <HttpClientTab key={endpoint.id} endpoint={endpoint} />
-      ) : (
-        <DocumentationTab endpoint={endpoint} />
-      )}
-    </div>
-  );
-}
-
-const count = (n: number) => (n === 1 ? tx`${n} endpoint` : tx`${n} endpoints`);
 
 export function EndpointsView() {
   const { endpoints: all, loading, loaded, error } = useEndpoints();
   const root = useProject((s) => s.project?.root ?? null);
   const endpoints = useVisibleEndpoints();
-  const methodWidth = useMemo(
-    () => endpoints.reduce((width, e) => Math.max(width, e.method.length + 2), 0),
-    [endpoints],
-  );
-  const { groupByFile: grouped, details } = useEndpointsViewOptions();
+  const methodWidth = useMemo(() => endpoints.reduce((width, e) => Math.max(width, e.method.length), 0), [endpoints]);
+  const { groupByFile, details } = useEndpointsViewOptions();
   const collapsed = useEndpointsView((s) => s.collapsed);
+  const query = useEndpointsView((s) => s.query);
   const currentId = useEndpointsView((s) => s.currentId);
+  const picked = useEndpointsView((s) => s.picked);
   const current = useMemo(() => endpoints.find((e) => e.id === currentId) ?? null, [endpoints, currentId]);
+  const chosen = useMemo(() => endpoints.filter((e) => picked.has(e.id)), [endpoints, picked]);
+  const flows = useApi((s) => s.flows);
+  const results = useRuns((s) => s.flows);
+  const sending = useRuns((s) => s.sending);
+  const covered = useMemo(() => currentCoverage(flows, all), [flows, all]);
   const tree = useRef<TreeHandle>(null);
 
   useEffect(() => {
@@ -473,61 +362,74 @@ export function EndpointsView() {
     return step;
   });
 
-  const roots = useMemo<Node[]>(
-    () =>
-      groupBy(endpoints, (e) => e.module).map((g) => ({
-        kind: "module",
-        key: `module:${g.key}`,
-        name: g.key,
-        endpoints: g.endpoints,
+  const groupsOf = useCallback(
+    (list: readonly EndpointRow[], module: string): Node[] =>
+      groupBy(groupByFile ? list : byPath(list), (e) => (groupByFile ? e.file : groupOf(e.entry))).map((g) => ({
+        kind: "group",
+        key: `group:${module}:${g.key}`,
+        name: groupByFile ? basename(g.key) : g.key,
+        group: g,
       })),
-    [endpoints],
+    [groupByFile],
   );
+  // One module is the project itself: its groups need no row above them.
+  const roots = useMemo<Node[]>(() => {
+    const modules = groupBy(endpoints, (e) => e.module);
+    return modules.length > 1
+      ? modules.map((m) => ({ kind: "module", key: `module:${m.key}`, name: m.key, endpoints: m.endpoints }))
+      : groupsOf(endpoints, modules[0]?.key ?? "");
+  }, [endpoints, groupsOf]);
   const getChildren = useCallback(
-    (n: Node): Node[] | undefined => {
-      const leaf = (e: EndpointRow): Node => ({ kind: "endpoint", key: e.id, endpoint: e });
-      if (n.kind === "module")
-        return grouped
-          ? groupBy(n.endpoints, (e) => e.file).map((g) => ({ kind: "file", key: `file:${n.name}:${g.key}`, group: g }))
-          : n.endpoints.map(leaf);
-      if (n.kind === "file") return n.group.endpoints.map(leaf);
-      return undefined;
-    },
-    [grouped],
+    (n: Node): Node[] | undefined =>
+      n.kind === "module"
+        ? groupsOf(n.endpoints, n.name)
+        : n.kind === "group"
+          ? n.group.endpoints.map((e) => ({ kind: "endpoint", key: e.id, endpoint: e }))
+          : undefined,
+    [groupsOf],
   );
   const expanded = useMemo(() => {
     const keys = new Set<string>();
-    for (const m of roots) {
-      if (m.kind !== "module" || collapsed.has(m.key)) continue;
-      keys.add(m.key);
-      if (grouped)
-        for (const g of groupBy(m.endpoints, (e) => e.file)) {
-          const key = `file:${m.name}:${g.key}`;
-          if (!collapsed.has(key)) keys.add(key);
-        }
-    }
+    const add = (nodes: readonly Node[]) => {
+      for (const n of nodes) {
+        if (n.kind === "endpoint" || collapsed.has(n.key)) continue;
+        keys.add(n.key);
+        if (n.kind === "module") add(getChildren(n) ?? []);
+      }
+    };
+    add(roots);
     return keys;
-  }, [roots, collapsed, grouped]);
+  }, [roots, collapsed, getChildren]);
 
+  const [open, setOpen] = useState(true);
   const renderNode = (n: Node, _state: TreeRowState) => {
-    if (n.kind === "module")
+    if (n.kind !== "endpoint")
       return (
         <span className={styles.groupRow}>
-          <Icon name="module" size={16} className={styles.groupIcon} />
+          {n.kind === "module" && <Icon name="module" size={16} className={styles.groupIcon} />}
           <span className={styles.groupName}>{n.name}</span>
-          <span className={styles.count}>{count(n.endpoints.length)}</span>
+          <span className={styles.count}>{(n.kind === "module" ? n.endpoints : n.group.endpoints).length}</span>
         </span>
       );
-    if (n.kind === "file")
-      return (
-        <span className={styles.groupRow}>
-          <Icon name="file" size={16} className={styles.groupIcon} />
-          <span className={styles.groupName}>{basename(n.group.key)}</span>
-          <span className={styles.count}>{count(n.group.endpoints.length)}</span>
-        </span>
-      );
-    return <EndpointRowView endpoint={n.endpoint} />;
+    const route = routeName(n.endpoint.entry);
+    return (
+      <EndpointRowView
+        endpoint={n.endpoint}
+        status={statusOf(n.endpoint.entry, covered, results)}
+        live={sending[route] !== undefined}
+      />
+    );
   };
+
+  const without = endpoints.filter((e) => !covered.byRoute.has(routeName(e.entry))).length;
+  const note =
+    endpoints.length === 0
+      ? null
+      : without === endpoints.length
+        ? tx`${endpoints.length}, none has a flow`
+        : without
+          ? tx`${endpoints.length}, ${without} without a flow`
+          : tx`${endpoints.length}, all in a flow`;
 
   const empty = error ? (
     <EmptyState icon="toolwindow-endpoints" title="Endpoints unavailable">
@@ -540,58 +442,96 @@ export function EndpointsView() {
   ) : all.length ? (
     <EmptyState icon="toolwindow-endpoints" title="No endpoints match the filters" />
   ) : (
-    <EmptyState icon="toolwindow-endpoints" title="No endpoints found" />
+    <NoEndpoints />
   );
+  const showDetails = details && endpoints.length > 0;
 
   return (
     <div className={styles.view} style={{ "--endpoint-method-width": `${methodWidth}ch` } as CSSProperties}>
+      <DebugPanel />
       <FilterBar />
       <SearchBar />
+      {all.length > 0 && <FlowsSection query={query} />}
       <div className={styles.body}>
         <SplitGroup orientation="vertical" storageKey="openidea.endpoints.split">
           <SplitPanel id="endpoints" minSize={120} className={styles.panel}>
-            <Tree<Node>
-              handleRef={tree}
-              roots={roots}
-              getKey={(n) => n.key}
-              getLabel={(n) =>
-                n.kind === "module"
-                  ? n.name
-                  : n.kind === "file"
-                    ? basename(n.group.key)
-                    : `${n.endpoint.path} ${n.endpoint.method}`
-              }
-              getChildren={getChildren}
-              isExpandable={(n) => n.kind !== "endpoint"}
-              expanded={expanded}
-              onExpandedChange={(_next, node, isExpanded) =>
-                useEndpointsView.setState((s) => {
-                  const c = new Set(s.collapsed);
-                  if (isExpanded) c.delete(node.key);
-                  else c.add(node.key);
-                  return { collapsed: c };
-                })
-              }
-              renderNode={renderNode}
-              onActivate={(n) => {
-                if (n.kind === "endpoint") openEndpointSource(n.endpoint, true);
-              }}
-              onSelectionChange={(_sel, node) => {
-                if (node?.kind !== "endpoint") return;
-                useEndpointsView.setState({ currentId: node.endpoint.id });
-                if (useEndpointsViewOptions.getState().autoscroll) openEndpointSource(node.endpoint, false);
-              }}
-              activateExpandable={false}
-              multiSelect={false}
-              aria-label="Endpoints"
-              empty={empty}
-            />
+            <div className={styles.endpoints}>
+              {endpoints.length > 0 && (
+                <button
+                  type="button"
+                  className={styles.sectionHead}
+                  aria-expanded={open}
+                  onClick={() => setOpen(!open)}
+                >
+                  <Icon name={open ? "chevron-down" : "chevron-right"} size={16} className={styles.mark} />
+                  <span className={styles.sectionTitle}>
+                    <T>Endpoints</T>
+                  </span>
+                  <span className={styles.count}>{note}</span>
+                </button>
+              )}
+              {(open || !endpoints.length) && (
+                <Tree<Node>
+                  handleRef={tree}
+                  roots={roots}
+                  getKey={(n) => n.key}
+                  getLabel={(n) => (n.kind === "endpoint" ? `${n.endpoint.path} ${n.endpoint.method}` : n.name)}
+                  getChildren={getChildren}
+                  isExpandable={(n) => n.kind !== "endpoint"}
+                  expanded={expanded}
+                  onExpandedChange={(_next, node, isExpanded) =>
+                    useEndpointsView.setState((s) => {
+                      const c = new Set(s.collapsed);
+                      if (isExpanded) c.delete(node.key);
+                      else c.add(node.key);
+                      return { collapsed: c };
+                    })
+                  }
+                  renderNode={renderNode}
+                  onActivate={(n) => {
+                    if (n.kind === "endpoint") openEndpointSource(n.endpoint, true);
+                  }}
+                  onSelectionChange={(selected, node) => {
+                    if (node?.kind !== "endpoint") return;
+                    useEndpointsView.setState({ currentId: node.endpoint.id, picked: new Set(selected) });
+                    if (selected.size < 2 && useEndpointsViewOptions.getState().autoscroll)
+                      openEndpointSource(node.endpoint, false);
+                  }}
+                  onContextMenu={(node, selection, e) => {
+                    if (!node) return;
+                    if (node.kind !== "endpoint") {
+                      const list = node.kind === "module" ? node.endpoints : node.group.endpoints;
+                      const all = list.map((r) => r.entry);
+                      return showAskMenu(e, askGroup(node.name, all), groupMenu(node.name, all));
+                    }
+                    const rows = endpoints.filter((r) => selection.has(r.id));
+                    const picked = (rows.length ? rows : [node.endpoint]).map((r) => r.entry);
+                    showAskMenu(e, picked.length === 1 ? askEndpointRow(picked[0]!) : null, endpointMenu(picked));
+                  }}
+                  getDragData={(nodes) => {
+                    const routes = nodes.flatMap((n) => (n.kind === "endpoint" ? [routeName(n.endpoint.entry)] : []));
+                    return routes.length ? { type: ENDPOINTS_DRAG, payload: routes.join("\n") } : null;
+                  }}
+                  activateExpandable={false}
+                  aria-label="Endpoints"
+                  empty={empty}
+                />
+              )}
+            </div>
           </SplitPanel>
-          {details && (
+          {showDetails && (
             <>
               <SplitHandle />
-              <SplitPanel id="details" minSize={120} defaultSize="40%" className={styles.panel}>
-                <DetailsPane endpoint={current} />
+              <SplitPanel id="details" minSize={120} defaultSize="55%" className={styles.panel}>
+                {chosen.length > 1 ? (
+                  <PickedPanel entries={chosen.map((e) => e.entry)} />
+                ) : current ? (
+                  <RequestPanel key={current.id} row={current} />
+                ) : (
+                  <div className={styles.detailEmpty}>
+                    <T>Select an endpoint</T>
+                  </div>
+                )}
               </SplitPanel>
             </>
           )}

@@ -369,6 +369,9 @@ servers, watchers and long builds, and run_tests for tests."
                 Some(s) => (s as u64).min(MAX_WAIT_SECS),
             };
             git_guard::refuse_git_writes(&call, command, Some(&cwd)).await?;
+            if let Some(sent) = crate::mcp::api::instead(&call, command).await? {
+                return Output::json(sent);
+            }
             let shown_cwd = match call.display(&cwd) {
                 s if s.is_empty() => ".".to_owned(),
                 s => s,

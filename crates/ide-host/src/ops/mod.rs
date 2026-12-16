@@ -137,6 +137,7 @@ ide_command::domains!(
     plugins_views: crate::plugins::views,
     project: crate::ops::project,
     refactor: crate::ops::refactor,
+    routes: crate::ops::routes,
     rst: crate::ops::rst,
     run: crate::ops::run,
     run_commands: crate::ops::run::commands,

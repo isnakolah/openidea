@@ -3,9 +3,13 @@
  * a console re-mounted later replays it, and forwarded to the mounted terminal.
  */
 import type { OutputChunk } from "@/platform/ipc";
+import { stripAnsi } from "@/ui/ansi";
 
 /** Replay buffer bound, in characters (the terminal keeps its own scrollback). */
 const MAX_CHARS = 2_000_000;
+
+/** Lines of it kept as text, for finding one. */
+const MAX_LINES = 20_000;
 
 const DIM = "\x1b[2m";
 const RED = "\x1b[31m";
@@ -21,6 +25,8 @@ export function terminalText(chunk: OutputChunk): string {
 export class TerminalOutput {
   private chunks: string[] = [];
   private size = 0;
+  private lines: string[] = [];
+  private rest = "";
   private sink: ((data: string) => void) | null = null;
   private onClear: (() => void) | null = null;
 
@@ -30,7 +36,17 @@ export class TerminalOutput {
     this.chunks.push(data);
     this.size += data.length;
     while (this.size > MAX_CHARS && this.chunks.length > 1) this.size -= this.chunks.shift()!.length;
+    const written = (this.rest + data).split("\n");
+    this.rest = written.pop()!;
+    // What a progress line was before it was written over is gone, as on the screen.
+    for (const line of written) this.lines.push(stripAnsi(line.replace(/\r+$/, "").replace(/^.*\r/, "")));
+    if (this.lines.length > MAX_LINES) this.lines.splice(0, this.lines.length - MAX_LINES);
     this.sink?.(data);
+  }
+
+  /** The finished lines, without colours and cursor moves. */
+  get textLines(): readonly string[] {
+    return this.lines;
   }
 
   /** Attaches a terminal: it gets the output so far, then everything new. Returns the detach function. */
@@ -49,6 +65,8 @@ export class TerminalOutput {
   clear() {
     this.chunks = [];
     this.size = 0;
+    this.lines = [];
+    this.rest = "";
     this.onClear?.();
   }
 

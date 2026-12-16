@@ -66,6 +66,31 @@ export function layerElements(): HTMLElement[] {
   return layers.map((l) => l.el()).filter((el): el is HTMLElement => !!el);
 }
 
+const floating = new Set<HTMLElement>();
+const floatingWatchers = new Set<() => void>();
+
+/**
+ * Registers something that floats over the workbench without being a layer or a portal
+ * (notification balloons, a plugin's overlay), so native views under it step aside too.
+ * A ref callback: `<div ref={floatsOverPanes}>`.
+ */
+export function floatsOverPanes(el: HTMLElement | null): (() => void) | undefined {
+  if (!el) return undefined;
+  floating.add(el);
+  floatingWatchers.forEach((fn) => fn());
+  return () => {
+    floating.delete(el);
+    floatingWatchers.forEach((fn) => fn());
+  };
+}
+
+export const floatingElements = (): HTMLElement[] => [...floating];
+
+export function onFloatingChange(fn: () => void): () => void {
+  floatingWatchers.add(fn);
+  return () => floatingWatchers.delete(fn);
+}
+
 /** Marks a keyboard-owning UI without a DOM layer (e.g. inline speed search). */
 export function acquirePopup(): () => void {
   anonymous++;

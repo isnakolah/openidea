@@ -60,6 +60,7 @@ describe("swarm", () => {
 
   it("tells a swarm notice from the user's own words", () => {
     expect(swarmNotice("[Swarm] New posts for you")).toBe("New posts for you");
+    expect(swarmNotice("[API testing] Your turn can't end yet.")).toBe("Your turn can't end yet.");
     expect(swarmNotice("Swarm the bugs")).toBeNull();
   });
 

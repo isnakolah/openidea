@@ -1,5 +1,5 @@
 import type { AgentEntry, AgentImage } from "@/bindings";
-import { swarmNames, swarmNotice, useSwarm, useSwarms } from "../swarm";
+import { isApiNotice, swarmNames, swarmNotice, useSwarm, useSwarms } from "../swarm";
 import { SwarmNotice } from "./SwarmNotice";
 import { useTx } from "@/platform/i18n";
 import { call, commands, isTauri } from "@/platform/ipc";
@@ -16,6 +16,8 @@ import { Composer } from "../Composer";
 import { mobileImage, originalImages } from "../mobileImages";
 import { ImageStrip } from "../ImageStrip";
 import { ReferencedText } from "../ReferenceChip";
+import { readMessage } from "../askBox/model";
+import { AttachedContext } from "./AttachedContext";
 import styles from "../Session.module.css";
 import { type CommentCard, commentCards } from "./commentMessage";
 import { SubmitButton } from "../SubmitButton";
@@ -425,6 +427,7 @@ export function UserMessage({
       </div>
     );
   }
+  if (isApiNotice(entry.text)) return <SwarmNotice text={swarmNotice(entry.text)!} api />;
   const notice = swarmNotice(entry.text);
   if (notice !== null) return <SwarmNotice text={notice} />;
   const failed = (title: string) => (e: unknown) => notifications().notify({ level: "error", title, body: String(e) });
@@ -438,6 +441,7 @@ export function UserMessage({
   const canFork = turn !== null && canForkAt(task, turn, turnCount);
   const text = userMessageText(entry.text);
   const comments = commentCards(text);
+  const message = readMessage(text);
   const images = entry.images ?? NO_IMAGES;
   const startEditing = () => {
     const width = bubbleRef.current?.getBoundingClientRect().width ?? 0;
@@ -521,7 +525,12 @@ export function UserMessage({
         />
       ) : (
         <div ref={bubbleRef} className={styles.user}>
-          {comments ? <CommentCards cards={comments} /> : <ReferencedText text={text} cwd={task.cwd} names={names} />}
+          {comments ? (
+            <CommentCards cards={comments} />
+          ) : (
+            <ReferencedText text={message.text} cwd={task.cwd} names={names} />
+          )}
+          <AttachedContext id={String(turn ?? entry.sentMs)} list={comments ? [] : message.attached} cwd={task.cwd} />
           <ImageStrip images={images} />
           {files.length > 0 && (
             <div className={styles.attachments}>

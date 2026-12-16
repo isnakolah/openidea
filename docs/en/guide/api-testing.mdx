@@ -1,0 +1,137 @@
+---
+title: "API Testing"
+description: "Send requests to your endpoints, chain them into flows, and let agents keep those flows up to date."
+---
+
+The **Endpoints** tool window lists the HTTP endpoints found in your code. Select one to send it, or chain several into a **flow**: an ordered list of requests that runs as a test against your running API.
+
+Nothing has to be set up to send a request. See [HTTP Client](/en/guide/http-client) for the `.http` format itself.
+
+## Send a request
+
+Select an endpoint. Its form shows under the list, filled from the code, the OpenAPI document and the values that worked last time. Press **Send** (`⌘Enter` / `Ctrl+Enter`).
+
+- **What it needs first runs first.** An endpoint that needs an existing `todoId` gets one from the request that creates it, and one that needs a token signs in. The form says where each value comes from; choose **Use an Existing…** or type your own.
+- **The answer shows in place**, problems first: a failed check, the server's message at the field it is about, then the body, what changed in the database, the SQL and the log of that request.
+- **When the API isn't running**, **Start and Send** starts its run configuration and sends once it answers. If it was started somewhere else, the IDE can stop that one and start it here, so its queries and log show too.
+- **Anything that changes data on another computer asks first.** Requests to your own computer don't.
+
+Objects and lists in the body have fields of their own: fold them, add and remove items, or edit just that value as JSON with the pencil. **Form** and **JSON** above the body switch the whole of it. **Fill It In**, behind the Claude button, has Claude write a realistic body into the form; nothing is sent.
+
+The answer lists the rows the request added, updated or removed (`1 row added to Organization`). **Open in Database** opens the table with that row selected.
+
+**Debug and Send** stops in the endpoint's handler. Earlier answers stay in a list, so you can change the code, send again and see what is different.
+
+Open the request in an editor tab for more room, or as `.http` text.
+
+### Ask about what you see
+
+Right-click an endpoint, a step, a check, a query or a log line to ask Claude about exactly that. A question is answered in place. A change goes to the chat, where you can follow it, with **Show Diff** and **Undo** when it is done.
+
+## Sign-in profiles
+
+A profile is someone requests are sent as: a member, an admin. Choose **Sign-In Profiles…** and pick the sign-in request, who signs in, and where the answer has the token.
+
+Tokens are refreshed, or the profile signs in again, when they run out. Passwords are saved in `http-client.private.env.json`, which Git ignores; tokens are only kept in memory, and are only sent to your own computer or the project's API address.
+
+**Run as Everyone** sends endpoints as every profile and signed out, and compares the answers with the ones you accepted.
+
+## Flows
+
+A flow is a `.http` file in `http/flows`:
+
+```http http/flows/complete-a-todo.http
+# @flow Complete a todo
+# @as Member
+
+### Create a todo
+# @name create
+POST {{host}}/api/v1/todos
+Content-Type: application/json
+
+{ "title": "Write the API contract" }
+
+> {%
+client.test("status is 201", () => client.assert(response.status === 201));
+client.global.set("todoId", response.body.id);
+%}
+
+### Complete it
+# @needs create
+POST {{host}}/api/v1/todos/{{todoId}}/complete
+```
+
+| Line            | Meaning                                                                            |
+| --------------- | ---------------------------------------------------------------------------------- |
+| `# @flow Title` | The file is a flow with this name.                                                 |
+| `# @as Member`  | The profile that sends it: for the file, or for one request. `none` is signed out. |
+| `# @needs a, b` | The requests that run first when this one is sent by itself.                       |
+
+The flow's tab lists the steps with what each passes on. Drag endpoints or steps to place them, press `⌥↑` / `⌥↓` to move one, `Enter` to run it and `Delete` to remove it.
+
+**API Runs** shows a run as a waterfall: how long each step took, and how much of it was SQL or signing in.
+
+### Create one
+
+- **Ask Claude.** Describe it, or press **Build** next to a group of endpoints. For more than one flow you get a plan first: untick the ones you don't want. Every proposed flow is first run from nothing, twice, and its checks are tried on broken answers; one that would miss a bug goes back to be fixed. Flows that pass wait in **Review Proposed Flows**.
+- **From endpoints.** Select several and press `⌥⌘F` (`Ctrl+Alt+F`).
+- **From the browser.** **Record in Browser** opens your app; the calls it makes become the steps.
+- **From a test.** **Create Flow from…** in a test's editor menu.
+
+### Checks
+
+A check names a part of the answer, how to compare it, and a value:
+
+| Part                  | What it reads                                   |
+| --------------------- | ----------------------------------------------- |
+| `status`              | The HTTP status                                 |
+| `header.Location`     | A response header                               |
+| `title`, `owner.name` | A field of the body                             |
+| `items.*.id`          | That field of every item in a list              |
+| `body.status`         | A body field named `status`, `body` or `header` |
+
+### Save as a test
+
+**Save as Test…** writes the flow as a C# xUnit test in the style of one your project has. It is compiled and run before it is kept, and follows the flow until you edit it by hand. In other languages an agent writes it, in the style of your example.
+
+## Kept up to date
+
+An endpoint no flow covers is marked in the gutter and the Endpoints window. A flow whose endpoint changed is marked out of date, with **What Changed?** and **Update the Flow**. By default:
+
+- **Agents** finish a turn that adds or changes an endpoint only with a flow that covers it, and a test that compiles and passes. You can let one finish without.
+- **You** are reminded when you commit. Nothing is blocked.
+
+Change both under **Settings › Tools › API Flows**.
+
+When Claude tests your API, its requests go through the Endpoints window, also when it starts with `curl`. A script that calls the API by itself is stopped, and Claude is told to use the IDE's tools. **Claude's Requests** follows the requests as they are sent.
+
+## SQL, log and trace
+
+For requests from the IDE, the API's queries and log lines show with the answer. The IDE adds a hook when it starts the API; your code and its dependencies don't change.
+
+| Started as                                    | Queries from                                    |
+| --------------------------------------------- | ----------------------------------------------- |
+| .NET 8 or later, web projects                 | Entity Framework Core and `System.Data`         |
+| Java with Spring Boot or an application class | JDBC                                            |
+| Node (Express, Fastify, NestJS, Koa)          | `pg`, `mysql2`, `better-sqlite3`, `node:sqlite` |
+| Python (FastAPI, Flask, Django)               | SQLAlchemy, Django, `sqlite3`                   |
+
+**Open in Query Console** and **Explain Query** write those values into the query, so it can run on its own.
+
+The values bound to a query are hidden until you press the eye next to them. They stay on your computer, agents never get them, and a value for a column that holds a password, token or other secret is never shown. Java queries show without values. Runs through a Maven or Gradle goal or a Tomcat configuration, Spring WebFlux, and Prisma's own engine are not followed. Set `"trace": false` in `http/api.json` to turn it off.
+
+**Debug This Step** starts the API under the debugger, stops in the step's handler and keeps the rest of the flow waiting.
+
+## API Setup
+
+**Tools › API Setup** lists what was found (address, endpoints, OpenAPI document, sign-in, database, tests) and changes each part. It is saved in `http/api.json` with the project, so your team and agents use the same setup.
+
+When the IDE doesn't read your framework's routes, ask Claude to list them there, or use the endpoints of an OpenAPI document:
+
+```json http/api.json
+{
+  "address": "https://localhost:5001",
+  "endpoints": [{ "route": "GET /orders/{id}", "handler": "src/orders.rb:31" }],
+  "openapi": "../docs/openapi.yaml"
+}
+```

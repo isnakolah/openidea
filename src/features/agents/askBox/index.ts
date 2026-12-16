@@ -41,7 +41,7 @@ export function activateAskBox(): () => void {
         id: "agents.enqueue",
         title: "Send to Current Chat",
         description:
-          "Sends `arg.text` to the chat you're in (or, with `preferSessionForPath`, the open session that wrote that file), queued while the agent works. `arg.context`: what it is about, `{ label, path?, startLine?, endLine? (1-based), body? }[]`; `arg.origin`: `askBox` or `comment`.",
+          "Sends `arg.text` to the chat you're in (or, with `preferSessionForPath`, the open session that wrote that file), queued while the agent works. `arg.context`: what it is about, `{ label, path?, startLine?, endLine? (1-based), body? }[]`; `arg.origin`: `askBox` or `comment`; `arg.onProgress` is told when it is queued, worked on and answered.",
         category: "Agents",
         icon: "toolwindow-agents",
         when: "projectOpen",
@@ -65,7 +65,7 @@ export function activateAskBox(): () => void {
         id: "agents.askAside",
         title: "Ask Beside the Current Chat",
         description:
-          "Asks the agent of the chat `agents.enqueue` would send to, beside the turn it is running; the question and the answer stay out of the conversation. `arg.text`: the question; `arg.onAnswer` gets the answer, and isn't called when no chat can answer aside.",
+          "Asks the agent of the chat `agents.enqueue` would send to, beside the turn it is running; the question and the answer stay out of the conversation. `arg.text`: the question; `arg.alone`: what a short hidden task is asked instead when no chat can answer; `arg.onAnswer` gets the answer, and isn't called when nobody can.",
         category: "Agents",
         icon: "toolwindow-agents",
         when: "projectOpen",

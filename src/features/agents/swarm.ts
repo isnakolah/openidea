@@ -244,12 +244,18 @@ export function swarmBriefReply(
   return candidate;
 }
 
-/** Text of a swarm notice the agent was sent (`[Swarm] …`), or `null` for an ordinary message. */
+/**
+ * Text of a notice the agent was sent by the swarm (`[Swarm] …`) or by the IDE's API testing
+ * (`[API testing] …`), or `null` for an ordinary message.
+ */
 export function swarmNotice(text: string): string | null {
-  return text.startsWith(NOTICE_PREFIX) ? text.slice(NOTICE_PREFIX.length) : null;
+  const prefix = NOTICE_PREFIXES.find((p) => text.startsWith(p));
+  return prefix === undefined ? null : text.slice(prefix.length);
 }
 
-const NOTICE_PREFIX = "[Swarm] ";
+const API_NOTICE = "[API testing] ";
+const NOTICE_PREFIXES = ["[Swarm] ", API_NOTICE];
+export const isApiNotice = (text: string) => text.startsWith(API_NOTICE);
 
 const SWARM_COMMAND = /^\/swarm(?:\s+|$)/;
 

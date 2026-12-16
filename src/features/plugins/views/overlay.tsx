@@ -8,6 +8,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { evaluateWhen, useContextKeys } from "@/platform/context";
+import { floatsOverPanes } from "@/ui";
 import { registerOverlay } from "@/workbench/contributions";
 import { WebView, type FrameOverlay, type OverlayPlacement } from "./WebView";
 import styles from "./overlay.module.css";
@@ -80,6 +81,7 @@ function PluginOverlay({ pluginId, decl }: { pluginId: string; decl: OverlayDecl
   const [v, h] = placement.anchor === "center" ? ["middle", "center"] : placement.anchor.split("-");
   return (
     <div
+      ref={floatsOverPanes}
       className={styles.overlay}
       data-plugin-overlay={`${pluginId}/${decl.id}`}
       data-v={v}

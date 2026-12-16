@@ -293,6 +293,20 @@ fn collect_hits<'a>(
     Ok(())
 }
 
+/// The files `parsed` (read from `container`) imports, for `# @needs` names of another file.
+pub(crate) fn imported(
+    parsed: &HttpFile,
+    container: &Path,
+    root: &Path,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<(PathBuf, String)>> {
+    let root = std::fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let container = std::fs::canonicalize(container).unwrap_or_else(|_| container.to_path_buf());
+    let walk =
+        Expand { root: &root, stack: &mut Vec::new(), chain: &mut Vec::new(), entries: 0, budget: Budget::new(cancel) };
+    Ok(load_imports(parsed, &container, None, &walk)?.into_iter().map(|l| (l.path, l.text)).collect())
+}
+
 fn load_imports(
     parsed: &HttpFile,
     container: &Path,

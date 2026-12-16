@@ -10,6 +10,7 @@ import { notifications, onEndpointsChanged, searchEndpoints, type EndpointEntry 
 import { aspnetEndpointsOf, aspnetHost } from "./aspnet/routeIndex";
 import { appendGeneratedRequests } from "./generatedRequests";
 import { headerCompletion } from "./headers";
+import { gutterFlows } from "./gutterMenu";
 import { phpEndpointsOf } from "./php/routeIndex";
 import { pythonEndpointsOf } from "./python/routeIndex";
 import { sourceReader } from "./spring/editor";
@@ -33,16 +34,20 @@ const DEFAULT_HOSTS: Record<string, string> = {
   Symfony: "http://127.0.0.1:8000",
 };
 
-/** The endpoint as an HTTP Client request block, with the development server's address resolved. */
-export async function endpointRequest(endpoint: EndpointEntry): Promise<string> {
+/** The development server's address for the endpoint's module (`server.port`, launch settings). */
+export async function hostOf(endpoint: EndpointEntry): Promise<string> {
   const root = useProject.getState().project?.root ?? null;
-  // The server address of the endpoint's module (`server.port`, context path), as for Spring mappings.
-  const host =
+  return (
     (!endpoint.pluginId && DEFAULT_HOSTS[endpoint.framework ?? ""]) ||
     (!endpoint.pluginId && endpoint.framework === "ASP.NET Core"
       ? await aspnetHost(endpoint.path, root)
-      : await findHost(endpoint.path, root, sourceReader));
-  return renderEndpoint(endpoint, host);
+      : await findHost(endpoint.path, root, sourceReader))
+  );
+}
+
+/** The endpoint as an HTTP Client request block, with the development server's address resolved. */
+export async function endpointRequest(endpoint: EndpointEntry): Promise<string> {
+  return renderEndpoint(endpoint, await hostOf(endpoint));
 }
 
 export async function openEndpoint(endpoint: EndpointEntry): Promise<void> {
@@ -109,14 +114,21 @@ const marks = StateField.define<Mark[]>({
 });
 
 class EndpointMarker extends GutterMarker {
+  constructor(readonly covered: boolean) {
+    super();
+  }
+  override eq(other: GutterMarker): boolean {
+    return other instanceof EndpointMarker && other.covered === this.covered;
+  }
   override toDOM(): Node {
     const button = document.createElement("button");
     button.type = "button";
     button.className = styles.runMarker ?? "";
     button.dataset.iconSource = "endpoint";
-    button.title = tx("Open in HTTP Client");
+    button.title = this.covered ? tx("Endpoint") : tx("Endpoint without a flow");
     button.setAttribute("aria-label", button.title);
-    button.innerHTML = gutterIconMarkup("file-http") ?? "";
+    button.dataset.covered = String(this.covered);
+    button.innerHTML = gutterIconMarkup("toolwindow-endpoints") ?? "";
     return button;
   }
 }
@@ -136,11 +148,16 @@ export function endpointEditorExtension(ctx: EditorDocContext): Extension {
         destroyed = false;
         unsubscribe: () => void;
         projectUnsubscribe: () => void;
+        flowsUnsubscribe: (() => void) | undefined;
         timer: ReturnType<typeof setTimeout> | undefined;
         constructor(readonly view: EditorView) {
           this.unsubscribe = onEndpointsChanged(() => this.refresh());
           this.projectUnsubscribe = useProject.subscribe((state, previous) => {
             if (state.project !== previous.project) this.refresh();
+          });
+          this.flowsUnsubscribe = gutterFlows()?.onChange(() => {
+            const now = this.view.state.field(marks);
+            if (!this.destroyed && now.length) this.view.dispatch({ effects: setMarks.of([...now]) });
           });
           this.refresh();
         }
@@ -183,6 +200,7 @@ export function endpointEditorExtension(ctx: EditorDocContext): Extension {
           clearTimeout(this.timer);
           this.unsubscribe();
           this.projectUnsubscribe();
+          this.flowsUnsubscribe?.();
         }
       },
     ),
@@ -191,7 +209,9 @@ export function endpointEditorExtension(ctx: EditorDocContext): Extension {
       order: 30,
       markers: (view) =>
         RangeSet.of(
-          view.state.field(marks).map((m) => new EndpointMarker().range(m.pos)),
+          view.state
+            .field(marks)
+            .map((m) => new EndpointMarker(m.endpoints.every((e) => gutterFlows()?.covered(e) ?? true)).range(m.pos)),
           true,
         ),
       // One icon of width while the file has endpoints, so icons don't shift the text as they load.
@@ -203,17 +223,18 @@ export function endpointEditorExtension(ctx: EditorDocContext): Extension {
         if (!el || !found) return false;
         event.preventDefault();
         const rect = el.getBoundingClientRect();
-        showContextMenu(
-          { x: rect.left, y: rect.bottom },
-          found.endpoints.map((e) => ({
-            label: `${e.method} ${e.url}`,
-            verbatim: true,
+        showContextMenu({ x: rect.left, y: rect.bottom }, [
+          ...(gutterFlows()?.items(found.endpoints) ?? []),
+          ...(gutterFlows() ? [{ kind: "separator" as const }] : []),
+          ...found.endpoints.map((e) => ({
+            label: gutterFlows() && found.endpoints.length === 1 ? "Open in HTTP Client" : `${e.method} ${e.url}`,
+            verbatim: !gutterFlows() || found.endpoints.length > 1,
             icon: "file-http",
             run: () => {
               void executeAction(OPEN_ENDPOINT, e);
             },
           })),
-        );
+        ]);
         return true;
       },
     }),

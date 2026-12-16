@@ -16,6 +16,7 @@ import {
   resolveMonoFont,
 } from "@/platform/fonts";
 import { computedTokenColor, parseColor, type Rgba } from "@/platform/cssColor";
+import { SQL_TOKEN_VARS, type SqlTokenKind } from "@/ui/sqlTokens";
 
 export { parseColor, type Rgba };
 
@@ -137,6 +138,16 @@ export function buildLinkColor(read: TokenReader): string {
 
 export function readLinkColor() {
   return buildLinkColor(documentTokenReader());
+}
+
+/** The Color Scheme's SQL colours (`#rrggbb` for xterm decorations); a kind without one keeps the text colour. */
+export function readSqlColors(read: TokenReader = documentTokenReader()): Partial<Record<SqlTokenKind, string>> {
+  const out: Partial<Record<SqlTokenKind, string>> = {};
+  for (const [kind, name] of Object.entries(SQL_TOKEN_VARS) as [SqlTokenKind, string][]) {
+    const color = parseColor(read(name));
+    if (color) out[kind] = toHex(color);
+  }
+  return out;
 }
 
 export function readSearchDecorations() {

@@ -22,11 +22,13 @@ import {
   registerToolWindow,
   useWebRunConfigs,
   type EditorInput,
+  provideBrowserTraffic,
 } from "@/workbench/contributions";
 import { release, releaseAll, runAgentTool, runOpened, type AgentRef } from "./agentTools";
 import { addressToUrl, chatActivity, projectPorts, tabToClose } from "./model";
 import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
 import { NetworkTraceStatus } from "./network/TraceStatus";
+import { traffic } from "./network/traffic";
 import { browserNative } from "./native";
 import { clearAllSiteData, SiteDataDialog, useSiteDataDialog } from "./SiteDataDialog";
 import {
@@ -269,6 +271,8 @@ function publishContexts() {
 
 export function activate() {
   const disposers: Array<() => void> = [];
+  provideBrowserTraffic(traffic);
+  disposers.push(() => provideBrowserTraffic(undefined));
   disposers.push(
     registerEditorKind({
       kind: BROWSER_KIND,

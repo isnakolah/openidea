@@ -64,11 +64,17 @@ pub enum Script {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawRequest {
     pub block: HttpRequestBlock,
+    /// The text of its `###` line.
+    pub title: Option<String>,
     pub headers: Vec<(String, String)>,
     pub body: Vec<BodyPart>,
     /// `< {% … %}` and `< path` above the request line, in file order.
     pub pre_scripts: Vec<Script>,
     pub handlers: Vec<Script>,
+    /// `# @needs a, b`: names of the requests that run before this one.
+    pub needs: Vec<String>,
+    /// `# @as Member`: the sign-in profile it is sent as.
+    pub profile: Option<String>,
 }
 
 /// `import path` as written. `line` is 0-based.
@@ -98,6 +104,10 @@ pub enum Entry {
 pub struct HttpFile {
     /// `@name = value` file variables, in order (later wins).
     pub variables: Vec<(String, String)>,
+    /// `# @flow Complete a todo` above the first `###`: the file is a flow with this name.
+    pub flow: Option<String>,
+    /// `# @as Member` above the first `###`: the profile of every request without its own.
+    pub profile: Option<String>,
     pub entries: Vec<Entry>,
     /// `import` lines in the first block, before the first `###`.
     pub imports: Vec<Import>,
@@ -134,9 +144,14 @@ fn is_comment(line: &str) -> bool {
 
 /// `# @name foo` / `// @name foo` / `# @name=foo`.
 fn name_tag(line: &str) -> Option<String> {
+    tag(line, "@name")
+}
+
+/// The value of `# @tag value` / `// @tag value` / `# @tag=value`.
+fn tag(line: &str, tag: &str) -> Option<String> {
     let t = line.trim_start();
     let rest = t.strip_prefix('#').or_else(|| t.strip_prefix("//"))?.trim_start();
-    let rest = rest.strip_prefix("@name")?;
+    let rest = rest.strip_prefix(tag)?;
     let name = rest.trim_start_matches([' ', '\t', '=']).trim();
     (!name.is_empty() && (rest.starts_with([' ', '\t', '=']))).then(|| name.to_owned())
 }
@@ -297,7 +312,7 @@ pub(crate) fn parse_cancellable(text: &str, cancel: &CancellationToken) -> IdeRe
         if cancel.is_cancelled() {
             return Err(IdeError::cancelled());
         }
-        let mut name = title;
+        let mut name = title.clone();
         let mut i = 0;
         // Preamble: comments, names, variables, blank lines, imports, runs, and
         // pre-request scripts. Lines inside `< {% … %}` are script text, not a
@@ -305,6 +320,8 @@ pub(crate) fn parse_cancellable(text: &str, cancel: &CancellationToken) -> IdeRe
         let mut pre_scripts = Vec::new();
         let mut request = None;
         let mut script_line = None;
+        let mut needs = Vec::new();
+        let mut profile = None;
         let first_entry = file.entries.len();
         let mut start_line = start;
         while i < lines.len() {
@@ -334,6 +351,24 @@ pub(crate) fn parse_cancellable(text: &str, cancel: &CancellationToken) -> IdeRe
             }
             if let Some(n) = name_tag(line) {
                 name = Some(n);
+            } else if let Some(names) = tag(line, "@needs") {
+                needs.extend(
+                    names
+                        .split([',', ' ', '\t'])
+                        .map(|n| n.trim_start_matches('#'))
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_owned),
+                );
+            } else if let Some(p) = tag(line, "@as") {
+                if block_index == 0 {
+                    file.profile = Some(p);
+                } else {
+                    profile = Some(p);
+                }
+            } else if block_index == 0
+                && let Some(title) = tag(line, "@flow")
+            {
+                file.flow = Some(title);
             } else if let Some(v) = file_variable(line) {
                 file.variables.push(v);
             } else if line.trim().is_empty() || is_comment(line) {
@@ -468,10 +503,13 @@ pub(crate) fn parse_cancellable(text: &str, cancel: &CancellationToken) -> IdeRe
                 end_line: start + last.saturating_sub(1) as u32,
                 kind: "request".to_owned(),
             },
+            title,
             headers,
             body,
             pre_scripts,
             handlers,
+            needs,
+            profile,
         }));
     }
     Ok(file)

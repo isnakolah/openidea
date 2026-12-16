@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { logError, requestFinishedMs, sqlCommands } from "@/platform/serverLog";
 import type { NetworkEntry } from "../model";
 import {
   agentDraft,
@@ -11,12 +12,9 @@ import {
   filterEntries,
   hostPattern,
   httpFileOf,
-  logError,
   redactHeaders,
   replayHeaders,
-  requestFinishedMs,
   slowRemote,
-  sqlCommands,
   timeSplit,
 } from "./model";
 

@@ -638,3 +638,13 @@ describe("language-scoped comment inheritance", () => {
     }
   });
 });
+
+it("says where an SQL colour comes from until it is changed", () => {
+  schemePage(languagePageId("SQL"));
+  const pick = (name: string) =>
+    act(() => fireEvent.mouseDown(screen.getByRole("treeitem", { name }), { button: 0, detail: 1 }));
+  pick("Column");
+  expect(screen.getByText("Until you change it: Instance field, from Language Defaults.")).toBeTruthy();
+  pick("Keyword");
+  expect(screen.getByText("Until you change it: Keyword, from Language Defaults.")).toBeTruthy();
+});

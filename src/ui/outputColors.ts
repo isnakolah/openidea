@@ -1,13 +1,15 @@
 /**
  * Meaning colours for plain program output (Settings › Tools › Terminal › Colour plain output):
  * error words and labels in red, warnings in amber, success in green, hosts, IPs, ports and
- * numbers in teal, quoted strings in green. Shared by the terminal (xterm decorations), the
+ * numbers in teal, quoted strings in green. SQL in it has the Color Scheme's SQL colours
+ * (`sqlTokens`). Shared by the terminal (xterm decorations), the
  * Run, Debug and Python consoles and the agent's command output (styled spans).
  *
  * Only lines without colour of their own are coloured; paths and URLs are left to the link
  * providers. Pure and cheap: one pass of a few regular expressions per line.
  */
 import type { Span, SpanStyle } from "./ansi";
+import { SQL_TOKEN_VARS, sqlInOutput, type SqlInLine } from "./sqlTokens";
 
 export type OutputColorKind = "error" | "errorLabel" | "warn" | "warnLabel" | "success" | "number" | "host" | "string";
 
@@ -128,17 +130,48 @@ function kindStyle(kind: OutputColorKind): SpanStyle {
 
 const coloured = (s: SpanStyle) => !!(s.fg || s.bg);
 
+interface StyledRange {
+  start: number;
+  end: number;
+  style: SpanStyle;
+}
+
+/** The coloured ranges of a line: its SQL's, and the meaning colours of the text around it. */
+function styledRanges(text: string, sql: SqlInLine | null): StyledRange[] {
+  const styled = (r: OutputColorRange, offset = 0): StyledRange => ({
+    start: r.start + offset,
+    end: r.end + offset,
+    style: kindStyle(r.kind),
+  });
+  if (!sql) return classifyOutputLine(text).map((r) => styled(r));
+  return [
+    ...classifyOutputLine(text.slice(0, sql.from)).map((r) => styled(r)),
+    ...sql.ranges.map((r) => ({ start: r.start, end: r.end, style: { fg: `var(${SQL_TOKEN_VARS[r.kind]})` } })),
+    ...classifyOutputLine(text.slice(sql.to)).map((r) => styled(r, sql.to)),
+  ];
+}
+
 /**
  * `spans` with meaning colours laid over each line that has no colour of its own. Lines are
  * separated by `\n` inside the spans' text; a line with any coloured span is left as it is.
+ * A console that renders one line at a time passes that line's `sql` (`sqlInOutput`), since a
+ * statement runs over several; without it, the lines of `spans` are all the output there is.
  */
-export function colorPlainSpans(spans: readonly Span[]): Span[] {
+export function colorPlainSpans(spans: readonly Span[], sql?: SqlInLine | null): Span[] {
   const out: Span[] = [];
   let line: Span[] = [];
+  const lines =
+    sql === undefined
+      ? spans
+          .map((s) => s.text)
+          .join("")
+          .split("\n")
+      : null;
+  let index = 0;
   const flush = () => {
     if (line.length === 0) return;
     if (line.some(coloured)) out.push(...line);
-    else out.push(...colorLine(line));
+    else out.push(...colorLine(line, lines ? sqlInOutput(index, (i) => lines[i]) : (sql ?? null)));
     line = [];
   };
   for (const span of spans) {
@@ -146,6 +179,7 @@ export function colorPlainSpans(spans: readonly Span[]): Span[] {
     parts.forEach((part, i) => {
       if (i > 0) {
         flush();
+        index++;
         out.push({ ...span, text: "\n" });
       }
       if (part) line.push({ ...span, text: part });
@@ -155,9 +189,9 @@ export function colorPlainSpans(spans: readonly Span[]): Span[] {
   return out;
 }
 
-function colorLine(line: readonly Span[]): Span[] {
+function colorLine(line: readonly Span[], sql: SqlInLine | null): Span[] {
   const text = line.map((s) => s.text).join("");
-  const ranges = classifyOutputLine(text);
+  const ranges = styledRanges(text, sql);
   if (ranges.length === 0) return [...line];
   const out: Span[] = [];
   let pos = 0;
@@ -171,7 +205,7 @@ function colorLine(line: readonly Span[]): Span[] {
       let take = span.text.length - offset;
       let style: SpanStyle | undefined;
       if (range && range.start <= abs) {
-        style = kindStyle(range.kind);
+        style = range.style;
         take = Math.min(take, range.end - abs);
       } else if (range) take = Math.min(take, range.start - abs);
       const piece = span.text.slice(offset, offset + take);
