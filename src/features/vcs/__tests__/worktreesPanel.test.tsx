@@ -102,6 +102,7 @@ it("creates and opens a worktree from the selected branch, requiring a new branc
       "refs/heads/feature",
       "feature-wt",
       false,
+      true,
       null,
     );
   } finally {

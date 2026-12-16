@@ -143,6 +143,7 @@ it("creates and opens the include file, then saves it and resumes with the branc
       "refs/heads/main",
       "test-branch",
       true,
+      true,
       null,
     ),
   );

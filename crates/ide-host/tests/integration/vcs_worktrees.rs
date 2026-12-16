@@ -78,7 +78,7 @@ fn setup_script(root: &std::path::Path, unix: &str, windows: &str) -> PathBuf {
 async fn command_added_worktree_joins_the_repository_set() {
     let f = Fixture::new().await;
     let linked = f.root.join("linked");
-    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "main".into(), Some("topic".into()), None, None)
+    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "main".into(), Some("topic".into()), None, None, None)
         .await
         .unwrap();
     let roots = f.project.repos().roots();
@@ -103,7 +103,7 @@ async fn command_added_worktree_joins_the_repository_set() {
 async fn removed_worktree_leaves_the_repository_set() {
     let f = Fixture::new().await;
     let linked = f.root.join("linked");
-    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "main".into(), Some("topic".into()), None, None)
+    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "main".into(), Some("topic".into()), None, None, None)
         .await
         .unwrap();
     assert_eq!(f.project.repos().all().len(), 2);
@@ -134,9 +134,10 @@ async fn new_worktree_copies_requested_local_configuration() {
     write(".worktreeinclude", ".openidea/settings.toml\n.env*\n!.env.secret\nfile.txt\nold-only.txt\n");
 
     let linked = f.root.with_file_name("with config");
-    let result = vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "older".into(), None, Some(true), None)
-        .await
-        .unwrap();
+    let result =
+        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "older".into(), None, Some(true), None, None)
+            .await
+            .unwrap();
     assert_eq!(result.copy_warning, None);
     for (name, contents) in [
         (".openidea/settings.toml", "local settings"),
@@ -151,10 +152,49 @@ async fn new_worktree_copies_requested_local_configuration() {
     assert!(!linked.join("old-only.txt").exists());
 
     let no_copy = f.root.with_file_name("without config");
-    vcs::vcs_add_worktree(&f.host, "main", None, no_copy.clone(), "main".into(), Some("opt-out".into()), None, None)
-        .await
-        .unwrap();
+    vcs::vcs_add_worktree(
+        &f.host,
+        "main",
+        None,
+        no_copy.clone(),
+        "main".into(),
+        Some("opt-out".into()),
+        None,
+        None,
+        None,
+    )
+    .await
+    .unwrap();
     assert!(!no_copy.join(".env").exists());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn new_worktrees_get_the_dependencies_unless_turned_off() {
+    let f = Fixture::new().await;
+    std::fs::write(f.root.join(".gitignore"), "node_modules/\n").unwrap();
+    git(&f.root, &["add", ".gitignore"]);
+    git(&f.root, &["commit", "-m", "ignore dependencies"]);
+    std::fs::create_dir_all(f.root.join("node_modules/pkg")).unwrap();
+    std::fs::write(f.root.join("node_modules/pkg/index.js"), "pkg").unwrap();
+
+    let with = f.root.with_file_name("with dependencies");
+    let result =
+        vcs::vcs_add_worktree(&f.host, "main", None, with.clone(), "HEAD".into(), None, None, Some(true), None)
+            .await
+            .unwrap();
+    match result.copy_warning {
+        // A file system without clones: nothing is copied byte by byte.
+        Some(warning) => assert!(warning.contains("can't clone"), "{warning}"),
+        None => assert_eq!(std::fs::read_to_string(with.join("node_modules/pkg/index.js")).unwrap(), "pkg"),
+    }
+
+    let without = f.root.with_file_name("without dependencies");
+    let result =
+        vcs::vcs_add_worktree(&f.host, "main", None, without.clone(), "HEAD".into(), None, None, Some(false), None)
+            .await
+            .unwrap();
+    assert_eq!(result.copy_warning, None);
+    assert!(!without.join("node_modules").exists());
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -164,9 +204,10 @@ async fn configuration_copy_failure_keeps_the_created_worktree() {
     let include = vcs::vcs_worktree_include(&f.host, "main", None).await;
     assert!(matches!(include, Err(err) if err.kind == ide_core::error::ErrorKind::InvalidInput));
     let linked = f.root.with_file_name("still created");
-    let result = vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, Some(true), None)
-        .await
-        .unwrap();
+    let result =
+        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, Some(true), None, None)
+            .await
+            .unwrap();
     assert!(result.copy_warning.is_some_and(|error| error.contains(".worktreeinclude")));
     assert!(linked.join("file.txt").exists());
     assert_eq!(vcs::vcs_worktrees(&f.host, "main", None).await.unwrap().len(), 2);
@@ -184,10 +225,19 @@ async fn setup_runs_after_copy_in_the_new_worktree() {
     );
     let linked = f.root.with_file_name("initialized worktree");
     let setup = vcs::WorktreeSetup { script, request: RequestId(1) };
-    let result =
-        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, Some(true), Some(setup))
-            .await
-            .unwrap();
+    let result = vcs::vcs_add_worktree(
+        &f.host,
+        "main",
+        None,
+        linked.clone(),
+        "HEAD".into(),
+        None,
+        Some(true),
+        None,
+        Some(setup),
+    )
+    .await
+    .unwrap();
     assert_eq!(result.copy_warning, None);
     assert_eq!(result.setup_warning, None);
     for name in ["setup-cwd.txt", "setup-arg.txt"] {
@@ -203,16 +253,17 @@ async fn invalid_setup_refuses_creation_and_failed_setup_keeps_the_checkout() {
     let linked = f.root.with_file_name("failed setup");
     let setup = vcs::WorktreeSetup { script: f.root.join("does-not-exist"), request: RequestId(1) };
     assert!(
-        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, Some(setup))
+        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, None, Some(setup))
             .await
             .is_err()
     );
     assert!(!linked.exists());
     let script = setup_script(&f.root, "echo failed-script >&2\nexit 7\n", "echo failed-script 1>&2\nexit /b 7\n");
     let setup = vcs::WorktreeSetup { script, request: RequestId(2) };
-    let result = vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, Some(setup))
-        .await
-        .unwrap();
+    let result =
+        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, None, Some(setup))
+            .await
+            .unwrap();
     let warning = result.setup_warning.unwrap();
     assert!(warning.contains("code 7") && warning.contains("failed-script"), "{warning}");
     assert!(linked.join("file.txt").exists());
@@ -226,7 +277,7 @@ async fn skipping_setup_stops_the_process_and_keeps_the_checkout() {
     let request = RequestId(3);
     let setup = vcs::WorktreeSetup { script, request };
     let (result, ()) = tokio::join!(
-        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, Some(setup)),
+        vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "HEAD".into(), None, None, None, Some(setup)),
         async {
             let started = tokio::time::timeout(Duration::from_secs(5), async {
                 while !linked.join("started").is_file() {
@@ -252,7 +303,7 @@ async fn tagged_worktree_can_be_locked_unlocked_and_pruned() {
     git(&f.root, &["branch", "release"]);
 
     let linked = f.root.with_file_name("release copy");
-    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "refs/tags/release".into(), None, None, None)
+    vcs::vcs_add_worktree(&f.host, "main", None, linked.clone(), "refs/tags/release".into(), None, None, None, None)
         .await
         .unwrap();
     let list = vcs::vcs_worktrees(&f.host, "main", None).await.unwrap();
@@ -585,7 +636,7 @@ async fn linked_worktree_below_project_repo_is_excluded_until_unmarked_or_attach
 
     // Adding a worktree below `repo` via VCS command excludes it immediately; removing drops it.
     let live_wt = repo.join("live-worktree");
-    vcs::vcs_add_worktree(&host, "main", None, live_wt.clone(), "main".into(), Some("live".into()), None, None)
+    vcs::vcs_add_worktree(&host, "main", None, live_wt.clone(), "main".into(), Some("live".into()), None, None, None)
         .await
         .unwrap();
     assert!(project.roots().excluded_globs().contains(&"/live-worktree".to_owned()));

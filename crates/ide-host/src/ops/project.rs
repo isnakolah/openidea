@@ -699,6 +699,9 @@ pub fn set_settings(
     if key == "vcs" || key == "vcs.git" || key == "vcs.git.executable" {
         host.apply_git_executable();
     }
+    if key == "vcs" || key == "vcs.copyWorktreeDependencies" {
+        host.apply_worktree_dependencies();
+    }
     if key == "vcs" || key == "vcs.github" || key.starts_with("vcs.github.") {
         let affected = affected();
         host.runtime.spawn_blocking(move || {

@@ -400,8 +400,8 @@ pub(crate) fn create_for_task_with_options(
         return Err(e);
     }
 
-    if let Err(e) = repo.copy_worktree_config(&canon_wt) {
-        tracing::warn!("copying .worktreeinclude into {}: {e}", canon_wt.display());
+    if let Err(e) = repo.copy_worktree_config(&canon_wt, ide_vcs::copy_worktree_dependencies_enabled()) {
+        tracing::warn!("copying .worktreeinclude and dependencies into {}: {e}", canon_wt.display());
     }
 
     let raw_cwd = if rel_subdir.as_os_str().is_empty() { canon_wt.clone() } else { canon_wt.join(&rel_subdir) };
