@@ -86,7 +86,7 @@ const GROUP_LABEL: Record<PanelGroup, string> = {
   archived: "Archived",
 };
 
-// MERGE-DESIGN(C1): a model comparison is a row kind of the Sessions groups, its attempts nested under it.
+// A model comparison is a row kind of the Sessions groups, its attempts nested under it.
 type Node =
   | { kind: "group"; group: PanelGroup; rows: SessionRow[] }
   | {

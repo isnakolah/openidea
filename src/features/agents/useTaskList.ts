@@ -24,7 +24,7 @@ export function membersByCoordinator(tasks: Iterable<AgentTask>) {
 }
 
 /** The phone list's status groups. */
-// MERGE-DESIGN(P1): status groups only; upstream's pinned and custom sections are left out (O1).
+// Status groups only; upstream's pinned and custom sections are left out (O1).
 export function useTaskList(query: string) {
   const taskRecords = useListedTasks();
   const swarms = useSwarms((s) => s.swarms);

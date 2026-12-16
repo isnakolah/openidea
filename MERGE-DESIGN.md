@@ -7,93 +7,12 @@ that needed a decision. Each case has an interim resolution that compiles and pa
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-| Id  | Topic                                                     | Interim                                                                  | Recommended                      |
-| --- | --------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------- |
-| A1  | Swarm members in the Agents panel                         | Members are nested under their coordinator, with no swarm icon or status | Give the session row a swarm cue |
-| A3  | Archive button on row hover (upstream #9088)              | Left out                                                                 | Keep it out                      |
-| P1  | Phone task list grouping                                  | Status groups only                                                       | Keep it                          |
-| O1  | Upstream `storeOrganize.ts` (pins, groups, reordering)    | Removed                                                                  | Keep it removed                  |
-| G2  | Background-work icon on rows (upstream #8934)             | Status bar only; one test assertion dropped                              | Give the session row a cue       |
-| R1  | Groups for our MCP tools in Settings                      | Existing groups plus Terminal, Sessions and Browser                      | Keep it                          |
-| R2  | Swarm agents on another machine versus our workbench mode | Remote agents get no workbench and no command routing                    | Keep it, and skip the adopt step |
-| C1  | Model comparisons in the Agents panel (upstream #8925)    | A comparison row per status group; attempts nested and named by model    | Keep it                          |
-| DA1 | Plan entry in the session stream (upstream folded row)    | Upstream's folded "Plan n/m" row with our step markers inside            | Keep it                          |
-| DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it               | Keep it; check in the app        |
-| UI1 | First view of an agent's Markdown vs Default view mode    | An agent's document opens in Read whatever the setting says              | Keep it; move the rule to modes  |
-| U1  | Session usage: inline inspector vs usage tab (upstream)   | Our header pill, meter and trace button open upstream's usage tab        | Keep it; check the pill's label  |
-| H1  | Plugin hover documentation (#10339) vs our hover card     | Plugin sections are appended below the card                              | Give the card a plugin slot      |
-
-A1 and G2 both need the same thing: a small slot in the session row that the Agents panel and
-the Sessions popup share. Doing it once settles both.
+| Id  | Topic                                                     | Interim                                                    | Recommended                      |
+| --- | --------------------------------------------------------- | ---------------------------------------------------------- | -------------------------------- |
+| R2  | Swarm agents on another machine versus our workbench mode | Remote agents get no workbench and no command routing      | Keep it, and skip the adopt step |
+| DR1 | Untitled drafts when a window switches checkout           | Drafts stay with the parked checkout and come back with it | Keep it; check in the app        |
 
 ---
-
-## A1: Swarm members in the Agents panel
-
-- **Where:** `src/features/agents/AgentsView.tsx:237`
-- **Today (ours):** The panel lists sessions in the Sessions groups: Needs you, Running, Ready, Worktree removed, Not imported, Archived. Each row is a `SessionRowBody`, which knows nothing about swarms.
-- **Upstream (27b393d46, #8954, Swarm mode):** members are listed under their coordinator. The coordinator row shows a swarm icon and the swarm's combined status ("A member needs input", "Stopped").
-- **Clash:** upstream built this into the row renderer that ours replaced. `SessionRow` has no place for it.
-- **Interim:** members are nested under their coordinator, named by their seat and expanded, but not indented. There is no swarm icon or combined status.
-- **Options:**
-  1. **Recommended.** Add an optional `swarm?: { coordinator: boolean; status?: … }` to `SessionRow`, show the icon and combined status in `SessionRowBody`, and indent members. This keeps one row design for the panel and the Sessions popup.
-  2. Keep members flat in the groups, and show the swarm only inside the session.
-  3. Leave it as it is.
-
-## A3: Archive button on row hover (upstream #9088)
-
-- **Where:** `src/features/agents/Agents.module.css`, `e2e/agentTaskStatusAlignment.spec.ts`, `src/features/agents/AgentsView.test.tsx`
-- **Today (ours):** rows have no hover buttons. Archive and Resume are in the context menu and on keys.
-- **Upstream (6de453246):** shows an Archive button in the timestamp slot on hover.
-- **Interim:** left out, together with its CSS, e2e check and unit test.
-- **Options:**
-  1. **Recommended.** Keep it out. Sessions rows are driven by the menu and the keyboard.
-  2. Add a hover Archive button to `SessionRowBody` for the panel and the popup, and port the tests.
-
-## P1: Phone task list grouping
-
-- **Where:** `src/features/agents/AgentsPhone.tsx:125`
-- **Today (ours):** no pins or custom groups anywhere (see O1).
-- **Upstream (47b41bc7a, #5359, phone clients):** the new phone list shows Pinned, then custom groups, then status groups.
-- **Interim:** the phone list shows status groups only. Search works as upstream's does (`taskSearch.ts` is restored for it).
-- **Options:**
-  1. **Recommended.** Keep it.
-  2. Use the same Sessions groups as the desktop panel (Needs you, Running, …), so phone and desktop match exactly.
-
-## O1: Upstream `storeOrganize.ts`
-
-- **Where:** `src/features/agents/store.ts:58`
-- **Today (ours):** pins, custom groups and drag reordering were removed. `organize.ts` keeps only load, parse, prune and save, so work items can still read groups saved by older versions.
-- **Upstream (388bc3935, #9184):** split `store.ts` into `storePersistence.ts`, `storeState.ts` and `storeOrganize.ts`. The last one holds exactly the actions we removed.
-- **Interim:** `storeOrganize.ts` is not included. The other two modules are adopted, with our changes carried into them.
-- **Options:**
-  1. **Recommended.** Keep it removed. Future upstream edits to that file will show up as delete/modify conflicts, which you resolve by keeping it deleted.
-  2. Re-add it and the helpers it needs, unused. Future diffs get smaller, but the code is dead and knip flags it.
-  3. Move our load, prune and save glue into a small `storeOrganize.ts`. The file name then matches upstream's, but its contents differ completely.
-
-## G2: Background-work icon on rows (upstream #8934)
-
-- **Where:** `src/features/agents/AgentsView.tsx:491`, `src/features/agents/recovery.test.tsx:244`
-- **Today (ours):** rows have no per-row status icon.
-- **Upstream (7ab339a34):** a ready task with background work shows a "Running in the background" icon, and the status bar shows "N in background".
-- **Interim:** the model helpers and the status bar part are kept. The row icon is not shown, and its single test assertion is replaced by the marker.
-- **Options:**
-  1. **Recommended.** Add an optional trailing cue to `SessionRow`/`SessionRowBody`, showing `backgroundTaskIcon` with the label and tooltip "Running in the background". It shows in the panel and the Sessions popup, and the assertion comes back.
-  2. Show it in the status bar only.
-
-## R1: Groups for our MCP tools in Settings › Exposed IDE Tools
-
-- **Where:** `crates/ide-host/src/mcp/mod.rs:59`
-- **Today (ours):** we added file_ops, terminal, branches, commit, push, comments, rename_session, workflow and browser tools to what used to be a flat list.
-- **Upstream (a13405620, #8935):** tools are grouped in Settings, and each one can be turned off.
-- **Interim:**
-  - Files gets file_ops; Editors gets comments; Version Control gets branches, commit and push.
-  - The new groups are Terminal, Sessions (rename_session and workflow) and Browser. Those names were already translated.
-  - Our hidden tools stay hidden in the settings list too.
-- **Options:**
-  1. **Recommended.** Keep it.
-  2. Put all our tools in a single "Agent Workbench" group. That needs new text keys and mixes unrelated tools.
-  3. Leave the workflow tools out of the settings list.
 
 ## R2: Swarm agents on another machine versus our workbench mode
 
@@ -107,32 +26,6 @@ the Sessions popup share. Doing it once settles both.
   1. **Recommended.** Keep it, and also skip the adopt step for remote tasks, so their saved profile stays unchanged.
   2. Forward the sessions-only MCP server over the swarm's SSH forward, so remote Claude members also work through the IDE. This is a larger feature.
   3. Don't allow a workbench task to move to another machine.
-
-## C1: Model comparisons in the Agents panel (upstream #8925)
-
-- Files: src/features/agents/AgentsView.tsx:86 (Node type, `groupChildren`, `ComparisonRow`), src/features/agents/Agents.module.css (`.detail` added back for the row's status text)
-- Today (ours): the panel lists Sessions groups (Needs you, Running, Ready, Worktree removed, Not imported, Archived) of `SessionRow`s drawn by `SessionRowBody`. No pins, custom groups or per-row hover buttons (O1, A3).
-- Upstream (40446dab3, #8925, parallel attempts / Compare Models): inside each section, the attempts of one batch (2+) are gathered into a "comparison" row (scale icon, title, "N running / needs input / Judging / Review ready", an Open Model Comparison hover button); attempts nest under it labelled by model, the judge last. Task rows of a batch also show the batch label and a scale hover button. Clicking the comparison row previews `ParallelComparisonEditor`; Enter opens it; its menu is `taskMenu(members)` (which now starts with Open Model Comparison).
-- Clash: upstream built this on its old `Node` (pinned/custom/group/project/task) and on hover `rowButton`s, both of which ours replaced.
-- Interim resolution: comparison is a third `Node` kind in our tree. `groupChildren` gathers a group's rows sharing a `batch.id` (2+) under one comparison node keyed by `comparisonRowKey(sg:<group>, batch)`; members are our `SessionRowBody` rows retitled to the attempt's model ("Judge · …" for the judge). Comparison rows are expanded by default and collapsible; click previews the comparison, Enter/double-click opens it, context menu is `taskMenu(members)`, selected comparison keys reach `focusedTaskListSelection` so `agents.openComparison` works from the list. No hover buttons (A3), no batch label / scale button on plain task rows (Open Model Comparison is in their menu). Members in different groups (one running, one ready) stay apart; a lone member shows as a plain row.
-- Options:
-  1. **Recommended.** Keep it as is. One row design; comparison reachable by click, Enter and menu.
-  2. Keep a batch together regardless of status: place the comparison in the group of its most urgent member (Needs you > Running > Ready). Needs a pass over `sessionGroups` in `sessionsModel.ts`, and the Sessions popup would want the same.
-  3. Add the attempt's model as a second-line cue in `SessionRowBody` (shared with the Sessions popup), instead of retitling member rows.
-
-## Agents design cases (third sync)
-
-## DA1: Plan entries in the conversation
-
-- Files: src/features/agents/session/toolEntries.tsx:745 (`PlanEntry`), src/features/agents/session/messages.tsx:216, src/features/agents/session/planEntry.test.tsx:41
-- Today (ours): 904aed19a shows a plan as `PlanSteps` (ring for steps to come, current one marked, check when done, joined by a line). In the conversation a plan entry is always expanded under a "Plan" title; the composer's plan strip has a progress ring and the same steps.
-- Upstream (43d822319, #9597): a plan update joins the surrounding process run (`conversationRows.ts`), shown as a collapsed "Plan n/m · current step" fold row (`PlanEntry`) whose body is `PlanList` (check / step-active / step-pending icons). The open state follows the plan between standalone and grouped rows (`foldId plan:<index>`).
-- Clash: two designs of the same plan view; the run grouping needs a fold row inside `ProcessRun`, which our always-expanded block doesn't fit.
-- Interim resolution: upstream's `PlanEntry` fold row everywhere (standalone and inside runs), body is our `PlanSteps`; `PlanList` and its CSS (`planList`, `planItem`, `planStep*`, `planDone`, `planCurrent`) dropped; the composer drawer keeps ours. Our `.plan`/`.planTitle` CSS removed as unused. Upstream's icon test replaced by one that checks PlanSteps' marks. The `step-active`/`step-pending` icons upstream added stay registered but unused.
-- Options:
-  1. **Recommended.** Keep it: upstream's placement fixes split process runs, and the steps look like ours everywhere.
-  2. Same, but put our `PlanProgress` ring in the fold row in place of the todo icon, so the row matches the composer strip.
-  3. Show a standalone plan expanded (ours) and only fold it inside a run; the plan then jumps from open to closed when a tool call follows.
 
 ## DR1: Untitled drafts when a window switches checkout (parking)
 
@@ -148,40 +41,14 @@ the Sessions popup share. Doing it once settles both.
 
 ---
 
-## UI1: First view of a Markdown document an agent wrote vs the Default view mode setting
+## Settled (2026-12-16)
 
-- Files: src/features/viewers/markdown/MarkdownEditor.tsx:203 (mode, pin effect)
-- Today (ours): 60d5f880d — a Markdown file an agent wrote (AGENT_FILE_DECORATIONS) opens in Read (Preview Only); the user's own files open in the layout chosen last. Done through an `initial` argument to `pin` in layoutModes.ts.
-- Upstream: b8ffbd330 (#9868, TipTap Live Preview) adds the `markdown.defaultViewMode` setting ("remember" or a fixed mode: editor / split / live / preview) and moves pinning into modes.ts (`pinMarkdownMode(tabId, path)`, `releaseMarkdownMode`, `resolveMarkdownMode`), which no longer uses `layoutModes.pin`.
-- Clash: two rules for a tab's first view. With a fixed default (e.g. Editor Only), should an agent's document still open in Read?
-- Interim resolution: ours wins. While the tab has no entry, an agent's document shows Preview Only; the pin effect writes "preview" for that tab before `pinMarkdownMode`, so `resolveMarkdownMode` treats it as an explicit choice (it is dropped on close by `releaseMarkdownMode` when the default is fixed). Our `pin(tabId, initial?)` stays in layoutModes.ts (now generic), though Markdown no longer calls it.
-- Options:
-  1. **Recommended.** Keep it: Read is the point of an agent's document, and the user can still switch. Move the agent rule into modes.ts (`pinMarkdownMode(tabId, path, initial?)`) so MarkdownEditor doesn't write the store itself, and drop the unused `initial` from layoutModes.ts (knip may flag nothing, but it is dead).
-  2. The setting wins when it is fixed; agent documents open in Read only under "remember".
-  3. Add "Agent documents open in Read" as its own option next to Default view mode on the Markdown settings page.
-
-## U1: Session usage: our inline inspector controls vs upstream's usage tab
-
-- **Where:** `src/features/agents/SessionEditor.tsx` (`onToggleUsage`, `onOpenUsageFacet`, `onInspectTurn`), `src/features/agents/session/ProcessRows.tsx`
-- **Today (ours):** the session header has a "Session Usage" pill (`aria-pressed`) that toggled the Session Usage & Trace Inspector beside the conversation; the status meter opened it on a facet; a process row's trace button opened it on that turn. Our process rows say duration, MCP servers and skills in one muted line, with "n failed".
-- **Upstream (2853fab44, "open turn traces in a dedicated session usage tab"):** the inspector becomes its own editor tab (`agent-usage:<task>`); the header shows an icon button, process rows get per-facet stat buttons (MCP, skills, memory, failed) that open the tab, and replies get "View Trace". The inline grid and `toggleInspector` are gone.
-- **Clash:** the panel our pill toggled no longer exists; upstream's process-row stats replace our row layout.
-- **Interim:** our header, pill, meter and process rows are kept. They now open upstream's usage tab (`openSessionUsage`): the pill opens it on the session, the meter on a facet, the trace button on the turn. The pill no longer shows as pressed. Upstream's tab, `agents.showUsage` and View Trace are taken.
-- **Options:**
-  1. **Recommended.** Keep it, and drop the pill's pressed state (it opens a tab now, like the Changes tab).
-  2. Take upstream's process-row stat buttons as well.
-  3. Bring the inline inspector back (revert upstream's change to the observability files).
-
-## H1: Plugin hover documentation (upstream #10339) and our hover card
-
-- **Where:** `src/editor/lsp/hover.ts` (`MERGE-DESIGN(H1)`), `src/editor/lsp/theme.ts`
-- **Today (ours):** the hover is our card (`mountHoverCard`): documentation, problems, usages, history and quick-fix slots.
-- **Upstream (#10339):** plugins append Markdown documentation to a hover asynchronously (`appendHoverDocumentation`), as sections after upstream's plain documentation view.
-- **Clash:** our card has no slot for appended sections, and it clips its own overflow (`overflow: hidden`, max 520px).
-- **Interim:** the sections are appended after the card in the hover popup, with upstream's style (top border, own scroll, max 11rem). Not checked in the app; a long card may push them out of view.
-- **Options:**
-  1. **Recommended.** Give `HoverCard` a slot for plugin documentation under its documentation tab.
-  2. Keep them below the card, and let the popup scroll as a whole.
+- **U1:** our header pill, meter and trace button open upstream's usage tab; the pill has no pressed state. Process rows also have upstream's count buttons (MCP, skills, memory, failed).
+- **H1:** plugin hover documentation sits inside the hover card's documentation, below the entry's own.
+- **A1, G2:** the session row has optional swarm and background cues, shared by the Agents panel and the Sessions popup; swarm members are indented under their coordinator.
+- **DA1:** upstream's folded "Plan n/m" row, with our plan step bars in place of the todo icon.
+- **UI1:** an agent's Markdown document opens in Read; the rule lives in the Markdown modes module.
+- **Kept as merged:** A3 (no hover Archive button), C1 (comparison rows), P1 (phone status groups), O1 (`storeOrganize.ts` stays deleted; resolve upstream edits to it by keeping it deleted), R1 (MCP tool groups).
 
 ## Done during the merge (no decision needed)
 

@@ -57,7 +57,7 @@ impl Registry {
     }
 }
 
-// MERGE-DESIGN(R1): our tools sit in groups picked at merge time (Files, Editors, Run, Terminal, Version Control, Sessions, Browser).
+// Our tools sit in groups picked at merge time (Files, Editors, Run, Terminal, Version Control, Sessions, Browser).
 /// The built-in tools by the group Settings › Exposed IDE Tools lists them under.
 fn tool_groups(local_desktop: bool) -> Vec<(&'static str, Vec<tool::Tool>)> {
     let mut groups = vec![

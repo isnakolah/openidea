@@ -849,7 +849,7 @@ describe("Agents Not imported group", () => {
   });
 });
 
-// MERGE-DESIGN(P1): the phone lists status groups only, so upstream's pinned and custom sections are not asserted.
+// The phone lists status groups only, so upstream's pinned and custom sections are not asserted.
 it("hides filtered automated runs on the phone, and finds them by search", async () => {
   const { AgentsPhone } = await import("./AgentsPhone");
   const run = (n: number): AgentTask => ({
