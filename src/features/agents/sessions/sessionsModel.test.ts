@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { AgentTask, AgentWorkStatus } from "@/bindings";
 import { deriveWorkItems } from "../workItems";
-import { initialRow, sessionGroups, similarSession, taskRow, workOf, type ListInput } from "./sessionsModel";
+import { initialRow, recencyOf, sessionGroups, similarSession, taskRow, workOf, type ListInput } from "./sessionsModel";
+
+/** 3 pm on a Thursday: the recency groups count from it. */
+const NOW = new Date(2026, 11, 17, 15, 0).getTime();
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 function task(id: string, patch: Partial<AgentTask> = {}): AgentTask {
   return {
@@ -49,6 +54,7 @@ function input(tasks: AgentTask[], patch: Partial<ListInput> = {}): ListInput {
     query: "",
     suggestions: [],
     newPlace: "new worktree from main",
+    now: NOW,
     ...patch,
   };
 }
@@ -56,12 +62,12 @@ function input(tasks: AgentTask[], patch: Partial<ListInput> = {}): ListInput {
 const shape = (l: ListInput) => sessionGroups(l).map((g) => [g.group, g.rows.map((r) => r.id)]);
 
 describe("sessionGroups", () => {
-  it("lists sessions that need you, running, ready, suggestions, then removed worktrees", () => {
+  it("lists sessions by when they were last worked on, newest first, then suggestions and removed worktrees", () => {
     const tasks = [
-      task("ask", { status: "needsInput", updatedMs: 1 }),
-      task("run", { status: "running" }),
-      task("done", { updatedMs: 3 }),
-      task("older", { updatedMs: 2 }),
+      task("ask", { status: "needsInput", updatedMs: NOW - HOUR }),
+      task("run", { status: "running", updatedMs: NOW - 10 * 60 * 1000 }),
+      task("done", { updatedMs: NOW - 2 * DAY }),
+      task("older", { updatedMs: NOW - 20 * DAY }),
       task("gone"),
       task("old", { status: "archived" }),
     ];
@@ -70,15 +76,17 @@ describe("sessionGroups", () => {
       suggestions: [{ id: "todo", icon: "todo", text: "Do the TODO", source: "a.cs:3", prompt: "Do it" }],
     });
     expect(shape(l)).toEqual([
-      ["needs", ["ask"]],
-      ["running", ["run"]],
-      ["ready", ["done", "older"]],
+      ["today", ["run", "ask"]],
+      ["week", ["done"]],
+      ["older", ["older"]],
       ["suggestions", ["suggest:todo"]],
       ["removed", ["gone"]],
     ]);
+    // Each row keeps its own state, wherever its time puts it.
+    expect(sessionGroups(l)[0]!.rows.map((r) => r.kind)).toEqual(["running", "waiting"]);
   });
 
-  it("puts a session waiting on a commit or push it prepared with the ones that need you, and says which", () => {
+  it("marks a session waiting on a commit or push it prepared as waiting, and says which", () => {
     const tasks = [task("commit", { status: "running" }), task("push"), task("old", { status: "archived" })];
     const l = input(tasks, {
       awaiting: new Map([
@@ -88,7 +96,7 @@ describe("sessionGroups", () => {
       ]),
     });
     const groups = sessionGroups(l);
-    expect(shape(l)).toEqual([["needs", ["commit", "push"]]]);
+    expect(shape(l)).toEqual([["older", ["commit", "push"]]]);
     const rows = groups[0]!.rows;
     expect(rows.map((r) => r.kind)).toEqual(["waiting", "waiting"]);
     expect(rows.map((r) => r.work)).toEqual([
@@ -97,8 +105,10 @@ describe("sessionGroups", () => {
     ]);
   });
 
-  it("puts failed and interrupted sessions with the ones that need you", () => {
-    expect(shape(input([task("broke", { status: "failed" })]))).toEqual([["needs", ["broke"]]]);
+  it("keeps a failed session's state on its row", () => {
+    const l = input([task("broke", { status: "failed", updatedMs: NOW })]);
+    expect(shape(l)).toEqual([["today", ["broke"]]]);
+    expect(sessionGroups(l)[0]!.rows[0]!.kind).toBe("failed");
   });
 
   it("while typing, shows the new session first and the matching sessions under it", () => {
@@ -118,6 +128,16 @@ describe("sessionGroups", () => {
       ["wt", "worktree", "agent/wt", "current"],
       ["here", "local", "main checkout", "previous"],
     ]);
+  });
+});
+
+describe("recencyOf", () => {
+  it("counts today from midnight and the week as the six days before it", () => {
+    const midnight = new Date(2026, 11, 17).getTime();
+    expect(recencyOf(midnight, NOW)).toBe("today");
+    expect(recencyOf(midnight - 1, NOW)).toBe("week");
+    expect(recencyOf(midnight - 6 * DAY, NOW)).toBe("week");
+    expect(recencyOf(midnight - 6 * DAY - 1, NOW)).toBe("older");
   });
 });
 
@@ -199,8 +219,8 @@ describe("sessionGroups by ticket", () => {
       task("none"),
     ];
     const suggestions = [{ id: "todo", icon: "bulb", text: "Fix it", source: "TODO", prompt: "Fix it" }];
-    expect(shape(input(tasks, { tag: "research", suggestions }))).toEqual([["ready", ["research"]]]);
-    expect(shape(input(tasks, { tag: "all", suggestions })).map(([g]) => g)).toEqual(["ready", "suggestions"]);
+    expect(shape(input(tasks, { tag: "research", suggestions }))).toEqual([["older", ["research"]]]);
+    expect(shape(input(tasks, { tag: "all", suggestions })).map(([g]) => g)).toEqual(["older", "suggestions"]);
   });
 });
 

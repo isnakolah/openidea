@@ -1,11 +1,11 @@
-/* Sessions: the new-task prompt on top, the list on the left, the selected row on the right. */
+/* Sessions: the find / new-task box on top, the list on the left, the selected session's chat on the right. */
 .dialog {
   overflow: hidden;
 }
 .body {
   display: flex;
   flex-direction: column;
-  height: min(640px, calc(100vh - 120px));
+  height: 100%;
   min-height: 0;
   font-size: var(--fs-ui);
 }
@@ -65,10 +65,10 @@
   min-height: 0;
 }
 .list {
-  flex: 0 0 390px;
-  padding: var(--space-1) var(--space-1-5);
+  flex: 0 0 auto;
+  min-width: 340px;
+  padding: var(--space-1) var(--space-1-5) var(--space-3);
   overflow-y: auto;
-  border-right: 1px solid var(--border-strong);
   outline: none;
 }
 .groupTitle {
@@ -279,7 +279,7 @@
 .details {
   display: flex;
   flex: 1;
-  min-width: 0;
+  min-width: 420px;
   min-height: 0;
   overflow-y: auto;
 }
@@ -629,4 +629,282 @@
   flex-direction: column;
   width: 300px;
   max-height: 360px;
+}
+
+/* The header's counts: what needs the user, what runs, what finished unread. */
+.counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.countChip {
+  padding: 1px var(--space-2);
+  border-radius: 10px;
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.countNeeds {
+  background: color-mix(in srgb, var(--warning) 16%, transparent);
+  color: var(--warning);
+}
+.countRunning {
+  background: color-mix(in srgb, var(--info) 16%, transparent);
+  color: var(--link);
+}
+.countFinished {
+  background: color-mix(in srgb, var(--success) 15%, transparent);
+  color: var(--success);
+}
+
+/* Older sessions, folded under their count. */
+.groupFold {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 7px var(--space-2) 3px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 500;
+  cursor: pointer;
+}
+.groupFold:hover {
+  color: var(--fg-secondary);
+}
+.groupFold:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  border-radius: var(--radius-row);
+}
+
+/* The line between the list and the chat: drags, and moves with ← → when focused. */
+.split {
+  flex: none;
+  width: 5px;
+  margin: 0 -2px;
+  position: relative;
+  z-index: 1;
+  cursor: col-resize;
+  outline: none;
+}
+.split::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 1px;
+  background: var(--border-strong);
+}
+.split:hover::after,
+.split:focus-visible::after {
+  width: 2px;
+  left: 1.5px;
+  background: var(--accent);
+}
+
+/* A row as a card: state and title, the state line, then the facts that say something. */
+.cardItem {
+  position: relative;
+}
+.card {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 7px var(--space-2) 8px;
+  border-radius: var(--radius-row);
+  cursor: pointer;
+}
+.card:hover {
+  background: var(--bg-hover);
+}
+.cardSelected,
+.cardSelected:hover {
+  background: var(--bg-selected);
+}
+.cardHead {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  column-gap: var(--space-2);
+  align-items: start;
+  min-width: 0;
+}
+.cardMark {
+  display: flex;
+  justify-content: center;
+  padding-top: 2px;
+  color: var(--fg-muted);
+}
+.cardTitle {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--fg-strong);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.cardWhen {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding-top: 1px;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+.cardLine {
+  display: -webkit-box;
+  margin-left: 24px;
+  overflow: hidden;
+  font-size: var(--fs-small);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.lineOrange {
+  color: var(--warning);
+}
+.lineRed {
+  color: var(--danger);
+}
+.lineBlue {
+  color: var(--link);
+}
+.lineMuted {
+  color: var(--fg-secondary);
+}
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  margin-left: 24px;
+  min-width: 0;
+  font-size: var(--fs-tiny);
+}
+.cardMeta:empty {
+  display: none;
+}
+.cardTag {
+  flex: none;
+  padding: 0 5px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--link);
+  white-space: nowrap;
+}
+.cardFact {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  white-space: nowrap;
+}
+.cardPlace {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  color: var(--fg-secondary);
+}
+.cardPlaceText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Open, in place of the time while the row is hovered, or selected with the list focused. */
+.cardOpen {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  top: 5px;
+  right: var(--space-1-5);
+  display: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 22px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-small);
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+.cardOpen:hover {
+  background: color-mix(in srgb, var(--accent) 85%, var(--fg-on-accent));
+}
+.cardOpenKey {
+  opacity: 0.75;
+}
+.cardItem:hover .cardOpen,
+.list:focus-within .cardItemSelected .cardOpen {
+  display: inline-flex;
+}
+.cardItem:hover .cardWhen,
+.list:focus-within .cardItemSelected .cardWhen {
+  visibility: hidden;
+}
+
+/* The selected session's chat: what is going on, Open Session, then the side chat itself. */
+.chatPane {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.chatHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
+}
+.chatHeadText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+.chatTitle {
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatLine {
+  overflow: hidden;
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chatBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.key {
+  font-family: inherit;
+  color: var(--fg-secondary);
+}
+.chatFacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
 }

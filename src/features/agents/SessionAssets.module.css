@@ -50,6 +50,21 @@
   color: inherit;
 }
 
+/* Resources: a paperclip and its count, quiet like the icon buttons beside it. */
+.clipButton {
+  composes: pill;
+  gap: var(--space-0-5);
+  padding: 0 6px 0 4px;
+}
+.clipButton:hover .pillIcon,
+.clipButton[aria-expanded="true"] .pillIcon {
+  color: inherit;
+}
+.clipCount {
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
 .pillLabel {
   min-width: 0;
   overflow: hidden;

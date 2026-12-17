@@ -5,16 +5,25 @@ import { useKeymap } from "@/platform/keymap";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { useContextMenuStore, type MenuItem } from "@/ui";
 import { HOME, forkExternalSessions, importExternalSessions, updateComposer, useAgents } from "../store";
-import { SessionWidget } from "./SessionWidget";
 import { SessionsOverlay } from "./SessionsPopup";
-import { newSession, openSessions, useSessionsUi } from "./sessionsState";
+import { openSessions, useSessionsUi } from "./sessionsState";
 import { prThreadsKey, usePrThreads } from "./prThreads";
 import { usePrReplyDrafts } from "@/workbench/contributions";
 
 const mocks = vi.hoisted(() => ({
   openHome: vi.fn(),
   switchToWorkItem: vi.fn(),
+  switchToSession: vi.fn(async () => {}),
   executeAction: vi.fn(),
+}));
+// The chat beside the list is the side chat's own; its insides are tested where it lives.
+vi.mock("../SessionEditor", () => ({
+  SessionEditor: ({ input }: { input: { data: { task: string } } }) => (
+    <div data-testid="session-chat" data-task={input.data.task} />
+  ),
+}));
+vi.mock("../sessionEnvironmentSwitch", () => ({
+  switchToSession: mocks.switchToSession,
 }));
 vi.mock("../store", async (original) => ({
   ...(await original<typeof import("../store")>()),
@@ -114,134 +123,63 @@ function choose(label: string, option: string) {
   fireEvent.click(within(popup).getByRole("option", { name: option }));
 }
 
-describe("session widget", () => {
-  it("keeps the current session's name, and counts finished sessions on its corner", () => {
-    seed([task("a", "ready"), task("b", "ready"), task("c", "ready")], {
-      docked: "a",
-      unread: ["b", "c"],
-    });
-    render(<SessionWidget />);
-    const widget = screen.getByRole("button", {
-      name: "Switch Session. 2 sessions finished",
-    });
-    expect(widget).toHaveTextContent("Task a");
-    expect(widget.closest("[role='group']")).toHaveTextContent(/2$/);
-    fireEvent.click(widget);
-    expect(useSessionsUi.getState()).toMatchObject({ open: true, select: "b" });
-  });
-
-  it("puts a session that needs the user before finished ones, counting both", () => {
-    seed([task("a", "running"), task("b", "ready"), task("c", "needsInput")], {
-      docked: "a",
-      unread: ["b"],
-    });
-    render(<SessionWidget />);
-    const widget = screen.getByRole("button", {
-      name: "Switch Session. 1 session needs you · 1 session finished",
-    });
-    expect(widget.closest("[role='group']")).toHaveTextContent(/2$/);
-    fireEvent.click(widget);
-    expect(useSessionsUi.getState().select).toBe("c");
-  });
-
-  it("dots in Sessions the rows its count is made of, and selects the newest", () => {
-    seed(
-      [
-        task("a", "ready"),
-        task("b", "ready", { updatedMs: 5 }),
-        task("c", "ready", { updatedMs: 9 }),
-        task("d", "ready"),
-      ],
-      { docked: "a", unread: ["a", "b", "c"] },
-    );
-    render(
-      <>
-        <SessionWidget />
-        <SessionsOverlay />
-      </>,
-    );
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: "Switch Session. 2 sessions finished",
-      }),
-    );
-    expect(useSessionsUi.getState().select).toBe("c");
-    const list = screen.getByRole("listbox", { name: "Sessions" });
-    const dotted = within(list)
-      .getAllByRole("img", { name: "Unread" })
-      .map((dot) => dot.closest('[role="option"]')?.textContent);
-    expect(dotted).toEqual([expect.stringContaining("Task c"), expect.stringContaining("Task b")]);
-    expect(within(list).getByRole("option", { selected: true })).toHaveTextContent("Task c");
-  });
-
-  it("counts a session waiting on a commit it prepared, and says so when it is the current one", () => {
-    seed([task("a", "running"), task("b", "running")], { docked: "a" });
-    useAgents.setState({ awaitingCommit: new Set(["a", "b"]) });
-    render(<SessionWidget />);
-    const widget = screen.getByRole("button", {
-      name: "Switch Session. Waiting for you · press Commit in the Commit window · 1 session needs you",
-    });
-    expect(widget.closest("[role='group']")).toHaveTextContent(/1$/);
-    fireEvent.click(widget);
-    expect(useSessionsUi.getState().select).toBe("b");
-  });
-
-  it("opens Sessions from +, and the full page when New Session is pressed again", () => {
-    seed([]);
-    render(<SessionWidget />);
-    fireEvent.click(screen.getByRole("button", { name: /^New Session/ }));
-    expect(useSessionsUi.getState().open).toBe(true);
-    act(() => newSession());
-    expect(useSessionsUi.getState().open).toBe(false);
-    expect(mocks.openHome).toHaveBeenCalledOnce();
-  });
-});
-
 describe("Sessions", () => {
-  it("groups sessions and shows the selected one's unmerged work", () => {
-    seed([task("wait", "needsInput"), task("done", "ready")]);
+  it("lists sessions by when they were last worked on and shows the selected one's chat", () => {
+    const now = Date.now();
+    seed([
+      task("wait", "needsInput", { updatedMs: now }),
+      task("done", "ready", { updatedMs: now - 3 * 24 * 60 * 60 * 1000 }),
+      task("old", "ready", { updatedMs: 1 }),
+    ]);
     useSessionsUi.setState({
       status: new Map([["done", work("done", { unmerged: 3, commits: 3 })]]),
     });
     act(() => openSessions("done"));
     render(<SessionsOverlay />);
     const list = screen.getByRole("listbox", { name: "Sessions" });
-    expect(within(list).getByRole("group", { name: "Needs you" })).toHaveTextContent("Task wait");
-    const ready = within(list).getByRole("group", { name: "Ready" });
-    expect(within(ready).getByRole("option", { name: /Task done/ })).toHaveAttribute("aria-selected", "true");
-    expect(ready).toHaveTextContent("Not merged");
-    expect(screen.getByText("3 commits not yet merged into main")).toBeInTheDocument();
+    expect(within(list).getByRole("group", { name: "Today" })).toHaveTextContent("Task wait");
+    const week = within(list).getByRole("group", { name: "Earlier this week" });
+    expect(within(week).getByRole("option", { name: /Task done/ })).toHaveAttribute("aria-selected", "true");
+    expect(week).toHaveTextContent("Not merged");
+    // Older sessions stay folded under their count until opened.
+    expect(within(list).queryByRole("option", { name: /Task old/ })).toBeNull();
+    fireEvent.click(within(list).getByRole("button", { name: "Older · 1 session" }));
+    expect(within(list).getByRole("option", { name: /Task old/ })).toBeInTheDocument();
+    expect(screen.getByTestId("session-chat")).toHaveAttribute("data-task", "done");
+    expect(screen.getByText("1 need you")).toBeInTheDocument();
   });
 
-  it("lists a session waiting on a commit with the ones that need you, with the way to the Commit window", () => {
+  it("says on its row that a session waits on a commit it prepared", () => {
     seed([task("commit", "running"), task("done", "ready")]);
     useAgents.setState({ awaitingCommit: new Set(["commit"]) });
     act(() => openSessions("commit"));
     render(<SessionsOverlay />);
-    const list = screen.getByRole("listbox", { name: "Sessions" });
-    const needs = within(list).getByRole("group", { name: "Needs you" });
-    expect(needs).toHaveTextContent("Task commit");
-    expect(needs).toHaveTextContent("Needs you: Commit");
-    expect(screen.getAllByText("Waiting for you · press Commit in the Commit window").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: "Open Commit" }));
-    expect(useSessionsUi.getState().open).toBe(false);
-    expect(mocks.executeAction).toHaveBeenCalledWith("vcs.commit");
+    const row = screen.getByRole("option", { name: /Task commit/ });
+    expect(row).toHaveTextContent("Waiting for you to commit what it prepared");
+    expect(row).toHaveTextContent("Needs you: Commit");
   });
 
-  it("selects on click and opens only the chat from Open Chat Only", () => {
+  it("selects on click and shows that session's chat; Open on the row and ⇧↩ open the session", () => {
     seed([task("one", "ready"), task("two", "ready", { updatedMs: 2 })]);
     act(() => openSessions());
     render(<SessionsOverlay />);
     const one = screen.getByRole("option", { name: /Task one/ });
     fireEvent.click(one);
     expect(one).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(screen.getByRole("button", { name: "Open Chat Only" }));
+    expect(screen.getByTestId("session-chat")).toHaveAttribute("data-task", "one");
+    expect(mocks.switchToSession).not.toHaveBeenCalled();
+    fireEvent.keyDown(one, { key: "Enter", shiftKey: true });
     expect(useSessionsUi.getState().open).toBe(false);
-    expect(mocks.switchToWorkItem).toHaveBeenCalledWith(
-      expect.anything(),
-      "chat",
-      expect.objectContaining({ id: "one" }),
-    );
+    expect(mocks.switchToSession).toHaveBeenCalledWith("one");
+  });
+
+  it("opens a session from the Open button its row shows", () => {
+    seed([task("one", "ready"), task("two", "ready", { updatedMs: 2 })]);
+    act(() => openSessions());
+    render(<SessionsOverlay />);
+    fireEvent.click(screen.getByRole("button", { name: "Open Task two" }));
+    expect(useSessionsUi.getState().open).toBe(false);
+    expect(mocks.switchToSession).toHaveBeenCalledWith("two");
   });
 
   it("lists sessions not imported yet last, and imports one from its details", () => {
@@ -276,7 +214,7 @@ describe("Sessions", () => {
     const groups = within(list)
       .getAllByRole("group")
       .map((g) => g.getAttribute("aria-label"));
-    expect(groups).toEqual(["Ready", "Not imported"]);
+    expect(groups).toEqual(["Older", "Not imported"]);
     fireEvent.click(within(list).getByRole("option", { name: /From terminal/ }));
     fireEvent.click(screen.getByRole("button", { name: "Import and Open" }));
     expect(importExternalSessions).toHaveBeenCalledWith([
@@ -409,8 +347,10 @@ describe("Sessions in a project with a workflow", () => {
     expect(within(list).queryByRole("option", { name: /Task round/ })).toBeNull();
     expect(within(list).getByRole("option", { name: /Task spike/ })).toBeInTheDocument();
 
-    choose("Group sessions by", "Status");
-    expect(within(list).getByRole("group", { name: "Ready" })).toHaveTextContent("Task spike");
+    choose("Group sessions by", "Recent");
+    const older = within(list).getByRole("group", { name: "Older" });
+    fireEvent.click(within(older).getByRole("button", { name: /^Older · / }));
+    expect(older).toHaveTextContent("Task spike");
   });
 
   it("says what holds a session's stage and who voted on its pull request", () => {

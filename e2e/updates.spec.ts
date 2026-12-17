@@ -182,5 +182,7 @@ test("Language Servers downloads release updates, then offers to install them", 
   await expect(balloon).toContainText(
     "rust-analyzer 1.85.0 → 1.86.0. They are installed the next time OpenIDEA starts.",
   );
-  await expect(balloon.getByRole("button", { name: "Install All", exact: true })).toBeVisible();
+  // Its actions are in the peek above the status bar's news item.
+  await balloon.hover();
+  await expect(page.getByRole("button", { name: "Install All", exact: true })).toBeVisible();
 });

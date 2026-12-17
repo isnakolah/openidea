@@ -475,8 +475,10 @@ async function executeBuild(
       level: result.success ? (result.warnings ? "warning" : "info") : "error",
       title: summary,
       key: "build-finished",
-      sticky: false,
+      // A failure stays until it is handled; the status bar shows each error at its place.
+      sticky: result.success ? false : undefined,
       actions: offerOutput ? [{ label: "Show Build", run: () => toolWindowService().show("build", true) }] : undefined,
+      problems: result.success ? undefined : buildProblems(result.messages),
     });
     if (result.success) {
       // The .NET tool window's other commands leave nothing for listeners (HotSwap, deployment,
@@ -528,6 +530,15 @@ async function executeBuild(
     }
   }
   return result;
+}
+
+/** A failed build's errors with a place in code, for the status bar's news. */
+function buildProblems(messages: readonly BuildMessage[]) {
+  return messages.flatMap((m) =>
+    m.severity === "error" && m.path && m.range
+      ? [{ path: m.path, line: m.range.start.line, col: m.range.start.col, message: m.text, level: "error" as const }]
+      : [],
+  );
 }
 
 /** Follows the build of a Run / Debug launch: see {@link followLaunchBuild}. */
