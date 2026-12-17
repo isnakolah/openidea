@@ -172,6 +172,14 @@ export function RenderedCommentsLayer({
   const [drag, setDrag] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const setHighlight = usePaneHighlights();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The open thread folded to a bubble at its words (Collapse), so the text under its card can be
+  // read; the bubble or the words open it again. Another thread opens unfolded.
+  const [folded, setFolded] = useState<string | null>(null);
+  const bubble = useRef<HTMLButtonElement>(null);
+  useEffect(() => setFolded(null), [active]);
+  useEffect(() => {
+    if (folded) bubble.current?.focus();
+  }, [folded]);
 
   // Where everything is now. Reads layout; re-run whenever it may have moved.
   const geometry = useMemo(() => {
@@ -429,7 +437,10 @@ export function RenderedCommentsLayer({
           const found = locateQuote(index.text, t.target.quote);
           return found.status === "found" && at.start >= found.start && at.start <= found.end;
         });
-      if (hit) setActive(hit.id);
+      if (hit) {
+        setActive(hit.id);
+        setFolded(null);
+      }
     };
 
     const onLeave = () => {
@@ -567,6 +578,17 @@ export function RenderedCommentsLayer({
   const activeThread = threads.find((t) => t.id === active) ?? null;
   const activePlace = activeThread ? placed.get(activeThread.id) : undefined;
   const pinThreads = threads.filter((t) => isOpen(t) && (t.target.kind === "pin" || t.target.kind === "area"));
+  const isFolded = !!activeThread && folded === activeThread.id;
+  // The bubble sits above the line, its tip on the end of the words, like a pin, so it covers
+  // none of the text; a thread whose words are gone keeps to the top right.
+  const bubbleAt =
+    activePlace?.status === "found"
+      ? inView(activePlace.y)
+        ? { left: Math.min(activePlace.x, area.width - 48), top: Math.max(0, activePlace.y - 26) }
+        : null
+      : activePlace?.status === "gone"
+        ? { left: area.width - 48, top: visible.top + 12 }
+        : null;
   const hoverRect =
     hovered && !mode && !composer && hovered.block.isConnected ? hovered.block.getBoundingClientRect() : null;
   const origin = layer.current?.getBoundingClientRect();
@@ -686,15 +708,30 @@ export function RenderedCommentsLayer({
         </PlacedCard>
       )}
 
-      {activeThread && !composer && activePlace?.status === "found" && inView(activePlace.y) && (
+      {activeThread && !composer && isFolded && bubbleAt && (
+        <button
+          ref={bubble}
+          type="button"
+          className={styles.folded}
+          style={{ left: bubbleAt.left, top: bubbleAt.top }}
+          aria-label={tx("Show comment")}
+          {...tooltipAttrs(tx("Show comment"))}
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => setFolded(null)}
+        >
+          {activeThread.messages.length}
+        </button>
+      )}
+      {activeThread && !composer && !isFolded && activePlace?.status === "found" && inView(activePlace.y) && (
         <PlacedCard x={activePlace.x} y={activePlace.y} area={area}>
-          <ThreadCard thread={activeThread} />
+          <ThreadCard thread={activeThread} onCollapse={() => setFolded(activeThread.id)} />
         </PlacedCard>
       )}
-      {activeThread && !composer && activePlace?.status === "gone" && (
+      {activeThread && !composer && !isFolded && activePlace?.status === "gone" && (
         <PlacedCard x={area.width} y={visible.top + 12} area={area}>
           <ThreadCard
             thread={activeThread}
+            onCollapse={() => setFolded(activeThread.id)}
             moved={{
               nearest: activePlace.nearest?.text ?? null,
               move: activePlace.nearest ? () => moveTo(activeThread, activePlace.nearest!) : undefined,

@@ -17,9 +17,9 @@ import {
   type CommentThread,
   clip,
   commentText,
-  goesToClaude,
   newId,
   quoteOf,
+  replyGoesToClaude,
   withoutClaudeTag,
 } from "./model";
 import { earlierMessages, plainlyForChat, readSideAnswer, sideQuestion } from "./side";
@@ -205,13 +205,17 @@ export async function sendToClaude(ids: readonly string[], texts?: readonly stri
   }
 }
 
-/** A reply the user wrote in a thread; one starting with `@Claude` goes to Claude too. */
+/**
+ * A reply the user wrote in a thread. It goes to Claude when it starts with `@Claude` or the thread
+ * is already a conversation with Claude, so a back and forth needs no tag.
+ */
 export async function replyInThread(id: string, text: string): Promise<void> {
   const t = threadById(id);
   if (!t) return;
   const message = { id: newId("m"), author: "user" as const, text, at: Date.now() };
+  const toClaude = replyGoesToClaude(t, text);
   dispatch({ type: "reply", id, message });
-  if (goesToClaude(text)) {
+  if (toClaude) {
     const asked = threadById(id);
     try {
       if (asked) await deliver([asked], [withoutClaudeTag(text)]);

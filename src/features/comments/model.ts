@@ -13,6 +13,19 @@ export function goesToClaude(text: string): boolean {
   return CLAUDE_TAG.test(text);
 }
 
+/**
+ * Whether `thread` is a conversation with Claude: it was asked, or has answered. A reply there
+ * goes to Claude without `@Claude`, as a reply does in a thread on a Claude artifact.
+ */
+export function withClaude(thread: Pick<CommentThread, "messages">): boolean {
+  return thread.messages.some((m) => m.author === "claude" || (m.author === "user" && goesToClaude(m.text)));
+}
+
+/** Whether a reply the user writes in `thread` goes to Claude. */
+export function replyGoesToClaude(thread: Pick<CommentThread, "messages">, text: string): boolean {
+  return goesToClaude(text) || withClaude(thread);
+}
+
 /** Length of the leading `@Claude` tag (with the whitespace before it), 0 when there is none. */
 export function claudeTagLength(text: string): number {
   return CLAUDE_TAG.exec(text)?.[0].length ?? 0;
@@ -147,7 +160,7 @@ export function reduceThreads(threads: CommentThread[], action: ThreadAction): C
       return threads.some((t) => t.id === action.thread.id) ? threads : [...threads, action.thread];
     case "reply":
       return update(threads, action.id, (t) => {
-        const toClaude = action.message.author === "user" && goesToClaude(action.message.text);
+        const toClaude = action.message.author === "user" && replyGoesToClaude(t, action.message.text);
         const status: ThreadStatus = toClaude ? "sent" : t.status === "resolved" ? (t.reopenTo ?? "draft") : t.status;
         return { ...t, messages: [...t.messages, action.message], status, updatedAt: action.message.at };
       });
