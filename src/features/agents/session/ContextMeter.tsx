@@ -231,6 +231,7 @@ export function ContextMeter({
         type="button"
         ref={anchor}
         className={clsx(meter.meter, urgent && meter.meterUrgent)}
+        data-testid="session-usage-meter"
         data-tone={limTone ?? ctxTone}
         aria-label={hint}
         aria-haspopup="dialog"

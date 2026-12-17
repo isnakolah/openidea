@@ -85,13 +85,16 @@ it("still offers another instance of a running configuration that allows several
   expect(screen.getAllByRole("option", { name: /server/ })).toHaveLength(2);
 });
 
-it("selects a running configuration with Enter, and filters processes with the search", () => {
+it("puts a running configuration on top with Enter, and filters processes with the search", () => {
+  const selected = useRun.getState().selectedId;
   render(<ConfigChooserOverlay />);
   const search = screen.getByLabelText("Search configurations");
   fireEvent.change(search, { target: { value: "work" } });
   expect(screen.queryByRole("option", { name: /server/ })).not.toBeInTheDocument();
   fireEvent.keyDown(search, { key: "Enter" });
-  expect(useRun.getState().selectedId).toBe(worker.id);
+  // On top, as it runs; the selection stays for the next run.
+  expect(useRun.getState().topId).toBe(worker.id);
+  expect(useRun.getState().selectedId).toBe(selected);
 });
 
 it("keeps Run and Debug for a configuration that isn't running", () => {
