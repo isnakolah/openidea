@@ -91,6 +91,49 @@ pub(crate) fn projects_under_new_editorconfigs(created: &[PathBuf]) -> Vec<PathB
         .collect()
 }
 
+/// The projects in the folders above `files`, up to the root each is under. Reporting them as
+/// changed has Roslyn reload them, with the source files created since it loaded them.
+pub(crate) fn projects_above<'a>(files: impl IntoIterator<Item = &'a Path>, roots: &[PathBuf]) -> Vec<PathBuf> {
+    // Each folder once: a checkout creates many files under the same folders.
+    let dirs: BTreeSet<&Path> = files
+        .into_iter()
+        .flat_map(|p| p.ancestors().skip(1).take_while(|dir| roots.iter().any(|root| dir.starts_with(root))))
+        .collect();
+    let mut projects: Vec<PathBuf> = dirs
+        .into_iter()
+        .filter_map(|dir| std::fs::read_dir(dir).ok())
+        .flatten()
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|path| is_project(path) && path.is_file())
+        .collect();
+    projects.sort();
+    projects.dedup();
+    projects
+}
+
+/// The projects an open document belongs to. A file the editor creates is opened before the
+/// watcher reports it, so Roslyn first has it among its miscellaneous files, where the project's
+/// other types are unknown.
+pub(crate) const PROJECT_CONTEXTS: &str = "textDocument/_vs_getProjectContexts";
+
+#[derive(Deserialize)]
+struct ProjectContexts {
+    #[serde(rename = "_vs_projectContexts", default)]
+    contexts: Vec<ProjectContext>,
+}
+
+#[derive(Deserialize)]
+struct ProjectContext {
+    #[serde(rename = "_vs_is_miscellaneous", default)]
+    miscellaneous: bool,
+}
+
+/// Whether Roslyn's answer to [`PROJECT_CONTEXTS`] puts the document in none of its projects. An
+/// answer it can't read doesn't, so an older Roslyn never reloads a project for a save.
+pub(crate) fn outside_projects(reply: &serde_json::Value) -> bool {
+    ProjectContexts::deserialize(reply).is_ok_and(|r| r.contexts.iter().all(|c| c.miscellaneous))
+}
+
 /// The method that reruns Roslyn's source generators.
 pub(crate) const REFRESH_SOURCE_GENERATORS: &str = "workspace/_roslyn_refreshSourceGenerators";
 
@@ -395,5 +438,29 @@ mod tests {
         assert_eq!(source_generator_refresh(&[p("/s/Api/Todo.cs"), p("/s/Gen/bin/Debug/Gen.dll")]), Some(true));
         assert_eq!(source_generator_refresh(&[p("/s/Api/obj/Debug/Api.AssemblyInfo.cs")]), None);
         assert_eq!(source_generator_refresh(&[p("/s/README.md")]), None);
+    }
+
+    #[test]
+    fn a_document_only_in_miscellaneous_files_is_outside_the_projects() {
+        let contexts = |list: serde_json::Value| json!({ "_vs_projectContexts": list, "_vs_defaultIndex": 0 });
+        assert!(outside_projects(&contexts(
+            json!([{ "_vs_label": "Miscellaneous Files", "_vs_is_miscellaneous": true }])
+        )));
+        assert!(!outside_projects(&contexts(json!([{ "_vs_label": "Api (net10.0)", "_vs_is_miscellaneous": false }]))));
+        assert!(!outside_projects(&contexts(json!([{ "_vs_label": "Api" }, { "_vs_is_miscellaneous": true }]))));
+        // An older Roslyn: no answer to read, so no reload.
+        assert!(!outside_projects(&serde_json::Value::Null));
+    }
+
+    #[test]
+    fn projects_above_stop_at_the_root() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("src");
+        std::fs::create_dir_all(root.join("Api/Features")).unwrap();
+        for project in ["Outside.csproj", "src/Api/Api.csproj", "src/Api/Features/notes.txt"] {
+            std::fs::write(tmp.path().join(project), "").unwrap();
+        }
+        let file = root.join("Api/Features/Todo.cs");
+        assert_eq!(projects_above([file.as_path()], std::slice::from_ref(&root)), [root.join("Api/Api.csproj")]);
     }
 }

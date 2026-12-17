@@ -2480,3 +2480,60 @@ async fn java_analyzer_resolves_project_structure_libraries() {
     retry("library removed", Duration::from_secs(60), || definition(false)).await;
     tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
 }
+
+/// A C# file created from the editor is opened before the watcher reports it, so the create
+/// reaches Roslyn only as an open document: Roslyn keeps it in its miscellaneous files, where the
+/// project's other types are unknown, until the project reloads. Set `OPENIDEA_TEST_ROSLYN` to the
+/// `roslyn-language-server` launcher; needs the .NET 10 SDK.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires OPENIDEA_TEST_ROSLYN and the .NET 10 SDK"]
+async fn roslyn_takes_a_new_open_file_into_its_project() {
+    let Ok(roslyn) = std::env::var("OPENIDEA_TEST_ROSLYN") else { panic!("set OPENIDEA_TEST_ROSLYN") };
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = root.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    write(
+        "App.csproj",
+        r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Library</OutputType></PropertyGroup></Project>"#,
+    );
+    write("Helper.cs", "public static class Helper { public static string Name => \"helper\"; }\n");
+    let program_text = "public class Program { public string Use() => Helper.Name; }\n";
+    let program = write("Program.cs", program_text);
+
+    let mut csharp = LanguageRegistry::load(None).unwrap().get(&LanguageId::new("csharp")).unwrap();
+    csharp.language_servers.retain(|s| s.name == "roslyn-language-server");
+    csharp.language_servers[0].command = roslyn;
+    let (mgr, events) = manager(&root, LanguageRegistry::from_configs(vec![csharp]));
+    let lang = LanguageId::new("csharp");
+    let doc = DocId::next();
+    mgr.did_open(doc, &program, &lang, 1, program_text);
+    // `Helper` in `=> Helper.Name`: known once the project has loaded.
+    let knows_helper = |doc: DocId, line: u32, col: u32| {
+        let mgr = mgr.clone();
+        let events = events.clone();
+        async move {
+            if let Some((ServerStatus::Crashed | ServerStatus::Missing | ServerStatus::Misconfigured, msg)) =
+                last_status(&events, "roslyn-language-server")
+            {
+                panic!("roslyn failed: {msg:?}");
+            }
+            let hover = mgr.hover(doc, Pos::new(line, col), Default::default()).await.ok().flatten()?;
+            hover.contents.value.contains("class Helper").then_some(())
+        }
+    };
+    retry("project loaded", Duration::from_secs(180), || knows_helper(doc, 0, 47)).await;
+
+    // As the editor does with New › C# File: written, opened, and then reported by the watcher.
+    let fresh_text = "public class Fresh { public string Use() => Helper.Name; }\n";
+    let fresh = write("Fresh.cs", fresh_text);
+    let fresh_doc = DocId::next();
+    mgr.did_open(fresh_doc, &fresh, &lang, 1, fresh_text);
+    mgr.watched_files_changed(std::slice::from_ref(&fresh), &[], &[], &[]);
+    retry("the new file in the project", Duration::from_secs(90), || knows_helper(fresh_doc, 0, 45)).await;
+
+    tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
+}
