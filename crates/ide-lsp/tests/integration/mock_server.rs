@@ -1348,8 +1348,9 @@ async fn open_document_watches_resume_on_a_restart_without_open_documents() {
 
 /// Roslyn built its project model when the server started, so a `.cs` file created outside
 /// the editor stays outside it: the type it declares remains unresolved until the analyzer
-/// restarts (#9159). Its project is reported as changed along with the file, registered
-/// watchers or not; a change to an existing file carries no project change.
+/// restarts (#9159). Once Roslyn says it has the file in none of its projects (or can't say),
+/// its project is reported as changed, registered watchers or not; a change to an existing
+/// file carries no project change.
 #[tokio::test(flavor = "multi_thread")]
 async fn roslyn_hears_a_new_source_files_project_as_changed() {
     for registered in [false, true] {
@@ -1364,22 +1365,48 @@ async fn roslyn_hears_a_new_source_files_project_as_changed() {
         }
         let created = h.root.join("New.cs");
         h.mgr.watched_files_changed(std::slice::from_ref(&created), &[], &[], &[]);
-        eventually(|| !s.notified("workspace/didChangeWatchedFiles").is_empty()).await;
-        assert_eq!(
-            s.notified("workspace/didChangeWatchedFiles")[0]["changes"],
-            json!([
-                { "uri": uri_of(&created), "type": 1 },
-                { "uri": uri_of(&project), "type": 2 },
-            ])
-        );
-        h.mgr.watched_files_changed(&[], std::slice::from_ref(&created), &[], &[]);
         eventually(|| s.notified("workspace/didChangeWatchedFiles").len() == 2).await;
         assert_eq!(
+            s.notified("workspace/didChangeWatchedFiles")[0]["changes"],
+            json!([{ "uri": uri_of(&created), "type": 1 }])
+        );
+        assert_eq!(
             s.notified("workspace/didChangeWatchedFiles")[1]["changes"],
+            json!([{ "uri": uri_of(&project), "type": 2 }])
+        );
+        h.mgr.watched_files_changed(&[], std::slice::from_ref(&created), &[], &[]);
+        eventually(|| s.notified("workspace/didChangeWatchedFiles").len() == 3).await;
+        assert_eq!(
+            s.notified("workspace/didChangeWatchedFiles")[2]["changes"],
             json!([{ "uri": uri_of(&created), "type": 2 }])
         );
         h.mgr.shutdown_all().await;
     }
+}
+
+/// A tool that writes a file by replacing it (an agent's edit) reports a create for a file Roslyn
+/// has in a project all along: no project is reloaded for it.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_reloads_nothing_for_a_replaced_file_it_has_in_a_project() {
+    let h = harness_for("csharp", "cs", &[(ROSLYN, incremental_caps())], &[]);
+    let project = h.root.join("App.csproj");
+    std::fs::write(&project, "<Project />").unwrap();
+    h.open("Program.cs", "class Program {}");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    let s = h.launcher.state(ROSLYN);
+    *s.responder.lock() = Some(Arc::new(|_, method, _| {
+        (method == "textDocument/_vs_getProjectContexts")
+            .then(|| json!({ "_vs_projectContexts": [{ "_vs_label": "App", "_vs_is_miscellaneous": false }] }))
+    }));
+    let replaced = h.root.join("Service.cs");
+    h.mgr.watched_files_changed(std::slice::from_ref(&replaced), &[], &[], &[]);
+    eventually(|| !s.requested("textDocument/_vs_getProjectContexts").is_empty()).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(
+        s.notified("workspace/didChangeWatchedFiles"),
+        [json!({ "changes": [{ "uri": uri_of(&replaced), "type": 1 }] })]
+    );
+    h.mgr.shutdown_all().await;
 }
 
 /// A file the editor creates is open before the watcher reports it, and Roslyn keeps it in its

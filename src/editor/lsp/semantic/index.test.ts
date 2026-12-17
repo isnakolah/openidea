@@ -102,12 +102,25 @@ describe("semantic decorations vs the syntax highlighter", () => {
 });
 
 describe("semantic tokens after a slow server load", () => {
-  it("asks again when the server settles after a long busy spell", async () => {
+  it("asks again after a failed request, without waiting for an edit", async () => {
     vi.useFakeTimers();
     // The request sent while csharp-ls was loading times out; a protocol error, not `unavailable`.
     lspSemanticTokens.mockRejectedValueOnce(
       new IpcError({ kind: "protocol", message: "csharp-ls: textDocument/semanticTokens/full timed out" }),
     );
+    const view = await editor([semanticExtension()]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(lspSemanticTokens).toHaveBeenCalledTimes(2);
+    expect(view.contentDOM.querySelector(".cm-sem-property")).not.toBeNull();
+  });
+
+  it("asks again when the server settles after a long busy spell", async () => {
+    vi.useFakeTimers();
+    // Answered from Roslyn's miscellaneous files while the project loads: no colours yet.
+    lspSemanticTokens.mockResolvedValueOnce({
+      status: "ok" as const,
+      data: { data: [], tokenTypes: ["property"], tokenModifiers: [] },
+    });
     const view = await editor([semanticExtension()]);
     expect(lspSemanticTokens).toHaveBeenCalledTimes(1);
     expect(view.contentDOM.querySelector(".cm-sem-property")).toBeNull();

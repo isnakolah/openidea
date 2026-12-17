@@ -831,6 +831,16 @@ impl Handler for ClientHandler {
             "window/logMessage" => {
                 let text = params.get("message").and_then(Value::as_str).unwrap_or_default();
                 self.expired_license(&mgr, text);
+                if self.server.name == crate::roslyn::NAME && crate::roslyn::finished_project_load(text) {
+                    crate::roslyn::end_load_turn((Arc::as_ptr(&self.server) as usize, self.generation));
+                    // A document asked about before its project loaded was answered from Roslyn's
+                    // miscellaneous files, where no type resolves: keywords coloured, nothing else.
+                    // Roslyn sends no refresh when the document moves into its project, so the
+                    // editor asks again for what depends on the project model.
+                    for kind in [LspRefreshKind::SemanticTokens, LspRefreshKind::InlayHints, LspRefreshKind::CodeLens] {
+                        mgr.sink().emit(IdeEvent::LspRefresh { server: self.server.id, kind });
+                    }
+                }
                 if self.server.config.tsserver_project && tsserver_ran_out_of_memory(text) {
                     tracing::warn!(server = ?self.server.id, generation = self.generation, "[{}] {text}", self.server.name);
                     // The tasks of the dead tsserver never see their `end`: end them now

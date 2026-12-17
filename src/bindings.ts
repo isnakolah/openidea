@@ -812,6 +812,12 @@ export const commands = {
 	 *  has ended or can't be cancelled.
 	 */
 	cancelTask: (id: TaskId) => __TAURI_INVOKE<boolean>("cancel_task", { id }),
+	/**
+	 *  Opens a window for checkout `path` of this window's project behind its frame, if none has it:
+	 *  an agent's new worktree, prepared before the user or the agent first needs it, so going there is
+	 *  a swap. Whether a window has it or is opening it now.
+	 */
+	checkoutPrepare: (path: string) => __TAURI_INVOKE<boolean>("checkout_prepare", { path }),
 	/**  This window did what the frame asked of it before showing it (`openidea://checkout-present`). */
 	checkoutPresented: (token: number) => __TAURI_INVOKE<void>("checkout_presented", { token }),
 	/**

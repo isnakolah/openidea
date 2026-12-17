@@ -1,5 +1,5 @@
 import { activateFeatures, activatePhoneFeatures } from "./features";
-import { setLocale } from "./platform/i18n";
+import { preloadLastLocale, setLocale } from "./platform/i18n";
 import { isTauri } from "./platform/ipc";
 import { installKeyboardDispatcher } from "./platform/keymap";
 import { loadSettings, useProject } from "./platform/project";
@@ -13,6 +13,8 @@ export async function initializeWorkbenchWindow(options: { phone?: boolean } = {
   markStartup("script");
   if (isTauri()) {
     try {
+      // The locale comes from the settings; the one used last loads alongside them.
+      preloadLastLocale();
       if (!useProject.getState().settings) await loadSettings();
       await setLocale(useProject.getState().settings?.appearance?.locale);
     } catch (error) {
