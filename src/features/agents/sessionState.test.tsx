@@ -3165,6 +3165,44 @@ describe("meters in the task header", () => {
     expect(within(dialog).queryByText("Autocompact buffer")).toBeNull();
   });
 
+  it("reads stale usage limits again when Session Info opens, and not again on every reopening", async () => {
+    const { commands } = await import("@/platform/ipc");
+    vi.mocked(commands.agentRefreshUsageLimits).mockClear();
+    const expired = [{ window: "five_hour", usedPercent: 100, resetsMs: Date.now() - 5000 }];
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), usage: { used: 24000, size: 200000, cost: null } }]]),
+      limits: new Map([["codex", expired]]),
+      limitInfo: new Map([["codex", { plan: "pro", updated: Date.now() }]]),
+    });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByText("Answer A");
+    const meter = screen.getByRole("button", { name: /^Context window/ });
+    expect(commands.agentRefreshUsageLimits).not.toHaveBeenCalled();
+    fireEvent.click(meter);
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).toHaveBeenCalledExactlyOnceWith("A");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull());
+    fireEvent.click(meter);
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a fresh usage limit report alone when Session Info opens", async () => {
+    const { commands } = await import("@/platform/ipc");
+    vi.mocked(commands.agentRefreshUsageLimits).mockClear();
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), usage: { used: 24000, size: 200000, cost: null } }]]),
+      limits: new Map([["codex", [{ window: "five_hour", usedPercent: 40, resetsMs: Date.now() + 3_600_000 }]]]),
+      limitInfo: new Map([["codex", { plan: "pro", updated: Date.now() }]]),
+    });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByText("Answer A");
+    fireEvent.click(screen.getByRole("button", { name: /^Context window/ }));
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).not.toHaveBeenCalled();
+  });
+
   it("shows the context ring and the window closest to its limit inline, the rest in Session Info", async () => {
     const reported: AgentTask = {
       ...task("A"),

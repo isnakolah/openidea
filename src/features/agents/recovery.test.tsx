@@ -632,6 +632,20 @@ describe("inline recovery cards and RecoveryTurnDivider pill", () => {
     expect(screen.getByRole("button", { name: "Model" })).toHaveAttribute("aria-expanded", "true");
   });
 
+  it("removes the usage limit card once its window has reset", () => {
+    vi.useFakeTimers();
+    try {
+      const limited = makeTask("l2", { status: "limited", resetsMs: Date.now() + 60_000 });
+      useAgents.setState({ tasks: new Map([[limited.id, limited]]) });
+      renderComposer(limited);
+      expect(screen.getByText("claude usage limit reached")).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(screen.queryByText("claude usage limit reached")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("renders synthetic recovery User entries as a compact separator pill instead of a chat bubble", () => {
     const t = makeTask("m1");
     const recoveryEntry: AgentEntry = {

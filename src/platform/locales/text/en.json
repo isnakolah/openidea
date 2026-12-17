@@ -8934,7 +8934,6 @@
   "Your finding is not posted yet; Send review in the agent panel posts it": "Your finding is not posted yet; Send review in the agent panel posts it",
   "Your interactive New Tasks setting is Asking for approval, so scheduled turns are capped to ask before edits and commands.": "Your interactive New Tasks setting is Asking for approval, so scheduled turns are capped to ask before edits and commands.",
   "Your issues": "Your issues",
-  "Your limit has reset.": "Your limit has reset.",
   "Your limit resets at {time}, in {wait}.": "Your limit resets at {time}, in {wait}.",
   "Your main checkout is on {on}. Merge Back checks out {branch} there instead and removes the worktree.": "Your main checkout is on {on}. Merge Back checks out {branch} there instead and removes the worktree.",
   "Your main checkout is on {on}. Merge Back switches it to {into} to merge there.": "Your main checkout is on {on}. Merge Back switches it to {into} to merge there.",
