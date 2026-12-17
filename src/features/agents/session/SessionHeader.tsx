@@ -17,7 +17,7 @@ import { attemptDisplayLabel, collectBatchTasks } from "../compareModel";
 import obsStyles from "../Observability.module.css";
 import { summarizeEntriesUsage, type ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
-import { SessionAssets } from "../SessionAssets";
+import { LiveSessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy, sessionKey } from "../model";
 import { canPause, setPaused, stepTask, usePause } from "../pause";
@@ -278,7 +278,7 @@ export function SessionHeader({
   task: AgentTask;
   entries: readonly AgentEntry[] | null;
   /** Bumped when `entries` was grown in place. */
-  entriesRevision: number;
+  entriesRevision?: number;
   head: string | null;
   /** Opens the session usage tab. */
   onOpenUsage?: () => void;
@@ -287,11 +287,7 @@ export function SessionHeader({
   /** Opens the session's memory picker below the meter's button. */
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
 }) {
-  const usageSummary = useMemo(
-    () => summarizeEntriesUsage(entries),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `entriesRevision` marks in-place appends
-    [entries, entriesRevision],
-  );
+  const usageSummary = useMemo(() => summarizeEntriesUsage(entries), [entries]);
   const tx = useTx();
   const { showWorkTime } = useAgentSettings();
   const icon = useAgents((s) => agentIcon(task.provider, s.providers));
@@ -476,7 +472,7 @@ export function SessionHeader({
               ))}
             </>
           )}
-          <SessionAssets
+          <LiveSessionAssets
             task={task}
             entries={entries}
             entriesRevision={entriesRevision}
