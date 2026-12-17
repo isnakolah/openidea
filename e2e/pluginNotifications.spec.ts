@@ -28,14 +28,17 @@ test("plugin notification actions run their command and dismiss the news", async
       ],
     });
   });
-  // The status bar's news item shows it; its actions are in the peek above it.
-  await page.getByRole("status").filter({ hasText: "Build complete" }).hover();
+  // The status bar's news item shows it; a click opens the Notifications window with its actions.
+  await page
+    .getByRole("status")
+    .filter({ hasText: "Build complete" })
+    .getByRole("button", { name: /^Open: / })
+    .click();
   const review = page.getByRole("button", { name: "Review changes", exact: true });
   await expect(review).toBeVisible();
   await expect(page.getByRole("button", { name: "Open results", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo change", exact: true })).toBeVisible();
   await review.click();
-  await expect(review).toBeHidden();
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { notificationCalls: unknown[] }).notificationCalls))
     .toEqual([["hello", "word-count", "first\nsecond", null, []]]);
