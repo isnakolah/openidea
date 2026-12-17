@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("plugin notification actions run their command and dismiss the balloon", async ({ workbench: page }) => {
+test("plugin notification actions run their command and dismiss the news", async ({ workbench: page }) => {
   await page.evaluate(async () => {
     const backendPath = "/src/features/plugins/backend.ts";
     const { createMemoryPluginsBackend, setPluginsBackend } = await import(/* @vite-ignore */ backendPath);
@@ -28,6 +28,8 @@ test("plugin notification actions run their command and dismiss the balloon", as
       ],
     });
   });
+  // The status bar's news item shows it; its actions are in the peek above it.
+  await page.getByRole("status").filter({ hasText: "Build complete" }).hover();
   const review = page.getByRole("button", { name: "Review changes", exact: true });
   await expect(review).toBeVisible();
   await expect(page.getByRole("button", { name: "Open results", exact: true })).toBeVisible();

@@ -37,6 +37,7 @@ import {
 } from "@/workbench/contributions";
 import { AgentsStatus } from "./AgentsStatus";
 import { useAttentionCount } from "./sessions/attention";
+import { sessionSlotActions } from "./sessions/SessionButtons";
 import { SessionWidget } from "./sessions/SessionWidget";
 import { newSession, useSessionsUi } from "./sessions/sessionsState";
 import { commandsAsks, suggestionAsks } from "./requests/cardAsks";
@@ -206,6 +207,7 @@ export function activate(): () => void {
       ...retargetActions,
       ...workflowActions,
       ...sessionEnvironmentActions,
+      ...sessionSlotActions,
     ]),
     registerChatCardRenderer(
       "suggestion",

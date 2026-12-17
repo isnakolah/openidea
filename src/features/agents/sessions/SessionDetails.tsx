@@ -77,7 +77,7 @@ const similarText = (count: number, target: string, tx: typeof Tx) =>
     ? tx`already works on this: 1 commit not on ${target}.`
     : tx`already works on this: ${count} commits not on ${target}.`;
 
-function lastAgentText(entries: readonly AgentEntry[] | undefined): string | null {
+export function lastAgentText(entries: readonly AgentEntry[] | undefined): string | null {
   const last = entries?.findLast((e): e is Extract<AgentEntry, { type: "agent" }> => e.type === "agent" && !!e.text);
   return last?.text.trim() || null;
 }
@@ -91,7 +91,7 @@ function duration(ms: number): string {
 const dateOf = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** The status pill: what state the session is in, and the one thing to know about it. */
-function statusLine(
+export function statusLine(
   row: SessionRow,
   status: AgentWorkStatus | undefined,
   entries: readonly AgentEntry[] | undefined,
@@ -400,6 +400,24 @@ function Facts({
         </span>
       </div>
     </>
+  );
+}
+
+/**
+ * The ticket and pull request of a session, in a project with a workflow, as the chat in Sessions
+ * shows them over the conversation: the stage, the ticket, the pull request and its first open thread.
+ */
+export function SessionWorkflowFacts({ row, item }: { row: SessionRow; item: WorkItem | null }) {
+  const flow = useProjectWorkflow((s) => s.workflow !== null);
+  const task = row.task;
+  if (!flow || !task?.workflow) return null;
+  return (
+    <div className={styles.chatFacts}>
+      <TaskStageBar task={task} kind={row.kind} />
+      <div className={styles.facts}>
+        <WorkflowFacts task={task} item={item} />
+      </div>
+    </div>
   );
 }
 

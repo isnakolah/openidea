@@ -32,11 +32,11 @@ settle the case.
 ## Q1: Usage limits in the session (upstream #10675)
 
 - **Where:** `src/features/agents/session/ContextMeter.tsx` (`MERGE-DESIGN(Q1)`), `src/features/agents/session/SessionComposer.tsx`
-- **Today (ours):** the header's status meter shows the context meter and, beside it, a ring per usage window ("5h 92%", "7d 40%") coloured as it nears its limit. A limited session shows our `UsageLimitCard` in the composer.
+- **Today (ours, `fbf71c29b`):** the header's usage meter shows the context window and a badge per usage window, with a details popover (this session, turns, limits). A limited session shows our `UsageLimitCard` in the composer.
 - **Upstream (#10675, #10955):** one neutral context meter in the composer's right rail (`ComposerContextMeter`); quota warnings only in its tooltip and in Session Info; limits can be refreshed without a prompt; a `LimitBanner` that disappears once the window has reset.
-- **Interim:** ours. Upstream's backend (refresh without a prompt, partial window reports, model-scoped limits) and its `expired` flag are taken; `ComposerContextMeter` and `LimitBanner` are left out. Upstream's test of the single meter is left out; ours stays.
+- **Interim:** ours. Upstream's backend (`agent_refresh_usage_limits`, partial window reports, model-scoped limits) is taken but our meter doesn't call the refresh yet; `ComposerContextMeter`, `LimitBanner` and upstream's Session Info limit rows are left out, with their tests.
 - **Options:**
-  1. **Recommended.** Keep ours, and hide the limit card once `resetsMs` has passed, as upstream's banner does.
+  1. **Recommended.** Keep ours; refresh the limits without a prompt when the meter's popover opens, and hide the limit card once `resetsMs` has passed, as upstream does.
   2. Take upstream's composer meter and Session Info, and drop the header rings.
 
 ## AD1: Composer activity strip (upstream)

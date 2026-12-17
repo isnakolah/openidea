@@ -9,6 +9,7 @@ import {
   computeOverflowLayout,
   configPickerOptions,
   isLongModelList,
+  modeWord,
 } from "./ConfigPickers";
 import { useAgents } from "./store";
 
@@ -962,5 +963,37 @@ describe("computeOverflowLayout", () => {
       compactDetail: false,
       collapsedCount: 0,
     });
+  });
+});
+
+describe("modeWord", () => {
+  const claude: AgentConfigOption = {
+    id: "mode",
+    name: "Mode",
+    category: "mode",
+    current: "default",
+    values: ["default", "acceptEdits", "plan", "auto", "bypassPermissions"].map((v) => ({
+      value: v,
+      name: v,
+      description: null,
+    })),
+  } as unknown as AgentConfigOption;
+
+  it("names Claude's modes in one word", () => {
+    expect(claude.values.map((v) => modeWord(claude, v)?.word)).toEqual(["Ask", "Edit", "Plan", "Auto", "Bypass"]);
+  });
+
+  it("keeps another agent's own names, its default included", () => {
+    const other = {
+      ...claude,
+      values: [
+        { value: "default", name: "Default", description: null },
+        { value: "yolo", name: "YOLO", description: null },
+      ],
+    } as unknown as AgentConfigOption;
+    expect(other.values.map((v) => modeWord(other, v))).toEqual([
+      { word: "Default", known: false },
+      { word: "YOLO", known: false },
+    ]);
   });
 });

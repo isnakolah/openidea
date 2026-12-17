@@ -3097,15 +3097,12 @@ describe("meters in the task header", () => {
     fireEvent.click(meter);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
     expect(commands.agentContextUsage).toHaveBeenCalledWith("A");
-    expect(await within(dialog).findByText("System prompt")).toBeInTheDocument();
-    expect(within(dialog).getByText("2.0%")).toBeInTheDocument();
-    expect(within(dialog).getByText("Tool Definitions")).toBeInTheDocument();
-    expect(within(dialog).getByText("20.3%")).toBeInTheDocument();
-    expect(within(dialog).getByText("Tool Results")).toBeInTheDocument();
-    expect(within(dialog).getByText("6.9%")).toBeInTheDocument();
-    expect(within(dialog).getByText("Messages")).toBeInTheDocument();
-    expect(within(dialog).getByText("11.3%")).toBeInTheDocument();
-    expect(within(dialog).getByText("Reserved for response")).toBeInTheDocument();
+    // What fills the context, in four groups: system and tool definitions, then the conversation.
+    expect(await within(dialog).findByText("System and tools")).toBeInTheDocument();
+    expect(within(dialog).getByText("223k")).toBeInTheDocument();
+    expect(within(dialog).getByText("Conversation")).toBeInTheDocument();
+    expect(within(dialog).getByText("182k")).toBeInTheDocument();
+    expect(within(dialog).getByText("auto-compact")).toBeInTheDocument();
     expect(within(dialog).getByRole("button", { name: "Compact Conversation" })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull();
@@ -3131,7 +3128,7 @@ describe("meters in the task header", () => {
     fireEvent.keyDown(document, { key: "Escape" });
   });
 
-  it("omits Claude Code's plain Free space category from User Context and maps Autocompact buffer to Reserved for response", async () => {
+  it("leaves Claude Code's Free space and Autocompact buffer out of what fills the context", async () => {
     const { commands } = await import("@/platform/ipc");
     vi.mocked(commands.agentContextUsage).mockResolvedValueOnce({
       status: "ok",
@@ -3160,13 +3157,15 @@ describe("meters in the task header", () => {
     render(<SessionEditor input={input("A")} />);
     fireEvent.click(await screen.findByRole("button", { name: /^Context window/ }));
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
-    expect(await within(dialog).findByText("System tools")).toBeInTheDocument();
-    expect(within(dialog).getByText("Messages")).toBeInTheDocument();
-    expect(within(dialog).getByText("Reserved for response")).toBeInTheDocument();
+    expect(await within(dialog).findByText("System and tools")).toBeInTheDocument();
+    expect(within(dialog).getByText("22k")).toBeInTheDocument();
+    expect(within(dialog).getByText("Conversation")).toBeInTheDocument();
+    expect(within(dialog).getByText("63k")).toBeInTheDocument();
     expect(within(dialog).queryByText("Free space")).toBeNull();
+    expect(within(dialog).queryByText("Autocompact buffer")).toBeNull();
   });
 
-  it("shows the context ring and the 5-hour and weekly rings inline, turn tokens and cost in Session Info", async () => {
+  it("shows the context ring and the window closest to its limit inline, the rest in Session Info", async () => {
     const reported: AgentTask = {
       ...task("A"),
       usage: {
@@ -3190,23 +3189,19 @@ describe("meters in the task header", () => {
     render(<SessionEditor input={input("A")} />);
     await screen.findByText("Answer A");
     const usage = screen.getByRole("button", { name: /^Context window/ });
-    // The context ring, then a ring per usage window, always; turn tokens and cost live in the popover.
+    // The context ring, then what is left of the window closest to its limit; the rest live in the popover.
     expect(usage).toHaveTextContent("12%");
     expect(usage).toHaveAccessibleName(/24k\/200k \(12%\)/);
     expect(usage.querySelector(`.${styles.usageRingArc}`)).toHaveAttribute("data-percent", "12");
-    expect(within(usage).getByLabelText(/^5-hour limit: 19% used/)).toHaveTextContent("5h 19%");
-    expect(within(usage).getByLabelText(/^Weekly limit: 9% used/)).toHaveTextContent("7d 9%");
-    expect(usage.querySelector(`[data-window="five_hour"] .${styles.usageRingArc}`)).toHaveAttribute(
-      "data-percent",
-      "19",
-    );
+    expect(within(usage).getByLabelText(/^5-hour limit: 19% used/)).toHaveTextContent("5h 81% left");
+    expect(within(usage).queryByLabelText(/^Weekly limit/)).toBeNull();
     expect(screen.queryByText("$0.42")).toBeNull();
 
     fireEvent.click(usage);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
     expect(within(dialog).getByText("5-hour limit")).toBeInTheDocument();
     expect(within(dialog).getByText("Weekly limit")).toBeInTheDocument();
-    expect(within(dialog).getByText("in 12k · cached 4k · out 500")).toBeInTheDocument();
+    expect(within(dialog).getByText(/in 12k · cached 4k · out 500/)).toBeInTheDocument();
     expect(within(dialog).queryByText("$0.42")).toBeNull();
     fireEvent.keyDown(document, { key: "Escape" });
 
@@ -3231,7 +3226,7 @@ describe("meters in the task header", () => {
     expect(within(costOnly).queryByText("Context Window")).toBeNull();
   });
 
-  it("colours a usage window's ring by how close it is to its limit, next to a neutral context meter", async () => {
+  it("tints the meter and says what is left when a window runs low, next to a neutral context ring", async () => {
     const reported: AgentTask = {
       ...task("A"),
       usage: { used: 84_000, size: 200_000, cost: null },
@@ -3252,19 +3247,18 @@ describe("meters in the task header", () => {
     await screen.findByText("Answer A");
 
     const trigger = screen.getByRole("button", { name: /^Context window/ });
-    expect(trigger).not.toHaveAttribute("data-tone");
+    expect(trigger).toHaveAttribute("data-tone", "danger");
     expect(trigger).toHaveTextContent("42%");
     const fiveHourInline = within(trigger).getByLabelText(/^5-hour limit: 92% used/);
-    expect(fiveHourInline).toHaveTextContent("5h 92%");
-    expect(fiveHourInline).toHaveAttribute("data-tone", "warning");
-    const weeklyInline = within(trigger).getByLabelText(/^Weekly limit: 40% used/);
-    expect(weeklyInline).toHaveTextContent("7d 40%");
-    expect(weeklyInline).not.toHaveAttribute("data-tone");
+    expect(fiveHourInline).toHaveTextContent(/5h · 8% left/);
+    expect(fiveHourInline).toHaveAttribute("data-tone", "danger");
+    // The window running out comes first.
+    expect(trigger.textContent?.indexOf("5h")).toBeLessThan(trigger.textContent?.indexOf("42%") ?? 0);
 
     fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });
     const fiveHourRow = within(dialog).getByText("5-hour limit").closest("[data-tone]");
-    expect(fiveHourRow).toHaveAttribute("data-tone", "warning");
+    expect(fiveHourRow).toHaveAttribute("data-tone", "danger");
     expect(within(dialog).getByText("Weekly limit")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull();
@@ -3286,9 +3280,12 @@ describe("meters in the task header", () => {
     render(<SessionEditor input={input("A")} />);
     await screen.findByText("Answer A");
     const trigger = screen.getByRole("button", { name: /^Context window/ });
-    expect(within(trigger).getByLabelText(/^5-hour limit: 35% used/)).toHaveTextContent("5h 35%");
-    expect(within(trigger).getByLabelText(/^Usage credits: 12% used/)).toHaveTextContent("Credits 12%");
+    expect(within(trigger).getByLabelText(/^5-hour limit: 35% used/)).toHaveTextContent("5h 65% left");
     expect(within(trigger).queryByText(/7d/)).toBeNull();
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", { name: "Session Info" });
+    expect(within(dialog).getByText("Usage credits")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
   });
 
   it("colors the context meter and danger usage-limit rows at their own thresholds", async () => {
@@ -3312,9 +3309,10 @@ describe("meters in the task header", () => {
     await screen.findByText("Answer A");
 
     const trigger = screen.getByRole("button", { name: /^Context window/ });
-    expect(trigger).toHaveAttribute("data-tone", "warning");
-    expect(within(trigger).getByLabelText(/^5-hour limit: 82% used/)).toHaveAttribute("data-tone", "warning");
+    expect(trigger).toHaveAttribute("data-tone", "danger");
+    expect(trigger).toHaveTextContent("82% full");
     expect(within(trigger).getByLabelText("Weekly limit: 95% used")).toHaveAttribute("data-tone", "danger");
+    expect(within(trigger).getByLabelText("Weekly limit: 95% used")).toHaveTextContent("7d · 5% left");
 
     fireEvent.click(trigger);
     const dialog = await screen.findByRole("dialog", { name: "Session Info" });

@@ -1,13 +1,14 @@
 /**
  * Sessions (⇧⌘I, ⌥⇧N, the session widget, +): starting a session and switching to one in one
- * popup. The prompt at the top starts a new session and, while typed into, narrows the list
- * below to the sessions that match. Click selects a row and shows it on the right; ↩ or a
- * double click opens it; ⌥↩ opens only its chat; ⌘↩ starts the new session. A right click or
- * ⇧F10 shows the row's session menu, the Agents panel's own (`taskMenu`), and the panel's keys for
- * Rename…, Archive and Delete… act on the selected row.
+ * window. The box at the top finds a session and, with ⌘↩, starts a new one from its text. The
+ * list is ordered by when each session was last worked on; click selects a row and shows its chat
+ * on the right, the same chat the side chat shows, where ↩ replies. ⇧↩, ↩ in the list or a double
+ * click opens the session; ⌥↩ opens only its chat; ⇥ moves to the chat. A right click or ⇧F10
+ * shows the row's session menu, the Agents panel's own (`taskMenu`), and the panel's keys for
+ * Rename…, Archive and Delete… act on the selected row. The window resizes from its edges, never
+ * below its minimum, and opens at the size it was left at.
  */
-import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { AgentTask } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useGitEnabled } from "@/platform/gitEnabled";
@@ -57,16 +58,26 @@ import composerStyles from "../Composer.module.css";
 import { SessionDetails } from "./SessionDetails";
 import { awaitingMap, useAttention } from "./attention";
 import { activateExternalSession, externalMenu, useExternalRows } from "./externalSessions";
-import { SessionRowView } from "./SessionRow";
+import { SessionCard } from "./SessionCard";
+import { SessionChatPane } from "./SessionChatPane";
 import { suggestionsFor, useBranches } from "./sessionSources";
 import {
   initialRow,
+  rowKind,
   sessionGroups,
   similarSession,
   type RowGroup,
   type SessionGroup,
   type SessionRow,
 } from "./sessionsModel";
+import {
+  SESSIONS_MIN,
+  clampListWidth,
+  saveSessionsListWidth,
+  saveSessionsWindowSize,
+  sessionsListWidth,
+  sessionsWindowSize,
+} from "./sessionsWindow";
 import { TicketPickerPopup } from "./TicketPicker";
 import type { GroupUnderTicketArgs, SetTagArgs } from "./workflowActions";
 import {
@@ -96,6 +107,9 @@ const GROUP_TITLE: Record<SessionGroup, string> = {
   external: "Not imported",
   new: "New",
   matching: "Matching sessions",
+  today: "Today",
+  week: "Earlier this week",
+  older: "Older",
 };
 
 /** A group's title: its ticket's key and title, or what its sessions have in common. */
@@ -107,7 +121,7 @@ function groupTitle(g: RowGroup, tx: (text: string) => string): string {
 
 const GROUPING_OPTIONS: { value: SessionsGrouping; label: string }[] = [
   { value: "ticket", label: "Ticket" },
-  { value: "status", label: "Status" },
+  { value: "status", label: "Recent" },
 ];
 
 const TAG_FILTER_OPTIONS: { value: TagFilter; label: string }[] = [
@@ -192,6 +206,7 @@ function SessionsPopup() {
   const history = useAgents((s) => s.history);
   const composer = useAgents((s) => s.composers.get(HOME)) ?? emptyDraft();
   const tasks = useAgents((s) => s.tasks);
+  const unread = useAgents((s) => s.unread);
   const swarms = useSwarms((s) => s.swarms);
   // Coordinators carry their team's status, as in the Agents panel.
   const listed = useMemo(() => swarmListTasks(tasks, swarms), [tasks, swarms]);
@@ -297,9 +312,63 @@ function SessionsPopup() {
       reviewGroup,
     ],
   );
-  const rows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   const typing = composer.text.trim() !== "";
   const [picked, setPicked] = useState<string | null>(() => initialRow(groups, wanted, previousTask));
+  // Older sessions stay folded under their count, unless the one shown first is among them.
+  const [olderOpen, setOlderOpen] = useState(
+    () => !!picked && !!groups.find((g) => g.group === "older")?.rows.some((r) => r.id === picked),
+  );
+  const rows = useMemo(
+    () => groups.flatMap((g) => (g.group === "older" && !olderOpen ? [] : g.rows)),
+    [groups, olderOpen],
+  );
+  // What the header counts: sessions that need the user, running ones, and finished ones not read yet.
+  const counts = useMemo(() => {
+    let needs = 0;
+    let running = 0;
+    let finished = 0;
+    for (const t of listed.values()) {
+      if (t.status === "archived") continue;
+      const kind = rowKind(t, status.get(t.id), waiting.has(t.id) || awaiting.has(t.id));
+      if (kind === "waiting" || kind === "failed") needs++;
+      else if (kind === "running") running++;
+      else if (kind === "ready" && unread.has(t.id)) finished++;
+    }
+    return { needs, running, finished };
+  }, [listed, status, waiting, awaiting, unread]);
+  const [windowSize] = useState(sessionsWindowSize);
+  const mainRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLDivElement>(null);
+  const [listWidth, setListWidth] = useState(sessionsListWidth);
+  const listWidthRef = useRef(listWidth);
+  listWidthRef.current = listWidth;
+  const fitListWidth = (width: number) => clampListWidth(width, mainRef.current?.clientWidth ?? windowSize.w);
+  const dragSplit = (e: PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const start = listWidthRef.current;
+    const handle = e.currentTarget;
+    handle.setPointerCapture(e.pointerId);
+    const onMove = (ev: globalThis.PointerEvent) => setListWidth(fitListWidth(start + ev.clientX - startX));
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      saveSessionsListWidth(listWidthRef.current);
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+  const splitKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const next = fitListWidth(listWidthRef.current + (e.key === "ArrowRight" ? 16 : -16));
+    setListWidth(next);
+    saveSessionsListWidth(next);
+  };
   // Typing selects the new session; clearing the text goes back to the default row.
   const wasTyping = useRef(typing);
   useEffect(() => {
@@ -313,7 +382,8 @@ function SessionsPopup() {
     if (wasWanted.current === wanted) return;
     wasWanted.current = wanted;
     if (wanted) setPicked(wanted);
-  }, [wanted]);
+    if (wanted && groups.find((g) => g.group === "older")?.rows.some((r) => r.id === wanted)) setOlderOpen(true);
+  }, [wanted, groups]);
   const dotted = useAttention().ids;
   const selected = rows.find((r) => r.id === picked) ?? rows[0] ?? null;
   const similar = typing ? similarSession(groups, status) : null;
@@ -430,6 +500,8 @@ function SessionsPopup() {
     const stroke = strokeOf(e);
     const id = task && stroke ? rowKeyAction(stroke) : undefined;
     if (!task || !stroke || !id || !(e.target instanceof Node) || !bodyRef.current?.contains(e.target)) return null;
+    // The chat beside the list keeps its own keys: ⌘⌫ there edits the reply.
+    if (chatRef.current?.contains(e.target)) return null;
     if (completionsOpen()) return null;
     const inPrompt = !!promptRef.current?.contains(e.target);
     if (inPrompt && isDeletionStroke(stroke) && useAgents.getState().composers.get(HOME)?.text) return null;
@@ -451,9 +523,32 @@ function SessionsPopup() {
     else if (id === "agents.archiveTasks" ? canArchive(task) : true) void executeAction(id, [task.id]);
     return true;
   };
+  /** ⇥ from the box or the list: into the selected session's message box. */
+  const focusChat = () => {
+    const input = chatRef.current?.querySelector<HTMLElement>('[contenteditable="true"], textarea');
+    if (!input) return false;
+    input.focus();
+    return true;
+  };
   const onKeyDownCapture = (e: KeyboardEvent<HTMLDivElement>) => {
     if (runRowKey(e)) return;
-    if (!(e.target instanceof Node) || !promptRef.current?.contains(e.target) || completionsOpen()) return;
+    if (!(e.target instanceof Node) || chatRef.current?.contains(e.target)) return;
+    const inPrompt = !!promptRef.current?.contains(e.target);
+    const inList = e.target instanceof Element && !!e.target.closest(`.${styles.list}`);
+    if ((inPrompt || inList) && !completionsOpen() && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      if (e.key === "Tab" && !e.shiftKey && focusChat()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (e.key === "Enter" && e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        open(selected);
+        return;
+      }
+    }
+    if (!inPrompt || completionsOpen()) return;
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       e.stopPropagation();
@@ -466,7 +561,8 @@ function SessionsPopup() {
   };
   // Outside the prompt (the list has the focus): the same keys.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.defaultPrevented || (e.target instanceof Node && promptRef.current?.contains(e.target))) return;
+    if (e.defaultPrevented || !(e.target instanceof Node)) return;
+    if (promptRef.current?.contains(e.target) || chatRef.current?.contains(e.target)) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       move(e.key === "ArrowDown" ? 1 : -1);
@@ -482,21 +578,23 @@ function SessionsPopup() {
   const probe = useProbe(provider?.installed ? provider.id : null, provider?.command, true);
   const agentTitle = [provider?.name ?? tx("Agent"), probe?.version].filter(Boolean).join(" ");
   const startKey = formatBinding(isMacHost() ? "Meta+Enter" : "Ctrl+Enter");
-  const fullPage = shortcutLabel("agents.newTask");
-  const rowHints = (
-    [
-      [shortcutLabel("agents.renameTask"), "Rename…"],
-      [shortcutLabel("agents.archiveTasks"), "Archive"],
-      [shortcutLabel("agents.deleteTasks"), "Delete…"],
-    ] as const
-  ).filter((hint): hint is [string, (typeof hint)[1]] => !!hint[0]);
   const shortcuts = [shortcutLabel("agents.newTask"), shortcutLabel("agents.switchWorkItem")].filter(Boolean);
+  const olderCount = groups.find((g) => g.group === "older")?.rows.length ?? 0;
+  const hasChat = !!selected?.task && selected.kind !== "removed";
 
   return (
     <Dialog
       open
       onClose={closeSessions}
-      width={880}
+      width={windowSize.w}
+      resizable="both"
+      minWidth={SESSIONS_MIN.w}
+      minHeight={SESSIONS_MIN.h}
+      initialSize={windowSize}
+      onResized={(size) => {
+        saveSessionsWindowSize(size);
+        setListWidth((w) => fitListWidth(w));
+      }}
       position="top"
       aria-label={tx("Sessions")}
       className={styles.dialog}
@@ -505,7 +603,19 @@ function SessionsPopup() {
         <div className={styles.top}>
           <header className={styles.header} data-dialog-drag="">
             <span className={styles.title}>{tx("Sessions")}</span>
-            <span className={styles.subtitle}>{tx("New task, or find one")}</span>
+            <span className={styles.counts} aria-live="polite">
+              {counts.needs > 0 && (
+                <span className={`${styles.countChip} ${styles.countNeeds}`}>{tx`${counts.needs} need you`}</span>
+              )}
+              {counts.running > 0 && (
+                <span className={`${styles.countChip} ${styles.countRunning}`}>{tx`${counts.running} running`}</span>
+              )}
+              {counts.finished > 0 && (
+                <span className={`${styles.countChip} ${styles.countFinished}`}>
+                  {tx`${counts.finished} finished, unread`}
+                </span>
+              )}
+            </span>
             <span className={styles.spacer} />
             {shortcuts.length > 0 && <span className={styles.subtitle}>{shortcuts.join(" · ")}</span>}
           </header>
@@ -514,7 +624,7 @@ function SessionsPopup() {
               id={HOME}
               className={styles.composer}
               autoFocus
-              placeholder="Describe a new task, or type to find a session"
+              placeholder={tx`Find a session, or describe a new task (${startKey} starts it)`}
               root={root}
               projectRoot={root}
               commands={agentCommands}
@@ -534,6 +644,52 @@ function SessionsPopup() {
                     onChange={(id) => updateDraft({ provider: id, config: {} })}
                   />
                   <ConfigPickers key={provider?.id} config={config} onChange={setDraftOption} />
+                  {isGit && (
+                    <>
+                      <Select
+                        variant="ghost"
+                        aria-label="Where it runs"
+                        value={isolation}
+                        options={[
+                          {
+                            value: "local",
+                            label: tx("Main checkout"),
+                            icon: "folder",
+                            detail: tx("edits your files directly"),
+                          },
+                          {
+                            value: "worktree",
+                            label: tx("New worktree"),
+                            icon: "branch",
+                            detail: tx("away from your changes"),
+                          },
+                        ]}
+                        renderValue={(o) => (
+                          <span className={styles.whereValue}>
+                            {o?.value === "worktree" ? tx("New worktree") : tx("Main checkout")}
+                          </span>
+                        )}
+                        onChange={(next) =>
+                          updateDraft({
+                            isolation: next as "local" | "worktree",
+                            isolationChosen: true,
+                            worktreePath: null,
+                          })
+                        }
+                      />
+                      {isolation === "worktree" && branchState && branchState.branches.length > 0 && (
+                        <>
+                          <span className={styles.faint}>{tx("from")}</span>
+                          <AgentBranchPicker
+                            mode="base"
+                            branches={branchState.branches}
+                            value={base}
+                            onSelectBase={(b) => updateDraft({ base: b === branchState.current ? null : b })}
+                          />
+                        </>
+                      )}
+                    </>
+                  )}
                 </>
               }
               actions={
@@ -547,76 +703,25 @@ function SessionsPopup() {
               }
             />
           </div>
-          {(isGit || workflowOn) && (
+          {workflowOn && (
             <div className={styles.where}>
-              {isGit && (
-                <>
-                  <Select
-                    variant="ghost"
-                    aria-label="Where it runs"
-                    value={isolation}
-                    options={[
-                      {
-                        value: "local",
-                        label: tx("Local checkout"),
-                        icon: "folder",
-                        detail: tx("edits your files directly"),
-                      },
-                      {
-                        value: "worktree",
-                        label: tx("New worktree"),
-                        icon: "branch",
-                        detail: tx("away from your changes"),
-                      },
-                    ]}
-                    renderValue={(o) => (
-                      <span className={styles.whereValue}>
-                        <Icon name={o?.value === "worktree" ? "branch" : "folder"} size={13} />
-                        {o?.value === "worktree" ? tx("New worktree") : tx("Local checkout")}
-                      </span>
-                    )}
-                    onChange={(next) =>
-                      updateDraft({
-                        isolation: next as "local" | "worktree",
-                        isolationChosen: true,
-                        worktreePath: null,
-                      })
-                    }
-                  />
-                  {isolation === "worktree" && branchState && branchState.branches.length > 0 && (
-                    <>
-                      <span className={styles.faint}>{tx("from")}</span>
-                      <AgentBranchPicker
-                        mode="base"
-                        branches={branchState.branches}
-                        value={base}
-                        onSelectBase={(b) => updateDraft({ base: b === branchState.current ? null : b })}
-                      />
-                    </>
-                  )}
-                </>
-              )}
-              {workflowOn && (
-                <>
-                  <span className={styles.spacer} />
-                  <span className={styles.faint}>{tx("Group:")}</span>
-                  <Select
-                    variant="ghost"
-                    aria-label="Group sessions by"
-                    value={grouping}
-                    options={GROUPING_OPTIONS}
-                    onChange={(next) => useSessionsUi.setState({ grouping: next })}
-                  />
-                  <span className={styles.faint}>{tx("Show:")}</span>
-                  <Select
-                    variant="ghost"
-                    aria-label="Show sessions tagged"
-                    value={tagFilter}
-                    options={TAG_FILTER_OPTIONS}
-                    onChange={(next) => useSessionsUi.setState({ tag: next })}
-                  />
-                </>
-              )}
+              <span className={styles.spacer} />
+              <span className={styles.faint}>{tx("Group:")}</span>
+              <Select
+                variant="ghost"
+                aria-label="Group sessions by"
+                value={grouping}
+                options={GROUPING_OPTIONS}
+                onChange={(next) => useSessionsUi.setState({ grouping: next })}
+              />
+              <span className={styles.faint}>{tx("Show:")}</span>
+              <Select
+                variant="ghost"
+                aria-label="Show sessions tagged"
+                value={tagFilter}
+                options={TAG_FILTER_OPTIONS}
+                onChange={(next) => useSessionsUi.setState({ tag: next })}
+              />
             </div>
           )}
           {(error || (provider && !provider.installed) || unavailableModel) && (
@@ -628,76 +733,111 @@ function SessionsPopup() {
             </p>
           )}
         </div>
-        <div className={styles.main}>
+        <div ref={mainRef} className={styles.main}>
           <div
             className={styles.list}
+            style={{ flexBasis: listWidth }}
             role="listbox"
             aria-label={tx("Sessions")}
             aria-activedescendant={selected ? `session-row-${selected.id}` : undefined}
             tabIndex={-1}
           >
-            {groups.map((g) => (
-              <div key={`${g.group}:${g.ticket?.key ?? g.name ?? ""}`} role="group" aria-label={groupTitle(g, tx)}>
-                <div className={styles.groupTitle} aria-hidden="true" title={groupTitle(g, tx)}>
-                  {groupTitle(g, tx)}
+            {groups.map((g) => {
+              const folded = g.group === "older" && !olderOpen;
+              return (
+                <div key={`${g.group}:${g.ticket?.key ?? g.name ?? ""}`} role="group" aria-label={groupTitle(g, tx)}>
+                  {g.group === "older" ? (
+                    <button
+                      type="button"
+                      className={styles.groupFold}
+                      aria-expanded={!folded}
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => setOlderOpen((v) => !v)}
+                    >
+                      <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
+                      {olderCount === 1 ? tx("Older · 1 session") : tx`Older · ${olderCount} sessions`}
+                    </button>
+                  ) : (
+                    <div className={styles.groupTitle} aria-hidden="true" title={groupTitle(g, tx)}>
+                      {groupTitle(g, tx)}
+                    </div>
+                  )}
+                  {!folded &&
+                    g.rows.map((row) => (
+                      <SessionCard
+                        key={row.id}
+                        row={row}
+                        dot={dotted.has(row.id)}
+                        selected={row.id === selected?.id}
+                        onSelect={() => setPicked(row.id)}
+                        onOpen={(e) => open(row, e.altKey)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          rowMenu(row, e);
+                        }}
+                      />
+                    ))}
                 </div>
-                {g.rows.map((row) => (
-                  <SessionRowView
-                    key={row.id}
-                    row={row}
-                    dot={dotted.has(row.id)}
-                    selected={row.id === selected?.id}
-                    onSelect={() => setPicked(row.id)}
-                    onOpen={(e) => open(row, e.altKey)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      rowMenu(row, e);
-                    }}
-                  />
-                ))}
-              </div>
-            ))}
-            {!rows.length && <div className={styles.empty}>{tx("No sessions yet")}</div>}
+              );
+            })}
+            {!groups.length && <div className={styles.empty}>{tx("No sessions yet")}</div>}
           </div>
+          <div
+            className={styles.split}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={tx("Resize the list")}
+            aria-valuenow={listWidth}
+            tabIndex={0}
+            onPointerDown={dragSplit}
+            onKeyDown={splitKey}
+          />
           <div className={styles.details}>
-            {selected && (
-              <SessionDetails
+            {selected && hasChat ? (
+              <SessionChatPane
                 key={selected.id}
                 row={selected}
-                status={selected.task ? status.get(selected.task.id) : undefined}
-                item={selected.task ? itemOfTask(items, selected.task.id) : null}
-                provider={provider}
-                config={config}
-                runsIn={isolation === "worktree" ? base : null}
-                context={maybeEditorService()?.activePath() ?? null}
-                similar={selected.kind === "new" ? similar : null}
-                starting={starting}
-                onStart={() => open(selected)}
-                onOpen={(chatOnly) => open(selected, chatOnly)}
-                onContinue={(row) => open(row)}
+                item={itemOfTask(items, selected.task!.id)}
+                paneRef={chatRef}
+                onOpen={() => open(selected)}
               />
+            ) : (
+              selected && (
+                <SessionDetails
+                  key={selected.id}
+                  row={selected}
+                  status={selected.task ? status.get(selected.task.id) : undefined}
+                  item={selected.task ? itemOfTask(items, selected.task.id) : null}
+                  provider={provider}
+                  config={config}
+                  runsIn={isolation === "worktree" ? base : null}
+                  context={maybeEditorService()?.activePath() ?? null}
+                  similar={selected.kind === "new" ? similar : null}
+                  starting={starting}
+                  onStart={() => open(selected)}
+                  onOpen={(chatOnly) => open(selected, chatOnly)}
+                  onContinue={(row) => open(row)}
+                />
+              )
             )}
           </div>
         </div>
         <div className={styles.footer} aria-hidden="true">
           <span>
-            {startKey} {tx("Start new")}
+            <kbd className={styles.key}>↑↓</kbd> {tx("Select")}
           </span>
-          <span>{tx("Click selects · double-click or ↩ opens")}</span>
           <span>
-            {formatBinding("Alt+Enter")} {tx("Chat only")}
+            <kbd className={styles.key}>⇥</kbd> {tx("To the chat")}
           </span>
-          {rowHints.map(([keys, label]) => (
-            <span key={label}>
-              {keys} {tx(label)}
-            </span>
-          ))}
-          <span className={styles.spacer} />
-          {fullPage && (
-            <span className={clsx(styles.faint)}>
-              {fullPage} {tx("Full page")}
-            </span>
-          )}
+          <span>
+            <kbd className={styles.key}>{formatBinding("Enter")}</kbd> {tx("Send or answer")}
+          </span>
+          <span>
+            <kbd className={styles.key}>{formatBinding("Shift+Enter")}</kbd> {tx("Open session")}
+          </span>
+          <span>
+            <kbd className={styles.key}>{startKey}</kbd> {tx("Start new task")}
+          </span>
         </div>
       </div>
       {ticketFor && (

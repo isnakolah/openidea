@@ -6,12 +6,9 @@ import { useOtherProcesses } from "./processes";
 import { useRun } from "./store";
 import styles from "./RunControl.module.css";
 
-/** The count says the rest; more dots would only widen the item. */
-const MAX_DOTS = 3;
-
 /**
- * Title bar, left of the run control: what runs besides the selected configuration. It opens the
- * chooser, which lists every process with its own Restart and Stop.
+ * Title bar, just before the run control and outside its width: how many processes run besides the
+ * one on top. It opens the chooser, which lists them first, each with its own Restart and Stop.
  */
 export function RunningItem() {
   const tx = useTx();
@@ -21,6 +18,8 @@ export function RunningItem() {
   if (count === 0) return null;
   const names = others.map((p) => p.name).join(", ");
   const label = tx`Also running: ${names}`;
+  // The newest of them: the one that would come to the top if this one stopped.
+  const newest = others.at(-1)!;
   return (
     <BarButton
       variant="title"
@@ -32,14 +31,8 @@ export function RunningItem() {
       data-run-others=""
       onClick={() => void executeAction("run.chooseConfig", "select")}
     >
-      <span className={styles.dots} aria-hidden="true">
-        {others.slice(0, MAX_DOTS).map((p) => (
-          <span key={p.key} className={styles.smallDot} style={{ "--run-dot": p.color } as CSSProperties} />
-        ))}
-      </span>
-      <span data-toolbar-label="" className={styles.othersCount}>
-        {tx`+${count} running`}
-      </span>
+      <span className={styles.smallDot} style={{ "--run-dot": newest.color } as CSSProperties} aria-hidden="true" />
+      <span className={styles.othersCount}>{`+${count}`}</span>
     </BarButton>
   );
 }

@@ -203,6 +203,13 @@ interface RunState {
   loaded: boolean;
   loadError: string | null;
   selectedId: string | null;
+  /**
+   * The configuration the title bar's run control shows instead of the selected one: whatever
+   * started running last, wherever it started (`top.ts`). Null shows the selected configuration.
+   */
+  topId: string | null;
+  /** Counts each time something that started came to the top, so the control flashes once. */
+  topTurn: number;
   /** Ids of temporary configurations (created by gutter / context runs, not saved; last in `configs`). */
   temporary: string[];
   /** Ids of configurations pinned to the top of the chooser, in pin order. */
@@ -237,6 +244,8 @@ export const useRun = create<RunState>(() => ({
   loaded: false,
   loadError: null,
   selectedId: null,
+  topId: null,
+  topTurn: 0,
   temporary: [],
   pinned: [],
   recent: [],
@@ -292,7 +301,7 @@ export async function loadConfigs(): Promise<void> {
   const seq = ++loadConfigsSeq;
   const root = useProject.getState().project?.root;
   if (!root) {
-    useRun.setState({ configs: [], loaded: false, selectedId: null });
+    useRun.setState({ configs: [], loaded: false, selectedId: null, topId: null });
     return;
   }
   if (!isTauri()) {
@@ -444,7 +453,8 @@ export function defaultSelection(configs: readonly RunConfig[]): RunConfig | und
 }
 
 export function selectConfig(id: string | null) {
-  useRun.setState({ selectedId: id });
+  // A configuration picked for the next run is what the control shows, until something else starts.
+  useRun.setState({ selectedId: id, topId: null });
   const root = useProject.getState().project?.root;
   if (root) writeSelected(root, id);
 }
@@ -2260,6 +2270,8 @@ export function resetRuns(stopBackend = true) {
     loaded: false,
     loadError: null,
     selectedId: null,
+    topId: null,
+    topTurn: 0,
     temporary: [],
     pinned: [],
     recent: [],
