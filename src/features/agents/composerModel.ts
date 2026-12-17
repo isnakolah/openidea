@@ -957,15 +957,6 @@ export function contextShareLabel(used: number, max: number): string {
   return `${pct.toFixed(1)}%`;
 }
 
-/** Visual severity for a usage percentage meter: quiet until nearing the cap. */
-export type MeterTone = "warning" | "danger";
-
-export function meterTone(percent: number): MeterTone | undefined {
-  if (percent >= 95) return "danger";
-  if (percent >= 80) return "warning";
-  return undefined;
-}
-
 /** Structured fields for a usage-limit window, shared by inline badges and the detail popover. */
 export function limitParts(
   l: AgentLimit,

@@ -11,3 +11,15 @@
 .bypass[aria-expanded="true"] {
   background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
 }
+
+/* The mode chip in Bypass: the warning fill alone, no outline, like the quiet chips beside it. */
+.bypassFill,
+.bypassFill:hover,
+.bypassFill[aria-expanded="true"] {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+}
+.bypassFill:hover,
+.bypassFill[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--bg-feedback-warning) 85%, var(--warning));
+}

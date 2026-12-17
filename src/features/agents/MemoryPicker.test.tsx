@@ -286,7 +286,7 @@ describe("MemoryPicker", () => {
     expect(hermes.groups.flatMap((g) => g.items.map((i) => i.id))).toContain("hermesAuto::work/USER.md");
   });
 
-  it("opens Session Memory when clicking 'Memory files' in the ContextMeter breakdown", async () => {
+  it("opens Session Memory from the memory row of the usage popover", async () => {
     const onOpenMemory = vi.fn();
     const task: AgentTask = {
       id: "task-1",
@@ -334,7 +334,7 @@ describe("MemoryPicker", () => {
 
     const meter = screen.getByRole("button", { name: /Context window/ });
     fireEvent.click(meter);
-    const memBtn = await screen.findByRole("button", { name: "Memory files" });
+    const memBtn = await screen.findByRole("button", { name: "Memory and instructions" });
     fireEvent.click(memBtn);
     expect(onOpenMemory).toHaveBeenCalledWith({ current: meter });
   });

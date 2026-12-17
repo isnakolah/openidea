@@ -1,11 +1,11 @@
-/** Notification center: balloons + history, backing `NotificationService`. */
+/** Notification center: news (status bar, or balloons where there is none) + history, backing `NotificationService`. */
 import type { ReactNode } from "react";
 import { create } from "zustand";
 import { call, commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { buildToolRecovery } from "@/platform/buildToolRecovery";
 import { tx, txTemplate } from "@/platform/i18n";
 import { useProject } from "@/platform/project";
-import type { NotificationService } from "./contributions";
+import type { NewsProblem, NotificationService } from "./contributions";
 
 export type NotificationLevel = "info" | "warning" | "error";
 
@@ -27,6 +27,8 @@ export interface IdeNotification {
   group: string;
   /** Listed in the Notifications tool window (the group's "Show in tool window"). */
   logged: boolean;
+  /** Problems in code it reports: one status-bar news item each. */
+  problems?: NewsProblem[];
 }
 
 /** Notification groups shown in Settings › Appearance & Behavior › Notifications. */
@@ -200,6 +202,7 @@ export function notify(n: Parameters<NotificationService["notify"]>[0]): number 
     suppressGroupAction: n.suppressGroupAction,
     group,
     logged: prefs.log,
+    ...(n.problems?.length ? { problems: n.problems } : {}),
   };
   useNotifications.setState((s) => {
     const rest = n.key ? s.items.filter((x) => x.key !== n.key) : s.items;

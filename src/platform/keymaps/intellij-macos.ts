@@ -540,6 +540,9 @@ export const intellijMacos: Record<string, string[]> = {
   "db.showToolWindow": [],
   "agents.newTask": ["Meta+Shift+I"],
   "agents.askAboutSelection": ["Meta+Alt+I"],
+  "agents.switchToRecentSession1": ["Ctrl+Alt+1"],
+  "agents.switchToRecentSession2": ["Ctrl+Alt+2"],
+  "agents.switchToRecentSession3": ["Ctrl+Alt+3"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "agents.focusInput": ["Meta+L"],

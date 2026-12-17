@@ -14,8 +14,7 @@ import { editorService, notifications, SessionHeaderItems } from "@/workbench/co
 import clsx from "clsx";
 import { AgentBranchPicker } from "../AgentBranchPicker";
 import { attemptDisplayLabel, collectBatchTasks } from "../compareModel";
-import obsStyles from "../Observability.module.css";
-import { summarizeEntriesUsage, type ObservabilityFacet } from "../observabilityModel";
+import type { ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
 import { SessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
@@ -25,11 +24,15 @@ import { toggleTrailView, useTrailView } from "../trailView";
 import { agentIcon, openComparison, openTask, useAgents } from "../store";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
+import meterStyles from "./UsageMeter.module.css";
 import { useNow } from "./shared";
 import { workOf } from "../sessions/sessionsModel";
 import { useWorkStatus } from "../sessions/sessionsState";
 import { useAwaiting } from "../sessions/attention";
 import { actsInWorktree, useShowsCheckout } from "../retarget";
+
+/** The main checkout's usual branches: the header leaves them out, as nothing to point out. */
+const MAIN_BRANCHES = new Set(["main", "master", "trunk"]);
 
 /** `2540` → `2.5k`, `12400` → `12k`: a count that keeps its size in a narrow row. */
 export function abbreviateCount(n: number): string {
@@ -72,10 +75,12 @@ function TurnTime({ since }: { since: number }) {
 function StatusMeter({
   task,
   onOpenMemory,
+  onOpenUsage,
   onOpenUsageFacet,
 }: {
   task: AgentTask;
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
+  onOpenUsage?: () => void;
   onOpenUsageFacet?: (facet: ObservabilityFacet) => void;
 }) {
   const show = useAgentSettings();
@@ -98,6 +103,7 @@ function StatusMeter({
         turnTokens={turnTokens}
         now={now}
         onOpenMemory={onOpenMemory}
+        onOpenUsage={onOpenUsage}
         onOpenUsageFacet={onOpenUsageFacet}
       />
     </span>
@@ -287,11 +293,6 @@ export function SessionHeader({
   /** Opens the session's memory picker below the meter's button. */
   onOpenMemory?: (button: RefObject<HTMLButtonElement | null>) => void;
 }) {
-  const usageSummary = useMemo(
-    () => summarizeEntriesUsage(entries),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `entriesRevision` marks in-place appends
-    [entries, entriesRevision],
-  );
   const tx = useTx();
   const { showWorkTime } = useAgentSettings();
   const icon = useAgents((s) => agentIcon(task.provider, s.providers));
@@ -369,8 +370,8 @@ export function SessionHeader({
               <span className={styles.factText}>{projectName}</span>
             </span>
           )}
-          {branch && (
-            <span className={clsx(styles.fact, local && styles.shownElsewhere)}>
+          {branch && !(local && MAIN_BRANCHES.has(branch)) && (
+            <span className={clsx(styles.fact, meterStyles.branchMono, local && styles.shownElsewhere)}>
               <AgentBranchPicker
                 mode="checkout"
                 branches={branches}
@@ -435,7 +436,12 @@ export function SessionHeader({
           )}
           <AwaitingFact task={task} />
           <PauseControls task={task} />
-          <StatusMeter task={task} onOpenMemory={onOpenMemory} onOpenUsageFacet={onOpenUsageFacet} />
+          <StatusMeter
+            task={task}
+            onOpenMemory={onOpenMemory}
+            onOpenUsage={onOpenUsage}
+            onOpenUsageFacet={onOpenUsageFacet}
+          />
           {since != null && <TurnTime since={since} />}
           {task.batch && batchGroup && (batchGroup.attempts.length > 1 || batchGroup.judge) && (
             <>
@@ -484,24 +490,6 @@ export function SessionHeader({
             placement="bottom-end"
             onFocusComposer={onFocusComposer}
           />
-          {onOpenUsage && (
-            <button
-              type="button"
-              className={obsStyles.usagePill}
-              aria-label={tx("Show Agent Session Usage")}
-              title={tx("Inspect MCP, tool, skill, memory, and plugin usage for this session")}
-              data-testid="session-usage-toggle"
-              onClick={onOpenUsage}
-            >
-              <Icon name="toolwindow-profiler" size={12} />
-              <span>
-                <T>Session Usage</T>
-              </span>
-              {usageSummary.totalCalls > 0 && (
-                <span className={obsStyles.usagePillCount}>{usageSummary.totalCalls}</span>
-              )}
-            </button>
-          )}
           <IconButton
             size="small"
             icon="list"

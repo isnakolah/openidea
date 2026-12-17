@@ -1,7 +1,7 @@
 /**
  * Model and settings controls shared by the New Task and session composers.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import type { AgentConfigOption, AgentConfigValue } from "@/bindings";
 import { useFormFactor } from "@/platform/formFactor";
@@ -584,12 +584,12 @@ export function ConfigPickers({ config, values, onChange, modelRefresh }: Config
                 onChange={onChange}
                 modelRefresh={modelRefresh}
               />
-            ) : o === mode && allowAll ? (
+            ) : o === mode ? (
               <ModePicker
                 mode={o}
                 modeValue={valueOf(o)}
-                allowAll={allowAll}
-                allowAllValue={valueOf(allowAll)}
+                allowAll={allowAll ?? null}
+                allowAllValue={allowAll ? valueOf(allowAll) : null}
                 compactDetail={overflow.compactDetail}
                 onChange={onChange}
               />
@@ -1011,7 +1011,45 @@ function CostBadge({ category }: { category: string | null | undefined }) {
   );
 }
 
-/** The mode menu, with the agent's two-state permissions or approval option as a switch under it. */
+/** Claude's mode ids, by the one word the chip shows them with. */
+const MODE_WORDS: Record<string, string> = {
+  default: "Ask",
+  acceptedits: "Edit",
+  plan: "Plan",
+  auto: "Auto",
+  bypasspermissions: "Bypass",
+};
+
+const modeKey = (value: string) =>
+  value
+    .toLowerCase()
+    .split(/[#/]/)
+    .at(-1)
+    ?.replace(/[^a-z]/g, "") ?? "";
+
+/**
+ * The one word the mode chip shows: Claude's modes by a short name, others by their own name.
+ * `default` reads "Ask" only next to Claude's own modes, where it means asking before edits.
+ */
+export function modeWord(
+  mode: AgentConfigOption,
+  value: AgentConfigValue | null,
+): { word: string; known: boolean } | null {
+  if (!value) return null;
+  const claudeModes = mode.values.some((v) => ["acceptedits", "bypasspermissions"].includes(modeKey(v.value)));
+  const known = claudeModes ? MODE_WORDS[modeKey(value.value)] : undefined;
+  return known ? { word: known, known: true } : { word: value.name, known: false };
+}
+
+type ModeTone = "plan" | "bypass" | null;
+
+const modeTone = (value: string): ModeTone =>
+  modeIcon(value) === "todo" ? "plan" : modeIcon(value) === "unlock" ? "bypass" : null;
+
+/**
+ * The mode chip: one quiet word, no icon or chevron. Its menu lists each mode with its icon, its
+ * word and what it does; an agent's two-state permissions or approval option sits under it as a switch.
+ */
 function ModePicker({
   mode,
   modeValue,
@@ -1022,7 +1060,7 @@ function ModePicker({
 }: {
   mode: AgentConfigOption;
   modeValue: string | null;
-  allowAll: AgentConfigOption;
+  allowAll: AgentConfigOption | null;
   allowAllValue: string | null;
   compactDetail?: boolean;
   onChange: (option: string, value: string) => void;
@@ -1030,37 +1068,67 @@ function ModePicker({
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
-  const toggle = modeApprovalSwitch(allowAll)!;
-  const switchLabel = toggle.verbatimLabel ? toggle.label : tx(toggle.label);
+  const list = useRef<HTMLDivElement>(null);
+  const toggle = allowAll ? modeApprovalSwitch(allowAll) : null;
+  const switchLabel = toggle && allowAll ? (toggle.verbatimLabel ? toggle.label : tx(toggle.label)) : "";
   const current = selected(mode, modeValue);
-  const on = allowAllValue === toggle.on;
-  const bypass = on || (!!current?.value && modeIcon(current.value) === "unlock");
-  const isPlan = !bypass && !!current?.value && modeIcon(current.value) === "todo";
-  const approvalName = allowAll.category === "approval" ? selected(allowAll, allowAllValue)?.name : undefined;
-  const localApproval = isClientApproval(allowAll);
+  const on = !!toggle && allowAllValue === toggle.on;
+  const tone: ModeTone = on ? "bypass" : current ? modeTone(current.value) : null;
+  const wordOf = (v: AgentConfigValue | null) => {
+    const w = modeWord(mode, v);
+    return w ? (w.known ? tx(w.word) : w.word) : tx("Default");
+  };
+  const word = wordOf(current);
+  const localApproval = !!allowAll && isClientApproval(allowAll);
+  const approvalName = allowAll?.category === "approval" ? selected(allowAll, allowAllValue)?.name : undefined;
   const approvalText = (localApproval ? tx(approvalName) : approvalName) ?? (on ? tx("On") : tx("Off"));
-  const approvalHelp = allowAll.description ?? undefined;
-  const summary = `${tx(mode.name)}: ${current?.name ?? tx("Default")} · ${tx(allowAll.name)}: ${approvalText}`;
+  const fullName = current?.name ?? tx("Default");
+  const summary = [`${tx(mode.name)}: ${fullName}`, allowAll ? `${tx(allowAll.name)}: ${approvalText}` : null]
+    .filter(Boolean)
+    .join(" · ");
+
+  const moveFocus = (e: KeyboardEvent<HTMLDivElement>) => {
+    const items = Array.from(list.current?.querySelectorAll<HTMLButtonElement>("[role=option]") ?? []);
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next =
+      e.key === "ArrowDown"
+        ? (at + 1) % items.length
+        : e.key === "ArrowUp"
+          ? (at - 1 + items.length) % items.length
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? items.length - 1
+              : -1;
+    if (next < 0 || items.length === 0) return;
+    e.preventDefault();
+    items[next]!.focus();
+  };
+
   return (
     <>
       <button
         ref={anchor}
         type="button"
-        className={clsx(styles.chip, isPlan && styles.chipActive, bypass && pickerStyles.bypass)}
+        className={clsx(
+          styles.chip,
+          styles.modeWord,
+          tone === "plan" && styles.modePlan,
+          tone === "bypass" && pickerStyles.bypassFill,
+        )}
         aria-label={tx(mode.name)}
-        aria-haspopup="dialog"
+        aria-description={current?.description ? `${summary} · ${current.description}` : summary}
+        aria-haspopup="listbox"
         aria-expanded={open}
         title={summary}
         onClick={() => setOpen((v) => !v)}
       >
-        <Icon name={bypass ? "unlock" : modeIcon(current?.value ?? "")} size={13} />
-        <span className={styles.chipValue}>{current?.name ?? tx("Default")}</span>
-        {on && (
+        <span className={styles.chipValue}>{word}</span>
+        {on && toggle && (
           <span className={clsx(styles.chipDetail, compactDetail && styles.compactDetail)} data-chip-detail="">
             {tx(toggle.chipLabel)}
           </span>
         )}
-        <Icon name="chevron-down" size={12} className={styles.chipChevron} />
       </button>
       <Popup
         open={open}
@@ -1069,34 +1137,67 @@ function ModePicker({
         aria-label={tx(mode.name)}
         className={styles.modePopup}
       >
-        <div role="listbox" aria-label={tx(mode.name)} className={styles.modeList}>
-          {mode.values.map((v) => (
-            <button
-              key={v.value}
-              type="button"
-              role="option"
-              aria-selected={v.value === current?.value}
-              title={v.description ?? undefined}
-              className={styles.modeOption}
-              onClick={() => {
-                onChange(mode.id, v.value);
-                setOpen(false);
-              }}
-            >
-              <span className={styles.modeCheck}>{v.value === current?.value && <Icon name="check" size={12} />}</span>
-              <Icon name={modeIcon(v.value)} size={14} />
-              <span className={styles.chipValue}>{v.name}</span>
-            </button>
-          ))}
+        <div ref={list} role="listbox" aria-label={tx(mode.name)} className={styles.modeList} onKeyDown={moveFocus}>
+          {mode.values.map((v) => {
+            const chosen = v.value === current?.value;
+            const t = modeTone(v.value);
+            return (
+              <button
+                key={v.value}
+                type="button"
+                role="option"
+                aria-selected={chosen}
+                aria-label={v.name}
+                aria-description={v.description ?? undefined}
+                data-autofocus={chosen ? "" : undefined}
+                tabIndex={chosen || (!current && v === mode.values[0]) ? 0 : -1}
+                className={styles.modeOption}
+                onClick={() => {
+                  onChange(mode.id, v.value);
+                  setOpen(false);
+                }}
+              >
+                <span
+                  className={clsx(
+                    styles.modeTile,
+                    t === "plan" && styles.modeTilePlan,
+                    t === "bypass" && styles.modeTileBypass,
+                  )}
+                  aria-hidden
+                >
+                  <Icon name={modeIcon(v.value)} size={14} />
+                </span>
+                <span className={styles.modeText}>
+                  <span
+                    className={clsx(
+                      styles.modeName,
+                      t === "plan" && styles.modeNamePlan,
+                      t === "bypass" && styles.modeNameBypass,
+                    )}
+                  >
+                    {wordOf(v)}
+                  </span>
+                  {v.description && <span className={styles.modeAbout}>{v.description}</span>}
+                </span>
+                <span className={styles.modeCheck} aria-hidden>
+                  {chosen && <Icon name="check" size={14} />}
+                </span>
+              </button>
+            );
+          })}
         </div>
-        <div className={styles.modeFooter}>
-          <span title={localApproval ? tx(approvalHelp) : approvalHelp}>{switchLabel}</span>
-          <Toggle
-            checked={on}
-            aria-label={switchLabel}
-            onChange={(checked) => onChange(allowAll.id, checked ? toggle.on : toggle.off)}
-          />
-        </div>
+        {allowAll && toggle && (
+          <div className={styles.modeFooter}>
+            <span title={localApproval ? tx(allowAll.description ?? undefined) : (allowAll.description ?? undefined)}>
+              {switchLabel}
+            </span>
+            <Toggle
+              checked={on}
+              aria-label={switchLabel}
+              onChange={(checked) => onChange(allowAll.id, checked ? toggle.on : toggle.off)}
+            />
+          </div>
+        )}
       </Popup>
     </>
   );

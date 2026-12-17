@@ -4,7 +4,7 @@
  * its stage and its pull request.
  */
 import clsx from "clsx";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { PrRef, SessionTag } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
@@ -83,7 +83,7 @@ export function TagChip({ tag }: { tag: SessionTag }) {
 }
 
 /** The session's tag, stage and pull request, in a project with a workflow. */
-function useRowWorkflow(row: SessionRow) {
+export function useRowWorkflow(row: SessionRow) {
   const workflow = useProjectWorkflow((s) => s.workflow);
   const flow = workflow ? row.task?.workflow : null;
   const open = usePrThreadsOf(flow?.pr ?? null)?.open ?? 0;
@@ -101,7 +101,7 @@ function useRowWorkflow(row: SessionRow) {
 }
 
 /** "2 threads open" after the PR chip, once Sessions has read the pull request's threads. */
-function ThreadCount({ pr }: { pr: PrRef }) {
+export function ThreadCount({ pr }: { pr: PrRef }) {
   const tx = useTx();
   const open = usePrThreadsOf(pr)?.open ?? 0;
   if (!open) return null;
@@ -212,38 +212,5 @@ export function SessionRowBody({ row, dot, title }: { row: SessionRow; dot?: boo
         </span>
       )}
     </span>
-  );
-}
-
-export function SessionRowView({
-  row,
-  dot,
-  selected,
-  onSelect,
-  onOpen,
-  onContextMenu,
-}: {
-  row: SessionRow;
-  dot: boolean;
-  selected: boolean;
-  onSelect: () => void;
-  onOpen: (e: MouseEvent) => void;
-  onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void;
-}) {
-  return (
-    <button
-      type="button"
-      id={`session-row-${row.id}`}
-      role="option"
-      aria-selected={selected}
-      tabIndex={-1}
-      className={clsx(styles.row, selected && styles.rowSelected)}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={onSelect}
-      onDoubleClick={onOpen}
-      onContextMenu={onContextMenu}
-    >
-      <SessionRowBody row={row} dot={dot} />
-    </button>
   );
 }

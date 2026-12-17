@@ -1,6 +1,8 @@
 import { expect, test } from "./fixtures";
 
-test("fits notification body and actions below the dismiss button in a narrow window", async ({ workbench: page }) => {
+test("shows a notification in the status bar of a narrow window, its actions in the peek", async ({
+  workbench: page,
+}) => {
   await page.setViewportSize({ width: 420, height: 540 });
   const title = "Validation failed for the catalog service";
   const body = "The build stopped while checking the catalog response type.";
@@ -19,16 +21,22 @@ test("fits notification body and actions below the dismiss button in a narrow wi
     { title, body, action },
   );
 
-  const balloon = page.getByRole("alert").filter({ hasText: title });
-  const message = balloon.getByText(body, { exact: true });
-  const dismiss = balloon.getByRole("button", { name: "Dismiss", exact: true });
-  const retry = balloon.getByRole("button", { name: action, exact: true });
-  await expect(balloon).toBeInViewport({ ratio: 1 });
-  const [messageBox, dismissBox] = await Promise.all([message.boundingBox(), dismiss.boundingBox()]);
-  expect(messageBox!.y).toBeGreaterThanOrEqual(dismissBox!.y + dismissBox!.height);
-  expect(messageBox!.x + messageBox!.width).toBeGreaterThanOrEqual(dismissBox!.x + dismissBox!.width - 1);
+  // In the status bar, never over the editor: within the window, on one line.
+  const news = page.getByRole("alert").filter({ hasText: title });
+  await expect(news).toBeInViewport({ ratio: 1 });
+  const bar = (await page.getByRole("contentinfo", { name: "Status bar" }).boundingBox())!;
+  const item = (await news.boundingBox())!;
+  expect(item.y).toBeGreaterThanOrEqual(bar.y);
+  expect(item.x + item.width).toBeLessThanOrEqual(bar.x + bar.width);
+
+  // The peek shows the whole message and the actions, which fit its width.
+  await news.hover();
+  const peek = page.getByRole("group", { name: title });
+  await expect(peek.getByText(body, { exact: true })).toBeVisible();
+  const retry = peek.getByRole("button", { name: action, exact: true });
+  await expect(peek).toBeInViewport({ ratio: 1 });
   expect(await retry.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await retry.click();
   await expect(page.locator("body")).toHaveAttribute("data-validation-retried", "true");
-  await expect(balloon).toBeHidden();
+  await expect(news).toBeHidden();
 });

@@ -229,7 +229,7 @@ describe("interrupted task grouping", () => {
 });
 
 describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () => {
-  it("lists an interrupted session under Needs you with its dot, the stripe count, and the status bar count", async () => {
+  it("lists an interrupted session with its dot, the stripe count, and the status bar count", async () => {
     const intr = makeTask("t-intr", {
       title: "Migrate OAuth",
       unread: true,
@@ -262,7 +262,7 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
         </>,
       );
 
-      expect(screen.getByText("Needs you")).toBeInTheDocument();
+      // Listed by when it was last worked on; its dot, not a group, says it wants a look.
       expect(screen.getByText("Migrate OAuth")).toBeInTheDocument();
       // The dot names why the session wants a look.
       expect(screen.getByRole("img", { name: "Interrupted" })).toBeInTheDocument();
