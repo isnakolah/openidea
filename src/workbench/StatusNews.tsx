@@ -1,21 +1,19 @@
 /**
- * News in the status bar (see `newsModel.ts`): the item, its severity dots, ✕ and the count
- * that brings it back, the peek above it on hover or focus, and Fix with Claude. It never takes
- * focus and never covers code; balloons stay for windows without a status bar.
+ * News in the status bar (see `newsModel.ts`): the item, its severity dots, Fix with Claude, ✕ and
+ * the count that brings it back. Nothing opens over the editor: clicking goes to the code, or to the
+ * Notifications window and its actions. It never takes focus; balloons stay for windows without a
+ * status bar.
  */
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { diagnosticsFor, subscribeDiagnostics } from "@/editor/lsp/diagnostics";
-import { editorsFor } from "@/editor/api";
 import { executeAction } from "@/platform/actions";
 import { tx, useTx, VerbatimTextContext } from "@/platform/i18n";
-import { call, commands } from "@/platform/ipc";
-import { Icon, IconButton, Popup, Spinner } from "@/ui";
+import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
 import { editorService, toolWindowService, type EnqueueProgress } from "./contributions";
 import { NOTIFICATIONS_TOOL_WINDOW, useShownText } from "./Notifications";
 import { balloonTimeout, dismissBalloon, useNotifications, type IdeNotification } from "./notificationStore";
 import {
-  baseName,
   currentItem,
   FIXED_LINGER_MS,
   hideNews,
@@ -36,8 +34,6 @@ import styles from "./StatusNews.module.css";
 
 /** Scrolling this far over the item steps to the next one. */
 const WHEEL_STEP = 40;
-/** The peek stays this long after the pointer leaves, so it can be reached. */
-const PEEK_GRACE_MS = 200;
 /** After Claude's turn ends with the problem still reported, the item is an error again. */
 const FIX_SETTLE_MS = 4000;
 
@@ -184,51 +180,17 @@ export async function fixWithClaude(item: NewsItem): Promise<boolean> {
   return sent;
 }
 
-/** Opens what the item is about: its file at the line, or its notification's first action. */
+/** Opens what the item is about: its file at the line, else the Notifications window with its actions. */
 export function openNews(item: NewsItem) {
   const p = item.problem;
   if (p) {
     void editorService().openFile(p.path, { selection: { line: p.line, col: p.col ?? 0 } });
     return;
   }
-  const run = item.notification.actions?.[0]?.run;
-  dismissBalloon(item.id);
-  if (run) run();
-  else toolWindowService().show(NOTIFICATIONS_TOOL_WINDOW, true);
+  // Logged news moves to the window's history; news that is not logged would be gone, so it stays.
+  if (item.notification.logged) dismissBalloon(item.id);
+  toolWindowService().show(NOTIFICATIONS_TOOL_WINDOW, true);
 }
-
-/** Three lines around the problem: the open editor's text (unsaved edits included), else the file's. */
-function linesAround(text: string, line: number): { n: number; text: string }[] {
-  const all = text.split("\n");
-  const out: { n: number; text: string }[] = [];
-  for (let i = Math.max(0, line - 1); i <= Math.min(all.length - 1, line + 1); i++)
-    out.push({ n: i, text: all[i] ?? "" });
-  return out;
-}
-
-/** The lines around a problem: from its open editor when there is one, else read from disk. */
-function usePeekLines(problem: NewsProblemLike | undefined, open: boolean) {
-  const path = problem?.path;
-  const line = problem?.line;
-  const [file, setFile] = useState<{ path: string; text: string | null } | null>(null);
-  const openText = open && path !== undefined ? editorsFor(path)[0]?.view.state.doc.toString() : undefined;
-  const inEditor = openText !== undefined;
-  useEffect(() => {
-    if (!open || path === undefined || inEditor) return;
-    let cancelled = false;
-    void call(commands.fsReadText(path))
-      .then((text) => !cancelled && setFile({ path, text: text ?? null }))
-      .catch(() => !cancelled && setFile({ path, text: null }));
-    return () => {
-      cancelled = true;
-    };
-  }, [open, path, inEditor]);
-  if (!open || path === undefined || line === undefined) return null;
-  const text = openText ?? (file?.path === path ? file.text : null);
-  return text == null ? null : linesAround(text, line);
-}
-
-type NewsProblemLike = { path: string; line: number };
 
 function ToneIcon({ tone }: { tone: Tone }) {
   // The item is the live region: the spinner inside it is decoration, not a second status.
@@ -249,13 +211,12 @@ export function StatusNews() {
   const items = useNewsItems();
   const notifications = useNotifications((s) => s.items);
   const { current, lastIndex, hiddenAfter, phase } = useStatusNews();
-  const [peek, setPeek] = useState(false);
-  const peekTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // Fading pauses while the pointer is over the item, so it can be read.
+  const [hovered, setHovered] = useState(false);
   const wheel = useRef(0);
-  const anchor = useRef<HTMLDivElement>(null);
   const shownNotifications = useMemo(() => notifications.filter((n) => n.balloon), [notifications]);
 
-  useFadeTimers(shownNotifications, peek);
+  useFadeTimers(shownNotifications, hovered);
   useProblemResolution(items);
 
   const item = currentItem(items, current, lastIndex);
@@ -264,7 +225,6 @@ export function StatusNews() {
     if (item && (item.key !== current || index !== lastIndex))
       useStatusNews.setState({ current: item.key, lastIndex: index });
   }, [item, current, index, lastIndex]);
-  useEffect(() => () => clearTimeout(peekTimer.current), []);
 
   const hidden = isHidden(items, hiddenAfter);
   const count = items.length;
@@ -297,30 +257,17 @@ export function StatusNews() {
   const bodyNode = !item.problem && typeof item.notification.body !== "string" ? item.notification.body : null;
   const place = item.problem ? placeLabel(item.problem) : null;
   const go = (delta: number) => showNews(stepKey(items, item.key, delta));
-  const openPeek = () => {
-    clearTimeout(peekTimer.current);
-    setPeek(true);
-  };
-  const closePeek = () => {
-    clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => setPeek(false), PEEK_GRACE_MS);
-  };
   const label = [heading, message, place].filter(Boolean).join(" · ");
 
   return (
     <VerbatimTextContext.Provider value={!!item.notification.verbatim}>
       <div
-        ref={anchor}
         className={clsx(styles.news, styles[`tone-${tone}`])}
         // A failure is announced at once, as its balloon was; the rest politely.
         role={tone === "error" ? "alert" : "status"}
         data-status-news=""
-        onPointerEnter={openPeek}
-        onPointerLeave={closePeek}
-        onFocus={openPeek}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) closePeek();
-        }}
+        onPointerEnter={() => setHovered(true)}
+        onPointerLeave={() => setHovered(false)}
         onWheel={(e) => {
           if (items.length < 2) return;
           wheel.current += e.deltaY;
@@ -333,6 +280,7 @@ export function StatusNews() {
           type="button"
           className={styles.main}
           aria-label={txt`Open: ${label}`}
+          {...tooltipAttrs(item.problem ? txt("Open in the editor") : txt("Show in Notifications"), undefined, true)}
           aria-keyshortcuts="Enter"
           onClick={() => openNews(item)}
         >
@@ -366,144 +314,26 @@ export function StatusNews() {
             })}
           </span>
         )}
+        {item.problem && tone !== "fixing" && tone !== "fixed" && (
+          <IconButton
+            icon="agent-claude"
+            size="small"
+            iconSize={12}
+            title={txt("Fix with Claude")}
+            className={styles.fix}
+            onClick={() => void fixWithClaude(item)}
+          />
+        )}
         <IconButton
           icon="close"
           size="small"
           iconSize={12}
           title={txt("Hide until something new")}
           className={styles.hide}
-          onClick={() => {
-            setPeek(false);
-            hideNews(Math.max(...items.map((i) => i.id)));
-          }}
+          onClick={() => hideNews(Math.max(...items.map((i) => i.id)))}
         />
       </div>
-      {peek && (
-        <Peek
-          anchor={anchor}
-          item={item}
-          tone={tone}
-          heading={heading}
-          message={message}
-          actions={shown.actions}
-          onEnter={openPeek}
-          onLeave={closePeek}
-        />
-      )}
     </VerbatimTextContext.Provider>
-  );
-}
-
-function Peek({
-  anchor,
-  item,
-  tone,
-  heading,
-  message,
-  actions,
-  onEnter,
-  onLeave,
-}: {
-  anchor: RefObject<HTMLDivElement | null>;
-  item: NewsItem;
-  tone: Tone;
-  heading: string;
-  message: string;
-  actions: Array<{ label: string; run: () => void }>;
-  onEnter: () => void;
-  onLeave: () => void;
-}) {
-  const txt = useTx();
-  const lines = usePeekLines(item.problem, true);
-  const p = item.problem;
-  let body: ReactNode;
-  if (p) {
-    body = (
-      <>
-        {lines && lines.length > 0 && (
-          <div className={styles.code} aria-hidden="true">
-            {lines.map((l) => (
-              <div key={l.n} className={clsx(styles.codeLine, l.n === p.line && styles.codeLineHit)}>
-                <span className={styles.lineNumber}>{l.n + 1}</span>
-                <span className={clsx(styles.lineText, l.n === p.line && tone !== "fixed" && styles.squiggle)}>
-                  {l.text || " "}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-        <div className={clsx(styles.peekMessage, styles[`message-${tone}`])}>{p.message}</div>
-        <div className={styles.peekActions}>
-          {tone !== "fixing" && tone !== "fixed" && (
-            <button type="button" className={styles.primary} onClick={() => void fixWithClaude(item)}>
-              {txt("Fix with Claude")}
-            </button>
-          )}
-          <button type="button" className={styles.secondary} onClick={() => openNews(item)}>
-            {txt("Open")}
-            <kbd className={styles.key}>↵</kbd>
-          </button>
-          <span className={styles.peekHint}>{txt("Scroll for the next")}</span>
-        </div>
-      </>
-    );
-  } else {
-    body = (
-      <>
-        {message && <div className={styles.peekMessage}>{message}</div>}
-        {typeof item.notification.body !== "string" && item.notification.body && (
-          <div className={styles.peekMessage}>{item.notification.body}</div>
-        )}
-        {actions.length > 0 && (
-          <div className={styles.peekActions}>
-            {actions.map((a, i) => (
-              <button
-                key={a.label}
-                type="button"
-                className={i === 0 ? styles.primary : styles.secondary}
-                onClick={() => {
-                  dismissBalloon(item.id);
-                  a.run();
-                }}
-              >
-                {a.label}
-              </button>
-            ))}
-          </div>
-        )}
-      </>
-    );
-  }
-  return (
-    <Popup
-      open
-      anchor={anchor}
-      placement="top-start"
-      offset={6}
-      unstyled
-      trapFocus={false}
-      autoFocus={false}
-      role="group"
-      aria-label={heading}
-      onClose={onLeave}
-    >
-      <div
-        className={styles.peek}
-        onPointerEnter={onEnter}
-        onPointerLeave={onLeave}
-        onFocus={onEnter}
-        onBlur={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onLeave();
-        }}
-      >
-        <div className={styles.peekHead}>
-          <ToneIcon tone={tone} />
-          <span className={clsx(styles.heading, styles[`heading-${tone}`])}>{heading}</span>
-          {p && <span className={styles.peekPath}>{`${baseName(p.path)}:${p.line + 1}`}</span>}
-        </div>
-        {body}
-      </div>
-    </Popup>
   );
 }
 

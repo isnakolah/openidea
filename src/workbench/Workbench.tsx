@@ -167,12 +167,9 @@ export function Workbench() {
         )}
       </div>
       {openingPath && <ProjectOpening path={openingPath} />}
-      {/* Where the status bar is shown it carries the news; balloons only where it isn't. */}
-      <OverlayHost
-        showBalloons={
-          !(project && phone) && !(statusBar && !distractionFree && (project || lightEdit || standaloneTitle))
-        }
-      />
+      {/* In a project window with a status bar, the status bar carries the news and a click opens the
+          Notifications window; elsewhere there is no such window, so balloons keep their actions. */}
+      <OverlayHost showBalloons={!(project && phone) && !(statusBar && !distractionFree && project)} />
       <WindowResizeHandles />
     </div>
   );

@@ -3,7 +3,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { Diagnostic } from "@/bindings";
 import { setFileDiagnostics } from "@/editor/lsp/diagnostics";
 import { registerAction } from "@/platform/actions";
-import { provideEditorService, type EditorService } from "./contributions";
+import {
+  provideEditorService,
+  provideToolWindowService,
+  type EditorService,
+  type ToolWindowService,
+} from "./contributions";
+import { NOTIFICATIONS_TOOL_WINDOW } from "./Notifications";
 import { BALLOON_TIMEOUT, clearNotifications, notify, useNotifications } from "./notificationStore";
 import { StatusNews } from "./StatusNews";
 import { FIXED_LINGER_MS, resetStatusNews } from "./newsModel";
@@ -102,7 +108,7 @@ describe("StatusNews", () => {
           problems: [{ path: PATH, line: 43, message: "Cannot convert 'string' to 'OrderId'" }],
         }),
     );
-    fireEvent.pointerEnter(news());
+    // Fix with Claude is on the item itself: nothing opens over the editor.
     await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Fix with Claude" })));
     expect(sent[0]).toMatchObject({
       origin: "askBox",
@@ -117,13 +123,15 @@ describe("StatusNews", () => {
     off();
   });
 
-  it("offers a notification's own actions in the peek and runs them", () => {
+  it("opens the Notifications window, with the notification's actions, on a click without running any", () => {
     const run = vi.fn();
+    const shown: string[] = [];
+    provideToolWindowService({ show: (id: string) => void shown.push(id) } as unknown as ToolWindowService);
     render(<StatusNews />);
     act(() => void notify({ level: "warning", title: "Push rejected", actions: [{ label: "Pull and Push", run }] }));
-    fireEvent.pointerEnter(news());
-    fireEvent.click(screen.getByRole("button", { name: "Pull and Push" }));
-    expect(run).toHaveBeenCalled();
-    expect(document.querySelector("[data-status-news]")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pull and Push" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Open: Push rejected/ }));
+    expect(run).not.toHaveBeenCalled();
+    expect(shown).toContain(NOTIFICATIONS_TOOL_WINDOW);
   });
 });
