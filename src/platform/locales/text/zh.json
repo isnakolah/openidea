@@ -11538,7 +11538,6 @@
   "Scroll Tree to Center": "将树选择滚动到中央",
   "Scroll Up": "向上滚动",
   "Scroll Up and Move if Necessary": "向上滚动并在必要时移动光标",
-  "Scroll for the next": "滚动查看下一条",
   "Scroll half page down / unindent": "向下滚动半页 / 减少缩进",
   "Scroll half page up / delete to line start": "向上滚动半页 / 删除至行首",
   "Scroll here, click with Ctrl, Alt or Command held, or use a middle or side mouse button": "在此滚动鼠标滚轮，按住 Ctrl、Alt 或 Command 点击，或使用鼠标中键或侧键",
@@ -16529,5 +16528,7 @@
   "↵ to finish, Esc to keep the name": "按 ↵ 完成，按 Esc 保留名称",
   "−{removed} lines": "−{removed} 行",
   "⌘Enter": "⌘Enter",
-  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ 和 ⌥⌫ 会在 camelCase 名称的驼峰处停止。"
+  "⌥← / ⌥→ and ⌥⌫ stop at humps of camelCase names.": "⌥← / ⌥→ 和 ⌥⌫ 会在 camelCase 名称的驼峰处停止。",
+  "Open in the editor": "在编辑器中打开",
+  "Show in Notifications": "在通知中显示"
 }

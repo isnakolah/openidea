@@ -6735,7 +6735,6 @@
   "Script finished: {ran} statement on {databases} databases.": "Script finished: {ran} statement on {databases} databases.",
   "Script finished: {ran} statements on {databases} database.": "Script finished: {ran} statements on {databases} database.",
   "Script finished: {ran} statements on {databases} databases.": "Script finished: {ran} statements on {databases} databases.",
-  "Scroll for the next": "Scroll for the next",
   "Scroll here, click with Ctrl, Alt or Command held, or use a middle or side mouse button": "Scroll here, click with Ctrl, Alt or Command held, or use a middle or side mouse button",
   "Scroll inside a box": "Scroll inside a box",
   "Search": "Search",
@@ -9810,5 +9809,7 @@
   "… {more} more lines": "… {more} more lines",
   "…and older commits": "…and older commits",
   "−{removed} lines": "−{removed} lines",
-  "⌘Enter": "⌘Enter"
+  "⌘Enter": "⌘Enter",
+  "Open in the editor": "Open in the editor",
+  "Show in Notifications": "Show in Notifications"
 }
