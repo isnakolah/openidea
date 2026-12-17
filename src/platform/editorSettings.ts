@@ -232,6 +232,7 @@ export const EDITOR_EXTRA_DEFAULTS = {
     tabOutOfPair: true,
     semicolonAtStatementEnd: true,
     simultaneousTagEditing: true,
+    formatOnTyping: true,
     reformatOnPaste: "indentEachLine",
     /** Advanced Settings: Copy/Cut with no selection copies the caret lines. */
     copyLineWhenNoSelection: true,

@@ -1391,7 +1391,11 @@ export function registerDebugActions(): () => void {
         // Like IDEA, no new breakpoint on a blank or comment-only line; an existing one still goes.
         const taken = exists || specialAt(c.path).some((b) => b.line === c.line);
         if (!taken && ed && !lineHasCode(ed.view.state, c.line)) return;
-        if (ed) toggleBreakpointSmart(c.path, c.line, language, ed.view.state.doc.toString());
+        if (ed)
+          toggleBreakpointSmart(c.path, c.line, language, ed.view.state.doc.toString(), {
+            doc: ed.ctx.doc,
+            onNoCode: () => showHint(ed.view, "No code to stop at on this line"),
+          });
         else toggleBreakpoint(c.path, c.line);
       },
     },

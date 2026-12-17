@@ -5,7 +5,7 @@ use ide_core::event::ServerStatus;
 use ide_core::{DocId, IdeEvent, LanguageId, Pos, Range};
 use ide_language::{LanguageConfig, LanguageRegistry, LanguageServerConfig};
 use ide_lsp::LspManager;
-use ide_lsp::types::GotoKind;
+use ide_lsp::types::{FormatOptions, GotoKind};
 use ide_text::AppliedChange;
 use parking_lot::Mutex;
 use std::future::Future;
@@ -2534,6 +2534,134 @@ async fn roslyn_takes_a_new_open_file_into_its_project() {
     mgr.did_open(fresh_doc, &fresh, &lang, 1, fresh_text);
     mgr.watched_files_changed(std::slice::from_ref(&fresh), &[], &[], &[]);
     retry("the new file in the project", Duration::from_secs(90), || knows_helper(fresh_doc, 0, 45)).await;
+
+    tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
+}
+
+/// What Roslyn adds to editing C#, as Visual Studio and Rider have it: problems of the files
+/// nobody opened, Fix All over a scope, where a breakpoint goes, formatting as code is typed, and
+/// the colours of a range.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs roslyn-language-server: set OPENIDEA_TEST_ROSLYN"]
+async fn roslyn_edits_and_checks_csharp_like_visual_studio() {
+    let Ok(roslyn) = std::env::var("OPENIDEA_TEST_ROSLYN") else { panic!("set OPENIDEA_TEST_ROSLYN") };
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let write = |name: &str, text: &str| {
+        let path = root.join(name);
+        std::fs::write(&path, text).unwrap();
+        path
+    };
+    write(
+        "App.csproj",
+        r#"<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Library</OutputType><Nullable>enable</Nullable></PropertyGroup></Project>"#,
+    );
+    let broken =
+        write("Broken.cs", "public class Broken\n{\n    public int Value() { int x = \"text\"; return x; }\n}\n");
+    let program_text = "using System;\npublic class Program\n{\n    private int _x = 1;\n    private int _y = 2;\n    public int Sum() => _x + _y;\n    public void Run()\n    {\n        Console.WriteLine(\n            \"hi\");\n    }\n}\n";
+    let program = write("Program.cs", program_text);
+    let typing_text = "public class Typing\n{\n    public void M(bool b)\n    {\n        if (b) {\n            M(false);\n        }\n        var   x=1;\n    }\n}\n";
+    let typing = write("Typing.cs", typing_text);
+    let enter_text = "public class Enter\n{\n    public void M(bool b)\n    {\n        if (b) {\n            \n        }\n    }\n}\n";
+    let enter = write("Enter.cs", enter_text);
+    // Restored, as a project a developer opens is: the framework's types come from its assets.
+    let restored = std::process::Command::new("dotnet")
+        .args(["restore", "--verbosity", "quiet"])
+        .current_dir(&root)
+        .env("DOTNET_CLI_TELEMETRY_OPTOUT", "1")
+        .status()
+        .expect("dotnet");
+    assert!(restored.success(), "dotnet restore failed");
+
+    let mut csharp = LanguageRegistry::load(None).unwrap().get(&LanguageId::new("csharp")).unwrap();
+    csharp.language_servers.retain(|s| s.name == "roslyn-language-server");
+    csharp.language_servers[0].command = roslyn;
+    let (mgr, events) = manager(&root, LanguageRegistry::from_configs(vec![csharp]));
+    let lang = LanguageId::new("csharp");
+    let doc = DocId::next();
+    mgr.did_open(doc, &program, &lang, 1, program_text);
+    retry("project loaded", Duration::from_secs(180), || {
+        let mgr = mgr.clone();
+        async move {
+            let hover = mgr.hover(doc, Pos::new(8, 10), Default::default()).await.ok().flatten()?;
+            hover.contents.value.contains("Console").then_some(())
+        }
+    })
+    .await;
+
+    // Problems of a file nobody opened: the compiler's, as the solution-wide scope asks.
+    retry("the closed file's error", Duration::from_secs(120), || {
+        let events = events.clone();
+        let broken = broken.clone();
+        async move {
+            events.lock().iter().rev().find_map(|e| match e {
+                IdeEvent::Diagnostics { path, items, .. } if **path == broken => {
+                    items.iter().any(|d| d.code.as_deref() == Some("CS0029")).then_some(())
+                }
+                _ => None,
+            })
+        }
+    })
+    .await;
+
+    // Where breakpoints go.
+    let line = |l: u32, len: u32| Range::new(Pos::new(l, 0), Pos::new(l, len));
+    let second_line = mgr.breakable_range(doc, line(9, 17)).await.unwrap();
+    let signature = mgr.breakable_range(doc, line(6, 21)).await.unwrap();
+    let brace = mgr.breakable_range(doc, line(2, 1)).await.unwrap();
+    let field = mgr.breakable_range(doc, line(3, 23)).await.unwrap();
+    // The second line of a call goes to where it starts; a signature to the method's brace.
+    assert_eq!(second_line.map(|r| r.start), Some(Pos::new(8, 8)), "{second_line:?}");
+    assert_eq!(signature.map(|r| r.start.line), Some(7), "{signature:?}");
+    assert_eq!(brace, None);
+    assert!(field.is_some(), "a field initializer runs: {field:?}");
+
+    // Fix All over the file: both fields become readonly in one edit.
+    let actions = mgr.code_actions(doc, Range::new(Pos::new(3, 17), Pos::new(3, 17)), vec![]).await.unwrap();
+    let fix_all = actions
+        .into_iter()
+        .find(|a| a.title == "Fix All: Add readonly modifier")
+        .expect("Roslyn offers Fix All for IDE0044");
+    let fixed = mgr.fix_all(doc, fix_all, "Document".into(), Default::default()).await.unwrap();
+    let edits: Vec<String> = fixed
+        .edit
+        .expect("the edit")
+        .files
+        .into_iter()
+        .flat_map(|f| match f {
+            ide_core::FileEdit::Edit { edits, .. } => edits.into_iter().map(|e| e.new_text).collect::<Vec<_>>(),
+            _ => Vec::new(),
+        })
+        .collect();
+    assert_eq!(edits.iter().filter(|t| t.contains("readonly")).count(), 2, "{edits:?}");
+
+    // Formatting as code is typed: `}` moves the brace of a block to a line of its own, `;`
+    // spaces the statement, and Enter between braces lays them out around the caret.
+    let typing_doc = DocId::next();
+    mgr.did_open(typing_doc, &typing, &lang, 1, typing_text);
+    let options = FormatOptions { tab_size: 4, insert_spaces: true, on_save: false, tool: None };
+    let format = |pos: Pos, ch: &'static str| {
+        let mgr = mgr.clone();
+        let options = options.clone();
+        async move { mgr.on_type_format(typing_doc, pos, ch.into(), options).await.ok().filter(|e| !e.is_empty()) }
+    };
+    let brace = retry("} formats", Duration::from_secs(30), || format(Pos::new(6, 9), "}")).await;
+    assert_eq!(brace.iter().map(|e| e.new_text.as_str()).collect::<Vec<_>>(), ["\n        "], "{brace:?}");
+    assert_eq!(brace[0].range.start, Pos::new(4, 14));
+    let semicolon = retry("; formats", Duration::from_secs(30), || format(Pos::new(7, 19), ";")).await;
+    assert!(!semicolon.is_empty());
+    let enter_doc = DocId::next();
+    mgr.did_open(enter_doc, &enter, &lang, 1, enter_text);
+    let layout = retry("Enter lays out the braces", Duration::from_secs(30), || {
+        let mgr = mgr.clone();
+        async move { mgr.auto_insert(enter_doc, Pos::new(5, 12), "\n", 4, true).await.ok().flatten() }
+    })
+    .await;
+    assert_eq!(layout.new_text, "\n        {\n            $0\n        ");
+
+    // The colours of the lines on screen.
+    let tokens = mgr.semantic_tokens_range(doc, Range::new(Pos::new(0, 0), Pos::new(5, 0))).await.unwrap();
+    assert!(tokens.is_some_and(|t| !t.data.is_empty()));
 
     tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
 }

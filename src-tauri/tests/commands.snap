@@ -592,6 +592,8 @@ light_edit_open                              always             desktop      bin
 light_edit_open_untitled                     always             desktop      bindings async
 log_frontend                                 always             desktop      bindings sync
 lsp_apply_code_action                        trusted            project_host bindings async
+lsp_auto_insert                              trusted            project_host bindings async
+lsp_breakable_range                          trusted            project_host bindings async
 lsp_call_hierarchy                           trusted            project_host bindings async
 lsp_can_download_sources                     trusted            project_host bindings async
 lsp_change_signature                         trusted            project_host bindings async
@@ -613,6 +615,7 @@ lsp_execute_command                          trusted            project_host bin
 lsp_extract_interface                        trusted            project_host bindings async
 lsp_extract_interface_info                   trusted            project_host bindings async
 lsp_file_references                          trusted            project_host bindings async
+lsp_fix_all                                  trusted            project_host bindings async
 lsp_format                                   trusted            project_host bindings async
 lsp_format_text                              trusted            project_host bindings async
 lsp_goto                                     trusted            project_host bindings async
@@ -636,6 +639,7 @@ lsp_mouse_hover                              trusted            project_host bin
 lsp_move_edit                                trusted            project_host bindings async
 lsp_move_info                                trusted            project_host bindings async
 lsp_move_to_file_targets                     trusted            project_host bindings async
+lsp_on_type_format                           trusted            project_host bindings async
 lsp_open_typescript_file                     trusted            project_host bindings async
 lsp_prepare_rename                           trusted            project_host bindings async
 lsp_prepare_type_hierarchy                   trusted            project_host bindings async
@@ -651,6 +655,7 @@ lsp_restart                                  trusted            project_host bin
 lsp_restart_named                            trusted            desktop      bindings async
 lsp_restore_revision                         trusted            project_host bindings sync
 lsp_semantic_tokens                          trusted            project_host bindings async
+lsp_semantic_tokens_range                    trusted            project_host bindings async
 lsp_servers                                  always             project_host bindings sync
 lsp_signature_help                           trusted            project_host bindings async
 lsp_signature_info                           trusted            project_host bindings async

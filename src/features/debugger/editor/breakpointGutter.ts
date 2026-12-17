@@ -3,6 +3,7 @@
  * so the number keeps rendering; the dot is a pseudo-element), click to
  * toggle, right-click for the properties popover, and line tracking through edits.
  */
+import { showHint } from "@/editor/lsp/hint";
 import { RangeSet, StateEffect, StateField, type EditorState, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, GutterMarker, ViewPlugin, lineNumberMarkers, type ViewUpdate } from "@codemirror/view";
 import { editorsFor, mirroredChange, remoteChange, useEditorRegistry, type EditorDocContext } from "@/editor/api";
@@ -316,7 +317,12 @@ export function breakpointGutter(ctx: EditorDocContext): Extension {
           openBreakpointPopover(path, created.id, { x: e.clientX, y: e.clientY });
           return;
         }
-        toggleBreakpointSmart(path, line, ctx.language, this.view.state.doc.toString());
+        const view = this.view;
+        toggleBreakpointSmart(path, line, ctx.language, view.state.doc.toString(), {
+          doc: ctx.doc,
+          onNoCode: () =>
+            showHint(view, "No code to stop at on this line", { pos: view.state.doc.line(line + 1).from }),
+        });
       };
 
       onContextMenu = (e: MouseEvent) => {

@@ -128,6 +128,7 @@ pub fn client_capabilities() -> Value {
             "colorProvider": { "dynamicRegistration": false },
             "formatting": { "dynamicRegistration": false },
             "rangeFormatting": { "dynamicRegistration": false },
+            "onTypeFormatting": { "dynamicRegistration": false },
             "rename": {
                 "dynamicRegistration": false,
                 "prepareSupport": true,
@@ -144,7 +145,7 @@ pub fn client_capabilities() -> Value {
             },
             "semanticTokens": {
                 "dynamicRegistration": false,
-                "requests": { "range": false, "full": true },
+                "requests": { "range": true, "full": true },
                 "tokenTypes": [
                     "namespace", "type", "class", "enum", "interface", "struct", "typeParameter",
                     "parameter", "variable", "property", "enumMember", "event", "function", "method",
@@ -493,6 +494,21 @@ impl ServerCaps {
             Some(Value::Object(o)) => truthy(o.get("full")),
             _ => false,
         }
+    }
+
+    pub fn semantic_tokens_range(&self) -> bool {
+        match self.raw.get("semanticTokensProvider") {
+            Some(Value::Object(o)) => truthy(o.get("range")),
+            _ => false,
+        }
+    }
+
+    /// The characters after which the server formats (`documentOnTypeFormattingProvider`).
+    pub fn on_type_format_triggers(&self) -> Vec<String> {
+        let Some(provider) = self.raw.get("documentOnTypeFormattingProvider") else { return Vec::new() };
+        let first = provider.get("firstTriggerCharacter").and_then(Value::as_str);
+        let more = provider.get("moreTriggerCharacter").and_then(Value::as_array).into_iter().flatten();
+        first.into_iter().chain(more.filter_map(Value::as_str)).map(str::to_owned).collect()
     }
 
     pub fn completion_triggers(&self) -> Vec<String> {

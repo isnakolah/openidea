@@ -1423,6 +1423,172 @@ async fn roslyn_reloads_the_project_of_a_new_open_file_only_when_it_is_in_none()
     h.mgr.shutdown_all().await;
 }
 
+/// Roslyn formats as C# is typed: after `}`, `;` and Enter, its trigger characters, and not after
+/// another character.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_formats_after_its_trigger_characters() {
+    let mut caps = incremental_caps();
+    caps["documentOnTypeFormattingProvider"] =
+        json!({ "firstTriggerCharacter": "}", "moreTriggerCharacter": [";", "\n"] });
+    let h = harness_for("csharp", "cs", &[(ROSLYN, caps)], &[]);
+    let (doc, _) = h.open("Program.cs", "if (x) {\nGo();\n}");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    let s = h.launcher.state(ROSLYN);
+    *s.responder.lock() = Some(Arc::new(|_, method, _| {
+        (method == "textDocument/onTypeFormatting").then(|| {
+            json!([{ "range": {"start":{"line":0,"character":6},"end":{"line":0,"character":7}}, "newText": "\n" },
+                   { "range": {"start":{"line":1,"character":0},"end":{"line":1,"character":0}}, "newText": "    " }])
+        })
+    }));
+    let options = FormatOptions { tab_size: 4, insert_spaces: true, on_save: false, tool: None };
+    let edits = h.mgr.on_type_format(doc, Pos::new(2, 1), "}".into(), options.clone()).await.unwrap();
+    assert_eq!(edits.iter().map(|e| e.new_text.as_str()).collect::<Vec<_>>(), ["\n", "    "]);
+    let sent = &s.requested("textDocument/onTypeFormatting")[0];
+    assert_eq!(sent["ch"], "}");
+    assert_eq!(sent["position"], json!({ "line": 2, "character": 1 }));
+    assert_eq!(sent["options"], json!({ "tabSize": 4, "insertSpaces": true }));
+    assert!(h.mgr.on_type_format(doc, Pos::new(1, 4), "\n".into(), options.clone()).await.is_ok());
+    assert!(h.mgr.on_type_format(doc, Pos::new(1, 4), ")".into(), options).await.is_err());
+    assert_eq!(s.requested("textDocument/onTypeFormatting").len(), 2);
+    h.mgr.shutdown_all().await;
+}
+
+/// A Roslyn Fix All goes back with the scope chosen to `codeAction/resolveFixAll`, without its
+/// client command, and comes back with the edit.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_fixes_all_in_the_scope_chosen() {
+    let h = harness_for("csharp", "cs", &[(ROSLYN, incremental_caps())], &[]);
+    let (doc, path) = h.open("Program.cs", "class A { int _x = 1; }");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    let s = h.launcher.state(ROSLYN);
+    let data = json!({ "CodeActionPath": ["Add readonly modifier"], "FixAllFlavors": ["Document", "Solution"],
+                       "UniqueIdentifier": "Fix All: Add readonly modifier" });
+    let uri = uri_of(&path);
+    let (answer, edit_uri) = (data.clone(), uri.clone());
+    *s.responder.lock() = Some(Arc::new(move |_, method, _| match method {
+        "textDocument/codeAction" => Some(json!([{
+            "title": "Fix All: Add readonly modifier", "kind": "quickfix", "data": answer,
+            "command": { "title": "Fix All: Add readonly modifier", "command": "roslyn.client.fixAllCodeAction",
+                         "arguments": [answer] } }])),
+        "codeAction/resolveFixAll" => Some(json!({ "title": "Fix All: Add readonly modifier", "edit": { "changes": {
+            edit_uri.clone(): [{ "range": {"start":{"line":0,"character":10},"end":{"line":0,"character":10}}, "newText": "readonly " }] } } })),
+        _ => None,
+    }));
+    let action = h.mgr.code_actions(doc, rng(0, 15, 0, 15), vec![]).await.unwrap().remove(0);
+    let fixed = h.mgr.fix_all(doc, action, "Solution".into(), Default::default()).await.unwrap();
+    let sent = &s.requested("codeAction/resolveFixAll")[0];
+    assert_eq!(sent["scope"], "Solution");
+    assert_eq!(sent["data"], data);
+    assert!(sent.get("command").is_none_or(Value::is_null));
+    assert!(fixed.command.is_none());
+    let files = &fixed.edit.expect("the edit").files;
+    assert_eq!(files.len(), 1);
+    h.mgr.shutdown_all().await;
+}
+
+/// Roslyn says where a breakpoint goes: the statement's span, or nowhere.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_says_where_a_breakpoint_goes() {
+    let h = harness_for("csharp", "cs", &[(ROSLYN, incremental_caps())], &[]);
+    let (doc, _) = h.open("Program.cs", "Console.WriteLine(\n    \"hi\");\n\n");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    let s = h.launcher.state(ROSLYN);
+    *s.responder.lock() = Some(Arc::new(|_, method, params| {
+        (method == "textDocument/_vs_validateBreakableRange").then(|| {
+            match params["_vs_range"]["start"]["line"].as_u64() {
+                Some(1) => json!({ "start": {"line":0,"character":0}, "end": {"line":1,"character":10} }),
+                _ => Value::Null,
+            }
+        })
+    }));
+    let moved = h.mgr.breakable_range(doc, rng(1, 0, 1, 10)).await.unwrap();
+    assert_eq!(moved, Some(rng(0, 0, 1, 10)));
+    assert_eq!(h.mgr.breakable_range(doc, rng(2, 0, 2, 0)).await.unwrap(), None);
+    let sent = &s.requested("textDocument/_vs_validateBreakableRange")[0];
+    assert!(sent["_vs_textDocument"]["uri"].as_str().unwrap().ends_with("Program.cs"));
+    assert_eq!(sent["_vs_range"]["end"], json!({ "line": 1, "character": 10 }));
+    h.mgr.shutdown_all().await;
+}
+
+/// A server that answers ranges colours the lines on screen first; one that doesn't is not asked.
+#[tokio::test(flavor = "multi_thread")]
+async fn semantic_tokens_of_a_range_come_from_a_server_that_answers_ranges() {
+    let mut caps = incremental_caps();
+    caps["semanticTokensProvider"]["range"] = json!(true);
+    let h = harness(&[("mock", caps)]);
+    let (doc, _) = h.open("a.mk", "one\ntwo\nthree\n");
+    h.wait_status("mock", ServerStatus::Ready).await;
+    let s = h.launcher.state("mock");
+    *s.responder.lock() = Some(Arc::new(|_, method, _| {
+        (method == "textDocument/semanticTokens/range").then(|| json!({ "data": [1, 0, 3, 1, 0] }))
+    }));
+    let tokens = h.mgr.semantic_tokens_range(doc, rng(1, 0, 2, 0)).await.unwrap().expect("tokens");
+    assert_eq!(tokens.data, [1, 0, 3, 1, 0]);
+    assert_eq!(s.requested("textDocument/semanticTokens/range")[0]["range"]["start"]["line"], 1);
+    assert_eq!(
+        s.requested("initialize")[0]["capabilities"]["textDocument"]["semanticTokens"]["requests"]["range"],
+        true
+    );
+
+    let full_only = harness(&[("mock", incremental_caps())]);
+    let (doc, _) = full_only.open("a.mk", "one\n");
+    full_only.wait_status("mock", ServerStatus::Ready).await;
+    assert!(full_only.mgr.semantic_tokens_range(doc, rng(0, 0, 1, 0)).await.unwrap().is_none());
+    assert!(full_only.launcher.state("mock").requested("textDocument/semanticTokens/range").is_empty());
+}
+
+/// Roslyn's solution-wide analysis: what `workspace/diagnostic` reports for the files nobody
+/// opened shows in Problems; an open file shows its own pull. Later requests carry the result ids,
+/// and a file that closes falls back to what the workspace reported.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_reports_the_problems_of_closed_files() {
+    let mut caps = incremental_caps();
+    // As Roslyn 5.13 advertises it to a client that registers nothing dynamically.
+    caps["diagnosticProvider"] = json!({ "interFileDependencies": true, "workspaceDiagnostics": false });
+    let h = harness_for("csharp", "cs", &[(ROSLYN, caps.clone())], &[]);
+    let s = h.launcher.state(ROSLYN);
+    let closed = h.root.join("Closed.cs");
+    let open = h.root.join("Open.cs");
+    let (closed_uri, open_uri) = (uri_of(&closed), uri_of(&open));
+    let diag = |message: &str| json!({ "range": {"start":{"line":0,"character":0},"end":{"line":0,"character":1}}, "severity": 1, "message": message });
+    *s.responder.lock() = Some(Arc::new(move |_, method, params| match method {
+        "workspace/diagnostic" => {
+            let known = params["previousResultIds"].as_array().is_some_and(|ids| !ids.is_empty());
+            Some(if known {
+                json!({ "items": [{ "uri": closed_uri, "kind": "unchanged", "resultId": "w1" }] })
+            } else {
+                json!({ "items": [
+                    { "uri": closed_uri, "kind": "full", "resultId": "w1", "items": [diag("CS0103 closed")] },
+                    { "uri": open_uri, "kind": "full", "resultId": "w2", "items": [diag("from the workspace")] } ] })
+            })
+        }
+        "textDocument/diagnostic" => Some(json!({ "kind": "full", "resultId": "d1", "items": [diag("own")] })),
+        _ => None,
+    }));
+    let (doc, _) = h.open("Open.cs", "class Open {}");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    eventually(|| shown(&h, &closed, ROSLYN) == Some(vec!["CS0103 closed".into()])).await;
+    eventually(|| shown(&h, &open, ROSLYN) == Some(vec!["own".into()])).await;
+    eventually(|| s.requested("workspace/diagnostic").len() >= 2).await;
+    let again = &s.requested("workspace/diagnostic")[1]["previousResultIds"];
+    let mut ids: Vec<&str> = again.as_array().unwrap().iter().map(|i| i["value"].as_str().unwrap()).collect();
+    ids.sort();
+    assert_eq!(ids, ["w1", "w2"]);
+    assert_eq!(shown(&h, &closed, ROSLYN), Some(vec!["CS0103 closed".into()]), "unchanged keeps what is shown");
+
+    h.mgr.did_close(doc);
+    eventually(|| shown(&h, &open, ROSLYN) == Some(vec!["from the workspace".into()])).await;
+    h.mgr.shutdown_all().await;
+
+    // Another server is never asked for the whole workspace, even one that offers it.
+    caps["diagnosticProvider"]["workspaceDiagnostics"] = json!(true);
+    let other = harness(&[("mock", caps)]);
+    other.open("a.mk", "x\n");
+    other.wait_status("mock", ServerStatus::Ready).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(other.launcher.state("mock").requested("workspace/diagnostic").is_empty());
+}
+
 /// Roslyn looks for projects only when it starts, so those Unity generates later are opened for
 /// it, git-ignored or not (#9925): each once, without the copies in ignored folders. One opened
 /// before a project it references is reported as changed to resolve the reference.

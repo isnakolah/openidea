@@ -29,6 +29,7 @@ import { commands, type SemanticTokens } from "@/platform/ipc";
 import { editorPrefs } from "@/platform/editorSettings";
 import { debounce, docOf, isUnavailable, lspRequest } from "../lsp";
 import { featureBackoff, onLspRefresh, onServerSettled } from "../availability";
+import { offsetToPos } from "../positions";
 import { languageSemantics, type LanguageSemantics, type SemanticRange, type SemanticToken } from "./languages";
 import { previewHighlights } from "@/editor/core/cm/renderLineContent";
 import { highlightingLevelOf, setHighlightingLevel } from "@/editor/core/cm/localAppearance";
@@ -270,6 +271,9 @@ export function semanticHighlights(state: EditorState): DecorationSet {
   return state.field(semanticField, false) ?? Decoration.none;
 }
 
+/** Files longer than this get the semantic colours of the lines on screen before the whole file's. */
+const VISIBLE_FIRST_LINES = 400;
+
 /** After the last edit, how long until the whole file's syntax colours are recomputed (see `rangesIn`). */
 const SETTLE_MS = 300;
 /** More separate edited places than this (Replace All, many carets) are recomputed with the whole file at once. */
@@ -329,9 +333,9 @@ const semanticPlugin = ViewPlugin.fromClass(
       // `workspace/semanticTokens/refresh` when the load ends; ask once its
       // long busy spell settles, like the other background features do.
       this.offSettled = onServerSettled(() => this.refresh());
-      // Requests semantic tokens while the view opens.
+      // Requests semantic tokens while the view opens, those on screen first in a long file.
       // Later refreshes still use the debounced `refresh`.
-      void this.run();
+      void this.run(true);
     }
     update(u: ViewUpdate) {
       const tree = syntaxTree(u.state);
@@ -545,13 +549,26 @@ const semanticPlugin = ViewPlugin.fromClass(
         ),
       });
     }
-    async run() {
+    /** `visibleFirst`: in a long file, the lines on screen are coloured before the whole file's answer. */
+    async run(visibleFirst = false) {
       const view = this.view;
       const doc = docOf(view);
       if (!doc || semanticBackoff.active(doc.doc) || !view.dom.isConnected) return;
       const state = view.state;
+      let whole = false;
+      if (visibleFirst && state.doc.lines > VISIBLE_FIRST_LINES) {
+        const { from, to } = view.viewport;
+        const range = { start: offsetToPos(state.doc, from), end: offsetToPos(state.doc, to) };
+        void lspRequest(() => commands.lspSemanticTokensRange(doc.doc, range)).then(
+          (tokens) => {
+            if (tokens && !whole && !this.destroyed && view.state.doc === state.doc) this.decorate(state.doc, tokens);
+          },
+          () => {},
+        );
+      }
       try {
         const tokens = await lspRequest(() => commands.lspSemanticTokens(doc.doc));
+        whole = true;
         if (view.state.doc !== state.doc) return this.refresh();
         this.decorate(state.doc, tokens);
       } catch (e) {

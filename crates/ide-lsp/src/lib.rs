@@ -1759,6 +1759,7 @@ impl LspManager {
         for doc in reopened {
             self.schedule_pull(doc, Some(&server), Duration::ZERO);
         }
+        self.pull_workspace(server.clone(), run.clone());
         if server.languages().iter().any(|language| language.as_str() == "java") {
             self.schedule_jdt_recovery();
         }
@@ -5028,6 +5029,60 @@ impl LspManager {
         Ok(v)
     }
 
+    /// The edits a server makes after `ch` was typed at `pos` (`textDocument/onTypeFormatting`):
+    /// Roslyn lays out the block a `}` closes, the statement a `;` ends, and the line Enter opens.
+    /// Empty when no server formats after that character.
+    pub async fn on_type_format(
+        &self,
+        doc: DocId,
+        pos: Pos,
+        ch: String,
+        options: FormatOptions,
+    ) -> IdeResult<Vec<TextEdit>> {
+        let (snap, targets) =
+            self.doc_targets(doc, "formatting on typing", |c| c.on_type_format_triggers().contains(&ch)).await?;
+        let t = &targets[0];
+        let params = json!({
+            "textDocument": snap.ident(),
+            "position": snap.position(t, pos),
+            "ch": ch,
+            "options": { "tabSize": options.tab_size, "insertSpaces": options.insert_spaces },
+        });
+        let edits: Option<Vec<lsp::TextEdit>> =
+            self.call(t, "textDocument/onTypeFormatting", params, None, DEFAULT_TIMEOUT).await?;
+        Ok(self.conv(t.enc()).text_edits(&snap.path, edits.unwrap_or_default()))
+    }
+
+    /// The semantic tokens of `range` alone (`textDocument/semanticTokens/range`), which a server
+    /// answers sooner than the whole file: the editor colours what is on screen first. `None`
+    /// when no server answers ranges.
+    pub async fn semantic_tokens_range(&self, doc: DocId, range: Range) -> IdeResult<Option<SemanticTokens>> {
+        let snap = self.snapshot(doc)?;
+        let targets = self
+            .doc_ready_targets(&snap, &snap.servers, |c| c.semantic_tokens_range() && c.semantic_legend.is_some())
+            .await;
+        let Some(t) = targets.first() else { return Ok(None) };
+        let params = json!({ "textDocument": snap.ident(), "range": snap.range(t, range) });
+        let r: Option<Value> =
+            self.call_retrying(t, "textDocument/semanticTokens/range", params, DEFAULT_TIMEOUT).await?;
+        Ok(self.decode_semantic_tokens(t, &snap, r))
+    }
+
+    fn decode_semantic_tokens(&self, t: &Target, snap: &DocSnap, r: Option<Value>) -> Option<SemanticTokens> {
+        let data = r.as_ref().and_then(|v| v.get("data")).and_then(Value::as_array)?;
+        let data: Vec<i64> = data.iter().map(|n| n.as_i64().unwrap_or(0)).collect();
+        let (enc, legend) = {
+            let caps = t.caps();
+            (caps.encoding, caps.semantic_legend.clone().unwrap_or_default())
+        };
+        let text = (enc != Encoding::Utf16).then(|| self.text_for_path(&snap.path).unwrap_or(snap.text.clone()));
+        Some(SemanticTokens {
+            data: convert::decode_semantic_tokens(&data, enc, text.as_deref()),
+            token_types: legend.0,
+            token_modifiers: legend.1,
+        })
+    }
+
     pub async fn semantic_tokens(&self, doc: DocId) -> IdeResult<Option<SemanticTokens>> {
         let snap = self.snapshot(doc)?;
         let targets = self
@@ -5037,18 +5092,7 @@ impl LspManager {
         let params = json!({ "textDocument": snap.ident() });
         let r: Option<Value> =
             self.call_retrying(t, "textDocument/semanticTokens/full", params, DEFAULT_TIMEOUT).await?;
-        let Some(data) = r.as_ref().and_then(|v| v.get("data")).and_then(Value::as_array) else { return Ok(None) };
-        let data: Vec<i64> = data.iter().map(|n| n.as_i64().unwrap_or(0)).collect();
-        let (enc, legend) = {
-            let caps = t.caps();
-            (caps.encoding, caps.semantic_legend.clone().unwrap_or_default())
-        };
-        let text = (enc != Encoding::Utf16).then(|| self.text_for_path(&snap.path).unwrap_or(snap.text.clone()));
-        Ok(Some(SemanticTokens {
-            data: convert::decode_semantic_tokens(&data, enc, text.as_deref()),
-            token_types: legend.0,
-            token_modifiers: legend.1,
-        }))
+        Ok(self.decode_semantic_tokens(t, &snap, r))
     }
 
     pub async fn code_lens(&self, doc: DocId) -> IdeResult<Vec<CodeLens>> {

@@ -1,6 +1,6 @@
 import { EditorView, tooltips } from "@codemirror/view";
 import { MOVE_TO_FILE_COMMAND, moveToFile } from "./typescriptCommands";
-import { chooseRoslynAction, ROSLYN_NESTED_COMMAND } from "./roslynActions";
+import { chooseFixAllScope, chooseRoslynAction, ROSLYN_FIX_ALL_COMMAND, ROSLYN_NESTED_COMMAND } from "./roslynActions";
 import { serverCodeLenses } from "./serverCodeLens";
 /**
  * LSP-backed editor features: completion, diagnostics, hover / quick docs,
@@ -36,6 +36,7 @@ import { implementationsLens } from "./implementationLens";
 import { unimplementedFunctionsExtension } from "./semantic/cpp/unimplemented";
 import { autoImportExtension } from "./autoImport";
 import { jsxAttrValueExtension } from "./jsxAttrValue";
+import { onTypeFormatExtension } from "./onTypeFormat";
 import { docCommentStubExtension } from "./docCommentStub";
 import { importsOnPasteExtension, registerImportsOnPasteActions } from "./importsOnPaste";
 import { installConfigurationNavigationEvents } from "./configurationNavigation";
@@ -96,7 +97,7 @@ export function lspExtensions(ctx: EditorDocContext): Extension[] {
     ...(C_FAMILY.has(ctx.language ?? "") ? [unimplementedFunctionsExtension()] : []),
     autoImportExtension(),
     jsxAttrValueExtension(ctx.language),
-    ...(ctx.language === "csharp" ? [docCommentStubExtension] : []),
+    ...(ctx.language === "csharp" ? [docCommentStubExtension, onTypeFormatExtension] : []),
     importsOnPasteExtension(),
     unresolvedReferences(),
     syntaxErrorsExtension(),
@@ -204,6 +205,7 @@ export function activate(): () => void {
     registerClientCommand(JAVA_REFACTORING_COMMAND, runJavaRefactoringCommand),
     registerClientCommand(MOVE_TO_FILE_COMMAND, moveToFile),
     registerClientCommand(ROSLYN_NESTED_COMMAND, chooseRoslynAction),
+    registerClientCommand(ROSLYN_FIX_ALL_COMMAND, chooseFixAllScope),
     registerEditorBanner(outsideProjectBanner),
     registerStatusItem({ id: "editor-lsp.usagesStatus", align: "left", priority: 10, component: UsagesStatus }),
     // IDEA's Documentation tool window: right side, listed once F1 moved documentation there.
