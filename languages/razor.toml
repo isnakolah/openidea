@@ -21,11 +21,20 @@ name = "roslyn-language-server"
 command = "roslyn-language-server"
 # --autoLoadProjects: the server finds and opens the solution or projects itself.
 args = ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off"]
+# 4 GC heaps: see csharp.toml.
+env = { DOTNET_GCHeapCount = "4", DOTNET_GCDynamicAdaptationMode = "0" }
 root-markers = ["*.sln", "*.slnx", "*.csproj", "global.json", "Directory.Build.props", "ProjectSettings/ProjectVersion.txt"]
 install-hint = "Install Roslyn (C#) in Settings › Languages & Frameworks › Language Servers (needs the .NET 10 SDK)"
 
 [language-servers.settings."csharp|completion"]
 dotnet_show_completion_items_from_unimported_namespaces = true
+
+# Errors and warnings of the compiler for every file of the solution, open or not (Problems ›
+# Project Errors), like Rider's solution-wide analysis; the analyzers' suggestions only for the
+# open files, as they cost far more on a large solution.
+[language-servers.settings."csharp|background_analysis"]
+dotnet_compiler_diagnostics_scope = "fullSolution"
+dotnet_analyzer_diagnostics_scope = "openFiles"
 
 # Roslyn's inlay hints are off unless asked for (#7678). Parameter names where the argument
 # doesn't say what it is (literals, `new X()`, indexers), not at variables and other expressions;
