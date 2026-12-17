@@ -959,8 +959,8 @@ mod tests {
         };
         let (a, b) = (roslyn(&razor), roslyn(&csharp));
         assert_eq!(
-            (&a.command, &a.args, &a.root_markers, &a.settings),
-            (&b.command, &b.args, &b.root_markers, &b.settings)
+            (&a.command, &a.args, &a.env, &a.root_markers, &a.settings),
+            (&b.command, &b.args, &b.env, &b.root_markers, &b.settings)
         );
         assert!(!razor.language_servers.iter().any(|s| s.name == "csharp-ls"), "csharp-ls has no Razor");
     }
