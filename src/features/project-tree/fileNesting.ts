@@ -1,8 +1,11 @@
 /**
  * Configurable file nesting in the default Project view (IDEA's "File Nesting…").
  * Within one directory a file nests under another when stripping a rule's
- * suffixes leaves the same name (`handler.go` ← `handler_test.go`). Off by
- * default; the switch and rules persist in localStorage.
+ * suffixes leaves the same name (`handler.go` ← `handler_test.go`). A `*` in
+ * the child's suffix stands for any part between dots, as Rider and Visual
+ * Studio nest .NET files: `.cs` ← `.*.cs` puts `Todo.AuditTrail.cs` under
+ * `Todo.cs`, `.json` ← `.*.json` `appsettings.Development.json` under
+ * `appsettings.json`. On by default; the switch and rules persist in localStorage.
  */
 import { create } from "zustand";
 import type { ProjectNode, TreeModel } from "./model";
@@ -19,13 +22,33 @@ export interface FileNestingConfig {
   rules: readonly FileNestingRule[];
 }
 
-export const DEFAULT_FILE_NESTING_RULES: readonly FileNestingRule[] = [
+/** The rules before the .NET ones: a saved copy of exactly these takes the new defaults. */
+const FIRST_DEFAULT_RULES: readonly FileNestingRule[] = [
   { parent: ".go", child: "_test.go" },
   { parent: ".tsx", child: ".test.tsx" },
   { parent: ".css", child: ".css.map" },
 ];
 
-export const DEFAULT_FILE_NESTING: FileNestingConfig = { enabled: false, rules: DEFAULT_FILE_NESTING_RULES };
+export const DEFAULT_FILE_NESTING_RULES: readonly FileNestingRule[] = [
+  ...FIRST_DEFAULT_RULES,
+  // .NET, as Rider nests them: code-behind and generated code under the file they belong to,
+  // a class's partial files under its file, and per-environment settings under the base ones.
+  { parent: ".razor", child: ".razor.cs" },
+  { parent: ".razor", child: ".razor.css" },
+  { parent: ".razor", child: ".razor.js" },
+  { parent: ".cshtml", child: ".cshtml.cs" },
+  { parent: ".cshtml", child: ".cshtml.css" },
+  { parent: ".xaml", child: ".xaml.cs" },
+  { parent: ".axaml", child: ".axaml.cs" },
+  { parent: ".resx", child: ".Designer.cs" },
+  { parent: ".cs", child: ".*.cs" },
+  { parent: ".json", child: ".*.json" },
+];
+
+export const DEFAULT_FILE_NESTING: FileNestingConfig = { enabled: true, rules: DEFAULT_FILE_NESTING_RULES };
+
+const sameRules = (a: readonly FileNestingRule[], b: readonly FileNestingRule[]) =>
+  a.length === b.length && a.every((r, i) => r.parent === b[i]!.parent && r.child === b[i]!.child);
 
 const STORAGE_KEY = "openidea.projectTree.fileNesting";
 
@@ -34,7 +57,12 @@ function readConfig(): FileNestingConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return DEFAULT_FILE_NESTING;
     const parsed = JSON.parse(raw) as Partial<FileNestingConfig>;
-    return { enabled: parsed.enabled === true, rules: validRules(parsed.rules ?? []) };
+    const rules = validRules(parsed.rules ?? []);
+    // Rules never edited since the .NET ones were added get them too.
+    return {
+      enabled: parsed.enabled === true,
+      rules: sameRules(rules, FIRST_DEFAULT_RULES) ? [...DEFAULT_FILE_NESTING_RULES] : rules,
+    };
   } catch {
     return DEFAULT_FILE_NESTING;
   }
@@ -74,6 +102,27 @@ const stemOf = (name: string, suffix: string): string | null => {
   return name.slice(0, name.length - suffix.length);
 };
 
+/**
+ * The stems `name` leaves under a child suffix, longest first. A `*` in the suffix stands for one
+ * or more characters starting after a dot: `.*.cs` leaves `Todo` of `Todo.AuditTrail.cs`, and
+ * `A.B` then `A` of `A.B.C.cs`, so a file nests under its closest parent.
+ */
+export function childStems(name: string, suffix: string): string[] {
+  const star = suffix.indexOf("*");
+  if (star < 0) {
+    const stem = stemOf(name, suffix);
+    return stem === null ? [] : [stem];
+  }
+  const [before, after] = [suffix.slice(0, star), suffix.slice(star + 1)];
+  const rest = stemOf(name, after);
+  if (rest === null) return [];
+  const stems: string[] = [];
+  for (let i = rest.length - 1; i > 0; i--) {
+    if (rest.startsWith(before, i) && i + before.length < rest.length) stems.push(rest.slice(0, i));
+  }
+  return stems;
+}
+
 const nestable = (node: ProjectNode) => !node.dir && !node.placeholder && !node.group && !node.member;
 
 export interface NestedSiblings {
@@ -97,11 +146,11 @@ export function nestSiblings(nodes: readonly ProjectNode[], rules: readonly File
   for (const rule of rules) {
     for (const child of files) {
       if (parentOf.has(child)) continue;
-      const stem = stemOf(child.label, rule.child);
-      if (stem === null) continue;
-      for (const parent of files) {
-        if (parent === child || parentOf.has(parent) || parent.key === child.key) continue;
-        if (stemOf(parent.label, rule.parent) !== stem) continue;
+      for (const stem of childStems(child.label, rule.child)) {
+        const parent = files.find(
+          (p) => p !== child && !parentOf.has(p) && p.key !== child.key && stemOf(p.label, rule.parent) === stem,
+        );
+        if (!parent) continue;
         parentOf.set(child, parent);
         const kids = childrenOf.get(parent);
         childrenOf.set(parent, kids ? [...kids, child] : [child]);
