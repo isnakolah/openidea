@@ -7,23 +7,7 @@ that needed a decision. Each case has an interim resolution that compiles and pa
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-| Id  | Topic                                           | Interim                                                    | Recommended               |
-| --- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------- |
-| DR1 | Untitled drafts when a window switches checkout | Drafts stay with the parked checkout and come back with it | Keep it; check in the app |
-
----
-
-## DR1: Untitled drafts when a window switches checkout (parking)
-
-- Files: crates/ide-host/src/warm.rs (`leave_for_open`, `unpark_project`), crates/ide-host/src/project.rs (open_project_with_untitled: join path and the late "source keeps its documents" spot)
-- Today (ours): on a checkout switch the window's untitled drafts were copied at the start of the open (`carried` = current project's untitled buffers) into the next project, and the parked checkout kept its own copy too. Parking happened before the new project was built.
-- Upstream: #9749 (498925d98) — drafts _move_ only with a project's last view (`close_project_for_switch` fills `carried`), the destination gives a colliding key the next free `Untitled-N` instead of overwriting, and the open returns `carried_untitled` (old key → new key) so the frontend renames tabs; a missing entry means "the source project kept the draft". The source project is now closed only after the destination's fallible setup succeeded.
-- Clash: with upstream's rename-on-collision, our copy-on-switch would make a new `Untitled-2/3/...` each time a window switches back to a parked checkout (the parked one still holds the same key).
-- Interim resolution: `Host::leave_for_open` parks on a switch (drafts stay with the parked checkout, not carried; the frontend drops those tabs and they come back when the checkout is unparked) and otherwise calls upstream's `close_project_for_switch`. It runs at upstream's late spot (after destination setup), in the join path, and in `unpark_project`, which now returns `OpenedProject` with the `carried_untitled` map.
-- Options:
-  1. (Recommended) Keep the interim: drafts belong to the checkout they were made in, consistent with upstream's "move, don't copy". Check in the app that the parked checkout's draft tabs reopen after switching back (frontend per-checkout tab memory).
-  2. Move drafts with the window on a switch too: before parking, take the untitled buffers out of the parked project (close them there) and carry them. Drafts follow the window like before, without duplicates.
-  3. Old copy behaviour with an "overwrite if same key" restore in `Documents` (a new API next to `restore_untitled_buffer`).
+No cases are open.
 
 ---
 
@@ -31,6 +15,7 @@ settle the case.
 
 - **Q1:** our header meter stays. Opening its details reads the agent's usage limits again when the last report is stale (older than five minutes, or a window has reset), at most once per 30 seconds; the limit card goes once its window has reset. Upstream's composer meter, limit banner and Session Info limit rows stay out.
 - **AD1:** our shelf stays; its changed-files list already had per-file Accept (worktree tasks) and Rollback, with upstream's actions and confirmations. Upstream's activity strip stays out.
+- **DR1:** untitled drafts stay with the checkout they were made in: a window switching checkout parks them with the old one, and they come back when it is shown again (checked in the app). The open returns upstream's `carried_untitled` map.
 
 ## Settled (2026-12-16)
 

@@ -271,7 +271,6 @@ impl Host {
     /// switch, where it keeps its untitled drafts; closed otherwise, its drafts going to `carried`
     /// when this window was its last.
     pub(crate) fn leave_for_open(&self, window: &str, switching: bool, carried: &mut crate::project::UntitledBuffers) {
-        // MERGE-DESIGN(DR1): a parked checkout keeps its drafts instead of the window carrying a copy.
         if !(switching && self.park_project(window)) {
             self.close_project_for_switch(window, carried);
         }
