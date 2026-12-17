@@ -96,6 +96,24 @@ describe("session buttons", () => {
     expect(slots()).toEqual(["Task c. Running", "Task b. Finished, unread", "Task e. Finished"]);
   });
 
+  it("leaves out a session whose worktree was removed, unless it asks you something", () => {
+    const removed = { ...task("r", "ready", 20), isolation: "worktree" } as AgentTask;
+    seed([task("a", "ready", 9), removed, task("b", "ready", 5)], { docked: "a" });
+    const gone = {
+      task: "r",
+      worktree: true,
+      worktreeRemoved: true,
+      branchExists: true,
+      unmerged: 0,
+      commits: 0,
+      target: null,
+      uncommitted: 0,
+    };
+    useSessionsUi.setState({ status: new Map([["r", gone]]) });
+    render(<SessionWidget />);
+    expect(slots()).toEqual(["Task b. Finished"]);
+  });
+
   it("puts a session with a question for you first", () => {
     seed([task("a", "ready", 9), task("b", "ready", 8), task("c", "ready", 7), task("q", "needsInput", 1)], {
       docked: "a",

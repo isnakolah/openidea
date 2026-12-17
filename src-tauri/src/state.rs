@@ -147,6 +147,7 @@ impl AppState {
         let opener_app = app.clone();
         host.set_checkout_opener(Arc::new(move |root| crate::checkouts::open_behind(&opener_app, root)));
         crate::checkouts::start(&app);
+        ide_sdk::dotnet_servers::start();
         host.automations.start(&host);
         let askpass = start_askpass(&app);
         if let Some(server) = &askpass {
