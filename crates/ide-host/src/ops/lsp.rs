@@ -632,6 +632,65 @@ pub async fn lsp_doc_comment_stub(
     host.project(window)?.lsp.doc_comment_stub(doc, pos, tab_size, insert_spaces).await
 }
 
+/// What Roslyn inserts after `ch` was typed before `pos`: after Enter between braces, the braces
+/// on lines of their own; a snippet with `$0` where the caret goes.
+#[command(trust = trusted)]
+pub async fn lsp_auto_insert(
+    host: &Host,
+    window: &str,
+    doc: DocId,
+    pos: Pos,
+    ch: String,
+    tab_size: u32,
+    insert_spaces: bool,
+) -> IdeResult<Option<TextEdit>> {
+    host.project(window)?.lsp.auto_insert(doc, pos, &ch, tab_size, insert_spaces).await
+}
+
+/// The edits Roslyn's formatting makes after `ch` (`}`, `;` or a line break) was typed at `pos`.
+#[command(trust = trusted)]
+pub async fn lsp_on_type_format(
+    host: &Host,
+    window: &str,
+    doc: DocId,
+    pos: Pos,
+    ch: String,
+    options: FormatOptions,
+) -> IdeResult<Vec<TextEdit>> {
+    host.project(window)?.lsp.on_type_format(doc, pos, ch, options).await
+}
+
+/// The edit of a Roslyn Fix All action over `scope` (`Document`, `Project`, `Solution`,
+/// `ContainingMember` or `ContainingType`); cancellable with `cancel_request(request)`.
+#[command(trust = trusted)]
+pub async fn lsp_fix_all(
+    host: &Host,
+    window: &str,
+    request: RequestId,
+    doc: DocId,
+    action: CodeAction,
+    scope: String,
+) -> IdeResult<CodeAction> {
+    let project = host.project(window)?;
+    let cancel = host.begin_project_request(window, request);
+    let documents = project.documents.clone();
+    let result = async {
+        let version = blocking(move || documents.version(doc)).await?;
+        let action = project.lsp.fix_all(doc, action, scope, cancel).await?;
+        Ok(prepare_actions(project.clone(), doc, version, vec![action]).await?.remove(0))
+    }
+    .await;
+    host.end_request(request);
+    result
+}
+
+/// Where a C# breakpoint on `range` goes (the statement Roslyn stops at), `None` when nothing
+/// there can break.
+#[command(trust = trusted)]
+pub async fn lsp_breakable_range(host: &Host, window: &str, doc: DocId, range: Range) -> IdeResult<Option<Range>> {
+    host.project(window)?.lsp.breakable_range(doc, range).await
+}
+
 /// The Flutter Property Editor's arguments of the call at `pos`.
 #[command(trust = trusted)]
 pub async fn lsp_editable_arguments(
@@ -3127,6 +3186,24 @@ pub fn lsp_restore_revision(host: &Host, window: &str, path: String) -> IdeResul
     Ok(project.lsp.restore_revision_path(std::path::Path::new(&path), false, None))
 }
 
+/// The semantic tokens of `range` alone, for colouring what is on screen before the whole file.
+/// `None` when no server answers ranges (the caller asks for the whole file).
+#[command(trust = trusted)]
+pub async fn lsp_semantic_tokens_range(
+    host: &Host,
+    window: &str,
+    doc: DocId,
+    range: Range,
+) -> IdeResult<Option<SemanticTokens>> {
+    if is_revision_document(host, window, doc).is_some() {
+        return Ok(None);
+    }
+    if plugin_providers(host, window, doc, ProviderKind::SemanticTokens).is_some() {
+        return Ok(None);
+    }
+    host.project(window)?.lsp.semantic_tokens_range(doc, range).await
+}
+
 #[command(trust = trusted)]
 pub async fn lsp_semantic_tokens(host: &Host, window: &str, doc: DocId) -> IdeResult<Option<SemanticTokens>> {
     // A revision pane's colours would need the server's revision token request;
@@ -4792,6 +4869,10 @@ ide_command::domain!(
     lsp_document_highlights,
     lsp_edit_argument,
     lsp_doc_comment_stub,
+    lsp_on_type_format,
+    lsp_auto_insert,
+    lsp_fix_all,
+    lsp_breakable_range,
     lsp_editable_arguments,
     lsp_document_links,
     lsp_exception_class_at,
@@ -4849,6 +4930,7 @@ ide_command::domain!(
     lsp_restore_revision,
     lsp_stop,
     lsp_semantic_tokens,
+    lsp_semantic_tokens_range,
     lsp_servers,
     lsp_document_servers,
     lsp_signature_help,

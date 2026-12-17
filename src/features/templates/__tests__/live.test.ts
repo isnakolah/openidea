@@ -412,6 +412,41 @@ describe("expansion", () => {
     expect(r.sel).toEqual([[start, start + "collision".length]]);
   });
 
+  it("offers C# snippets in every C# file, written the C# way", () => {
+    const templates = BUILTIN_TEMPLATES.filter((t) => t.group === "C#");
+    const offered = applicableTemplates(BUILTIN_TEMPLATES, "csharp").map((t) => t.abbrev);
+    for (const abbrev of ["prop", "propfull", "ctor", "cw", "foreach", "if", "try", "switch", "fact", "theory"])
+      expect(offered).toContain(abbrev);
+    expect(new Set(templates.map((t) => t.abbrev)).size).toBe(templates.length);
+    for (const lang of ["java", "typescript", "kotlin"])
+      expect(applicableTemplates(BUILTIN_TEMPLATES, lang).some((t) => t.group === "C#")).toBe(false);
+    for (const t of templates) {
+      expect(t.description).toBeTruthy();
+      expect(t.body).toContain("$END$");
+      for (const name of bodyVariables(t.body)) expect(t.variables?.some((v) => v.name === name)).toBe(true);
+      // Allman braces: a block opens on its own line.
+      expect(t.body).not.toMatch(/\S[ \t]*\{\n/);
+    }
+  });
+
+  it.each([
+    ["prop", "public int MyProperty { get; set; }"],
+    ["foreach", "foreach (var item in collection)\n{\n\t\n}"],
+    ["try", "try\n{\n\t\n}\ncatch (Exception ex)\n{\n\tthrow;\n}"],
+    ["fact", "[Fact]\npublic void Test()\n{\n\t\n}"],
+  ] as const)("expands C# %s", (abbrev, preview) => {
+    const template = applicableTemplates(BUILTIN_TEMPLATES, "csharp").find(
+      (t) => t.group === "C#" && t.abbrev === abbrev,
+    )!;
+    expect(expandTemplate(template).preview).toBe(preview);
+  });
+
+  it("names the backing field of a C# property after the property", () => {
+    const template = BUILTIN_TEMPLATES.find((t) => t.id === "csharp.propfull")!;
+    const field = template.variables!.find((v) => v.name === "FIELD")!;
+    expect(evaluateExpression(field.expression!, {}, { NAME: "OrderCount" })).toBe("_orderCount");
+  });
+
   it("merges user edits, deletions and user templates", () => {
     const user: LiveTemplate = {
       id: "user.x",

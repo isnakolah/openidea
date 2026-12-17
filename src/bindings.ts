@@ -1721,6 +1721,22 @@ export const commands = {
 	logFrontend: (level: LogLevel, message: string) => __TAURI_INVOKE<void>("log_frontend", { level, message }),
 	/**  Resolves (if needed), applies the edit, then runs the command of a code action. */
 	lspApplyCodeAction: (doc: DocId, action: CodeAction) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_apply_code_action", { doc, action })),
+	/**
+	 *  What Roslyn inserts after `ch` was typed before `pos`: after Enter between braces, the braces
+	 *  on lines of their own; a snippet with `$0` where the caret goes.
+	 */
+	lspAutoInsert: (doc: DocId, pos: Pos, ch: string, tabSize: number, insertSpaces: boolean) => typedError<{
+	range: Range,
+	new_text: string,
+} | null, IdeError>(__TAURI_INVOKE("lsp_auto_insert", { doc, pos, ch, tabSize, insertSpaces })),
+	/**
+	 *  Where a C# breakpoint on `range` goes (the statement Roslyn stops at), `None` when nothing
+	 *  there can break.
+	 */
+	lspBreakableRange: (doc: DocId, range: Range) => typedError<{
+	start: Pos,
+	end: Pos,
+} | null, IdeError>(__TAURI_INVOKE("lsp_breakable_range", { doc, range })),
 	lspCallHierarchy: (request: RequestId, doc: DocId, pos: Pos, direction: HierarchyDirection) => typedError<CallHierarchy, IdeError>(__TAURI_INVOKE("lsp_call_hierarchy", { request, doc, pos, direction })),
 	lspCanDownloadSources: (uri: string) => typedError<boolean, IdeError>(__TAURI_INVOKE("lsp_can_download_sources", { uri })),
 	lspChangeSignature: (request: RequestId, doc: DocId, pos: Pos, signature: MethodSignature, delegate: boolean, confirmation: string | null) => typedError<ServerRefactored, IdeError>(__TAURI_INVOKE("lsp_change_signature", { request, doc, pos, signature, delegate, confirmation })),
@@ -1774,6 +1790,11 @@ export const commands = {
 	 *  usages). Cancel with `cancel_request(request)`.
 	 */
 	lspFileReferences: (request: RequestId, doc: DocId) => typedError<Location[], IdeError>(__TAURI_INVOKE("lsp_file_references", { request, doc })),
+	/**
+	 *  The edit of a Roslyn Fix All action over `scope` (`Document`, `Project`, `Solution`,
+	 *  `ContainingMember` or `ContainingType`); cancellable with `cancel_request(request)`.
+	 */
+	lspFixAll: (request: RequestId, doc: DocId, action: CodeAction, scope: string) => typedError<CodeAction, IdeError>(__TAURI_INVOKE("lsp_fix_all", { request, doc, action, scope })),
 	lspFormat: (doc: DocId, range: {
 	start: Pos,
 	end: Pos,
@@ -1863,6 +1884,8 @@ export const commands = {
 	 *  `cancel_request(request)`.
 	 */
 	lspMoveToFileTargets: (request: RequestId, doc: DocId, command: Command) => typedError<IpcPath[], IdeError>(__TAURI_INVOKE("lsp_move_to_file_targets", { request, doc, command })),
+	/**  The edits Roslyn's formatting makes after `ch` (`}`, `;` or a line break) was typed at `pos`. */
+	lspOnTypeFormat: (doc: DocId, pos: Pos, ch: string, options: FormatOptions) => typedError<TextEdit[], IdeError>(__TAURI_INVOKE("lsp_on_type_format", { doc, pos, ch, options })),
 	/**  Has vtsls open the document's `tsconfig.json` / `jsconfig.json` or the TS Server log. */
 	lspOpenTypescriptFile: (doc: DocId, what: TypeScriptFile) => typedError<null, IdeError>(__TAURI_INVOKE("lsp_open_typescript_file", { doc, what })),
 	lspPrepareRename: (doc: DocId, pos: Pos) => typedError<{
@@ -1921,6 +1944,16 @@ export const commands = {
 	tokenTypes: string[],
 	tokenModifiers: string[],
 } | null, IdeError>(__TAURI_INVOKE("lsp_semantic_tokens", { doc })),
+	/**
+	 *  The semantic tokens of `range` alone, for colouring what is on screen before the whole file.
+	 *  `None` when no server answers ranges (the caller asks for the whole file).
+	 */
+	lspSemanticTokensRange: (doc: DocId, range: Range) => typedError<{
+	/**  Flattened `[line, col, len, typeIdx, modifierBits]` quintuples (absolute). */
+	data: number[],
+	tokenTypes: string[],
+	tokenModifiers: string[],
+} | null, IdeError>(__TAURI_INVOKE("lsp_semantic_tokens_range", { doc, range })),
 	lspServers: () => typedError<ServerInfo[], IdeError>(__TAURI_INVOKE("lsp_servers")),
 	lspSignatureHelp: (doc: DocId, pos: Pos) => typedError<{
 	signatures: Signature[],
@@ -21955,6 +21988,11 @@ export type SmartKeysSettings = {
 	semicolonAtStatementEnd?: boolean,
 	/**  Simultaneous `<tag></tag>` editing: renaming a tag renames its matching tag. */
 	simultaneousTagEditing?: boolean,
+	/**
+	 *  The language server lays out the block a typed `}` closes, the statement a `;` ends and
+	 *  the line Enter opens (C#: Roslyn's `textDocument/onTypeFormatting`).
+	 */
+	formatOnTyping?: boolean,
 	/**  Reformat on paste: `none` | `indentBlock` | `indentEachLine`. */
 	reformatOnPaste?: string,
 	/**  Advanced Settings: Copy/Cut without a selection copies the whole caret lines. */

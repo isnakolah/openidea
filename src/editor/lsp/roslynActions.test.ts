@@ -11,15 +11,20 @@ const lspExecuteCodeAction = vi.fn(async (_request: number, _doc: number, _actio
   status: "ok" as const,
   data: [] as string[],
 }));
+const fixAllEdit = { files: [{ kind: "create" as const, path: "/p/Fixed.cs", overwrite: false }] };
+const lspFixAll = vi.fn(async (_request: number, _doc: number, action: CodeAction, _scope: string) => ({
+  status: "ok" as const,
+  data: { ...action, edit: fixAllEdit },
+}));
 vi.mock("@/platform/ipc", async (orig) => {
   const actual = await orig<typeof import("@/platform/ipc")>();
   return {
     ...actual,
     isTauri: () => true,
-    commands: { ...actual.commands, lspResolveCodeAction, lspExecuteCodeAction },
+    commands: { ...actual.commands, lspResolveCodeAction, lspExecuteCodeAction, lspFixAll },
   };
 });
-type Item = { label: string; section: { label: string }; run: () => Promise<void> };
+type Item = { label: string; section?: { label: string }; run: () => Promise<void> | void };
 const popups: { title: string; items: Item[] }[] = [];
 vi.mock("./popupStore", async (orig) => ({
   ...(await orig<typeof import("./popupStore")>()),
@@ -35,7 +40,7 @@ vi.mock("./lsp", async (orig) => ({
   docOf: () => ({ doc: 7, path: "/p/Program.cs", language: "csharp" }),
 }));
 
-const { chooseRoslynAction } = await import("./roslynActions");
+const { chooseFixAllScope, chooseRoslynAction } = await import("./roslynActions");
 
 /** The shape `roslyn-language-server` 5.13 answers. */
 const entry = (group: string, title: string) => ({
@@ -57,24 +62,20 @@ const parent = {
 const view = { state: EditorState.create({ doc: "class C;" }), themeClasses: "" } as never;
 
 describe("Roslyn's nested code actions", () => {
-  it("lists the entries by group without Fix All, then resolves and applies the chosen one", async () => {
+  it("lists the entries by group, then resolves and applies the chosen one", async () => {
     const args = [
       {
         NestedCodeActions: [
           entry("Suppress CS8618", "in Source"),
-          {
-            ...entry("Suppress CS8618", "Fix All: in Source"),
-            command: { title: "", command: "roslyn.client.fixAllCodeAction" },
-          },
           entry("Configure CS8618 severity", "None"),
           entry("Configure CS8618 severity", "Error"),
         ],
       },
     ];
     expect(await chooseRoslynAction(view, args, parent)).toBe(true);
-    const { title, items } = popups[0]!;
+    const { title, items } = popups.at(-1)!;
     expect(title).toBe("Suppress or configure issues");
-    expect(items.map((i) => `${i.section.label} / ${i.label}`)).toEqual([
+    expect(items.map((i) => `${i.section!.label} / ${i.label}`)).toEqual([
       "Suppress CS8618 / in Source",
       "Configure CS8618 severity / None",
       "Configure CS8618 severity / Error",
@@ -83,7 +84,67 @@ describe("Roslyn's nested code actions", () => {
     void items[2]!.run();
     await vi.waitFor(() => expect(lspExecuteCodeAction).toHaveBeenCalled());
     expect(lspResolveCodeAction.mock.calls[0]![1]).toMatchObject({ title: "Error", server: 3, edit: null });
-    expect(lspExecuteCodeAction.mock.calls[0]![2]).toMatchObject({ data: args[0]!.NestedCodeActions[3]!.data, edit });
+    expect(lspExecuteCodeAction.mock.calls[0]![2]).toMatchObject({ data: args[0]!.NestedCodeActions[2]!.data, edit });
+  });
+
+  it("asks for the scope of a Fix All among the nested entries, then fixes and applies it", async () => {
+    lspExecuteCodeAction.mockClear();
+    const fixAllData = {
+      CodeActionPath: ["Suppress or configure issues", "Suppress CS8618", "in Source"],
+      FixAllFlavors: ["Document", "Project", "Solution", "ContainingMember", "ContainingType"],
+      UniqueIdentifier: "Fix All: in Source",
+    };
+    const args = [
+      {
+        NestedCodeActions: [
+          entry("Suppress CS8618", "in Source"),
+          {
+            ...entry("Suppress CS8618", "Fix All: in Source"),
+            command: {
+              title: "Fix All: in Source",
+              command: "roslyn.client.fixAllCodeAction",
+              arguments: [fixAllData],
+            },
+          },
+        ],
+      },
+    ];
+    expect(await chooseRoslynAction(view, args, parent)).toBe(true);
+    const nested = popups.at(-1)!;
+    expect(nested.items.map((i) => i.label)).toEqual(["in Source", "Fix All: in Source"]);
+    void nested.items[1]!.run();
+    const scopes = popups.at(-1)!;
+    expect(scopes.title).toBe("Fix All: in Source");
+    // Narrowest first, as Rider lists them.
+    expect(scopes.items.map((i) => i.label)).toEqual([
+      "Fix in Containing Member",
+      "Fix in Containing Type",
+      "Fix in File",
+      "Fix in Project",
+      "Fix in Solution",
+    ]);
+
+    void scopes.items[4]!.run();
+    await vi.waitFor(() => expect(lspExecuteCodeAction).toHaveBeenCalled());
+    const [, doc, sent, scope] = lspFixAll.mock.calls[0]!;
+    expect(doc).toBe(7);
+    expect(scope).toBe("Solution");
+    // Roslyn finds the fix by the argument's data and its unique title.
+    expect(sent).toMatchObject({ title: "Fix All: in Source", data: fixAllData, server: 3, edit: null, command: null });
+    expect(lspExecuteCodeAction.mock.calls[0]![2]).toMatchObject({ edit: fixAllEdit });
+  });
+
+  it("offers only the scopes a fix supports", async () => {
+    const data = {
+      FixAllFlavors: ["Document", "Project", "Solution"],
+      UniqueIdentifier: "Fix All: Remove unnecessary usings",
+    };
+    expect(await chooseFixAllScope(view, [data], { ...parent, title: "Fix All: Remove unnecessary usings" })).toBe(
+      true,
+    );
+    expect(popups.at(-1)!.items.map((i) => i.label)).toEqual(["Fix in File", "Fix in Project", "Fix in Solution"]);
+    expect(await chooseFixAllScope(view, [{}], parent)).toBe(false);
+    expect(await chooseFixAllScope(view, [], parent)).toBe(false);
   });
 
   it("leaves arguments it does not know to the server", async () => {

@@ -856,6 +856,7 @@ const SMART_KEYS = editorPage({
     "whitespace",
     "indent",
     "semicolon",
+    "format",
     "case",
     "snake case",
     "camel case",
@@ -886,6 +887,12 @@ const SMART_KEYS = editorPage({
           hint: "In foo(bar|), typing ; gives foo(bar);|. Only when nothing but ) follows the caret; not in for headers, strings or comments.",
         },
         { t: "check", key: `${P}.smartKeys.simultaneousTagEditing`, label: "Simultaneous <tag></tag> editing" },
+        {
+          t: "check",
+          key: `${P}.smartKeys.formatOnTyping`,
+          label: "Reformat code as you type",
+          hint: "C#: Enter after { puts the braces on lines of their own, } lays out the block it closes and ; the statement it ends.",
+        },
       ],
     },
     {

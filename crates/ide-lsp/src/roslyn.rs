@@ -7,15 +7,22 @@
 //! file), which are opened for it with `project/open`. So are the projects created after it
 //! started, which it neither looks for nor watches. It also writes XML documentation comment
 //! stubs, through the Visual Studio protocol extension `textDocument/_vs_onAutoInsert`.
+//!
+//! Its "Fix All" actions leave the scope to the client (`roslyn.client.fixAllCodeAction`): the
+//! chosen one goes back with the action to `codeAction/resolveFixAll`, which answers the edit.
+//! Before a breakpoint is set, `textDocument/_vs_validateBreakableRange` says where the statement
+//! on its line starts, or that nothing there can break.
 
-use crate::{DEFAULT_TIMEOUT, LspManager};
-use ide_core::{DocId, IdeResult, OutlineItem, Pos, SymbolKind, TextEdit};
+use crate::types::CodeAction;
+use crate::{DEFAULT_TIMEOUT, LspManager, convert};
+use ide_core::{CancellationToken, DocId, IdeError, IdeResult, OutlineItem, Pos, Range, SymbolKind, TextEdit};
 use lsp_types as lsp;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::{BTreeSet, VecDeque};
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub(crate) const NAME: &str = "roslyn-language-server";
 
@@ -26,6 +33,31 @@ struct AutoInsert {
 }
 
 impl LspManager {
+    /// What Roslyn inserts after `ch` was typed before `pos` (`textDocument/_vs_onAutoInsert`): a
+    /// snippet with `$0` where the caret goes. After Enter between braces, the braces on lines of
+    /// their own around the caret, as C# lays them out; after `///`, a documentation comment stub.
+    pub async fn auto_insert(
+        &self,
+        doc: DocId,
+        pos: Pos,
+        ch: &str,
+        tab_size: u32,
+        insert_spaces: bool,
+    ) -> IdeResult<Option<TextEdit>> {
+        let (snap, targets) =
+            self.doc_targets(doc, "automatic insertion", |c| c.has("_vs_onAutoInsertProvider")).await?;
+        let t = &targets[0];
+        let params = json!({
+            "_vs_textDocument": snap.ident(),
+            "_vs_position": snap.position(t, pos),
+            "_vs_ch": ch,
+            "_vs_options": { "tabSize": tab_size, "insertSpaces": insert_spaces },
+        });
+        let reply: Option<AutoInsert> =
+            self.call(t, "textDocument/_vs_onAutoInsert", params, None, DEFAULT_TIMEOUT).await?;
+        Ok(reply.map(|reply| self.conv(t.enc()).text_edit(&snap.path, reply.edit)))
+    }
+
     /// The stub for the `///` that ends at `pos`, from the declaration below it: a snippet with
     /// `$0` where the caret goes. `None` when there is nothing to document or it already is.
     pub async fn doc_comment_stub(
@@ -35,19 +67,7 @@ impl LspManager {
         tab_size: u32,
         insert_spaces: bool,
     ) -> IdeResult<Option<TextEdit>> {
-        let (snap, targets) =
-            self.doc_targets(doc, "documentation comments", |c| c.has("_vs_onAutoInsertProvider")).await?;
-        let t = &targets[0];
-        let params = json!({
-            "_vs_textDocument": snap.ident(),
-            "_vs_position": snap.position(t, pos),
-            "_vs_ch": "/",
-            "_vs_options": { "tabSize": tab_size, "insertSpaces": insert_spaces },
-        });
-        let reply: Option<AutoInsert> =
-            self.call(t, "textDocument/_vs_onAutoInsert", params, None, DEFAULT_TIMEOUT).await?;
-        let Some(reply) = reply else { return Ok(None) };
-        let mut edit = self.conv(t.enc()).text_edit(&snap.path, reply.edit);
+        let Some(mut edit) = self.auto_insert(doc, pos, "/", tab_size, insert_spaces).await? else { return Ok(None) };
         // Roslyn writes `<summary>` alone for a property; its symbols say that this is one.
         let summary_only = !["<param ", "<typeparam ", "<returns>"].iter().any(|tag| edit.new_text.contains(tag));
         if summary_only
@@ -57,6 +77,62 @@ impl LspManager {
             add_value_tag(&mut edit.new_text);
         }
         Ok(Some(edit))
+    }
+}
+
+/// How long a Fix All may take: across a solution it analyses every project.
+const FIX_ALL_TIMEOUT: Duration = Duration::from_secs(300);
+
+impl LspManager {
+    /// The edit of the Fix All `action` (the argument of its `roslyn.client.fixAllCodeAction`)
+    /// over `scope`, one of its `FixAllFlavors`: `Document`, `Project`, `Solution`,
+    /// `ContainingMember` or `ContainingType`. The action comes back with that edit and no command.
+    pub async fn fix_all(
+        &self,
+        doc: DocId,
+        mut action: CodeAction,
+        scope: String,
+        cancel: CancellationToken,
+    ) -> IdeResult<CodeAction> {
+        let snap = self.snapshot(doc)?;
+        let server = action.server;
+        let Some(t) = self
+            .doc_ready_targets(&snap, &snap.servers, |_| true)
+            .await
+            .into_iter()
+            .find(|t| t.server.id == server && t.server.name == NAME)
+        else {
+            return Err(IdeError::unavailable("Fix All needs the C# language server"));
+        };
+        action.command = None;
+        let mut params =
+            serde_json::to_value(convert::lsp_code_action(&action)).map_err(|e| IdeError::internal(e.to_string()))?;
+        params["scope"] = json!(scope);
+        let resolved: lsp::CodeAction =
+            self.call(&t, "codeAction/resolveFixAll", params, Some(&cancel), FIX_ALL_TIMEOUT).await?;
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        let mut action = convert::merge_code_action(&self.conv(t.enc()), action, resolved);
+        action.command = None;
+        Ok(action)
+    }
+
+    /// Where a breakpoint on `range` (a line) goes: the span of the statement Roslyn would stop
+    /// at, `None` when nothing there can break (a blank line, a comment, a declaration without
+    /// code). An error when Roslyn can't tell (no project, still loading): the caller keeps the line.
+    pub async fn breakable_range(&self, doc: DocId, range: Range) -> IdeResult<Option<Range>> {
+        let (snap, targets) = self.doc_targets(doc, "breakpoint locations", |_| true).await?;
+        let Some(t) = targets.iter().find(|t| t.server.name == NAME) else {
+            return Err(IdeError::unavailable("breakpoint locations need the C# language server"));
+        };
+        let params = json!({
+            "_vs_textDocument": snap.ident(),
+            "_vs_range": snap.range(t, range),
+        });
+        let reply: Option<lsp::Range> =
+            self.call(t, "textDocument/_vs_validateBreakableRange", params, None, DEFAULT_TIMEOUT).await?;
+        Ok(reply.map(|r| self.conv(t.enc()).range(&snap.path, r)))
     }
 }
 

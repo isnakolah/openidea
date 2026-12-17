@@ -305,6 +305,9 @@ pub struct SmartKeysSettings {
     pub semicolon_at_statement_end: bool,
     /// Simultaneous `<tag></tag>` editing: renaming a tag renames its matching tag.
     pub simultaneous_tag_editing: bool,
+    /// The language server lays out the block a typed `}` closes, the statement a `;` ends and
+    /// the line Enter opens (C#: Roslyn's `textDocument/onTypeFormatting`).
+    pub format_on_typing: bool,
     /// Reformat on paste: `none` | `indentBlock` | `indentEachLine`.
     pub reformat_on_paste: String,
     /// Advanced Settings: Copy/Cut without a selection copies the whole caret lines.
@@ -356,6 +359,7 @@ impl Default for SmartKeysSettings {
             tab_out_of_pair: true,
             semicolon_at_statement_end: true,
             simultaneous_tag_editing: true,
+            format_on_typing: true,
             reformat_on_paste: "indentEachLine".into(),
             copy_line_when_no_selection: true,
             select_copied_line: true,

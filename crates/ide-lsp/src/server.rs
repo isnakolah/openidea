@@ -196,6 +196,9 @@ pub struct Server {
     pushed: Mutex<HashMap<PathBuf, Vec<lsp::Diagnostic>>>,
     /// `textDocument/diagnostic` reports per path, and the latest pull asked for each.
     pulled: Mutex<HashMap<PathBuf, Pulled>>,
+    /// `workspace/diagnostic` reports per path: shown for a file with no report of its own
+    /// (a closed one), whose document pull is newer than the workspace's.
+    workspace_pulled: Mutex<HashMap<PathBuf, Pulled>>,
     pulls: Mutex<HashMap<PathBuf, u64>>,
     /// The latest edit that asked for the other open files to be pulled once typing pauses.
     pub(crate) dependents_pull: std::sync::atomic::AtomicU64,
@@ -269,6 +272,7 @@ impl Server {
             diagnostics: Mutex::new(HashMap::new()),
             pushed: Mutex::new(HashMap::new()),
             pulled: Mutex::new(HashMap::new()),
+            workspace_pulled: Mutex::new(HashMap::new()),
             pulls: Mutex::new(HashMap::new()),
             dependents_pull: std::sync::atomic::AtomicU64::new(0),
             pulling: Mutex::new(HashMap::new()),
@@ -1162,6 +1166,34 @@ impl Server {
         Some(self.combine(path.to_owned()))
     }
 
+    /// Records a `workspace/diagnostic` report for `path` (`None` items: unchanged); returns
+    /// what the file now shows, or `None` when its own pulled report hides it (an open file).
+    pub fn set_workspace_pulled(
+        &self,
+        path: PathBuf,
+        result_id: Option<String>,
+        items: Option<Vec<lsp::Diagnostic>>,
+    ) -> Option<Vec<lsp::Diagnostic>> {
+        let changed = {
+            let mut pulled = self.workspace_pulled.lock();
+            let entry = pulled.entry(path.clone()).or_default();
+            entry.result_id = result_id;
+            match items {
+                Some(items) if items != entry.items => {
+                    entry.items = items;
+                    true
+                }
+                _ => false,
+            }
+        };
+        (changed && !self.pulled.lock().contains_key(&path)).then(|| self.combine(path))
+    }
+
+    /// The `previousResultIds` of the next `workspace/diagnostic` request.
+    pub fn workspace_result_ids(&self) -> Vec<(PathBuf, String)> {
+        self.workspace_pulled.lock().iter().filter_map(|(path, p)| Some((path.clone(), p.result_id.clone()?))).collect()
+    }
+
     /// The `resultId` of the last report pulled for `path`.
     pub fn pulled_result_id(&self, path: &Path) -> Option<String> {
         self.pulled.lock().get(path).and_then(|p| p.result_id.clone())
@@ -1181,13 +1213,16 @@ impl Server {
 
     fn combine(&self, path: PathBuf) -> Vec<lsp::Diagnostic> {
         let mut items = self.pushed.lock().get(&path).cloned().unwrap_or_default();
-        if let Some(pulled) = self.pulled.lock().get(&path) {
+        let pulled = self.pulled.lock();
+        let workspace = self.workspace_pulled.lock();
+        if let Some(pulled) = pulled.get(&path).or_else(|| workspace.get(&path)) {
             for d in &pulled.items {
                 if !items.contains(d) {
                     items.push(d.clone());
                 }
             }
         }
+        drop((pulled, workspace));
         {
             let mut d = self.diagnostics.lock();
             self.published.lock().insert(path.clone(), Instant::now());
@@ -1221,6 +1256,7 @@ impl Server {
         self.published.lock().clear();
         self.pushed.lock().clear();
         self.pulled.lock().clear();
+        self.workspace_pulled.lock().clear();
         self.pulls.lock().clear();
         self.diagnostics.lock().drain().map(|(p, _)| p).collect()
     }

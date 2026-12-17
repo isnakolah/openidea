@@ -648,6 +648,258 @@ const unity = group(
   ],
 );
 
+/** C#: Visual Studio's snippet names, with Rider's where they differ, laid out the C# way. */
+const csType = (fallback: string) => v("TYPE", undefined, `"${fallback}"`);
+const csName = (fallback: string) => v("NAME", undefined, `"${fallback}"`);
+const csClass = v("CLASS", "className()", "fileNameWithoutExtension()", true);
+const csBlock = (head: string) => `${head}\n{\n\t$END$\n}`;
+const csharp = group(
+  "C#",
+  "csharp",
+  ["csharp"],
+  [
+    {
+      abbrev: "prop",
+      description: "Auto property",
+      body: "public $TYPE$ $NAME$ { get; set; }$END$",
+      variables: [csType("int"), csName("MyProperty")],
+    },
+    {
+      abbrev: "propg",
+      description: "Property with a private setter",
+      body: "public $TYPE$ $NAME$ { get; private set; }$END$",
+      variables: [csType("int"), csName("MyProperty")],
+    },
+    {
+      abbrev: "propi",
+      description: "Init-only property",
+      body: "public $TYPE$ $NAME$ { get; init; }$END$",
+      variables: [csType("int"), csName("MyProperty")],
+    },
+    {
+      abbrev: "propr",
+      description: "Required init-only property",
+      body: "public required $TYPE$ $NAME$ { get; init; }$END$",
+      variables: [csType("string"), csName("MyProperty")],
+    },
+    {
+      abbrev: "propfull",
+      description: "Property with a backing field",
+      body: "private $TYPE$ $FIELD$;\n\npublic $TYPE$ $NAME$\n{\n\tget => $FIELD$;\n\tset => $FIELD$ = value;\n}$END$",
+      variables: [
+        csType("int"),
+        csName("MyProperty"),
+        v("FIELD", 'concat("_", decapitalize(NAME))', '"_myProperty"', true),
+      ],
+    },
+    {
+      abbrev: "ctor",
+      description: "Constructor",
+      body: "public $CLASS$($PARAMS$)\n{\n\t$END$\n}",
+      variables: [csClass, v("PARAMS")],
+    },
+    { abbrev: "cw", description: "Console.WriteLine", body: "Console.WriteLine($END$);" },
+    { abbrev: "cwl", description: "Console.WriteLine", body: "Console.WriteLine($END$);" },
+    { abbrev: "cr", description: "Console.ReadLine", body: "Console.ReadLine()$END$" },
+    {
+      abbrev: "svm",
+      description: "static void Main",
+      body: "static void Main(string[] args)\n{\n\t$END$\n}",
+    },
+    {
+      abbrev: "sim",
+      description: "static int Main",
+      body: "static int Main(string[] args)\n{\n\t$END$\n\treturn 0;\n}",
+    },
+    {
+      abbrev: "for",
+      description: "for loop",
+      body: "for (var $I$ = 0; $I$ < $LENGTH$; $I$++)\n{\n\t$END$\n}",
+      variables: [v("I", undefined, '"i"'), v("LENGTH", undefined, '"length"')],
+    },
+    {
+      abbrev: "forr",
+      description: "Reverse for loop",
+      body: "for (var $I$ = $LENGTH$ - 1; $I$ >= 0; $I$--)\n{\n\t$END$\n}",
+      variables: [v("I", undefined, '"i"'), v("LENGTH", undefined, '"length"')],
+    },
+    {
+      abbrev: "foreach",
+      description: "foreach loop",
+      body: "foreach (var $ITEM$ in $COLLECTION$)\n{\n\t$END$\n}",
+      variables: [v("COLLECTION", undefined, '"collection"'), v("ITEM", "suggestVariableName()", '"item"')],
+    },
+    {
+      abbrev: "awaitforeach",
+      description: "await foreach loop",
+      body: "await foreach (var $ITEM$ in $COLLECTION$)\n{\n\t$END$\n}",
+      variables: [v("COLLECTION", undefined, '"collection"'), v("ITEM", "suggestVariableName()", '"item"')],
+    },
+    {
+      abbrev: "if",
+      description: "if statement",
+      body: csBlock("if ($CONDITION$)"),
+      variables: [v("CONDITION", undefined, '"true"')],
+    },
+    { abbrev: "else", description: "else branch", body: csBlock("else") },
+    {
+      abbrev: "while",
+      description: "while loop",
+      body: csBlock("while ($CONDITION$)"),
+      variables: [v("CONDITION", undefined, '"true"')],
+    },
+    {
+      abbrev: "do",
+      description: "do-while loop",
+      body: "do\n{\n\t$END$\n} while ($CONDITION$);",
+      variables: [v("CONDITION", undefined, '"true"')],
+    },
+    {
+      abbrev: "switch",
+      description: "switch statement",
+      body: "switch ($EXPRESSION$)\n{\n\tcase $VALUE$:\n\t\t$END$\n\t\tbreak;\n\tdefault:\n\t\tbreak;\n}",
+      variables: [v("EXPRESSION", undefined, '"value"'), v("VALUE")],
+    },
+    {
+      abbrev: "switchx",
+      description: "switch expression",
+      body: "$EXPRESSION$ switch\n{\n\t$PATTERN$ => $END$,\n\t_ => throw new ArgumentOutOfRangeException(nameof($EXPRESSION$)),\n}",
+      variables: [v("EXPRESSION", undefined, '"value"'), v("PATTERN")],
+    },
+    {
+      abbrev: "try",
+      description: "try / catch",
+      body: "try\n{\n\t$END$\n}\ncatch ($EXCEPTION$ ex)\n{\n\tthrow;\n}",
+      variables: [v("EXCEPTION", undefined, '"Exception"')],
+    },
+    { abbrev: "tryf", description: "try / finally", body: "try\n{\n\t$END$\n}\nfinally\n{\n}" },
+    {
+      abbrev: "using",
+      description: "using statement",
+      body: "using (var $NAME$ = $RESOURCE$)\n{\n\t$END$\n}",
+      variables: [v("RESOURCE"), csName("resource")],
+    },
+    {
+      abbrev: "usingv",
+      description: "using declaration",
+      body: "using var $NAME$ = $RESOURCE$;$END$",
+      variables: [v("RESOURCE"), csName("resource")],
+    },
+    {
+      abbrev: "lock",
+      description: "lock statement",
+      body: csBlock("lock ($LOCK$)"),
+      variables: [v("LOCK", undefined, '"_lock"')],
+    },
+    { abbrev: "thr", description: "throw new", body: "throw new $END$" },
+    {
+      abbrev: "argnull",
+      description: "ArgumentNullException.ThrowIfNull",
+      body: "ArgumentNullException.ThrowIfNull($ARGUMENT$);$END$",
+      variables: [v("ARGUMENT")],
+    },
+    { abbrev: "class", description: "Class", body: csBlock("public class $NAME$"), variables: [csName("MyClass")] },
+    {
+      abbrev: "interface",
+      description: "Interface",
+      body: csBlock("public interface $NAME$"),
+      variables: [csName("IMyInterface")],
+    },
+    { abbrev: "struct", description: "Struct", body: csBlock("public struct $NAME$"), variables: [csName("MyStruct")] },
+    { abbrev: "enum", description: "Enum", body: csBlock("public enum $NAME$"), variables: [csName("MyEnum")] },
+    {
+      abbrev: "record",
+      description: "Record",
+      body: "public sealed record $NAME$($PARAMETERS$);$END$",
+      variables: [csName("MyRecord"), v("PARAMETERS")],
+    },
+    {
+      abbrev: "exception",
+      description: "Exception class",
+      body: "public sealed class $NAME$ : Exception\n{\n\tpublic $NAME$()\n\t{\n\t}\n\n\tpublic $NAME$(string message) : base(message)\n\t{\n\t}\n\n\tpublic $NAME$(string message, Exception inner) : base(message, inner)\n\t{\n\t}\n}$END$",
+      variables: [csName("MyException")],
+    },
+    {
+      abbrev: "attribute",
+      description: "Attribute class",
+      body: "[AttributeUsage(AttributeTargets.$TARGETS$)]\npublic sealed class $NAME$ : Attribute\n{\n\t$END$\n}",
+      variables: [csName("MyAttribute"), v("TARGETS", undefined, '"All"')],
+    },
+    {
+      abbrev: "method",
+      description: "Method",
+      body: "public $TYPE$ $NAME$($PARAMETERS$)\n{\n\t$END$\n}",
+      variables: [csType("void"), csName("MyMethod"), v("PARAMETERS")],
+    },
+    {
+      abbrev: "asyncm",
+      description: "Async method",
+      body: "public async Task$RESULT$ $NAME$Async($PARAMETERS$CancellationToken cancellationToken = default)\n{\n\t$END$\n}",
+      variables: [v("RESULT"), csName("MyMethod"), v("PARAMETERS")],
+    },
+    {
+      abbrev: "nameof",
+      description: "nameof(…)",
+      body: "nameof($MEMBER$)$END$",
+      variables: [v("MEMBER")],
+    },
+    {
+      abbrev: "region",
+      description: "#region",
+      body: "#region $NAME$\n$END$\n#endregion",
+      variables: [csName("Region")],
+    },
+    {
+      abbrev: "indexer",
+      description: "Indexer",
+      body: "public $TYPE$ this[$INDEX$ index]\n{\n\tget => $END$;\n\tset => throw new NotImplementedException();\n}",
+      variables: [csType("object"), v("INDEX", undefined, '"int"')],
+    },
+    {
+      abbrev: "equals",
+      description: "Equals and GetHashCode",
+      body: "public override bool Equals(object? obj) => obj is $CLASS$ other && $END$;\n\npublic override int GetHashCode() => HashCode.Combine();",
+      variables: [csClass],
+    },
+    {
+      abbrev: "log",
+      description: "ILogger message",
+      body: 'logger.Log$LEVEL$("$MESSAGE$");$END$',
+      variables: [v("LEVEL", undefined, '"Information"'), v("MESSAGE")],
+    },
+    {
+      abbrev: "fact",
+      description: "xUnit [Fact] test",
+      body: "[Fact]\npublic void $NAME$()\n{\n\t$END$\n}",
+      variables: [csName("Test")],
+    },
+    {
+      abbrev: "facta",
+      description: "xUnit async [Fact] test",
+      body: "[Fact]\npublic async Task $NAME$()\n{\n\t$END$\n}",
+      variables: [csName("Test")],
+    },
+    {
+      abbrev: "theory",
+      description: "xUnit [Theory] test",
+      body: "[Theory]\n[InlineData($DATA$)]\npublic void $NAME$($PARAMETERS$)\n{\n\t$END$\n}",
+      variables: [csName("Test"), v("DATA"), v("PARAMETERS")],
+    },
+    {
+      abbrev: "test",
+      description: "NUnit / MSTest test",
+      body: "[$ATTRIBUTE$]\npublic void $NAME$()\n{\n\t$END$\n}",
+      variables: [v("ATTRIBUTE", undefined, '"Test"'), csName("Test")],
+    },
+    {
+      abbrev: "endpoint",
+      description: "Minimal API endpoint",
+      body: 'app.Map$VERB$("$ROUTE$", ($PARAMETERS$) =>\n{\n\t$END$\n});',
+      variables: [v("VERB", undefined, '"Get"'), v("ROUTE", undefined, '"/"'), v("PARAMETERS")],
+    },
+  ],
+);
+
 const method = (abbrev: string, modifiers: string): Def => ({
   abbrev,
   description: `${modifiers} function`,
@@ -888,6 +1140,7 @@ export const BUILTIN_TEMPLATES: readonly LiveTemplate[] = [
   ...java,
   ...kotlin,
   ...unity,
+  ...csharp,
   ...php,
   ...sqlQuery,
   ...sqlStatement,

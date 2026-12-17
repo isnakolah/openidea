@@ -3,6 +3,11 @@
 //! then): the editor pulls an open file's diagnostics when it opens, after edits and saves,
 //! and when the server asks for a refresh. Pulled diagnostics are kept apart from pushed ones
 //! and shown together.
+//!
+//! A server that also reports the files nobody opened (Roslyn with its
+//! `csharp|background_analysis` scopes at `fullSolution`) answers `workspace/diagnostic` once
+//! something changed, so one request is kept waiting on it at a time. Its reports show for the
+//! files without a report of their own, which are the closed ones.
 
 use crate::server::{Running, Server};
 use crate::{LspManager, virtual_doc};
@@ -30,6 +35,19 @@ struct PullTarget {
 fn provides_pull(run: &Running) -> bool {
     let caps = run.caps.read();
     caps.restriction.diagnostics() && caps.has("diagnosticProvider")
+}
+
+/// How long a `workspace/diagnostic` request may wait for a change before it is asked again.
+const WORKSPACE_WAIT: Duration = Duration::from_secs(300);
+/// The least time between two workspace requests, so a server that answers at once doesn't spin.
+const WORKSPACE_PAUSE: Duration = Duration::from_secs(2);
+
+/// Whether the editor asks `run` for the diagnostics of the whole workspace: Roslyn, whose
+/// scopes decide what that covers. Other servers would analyse every file of a large project
+/// with no setting to stop them. Roslyn 5.13 answers `workspace/diagnostic` though it advertises
+/// `workspaceDiagnostics: false` to a client that doesn't register diagnostics dynamically.
+pub(crate) fn pulls_workspace(server: &Server, run: &Running) -> bool {
+    server.name == crate::roslyn::NAME && provides_pull(run)
 }
 
 fn inter_file(run: &Running) -> bool {
@@ -245,6 +263,81 @@ impl LspManager {
             let enc = t.run.caps.read().encoding;
             self.emit_diagnostics(&t.server, t.path, shown, enc);
             return;
+        }
+    }
+
+    /// Keeps a `workspace/diagnostic` request waiting on `server` while `run` lasts.
+    pub(crate) fn pull_workspace(&self, server: Arc<Server>, run: Running) {
+        if !pulls_workspace(&server, &run) {
+            return;
+        }
+        let me = self.me.clone();
+        self.runtime.spawn(async move {
+            let mut failures = 0u32;
+            loop {
+                if server.running().is_none_or(|r| r.generation != run.generation) {
+                    return;
+                }
+                let previous: Vec<Value> = server
+                    .workspace_result_ids()
+                    .into_iter()
+                    .map(|(path, id)| json!({ "uri": crate::uri::path_to_uri(&path), "value": id }))
+                    .collect();
+                let mut params = json!({ "previousResultIds": previous });
+                if let Some(identifier) = run.caps.read().raw.pointer("/diagnosticProvider/identifier") {
+                    params["identifier"] = identifier.clone();
+                }
+                let cancel = ide_core::CancellationToken::new();
+                let request = run.peer.request::<Value, Value>("workspace/diagnostic", params, Some(cancel.clone()));
+                let started = std::time::Instant::now();
+                match tokio::time::timeout(WORKSPACE_WAIT, request).await {
+                    Ok(Ok(report)) => {
+                        failures = 0;
+                        let Some(me) = me.upgrade() else { return };
+                        if server.running().is_some_and(|r| r.generation == run.generation) {
+                            me.show_workspace_report(&server, &run, &report);
+                        }
+                    }
+                    Ok(Err(RpcError::Cancelled)) => {}
+                    Ok(Err(RpcError::Server { code: ide_jsonrpc::codes::CONTENT_MODIFIED, .. })) => {}
+                    Ok(Err(RpcError::Server { code: ide_jsonrpc::codes::METHOD_NOT_FOUND, .. })) => return,
+                    Ok(Err(e)) => {
+                        failures += 1;
+                        tracing::debug!("{}: workspace/diagnostic: {e}", server.name);
+                        tokio::time::sleep(Duration::from_secs(u64::from(failures.min(30)) * 2)).await;
+                    }
+                    // Nothing changed for a long while: ask again, so a lost answer can't stop it.
+                    Err(_) => cancel.cancel(),
+                }
+                tokio::time::sleep(WORKSPACE_PAUSE.saturating_sub(started.elapsed())).await;
+            }
+        });
+    }
+
+    fn show_workspace_report(&self, server: &Server, run: &Running, report: &Value) {
+        let enc = run.caps.read().encoding;
+        for item in report.get("items").and_then(Value::as_array).into_iter().flatten() {
+            let Some(path) = item.get("uri").and_then(Value::as_str).and_then(crate::uri::uri_to_path) else {
+                continue;
+            };
+            if server.suppresses_diagnostics(&path) {
+                continue;
+            }
+            let result_id = item.get("resultId").and_then(Value::as_str).map(str::to_owned);
+            let items = match item.get("kind").and_then(Value::as_str) {
+                Some("unchanged") => None,
+                _ => {
+                    let mut items = crate::handler::lenient_diagnostics(
+                        &server.name,
+                        item.get("items").cloned().unwrap_or(json!([])),
+                    );
+                    self.drop_blade_markup_checks(&server.name, &path, &mut items);
+                    Some(items)
+                }
+            };
+            if let Some(shown) = server.set_workspace_pulled(path.clone(), result_id, items) {
+                self.emit_diagnostics(server, path, shown, enc);
+            }
         }
     }
 
