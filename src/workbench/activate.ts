@@ -100,7 +100,7 @@ export function activateWorkbench(): () => void {
     registerStatusItem({ id: "workbench.tasks", align: "right", priority: 0, component: TaskStatus, lightEdit: true }),
     registerStatusItem({ id: "workbench.info", align: "left", priority: 5, component: StatusInfo, lightEdit: true }),
     // News sits at the left edge, ahead of the file path; untitled, so it can't be hidden away.
-    registerStatusItem({ id: "workbench.news", align: "left", priority: 1000, component: StatusNews, lightEdit: true }),
+    registerStatusItem({ id: "workbench.news", align: "left", priority: 1000, component: StatusNews }),
     registerActions([
       {
         id: "workbench.news.next",

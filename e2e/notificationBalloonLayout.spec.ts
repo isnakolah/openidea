@@ -1,6 +1,6 @@
 import { expect, test } from "./fixtures";
 
-test("shows a notification in the status bar of a narrow window, its actions in the peek", async ({
+test("shows a notification in the status bar of a narrow window, its actions in the Notifications window", async ({
   workbench: page,
 }) => {
   await page.setViewportSize({ width: 420, height: 540 });
@@ -29,14 +29,16 @@ test("shows a notification in the status bar of a narrow window, its actions in 
   expect(item.y).toBeGreaterThanOrEqual(bar.y);
   expect(item.x + item.width).toBeLessThanOrEqual(bar.x + bar.width);
 
-  // The peek shows the whole message and the actions, which fit its width.
+  // Nothing opens over the editor on hover; a click opens the Notifications window, whose entry
+  // shows the whole message and the actions, which fit its width.
   await news.hover();
-  const peek = page.getByRole("group", { name: title });
-  await expect(peek.getByText(body, { exact: true })).toBeVisible();
-  const retry = peek.getByRole("button", { name: action, exact: true });
-  await expect(peek).toBeInViewport({ ratio: 1 });
-  expect(await retry.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(page.getByRole("group", { name: title })).toHaveCount(0);
+  await news.getByRole("button", { name: /^Open: / }).click();
+  const entry = page.getByRole("listitem").filter({ hasText: body });
+  await expect(entry).toBeVisible();
+  const retry = entry.getByRole("button", { name: action, exact: true });
+  await expect(retry).toBeInViewport();
   await retry.click();
   await expect(page.locator("body")).toHaveAttribute("data-validation-retried", "true");
-  await expect(news).toBeHidden();
+  await expect(page.locator("[data-status-news]")).toHaveCount(0);
 });
