@@ -168,7 +168,8 @@ function useListVisible() {
 export function NotificationsToolWindow() {
   const shownText = useShownText();
   const all = useNotifications((s) => s.items);
-  const items = all.filter((n) => n.logged);
+  // Logged history, and news still showing that is not logged: the status bar sends its clicks here.
+  const items = all.filter((n) => n.logged || n.balloon);
   const visible = useListVisible();
   const unread = items.some((n) => !n.read || n.balloon);
   useEffect(() => {

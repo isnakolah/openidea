@@ -54,9 +54,7 @@
 }
 .main:focus-visible,
 .dot:focus-visible,
-.count:focus-visible,
-.primary:focus-visible,
-.secondary:focus-visible {
+.count:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
@@ -132,6 +130,7 @@
 .dot-fixed {
   background: var(--success);
 }
+.fix,
 .hide {
   flex: none;
 }
@@ -156,149 +155,8 @@
   color: var(--danger);
 }
 
-/* The peek above the item: what it is about, without opening anything. */
-.peek {
-  position: fixed;
-  z-index: var(--z-popup);
-  width: min(520px, calc(100vw - 16px));
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-popup);
-  background: var(--bg-popup);
-  border: 1px solid var(--border-popup);
-  box-shadow: var(--shadow-popup);
-  font-family: var(--font-ui);
-  font-size: var(--fs-ui);
-  color: var(--fg);
-  animation: arrive var(--dur) var(--ease);
-}
-.peekHead {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-.heading-error {
-  color: var(--danger);
-}
-.heading-warning {
-  color: var(--warning);
-}
-.heading-info,
-.heading-fixing {
-  color: var(--info);
-}
-.heading-fixed {
-  color: var(--success);
-}
-.peekPath {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-muted);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-}
-.code {
-  padding: var(--space-1-5) 0;
-  border-radius: var(--radius-control);
-  background: var(--bg-editor);
-  font-family: var(--font-mono);
-  font-size: var(--fs-code);
-  line-height: 20px;
-  overflow: hidden;
-}
-.codeLine {
-  display: flex;
-}
-.codeLineHit {
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-  box-shadow: inset 2px 0 0 var(--danger);
-}
-.lineNumber {
-  flex: none;
-  width: 40px;
-  padding-right: var(--space-3);
-  box-sizing: border-box;
-  text-align: right;
-  color: var(--fg-line-number);
-}
-.codeLineHit .lineNumber {
-  color: var(--fg-line-number-current);
-}
-.lineText {
-  min-width: 0;
-  overflow: hidden;
-  white-space: pre;
-  color: var(--fg-editor);
-}
-.squiggle {
-  text-decoration: underline wavy var(--danger);
-  text-decoration-skip-ink: none;
-  text-underline-offset: 3px;
-}
-.peekMessage {
-  line-height: 18px;
-  color: var(--fg-strong);
-  overflow-wrap: anywhere;
-}
-.message-error {
-  color: color-mix(in srgb, var(--danger) 70%, var(--fg-strong));
-}
-.message-warning {
-  color: color-mix(in srgb, var(--warning) 70%, var(--fg-strong));
-}
-.peekActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-.primary,
-.secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: var(--h-button);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-control);
-  font: inherit;
-  cursor: pointer;
-}
-.primary {
-  border: 0;
-  background: var(--bg-button-primary);
-  color: var(--fg-button-primary);
-}
-.primary:hover {
-  background: var(--bg-button-primary-hover);
-}
-.secondary {
-  border: 1px solid var(--border-button);
-  background: var(--bg-button);
-  color: var(--fg-strong);
-}
-.secondary:hover {
-  background: var(--bg-control-hover);
-}
-.key {
-  font-family: var(--font-keys);
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-}
-.peekHint {
-  margin-left: auto;
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .news,
-  .peek {
+  .news {
     animation: none;
   }
   .dot {

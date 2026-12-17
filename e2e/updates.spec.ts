@@ -31,7 +31,15 @@ for (const windowKind of ["project", "welcome", "lightEdit"]) {
       window.__ipc.handlers.app_update_announcement = () => true;
       await checkForUpdates();
     }, windowKind);
-    await expect(page.getByRole("status").filter({ hasText: "OpenIDEA 99.0.0 is available" })).toBeVisible();
+    if (windowKind === "project") {
+      // A click on the status bar's news item opens the Notifications window, with its actions.
+      const news = page.locator("[data-status-news]").filter({ hasText: "OpenIDEA 99.0.0 is available" });
+      await expect(news).toBeVisible();
+      await news.getByRole("button", { name: /^Open: / }).click();
+    } else {
+      // Without a status bar, the answer is a balloon.
+      await expect(page.getByRole("status").filter({ hasText: "OpenIDEA 99.0.0 is available" })).toBeVisible();
+    }
     await expect(page.getByRole("button", { name: "Install and Restart", exact: true })).toBeVisible();
   });
 }
@@ -182,7 +190,9 @@ test("Language Servers downloads release updates, then offers to install them", 
   await expect(balloon).toContainText(
     "rust-analyzer 1.85.0 → 1.86.0. They are installed the next time OpenIDEA starts.",
   );
-  // Its actions are in the peek above the status bar's news item.
-  await balloon.hover();
+  // A click on the status bar's news item, once Settings closes, opens the Notifications window.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await balloon.getByRole("button", { name: /^Open: / }).click();
   await expect(page.getByRole("button", { name: "Install All", exact: true })).toBeVisible();
 });
