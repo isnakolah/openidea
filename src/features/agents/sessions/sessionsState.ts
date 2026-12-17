@@ -6,7 +6,8 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { AgentWorkStatus } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
-import { openHome, useAgents } from "../store";
+import { openHome, releaseRemovedSession, useAgents } from "../store";
+import { isRemoved } from "./sessionsModel";
 import type { SessionsGrouping, TagFilter } from "./workflowModel";
 
 interface SessionsUi {
@@ -54,7 +55,17 @@ export function refreshWorkStatus(): Promise<void> {
   const ids = [...useAgents.getState().tasks.values()].filter((t) => t.status !== "archived").map((t) => t.id);
   inFlight = Promise.resolve()
     .then(() => (ids.length ? call(commands.agentWorkStatus(ids)) : []))
-    .then((list) => useSessionsUi.setState({ status: new Map(list.map((s) => [s.task, s])) }))
+    .then((list) => {
+      const before = useSessionsUi.getState().status;
+      useSessionsUi.setState({ status: new Map(list.map((s) => [s.task, s])) });
+      const tasks = useAgents.getState().tasks;
+      for (const status of list) {
+        const task = tasks.get(status.task);
+        // Only as it goes: a session opened again after its worktree went stays open.
+        if (task && isRemoved(task, status) && !isRemoved(task, before.get(status.task)))
+          releaseRemovedSession(task.id);
+      }
+    })
     .catch(() => {})
     .finally(() => {
       inFlight = null;
