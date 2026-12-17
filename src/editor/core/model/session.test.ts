@@ -10,6 +10,7 @@ import {
   type TabsState,
 } from "./tabs";
 import {
+  hasSavedTabs,
   loadSession,
   parseSession,
   restoreTabsState,
@@ -234,6 +235,39 @@ describe("loading a session with malformed JSON", () => {
 
     expect(JSON.parse(localStorage.getItem(key)!)).toEqual(recovered);
     expect(loadSession(root)).toEqual(recovered);
+  });
+});
+
+describe("whether a checkout saved tabs", () => {
+  const root = "/checkout-tabs";
+  afterEach(() => storeSession(root, null));
+
+  it("is false with no session, or one whose panes are empty", () => {
+    expect(hasSavedTabs(root)).toBe(false);
+    storeSession(root, {
+      version: 1,
+      layout: { kind: "split", dir: "row", children: [{ kind: "pane", tabs: [], active: 0 }] },
+      activePane: 0,
+      files: {},
+    });
+    expect(hasSavedTabs(root)).toBe(false);
+  });
+
+  it("is true with a tab in any pane", () => {
+    storeSession(root, {
+      version: 1,
+      layout: {
+        kind: "split",
+        dir: "row",
+        children: [
+          { kind: "pane", tabs: [], active: 0 },
+          { kind: "pane", tabs: [{ path: `${root}/a.cs` }], active: 0 },
+        ],
+      },
+      activePane: 1,
+      files: {},
+    });
+    expect(hasSavedTabs(root)).toBe(true);
   });
 });
 

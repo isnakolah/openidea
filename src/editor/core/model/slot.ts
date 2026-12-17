@@ -86,8 +86,12 @@ function visibleOnScreen(view: EditorView, pos: number, horizontally = false): b
 const rewritesIndents = (tr: Transaction) =>
   tr.docChanged && (tr.isUserEvent("format.reformat") || tr.isUserEvent("input.indent.convert"));
 
-/** Hidden views kept for showing again, least recently hidden first. */
-const KEPT_VIEWS = 8;
+/**
+ * Hidden views kept for showing again, least recently hidden first. Each holds its DOM and plugins
+ * (several MB for a large file); a tab past these is rebuilt from its kept state when shown again,
+ * at its exact scroll offset, in a few milliseconds.
+ */
+export const KEPT_VIEWS = 3;
 const keptSlots: EditorSlot[] = [];
 
 /**

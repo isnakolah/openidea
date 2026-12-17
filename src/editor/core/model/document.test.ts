@@ -15,7 +15,7 @@ import { createMemoryBackend, type DocDirtyEvent, type MemoryBackend } from "../
 import { _resetLanguages } from "../cm/languages";
 import { heavyExtension } from "../cm/setup";
 import { DocModel, DocumentManager, ModifiedRanges, saveCleanupChanges, useDocMeta } from "./document";
-import { EditorSlot, type SlotHost } from "./slot";
+import { EditorSlot, KEPT_VIEWS, type SlotHost } from "./slot";
 import { formatOptionsOf } from "@/editor/lsp/format";
 import { convertIndentsToSpacesSpec, convertIndentsToTabsSpec } from "../cm/lines";
 
@@ -1025,16 +1025,16 @@ describe("DocumentManager + slots", () => {
   it("destroys the least recently hidden views beyond the kept ones, and kept views on dispose", async () => {
     const { manager } = setup({ "/p/a.txt": "abc" });
     const model = await manager.acquire("/p/a.txt");
-    const slots = Array.from({ length: 8 }, (_, i) => new EditorSlot(model, `t${i}`, host));
+    const slots = Array.from({ length: KEPT_VIEWS }, (_, i) => new EditorSlot(model, `t${i}`, host));
     const views = slots.map((slot) => {
       const view = slot.mount(document.body);
       slot.unmount();
       return view;
     });
     const destroyed = views.map((view) => vi.spyOn(view, "destroy"));
-    slots.push(new EditorSlot(model, "t8", host));
-    slots[8]!.mount(document.body);
-    slots[8]!.unmount();
+    slots.push(new EditorSlot(model, "extra", host));
+    slots[KEPT_VIEWS]!.mount(document.body);
+    slots[KEPT_VIEWS]!.unmount();
     expect(destroyed[0]).toHaveBeenCalled();
     expect(destroyed[1]).not.toHaveBeenCalled();
     // A destroyed view leaves its state behind; showing the tab builds a new view on it.
@@ -1054,7 +1054,7 @@ describe("DocumentManager + slots", () => {
     view.scrollDOM.dispatchEvent(new Event("scroll"));
     slot.unmount();
     const expected = view.scrollSnapshot().value as { range: unknown; yMargin: number; isSnapshot: boolean };
-    const others = Array.from({ length: 8 }, (_, i) => new EditorSlot(model, `t${i + 1}`, host));
+    const others = Array.from({ length: KEPT_VIEWS }, (_, i) => new EditorSlot(model, `t${i + 1}`, host));
     for (const other of others) {
       other.mount(document.body);
       other.unmount();

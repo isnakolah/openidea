@@ -380,10 +380,17 @@ pub struct Behind {
 /// stay, so going back to them is a swap and not a first open; every other one goes once it has
 /// been idle behind its frame for [`IDLE_FOR`], which leaves an agent's next turn or a quick
 /// look back enough time to find it still open.
-fn trim(behind: &[Behind]) -> Vec<String> {
+///
+/// While macOS says memory is short (`pressure`), the one idle the longest goes now, kept or
+/// not, each time it is asked: its page and its language servers (Roslyn alone can hold 1.5 to
+/// 3 GB) are given back before the Mac starts swapping. Ones in use still stay.
+fn trim(behind: &[Behind], pressure: bool) -> Vec<String> {
     let mut idle: Vec<&Behind> = behind.iter().filter(|b| !b.in_use).collect();
     // Most recently behind first; the label settles ties, so the same windows stay each time.
     idle.sort_by(|a, b| a.behind_for.cmp(&b.behind_for).then_with(|| a.label.cmp(&b.label)));
+    if pressure {
+        return idle.last().map(|b| vec![b.label.clone()]).unwrap_or_default();
+    }
     let mut visited = 0;
     idle.into_iter()
         .filter(|b| {
@@ -427,7 +434,7 @@ fn trim_now(app: &AppHandle) {
     if state.quitting() {
         return;
     }
-    for label in trim(&behind(app)) {
+    for label in trim(&behind(app), ide_core::process::memory_pressure()) {
         if listed(app, &label) || app.state::<AppState>().host.window_in_use(&label) || state.is_closing(&label) {
             continue;
         }
@@ -469,19 +476,19 @@ mod tests {
     #[test]
     fn a_window_in_use_is_never_closed() {
         let behind = [window("a", 600, true, false), window("b", 600, true, true)];
-        assert!(trim(&behind).is_empty());
+        assert!(trim(&behind, false).is_empty());
     }
 
     #[test]
     fn the_two_checkouts_looked_at_last_stay_however_long() {
         let behind = [window("a", 300, false, true), window("b", 90, false, true), window("c", 600, false, true)];
-        assert_eq!(trim(&behind), ["c"]);
+        assert_eq!(trim(&behind, false), ["c"]);
     }
 
     #[test]
     fn one_opened_only_for_an_agent_goes_once_it_has_been_idle() {
         let behind = [window("fresh", 2, false, false), window("old", 5, false, false)];
-        assert_eq!(trim(&behind), ["old"]);
+        assert_eq!(trim(&behind, false), ["old"]);
     }
 
     #[test]
@@ -492,12 +499,19 @@ mod tests {
             window("c", 3, false, true),
             window("d", 30, false, true),
         ];
-        assert_eq!(trim(&behind), ["d"]);
+        assert_eq!(trim(&behind, false), ["d"]);
+    }
+
+    #[test]
+    fn under_memory_pressure_the_longest_idle_goes_even_if_kept() {
+        let behind = [window("busy", 90, true, true), window("a", 1, false, true), window("b", 3, false, true)];
+        assert_eq!(trim(&behind, true), ["b"]);
+        assert!(trim(&[window("busy", 90, true, false)], true).is_empty());
     }
 
     #[test]
     fn a_working_checkout_does_not_take_a_kept_place() {
         let behind = [window("busy", 1, true, true), window("a", 20, false, true), window("b", 40, false, true)];
-        assert!(trim(&behind).is_empty());
+        assert!(trim(&behind, false).is_empty());
     }
 }

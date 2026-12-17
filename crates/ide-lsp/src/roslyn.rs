@@ -204,10 +204,88 @@ struct ProjectContext {
     miscellaneous: bool,
 }
 
-/// Whether Roslyn's answer to [`PROJECT_CONTEXTS`] puts the document in none of its projects. An
-/// answer it can't read doesn't, so an older Roslyn never reloads a project for a save.
-pub(crate) fn outside_projects(reply: &serde_json::Value) -> bool {
-    ProjectContexts::deserialize(reply).is_ok_and(|r| r.contexts.iter().all(|c| c.miscellaneous))
+/// Whether Roslyn's answer to [`PROJECT_CONTEXTS`] puts the document in none of its projects.
+/// `None` for an answer it can't read.
+pub(crate) fn read_outside_projects(reply: &serde_json::Value) -> Option<bool> {
+    ProjectContexts::deserialize(reply).ok().map(|r| r.contexts.iter().all(|c| c.miscellaneous))
+}
+
+/// Whether a Roslyn log line says it finished loading or reloading projects of the solution (not
+/// its miscellaneous files): what it answered about their documents before may have changed.
+pub(crate) fn finished_project_load(message: &str) -> bool {
+    message.contains("[LanguageServerProjectSystem] Completed (re)load of")
+}
+
+/// One Roslyn loads its solution at a time: two loading together share the CPU, and each takes
+/// as long as both would one after the other (16 s each in an app log, against 4 s alone), so a
+/// checkout an agent opens slows the one being looked at. The next one waits for its turn, up to
+/// [`LOAD_TURN_WAIT`]; a turn ends when its load finishes or after [`LOAD_TURN_MAX`].
+static LOAD_TURN: std::sync::LazyLock<std::sync::Arc<tokio::sync::Semaphore>> =
+    std::sync::LazyLock::new(|| std::sync::Arc::new(tokio::sync::Semaphore::new(1)));
+/// The turns being held, by server instance (its address and generation).
+static LOAD_TURNS: std::sync::LazyLock<
+    parking_lot::Mutex<std::collections::HashMap<(usize, u64), tokio::sync::OwnedSemaphorePermit>>,
+> = std::sync::LazyLock::new(Default::default);
+pub(crate) const LOAD_TURN_WAIT: Duration = Duration::from_secs(45);
+pub(crate) const LOAD_TURN_MAX: Duration = Duration::from_secs(90);
+
+/// Waits until no other Roslyn is loading its solution (at most [`LOAD_TURN_WAIT`]), then holds the
+/// turn for the instance `key` until [`end_load_turn`] or [`LOAD_TURN_MAX`].
+pub(crate) async fn take_load_turn(key: (usize, u64)) {
+    let Ok(Ok(permit)) = tokio::time::timeout(LOAD_TURN_WAIT, LOAD_TURN.clone().acquire_owned()).await else {
+        return;
+    };
+    LOAD_TURNS.lock().insert(key, permit);
+    tokio::spawn(async move {
+        tokio::time::sleep(LOAD_TURN_MAX).await;
+        end_load_turn(key);
+    });
+}
+
+/// Lets the next Roslyn load: the instance `key` finished loading, or stopped.
+pub(crate) fn end_load_turn(key: (usize, u64)) {
+    LOAD_TURNS.lock().remove(&key);
+}
+
+/// Up to this many source files created at once outside the editor are each checked against
+/// Roslyn's projects before a project is reloaded for them; more (a checkout, a generator run)
+/// reload the projects above them straight away.
+pub(crate) const CHECKED_CREATES: usize = 32;
+
+/// Files whose change has Roslyn reload a project: the project files, MSBuild's imports and
+/// NuGet's restore output.
+fn reloads_project(path: &Path) -> bool {
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or_default().to_ascii_lowercase();
+    matches!(ext.as_str(), "csproj" | "vbproj" | "fsproj" | "props" | "targets")
+        || path.file_name().is_some_and(|n| n == "project.assets.json")
+}
+
+/// Larger project files are always reported.
+const MAX_HASHED_BYTES: u64 = 32 * 1024 * 1024;
+
+/// Whether `path`, reported as created or changed, is a project file with the content it had
+/// when last reported: a build or restore that rewrote it byte for byte, which would have Roslyn
+/// reload the project for nothing. Records the content seen; the first report of a file is sent.
+pub(crate) fn same_project_file(
+    hashes: &parking_lot::Mutex<std::collections::HashMap<PathBuf, u64>>,
+    path: &Path,
+) -> bool {
+    use std::hash::{Hash, Hasher};
+    if !reloads_project(path) {
+        return false;
+    }
+    let bytes = match std::fs::metadata(path) {
+        Ok(meta) if meta.len() <= MAX_HASHED_BYTES => std::fs::read(path).ok(),
+        _ => None,
+    };
+    let Some(bytes) = bytes else {
+        hashes.lock().remove(path);
+        return false;
+    };
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut hasher);
+    let hash = hasher.finish();
+    hashes.lock().insert(path.to_path_buf(), hash) == Some(hash)
 }
 
 /// The method that reruns Roslyn's source generators.
@@ -519,13 +597,39 @@ mod tests {
     #[test]
     fn a_document_only_in_miscellaneous_files_is_outside_the_projects() {
         let contexts = |list: serde_json::Value| json!({ "_vs_projectContexts": list, "_vs_defaultIndex": 0 });
-        assert!(outside_projects(&contexts(
-            json!([{ "_vs_label": "Miscellaneous Files", "_vs_is_miscellaneous": true }])
-        )));
-        assert!(!outside_projects(&contexts(json!([{ "_vs_label": "Api (net10.0)", "_vs_is_miscellaneous": false }]))));
-        assert!(!outside_projects(&contexts(json!([{ "_vs_label": "Api" }, { "_vs_is_miscellaneous": true }]))));
-        // An older Roslyn: no answer to read, so no reload.
-        assert!(!outside_projects(&serde_json::Value::Null));
+        let outside = |list| read_outside_projects(&contexts(list));
+        assert_eq!(outside(json!([{ "_vs_label": "Miscellaneous Files", "_vs_is_miscellaneous": true }])), Some(true));
+        assert_eq!(outside(json!([{ "_vs_label": "Api (net10.0)", "_vs_is_miscellaneous": false }])), Some(false));
+        assert_eq!(outside(json!([{ "_vs_label": "Api" }, { "_vs_is_miscellaneous": true }])), Some(false));
+        // A document Roslyn has in no project at all, a file it has never seen.
+        assert_eq!(outside(json!([])), Some(true));
+        // An older Roslyn: no answer to read.
+        assert_eq!(read_outside_projects(&serde_json::Value::Null), None);
+    }
+
+    #[test]
+    fn a_project_file_rewritten_byte_for_byte_is_not_reported_again() {
+        let tmp = tempfile::tempdir().unwrap();
+        let hashes = parking_lot::Mutex::new(std::collections::HashMap::new());
+        let assets = tmp.path().join("obj/project.assets.json");
+        std::fs::create_dir_all(assets.parent().unwrap()).unwrap();
+        std::fs::write(&assets, "{\"version\": 3}").unwrap();
+        assert!(!same_project_file(&hashes, &assets), "the first report is sent");
+        assert!(same_project_file(&hashes, &assets), "a rewrite with the same content");
+        std::fs::write(&assets, "{\"version\": 4}").unwrap();
+        assert!(!same_project_file(&hashes, &assets), "new content");
+        let source = tmp.path().join("Program.cs");
+        std::fs::write(&source, "class P {}").unwrap();
+        assert!(!same_project_file(&hashes, &source) && !same_project_file(&hashes, &source), "not a project file");
+    }
+
+    #[test]
+    fn a_finished_project_load_is_told_from_miscellaneous_files() {
+        assert!(finished_project_load(
+            "[LanguageServerProjectSystem] Completed (re)load of 1 project(s) in 00:00:00.9873400"
+        ));
+        assert!(!finished_project_load("[FileBasedProgramsProjectSystem] Completed (re)load of 1 project(s)"));
+        assert!(!finished_project_load("[LanguageServerProjectSystem] Successfully completed load of /a/Api.csproj"));
     }
 
     #[test]

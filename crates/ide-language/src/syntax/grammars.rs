@@ -178,7 +178,8 @@ pub(crate) static SPECS: &[Spec] = &[
         name: "csharp",
         language: tree_sitter_c_sharp::LANGUAGE,
         outline: outline!("csharp"),
-        highlights: None,
+        // Drawn over the stream mode (`GRAMMAR_SUPPLEMENTED` in the editor) until Roslyn colours the file.
+        highlights: Some(Highlights { query: highlights!("csharp"), first_wins: false }),
         fold_nodes: &["preproc_region", "raw_string_literal", "verbatim_string_literal"],
         fold_bodies: NONE,
         imports: &["using_directive"],

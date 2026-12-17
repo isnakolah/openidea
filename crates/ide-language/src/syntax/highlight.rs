@@ -413,6 +413,36 @@ mod tests {
     }
 
     #[test]
+    fn csharp_supplements_stream_highlighting_with_what_names_are() {
+        use SyntaxHighlightKind as K;
+        let src = "using System.Text;\nnamespace Shop.Orders;\n[Obsolete(\"old\")]\npublic sealed class OrderService : IOrderService\n{\n    private readonly ILogger<OrderService> _logger;\n    public int Count { get; set; }\n    public OrderService(ILogger<OrderService> logger) { _logger = logger; }\n    public async Task<Order> PlaceAsync(OrderId id)\n    {\n        var order = new Order(id);\n        _logger.LogInformation(\"placed\");\n        return Map<Order>(order);\n    }\n}\npublic enum Status { Open, Closed }\n";
+        let got = spans("csharp", src);
+        for (text, expected) in [
+            ("System.Text", K::Namespace),
+            ("Shop.Orders", K::Namespace),
+            ("Obsolete", K::Attribute),
+            ("OrderService", K::Type),
+            ("IOrderService", K::Type),
+            ("ILogger", K::Type),
+            ("_logger", K::Property),
+            ("Count", K::Property),
+            ("PlaceAsync", K::Function),
+            ("Task", K::Type),
+            ("OrderId", K::Type),
+            ("Order", K::Type),
+            ("LogInformation", K::FunctionCall),
+            ("Map", K::FunctionCall),
+            ("Open", K::Constant),
+            ("Status", K::Type),
+        ] {
+            assert!(
+                got.iter().any(|(word, kind)| word == text && *kind == expected),
+                "missing {text}: {expected:?} in {got:?}"
+            );
+        }
+    }
+
+    #[test]
     fn shell_scripts_highlight_declarations_commands_and_function_names() {
         use SyntaxHighlightKind as K;
         let src = "this::check_process() {\n  local process\n  process=\"${1:?}\"\n  if [ -x \"$(command -v pgrep)\" ]; then\n    if pgrep -f -q \"${process}\"; then\n      functions::exit 1 \"'${process}' is running\"\n    fi\n  fi\n}\n# done\n";

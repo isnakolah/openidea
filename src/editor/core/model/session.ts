@@ -236,6 +236,14 @@ export function restoreTabsState(session: EditorSession, fileKey: (path: string)
   return { layout, panes, activePane: order[Math.min(session.activePane, order.length - 1)]!, closed: [] };
 }
 
+/** Whether `root` has a saved session with a tab to open again. */
+export function hasSavedTabs(root: string): boolean {
+  const any = (layout: SessionLayout): boolean =>
+    layout.kind === "pane" ? layout.tabs.length > 0 : layout.children.some(any);
+  const session = loadSession(root);
+  return !!session && any(session.layout);
+}
+
 export function loadSession(root: string): EditorSession | null {
   try {
     const legacyRemote = parseRemoteLocation(root)?.path;
