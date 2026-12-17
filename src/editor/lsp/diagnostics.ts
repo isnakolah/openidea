@@ -236,6 +236,19 @@ export function markerBarProblems(state: EditorState): readonly ProblemMark[] {
   return state.field(marksField, false) ?? NO_MARKS;
 }
 
+/** The producer of the problems Build and Recompile report (`compile::DIAGNOSTICS_SOURCE`). */
+const BUILD_SOURCE = "build";
+
+/**
+ * A build's problems describe the file as it was built. Once its text changes they no longer
+ * do: an error just fixed would keep its mark until the next build. They go, in the editor and
+ * in Problems; the language server's analysis, which follows every edit, and the next build
+ * report what is wrong now.
+ */
+function dropBuildProblems(path: string | undefined) {
+  if (path && byPath.get(path)?.has(BUILD_SOURCE)) setFileDiagnostics(path, BUILD_SOURCE, []);
+}
+
 const diagnosticsSync = ViewPlugin.fromClass(
   class {
     private unsubscribe: () => void;
@@ -318,6 +331,7 @@ const diagnosticsSync = ViewPlugin.fromClass(
     }
     update(u: ViewUpdate) {
       if (u.docChanged) for (const anchor of this.anchors.values()) anchor.changes = anchor.changes.compose(u.changes);
+      if (u.docChanged) dropBuildProblems(this.view.state.facet(lspDoc)?.path);
       if (u.transactions.some((tr) => tr.effects.some((e) => e.is(setHighlightingLevel)))) this.schedule();
       if (this.skipped && shownAgain(u)) this.schedule();
     }
