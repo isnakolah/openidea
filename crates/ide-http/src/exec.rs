@@ -971,7 +971,7 @@ mod tests {
             headers: vec![("Authorization".into(), "Bearer secret".into())],
             body: None,
         };
-        let r = execute(&req, &CancellationToken::new()).await.unwrap();
+        let r = execute(&req, false, &CancellationToken::new()).await.unwrap();
         let seen_a = server_a.await.unwrap();
         let seen_b = server_b.await.unwrap();
         assert!(seen_a[0].0.to_ascii_lowercase().contains("authorization: bearer secret"), "{}", seen_a[0].0);
