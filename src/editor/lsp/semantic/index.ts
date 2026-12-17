@@ -24,8 +24,8 @@ import {
   type Text,
 } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from "@codemirror/view";
-import type { EditorDocContext } from "@/editor/api";
-import { commands, type SemanticTokens } from "@/platform/ipc";
+import { shownAgain, type EditorDocContext } from "@/editor/api";
+import { commands, isCancelled, type SemanticTokens } from "@/platform/ipc";
 import { editorPrefs } from "@/platform/editorSettings";
 import { debounce, docOf, isUnavailable, lspRequest } from "../lsp";
 import { featureBackoff, onLspRefresh, onServerSettled } from "../availability";
@@ -274,6 +274,21 @@ export function semanticHighlights(state: EditorState): DecorationSet {
 /** Files longer than this get the semantic colours of the lines on screen before the whole file's. */
 const VISIBLE_FIRST_LINES = 400;
 
+/**
+ * After an edit to a file longer than this, the server is asked for the colours of the lines on
+ * screen first (`semanticTokens/range`): Roslyn answers a screenful several times sooner than a
+ * whole file. The whole file follows once typing pauses.
+ */
+const RANGE_AFTER_EDIT_LINES = 120;
+/** Lines above and below the screen that the colours asked for after an edit cover too. */
+const RANGE_MARGIN_LINES = 30;
+/** After the last keystroke, how long until the colours of the lines on screen are asked for. */
+const EDIT_MS = 250;
+/** After the last keystroke, how long until the whole file's colours are asked for. */
+const IDLE_MS = 1500;
+/** Waits before asking again after a request failed (a timeout while the server loads). */
+const RETRY_MS = [1000, 3000, 8000, 20000];
+
 /** After the last edit, how long until the whole file's syntax colours are recomputed (see `rangesIn`). */
 const SETTLE_MS = 300;
 /** More separate edited places than this (Replace All, many carets) are recomputed with the whole file at once. */
@@ -299,6 +314,17 @@ function lineWindows(doc: Text, ranges: ReadonlyArray<{ from: number; to: number
 const semanticPlugin = ViewPlugin.fromClass(
   class {
     private refresh = debounce(() => void this.run(), 600);
+    private afterEdit = debounce(() => void this.runVisible(), EDIT_MS);
+    private whenIdle = debounce(() => void this.run(), IDLE_MS);
+    private retryTimer: ReturnType<typeof setTimeout> | undefined;
+    /** Failed requests in a row, for the wait before the next one. */
+    private failures = 0;
+    /** A request was skipped while the view was hidden: it is made when the view shows again. */
+    private skipped = false;
+    /** The server has answered the whole file at least once. */
+    private answered = false;
+    /** A request for the lines on screen is on its way: the next one waits for it. */
+    private visibleInFlight = false;
     private settle = debounce(() => {
       if (!this.destroyed) this.refreshSyntax(this.view.state.doc);
     }, SETTLE_MS);
@@ -343,9 +369,17 @@ const semanticPlugin = ViewPlugin.fromClass(
       // The parser and the document's language are reconfigured in separate transactions.
       const switched = semantics !== this.semantics;
       this.semantics = semantics;
+      if (this.skipped && (shownAgain(u) || this.view.dom.isConnected)) {
+        this.skipped = false;
+        this.refresh();
+      }
       if (u.docChanged || tree !== this.tree || switched) {
         this.tree = tree;
-        this.refresh();
+        // A new parse tree alone changes no server colours once the server has answered: the
+        // syntax passes below redo theirs.
+        if (switched) this.refresh();
+        else if (u.docChanged) this.serverColoursAfterEdit();
+        else if (!this.answered) this.refresh();
         const edited =
           switched ||
           semantics?.rangesIn ||
@@ -414,6 +448,18 @@ const semanticPlugin = ViewPlugin.fromClass(
           if (!this.destroyed && this.view.state.doc === last.doc) this.decorate(last.doc, last.tokens);
         });
       else this.refresh();
+    }
+    /** After an edit: the lines on screen soon in a long file, the whole file once typing pauses. */
+    serverColoursAfterEdit() {
+      clearTimeout(this.retryTimer);
+      if (this.view.state.doc.lines > RANGE_AFTER_EDIT_LINES) {
+        this.afterEdit();
+        this.whenIdle();
+      } else {
+        this.afterEdit.cancel();
+        this.whenIdle.cancel();
+        this.refresh();
+      }
     }
     /**
      * `refreshSyntax` limited to the queued ranges and the viewport, through `rangesIn`: there the marks come out
@@ -549,11 +595,76 @@ const semanticPlugin = ViewPlugin.fromClass(
         ),
       });
     }
+    /**
+     * The colours of the lines on screen (and a margin) after an edit, put in place of theirs; the
+     * rest of the file keeps its mapped marks until the whole file's answer.
+     */
+    async runVisible() {
+      const view = this.view;
+      const doc = docOf(view);
+      if (!doc || semanticBackoff.active(doc.doc)) return;
+      if (!view.dom.isConnected) {
+        this.skipped = true;
+        return;
+      }
+      if (this.visibleInFlight) {
+        this.afterEdit();
+        return;
+      }
+      const state = view.state;
+      const first = state.doc.lineAt(view.viewport.from).number;
+      const last = state.doc.lineAt(view.viewport.to).number;
+      const from = state.doc.line(Math.max(1, first - RANGE_MARGIN_LINES)).from;
+      const to = state.doc.line(Math.min(state.doc.lines, last + RANGE_MARGIN_LINES)).to;
+      const range = { start: offsetToPos(state.doc, from), end: offsetToPos(state.doc, to) };
+      this.visibleInFlight = true;
+      let tokens: SemanticTokens | null = null;
+      try {
+        tokens = await lspRequest(() => commands.lspSemanticTokensRange(doc.doc, range));
+      } catch (e) {
+        if (isUnavailable(e)) semanticBackoff.mark(doc.doc);
+        return;
+      } finally {
+        this.visibleInFlight = false;
+      }
+      if (this.destroyed) return;
+      // A server that answers no ranges: the whole file now instead of after the pause.
+      if (!tokens) {
+        this.whenIdle.cancel();
+        return this.run();
+      }
+      if (view.state.doc === state.doc) this.decorateRange(state.doc, tokens, from, to);
+    }
+    /** `decorate` for the lines from `from` to `to` alone, with the server's tokens for them. */
+    decorateRange(doc: Text, tokens: SemanticTokens, from: number, to: number) {
+      if (highlightingLevelOf(this.view.state) === "none") return;
+      const marks: Range<Decoration>[] = [];
+      semanticMarks(doc, tokens, this.rainbow, docOf(this.view)?.language, syntaxTree(this.view.state)).between(
+        from,
+        to,
+        (f, t, d) => {
+          if (f >= from && t <= to) marks.push(d.range(f, t));
+        },
+      );
+      const deco = this.view.state.field(semanticField).update({
+        filter: (f, t) => f < from || t > to,
+        filterFrom: from,
+        filterTo: to,
+        add: marks,
+        sort: true,
+      });
+      this.view.dispatch({ effects: setSemantic.of(deco) });
+    }
     /** `visibleFirst`: in a long file, the lines on screen are coloured before the whole file's answer. */
     async run(visibleFirst = false) {
       const view = this.view;
       const doc = docOf(view);
-      if (!doc || semanticBackoff.active(doc.doc) || !view.dom.isConnected) return;
+      if (!doc || semanticBackoff.active(doc.doc)) return;
+      if (!view.dom.isConnected) {
+        this.skipped = true;
+        return;
+      }
+      this.whenIdle.cancel();
       const state = view.state;
       let whole = false;
       if (visibleFirst && state.doc.lines > VISIBLE_FIRST_LINES) {
@@ -569,15 +680,29 @@ const semanticPlugin = ViewPlugin.fromClass(
       try {
         const tokens = await lspRequest(() => commands.lspSemanticTokens(doc.doc));
         whole = true;
+        this.failures = 0;
+        this.answered = true;
+        if (this.destroyed) return;
         if (view.state.doc !== state.doc) return this.refresh();
         this.decorate(state.doc, tokens);
       } catch (e) {
         if (isUnavailable(e)) semanticBackoff.mark(doc.doc);
+        else if (!this.destroyed && !isCancelled(e)) {
+          // A timeout or an error while the server loads: ask again, less often each time, so
+          // the colours come back without waiting for an edit.
+          const wait = RETRY_MS[Math.min(this.failures, RETRY_MS.length - 1)]!;
+          this.failures++;
+          clearTimeout(this.retryTimer);
+          this.retryTimer = setTimeout(() => void this.run(), wait);
+        }
       }
     }
     destroy() {
       this.destroyed = true;
       this.refresh.cancel();
+      this.afterEdit.cancel();
+      this.whenIdle.cancel();
+      clearTimeout(this.retryTimer);
       this.settle.cancel();
       this.offReady();
       this.offSettled();

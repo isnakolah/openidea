@@ -65,6 +65,16 @@ pub async fn checkout_show(
     crate::checkouts::show(&app, window.label(), &path, then).await
 }
 
+/// Opens a window for checkout `path` of this window's project behind its frame, if none has it:
+/// an agent's new worktree, prepared before the user or the agent first needs it, so going there is
+/// a swap. Whether a window has it or is opening it now.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn checkout_prepare(app: AppHandle, path: PathBuf) -> bool {
+    crate::checkouts::open_behind(&app, &path)
+}
+
 /// This window did what the frame asked of it before showing it (`openidea://checkout-present`).
 #[desktop_command(trust = always)]
 #[tauri::command]
@@ -1242,6 +1252,7 @@ ide_command::desktop_domain!(
     app_update_announcement,
     app_update_status,
     app_update_window_ready,
+    checkout_prepare,
     checkout_presented,
     checkout_show,
     menu_configure,

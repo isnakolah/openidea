@@ -36,6 +36,9 @@ pub struct Running {
     /// Open Roslyn documents created on disk whose projects were reloaded because Roslyn had them
     /// in no project. Each once: a save replaces the file, which also reads as a create.
     pub taken_into_projects: Arc<Mutex<std::collections::HashSet<PathBuf>>>,
+    /// The content last reported to Roslyn of each project file (`.csproj`, `.props`,
+    /// `project.assets.json`) by hash, so one rewritten byte for byte reloads nothing.
+    pub project_file_hashes: Arc<Mutex<HashMap<PathBuf, u64>>>,
 }
 
 impl Running {

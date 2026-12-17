@@ -1588,13 +1588,15 @@ impl LspManager {
         .await
         .unwrap_or_else(|e| Err(LaunchError::Failed(e.to_string())));
 
-        let peer = match launched {
+        // Whether it is a local process, not a connection or a test's stand-in.
+        let (peer, local_process) = match launched {
             Ok((peer, binary)) => {
+                let local = binary.is_some();
                 if !server.set_resolved_binary(generation, binary) {
                     Self::kill_peer(&server, &peer).await;
                     return;
                 }
-                peer
+                (peer, local)
             }
             Err(LaunchError::Missing) => {
                 let cfg = server.effective_config();
@@ -1710,10 +1712,15 @@ impl LspManager {
             documents: Default::default(),
             opened_projects: Default::default(),
             taken_into_projects: Default::default(),
+            project_file_hashes: Default::default(),
         };
         if !server.set_initializing(run.clone()) {
             Self::kill_peer(&server, &peer).await;
             return;
+        }
+        if server.name == roslyn::NAME && local_process {
+            // Roslyn starts loading the solution on `initialized`.
+            roslyn::take_load_turn((Arc::as_ptr(&server) as usize, generation)).await;
         }
         if let Err(e) = peer.notify("initialized", json!({})) {
             tracing::warn!("{}: {e}", server.name);
@@ -4745,6 +4752,9 @@ impl LspManager {
             drop(watchers);
             let stale: Vec<PathBuf>;
             if s.name == roslyn::NAME {
+                changes.retain(|(p, change)| {
+                    *change == Change::Deleted || !roslyn::same_project_file(&run.project_file_hashes, p)
+                });
                 // Once each: Roslyn watches the projects it has loaded. One opened before a project
                 // it references existed resolves the reference only when it reloads.
                 let mut opened = run.opened_projects.lock();
@@ -4781,14 +4791,27 @@ impl LspManager {
                             && languages.contains(&self.languages.detect(p, None))
                     })
                     .partition(|p| send(p, Change::Created));
+                // A tool that writes a file by replacing it (an agent's edit, a formatter) reports
+                // a create for a file Roslyn has had all along, and a reload costs seconds of
+                // stale colours and problems. So a few are checked first, like the open ones
+                // below; many at once (a checkout) reload their projects without asking.
+                let (closed, check): (Vec<&PathBuf>, Vec<&PathBuf>) =
+                    if closed.len() > roslyn::CHECKED_CREATES { (closed, Vec::new()) } else { (Vec::new(), closed) };
                 projects = roslyn::projects_above(closed.iter().map(|p| p.as_path()), &roots);
                 // An open one is reloaded with its project only when Roslyn has it in none: the
                 // editor's own new file, not a save that replaced the file.
                 let taken = run.taken_into_projects.lock();
-                let open: Vec<PathBuf> = open.into_iter().filter(|p| !taken.contains(*p)).cloned().collect();
+                // A closed file Roslyn can't say anything about is reloaded as before.
+                let ask: Vec<(PathBuf, bool)> = open
+                    .into_iter()
+                    .map(|p| (p, false))
+                    .chain(check.into_iter().map(|p| (p, true)))
+                    .filter(|(p, _)| !taken.contains(*p))
+                    .map(|(p, reload_unsure)| (p.clone(), reload_unsure))
+                    .collect();
                 drop(taken);
-                if !open.is_empty() {
-                    self.runtime.spawn(Self::take_into_projects(run.clone(), open, roots.clone()));
+                if !ask.is_empty() {
+                    self.runtime.spawn(Self::take_into_projects(run.clone(), ask, roots.clone()));
                 }
                 let new: Vec<(&PathBuf, Change)> = projects
                     .iter()
@@ -4830,24 +4853,29 @@ impl LspManager {
         }
     }
 
-    /// Reloads the projects above the files among `created` (open documents of Roslyn's `run`)
-    /// that Roslyn has in none of its projects, so their code sees the rest of the project.
-    async fn take_into_projects(run: Running, created: Vec<PathBuf>, roots: Vec<PathBuf>) {
+    /// Reloads the projects above the files among `created` that Roslyn has in none of its
+    /// projects, so their code sees the rest of the project. Each file comes with whether to
+    /// reload when Roslyn gives no answer about it.
+    async fn take_into_projects(run: Running, created: Vec<(PathBuf, bool)>, roots: Vec<PathBuf>) {
         let mut outside = Vec::new();
-        for path in created {
+        for (path, reload_unsure) in created {
             let params = json!({ "_vs_textDocument": {
                 "uri": uri::path_to_uri(&path), "languageId": "csharp", "version": 0, "text": "",
             } });
             let asked = run.peer.request::<_, Value>(roslyn::PROJECT_CONTEXTS, params, None);
-            match tokio::time::timeout(DEFAULT_TIMEOUT, asked).await {
-                Ok(Ok(reply)) if roslyn::outside_projects(&reply) => {
-                    if run.taken_into_projects.lock().insert(path.clone()) {
-                        outside.push(path);
-                    }
+            let take = match tokio::time::timeout(DEFAULT_TIMEOUT, asked).await {
+                Ok(Ok(reply)) => roslyn::read_outside_projects(&reply).unwrap_or(reload_unsure),
+                Ok(Err(e)) => {
+                    tracing::debug!("{}: {e}", roslyn::PROJECT_CONTEXTS);
+                    reload_unsure
                 }
-                Ok(Ok(_)) => {}
-                Ok(Err(e)) => tracing::debug!("{}: {e}", roslyn::PROJECT_CONTEXTS),
-                Err(_) => tracing::debug!("{}: timed out", roslyn::PROJECT_CONTEXTS),
+                Err(_) => {
+                    tracing::debug!("{}: timed out", roslyn::PROJECT_CONTEXTS);
+                    reload_unsure
+                }
+            };
+            if take && run.taken_into_projects.lock().insert(path.clone()) {
+                outside.push(path);
             }
         }
         let projects = roslyn::projects_above(outside.iter().map(PathBuf::as_path), &roots);
@@ -5185,7 +5213,13 @@ impl LspManager {
                 let lenses = self
                     .call_retrying::<_, Option<Vec<lsp::CodeLens>>>(t, "textDocument/codeLens", params, DEFAULT_TIMEOUT)
                     .await?;
-                let lenses = lenses.unwrap_or_default();
+                let mut lenses = lenses.unwrap_or_default();
+                // Roslyn's unresolved lenses are its reference counts, each one a search over the
+                // whole solution. The editor drops reference counts (Code Vision's Usages shows
+                // them), so they are not resolved at all: the run and debug test lenses come resolved.
+                if t.server.name == roslyn::NAME {
+                    lenses.retain(|l| l.command.is_some());
+                }
                 if !t.caps().has_sub("codeLensProvider", "resolveProvider") {
                     return Ok::<_, IdeError>((t, lenses));
                 }
@@ -6771,6 +6805,7 @@ mod jdt_origin_tests {
             documents: Default::default(),
             opened_projects: Default::default(),
             taken_into_projects: Default::default(),
+            project_file_hashes: Default::default(),
         };
         assert!(server.mark_ready(generation, run.clone()));
         Target::new(server, run)

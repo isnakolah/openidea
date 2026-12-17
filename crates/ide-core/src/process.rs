@@ -54,6 +54,33 @@ fn macos_nofile_cap() -> std::io::Result<libc::rlim_t> {
     Ok(cap as libc::rlim_t)
 }
 
+/// Whether macOS says memory is short: its memory pressure is at warning or critical, the level at
+/// which it starts compressing and swapping. Always false elsewhere.
+pub fn memory_pressure() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        let mut level: libc::c_int = 0;
+        let mut size = std::mem::size_of_val(&level);
+        // SAFETY: kern.memorystatus_vm_pressure_level is an int sysctl; the buffer is writable and
+        // no new value is passed.
+        let result = unsafe {
+            libc::sysctlbyname(
+                c"kern.memorystatus_vm_pressure_level".as_ptr(),
+                (&mut level as *mut libc::c_int).cast(),
+                &mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        // 1 normal, 2 warning, 4 critical.
+        result == 0 && level >= 2
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn nofile_target(soft: libc::rlim_t, hard: libc::rlim_t, cap: libc::rlim_t) -> libc::rlim_t {
     soft.max(hard.min(cap))

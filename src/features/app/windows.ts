@@ -31,7 +31,7 @@ import { chooseProjectWindow, openRemoteProject, type ProjectWindowOverride } fr
 import { switchCheckout } from "@/workbench/switchCheckout";
 import { openTabColorPicker } from "@/workbench/TabColorPicker";
 import { cycleWindowTab, useWindowGroup } from "@/platform/windowGroups";
-import { editorSwitching, seedEditorSession } from "@/editor/api";
+import { editorSessionHasTabs, editorSwitching, seedEditorSession } from "@/editor/api";
 import { adoptSavedToolWindowSizes } from "@/workbench/toolwindows/store";
 import { showWorkspaceDialog } from "./WorkspaceDialog";
 import { sharedWindowActions } from "./sharedWindowActions";
@@ -433,7 +433,8 @@ async function consumePendingLaunch(): Promise<void> {
       if (launch.checkout?.seedFrom) await seedEditorSession(project, launch.checkout.seedFrom);
       const opened = launch.switchCheckout ? await switchCheckout(project) : await openHere(project);
       if (!opened) return;
-      if (launch.checkout) await tabsRestored();
+      // Without saved tabs there is nothing to wait for.
+      if (launch.checkout && (await editorSessionHasTabs(project))) await tabsRestored();
     }
     if (launch.diff && launch.diffBeforeFiles) {
       const diff = launch.diff;

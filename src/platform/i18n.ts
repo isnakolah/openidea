@@ -130,6 +130,22 @@ const keptInEnglish = (text: string) => sources !== undefined && Object.hasOwn(s
 
 let switchToken = 0;
 
+/** The locale the window used last, so the next one can load its catalogs while settings load. */
+const LAST_LOCALE_KEY = "openidea.lastLocale";
+
+/** Starts loading the catalogs of the locale the window used last; `setLocale` then finds them loaded. */
+export function preloadLastLocale(): void {
+  let last: string | null = null;
+  try {
+    last = localStorage.getItem(LAST_LOCALE_KEY);
+  } catch {
+    return;
+  }
+  const locale = resolveLocale(last);
+  if (locale === DEFAULT_LOCALE) return;
+  void Promise.all([loadCatalog(locale), loadTexts(locale), loadSources()]).catch(() => {});
+}
+
 /** Switches the UI locale (loading its catalog on first use). Unsupported tags fall back to English. */
 export async function setLocale(input: string | null | undefined): Promise<Locale> {
   const locale = resolveLocale(input);
@@ -144,6 +160,11 @@ export async function setLocale(input: string | null | undefined): Promise<Local
   if (token === switchToken) {
     useI18n.setState({ locale, messages: merged(locale), texts: textCatalogs.get(locale) ?? {} });
     if (typeof document !== "undefined") document.documentElement.lang = LOCALES[locale].tag;
+    try {
+      localStorage.setItem(LAST_LOCALE_KEY, locale);
+    } catch {
+      // Storage may be unavailable (private browsing); the next start just loads it later.
+    }
   }
   return locale;
 }

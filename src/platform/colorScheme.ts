@@ -778,11 +778,22 @@ let source: string = tokensCss;
 let parsed: ReturnType<typeof blocks> | null = null;
 const resolvedCache = new Map<string, Vars>();
 
+let fingerprint: string | null = null;
+
 /** Replaces the token source (tests: CSS `?raw` imports are empty under vitest). */
 export function _setSchemeSource(css: string) {
   source = css;
   parsed = null;
+  fingerprint = null;
   resolvedCache.clear();
+}
+
+/** Tells this build's token source from another's: a stored scheme stylesheet is kept only for the same. */
+export function schemeSourceFingerprint(): string {
+  if (fingerprint !== null) return fingerprint;
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < source.length; i++) hash = Math.imul(hash ^ source.charCodeAt(i), 0x01000193);
+  return (fingerprint = `${source.length}:${(hash >>> 0).toString(36)}`);
 }
 
 /**
