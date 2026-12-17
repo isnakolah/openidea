@@ -1382,6 +1382,47 @@ async fn roslyn_hears_a_new_source_files_project_as_changed() {
     }
 }
 
+/// A file the editor creates is open before the watcher reports it, and Roslyn keeps it in its
+/// miscellaneous files: its project is reloaded once. A save replaces an open file, which also
+/// reads as a create; one Roslyn has in a project reloads nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn roslyn_reloads_the_project_of_a_new_open_file_only_when_it_is_in_none() {
+    let h = harness_for("csharp", "cs", &[(ROSLYN, incremental_caps())], &[]);
+    let project = h.root.join("App.csproj");
+    std::fs::write(&project, "<Project />").unwrap();
+    let (_, program) = h.open("Program.cs", "class Program {}");
+    let (_, fresh) = h.open("Fresh.cs", "class Fresh {}");
+    h.wait_status(ROSLYN, ServerStatus::Ready).await;
+    let s = h.launcher.state(ROSLYN);
+    let fresh_uri = uri_of(&fresh);
+    *s.responder.lock() = Some(Arc::new(move |_, method, params| {
+        (method == "textDocument/_vs_getProjectContexts").then(|| {
+            let miscellaneous = params["_vs_textDocument"]["uri"] == fresh_uri.as_str();
+            json!({ "_vs_projectContexts": [{ "_vs_label": "App", "_vs_is_miscellaneous": miscellaneous }] })
+        })
+    }));
+    let contexts = || s.requested("textDocument/_vs_getProjectContexts");
+
+    h.mgr.watched_files_changed(std::slice::from_ref(&program), &[], &[], &[]);
+    eventually(|| contexts().len() == 1).await;
+    h.mgr.watched_files_changed(std::slice::from_ref(&fresh), &[], &[], &[]);
+    eventually(|| !s.notified("workspace/didChangeWatchedFiles").is_empty()).await;
+    assert_eq!(contexts()[1]["_vs_textDocument"]["uri"], uri_of(&fresh));
+    assert_eq!(
+        s.notified("workspace/didChangeWatchedFiles"),
+        [json!({ "changes": [{ "uri": uri_of(&project), "type": 2 }] })]
+    );
+
+    // Saved: once taken into its project, it isn't asked about again.
+    h.mgr.watched_files_changed(std::slice::from_ref(&fresh), &[], &[], &[]);
+    h.mgr.watched_files_changed(std::slice::from_ref(&program), &[], &[], &[]);
+    eventually(|| contexts().len() == 3).await;
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(contexts()[2]["_vs_textDocument"]["uri"], uri_of(&program));
+    assert_eq!(s.notified("workspace/didChangeWatchedFiles").len(), 1);
+    h.mgr.shutdown_all().await;
+}
+
 /// Roslyn looks for projects only when it starts, so those Unity generates later are opened for
 /// it, git-ignored or not (#9925): each once, without the copies in ignored folders. One opened
 /// before a project it references is reported as changed to resolve the reference.

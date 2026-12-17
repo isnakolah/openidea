@@ -1693,6 +1693,7 @@ impl LspManager {
             watchers: Default::default(),
             documents: Default::default(),
             opened_projects: Default::default(),
+            taken_into_projects: Default::default(),
         };
         if !server.set_initializing(run.clone()) {
             Self::kill_peer(&server, &peer).await;
@@ -4696,7 +4697,7 @@ impl LspManager {
                 .filter(|(p, change)| *change != Change::Deleted || !ignored_deletions.contains(p));
             let watchers = run.watchers.read();
             let roots = self.server_workspace_roots(&s);
-            let mut projects: Vec<PathBuf>;
+            let projects: Vec<PathBuf>;
             let mut changes: Vec<(&PathBuf, Change)> = if watchers.is_empty() {
                 // Dart watches the filesystem itself and rejects this unregistered notification.
                 if s.name == "dart" {
@@ -4728,9 +4729,12 @@ impl LspManager {
                 // Once each: Roslyn watches the projects it has loaded. One opened before a project
                 // it references existed resolves the reference only when it reloads.
                 let mut opened = run.opened_projects.lock();
+                let mut taken = run.taken_into_projects.lock();
                 for path in removed.iter().chain(ignored_removed) {
                     opened.remove(path);
+                    taken.remove(path);
                 }
+                drop(taken);
                 let mut new = roslyn::new_projects(&roots, created, ignored_created);
                 new.retain(|p| !opened.contains(p));
                 if !new.is_empty() {
@@ -4748,37 +4752,25 @@ impl LspManager {
                 // Roslyn built its project model when the server started, so a source file
                 // created outside the editor stays outside it (#9159): its declaration is
                 // unresolved until the analyzer restarts. The projects above the file are
-                // reported as changed, which has Roslyn reload them with the file. The same
-                // open/canonical filter as above keeps a restored or atomic-replace copy of
-                // an open document from reloading the project behind the editor's back.
+                // reported as changed, which has Roslyn reload them with the file. An open
+                // document is left out here: a save replaces the file, which reads as a create.
                 let languages = s.languages();
-                // Each directory once: a checkout creates many files under the same folders.
-                let dirs: std::collections::BTreeSet<&Path> = created
+                let (closed, open): (Vec<&PathBuf>, Vec<&PathBuf>) = created
                     .iter()
                     .filter(|p| {
                         roots.iter().any(|root| p.starts_with(root))
                             && languages.contains(&self.languages.detect(p, None))
-                            && send(p, Change::Created)
                     })
-                    .flat_map(|p| {
-                        p.ancestors().skip(1).take_while(|dir| roots.iter().any(|root| dir.starts_with(root)))
-                    })
-                    .collect();
-                projects = dirs
-                    .into_iter()
-                    .filter_map(|dir| std::fs::read_dir(dir).ok())
-                    .flatten()
-                    .filter_map(|entry| entry.ok().map(|e| e.path()))
-                    .filter(|path| {
-                        path.extension().and_then(|ext| ext.to_str()).is_some_and(|ext| {
-                            ["csproj", "fsproj", "vbproj"]
-                                .iter()
-                                .any(|project_ext| ext.eq_ignore_ascii_case(project_ext))
-                        }) && path.is_file()
-                    })
-                    .collect();
-                projects.sort();
-                projects.dedup();
+                    .partition(|p| send(p, Change::Created));
+                projects = roslyn::projects_above(closed.iter().map(|p| p.as_path()), &roots);
+                // An open one is reloaded with its project only when Roslyn has it in none: the
+                // editor's own new file, not a save that replaced the file.
+                let taken = run.taken_into_projects.lock();
+                let open: Vec<PathBuf> = open.into_iter().filter(|p| !taken.contains(*p)).cloned().collect();
+                drop(taken);
+                if !open.is_empty() {
+                    self.runtime.spawn(Self::take_into_projects(run.clone(), open, roots.clone()));
+                }
                 let new: Vec<(&PathBuf, Change)> = projects
                     .iter()
                     .map(|p| (p, Change::Changed))
@@ -4816,6 +4808,39 @@ impl LspManager {
                 self.recheck_documents(&s, run.generation);
             }
             refresh_generators();
+        }
+    }
+
+    /// Reloads the projects above the files among `created` (open documents of Roslyn's `run`)
+    /// that Roslyn has in none of its projects, so their code sees the rest of the project.
+    async fn take_into_projects(run: Running, created: Vec<PathBuf>, roots: Vec<PathBuf>) {
+        let mut outside = Vec::new();
+        for path in created {
+            let params = json!({ "_vs_textDocument": {
+                "uri": uri::path_to_uri(&path), "languageId": "csharp", "version": 0, "text": "",
+            } });
+            let asked = run.peer.request::<_, Value>(roslyn::PROJECT_CONTEXTS, params, None);
+            match tokio::time::timeout(DEFAULT_TIMEOUT, asked).await {
+                Ok(Ok(reply)) if roslyn::outside_projects(&reply) => {
+                    if run.taken_into_projects.lock().insert(path.clone()) {
+                        outside.push(path);
+                    }
+                }
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => tracing::debug!("{}: {e}", roslyn::PROJECT_CONTEXTS),
+                Err(_) => tracing::debug!("{}: timed out", roslyn::PROJECT_CONTEXTS),
+            }
+        }
+        let projects = roslyn::projects_above(outside.iter().map(PathBuf::as_path), &roots);
+        if projects.is_empty() {
+            return;
+        }
+        let changes: Vec<Value> = projects
+            .iter()
+            .map(|p| json!({ "uri": uri::path_to_uri(p), "type": file_watch::Change::Changed as u8 }))
+            .collect();
+        if let Err(e) = run.peer.notify("workspace/didChangeWatchedFiles", json!({ "changes": changes })) {
+            tracing::debug!("{}: didChangeWatchedFiles: {e}", roslyn::NAME);
         }
     }
 
@@ -6619,6 +6644,7 @@ mod jdt_origin_tests {
             watchers: Default::default(),
             documents: Default::default(),
             opened_projects: Default::default(),
+            taken_into_projects: Default::default(),
         };
         assert!(server.mark_ready(generation, run.clone()));
         Target::new(server, run)

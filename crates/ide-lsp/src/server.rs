@@ -33,6 +33,9 @@ pub struct Running {
     pub documents: Arc<RwLock<crate::doc_selectors::DocumentSelectors>>,
     /// Roslyn projects opened after startup or started with missing references.
     pub opened_projects: Arc<Mutex<std::collections::BTreeSet<PathBuf>>>,
+    /// Open Roslyn documents created on disk whose projects were reloaded because Roslyn had them
+    /// in no project. Each once: a save replaces the file, which also reads as a create.
+    pub taken_into_projects: Arc<Mutex<std::collections::HashSet<PathBuf>>>,
 }
 
 impl Running {
