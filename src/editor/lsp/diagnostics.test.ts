@@ -166,6 +166,32 @@ describe("editor diagnostics in a view", () => {
     setFileDiagnostics("/p/hidden.rs", "rust-analyzer", []);
   });
 
+  it("drops a build's problems from the editor and Problems once the file is edited", async () => {
+    const path = "/p/Roles.cs";
+    const view = new EditorView({
+      state: EditorState.create({
+        doc: "var id = Find(\n    role.Id)\n",
+        extensions: [lspDoc.of({ doc: 1, path } as EditorDocContext), diagnosticsExtension()],
+      }),
+      parent: document.body,
+    });
+    const local = vi.fn();
+    const { onLocalDiagnostics } = await import("@/platform/localDiagnostics");
+    const off = onLocalDiagnostics(local);
+    setFileDiagnostics(path, "build", [d(1, 12, 12, "error", { code: "CS1002", message: "; expected" })]);
+    setFileDiagnostics(path, "roslyn-language-server", [d(1, 12, 12, "error", { code: "CS1002" })]);
+    await Promise.resolve();
+    expect(diagnosticsFor(path).map((x) => x.source)).toEqual(["build", "roslyn-language-server"]);
+
+    view.dispatch({ changes: { from: view.state.doc.line(2).to, insert: ";" } });
+    await Promise.resolve();
+    expect(diagnosticsFor(path).map((x) => x.source)).toEqual(["roslyn-language-server"]);
+    expect(local).toHaveBeenLastCalledWith(path, "build", []);
+    off();
+    view.destroy();
+    setFileDiagnostics(path, "roslyn-language-server", []);
+  });
+
   it("keeps a list where its text moved when another source updates", async () => {
     const path = "/p/moved.php";
     const view = new EditorView({
