@@ -381,16 +381,14 @@ pub struct Behind {
 /// been idle behind its frame for [`IDLE_FOR`], which leaves an agent's next turn or a quick
 /// look back enough time to find it still open.
 ///
-/// While macOS says memory is short (`pressure`), the one idle the longest goes now, kept or
-/// not, each time it is asked: its page and its language servers (Roslyn alone can hold 1.5 to
-/// 3 GB) are given back before the Mac starts swapping. Ones in use still stay.
+/// While macOS says memory is short (`pressure`), an idle one the user never looked at (opened
+/// only for an agent) goes at once. Ones the user looked at keep the rule above even then:
+/// closing the window just left saves nothing, as its Roslyn is back at 3 GB minutes after the
+/// user returns, and each return costs a first open.
 fn trim(behind: &[Behind], pressure: bool) -> Vec<String> {
     let mut idle: Vec<&Behind> = behind.iter().filter(|b| !b.in_use).collect();
     // Most recently behind first; the label settles ties, so the same windows stay each time.
     idle.sort_by(|a, b| a.behind_for.cmp(&b.behind_for).then_with(|| a.label.cmp(&b.label)));
-    if pressure {
-        return idle.last().map(|b| vec![b.label.clone()]).unwrap_or_default();
-    }
     let mut visited = 0;
     idle.into_iter()
         .filter(|b| {
@@ -400,7 +398,7 @@ fn trim(behind: &[Behind], pressure: bool) -> Vec<String> {
                     return false;
                 }
             }
-            b.behind_for >= IDLE_FOR
+            b.behind_for >= IDLE_FOR || (pressure && !b.was_shown)
         })
         .map(|b| b.label.clone())
         .collect()
@@ -503,10 +501,16 @@ mod tests {
     }
 
     #[test]
-    fn under_memory_pressure_the_longest_idle_goes_even_if_kept() {
-        let behind = [window("busy", 90, true, true), window("a", 1, false, true), window("b", 3, false, true)];
-        assert_eq!(trim(&behind, true), ["b"]);
-        assert!(trim(&[window("busy", 90, true, false)], true).is_empty());
+    fn under_memory_pressure_only_windows_never_looked_at_go_early() {
+        let behind = [
+            window("busy", 90, true, false),
+            window("just left", 1, false, true),
+            window("looked at", 3, false, true),
+            window("agent only", 1, false, false),
+        ];
+        assert_eq!(trim(&behind, true), ["agent only"]);
+        // The window the user just switched away from stays, however short memory is.
+        assert!(trim(&[window("just left", 0, false, true)], true).is_empty());
     }
 
     #[test]

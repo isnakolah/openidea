@@ -1791,6 +1791,15 @@ export function showTaskList() {
   if (previousDocked) releaseClosedTaskCache(previousDocked);
 }
 
+/**
+ * A session whose worktree was removed stops being the window's session: the title bar moves on
+ * to what the window works on. Sessions still lists it, to read or carry on elsewhere.
+ */
+export function releaseRemovedSession(task: string) {
+  if (useAgents.getState().lastTask === task) useAgents.setState({ lastTask: null });
+  if (useAgents.getState().docked === task) showTaskList();
+}
+
 /** Dragging a session into the tool window selects the same placement for other tasks. */
 export function dockTask(task: string) {
   saveSessionLocation("toolWindow");

@@ -12,6 +12,10 @@ name = "roslyn-language-server"
 command = "roslyn-language-server"
 # --autoLoadProjects: the server finds and opens the solution or projects itself.
 args = ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off"]
+# Server GC with 4 heaps instead of one per core: about a third less memory (2.1 → 1.4 GB on a
+# 5-project solution) at the same diagnostics, completion and solution-wide analysis times.
+# Two heaps halve it but slowed solution-wide analysis; Workstation GC slowed editing.
+env = { DOTNET_GCHeapCount = "4", DOTNET_GCDynamicAdaptationMode = "0" }
 root-markers = ["*.sln", "*.slnx", "*.csproj", "global.json", "Directory.Build.props", "ProjectSettings/ProjectVersion.txt"]
 install-hint = "Install Roslyn (C#) in Settings › Languages & Frameworks › Language Servers (needs the .NET 10 SDK), or csharp-ls for older SDKs"
 

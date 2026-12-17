@@ -354,6 +354,13 @@ impl Target {
     }
 }
 
+/// The range from the start of `text` to its end, in UTF-16 columns.
+fn whole_document(text: &str) -> Range {
+    let last = text.rsplit('\n').next().unwrap_or("");
+    let end = Pos { line: text.matches('\n').count() as u32, col: last.encode_utf16().count() as u32 };
+    Range { start: Pos { line: 0, col: 0 }, end }
+}
+
 struct DocSnap {
     version: i32,
     path: PathBuf,
@@ -5134,7 +5141,10 @@ impl LspManager {
         let targets = self
             .doc_ready_targets(&snap, &snap.servers, |c| c.semantic_tokens_full() && c.semantic_legend.is_some())
             .await;
-        let Some(t) = targets.first() else { return Ok(None) };
+        let Some(t) = targets.first() else {
+            // Roslyn colours ranges only (`full: false`): the whole document is then one range.
+            return self.semantic_tokens_range(doc, whole_document(snap.text.as_str())).await;
+        };
         let Some(data) = self.semantic_token_data(doc, &snap, t).await? else { return Ok(None) };
         let (enc, legend) = {
             let caps = t.caps();
