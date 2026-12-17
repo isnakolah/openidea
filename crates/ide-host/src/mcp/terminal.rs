@@ -274,6 +274,7 @@ async fn terminal(call: &Call, cwd: &Path) -> IdeResult<Arc<AgentTerminal>> {
         cols: 120,
         rows: 30,
         shell_integration: true,
+        use_project_sdks: false,
     };
     let window = call.window();
     let info = host.terminals.spawn(
