@@ -16,7 +16,7 @@ import { openTask, useAgents } from "../store";
 import { pendingRequest } from "../workItems";
 import { attentionOf, useCurrentSession } from "./attention";
 import { SessionHoverCard } from "./SessionHoverCard";
-import { rowKind } from "./sessionsModel";
+import { isRemoved, rowKind } from "./sessionsModel";
 import { useSessionsUi } from "./sessionsState";
 import { afterSwitch, SLOT_COUNT, slotAction, slotsOf, useSessionSlots } from "./sessionSlots";
 import styles from "./SessionWidget.module.css";
@@ -47,7 +47,9 @@ function useSlots(): { task: AgentTask; state: SlotState }[] {
   const slots = useMemo(() => {
     const awaiting = { awaitingCommit, awaitingPush };
     const asking = (t: AgentTask) => attentionOf(t, entries.get(t.id), unread, awaiting) === "needs";
-    return slotsOf({ tasks: tasks.values(), current, order, asking }).map((id) => {
+    // A session whose worktree went leaves the buttons unless it asks something.
+    const live = [...tasks.values()].filter((t) => !isRemoved(t, status.get(t.id)) || asking(t));
+    return slotsOf({ tasks: live, current, order, asking }).map((id) => {
       const task = tasks.get(id)!;
       const waits = asking(task) || !!pendingRequest(entries.get(id));
       const kind = rowKind(task, status.get(id), waits);
