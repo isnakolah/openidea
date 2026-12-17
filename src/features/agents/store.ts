@@ -1064,12 +1064,27 @@ export function disconnect() {
   });
 }
 
+/** Tasks whose worktree this window asked to have a window prepared for. */
+const preparedCheckouts = new Set<string>();
+
+/**
+ * A session at work in a worktree of its own gets that checkout's window behind the frame as soon
+ * as it runs, so the first look at it (or the agent's first IDE tool) is a swap, not a first open.
+ */
+function prepareCheckout(task: AgentTask) {
+  if (task.status !== "running" || task.isolation !== "worktree" || preparedCheckouts.has(task.id)) return;
+  if (!worksElsewhere(task)) return;
+  preparedCheckouts.add(task.id);
+  void commands.checkoutPrepare(task.cwd).catch(() => preparedCheckouts.delete(task.id));
+}
+
 function onEvent(e: AgentEvent) {
   const s = useAgents.getState();
   switch (e.type) {
     case "task": {
       if (retiredQuietTasks.has(e.task.id)) return;
       const prev = s.tasks.get(e.task.id);
+      if (isTauri()) prepareCheckout(e.task);
       useAgents.setState({ tasks: new Map(s.tasks).set(e.task.id, e.task) });
       if (
         prev &&

@@ -184,7 +184,8 @@ describe("server colours of a language without parse-tree colours while editing"
     v.dispatch({ changes: { from: v.state.doc.line(300).from, insert: "    val added = name1\n" } });
     await vi.advanceTimersByTimeAsync(0);
     const edited = v.state.doc.toString();
-    server.answers.push(tokensFor(edited));
+    // The lines on screen first, then the whole file once typing pauses.
+    server.answers.push(tokensFor(edited), tokensFor(edited));
     await vi.advanceTimersByTimeAsync(5_000);
     expect(server.answers).toEqual([]);
     const fresh = await view(lang, edited, [tokensFor(edited)]);

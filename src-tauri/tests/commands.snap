@@ -243,6 +243,7 @@ caches_schedule_invalidation                 always             desktop      bin
 caches_set_local_data_dir                    outside_restricted desktop      bindings sync
 cancel_request                               always             project_host bindings sync
 cancel_task                                  always             project_host bindings sync
+checkout_prepare                             always             desktop      bindings sync
 checkout_presented                           always             desktop      bindings sync
 checkout_show                                always             desktop      bindings async
 clear_caches                                 always             desktop      bindings async

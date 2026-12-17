@@ -1286,6 +1286,12 @@ export const settleWorkspaceEdit = StateEffect.define<number>();
  * Seeds a first-time checkout's editor session from `from` (`seedSession`). Loaded on demand: the
  * session module reaches the remote platform, which importers of this API should not load.
  */
+/** Whether the checkout or project at `root` saved tabs to open again. */
+export async function editorSessionHasTabs(root: string): Promise<boolean> {
+  const { hasSavedTabs } = await import("@/editor/core/model/session");
+  return hasSavedTabs(root);
+}
+
 export async function seedEditorSession(root: string, from: string): Promise<boolean> {
   const { seedSession } = await import("@/editor/core/model/session");
   return seedSession(root, from);

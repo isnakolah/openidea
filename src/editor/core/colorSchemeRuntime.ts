@@ -8,7 +8,7 @@
  */
 import { useProject } from "@/platform/project";
 import { editorFontVars, editorPrefs, fontWeightVars } from "@/platform/editorSettings";
-import { schemeAfterThemeChange, schemeCss } from "@/platform/colorScheme";
+import { schemeAfterThemeChange, schemeCss, schemeSourceFingerprint } from "@/platform/colorScheme";
 import { call, commands, isTauri } from "@/platform/ipc";
 import { useSystemFontStore } from "@/platform/systemFonts";
 import { useContributedSchemes } from "@/platform/themes";
@@ -19,17 +19,68 @@ function fontVars(): Record<string, string> {
   return { ...editorFontVars(settings), ...fontWeightVars(prefs.fontWeight, prefs.boldFontWeight) };
 }
 
+/** The stylesheet the last window built, and what it was built from. */
+const STORED_SCHEME_KEY = "openidea.schemeCss";
+/** Root attributes the stylesheet depends on. */
+const SCHEME_ATTRIBUTES = ["data-theme", "data-contrast", "data-color-theme", "data-plugin-theme", "data-red-green"];
+
+/**
+ * Everything `schemeCss` reads, as one string: the scheme setting, its overrides and imported
+ * schemes, the theme plugins' schemes, the root's theme attributes and this build's tokens. Equal
+ * strings give the same stylesheet.
+ */
+export function schemeInputsKey(root: HTMLElement): string {
+  const settings = useProject.getState().settings;
+  const prefs = editorPrefs(settings);
+  return JSON.stringify([
+    schemeSourceFingerprint(),
+    settings?.editor?.colorScheme ?? null,
+    prefs.colorOverrides ?? null,
+    prefs.customSchemes ?? null,
+    useContributedSchemes.getState().schemes,
+    SCHEME_ATTRIBUTES.map((name) => root.getAttribute(name)),
+  ]);
+}
+
+/**
+ * The scheme stylesheet for `key`: the one built last in this window, or by the last window when
+ * built from the same inputs (a new window then skips parsing `tokens.css` and resolving its
+ * variables), else `build()`, which is stored for the next window.
+ */
+export function storedSchemeCss(key: string, build: () => string): string {
+  try {
+    const stored = JSON.parse(localStorage.getItem(STORED_SCHEME_KEY) ?? "null") as { key?: string; css?: string };
+    if (stored?.key === key && typeof stored.css === "string") return stored.css;
+  } catch {
+    // Unreadable storage: build it.
+  }
+  const css = build();
+  try {
+    localStorage.setItem(STORED_SCHEME_KEY, JSON.stringify({ key, css }));
+  } catch {
+    // Full or unavailable storage: the next window builds it too.
+  }
+  return css;
+}
+
 export function installColorScheme(): () => void {
   if (typeof document === "undefined") return () => {};
   const el = document.createElement("style");
   el.id = "openidea-editor-color-scheme";
   document.head.appendChild(el);
   const root = document.documentElement;
+  let builtFor: string | null = null;
   const apply = () => {
     const settings = useProject.getState().settings;
     const prefs = editorPrefs(settings);
-    const css = schemeCss(settings?.editor?.colorScheme, prefs.colorOverrides, undefined, prefs.customSchemes);
-    if (el.textContent !== css) el.textContent = css;
+    const key = schemeInputsKey(root);
+    if (key !== builtFor) {
+      builtFor = key;
+      const css = storedSchemeCss(key, () =>
+        schemeCss(settings?.editor?.colorScheme, prefs.colorOverrides, undefined, prefs.customSchemes),
+      );
+      if (el.textContent !== css) el.textContent = css;
+    }
     for (const [name, value] of Object.entries(fontVars()))
       if (!value) root.style.removeProperty(name);
       else if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
