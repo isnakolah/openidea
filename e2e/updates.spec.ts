@@ -31,7 +31,10 @@ for (const windowKind of ["project", "welcome", "lightEdit"]) {
       window.__ipc.handlers.app_update_announcement = () => true;
       await checkForUpdates();
     }, windowKind);
-    await expect(page.getByRole("status").filter({ hasText: "OpenIDEA 99.0.0 is available" })).toBeVisible();
+    const news = page.getByRole("status").filter({ hasText: "OpenIDEA 99.0.0 is available" });
+    await expect(news).toBeVisible();
+    // Its actions are in the peek above the status bar's news item.
+    await news.hover();
     await expect(page.getByRole("button", { name: "Install and Restart", exact: true })).toBeVisible();
   });
 }
@@ -182,7 +185,9 @@ test("Language Servers downloads release updates, then offers to install them", 
   await expect(balloon).toContainText(
     "rust-analyzer 1.85.0 → 1.86.0. They are installed the next time OpenIDEA starts.",
   );
-  // Its actions are in the peek above the status bar's news item.
+  // Its actions are in the peek above the status bar's news item, reachable once Settings closes.
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
   await balloon.hover();
   await expect(page.getByRole("button", { name: "Install All", exact: true })).toBeVisible();
 });
