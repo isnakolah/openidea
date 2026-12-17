@@ -158,8 +158,6 @@
 
 /* The peek above the item: what it is about, without opening anything. */
 .peek {
-  position: fixed;
-  z-index: var(--z-popup);
   width: min(520px, calc(100vw - 16px));
   box-sizing: border-box;
   display: flex;
