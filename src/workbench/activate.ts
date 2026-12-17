@@ -29,6 +29,8 @@ import { loadPlatformInfo } from "@/platform/platformInfo";
 import { registerShellActions } from "./shellActions";
 import { MainToolbarDialogHost } from "./MainToolbarDialog";
 import { BackgroundTasksHost, StatusInfo, TaskStatus } from "./StatusBar";
+import { newsCommand, StatusNews } from "./StatusNews";
+import { registerActions } from "@/platform/actions";
 import { installTaskEvents } from "./tasks";
 import { installToolWindowActions } from "./toolwindows/actions";
 import { installToolWindowLayoutsSync, loadProjectToolWindowLayout } from "./toolwindows/layouts";
@@ -97,6 +99,45 @@ export function activateWorkbench(): () => void {
     registerOverlay({ id: "workbench.projectColor", component: TabColorPicker }),
     registerStatusItem({ id: "workbench.tasks", align: "right", priority: 0, component: TaskStatus, lightEdit: true }),
     registerStatusItem({ id: "workbench.info", align: "left", priority: 5, component: StatusInfo, lightEdit: true }),
+    // News sits at the left edge, ahead of the file path; untitled, so it can't be hidden away.
+    registerStatusItem({ id: "workbench.news", align: "left", priority: 1000, component: StatusNews, lightEdit: true }),
+    registerActions([
+      {
+        id: "workbench.news.next",
+        title: "Next Notification",
+        description: "Shows the next item of the news in the status bar.",
+        category: "Notifications",
+        run: () => void newsCommand("next"),
+      },
+      {
+        id: "workbench.news.previous",
+        title: "Previous Notification",
+        description: "Shows the previous item of the news in the status bar.",
+        category: "Notifications",
+        run: () => void newsCommand("previous"),
+      },
+      {
+        id: "workbench.news.open",
+        title: "Open Notification",
+        description: "Opens what the status bar's news item is about: its file at the line, or its first action.",
+        category: "Notifications",
+        run: () => void newsCommand("open"),
+      },
+      {
+        id: "workbench.news.fix",
+        title: "Fix Notification with Claude",
+        description: "Hands the problem the status bar's news item reports to the chat you're in.",
+        category: "Notifications",
+        when: "projectOpen",
+        run: () => void newsCommand("fix"),
+      },
+      {
+        id: "workbench.news.hide",
+        title: "Hide Notifications Until Something New",
+        category: "Notifications",
+        run: () => void newsCommand("hide"),
+      },
+    ]),
     registerToolWindow({
       id: NOTIFICATIONS_TOOL_WINDOW,
       title: "Notifications",

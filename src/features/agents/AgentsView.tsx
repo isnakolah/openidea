@@ -84,6 +84,9 @@ const GROUP_LABEL: Record<PanelGroup, string> = {
   removed: "Worktree removed",
   external: "Not imported",
   archived: "Archived",
+  today: "Today",
+  week: "Earlier this week",
+  older: "Older",
 };
 
 // A model comparison is a row kind of the Sessions groups, its attempts nested under it.

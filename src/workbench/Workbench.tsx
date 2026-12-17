@@ -167,7 +167,12 @@ export function Workbench() {
         )}
       </div>
       {openingPath && <ProjectOpening path={openingPath} />}
-      <OverlayHost showBalloons={!(project && phone)} />
+      {/* Where the status bar is shown it carries the news; balloons only where it isn't. */}
+      <OverlayHost
+        showBalloons={
+          !(project && phone) && !(statusBar && !distractionFree && (project || lightEdit || standaloneTitle))
+        }
+      />
       <WindowResizeHandles />
     </div>
   );

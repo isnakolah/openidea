@@ -105,7 +105,7 @@ import { invalidateCargoTargets } from "./cargoTargets";
 import { invalidateGoModules } from "./goModules";
 import { invalidatePythonPackages } from "./pythonPackages";
 import { RunWidget } from "./RunWidget";
-import { RunningItem } from "./RunningItem";
+import { currentShownConfigId, followRuns } from "./top";
 import { packageBinsRunAnything, watchPackageBinsChanges } from "./packageBins";
 import { runConfigsRunAnything } from "./runAnything";
 import { commandLinesRunAnything } from "./commandLines";
@@ -255,11 +255,18 @@ function triggerFocusedServices(ids: readonly string[], options?: { onlyEnabled?
   return maybeServicesActionService()?.trigger(ids, options) ?? false;
 }
 
+/** Run and Debug act on what the run control shows: the selection, or what started after it. */
+function shownConfig(): RunConfig | typeof CURRENT_FILE | undefined {
+  const id = currentShownConfigId();
+  if (id === CURRENT_FILE) return CURRENT_FILE;
+  return useRun.getState().configs.find((c) => c.id === id);
+}
+
 async function runSelected(arg?: unknown) {
   if (arg !== "widget" && triggerFocusedServices(["run", "run-all", "start"])) return;
   await ensureConfigs();
-  if (currentFileSelected()) return runCurrentFile(false);
-  const config = selectedConfig();
+  const config = shownConfig();
+  if (config === CURRENT_FILE) return runCurrentFile(false);
   if (!config) {
     useRun.setState({ chooserOpen: true, chooserMode: "run" });
     return;
@@ -431,8 +438,8 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
 async function debugSelected(arg?: unknown) {
   if (arg !== "widget" && triggerFocusedServices(["debug"])) return;
   await ensureConfigs();
-  if (currentFileSelected()) return runCurrentFile(true);
-  const config = selectedConfig();
+  const config = shownConfig();
+  if (config === CURRENT_FILE) return runCurrentFile(true);
   if (!config) {
     useRun.setState({ chooserOpen: true, chooserMode: "debug" });
     return;
@@ -766,15 +773,7 @@ export function activate(): () => void {
       priority: 0,
       component: RunWidget,
     }),
-    registerTitleItem({
-      id: "run.others",
-      title: "Other Running Processes",
-      icon: "run",
-      align: "right",
-      // Left of Build (-1), so only the empty space beside it moves when it comes and goes.
-      priority: -2,
-      component: RunningItem,
-    }),
+    followRuns(),
     registerRunAnythingProvider(runConfigsRunAnything),
     registerRunAnythingProvider(packageBinsRunAnything),
     registerRunAnythingProvider(commandLinesRunAnything),

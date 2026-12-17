@@ -51,7 +51,7 @@ export function notificationActions(n: IdeNotification, wrap: (run: () => void) 
 }
 
 /** Title and action labels in the UI language; a plugin's own text stays as written. */
-function useShownText() {
+export function useShownText() {
   const txt = useTxTemplate();
   return (n: IdeNotification) => {
     const given = (s: string) => (n.verbatim ? s : txt(s));

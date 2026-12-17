@@ -25,6 +25,8 @@ import { openUrl } from "./navigate";
 import { showRunConsole, startedByText, usePendingLaunches, useRunProcesses } from "./processes";
 import { RunMark, type RunPhase } from "./RunMark";
 import { hostOf, portOf, useWebApps } from "./webApp";
+import { RunningItem } from "./RunningItem";
+import { useShownConfigId } from "./top";
 import styles from "./RunControl.module.css";
 
 /** A new tab of the IDE browser on `url`, or the system browser when there is none. */
@@ -43,31 +45,33 @@ function failedRun(sessions: readonly RunSession[], configId: string | null): Ru
   return last.status === "failed" || !!last.exitCode ? last : null;
 }
 
-/** What the status slot shows, and what clicking it does. */
+/** Something to act on beside the name: a port to open, an exit code to see the log of, a pause. */
 interface Slot {
   text: string;
   port?: boolean;
-  tone?: "link" | "warning" | "danger";
+  tone: "link" | "warning" | "danger";
   tooltip: string;
-  onClick?: () => void;
+  onClick: () => void;
 }
 
 /**
- * Title bar: one control for the selected configuration. Its name opens the chooser, the slot after
- * it says what the configuration is doing (its port, "Starting…", an exit code), and Run, Debug and
- * Stop keep their places whatever the state. Nothing in it changes width. Other processes are
- * `RunningItem`'s.
+ * Title bar: one control, one width in every state. It shows the configuration on top: the selected
+ * one, or whatever started running after it (`top.ts`). The mark before its name says what it is
+ * doing; a short slot takes room from the name only when there is something to act on; Run, Debug
+ * and Stop never move. The count of other processes sits just before it, outside that width.
  */
 export function RunWidget() {
   const tx = useTx();
   const label = useRemoteLabel();
   const configs = useRun((s) => s.configs);
-  const selectedId = useRun((s) => s.selectedId);
+  // What the control shows and acts on: the selection, or what started running after it was picked.
+  const shownId = useShownConfigId();
   const sessions = useRun((s) => s.sessions);
   const chooserOpen = useRun((s) => s.chooserOpen);
-  const selected = configs.find((c) => c.id === selectedId);
+  const topTurn = useRun((s) => s.topTurn);
+  const selected = configs.find((c) => c.id === shownId);
   const selectedName = selected ? cmakeConfigName(selected, tx) : "";
-  const currentFile = selectedId === CURRENT_FILE;
+  const currentFile = shownId === CURRENT_FILE;
   // Remote JVM Debug and the like: only Debug applies, as in IDEA.
   const debugOnly = !!selected && isDebugOnly(selected);
   const running = sessions.filter((s) => isLive(s));
@@ -75,21 +79,21 @@ export function RunWidget() {
   const compoundRunning = compoundTargets(selected, running, debug);
   // A Flutter configuration's target is its instance on the toolbar's device.
   useFlutterDevices((s) => (selected?.kind === "flutter" ? currentFlutterDevice(s)?.id : null));
-  const target = selectedTarget(selectedId, running, debug, selected);
-  const { active, debugging, starting, stopping, launch } = useLaunchFeedback(selectedId, target, compoundRunning);
+  const target = selectedTarget(shownId, running, debug, selected);
+  const { active, debugging, starting, stopping, launch } = useLaunchFeedback(shownId, target, compoundRunning);
   const building = useContextKeys((s) => !!s["build.running"]);
   const processCount = useRunProcesses().length;
-  // The selected configuration's process an agent started (`execute_run_configuration`).
+  // The shown configuration's process an agent started (`execute_run_configuration`).
   const agentSession = running
-    .filter((s) => s.config.id === selectedId && startedByAgent(s.config))
+    .filter((s) => s.config.id === shownId && startedByAgent(s.config))
     .sort((a, b) => b.startedAt - a.startedAt)[0];
-  const web = useWebRunConfigs((s) => s.configs.find((c) => c.id === selectedId));
+  const web = useWebRunConfigs((s) => s.configs.find((c) => c.id === shownId));
   const checkout = useProject((s) => (s.project ? basename(s.project.root) : ""));
   // A Run session's app is tracked until it answers; a debug session's is not.
   const apps = useWebApps((s) => s.apps);
-  const ownApps = Object.values(apps).filter((a) => a.configId === selectedId);
+  const ownApps = Object.values(apps).filter((a) => a.configId === shownId);
   const answers = ownApps.length === 0 || ownApps.some((a) => a.answered);
-  const failed = active || starting ? null : failedRun(sessions, selectedId);
+  const failed = active || starting ? null : failedRun(sessions, shownId);
 
   const phase: RunPhase = starting
     ? "starting"
@@ -106,6 +110,7 @@ export function RunWidget() {
     ? label({ name: selectedName, target: selected.target })
     : tx(currentFile ? "Current File" : "Select Configuration");
   const host = web ? hostOf(web.url) : "";
+  // The kind and a passing state are for the tooltip: the mark already says it runs.
   const tooltip = [
     !selected
       ? tx("Run/Debug Configurations")
@@ -116,17 +121,14 @@ export function RunWidget() {
           : checkout
             ? tx`${selectedName} server, running in ${checkout} on ${host}. Click to switch run configuration`
             : tx`${selectedName} server, running on ${host}. Click to switch run configuration`,
+    selected && !web && tx(kindLabel(selected.kind)),
+    phase === "starting" ? (building ? tx("Building…") : tx("Starting…")) : phase === "stopping" && tx("Stopping…"),
     agentSession && startedByText(agentSession),
   ]
     .filter(Boolean)
     .join(" · ");
 
-  const slot = ((): Slot => {
-    if (phase === "starting") {
-      const text = building ? tx("Building…") : tx("Starting…");
-      return { text, tooltip: text };
-    }
-    if (phase === "stopping") return { text: tx("Stopping…"), tooltip: tx("Stopping…") };
+  const slot = ((): Slot | null => {
     if (phase === "paused")
       return {
         text: tx("Paused"),
@@ -144,19 +146,18 @@ export function RunWidget() {
         onClick: () => showRunConsole(failed.id),
       };
     }
-    const port = web ? portOf(web.url) : "";
-    if (web && phase === "running")
+    // An app shows its address once it answers; until then there is nothing to open.
+    if (web && phase === "running" && answers) {
+      const port = portOf(web.url);
       return {
         text: port ? `:${port}` : host,
         port: !!port,
-        tone: answers ? "link" : undefined,
+        tone: "link",
         tooltip: tx`Open ${host} in a new tab`,
-        onClick: answers ? () => openInNewTab(web.url) : undefined,
+        onClick: () => openInNewTab(web.url),
       };
-    if (web) return { text: port ? `:${port}` : host, port: !!port, tooltip: host };
-    if (phase === "running") return { text: tx("Running"), tooltip: tx("Running") };
-    const kind = selected ? tx(kindLabel(selected.kind)) : "";
-    return { text: kind, tooltip: kind };
+    }
+    return null;
   })();
 
   const locked = phase === "starting" || phase === "stopping";
@@ -178,7 +179,15 @@ export function RunWidget() {
       <FlutterDeviceChooser />
       <IosSimulatorChooser />
       <DeviceChooser config={selected} />
-      <ToolbarGroup aria-label="Run" data-run-control="">
+      {/* Before the control, so its coming and going never moves Run, Debug or Stop. */}
+      <RunningItem />
+      <ToolbarGroup
+        aria-label="Run"
+        className={styles.control}
+        data-run-control=""
+        data-run-phase={phase}
+        data-slot={slot ? "" : undefined}
+      >
         <BarButton
           variant="title"
           className={styles.chooser}
@@ -199,21 +208,19 @@ export function RunWidget() {
           <ToolbarGroupName>{name}</ToolbarGroupName>
           <Icon name="chevron-down" size={12} className={styles.chevron} />
         </BarButton>
-        <BarButton
-          variant="title"
-          className={styles.slot}
-          tooltip={slot.tooltip}
-          // The text is the state; the tooltip says what a click does with it.
-          aria-label={slot.onClick ? slot.tooltip : slot.text}
-          data-run-slot={phase}
-          data-tone={slot.tone}
-          disabled={!slot.onClick}
-          onClick={slot.onClick}
-        >
-          <span className={clsx(styles.slotText, slot.port && styles.port)} data-toolbar-label="fixed">
-            {slot.text}
-          </span>
-        </BarButton>
+        {slot && (
+          <BarButton
+            variant="title"
+            className={styles.slot}
+            tooltip={slot.tooltip}
+            aria-label={slot.tooltip}
+            data-run-slot={phase}
+            data-tone={slot.tone}
+            onClick={slot.onClick}
+          >
+            <span className={clsx(styles.slotText, slot.port && styles.port)}>{slot.text}</span>
+          </BarButton>
+        )}
         <ToolbarGroupDivider />
         {phase === "paused" ? (
           <IconButton
@@ -287,6 +294,8 @@ export function RunWidget() {
           />
         )}
         {phase === "starting" && <span className={styles.progress} aria-hidden="true" />}
+        {/* Something that started came to the top: a ring, once (remounted for each change). */}
+        {topTurn > 0 && <span key={topTurn} className={styles.flash} aria-hidden="true" />}
       </ToolbarGroup>
     </>
   );

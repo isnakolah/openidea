@@ -422,16 +422,15 @@ export function SessionAssets({
           <button
             ref={resourcesAnchor}
             type="button"
-            className={styles.pill}
+            className={styles.clipButton}
             aria-label={resourceAriaLabel}
             aria-haspopup="dialog"
             aria-expanded={activeCategory === "resources"}
             title={resourceAriaLabel}
             onClick={() => toggle("resources")}
           >
-            <Icon name="resources" size={13} className={styles.pillIcon} />
-            <span className={styles.pillLabel}>{tx("Resources")}</span>
-            <span className={styles.pillCount}>{resourceCount}</span>
+            <Icon name="paperclip" size={14} className={styles.pillIcon} />
+            <span className={styles.clipCount}>{resourceCount}</span>
           </button>
           <AssetPopup
             open={activeCategory === "resources"}

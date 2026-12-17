@@ -24,6 +24,17 @@ export interface ToolWindowService {
   isVisible(id: string): boolean;
 }
 
+/** A problem in code that a notification reports (`NotificationService.notify`'s `problems`). */
+export interface NewsProblem {
+  /** Absolute path of the file. */
+  path: string;
+  /** 0-based line and UTF-16 column. */
+  line: number;
+  col?: number;
+  message: string;
+  level?: "error" | "warning";
+}
+
 export interface NotificationService {
   notify(n: {
     level: "info" | "warning" | "error";
@@ -65,6 +76,12 @@ export interface NotificationService {
      * news the IDE already shows in place, such as an agent session finishing in the background.
      */
     balloon?: boolean;
+    /**
+     * Problems in code the notification is about (a build's errors): the status bar shows one
+     * news item per problem, opens its file at the line, offers Fix with Claude, and drops it
+     * once the problem is gone from the file's diagnostics.
+     */
+    problems?: NewsProblem[];
   }): void;
   /** Hides the balloon of the notification with `key` (it stays in the log), e.g. once its cause is gone. */
   expire?(key: string): void;

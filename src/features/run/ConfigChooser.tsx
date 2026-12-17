@@ -45,6 +45,7 @@ import {
   useRun,
 } from "./store";
 import { showRunConsole, useRunProcesses, type RunProcess } from "./processes";
+import { putOnTop, useShownConfigId } from "./top";
 import { ProcessRow, processMenu, useMinuteClock } from "./ProcessRow";
 import controlStyles from "./RunControl.module.css";
 import styles from "./Run.module.css";
@@ -261,6 +262,7 @@ function ConfigChooser() {
   const runTargets = useWorkflowSettings((s) => s.runTargets);
   const executors = useRunExecutors((s) => s.executors);
   const processes = useRunProcesses();
+  const shownId = useShownConfigId();
   const now = useMinuteClock();
   const [query, setQuery] = useState("");
   // A running configuration is its process; one that allows several instances can still start another.
@@ -289,7 +291,7 @@ function ConfigChooser() {
     rows.findIndex(
       (r) =>
         (r.type === "config" && r.config.id === selectedId) ||
-        (r.type === "process" && r.process.configId !== null && r.process.configId === selectedId) ||
+        (r.type === "process" && r.process.configId !== null && r.process.configId === shownId) ||
         (r.type === "current" && selectedId === CURRENT_FILE),
     ),
   );
@@ -345,8 +347,9 @@ function ConfigChooser() {
     }
     if (row.type === "process") {
       const { configId, session, rerun } = row.process;
-      const known = configs.some((c) => c.id === configId);
-      if (known) selectConfig(configId);
+      const known = configId !== null && configs.some((c) => c.id === configId);
+      // A running one comes to the top as it is, without restarting; the selection stays for the next run.
+      if (known) putOnTop(configId);
       if (how === "edit" && known) void executeAction("run.editConfigs", configId);
       else if (how === "run") rerun?.();
       else if (how === "debug" && known) void executeAction("run.debug");
@@ -572,7 +575,7 @@ function ConfigChooser() {
                 <ProcessRow
                   process={process}
                   now={now}
-                  selected={process.configId !== null && process.configId === selectedId}
+                  selected={process.configId !== null && process.configId === shownId}
                   onClose={close}
                   onMore={process.session || process.configId ? (at) => openProcessMenu(process, at) : undefined}
                 />

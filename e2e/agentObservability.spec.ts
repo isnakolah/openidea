@@ -480,10 +480,7 @@ test("session usage inspector and workspace observability render cleanly in Ligh
   await page.setViewportSize({ width: 1440, height: 860 });
   await setupHarness(page);
 
-  // Session usage stays in the toolbar tooltip, with per-run links in the summary.
-  const usageToggle = page.getByTestId("session-usage-toggle");
-  await expect(usageToggle).toBeVisible();
-  await expect(usageToggle).toHaveAttribute("data-tooltip", /4 calls/);
+  // Per-run links in the summary; the header's usage meter opens the usage popover.
   const failure = page.getByRole("button", { name: "1 failed" });
   await expect(failure).toHaveAttribute("data-tooltip", /get_pr_diff.*2.1s.*rate limit/);
   const mcp = page.getByRole("button", { name: "github ×1" });
@@ -508,7 +505,6 @@ test("session usage inspector and workspace observability render cleanly in Ligh
   await trace.click();
   const inspector = page.getByTestId("session-usage-inspector");
   await expect(inspector).toBeVisible();
-  await expect(usageToggle).not.toBeVisible();
   await expect(inspector).toContainText("Turn 1");
   const timeline = page.getByTestId("usage-waterfall");
   await expect(timeline).toBeVisible();
@@ -531,7 +527,6 @@ test("session usage inspector and workspace observability render cleanly in Ligh
   await page.getByRole("option", { name: "Whole Session" }).click();
   await expect(scope).toHaveText("Whole Session");
   await timeline.getByRole("button", { name: /get_pr_diff/ }).click();
-  await expect(usageToggle).toBeVisible();
   await expect(failure).toBeVisible();
   await expect(mcp).not.toBeVisible();
   await expect(page.locator('details[open] [data-entry-index="4"]')).toBeVisible();
@@ -551,7 +546,9 @@ test("session usage inspector and workspace observability render cleanly in Ligh
   await expect(page.getByTestId("usage-mcp-table")).toBeVisible();
   await expect(scope).toHaveText("Turn 1");
   await sessionTab.click();
-  await usageToggle.click();
+  // The header's usage meter opens the usage popover, and its link the full trace.
+  await page.getByTestId("session-usage-meter").click();
+  await page.getByRole("button", { name: "Full trace and tools ›" }).click();
   await expect(inspector).toContainText("Whole Session");
   await expect(page.getByRole("tab", { name: /Usage: Fix K8s/ })).toHaveCount(1);
   await expect(page.getByTestId("usage-mcp-table")).toBeVisible();

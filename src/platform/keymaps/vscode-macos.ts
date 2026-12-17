@@ -604,6 +604,9 @@ export const vscodeMacos: Record<string, string[]> = {
   // Agents (VS Code's chat: ⇧⌘I)
   "agents.newTask": ["Meta+Shift+I"],
   "agents.askAboutSelection": ["Meta+Alt+I"],
+  "agents.switchToRecentSession1": ["Ctrl+Alt+1"],
+  "agents.switchToRecentSession2": ["Ctrl+Alt+2"],
+  "agents.switchToRecentSession3": ["Ctrl+Alt+3"],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.

@@ -586,7 +586,7 @@ describe("Agents drag & drop", () => {
 describe("Agents session list", () => {
   afterEach(() => useProject.setState({ project: null }));
 
-  it("groups sessions as Sessions does, newest first, with no Work or Status switch", () => {
+  it("groups sessions as Sessions does, by when they were last worked on, with no Work or Status switch", () => {
     useAgents.setState({
       tasks: new Map(
         [
@@ -603,13 +603,12 @@ describe("Agents session list", () => {
     const labels = within(tree())
       .getAllByRole("treeitem")
       .map((item) => item.querySelector("[title]")?.getAttribute("title") ?? item.textContent);
+    // By when each was last worked on (these are all long ago), newest first; each row keeps its state.
     expect(labels).toEqual([
-      expect.stringContaining("Needs you"),
-      "Pick a stack",
-      expect.stringContaining("Running"),
-      "Review PR",
-      expect.stringContaining("Ready"),
+      expect.stringContaining("Older"),
       "Newer fix",
+      "Pick a stack",
+      "Review PR",
       "Old fix",
       expect.stringContaining("Archived"),
     ]);
@@ -767,7 +766,7 @@ describe("Agents Not imported group", () => {
   it("lists sessions not imported yet after Worktree removed and before Archived, and loads them on mount", () => {
     setup();
     expect(titles()).toEqual([
-      expect.stringContaining("Ready"),
+      expect.stringContaining("Older"),
       "Kept",
       expect.stringContaining("Worktree removed"),
       "Gone",
@@ -835,7 +834,7 @@ describe("Agents Not imported group", () => {
     fireEvent.change(screen.getByLabelText("Search sessions"), {
       target: { value: "kept" },
     });
-    expect(titles()).toEqual([expect.stringContaining("Ready"), "Kept"]);
+    expect(titles()).toEqual([expect.stringContaining("Older"), "Kept"]);
   });
 
   it("offers only importing in the row's context menu", () => {

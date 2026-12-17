@@ -1,7 +1,8 @@
 /**
- * Sessions (⇧⌘I, ⌥⇧N): what its list shows. Sessions that need the user, running ones, ready
- * ones, what the IDE suggests starting, then sessions whose worktree was removed; while the
- * user types, the new session first and the sessions matching the text below it.
+ * Sessions (⇧⌘I, ⌥⇧N): what its list shows. Sessions by when they were last worked on (today,
+ * earlier this week, older), each row saying its own state; what the IDE suggests starting, then
+ * sessions whose worktree was removed. While the user types, the new session first and the
+ * sessions matching the text below it.
  */
 import type { AgentTask, AgentWorkStatus, ExternalSession } from "@/bindings";
 import { relativePath } from "@/platform/project";
@@ -22,7 +23,10 @@ export type SessionGroup =
   | "removed"
   | "external"
   | "new"
-  | "matching";
+  | "matching"
+  | "today"
+  | "week"
+  | "older";
 
 export type RowKind = "waiting" | "failed" | "running" | "ready" | "removed" | "external" | "new" | "suggestion";
 
@@ -106,6 +110,8 @@ export interface ListInput {
   tag?: TagFilter;
   /** The workflow's `[review] group`: review sessions without a ticket are listed under it. */
   reviewGroup?: string | null;
+  /** The time the recency groups count from; now when left out. */
+  now?: number;
 }
 
 const ISSUE_SOURCES = new Set(["ticket", "issue", "pr", "branchKey"]);
@@ -175,14 +181,24 @@ export function taskRow(task: AgentTask & TaskListState, input: ListInput): Sess
   };
 }
 
-const GROUP_OF: Record<Exclude<RowKind, "new" | "suggestion">, SessionGroup> = {
-  waiting: "needs",
-  failed: "needs",
-  running: "running",
-  ready: "ready",
-  removed: "removed",
-  external: "external",
-};
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** When a session was last worked on, as Sessions groups it: today, the six days before, or older. */
+export function recencyOf(ms: number, now: number): "today" | "week" | "older" {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
+  if (ms >= start.getTime()) return "today";
+  if (ms >= start.getTime() - 6 * DAY_MS) return "week";
+  return "older";
+}
+
+/** The sessions by when they were last worked on, newest first; each row keeps its own state. */
+function recentGroups(rows: readonly SessionRow[], now: number): RowGroup[] {
+  return (["today", "week", "older"] as const).map((group) => ({
+    group,
+    rows: rows.filter((r) => recencyOf(r.task?.updatedMs ?? r.task?.createdMs ?? 0, now) === group),
+  }));
+}
 
 const byRecent = (a: SessionRow, b: SessionRow) => (b.task?.updatedMs ?? 0) - (a.task?.updatedMs ?? 0);
 
@@ -273,10 +289,10 @@ export function sessionGroups(input: ListInput): RowGroup[] {
           input.items,
           input.reviewGroup ?? null,
         )
-      : (["needs", "running", "ready"] as const).map((group) => ({
-          group,
-          rows: rows.filter((r) => GROUP_OF[r.kind as keyof typeof GROUP_OF] === group),
-        }));
+      : recentGroups(
+          rows.filter((r) => r.kind !== "removed"),
+          input.now ?? Date.now(),
+        );
   // A tag filter shows tagged sessions only: what the IDE suggests has no tag yet.
   if (tag === "all")
     groups.push({

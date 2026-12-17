@@ -563,9 +563,20 @@
   color: var(--accent);
 }
 .modePopup {
-  min-width: 200px;
+  min-width: 260px;
   padding: 6px 0;
 }
+/* The mode chip: one quiet word, like the model chip; Plan and Bypass are the only coloured ones. */
+.modeWord {
+  font-weight: 500;
+}
+.modePlan,
+.modePlan:hover,
+.modePlan[aria-expanded="true"] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
 .modeList {
   display: flex;
   flex-direction: column;
@@ -573,14 +584,54 @@
 .modeOption {
   display: flex;
   align-items: center;
-  gap: var(--space-1-5);
-  height: var(--h-row);
+  gap: var(--space-2);
+  min-height: var(--h-row);
   margin: 0 6px;
-  padding: 0 8px;
+  padding: 6px 8px;
   border-radius: var(--radius-row);
   color: var(--fg-strong);
   text-align: left;
+}
+.modeTile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-small);
+  background: var(--bg-hover);
+  color: var(--fg-secondary);
+  --icon-color: currentColor;
+}
+.modeTilePlan {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.modeTileBypass {
+  background: var(--bg-feedback-warning);
+  color: var(--warning);
+}
+.modeText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.modeName {
+  font-weight: 600;
   white-space: nowrap;
+}
+.modeNamePlan {
+  color: var(--accent);
+}
+.modeNameBypass {
+  color: var(--warning);
+}
+.modeAbout {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
 }
 .modeOption:hover,
 .modeOption:focus-visible {
@@ -588,9 +639,9 @@
   background: var(--bg-list-selected);
 }
 .modeCheck {
-  width: 12px;
+  width: 14px;
   flex: none;
-  color: var(--fg-muted);
+  color: var(--fg-strong);
 }
 .modeFooter {
   display: flex;

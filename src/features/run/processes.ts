@@ -1,6 +1,6 @@
 /**
  * Everything the title bar can stop: Run sessions, debug sessions and the running build, as one
- * list. The run control takes the selected configuration's; the others are counted beside it and
+ * list. The run control takes those of the configuration on top; the others are counted beside it and
  * listed first in the chooser.
  */
 import { executeAction, getAction } from "@/platform/actions";
@@ -12,6 +12,7 @@ import { agentTask, startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
 import { compoundChildren } from "./configs";
 import { isLive, rerunSession, stopSession, useRun, type RunSession } from "./store";
+import { useShownConfigId } from "./top";
 import { useWebApps, type WebApp } from "./webApp";
 
 const BUILD_PROCESS = "build";
@@ -152,10 +153,10 @@ export const usePendingLaunches = create<{ pending: readonly { configId: string 
   pending: [],
 }));
 
-/** The processes the run control itself doesn't show: not the selected configuration's, nor its compound's. */
+/** The processes the run control itself doesn't show: not those of the configuration on top, nor its compound's. */
 export function useOtherProcesses(): RunProcess[] {
   const configs = useRun((s) => s.configs);
-  const selectedId = useRun((s) => s.selectedId);
+  const selectedId = useShownConfigId();
   const processes = useRunProcesses();
   // The build a launch waits for is that launch: the control says "Building…".
   const launching = usePendingLaunches((s) => s.pending.some((l) => l.configId === selectedId));
