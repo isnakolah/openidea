@@ -49,7 +49,7 @@ function thoughtPreview(text: string): string {
 }
 
 /** The agent's reasoning: open while it streams, folded after, as Settings › Agents › Chat says. */
-export function ThoughtEntry({
+export const ThoughtEntry = memo(function ThoughtEntry({
   task,
   sessionKey,
   entryIndex,
@@ -110,7 +110,7 @@ export function ThoughtEntry({
       </Fold>
     </div>
   );
-}
+});
 
 /**
  * Where the title names `path`: the whitespace-delimited word that ends with its file name
@@ -796,9 +796,11 @@ export function SubagentCard({
 /** A quiet collapsible row for an agent's plan update, with the composer strip's bars; it opens on every step. */
 export const PlanEntry = memo(function PlanEntry({
   items,
+  explanation,
   foldId,
 }: {
   items: readonly AgentPlanItem[];
+  explanation?: string | null;
   foldId?: string;
 }) {
   const tx = useTx();
@@ -807,7 +809,8 @@ export const PlanEntry = memo(function PlanEntry({
   const current =
     items.find((item) => item.status === "in_progress") ?? items.find((item) => item.status !== "completed") ?? null;
   const label = tx`Plan ${done}/${items.length}`;
-  const fullSummary = current ? `${label} · ${current.content}` : label;
+  const headline = explanation ?? current?.content ?? null;
+  const fullSummary = headline ? `${label} · ${headline}` : label;
   return (
     <div className={styles.toolEntry}>
       <Fold
@@ -818,13 +821,13 @@ export const PlanEntry = memo(function PlanEntry({
             <Icon name="chevron-right" size={12} className={styles.toolChevron} />
             <PlanBars items={items} />
             <span className={styles.planSummaryLabel}>{label}</span>
-            {current && (
+            {headline && (
               <>
                 <span className={styles.planSummarySep} aria-hidden="true">
                   ·
                 </span>
                 <span className={styles.planSummaryCurrent} title={fullSummary}>
-                  {current.content}
+                  {headline}
                 </span>
               </>
             )}
@@ -832,6 +835,7 @@ export const PlanEntry = memo(function PlanEntry({
         }
       >
         <div className={styles.planBody}>
+          {explanation && <div className={styles.planGoal}>{explanation}</div>}
           <PlanSteps items={items} />
         </div>
       </Fold>

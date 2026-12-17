@@ -16,12 +16,13 @@ import { AgentBranchPicker } from "../AgentBranchPicker";
 import { attemptDisplayLabel, collectBatchTasks } from "../compareModel";
 import type { ObservabilityFacet } from "../observabilityModel";
 import styles from "../Session.module.css";
-import { SessionAssets } from "../SessionAssets";
+import { LiveSessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy, sessionKey } from "../model";
 import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { toggleTrailView, useTrailView } from "../trailView";
 import { agentIcon, openComparison, openTask, useAgents } from "../store";
+import { limitKey } from "../storeState";
 import { taskMenu } from "../taskActions";
 import { ContextMeter } from "./ContextMeter";
 import meterStyles from "./UsageMeter.module.css";
@@ -87,11 +88,13 @@ function StatusMeter({
   const busy = isBusy(task.status);
   const now = useNow(60_000);
   const usage = show.showContextUsage ? task.usage : null;
-  const reported = useAgents((s) => s.limits.get(task.provider));
+  const scopedKey = limitKey(task.provider, task.id, task.model);
+  const reported = useAgents((s) => s.limits.get(s.limits.has(scopedKey) ? scopedKey : task.provider));
+  const canRead = show.showUsageLimits && task.capabilities?.usageLimits === true && task.status !== "archived";
   const limits = show.showUsageLimits ? (reported ?? []) : [];
   const cost = show.showCost ? (task.usage?.cost ?? null) : null;
   const turnTokens = show.showContextUsage && !busy ? (task.stats?.tokens ?? null) : null;
-  if (!usage && limits.length === 0 && !cost && !turnTokens) return null;
+  if (!usage && !canRead && limits.length === 0 && !cost && !turnTokens) return null;
   return (
     <span className={styles.statusMeter} data-status-meter="">
       <ContextMeter
@@ -99,6 +102,7 @@ function StatusMeter({
         task={task}
         usage={usage}
         limits={limits}
+        refreshLimits={canRead || (limits.length > 0 && task.status !== "archived")}
         cost={cost}
         turnTokens={turnTokens}
         now={now}
@@ -284,7 +288,7 @@ export function SessionHeader({
   task: AgentTask;
   entries: readonly AgentEntry[] | null;
   /** Bumped when `entries` was grown in place. */
-  entriesRevision: number;
+  entriesRevision?: number;
   head: string | null;
   /** Opens the session usage tab. */
   onOpenUsage?: () => void;
@@ -482,7 +486,7 @@ export function SessionHeader({
               ))}
             </>
           )}
-          <SessionAssets
+          <LiveSessionAssets
             task={task}
             entries={entries}
             entriesRevision={entriesRevision}

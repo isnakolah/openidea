@@ -547,7 +547,6 @@
   font: inherit;
   color: inherit;
   text-align: start;
-  cursor: pointer;
   user-select: none;
 }
 .chooserGroup:hover {
@@ -1195,7 +1194,6 @@ html[data-os="linux"] .formSettings {
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-small);
-  cursor: pointer;
 }
 
 /* Run dialogs (rerun confirmation, $Prompt$). */

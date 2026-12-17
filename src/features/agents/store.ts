@@ -92,6 +92,7 @@ import {
   isWaitingForNetwork,
   providerIcon,
   sessionKey,
+  updateEntryInPlace,
   upsertEntry,
   taskDisplayTitle,
 } from "./model";
@@ -122,7 +123,7 @@ import {
   type SessionLocation,
   type StashedPrompt,
 } from "./storePersistence";
-import { sessionLocation, useAgents, type AgentsState } from "./storeState";
+import { limitKey, sessionLocation, useAgents, type AgentsState } from "./storeState";
 
 export {
   HOME,
@@ -890,6 +891,22 @@ function onEntryEvent(s: AgentsState, e: EntryEvent) {
       else if (changed) bumpEntryRevision(key);
       return;
     }
+  } else {
+    const index = e.index - firstEntry(current);
+    if (index < 0) return;
+    const have = current[index];
+    if (
+      have &&
+      (have.type === "agent" || have.type === "thought") &&
+      e.entry.type === have.type &&
+      have.text.length > e.entry.text.length &&
+      have.text.startsWith(e.entry.text)
+    )
+      return;
+    if (have && updateEntryInPlace(current, index, e.entry)) {
+      if (have !== e.entry) bumpEntryRevision(key);
+      return;
+    }
   }
   const next = applyEntryEvent(current, e);
   if (!next) void loadEntries(e.task, e.subagent);
@@ -1032,6 +1049,8 @@ export function disconnect() {
   resetAllAgentFontZoom();
   resetSwarms();
   useAgents.setState({
+    limits: new Map(),
+    limitInfo: new Map(),
     loaded: false,
     error: null,
     tasks: new Map(),
@@ -1179,12 +1198,24 @@ function onEvent(e: AgentEvent) {
       break;
     }
     case "limits": {
-      // An event can carry one window (older Claude Code sends one per event): the others stay.
-      const reported = new Set(e.limits.map((l) => l.window));
-      const kept = (s.limits.get(e.provider) ?? []).filter((l) => !reported.has(l.window));
-      useAgents.setState({
-        limits: new Map(s.limits).set(e.provider, [...kept, ...e.limits]),
-      });
+      const limits = new Map(s.limits);
+      const limitInfo = new Map(s.limitInfo);
+      const key = limitKey(e.provider, e.task, e.model);
+      if (e.limits.length) {
+        // An event can carry one window (older Claude Code sends one per event): the others stay.
+        const reported = new Set(e.limits.map((l) => l.window));
+        const kept = (limits.get(key) ?? []).filter((l) => !reported.has(l.window));
+        limits.set(key, [...kept, ...e.limits]);
+        limitInfo.set(key, { plan: e.plan, updated: Date.now() });
+      } else {
+        for (const id of limits.keys()) {
+          if (id === key || (!e.task && id.startsWith(e.provider + "\0"))) {
+            limits.delete(id);
+            limitInfo.delete(id);
+          }
+        }
+      }
+      useAgents.setState({ limits, limitInfo });
       break;
     }
     case "entry": {
@@ -2968,6 +2999,7 @@ export function appendToComposer(
     if (!files.length) return 0;
     if (task) openTask(task.id);
     else openHome();
+    focusComposer(key);
     return files.length;
   }
   // A block of several lines (a test failure) goes in a paragraph of its own.
@@ -2984,6 +3016,8 @@ export function appendToComposer(
   updateComposer(key, { text, files: [...current.files, ...added] });
   if (task) openTask(task.id);
   else openHome();
+  // The caret goes to the end of the message, ready to type, as after Add to Chat in other agents.
+  focusComposer(key);
   return files.length;
 }
 

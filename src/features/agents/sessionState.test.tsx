@@ -95,6 +95,7 @@ vi.mock("@/platform/ipc", async (original) => ({
       status: "ok",
       data: { size: 1, binary: false, tooLarge: false },
     }),
+    agentRefreshUsageLimits: vi.fn(async () => ({ status: "ok", data: null })),
     agentContextUsage: vi.fn(async () => ({
       status: "ok",
       data: {
@@ -3031,7 +3032,7 @@ describe("session state across tasks and hosts", () => {
 describe("meters in the task header", () => {
   afterEach(() => {
     useProject.setState({ settings: null });
-    useAgents.setState({ limits: new Map() });
+    useAgents.setState({ limits: new Map(), limitInfo: new Map(), composers: new Map() });
   });
 
   it("queries the active task only when Session Info is opened and renders System and User Context breakdown", async () => {
@@ -3162,6 +3163,44 @@ describe("meters in the task header", () => {
     expect(within(dialog).getByText("63k")).toBeInTheDocument();
     expect(within(dialog).queryByText("Free space")).toBeNull();
     expect(within(dialog).queryByText("Autocompact buffer")).toBeNull();
+  });
+
+  it("reads stale usage limits again when Session Info opens, and not again on every reopening", async () => {
+    const { commands } = await import("@/platform/ipc");
+    vi.mocked(commands.agentRefreshUsageLimits).mockClear();
+    const expired = [{ window: "five_hour", usedPercent: 100, resetsMs: Date.now() - 5000 }];
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), usage: { used: 24000, size: 200000, cost: null } }]]),
+      limits: new Map([["codex", expired]]),
+      limitInfo: new Map([["codex", { plan: "pro", updated: Date.now() }]]),
+    });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByText("Answer A");
+    const meter = screen.getByRole("button", { name: /^Context window/ });
+    expect(commands.agentRefreshUsageLimits).not.toHaveBeenCalled();
+    fireEvent.click(meter);
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).toHaveBeenCalledExactlyOnceWith("A");
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Session Info" })).toBeNull());
+    fireEvent.click(meter);
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a fresh usage limit report alone when Session Info opens", async () => {
+    const { commands } = await import("@/platform/ipc");
+    vi.mocked(commands.agentRefreshUsageLimits).mockClear();
+    useAgents.setState({
+      tasks: new Map([["A", { ...task("A"), usage: { used: 24000, size: 200000, cost: null } }]]),
+      limits: new Map([["codex", [{ window: "five_hour", usedPercent: 40, resetsMs: Date.now() + 3_600_000 }]]]),
+      limitInfo: new Map([["codex", { plan: "pro", updated: Date.now() }]]),
+    });
+    render(<SessionEditor input={input("A")} />);
+    await screen.findByText("Answer A");
+    fireEvent.click(screen.getByRole("button", { name: /^Context window/ }));
+    await screen.findByRole("dialog", { name: "Session Info" });
+    expect(commands.agentRefreshUsageLimits).not.toHaveBeenCalled();
   });
 
   it("shows the context ring and the window closest to its limit inline, the rest in Session Info", async () => {
@@ -3373,6 +3412,154 @@ describe("meters in the task header", () => {
       expect(row).toHaveAttribute("data-measured");
     } finally {
       raf.mockRestore();
+    }
+  });
+
+  it("toggles discrete narrow-width attributes on the session root when resized across breakpoints", async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Set<Element> }[] = [];
+    class FakeResizeObserver {
+      targets = new Set<Element>();
+      constructor(callback: ResizeObserverCallback) {
+        observers.push({ callback, targets: this.targets });
+      }
+      observe(target: Element) {
+        this.targets.add(target);
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target);
+      }
+      disconnect() {
+        this.targets.clear();
+      }
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    try {
+      const { container } = render(<SessionEditor input={input("A")} />);
+      await screen.findByText("Answer A");
+      const root = container.querySelector<HTMLElement>(`.${styles.session}`)!;
+      const observer = observers.find((o) => o.targets.has(root))!;
+      expect(observer).toBeDefined();
+      const resizeTo = (width: number) =>
+        act(() =>
+          observer.callback(
+            [
+              {
+                target: root,
+                contentBoxSize: [{ inlineSize: width, blockSize: 600 }],
+              } as unknown as ResizeObserverEntry,
+            ],
+            {} as ResizeObserver,
+          ),
+        );
+
+      resizeTo(900);
+      expect(root).not.toHaveAttribute("data-narrow-640");
+      expect(root).not.toHaveAttribute("data-narrow-580");
+      expect(root).not.toHaveAttribute("data-narrow-560");
+      expect(root).not.toHaveAttribute("data-narrow-420");
+
+      resizeTo(600);
+      expect(root).toHaveAttribute("data-narrow-640");
+      expect(root).not.toHaveAttribute("data-narrow-580");
+
+      resizeTo(500);
+      expect(root).toHaveAttribute("data-narrow-640");
+      expect(root).toHaveAttribute("data-narrow-580");
+      expect(root).toHaveAttribute("data-narrow-560");
+      expect(root).not.toHaveAttribute("data-narrow-420");
+
+      resizeTo(400);
+      expect(root).toHaveAttribute("data-narrow-420");
+
+      resizeTo(700);
+      expect(root).not.toHaveAttribute("data-narrow-640");
+      expect(root).not.toHaveAttribute("data-narrow-420");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps off-screen rows measured when the stream resizes without changing row width", async () => {
+    const observers: { callback: ResizeObserverCallback; targets: Set<Element> }[] = [];
+    class FakeResizeObserver {
+      targets = new Set<Element>();
+      constructor(callback: ResizeObserverCallback) {
+        observers.push({ callback, targets: this.targets });
+      }
+      observe(target: Element) {
+        this.targets.add(target);
+      }
+      unobserve(target: Element) {
+        this.targets.delete(target);
+      }
+      disconnect() {
+        this.targets.clear();
+      }
+    }
+    vi.stubGlobal("ResizeObserver", FakeResizeObserver);
+    const frames: FrameRequestCallback[] = [];
+    const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const flushFrames = () => {
+      for (let pass = 0; pass < 2; pass++) {
+        for (const cb of frames.splice(0)) cb(performance.now());
+      }
+    };
+    try {
+      const { container } = render(<SessionEditor input={input("A")} />);
+      await screen.findByText("Answer A");
+      const stream = container.querySelector<HTMLElement>(`.${styles.stream}`)!;
+      const row = container.querySelector<HTMLElement>(`.${styles.conversationRow}`)!;
+      let streamWidth = 1100;
+      let rowWidth = 900;
+      Object.defineProperty(stream, "clientWidth", { configurable: true, get: () => streamWidth });
+      vi.spyOn(row, "getBoundingClientRect").mockImplementation(() => ({
+        width: rowWidth,
+        height: 80,
+        top: 0,
+        bottom: 80,
+        left: 0,
+        right: rowWidth,
+        x: 0,
+        y: 0,
+        toJSON() {},
+      }));
+
+      // Re-run ResizeObserver so `measured` records the capped 900px row width.
+      const streamObservers = observers.filter((o) => o.targets.has(stream));
+      vi.useFakeTimers();
+      try {
+        act(() => {
+          for (const o of streamObservers) o.callback([], {} as ResizeObserver);
+          vi.advanceTimersByTime(250);
+        });
+        act(flushFrames);
+        expect(row).toHaveAttribute("data-measured");
+
+        // Resizing the outer stream while rows remain capped at 900px must not unmark them.
+        streamWidth = 1020;
+        act(() => {
+          for (const o of streamObservers) o.callback([], {} as ResizeObserver);
+          vi.advanceTimersByTime(250);
+        });
+        expect(row).toHaveAttribute("data-measured");
+
+        // Once the row itself narrows, off-screen rows are unmarked to re-measure their wrapped heights.
+        streamWidth = 760;
+        rowWidth = 700;
+        act(() => {
+          for (const o of streamObservers) o.callback([], {} as ResizeObserver);
+          vi.advanceTimersByTime(250);
+        });
+        expect(row).not.toHaveAttribute("data-measured");
+      } finally {
+        vi.useRealTimers();
+      }
+    } finally {
+      raf.mockRestore();
+      vi.unstubAllGlobals();
     }
   });
 
