@@ -7,11 +7,9 @@ that needed a decision. Each case has an interim resolution that compiles and pa
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-| Id  | Topic                                                                | Interim                                                                                       | Recommended                                                         |
-| --- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| DR1 | Untitled drafts when a window switches checkout                      | Drafts stay with the parked checkout and come back with it                                    | Keep it; check in the app                                           |
-| Q1  | Usage limits: our header meter vs upstream's composer meter (#10675) | Our per-window rings in the header meter; upstream's composer meter and limit banner left out | Keep ours; hide a limit card once its window has reset              |
-| AD1 | Composer activity strip (upstream plan/edits drawers)                | Our shelf; upstream's strip and per-file Accept/Rollback left out                             | Keep our shelf; add per-file Accept/Rollback to it if it lacks them |
+| Id  | Topic                                           | Interim                                                    | Recommended               |
+| --- | ----------------------------------------------- | ---------------------------------------------------------- | ------------------------- |
+| DR1 | Untitled drafts when a window switches checkout | Drafts stay with the parked checkout and come back with it | Keep it; check in the app |
 
 ---
 
@@ -29,25 +27,10 @@ settle the case.
 
 ---
 
-## Q1: Usage limits in the session (upstream #10675)
+## Settled (2026-12-17)
 
-- **Where:** `src/features/agents/session/ContextMeter.tsx` (`MERGE-DESIGN(Q1)`), `src/features/agents/session/SessionComposer.tsx`
-- **Today (ours, `fbf71c29b`):** the header's usage meter shows the context window and a badge per usage window, with a details popover (this session, turns, limits). A limited session shows our `UsageLimitCard` in the composer.
-- **Upstream (#10675, #10955):** one neutral context meter in the composer's right rail (`ComposerContextMeter`); quota warnings only in its tooltip and in Session Info; limits can be refreshed without a prompt; a `LimitBanner` that disappears once the window has reset.
-- **Interim:** ours. Upstream's backend (`agent_refresh_usage_limits`, partial window reports, model-scoped limits) is taken but our meter doesn't call the refresh yet; `ComposerContextMeter`, `LimitBanner` and upstream's Session Info limit rows are left out, with their tests.
-- **Options:**
-  1. **Recommended.** Keep ours; refresh the limits without a prompt when the meter's popover opens, and hide the limit card once `resetsMs` has passed, as upstream does.
-  2. Take upstream's composer meter and Session Info, and drop the header rings.
-
-## AD1: Composer activity strip (upstream)
-
-- **Where:** `src/features/agents/session/SessionComposer.tsx` (`MERGE-DESIGN(AD1)`)
-- **Today (ours):** the shelf above the composer (plan bars, changes, commits).
-- **Upstream:** an activity strip with Plan and Edits chips that open drawers: the plan with its goal, and each edited file with +/− counts, Accept (worktree tasks) and Rollback buttons.
-- **Interim:** our shelf; upstream's strip, its drawers and their CSS are left out. The plan's goal (upstream) does show in the conversation's folded Plan row.
-- **Options:**
-  1. **Recommended.** Keep our shelf; if it has no per-file Accept/Rollback, add them to its changes list.
-  2. Take upstream's strip in place of the shelf.
+- **Q1:** our header meter stays. Opening its details reads the agent's usage limits again when the last report is stale (older than five minutes, or a window has reset), at most once per 30 seconds; the limit card goes once its window has reset. Upstream's composer meter, limit banner and Session Info limit rows stay out.
+- **AD1:** our shelf stays; its changed-files list already had per-file Accept (worktree tasks) and Rollback, with upstream's actions and confirmations. Upstream's activity strip stays out.
 
 ## Settled (2026-12-16)
 

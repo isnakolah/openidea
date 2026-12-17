@@ -520,8 +520,6 @@ function ActivityBar({
   if (!workingSubagents && !background.length && !offScreen.length && !schedules.length) return null;
 
   return (
-    // MERGE-DESIGN(AD1): our shelf stays; upstream's activity strip (plan and edits drawers, per-file
-    // Accept and Rollback) is not taken.
     <div className={styles.activityBar}>
       <WorkingSubagents entries={entries} onOpen={onOpenSubagent} />
       {background.length > 0 && <BackgroundTasks key={task.id} task={task} running={background} />}
