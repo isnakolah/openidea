@@ -86,6 +86,28 @@ describe("reduceThreads", () => {
     expect(s.map((t) => t.status)).toEqual(["draft", "replied"]);
   });
 
+  it("sends every reply of a thread with Claude to Claude, tag or not", () => {
+    let s = [
+      thread("a", "@Claude where is this from?", {
+        status: "replied",
+        messages: [
+          { id: "m", author: "user", text: "@Claude where is this from?", at: 1 },
+          { id: "c", author: "claude", text: "From Optional<T>.", at: 2 },
+        ],
+      }),
+    ];
+    s = reduceThreads(s, {
+      type: "reply",
+      id: "a",
+      message: { id: "x", author: "user", text: "so is it new?", at: 3 },
+    });
+    expect(s[0]!.status).toBe("sent");
+    // Resolved, then answered again: still a conversation with Claude.
+    s = reduceThreads(s, { type: "resolve", id: "a", summary: "done", at: 4 });
+    s = reduceThreads(s, { type: "reply", id: "a", message: { id: "y", author: "user", text: "hey", at: 5 } });
+    expect(s[0]!.status).toBe("sent");
+  });
+
   it("sends a reply that starts with @Claude, keeps a plain one where it was", () => {
     let s = [thread("a", "plain note")];
     s = reduceThreads(s, { type: "reply", id: "a", message: { id: "x", author: "user", text: "another note", at: 2 } });

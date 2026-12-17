@@ -54,3 +54,20 @@ describe("a ticket thread's suggested criterion", () => {
     expect(screen.getByText(/Added as a criterion/)).toBeInTheDocument();
   });
 });
+
+describe("a card that would cover the text", () => {
+  it("collapses, open or resolved", () => {
+    const onCollapse = vi.fn();
+    const { rerender } = render(<ThreadCard thread={thread} onCollapse={onCollapse} />);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    rerender(<ThreadCard thread={{ ...thread, status: "resolved", summary: "done" }} onCollapse={onCollapse} />);
+    fireEvent.click(screen.getByRole("button", { name: "Collapse" }));
+    expect(onCollapse).toHaveBeenCalledTimes(2);
+  });
+
+  it("says a reply in a thread with Claude goes to Claude", () => {
+    render(<ThreadCard thread={thread} />);
+    fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+    expect(screen.getByPlaceholderText("Reply to Claude")).toBeTruthy();
+  });
+});

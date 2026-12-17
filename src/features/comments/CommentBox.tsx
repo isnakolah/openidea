@@ -25,6 +25,8 @@ export interface CommentBoxProps {
   reply?: boolean;
   /** Text above the field ("Pinned at this spot"). */
   label?: string;
+  /** The field's placeholder, when not the default one ("Reply to Claude"). */
+  placeholder?: string;
 }
 
 export function CommentBox({
@@ -37,6 +39,7 @@ export function CommentBox({
   returnFocus,
   reply,
   label,
+  placeholder,
 }: CommentBoxProps) {
   const tx = useTx();
   const [text, setText] = useState(initialText);
@@ -92,7 +95,7 @@ export function CommentBox({
             value={text}
             rows={1}
             aria-label={tx("Comment")}
-            placeholder={reply ? tx("Reply") : tx("Add a comment")}
+            placeholder={placeholder ?? (reply ? tx("Reply") : tx("Add a comment"))}
             spellCheck
             onChange={(e) => change(e.target.value)}
             onScroll={(e) => {

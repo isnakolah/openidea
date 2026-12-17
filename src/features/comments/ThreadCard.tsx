@@ -20,7 +20,15 @@ import {
   undoChange,
 } from "./claude";
 import { CommentBox } from "./CommentBox";
-import { type CommentMessage, type CommentThread, claudeTagLength, clip, quoteOf, withoutClaudeTag } from "./model";
+import {
+  type CommentMessage,
+  type CommentThread,
+  claudeTagLength,
+  clip,
+  quoteOf,
+  withClaude,
+  withoutClaudeTag,
+} from "./model";
 import { dispatch, snapshotOf } from "./store";
 import styles from "./Comments.module.css";
 
@@ -88,7 +96,7 @@ export function ThreadCard({
   thread: CommentThread;
   moved?: Moved | null;
   className?: string;
-  /** Folds the card to its gutter icon (in code, where cards sit between the lines). */
+  /** Folds the card to its icon: the gutter's in code, a bubble at its words in a rendered view. */
   onCollapse?: () => void;
 }) {
   const tx = useTx();
@@ -109,6 +117,7 @@ export function ThreadCard({
         >
           {tx("Reopen")}
         </button>
+        {onCollapse && <IconButton icon="chevron-up" iconSize={14} title="Collapse" onClick={onCollapse} />}
       </div>
     );
   }
@@ -184,6 +193,7 @@ export function ThreadCard({
         <CommentBox
           initialText=""
           reply
+          placeholder={withClaude(thread) ? tx("Reply to Claude") : undefined}
           autoFocus
           onSubmit={async (text) => {
             setReplying(false);

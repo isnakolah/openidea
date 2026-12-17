@@ -103,6 +103,15 @@ describe("comments beside the chat", () => {
     expect(chat[0]!.text).toContain("Claude: You could inline it.");
   });
 
+  it("answers a reply without @Claude in a thread Claude answered", async () => {
+    const { asked } = claude((q) => (q.includes("is it new") ? "No, it was there before." : "From Optional<T>."));
+    show(thread("a", "@Claude where is this optional from?"));
+    await sendToClaude(["a"]);
+    await replyInThread("a", "so is it new?");
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain("so is it new?");
+  });
+
   it("leaves a thread resolved meanwhile out of the chat", async () => {
     const { chat } = claude(() => {
       useComments.setState((s) => ({ threads: s.threads.map((t) => ({ ...t, status: "resolved" as const })) }));

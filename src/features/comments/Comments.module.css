@@ -340,7 +340,27 @@
   font-weight: 600;
   cursor: pointer;
 }
+/* A folded thread: the pin's bubble, with its message count, at the end of its words. */
+.folded {
+  all: unset;
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 var(--space-1-5);
+  box-sizing: border-box;
+  border-radius: 12px 12px 12px 2px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--fg-on-accent);
+  color: var(--fg-on-accent);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  cursor: pointer;
+}
 .pin:focus-visible,
+.folded:focus-visible,
 .area:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
