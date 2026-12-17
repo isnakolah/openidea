@@ -15092,7 +15092,6 @@
   "Your finding is not posted yet; Send review in the agent panel posts it": "你的发现尚未发布；在智能体面板中点击“发送审查”即可发布",
   "Your interactive New Tasks setting is Asking for approval, so scheduled turns are capped to ask before edits and commands.": "当前交互式“新建任务”设置为“请求批准”，因此定时运行的权限上限也会在编辑与执行命令前询问。",
   "Your issues": "您的议题",
-  "Your limit has reset.": "额度已重置。",
   "Your limit resets at {time}, in {wait}.": "额度将于 {time} 重置，还有 {wait}。",
   "Your main checkout is on {on}. Merge Back checks out {branch} there instead and removes the worktree.": "主检出当前在 {on} 上。合并回来会改为在那里签出 {branch}，并移除工作树。",
   "Your main checkout is on {on}. Merge Back switches it to {into} to merge there.": "主检出当前在 {on} 上。合并回来会将其切换到 {into} 并在那里合并。",
