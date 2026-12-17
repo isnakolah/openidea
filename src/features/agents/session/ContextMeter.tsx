@@ -9,6 +9,7 @@ import type {
   AgentTokens,
   AgentUsage,
 } from "@/bindings";
+import { hostSupports } from "@/platform/hostCommands";
 import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { reducedMotion } from "@/platform/motion";
@@ -23,7 +24,8 @@ import {
   usageLabel,
 } from "../composerModel";
 import { isBusy } from "../model";
-import { resendMessage } from "../store";
+import { resendMessage, useAgents } from "../store";
+import { limitKey } from "../storeState";
 import styles from "../Session.module.css";
 import { useSessionInfoRequest } from "./sessionInfo";
 
@@ -67,6 +69,8 @@ export function ContextMeter({
   task,
   usage,
   limits,
+  reportKey,
+  refreshLimits,
   cost,
   turnTokens,
   now,
@@ -76,6 +80,8 @@ export function ContextMeter({
   task: AgentTask;
   usage: AgentUsage | null;
   limits: readonly AgentLimit[];
+  reportKey?: string;
+  refreshLimits?: boolean;
   cost: AgentCost | null;
   turnTokens: AgentTokens | null;
   now: number;
@@ -84,6 +90,8 @@ export function ContextMeter({
 }) {
   const tx = useTx();
   const label = usage ? usageLabel(usage) : null;
+  // MERGE-DESIGN(Q1): each usage window keeps its own ring beside the context meter; upstream (#10675)
+  // shows one neutral meter in the composer, with quota warnings in its tooltip and Session Info.
   const windowLimits = shownLimits(
     limits.map((limit) => ({
       window: limit.window,
@@ -172,6 +180,8 @@ export function ContextMeter({
           task={task}
           usage={usage}
           limits={limits}
+          reportKey={reportKey}
+          refreshLimits={refreshLimits}
           cost={cost}
           turnTokens={turnTokens}
           now={now}
@@ -189,6 +199,8 @@ function SessionInfoDetails({
   task,
   usage,
   limits,
+  reportKey,
+  refreshLimits,
   cost,
   turnTokens,
   now,
@@ -200,6 +212,8 @@ function SessionInfoDetails({
   task: AgentTask;
   usage: AgentUsage | null;
   limits: readonly AgentLimit[];
+  reportKey?: string;
+  refreshLimits?: boolean;
   cost: AgentCost | null;
   turnTokens: AgentTokens | null;
   now: number;
@@ -208,6 +222,32 @@ function SessionInfoDetails({
   onOpenUsageFacet?: (facet: "mcp" | "skills" | "memory" | "plugins") => void;
   closing: boolean;
 }) {
+  const info = useAgents((s) => (reportKey ? s.limitInfo.get(reportKey) : undefined));
+  const requestKey = limitKey(task.provider, task.id, task.model);
+  const [completed, setCompleted] = useState<string>();
+  const canRead = refreshLimits && hostSupports("agent_refresh_usage_limits");
+  const readingLimits = canRead && completed !== requestKey;
+  useEffect(() => {
+    if (!canRead) return;
+    // Take one snapshot when opening or changing model. A report arriving later
+    // must not cause another request, even if its reset time already passed.
+    const state = useAgents.getState();
+    const key = state.limits.has(requestKey) ? requestKey : task.provider;
+    const updated = state.limitInfo.get(key)?.updated;
+    const now = Date.now();
+    const expired = state.limits.get(key)?.some((w) => w.resetsMs != null && w.resetsMs <= now);
+    if (updated != null && !expired && now - updated < 300_000) return;
+    let current = true;
+    void call(commands.agentRefreshUsageLimits(task.id))
+      .catch(() => {})
+      .finally(() => {
+        if (current) setCompleted(requestKey);
+      });
+    return () => {
+      current = false;
+    };
+  }, [canRead, requestKey, task.id, task.provider]);
+
   const canQueryBreakdown = Boolean(usage && task.capabilities?.contextUsage && task.status !== "archived");
   const [report, setReport] = useState<AgentContextUsage | null>(null);
   // `null`: the agent hasn't reported details yet (none kept from a stopped session).
@@ -250,6 +290,7 @@ function SessionInfoDetails({
       : 0;
   const limitItems = limits.map((limit) => ({
     window: limit.window,
+    expired: limit.resetsMs != null && limit.resetsMs <= now,
     ...limitParts(limit, now),
   }));
   const canCompact = Boolean(usage && task.commands.some((c) => c.name === "compact"));
@@ -415,13 +456,29 @@ function SessionInfoDetails({
         </div>
       )}
 
+      {!limitItems.length && refreshLimits && (readingLimits || (!usage && !cost && !turnTokens)) && (
+        <span className={styles.sessionInfoMuted}>{readingLimits ? tx("Loading…") : tx("Unavailable")}</span>
+      )}
       {limitItems.length > 0 && (
         <div className={clsx(styles.sessionInfoSection, (usage || cost || turnTokens) && styles.sessionInfoDivided)}>
-          <div className={styles.sessionInfoSectionTitle}>
+          <div
+            className={styles.sessionInfoSectionTitle}
+            {...tooltipAttrs(info ? tx`Last update: ${new Date(info.updated).toLocaleString()}` : undefined)}
+          >
             <T>Usage limits</T>
+            {info?.plan && <span className={styles.limitPlan}>{info.plan}</span>}
           </div>
           <div className={styles.limitsList}>
             {limitItems.map((item) => {
+              if (item.expired)
+                return (
+                  <div key={item.window} className={styles.limitsRowHeader}>
+                    <span className={styles.limitsRowName}>{item.name}</span>
+                    <span className={styles.limitsReset}>
+                      <T>Refresh required</T>
+                    </span>
+                  </div>
+                );
               const severity = meterTone(item.percent);
               const severityClass = severityClassName(item.percent);
               return (

@@ -1,6 +1,6 @@
 import type { ReactNode, Ref } from "react";
 import clsx from "clsx";
-import { Icon, type IconName } from "./icons";
+import { Icon, type IconName, type IconProps } from "./icons";
 import { IconButton } from "./Button";
 import { Given } from "./T";
 import { tooltipAttrs } from "./Tooltip";
@@ -85,6 +85,8 @@ export type ToastLevel = "info" | "warning" | "error" | "success";
 
 export interface ToastProps {
   level: ToastLevel;
+  /** Optional custom icon from `ui/icons`; defaults to the severity icon for `level`. */
+  icon?: IconProps["name"];
   title: ReactNode;
   variant?: "balloon" | "history";
   body?: ReactNode;
@@ -103,6 +105,7 @@ const LEVEL_ICON: Record<ToastLevel, IconName> = { info: "info", warning: "warni
 /** Notification balloon or entry in a notification history list. */
 export function Toast({
   level,
+  icon,
   title,
   variant = "balloon",
   body,
@@ -124,7 +127,11 @@ export function Toast({
       onPointerEnter={onPointerEnter}
       onPointerLeave={onPointerLeave}
     >
-      <Icon name={LEVEL_ICON[level]} size={16} className={clsx(styles.toastIcon, styles[`level-${level}`])} />
+      <Icon
+        name={icon ?? LEVEL_ICON[level]}
+        size={16}
+        className={clsx(styles.toastIcon, !icon && styles[`level-${level}`])}
+      />
       <div className={styles.toastHead}>
         <span className={clsx(styles.toastTitle, selectableText)}>
           {typeof title === "string" ? <Given>{title}</Given> : title}

@@ -145,7 +145,7 @@ pub fn client_capabilities() -> Value {
             },
             "semanticTokens": {
                 "dynamicRegistration": false,
-                "requests": { "range": true, "full": true },
+                "requests": { "range": true, "full": { "delta": true } },
                 "tokenTypes": [
                     "namespace", "type", "class", "enum", "interface", "struct", "typeParameter",
                     "parameter", "variable", "property", "enumMember", "event", "function", "method",
@@ -501,6 +501,11 @@ impl ServerCaps {
             Some(Value::Object(o)) => truthy(o.get("range")),
             _ => false,
         }
+    }
+
+    /// The server answers `textDocument/semanticTokens/full/delta`.
+    pub fn semantic_tokens_delta(&self) -> bool {
+        self.raw.pointer("/semanticTokensProvider/full/delta").and_then(Value::as_bool) == Some(true)
     }
 
     /// The characters after which the server formats (`documentOnTypeFormattingProvider`).

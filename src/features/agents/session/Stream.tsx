@@ -17,6 +17,7 @@ import {
 import { SessionHeaderItems, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import {
+  memo,
   startTransition,
   useCallback,
   useEffect,
@@ -24,13 +25,22 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
   type RefObject,
 } from "react";
 import { useAgentSettings } from "@/platform/agentSettings";
 import { clampSelectionToRow } from "./clampSelection";
 import { ImageStrip } from "../ImageStrip";
-import { entriesKey, isBusy, replyTimes, replyTurns, subagentWorking, turnNumbers, type SubagentEntry } from "../model";
+import {
+  entriesKey,
+  isBusy,
+  replyTimes,
+  replyTurns,
+  subagentWorking,
+  turnNumbers,
+  type ReplyTimes,
+  type ReplyTurn,
+  type SubagentEntry,
+} from "../model";
 import { selectionIn } from "../selection";
 import styles from "../Session.module.css";
 import { useObservabilityUi, type ObservabilityFacet } from "../observabilityModel";
@@ -42,16 +52,18 @@ import {
   isProcessEntry,
   liveStepOf,
   rowEntries,
+  sameRow,
   streamedRow,
   type ConversationRow,
-  type EntryRow,
+  type ThoughtEntryData,
+  type ToolEntryData,
 } from "./conversationRows";
 import { firstEntry, firstTurn } from "../historyPage";
 import { FindBar } from "./FindBar";
 import { KeepFoldHeader, OpenFolds } from "./Folds";
 import { Entry, UserMessage } from "./messages";
 import { ProcessRun } from "./ProcessRows";
-import { useRowTask } from "./shared";
+import { samePropsExcept, useRowTask, type RowTask } from "./shared";
 import streamStyles from "./Stream.module.css";
 import { createStreamFollow } from "./streamFollow";
 import { TurnSummary } from "./TurnSummary";
@@ -95,6 +107,20 @@ function markUnmeasuredRows(el: HTMLElement) {
   }
 }
 
+/**
+ * Effective inline width that conversation rows lay out to. In capped mode (`!fitWindowWidth`),
+ * resizing a wide pane only shifts horizontal margins while every row stays at the same capped
+ * width; comparing the row width avoids unmarking and synchronously re-laying out the whole
+ * history on every resize settle.
+ */
+function effectiveRowWidth(el: HTMLElement): number {
+  const row =
+    el.querySelector<HTMLElement>(`:scope > .${styles.conversationRow}[data-near]`) ??
+    el.querySelector<HTMLElement>(`:scope > .${styles.conversationRow}`);
+  const rowWidth = row ? Math.round(row.getBoundingClientRect().width) : 0;
+  return rowWidth > 0 ? rowWidth : el.clientWidth;
+}
+
 function useOffscreenRows(
   ref: RefObject<HTMLElement | null>,
   visible: boolean,
@@ -103,12 +129,8 @@ function useOffscreenRows(
   fontZoom: number,
   onRemeasure?: () => void,
 ) {
-  // The container width, column mode and font zoom the marked rows were laid out at.
-  const measured = useRef<{
-    width: number;
-    fitWindowWidth: boolean;
-    fontZoom: number;
-  } | null>(null);
+  // The row layout width, column mode and font zoom the marked rows were laid out at.
+  const measured = useRef<{ width: number; fitWindowWidth: boolean; fontZoom: number } | null>(null);
   const onRemeasureRef = useRef(onRemeasure);
   useLayoutEffect(() => {
     onRemeasureRef.current = onRemeasure;
@@ -122,13 +144,14 @@ function useOffscreenRows(
       return;
     }
     if (!visible) return;
+    const width = effectiveRowWidth(el);
     if (
-      measured.current?.width === el.clientWidth &&
+      measured.current?.width === width &&
       measured.current.fitWindowWidth === fitWindowWidth &&
       measured.current.fontZoom === fontZoom
     )
       return;
-    measured.current = { width: el.clientWidth, fitWindowWidth, fontZoom };
+    measured.current = { width, fitWindowWidth, fontZoom };
     unmarkMeasuredRows(el);
   }, [ref, visible, enabled, fitWindowWidth, fontZoom]);
   const visibleRef = useRef(visible);
@@ -154,13 +177,14 @@ function useOffscreenRows(
     };
     const remeasure = () => {
       if (!visibleRef.current || el.ownerDocument.visibilityState === "hidden") return false;
+      const width = effectiveRowWidth(el);
       if (
-        measured.current?.width === el.clientWidth &&
+        measured.current?.width === width &&
         measured.current.fitWindowWidth === fitWindowWidth &&
         measured.current.fontZoom === fontZoom
       )
         return false;
-      measured.current = { width: el.clientWidth, fitWindowWidth, fontZoom };
+      measured.current = { width, fitWindowWidth, fontZoom };
       unmarkMeasuredRows(el);
       return true;
     };
@@ -792,7 +816,9 @@ export function Stream({
         const content = el.scrollHeight - slack.current;
         if (slack.current === 0 || content - el.clientHeight > el.scrollTop) {
           if (slack.current !== 0) setSlack(0);
-          pinEnd(el);
+          // Already at the end: skip the write, which costs a layout on every streamed chunk.
+          if (Math.abs(el.scrollHeight - el.clientHeight - el.scrollTop) > 1) pinEnd(el);
+          else follow.save(el.scrollTop, true);
         } else {
           trimSlack();
         }
@@ -1046,41 +1072,6 @@ export function Stream({
     return headers;
   }, [rows]);
   const providers = useAgents((s) => s.providers);
-  const renderRow = useCallback(
-    (row: EntryRow, author: string) => (
-      <Entry
-        key={offset + row.index}
-        index={row.index}
-        authorBase={row.entry.type === "error" ? (providers.find((p) => p.id === author)?.base ?? author) : undefined}
-        task={rowTask}
-        sessionKey={key}
-        entry={row.entry}
-        turn={turns?.get(row.index) ?? null}
-        turnCount={turnCount}
-        reply={replies?.get(row.index)}
-        time={times?.get(row.index) ?? null}
-        thoughtMs={thinking?.get(row.index) ?? null}
-        working={row.index === lastIndex && busy}
-        onOpenSubagent={onOpenSubagent}
-        onDiagramDrawn={onDiagramDrawn}
-      />
-    ),
-    [
-      providers,
-      rowTask,
-      key,
-      turns,
-      replies,
-      times,
-      thinking,
-      lastIndex,
-      busy,
-      onOpenSubagent,
-      onDiagramDrawn,
-      turnCount,
-      offset,
-    ],
-  );
   // 1-based turn index for each process row.
   const runTurns = useMemo(() => {
     const turnMap = new Map<number, number>();
@@ -1109,42 +1100,6 @@ export function Stream({
   const lastRow = rows.at(-1);
   const liveStep = liveStepOf(lastRow && entries ? streamedRow(lastRow, entries) : lastRow, lastIndex, busy);
   const liveRowIndex = liveStep ? lastRow?.index : undefined;
-  const renderConversationRow = useCallback(
-    (row: ConversationRow, author: string): ReactNode =>
-      row.kind === "process" ? (
-        <>
-          <ProcessRun
-            row={row}
-            task={rowTask}
-            sessionKey={key}
-            lastIndex={lastIndex}
-            busy={busy}
-            thinking={thinking}
-            turnIndex={runTurns.get(row.index) ?? 1}
-            offset={offset}
-            onInspectTurn={onInspectTurn}
-            onDiagramDrawn={onDiagramDrawn}
-          />
-          {liveStep && row.index === liveRowIndex && <LiveStep task={rowTask} entry={liveStep} />}
-        </>
-      ) : (
-        renderRow(row, author)
-      ),
-    [
-      rowTask,
-      key,
-      lastIndex,
-      busy,
-      thinking,
-      runTurns,
-      offset,
-      onInspectTurn,
-      onDiagramDrawn,
-      renderRow,
-      liveStep,
-      liveRowIndex,
-    ],
-  );
   // Build markers from all entries so the turn rail still represents the whole conversation
   // when background preloading stops before entry 0.
   const userTurns = useMemo(() => buildUserTurns(entries, offset), [entries, offset]);
@@ -1272,55 +1227,68 @@ export function Stream({
       const index = subagent ? (rootCardIndex ?? -1) : offset + row.index;
       const author =
         (index >= 0 && task.previousAgents?.find((segment) => index < segment.endEntry)?.provider) || task.provider;
-      const images = toolImages(row);
-      const isUserTurn = row.kind === "entry" && isVisibleUserMessage(row.entry);
-      const entryEnd =
-        row.kind === "process" ? offset + (row.entries[row.entries.length - 1]?.index ?? row.index) : undefined;
+      const provider = providers.find((p) => p.id === author);
+      const rowWorking =
+        busy &&
+        (row.kind === "process" ? row.entries.some((item) => item.index === lastIndex) : row.index === lastIndex);
       return (
-        <div
+        <StreamRow
           key={offset + row.index}
-          className={styles.conversationRow}
-          data-entry-index={offset + row.index}
-          data-entry-end={entryEnd}
-          data-turn-row={isUserTurn ? offset + row.index : undefined}
-          data-message={
-            (row.kind === "entry" && (row.entry.type === "user" || row.entry.type === "agent")) || undefined
-          }
-          data-process={row.kind !== "entry" || row.entry.type !== "user" || undefined}
-          data-author={authorHeaders.has(row.index) || undefined}
-        >
-          {authorHeaders.has(row.index) && (
-            <div className={styles.agentAuthor}>
-              <div className={styles.role}>
-                <Icon name={agentIcon(author, providers)} size={13} />
-                <span>{providers.find((p) => p.id === author)?.name ?? author}</span>
-              </div>
-            </div>
-          )}
-          {renderConversationRow(row, author)}
-          {row.previews && <EditCards task={rowTask} diffs={row.previews} entryIndex={entryEnd ?? index} />}
-          {swarmId && row.index === briefReply && <SwarmReplyLink swarmId={swarmId} members={members} />}
-          {images.length > 0 && (
-            <div className={styles.toolImages}>
-              <ImageStrip images={images} />
-            </div>
-          )}
-        </div>
+          row={row}
+          offset={offset}
+          task={rowTask}
+          sessionKey={key}
+          authorName={provider?.name ?? author}
+          authorIcon={agentIcon(author, providers)}
+          authorBase={row.kind === "entry" && row.entry.type === "error" ? (provider?.base ?? author) : undefined}
+          showAuthor={authorHeaders.has(row.index)}
+          turn={row.kind === "entry" ? (turns?.get(row.index) ?? null) : null}
+          turnCount={turnCount}
+          reply={row.kind === "entry" ? replies?.get(row.index) : undefined}
+          time={row.kind === "entry" ? (times?.get(row.index) ?? null) : null}
+          thoughtMs={row.kind === "entry" ? (thinking?.get(row.index) ?? null) : null}
+          thinking={row.kind === "process" ? thinking : null}
+          liveStep={row.kind === "process" && row.index === liveRowIndex ? liveStep : null}
+          turnIndex={row.kind === "process" && !subagent ? runTurns.get(row.index) : undefined}
+          lastIndex={lastIndex}
+          busy={busy}
+          working={rowWorking}
+          editCardIndex={index}
+          swarmId={swarmId}
+          showSwarmLink={!!swarmId && row.index === briefReply}
+          members={members}
+          onOpenSubagent={onOpenSubagent}
+          onInspectTurn={onInspectTurn}
+          onDiagramDrawn={onDiagramDrawn}
+        />
       );
     },
     [
       authorHeaders,
       rowTask,
+      key,
       subagent,
       rootCardIndex,
       offset,
       task.previousAgents,
       task.provider,
       providers,
-      renderConversationRow,
+      turns,
+      turnCount,
+      replies,
+      times,
+      thinking,
+      liveStep,
+      liveRowIndex,
+      runTurns,
+      onInspectTurn,
+      lastIndex,
+      busy,
       swarmId,
       briefReply,
       members,
+      onOpenSubagent,
+      onDiagramDrawn,
     ],
   );
   // The latest turn's card, once it finished having changed files or run builds and tests.
@@ -1573,3 +1541,152 @@ function SwarmReplyLink({ swarmId, members }: { swarmId: string; members: number
     </Button>
   );
 }
+
+interface StreamRowProps {
+  row: ConversationRow;
+  offset: number;
+  task: RowTask;
+  sessionKey: string;
+  authorName: string;
+  authorIcon: string;
+  authorBase?: string;
+  showAuthor: boolean;
+  turn: number | null;
+  turnCount: number;
+  reply?: ReplyTurn;
+  time: ReplyTimes | null;
+  thoughtMs: number | null;
+  thinking: ReadonlyMap<number, number> | null;
+  /** What the run is doing now, shown under its summary; only on the run that ends the conversation. */
+  liveStep: ToolEntryData | ThoughtEntryData | null;
+  turnIndex?: number;
+  lastIndex: number;
+  busy: boolean;
+  working: boolean;
+  editCardIndex: number;
+  swarmId?: string;
+  showSwarmLink: boolean;
+  members: number;
+  onOpenSubagent: (id: string) => void;
+  onInspectTurn?: (turn: number, facet?: ObservabilityFacet, focusEntry?: number) => void;
+  onDiagramDrawn: () => void;
+}
+
+const sameStreamRow = samePropsExcept<StreamRowProps>({
+  row: (a, b) => sameRow(a.row, b.row),
+  busy: (a, b) => a.working === b.working && (!a.working || a.busy === b.busy),
+  lastIndex: (a, b) => a.working === b.working && (!a.working || a.lastIndex === b.lastIndex),
+  reply: (a, b) =>
+    a.reply === b.reply ||
+    (!!a.reply &&
+      !!b.reply &&
+      a.reply.turn === b.reply.turn &&
+      a.reply.steered === b.reply.steered &&
+      a.reply.prompt === b.reply.prompt),
+  time: (a, b) =>
+    a.time === b.time || (!!a.time && !!b.time && a.time.sentMs === b.time.sentMs && a.time.doneMs === b.time.doneMs),
+  onInspectTurn: () => true,
+  thinking: (a, b) =>
+    a.row.kind !== "process" ||
+    a.row.entries.every(
+      ({ index, entry }) => entry.type !== "thought" || a.thinking?.get(index) === b.thinking?.get(index),
+    ),
+});
+
+/**
+ * One row of the conversation, memoized so appending a new tool call or thought does not
+ * rebuild or reconcile earlier rows.
+ */
+const StreamRow = memo(function StreamRow({
+  row,
+  offset,
+  task,
+  sessionKey,
+  authorName,
+  authorIcon,
+  authorBase,
+  showAuthor,
+  turn,
+  turnCount,
+  reply,
+  time,
+  thoughtMs,
+  thinking,
+  liveStep,
+  turnIndex,
+  lastIndex,
+  busy,
+  working,
+  editCardIndex,
+  swarmId,
+  showSwarmLink,
+  members,
+  onOpenSubagent,
+  onInspectTurn,
+  onDiagramDrawn,
+}: StreamRowProps) {
+  const images = toolImages(row);
+  const isUserTurn = row.kind === "entry" && isVisibleUserMessage(row.entry);
+  const entryEnd =
+    row.kind === "process" ? offset + (row.entries[row.entries.length - 1]?.index ?? row.index) : undefined;
+  return (
+    <div
+      className={styles.conversationRow}
+      data-entry-index={offset + row.index}
+      data-entry-end={entryEnd}
+      data-turn-row={isUserTurn ? offset + row.index : undefined}
+      data-message={(row.kind === "entry" && (row.entry.type === "user" || row.entry.type === "agent")) || undefined}
+      data-process={row.kind !== "entry" || row.entry.type !== "user" || undefined}
+      data-author={showAuthor || undefined}
+    >
+      {showAuthor && (
+        <div className={styles.agentAuthor}>
+          <div className={styles.role}>
+            <Icon name={authorIcon} size={13} />
+            <span>{authorName}</span>
+          </div>
+        </div>
+      )}
+      {row.kind === "process" ? (
+        <>
+          <ProcessRun
+            row={row}
+            task={task}
+            sessionKey={sessionKey}
+            lastIndex={lastIndex}
+            busy={busy}
+            thinking={thinking}
+            turnIndex={turnIndex}
+            offset={offset}
+            onInspectTurn={onInspectTurn}
+            onDiagramDrawn={onDiagramDrawn}
+          />
+          {liveStep && <LiveStep task={task} entry={liveStep} />}
+        </>
+      ) : (
+        <Entry
+          index={row.index}
+          authorBase={authorBase}
+          task={task}
+          sessionKey={sessionKey}
+          entry={row.entry}
+          turn={turn}
+          turnCount={turnCount}
+          reply={reply}
+          time={time}
+          thoughtMs={thoughtMs}
+          working={working}
+          onOpenSubagent={onOpenSubagent}
+          onDiagramDrawn={onDiagramDrawn}
+        />
+      )}
+      {row.previews && <EditCards task={task} diffs={row.previews} entryIndex={entryEnd ?? editCardIndex} />}
+      {showSwarmLink && swarmId && <SwarmReplyLink swarmId={swarmId} members={members} />}
+      {images.length > 0 && (
+        <div className={styles.toolImages}>
+          <ImageStrip images={images} />
+        </div>
+      )}
+    </div>
+  );
+}, sameStreamRow);
