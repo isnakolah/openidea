@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProjectNode, TreeModel } from "./model";
 
 const {
+  childStems,
   DEFAULT_FILE_NESTING,
   DEFAULT_FILE_NESTING_RULES,
   nestSiblings,
@@ -155,13 +156,29 @@ describe("configuration", () => {
     localStorage.clear();
   });
 
-  it("ships disabled with the issue's example rules", () => {
-    expect(DEFAULT_FILE_NESTING.enabled).toBe(false);
-    expect(DEFAULT_FILE_NESTING_RULES).toEqual([
+  it("ships on, with the first rules and the .NET ones Rider nests", () => {
+    expect(DEFAULT_FILE_NESTING.enabled).toBe(true);
+    expect(DEFAULT_FILE_NESTING_RULES.slice(0, 3)).toEqual([
       { parent: ".go", child: "_test.go" },
       { parent: ".tsx", child: ".test.tsx" },
       { parent: ".css", child: ".css.map" },
     ]);
+    expect(DEFAULT_FILE_NESTING_RULES).toContainEqual({ parent: ".cs", child: ".*.cs" });
+  });
+
+  it("gives rules saved before the .NET ones those too, and keeps edited rules", async () => {
+    const first = DEFAULT_FILE_NESTING_RULES.slice(0, 3);
+    localStorage.setItem("openidea.projectTree.fileNesting", JSON.stringify({ enabled: false, rules: first }));
+    vi.resetModules();
+    let fresh = await import("./fileNesting");
+    expect(fresh.useFileNesting.getState().config).toEqual({ enabled: false, rules: DEFAULT_FILE_NESTING_RULES });
+    localStorage.setItem(
+      "openidea.projectTree.fileNesting",
+      JSON.stringify({ enabled: true, rules: first.slice(0, 2) }),
+    );
+    vi.resetModules();
+    fresh = await import("./fileNesting");
+    expect(fresh.useFileNesting.getState().config.rules).toEqual(first.slice(0, 2));
   });
 
   it("stores the switch and rules for the next session", async () => {
@@ -190,5 +207,49 @@ describe("configuration", () => {
     vi.resetModules();
     const fresh = await import("./fileNesting");
     expect(fresh.useFileNesting.getState().config).toEqual(DEFAULT_FILE_NESTING);
+  });
+});
+
+describe(".NET files, nested as Rider does", () => {
+  const names = (ns: readonly { label: string }[] | undefined) => ns?.map((n) => n.label) ?? [];
+  const file = (label: string) => ({ key: `/p/${label}`, label, path: `/p/${label}`, dir: false }) as ProjectNode;
+
+  it("puts settings, partial classes, code-behind and generated code under their file", () => {
+    const nodes = [
+      "Todo.cs",
+      "Todo.AuditTrail.cs",
+      "Todo.Events.Created.cs",
+      "appsettings.json",
+      "appsettings.Development.json",
+      "Counter.razor",
+      "Counter.razor.cs",
+      "Counter.razor.css",
+      "Strings.resx",
+      "Strings.Designer.cs",
+      "Program.cs",
+    ].map(file);
+    const out = nestSiblings(nodes, DEFAULT_FILE_NESTING_RULES)!;
+    expect(names(out.nodes)).toEqual(["Todo.cs", "appsettings.json", "Counter.razor", "Strings.resx", "Program.cs"]);
+    expect(names(out.nested.get("/p/Todo.cs"))).toEqual(["Todo.AuditTrail.cs", "Todo.Events.Created.cs"]);
+    expect(names(out.nested.get("/p/appsettings.json"))).toEqual(["appsettings.Development.json"]);
+    expect(names(out.nested.get("/p/Counter.razor"))).toEqual(["Counter.razor.cs", "Counter.razor.css"]);
+    expect(names(out.nested.get("/p/Strings.resx"))).toEqual(["Strings.Designer.cs"]);
+  });
+
+  it("nests a file under its closest parent, one level deep", () => {
+    const rule = [{ parent: ".cs", child: ".*.cs" }];
+    let out = nestSiblings(["Todo.Events.cs", "Todo.Events.Created.cs"].map(file), rule)!;
+    expect(names(out.nested.get("/p/Todo.Events.cs"))).toEqual(["Todo.Events.Created.cs"]);
+    // A.B.cs is nested itself, so A.B.C.cs goes to A.cs beside it.
+    out = nestSiblings(["A.cs", "A.B.cs", "A.B.C.cs"].map(file), rule)!;
+    expect(names(out.nodes)).toEqual(["A.cs"]);
+    expect(names(out.nested.get("/p/A.cs"))).toEqual(["A.B.cs", "A.B.C.cs"]);
+  });
+
+  it("matches a * only between dots", () => {
+    expect(childStems("Todo.AuditTrail.cs", ".*.cs")).toEqual(["Todo"]);
+    expect(childStems("A.B.C.cs", ".*.cs")).toEqual(["A.B", "A"]);
+    expect(childStems("Todo.cs", ".*.cs")).toEqual([]);
+    expect(childStems(".cs", ".*.cs")).toEqual([]);
   });
 });
