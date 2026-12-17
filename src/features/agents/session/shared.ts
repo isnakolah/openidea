@@ -18,6 +18,24 @@ export function useNow(interval: number): number {
   return now;
 }
 
+/** Whether the time `at` has passed; renders again once, when it does. */
+export function usePassed(at: number | null): boolean {
+  const [passed, setPassed] = useState<number | null>(() => (at != null && at <= Date.now() ? at : null));
+  useEffect(() => {
+    if (at == null) return;
+    let t: ReturnType<typeof setTimeout>;
+    const check = () => {
+      const left = at - Date.now();
+      // setTimeout holds at most ~24.8 days; a later time is checked again then.
+      if (left > 0) t = setTimeout(check, Math.min(left, 2 ** 31 - 1));
+      else setPassed(at);
+    };
+    t = setTimeout(check, Math.max(0, Math.min(at - Date.now(), 2 ** 31 - 1)));
+    return () => clearTimeout(t);
+  }, [at]);
+  return at != null && passed === at;
+}
+
 export type UserEntry = Extract<AgentEntry, { type: "user" }>;
 
 /** The fields conversation rows read: usage, queue and settings updates must not render every row again. */

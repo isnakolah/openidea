@@ -10,6 +10,7 @@ import type {
   AgentUsage,
   SessionObservabilityReport,
 } from "@/bindings";
+import { hostSupports } from "@/platform/hostCommands";
 import { call, commands } from "@/platform/ipc";
 import { useTx } from "@/platform/i18n";
 import { reducedMotion } from "@/platform/motion";
@@ -18,11 +19,14 @@ import { costLabel, groupContextCategories, limitParts, turnTokensLabel, usageLa
 import { isBusy } from "../model";
 import { defaultObservabilityBackend } from "../observabilityModel";
 import { resendMessage, setTaskMcpOverrides } from "../store";
+import { limitKey, useAgents } from "../storeState";
 import styles from "../Session.module.css";
 import meter from "./UsageMeter.module.css";
 import { useSessionInfoRequest } from "./sessionInfo";
 
 const RING_RADIUS = 5;
+const LIMITS_FRESH_MS = 300_000;
+const LIMITS_RETRY_MS = 30_000;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 /** A progress ring, as the context meter draws it. */
@@ -143,6 +147,7 @@ export function ContextMeter({
   task,
   usage,
   limits,
+  refreshLimits,
   cost,
   turnTokens,
   now,
@@ -153,6 +158,8 @@ export function ContextMeter({
   task: AgentTask;
   usage: AgentUsage | null;
   limits: readonly AgentLimit[];
+  /** Opening the details reads the agent's usage limits again when the last report is stale. */
+  refreshLimits?: boolean;
   cost: AgentCost | null;
   turnTokens: AgentTokens | null;
   now: number;
@@ -179,6 +186,22 @@ export function ContextMeter({
       }),
     [task.id],
   );
+  // One read per opening while the report is stale: older than five minutes, or a window has reset.
+  const requestKey = limitKey(task.provider, task.id, task.model);
+  const lastRead = useRef(0);
+  useEffect(() => {
+    if (!open || !refreshLimits || !hostSupports("agent_refresh_usage_limits")) return;
+    const state = useAgents.getState();
+    const key = state.limits.has(requestKey) ? requestKey : task.provider;
+    const updated = state.limitInfo.get(key)?.updated;
+    const at = Date.now();
+    const expired = state.limits.get(key)?.some((w) => w.resetsMs != null && w.resetsMs <= at);
+    if (updated != null && !expired && at - updated < LIMITS_FRESH_MS) return;
+    // A read that brought no report is not repeated on every reopening.
+    if (at - lastRead.current < LIMITS_RETRY_MS) return;
+    lastRead.current = at;
+    void call(commands.agentRefreshUsageLimits(task.id)).catch(() => {});
+  }, [open, refreshLimits, requestKey, task.id, task.provider]);
   useEffect(() => {
     if (phase !== "closing") return;
     const timer = window.setTimeout(() => setPhase("closed"), 100);

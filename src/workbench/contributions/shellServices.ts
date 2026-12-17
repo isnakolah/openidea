@@ -38,6 +38,8 @@ export interface NewsProblem {
 export interface NotificationService {
   notify(n: {
     level: "info" | "warning" | "error";
+    /** Optional icon name from `ui/icons` overriding the default level icon (e.g. a plugin's icon). */
+    icon?: string;
     title: string;
     body?: ReactNode;
     actions?: Array<{ label: string; run: () => void }>;

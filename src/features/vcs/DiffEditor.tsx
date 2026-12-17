@@ -34,6 +34,7 @@ import {
 import { useStore } from "zustand";
 import {
   attachDocument,
+  diffEditSideExtensions,
   diffSideExtensions,
   embeddedEditorExtensions,
   revisionDocumentSideExtensions,
@@ -121,6 +122,7 @@ import {
   isWorktree,
   loadSide,
   loadSideMode,
+  isReviewDiff,
   oneSided,
   openDiff,
   readDiffSide,
@@ -1068,6 +1070,8 @@ function TwoPaneDiff({
       !att && !gitlink && showsRevision(key === "a" ? left : right, path)
         ? revisionDocumentSideExtensions(revisionWorkingCopy(path, attached.a ?? attached.b))
         : [],
+      // Editable panes edit the document as its editor does: completion, live templates…
+      att && editable ? diffEditSideExtensions(att.context()) : [],
       !att && (key === "a" ? left : right).type === "rev" ? revisionSideExtensions(toWorkingCopy) : [],
       editable ? [stage && key === indexSide ? [] : editableExtensions(), embeddedEditorExtensions(path)] : [],
       diffAnnotations(
@@ -2503,7 +2507,7 @@ function TwoPaneDiff({
                 onClick={() => void showInExternalTool()}
               />
             )}
-            {getAction("vcs.showDiffInNewWindow") && auxiliaryWindow()?.kind !== "diff" && (
+            {!isReviewDiff(data) && getAction("vcs.showDiffInNewWindow") && auxiliaryWindow()?.kind !== "diff" && (
               <IconButton
                 icon="external-link"
                 title="Show Diff in New Window"

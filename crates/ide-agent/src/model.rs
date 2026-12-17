@@ -61,6 +61,10 @@ pub struct AgentCapabilities {
     pub context_usage: bool,
     /// It answers a question about the conversation beside the running turn (`/btw`).
     pub side_question: bool,
+    /// The live session can report account usage without sending a prompt.
+    #[serde(default, skip_serializing_if = "is_false")]
+    #[specta(optional)]
+    pub usage_limits: bool,
 }
 
 /// Why `AgentManager` is shutting down its live tasks.
@@ -976,6 +980,9 @@ pub enum AgentEntry {
     },
     Plan {
         items: Vec<AgentPlanItem>,
+        /// What the plan works toward, when the agent states it (Codex's plan explanation).
+        #[serde(default)]
+        explanation: Option<String>,
     },
     /// A subagent the agent started: its own session, whose entries are listed separately.
     Subagent {
@@ -1428,7 +1435,13 @@ pub enum AgentEvent {
     /// An agent reported the usage limits of its account (shared by every task of `provider`).
     Limits {
         provider: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        task: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
         limits: Vec<AgentLimit>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<String>,
     },
     /// A model lookup started or completed, including unsuccessful lookups.
     ModelCatalog {

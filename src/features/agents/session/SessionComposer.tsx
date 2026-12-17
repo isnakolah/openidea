@@ -108,7 +108,7 @@ import {
 import type { QuestionAnswer } from "./QuestionForm";
 import { shortDuration } from "./SessionHeader";
 import { Elapsed } from "./WorkingRow";
-import { useNow, type UserEntry } from "./shared";
+import { useNow, usePassed, type UserEntry } from "./shared";
 import { useSwarmMentions } from "../swarmMentions";
 import { WorkingSubagents } from "./toolEntries";
 import { openSessions, useWorkStatus } from "../sessions/sessionsState";
@@ -473,9 +473,8 @@ function UsageLimitCard({
   const resets = task.resetsMs ?? null;
   const time = resets != null ? formatSentAt(resets, now) : "";
   const wait = resets != null ? shortDuration(resets - now) : "";
-  const detail =
-    resets == null ? null : resets > now ? tx`Your limit resets at ${time}, in ${wait}.` : tx("Your limit has reset.");
-  const canRetry = !!retry && (resets == null || resets <= now);
+  const detail = resets == null ? null : tx`Your limit resets at ${time}, in ${wait}.`;
+  const canRetry = !!retry && resets == null;
   return (
     <RecoveryCard
       icon="clock"
@@ -890,7 +889,9 @@ export function SessionComposer({
     ? () => areaRef.current?.querySelector<HTMLButtonElement>("[data-model-picker] button")?.click()
     : null;
   const failed = task.status === "failed";
-  const limited = task.status === "limited";
+  // The limit card goes once its window has reset; the composer sends again from then on.
+  const limitReset = usePassed(task.status === "limited" ? (task.resetsMs ?? null) : null);
+  const limited = task.status === "limited" && !limitReset;
   const workStatus = useWorkStatus(task.isolation === "worktree" ? task.id : null);
   const worktreeGone = task.isolation === "worktree" && !!workStatus?.worktreeRemoved;
   const hasBanners =

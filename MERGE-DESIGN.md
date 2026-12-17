@@ -1,6 +1,6 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-16` merges `l0ng-ai/openidea` main (bc901c3b0, through #10690) into
+Branch `sync/upstream-2026-12-17` merges `l0ng-ai/openidea` main (3f7d221b6, through #10955) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
@@ -26,6 +26,11 @@ settle the case.
   3. Old copy behaviour with an "overwrite if same key" restore in `Documents` (a new API next to `restore_untitled_buffer`).
 
 ---
+
+## Settled (2026-12-17)
+
+- **Q1:** our header meter stays. Opening its details reads the agent's usage limits again when the last report is stale (older than five minutes, or a window has reset), at most once per 30 seconds; the limit card goes once its window has reset. Upstream's composer meter, limit banner and Session Info limit rows stay out.
+- **AD1:** our shelf stays; its changed-files list already had per-file Accept (worktree tasks) and Rollback, with upstream's actions and confirmations. Upstream's activity strip stays out.
 
 ## Settled (2026-12-16)
 
@@ -91,3 +96,16 @@ settle the case.
 - **language= comments (#10414):** upstream's tests expect our SQL keyword tag (`sqlKeyword`) for SQL; JPQL keeps `t.keyword`.
 - **`organizationSync.ts`:** stays deleted; nothing imports it.
 - **`src/bindings.ts`:** merged by hand; regenerate it with `pnpm gen:bindings` after the first build.
+
+### Seventh sync (145 upstream commits, through #10955)
+
+- **Session width (#10955):** upstream replaced the session's container queries with `data-narrow-<px>` attributes set from JavaScript. Our narrow-session rules (worktree chip as icon, project name hidden) moved to those attributes; 340px was added to `SESSION_WIDTH_BREAKPOINTS` for the project name.
+- **Long sessions (#10921):** upstream's memoized `StreamRow` is the base; our live step (`LiveStep`) and Open Trace / count buttons pass through it. Upstream's plan progress on process rows (`planSteps`) is not taken (DA1 shows the plan in its own row).
+- **Process rows:** the fold body is built only when open (upstream); our duration summary, count buttons and Open Trace stay.
+- **Plan goal:** the plan's explanation shows in the folded Plan row's summary and above our steps.
+- **Subagent cards:** our Task / Result switch stays; upstream's two folds are not taken.
+- **Close guard:** upstream's release of this window's dirty buffers on Don't Save (shared projects) is added to our background-checkout flow.
+- **Semantic tokens:** upstream's delta requests for full documents; our range requests stay.
+- **Agents:** upstream's idle release setting (`agents.idleReleaseMinutes`) and Copy Session ID are taken; our side questions (`/btw`) stay.
+- **Run widget:** ours; upstream's stop-menu fix (#10718) is in the Stop Process menu, with its test.
+- **Locale catalogs:** merged per key; keys upstream removed and no code uses were dropped.

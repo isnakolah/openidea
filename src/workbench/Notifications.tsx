@@ -86,6 +86,7 @@ function Balloon({ n }: { n: IdeNotification }) {
         ref={floatsOverPanes}
         className={styles.balloon}
         level={n.level}
+        icon={n.icon}
         title={shown.title}
         body={n.body}
         actions={shown.actions.map((a) => ({
@@ -199,6 +200,7 @@ export function NotificationsToolWindow() {
                     <Toast
                       variant="history"
                       level={n.level}
+                      icon={n.icon}
                       title={shown.title}
                       body={n.body}
                       meta={<time dateTime={new Date(n.time).toISOString()}>{timeLabel(n.time)}</time>}
