@@ -1564,6 +1564,29 @@ async fn semantic_tokens_of_a_range_come_from_a_server_that_answers_ranges() {
     assert!(full_only.launcher.state("mock").requested("textDocument/semanticTokens/range").is_empty());
 }
 
+/// Roslyn colours ranges only (`full: false`): the whole file's colours are asked for as one range
+/// covering it, so a file is coloured on open and not only the lines edited.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_that_colours_ranges_only_colours_the_whole_file_as_one_range() {
+    let mut caps = incremental_caps();
+    caps["semanticTokensProvider"]["range"] = json!(true);
+    caps["semanticTokensProvider"]["full"] = json!(false);
+    let h = harness(&[("mock", caps)]);
+    let (doc, _) = h.open("a.mk", "one\ntwo\nthrée");
+    h.wait_status("mock", ServerStatus::Ready).await;
+    let s = h.launcher.state("mock");
+    *s.responder.lock() = Some(Arc::new(|_, method, _| {
+        (method == "textDocument/semanticTokens/range").then(|| json!({ "data": [2, 0, 5, 1, 0] }))
+    }));
+    let tokens = h.mgr.semantic_tokens(doc).await.unwrap().expect("tokens");
+    assert_eq!(tokens.data, [2, 0, 5, 1, 0]);
+    assert!(s.requested("textDocument/semanticTokens/full").is_empty());
+    let range = &s.requested("textDocument/semanticTokens/range")[0]["range"];
+    assert_eq!(range["start"], json!({ "line": 0, "character": 0 }));
+    assert_eq!(range["end"], json!({ "line": 2, "character": 5 }));
+    h.mgr.shutdown_all().await;
+}
+
 /// Roslyn's solution-wide analysis: what `workspace/diagnostic` reports for the files nobody
 /// opened shows in Problems; an open file shows its own pull. Later requests carry the result ids,
 /// and a file that closes falls back to what the workspace reported.

@@ -2679,6 +2679,9 @@ async fn roslyn_edits_and_checks_csharp_like_visual_studio() {
     // The colours of the lines on screen.
     let tokens = mgr.semantic_tokens_range(doc, Range::new(Pos::new(0, 0), Pos::new(5, 0))).await.unwrap();
     assert!(tokens.is_some_and(|t| !t.data.is_empty()));
+    // And of the whole file: Roslyn answers ranges only, so this is asked as one range.
+    let whole = mgr.semantic_tokens(doc).await.unwrap();
+    assert!(whole.is_some_and(|t| !t.data.is_empty()), "whole-file colours");
 
     tokio::time::timeout(Duration::from_secs(10), mgr.shutdown_all()).await.unwrap();
 }
