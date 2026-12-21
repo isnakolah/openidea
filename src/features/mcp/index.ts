@@ -4,21 +4,13 @@ import { commands, call, onIdeEvent, ideEventsReady } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 
-import { editorService, registerOverlay, registerStatusItem } from "@/workbench/contributions";
-import { BackgroundStatus } from "./BackgroundStatus";
+import { editorService, registerOverlay } from "@/workbench/contributions";
 import { McpConfirmHost } from "./ConfirmDialog";
 import { denyAll, handleMcpRequest, requestClosed } from "./requests";
 
 export function activate(): () => void {
   const offOverlay = registerOverlay({ id: "mcp.confirm", component: McpConfirmHost });
-  const offStatus = registerStatusItem({
-    id: "mcp.background",
-    align: "right",
-    priority: 4,
-    title: "Background Projects",
-    component: BackgroundStatus,
-    lightEdit: true,
-  });
+  // Projects served without a window are listed in the status bar's In the Background item.
   const offRequests = onIdeEvent("mcpRequest", (e) => void handleMcpRequest(e.id, e.request));
   const offClosed = onIdeEvent("mcpRequestClosed", (e) => requestClosed(e.id));
   const ready = () => {
@@ -123,7 +115,6 @@ export function activate(): () => void {
     disposed = true;
     unload();
     offOverlay();
-    offStatus();
     offRequests();
     offClosed();
     window.removeEventListener("beforeunload", unload);

@@ -271,7 +271,7 @@ export function activatePythonStatus(): () => void {
       id: "python.interpreter",
       title: "Python Interpreter",
       align: "right",
-      priority: 90,
+      priority: 87,
       component: PythonStatus,
     }),
     registerEditorBanner({ id: "python.noInterpreter", order: 15, useBanner: usePythonInterpreterBanner }),

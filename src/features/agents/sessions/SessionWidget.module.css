@@ -1,6 +1,20 @@
+/* One width in every state: the open session's name takes what the places and + leave. */
+.control {
+  --session-chevron-room: calc(12px + var(--space-2));
+  --toolbar-name-width: calc(
+    var(--session-control-width) - 2 * var(--space-2) - 16px - var(--space-2) - var(--session-chevron-room) - 3px - 4 *
+      var(--bar-group-button)
+  );
+  inline-size: var(--session-control-width);
+}
+:global(:root[data-compact]) .control {
+  --session-chevron-room: 0px;
+}
 .widget {
+  flex: 1 1 auto;
+  min-width: 0;
   gap: var(--space-2);
-  padding: 0 var(--space-1-5) 0 var(--space-2);
+  padding: 0 var(--space-2);
 }
 .icon {
   display: inline-flex;
@@ -12,15 +26,18 @@
   color: var(--fg-muted);
 }
 .plus {
-  width: 28px;
+  width: var(--bar-group-button);
 }
 /* The sessions by place; the open one takes the room of its name wherever it stands. */
 .places,
 .open {
   display: flex;
-  align-items: center;
-  gap: var(--space-0-5);
+  align-self: stretch;
+  align-items: stretch;
   min-width: 0;
+}
+.places {
+  flex: 1 1 auto;
 }
 /* A recent session: one small state button; its news is its colour and dot. */
 .slot {
@@ -29,7 +46,7 @@
   flex: none;
   align-items: center;
   justify-content: center;
-  width: 28px;
+  width: var(--bar-group-button);
   padding: 0;
   border: 0;
   background: none;
@@ -40,8 +57,8 @@
   background: var(--bg-toolbar-hover);
 }
 .slot:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  outline: 2px solid var(--focus-ring-bar);
+  outline-offset: -2px;
 }
 .slot[aria-expanded="true"] {
   background: var(--bg-toolbar-pressed);

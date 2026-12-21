@@ -52,7 +52,7 @@ function trackProject(): () => void {
             id: "unity.pipeline",
             title: "Unity Editor",
             align: "right",
-            priority: 4,
+            priority: -45,
             component: UnityPipelineStatus,
           }),
           registerToolWindow({

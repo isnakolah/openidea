@@ -1,8 +1,8 @@
 /** Status bar widgets of the active text editor (design footer). */
-import { Fragment, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from "react";
+import { Fragment, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef, type RefObject } from "react";
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
-import { executeAction } from "@/platform/actions";
+import { executeAction, getAction } from "@/platform/actions";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, dirname, projectFolder, relativePath, useProject } from "@/platform/project";
 import type { LineEnding, OutlineItem } from "@/platform/ipc";
@@ -12,6 +12,7 @@ import {
   Dialog,
   Icon,
   Menu,
+  type MenuItem,
   Popup,
   SelectListbox,
   showContextMenu,
@@ -22,7 +23,7 @@ import {
 import { notifications, projectItemMenu, useProjectViewLead } from "@/workbench/contributions";
 import { useDistractionFree } from "@/workbench/distractionFree";
 import { useFilePresentation } from "@/ui/filePresentation";
-import { ENCODING_CHOICES, useEditorPrefs } from "@/platform/editorSettings";
+import { ENCODING_CHOICES, useEditorPrefs, type EditorExtras } from "@/platform/editorSettings";
 import { BUNDLED_MONO_FAMILY, monoFontFamily } from "@/platform/fonts";
 import {
   bytecodeOf,
@@ -492,6 +493,7 @@ export function CaretStatus() {
     text += ` (${status.selectedChars} chars${status.selectedLines ? `, ${status.selectedLines} line break${status.selectedLines > 1 ? "s" : ""}` : ""})`;
   return (
     <BarButton
+      className={styles.caretStatus}
       tooltip="Go to Line:Column"
       shortcut={shortcutLabel("navigate.gotoLine")}
       onClick={() => useGotoLine.setState({ open: true })}
@@ -508,19 +510,50 @@ const EOL_CHOICES: { id: LineEnding; label: string }[] = [
   { id: "cr", label: "Classic Mac OS (\\r)" },
 ];
 
-export function LineEndingStatus() {
-  const meta = useActiveMeta();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  if (!meta) return null;
+/** The line separator new files get: the Code Style setting, or the system's. */
+function usualLineEnding(prefs: EditorExtras): LineEnding {
+  const setting = prefs.codeStyle.lineSeparator;
+  if (setting === "crlf") return "crLf";
+  if (setting === "lf" || setting === "cr") return setting;
+  return typeof navigator !== "undefined" && /Windows/.test(navigator.userAgent) ? "crLf" : "lf";
+}
+
+/** The encoding a file is expected to have: its mapping, the `.properties` default, or the project's. */
+function usualEncoding(prefs: EditorExtras, path: string): string {
+  const relative = relativePath(path, useProject.getState().project?.root ?? "");
+  const mapped = relative ? prefs.encodings.mappings[relative] : undefined;
+  if (mapped) return mapped.toLowerCase();
+  if (path.endsWith(".properties")) return prefs.encodings.properties.toLowerCase();
+  return (prefs.encodings.project || prefs.encodings.global).toLowerCase();
+}
+
+/** The line separator menu's choices for `meta`. */
+function lineEndingItems(meta: DocMeta): MenuItem[] {
   const choose = (le: LineEnding) => {
     const model = editorController().manager.get(meta.path);
     if (model) void setLineSeparators(model, le);
   };
+  return EOL_CHOICES.map(({ id, label }) => ({
+    id,
+    label,
+    checked: meta.lineEnding === id ? true : undefined,
+    disabled: meta.readOnly,
+    run: () => choose(id),
+  }));
+}
+
+/** Shown only when the file's line separator isn't the one new files get; the corner always has it. */
+export function LineEndingStatus() {
+  const meta = useActiveMeta();
+  const prefs = useEditorPrefs();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  if (!meta || (meta.lineEnding === usualLineEnding(prefs) && !open)) return null;
   return (
     <>
       <BarButton
         ref={ref}
+        className={styles.unusual}
         tooltip="Line Separator"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -535,12 +568,7 @@ export function LineEndingStatus() {
         anchor={ref}
         placement="top-end"
         title="Line Separator"
-        items={EOL_CHOICES.map(({ id, label }) => ({
-          id,
-          label,
-          checked: meta.lineEnding === id ? true : undefined,
-          run: () => choose(id),
-        }))}
+        items={lineEndingItems(meta)}
       />
     </>
   );
@@ -548,15 +576,40 @@ export function LineEndingStatus() {
 
 const ENCODINGS = ENCODING_CHOICES.map(([value, label]) => ({ value, label, verbatim: true }));
 
-export function EncodingStatus() {
-  const meta = useActiveMeta();
-  return meta ? <EncodingPicker key={meta.doc} meta={meta} /> : null;
+/** The encoding's name as the bar writes it, with BOM when the file has one. */
+function encodingLabel(meta: DocMeta): string {
+  const label = ENCODINGS.find(({ value }) => value === meta.encoding.toLowerCase())?.label ?? meta.encoding;
+  return meta.hasBom ? `${label} BOM` : label;
 }
 
-function EncodingPicker({ meta }: { meta: DocMeta }) {
+/** Shown only when the file's encoding isn't the expected one, or it has a BOM; the corner always has it. */
+export function EncodingStatus() {
+  const meta = useActiveMeta();
+  const prefs = useEditorPrefs();
+  const [open, setOpen] = useState(false);
+  if (!meta) return null;
+  const usual = meta.encoding.toLowerCase() === usualEncoding(prefs, meta.path) && !meta.hasBom;
+  if (usual && !open) return null;
+  return <EncodingPicker key={meta.doc} meta={meta} open={open} onOpenChange={setOpen} />;
+}
+
+/**
+ * The encoding popup and its Reload/Convert question. With `anchor` it has no button of its own and
+ * opens beside another control (the corner's This File menu).
+ */
+function EncodingPicker({
+  meta,
+  open,
+  onOpenChange: setOpen,
+  anchor,
+}: {
+  meta: DocMeta;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  anchor?: RefObject<HTMLElement | null>;
+}) {
   const prefs = useEditorPrefs();
   const tx = useTx();
-  const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<(typeof ENCODINGS)[number] | null>(null);
   const ref = useRef<HTMLButtonElement>(null);
   const canReload = meta.canReloadEncoding && !meta.dirty;
@@ -591,7 +644,6 @@ function EncodingPicker({ meta }: { meta: DocMeta }) {
   const current = meta.encoding.toLowerCase();
   const nativeToAsciiProperties = prefs.encodings.nativeToAscii && meta.path.endsWith(".properties");
   const canToggleBom = current === "utf-8" && !nativeToAsciiProperties;
-  const label = ENCODINGS.find(({ value }) => value === current)?.label ?? meta.encoding;
   const applyBom = (hasBom: boolean) => {
     const controller = editorController();
     const model = controller.manager.get(meta.path);
@@ -613,7 +665,7 @@ function EncodingPicker({ meta }: { meta: DocMeta }) {
   const chooseEncoding = (value: string) => {
     setOpen(false);
     if (value === current) return;
-    ref.current?.focus({ preventScroll: true });
+    (anchor ?? ref).current?.focus({ preventScroll: true });
     setTarget(ENCODINGS.find((option) => option.value === value) ?? null);
   };
   const encodings =
@@ -622,19 +674,22 @@ function EncodingPicker({ meta }: { meta: DocMeta }) {
       : ENCODINGS.map((option) => ({ ...option, disabled: option.value !== current }));
   return (
     <>
-      <BarButton
-        ref={ref}
-        tooltip="File Encoding"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        {meta.hasBom ? `${label} BOM` : label}
-      </BarButton>
+      {!anchor && (
+        <BarButton
+          ref={ref}
+          className={styles.unusual}
+          tooltip="File Encoding"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {encodingLabel(meta)}
+        </BarButton>
+      )}
       <Popup
         open={open}
         onClose={() => setOpen(false)}
-        anchor={ref}
+        anchor={anchor ?? ref}
         placement="top-end"
         aria-label={tx("File encoding")}
         className={styles.encodingPopup}
@@ -707,19 +762,14 @@ function EncodingPicker({ meta }: { meta: DocMeta }) {
   );
 }
 
-/** Indentation widget: per-file override, or open the Code Style settings. */
-export function IndentStatus() {
-  const meta = useActiveMeta();
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLButtonElement>(null);
-  if (!meta) return null;
+/** The indentation menu's title, current label and choices for `meta`. */
+function indentMenu(meta: DocMeta): { title: string; label: string; items: MenuItem[] } {
   const { tabSize, insertSpaces } = meta.indent;
   const language = languageInfo(meta.language)?.name;
   const title = language ? tx`${language} Code Style` : tx("Code Style");
   const spaces = (width: number) => (width === 1 ? tx`${width} space` : tx`${width} spaces`);
   const tabs = tx`Tab (${tabSize})`;
   const widths = [...new Set(insertSpaces ? [2, 4, 8, tabSize] : [2, 4, 8])].sort((a, b) => a - b);
-  const label = insertSpaces ? spaces(tabSize) : tabs;
   const set = (indent: { tabSize: number; insertSpaces: boolean }) =>
     editorController().manager.setIndent(meta.path, indent);
   const choice = (id: string, text: string, indent: { tabSize: number; insertSpaces: boolean }) => ({
@@ -728,34 +778,49 @@ export function IndentStatus() {
     checked: indent.tabSize === tabSize && indent.insertSpaces === insertSpaces,
     run: () => set(indent),
   });
+  return {
+    title,
+    label: insertSpaces ? spaces(tabSize) : tabs,
+    items: [
+      ...widths.map((width) => choice(`s${width}`, spaces(width), { tabSize: width, insertSpaces: true })),
+      choice("tab", tabs, { tabSize, insertSpaces: false }),
+      { kind: "separator" },
+      {
+        id: "configure",
+        label: "Configure Indents…",
+        run: () => void executeAction("file.settings", "editor.codeStyle"),
+      },
+    ],
+  };
+}
+
+/** Indentation widget: shown only for tabs, the unusual case; the corner always has it. */
+export function IndentStatus() {
+  const meta = useActiveMeta();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  if (!meta || (meta.indent.insertSpaces && !open)) return null;
+  const menu = indentMenu(meta);
   return (
     <>
       <BarButton
         ref={ref}
+        className={styles.unusual}
         tooltip="Indentation"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
-        {label}
+        {menu.label}
       </BarButton>
       <Menu
         open={open}
         onClose={() => setOpen(false)}
         anchor={ref}
         placement="top-end"
-        title={title}
+        title={menu.title}
         aria-label="Indentation"
-        items={[
-          ...widths.map((width) => choice(`s${width}`, spaces(width), { tabSize: width, insertSpaces: true })),
-          choice("tab", tabs, { tabSize, insertSpaces: false }),
-          { kind: "separator" },
-          {
-            id: "configure",
-            label: "Configure Indents…",
-            run: () => void executeAction("file.settings", "editor.codeStyle"),
-          },
-        ]}
+        items={menu.items}
       />
     </>
   );
@@ -765,7 +830,9 @@ export function IndentStatus() {
 export function ReadOnlyStatus() {
   const meta = useActiveMeta();
   if (!meta || isVirtualUri(meta.path) || meta.banner === "binary" || meta.banner === "tooLarge") return null;
-  const label = meta.readOnly ? "Make file writable" : "Make file read-only";
+  // Writable is the normal case and says nothing; the corner's menu can make a file read-only.
+  if (!meta.readOnly) return null;
+  const label = "Make file writable";
   return (
     <BarButton
       tooltip={label}
@@ -777,5 +844,73 @@ export function ReadOnlyStatus() {
         <Icon name={meta.readOnly ? "lock" : "unlock"} size={14} />
       </span>
     </BarButton>
+  );
+}
+
+/**
+ * The corner: what the file is. Its menu holds every fact of the file the bar leaves out while it
+ * is normal: the language services, line separator, encoding, indent, writing and Vim keys.
+ */
+export function FileStatus() {
+  const meta = useActiveMeta();
+  const [open, setOpen] = useState(false);
+  const [encoding, setEncoding] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  if (!meta || isVirtualUri(meta.path)) return null;
+  const name = basename(meta.path);
+  const language = languageInfo(meta.language)?.name ?? tx("Text");
+  const indent = indentMenu(meta);
+  const writable = meta.banner !== "binary" && meta.banner !== "tooLarge";
+  const items: MenuItem[] = [
+    { kind: "header", label: name, verbatim: true },
+    ...(getAction("code-insight.showServers")
+      ? [{ kind: "action" as const, action: "code-insight.showServers", label: "Language Services" }]
+      : []),
+    {
+      id: "lineSeparator",
+      label: "Line Separator",
+      shortcut: EOL_LABEL[meta.lineEnding],
+      submenu: lineEndingItems(meta),
+    },
+    { id: "encoding", label: "Encoding", shortcut: encodingLabel(meta), run: () => setEncoding(true) },
+    { id: "indent", label: "Indent", shortcut: indent.label, submenu: indent.items },
+    ...(writable
+      ? [
+          { kind: "separator" as const },
+          {
+            id: "readOnly",
+            label: "Read-only",
+            checked: meta.readOnly,
+            run: () => void executeAction("file.toggleReadOnly"),
+          },
+        ]
+      : []),
+    ...(getAction("vim.toggle") ? [{ kind: "action" as const, action: "vim.toggle", label: "Vim Keys" }] : []),
+  ];
+  return (
+    <>
+      <BarButton
+        ref={ref}
+        className={styles.fileCorner}
+        data-status-file=""
+        tooltip="This File"
+        aria-label={tx`This file: ${language}`}
+        aria-haspopup="menu"
+        aria-expanded={open || encoding}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Icon name={fileIconName(name, meta.path)} size={14} />
+        <span>{language}</span>
+      </BarButton>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={ref}
+        placement="top-end"
+        aria-label="This File"
+        items={items}
+      />
+      <EncodingPicker key={meta.doc} meta={meta} open={encoding} onOpenChange={setEncoding} anchor={ref} />
+    </>
   );
 }

@@ -30,13 +30,11 @@ import {
   registerOverlay,
   registerRunningAgentTasksProvider,
   registerSessionHeaderItem,
-  registerStatusItem,
   registerTitleItem,
   registerToolWindow,
   toolWindowService,
   useWorkbenchSlots,
 } from "@/workbench/contributions";
-import { AgentsStatus } from "./AgentsStatus";
 import { useAttentionCount } from "./sessions/attention";
 import { sessionSlotActions } from "./sessions/SessionButtons";
 import { SessionWidget } from "./sessions/SessionWidget";
@@ -557,13 +555,6 @@ export function activate(): () => void {
         () => useSessionsUi((s) => s.open),
         () => import("./sessions/SessionsPopup").then((m) => m.SessionsOverlay),
       ),
-    }),
-    registerStatusItem({
-      id: "agents.status",
-      align: "right",
-      priority: 3,
-      title: "Agents",
-      component: AgentsStatus,
     }),
     registerMenuGroup({
       id: "agents.send",

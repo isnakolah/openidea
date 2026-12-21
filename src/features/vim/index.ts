@@ -72,7 +72,8 @@ export function activate(): () => void {
     registerStatusItem({
       id: "vim.mode",
       align: "right",
-      priority: 45,
+      // The file group: with the facts that show only while unusual, beside the corner.
+      priority: 72,
       component: VimStatus,
       title: "Vim",
       lightEdit: true,

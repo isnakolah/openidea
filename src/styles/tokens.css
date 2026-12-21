@@ -427,6 +427,10 @@ html[data-os="windows"] {
   --toolbar-dropdown-chevron-gap: 2px;
   /* The name in the run and session controls: one width for every configuration and session. */
   --toolbar-name-width: 160px;
+  /* Run and Session keep one width in every state; a button in a group is square to its height. */
+  --run-control-width: 300px;
+  --session-control-width: 300px;
+  --bar-group-button: 28px;
   /* tool window stripe button, icons only */
   --stripe-icon-button: 30px;
   /* StripeToolbar.Button.leftStripeIcon.padding 5,5,5,2: 5 to the window edge; on the island
@@ -574,6 +578,12 @@ html[data-os="windows"] {
   --bg-list-selected: var(--bg-tree-selected);
   --bg-toolbar-hover: #ffffff17;
   --bg-toolbar-pressed: #ffffff29;
+  /* A group in the title bar (checkout, run, session): a soft tint on the frame, its lines and its
+     focus ring; under the pointer a part's icon and words lift by --bar-group-lift. */
+  --bg-bar-group: #ffffff0f;
+  --bar-group-divider: #ffffff2b;
+  --focus-ring-bar: #548af7;
+  --bar-group-lift: 1.25;
   --bg-toolbar-selected: #2e4d89;
   --bg-toolbar-selected-hover: #2f5eb9;
   --bg-button-primary: var(--accent);
@@ -1017,6 +1027,10 @@ html[data-os="windows"] {
   --bg-tree-hover: #00000008;
   --bg-toolbar-hover: #00000012;
   --bg-toolbar-pressed: #00000020;
+  --bg-bar-group: #ffffff80;
+  --bar-group-divider: #0000002b;
+  --focus-ring-bar: var(--accent);
+  --bar-group-lift: 0.8;
   --bg-toolbar-selected: #d0dffe;
   --bg-toolbar-selected-hover: #bdd3ff;
   --bg-button-primary-hover: var(--accent-hover);
@@ -1364,6 +1378,8 @@ html[data-os="windows"] {
   --bg-tree-hover: #ffffff1a;
   --bg-toolbar-hover: #ffffff24;
   --bg-toolbar-pressed: #ffffff38;
+  --bg-bar-group: #ffffff1a;
+  --bar-group-divider: #ffffff4d;
   --bg-toolbar-selected: #2a4b8f;
   --bg-toolbar-selected-hover: #3560b0;
   --bg-button-primary-hover: var(--accent-hover);
@@ -1453,6 +1469,9 @@ html[data-os="windows"] {
   --bg-tab-hover: var(--palette-hover);
   --bg-tree-hover: var(--palette-hover);
   --bg-toolbar-hover: var(--palette-hover);
+  --bg-bar-group: color-mix(in srgb, var(--palette-hover) 60%, transparent);
+  --bar-group-divider: var(--border-popup);
+  --focus-ring-bar: var(--accent);
   --bg-stripe-hover: var(--palette-hover);
   --bg-selected: var(--palette-selection);
   --bg-selected-strong: var(--palette-selection);
@@ -1860,6 +1879,10 @@ html[data-os="windows"] {
   --h-titlebar: 32px;
   --titlebar-tool-button: 26px;
   --h-toolbar-widget: 26px;
+  --run-control-width: 224px;
+  --session-control-width: 224px;
+  --bar-group-button: 22px;
+  --radius-toolbar-group: 6px;
   --h-header: 32px;
   --h-toolwindow-header: 32px;
   --h-tabbar: 32px;
@@ -1898,6 +1921,10 @@ html[data-os="windows"] {
   --h-titlebar: 48px;
   --titlebar-tool-button: 40px;
   --h-toolbar-widget: 40px;
+  --run-control-width: 360px;
+  --session-control-width: 360px;
+  --bar-group-button: 38px;
+  --radius-toolbar-group: 8px;
   --stripe-icon-button: 40px;
   --h-header: 38px;
   --h-tabbar: 38px;

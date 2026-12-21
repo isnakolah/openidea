@@ -1,6 +1,7 @@
 /**
- * The line under the work: which step this is, what it does and why, how far ahead the agent is,
- * and the one button that goes on. One height in every state, and the button never changes width.
+ * The line under the work: who leads (the two marks), which step this is, what it does and why,
+ * how far ahead the agent is, and the one button that goes on. One height in every state, and the
+ * button never changes width.
  */
 import { useRef, useState, type CSSProperties } from "react";
 import type { AgentTask } from "@/bindings";
@@ -12,6 +13,7 @@ import { editorService } from "@/workbench/contributions";
 import { handBack, takeLead } from "../lead";
 import { CHANGES_KIND, changesKey } from "../model";
 import { canPause, stepTask, usePause } from "../pause";
+import { LeadMarks } from "../sessions/LeadMarks";
 import { useAgents } from "../store";
 import { isFollowing } from "./followState";
 import { atLatest, readingLeft, setFollowPace, useFollow, type FollowPace } from "./followStore";
@@ -289,6 +291,7 @@ export function StepLine() {
   return (
     <section className={styles.line} aria-label="Claude's steps" data-testid="step-line" data-state={line.state}>
       <ReadingTime />
+      <LeadMarks task={line.task} />
       <IconButton
         icon="chevron-left"
         title="Previous Step"

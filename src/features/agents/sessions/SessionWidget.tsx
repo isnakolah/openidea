@@ -1,19 +1,27 @@
 /**
  * The title bar's session control: the sessions you were in last, each in its place
- * (SessionButtons). The one this window is in shows its name there, with the two marks of who
- * leads; the others are small state buttons. Then +. The name and + open Sessions. Nothing
- * changes the control's width.
+ * (SessionButtons). The one this window is in shows its name there; the others are small state
+ * buttons. Then +. The name and + open Sessions. Nothing changes the control's width. Who leads is
+ * shown under the work, in the step line.
  */
+import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
-import { BarButton, Icon, IconButton, ToolbarGroup, ToolbarGroupDivider, ToolbarGroupName } from "@/ui";
+import {
+  BarButton,
+  Icon,
+  IconButton,
+  ToolbarGroup,
+  ToolbarGroupDivider,
+  ToolbarGroupName,
+  toolbarGroupChevron,
+} from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { providerLogo } from "../model";
 import { useWorkflowTitle } from "../session/useWorkflowTitle";
 import { useAgents } from "../store";
 import { pendingRequest } from "../workItems";
 import { useAwaiting, useOpenSession } from "./attention";
-import { LeadMarks } from "./LeadMarks";
 import { SessionButtons } from "./SessionButtons";
 import { StateMark } from "./SessionRow";
 import { rowKind } from "./sessionsModel";
@@ -46,38 +54,30 @@ export function SessionWidget() {
         : null;
   const label = ownWait ? `${tx("Switch Session")}. ${ownWait}` : tx("Switch Session");
   const open = (
-    <>
-      <BarButton
-        variant="title"
-        className={styles.widget}
-        data-toolbar-icon-dropdown=""
-        tooltip={ownWait ? `${name} · ${ownWait}` : name}
-        shortcut={shortcutLabel("agents.switchWorkItem")}
-        aria-label={label}
-        aria-haspopup="dialog"
-        aria-expanded={listed}
-        onClick={() => openSessions(current?.id ?? null)}
-      >
-        <span className={styles.icon}>
-          {kind ? (
-            <StateMark kind={kind} />
-          ) : (
-            <Icon name={provider ? providerLogo(provider) : "toolwindow-agents"} size={iconSize} />
-          )}
-        </span>
-        <ToolbarGroupName>{name}</ToolbarGroupName>
-        <Icon name="chevron-down" size={12} className={styles.chevron} />
-      </BarButton>
-      {current && (
-        <>
-          <ToolbarGroupDivider />
-          <LeadMarks task={current} />
-        </>
-      )}
-    </>
+    <BarButton
+      variant="title"
+      className={styles.widget}
+      data-toolbar-icon-dropdown=""
+      tooltip={ownWait ? `${name} · ${ownWait}` : name}
+      shortcut={shortcutLabel("agents.switchWorkItem")}
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={listed}
+      onClick={() => openSessions(current?.id ?? null)}
+    >
+      <span className={styles.icon}>
+        {kind ? (
+          <StateMark kind={kind} />
+        ) : (
+          <Icon name={provider ? providerLogo(provider) : "toolwindow-agents"} size={iconSize} />
+        )}
+      </span>
+      <ToolbarGroupName>{name}</ToolbarGroupName>
+      <Icon name="chevron-down" size={12} className={clsx(styles.chevron, toolbarGroupChevron)} />
+    </BarButton>
   );
   return (
-    <ToolbarGroup aria-label="Session">
+    <ToolbarGroup aria-label="Session" className={styles.control}>
       <SessionButtons open={open} />
       <ToolbarGroupDivider />
       <IconButton

@@ -1,5 +1,5 @@
 import { ContributedToolbar } from "./ContributedToolbar";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { useActions } from "@/platform/actions";
 import { isWebMode } from "@/platform/webBridge";
@@ -12,7 +12,18 @@ import {
   remoteLocation,
   useRemote,
 } from "@/platform/remote";
-import { BarButton, Icon, IconButton, Menu, type MenuItem, showContextMenu, T } from "@/ui";
+import {
+  BarButton,
+  Icon,
+  IconButton,
+  Menu,
+  type MenuItem,
+  showContextMenu,
+  T,
+  ToolbarGroup,
+  ToolbarGroupDivider,
+  toolbarGroupChevron,
+} from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
 import { useContributions, useWorkbenchSlots, type TitleItemContribution } from "./contributions";
 import { ErrorBoundary, Slot } from "./ErrorBoundary";
@@ -52,6 +63,9 @@ import { useTx } from "@/platform/i18n";
 import { useWorktreeOf } from "./worktreeOf";
 import { isBusy, useBackgroundWork } from "./backgroundWork";
 
+/** Entries that make up the Checkout group when they stand side by side. */
+const CHECKOUT = new Set([PROJECT_WIDGET, VCS_WIDGET, "vcs.mergeRebase"]);
+
 export function orderTitleItems(items: Iterable<TitleItemContribution>) {
   const all = [...items];
   return {
@@ -83,7 +97,7 @@ export function ProjectButton() {
   const remote = location ? parseRemoteLocation(location) : null;
   const root = openingPath ?? projectRoot;
   const tx = useTx();
-  // A linked worktree is still its repository's project: its name, and a worktree tag.
+  // A linked worktree is still its repository's project: its name; the branch says which worktree.
   const worktree = useWorktreeOf(root);
   const path = location ? openingDisplayPath(location) : undefined;
   const background = useBackgroundWork(root).filter(isBusy);
@@ -143,17 +157,8 @@ export function ProjectButton() {
         <span className={styles.widgetText} data-toolbar-label="">
           {label}
         </span>
-        {worktree && (
-          <span className={styles.worktreeTag} aria-hidden="true">
-            {tx("worktree")}
-          </span>
-        )}
-        {background.length > 0 && (
-          <span className={clsx(styles.worktreeTag, styles.backgroundTag)} aria-hidden="true">
-            {tx`${background.length} in background`}
-          </span>
-        )}
-        <Icon name="chevron-down" size={16} className={styles.chevron} />
+        {/* A worktree is said by its branch's name, work in the background by the status bar. */}
+        <Icon name="chevron-down" size={16} className={clsx(styles.chevron, toolbarGroupChevron)} />
       </BarButton>
       {Popup ? (
         open && <Slot component={Popup} anchor={ref} onClose={() => setOpen(false)} />
@@ -191,7 +196,7 @@ export function VcsFallback() {
         <span className={styles.widgetText} data-toolbar-label="">
           <T>Version Control</T>
         </span>
-        <Icon name="chevron-down" size={16} className={styles.chevron} />
+        <Icon name="chevron-down" size={16} className={clsx(styles.chevron, toolbarGroupChevron)} />
       </BarButton>
       <Menu open={open} onClose={() => setOpen(false)} anchor={ref} items={items} aria-label="Version Control" />
     </>
@@ -338,7 +343,8 @@ function ToolbarEntry({ id, items }: { id: string; items: ReadonlyMap<string, Ti
   const icon = useEntryIcon(useMainToolbarSettings()?.icons?.[id], action?.icon ?? NO_ICON);
   if (id === PROJECT_WIDGET) return <ProjectButton />;
   const item = items.get(id);
-  if (item) return <TitleItem item={item} />;
+  // An item that sits in a group (Build in Run) is shown by that group's control.
+  if (item) return item.group ? null : <TitleItem item={item} />;
   if (id === VCS_WIDGET) return <VcsFallback />;
   if (!action) return null;
   return (
@@ -440,6 +446,30 @@ export function TitleBar({
       </header>
     );
   const entry = (id: string) => <ToolbarEntry key={id} id={id} items={map} />;
+  // The project, its branch and a merge in progress read as one thing: the Checkout group.
+  const entries = (ids: readonly string[]) => {
+    const out: ReactNode[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      if (!CHECKOUT.has(ids[i]!)) {
+        out.push(entry(ids[i]!));
+        continue;
+      }
+      const run: string[] = [];
+      while (i < ids.length && CHECKOUT.has(ids[i]!)) run.push(ids[i++]!);
+      i--;
+      out.push(
+        <ToolbarGroup key={`checkout:${run[0]}`} aria-label="Checkout" className={styles.checkout}>
+          {run.map((id, n) => (
+            <Fragment key={id}>
+              {n > 0 && <ToolbarGroupDivider />}
+              {entry(id)}
+            </Fragment>
+          ))}
+        </ToolbarGroup>,
+      );
+    }
+    return out;
+  };
   const header = (
     <header
       ref={setBar}
@@ -458,7 +488,7 @@ export function TitleBar({
           {typeof title === "string" ? <T>{title}</T> : title}
         </span>
       )}
-      {toolbar && !menuExpanded && shown.left.map(entry)}
+      {toolbar && !menuExpanded && entries(shown.left)}
       <div
         className={styles.drag}
         {...windowDragRegion}
@@ -468,14 +498,14 @@ export function TitleBar({
       {centered && (
         <>
           <div className={styles.centerGroup} data-toolbar-center="">
-            {shown.center.map(entry)}
+            {entries(shown.center)}
           </div>
           <div className={styles.drag} {...windowDragRegion} data-toolbar-spacer="" />
         </>
       )}
       {!minimal && (
         <>
-          {toolbar && !menuExpanded && shown.right.map(entry)}
+          {toolbar && !menuExpanded && entries(shown.right)}
           {toolbar && !menuExpanded && <ContributedToolbar slot="mainToolbar" />}
           {!menuExpanded && (
             <div className={styles.tools}>

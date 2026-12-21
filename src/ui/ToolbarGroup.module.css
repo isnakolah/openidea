@@ -1,21 +1,28 @@
+/* A group in the title bar: a soft tint on the frame. Each part fills it from top to bottom, so a
+   highlight has room around its words and never sits as a box inside a box. */
 .group {
-  --toolbar-group-control: calc(var(--h-toolbar-widget) - 6px);
   position: relative;
   box-sizing: border-box;
   flex: none;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   min-width: 0;
   height: calc(var(--h-toolbar-widget) - 2px);
-  gap: var(--space-0-5);
-  padding: 0 var(--space-0-5);
   border-radius: var(--radius-toolbar-group);
-  background: var(--bg-island);
+  background: var(--bg-bar-group);
   font-size: var(--fs-chrome);
 }
 .group button {
-  height: var(--toolbar-group-control);
-  border-radius: var(--radius-toolbar-button);
+  height: 100%;
+  border-radius: var(--radius-toolbar-group);
+}
+.group :is(button, [role="button"]):focus-visible {
+  outline: 2px solid var(--focus-ring-bar);
+  outline-offset: -2px;
+}
+/* Under the pointer a part's icon and words lift a step: the highlight is a tint over its own fill. */
+.group button:not(:disabled):is(:hover, [aria-expanded="true"]) {
+  filter: brightness(var(--bar-group-lift, 1));
 }
 /* The title bar may narrow the name in a small window (workbench/toolbarLabelWidth), never widen it. */
 .name {
@@ -29,20 +36,33 @@
 }
 .divider {
   flex: none;
+  align-self: center;
   width: 1px;
   height: 14px;
-  background: var(--border-popup);
+  background: var(--bar-group-divider);
+  transition: opacity var(--dur-fast) var(--ease);
+}
+/* The lines beside a highlighted part step back. */
+.divider:has(+ :is(button, *:has(> button)):is(:hover, :has(> button:hover), [aria-expanded="true"])),
+:is(button:hover, button[aria-expanded="true"], *:has(> button:hover)) + .divider {
+  opacity: 0;
+}
+/* Compact: the whole name opens its list, so names carry no arrow. */
+:global(:root[data-compact]) .chevron {
+  display: none;
 }
 /* As TitleBar's smallest spacing: the buttons close up and the divider goes. */
 @media (max-width: 480px) {
-  .group {
-    gap: 0;
-  }
   .group button {
     width: var(--h-control-small);
   }
   .divider {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .divider {
+    transition: none;
   }
 }
 @media (forced-colors: active) {

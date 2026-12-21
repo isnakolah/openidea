@@ -1,12 +1,21 @@
 import { useRef } from "react";
 import clsx from "clsx";
-import { BarButton, Icon, IconButton, ToolbarGroup, ToolbarGroupDivider, ToolbarGroupName } from "@/ui";
+import {
+  BarButton,
+  Icon,
+  IconButton,
+  ToolbarGroup,
+  ToolbarGroupDivider,
+  ToolbarGroupName,
+  toolbarGroupChevron,
+} from "@/ui";
 import { executeAction, getAction } from "@/platform/actions";
 import { useContextKeys } from "@/platform/context";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { basename, useProject } from "@/platform/project";
-import { useDebugRunSessions, useWebRunConfigs } from "@/workbench/contributions";
+import { useContributions, useDebugRunSessions, useWebRunConfigs } from "@/workbench/contributions";
+import { ErrorBoundary } from "@/workbench/ErrorBoundary";
 import { kindLabel } from "./configs";
 import { startedByAgent } from "./agentConfig";
 import { runAgent } from "./agentRuns";
@@ -57,7 +66,7 @@ interface Slot {
 /**
  * Title bar: one control, one width in every state. It shows the configuration on top: the selected
  * one, or whatever started running after it (`top.ts`). The mark before its name says what it is
- * doing; a short slot takes room from the name only when there is something to act on; Run, Debug
+ * doing; a short slot appears only when there is something to act on, in Build's place; Run, Debug
  * and Stop never move. The count of other processes sits just before it, outside that width.
  */
 export function RunWidget() {
@@ -94,6 +103,9 @@ export function RunWidget() {
   const ownApps = Object.values(apps).filter((a) => a.configId === shownId);
   const answers = ownApps.length === 0 || ownApps.some((a) => a.answered);
   const failed = active || starting ? null : failedRun(sessions, shownId);
+  // Items that sit in this group (Build): first among the buttons, giving their place to the slot.
+  const grouped = useContributions((s) => s.titleItems);
+  const inGroup = [...grouped.values()].filter((i) => i.group === "run").sort((a, b) => a.priority - b.priority);
 
   const phase: RunPhase = starting
     ? "starting"
@@ -206,7 +218,7 @@ export function RunWidget() {
             agent={!!agentSession && !debugging}
           />
           <ToolbarGroupName>{name}</ToolbarGroupName>
-          <Icon name="chevron-down" size={12} className={styles.chevron} />
+          <Icon name="chevron-down" size={12} className={clsx(styles.chevron, toolbarGroupChevron)} />
         </BarButton>
         {slot && (
           <BarButton
@@ -222,6 +234,14 @@ export function RunWidget() {
           </BarButton>
         )}
         <ToolbarGroupDivider />
+        {!slot &&
+          inGroup.map((item) => (
+            <span key={item.id} className={styles.grouped} data-title-item={item.id}>
+              <ErrorBoundary name={`title item ${item.id}`}>
+                <item.component />
+              </ErrorBoundary>
+            </span>
+          ))}
         {phase === "paused" ? (
           <IconButton
             icon="resume"

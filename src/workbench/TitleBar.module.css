@@ -96,19 +96,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* A window on a linked worktree: the tag after its repository's name. */
-.worktreeTag {
-  flex: none;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-small);
-  color: var(--fg-muted);
-  font-size: var(--fs-small);
-  line-height: 1.4;
-}
-.backgroundTag {
-  border-color: var(--accent);
-  color: var(--accent);
+/* The project, its branch and a merge in progress: one group, whose parts fill it top to bottom. */
+.checkout :global([data-title-item]) {
+  display: flex;
+  align-items: stretch;
 }
 .chevron {
   flex: none;

@@ -52,7 +52,7 @@
   color: var(--fg-strong);
 }
 .main:focus-visible,
-.dot:focus-visible,
+.step:focus-visible,
 .count:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
@@ -98,35 +98,23 @@
   font-size: var(--fs-small);
 }
 
-.dots {
+/* Which of how many: the only way through the others, in equal-width figures. */
+.step {
   flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  padding: 0 var(--space-1);
-}
-.dot {
-  width: 6px;
-  height: 6px;
-  padding: 0;
+  height: calc(100% - 4px);
+  padding: 0 var(--space-1-5);
   border: 0;
-  border-radius: 3px;
-  background: var(--info);
-  opacity: 0.65;
-  transition: width var(--dur-fast) var(--ease);
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: default;
 }
-.dotCurrent {
-  width: 14px;
-  opacity: 1;
-}
-.dot-error {
-  background: var(--danger);
-}
-.dot-warning {
-  background: var(--warning);
-}
-.dot-fixed {
-  background: var(--success);
+.step:hover {
+  background: var(--bg-toolbar-hover);
 }
 .fix,
 .hide {
@@ -155,8 +143,5 @@
 @media (prefers-reduced-motion: reduce) {
   .news {
     animation: none;
-  }
-  .dot {
-    transition: none;
   }
 }

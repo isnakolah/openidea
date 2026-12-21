@@ -1,19 +1,36 @@
 /* The title bar's run control, the count of other processes beside it, and the marks both share
    with the chooser's Running rows. */
 
-/* One width in every state, about 288px: the name and the slot share the room before the buttons. */
+/* One width in every state: the name takes what the buttons leave. Build (or the slot in its place)
+   comes first among them, so with or without either, Run, Debug and Stop stay where they are. */
 .control {
-  --run-name-width: 140px;
   --run-slot-width: 46px;
+  --run-chevron-room: calc(12px + var(--space-2));
+  --run-name-width: calc(
+    var(--run-control-width) - 2 * var(--space-2) - 12px - var(--space-2) - var(--run-chevron-room) - 1px - 4 *
+      var(--bar-group-button)
+  );
   --toolbar-name-width: var(--run-name-width);
+  inline-size: var(--run-control-width);
 }
-/* The slot takes its room, and the gap before it, from the name. */
+:global(:root[data-compact]) .control {
+  --run-chevron-room: 0px;
+}
+/* The slot takes Build's place and the rest of its room from the name. */
 .control[data-slot] {
-  --toolbar-name-width: calc(var(--run-name-width) - var(--run-slot-width) - var(--space-0-5));
+  --toolbar-name-width: calc(var(--run-name-width) - var(--run-slot-width) + var(--bar-group-button));
 }
 .chooser {
-  padding: 0 var(--space-1-5) 0 var(--space-2);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-2);
   gap: var(--space-2);
+}
+.grouped {
+  display: flex;
+}
+.grouped button {
+  width: var(--bar-group-button);
 }
 .chevron {
   flex: none;
@@ -108,7 +125,7 @@
 }
 
 .button {
-  width: 26px;
+  width: var(--bar-group-button);
 }
 /* Run is the only green; Debug stays grey until pointed at; Stop is red, dimmed with nothing to stop. */
 .run:not(:disabled) {

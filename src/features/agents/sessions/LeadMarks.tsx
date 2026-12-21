@@ -1,5 +1,5 @@
 /**
- * The two marks of who leads: the agent's logo and the user's initial. The one in front, bigger,
+ * The two marks of who leads, at the start of the step line under the work: the agent's logo and the user's initial. The one in front, bigger,
  * leads; close together, the user is with the agent; apart, they look elsewhere and the number says
  * how many steps the agent is ahead. Pressing a mark gives it the lead, or goes back to the agent.
  */

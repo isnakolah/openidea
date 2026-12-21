@@ -103,6 +103,8 @@ export interface TitleItemContribution {
   title?: string;
   /** Icon beside the name in Customize Main Toolbar. */
   icon?: string;
+  /** The title bar group it sits in, such as `run`: that group's control shows it, the bar itself doesn't. */
+  group?: string;
 }
 
 /** Popups / dialogs rendered above the workbench (Search Everywhere, Settings…). */

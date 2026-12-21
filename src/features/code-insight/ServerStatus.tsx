@@ -1,5 +1,9 @@
-/** Status bar widget listing language servers, with a popup to stop, restart or configure them. */
+/**
+ * Status bar widget listing language servers, with a popup to stop, restart or configure them.
+ * While they are fine it says nothing: the popup opens from the corner's This File menu instead.
+ */
 import { useEffect, useMemo, useRef, useState } from "react";
+import { create } from "zustand";
 import clsx from "clsx";
 import { getAction, executeAction } from "@/platform/actions";
 import { BarButton, Button, Icon, IconButton, Popup, ProgressBar, T, fileIconName } from "@/ui";
@@ -21,11 +25,16 @@ import styles from "./ServerStatus.module.css";
 import { tx } from "@/platform/i18n";
 import { useToolInstalls, useToolUpdates } from "@/workbench/contributions";
 
+/** Whether the language servers popup is open; `code-insight.showServers` opens it from anywhere. */
+export const useServersPopup = create<{ open: boolean }>(() => ({ open: false }));
+
 export function ServerStatus() {
   const map = useServers((s) => s.servers);
   const servers = useMemo(() => [...map.values()].sort((a, b) => serverLabel(a).localeCompare(serverLabel(b))), [map]);
   const root = useProject((s) => s.project?.root ?? "");
-  const [open, setOpen] = useState(false);
+  const open = useServersPopup((s) => s.open);
+  const setOpen = (value: boolean | ((v: boolean) => boolean)) =>
+    useServersPopup.setState((s) => ({ open: typeof value === "function" ? value(s.open) : value }));
   const ref = useRef<HTMLButtonElement>(null);
   const active = useEditorRegistry((s) => s.active?.ctx);
   const [association, setAssociation] = useState<{ file: typeof active; root: string; ids: Set<ServerId> }>();
@@ -60,28 +69,35 @@ export function ServerStatus() {
   const label = currentSummary ? tx`Language servers: ${currentSummary.text}` : tx("Language servers");
   const updateLabel = updatable.length ? tx("Language server updates are available") : undefined;
   if (!root && !servers.length) return null;
+  // Ready or idle is the normal case; the bar shows the servers only when they need a look.
+  const attention = !!updateLabel || summary?.tone === "error" || summary?.tone === "busy";
+  // Without its own button the popup opens over the file corner, where This File led to it.
+  const corner = attention ? null : document.querySelector<HTMLElement>("[data-status-file]");
+  const anchor = attention ? ref : { current: corner };
   return (
     <>
-      <BarButton
-        ref={ref}
-        aria-expanded={open}
-        aria-label={updateLabel ? `${label}. ${updateLabel}` : label}
-        tooltip={updatable.length ? "Language server updates are available" : "Language servers"}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className={styles.widgetIcons} aria-hidden>
-          {/* Servers have no icons of their own: one icon for the file however many serve it; the popup names them. */}
-          <Icon
-            name={current.length && active ? fileIconName(basename(active.path), active.path) : "file-json"}
-            size={14}
-          />
-          {summary && <span className={clsx(styles.dot, styles.indicator, styles[summary.tone])} />}
-        </span>
-        {updateLabel && <Icon name="update-available" size={12} className={styles.updateBadge} />}
-      </BarButton>
+      {attention && (
+        <BarButton
+          ref={ref}
+          aria-expanded={open}
+          aria-label={updateLabel ? `${label}. ${updateLabel}` : label}
+          tooltip={updatable.length ? "Language server updates are available" : "Language servers"}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className={styles.widgetIcons} aria-hidden>
+            {/* Servers have no icons of their own: one icon for the file however many serve it; the popup names them. */}
+            <Icon
+              name={current.length && active ? fileIconName(basename(active.path), active.path) : "file-json"}
+              size={14}
+            />
+            {summary && <span className={clsx(styles.dot, styles.indicator, styles[summary.tone])} />}
+          </span>
+          {updateLabel && <Icon name="update-available" size={12} className={styles.updateBadge} />}
+        </BarButton>
+      )}
       <Popup
-        open={open}
-        anchor={ref}
+        open={open && (attention || !!corner)}
+        anchor={anchor}
         placement="top-end"
         offset={6}
         onClose={() => setOpen(false)}

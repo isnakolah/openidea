@@ -2,8 +2,15 @@ import { create } from "zustand";
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
-import { useProject } from "@/platform/project";
-import { BarButton, IconButton, Popup, ProgressBar, showContextMenu, T, tooltipAttrs } from "@/ui";
+import { executeAction } from "@/platform/actions";
+import type { BackgroundCheckout, McpBackgroundProject } from "@/platform/ipc";
+import { backgroundProjectState, unloadBackgroundProject, useBackgroundProjects } from "@/platform/mcpBackground";
+import { basename, useProject } from "@/platform/project";
+import { useRemote } from "@/platform/remote";
+import { BarButton, Icon, IconButton, Popup, ProgressBar, showContextMenu, T, tooltipAttrs } from "@/ui";
+import { isBusy, useBackgroundWork } from "./backgroundWork";
+import { ProjectBadge } from "./ProjectBadge";
+import { switchCheckout } from "./switchCheckout";
 import { ProgressSlot, useContributions, useStatusInfo, type StatusItemContribution } from "./contributions";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
@@ -320,6 +327,36 @@ export function showBackgroundTasks() {
   useTaskPopup.setState({ open: true });
 }
 
+/**
+ * The rest of the work in the background, besides tasks: other checkouts that keep working, and
+ * projects the MCP server serves without a window. The popup's host, always mounted, keeps it.
+ */
+const useOtherWork = create<{ checkouts: readonly BackgroundCheckout[]; served: readonly McpBackgroundProject[] }>(
+  () => ({ checkouts: [], served: [] }),
+);
+
+function OtherWorkSource() {
+  const root = useProject((s) => s.project?.root);
+  const work = useBackgroundWork(root);
+  const loaded = useBackgroundProjects();
+  // A remote window's commands reach its server, which serves none: the desktop's list stays out of it.
+  const remote = useRemote((s) => s.session !== null);
+  const checkouts = useMemo(() => work.filter(isBusy), [work]);
+  const served = remote ? NONE : loaded;
+  useLayoutEffect(() => useOtherWork.setState({ checkouts, served }), [checkouts, served]);
+  return null;
+}
+
+const NONE: readonly McpBackgroundProject[] = [];
+
+/** What a checkout keeps doing, in a few words: its runs, debug sessions, terminals, unsaved files. */
+function checkoutWork(c: BackgroundCheckout): string {
+  const what = [...c.runs, ...c.debugSessions];
+  if (c.busyTerminals > 0) what.push(tx("Terminal"));
+  if (c.unsaved > 0) what.push(tx`${c.unsaved} unsaved`);
+  return what.join(", ");
+}
+
 const taskProgressSource = {
   get() {
     const task = currentTask(useTasks.getState().tasks);
@@ -331,15 +368,48 @@ const taskProgressSource = {
     }),
 };
 
-/** Built-in: background task progress; click lists all running tasks. */
+/**
+ * Built-in: In the Background, the one item for work going on out of sight: the current task with
+ * its progress first, then +N for the rest (other tasks, checkouts that keep working, projects
+ * served over MCP). A click lists them all.
+ */
 export function TaskStatus() {
   const tasks = useTasks((s) => s.tasks);
+  const { checkouts, served } = useOtherWork();
   const open = useTaskPopup((s) => s.open);
   const openingProject = useProject((s) => s.openingPath !== null);
   const inOverflowPopup = useContext(StatusItemInPopup);
   const current = currentTask(tasks);
-  if (!current) return null;
-  const more = tasks.filter((t) => !t.done).length - 1;
+  const going = tasks.filter((t) => !t.done).length;
+  const total = going + checkouts.length + served.length;
+  if (!current && !checkouts.length && !served.length) return null;
+  const toggle = () => useTaskPopup.setState({ open: !open });
+  if (!current) {
+    const first = checkouts[0];
+    const label = first
+      ? checkouts.length === 1
+        ? tx`${first.branch ?? basename(first.root)} keeps working`
+        : tx`${checkouts.length} checkouts keep working`
+      : served.length === 1
+        ? tx`${basename(served[0]!.root)} served over MCP`
+        : tx`${served.length} projects served over MCP`;
+    const more = first ? served.length : 0;
+    return (
+      <BarButton
+        data-background-tasks
+        aria-expanded={open}
+        aria-label={tx`In the background: ${label}`}
+        tooltip="In the Background"
+        onClick={toggle}
+        className={styles.task}
+      >
+        <Icon name="layers" size={14} />
+        <span className={styles.taskTitle}>{label}</span>
+        {more > 0 && <span className={styles.taskMore}>+{more}</span>}
+      </BarButton>
+    );
+  }
+  const more = total - 1;
   const task = taskProgressSnapshot(current);
   const bar = <ProgressBar value={task.fraction} className={styles.taskBar} aria-label={task.title} />;
   return (
@@ -349,12 +419,9 @@ export function TaskStatus() {
         aria-expanded={open}
         aria-label={tx`Background tasks: ${txPart(current.title)}`}
         tooltip={current.message ?? current.title}
-        onClick={() => useTaskPopup.setState({ open: !open })}
+        onClick={toggle}
         className={styles.task}
       >
-        <span className={styles.taskTitle}>
-          <T>{current.scan?.paused ? "Indexing Paused" : current.title}</T>
-        </span>
         {openingProject ? (
           bar
         ) : (
@@ -366,6 +433,12 @@ export function TaskStatus() {
             fallback={bar}
           />
         )}
+        <span className={styles.taskTitle}>
+          <T>{current.scan?.paused ? "Indexing Paused" : current.title}</T>
+        </span>
+        {task.fraction != null && !current.scan?.paused && (
+          <span className={styles.taskPct}>{Math.round(task.fraction * 100)}%</span>
+        )}
         {more > 0 && <span className={styles.taskMore}>+{more}</span>}
       </BarButton>
     </>
@@ -376,69 +449,154 @@ export function BackgroundTasksHost() {
   const open = useTaskPopup((s) => s.open);
   const size = useTaskPopup((s) => s.size);
   const tasks = useTasks((s) => s.tasks);
-  // The last task ending (or cancelled from here) closes the popup: its status bar anchor goes away.
-  const hadTasks = useRef(tasks.length > 0);
+  const { checkouts, served } = useOtherWork();
+  const count = tasks.length + checkouts.length + served.length;
+  // The last work ending (or cancelled from here) closes the popup: its status bar anchor goes away.
+  const hadWork = useRef(count > 0);
   useLayoutEffect(() => {
-    if (hadTasks.current && !tasks.length) closeBackgroundTasks();
-    hadTasks.current = tasks.length > 0;
-  }, [tasks.length]);
-  const anchor = (tasks.length ? document.querySelector("[data-background-tasks]") : null) ?? {
+    if (hadWork.current && !count) closeBackgroundTasks();
+    hadWork.current = count > 0;
+  }, [count]);
+  const anchor = (count ? document.querySelector("[data-background-tasks]") : null) ?? {
     x: window.innerWidth - 16,
     y: window.innerHeight - 16,
   };
   return (
-    <Popup
-      open={open}
-      anchor={anchor}
-      placement="top-end"
-      offset={6}
-      onClose={closeBackgroundTasks}
-      aria-label={tx("Background tasks")}
-      className={styles.taskPopup}
-      resizable="both"
-      minWidth={TASK_POPUP_MIN_WIDTH}
-      minHeight={TASK_POPUP_MIN_HEIGHT}
-      initialSize={size}
-      onResized={saveTaskPopupSize}
-    >
-      <div className={styles.taskListHeader}>
-        <h2 id="background-task-list">
-          <T>Background Tasks</T>
-        </h2>
-        <IconButton icon="close" size="small" title="Close" onClick={closeBackgroundTasks} />
-      </div>
-      {tasks.length ? (
-        <ul
-          className={styles.taskList}
-          role="list"
-          aria-labelledby="background-task-list"
-          tabIndex={-1}
-          data-autofocus=""
-        >
-          {tasks.map((t) => {
-            const progress = t.done ? 1 : t.fraction;
-            return (
-              <li key={t.id} className={styles.taskRow}>
-                <div className={styles.taskRowTitle}>
-                  <T>{t.scan?.paused ? "Indexing Paused" : t.title}</T>
-                </div>
-                {t.message && <div className={styles.taskMessage}>{t.message}</div>}
-                <div className={styles.taskRowProgress}>
-                  <ProgressBar value={progress ?? (t.scan?.paused ? 0 : null)} aria-label={t.title} />
-                  {progress != null && <span className={styles.taskPct}>{Math.round(progress * 100)}%</span>}
-                  <div className={styles.taskRowAction}>
-                    <TaskControl task={t} />
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <div className={styles.taskEmpty}>
-          <T>No background tasks</T>
+    <>
+      <OtherWorkSource />
+      <Popup
+        open={open}
+        anchor={anchor}
+        placement="top-end"
+        offset={6}
+        onClose={closeBackgroundTasks}
+        aria-label={tx("In the Background")}
+        className={styles.taskPopup}
+        resizable="both"
+        minWidth={TASK_POPUP_MIN_WIDTH}
+        minHeight={TASK_POPUP_MIN_HEIGHT}
+        initialSize={size}
+        onResized={saveTaskPopupSize}
+      >
+        <div className={styles.taskListHeader}>
+          <h2 id="background-task-list">
+            <T>In the Background</T>
+          </h2>
+          <IconButton icon="close" size="small" title="Close" onClick={closeBackgroundTasks} />
         </div>
-      )}
-    </Popup>
+        {tasks.length ? (
+          <ul
+            className={styles.taskList}
+            role="list"
+            aria-labelledby="background-task-list"
+            tabIndex={-1}
+            data-autofocus=""
+          >
+            {tasks.map((t) => {
+              const progress = t.done ? 1 : t.fraction;
+              return (
+                <li key={t.id} className={styles.taskRow}>
+                  <div className={styles.taskRowTitle}>
+                    <T>{t.scan?.paused ? "Indexing Paused" : t.title}</T>
+                  </div>
+                  {t.message && <div className={styles.taskMessage}>{t.message}</div>}
+                  <div className={styles.taskRowProgress}>
+                    <ProgressBar value={progress ?? (t.scan?.paused ? 0 : null)} aria-label={t.title} />
+                    {progress != null && <span className={styles.taskPct}>{Math.round(progress * 100)}%</span>}
+                    <div className={styles.taskRowAction}>
+                      <TaskControl task={t} />
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          !checkouts.length &&
+          !served.length && (
+            <div className={styles.taskEmpty}>
+              <T>No background tasks</T>
+            </div>
+          )
+        )}
+        {checkouts.length > 0 && (
+          <section className={styles.workSection} aria-labelledby="background-checkouts">
+            <h3 id="background-checkouts" className={styles.workHeader}>
+              <T>Other checkouts keep working</T>
+            </h3>
+            <ul className={styles.workList} role="list">
+              {checkouts.map((c) => {
+                const name = c.branch ?? basename(c.root);
+                return (
+                  <li key={c.root} className={styles.workRow}>
+                    <Icon name="branch" size={14} className={styles.workIcon} />
+                    <span className={styles.workName}>{name}</span>
+                    <span className={styles.workState}>{checkoutWork(c)}</span>
+                    <IconButton
+                      icon="arrow-right"
+                      size="small"
+                      title="Switch to Checkout"
+                      aria-label={tx`Switch to ${name}`}
+                      onClick={() => {
+                        closeBackgroundTasks();
+                        void switchCheckout(c.root, name);
+                      }}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+        {served.length > 0 && (
+          <section className={styles.workSection} aria-labelledby="background-served">
+            <h3 id="background-served" className={styles.workHeader}>
+              <T>Served over MCP, without a window</T>
+            </h3>
+            <ul className={styles.workList} role="list">
+              {served.map((project) => {
+                const path = project.root;
+                const name = basename(path) || path;
+                return (
+                  <li key={path} className={styles.workRow} title={path}>
+                    <ProjectBadge name={name} path={path} className={styles.workBadge} />
+                    <span className={styles.workName}>{name}</span>
+                    <span className={styles.workState}>{backgroundProjectState(project)}</span>
+                    <span className={styles.workActions}>
+                      <IconButton
+                        icon="external-link"
+                        size="small"
+                        title="Open in New Window"
+                        aria-label={tx`Open ${path} in a new window`}
+                        onClick={() => void executeAction("file.openInNewWindow", path)}
+                      />
+                      <IconButton
+                        icon="close"
+                        size="small"
+                        title="Unload"
+                        aria-label={tx`Unload ${path}`}
+                        onClick={() => unloadBackgroundProject(path)}
+                      />
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className={styles.workFooter}>
+              <button
+                type="button"
+                className={styles.workAction}
+                onClick={() => {
+                  closeBackgroundTasks();
+                  void executeAction("file.settings", "agents.mcpServer");
+                }}
+              >
+                <T>MCP Server Settings…</T>
+              </button>
+            </div>
+          </section>
+        )}
+      </Popup>
+    </>
   );
 }

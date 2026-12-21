@@ -4,8 +4,8 @@ import { useGivenTx } from "@/platform/i18n";
 import styles from "./ToolbarGroup.module.css";
 
 /**
- * A main toolbar control made of several buttons (run, session): an island on the frame, so it
- * reads as one thing without a border. Its width never follows the name it shows.
+ * A main toolbar control made of several parts (checkout, run, session): a soft tint on the frame,
+ * so it reads as one thing without a border. Each part fills it from top to bottom.
  */
 export function ToolbarGroup({
   "aria-label": label,
@@ -24,6 +24,9 @@ export function ToolbarGroupName({ children }: { children: ReactNode }) {
     </span>
   );
 }
+
+/** The class for the arrow on a group's name: compact mode leaves it out, as the whole name opens the list. */
+export const toolbarGroupChevron = styles.chevron;
 
 export function ToolbarGroupDivider() {
   return <span className={styles.divider} aria-hidden="true" />;

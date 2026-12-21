@@ -45,6 +45,7 @@ import {
   IndentStatus,
   LineEndingStatus,
   ReadOnlyStatus,
+  FileStatus,
   StatusBarBreadcrumbs,
 } from "./view/StatusItems";
 
@@ -143,10 +144,12 @@ export function activate(): void | (() => void) {
       component: StatusBarBreadcrumbs,
       title: "Navigation Bar",
     }),
+    // The file group, at the right edge: the caret, the file's facts only while they are unusual
+    // (each always in the corner's menu), then the corner.
     registerStatusItem({
       id: "editor.caret",
       align: "right",
-      priority: 20,
+      priority: 70,
       component: CaretStatus,
       title: "Line:Column Number",
       lightEdit: true,
@@ -154,7 +157,7 @@ export function activate(): void | (() => void) {
     registerStatusItem({
       id: "editor.lineEnding",
       align: "right",
-      priority: 30,
+      priority: 74,
       component: LineEndingStatus,
       title: "Line Separator",
       lightEdit: true,
@@ -162,7 +165,7 @@ export function activate(): void | (() => void) {
     registerStatusItem({
       id: "editor.encoding",
       align: "right",
-      priority: 40,
+      priority: 76,
       component: EncodingStatus,
       title: "File Encoding",
       lightEdit: true,
@@ -170,7 +173,7 @@ export function activate(): void | (() => void) {
     registerStatusItem({
       id: "editor.indent",
       align: "right",
-      priority: 50,
+      priority: 78,
       component: IndentStatus,
       title: "Indentation",
       lightEdit: true,
@@ -178,9 +181,17 @@ export function activate(): void | (() => void) {
     registerStatusItem({
       id: "editor.readOnly",
       align: "right",
-      priority: 55,
+      priority: 80,
       component: ReadOnlyStatus,
       title: "Read-only Attribute",
+      lightEdit: true,
+    }),
+    registerStatusItem({
+      id: "editor.file",
+      align: "right",
+      priority: 95,
+      component: FileStatus,
+      title: "This File",
       lightEdit: true,
     }),
   ];
