@@ -1,10 +1,20 @@
 /**
- * The recent-session buttons beside the title bar's session control: one small state button per
- * session you were in last. One click switches (⌥-click shows only its chat); hover or focus
- * shows what it is doing, and lets you answer its question without switching.
+ * The title bar's sessions, each in its own place: the open one shows its name there, the others
+ * are small state buttons. One click opens a session where it is (⌥-click shows only its chat);
+ * hover or focus shows what it is doing, and lets you answer its question without switching.
  */
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import type { AgentTask } from "@/bindings";
 import type { Action } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
@@ -14,11 +24,11 @@ import { taskDisplayTitle } from "../model";
 import { switchToSession } from "../sessionEnvironmentSwitch";
 import { openTask, useAgents } from "../store";
 import { pendingRequest } from "../workItems";
-import { attentionOf, useCurrentSession } from "./attention";
+import { attentionOf, useOpenSession } from "./attention";
 import { SessionHoverCard } from "./SessionHoverCard";
 import { isRemoved, rowKind } from "./sessionsModel";
 import { useSessionsUi } from "./sessionsState";
-import { afterSwitch, SLOT_COUNT, slotAction, slotsOf, useSessionSlots } from "./sessionSlots";
+import { PLACE_COUNT, placesOf, slotAction, useSessionSlots } from "./sessionSlots";
 import styles from "./SessionWidget.module.css";
 
 /** How a recent-session button shows its session. */
@@ -27,29 +37,21 @@ export type SlotState = "needs" | "failed" | "running" | "done" | "seen" | "remo
 /** How long the card stays once the pointer leaves, so it can travel from the button to the card. */
 const LEAVE_GRACE_MS = 220;
 
-/** The recent sessions' ids and states, keeping the slots in step as the window switches. */
-function useSlots(): { task: AgentTask; state: SlotState }[] {
-  const current = useCurrentSession();
+/** The sessions by place, with their states. */
+function useSlots(current: string | null): { task: AgentTask; state: SlotState }[] {
   const tasks = useAgents((s) => s.tasks);
   const entries = useAgents((s) => s.entries);
   const unread = useAgents((s) => s.unread);
   const awaitingCommit = useAgents((s) => s.awaitingCommit);
   const awaitingPush = useAgents((s) => s.awaitingPush);
   const status = useSessionsUi((s) => s.status);
-  const order = useSessionSlots((s) => s.order);
-  const left = useRef(current);
-  useEffect(() => {
-    if (left.current === current) return;
-    const from = left.current;
-    left.current = current;
-    useSessionSlots.setState((s) => ({ order: afterSwitch(s.shown, from, current) }));
-  }, [current]);
+  const order = useSessionSlots((s) => s.shown);
   const slots = useMemo(() => {
     const awaiting = { awaitingCommit, awaitingPush };
     const asking = (t: AgentTask) => attentionOf(t, entries.get(t.id), unread, awaiting) === "needs";
     // A session whose worktree went leaves the buttons unless it asks something.
-    const live = [...tasks.values()].filter((t) => !isRemoved(t, status.get(t.id)) || asking(t));
-    return slotsOf({ tasks: live, current, order, asking }).map((id) => {
+    const live = [...tasks.values()].filter((t) => t.id === current || !isRemoved(t, status.get(t.id)) || asking(t));
+    return placesOf({ tasks: live, current, order, asking }).map((id) => {
       const task = tasks.get(id)!;
       const waits = asking(task) || !!pendingRequest(entries.get(id));
       const kind = rowKind(task, status.get(id), waits);
@@ -103,9 +105,20 @@ function openSlot(id: string, chatOnly: boolean) {
   else void switchToSession(id);
 }
 
-export function SessionButtons() {
+/** `open`: the control of the session the window shows, put in its place; first when there is none. */
+export function SessionButtons({ open }: { open: ReactNode }) {
   const tx = useTx();
-  const slots = useSlots();
+  const current = useOpenSession();
+  const slots = useSlots(current);
+  const places = useRef<HTMLSpanElement>(null);
+  // The button pressed became the open session: the keyboard stays on it.
+  const pressed = useRef<string | null>(null);
+  useEffect(() => {
+    if (pressed.current !== current) return;
+    pressed.current = null;
+    if (document.activeElement === document.body)
+      places.current?.querySelector<HTMLElement>("[data-session-open] button")?.focus({ preventScroll: true });
+  }, [current]);
   // The slot whose card is open, and its button for the card to sit under.
   const [hovered, setHovered] = useState<{ id: string; el: HTMLButtonElement } | null>(null);
   const hover = hovered?.id ?? null;
@@ -125,11 +138,21 @@ export function SessionButtons() {
   };
   useEffect(() => cancel, []);
   const shown = slots.find((s) => s.task.id === hover);
-  if (!slots.length) return null;
-  return (
+  const at = slots.findIndex((s) => s.task.id === current);
+  const openPlace = (
     <>
-      <ToolbarGroupDivider />
+      {at > 0 && <ToolbarGroupDivider />}
+      <span className={styles.open} data-session-open="">
+        {open}
+      </span>
+      {at < slots.length - 1 && <ToolbarGroupDivider />}
+    </>
+  );
+  return (
+    <span ref={places} className={styles.places}>
+      {at < 0 && openPlace}
       {slots.map(({ task, state }, i) => {
+        if (i === at) return <Fragment key={task.id}>{openPlace}</Fragment>;
         const key = shortcutLabel(slotAction(i + 1));
         const label = `${taskDisplayTitle(task)}. ${tx(STATE_TEXT[state])}`;
         return (
@@ -143,6 +166,7 @@ export function SessionButtons() {
             data-testid="session-slot"
             onClick={(e: MouseEvent) => {
               setHover(null);
+              if (!e.altKey) pressed.current = task.id;
               openSlot(task.id, e.altKey);
             }}
             onMouseEnter={(e: MouseEvent<HTMLButtonElement>) => show(task.id, e.currentTarget)}
@@ -182,17 +206,22 @@ export function SessionButtons() {
           }}
         />
       )}
-    </>
+    </span>
   );
 }
 
-/** Switch to Recent Session 1–3: the title bar's recent-session buttons, from the keyboard. */
-const SLOT_TITLES = ["Switch to Recent Session 1", "Switch to Recent Session 2", "Switch to Recent Session 3"];
+/** Switch to Recent Session 1–4: the title bar's recent-session buttons, from the keyboard. */
+const SLOT_TITLES = [
+  "Switch to Recent Session 1",
+  "Switch to Recent Session 2",
+  "Switch to Recent Session 3",
+  "Switch to Recent Session 4",
+];
 
-export const sessionSlotActions: Action[] = Array.from({ length: SLOT_COUNT }, (_, i) => ({
+export const sessionSlotActions: Action[] = Array.from({ length: PLACE_COUNT }, (_, i) => ({
   id: slotAction(i + 1),
   title: SLOT_TITLES[i]!,
-  description: "Switches to the session in that place among the title bar's recent-session buttons.",
+  description: "Switches to the session in that place among the title bar's sessions.",
   category: "Agents",
   when: "projectOpen",
   enabled: () => !!useSessionSlots.getState().shown[i],

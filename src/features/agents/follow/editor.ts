@@ -3,8 +3,8 @@
  * them, flash in the inserted colour once done and keep a faint wash of it, with the agent's
  * strip in the change lane, until VCS no longer reports them. The agent's caret and name flag
  * sit at the end of its latest write while its edit tool runs, and between writes while it
- * works on the file and is followed. Lines it just read are banded for a moment. Input in any
- * editor pauses Follow mode.
+ * works on the file and is followed. Lines it just read are banded for a moment. The step being
+ * read is lit in its file; scrolling, selecting or typing in an editor holds it.
  */
 import {
   EditorSelection,
@@ -14,7 +14,7 @@ import {
   type EditorState,
   type Extension,
   type Range,
-  type Text,
+  Text,
   type Transaction,
 } from "@codemirror/state";
 import {
@@ -26,6 +26,7 @@ import {
   type GutterMarker,
   type ViewUpdate,
 } from "@codemirror/view";
+import { Chunk } from "@codemirror/merge";
 import {
   LaneMarker,
   gutterLaneMarkers,
@@ -36,7 +37,16 @@ import {
 } from "@/editor/api";
 import { tx } from "@/platform/i18n";
 import { isFollowing } from "./followState";
-import { editingTask, noteUserInput, saveMarks, savedMarks, setCaretLine, taskStyle, useFollow } from "./followStore";
+import {
+  atLatest,
+  editingTask,
+  holdStep,
+  saveMarks,
+  savedMarks,
+  setCaretLine,
+  taskStyle,
+  useFollow,
+} from "./followStore";
 import { attributeChange } from "./model";
 import {
   FRESH_MS,
@@ -59,6 +69,8 @@ import {
 
 /** Marks spanning more lines get only their strip, not a background per line. */
 const MAX_LINES_PER_MARK = 5_000;
+/** Bigger files show a step without lighting its lines. */
+const MAX_LIT_CHARS = 1_000_000;
 
 const refreshEffect = StateEffect.define<null>();
 /** The file's base text was set: mark what differs from it. */
@@ -107,6 +119,84 @@ function withBase(path: string, doc: Text, marks: readonly AgentMark[], now: num
   const spans = uncoveredSpans(marks, found, b.task);
   return spans.length ? addSpans(marks, spans, b.task, now) : marks;
 }
+/** The step being read, in its file: what it added, lit, and what it took away, above it. */
+export interface Spotlight {
+  path: string;
+  before: string;
+  after: string;
+}
+
+let lit: Spotlight | null = null;
+const spotlightEffect = StateEffect.define<null>();
+
+/** Lights what a step changed in its file, in editors open now or later; null puts the light out. */
+export function spotlight(next: Spotlight | null) {
+  const paths = [lit?.path, next?.path];
+  lit = next;
+  for (const path of new Set(paths))
+    if (path) for (const view of views.get(path) ?? []) view.dispatch({ effects: spotlightEffect.of(null) });
+}
+
+/** The lines a step took away, as they were. */
+class RemovedLines extends WidgetType {
+  constructor(readonly text: string) {
+    super();
+  }
+  override eq(other: RemovedLines) {
+    return other.text === this.text;
+  }
+  override toDOM() {
+    const box = document.createElement("div");
+    box.className = "cm-openidea-stepRemoved";
+    for (const line of this.text.split("\n")) {
+      const row = document.createElement("div");
+      row.textContent = line || "\u200b";
+      box.appendChild(row);
+    }
+    return box;
+  }
+}
+
+const ADDED = Decoration.line({ class: "cm-openidea-stepAdded" });
+
+function spotlightOf(path: string, doc: Text): DecorationSet {
+  if (lit?.path !== path || lit.after.length + lit.before.length > MAX_LIT_CHARS) return Decoration.none;
+  // The file is still loading the step's text, or has moved on.
+  if (doc.toString() !== lit.after.replace(/\r\n?/g, "\n")) return Decoration.none;
+  const before = Text.of(lit.before.split(/\r\n?|\n/));
+  const deco: Range<Decoration>[] = [];
+  for (const chunk of Chunk.build(before, doc, { scanLimit: 5_000 })) {
+    // A chunk ends one past its last line, which may lie outside the document.
+    if (lit.before && chunk.toA > chunk.fromA) {
+      const text = before.sliceString(chunk.fromA, Math.min(chunk.endA, before.length));
+      deco.push(
+        Decoration.widget({ widget: new RemovedLines(text), block: true, side: -1 }).range(
+          Math.min(chunk.fromB, doc.length),
+        ),
+      );
+    }
+    for (let at = chunk.fromB; at < chunk.toB && at <= doc.length;) {
+      const line = doc.lineAt(at);
+      deco.push(ADDED.range(line.from));
+      at = line.to + 1;
+    }
+  }
+  return Decoration.set(deco, true);
+}
+
+const spotlightField = (path: string) =>
+  StateField.define<DecorationSet>({
+    create: (state) => spotlightOf(path, state.doc),
+    update(value, tr) {
+      if (tr.effects.some((e) => e.is(spotlightEffect))) return spotlightOf(path, tr.state.doc);
+      if (!tr.docChanged) return value;
+      // Reloaded with the step's text: light it. Changed after: keep the light where it was.
+      const next = value === Decoration.none ? spotlightOf(path, tr.state.doc) : value.map(tr.changes);
+      return next;
+    },
+    provide: (f) => EditorView.decorations.from(f),
+  });
+
 const seenEffect = StateEffect.define<ReadonlySet<number>>();
 
 interface Shown {
@@ -314,19 +404,30 @@ function isUserInput(tr: Transaction): boolean {
   );
 }
 
-const inputWatch: Extension = [
+/** Typing, deleting, undoing: the user changes the file, not only looks at it. */
+const isTyping = (tr: Transaction) =>
+  !tr.annotation(remoteChange) &&
+  tr.docChanged &&
+  (tr.isUserEvent("input") || tr.isUserEvent("delete") || tr.isUserEvent("undo") || tr.isUserEvent("redo"));
+
+/** Told when the user types in `path`; set by the follow driver. */
+let onTyping: (path: string) => void = () => {};
+export const setTypingWatch = (fn: (path: string) => void) => void (onTyping = fn);
+
+const inputWatch = (path: string | null): Extension => [
   EditorView.domEventHandlers({
     mousedown: () => {
-      noteUserInput();
+      holdStep();
       return false;
     },
     wheel: () => {
-      noteUserInput();
+      holdStep();
       return false;
     },
   }),
   EditorView.updateListener.of((u) => {
-    if (u.transactions.some(isUserInput)) noteUserInput();
+    if (u.transactions.some(isUserInput)) holdStep();
+    if (path !== null && u.transactions.some(isTyping)) onTyping(path);
   }),
 ];
 
@@ -448,8 +549,9 @@ class FollowView {
    * otherwise pull the view back there.
    */
   private reveal() {
-    const { follow, task } = useFollow.getState();
-    if (!task || !isFollowing(follow)) return;
+    const { follow, task, held } = useFollow.getState();
+    // Only while the user is with the agent: a step being read never scrolls away.
+    if (!task || !isFollowing(follow) || held || !atLatest()) return;
     const latest = latestMark(this.shown.marks, task);
     if (!latest) return;
     const view = this.view;
@@ -546,6 +648,18 @@ const theme = EditorView.baseTheme({
   },
   ".cm-openidea-agentWash": { backgroundColor: WASH_BG },
   ".cm-openidea-agentWriting": { backgroundColor: "color-mix(in srgb, var(--agent-color) 10%, transparent)" },
+  ".cm-openidea-stepAdded": {
+    backgroundColor: "var(--diff-inserted)",
+    boxShadow: "inset 3px 0 0 var(--agent-claude)",
+  },
+  ".cm-openidea-stepRemoved": {
+    padding: "0 var(--space-1)",
+    backgroundColor: "var(--diff-deleted)",
+    color: "var(--fg-muted)",
+    whiteSpace: "pre",
+    overflow: "hidden",
+    userSelect: "text",
+  },
   ".cm-openidea-agentRead": {
     backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
     boxShadow: "inset 3px 0 0 var(--gutter-modified)",
@@ -579,8 +693,14 @@ const theme = EditorView.baseTheme({
 
 /** Extensions for one text editor. */
 export function followEditorExtensions(ctx: EditorDocContext): Extension {
-  if (ctx.virtual) return inputWatch;
+  if (ctx.virtual) return inputWatch(null);
   const field = marksField(ctx.path);
   paths.set(field, ctx.path);
-  return [field, theme, inputWatch, ViewPlugin.define((view) => new FollowView(view, field))];
+  return [
+    field,
+    spotlightField(ctx.path),
+    theme,
+    inputWatch(ctx.path),
+    ViewPlugin.define((view) => new FollowView(view, field)),
+  ];
 }

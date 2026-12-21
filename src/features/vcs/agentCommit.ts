@@ -4,12 +4,13 @@
  * the commit interface until the user commits or declines. The agent never commits itself.
  */
 import { create } from "zustand";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { useProject } from "@/platform/project";
 import { collectIntoList, updateChangelists } from "./changelists";
 import { checkCommitChanges, onCommitted } from "./changeOps";
 import type { CommitProblem } from "./commitChecks";
 import { typedCommitMessage, useCommit } from "./commitStore";
-import { includeOnly, openCommit } from "./commitUi";
+import { includeOnly, openCommit, isModalCommit } from "./commitUi";
 import { stripSlash } from "./model";
 import { useVcs } from "./store";
 
@@ -97,7 +98,8 @@ export async function prepareAgentCommit(request: AgentCommitRequest): Promise<v
     useCommit.setState({ message: request.message });
   }
   const message = useCommit.getState().message;
-  openCommit();
+  // While Follow guides the window, the Commit window waits for the user to get to that step.
+  if (isModalCommit() || agentMayReveal()) openCommit();
 
   await checkCommitChanges();
   const result = useCommit.getState().checkResult;

@@ -59,7 +59,9 @@ fn navigate() -> Tool {
     Tool::new(
         "browser_navigate",
         "Opens a URL in the IDE's built-in browser (a tab in the editor, with the project's own cookies), reusing \
-your tab of the browser pane, and waits for the page to load. Use it to test the user's app: the project's localhost \
+your tab of the browser pane, and waits until the page is ready: loaded, with none of its requests still running. \
+The answer says how long that took, the page's HTTP status, the requests that failed or that it still waits for, and \
+whether it is live (keeps connections open), so don't sleep or poll before reading it. Use it to test the user's app: the project's localhost \
 (the ports its run configurations serve on) opens freely, and when the URL belongs to a run configuration whose app \
 isn't running, the IDE starts it first and waits until it answers. Any other site asks the user first; say why you \
 need it in `reason`. It opens in your own tab (your first call opens one); the user's tabs stay theirs. Then read the \
@@ -103,7 +105,8 @@ fn click() -> Tool {
     Tool::new(
         "browser_click",
         "Clicks an element of the built-in browser's page by ref, as a real mouse click; the user sees your pointer \
-move to it. If the user takes over the browser, the call answers that they did: wait for them to hand it back.",
+move to it. When the click opens another page, the answer comes once that page is ready and says how it loaded. If \
+the user takes over the browser, the call answers that they did: wait for them to hand it back.",
         |call| run(call, &["ref", "element", "tab", "step"]),
     )
     .write()

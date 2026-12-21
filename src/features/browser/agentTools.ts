@@ -8,6 +8,7 @@
  * isn't running.
  */
 import { executeAction } from "@/platform/actions";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { tx } from "@/platform/i18n";
 import { call, commands } from "@/platform/ipc";
 import { askInAgentPanel, useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
@@ -18,9 +19,11 @@ import {
   declinedMessage,
   hostLabel,
   isLoopback,
+  loadResult,
   networkResult,
   stepOf,
   tabsResult,
+  type LoadReport,
 } from "./model";
 import { browserNative } from "./native";
 import {
@@ -52,6 +55,9 @@ export interface AgentRef {
 const IDLE_MS = 60_000;
 /** How long an app Claude started gets to answer. */
 const APP_START_MS = 180_000;
+/** After a click: how long its page gets to start loading, and then to be ready. */
+const CLICK_SETTLE_MS = 150;
+const CLICK_LOAD_MS = 15_000;
 const NO_PAGE = "You have no tab open in the browser: open a page with browser_navigate first.";
 const TOOK_OVER =
   "Paused, you took over. The user took over this tab; wait until they hand it back before using it again.";
@@ -61,6 +67,8 @@ const taskOf = (agent: AgentRef | null) => agent?.taskId ?? "";
 
 /** Each tab Claude uses, until it has been idle in it for a while. */
 const idle = new Map<string, ReturnType<typeof setTimeout>>();
+/** Tabs the user took whose chat was told to wait: it is told when they give one back. */
+const toldToWait = new Set<string>();
 /** What a chat is told with its next answer (its tab was pinned away from it). */
 const notices = new Map<string, string>();
 
@@ -97,9 +105,24 @@ function targetOf(args: Record<string, unknown>, agent: AgentRef | null): string
   return current && hasTab(current) ? current : null;
 }
 
+/** Brings the browser to the front for Claude's call, unless Follow decides what shows. */
+async function reveal(): Promise<void> {
+  if (agentMayReveal()) await showBrowser(false);
+}
+
+/** The user has the tab: Claude waits for it. */
+function waitForUser(key: string): string {
+  toldToWait.add(key);
+  return TOOK_OVER;
+}
+
 /** A new tab of Claude's, the chat's current one. It shows unless the user is working in theirs. */
 function openClaudeTab(agent: AgentRef | null, url: string | null = null): string {
-  const key = openTab({ url, claudes: true, select: !userInBrowser() });
+  const key = openTab({
+    url,
+    claudes: true,
+    select: agentMayReveal() && !userInBrowser(),
+  });
   claudeTabs.set(taskOf(agent), key);
   return key;
 }
@@ -117,18 +140,32 @@ async function claim(key: string, agent: AgentRef | null, doing: string | null, 
   // Claude is at work again: the tab it was stopped in no longer says so.
   for (const tab of orderedTabs()) if (tab.stoppedByPin) updateTab(tab.key, { stoppedByPin: false });
   if (!tabOf(key).tookOver) await browserNative.setDriving(view, true);
+  keepFor(key);
+  return view;
+}
+
+/** Claude keeps the tab until it has been idle in it; one the user took stays as it is. */
+function keepFor(key: string) {
   clearTimeout(idle.get(key));
   idle.set(
     key,
-    setTimeout(() => void release(key), IDLE_MS),
+    setTimeout(() => {
+      if (!tabOf(key).tookOver) void release(key);
+    }, IDLE_MS),
   );
-  return view;
+}
+
+/** The user gave the tab back. Answers whether its chat was told to wait, and so waits for word. */
+export function givenBack(key: string): boolean {
+  if (tabOf(key).agent) keepFor(key);
+  return toldToWait.delete(key);
 }
 
 /** Claude is done with a tab (idle, or its task ended): a tab the user handed over is theirs again. */
 export async function release(key: string): Promise<void> {
   clearTimeout(idle.get(key));
   idle.delete(key);
+  toldToWait.delete(key);
   if (!hasTab(key)) return;
   const tab = tabOf(key);
   updateTab(key, { agent: null, tookOver: false, ...(tab.handed ? { claudes: false, handed: false } : {}) });
@@ -143,6 +180,7 @@ function doneDoing(key: string) {
 tabEvents.closed.add((key) => {
   clearTimeout(idle.get(key));
   idle.delete(key);
+  toldToWait.delete(key);
 });
 
 // The user pinned a tab Claude was using: it is theirs now, and Claude goes on in a tab of its own
@@ -150,6 +188,7 @@ tabEvents.closed.add((key) => {
 tabEvents.pinnedAway.add((key, use) => {
   clearTimeout(idle.get(key));
   idle.delete(key);
+  toldToWait.delete(key);
   const tasks = new Set<string>(use ? [use.taskId ?? ""] : []);
   for (const [task, at] of claudeTabs) if (at === key) tasks.add(task);
   const url = tabOf(key).url;
@@ -167,11 +206,13 @@ tabEvents.pinnedAway.add((key, use) => {
 
 const runOpens = new Map<string, () => void>();
 
-/** The run feature opened its app's URL (the app answers): a navigation waiting on it goes on. */
-export function runOpened(configId: string | undefined) {
-  if (!configId) return;
-  runOpens.get(configId)?.();
+/** The run feature opened its app's URL (the app answers): a navigation waiting on it goes on. Answers whether one was. */
+export function runOpened(configId: string | undefined): boolean {
+  const resume = configId ? runOpens.get(configId) : undefined;
+  if (!configId || !resume) return false;
   runOpens.delete(configId);
+  resume();
+  return true;
 }
 
 function startApp(configId: string): Promise<boolean> {
@@ -269,7 +310,7 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
     if (typeof args.tab === "string" && args.tab.trim()) return notYours(tabOf(key));
     key = null;
   }
-  if (key !== null && tabOf(key).tookOver) return TOOK_OVER;
+  if (key !== null && tabOf(key).tookOver) return waitForUser(key);
   const access = await browserNative.siteAccess(url);
   if (access.kind === "refused") throw new Error(access.reason);
   if (access.kind === "needsApproval") {
@@ -300,7 +341,7 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
   if (key === null && current && hasTab(current) && mayDrive(tabOf(current))) key = current;
   const opened = key === null;
   if (key === null) key = openClaudeTab(agent);
-  await showBrowser(false);
+  await reveal();
   const view = await claim(key, agent, tx`opening ${hostLabel(url)}`, args.step);
   const state = await browserNative.navigate(view, url, true);
   doneDoing(key);
@@ -308,9 +349,16 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
   const where = opened ? ` in a new tab (${key})` : "";
   switch (state.kind) {
     case "loaded":
-      return `${started}Opened ${tab.url || url}${tab.title ? ` (“${tab.title}”)` : ""}${where}. Read it with browser_read.`;
+    case "slow":
+      return `${started}Opened ${pageName(tab, url)}${where}: ${reportOf(key, state.report)}\nRead it with browser_read.`;
     case "loading":
-      return `${started}${url} is still loading${where}. Read it with browser_read when it's ready.`;
+      return `${started}${url} hasn't answered yet${where}. Look again with browser_read in a while.`;
+    case "replaced":
+      return `${started}Another page was opened in tab ${key} before ${url} was ready. It is at ${tab.url} now.`;
+    case "stopped":
+      return state.byUser
+        ? `${started}Stopped: the user stopped ${url} before it was ready${where}. Don't open it again unless they ask.`
+        : `${started}${url} didn't open as a page${where}: its load was cancelled, as a download's is.`;
     case "failed":
       // A local app no configuration is known to serve: the IDE runs it, not a shell.
       if (!config && isLoopback(url))
@@ -321,12 +369,58 @@ async function navigate(args: Record<string, unknown>, agent: AgentRef | null, f
   }
 }
 
+const pageName = (tab: BrowserTab, url = "") => `${tab.url || url}${tab.title ? ` (“${tab.title}”)` : ""}`;
+
+/** What `report` says of the page in tab `key`, with the errors it logged since. */
+function reportOf(key: string, report: LoadReport): string {
+  const errors = tabOf(key).console.filter((e) => e.level === "error" && e.timeMs >= report.startedMs).length;
+  return loadResult(report, errors, Date.now());
+}
+
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Resolves once `done` holds for the tabs, or after `ms`. */
+function tabsUntil(done: () => boolean, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    if (done()) return resolve();
+    const end = () => {
+      clearTimeout(timer);
+      off();
+      resolve();
+    };
+    const timer = setTimeout(end, ms);
+    const off = useBrowser.subscribe(() => done() && end());
+  });
+}
+
+/** The page Claude's click went to, once it is ready; empty when it stayed on its page. */
+async function pageAfterClick(clicked: string, before: LoadReport | null, agent: AgentRef | null): Promise<string> {
+  await pause(CLICK_SETTLE_MS);
+  // A link that opens a window: its tab is the chat's current one now.
+  const current = claudeTabs.get(taskOf(agent));
+  const opened = !!current && current !== clicked && tabOf(current).opened > tabOf(clicked).opened;
+  const key = opened ? current : clicked;
+  const loads = () => {
+    const { load } = tabOf(key);
+    return load && (opened || load.startedMs !== before?.startedMs) ? load : null;
+  };
+  if (!opened && !loads()) return "";
+  await tabsUntil(() => !hasTab(key) || (loads()?.phase ?? "loading") !== "loading", CLICK_LOAD_MS);
+  if (!hasTab(key)) return "";
+  const what = opened ? `It opened tab ${key}, your current tab now` : "It opened";
+  const page = `${what}${opened ? ":" : ""} ${pageName(tabOf(key))}`;
+  const load = loads();
+  if (load?.phase === "ready" || load?.phase === "slow") return `\n${page}: ${reportOf(key, load)}`;
+  if (load?.phase === "failed") return `\n${page}, which didn't load: ${tabOf(key).error ?? "no answer"}`;
+  return load?.phase === "stopped" ? "" : `\n${page}, which is still loading.`;
+}
+
 async function act(tool: "click" | "type", args: Record<string, unknown>, agent: AgentRef | null): Promise<string> {
   const key = targetOf(args, agent);
   if (key === null) throw new Error(NO_PAGE);
   const tab = tabOf(key);
   if (!mayDrive(tab)) return notYours(tab);
-  if (tab.tookOver) return TOOK_OVER;
+  if (tab.tookOver) return waitForUser(key);
   const reference = String(args.ref ?? "");
   const element = typeof args.element === "string" && args.element.trim() ? args.element.trim() : null;
   const doing =
@@ -340,6 +434,7 @@ async function act(tool: "click" | "type", args: Record<string, unknown>, agent:
   const view = await claim(key, agent, doing, args.step);
   const pill = tx`Claude · ${doing}`;
   const animate = !reducedMotion();
+  const before = tabOf(key).load;
   const result =
     tool === "click"
       ? await browserNative.click(view, reference, pill, animate)
@@ -347,9 +442,11 @@ async function act(tool: "click" | "type", args: Record<string, unknown>, agent:
   doneDoing(key);
   if (result.tookOver) {
     updateTab(key, { tookOver: true });
-    return TOOK_OVER;
+    return waitForUser(key);
   }
-  return result.message;
+  return tool === "click" && result.ok
+    ? `${result.message}${await pageAfterClick(key, before, agent)}`
+    : result.message;
 }
 
 /** The tab a reading tool looks at, with its page open (a saved tab loads now). */
@@ -394,6 +491,7 @@ function closeForClaude(args: Record<string, unknown>, agent: AgentRef | null): 
   if (key === null) throw new Error(NO_PAGE);
   const tab = tabOf(key);
   if (!mayDrive(tab) || tab.handed) return `Tab ${key} is the user's: it is theirs to close.`;
+  if (tab.tookOver) return waitForUser(key);
   void release(key);
   closeTab(key);
   return `Closed tab ${key}.`;
@@ -515,7 +613,7 @@ async function run(tool: string, args: Record<string, unknown>, agent: AgentRef 
     case "browser_tab_new": {
       if (typeof args.url === "string" && args.url.trim()) return navigate(args, agent, true);
       const key = openClaudeTab(agent);
-      await showBrowser(false);
+      await reveal();
       return `Opened tab ${key}. It is your current tab: open a page in it with browser_navigate.`;
     }
     case "browser_tab_select":
@@ -546,6 +644,7 @@ export async function runAgentTool(
 export function releaseAll() {
   for (const timer of idle.values()) clearTimeout(timer);
   idle.clear();
+  toldToWait.clear();
   notices.clear();
   for (const tab of Object.values(useBrowser.getState().tabs)) if (tab.agent) void release(tab.key);
 }

@@ -42,7 +42,7 @@ function uptime(ms: number): string {
 function openApp(url: string, runConfigId: string | null) {
   if (getAction("browser.openUrl")) {
     void executeAction("browser.openUrl", { url, reuse: true, source: "run", runConfigId });
-  } else void openUrl(url);
+  } else void openUrl(url, { outside: true });
 }
 
 const OPENS_IN_CHOICE: Record<OpensIn, string> = {

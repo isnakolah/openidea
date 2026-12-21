@@ -205,6 +205,9 @@ pub struct AgentHeldCall {
     /// The hold outlived the agent's tool timeout: the call did not run, the agent was told to
     /// wait, and releasing it tells the agent to make the call again.
     pub expired: bool,
+    /// The file of the user's it waits for, rather than for a pause.
+    #[serde(default)]
+    pub yours: Option<crate::IpcPath>,
 }
 
 /// Whether an agent session is paused, and the call it holds ([`IdeEvent::AgentPause`]).

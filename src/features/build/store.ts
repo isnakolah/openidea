@@ -200,7 +200,7 @@ export interface BuildState {
   stepCwd: string | null;
 }
 
-const INITIAL: BuildState = {
+export const INITIAL: BuildState = {
   request: null,
   kind: null,
   file: null,

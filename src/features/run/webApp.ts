@@ -9,7 +9,6 @@ import { executeAction, getAction } from "@/platform/actions";
 import { call, commands, type IdeError, type RunConfig } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { useWebRunConfigs, type WebRunConfig } from "@/workbench/contributions";
-import { openUrl } from "./navigate";
 import { upsertConfig } from "./configs";
 import { dotnetCommand } from "./dotnetTypes";
 import {
@@ -24,6 +23,7 @@ import {
   type RunSession,
 } from "./store";
 import { tomcatBrowserUrl } from "./tomcat";
+import { openUrl } from "./navigate";
 import { opensIn, withOpensIn, type OpensIn } from "./opensIn";
 
 export { OPENS_IN_CHOICES, opensIn, withOpensIn, type OpensIn } from "./opensIn";
@@ -212,7 +212,7 @@ const defaultHooks: WebAppHooks = {
       });
       return;
     }
-    void openUrl(url);
+    void openUrl(url, { outside: true });
   },
   stopped: (origin) => {
     if (getAction("browser.appStopped")) void executeAction("browser.appStopped", { origin });

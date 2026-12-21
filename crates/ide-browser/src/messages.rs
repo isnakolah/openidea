@@ -44,6 +44,9 @@ pub enum PageMessage {
         ms: Option<f64>,
         #[serde(default)]
         error: Option<String>,
+        /// The page gave the request up itself.
+        #[serde(default)]
+        aborted: bool,
         #[serde(default, deserialize_with = "headers")]
         headers: Vec<(String, String)>,
         #[serde(default)]
@@ -57,6 +60,11 @@ pub enum PageMessage {
         text: String,
         #[serde(default)]
         size: Option<u64>,
+    },
+    /// An EventSource or a WebSocket opened or closed.
+    Stream {
+        id: String,
+        open: bool,
     },
     /// The document finished loading: what the page knows of its own load, and its text when it
     /// is a JSON document (the viewer shows it instead of the raw text).
@@ -146,6 +154,10 @@ mod tests {
             ),
             Some(PageMessage::Document { text: Some(_), .. })
         ));
+        assert_eq!(
+            parse(r#"{"kind":"stream","id":"s1","open":true}"#),
+            Some(PageMessage::Stream { id: "s1".into(), open: true })
+        );
         assert_eq!(parse("not json"), None);
         assert_eq!(parse(r#"{"kind":"other"}"#), None);
     }

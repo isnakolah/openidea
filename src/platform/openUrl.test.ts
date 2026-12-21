@@ -1,11 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const openUrl = vi.fn(async (_url: string) => {});
 
 vi.mock("./ipc", () => ({ isTauri: () => true }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl }));
 
-import { installLinkClicks, openExternalUrl } from "./openUrl";
+import { installLinkClicks, openExternalUrl, openInDefaultBrowser, setLinkOpener } from "./openUrl";
 
 describe("openExternalUrl", () => {
   beforeEach(() => openUrl.mockClear());
@@ -28,6 +28,75 @@ describe("openExternalUrl", () => {
   ])("refuses %j", async (url) => {
     await openExternalUrl(url);
     expect(openUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe("the IDE's browser takes web links", () => {
+  const opener = vi.fn(async (_url: string, _options: { behind: boolean }) => true);
+  let off = () => {};
+  beforeEach(() => {
+    openUrl.mockClear();
+    opener.mockReset().mockResolvedValue(true);
+    setLinkOpener(opener);
+    off = installLinkClicks();
+  });
+  afterEach(() => {
+    off();
+    setLinkOpener(null);
+    vi.unstubAllGlobals();
+  });
+  const press = (init: MouseEventInit = {}) =>
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true, ...init }));
+
+  it("opens them there, and other schemes in their app", async () => {
+    press();
+    await openExternalUrl("https://example.com/a");
+    expect(opener).toHaveBeenCalledExactlyOnceWith("https://example.com/a", {
+      behind: false,
+    });
+    await openExternalUrl("mailto:a@b.co");
+    expect(openUrl).toHaveBeenCalledExactlyOnceWith("mailto:a@b.co");
+    await openInDefaultBrowser("https://example.com/b");
+    expect(openUrl).toHaveBeenLastCalledWith("https://example.com/b");
+    expect(opener).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens behind with ⌘, outside with ⌥, and in front where ⌘-click is how links open", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Macintosh; Intel Mac OS X" });
+    press({ metaKey: true });
+    await openExternalUrl("https://example.com/a");
+    expect(opener).toHaveBeenLastCalledWith("https://example.com/a", {
+      behind: true,
+    });
+    await openExternalUrl("https://example.com/a", { modClickOpens: true });
+    expect(opener).toHaveBeenLastCalledWith("https://example.com/a", {
+      behind: false,
+    });
+    press({ altKey: true });
+    await openExternalUrl("https://example.com/a");
+    expect(opener).toHaveBeenCalledTimes(2);
+    expect(openUrl).toHaveBeenCalledExactlyOnceWith("https://example.com/a");
+  });
+
+  it("falls back to the default browser when the page can't show here", async () => {
+    press();
+    opener.mockResolvedValue(false);
+    await openExternalUrl("https://example.com/a");
+    opener.mockRejectedValue(new Error("no view"));
+    await openExternalUrl("https://example.com/b");
+    expect(openUrl.mock.calls.map(([url]) => url)).toEqual(["https://example.com/a", "https://example.com/b"]);
+  });
+
+  it("takes a new-window link too", async () => {
+    document.body.innerHTML = '<a href="https://example.com/new" target="_blank">new</a>';
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    document.querySelector("a")!.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() =>
+      expect(opener).toHaveBeenCalledWith("https://example.com/new", {
+        behind: false,
+      }),
+    );
   });
 });
 

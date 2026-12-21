@@ -41,9 +41,37 @@ export type Access =
   | { kind: "needsApproval"; site: string }
   | { kind: "refused"; reason: string };
 
+/** A request of the page that failed, or that it still waits for. */
+export interface LoadRequest {
+  method: string;
+  url: string;
+  status: number | null;
+  error: string | null;
+  startedMs: number;
+}
+
+/** How a page's load went; ready means nothing it asked for is still running. */
+export interface LoadReport {
+  phase: "idle" | "loading" | "ready" | "slow" | "stopped" | "failed";
+  startedMs: number;
+  /** How long it took, once ready. */
+  durationMs: number | null;
+  /** The page's own HTTP status. */
+  status: number | null;
+  failed: LoadRequest[];
+  /** What it waits for, oldest first (while slow). */
+  waiting: LoadRequest[];
+  /** It keeps connections open, or never stops asking. */
+  live: boolean;
+}
+
 export type LoadState =
-  | { kind: "loaded" }
+  | { kind: "loaded"; report: LoadReport }
+  | { kind: "slow"; report: LoadReport }
   | { kind: "loading" }
+  /** Another page was opened in the tab meanwhile. */
+  | { kind: "replaced" }
+  | { kind: "stopped"; byUser: boolean }
   | { kind: "failed"; message: string }
   | { kind: "blocked"; site: string };
 
@@ -196,6 +224,94 @@ export function shortUrl(url: string, pageUrl: string): string {
   const page = parse(pageUrl);
   if (!u) return url;
   return page && u.origin === page.origin ? `${u.pathname}${u.search}` : url;
+}
+
+/** Whether two addresses are the same page: `https://a.dev` and `https://a.dev/` are. */
+export function samePage(a: string, b: string): boolean {
+  const first = parse(a);
+  return !!first && first.href === parse(b)?.href;
+}
+
+/** Sites that refuse to sign anyone in inside an app's own browser. */
+const NO_EMBEDDED_SIGN_IN = new Set(["accounts.google.com"]);
+
+/** How long a load took, as the address row says it: `0.8 s`, `12 s`. */
+export const loadSeconds = (ms: number) =>
+  ms < 9_950 ? Math.max(0.1, ms / 1000).toFixed(1) : String(Math.round(ms / 1000));
+
+/** What the address row says about the page. */
+export type PageStatus =
+  | { kind: "loading" }
+  | { kind: "ready"; ms: number; live: boolean }
+  /** The page's own answer was an error. */
+  | { kind: "http"; status: number }
+  | { kind: "requestsFailed"; count: number }
+  /** Still running after a while: the request, or the page itself. */
+  | { kind: "waiting"; url: string; sinceMs: number }
+  | { kind: "stopped" }
+  | { kind: "error" }
+  | { kind: "signIn" }
+  /** Its run configuration isn't running, or is on its way. */
+  | { kind: "notRunning" }
+  | { kind: "starting" };
+
+export interface PageFacts {
+  url: string;
+  loading: boolean;
+  load: LoadReport | null;
+  error: string | null;
+  /** Its app stopped. */
+  stopped: boolean;
+  /** The configuration being started for it. */
+  starting: string | null;
+}
+
+/** The page is on its way, or still waits for something: there is something to stop. */
+export const isBusy = (tab: Pick<PageFacts, "loading" | "load">) =>
+  tab.loading || tab.load?.phase === "loading" || tab.load?.phase === "slow";
+
+export function pageStatus(tab: PageFacts, config: { id: string; running: boolean } | undefined): PageStatus | null {
+  const { load } = tab;
+  if (load?.phase === "slow") {
+    const request = load.waiting[0];
+    return {
+      kind: "waiting",
+      url: request?.url ?? tab.url,
+      sinceMs: request?.startedMs ?? load.startedMs,
+    };
+  }
+  if (isBusy(tab)) return { kind: "loading" };
+  if (config && (tab.stopped || tab.error)) {
+    if (config.running && tab.starting === config.id) return { kind: "starting" };
+    if (!config.running) return { kind: "notRunning" };
+  }
+  // What the page said before its app stopped is no longer so.
+  if (tab.stopped) return { kind: "stopped" };
+  if (tab.error) return { kind: "error" };
+  if (NO_EMBEDDED_SIGN_IN.has(parse(tab.url)?.hostname ?? "")) return { kind: "signIn" };
+  if (load?.phase === "stopped") return { kind: "stopped" };
+  if (load?.phase !== "ready") return null;
+  if ((load.status ?? 0) >= 400) return { kind: "http", status: load.status! };
+  if (load.failed.length) return { kind: "requestsFailed", count: load.failed.length };
+  return { kind: "ready", ms: load.durationMs ?? 0, live: load.live };
+}
+
+/** What Claude is told of a page that finished loading, or still waits; follows "Opened …". */
+export function loadResult(report: LoadReport, consoleErrors: number, now: number): string {
+  const slow = report.phase === "slow";
+  const count = (n: number, what: string) => `${n || "no"} ${what}${n === 1 ? "" : "s"}`;
+  const head = [
+    slow ? "shown, but still waiting for some of its requests" : `ready in ${loadSeconds(report.durationMs ?? 0)} s`,
+    report.status === null ? "" : `status ${report.status}`,
+    count(report.failed.length, "failed request"),
+    count(consoleErrors, "console error"),
+  ].filter(Boolean);
+  const lines = [`${head.join(", ")}.`];
+  for (const r of report.failed) lines.push(`Failed: ${r.method} ${r.url} → ${r.status ?? r.error ?? "no answer"}`);
+  for (const r of report.waiting)
+    lines.push(`Waiting: ${r.method} ${r.url} (${loadSeconds(now - r.startedMs)} s so far)`);
+  if (report.live) lines.push("Live: it keeps connections open or keeps asking, so it can change by itself.");
+  return lines.join("\n");
 }
 
 /** `browser_console`'s answer: one line per message, oldest first. */

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentEntry, AgentProvider, AgentStatus, AgentTask } from "@/bindings";
+import { resetFollow, useFollow } from "../follow/followStore";
 import { useAgents } from "../store";
 import { SessionWidget } from "./SessionWidget";
 import { newSession, useSessionsUi } from "./sessionsState";
@@ -69,7 +70,7 @@ const slots = () =>
 
 beforeEach(() => {
   useSessionsUi.setState({ open: false, select: null, status: new Map() });
-  useSessionSlots.setState({ order: [], shown: [] });
+  useSessionSlots.setState({ shown: [] });
 });
 afterEach(() => {
   vi.clearAllMocks();
@@ -114,22 +115,39 @@ describe("session buttons", () => {
     expect(slots()).toEqual(["Task b. Finished"]);
   });
 
-  it("puts a session with a question for you first", () => {
+  it("makes room for a session with a question for you", () => {
     seed([task("a", "ready", 9), task("b", "ready", 8), task("c", "ready", 7), task("q", "needsInput", 1)], {
       docked: "a",
     });
     render(<SessionWidget />);
-    expect(slots()[0]).toBe("Task q. Needs you");
+    expect(slots()).toContain("Task q. Needs you");
   });
 
-  it("switches on click, and the session you leave takes the place of the one you open", () => {
+  it("keeps the followed session open while its chat is behind the files it changes", () => {
+    seed([task("a", "running", 9), task("b", "ready", 8)]);
+    useFollow.setState({ task: "a", active: true });
+    render(<SessionWidget />);
+    expect(document.querySelector("[data-session-open]")!.textContent).toContain("Task a");
+    expect(screen.getByTestId("lead-marks")).toBeTruthy();
+    act(() => resetFollow());
+    expect(screen.queryByTestId("lead-marks")).toBeNull();
+  });
+
+  it("opens the session you click where it is: no other one moves", () => {
     seed([task("a", "ready", 9), task("b", "ready", 8), task("c", "ready", 7), task("d", "ready", 6)], { docked: "a" });
     render(<SessionWidget />);
-    expect(slots()).toEqual(["Task b. Finished", "Task c. Finished", "Task d. Finished"]);
+    // Every place in order, the open one by its name.
+    const places = () =>
+      [...document.querySelectorAll("[data-session-open], [data-testid=session-slot]")].map((el) =>
+        el.matches("[data-session-open]")
+          ? `open ${el.querySelector("button")!.textContent}`
+          : /Task \w/.exec(el.getAttribute("aria-label")!)![0],
+      );
+    expect(places()).toEqual(["open Task a", "Task b", "Task c", "Task d"]);
     fireEvent.click(screen.getByRole("button", { name: /^Task c\. Finished/ }));
     expect(mocks.switchToSession).toHaveBeenCalledWith("c");
     act(() => useAgents.setState({ docked: "c" }));
-    expect(slots()).toEqual(["Task b. Finished", "Task a. Finished", "Task d. Finished"]);
+    expect(places()).toEqual(["Task a", "Task b", "open Task c", "Task d"]);
   });
 
   it("answers a session's question from its card without switching", async () => {

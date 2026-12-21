@@ -5,7 +5,6 @@ import { call, commands, isTauri, type RunConfig } from "@/platform/ipc";
 import type { RunTargetValid } from "@/platform/remoteSettings";
 import { setConsoleSoftWrap, useAgentRunSettings, useWorkflowSettings } from "@/platform/workflowSettings";
 import {
-  Checkbox,
   EmptyState,
   Icon,
   IconButton,
@@ -67,7 +66,7 @@ import { isUpdatable } from "./updatePolicies";
 import { useFlutterRunApps } from "@/workbench/flutterRunApps";
 import { canHotReload, hotReload, hotRestart, supportsHotReload } from "./flutterHotReload";
 import { configIcon } from "./configs";
-import { agentName, agentTask, agentTaskLabel, startedByAgent } from "./agentConfig";
+import { agentName, agentTask, agentTaskLabel } from "./agentConfig";
 import {
   agentTabState,
   archivedAgentSessions,
@@ -75,7 +74,6 @@ import {
   pickRunTab,
   readyLineOf,
   runAgent,
-  setFollowAgentTabs,
   useAgentTabs,
   type AgentTabState,
   type RunAgent,
@@ -719,14 +717,12 @@ export function RunTabs() {
   const active = useRun((s) => s.activeSession);
   const { tabLimit } = useAgentRunSettings();
   const unread = useAgentTabs((s) => s.unread);
-  const follow = useAgentTabs((s) => s.follow);
   // Tabs started after the strip appeared fade in; the ones it opens with are already there.
   const [mountedAt] = useState(() => Date.now());
   const current = currentTab(sessions, traces, active);
   if (!current) return null;
   const archived = archivedAgentSessions(sessions, tabLimit);
   const shown = archived.length ? sessions.filter((s) => !archived.includes(s)) : sessions;
-  const hasAgentTabs = sessions.some((s) => startedByAgent(s.config));
   const items: TabItem[] = [
     ...sessionItems(shown, runTargets, unread, mountedAt),
     ...traces.map((t) => ({ id: t.id, label: t.title, text: t.title, closable: true, tooltip: t.title })),
@@ -751,21 +747,7 @@ export function RunTabs() {
         showContextMenu(e, runTabMenu(id), { owner: e.currentTarget });
       }}
       panelIdPrefix="openidea-run"
-      trailing={
-        (archived.length > 0 || hasAgentTabs) && (
-          <>
-            {archived.length > 0 && <AgentArchive sessions={archived} activeId={activeId} />}
-            {hasAgentTabs && (
-              <Checkbox
-                className={styles.followAgent}
-                checked={follow}
-                onChange={setFollowAgentTabs}
-                label="Follow the agent's tabs"
-              />
-            )}
-          </>
-        )
-      }
+      trailing={archived.length > 0 && <AgentArchive sessions={archived} activeId={activeId} />}
     />
   );
 }

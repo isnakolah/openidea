@@ -13,6 +13,7 @@ import {
 import { coverageSupports, formatPercent } from "./model";
 import { addSuite, captureCoverageProject } from "./store";
 import { tx } from "@/platform/i18n";
+import { openExternalUrl } from "@/platform/openUrl";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -46,7 +47,7 @@ export function notifyMissingTool(
     const url = missing.homepage;
     actions.push({
       label: "Download…",
-      run: () => void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(url)).catch(() => undefined),
+      run: () => void openExternalUrl(url).catch(() => undefined),
     });
   }
   notifications().notify({

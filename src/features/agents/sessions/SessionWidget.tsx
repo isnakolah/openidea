@@ -1,7 +1,8 @@
 /**
- * The title bar's session control: the name of the session this window is in, which never
- * changes for news and never changes the control's width; then the sessions you were in last, as
- * small state buttons (SessionButtons) that carry their news; then +. The name and + open Sessions.
+ * The title bar's session control: the sessions you were in last, each in its place
+ * (SessionButtons). The one this window is in shows its name there, with the two marks of who
+ * leads; the others are small state buttons. Then +. The name and + open Sessions. Nothing
+ * changes the control's width.
  */
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
@@ -11,7 +12,8 @@ import { providerLogo } from "../model";
 import { useWorkflowTitle } from "../session/useWorkflowTitle";
 import { useAgents } from "../store";
 import { pendingRequest } from "../workItems";
-import { useAwaiting, useCurrentSession } from "./attention";
+import { useAwaiting, useOpenSession } from "./attention";
+import { LeadMarks } from "./LeadMarks";
 import { SessionButtons } from "./SessionButtons";
 import { StateMark } from "./SessionRow";
 import { rowKind } from "./sessionsModel";
@@ -26,8 +28,8 @@ export function SessionWidget() {
   const entries = useAgents((s) => s.entries);
   const provider = useAgents((s) => s.providers.find((p) => p.id === s.draft.provider) ?? s.providers[0]);
   const status = useSessionsUi((s) => s.status);
-  const open = useSessionsUi((s) => s.open);
-  const currentId = useCurrentSession();
+  const listed = useSessionsUi((s) => s.open);
+  const currentId = useOpenSession();
   const current = currentId ? tasks.get(currentId) : undefined;
   // The session this window is in waits on a commit or push it prepared: its mark says so, and the tooltip what to press.
   const awaits = useAwaiting(current?.id);
@@ -43,8 +45,8 @@ export function SessionWidget() {
         ? tx("Waiting for you · press Push in the Push dialog")
         : null;
   const label = ownWait ? `${tx("Switch Session")}. ${ownWait}` : tx("Switch Session");
-  return (
-    <ToolbarGroup aria-label="Session">
+  const open = (
+    <>
       <BarButton
         variant="title"
         className={styles.widget}
@@ -53,7 +55,7 @@ export function SessionWidget() {
         shortcut={shortcutLabel("agents.switchWorkItem")}
         aria-label={label}
         aria-haspopup="dialog"
-        aria-expanded={open}
+        aria-expanded={listed}
         onClick={() => openSessions(current?.id ?? null)}
       >
         <span className={styles.icon}>
@@ -66,7 +68,17 @@ export function SessionWidget() {
         <ToolbarGroupName>{name}</ToolbarGroupName>
         <Icon name="chevron-down" size={12} className={styles.chevron} />
       </BarButton>
-      <SessionButtons />
+      {current && (
+        <>
+          <ToolbarGroupDivider />
+          <LeadMarks task={current} />
+        </>
+      )}
+    </>
+  );
+  return (
+    <ToolbarGroup aria-label="Session">
+      <SessionButtons open={open} />
       <ToolbarGroupDivider />
       <IconButton
         icon="plus"

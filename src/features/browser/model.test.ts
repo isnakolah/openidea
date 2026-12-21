@@ -15,8 +15,13 @@ import {
   displayUrl,
   hostLabel,
   intersects,
+  loadSeconds,
+  type LoadReport,
   type NetworkEntry,
   networkResult,
+  type PageFacts,
+  pageStatus,
+  samePage,
   projectPorts,
   ROW,
   rowLayout,
@@ -25,6 +30,106 @@ import {
   stepOf,
   TAB_CAP,
 } from "./model";
+
+describe("what the address row says of the page", () => {
+  const load = (patch: Partial<LoadReport> = {}): LoadReport => ({
+    phase: "ready",
+    startedMs: 1000,
+    durationMs: 1100,
+    status: 200,
+    failed: [],
+    waiting: [],
+    live: false,
+    ...patch,
+  });
+  const page = (patch: Partial<PageFacts> = {}): PageFacts => ({
+    url: "http://localhost:5000/todos",
+    loading: false,
+    load: load(),
+    error: null,
+    stopped: false,
+    starting: null,
+    ...patch,
+  });
+  const request = {
+    method: "GET",
+    url: "http://localhost:5000/api/todos",
+    status: 500,
+    error: null,
+    startedMs: 1200,
+  };
+  const app = { id: "api", running: false };
+
+  it("goes from loading to ready", () => {
+    expect(pageStatus(page({ load: null }), undefined)).toBeNull();
+    expect(pageStatus(page({ loading: true, load: null }), undefined)).toEqual({
+      kind: "loading",
+    });
+    // The document is there, its requests aren't.
+    expect(pageStatus(page({ load: load({ phase: "loading" }) }), undefined)).toEqual({ kind: "loading" });
+    expect(pageStatus(page({ load: load({ live: true }) }), undefined)).toEqual({
+      kind: "ready",
+      ms: 1100,
+      live: true,
+    });
+    expect(pageStatus(page({ load: load({ phase: "stopped" }) }), undefined)).toEqual({ kind: "stopped" });
+  });
+
+  it("names what it waits for, and what went wrong", () => {
+    const slow = load({ phase: "slow", waiting: [request] });
+    expect(pageStatus(page({ load: slow }), undefined)).toEqual({
+      kind: "waiting",
+      url: request.url,
+      sinceMs: 1200,
+    });
+    const silent = load({ phase: "slow" });
+    expect(pageStatus(page({ loading: true, load: silent }), undefined)).toEqual({
+      kind: "waiting",
+      url: "http://localhost:5000/todos",
+      sinceMs: 1000,
+    });
+    expect(pageStatus(page({ load: load({ failed: [request] }) }), undefined)).toEqual({
+      kind: "requestsFailed",
+      count: 1,
+    });
+    expect(pageStatus(page({ load: load({ status: 404 }) }), undefined)).toEqual({ kind: "http", status: 404 });
+    expect(pageStatus(page({ error: "No answer" }), undefined)).toEqual({
+      kind: "error",
+    });
+  });
+
+  it("offers to start the app of a page that isn't running, not of one that answers", () => {
+    expect(pageStatus(page({ error: "No answer" }), app)).toEqual({
+      kind: "notRunning",
+    });
+    expect(pageStatus(page({ stopped: true }), app)).toEqual({
+      kind: "notRunning",
+    });
+    expect(pageStatus(page(), app)?.kind).toBe("ready");
+    // Its app answers again elsewhere: what the page said before no longer counts.
+    expect(pageStatus(page({ stopped: true, load: load({ failed: [request] }) }), { ...app, running: true })).toEqual({
+      kind: "stopped",
+    });
+    const starting = page({ stopped: true, starting: "api" });
+    expect(pageStatus(starting, { ...app, running: true })).toEqual({
+      kind: "starting",
+    });
+  });
+
+  it("sends Google's sign-in out", () => {
+    expect(pageStatus(page({ url: "https://accounts.google.com/signin" }), undefined)).toEqual({ kind: "signIn" });
+  });
+
+  it("writes a load's time", () => {
+    expect([20, 840, 1100, 9_949, 9_960, 12_400].map(loadSeconds)).toEqual(["0.1", "0.8", "1.1", "9.9", "10", "12"]);
+  });
+
+  it("knows the same page by its address", () => {
+    expect(samePage("https://a.dev", "https://a.dev/")).toBe(true);
+    expect(samePage("https://a.dev/", "https://a.dev/#x")).toBe(false);
+    expect(samePage("", "")).toBe(false);
+  });
+});
 
 describe("browser model", () => {
   it("turns typed addresses into URLs", () => {

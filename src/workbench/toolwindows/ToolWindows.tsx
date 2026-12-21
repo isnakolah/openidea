@@ -1,4 +1,5 @@
 import {
+  createElement,
   createContext,
   useCallback,
   useContext,
@@ -39,6 +40,8 @@ import {
   useContributions,
   type ToolWindowAnchor,
   type ToolWindowContribution,
+  endTallStage,
+  useStage,
 } from "../contributions";
 import { useDistractionFree } from "../distractionFree";
 import { ProjectWindowRail } from "../ProjectWindowRail";
@@ -1269,6 +1272,7 @@ function SidePanel({
   const peek = usePeek((s) => s.id);
   const size = useToolWindowLayout((s) => s.sizes[anchor]);
   const maximized = useEffectiveMaximized(windows) === anchor;
+  const frame = useStage((s) => s.frame);
   const panelSlot = usePanelSlot();
   const undocked = (slot: ToolWindowSlot) => undockedIn(visible, slot, viewModes);
   const docked = (slot: ToolWindowSlot) => !!visible[slot] && !undocked(slot);
@@ -1300,6 +1304,7 @@ function SidePanel({
             : { flexGrow: grow }
         }
         data-slot={slot}
+        data-stage={frame && frame.panel === visibleId ? frame.who : undefined}
         data-peek={peeked ? "" : undefined}
         hidden={!visibleId}
         onPointerEnter={peeked ? peekHold : undefined}
@@ -1350,7 +1355,10 @@ function syncTracks(grid: HTMLElement, visible: SlotRecord) {
   const s = useToolWindowLayout.getState();
   for (const a of ["left", "right", "bottom"] as const) {
     const shown = sideVisible(visible, a);
-    const size = !shown ? "0px" : `${s.sizes[a]}px`;
+    // The step being followed is read here: most of the height, the remembered size untouched.
+    const read = useStage.getState().tall;
+    const tall = a === "bottom" && !!read && visibleOn(visible, a).includes(read);
+    const size = !shown ? "0px" : tall ? `max(${s.sizes[a]}px, 62%)` : `${s.sizes[a]}px`;
     grid.style.setProperty(`--tw-${a}`, size);
     grid.style.setProperty(`--gap-${a}`, shown ? "var(--island-gap)" : "0px");
   }
@@ -1391,6 +1399,7 @@ function GapHandle({
     const s = useToolWindowLayout.getState();
     if (visibleIds[0] && s.maximized === anchor) toggleMaximizeToolWindow(visibleIds[0]);
     setToolWindowSize(anchor, px);
+    if (anchor === "bottom") endTallStage();
     sync();
   };
 
@@ -1536,7 +1545,10 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
   const sync = () => {
     if (gridRef.current) syncTracks(gridRef.current, docked);
   };
-  useLayoutEffect(sync, [docked, sizes, maximized]);
+  const frame = useStage((s) => s.frame);
+  const tall = useStage((s) => s.tall);
+  const stageLine = useStage((s) => s.line);
+  useLayoutEffect(sync, [docked, sizes, maximized, tall]);
   useLayoutEffect(() => {
     if (!maximized || !editorRef.current?.contains(document.activeElement)) return;
     const id = visibleOn(visible, maximized)[0];
@@ -1562,18 +1574,25 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
       {leftStripe && stripeHandle("left")}
       <div
         ref={gridRef}
-        className={clsx(styles.grid, widescreen && styles.widescreen)}
+        className={clsx(styles.grid, (widescreen || !sideVisible(docked, "bottom")) && styles.widescreen)}
         data-maximized={maximized ?? undefined}
       >
         <SidePanel anchor="left" windows={windows} visible={visible} />
         {gap("left")}
-        <div ref={editorRef} className={clsx(styles.island, styles.editorIsland)} hidden={!!maximized}>
+        <div
+          ref={editorRef}
+          className={clsx(styles.island, styles.editorIsland)}
+
+          data-stage={frame?.panel === "editor" ? frame.who : undefined}
+          hidden={!!maximized}
+        >
           {editor}
         </div>
         {gap("right")}
         <SidePanel anchor="right" windows={windows} visible={visible} />
         {gap("bottom")}
         <SidePanel anchor="bottom" windows={windows} visible={visible} />
+        {stageLine && !maximized && <div className={styles.stageLine}>{createElement(stageLine)}</div>}
       </div>
       {rightStripe && stripeHandle("right")}
       {rightStripe && stripe("right")}

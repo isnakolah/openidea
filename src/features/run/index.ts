@@ -199,10 +199,12 @@ import { TEST_TREE_FOCUS, testTree } from "./testTree";
 import {
   agentCommandsLike,
   agentStarted,
+  showFollowedRun,
   startAgentRun,
   trimAgentArchive,
   watchAgentTabs,
   type AgentRunRequest,
+  type FollowedRun,
 } from "./agentRuns";
 import { selectedTarget } from "./sessionTargets";
 import { withChosenVariant } from "./androidVariantRun";
@@ -1323,6 +1325,15 @@ export function activate(): () => void {
         hidden: true,
         when: "projectOpen",
         run: ({ arg }) => startAgentRun(arg as AgentRunRequest),
+      },
+      {
+        // Follow reached a step that ran something (a `FollowedRun`): its tab shows, the focus stays.
+        id: "run.followStep",
+        title: "Show Followed Run",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => showFollowedRun(arg as FollowedRun),
       },
       {
         id: "run.mcpStart",

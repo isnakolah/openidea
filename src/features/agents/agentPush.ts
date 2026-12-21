@@ -6,6 +6,7 @@
 import { commands } from "@/bindings";
 import { executeActionOrThrow } from "@/platform/actions";
 import { call } from "@/platform/ipc";
+import { untilStep } from "./follow/controller";
 import { setAwaitingPush } from "./store";
 
 /** A `prepare_push` request of a session (`McpUiRequest::PreparePush`). */
@@ -39,6 +40,9 @@ export async function preparePushForTask(arg: PreparePushArg): Promise<void> {
   const generation = (preparations.get(taskId) ?? 0) + 1;
   preparations.set(taskId, generation);
   setAwaitingPush(taskId, true);
+  // The Push dialog covers the window: not over a step the user still reads.
+  await untilStep(taskId, "push");
+  if (preparations.get(taskId) !== generation) return;
   try {
     await executeActionOrThrow("vcs.prepareAgentPush", {
       repo: arg.repo,

@@ -1,9 +1,11 @@
 /** The Run tool window's agent tabs: starting them, following them, and archiving finished ones. */
 import { create } from "zustand";
 import type { McpUiRequest } from "@/bindings";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { onIdeEvent, type RunId } from "@/platform/ipc";
 import { agentRunSettings } from "@/platform/workflowSettings";
 import { isIconName } from "@/ui";
+import { toolWindowService } from "@/workbench/contributions";
 import { agentConfig, agentName, agentTask, startedByAgent } from "./agentConfig";
 import type { ConsoleLine } from "./console";
 import { closeSession, isLive, runtime, startRun, useRun, type RunSession } from "./store";
@@ -132,17 +134,49 @@ export function setFollowAgentTabs(follow: boolean) {
 /** The user picked a Run tab: picking another tab than the selected one pauses following. */
 export function pickRunTab(id: string) {
   const { activeSession, sessions } = useRun.getState();
-  if (id !== activeSession && useAgentTabs.getState().follow && sessions.some((s) => startedByAgent(s.config)))
-    useAgentTabs.setState({ follow: false });
+  // Another tab than the agent's newest keeps the user's choice; picking that one follows again.
+  if (id !== activeSession && sessions.some((s) => startedByAgent(s.config)))
+    useAgentTabs.setState({ follow: latestAgentSession(sessions)?.id === id });
   useRun.setState({ activeSession: id });
 }
 
 /** An agent started `sessionId`: followed, it stays selected; otherwise the user's tab `before` does. */
 export function agentStarted(sessionId: string, before: string | null) {
-  if (useAgentTabs.getState().follow) return;
+  if (useAgentTabs.getState().follow && agentMayReveal()) return;
   const { sessions, activeSession } = useRun.getState();
   if (activeSession === sessionId && before && before !== sessionId && sessions.some((s) => s.id === before))
     useRun.setState({ activeSession: before });
+}
+
+/** What Follow knows of a call that ran something, to find its tab. */
+export interface FollowedRun {
+  command: string | null;
+  startedMs: number | null;
+  endedMs: number | null;
+}
+
+/** The agent tab a call ran in: its command's, else the one that started while the call ran, else the newest. */
+export function followedSession(sessions: readonly RunSession[], call: FollowedRun): RunSession | undefined {
+  const agents = sessions.filter((s) => startedByAgent(s.config));
+  const command = call.command?.trim();
+  const same = command ? agents.filter((s) => s.config.command.endsWith(command)) : [];
+  if (same.length) return same.at(-1);
+  // A call and its tab don't start at the same instant.
+  const slack = 2_000;
+  const during = agents.filter(
+    (s) =>
+      call.startedMs !== null &&
+      s.startedAt >= call.startedMs - slack &&
+      s.startedAt <= (call.endedMs ?? Number.POSITIVE_INFINITY) + slack,
+  );
+  return during.at(-1) ?? latestAgentSession(sessions);
+}
+
+/** Follow shows a run the agent made: its tab, in the Run tool window, without taking the focus. */
+export function showFollowedRun(call: FollowedRun) {
+  const session = followedSession(useRun.getState().sessions, call);
+  if (session) useRun.setState({ activeSession: session.id });
+  toolWindowService().show("run", false);
 }
 
 /** The newest console line with `text` (cleaned, trimmed), or `null`. */

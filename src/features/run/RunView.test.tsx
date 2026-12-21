@@ -143,24 +143,15 @@ describe("agent tabs", () => {
     expect(screen.getByRole("img", { name: "Stopped by you" })).toBeTruthy();
   });
 
-  it("offer Follow the agent's tabs; picking another tab pauses it", () => {
-    useRun.setState({ sessions: [api, curl], activeSession: "curl" });
-    render(<RunTabs />);
-    const follow = screen.getByRole("checkbox", {
-      name: "Follow the agent's tabs",
-    });
-    expect(follow).toBeChecked();
-    fireEvent.click(screen.getByRole("tab", { name: /Api/ }));
-    expect(useRun.getState().activeSession).toBe("api");
-    expect(follow).not.toBeChecked();
-    fireEvent.click(follow);
-    expect(useAgentTabs.getState().follow).toBe(true);
-  });
-
-  it("show no follow toggle without agent tabs", () => {
-    useRun.setState({ sessions: [user] });
+  it("stay on the tab you pick, and go with the agent again from its running one", () => {
+    useRun.setState({ sessions: [api, curl], activeSession: "api" });
     render(<RunTabs />);
     expect(screen.queryByRole("checkbox")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /curl/ }));
+    expect(useRun.getState().activeSession).toBe("curl");
+    expect(useAgentTabs.getState().follow).toBe(false);
+    fireEvent.click(screen.getByRole("tab", { name: /Api/ }));
+    expect(useAgentTabs.getState().follow).toBe(true);
   });
 
   it("say above the console what the agent started and how it is doing", () => {

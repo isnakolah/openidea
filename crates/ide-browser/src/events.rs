@@ -1,8 +1,21 @@
 //! What a browser view tells its pane, streamed over the channel the pane opened it with.
 
 use crate::buffers::{ConsoleEntry, NetworkEntry};
+use crate::load::LoadReport;
 use serde::Serialize;
 use specta::Type;
+
+/// Where a link that leaves its tab opens.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum NewTabPlace {
+    /// A tab that is shown.
+    Front,
+    /// ⌘-click: a tab behind this one.
+    Behind,
+    /// ⌥-click: the default browser.
+    Outside,
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
@@ -14,6 +27,14 @@ pub enum BrowserEvent {
         can_go_back: bool,
         can_go_forward: bool,
         loading: bool,
+    },
+    /// How the load goes: it started, or became ready, slow, stopped or failed.
+    Load {
+        report: LoadReport,
+    },
+    /// How much of the page has arrived, 0 to 1.
+    Progress {
+        value: f64,
     },
     LoadFailed {
         url: String,
@@ -50,6 +71,7 @@ pub enum BrowserEvent {
     /// pinned tab leading to another site. The pane opens `url` in a new tab; this one stays.
     NewTab {
         url: String,
+        place: NewTabPlace,
     },
     /// The page's web content process ended (it crashed or was killed); reloading starts a new one.
     Crashed,

@@ -2,20 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import {
   attributeChange,
-  changeIndex,
-  commandToolWindow,
   editTargets,
   knownTools,
   lastEditLocation,
-  locationLabel,
   newToolEvents,
   pickFollowedTask,
   readLines,
-  recentEditPlaces,
-  runningCommand,
-  steppedChange,
-  turnChanges,
-  turnSummary,
   type ToolEntry,
 } from "./model";
 
@@ -126,23 +118,6 @@ describe("tool events", () => {
     expect(lastEditLocation([...entries, user()])).toBeNull();
   });
 
-  it("lists the places the turn changed, newest first, once per file, without deleted files", () => {
-    const entries = [
-      tool("old", { locations: ["/w/old.ts"] }),
-      user(),
-      tool("a1", { focus: { path: "/w/a.ts", line: 1 } }),
-      tool("b", { focus: { path: "/w/b.ts", line: 5 } }),
-      tool("gone", { locations: ["/w/gone.ts"] }),
-      tool("del", { kind: "delete", locations: ["/w/gone.ts"] }),
-      tool("x", { status: "failed", locations: ["/w/x.ts"] }),
-      tool("a2", { focus: { path: "/w/a.ts", line: 9 } }),
-    ];
-    expect(recentEditPlaces(entries)).toEqual([
-      { path: "/w/a.ts", line: 9 },
-      { path: "/w/b.ts", line: 5 },
-    ]);
-  });
-
   it("reads the line range of a read from its focus and title", () => {
     expect(
       readLines(tool("r", { kind: "read", title: "Read a.ts (16 - 35)", focus: { path: "/a", line: 15 } })),
@@ -180,89 +155,5 @@ describe("followed task", () => {
     expect(pickFollowedTask(tasks, null, null, "/p.worktrees/x")).toBe("there");
     // A session elsewhere goes on in the background.
     expect(pickFollowedTask(tasks, "there", null, "/p")).toBe("sub");
-  });
-});
-
-describe("turnSummary", () => {
-  it("counts the files and lines of the last turn's edits", () => {
-    const entries = [
-      tool("old", { status: "completed", diffs: [{ path: "/w/x.ts", added: 9, removed: 9 }] }),
-      user(),
-      tool("a", { status: "completed", diffs: [{ path: "/w/a.ts", added: 3, removed: 1 }] }),
-      tool("b", {
-        status: "completed",
-        diffs: [
-          { path: "/w/a.ts", added: 2, removed: 0 },
-          { path: "/w/b.ts", added: 1, removed: 4 },
-        ],
-      }),
-      tool("f", { status: "failed", diffs: [{ path: "/w/c.ts", added: 5, removed: 5 }] }),
-    ];
-    expect(turnSummary(entries)).toEqual({ files: 2, added: 6, removed: 5 });
-  });
-});
-
-describe("turn changes", () => {
-  const entries: AgentEntry[] = [
-    tool("old", { status: "completed", locations: ["/w/x.ts"] }),
-    user(),
-    tool("a", { status: "completed", focus: { path: "/w/a.ts", line: 9 } }),
-    tool("r", { kind: "read", status: "completed", locations: ["/w/r.ts"] }),
-    tool("f", { status: "failed", locations: ["/w/f.ts"] }),
-    tool("b", {
-      status: "completed",
-      locations: ["/w/b.ts"],
-      diffs: [
-        { path: "/w/b.ts", added: 1, removed: 1, oldText: "x", newText: "y" },
-        { path: "/w/other.ts", added: 1, removed: 0, newText: "z" },
-      ],
-    }),
-    tool("c", { status: "running", locations: ["/w/a.ts"] }),
-  ];
-  const changes = turnChanges(entries);
-
-  it("lists the current turn's edits in order, skipping reads, failures and earlier turns", () => {
-    expect(changes.map((c) => c.id)).toEqual(["a", "b", "c"]);
-    expect(changes[0]).toMatchObject({ path: "/w/a.ts", line: 9, edits: [] });
-    expect(changes[1]).toMatchObject({ path: "/w/b.ts", line: null, edits: [{ oldText: "x", newText: "y" }] });
-  });
-
-  it("stands on the latest change until the user steps to another", () => {
-    expect(changeIndex(changes, null)).toBe(2);
-    expect(changeIndex(changes, "a")).toBe(0);
-    // A change of an earlier turn: back to the latest.
-    expect(changeIndex(changes, "old")).toBe(2);
-    expect(changeIndex([], null)).toBe(-1);
-  });
-
-  it("steps to the previous and next change, not past either end", () => {
-    expect(steppedChange(changes, null, -1)?.id).toBe("b");
-    expect(steppedChange(changes, null, 1)).toBeNull();
-    expect(steppedChange(changes, "b", 1)?.id).toBe("c");
-    expect(steppedChange(changes, "a", -1)).toBeNull();
-    expect(steppedChange([], null, -1)).toBeNull();
-  });
-
-  it("labels a location by file and 1-based line", () => {
-    expect(locationLabel("/w/Foo.cs", 357)).toBe("Foo.cs:358");
-    expect(locationLabel("/w/Foo.cs", null)).toBe("Foo.cs");
-  });
-});
-
-describe("the window a command shows its work in", () => {
-  it("is the descriptor's, not a guess from the title", () => {
-    expect(commandToolWindow(tool("a", { kind: "execute", title: "Run pnpm build", surface: "run" }))).toBe("run");
-    expect(commandToolWindow(tool("b", { kind: "execute", title: "Build project", surface: "build" }))).toBe("build");
-    expect(commandToolWindow(tool("c", { kind: "execute", title: "cargo build" }))).toBe("run");
-  });
-});
-
-describe("the command the bar follows", () => {
-  it("is an IDE tool's, never the agent's own shell", () => {
-    const run = tool("r", { kind: "execute", title: "Run pnpm test", surface: "run" });
-    expect(runningCommand([user(), run])).toBe(run);
-    // A native session's own Bash runs outside the IDE's windows: no Run window to show or re-attach to.
-    expect(runningCommand([user(), tool("b", { kind: "execute", title: "Bash", command: "pnpm test" })])).toBeNull();
-    expect(runningCommand([user(), { ...run, status: "completed" }])).toBeNull();
   });
 });

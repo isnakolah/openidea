@@ -1899,13 +1899,6 @@ html[data-os="linux"] .formSettings {
   border-radius: 50%;
   background: var(--accent);
 }
-.followAgent {
-  flex: none;
-  margin: 0 var(--space-2);
-  white-space: nowrap;
-  font-size: var(--fs-small);
-  color: var(--fg-muted);
-}
 
 /* The selected agent tab's sub-header: what the agent started, when, and its state. */
 .agentRunHeader {

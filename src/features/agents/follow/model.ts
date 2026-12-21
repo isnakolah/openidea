@@ -138,105 +138,11 @@ export function lastEditLocation(entries: readonly AgentEntry[]): { path: string
 /** A tool that removes its file: once it ran there is nothing left to show. */
 export const removesFile = (e: ToolEntry) => e.kind === "delete";
 
-/**
- * The places the task changed in this turn, newest first, one per file and none a delete removed:
- * where Follow Again goes, the first that still opens.
- */
-export function recentEditPlaces(entries: readonly AgentEntry[]): { path: string; line: number | null }[] {
-  const out: { path: string; line: number | null }[] = [];
-  const seen = new Set<string>();
-  const turn = lastTurn(entries);
-  for (let i = turn.length - 1; i >= 0; i--) {
-    const e = turn[i]!;
-    if (e.type !== "tool" || !isEditTool(e) || e.status === "failed") continue;
-    const t = toolTarget(e);
-    if (!t || seen.has(t.path)) continue;
-    seen.add(t.path);
-    if (!removesFile(e)) out.push(t);
-  }
-  return out;
-}
-
 /** The texts an edit tool replaced and wrote in `path`, as its diffs carry them. */
 export function editTexts(e: ToolEntry, path: string): EditText[] {
   return e.diffs
     .filter((d) => ipcPath(d.path) === path && d.newText != null)
     .map((d) => ({ oldText: d.oldText ?? "", newText: d.newText! }));
-}
-
-/** One edit the agent made in the current turn: where it landed, and its texts to find the line by. */
-export interface TurnChange {
-  /** The edit tool call's id. */
-  id: string;
-  path: string;
-  /** 0-based; null when the tool doesn't say. */
-  line: number | null;
-  edits: EditText[];
-}
-
-/** The current turn's edits, in order: what "change N of M" counts and steps through. */
-export function turnChanges(entries: readonly AgentEntry[]): TurnChange[] {
-  const out: TurnChange[] = [];
-  for (const e of lastTurn(entries)) {
-    if (e.type !== "tool" || !isEditTool(e) || e.status === "failed") continue;
-    const t = toolTarget(e);
-    if (t) out.push({ id: e.id, path: t.path, line: t.line, edits: editTexts(e, t.path) });
-  }
-  return out;
-}
-
-/**
- * Where "change N of M" stands: the change the user moved to (`at`, a tool call id), else the
- * latest. -1 when the turn changed nothing.
- */
-export function changeIndex(changes: readonly TurnChange[], at: string | null): number {
-  const i = at === null ? -1 : changes.findIndex((c) => c.id === at);
-  return i >= 0 ? i : changes.length - 1;
-}
-
-/** The change `delta` steps from the current one, or null past either end. */
-export function steppedChange(changes: readonly TurnChange[], at: string | null, delta: number): TurnChange | null {
-  const i = changeIndex(changes, at);
-  return i < 0 ? null : (changes[i + delta] ?? null);
-}
-
-/** `Foo.cs:358` (1-based line), or the file's name alone. */
-export function locationLabel(path: string, line: number | null): string {
-  return line === null ? fileName(path) : `${fileName(path)}:${line + 1}`;
-}
-
-/** The latest turn: the entries after the last user message. */
-export function lastTurn(entries: readonly AgentEntry[]): readonly AgentEntry[] {
-  for (let i = entries.length - 1; i >= 0; i--) if (entries[i]!.type === "user") return entries.slice(i + 1);
-  return entries;
-}
-
-/**
- * The command, build or run the turn's latest tool call runs now in an IDE window, if it does: an IDE tool's call
- * (it has a `surface`), never the agent's own shell (a native session's Bash), which runs outside the IDE's windows.
- */
-export function runningCommand(entries: readonly AgentEntry[]): ToolEntry | null {
-  const last = lastTurn(entries).at(-1);
-  return last?.type === "tool" && last.kind === "execute" && !!last.surface && toolRunning(last) ? last : null;
-}
-
-/** The IDE window a command tool shows its work in: its descriptor's (`build_project` → Build), else Run. */
-export const commandToolWindow = (e: ToolEntry): "build" | "run" => (e.surface === "build" ? "build" : "run");
-
-/** Files the turn's edits changed, with their line counts. */
-export function turnSummary(entries: readonly AgentEntry[]): { files: number; added: number; removed: number } {
-  const files = new Set<string>();
-  let added = 0;
-  let removed = 0;
-  for (const e of lastTurn(entries)) {
-    if (e.type !== "tool" || e.status === "failed") continue;
-    for (const d of e.diffs) {
-      files.add(ipcPath(d.path));
-      added += d.added;
-      removed += d.removed;
-    }
-  }
-  return { files: files.size, added, removed };
 }
 
 /**

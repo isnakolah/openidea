@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setAgentGuide } from "@/platform/agentReveal";
+import type { LoadReport } from "./model";
 
 const mocks = vi.hoisted(() => ({
   configs: [] as { id: string; name: string; url: string; running: boolean }[],
@@ -39,13 +41,25 @@ vi.mock("./native", () => ({
   },
 }));
 
-const { runAgentTool, runOpened, releaseAll } = await import("./agentTools");
-const { claudeTabs, openTab, orderedTabs, setPinned, tabOf, useBrowser } = await import("./store");
+const { givenBack, runAgentTool, runOpened, releaseAll } = await import("./agentTools");
+const { claudeTabs, openTab, orderedTabs, selectedKey, setPinned, tabOf, updateTab, useBrowser } =
+  await import("./store");
 
 const API = { id: "api", name: "VerticalSlice.Api: http", url: "https://localhost:57293/swagger", running: false };
 const open = (url = "https://localhost:57293/swagger/index.html") =>
   runAgentTool("browser_navigate", { url }, null) as Promise<string>;
 const ok = (data: boolean) => Promise.resolve({ status: "ok", data });
+
+const report = (patch: Partial<LoadReport> = {}): LoadReport => ({
+  phase: "ready",
+  startedMs: 1,
+  durationMs: 800,
+  status: 200,
+  failed: [],
+  waiting: [],
+  live: false,
+  ...patch,
+});
 
 function reset() {
   releaseAll();
@@ -54,7 +68,7 @@ function reset() {
   vi.clearAllMocks();
   mocks.views = 0;
   mocks.configs = [];
-  mocks.navigate.mockResolvedValue({ kind: "loaded" });
+  mocks.navigate.mockResolvedValue({ kind: "loaded", report: report() });
   mocks.click.mockResolvedValue({ ok: true, tookOver: false, message: "Clicked.", element: "" });
 }
 
@@ -181,6 +195,81 @@ describe("Claude and the browser's tabs", () => {
     tabOf(mine).request!.answer("decline", "I'm still editing it");
     expect(await asked).toBe(`The user didn't hand over tab ${mine}: I'm still editing it`);
     expect(tabOf(mine).claudes).toBe(false);
+  });
+
+  it("says how the page loaded, what failed and what it still waits for", async () => {
+    const go = () => runAgentTool("browser_navigate", { url: "http://localhost:3001/login" }, CHAT) as Promise<string>;
+    expect(await go()).toContain("ready in 0.8 s, status 200, no failed requests, no console errors.");
+    const request = {
+      method: "GET",
+      url: "http://localhost:3001/api/me",
+      status: 500,
+      error: null,
+      startedMs: 1,
+    };
+    mocks.navigate.mockResolvedValue({
+      kind: "slow",
+      report: report({
+        phase: "slow",
+        failed: [request],
+        waiting: [{ ...request, status: null }],
+        live: true,
+      }),
+    });
+    const slow = await go();
+    expect(slow).toContain("still waiting");
+    expect(slow).toContain("1 failed request,");
+    expect(slow).toContain("Failed: GET http://localhost:3001/api/me → 500");
+    expect(slow).toMatch(/Waiting: GET http:\/\/localhost:3001\/api\/me \(/);
+    expect(slow).toContain("Live:");
+    mocks.navigate.mockResolvedValue({ kind: "stopped", byUser: true });
+    expect(await go()).toContain("the user stopped");
+  });
+
+  it("answers a click that opens a page once that page is ready", async () => {
+    await runAgentTool("browser_navigate", { url: "http://localhost:3001/login" }, CHAT);
+    const key = claudeTabs.get("task-1")!;
+    mocks.click.mockImplementation(async () => {
+      updateTab(key, {
+        load: report({ phase: "loading", startedMs: 9, durationMs: null }),
+      });
+      setTimeout(
+        () =>
+          updateTab(key, {
+            url: "http://localhost:3001/home",
+            load: report({ startedMs: 9 }),
+          }),
+        250,
+      );
+      return { ok: true, tookOver: false, message: "Clicked.", element: "" };
+    });
+    const answer = await runAgentTool("browser_click", { ref: "e1" }, CHAT);
+    expect(answer).toMatch(/^Clicked\.\nIt opened http:\/\/localhost:3001\/home: ready in 0\.8 s/);
+  });
+
+  it("leaves what is on screen alone while Follow guides the window", async () => {
+    const mine = openTab({ url: "" });
+    setAgentGuide(() => true);
+    try {
+      await runAgentTool("browser_navigate", { url: "http://localhost:3001/login" }, CHAT);
+    } finally {
+      setAgentGuide(null);
+    }
+    expect(selectedKey()).toBe(mine);
+    expect(claudeTabs.get("task-1")).not.toBe(mine);
+  });
+
+  it("waits for a tab the user took, and is told to go on only if it was told to wait", async () => {
+    await runAgentTool("browser_navigate", { url: "http://localhost:3001/login" }, CHAT);
+    const key = claudeTabs.get("task-1")!;
+    updateTab(key, { tookOver: true });
+    updateTab(key, { tookOver: false });
+    expect(givenBack(key)).toBe(false);
+    updateTab(key, { tookOver: true });
+    expect(await runAgentTool("browser_click", { ref: "e1" }, CHAT)).toContain("took over");
+    expect(await runAgentTool("browser_tab_close", {}, CHAT)).toContain("took over");
+    expect(givenBack(key)).toBe(true);
+    expect(givenBack(key)).toBe(false);
   });
 
   it("lists the tabs with whose they are", async () => {

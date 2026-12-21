@@ -22,13 +22,13 @@ vi.mock("@/bindings", async (original) => {
 });
 import { useAgents } from "../store";
 import { activateFollowController } from "./controller";
-import { isFollowing, FOLLOWING } from "./followState";
-import { pauseFollow, resetFollow, useFollow } from "./followStore";
+import { isFollowing } from "./followState";
+import { resetFollow, useFollow } from "./followStore";
+import { goBack, skipToNow } from "./pacer";
 import type { ToolEntry } from "./model";
 
 const A = "/w/a.ts";
 const NEW = "/w/new.ts";
-const GONE = "/w/gone.ts";
 
 const user: AgentEntry = { type: "user", text: "go", attachments: [] };
 const edit = (id: string, path: string, status: ToolEntry["status"], kind = "edit"): ToolEntry => ({
@@ -63,6 +63,10 @@ beforeEach(() => {
     openFile,
     openInput: vi.fn(async () => {}),
     activeInput: () => null,
+    onActiveInputChange: (fn: typeof onTab) => {
+      onTab = fn;
+      return () => {};
+    },
   } as unknown as EditorService);
   useAgents.setState({
     tasks: new Map([["t1", { id: "t1", status: "running", provider: "claude", title: "t1" } as AgentTask]]),
@@ -71,10 +75,92 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   dispose?.();
   dispose = null;
   provideEditorService(undefined);
   resetFollow();
+});
+
+let onTab: ((input: { kind: string; path?: string } | null) => void) | undefined;
+
+describe("following at the user's pace", () => {
+  it("shows the first step, and the next one only once there was time to read", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start();
+    setEntries([user, edit("e1", A, "completed")]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(opened()).toContain(A);
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(opened()).not.toContain(NEW);
+    expect(useFollow.getState().at).toBe("e1");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(opened().at(-1)).toBe(NEW);
+    expect(useFollow.getState().at).toBe("e2");
+  });
+
+  it("shows the first step of a new message at once: what came before it is read", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start();
+    setEntries([user, edit("e1", A, "completed")]);
+    await vi.advanceTimersByTimeAsync(10);
+    setEntries([user, edit("e1", A, "completed"), user]);
+    await vi.advanceTimersByTimeAsync(10);
+    setEntries([user, edit("e1", A, "completed"), user, edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(useFollow.getState().at).toBe("e2");
+    expect(opened().at(-1)).toBe(NEW);
+  });
+
+  it("stays on a step the user holds, and goes on from there", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start();
+    setEntries([user, edit("e1", A, "completed")]);
+    useFollow.setState({ held: true });
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(useFollow.getState().at).toBe("e1");
+    skipToNow();
+    expect(useFollow.getState()).toMatchObject({ at: "e2", held: false });
+  });
+
+  it("keeps the place of a user who opens another file, and goes back to it", async () => {
+    vi.useFakeTimers();
+    for (const f of [A, NEW]) mocks.files.add(f);
+    start();
+    setEntries([user, edit("e1", A, "completed")]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    onTab?.({ kind: "file", path: "/w/mine.ts" });
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "completed")]);
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(useFollow.getState()).toMatchObject({ at: "e1", opened: "mine.ts" });
+    expect(isFollowing(useFollow.getState().follow)).toBe(false);
+    expect(opened()).not.toContain(NEW);
+    goBack();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(opened().at(-1)).toBe(A);
+  });
+
+  it("counts what was done before it started following as read", async () => {
+    mocks.files.add(A);
+    start([user, edit("e1", A, "completed")]);
+    await flush();
+    expect(opened()).toEqual([]);
+    expect(useFollow.getState()).toMatchObject({ at: "e1", furthest: "e1" });
+  });
+
+  it("goes to the step before when the one shown fails", () => {
+    start();
+    setEntries([user, edit("e1", A, "completed")]);
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "running")]);
+    skipToNow();
+    setEntries([user, edit("e1", A, "completed"), edit("e2", NEW, "failed")]);
+    expect(useFollow.getState().at).toBe("e1");
+  });
 });
 
 describe("Follow opens only what it can open", () => {
@@ -86,32 +172,8 @@ describe("Follow opens only what it can open", () => {
     mocks.files.add(NEW);
     setEntries([user, edit("e1", NEW, "completed")]);
     await flush();
+    await flush();
     expect(opened()).toEqual([NEW]);
-  });
-
-  it("skips a file it can't open and keeps following the next one", async () => {
-    mocks.files.add(A);
-    start();
-    setEntries([user, edit("e1", GONE, "completed")]);
-    await flush();
-    expect(opened()).toEqual([]);
-    setEntries([user, edit("e1", GONE, "completed"), edit("e2", A, "running")]);
-    await flush();
-    expect(opened()).toEqual([A]);
-    expect(isFollowing(useFollow.getState().follow)).toBe(true);
-  });
-
-  it("doesn't go back to a created file once a later edit was shown", async () => {
-    mocks.files.add(A);
-    start();
-    setEntries([user, edit("e1", NEW, "running")]);
-    await flush();
-    setEntries([user, edit("e1", NEW, "running"), edit("e2", A, "running")]);
-    await flush();
-    mocks.files.add(NEW);
-    setEntries([user, edit("e1", NEW, "completed"), edit("e2", A, "running")]);
-    await flush();
-    expect(opened()).toEqual([A]);
   });
 
   it("doesn't open a file the agent is deleting", async () => {
@@ -120,15 +182,6 @@ describe("Follow opens only what it can open", () => {
     setEntries([user, edit("d1", A, "running", "delete")]);
     await flush();
     expect(opened()).toEqual([]);
-  });
-
-  it("Follow Again goes to the newest change that still opens", async () => {
-    mocks.files.add(A);
-    start([user, edit("e1", A, "completed"), edit("e2", GONE, "completed")]);
-    pauseFollow();
-    useFollow.setState({ follow: FOLLOWING });
-    await flush();
-    expect(opened()).toEqual([A]);
   });
 });
 

@@ -2,7 +2,7 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import clsx from "clsx";
 import { tx } from "@/platform/i18n";
-import { Button, EmptyState, Icon, IconButton, Spinner, T } from "@/ui";
+import { Button, EmptyState, Icon, Spinner, T } from "@/ui";
 import { formatMs } from "../../format";
 import {
   followAgain,
@@ -117,7 +117,10 @@ export function AgentEditor() {
     e.preventDefault();
     const row = rows[at + (e.key === "ArrowDown" ? 1 : -1)];
     row?.focus();
-    if (row?.dataset.sent) pick(row.dataset.sent);
+    const sent = row?.dataset.sent;
+    if (!sent) return;
+    if (sent === list.at(-1)?.key) followAgain();
+    else pick(sent);
   };
   return (
     <div className={form.tab}>
@@ -139,13 +142,6 @@ export function AgentEditor() {
             {profile}
           </span>
         )}
-        <IconButton
-          icon="eye"
-          size="small"
-          title={on ? "Pause Following" : "Follow Claude"}
-          pressed={on}
-          onClick={() => (on && shown ? pick(shown.key) : followAgain())}
-        />
         <Button
           icon="api-flow"
           disabled={!list.some((s) => s.run.results[s.step]?.exchange)}
@@ -154,15 +150,6 @@ export function AgentEditor() {
           Save as Flow
         </Button>
       </div>
-      {!on && (
-        <div className={styles.notice} role="status">
-          <Icon name="eye" size={16} className={parts.muted} />
-          <T>Following paused</T>
-          <Button size="small" onClick={followAgain}>
-            Follow Again
-          </Button>
-        </div>
-      )}
       {stopped.map((c) => (
         <div key={c.at} className={styles.notice}>
           <Icon name="stop" size={16} />
@@ -210,7 +197,7 @@ export function AgentEditor() {
             <Group key={group[0]!.run.info.id} sent={group} current={!!shown && group.includes(shown)}>
               {group.map((s) => (
                 <div key={s.key}>
-                  <Row sent={s} on={s === shown} onPick={() => (s === shown && !on ? followAgain() : pick(s.key))} />
+                  <Row sent={s} on={s === shown} onPick={() => (s === list.at(-1) ? followAgain() : pick(s.key))} />
                   {s === shown && s.run.results[s.step] && (
                     <div className={styles.open}>
                       <ResultView

@@ -464,9 +464,10 @@ export const commands = {
 	agentSetModelServices: (services: AiCatalog) => typedError<AiCatalog, IdeError>(__TAURI_INVOKE("agent_set_model_services", { services })),
 	/**
 	 *  Pauses (or resumes) agent session `task`: while paused, its next IDE tool call that changes or
-	 *  runs something waits before it runs, shown as "Paused before: …" with Step and Resume.
+	 *  runs something waits before it runs, shown as "Paused before: …" with Step and Resume. `note`
+	 *  goes with a resume: the agent hears it with its next result.
 	 */
-	agentSetPaused: (task: string, paused: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("agent_set_paused", { task, paused })),
+	agentSetPaused: (task: string, paused: boolean, note: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("agent_set_paused", { task, paused, note })),
 	/**
 	 *  Overrides the recovery / network auto-retry window (`None` = global default,
 	 *  `Some(0)` = Off / Ask, `Some(minutes)` = override) for `task`.
@@ -490,6 +491,11 @@ export const commands = {
 	/**  "Move to a worktree?" was asked once already. */
 	worktreeSuggested?: boolean,
 } | null, IdeError>(__TAURI_INVOKE("agent_set_workflow", { task, patch })),
+	/**
+	 *  The files the user works in while agent session `task` works: its edits of them wait until
+	 *  the user gives them back (they leave the list).
+	 */
+	agentSetYours: (task: string, paths: IpcPath[]) => typedError<null, IdeError>(__TAURI_INVOKE("agent_set_yours", { task, paths })),
 	/**
 	 *  Runs a `!` line of the composer in the task's folder with the user's shell, without
 	 *  starting a turn; its output goes to the agent with the next message. Returns the exit code,
@@ -5511,6 +5517,8 @@ export type AgentHeldCall = {
 	 *  wait, and releasing it tells the agent to make the call again.
 	 */
 	expired: boolean,
+	/**  The file of the user's it waits for, rather than for a pause. */
+	yours?: IpcPath | null,
 };
 
 /**  An agent's own logo. Images are `data:` or HTTPS URLs, to be shown only as an `<img>`. */
@@ -8667,7 +8675,11 @@ export type BrowserAction = {
 
 export type BrowserEvent = 
 /**  The page's address, title or history changed, or it started or finished loading. */
-{ type: "navigation"; url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean } | { type: "loadFailed"; url: string; message: string } | { type: "console"; entry: ConsoleEntry } | { type: "network"; entry: NetworkEntry } | 
+{ type: "navigation"; url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean } | 
+/**  How the load goes: it started, or became ready, slow, stopped or failed. */
+{ type: "load"; report: LoadReport } | 
+/**  How much of the page has arrived, 0 to 1. */
+{ type: "progress"; value: number | null } | { type: "loadFailed"; url: string; message: string } | { type: "console"; entry: ConsoleEntry } | { type: "network"; entry: NetworkEntry } | 
 /**  The user clicked or typed in the page (never Claude's own input): taking over. */
 { type: "userInput" } | 
 /**
@@ -8683,7 +8695,7 @@ export type BrowserEvent =
  *  The page asked for another tab: a link or script opening a new window, or a link of a
  *  pinned tab leading to another site. The pane opens `url` in a new tab; this one stays.
  */
-{ type: "newTab"; url: string } | 
+{ type: "newTab"; url: string; place: NewTabPlace } | 
 /**  The page's web content process ended (it crashed or was killed); reloading starts a new one. */
 { type: "crashed" };
 
@@ -17102,10 +17114,52 @@ export type LinkTarget = "dir" | "file" |
 /**  Dangling, outside the repository (absolute or above its root), or a link loop. */
 "unresolved";
 
+export type LoadPhase = 
+/**  No page was opened yet. */
+"idle" | "loading" | "ready" | 
+/**  Something it asked for hasn't answered; it turns ready once that does. */
+"slow" | 
+/**  The user stopped it, or it became a download. */
+"stopped" | "failed";
+
+export type LoadReport = {
+	phase: LoadPhase,
+	/**  When the load started (ms since the epoch). */
+	startedMs: number | null,
+	/**  How long it took, once ready. */
+	durationMs: number | null,
+	/**  The page's own HTTP status, when it has one. */
+	status: number | null,
+	/**  Requests that failed or answered 4xx/5xx while it loaded. */
+	failed: LoadRequest[],
+	/**  Requests it waits for, oldest first (while slow). */
+	waiting: LoadRequest[],
+	/**  It keeps connections open, or never stops asking. */
+	live: boolean,
+};
+
+/**  A request of the page that failed, or that it still waits for. */
+export type LoadRequest = {
+	method: string,
+	url: string,
+	status: number | null,
+	error: string | null,
+	/**  When it started (ms since the epoch). */
+	startedMs: number | null,
+};
+
 /**  How a navigation ended, for a caller that waits on it. */
-export type LoadState = { kind: "loaded" } | 
-/**  Still loading after the wait, or replaced by another navigation. */
-{ kind: "loading" } | { kind: "failed"; message: string } | 
+export type LoadState = 
+/**  The page is ready. */
+{ kind: "loaded"; report: LoadReport } | 
+/**  The page is there, but requests of its own haven't answered for a while. */
+{ kind: "slow"; report: LoadReport } | 
+/**  Still loading after the wait. */
+{ kind: "loading" } | 
+/**  Another page was opened in the tab meanwhile. */
+{ kind: "replaced" } | 
+/**  Stopped by the user, or it became a download. */
+{ kind: "stopped"; byUser: boolean } | { kind: "failed"; message: string } | 
 /**  Stopped: Claude may not open `site` yet. */
 { kind: "blocked"; site: string };
 
@@ -18847,6 +18901,15 @@ export type NewAgentTask_Serialize = {
 	/**  Starts a swarm: the task becomes its coordinator. */
 	swarm?: boolean,
 };
+
+/**  Where a link that leaves its tab opens. */
+export type NewTabPlace = 
+/**  A tab that is shown. */
+"front" | 
+/**  ⌘-click: a tab behind this one. */
+"behind" | 
+/**  ⌥-click: the default browser. */
+"outside";
 
 /**  The approvals new agent tasks start with. */
 export type NewTaskApprovals = 

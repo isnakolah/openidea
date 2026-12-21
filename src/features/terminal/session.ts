@@ -211,14 +211,15 @@ const RESTART_HINT = "\x1b[2mPress Enter to restart\x1b[0m";
 
 export async function openExternal(url: string) {
   try {
-    await openExternalUrl(url);
+    // ⌘-click opens a terminal's links as a click does.
+    await openExternalUrl(url, { modClickOpens: true });
   } catch (e) {
     notifications().notify({ level: "error", title: "Cannot open link", body: String(e) });
   }
 }
 
 /**
- * OSC 8 hyperlinks (`claude` / `gh` login links…): open in the system browser.
+ * OSC 8 hyperlinks (`claude` / `gh` login links…): open as links do.
  * xterm's default confirms with `window.confirm` and then calls `window.open`,
  * which does nothing in the app's webview.
  */

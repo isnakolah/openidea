@@ -554,6 +554,7 @@ export const intellijMacos: Record<string, string[]> = {
   "agents.switchToRecentSession1": ["Ctrl+Alt+1"],
   "agents.switchToRecentSession2": ["Ctrl+Alt+2"],
   "agents.switchToRecentSession3": ["Ctrl+Alt+3"],
+  "agents.switchToRecentSession4": ["Ctrl+Alt+4"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
   "agents.focusInput": ["Meta+L"],
@@ -562,6 +563,8 @@ export const intellijMacos: Record<string, string[]> = {
   "agents.toggleFollow": ["Ctrl+Alt+F"],
   "agents.togglePause": ["Ctrl+Alt+P"],
   "agents.stepAgent": ["Ctrl+Alt+S"],
+  "agents.followPreviousChange": ["Ctrl+Alt+["],
+  "agents.followNextChange": ["Ctrl+Alt+]"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
   "agents.stopTask": ["Meta+F2"],

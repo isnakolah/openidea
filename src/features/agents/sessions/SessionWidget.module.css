@@ -14,6 +14,14 @@
 .plus {
   width: 28px;
 }
+/* The sessions by place; the open one takes the room of its name wherever it stands. */
+.places,
+.open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
 /* A recent session: one small state button; its news is its colour and dot. */
 .slot {
   position: relative;
@@ -38,7 +46,7 @@
 .slot[aria-expanded="true"] {
   background: var(--bg-toolbar-pressed);
 }
-/* Needs you: the one tinted button, and always the first. */
+/* Needs you: the one tinted button. */
 .slot_needs,
 .slot_needs:hover,
 .slot_needs[aria-expanded="true"] {

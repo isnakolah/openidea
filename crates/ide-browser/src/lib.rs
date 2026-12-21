@@ -4,12 +4,13 @@
 //! Everything that decides something lives here: which sites Claude may open in a project
 //! ([`policy`]), how a page reads as elements with refs ([`elements`]), which fields only the
 //! user types into ([`secrets`]), the capped console and network logs ([`buffers`]), W3C trace
-//! ids ([`trace`]), the project's private browsing profile ([`profile`]), site data
+//! ids ([`trace`]), when a page is ready ([`load`]), the project's private browsing profile ([`profile`]), site data
 //! ([`site_data`]) and the scripts the view runs ([`scripts`]).
 
 pub mod buffers;
 pub mod elements;
 pub mod events;
+pub mod load;
 pub mod messages;
 pub mod origin;
 pub mod policy;
@@ -21,6 +22,7 @@ pub mod trace;
 
 pub use buffers::{Buffers, ConsoleEntry, ConsoleLevel, NetworkBody, NetworkEntry, ResponseInfo};
 pub use elements::{Element, PageRead, Resolved};
-pub use events::BrowserEvent;
+pub use events::{BrowserEvent, NewTabPlace};
+pub use load::{LoadPhase, LoadReport, LoadRequest, LoadTracker};
 pub use origin::Origin;
 pub use policy::{Access, SitePolicy};

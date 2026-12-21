@@ -569,10 +569,13 @@ export const intellijWindows: Record<string, string[]> = {
   "agents.toggleFollow": ["Alt+Shift+F11"],
   "agents.togglePause": ["Alt+Shift+F2"],
   "agents.stepAgent": ["Alt+Shift+F3"],
+  "agents.followPreviousChange": [],
+  "agents.followNextChange": [],
   "agents.askAboutSelection": [],
   "agents.switchToRecentSession1": ["Ctrl+Alt+1"],
   "agents.switchToRecentSession2": ["Ctrl+Alt+2"],
   "agents.switchToRecentSession3": ["Ctrl+Alt+3"],
+  "agents.switchToRecentSession4": ["Ctrl+Alt+4"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
   "agents.stopTask": ["Ctrl+F2"],

@@ -6,6 +6,7 @@
  * Django template tags offer the Django Template language.
  */
 import { registerActions } from "@/platform/actions";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { getContext } from "@/platform/context";
 import { onFileTypesChange } from "@/platform/fileTypes";
 import { onIdeEvent } from "@/platform/ipc";
@@ -182,6 +183,7 @@ export function activate(): () => void {
       },
       {
         // `show_preview` of an agent session (`{ path }`): an HTML file it made, rendered beside its editor.
+        // While Follow guides the window, it asks again (`followed`) once the user gets to that step.
         id: "web.showPreview",
         title: "Show Built-in Preview",
         category: "View",
@@ -190,6 +192,7 @@ export function activate(): () => void {
         run: ({ arg }) => {
           const path = targetPath(arg);
           if (!path || !isHtmlPath(path)) throw new Error("Only HTML files have a built-in preview");
+          if (!(arg as { followed?: boolean }).followed && !agentMayReveal()) return;
           return showPreviewQuietly(path);
         },
       },
