@@ -47,6 +47,7 @@ import {
   registerRunConfigType,
   registerRunningProcessesProvider,
   registerServiceProvider,
+  registerServiceSelectionItems,
   registerTitleItem,
   registerToolWindow,
   onBuildCompleted,
@@ -80,7 +81,7 @@ import {
   runContextAction,
 } from "./contextRun";
 import { runWithExecutor } from "./executors";
-import { notifyCwdError, withExpandedCwd } from "./cwdMacros";
+import { notifyMacroError, withExpandedRunMacros } from "./cwdMacros";
 import { debugPluginJava, debugWithAgent, jdwpLaunch } from "./javaDebug";
 import { debugDotnetTest } from "./dotnetDebug";
 import { requestWatched } from "./dotnetTypes";
@@ -114,6 +115,7 @@ import {
   cleanupRemovedProject,
   registerRunServiceActions,
   runServiceProvider,
+  runServiceSelection,
   watchServiceRunningCount,
 } from "./services";
 import { tomcatDebugExtension } from "./TomcatSessionPanel";
@@ -206,7 +208,8 @@ import { selectedTarget } from "./sessionTargets";
 import { withChosenVariant } from "./androidVariantRun";
 import { loadDeviceProviders, onDevice } from "./devices";
 import { tx } from "@/platform/i18n";
-import { UNITY_CONFIG_KIND, showUnityAttach } from "./unity";
+import { UNITY_CONFIG_KIND, UNITY_TEST_KIND, showUnityAttach } from "./unity";
+import { registerUnityTestActions } from "./unityActions";
 
 function trackFailedTestSelection(): () => void {
   let signature = "";
@@ -302,9 +305,9 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
   if (android && (await androidDebugRefused(config, show))) return;
   config = await withChosenVariant(config);
   try {
-    config = await withExpandedCwd(config);
+    config = await withExpandedRunMacros(config);
   } catch (e) {
-    return notifyCwdError(config, e);
+    return notifyMacroError(config, e);
   }
   try {
     // An Android App's run gets the device ready itself, where Stop can end the wait for an emulator.
@@ -341,7 +344,7 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
     : show === false
       ? { config, show: false }
       : config;
-  if (config.kind === UNITY_CONFIG_KIND) return showUnityAttach(config);
+  if (config.kind === UNITY_CONFIG_KIND || config.kind === UNITY_TEST_KIND) return showUnityAttach(config);
   // Python on an SSH / Docker / Compose target: debugpy there, the debugger attaches.
   if (targetDebuggable(config) && getAction("debug.attach")) {
     await debugOnTarget(config);
@@ -436,7 +439,7 @@ async function debugLaunch(config: RunConfig, chain: readonly string[], show?: b
 }
 
 async function debugSelected(arg?: unknown) {
-  if (arg !== "widget" && triggerFocusedServices(["debug"])) return;
+  if (arg !== "widget" && triggerFocusedServices(["debug", "debug-all"])) return;
   await ensureConfigs();
   const config = shownConfig();
   if (config === CURRENT_FILE) return runCurrentFile(true);
@@ -780,6 +783,7 @@ export function activate(): () => void {
     watchPackageBinsChanges(),
     registerBuiltinTypes(),
     registerRunConfigType(junitType),
+    registerUnityTestActions(),
     registerGoActions(),
     registerSwiftPackageActions(),
     registerFlutterBuildActions(),
@@ -802,6 +806,7 @@ export function activate(): () => void {
     registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
     registerOverlay({ id: "run.serviceImport", component: ServiceImportHost }),
     registerServiceProvider(runServiceProvider),
+    registerServiceSelectionItems(runServiceSelection),
     registerDebugSessionExtension("tomcat", tomcatDebugExtension),
     registerRunServiceActions(),
     watchServiceRunningCount(),
@@ -1287,6 +1292,15 @@ export function activate(): () => void {
         enabled: () => testTree.toggleSelectFirstFailed !== null,
         toggled: () => testTree.selectFirstFailed === true,
         run: () => testTree.toggleSelectFirstFailed?.(),
+      },
+      {
+        id: "run.toggleNavigateWithSingleClick",
+        title: "Navigate with Single Click",
+        category: "Run",
+        when: "projectOpen",
+        enabled: () => testTree.toggleNavigateOnClick !== null,
+        toggled: () => testTree.navigateOnClick === true,
+        run: () => testTree.toggleNavigateOnClick?.(),
       },
       {
         id: "run.reloadConfigs",

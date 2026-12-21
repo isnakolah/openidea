@@ -179,7 +179,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .file:hover {
   background: var(--bg-hover);
@@ -244,7 +243,6 @@
   background: none;
   color: var(--fg);
   font: inherit;
-  cursor: pointer;
 }
 .disclosure:disabled {
   cursor: default;

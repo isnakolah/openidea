@@ -121,6 +121,8 @@ async fn windows_stop_releases_the_debuggees_port_before_returning() {
 struct Script {
     /// Send a `runInTerminal` reverse request when `launch` arrives.
     run_in_terminal: Option<Vec<String>>,
+    /// This long after `launch`, send `exited` with this code (when set), then `terminated`.
+    end_after_launch: Option<(Duration, Option<i32>)>,
     /// Make Evaluate return array references so Java statement assignment can address them.
     java_assignment_values: bool,
     /// Continue thread 1 while the request is in flight and wait for the test to release the reply.
@@ -141,6 +143,10 @@ struct Script {
     /// Send one more output event right after the `terminated` event (a program still logging
     /// while it shuts down).
     output_after_terminate: bool,
+    /// Send `terminated` when the program whose pid was reported is gone, without `exited`
+    /// (java-debug after the IDE signals the JVM). Unix only: the script polls the pid with `kill`.
+    #[cfg_attr(not(unix), allow(dead_code))]
+    terminated_when_debuggee_exits: bool,
     /// Advertise `supportsTerminateRequest` (java-debug does not, so Stop signals the program).
     supports_terminate: bool,
     /// Answer `setBreakpoints` with unverified breakpoints and no reason (LLDB before the code loads).
@@ -227,6 +233,7 @@ impl Default for Script {
     fn default() -> Self {
         Self {
             run_in_terminal: None,
+            end_after_launch: None,
             java_assignment_values: false,
             java_resume_during_request: None,
             unbound_breakpoints: false,
@@ -239,6 +246,7 @@ impl Default for Script {
             debuggee_pid: None,
             java_process_id: false,
             output_after_terminate: false,
+            terminated_when_debuggee_exits: false,
             supports_terminate: true,
             hold_set_breakpoints: 0,
             continued_after_stop: false,
@@ -413,6 +421,23 @@ async fn fake_adapter<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream
                         json!({"type": "request", "command": "runInTerminal", "arguments": {"kind": "integrated", "args": args, "cwd": std::env::temp_dir()}})
                     );
                 }
+                if let Some((delay, exit_code)) = script.end_after_launch {
+                    let w = w.clone();
+                    tokio::spawn(async move {
+                        tokio::time::sleep(delay).await;
+                        let mut events = Vec::new();
+                        if let Some(code) = exit_code {
+                            events.push(
+                                json!({"type": "event", "seq": 999_997, "event": "exited", "body": {"exitCode": code}}),
+                            );
+                        }
+                        events.push(json!({"type": "event", "seq": 999_998, "event": "terminated"}));
+                        for event in events {
+                            let _ = framing::write_message(&mut *w.lock().await, &serde_json::to_vec(&event).unwrap())
+                                .await;
+                        }
+                    });
+                }
                 if script.start_debugging && msg["arguments"]["isChild"] != true {
                     let arguments = script.child_request.clone().unwrap_or_else(
                         // Like js-debug, the child's configuration repeats the launch's `type`.
@@ -532,6 +557,18 @@ async fn fake_adapter<S: AsyncRead + AsyncWrite + Unpin + Send + 'static>(stream
                         json!({"type": "event", "event": "process", "body": {"name": "prog", "systemProcessId": pid}})
                     };
                     send!(event);
+                    #[cfg(unix)]
+                    if script.terminated_when_debuggee_exits {
+                        let w = w.clone();
+                        tokio::spawn(async move {
+                            while unsafe { libc::kill(pid as i32, 0) } == 0 {
+                                tokio::time::sleep(Duration::from_millis(10)).await;
+                            }
+                            let event = json!({"type": "event", "seq": 999_998, "event": "terminated"});
+                            let _ = framing::write_message(&mut *w.lock().await, &serde_json::to_vec(&event).unwrap())
+                                .await;
+                        });
+                    }
                 }
                 send!(json!({"type": "event", "event": "output", "body": {"category": "stdout", "output": "hello\n"}}));
                 let two_threads =
@@ -1116,7 +1153,7 @@ async fn full_protocol_flow() {
 
     h.manager.resume(id, 1).await.unwrap();
     h.wait_event(|e| matches!(e, DebugEvent::Continued { thread_id: 1, .. })).await;
-    h.wait_event(|e| matches!(e, DebugEvent::Exited { code: 3 })).await;
+    h.wait_event(|e| matches!(e, DebugEvent::Exited { code: 3, .. })).await;
     h.wait_event(|e| matches!(e, DebugEvent::Terminated)).await;
     for _ in 0..100 {
         if h.manager.sessions(None).is_empty() {
@@ -1216,6 +1253,62 @@ async fn run_in_terminal_spawns_debuggee() {
         h.log.lock().iter().find(|m| m["type"] == "response" && m["command"] == "runInTerminal").cloned().unwrap();
     assert_eq!(response["success"], true);
     assert!(response["body"]["processId"].as_u64().unwrap() > 0);
+}
+
+fn exits(h: &Harness) -> Vec<(i32, Option<i32>)> {
+    h.events
+        .lock()
+        .iter()
+        .filter_map(|e| match e {
+            IdeEvent::Debug { event: DebugEvent::Exited { code, signal }, .. } => Some((*code, *signal)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// java-analyzer runs the JVM through `runInTerminal` and sends only `terminated` when it ends:
+/// the console reports the program's real exit code, as the Run console does (#11802).
+#[cfg(unix)]
+#[tokio::test]
+async fn run_in_terminal_program_exit_is_reported_without_exited_event() {
+    let h = harness(Script {
+        run_in_terminal: Some(vec!["sh".into(), "-c".into(), "exit 3".into()]),
+        end_after_launch: Some((Duration::from_millis(300), None)),
+        ..Script::default()
+    });
+    h.start(config()).await.unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Terminated)).await;
+    assert_eq!(exits(&h), [(3, None)]);
+}
+
+/// Stop: java-analyzer's `terminate` ends the JVM with exit code 0 and the adapter sends
+/// `terminated`, possibly before the program has been reaped.
+#[cfg(unix)]
+#[tokio::test]
+async fn stop_reports_run_in_terminal_program_exit() {
+    let h = harness(Script {
+        run_in_terminal: Some(vec!["sh".into(), "-c".into(), "sleep 0.5; exit 0".into()]),
+        ..Script::default()
+    });
+    let id = h.start(config()).await.unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::ProgramInput)).await;
+    h.manager.stop(id).await.unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Terminated)).await;
+    assert_eq!(exits(&h), [(0, None)]);
+}
+
+/// An adapter that reports the exit itself (CodeLLDB) gets no second exit line.
+#[cfg(unix)]
+#[tokio::test]
+async fn run_in_terminal_program_exit_is_not_reported_twice() {
+    let h = harness(Script {
+        run_in_terminal: Some(vec!["sh".into(), "-c".into(), "exit 0".into()]),
+        end_after_launch: Some((Duration::from_millis(300), Some(3))),
+        ..Script::default()
+    });
+    h.start(config()).await.unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Terminated)).await;
+    assert_eq!(exits(&h), [(3, None)]);
 }
 
 /// The debug console answers a terminal's cursor position query: ConPTY asks one before it runs
@@ -1910,8 +2003,8 @@ async fn sessions_deliver_events_to_their_owner_only() {
 
 #[test]
 fn debug_server_is_taken_from_launch_arguments() {
-    let local = |port| Some(DebugServer { host: None, port });
-    let remote = |host: &str, port| Some(DebugServer { host: Some(host.into()), port });
+    let local = |port| Some(DebugServer { host: None, port, preamble: None });
+    let remote = |host: &str, port| Some(DebugServer { host: Some(host.into()), port, preamble: None });
     let mut args = json!({"name": "x", "debugServer": 4711, "mainClass": "a.B"});
     assert_eq!(take_debug_server(&mut args).unwrap(), local(4711));
     assert!(args.get("debugServer").is_none());
@@ -1927,6 +2020,11 @@ fn debug_server_is_taken_from_launch_arguments() {
     assert!(take_debug_server(&mut json!({"debugServer": 70000})).is_err());
     assert!(take_debug_server(&mut json!({"debugServer": "host:"})).is_err());
     assert!(take_debug_server(&mut json!({"debugServer": "host:abc"})).is_err());
+    // java-debug's session token, which the IDE adds: sent on connecting, never to the adapter.
+    let mut args = json!({"debugServer": 4711, crate::DEBUG_SERVER_PREAMBLE: "JavaDebug-Auth: t\r\n\r\n"});
+    let server = take_debug_server(&mut args).unwrap().unwrap();
+    assert_eq!(server.preamble.as_deref(), Some("JavaDebug-Auth: t\r\n\r\n"));
+    assert_eq!(args, json!({}));
 }
 
 #[test]
@@ -3288,6 +3386,45 @@ async fn a_second_stop_kills_the_program_instead_of_waiting() {
 
 #[cfg(unix)]
 #[tokio::test]
+async fn stop_reports_the_signal_as_the_exit_when_the_adapter_sends_no_exited() {
+    let mut child = std::process::Command::new("python3").args(["-c", "import time; time.sleep(30)"]).spawn().unwrap();
+    let pid = child.id();
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    let h = harness(Script {
+        debuggee_pid: Some(pid),
+        supports_terminate: false,
+        continued_after_stop: true,
+        terminated_when_debuggee_exits: true,
+        ..Default::default()
+    });
+    let id = h.start(config()).await.unwrap();
+    let session = h.manager.session(id).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while session.debuggee_pid.load(Ordering::Acquire) != i64::from(pid) || session.suspended.get() {
+        assert!(Instant::now() < deadline, "the program never reached the running state");
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    h.manager.stop(id).await.unwrap();
+    h.wait_event(|e| matches!(e, DebugEvent::Exited { code: 143, signal: Some(15) })).await;
+    h.wait_event(|e| matches!(e, DebugEvent::Terminated)).await;
+    let events = h.events.lock();
+    let debug: Vec<&DebugEvent> = events
+        .iter()
+        .filter_map(|e| match e {
+            IdeEvent::Debug { event, .. } => Some(event),
+            _ => None,
+        })
+        .collect();
+    let exited = debug.iter().position(|e| matches!(e, DebugEvent::Exited { code: 143, signal: Some(15) })).unwrap();
+    let terminated = debug.iter().position(|e| matches!(e, DebugEvent::Terminated)).unwrap();
+    assert!(exited < terminated, "exited must come before terminated: {debug:?}");
+    assert_eq!(debug.iter().filter(|e| matches!(e, DebugEvent::Exited { .. })).count(), 1);
+}
+
+#[cfg(unix)]
+#[tokio::test]
 async fn stop_waits_for_the_program_when_the_adapter_uses_javas_processid_event() {
     // Ignores SIGTERM: Stop must wait for the program, not assume the signal ended it.
     let mut child = std::process::Command::new("python3")
@@ -4342,6 +4479,10 @@ async fn stop_detaches_from_an_attached_program() {
     assert!(alive, "Stop killed the attached program");
     assert!(!h.commands().contains(&"terminate".to_owned()));
     assert_eq!(h.request("disconnect")["arguments"]["terminateDebuggee"], false);
+    assert!(
+        !h.events.lock().iter().any(|e| matches!(e, IdeEvent::Debug { event: DebugEvent::Exited { .. }, .. })),
+        "detaching from an attached program must not report its exit"
+    );
 }
 
 /// Xcode Debug: lldb-dap attaches to the app a run launched suspended. Stop ends the app through

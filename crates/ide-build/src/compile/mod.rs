@@ -604,7 +604,7 @@ fn cmake_steps(dir: &Path, kind: BuildKind, profile: Option<&CMakeProfile>) -> V
 
 fn go_steps(dir: &Path, kind: BuildKind) -> IdeResult<Vec<BuildStep>> {
     if dir.join("go.work").is_file() {
-        let work_file = dunce::canonicalize(dir.join("go.work"))?;
+        let work_file = ide_core::canonicalize(dir.join("go.work"))?;
         let modules = ide_core::go::work_modules(&std::fs::read_to_string(dir.join("go.work"))?);
         if modules.is_empty() {
             return Err(IdeError::invalid("The Go workspace contains no modules"));
@@ -616,7 +616,7 @@ fn go_steps(dir: &Path, kind: BuildKind) -> IdeResult<Vec<BuildStep>> {
                 return Err(IdeError::not_found(format!("Go workspace module has no go.mod: {}", module.display())));
             }
             // Go compares workspace membership against cwd paths lexically.
-            let module = dunce::canonicalize(module)?;
+            let module = ide_core::canonicalize(module)?;
             let mut module_steps = go_module_steps(&module, kind);
             for step in &mut module_steps {
                 step.env.insert("GOWORK".into(), work_file.to_string_lossy().into_owned());
@@ -658,6 +658,36 @@ fn dotnet_target(dir: &Path) -> Option<PathBuf> {
     solution.or_else(|| files.iter().find(|p| matches!(ext(p).as_str(), "csproj" | "fsproj" | "vbproj"))).cloned()
 }
 
+/// Whether the `dotnet` CLI can drive `file`: solutions and projects without legacy .NET
+/// Framework markers. A non-SDK-style project (`<Project xmlns="…msbuild/2003">`, like the New
+/// Project templates check, or one declaring `TargetFrameworkVersion`) targets the full .NET
+/// Framework, whose MSBuild the CLI cannot run — its build dies in `GenerateResource` (MSB4216).
+fn builds_with_dotnet(file: &Path) -> bool {
+    let ext = file.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    if matches!(ext.as_str(), "sln" | "slnx") {
+        return true;
+    }
+    let Ok(src) = std::fs::read_to_string(file) else { return true };
+    let Ok(doc) = roxmltree::Document::parse(&src) else { return true };
+    let root = doc.root_element();
+    if !root.tag_name().name().eq_ignore_ascii_case("Project") || root.has_attribute("Sdk") {
+        return true;
+    }
+    let legacy_namespace =
+        root.namespaces().any(|ns| ns.uri() == "http://schemas.microsoft.com/developer/msbuild/2003");
+    // Matches the New Project templates' SDK-style check.
+    !legacy_namespace && !src.to_ascii_lowercase().contains("<targetframeworkversion")
+}
+
+/// The actionable error for a legacy .NET Framework project, which the `dotnet` CLI cannot build.
+fn dotnet_framework_error(file: &Path) -> IdeError {
+    let name = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    IdeError::invalid(format!(
+        "{name} is a legacy .NET Framework project and the dotnet CLI can only build SDK-style projects; \
+         build it with the full .NET Framework MSBuild from Visual Studio or the Build Tools, or convert it to an SDK-style project"
+    ))
+}
+
 /// `dotnet build` of `file` when it is a solution or project in `dir` (a run configuration's
 /// project), else of the directory's solution or project; Rebuild skips incremental builds,
 /// Build Artifacts publishes. The summary that repeats every message is left out.
@@ -676,6 +706,9 @@ fn dotnet_steps(dir: &Path, kind: BuildKind, file: Option<&Path>) -> IdeResult<V
         .map(Path::to_path_buf)
         .or_else(|| dotnet_target(dir))
         .ok_or_else(|| IdeError::not_found("no .NET solution or project found"))?;
+    if !builds_with_dotnet(&target) {
+        return Err(dotnet_framework_error(&target));
+    }
     let target = target.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     let verb = if kind == BuildKind::Artifacts { "publish" } else { "build" };
     let mut step = BuildStep::new("dotnet", &[verb, &target, "-nologo", "-clp:NoSummary"], dir, Format::Msbuild);
@@ -767,6 +800,10 @@ fn dotnet_file_plan(file: &Path, verb: &str, solutions: bool, options: &[String]
     if !file.is_file() {
         return Err(IdeError::not_found(format!("{} does not exist", file.display())));
     }
+    // Restore stays on the dotnet CLI (NuGet works for legacy projects); build/publish cannot.
+    if matches!(verb, "build" | "publish") && !builds_with_dotnet(file) {
+        return Err(dotnet_framework_error(file));
+    }
     let name = name.to_string_lossy();
     let mut step = BuildStep::new("dotnet", &[verb, &name, "-nologo", "-clp:NoSummary"], dir, Format::Msbuild);
     step.args.extend_from_slice(options);
@@ -821,7 +858,7 @@ struct PathMap {
 
 impl PathMap {
     fn new(root: &Path) -> Self {
-        let canonical = dunce::canonicalize(root).ok().filter(|c| c != root);
+        let canonical = ide_core::canonicalize(root).ok().filter(|c| c != root);
         PathMap { root: root.to_path_buf(), canonical }
     }
 
@@ -958,7 +995,7 @@ static BUILD_SLOTS: OnceLock<Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>> = OnceLock
 
 fn build_slot(root: &Path) -> Arc<Mutex<()>> {
     let map = BUILD_SLOTS.get_or_init(|| Mutex::new(HashMap::new()));
-    let key = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+    let key = ide_core::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     Arc::clone(map.lock().unwrap().entry(key).or_default())
 }
 
@@ -986,6 +1023,19 @@ fn acquire_build_turn<'a>(
             Err(std::sync::TryLockError::Poisoned(p)) => return Ok(p.into_inner()),
         }
     }
+}
+
+/// Runs `f` inside the project root's unified build queue so Gradle Sync, Build Project,
+/// Android App Run, and Android Preview compile/extract tasks never race each other.
+pub fn with_build_slot<T>(
+    root: &Path,
+    cancel: &CancellationToken,
+    on_wait: impl FnOnce(),
+    f: impl FnOnce() -> IdeResult<T>,
+) -> IdeResult<T> {
+    let slot = build_slot(root);
+    let _turn = acquire_build_turn(&slot, cancel, on_wait)?;
+    f()
 }
 
 /// Runs `plan`, streaming console output, messages and progress to `on_event`.
@@ -1214,7 +1264,7 @@ impl OutputMessages {
                 // xcodebuild prints the folder it was started in, which may be a symlink to the project.
                 if let Some(path) = m.path.clone().map(PathBuf::from)
                     && !path.starts_with(&self.paths.root)
-                    && let Ok(real) = dunce::canonicalize(&path)
+                    && let Ok(real) = ide_core::canonicalize(&path)
                     && let Some(real) = real.to_str()
                 {
                     let mapped = self.paths.resolve(real, &self.cwd, None);
@@ -1399,10 +1449,12 @@ fn launch_plan(
     cancel: &CancellationToken,
 ) -> IdeResult<BuildPlan> {
     let mut plan = plan(root, model, kind, Some(module), None, None, cancel)?;
-    if plan.system == BuildSystem::Maven && !test {
+    // Up to the phase after compiling: goals bound to `process-classes` (bytecode enhancers) are
+    // why a module is left to Maven at all.
+    if plan.system == BuildSystem::Maven {
         for step in &mut plan.steps {
             if let Some(goal) = step.args.last_mut() {
-                *goal = "compile".into();
+                *goal = if test { "process-test-classes" } else { "process-classes" }.into();
             }
         }
     }
@@ -1487,21 +1539,7 @@ pub fn build_for_launches(
 ) -> IdeResult<Vec<LaunchBuild>> {
     let plan = merged_launch_plan(root, model, modules, test, kind, cancel)?;
     let result = run(root, &plan, cancel, on_event)?;
-    let failure = if !result.success {
-        let errors: Vec<String> = result
-            .messages
-            .iter()
-            .filter(|m| m.severity == Severity::Error)
-            .take(5)
-            .map(|m| match (&m.path, m.range) {
-                (Some(p), Some(r)) => format!("{}:{}: {}", p.display(), r.start.line + 1, m.text),
-                _ => m.text.clone(),
-            })
-            .collect();
-        Some(format!("Build failed:\n{}", errors.join("\n")))
-    } else {
-        None
-    };
+    let failure = launch_failure(&result);
     let class_dirs = |module: &Path| {
         if plan.system == BuildSystem::Maven
             && let Some(m) = &model.maven
@@ -1515,6 +1553,24 @@ pub fn build_for_launches(
         .iter()
         .map(|m| LaunchBuild { class_dirs: class_dirs(m), failure: failure.clone(), written_classes: Vec::new() })
         .collect())
+}
+
+/// What a failed launch build reports: its first errors. `None` when it succeeded.
+pub fn launch_failure(result: &BuildResult) -> Option<String> {
+    if result.success {
+        return None;
+    }
+    let errors: Vec<String> = result
+        .messages
+        .iter()
+        .filter(|m| m.severity == Severity::Error)
+        .take(5)
+        .map(|m| match (&m.path, m.range) {
+            (Some(p), Some(r)) => format!("{}:{}: {}", p.display(), r.start.line + 1, m.text),
+            _ => m.text.clone(),
+        })
+        .collect();
+    Some(format!("Build failed:\n{}", errors.join("\n")))
 }
 
 /// Maven output directories for a launch, including directories that have yet to be created.
@@ -1647,10 +1703,10 @@ mod tests {
                 assert_eq!(p.system, BuildSystem::Go);
                 assert_eq!(p.steps.len(), 3);
                 for (step, module) in p.steps.iter().zip(["api", "lib with spaces", "../shared"]) {
-                    assert_eq!(step.cwd, dunce::canonicalize(root.join(module)).unwrap());
+                    assert_eq!(step.cwd, ide_core::canonicalize(root.join(module)).unwrap());
                     assert_eq!(
                         step.env["GOWORK"],
-                        dunce::canonicalize(root.join("go.work")).unwrap().to_string_lossy()
+                        ide_core::canonicalize(root.join("go.work")).unwrap().to_string_lossy()
                     );
                     let expected =
                         if kind == BuildKind::Rebuild { vec!["build", "-a", "./..."] } else { vec!["build", "./..."] };
@@ -1761,7 +1817,7 @@ mod tests {
     fn absolute_linked_roots_build_the_project_and_external_source_module() {
         let wrapper = if cfg!(windows) { "gradlew.bat" } else { "gradlew" };
         let temp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(temp.path()).unwrap();
+        let base = ide_core::canonicalize(temp.path()).unwrap();
         let root = base.join("workspace");
         let external = base.join("external");
         std::fs::create_dir(&root).unwrap();
@@ -1854,7 +1910,7 @@ mod tests {
     #[test]
     fn xcodebuild_paths_through_a_symlink_map_to_the_project() {
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap().join("Demo");
+        let root = ide_core::canonicalize(tmp.path()).unwrap().join("Demo");
         std::fs::create_dir(&root).unwrap();
         std::fs::write(root.join("A.swift"), "let x = y\n").unwrap();
         let link = tmp.path().join("link");
@@ -2587,7 +2643,7 @@ mod tests {
         let root = tmp.path();
         write(root, "app/pom.xml", "<project/>");
         let model = reactor_model();
-        for (test, goal) in [(false, "compile"), (true, "test-compile")] {
+        for (test, goal) in [(false, "process-classes"), (true, "process-test-classes")] {
             // A normal launch is incremental: no `clean` (IDEA's Make, not Rebuild).
             let plan = launch_plan(root, &model, &root.join("app"), test, BuildKind::Build, &CancellationToken::new())
                 .unwrap();
@@ -2651,7 +2707,7 @@ mod tests {
         let plan = merged_launch_plan(root, &model, &modules(&["lib", "app", "lib"]), false, BuildKind::Build, &cancel)
             .unwrap();
         assert_eq!(plan.steps.len(), 1);
-        assert_eq!(plan.steps[0].args.last().unwrap(), "compile");
+        assert_eq!(plan.steps[0].args.last().unwrap(), "process-classes");
         assert_eq!(selection(plan), Some(("app,lib".into(), "-am".into(), 10)));
         // One module: exactly the single launch's step.
         let single = merged_launch_plan(root, &model, &modules(&["app"]), true, BuildKind::Rebuild, &cancel).unwrap();
@@ -2923,7 +2979,7 @@ mod tests {
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let root = ide_core::canonicalize(tmp.path()).unwrap();
         for args in [
             &["new", "console", "-n", "App", "-o", "App"][..],
             &["new", "sln", "-n", "Sln", "--format", "slnx"],
@@ -2971,6 +3027,65 @@ mod tests {
         }
     }
 
+    /// The `dotnet` CLI only builds SDK-style projects: a legacy (non-SDK-style) project targets
+    /// the full .NET Framework, and the SDK's MSBuild dies in `GenerateResource` (MSB4216), so
+    /// build/publish plans reject it with an actionable error instead.
+    #[test]
+    fn dotnet_build_and_publish_reject_a_legacy_framework_project_with_an_actionable_error() {
+        let dir = tempfile::tempdir().unwrap();
+        let legacy = concat!(
+            "<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\" ToolsVersion=\"15.0\">",
+            "<PropertyGroup><TargetFrameworkVersion>v4.8</TargetFrameworkVersion><OutputType>WinExe</OutputType></PropertyGroup>",
+            "</Project>"
+        );
+        std::fs::create_dir_all(dir.path().join("Legacy")).unwrap();
+        let project = dir.path().join("Legacy/Legacy.csproj");
+        std::fs::write(&project, legacy).unwrap();
+        std::fs::write(dir.path().join("LegacyRoot.csproj"), legacy).unwrap();
+        for plan in [
+            super::dotnet_file_plan(&project, "build", true, &[]).map(|_| ()),
+            super::dotnet_file_plan(&project, "publish", false, &[]).map(|_| ()),
+            super::dotnet_steps(project.parent().unwrap(), BuildKind::Build, Some(&project)).map(|_| ()),
+            super::dotnet_steps(dir.path(), BuildKind::Build, None).map(|_| ()),
+        ] {
+            let err = plan.unwrap_err().to_string();
+            assert!(err.contains("MSBuild"), "{err}");
+            assert!(err.contains(".NET Framework"), "{err}");
+        }
+        // Both legacy markers alone reject too: the msbuild/2003 namespace, or a declared
+        // TargetFrameworkVersion without the namespace.
+        for (name, xml) in [
+            ("LegacyNamespace.csproj", "<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\" />"),
+            (
+                "LegacyVersion.csproj",
+                "<Project><PropertyGroup><TargetFrameworkVersion>v4.8</TargetFrameworkVersion></PropertyGroup></Project>",
+            ),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, xml).unwrap();
+            assert!(super::dotnet_file_plan(&path, "build", true, &[]).is_err(), "{name}");
+        }
+        // NuGet-only commands stay on the dotnet CLI, where they work for legacy projects.
+        assert!(super::dotnet_file_plan(&project, "restore", true, &[]).is_ok());
+        // SDK-style, plain and hybrid projects keep building with dotnet.
+        for (name, xml) in [
+            ("Modern.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />"),
+            ("Plain.csproj", "<Project />"),
+            (
+                "Hybrid.csproj",
+                "<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\" Sdk=\"Microsoft.NET.Sdk\" />",
+            ),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, xml).unwrap();
+            assert!(super::dotnet_file_plan(&path, "build", true, &[]).is_ok(), "{name}");
+            assert!(super::dotnet_steps(dir.path(), BuildKind::Build, Some(&path)).is_ok(), "{name}");
+        }
+        let sln = dir.path().join("Apps.sln");
+        std::fs::write(&sln, "").unwrap();
+        assert!(super::dotnet_steps(dir.path(), BuildKind::Build, None).is_ok(), "a solution still builds");
+    }
+
     #[test]
     fn dotnet_commands_run_on_one_solution_or_project_file() {
         use super::DotnetCommand;
@@ -3005,7 +3120,7 @@ mod tests {
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let root = ide_core::canonicalize(tmp.path()).unwrap();
         let new = ["new", "console", "-n", "App", "-o", "App"];
         assert!(std::process::Command::new("dotnet").args(new).current_dir(&root).status().unwrap().success());
         let project = root.join("App").join("App.csproj");
@@ -3082,7 +3197,7 @@ mod tests {
     fn t4_renders_and_reports_errors_with_the_real_tool() {
         let Some(program) = t4_program() else { return };
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let root = ide_core::canonicalize(tmp.path()).unwrap();
         let template = root.join("Model.tt");
         std::fs::write(
             &template,

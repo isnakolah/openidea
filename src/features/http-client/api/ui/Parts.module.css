@@ -110,7 +110,6 @@
 }
 button.sectionHead,
 .sectionToggle {
-  cursor: pointer;
 }
 .sectionToggle {
   display: flex;
@@ -246,7 +245,6 @@ button.sectionHead,
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .askItem:hover {
   background: var(--bg-hover);

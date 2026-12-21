@@ -1,5 +1,11 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
+import { PageContext } from "../components/context";
 import { validateSettings } from "../model/schema";
+import { openSettings, stagedValue, useSettingsDialog } from "../model/staging";
+import { OptionsPage } from "../pages/OptionsPage";
+import { TOOLS_PAGES } from "../pages/tools";
 
 describe("agent chat settings", () => {
   it("defaults every meter but the cost to on and keeps stored values", () => {
@@ -8,8 +14,10 @@ describe("agent chat settings", () => {
       showWorkTime: true,
       showUsageLimits: true,
       showCost: false,
+      showClaudeStatusLine: false,
       smoothText: true,
       fitWindowWidth: false,
+      optimizePromptButton: true,
       dictationButton: true,
       readAloudVoice: "",
       readAloudSpeed: "normal",
@@ -19,6 +27,7 @@ describe("agent chat settings", () => {
       expandToolOutput: false,
       sendWith: "enter",
       whileRunning: "queue",
+      attachOpenFile: true,
       newTaskApprovals: "bypass",
       networkRetryWindow: "1h",
       resumeInterrupted: "ask",
@@ -37,6 +46,7 @@ describe("agent chat settings", () => {
       codeFontFallback: "",
       codeFontSize: 13,
       defaults: {},
+      customModels: {},
       mcpServers: {},
       mcpRegistryUrl: "",
       skills: {},
@@ -72,6 +82,7 @@ describe("agent chat settings", () => {
       showWorkTime: true,
       showUsageLimits: false,
       showCost: true,
+      showClaudeStatusLine: false,
       fitWindowWidth: true,
     });
     expect(validateSettings({ agents: { fitWindowWidth: "yes" } }).agents.fitWindowWidth).toBe(false);
@@ -87,6 +98,32 @@ describe("agent chat settings", () => {
     expect(agents({}).contextMenuAsk).toBe(true);
     expect(agents({ contextMenuAsk: false }).contextMenuAsk).toBe(false);
     expect(agents({ contextMenuAsk: "no" }).contextMenuAsk).toBe(true);
+  });
+
+  it("keeps the Claude status line enabled and falls back to the default for invalid values", () => {
+    expect(validateSettings({ agents: { showClaudeStatusLine: true } }).agents.showClaudeStatusLine).toBe(true);
+    for (const showClaudeStatusLine of ["true", 1, null]) {
+      expect(validateSettings({ agents: { showClaudeStatusLine } }).agents.showClaudeStatusLine).toBe(false);
+    }
+  });
+
+  it("offers the Claude Code status line only in global settings", () => {
+    const page = TOOLS_PAGES.find((p) => p.id === "agents.chat")!;
+    expect(page.projectScope).not.toBe(true);
+    openSettings(page.id);
+    render(
+      createElement(
+        PageContext.Provider,
+        { value: { pageId: page.id, scope: "global" } },
+        createElement(OptionsPage, { spec: page }),
+      ),
+    );
+    const toggle = screen.getByRole("checkbox", { name: "Show Claude Code status line" });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    const state = useSettingsDialog.getState();
+    expect(stagedValue(state, "global", "agents.showClaudeStatusLine")).toBe(true);
+    expect(stagedValue(state, "project", "agents.showClaudeStatusLine")).toBe(false);
   });
 
   it("keeps the voice choices and drops invalid ones", () => {
@@ -111,6 +148,7 @@ describe("agent chat settings", () => {
         thinking: "collapsed",
         toolCalls: "nope",
         sendWith: "modEnter",
+        attachOpenFile: false,
         newTaskApprovals: "ask",
         networkRetryWindow: "4h",
         resumeInterrupted: "window",
@@ -120,12 +158,14 @@ describe("agent chat settings", () => {
         workInIde: false,
         idleReleaseMinutes: 30,
         defaults: { claude: { model: "opus", effort: 3 }, codex: "x" },
+        customModels: { codex: ["relay/glm-6", 3], claude: "x" },
       },
     }).agents;
     expect(stored).toMatchObject({
       thinking: "collapsed",
       toolCalls: "grouped",
       sendWith: "modEnter",
+      attachOpenFile: false,
       newTaskApprovals: "ask",
       networkRetryWindow: "4h",
       resumeInterrupted: "window",
@@ -135,6 +175,7 @@ describe("agent chat settings", () => {
       workInIde: false,
       idleReleaseMinutes: 30,
       defaults: { claude: { model: "opus" }, codex: {} },
+      customModels: { codex: ["relay/glm-6"], claude: [] },
     });
     expect(validateSettings({ agents: { newTaskApprovals: "never" } }).agents.newTaskApprovals).toBe("bypass");
     expect(validateSettings({ agents: { sessionSwitch: "always" } }).agents.sessionSwitch).toBe("switch");

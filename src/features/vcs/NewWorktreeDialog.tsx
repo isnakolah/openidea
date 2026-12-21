@@ -130,7 +130,6 @@ function WorktreeForm({
   const liveForm = useRef(false);
   const leaveFocusInEditor = useRef(false);
   const disposeIncludeEdit = useRef<(() => void) | undefined>(undefined);
-  const { ref: branchInput, clean: cleanBranch } = useSanitizedField(cleanUpBranchNameOnTyping);
 
   useEffect(() => {
     let live = true;
@@ -165,6 +164,11 @@ function WorktreeForm({
   const createLocal = createBranch ?? !!occupied;
   const shortName = source?.kind === "remote" ? shortRemoteName(source.name) : (source?.name ?? "");
   const branchName = (branch ?? (occupied ? `${shortName}-wt` : shortName)).trim();
+  const { input: branchInput, composing } = useSanitizedField(
+    branch ?? branchName,
+    setBranch,
+    cleanUpBranchNameOnTyping,
+  );
   const main = data?.worktrees.find((tree) => tree.main);
   const base = main?.path ?? repo ?? "";
   const folderName = (
@@ -190,17 +194,10 @@ function WorktreeForm({
   const invalid = sourceError ?? branchError ?? nameError ?? locationError ?? scriptError;
   const copyLocal = !!include?.exists && (copyConfig ?? true);
   const formBusy = busy || includeStage !== "idle";
-  const includeLoading = !include && !includeError;
+  const cannotCreate = composing || (!include && !includeError) || !!invalid;
 
   const create = async (openAfter: boolean) => {
-    if (
-      invalid ||
-      !source ||
-      includeLoading ||
-      submitting.current ||
-      projectRoot !== useProject.getState().project?.root
-    )
-      return;
+    if (cannotCreate || !source || submitting.current || projectRoot !== useProject.getState().project?.root) return;
     submitting.current = true;
     setBusy(true);
     setError(undefined);
@@ -362,10 +359,10 @@ function WorktreeForm({
         {
           label: "Create and Open",
           role: "default",
-          disabled: formBusy || includeLoading || !!invalid,
+          disabled: formBusy || cannotCreate,
           onClick: () => void create(true),
         },
-        { label: "Create", disabled: formBusy || includeLoading || !!invalid, onClick: () => void create(false) },
+        { label: "Create", disabled: formBusy || cannotCreate, onClick: () => void create(false) },
         setupRequest
           ? {
               label: "Skip Setup",
@@ -430,16 +427,7 @@ function WorktreeForm({
             checked={createLocal}
             onChange={setCreateBranch}
           />
-          {createLocal && (
-            <Input
-              ref={branchInput}
-              aria-label="New branch name"
-              mono
-              disabled={formBusy}
-              value={branch ?? branchName}
-              onChange={(e) => setBranch(cleanBranch(e))}
-            />
-          )}
+          {createLocal && <Input {...branchInput} aria-label="New branch name" mono disabled={formBusy} />}
           <label className={styles.worktreeLabel} htmlFor="worktree-name">
             <T>Name:</T>
           </label>

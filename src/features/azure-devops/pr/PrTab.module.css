@@ -227,7 +227,6 @@
   background: none;
   color: var(--fg-secondary);
   font: inherit;
-  cursor: pointer;
 }
 .filterOn {
   background: var(--bg-editor);
@@ -314,7 +313,6 @@
   color: var(--fg);
   font: inherit;
   text-align: start;
-  cursor: pointer;
 }
 .file:hover {
   background: var(--bg-hover);

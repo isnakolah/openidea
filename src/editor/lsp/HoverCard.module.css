@@ -292,7 +292,6 @@
   background: none;
   color: var(--fg-muted);
   font: inherit;
-  cursor: pointer;
 }
 
 .toggle:hover {
@@ -482,7 +481,6 @@
   padding: 0 var(--space-2);
   border-radius: var(--radius-control);
   font: inherit;
-  cursor: pointer;
   /* A fix can name something longer than the card. */
   box-sizing: border-box;
   max-width: 100%;

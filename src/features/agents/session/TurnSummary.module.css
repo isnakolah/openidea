@@ -44,7 +44,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .file:hover {
   background: var(--bg-tree-hover);

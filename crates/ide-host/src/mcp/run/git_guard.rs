@@ -913,6 +913,7 @@ mod tests {
                     window: "main".into(),
                     args,
                     cancel: CancellationToken::new(),
+                    confirm_wait_ms: Default::default(),
                 }
             }
 
@@ -1263,8 +1264,16 @@ mod tests {
                 stage: vec![f.repo.join("a.txt").into()],
                 ..Default::default()
             };
-            let hash =
-                crate::ops::vcs::vcs_commit(&f.host, "main", None, "user's commit".into(), options).await.unwrap();
+            let hash = crate::ops::vcs::vcs_commit(
+                &f.host,
+                "main",
+                None,
+                "user's commit".into(),
+                options,
+                ide_core::RequestId::next(),
+            )
+            .await
+            .unwrap();
             assert!(!hash.is_empty());
             let wait = f.call("wait_for_run", json!({ "name": "long", "timeout": 20000 }));
             let project = wait.project.clone();
@@ -1287,7 +1296,16 @@ mod tests {
                 stage: vec![f.repo.join("a.txt").into()],
                 ..Default::default()
             };
-            crate::ops::vcs::vcs_commit(&f.host, "main", None, "user's second".into(), options).await.unwrap();
+            crate::ops::vcs::vcs_commit(
+                &f.host,
+                "main",
+                None,
+                "user's second".into(),
+                options,
+                ide_core::RequestId::next(),
+            )
+            .await
+            .unwrap();
             // Nothing is told until a later call looks, after the command ended (the poller may look first).
             tokio::time::sleep(Duration::from_secs(6)).await;
             let status = f.call("get_run_status", json!({ "name": "long" }));

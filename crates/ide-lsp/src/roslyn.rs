@@ -167,26 +167,6 @@ pub(crate) fn projects_under_new_editorconfigs(created: &[PathBuf]) -> Vec<PathB
         .collect()
 }
 
-/// The projects in the folders above `files`, up to the root each is under. Reporting them as
-/// changed has Roslyn reload them, with the source files created since it loaded them.
-pub(crate) fn projects_above<'a>(files: impl IntoIterator<Item = &'a Path>, roots: &[PathBuf]) -> Vec<PathBuf> {
-    // Each folder once: a checkout creates many files under the same folders.
-    let dirs: BTreeSet<&Path> = files
-        .into_iter()
-        .flat_map(|p| p.ancestors().skip(1).take_while(|dir| roots.iter().any(|root| dir.starts_with(root))))
-        .collect();
-    let mut projects: Vec<PathBuf> = dirs
-        .into_iter()
-        .filter_map(|dir| std::fs::read_dir(dir).ok())
-        .flatten()
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|path| is_project(path) && path.is_file())
-        .collect();
-    projects.sort();
-    projects.dedup();
-    projects
-}
-
 /// The projects an open document belongs to. A file the editor creates is opened before the
 /// watcher reports it, so Roslyn first has it among its miscellaneous files, where the project's
 /// other types are unknown.
@@ -322,11 +302,15 @@ fn is_project(path: &Path) -> bool {
     })
 }
 
+pub(crate) fn is_project_file(path: &Path) -> bool {
+    is_project(path) && path.is_file()
+}
+
 fn canonical_project(path: &Path) -> Option<PathBuf> {
     if !is_project(path) {
         return None;
     }
-    let real = dunce::canonicalize(path).ok()?;
+    let real = ide_core::canonicalize(path).ok()?;
     (is_project(&real) && real.is_file()).then_some(real)
 }
 
@@ -337,7 +321,7 @@ const MAX_PROJECT_BYTES: u64 = 1024 * 1024;
 
 /// Discovers literal, unconditional references outside `root`, without evaluating MSBuild.
 pub(crate) fn startup_projects(root: &Path) -> (Vec<PathBuf>, BTreeSet<PathBuf>) {
-    let Ok(root) = dunce::canonicalize(root) else { return Default::default() };
+    let Ok(root) = ide_core::canonicalize(root) else { return Default::default() };
     // Only projects with unresolved references can need a reload when a new project appears.
     let mut unresolved = BTreeSet::new();
     let mut seen = BTreeSet::new();
@@ -471,7 +455,7 @@ mod tests {
     #[test]
     fn follows_literal_sibling_items_but_not_comments_or_conditional_items() {
         let tmp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let base = ide_core::canonicalize(tmp.path()).unwrap();
         let root = base.join("App");
         std::fs::create_dir(&root).unwrap();
         std::fs::write(
@@ -502,7 +486,7 @@ mod tests {
     #[test]
     fn does_not_follow_a_non_project_include_even_if_it_points_to_a_project() {
         let tmp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let base = ide_core::canonicalize(tmp.path()).unwrap();
         let root = base.join("App");
         std::fs::create_dir(&root).unwrap();
         std::fs::write(
@@ -519,7 +503,7 @@ mod tests {
     #[test]
     fn stops_at_the_reference_depth_limit() {
         let tmp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let base = ide_core::canonicalize(tmp.path()).unwrap();
         let root = base.join("App");
         std::fs::create_dir(&root).unwrap();
         std::fs::write(
@@ -545,7 +529,7 @@ mod tests {
     #[test]
     fn projects_referenced_from_outside_the_root_are_found_through_each_other() {
         let tmp = tempfile::tempdir().unwrap();
-        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let base = ide_core::canonicalize(tmp.path()).unwrap();
         let write = |path: &str, text: &str| {
             std::fs::create_dir_all(base.join(path).parent().unwrap()).unwrap();
             std::fs::write(base.join(path), text).unwrap();
@@ -630,17 +614,5 @@ mod tests {
         ));
         assert!(!finished_project_load("[FileBasedProgramsProjectSystem] Completed (re)load of 1 project(s)"));
         assert!(!finished_project_load("[LanguageServerProjectSystem] Successfully completed load of /a/Api.csproj"));
-    }
-
-    #[test]
-    fn projects_above_stop_at_the_root() {
-        let tmp = tempfile::tempdir().unwrap();
-        let root = tmp.path().join("src");
-        std::fs::create_dir_all(root.join("Api/Features")).unwrap();
-        for project in ["Outside.csproj", "src/Api/Api.csproj", "src/Api/Features/notes.txt"] {
-            std::fs::write(tmp.path().join(project), "").unwrap();
-        }
-        let file = root.join("Api/Features/Todo.cs");
-        assert_eq!(projects_above([file.as_path()], std::slice::from_ref(&root)), [root.join("Api/Api.csproj")]);
     }
 }

@@ -19,6 +19,7 @@ import { isVirtualUri } from "@/platform/virtualDocs";
 import { call, commands } from "@/platform/ipc";
 import {
   maybeEditorService,
+  notifyTabTitlesChanged,
   provideAgentsService,
   registerAgentContextSource,
   registerChatCardRenderer,
@@ -66,6 +67,7 @@ import {
   backToAutomation,
   closeAutomationDialog,
   confirmDiscardAutomationPrompt,
+  hasUnsavedAutomationPrompt,
   openAutomationDialog,
   openAutomationPrompt,
   openAutomations,
@@ -74,7 +76,8 @@ import {
   useAutomations,
 } from "./automationsModel";
 import { openWorkspaceObservability, openSessionUsage, type TurnUsageTarget } from "./observabilityModel";
-import { sendPaths, sendSelection, trackEditorCopies } from "./references";
+import { trackEditorCopies } from "./references";
+import { sendToAgent } from "./terminalAgent";
 import { copyAgentReferenceActions, registerCopyAgentReference } from "./copyReference";
 import { diagnoseCommandFailure, isCommandFailure } from "./commandFailure";
 import { askAboutNetworkRequest, isNetworkRequestDraft } from "./networkRequest";
@@ -102,6 +105,8 @@ import {
   closeAndNewTask,
   connect,
   disconnect,
+  draftAgentIcon,
+  hasUnsentImages,
   loadEntries,
   openHome,
   openTaskWithPrompt,
@@ -112,6 +117,7 @@ import {
   setAutoResumeOnce,
   trackNetworkOnline,
   trackPromptHistory,
+  trackRemovedElsewhere,
   useAgents,
   sessionLocation,
 } from "./store";
@@ -128,6 +134,7 @@ import { installReadAloud } from "./readAloud";
 import { replyActions } from "./replyActions";
 import { codeBlockActions } from "./codeBlockActions";
 import { copyImageAction } from "./imageActions";
+import { watchTaskbarFlash } from "./taskbarFlash";
 import { activateTaskWindows, moveTaskToWindow, prepareTaskWindowInput, taskTabClosed } from "./taskWindows";
 import { auxiliaryWindow } from "@/platform/auxWindow";
 import { activateWorkItems } from "./workItemsActivate";
@@ -163,6 +170,36 @@ function trackAgentButtonSetting(): () => void {
   };
 }
 
+function trackAutomationPromptDirty(): () => void {
+  const sync = () => setContext("unsavedAutomationPrompt", hasUnsavedAutomationPrompt());
+  sync();
+  const off = useAutomations.subscribe(sync);
+  return () => {
+    off();
+    clearContext("unsavedAutomationPrompt");
+  };
+}
+
+function trackUnsentImages(): () => void {
+  const sync = () => setContext("unsentAgentImages", hasUnsentImages());
+  sync();
+  const off = useAgents.subscribe((s, prev) => {
+    if (s.composers !== prev.composers || s.stashes !== prev.stashes || s.queuedEdits !== prev.queuedEdits) sync();
+  });
+  return () => {
+    off();
+    clearContext("unsentAgentImages");
+  };
+}
+
+function trackTabIcons(): () => void {
+  return useAgents.subscribe((s, prev) => {
+    if (s.providers === prev.providers && s.draft.provider === prev.draft.provider) return;
+    if (draftAgentIcon(s.providers, s.draft.provider) !== draftAgentIcon(prev.providers, prev.draft.provider))
+      notifyTabTitlesChanged();
+  });
+}
+
 /** A lightweight editor window has agents only once it shows a conversation. */
 const agentsHere = () => !auxiliaryWindow() || useAgents.getState().loaded;
 
@@ -182,7 +219,11 @@ export function activate(): () => void {
     activateTaskWindows(),
     activateFollow(),
     activateWorkItems(),
+    trackAutomationPromptDirty(),
+    trackUnsentImages(),
+    trackTabIcons(),
     trackPromptHistory(),
+    trackRemovedElsewhere(),
     trackNetworkOnline(),
     publishTicketSessions(),
     onPhoneReconnect({
@@ -240,6 +281,7 @@ export function activate(): () => void {
     trackComparisonAvailability(),
     registerActions(copyAgentReferenceActions),
     registerCopyAgentReference(),
+    watchTaskbarFlash(),
     registerAgentContextSource({
       id: "changes",
       title: "Changes",
@@ -481,10 +523,7 @@ export function activate(): () => void {
       kind: HOME_KIND,
       component: lazyComponent(() => import("./HomeEditor").then((m) => m.HomeEditor), { prefetch: true }),
       title: () => "New Agent Task",
-      icon: (input) => {
-        const task = useAgents.getState().tasks.get((input.data as { task: string }).task);
-        return task ? agentIcon(task.provider) : "toolwindow-agents";
-      },
+      icon: () => draftAgentIcon(),
       onTabClose: (tabId) => clearAgentTabFontZoom(tabId),
       restorable: true,
       // Mounting it again on every switch rebuilds the composer and refetches the agent, models and branches.
@@ -825,16 +864,14 @@ export function activate(): () => void {
         id: "agents.sendToAgent",
         title: "Send to Agent",
         description:
-          "Adds the editor selection (or the file) as an @ reference to the agent message typed last; a string[] `arg` sends those paths.",
+          "Adds the editor selection (or the file) as an @ reference to the agent message typed last, or types it into an agent running in a terminal; a string[] `arg` sends those paths.",
         category: "Agents",
         icon: "toolwindow-agents",
         when: "projectOpen",
         keywords: ["agent", "chat", "context", "reference", "selection"],
         enabled: agentsHere,
-        run: ({ arg }) => {
-          if (Array.isArray(arg)) sendPaths(arg.filter((p): p is string => typeof p === "string"));
-          else sendSelection();
-        },
+        run: ({ arg }) =>
+          sendToAgent(Array.isArray(arg) ? arg.filter((p): p is string => typeof p === "string") : undefined),
       },
       {
         id: "agents.attachReference",

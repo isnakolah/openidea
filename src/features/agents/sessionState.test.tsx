@@ -8,6 +8,7 @@ import { useProject } from "@/platform/project";
 import { setContext } from "@/platform/context";
 import { deferred } from "@/test/deferred";
 import { EditorShownProvider } from "@/workbench/contributions";
+import { useFormFactor } from "@/platform/formFactor";
 import { hideContextMenu, useContextMenuStore } from "@/ui";
 import type { AgentProvider, AgentChange, AgentCommit, AgentEntry, AgentTask } from "@/bindings";
 import { AgentsView } from "./AgentsView";
@@ -34,6 +35,7 @@ import {
   useAgents,
 } from "./store";
 import { ImportSessionsOverlay } from "./ImportSessionsDialog";
+import { useSessionListOptions } from "./sessionListOptions";
 import { useChangesOptions } from "./changesOptions";
 import { taskActions } from "./taskActions";
 import { replyActions } from "./replyActions";
@@ -75,6 +77,7 @@ const backend = vi.hoisted(() => ({
   errors: [] as Array<[string, string]>,
   errorWait: null as Promise<void> | null,
   externalCalls: 0,
+  externalScopes: [] as string[],
   externalWait: null as Promise<void> | null,
   externalError: null as string | null,
   accepted: [] as Array<[string, string[] | null]>,
@@ -150,8 +153,9 @@ vi.mock("@/platform/ipc", async (original) => ({
       if (backend.questionError) throw new Error(backend.questionError);
       return { status: "ok", data: null };
     },
-    agentExternalSessions: async () => {
+    agentExternalSessions: async (scope: string) => {
       backend.externalCalls += 1;
+      backend.externalScopes.push(scope);
       await backend.externalWait;
       if (backend.externalError !== null) throw new Error(backend.externalError);
       return { status: "ok", data: backend.external };
@@ -330,6 +334,7 @@ beforeEach(() => {
   backend.errors = [];
   backend.errorWait = null;
   backend.externalCalls = 0;
+  backend.externalScopes = [];
   backend.externalWait = null;
   backend.externalError = null;
   backend.accepted = [];
@@ -351,8 +356,10 @@ beforeEach(() => {
     tasks: new Map([task("A"), task("B")].map((t) => [t.id, t])),
     entries: new Map(backend.entries),
     external: [],
+    externalScope: "project",
     externalError: null,
   });
+  useSessionListOptions.setState({ scope: "project", sort: "newest" });
 });
 
 it("shows a Codex auto approval as a completed permission and keeps other warnings as alerts", async () => {
@@ -389,6 +396,19 @@ it("uses the original agent for auto approvals after a handoff", async () => {
   render(<SessionEditor input={input("A")} />);
   expect((await screen.findByText(previous)).closest('[role="status"]')).toBeInTheDocument();
   expect(screen.getByRole("alert")).toHaveTextContent(current);
+});
+
+it("shows an agent's warning as a notice, not an error", async () => {
+  const warning = "clamping SessionEnd hook timeout to 3s in hooks.json";
+  backend.entries.set("A", [
+    { type: "user", text: "hello", attachments: [], images: [], steered: false, sentMs: null, doneMs: null },
+    { type: "error", message: warning, warning: true },
+    { type: "agent", text: "Hi" },
+  ]);
+  useAgents.setState({ tasks: new Map([["A", task("A")]]), entries: new Map(backend.entries) });
+  render(<SessionEditor input={input("A")} />);
+  expect((await screen.findByText(warning)).closest('[role="status"]')).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("offers recovery for a Codex writer conflict and keeps the failed message in a fork", async () => {
@@ -2473,47 +2493,54 @@ describe("a pending permission request above the composer", () => {
     expect(screen.getByRole("menuitem", { name: /Always Allow: Commands like python3 …/ })).toBeInTheDocument();
   });
 
-  it.each(options)("sends the original $kind option id, then records it in the conversation", async (option) => {
-    const pending: AgentEntry = {
-      type: "permission",
-      id: 12,
-      title: `Run ${command}`,
-      command,
-      options,
-      chosen: null,
-    };
-    backend.answers = [];
-    backend.entries.set("A", [pending]);
-    useAgents.setState({ entries: new Map(backend.entries) });
-    render(<SessionEditor input={input("A")} />);
-    const card = await screen.findByRole("region", {
-      name: "codex wants to run a command",
-    });
-    const more = { allow_always: "More ways to answer", reject_always: "More ways to decline" }[option.kind];
-    if (more) {
-      fireEvent.click(within(card).getByRole("button", { name: more }));
-      fireEvent.click(screen.getByRole("menuitem"));
-    } else {
-      const button = within(card).getByRole("button", { name: option.name });
-      button.focus();
-      fireEvent.click(button);
-    }
-    await waitFor(() => expect(backend.answers).toEqual([["A", 12, option.id]]));
-    act(() =>
-      useAgents.setState({
-        entries: new Map(backend.entries).set("A", [{ ...pending, chosen: option.name }]),
-      }),
-    );
-    expect(card).not.toBeInTheDocument();
-    const record = within(stream()).getByRole("region", {
-      name: "codex wants to run a command",
-    });
-    expect(record.querySelector("pre")).toBeNull();
-    expect(within(record).queryByRole("button")).toBeNull();
-    expect(record.textContent).toContain("python3 …");
-    expect(record.textContent).not.toContain("write_text");
-    await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus());
-  });
+  it.each(options)(
+    "sends the original $kind option id and records only denials in the conversation",
+    async (option) => {
+      const pending: AgentEntry = {
+        type: "permission",
+        id: 12,
+        title: `Run ${command}`,
+        command,
+        options,
+        chosen: null,
+      };
+      backend.answers = [];
+      backend.entries.set("A", [pending]);
+      useAgents.setState({ entries: new Map(backend.entries) });
+      render(<SessionEditor input={input("A")} />);
+      const card = await screen.findByRole("region", {
+        name: "codex wants to run a command",
+      });
+      const more = { allow_always: "More ways to answer", reject_always: "More ways to decline" }[option.kind];
+      if (more) {
+        fireEvent.click(within(card).getByRole("button", { name: more }));
+        fireEvent.click(screen.getByRole("menuitem"));
+      } else {
+        const button = within(card).getByRole("button", { name: option.name });
+        button.focus();
+        fireEvent.click(button);
+      }
+      await waitFor(() => expect(backend.answers).toEqual([["A", 12, option.id]]));
+      act(() =>
+        useAgents.setState({
+          entries: new Map(backend.entries).set("A", [{ ...pending, chosen: option.name }]),
+        }),
+      );
+      expect(card).not.toBeInTheDocument();
+      if (option.kind.startsWith("allow")) {
+        expect(within(stream()).queryByRole("region", { name: "codex wants to run a command" })).toBeNull();
+      } else {
+        const record = within(stream()).getByRole("region", {
+          name: "codex wants to run a command",
+        });
+        expect(record.querySelector("pre")).toBeNull();
+        expect(within(record).queryByRole("button")).toBeNull();
+        expect(record.textContent).toContain("python3 …");
+        expect(record.textContent).not.toContain("write_text");
+      }
+      await waitFor(() => expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus());
+    },
+  );
 
   it("is answered with a number key when the focus isn't in a text field", async () => {
     const pending: AgentEntry = {
@@ -4174,7 +4201,52 @@ describe("import sessions dialog", () => {
     open();
     expect(screen.queryByText("No sessions from other apps")).toBeNull();
     await act(async () => release());
-    await waitFor(() => expect(screen.getByText("No sessions from other apps")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("No sessions in this project")).toBeInTheDocument());
+  });
+
+  it("lists every project when All projects is chosen, and names the folder of each", async () => {
+    useProject.setState({ project: { root: "/work/app" } as never });
+    backend.external = [...sessions, third];
+    open();
+    await listed("Login fix");
+    expect(backend.externalScopes).toEqual(["project"]);
+    expect(screen.queryByText("api")).toBeNull();
+
+    fireEvent.click(screen.getByRole("radio", { name: "All projects" }));
+    await waitFor(() => expect(backend.externalScopes).toEqual(["project", "all"]));
+    await listed("Fix flaky test");
+    // Another project's session names its own folder, not the whole path.
+    expect(within(row(/Fix flaky test/)).getByText("api")).toBeInTheDocument();
+    // A session of the open project keeps the folder it always had.
+    expect(within(row(/Login fix/)).queryByText("app")).toBeNull();
+    expect(useAgents.getState().externalScope).toBe("all");
+  });
+
+  it("orders the sessions by the chosen sort", async () => {
+    const rows = [
+      { ...sessions[0]!, sessionId: "old", title: "Older", updatedMs: 100 },
+      { ...sessions[0]!, sessionId: "new", title: "Newer", updatedMs: 300 },
+      { ...sessions[0]!, sessionId: "live", title: "Live now", updatedMs: 200, inUse: true },
+    ];
+    backend.external = rows;
+    open();
+    await listed("Newer");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toMatchObject([
+      expect.stringContaining("Newer"),
+      expect.stringContaining("Live now"),
+      expect.stringContaining("Older"),
+    ]);
+
+    const sortTrigger = () => screen.getByRole("button", { name: "Sort sessions" });
+    fireEvent.click(sortTrigger());
+    fireEvent.click(screen.getByRole("option", { name: /Oldest first/ }));
+    await waitFor(() => expect(sortTrigger()).toHaveTextContent("Oldest first"));
+    await waitFor(() => expect(screen.getAllByRole("option")[0]?.textContent).toContain("Older"));
+
+    fireEvent.click(sortTrigger());
+    fireEvent.click(screen.getByRole("option", { name: /In use first/ }));
+    await waitFor(() => expect(sortTrigger()).toHaveTextContent("In use first"));
+    await waitFor(() => expect(screen.getAllByRole("option")[0]?.textContent).toContain("Live now"));
   });
 
   it("shows listing errors instead of rows", async () => {
@@ -4380,6 +4452,28 @@ describe("accept changes", () => {
     });
   };
 
+  it("keeps phone review actions behind More and confirms before rollback", async () => {
+    worktreeChanges();
+    backend.confirmAnswer = false;
+    const initial = useFormFactor.getState();
+    useFormFactor.setState({ formFactor: "phone", touch: true });
+    try {
+      renderChanges("A");
+      await changedFiles();
+      const toolbar = within(screen.getByRole("toolbar", { name: "Combined Changes Diff" }));
+      expect(toolbar.getByText("+8")).toBeInTheDocument();
+      expect(toolbar.queryByRole("button", { name: "Rollback All Changes…" })).toBeNull();
+      expect(toolbar.queryByRole("button", { name: "Next File" })).toBeNull();
+      fireEvent.click(toolbar.getByRole("button", { name: "More Actions" }));
+      expect(screen.getByRole("menuitem", { name: "Accept All Changes…" })).toBeEnabled();
+      fireEvent.click(screen.getByRole("menuitem", { name: "Rollback All Changes…" }));
+      await waitFor(() => expect(backend.confirmed).toEqual(["Rollback Changes"]));
+      expect(backend.rolledBack).toEqual([]);
+    } finally {
+      act(() => useFormFactor.setState(initial));
+    }
+  });
+
   it("copies a worktree task's changes into the checkout after confirming", async () => {
     worktreeChanges();
     renderChanges("A");
@@ -4450,7 +4544,9 @@ describe("last turn changes", () => {
     expect(useChangesOptions.getState().scope).toBe("turn");
     expect(screen.getByRole("button", { name: /2 changed files/ })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Rollback All Changes…" }));
+    // The Changes tab's own action; the session's strip rolls back the whole task's files.
+    const changesTab = screen.getByRole("region", { name: "Changes" });
+    fireEvent.click(within(changesTab).getByRole("button", { name: "Rollback All Changes…" }));
     await waitFor(() => expect(backend.rolledBack).toEqual([["A", null, "lastTurn"]]));
 
     backend.turnChanges = [];

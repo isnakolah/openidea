@@ -89,13 +89,18 @@ export async function createFromDraft(args: ChatCardActionArgs): Promise<void> {
       for (const c of commits) {
         // oxlint-disable-next-line no-await-in-loop -- in the planned order; a failure stops the rest
         await call(
-          commands.vcsCommit(root, c.message, {
-            amend: false,
-            signOff: false,
-            author: null,
-            runHooks: true,
-            stage: c.files,
-          }),
+          commands.vcsCommit(
+            root,
+            c.message,
+            {
+              amend: false,
+              signOff: false,
+              author: null,
+              runHooks: true,
+              stage: c.files,
+            },
+            nextRequestId(),
+          ),
         );
       }
     }

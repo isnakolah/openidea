@@ -10,7 +10,6 @@
   color: var(--fg-editor);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .line:hover,
 .open {
@@ -60,7 +59,6 @@
   background: var(--bg-fold-placeholder);
   color: var(--fg-fold-placeholder);
   font: inherit;
-  cursor: pointer;
 }
 .foot {
   display: flex;

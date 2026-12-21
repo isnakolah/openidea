@@ -1,11 +1,13 @@
 import { useId, useState } from "react";
 import clsx from "clsx";
-import type { AgentForm, AgentFormField } from "@/bindings";
+import type { AgentForm, AgentFormField, AgentUrlElicitation } from "@/bindings";
 import { useTx } from "@/platform/i18n";
-import { Checkbox, Input, Radio, T } from "@/ui";
+import { isOpenable, openExternalUrl } from "@/platform/openUrl";
+import { Checkbox, Icon, Input, Radio, T } from "@/ui";
 import { RequestActions } from "@/workbench/ChatCard";
 import type { PermissionEntry } from "./permission";
 import type { RowTask } from "./session/shared";
+import type { SubmitDecision } from "./session/QuestionForm";
 import { respond } from "./store";
 import styles from "./Session.module.css";
 
@@ -34,7 +36,17 @@ function isValid(field: AgentFormField, value: string[]) {
 }
 
 /** An agent's open form (ACP elicitation), among the requests above the message box. */
-export function FormCard({ task, entry, form }: { task: RowTask; entry: PermissionEntry; form: AgentForm }) {
+export function FormCard({
+  task,
+  entry,
+  form,
+  onReply,
+}: {
+  task: RowTask;
+  entry: PermissionEntry;
+  form: AgentForm;
+  onReply?: SubmitDecision;
+}) {
   const tx = useTx();
   const [values, setValues] = useState<Values>(() =>
     Object.fromEntries(
@@ -49,14 +61,14 @@ export function FormCard({ task, entry, form }: { task: RowTask; entry: Permissi
   // `decline` declines the form, nothing cancels it, and the values accept it.
   const send = (reply: string | null) => {
     setBusy(true);
-    void respond(task.id, entry.id, reply).finally(() => setBusy(false));
+    void (onReply ? onReply(reply) : respond(task.id, entry.id, reply)).finally(() => setBusy(false));
   };
   const submit = () => {
     if (complete && !busy) send(JSON.stringify(values));
   };
   return (
     <form
-      className={clsx(styles.questionCard, styles.questionCardDocked)}
+      className={clsx(styles.questionCard, !onReply && styles.questionCardDocked)}
       aria-label={entry.title}
       onSubmit={(event) => {
         event.preventDefault();
@@ -67,7 +79,7 @@ export function FormCard({ task, entry, form }: { task: RowTask; entry: Permissi
         if (event.key === "Enter" && event.target instanceof HTMLInputElement) {
           event.preventDefault();
           submit();
-        } else if (event.key === "Escape") {
+        } else if (event.key === "Escape" && !onReply) {
           event.preventDefault();
           send("decline");
         }
@@ -112,6 +124,70 @@ export function FormCard({ task, entry, form }: { task: RowTask; entry: Permissi
             disabled: busy,
             run: () => send(null),
           },
+        ]}
+      />
+    </form>
+  );
+}
+
+function urlHost(url: string) {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+}
+
+/** An agent's URL elicitation (OAuth, browser sign-in, external consent), among the requests above the message box. */
+export function UrlElicitationCard({
+  task,
+  entry,
+  elicitation,
+}: {
+  task: RowTask;
+  entry: PermissionEntry;
+  elicitation: AgentUrlElicitation;
+}) {
+  const tx = useTx();
+  const [busy, setBusy] = useState(false);
+  const openable = isOpenable(elicitation.url);
+  const host = urlHost(elicitation.url);
+  const send = (reply: string | null) => {
+    if (busy) return;
+    setBusy(true);
+    void respond(task.id, entry.id, reply).finally(() => setBusy(false));
+  };
+  const accept = () => {
+    if (!openable || busy) return;
+    setBusy(true);
+    void openExternalUrl(elicitation.url)
+      .then(() => respond(task.id, entry.id, "accept"))
+      .catch(() => {})
+      .finally(() => setBusy(false));
+  };
+  return (
+    <form
+      className={clsx(styles.questionCard, styles.questionCardDocked)}
+      aria-label={entry.title || tx("Open External Link?")}
+      onSubmit={(event) => {
+        event.preventDefault();
+        accept();
+      }}
+    >
+      {entry.title && <p className={styles.formMessage}>{entry.title}</p>}
+      <div className={styles.urlElicitation}>
+        <div className={styles.urlElicitationHeader}>
+          <Icon name="external-link" size={14} />
+          <span className={styles.urlElicitationHost}>{host || elicitation.url}</span>
+        </div>
+        <span className={styles.urlElicitationHref}>{elicitation.url}</span>
+      </div>
+      <RequestActions
+        digits={[]}
+        buttons={[
+          { id: "open", label: tx("Open Link"), kind: "main", disabled: busy || !openable, busy, run: accept },
+          { id: "decline", label: tx("Decline"), kind: "no", disabled: busy, run: () => send("decline") },
+          { id: "cancel", label: tx("Cancel"), kind: "no", disabled: busy, run: () => send(null) },
         ]}
       />
     </form>

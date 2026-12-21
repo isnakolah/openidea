@@ -50,7 +50,6 @@
   border-radius: var(--radius-control);
   background: none;
   color: var(--fg-strong);
-  cursor: pointer;
 }
 .main:focus-visible,
 .dot:focus-visible,
@@ -114,7 +113,6 @@
   border-radius: 3px;
   background: var(--info);
   opacity: 0.65;
-  cursor: pointer;
   transition: width var(--dur-fast) var(--ease);
 }
 .dotCurrent {
@@ -146,7 +144,6 @@
   border-radius: var(--radius-toolbar-button);
   background: none;
   color: var(--fg-secondary);
-  cursor: pointer;
 }
 .count:hover {
   background: var(--bg-toolbar-hover);

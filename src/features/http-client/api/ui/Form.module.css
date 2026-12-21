@@ -67,7 +67,6 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
 }
 .line:hover {
   background: var(--bg-hover);
@@ -123,7 +122,6 @@
   color: var(--fg-muted);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .nestedToggle:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -286,7 +284,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .stepRow:hover {
   background: var(--bg-hover);

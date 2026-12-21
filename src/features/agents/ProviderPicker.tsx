@@ -3,7 +3,7 @@ import type { AgentProvider } from "@/bindings";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { Icon, Select, tooltipAttrs } from "@/ui";
-import { providerIcon } from "./model";
+import { providerLogo } from "./model";
 import { ADD_AGENT, providerOptions } from "./providerOptions";
 import styles from "./ProviderPicker.module.css";
 
@@ -34,7 +34,7 @@ export function ProviderPicker({
   if (provider && onlyProvider(providers, provider.id)) {
     return (
       <span className={styles.only} {...tooltipAttrs(title, undefined, true)}>
-        <Icon name={providerIcon(provider.id, provider.base)} size={14} label={title} />
+        <Icon name={providerLogo(provider)} size={14} label={title} />
       </span>
     );
   }
@@ -44,7 +44,7 @@ export function ProviderPicker({
         variant="ghost"
         aria-label="Agent"
         value={provider?.id ?? null}
-        options={providerOptions(providers, tx, providerIcon)}
+        options={providerOptions(providers, tx)}
         renderValue={(o) => (o?.icon ? <Icon name={o.icon} size={14} /> : tx("Agent"))}
         onChange={(id) => (id === ADD_AGENT ? void executeAction("agents.addAgent") : onChange(id))}
       />

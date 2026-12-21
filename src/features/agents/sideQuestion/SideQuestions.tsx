@@ -4,8 +4,7 @@ import { Button, Icon, IconButton, Spinner } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { sendToTask } from "../askBox/enqueue";
 import { Markdown } from "../Markdown";
-import { providerIcon } from "../model";
-import { useAgents } from "../store";
+import { agentIcon, useAgents } from "../store";
 import { dismissSideQuestion, useTaskSideQuestions, type SideQuestion } from "./store";
 import styles from "./SideQuestions.module.css";
 
@@ -17,7 +16,7 @@ export function SideQuestions({ task }: { task: AgentTask }) {
 
 function SideQuestionCard({ task, q }: { task: AgentTask; q: SideQuestion }) {
   const tx = useTx();
-  const base = useAgents((s) => s.providers.find((p) => p.id === task.provider)?.base);
+  const icon = useAgents((s) => agentIcon(task.provider, s.providers));
   const waiting = q.answer === null && q.error === null;
   const askInChat = () => {
     sendToTask(task.id, q.question).then(
@@ -28,7 +27,7 @@ function SideQuestionCard({ task, q }: { task: AgentTask; q: SideQuestion }) {
   return (
     <section className={styles.card} aria-label={tx("Side question")}>
       <div className={styles.head}>
-        <Icon name={providerIcon(task.provider, base)} size={14} />
+        <Icon name={icon} size={14} />
         <span className={styles.question} title={q.question}>
           {q.question}
         </span>

@@ -7,7 +7,7 @@ import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { BarButton, Icon, IconButton, ToolbarGroup, ToolbarGroupDivider, ToolbarGroupName } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
-import { providerIcon } from "../model";
+import { providerLogo } from "../model";
 import { useWorkflowTitle } from "../session/useWorkflowTitle";
 import { useAgents } from "../store";
 import { pendingRequest } from "../workItems";
@@ -60,7 +60,7 @@ export function SessionWidget() {
           {kind ? (
             <StateMark kind={kind} />
           ) : (
-            <Icon name={provider ? providerIcon(provider.id, provider.base) : "toolwindow-agents"} size={iconSize} />
+            <Icon name={provider ? providerLogo(provider) : "toolwindow-agents"} size={iconSize} />
           )}
         </span>
         <ToolbarGroupName>{name}</ToolbarGroupName>

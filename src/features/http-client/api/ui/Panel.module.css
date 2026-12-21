@@ -28,7 +28,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .title {
   color: var(--fg-strong);
@@ -143,7 +142,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .off {
   color: var(--fg-muted);

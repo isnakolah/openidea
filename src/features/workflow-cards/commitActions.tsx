@@ -5,7 +5,7 @@
  */
 import { executeActionOrThrow, getAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
-import { call, commands, type FileStatus_Serialize } from "@/platform/ipc";
+import { call, commands, nextRequestId, type FileStatus_Serialize } from "@/platform/ipc";
 import { planCommits, type PlannedCommit } from "@/platform/plannedCommits";
 import {
   notifications,
@@ -125,14 +125,19 @@ export async function commitPlanned(args: ChatCardActionArgs, push: boolean): Pr
       const exclude = staged.filter((f) => !files.has(f) && !committed.has(f));
       // oxlint-disable-next-line no-await-in-loop -- in the planned order; a failure stops the rest
       const sha = await call(
-        commands.vcsCommit(root, c.message, {
-          amend: false,
-          signOff: false,
-          author: null,
-          runHooks: true,
-          stage: c.files,
-          exclude,
-        }),
+        commands.vcsCommit(
+          root,
+          c.message,
+          {
+            amend: false,
+            signOff: false,
+            author: null,
+            runHooks: true,
+            stage: c.files,
+            exclude,
+          },
+          nextRequestId(),
+        ),
       );
       made.push({ sha, subject: c.subject });
       c.files.forEach((f) => committed.add(f));

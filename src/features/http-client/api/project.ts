@@ -327,7 +327,9 @@ async function served(path: string): Promise<string | null> {
   const { address } = useApi.getState();
   if (!address) return null;
   try {
-    const answer = await call(commands.httpExecute(nextRequestId(), null, `GET ${address}${path}`, 0, null, null, []));
+    const answer = await call(
+      commands.httpExecute(nextRequestId(), null, `GET ${address}${path}`, 0, null, null, [], null),
+    );
     return answer.response?.status === 200 ? answer.response.body : null;
   } catch {
     return null;

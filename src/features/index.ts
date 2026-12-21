@@ -25,6 +25,7 @@ import { activate as coverage } from "./coverage";
 import { activate as colorPreview } from "./color-preview";
 import { activate as profiler } from "./profiler";
 import { activate as logcat } from "./logcat";
+import { activate as androidPreview } from "./android-preview";
 import { activate as buildTools } from "./build-tools";
 import { activate as build } from "./build";
 import { activate as templates } from "./templates";
@@ -59,6 +60,7 @@ import { activate as rails } from "./rails";
 import { activate as aspnet } from "./aspnet";
 import { activate as thymeleaf } from "./thymeleaf";
 import { activate as jni } from "./jni";
+import { activate as xmlJava } from "./xml-java";
 import { activate as database } from "./database";
 import { activate as graphql } from "./graphql";
 import { activate as deployment } from "./deployment";
@@ -97,6 +99,7 @@ const features: Array<[string, Activate]> = [
   ["color-preview", colorPreview],
   ["profiler", profiler],
   ["logcat", logcat],
+  ["android-preview", androidPreview],
   ["build-tools", buildTools],
   ["build", build],
   ["templates", templates],
@@ -130,6 +133,7 @@ const features: Array<[string, Activate]> = [
   ["aspnet", aspnet],
   ["thymeleaf", thymeleaf],
   ["jni", jni],
+  ["xml-java", xmlJava],
   ["database", database],
   ["graphql", graphql],
   ["deployment", deployment],

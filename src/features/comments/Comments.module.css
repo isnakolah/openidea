@@ -315,7 +315,6 @@
   background: var(--bg-popup);
   box-shadow: inset 0 0 0 1px var(--border-popup);
   color: var(--accent);
-  cursor: pointer;
 }
 .plus:hover {
   background: var(--accent);
@@ -338,7 +337,6 @@
   color: var(--fg-on-accent);
   font-size: var(--fs-tiny);
   font-weight: 600;
-  cursor: pointer;
 }
 /* A folded thread: the pin's bubble, with its message count, at the end of its words. */
 .folded {
@@ -357,7 +355,6 @@
   color: var(--fg-on-accent);
   font-size: var(--fs-tiny);
   font-weight: 600;
-  cursor: pointer;
 }
 .pin:focus-visible,
 .folded:focus-visible,
@@ -372,7 +369,6 @@
   border: 1.5px solid var(--accent);
   border-radius: 4px;
   background: color-mix(in srgb, var(--accent) 8%, transparent);
-  cursor: pointer;
 }
 .dragArea {
   position: absolute;
@@ -453,7 +449,6 @@
   border-radius: 4px;
   color: var(--fg-secondary);
   font-size: var(--fs-small);
-  cursor: pointer;
 }
 .filter:hover {
   background: var(--bg-hover);
@@ -495,7 +490,6 @@
   gap: var(--space-0-5);
   width: 100%;
   padding: 4px 10px 4px 28px;
-  cursor: pointer;
 }
 .row:hover {
   background: var(--bg-hover);

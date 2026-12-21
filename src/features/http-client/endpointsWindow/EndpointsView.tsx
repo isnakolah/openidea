@@ -185,16 +185,47 @@ export function useVisibleEndpoints(): EndpointRow[] {
   );
 }
 
+const moduleKey = (module: string) => `module:${module}`;
+const groupKey = (module: string, group: string) => `group:${module}:${group}`;
+
+/** Collapses every module and group node of the endpoints read so far; nodes that appear later start expanded. */
+function collapseAllEndpoints(): void {
+  const { groupByFile } = useEndpointsViewOptions.getState();
+  const keys = new Set<string>();
+  for (const e of useEndpoints.getState().endpoints) {
+    keys.add(moduleKey(e.module));
+    keys.add(groupKey(e.module, groupByFile ? e.file : groupOf(e.entry)));
+  }
+  useEndpointsView.setState({ collapsed: keys });
+}
+
 export function EndpointsHeaderActions() {
   const loading = useEndpoints((s) => s.loading);
+  const empty = useVisibleEndpoints().length === 0;
   return (
-    <IconButton
-      icon="refresh"
-      size="small"
-      title="Refresh"
-      disabled={loading}
-      onClick={() => void refreshEndpoints()}
-    />
+    <>
+      <IconButton
+        icon="refresh"
+        size="small"
+        title="Refresh"
+        disabled={loading}
+        onClick={() => void refreshEndpoints()}
+      />
+      <IconButton
+        icon="expand-all"
+        size="small"
+        title="Expand All"
+        disabled={empty}
+        onClick={() => useEndpointsView.setState({ collapsed: new Set() })}
+      />
+      <IconButton
+        icon="collapse-all"
+        size="small"
+        title="Collapse All"
+        disabled={empty}
+        onClick={collapseAllEndpoints}
+      />
+    </>
   );
 }
 
@@ -366,7 +397,7 @@ export function EndpointsView() {
     (list: readonly EndpointRow[], module: string): Node[] =>
       groupBy(groupByFile ? list : byPath(list), (e) => (groupByFile ? e.file : groupOf(e.entry))).map((g) => ({
         kind: "group",
-        key: `group:${module}:${g.key}`,
+        key: groupKey(module, g.key),
         name: groupByFile ? basename(g.key) : g.key,
         group: g,
       })),
@@ -376,7 +407,7 @@ export function EndpointsView() {
   const roots = useMemo<Node[]>(() => {
     const modules = groupBy(endpoints, (e) => e.module);
     return modules.length > 1
-      ? modules.map((m) => ({ kind: "module", key: `module:${m.key}`, name: m.key, endpoints: m.endpoints }))
+      ? modules.map((m) => ({ kind: "module", key: moduleKey(m.key), name: m.key, endpoints: m.endpoints }))
       : groupsOf(endpoints, modules[0]?.key ?? "");
   }, [endpoints, groupsOf]);
   const getChildren = useCallback(

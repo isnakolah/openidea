@@ -59,7 +59,6 @@
   color: var(--fg);
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .file {
   padding-left: 30px;
@@ -113,7 +112,6 @@
   background: none;
   color: var(--link);
   font: inherit;
-  cursor: pointer;
 }
 .showAll:hover {
   color: var(--link-hover);

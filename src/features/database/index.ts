@@ -10,6 +10,7 @@ import { onFileOperation } from "@/platform/fileOps";
 import { tx } from "@/platform/i18n";
 import { call, commands, emitLocalIdeEvent, onIdeEvent } from "@/platform/ipc";
 import { registerActions, type ActionContext } from "@/platform/actions";
+import { setContext } from "@/platform/context";
 import { databaseSearchIndex } from "./search";
 import { activeCellGrid } from "./cellActions";
 import {
@@ -25,6 +26,7 @@ import {
   editorService,
   registerEditorDropHandler,
   registerEditorKind,
+  registerMenuGroup,
   registerOverlay,
   registerProjectViewRoot,
   registerServiceView,
@@ -43,6 +45,7 @@ import { installValueEditorActions } from "./valueEditorActions";
 import { registerResultTabActions } from "./resultTabActions";
 import { colorVar, supportsExplain } from "./model";
 import { parseJetbrainsDataSources } from "./jetbrainsDataSources";
+import { offerProjectDataSources } from "./projectDataSources";
 import { DB_CONSOLES_ROOT, SQL_LANGUAGE } from "./sqlLanguage";
 import { TABLE_KIND, tableTitle, type TableRef } from "./tableInput";
 import { DIAGRAM_KIND, diagramTitle } from "./erDiagram";
@@ -55,6 +58,16 @@ import {
   DB_TOOL_WINDOW,
   consoleSource,
   consoleDecorations,
+  alternateRowColors,
+  setAlternateRowColors,
+  TABLE_COLOR_MAPPINGS,
+  tableColorMapping,
+  setTableColorMapping,
+  TABLE_COLOR_MAPPING_SCOPES,
+  tableColorMappingScope,
+  setTableColorMappingScope,
+  colorBooleanColumns,
+  setColorBooleanColumns,
   inEditorResults,
   setInEditorResults,
   loadSources,
@@ -257,6 +270,7 @@ export function activate(): () => void {
     }),
     registerDatabaseWindow(),
     registerResultsDestination(),
+    offerProjectDataSources(),
     // Dropping column rows on an editor inserts their names at the drop position, one per caret.
     registerEditorDropHandler({
       accepts: (type) => type === DB_COLUMNS_DRAG,
@@ -284,6 +298,8 @@ export function activate(): () => void {
     }),
     registerTextEditorWrapper({
       id: "database.csv",
+      title: "CSV editor view",
+      fallback: true,
       matches: isCsvPath,
       component: lazyComponent(() => import("./CsvEditor").then((m) => m.CsvEditor)),
       useSourceHidden: useCsvSourceHidden,
@@ -321,6 +337,14 @@ export function activate(): () => void {
       extensions: lazyEditorExtension(
         (ctx) => ctx.language === "java" && !ctx.virtual,
         () => import("./javaSql").then((m) => m.javaSqlExtension),
+      ),
+    }),
+    registerEditorContribution({
+      id: "database.csharp",
+      order: 59,
+      extensions: lazyEditorExtension(
+        (ctx) => ctx.language === "csharp" && !ctx.virtual,
+        () => import("./csharpSql").then((m) => m.csharpSqlExtension),
       ),
     }),
     // A reopened project starts with a fresh backend: forget the old one's state.
@@ -370,6 +394,17 @@ export function activate(): () => void {
       }
     }),
     () => setFileDecorations("database", new Map()),
+    // An unfinished session (a manual commit, a pending transaction, a running query) keeps the tab awake.
+    useDatabase.subscribe((s) =>
+      setContext(
+        "databaseSessionState",
+        s.manualCommit.size > 0 ||
+          s.pendingTx.size > 0 ||
+          s.consoleModes.size > 0 ||
+          s.consolePendingTx.size > 0 ||
+          Object.keys(s.running).length > 0,
+      ),
+    ),
     watchConsoleSessions(),
     watchIdleConnections(),
     installTableEditorFocus(),
@@ -377,6 +412,17 @@ export function activate(): () => void {
     installCellActions(),
     registerResultTabActions(),
     registerDatabaseTreeActions(),
+    registerMenuGroup({
+      id: "database.runSqlScript",
+      menus: ["projectView"],
+      order: 45,
+      items: (_menu, ctx) => {
+        if (ctx.paths.length !== 1 || ctx.dirs?.[0]) return [];
+        const path = ctx.paths[0]!;
+        if (!/\.(sql|ddl)$/i.test(path)) return [];
+        return [{ kind: "action", action: "db.runSqlScriptFile", arg: path, label: "Run SQL Script" }];
+      },
+    }),
     registerActions([
       {
         id: "db.pluginConnect",
@@ -505,6 +551,46 @@ export function activate(): () => void {
         keywords: ["inline", "results", "console", "grid"],
         toggled: () => inEditorResults(),
         run: () => setInEditorResults(!inEditorResults()),
+      },
+      {
+        id: "db.toggleAlternateRowColors",
+        title: "Alternate Row Colors",
+        description: "Shade every second row of data grids",
+        category: "Tools",
+        keywords: ["striped", "zebra", "rows", "grid"],
+        toggled: () => alternateRowColors(),
+        run: () => setAlternateRowColors(!alternateRowColors()),
+      },
+      ...TABLE_COLOR_MAPPINGS.map(({ mapping, action, title, description }) => ({
+        id: action,
+        title,
+        description,
+        category: "Tools",
+        keywords: ["heatmap", "color", "numbers", "grid"],
+        toggled: () => tableColorMapping() === mapping,
+        run: () => setTableColorMapping(mapping),
+      })),
+      // The range and the boolean switch apply to a mapping: while it is Off they are disabled and
+      // unchecked, as IDEA's are before a mode is picked.
+      ...TABLE_COLOR_MAPPING_SCOPES.map(({ scope, action, title, description }) => ({
+        id: action,
+        title,
+        description,
+        category: "Tools",
+        keywords: ["heatmap", "color", "range", "grid"],
+        enabled: () => tableColorMapping() !== "off",
+        toggled: () => tableColorMapping() !== "off" && tableColorMappingScope() === scope,
+        run: () => setTableColorMappingScope(scope),
+      })),
+      {
+        id: "db.toggleColorBooleanColumns",
+        title: "Color Boolean Columns",
+        description: "Table Color Mapping also shades the true and false cells of boolean columns",
+        category: "Tools",
+        keywords: ["heatmap", "color", "boolean", "true", "false", "grid"],
+        enabled: () => tableColorMapping() !== "off",
+        toggled: () => tableColorMapping() !== "off" && colorBooleanColumns(),
+        run: () => setColorBooleanColumns(!colorBooleanColumns()),
       },
       {
         id: "db.executeScript",

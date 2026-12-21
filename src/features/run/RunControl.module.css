@@ -129,7 +129,6 @@
   border: 0;
   background: none;
   color: var(--danger);
-  cursor: pointer;
 }
 .kill:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -245,7 +244,6 @@
   background: none;
   color: var(--fg-secondary);
   font-size: var(--fs-tiny);
-  cursor: pointer;
 }
 .stopAll:hover {
   background: color-mix(in srgb, var(--danger) 16%, transparent);
