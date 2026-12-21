@@ -436,6 +436,14 @@ describe("Agents bulk actions", () => {
     await waitFor(() => expect(archiveTask).toHaveBeenCalledExactlyOnceWith("two"));
   });
 
+  it("leaves Shift+F10 in the search field to the field", () => {
+    setup();
+    select("one");
+    const search = screen.getByRole("textbox", { name: "Search sessions" });
+    expect(fireEvent.keyDown(search, { key: "F10", shiftKey: true })).toBe(true);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("unarchives only archived tasks in a mixed selection", async () => {
     const tasks = [task("one"), task("two", "archived"), task("three", "archived")];
     useAgents.setState({ tasks: new Map(tasks.map((t) => [t.id, t])) });
@@ -523,6 +531,19 @@ describe("Agents task menu", () => {
     ]);
     expect(menu).not.toContainEqual(expect.objectContaining({ action: "terminal.openAt" }));
     expect(menu).not.toContainEqual(expect.objectContaining({ action: "agents.moveToNewWindow" }));
+  });
+
+  it("includes Delete… for non-archived tasks in the phone action sheet, matching desktop", () => {
+    const ready = useAgents.getState().tasks.get("one")!;
+    const running = { ...ready, id: "busy", status: "running" as const };
+    const archived = { ...ready, id: "old", status: "archived" as const };
+    const phoneActions = [{ id: "changes", label: "Show Changes", run: () => {} }];
+    for (const current of [ready, running, archived]) {
+      const menu = taskMenu([current], [], { phoneActions });
+      expect(menu).toContainEqual(
+        expect.objectContaining({ action: "agents.deleteTasks", label: "Delete…", arg: [current.id] }),
+      );
+    }
   });
 
   it("marks tasks unread, then offers to mark them read", async () => {

@@ -203,6 +203,20 @@ function unreadMenu(ids: string[]): MenuItem[] {
 
 export const taskActions: Action[] = [
   {
+    id: "agents.stopThisTurn",
+    title: "Stop This Turn",
+    category: "Agents",
+    hidden: true,
+    run: async ({ arg }) => {
+      if (typeof arg !== "string" || !useAgents.getState().tasks.has(arg)) return;
+      try {
+        await stopTask(arg);
+      } catch (error) {
+        showError(tx("Couldn't stop the turn"), String(error));
+      }
+    },
+  },
+  {
     id: "agents.chooseReplyAgent",
     title: "Choose Agent for Next Message",
     category: "Agents",
@@ -594,6 +608,8 @@ export interface TaskMenuExtras {
   /** The single task's work status, when the list knows it: hides Remove Worktree… once it is gone. */
   status?: AgentWorkStatus;
   comparisonBatchId?: string;
+  /** The phone's own rows (Show Changes…), after the task's actions. */
+  phoneActions?: MenuItem[];
 }
 
 const section = (items: MenuItem[]): MenuItem[] => (items.length ? [...items, { kind: "separator" }] : []);
@@ -742,6 +758,7 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
           },
         ] satisfies MenuItem[])
       : []),
+    ...(extras.phoneActions ?? []),
     { kind: "separator" },
     ...(archived
       ? ([
@@ -753,14 +770,18 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
           },
         ] satisfies MenuItem[])
       : []),
-    {
-      kind: "action",
-      action: "agents.archiveTasks",
-      label: multiple ? tx`Archive (${archivable})` : "Archive",
-      icon: "archive",
-      arg: ids,
-      disabled: !archivable,
-    },
+    ...(!extras.phoneActions || archivable
+      ? ([
+          {
+            kind: "action",
+            action: "agents.archiveTasks",
+            label: multiple ? tx`Archive (${archivable})` : "Archive",
+            icon: "archive",
+            arg: ids,
+            disabled: !archivable,
+          },
+        ] satisfies MenuItem[])
+      : []),
     ...(archivableBelow.length
       ? ([
           {

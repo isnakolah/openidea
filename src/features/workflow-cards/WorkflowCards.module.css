@@ -187,7 +187,6 @@
   color: inherit;
   font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 .commitButton:hover {
   background: var(--bg-hover);

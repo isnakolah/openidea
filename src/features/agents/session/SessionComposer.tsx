@@ -11,10 +11,12 @@ import type {
   SessionSchedule_Serialize as SessionSchedule,
 } from "@/bindings";
 import { executeAction } from "@/platform/actions";
+import { WorkspaceActions } from "@/phone/WorkspaceViews";
 import { tx, useTx } from "@/platform/i18n";
 import { isMacHost } from "@/platform/keymap";
 import { isErrorKind } from "@/platform/ipc";
 import { basename, useProject } from "@/platform/project";
+import { useRemote } from "@/platform/remote";
 import {
   Button,
   Icon,
@@ -23,13 +25,15 @@ import {
   SegmentedControl,
   Select,
   T,
+  tooltipAttrs,
   type IconName,
   type MenuItem,
   type SelectOption,
 } from "@/ui";
 import { notifications, useBrowserActivity, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { PhoneSession } from "../phoneTasks";
 import { Composer } from "../Composer";
 import { ComposerConfigPickers } from "../ConfigPickers";
 import { HermesProfilePicker } from "../HermesProfilePicker";
@@ -60,6 +64,8 @@ import {
   queuedPromptText,
   retryParts,
   type ComposerDraft,
+  UNREPORTED_MODEL,
+  withCustomModels,
 } from "../composerModel";
 import { formatDuration, formatSentAt } from "../conversation";
 import { useEffortFocus } from "../effortFocus";
@@ -71,12 +77,14 @@ import {
   isBusy,
   isInterrupted,
   isWaitingForNetwork,
-  providerIcon,
+  providerLogo,
 } from "../model";
 import { readCardMessage } from "../requests/cardAnswers";
 import { clearRound } from "../requests/dockState";
 import { RequestDock } from "../requests/RequestDock";
+import { ClaudeStatusline } from "../statusline/ClaudeStatusline";
 import {
+  agentIcon,
   cancelQueuedEdit,
   clearQueuedEdit,
   dismissInterruptedTask,
@@ -86,6 +94,7 @@ import {
   replySettings,
   promptOf,
   NO_COMMANDS,
+  customModels,
   draftConfig,
   openTask,
   refreshModelsForProvider,
@@ -111,6 +120,8 @@ import { Elapsed } from "./WorkingRow";
 import { useNow, usePassed, type UserEntry } from "./shared";
 import { useSwarmMentions } from "../swarmMentions";
 import { WorkingSubagents } from "./toolEntries";
+import { stripSwarmCommand } from "../swarm";
+import { SwarmToggle, useSwarmAvailable } from "../SwarmToggle";
 import { openSessions, useWorkStatus } from "../sessions/sessionsState";
 import { MergeBackCard } from "../sessions/MergeBack";
 import { useQueuedAsks } from "../askBox/enqueue";
@@ -120,6 +131,8 @@ import { askBtw, canAskAside, parseBtw } from "../sideQuestion/store";
 import { worksElsewhere } from "../sessionArrival";
 
 const NO_CHANGES: readonly AgentChange[] = [];
+
+const SWARM_HINT = "<task>";
 
 const STOP_PENDING_MAX_MS = 10_000;
 /** Ignore stray clicks on the button that replaces Stop right after cancellation lands. */
@@ -567,12 +580,24 @@ export function SessionComposer({
   headerMemory?: MemoryRequest | null;
 }) {
   const entryUsage = useMemo(() => summarizeEntriesUsage(entries), [entries]);
+  const t = useTx();
   const { sendWith, whileRunning } = useAgentSettings();
   const project = useProject((s) => s.project);
+  const remote = useRemote((s) => s.session !== null);
   const composer = useAgents((s) => s.composers.get(task.id)) ?? emptyDraft();
   const providers = useAgents((s) => s.providers);
   const coordinates = task.swarm?.member === "coordinator";
-  const mentions = useSwarmMentions(coordinates, task.swarm?.swarmId);
+  const showSwarmOption = !remote && !task.swarm && !task.remote;
+  const canStartSwarm = showSwarmOption && task.status !== "archived";
+  const swarmAvailable = useSwarmAvailable(showSwarmOption);
+  const swarmPrompt = canStartSwarm ? stripSwarmCommand(composer.text) : null;
+  const swarmOn = canStartSwarm && (!!composer.swarm || swarmPrompt !== null);
+  const setSwarm = (on: boolean) => {
+    updateComposer(task.id, { swarm: on || undefined });
+    const rest = stripSwarmCommand(composer.text);
+    if (!on && rest !== null) updateComposer(task.id, { text: rest });
+  };
+  const mentions = useSwarmMentions(coordinates || swarmOn, task.swarm?.swarmId);
   const { recipient: replyProvider, handoff: changingAgent, choices } = replySettings(task, composer);
   const provider = providers.find((p) => p.id === replyProvider);
   const agentOptions = providers
@@ -580,7 +605,7 @@ export function SessionComposer({
     .map((p) => ({
       value: p.id,
       label: p.name,
-      icon: providerIcon(p.id, p.base),
+      icon: providerLogo(p),
       verbatim: true,
       disabled: !p.installed,
     }));
@@ -590,11 +615,12 @@ export function SessionComposer({
   const catalog = useAgents((s) => s.modelCatalogs.get(replyProvider));
   const requestingModels = useAgents((s) => s.modelRequests.has(replyProvider));
   const model = task.config.find((o) => o.category === "model");
+  const typedModels = useProject((s) => customModels(provider, s.settings));
   const catalogModel = (catalog?.config ?? provider?.config)?.find((o) => o.category === "model");
   const canRefreshModels =
     !changingAgent &&
     task.status !== "archived" &&
-    (!!model || !!task.model || !!catalogModel) &&
+    (!!model || !!task.model || !!catalogModel || !!typedModels) &&
     !!provider?.installed &&
     project?.trusted !== false;
   const pickerConfig = useMemo(() => {
@@ -602,27 +628,20 @@ export function SessionComposer({
     if (!model) {
       const recovered: AgentConfigOption =
         catalogModel === undefined
-          ? {
-              id: "model",
-              name: "Model",
-              description: null,
-              category: "model",
-              current: task.model,
-              values: [],
-              via: "option",
-            }
+          ? { ...UNREPORTED_MODEL, current: task.model }
           : { ...catalogModel, current: task.model ?? catalogModel.current };
-      return [...task.config, recovered];
+      return [...task.config, ...withCustomModels([recovered], typedModels)];
     }
     // The agent's current catalog is what a chat can switch to. The session's own list only
     // keeps the model it runs selectable when the catalog no longer offers it.
     const offered = catalogModel?.values;
-    if (!offered?.length) return task.config;
+    if (!offered?.length) return [...withCustomModels(task.config, typedModels)];
     const kept = model.values.filter(
       (v) => (v.value === model.current || v.value === task.model) && !offered.some((o) => o.value === v.value),
     );
-    return task.config.map((o) => (o === model ? { ...model, values: [...offered, ...kept] } : o));
-  }, [task.config, task.model, model, model?.current, catalogModel, canRefreshModels]);
+    const config = task.config.map((o) => (o === model ? { ...model, values: [...offered, ...kept] } : o));
+    return [...withCustomModels(config, typedModels)];
+  }, [task.config, task.model, model, model?.current, catalogModel, canRefreshModels, typedModels]);
   const config = changingAgent ? draftConfig(provider, choices) : pickerConfig;
   const handoffModel = changingAgent ? config.find((o) => o.category === "model") : undefined;
   const selectedModel = handoffModel?.current ?? null;
@@ -666,36 +685,51 @@ export function SessionComposer({
         ? [
             {
               name: "btw",
-              description: tx("Ask a side question without interrupting the agent"),
+              description: t("Ask a side question without interrupting the agent"),
               hint: "<question>",
+            },
+          ]
+        : []),
+      ...(canStartSwarm
+        ? [
+            {
+              name: "swarm",
+              description: t("Plan a team of agents that work on this in parallel"),
+              hint: SWARM_HINT,
             },
           ]
         : []),
       {
         name: "loop",
-        description: tx("Repeat a prompt in this session on an interval"),
+        description: t("Repeat a prompt in this session on an interval"),
         hint: "<10m|1h> <prompt>",
       },
       {
         name: "after",
-        description: tx("Send a prompt later after a delay"),
+        description: t("Send a prompt later after a delay"),
         hint: "<15m|2h> <prompt>",
       },
       {
         name: "automate",
-        description: tx("Create a persistent scheduled automation from this session"),
+        description: t("Create a persistent scheduled automation from this session"),
         hint: "<prompt>",
       },
     ];
     const existing = new Set(rawAgentCommands.map((c) => c.name));
     return [...rawAgentCommands, ...builtins.filter((b) => !existing.has(b.name))];
-  }, [rawAgentCommands, asksAside]);
+  }, [rawAgentCommands, asksAside, canStartSwarm, t]);
+  const phone = useContext(PhoneSession);
   const busy = isBusy(task.status);
   const shellRunning = useAgents((s) => s.shellRunning.has(task.id));
   const queuedEdit = useAgents((s) => s.queuedEdits.get(task.id) ?? null);
   const canStop = busy || shellRunning;
   const [stopPhase, setStopPhase] = useStopPhase(task.id, canStop);
-  const hasDraft = canSend(composer);
+  const hasDraft =
+    canSend(composer) &&
+    (swarmPrompt === null ||
+      swarmPrompt.trim() !== "" ||
+      composer.images.length > 0 ||
+      composer.files.some((f) => f.attached));
   const submitDisabled = !hasDraft || unavailableModel || sending || configuring !== null || task.status === "archived";
   const showStopButton = canStop || stopPhase === "pending" || stopPhase === "timedOut";
   const showSubmitButton = hasDraft || sending;
@@ -712,6 +746,7 @@ export function SessionComposer({
   // the turn and starts a new conversation.
   const canSteer =
     !changingAgent &&
+    !swarmOn &&
     !!task.capabilities?.steer &&
     task.status === "running" &&
     (composer.images.length === 0 || !!task.capabilities.images);
@@ -728,15 +763,17 @@ export function SessionComposer({
   const altHeld = useAlternateModifier(canAlternate && hasDraft, sendWith);
   const effectiveNow = canAlternate ? modeNow !== altHeld : false;
   const nowLabel = canSteer ? "Steer" : "Send now";
-  const submitLabel = !busy ? "Send" : effectiveNow ? nowLabel : "Queue";
+  const submitLabel = !busy ? (swarmOn ? "Start Swarm" : "Send") : effectiveNow ? nowLabel : "Queue";
   const primaryKey = sendWith === "enter" ? "↵" : isMacHost() ? "⌘↵" : "Ctrl+↵";
   const alternateKey = sendWith === "enter" ? (isMacHost() ? "⌘↵" : "Ctrl+↵") : isMacHost() ? "⌘⇧↵" : "Ctrl+Shift+↵";
   // When holding the alternate modifier, the other action is triggered by releasing back to the primary shortcut.
   const altShortcut = altHeld ? primaryKey : alternateKey;
   const submitTooltip = !busy
-    ? tx("Send")
+    ? swarmOn
+      ? t("Start Swarm")
+      : t("Send")
     : !canAlternate
-      ? tx("Queue")
+      ? t("Queue")
       : effectiveNow
         ? canSteer
           ? tx`Steer (${altShortcut} to queue)`
@@ -757,11 +794,11 @@ export function SessionComposer({
     if (!last) return;
     void editQueued(task.id, last.id).catch(reportQueueError);
   };
-  // With nothing typed, the send-now key sends the oldest queued message instead, one per press.
-  const sendsQueued = canAlternate && !hasDraft && task.queue.length > 0 && !queuedEdit;
+  // With nothing typed, the send-now key sends the oldest waiting or queued message instead, one per press.
+  const next = task.steering?.[0] ?? task.queue[0];
+  const sendsQueued = canAlternate && !hasDraft && !!next && !queuedEdit;
   const send = (now: boolean) => {
     if (hasDraft) clearRound(task.id);
-    const next = task.queue[0];
     if (now && sendsQueued && next && !sending) {
       setSending(true);
       sendQueuedNow(task.id, next.id)
@@ -769,7 +806,7 @@ export function SessionComposer({
         .finally(() => setSending(false));
       return;
     }
-    if (!canSend(composer) || unavailableModel || sending || configChange.current || task.status === "archived") return;
+    if (!hasDraft || unavailableModel || sending || configChange.current || task.status === "archived") return;
     const aside = asksAside && !queuedEdit && composer.images.length === 0 ? parseBtw(composer.text) : null;
     if (aside !== null) {
       // Only `/btw`: wait for the question.
@@ -953,8 +990,8 @@ export function SessionComposer({
         />
         <ActivityBar task={task} entries={entries} schedules={taskSchedules} onOpenSubagent={onOpenSubagent} />
         <SideQuestions task={task} />
-        <RequestDock task={task} entries={entries} drafts={drafts} />
-        {task.queue.length > 0 && (
+        {!phone && <RequestDock task={task} entries={entries} drafts={drafts} />}
+        {(task.queue.length > 0 || !!task.steering?.length) && (
           <Queue
             task={task}
             sendKey={sendsQueued ? (whileRunning === "steer" ? primaryKey : alternateKey) : undefined}
@@ -963,6 +1000,7 @@ export function SessionComposer({
         <Composer
           id={task.id}
           className={styles.framedComposer}
+          showDraft={!!phone && hasDraft}
           optimization={
             !task.remote &&
             !queuedEdit &&
@@ -979,6 +1017,7 @@ export function SessionComposer({
           placeholder={queuedEdit ? "Edit queued message" : !busy ? "Reply to the agent" : "Message the agent"}
           root={task.cwd}
           projectRoot={task.projectRoot ?? project?.root ?? task.cwd}
+          capabilities={task.capabilities}
           commands={agentCommands}
           history={history}
           config={changingAgent ? config : task.config}
@@ -992,6 +1031,19 @@ export function SessionComposer({
           suggestions={!busy && !queuedEdit && task.status !== "archived" ? task.promptSuggestions : undefined}
           disabled={task.status === "archived" || worktreeGone}
           addMenu={[
+            ...(showSwarmOption
+              ? [
+                  {
+                    id: "swarm",
+                    label: "Swarm",
+                    icon: "swarm" as const,
+                    checked: swarmOn,
+                    disabled: task.status === "archived" || (!swarmAvailable && !swarmOn),
+                    run: () => setSwarm(!swarmOn),
+                  },
+                  { kind: "separator" as const },
+                ]
+              : []),
             {
               id: "mcp",
               label: "MCP Servers…",
@@ -1026,13 +1078,17 @@ export function SessionComposer({
             <>
               <ComposerConfigPickers
                 agentName={provider?.name ?? replyProvider}
-                agentPicker={(phone) =>
-                  showsAgents && (
+                agentPicker={(phone) => {
+                  const picker = showsAgents && (
                     <Select
                       variant="ghost"
-                      aria-label="Choose Agent for Next Message"
+                      aria-label={swarmOn ? t("Coordinator") : "Choose Agent for Next Message"}
                       aria-description={provider?.name ?? replyProvider}
-                      title={provider?.name ?? replyProvider}
+                      title={
+                        swarmOn
+                          ? `${t("Coordinator")}: ${provider?.name ?? replyProvider}`
+                          : (provider?.name ?? replyProvider)
+                      }
                       value={replyProvider}
                       options={agentOptions}
                       disabled={task.status === "archived" || sending}
@@ -1040,7 +1096,7 @@ export function SessionComposer({
                         phone ? (
                           (option?.label ?? replyProvider)
                         ) : (
-                          <Icon name={option?.icon ?? providerIcon(replyProvider)} size={14} />
+                          <Icon name={option?.icon ?? agentIcon(replyProvider, providers)} size={14} />
                         )
                       }
                       onChange={(id) =>
@@ -1050,9 +1106,23 @@ export function SessionComposer({
                         })
                       }
                     />
-                  )
-                }
-                extraControls={(phone) => <HermesProfilePicker phone={phone} provider={replyProvider} />}
+                  );
+                  if (phone) return picker;
+                  return (
+                    <>
+                      {showSwarmOption && <SwarmToggle on={swarmOn} available={swarmAvailable} onChange={setSwarm} />}
+                      {picker}
+                    </>
+                  );
+                }}
+                extraControls={(phone) => (
+                  <>
+                    <HermesProfilePicker phone={phone} provider={replyProvider} />
+                    {showSwarmOption && phone && (
+                      <SwarmToggle phone on={swarmOn} available={swarmAvailable} onChange={setSwarm} />
+                    )}
+                  </>
+                )}
                 config={config}
                 provider={replyProvider}
                 onChange={setOption}
@@ -1082,7 +1152,7 @@ export function SessionComposer({
                 }
               />
               <McpPicker
-                swarm={!!task.swarm}
+                swarm={!!task.swarm || swarmOn}
                 provider={task.provider}
                 overrides={task.mcpOverrides}
                 workbench={task.toolProfile === "workbench" ? "session" : null}
@@ -1178,7 +1248,7 @@ export function SessionComposer({
               )}
               {showStopButton && (
                 <SubmitButton
-                  label={stopPhase === "pending" ? "Stopping…" : "Stop"}
+                  label={stopPhase === "pending" ? "Stopping…" : phone ? "Stop This Turn" : "Stop"}
                   pending={stopPhase === "pending"}
                   variant="secondary"
                   disabled={stopPhase === "pending"}
@@ -1187,6 +1257,7 @@ export function SessionComposer({
               )}
             </>
           }
+          footer={<ClaudeStatusline task={task} />}
         />
       </div>
       <span className={styles.srOnly} role="status" aria-live="polite" aria-atomic="true">
@@ -1232,7 +1303,12 @@ function BackgroundTasks({ task, running }: { task: AgentTask; running: AgentBac
         )}
       </div>
     ));
-  if (!grouped) return <div aria-label={tx("Running in the background")}>{rows}</div>;
+  if (!grouped)
+    return (
+      <div className={styles.backgroundList} aria-label={tx("Running in the background")}>
+        {rows}
+      </div>
+    );
 
   const label = tx("Background tasks · {count} running").replace("{count}", String(running.length));
   return (
@@ -1289,7 +1365,7 @@ function OffScreenBrowsers({ chats }: { chats: readonly OffScreenChat[] }) {
   const tx = useTx();
   const label = tx("Also running, off screen");
   return (
-    <div className={styles.background} role="group" aria-label={label}>
+    <div className={clsx(styles.background, styles.backgroundList)} role="group" aria-label={label}>
       <span className={styles.offScreenLabel}>{label}</span>
       {chats.map((chat) => (
         <div key={chat.id} className={styles.backgroundTask}>
@@ -1314,9 +1390,17 @@ function Queue({ task, sendKey }: { task: AgentTask; sendKey?: string }) {
     projectRoot: task.projectRoot ?? project?.root ?? task.cwd,
     members: project?.workspace?.projects,
   };
+  const waiting = task.steering ?? [];
+  let currentProvider = task.provider;
+  const rows = [...waiting, ...task.queue].map((q, i) => {
+    const target = q.prompt.targetProvider;
+    const showTarget = !!target && target !== currentProvider;
+    if (target) currentProvider = target;
+    return { q, i, showTarget };
+  });
   return (
     <div className={styles.queue} aria-label={tx("Queued messages")}>
-      {task.queue.map((q, i) => {
+      {rows.map(({ q, i, showTarget }) => {
         const ask = asks?.get(q.prompt.text);
         const given = readCardMessage(q.prompt.text);
         return ask ? (
@@ -1328,6 +1412,8 @@ function Queue({ task, sendKey }: { task: AgentTask; sendKey?: string }) {
             item={q}
             text={given ? `${given.label} · ${given.title}` : queuedPromptText(q.prompt, roots)}
             sendKey={i === 0 ? sendKey : undefined}
+            waiting={i < waiting.length}
+            showTarget={showTarget}
           />
         );
       })}
@@ -1378,11 +1464,31 @@ function reportQueueError(e: unknown) {
     notifications().notify({ level: "error", title: "Couldn't update the queue", body: String(e) });
 }
 
-function QueueRow({ task, item, text, sendKey }: { task: string; item: AgentQueued; text: string; sendKey?: string }) {
+function QueueRow({
+  task,
+  item,
+  text,
+  sendKey,
+  waiting,
+  showTarget,
+}: {
+  task: string;
+  item: AgentQueued;
+  text: string;
+  sendKey?: string;
+  waiting: boolean;
+  showTarget: boolean;
+}) {
+  const t = useTx();
   const [pending, setPending] = useState(false);
-  const target = useAgents(
-    (s) => s.providers.find((p) => p.id === item.prompt.targetProvider)?.name ?? item.prompt.targetProvider,
+  const phone = useContext(PhoneSession);
+  const target = useAgents((s) =>
+    showTarget
+      ? (s.providers.find((p) => p.id === item.prompt.targetProvider)?.name ?? item.prompt.targetProvider)
+      : null,
   );
+  const prefix = [target, item.prompt.swarm ? t("Swarm") : null].filter(Boolean).join(" · ");
+  const waitingLabel = t("Waiting for the agent to pick it up");
   async function run(action: (task: string, queued: string) => Promise<unknown>) {
     if (pending) return;
     setPending(true);
@@ -1396,31 +1502,73 @@ function QueueRow({ task, item, text, sendKey }: { task: string; item: AgentQueu
   }
   return (
     <div className={styles.queued}>
-      <Icon name="pause" size={12} className={clsx(styles.muted, styles.queuedIcon)} />
+      {waiting ? (
+        <span className={styles.queuedIcon} {...tooltipAttrs(waitingLabel, undefined, true)}>
+          <Icon name="clock" size={12} className={styles.muted} label={waitingLabel} />
+        </span>
+      ) : (
+        <Icon name={phone ? "clock" : "pause"} size={12} className={clsx(styles.muted, styles.queuedIcon)} />
+      )}
+      {phone && !waiting && (
+        <small className={styles.muted}>
+          <T>Queued</T>
+        </small>
+      )}
       <span className={styles.queuedText} title={text || undefined}>
-        {target && <strong>{text ? `${target} · ` : target}</strong>}
-        {text || (!target && <T>Queued</T>)}
+        {prefix && <span className={styles.queuedPrefix}>{text ? `${prefix} · ` : prefix}</span>}
+        {text || (!prefix && <T>Queued</T>)}
       </span>
-      <span className={styles.queuedActions}>
-        <IconButton
-          icon="arrow-up"
-          title="Send now"
-          shortcut={sendKey}
+      {phone ? (
+        <WorkspaceActions
+          icon="more"
           disabled={pending}
-          onClick={() => void run(sendQueuedNow)}
+          title={tx("Queued message options")}
+          items={[
+            { label: "Send now", icon: "arrow-up", run: () => void run(sendQueuedNow) },
+            ...(waiting
+              ? []
+              : [
+                  { label: "Edit", icon: "edit", run: () => void run(editQueued) },
+                  { label: "Remove", icon: "close", run: () => void run(removeQueued) },
+                ]),
+          ]}
         />
-        <IconButton icon="edit" title="Edit" disabled={pending} onClick={() => void run(editQueued)} />
-        <IconButton icon="close" title="Remove" disabled={pending} onClick={() => void run(removeQueued)} />
-      </span>
+      ) : (
+        <span className={styles.queuedActions}>
+          <IconButton
+            size="small"
+            icon="arrow-up"
+            title="Send now"
+            shortcut={sendKey}
+            disabled={pending}
+            onClick={() => void run(sendQueuedNow)}
+          />
+          {!waiting && (
+            <>
+              <IconButton
+                size="small"
+                icon="edit"
+                title="Edit"
+                disabled={pending}
+                onClick={() => void run(editQueued)}
+              />
+              <IconButton
+                size="small"
+                icon="close"
+                title="Remove"
+                disabled={pending}
+                onClick={() => void run(removeQueued)}
+              />
+            </>
+          )}
+        </span>
+      )}
     </div>
   );
 }
 
 function scheduledPrompt(task: AgentTask, composer: ComposerDraft, text: string) {
-  return {
-    targetProvider: task.provider,
-    ...promptOf(task.id, { ...composer, text }),
-  };
+  return { targetProvider: task.provider, ...promptOf(task.id, { ...composer, text, swarm: undefined }) };
 }
 
 function scheduleMenuItems(task: AgentTask, composer: ComposerDraft): MenuItem[] {

@@ -52,7 +52,6 @@
   font-size: var(--fs-ui);
   line-height: 1.35;
   text-align: start;
-  cursor: pointer;
 }
 .contentsEntry[data-depth="1"],
 .contentsEntry[data-depth="2"] {
@@ -102,7 +101,6 @@
   font-size: var(--fs-input-large);
   font-weight: 600;
   line-height: 1;
-  cursor: pointer;
 }
 .aaButton:hover {
   background: var(--bg-toolbar-hover);
@@ -176,7 +174,6 @@
   color: var(--fg-secondary);
   font: inherit;
   font-size: var(--fs-tiny);
-  cursor: pointer;
 }
 .typeface:hover {
   background: var(--bg-hover);
@@ -211,7 +208,6 @@
   background: transparent;
   color: var(--fg);
   font-family: var(--font-ui);
-  cursor: pointer;
 }
 .sizeButton:hover:not(:disabled) {
   background: var(--bg-hover);
@@ -271,7 +267,6 @@
   background: transparent;
   color: var(--fg-secondary);
   font: inherit;
-  cursor: pointer;
 }
 .footerButton:hover {
   color: var(--fg-strong);

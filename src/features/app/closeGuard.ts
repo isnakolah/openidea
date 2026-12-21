@@ -28,8 +28,10 @@ import {
   type Settings,
 } from "@/platform/ipc";
 import { t, tx } from "@/platform/i18n";
+import { getContext } from "@/platform/context";
 import { usePairedHost } from "@/platform/hostCommands";
 import { isMacHost, suspendKeyboardDispatch } from "@/platform/keymap";
+import { useActiveWorkspace } from "@/platform/phoneWorkspace";
 import { basename, closeProject, leavingForCheckout, provideLeaveProjectGuard, useProject } from "@/platform/project";
 import {
   cancelRemoteConnect,
@@ -81,6 +83,21 @@ function dirtyDocumentIds(keepUntitled = false) {
 
 export function dirtyCount(): number {
   return dirtyDocumentIds().size;
+}
+
+/**
+ * Side-effect-free: whether this window holds unsaved text or custom documents (notebooks
+ * included), unsent inline review comments, an unsaved Automation prompt or unsent Agent images.
+ * Hibernation leaves such a tab awake.
+ */
+export function hasUnsavedChanges(): boolean {
+  if (dirtyDocumentIds().size > 0) return true;
+  if ((maybeEditorService()?.dirtyCustomDocumentCount?.() ?? 0) > 0) return true;
+  if (hasReviewDrafts()) return true;
+  const ctx = getContext();
+  return (
+    ctx.unsavedAutomationPrompt === true || ctx.unsavedGitHubReviewComment === true || ctx.unsentAgentImages === true
+  );
 }
 
 export function confirmExitEnabled(settings: Settings | null | undefined): boolean {
@@ -141,6 +158,12 @@ export interface CloseInput {
   saveConfirmed?: boolean;
   /** Switching projects in place carries untitled buffers into the next project. */
   keepUntitled?: boolean;
+  /**
+   * Another window keeps the project open: only documents this window's editor holds are its to
+   * settle (Save All saves just those). The others are asked about by the windows that hold them,
+   * and by the project's last window.
+   */
+  ownDocumentsOnly?: boolean;
   dirty: number;
   project: string | null;
 }
@@ -313,7 +336,8 @@ async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean
     if (save) {
       await deps.saveAll(input.keepUntitled ? { skipUntitled: true } : undefined);
       // A read-only file, a cancelled Save As or a newer edit can survive a successful Save All.
-      if (dirtyDocumentIds(input.keepUntitled).size)
+      const left = input.ownDocumentsOnly ? ownDirtyDocumentIds : dirtyDocumentIds;
+      if (left(input.keepUntitled).size)
         throw new IpcError({ kind: "cancelled", message: t("app.unsaved.saveFailed") });
     }
     // IDEA asks, then shows "Terminating 'X'" while the graceful shutdown runs; a Kill button
@@ -539,7 +563,9 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean | "quit"> {
       }
     }
     // Another window keeps a shared project running; quitting or stopping the backend ends it anyway.
-    const stopsProject = quitting || stop || !(await isShared(deps));
+    // While it is open, it asks about its own documents (a quit closes it next).
+    const shared = !stop && (await isShared(deps)) === true;
+    const stopsProject = quitting || !shared;
     const confirmTerminate = !remote.session && stopsProject && workflowSettings().run.confirmTerminate;
     const confirmTerminateAgents =
       (!remote.session || stop) && stopsProject && confirmTerminateAgentsEnabled(s.settings);
@@ -553,7 +579,8 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean | "quit"> {
           processes: confirmTerminate ? await processNames(deps) : [],
           confirmTerminateAgents,
           agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
-          dirty: dirtyCount(),
+          ownDocumentsOnly: shared,
+          dirty: (shared ? ownDirtyDocumentIds() : dirtyDocumentIds()).size,
           project: s.project?.displayName || s.project?.name || null,
         },
         {
@@ -650,7 +677,9 @@ export async function confirmLeave(
   // A switch to another checkout ends none of them: they keep running there.
   const switching = leavingForCheckout();
   // The phone opens with keepOpen on desktops with an explicit Close Project action.
-  const retained = usePairedHost.getState()?.commands.includes("mobile_close_project");
+  const retained =
+    usePairedHost.getState()?.commands.includes("mobile_close_project") ||
+    useActiveWorkspace.getState().current !== null;
   const local = !saveConfirmed && !isRemoteWindow() && !retained;
   const stops = local && !switching;
   const confirmTerminate = stops && workflowSettings().run.confirmTerminate;
@@ -659,17 +688,16 @@ export async function confirmLeave(
     stops && confirmTerminateAgentsEnabled(useProject.getState().settings) ? await agentTasksForClose(deps) : [];
   const background = switching ? [] : await backgroundWorkOf(deps);
   const backgroundRuns = background.some((w) => w.runs.length + w.debugSessions.length + w.busyTerminals > 0);
-  const ownDirty = switching ? new Set<number>() : ownDirtyDocumentIds();
   // Sharing affects draft transfer, whether leaving would stop running work (the background
-  // checkouts' included), and whether Don't Save must release this window's dirty buffers from
-  // the surviving project registry.
+  // checkouts' included), which dirty documents are this window's to settle, and whether Don't
+  // Save must release this window's dirty buffers from the surviving project registry.
   const shared =
     stops &&
     (keepUntitled ||
       processes.length > 0 ||
       agentTasks.length > 0 ||
       (confirmTerminate && backgroundRuns) ||
-      ownDirty.size > 0) &&
+      dirtyDocumentIds().size > 0) &&
     (await isShared(deps));
   // Only the last local viewer can transfer drafts into another desktop project.
   const keep = keepUntitled && local && shared === false;
@@ -683,8 +711,9 @@ export async function confirmLeave(
     agentTasks,
     saveConfirmed,
     keepUntitled: keep,
+    ownDocumentsOnly: shared === true,
     // The edits stay with the checkout left: unsaved, there for when the window comes back.
-    dirty: switching ? 0 : dirtyDocumentIds(keep).size,
+    dirty: switching ? 0 : (shared === true ? ownDirtyDocumentIds(keep) : dirtyDocumentIds(keep)).size,
     project,
   };
   const closeDeps: CloseDeps = {

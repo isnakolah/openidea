@@ -324,6 +324,7 @@ mod tests {
                 window: "main".into(),
                 args,
                 cancel: ide_core::CancellationToken::new(),
+                confirm_wait_ms: Default::default(),
             };
             let handler = tools().into_iter().find(|t| t.metadata.name == tool).unwrap().handler;
             handler(call).await.map(|o| serde_json::from_str(&o.0).unwrap())

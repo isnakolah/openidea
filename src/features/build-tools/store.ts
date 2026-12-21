@@ -31,6 +31,7 @@ import { hostOs } from "@/platform/remote";
 import { editorService, notifications, notifyBuildSynced } from "@/workbench/contributions";
 import { cancelTask, removeTask, upsertTask, useTasks } from "@/workbench/tasks";
 import { appendSyncLog, endSyncLog, resetSyncLogs, startSyncLog } from "./syncLog";
+import { applySyncProgress, finishSyncRun, startSyncRun } from "@/platform/buildSync";
 import {
   gradleRoots,
   mavenGoalConfig,
@@ -47,12 +48,15 @@ export interface BuildSettings {
   gradle: GradleRunOptions;
   /** Unlinked `pom.xml` files (project-relative) whose "not loaded" banner was skipped, with their subfolders. */
   skippedPoms: string[];
+  /** Maven tool window › Show Basic Phases Only (IDEA: on): Lifecycle lists 9 phases instead of all of them. */
+  basicPhasesOnly: boolean;
 }
 
 export const DEFAULT_SETTINGS: BuildSettings = {
   maven: { offline: false, skipTests: false, profiles: {} },
   gradle: { offline: false, skipTests: false },
   skippedPoms: [],
+  basicPhasesOnly: true,
 };
 
 interface SyncState {
@@ -124,6 +128,7 @@ export function readSettings(root: string): BuildSettings {
       maven: { ...DEFAULT_SETTINGS.maven, ...raw?.maven, profiles: { ...raw?.maven?.profiles } },
       gradle: { ...DEFAULT_SETTINGS.gradle, ...raw?.gradle },
       skippedPoms: Array.isArray(raw?.skippedPoms) ? raw.skippedPoms.filter((p) => typeof p === "string") : [],
+      basicPhasesOnly: raw?.basicPhasesOnly !== false,
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -152,6 +157,7 @@ export function toggleMavenOffline() {
 }
 export const toggleSkipTests = () =>
   updateSettings((s) => ({ ...s, maven: { ...s.maven, skipTests: !s.maven.skipTests } }));
+export const toggleBasicPhasesOnly = () => updateSettings((s) => ({ ...s, basicPhasesOnly: !s.basicPhasesOnly }));
 export const toggleGradleOffline = () =>
   updateSettings((s) => ({ ...s, gradle: { ...s.gradle, offline: !s.gradle.offline } }));
 export const toggleGradleSkipTests = () =>
@@ -867,10 +873,16 @@ export async function syncTool(
   const setSync = (s: SyncState | undefined) => useBuild.setState((st) => ({ syncing: { ...st.syncing, [tool]: s } }));
   setSync({ request, message: TITLES[tool], fraction: null });
   startSyncLog(tool);
+  // The Build tool window's Sync tab: Gradle reports each build's sync.
+  const syncRun = tool === "gradle" ? startSyncRun(useProject.getState().project?.name ?? TITLES[tool]) : null;
+  let syncError: string | null = null;
   upsertTask({ id: taskId, title: TITLES[tool], message: null, fraction: null, done: false, cancel });
   const channel = new Channel<SyncProgress>();
   channel.onmessage = (p) => {
     if (useBuild.getState().syncing[tool]?.request !== request) return;
+    if (syncRun !== null) applySyncProgress(syncRun, p);
+    // A build's start or end alone: nothing for the progress line.
+    if (p.event && p.line == null && !p.message) return;
     if (p.line != null) {
       appendSyncLog(tool, p.line);
       return;
@@ -928,7 +940,7 @@ export async function syncTool(
         group: "run",
         level: "warning",
         title: tool === "maven" ? "Maven sync finished with errors" : "Gradle sync failed",
-        ...buildToolRecovery(error),
+        ...withShowInBuild(tool, buildToolRecovery(error)),
         key: `build-sync-${tool}`,
       });
     // A clean reload takes down the previous failure's balloon; the log keeps it.
@@ -938,18 +950,20 @@ export async function syncTool(
     ended = true;
     if (!isCancelled(e)) {
       failed = true;
+      syncError = e instanceof Error ? e.message : String(e);
       if (useBuild.getState().syncing[tool]?.request === request)
         appendSyncLog(tool, e instanceof Error ? e.message : String(e));
       notifications().notify({
         group: "run",
         level: "error",
         title: tool === "maven" ? "Cannot reload Maven projects" : "Cannot reload Gradle projects",
-        ...buildToolRecovery(e instanceof Error ? e.message : String(e)),
+        ...withShowInBuild(tool, buildToolRecovery(e instanceof Error ? e.message : String(e))),
         key: `build-sync-${tool}`,
       });
       notifyBuildSynced(tool, false);
     }
   } finally {
+    if (syncRun !== null) finishSyncRun(syncRun, { cancelled: ended && !failed, error: syncError });
     if (useBuild.getState().syncing[tool]?.request === request) {
       setSync(undefined);
       endSyncLog(tool, failed);
@@ -971,6 +985,13 @@ export async function syncTool(
     }
     if (scopedSync === request) [scopedSync, scopedMissed] = [null, false];
   }
+}
+
+/** A failed Gradle sync also offers its Sync tab in the Build tool window. */
+function withShowInBuild<R extends { actions: { label: string; run: () => void }[] }>(tool: BuildTool, recovery: R): R {
+  if (tool !== "gradle") return recovery;
+  const show = { label: tx("Show in Build"), run: () => void executeAction("build.showSync") };
+  return { ...recovery, actions: [...recovery.actions, show] };
 }
 
 export function cancelSync(tool: BuildTool) {
@@ -1042,6 +1063,7 @@ export async function syncSbt(): Promise<void> {
 export function resetBuild() {
   generation++;
   externalChange = 0;
+  savedByIde.clear();
   clearTimeout(profileReload);
   profileReload = undefined;
   profileRoots.clear();

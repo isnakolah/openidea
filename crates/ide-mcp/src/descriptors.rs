@@ -185,6 +185,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     d("get_repositories", K::Read, None, None, "Repositories", S::Git),
     d("git_status", K::Read, None, None, "Git status", S::Git),
     d("git_diff", K::Read, Some("filePath"), None, "Diff {filePath}", S::Git),
+    d("set_git_log_filter", K::Other, None, None, "Filter the Git Log", S::Git),
     core(d("git_create_branch", K::Other, None, None, "New branch {name}", S::Git)),
     core(d("git_checkout", K::Other, None, None, "Check out {branch}", S::Git)),
     core(d("move_to_worktree", K::Other, None, None, "Move to a worktree on {branch}", S::Git)),

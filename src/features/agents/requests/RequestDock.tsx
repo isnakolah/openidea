@@ -11,7 +11,7 @@ import { RequestKeysContext, type RequestKeys } from "@/workbench/ChatCard";
 import { useAgentSideAsks, useChatCardRenderers, usePaneShown } from "@/workbench/contributions";
 import clsx from "clsx";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
-import { FormCard } from "../FormCard";
+import { FormCard, UrlElicitationCard } from "../FormCard";
 import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
 import { providerName, useRowTask } from "../session/shared";
 import { WorkflowCardRequest } from "../session/WorkflowCardEntry";
@@ -414,6 +414,8 @@ function RequestBody({
     );
   const { entry } = source;
   if (entry.type === "permission" && entry.form) return <FormCard task={row} entry={entry} form={entry.form} />;
+  if (entry.type === "permission" && entry.urlElicitation)
+    return <UrlElicitationCard task={row} entry={entry} elicitation={entry.urlElicitation} />;
   if (entry.questions?.length)
     return <QuestionForm task={row} entry={entry} questions={entry.questions} drafts={drafts} docked />;
   return entry.type === "permission" ? <PermissionRequest task={task} entry={entry} /> : null;

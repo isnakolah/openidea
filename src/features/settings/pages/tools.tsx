@@ -504,7 +504,7 @@ function ChatCodeFont() {
         <Row label="Font" stacked disabled={useDefault}>
           <span className={terminalStyles.fontPicker}>
             <FontPicker
-              value={family}
+              value={useDefault ? DEFAULT_SETTINGS.agents.codeFontFamily : family}
               onChange={setFamily}
               monoOnly={monoOnly}
               disabled={useDefault}
@@ -523,7 +523,7 @@ function ChatCodeFont() {
         </Row>
         <Row label="Fallback font" stacked hint="Used for characters the main font lacks." disabled={useDefault}>
           <FontPicker
-            value={fallback}
+            value={useDefault ? DEFAULT_SETTINGS.agents.codeFontFallback : fallback}
             onChange={setFallback}
             allowEmpty
             disabled={useDefault}
@@ -534,7 +534,7 @@ function ChatCodeFont() {
       <div className={terminalStyles.metrics}>
         <Row label="Size" disabled={useDefault}>
           <NumberInput
-            value={size}
+            value={useDefault ? DEFAULT_SETTINGS.agents.codeFontSize : size}
             onChange={setSize}
             {...L.agentCodeFontSize}
             step={1}
@@ -674,19 +674,31 @@ function ToolField({
   className?: string;
 }) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const insert = (macro: string) => {
+    const field = input.current;
+    const from = field?.selectionStart ?? value.length;
+    const to = field?.selectionEnd ?? from;
+    onChange(value.slice(0, from) + macro + value.slice(to));
+    requestAnimationFrame(() => {
+      field?.focus();
+      const arg = macro.indexOf("(");
+      const end = from + macro.length;
+      field?.setSelectionRange(arg < 0 ? end : from + arg + 1, arg < 0 ? end : end - 2);
+    });
+  };
   return (
     <Row label={label} htmlFor={id} className={className}>
       <span className={styles.toolField}>
         <Input
+          ref={input}
           id={id}
           mono={macros}
           value={value}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
         />
-        {macros && (
-          <MacroButton onInsert={(m) => onChange(value ? `${value}${value.endsWith(" ") ? "" : " "}${m}` : m)} />
-        )}
+        {macros && <MacroButton onInsert={insert} />}
       </span>
     </Row>
   );
@@ -892,6 +904,16 @@ export const TOOLS_PAGES: PageSpec[] = [
           },
         ],
       },
+      {
+        title: "Data Editor and Viewer",
+        options: [
+          {
+            kind: "toggle",
+            key: "database.alternateRowColors",
+            label: "Alternate row colors",
+          },
+        ],
+      },
     ],
   },
   {
@@ -1033,6 +1055,9 @@ export const TOOLS_PAGES: PageSpec[] = [
       "tokens",
       "meter",
       "send",
+      "open file",
+      "active file",
+      "editor context",
       "reasoning",
       "resume",
       "interrupted",
@@ -1120,6 +1145,12 @@ export const TOOLS_PAGES: PageSpec[] = [
             label: "Ask box in context menus",
             hint: "A field at the top of the editor, Project view and failed test menus sends a question about what you right-clicked to the chat you're in.",
           },
+          {
+            kind: "toggle",
+            key: "agents.attachOpenFile",
+            label: "Attach the open editor file",
+            hint: "Shows the active editor file in the composer and sends its path with the prompt. Remove the chip to omit it for a message.",
+          },
         ],
       },
       {
@@ -1173,6 +1204,12 @@ export const TOOLS_PAGES: PageSpec[] = [
             key: "agents.fitWindowWidth",
             label: "Fit conversation to the window width",
           },
+          {
+            kind: "toggle",
+            key: "agents.optimizePromptButton",
+            label: "Show the Optimize Prompt button",
+            hint: "Sits left of Send in the message box.",
+          },
         ],
       },
       {
@@ -1190,6 +1227,17 @@ export const TOOLS_PAGES: PageSpec[] = [
             key: "agents.showCost",
             label: "Session cost",
             hint: "As the agent reports it, at API pricing.",
+          },
+        ],
+      },
+      {
+        title: "Claude Code",
+        options: [
+          {
+            kind: "toggle",
+            key: "agents.showClaudeStatusLine",
+            label: "Show Claude Code status line",
+            hint: "Runs the statusLine command from your Claude Code settings. Nothing runs in untrusted projects.",
           },
         ],
       },

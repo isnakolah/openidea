@@ -90,7 +90,6 @@
   width: 100%;
   padding: 5px var(--space-2);
   border-radius: var(--radius-row);
-  cursor: pointer;
 }
 .rowBody {
   display: grid;
@@ -540,7 +539,6 @@
   padding: 1px var(--space-2);
   border-radius: var(--radius-small);
   font-size: var(--fs-small);
-  cursor: pointer;
 }
 .queue {
   background: var(--bg-selected);
@@ -669,7 +667,6 @@
   color: var(--fg-muted);
   font-size: var(--fs-small);
   font-weight: 500;
-  cursor: pointer;
 }
 .groupFold:hover {
   color: var(--fg-secondary);
@@ -718,7 +715,6 @@
   width: 100%;
   padding: 7px var(--space-2) 8px;
   border-radius: var(--radius-row);
-  cursor: pointer;
 }
 .card:hover {
   background: var(--bg-hover);
@@ -839,7 +835,6 @@
   background: var(--accent);
   color: var(--fg-on-accent);
   font-size: var(--fs-small);
-  cursor: pointer;
 }
 .cardOpen:hover {
   background: color-mix(in srgb, var(--accent) 85%, var(--fg-on-accent));

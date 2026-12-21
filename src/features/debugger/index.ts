@@ -74,7 +74,8 @@ const useAnyOverlay = () =>
         s.smartStep ||
         s.streamChooser ||
         s.streamAbort != null ||
-        s.tableView
+        s.tableView ||
+        s.markObject
       ),
   );
 
@@ -197,7 +198,7 @@ export function activate(): () => void {
       const root = s.project?.root ?? null;
       const moved = root !== (prev.project?.root ?? null);
       if (moved || s.project?.trusted !== prev.project?.trusted) {
-        useOverlays.setState({ attach: null });
+        useOverlays.setState({ attach: null, markObject: null });
         // Moving to another project leaves its sessions to the backend: a close ends them, a
         // switch to another checkout keeps them running for when the window comes back.
         resetSessions(!moved);

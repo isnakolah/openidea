@@ -46,9 +46,13 @@ fn npm_scripts_with_lockfile_package_manager() {
     let dev = find(&c, "npm:dev");
     assert_eq!(cmdline(dev), "pnpm run dev");
     assert!(dev.detected && !dev.is_test);
+    assert!(dev.extras.emulate_terminal);
+    assert!(find(&c, "npm:build").extras.emulate_terminal);
     assert_eq!(dev.kind, "npm");
     assert!(find(&c, "npm:test").is_test);
+    assert!(!find(&c, "npm:test").extras.emulate_terminal);
     assert!(find(&c, "npm:test:e2e").is_test);
+    assert!(!find(&c, "npm:test:e2e").extras.emulate_terminal);
 }
 
 #[test]
@@ -1144,7 +1148,7 @@ fn go_work_external_member_has_a_plain_absolute_working_directory() {
     let configs = detect(&dir.path().join("workspace"));
     let run = configs.iter().find(|c| c.kind == "go" && !c.is_test).unwrap();
     let cwd = run.cwd.as_deref().unwrap();
-    assert_eq!(cwd, dunce::canonicalize(dir.path().join("external")).unwrap());
+    assert_eq!(cwd, ide_core::canonicalize(dir.path().join("external")).unwrap());
     assert!(cwd.is_absolute());
     assert!(!cwd.to_string_lossy().starts_with(r"\\?\"));
 }

@@ -21,7 +21,7 @@
  * - Element ids (clip paths) are made unique per instance: WebKit can't resolve
  *   references into `display: none` subtrees, so ids must never be shared.
  */
-import { useId, useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import clsx from "clsx";
 import { create } from "zustand";
 import styles from "./icons.module.css";
@@ -33,6 +33,7 @@ const RAW = import.meta.glob<string>(["./expui/**/*.svg", "./openidea/**/*.svg",
 });
 
 const ICONS = {
+  "openidea-mark": "openidea/general/openideaMark",
   "project-android": "brands/android",
   "project-flutter": "brands/flutter",
   "project-vite": "brands/vite",
@@ -73,6 +74,11 @@ const ICONS = {
   "project-swift": "brands/swift",
   "project-apple-app": "openidea/projects/appleApp",
   "project-apple-framework": "openidea/projects/appleFramework",
+  "project-csharp": "openidea/projects/csharpProject",
+  "project-solution": "openidea/projects/solution",
+  "project-solution-folder": "openidea/projects/solutionFolder",
+  "project-fsharp": "openidea/projects/fsharpProject",
+  "project-vb": "openidea/projects/vbProject",
   "project-symfony": "brands/symfony",
   "project-vue": "brands/vue",
   "project-xcode": "brands/xcode",
@@ -106,9 +112,9 @@ const ICONS = {
   "kotlin-interface": "kotlin/interfaceKotlin",
   "kotlin-enum": "kotlin/enumKotlin",
   "kotlin-annotation": "kotlin/annotationKotlin",
-  "spring-config": "openidea/runConfigurations/springBoot",
-  "spring-config-yaml": "openidea/runConfigurations/springBoot",
-  "spring-config-properties": "openidea/runConfigurations/springBoot",
+  "spring-config": "openidea/fileTypes/springConfig",
+  "spring-config-yaml": "openidea/fileTypes/springConfig",
+  "spring-config-properties": "openidea/fileTypes/springConfig",
   "gradle-project": "gradle/gradle",
   "gradle-module": "gradle/gradleSubproject",
   "spring-boot": "openidea/runConfigurations/springBoot",
@@ -125,6 +131,7 @@ const ICONS = {
   "file-pdf": "openidea/fileTypes/pdf",
   "file-image": "fileTypes/image",
   openidea: "openidea/general/openidea",
+  mention: "openidea/general/mention",
   paperclip: "openidea/general/paperclip",
   "comment-add": "openidea/general/commentAdd",
   "comment-pin": "openidea/general/commentPin",
@@ -224,6 +231,7 @@ const ICONS = {
   "file-dart": "fileTypes/dart",
   "file-elixir": "openidea/fileTypes/elixir",
   "file-erlang": "openidea/fileTypes/erlang",
+  "file-gleam": "openidea/fileTypes/gleam",
   "file-haskell": "openidea/fileTypes/haskell",
   "file-ocaml": "openidea/fileTypes/ocaml",
   "file-clojure": "openidea/fileTypes/clojure",
@@ -372,6 +380,8 @@ const ICONS = {
   "project-tab-close-hovered": "general/windowCloseHovered",
   plus: "general/add",
   minus: "general/remove",
+  /** A toolbar action without an icon of its own. */
+  "toolbar-unknown": "toolbar/unknown",
   check: "actions/checked",
   more: "general/moreVertical",
   "more-horizontal": "general/moreHorizontal",
@@ -436,6 +446,7 @@ const ICONS = {
   document: "openidea/general/document",
   "code-link": "openidea/general/codeLink",
   chessboard: "openidea/general/chessboard",
+  grid: "openidea/general/grid",
   eyedropper: "openidea/general/eyedropper",
   archive: "openidea/general/archive",
   minimize: "general/openInToolWindow",
@@ -448,6 +459,7 @@ const ICONS = {
   pin: "general/pin",
   "pin-filled": "openidea/general/pinFilled",
   eye: "general/show",
+  "show-all-files": "openidea/general/showAllFiles",
   "show-read-access": "actions/showReadAccess",
   "show-write-access": "actions/showWriteAccess",
   "show-import-statements": "actions/showImportStatements",
@@ -517,6 +529,7 @@ const ICONS = {
   "db-plan": "openidea/database/plan",
   "db-chart": "openidea/database/chart",
   "db-in-editor-results": "openidea/database/inEditorResults",
+  "db-table-coloring": "grid/tableHeatmap",
   "db-sort": "openidea/database/sort",
   "db-folder": "openidea/database/folder",
   "db-add": "openidea/database/addDropdown",
@@ -543,14 +556,17 @@ const ICONS = {
   "db-timescale": "openidea/database/timescale",
   "db-yugabyte": "openidea/database/yugabyte",
   export: "openidea/general/export",
+  "general-import": "general/import",
   artifact: "openidea/general/artifact",
   web: "openidea/general/web",
   cookie: "openidea/general/cookie",
   "web-inspector": "openidea/general/webInspector",
   "text-lines": "openidea/general/textLines",
   remote: "openidea/general/remote",
+  "remote-hop": "openidea/general/remoteHop",
   p2p: "openidea/general/p2p",
   mobile: "openidea/general/mobile",
+  "rotate-device": "openidea/general/rotateDevice",
   "file-new": "openidea/general/newFile",
   "browser-chrome": "openidea/browsers/chrome",
   "browser-chromium": "openidea/browsers/chromium",
@@ -611,6 +627,7 @@ const ICONS = {
   "gutter-spring-event-publisher": "openidea/gutter/springEventPublisher",
   "gutter-spring-event-listener": "openidea/gutter/springEventListener",
   "gutter-spring-request": "openidea/gutter/springRequest",
+  "gutter-endpoint": "openidea/gutter/endpoint",
   stop: "run/stop",
   rerun: "run/rerun",
   "rerun-automatically": "actions/rerunAutomatically",
@@ -864,6 +881,8 @@ function themedIcon(name: string): string | null | undefined {
 }
 
 function iconPath(name: string): string | undefined {
+  const logo = LOGOS.get(name);
+  if (logo) return iconPath(logo.fallback);
   const themed = themedIcon(name);
   if (themed && EXTERNAL.has(themed)) return themed;
   if (name.startsWith(EXTERNAL_PREFIX)) return EXTERNAL.has(name) ? name : undefined;
@@ -886,6 +905,33 @@ function forget(name: string) {
     prepared.delete(`${name}|${size}`);
     prepared.delete(`${name}|${size}|on-fill`);
   }
+}
+
+/** FNV-1a: a short key for an icon's markup. */
+export function markupKey(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(16);
+}
+
+const ROOT_ONLY = new Set(["viewBox", "width", "height", "id", "version"]);
+
+/**
+ * `Icon` keeps only the root's viewBox and draws on `fill="none"`: move the
+ * root's other attributes onto a group, with SVG's default black fill.
+ */
+export function standaloneSvg(svg: string): string {
+  const open = svg.indexOf("<svg");
+  const start = svg.indexOf(">", open) + 1;
+  const end = svg.lastIndexOf("</svg>");
+  if (open < 0 || start <= open || end < start) return svg;
+  const tag = svg.slice(open, start);
+  const inherited = [...tag.matchAll(/\s([\w:-]+)="[^"]*"/g)]
+    .filter((m) => !ROOT_ONLY.has(m[1] ?? "") && !m[1]?.startsWith("xmlns"))
+    .map((m) => m[0])
+    .join("");
+  const fill = /\sfill="/.test(inherited) ? "" : ' fill="#000"';
+  return `${tag}<g${fill}${inherited}>${svg.slice(start, end)}</g></svg>`;
 }
 
 /** Registers icons by name (`ext:…`); the returned function removes them. */
@@ -1096,8 +1142,33 @@ function fillIcon(svg: SVGSVGElement, html: string, shared: boolean) {
 const MAX_IMAGE_ICON = 64 * 1024;
 
 /** A small raster image given as a `data:` URI (PNG, JPEG, GIF, WebP), shown in place of an icon. */
-function isImageIcon(name: string): boolean {
+export function isImageIcon(name: string): boolean {
   return name.length <= MAX_IMAGE_ICON && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(name);
+}
+
+/** An image of unknown origin shown as an icon, only ever through `<img>`. */
+export interface LogoImage {
+  light: string;
+  dark: string;
+  /** The icon shown when neither image loads. */
+  fallback: string;
+  /** Drawn in black: inverted in dark themes. */
+  black?: boolean;
+}
+
+const LOGOS = new Map<string, LogoImage>();
+const logoNames = new Map<string, string>();
+
+/** The icon name that draws `image`: the same one for the same image, in this window only. */
+export function logoIcon(image: LogoImage): string {
+  const key = JSON.stringify([image.light, image.dark, image.fallback, !!image.black]);
+  let name = logoNames.get(key);
+  if (!name) {
+    name = `logo:${logoNames.size}`;
+    logoNames.set(key, name);
+    LOGOS.set(name, image);
+  }
+  return name;
 }
 
 export interface IconProps {
@@ -1114,6 +1185,8 @@ export interface IconProps {
 }
 
 export function Icon(props: IconProps) {
+  const logo = LOGOS.get(props.name);
+  if (logo) return <LogoIcon {...props} logo={logo} />;
   return isImageIcon(props.name) ? <ImageIcon {...props} /> : <SvgIcon {...props} />;
 }
 
@@ -1129,6 +1202,36 @@ function ImageIcon({ name, size = 16, className, style, label }: IconProps) {
       aria-hidden={label ? undefined : true}
       draggable={false}
     />
+  );
+}
+
+function LogoIcon({ logo, ...props }: IconProps & { logo: LogoImage }) {
+  const { size = 16, className, style, label } = props;
+  const [failed, setFailed] = useState<readonly string[]>([]);
+  const usable = (src: string) => !failed.includes(src);
+  const light = [logo.light, logo.dark].find(usable);
+  const dark = [logo.dark, logo.light].find(usable);
+  if (!light || !dark) return <Icon {...props} name={logo.fallback} />;
+  const image = (src: string, theme?: string) => (
+    <img
+      className={clsx(styles.icon, styles.logo, logo.black && styles.logoBlack, theme, className)}
+      style={style}
+      src={src}
+      width={size}
+      height={size}
+      alt={label ?? ""}
+      aria-hidden={label ? undefined : true}
+      draggable={false}
+      referrerPolicy="no-referrer"
+      onError={() => setFailed((all) => [...all, src])}
+    />
+  );
+  if (light === dark) return image(light);
+  return (
+    <>
+      {image(light, styles.logoLight)}
+      {image(dark, styles.logoDark)}
+    </>
   );
 }
 
@@ -1414,6 +1517,7 @@ const EXT_ICONS = table({
   "file-font": "ttf otf woff woff2",
   "file-patch": "patch diff rej",
   "file-java": "java",
+  class: "class",
   "file-kotlin": "kt",
   "file-kotlin-script": "kts",
   "file-groovy": "groovy gvy gy gsh",
@@ -1451,6 +1555,7 @@ const EXT_ICONS = table({
   "file-dart": "dart",
   "file-elixir": "ex exs",
   "file-erlang": "erl hrl escript app.src",
+  "file-gleam": "gleam",
   "file-haskell": "hs lhs hs-boot hsig",
   "file-ocaml": "ml mli mll mly",
   "file-clojure": "clj cljs cljc cljd edn bb",
@@ -1467,7 +1572,7 @@ const EXT_ICONS = table({
   "file-http": "http rest",
   "file-regexp": "regexp",
   "file-idl": "idl",
-  "file-binary": "class bin dat so dylib dll o a wasm pyc",
+  "file-binary": "bin dat so dylib dll o a wasm pyc",
 });
 
 /** Source files for languages without a file-type icon. */

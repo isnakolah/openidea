@@ -129,7 +129,9 @@ fn whole_range(text: &str) -> Range {
 /// Whether two paths name the same file (language servers report canonical paths; on a
 /// case-insensitive file system `a.txt` and `A.txt` are one file).
 fn same_file(a: &Path, b: &Path) -> bool {
-    a == b || matches!((dunce::canonicalize(a), dunce::canonicalize(b)), (Ok(x), Ok(y)) if x == y) || same_inode(a, b)
+    a == b
+        || matches!((ide_core::canonicalize(a), ide_core::canonicalize(b)), (Ok(x), Ok(y)) if x == y)
+        || same_inode(a, b)
 }
 
 #[cfg(unix)]
@@ -795,6 +797,7 @@ mod tests {
                 "file_path": file.to_string_lossy(), "old_string": "Old title", "new_string": "New title"
             }),
             cancel: ide_core::CancellationToken::new(),
+            confirm_wait_ms: Default::default(),
         };
         (replace_in_file().handler)(call(&tickets.join("CRT-1.md"))).await.unwrap();
         // On disk, where the ticket tab reads it.
@@ -834,6 +837,7 @@ mod tests {
             window: "main".into(),
             args,
             cancel: ide_core::CancellationToken::new(),
+            confirm_wait_ms: Default::default(),
         };
         let hook = serde_json::json!({ "pathInProject": ".claude/hooks/x.sh", "text": "echo\n" });
         let error = (create_new_file().handler)(call("create_new_file", hook.clone(), true)).await.err().unwrap();

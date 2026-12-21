@@ -1,15 +1,34 @@
 # Upstream merge: design decisions
 
-Branch `sync/upstream-2026-12-17` merges `l0ng-ai/openidea` main (3f7d221b6, through #10955) into
+Branch `sync/upstream-2026-12-21` merges `l0ng-ai/openidea` main (ee2fb4272, through #11916) into
 `dogfood`. Cases from earlier syncs that are still open stay listed.
 Wherever both sides changed the same behaviour, ours was kept. The cases below are the ones
 that needed a decision. Each case has an interim resolution that compiles and passes the
 tests, and each is marked in the code with `MERGE-DESIGN(<id>)`. Remove the marker when you
 settle the case.
 
-No cases are open.
+## Open
+
+- **FE1:** typing `}` in C#. Our Roslyn on-type formatting (`formatOnTyping`) and upstream's
+  "Reformat block on typing '}'" (#11588) both default to on. Interim: in C#, upstream's is off while
+  ours is on, so a block is formatted once (`prefs.ts`); other languages get upstream's.
+- **FE2:** the endpoint gutter icon. Ours (`toolwindow-endpoints`, whose look says whether a flow
+  covers the endpoint) is kept; upstream's `gutter-endpoint` glyph is not used.
 
 ---
+
+## Settled (2026-12-21)
+
+- **Hand cursor (upstream #10860):** adopted. Our controls use the default arrow; the hand stays on
+  links and clickable gutter icons. Ours on the allowlist: the session stream's live file link, the
+  flow path link and the self-review gutter.
+- **FE3:** SQL colours are ours: our `sql.*` ids and colours apply everywhere SQL shows, SQL in C#
+  strings included. Upstream's SQL page adds only the ids we lack (alias, operator, …); its tests for
+  Rider's injected-fragment colours were removed.
+- **AG1:** on the phone, requests are answered in upstream's phone panel (#11699); the desktop keeps
+  our `RequestDock`. The phone screens were upstream's design.
+- **RB1:** upstream's tab hibernation (#10593) stays, except for a project with other checkouts open
+  in the frame (`checkouts::others`), which is never hibernated.
 
 ## Settled (2026-12-17)
 
@@ -94,3 +113,30 @@ No cases are open.
 - **Agents:** upstream's idle release setting (`agents.idleReleaseMinutes`) and Copy Session ID are taken; our side questions (`/btw`) stay.
 - **Run widget:** ours; upstream's stop-menu fix (#10718) is in the Stop Process menu, with its test.
 - **Locale catalogs:** merged per key; keys upstream removed and no code uses were dropped.
+
+### Eighth sync (610 upstream commits, through #11916)
+
+- **Agents:** our composer, shelf and Agents view are kept. Not taken: the activity strip's roll
+  back / accept all (#11611, AD1), the composer meter (Q1), the inline question card, and groups
+  (#11529, O1). Taken inside our design: mid-conversation Swarm (#11340), the Claude Code status line
+  as the composer footer (#11890, off by default), attachments (#11644/#11646/#11651), typed model IDs
+  (#11548), custom agent icons (#11551) and the taskbar flash (#10929). Steered messages wait in our
+  queue. `NewTaskTitleItem.tsx` stays deleted; its icon change moved to our toolbar session widget.
+  Attention notifications keep our rule: none while the IDE has focus.
+- **Run output:** upstream's run-output handling (#11536) is the base; our per-window output end is
+  a `WindowEnd` inside it, so reattach and mute behave as before.
+- **Roslyn:** our new-file flow (check first, reload in bulk) with upstream's Unity rule (#11319)
+  through `owning_projects`; upstream's Unity test was rewritten for our flow.
+- **Window tabs:** dormant tabs and hibernation (#10592/#10593) with our checkouts (RB1).
+- **Consoles:** upstream's log-level filter, fold-from-the-end, ANSI colour precedence, Compare with
+  Clipboard and the paused-console fix (#11196) beside our ready-line mark, ask header and colours.
+- **Run widget:** ours, as in the sixth sync; upstream's in-widget Stop button is left out.
+- **Close guard:** upstream's "settle only this window's documents" (`ownDocumentsOnly`) is added to
+  our close and leave paths.
+- **Endpoints:** our flows tree with upstream's Expand / Collapse All; upstream's scratch Submit is not
+  taken.
+- **C# colours (fixes the sixth sync):** an imported scheme that sets its own colours no longer gets
+  Rider's C# defaults where the scheme's colour applies (`withCustom`).
+- **`nav.rs`:** removed; upstream moved `cucumber_sources` to `ide-host::ops::bdd`.
+- **Locale catalogs:** merged per key; text no source uses was removed, and "Switch to {checkout}"
+  folded into "Switch to {name}".

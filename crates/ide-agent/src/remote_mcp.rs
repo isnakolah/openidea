@@ -64,9 +64,9 @@ impl Task {
                     .main
                     .entries
                     .iter()
-                    .any(|entry| matches!(entry, AgentEntry::Error { message: m } if *m == message));
+                    .any(|entry| matches!(entry, AgentEntry::Error { message: m, .. } if *m == message));
                 if !told {
-                    self.push_entry(AgentEntry::Error { message });
+                    self.push_entry(AgentEntry::Error { message, warning: false });
                     self.persist_soon_for_epoch(epoch);
                 }
                 (Vec::new(), None)

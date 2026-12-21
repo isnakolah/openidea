@@ -56,7 +56,6 @@
   font: inherit;
   text-align: left;
   white-space: nowrap;
-  cursor: pointer;
 }
 
 .row:hover:not(:disabled) {

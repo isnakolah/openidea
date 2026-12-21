@@ -141,7 +141,7 @@ type Call<'a> = (&'static str, &'static str, Pin<Box<dyn Future<Output = bool> +
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn restricted_vcs_commands_run_no_program_of_the_repository() {
     let temp = tempfile::tempdir().unwrap();
-    let base = dunce::canonicalize(temp.path()).unwrap();
+    let base = ide_core::canonicalize(temp.path()).unwrap();
     let markers = base.join("markers");
     clear(&markers);
     let project = arm(&base.join("project"), &markers);
@@ -384,6 +384,10 @@ async fn restricted_vcs_commands_run_no_program_of_the_repository() {
             }),
         ),
         // Last: it rewrites nothing of an existing repository, but it does touch it.
+        call!("vcs_refs_version", "project", vcs::vcs_refs_version(host, w, root())),
+        call!("vcs_refs_version", "external", vcs::vcs_refs_version(host, w, log())),
+        call!("vcs_commit_refs", "project", vcs::vcs_commit_refs(host, w, root(), vec![project.head.clone()])),
+        call!("vcs_commit_refs", "external", vcs::vcs_commit_refs(host, w, log(), vec![external.head.clone()])),
         call!("vcs_init", "", vcs::vcs_init(host, w, project.root.clone())),
     ];
 

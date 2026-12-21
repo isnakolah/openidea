@@ -303,6 +303,7 @@ mod tests {
                 window: "main".into(),
                 args,
                 cancel: ide_core::CancellationToken::new(),
+                confirm_wait_ms: Default::default(),
             }
         }
     }

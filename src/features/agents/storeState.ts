@@ -14,6 +14,7 @@ import type {
 } from "@/bindings";
 import type { ComposerDraft } from "./composerModel";
 import { EMPTY_ORGANIZE, type TaskOrganize } from "./organize";
+import type { SessionScope } from "./sessionListOptions";
 import {
   HISTORY_KEY,
   HOME,
@@ -73,7 +74,7 @@ export interface AgentsState {
   /** What the task's last turn changed, when the Changes pane shows that. */
   turnChanges: Map<string, AgentChange[]>;
   /** Scroll position and follow-output preference by conversation, shared by both hosts. */
-  scrollPositions: Map<string, { top: number; stick: boolean }>;
+  scrollPositions: Map<string, { top: number; stick: boolean; from?: number }>;
   providers: AgentProvider[];
   modelCatalogs: Map<string, AgentModelCatalog>;
   modelRequests: Set<string>;
@@ -98,6 +99,8 @@ export interface AgentsState {
   organizeRoot: string | null;
   /** Sessions on this machine that no task holds yet (#312). */
   external: ExternalSession[];
+  /** Which scope `external` was listed for; the dialog reloads when another one is chosen. */
+  externalScope: SessionScope;
   /** Why the external sessions could not be listed. */
   externalError: string | null;
   /** The Import Sessions dialog is open. */
@@ -113,6 +116,8 @@ export interface AgentsState {
   /** The session shown before `lastTask`, where Sessions starts so one key goes back to it. */
   previousTask: string | null;
   homeOpen: boolean;
+  /** The group the New Task page starts its task in, set by that group's New Task. */
+  homeGroup: { id: string } | null;
   pinnedModels: string[];
 }
 
@@ -147,6 +152,7 @@ export const useAgents = create<AgentsState>(() => ({
   organize: EMPTY_ORGANIZE,
   organizeRoot: null,
   external: [],
+  externalScope: "project",
   externalError: null,
   importOpen: false,
   importing: new Set(),
@@ -157,6 +163,7 @@ export const useAgents = create<AgentsState>(() => ({
   lastTask: null,
   previousTask: null,
   homeOpen: false,
+  homeGroup: null,
   pinnedModels: load<string[]>(PINNED_MODELS_KEY, []),
   scrollPositions: new Map(),
 }));

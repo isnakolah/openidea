@@ -18,7 +18,6 @@
   color: var(--fg-strong);
   font-size: var(--fs-ui);
   line-height: 1.4;
-  cursor: pointer;
 }
 .choice:hover:not(:disabled) {
   background: var(--bg-hover);

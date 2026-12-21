@@ -161,6 +161,7 @@ mod tests {
                 window: "main".into(),
                 args,
                 cancel: CancellationToken::new(),
+                confirm_wait_ms: Default::default(),
             }
         }
 

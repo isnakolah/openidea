@@ -10,11 +10,11 @@ import { useTx } from "@/platform/i18n";
 import { useProjectWorkflow } from "@/platform/projectWorkflow";
 import { Icon, Spinner, tooltipAttrs } from "@/ui";
 import { useBrowserActivity, type BrowserActivity } from "@/workbench/contributions";
-import { age, providerIcon, taskAttentionTone, taskStatusLabel } from "../model";
+import { age, taskAttentionTone, taskStatusLabel } from "../model";
 import type { RowKind, SessionRow } from "./sessionsModel";
 import { MiniStageBar } from "./StageBar";
 import { usePrThreadsOf } from "./prThreads";
-import { useAgents } from "../store";
+import { agentIcon, useAgents } from "../store";
 import { worksElsewhere } from "../sessionArrival";
 import {
   hasUnsentReview,
@@ -59,8 +59,9 @@ export function StateMark({ kind }: { kind: RowKind }) {
 /** An external row's mark: its agent, as Import Sessions… shows it, or a spinner while it imports. */
 function ExternalMark({ row }: { row: SessionRow }) {
   const ext = row.external!;
+  const providers = useAgents((s) => s.providers);
   if (ext.importing) return <Spinner size={12} />;
-  return <Icon name={providerIcon(ext.provider)} size={14} />;
+  return <Icon name={agentIcon(ext.provider, providers)} size={14} />;
 }
 
 /** The chip of a row: where it works, or for an external row the agent other than Claude that recorded it. */

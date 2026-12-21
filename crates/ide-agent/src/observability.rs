@@ -982,8 +982,9 @@ fn lexical_path_key(path: &Path) -> String {
 /// Resolves a catalog path once (indexing both its lexical spelling and canonical symlink target).
 fn catalog_path_keys(path: &Path) -> [String; 2] {
     let lexical = lexical_path_key(path);
-    let canonical =
-        dunce::canonicalize(path).map(|p| p.to_string_lossy().replace('\\', "/")).unwrap_or_else(|_| lexical.clone());
+    let canonical = ide_core::canonicalize(path)
+        .map(|p| p.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|_| lexical.clone());
     [lexical, canonical]
 }
 
@@ -2939,6 +2940,7 @@ mod tests {
             commands: Vec::new(),
             usage: Some(AgentUsage { used: 42_000, size: 200_000, cost: None }),
             queue: Vec::new(),
+            steering: Vec::new(),
             capabilities: AgentCapabilities::default(),
             resets_ms: None,
             retry: None,

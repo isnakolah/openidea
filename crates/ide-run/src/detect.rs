@@ -402,6 +402,10 @@ fn push_scripts(
         let runner = scripts[script].as_str().and_then(script_test_runner);
         if is_test_script(script) || runner.is_some() {
             c = c.test();
+        } else {
+            // npm scripts prompt and read keys like a shell command: run them on a PTY (TERM set), so an
+            // interactive script asks instead of erroring on a pipe stdin. Test scripts keep pipes for reporting.
+            c.extras.emulate_terminal = true;
         }
         if let Some(runner) = runner {
             c.extras.test_runner = Some(runner.to_owned());
@@ -1104,9 +1108,9 @@ fn detect_go(root: &Path, skip_dir: &dyn Fn(&Path) -> bool, out: &mut Vec<RunCon
         let mut seen = HashSet::new();
         for member in ide_core::go::work_modules(&work) {
             let dir = root.join(member);
-            let dir = dunce::canonicalize(&dir).unwrap_or(dir);
+            let dir = ide_core::canonicalize(&dir).unwrap_or(dir);
             if dir.join("go.mod").is_file() && seen.insert(dir.clone()) {
-                let canonical_root = dunce::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+                let canonical_root = ide_core::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
                 let rel = dir.strip_prefix(&canonical_root).unwrap_or(&dir).to_path_buf();
                 detect_go_module(&dir, (!rel.as_os_str().is_empty()).then_some(rel), out);
             }

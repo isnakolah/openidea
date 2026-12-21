@@ -13,6 +13,7 @@ import {
   type RefObject,
   Fragment,
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -31,6 +32,7 @@ import {
   useAutomations,
 } from "./automationsModel";
 import { useAgentFontZoomSurface } from "./fontZoom";
+import { AgentFontZoomIndicator } from "./AgentFontZoomIndicator";
 import {
   entriesKey,
   findSubagent,
@@ -58,6 +60,8 @@ import {
   type FocusedSession,
 } from "./sessionFocus";
 import { cancelTask, loadEntries, markVisible, useAgents } from "./store";
+import { PhoneSession } from "./phoneTasks";
+import { CoordinatorLink, PhoneDecisions, PhoneHeader } from "./PhoneConversation";
 import { useSwarm } from "./swarm";
 import swarmStyles from "./Swarm.module.css";
 
@@ -124,6 +128,8 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   // A kept-alive tab stays mounted behind the shown one: it isn't read there, nor searched.
   const shown = usePaneShown();
   const task = useAgents((s) => s.tasks.get(id));
+  const phone = useContext(PhoneSession);
+  const member = !!task?.swarm && task.swarm.member !== "coordinator";
   const entries = useAgentsWhileShown(shown, (s) => s.entries.get(id));
   const { changes, commits } = useTaskChanges(id);
   useChangesRefresh(id);
@@ -170,8 +176,13 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
   const trail = useTrailView((s) => s.trail);
   const sessionRoot = useRef<HTMLDivElement>(null);
   useSessionBreakpoints(sessionRoot, shown && !!task);
-  const { fontZoom, zoomStyle } = useAgentFontZoomSurface(sessionRoot, sessionKey(id), docked, !!task);
-  const canFocusInput = shown && !!task && task.status !== "archived" && !view;
+  const { fontZoom, zoomStyle, customChat, indicator } = useAgentFontZoomSurface(
+    sessionRoot,
+    sessionKey(id),
+    docked,
+    !!task,
+  );
+  const canFocusInput = shown && !!task && task.status !== "archived" && !view && !(phone && member);
   const session = useMemo<FocusedSession>(
     () => ({
       taskId: id,
@@ -213,6 +224,7 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
       data-agent-task={task.id}
       className={clsx(styles.session, docked && styles.docked, fitWindowWidth && styles.fitWidth)}
       style={zoomStyle}
+      data-agent-custom-chat={customChat ? "" : undefined}
       onFocusCapture={() => shown && setFocusedSession(session)}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null) && focusedSession() === session) {
@@ -221,22 +233,25 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
       }}
     >
       <div className={styles.conversation}>
-        {!view && (
-          <SessionHeader
-            task={task}
-            entries={entries ?? null}
-            head={head}
-            onOpenUsage={() => openSessionUsage(id)}
-            onOpenUsageFacet={(facet) => openSessionUsage(id, facet)}
-            onFocusComposer={() => setInputFocus((n) => n + 1)}
-            onOpenMemory={
-              task.status === "archived"
-                ? undefined
-                : (button) => setHeaderMemory(memoryRequestAt({ button, placement: "bottom-end" }))
-            }
-          />
-        )}
-        {seat && !coordinating && !view && <MemberBanner swarmId={seat.swarmId} member={seat.member} />}
+        {!view &&
+          (phone ? (
+            <PhoneHeader task={task} head={head} />
+          ) : (
+            <SessionHeader
+              task={task}
+              entries={entries ?? null}
+              head={head}
+              onOpenUsage={() => openSessionUsage(id)}
+              onOpenUsageFacet={(facet) => openSessionUsage(id, facet)}
+              onFocusComposer={() => setInputFocus((n) => n + 1)}
+              onOpenMemory={
+                task.status === "archived"
+                  ? undefined
+                  : (button) => setHeaderMemory(memoryRequestAt({ button, placement: "bottom-end" }))
+              }
+            />
+          ))}
+        {!phone && seat && !coordinating && !view && <MemberBanner swarmId={seat.swarmId} member={seat.member} />}
         {task.automation && <AutomationProvenanceBanner task={task} />}
         {view && <SubagentBar task={task} path={path} cards={cards} onNavigate={setPath} />}
         {trail && !view ? (
@@ -274,20 +289,38 @@ function TaskSession({ id, docked }: { id: string; docked: boolean }) {
             <T>Subagents take their instructions from the agent that started them.</T>
           </div>
         ) : (
-          <SessionComposer
-            task={task}
-            focusRequest={inputFocus}
-            focusRoot={sessionRoot}
-            entries={entries ?? null}
-            drafts={drafts}
-            changes={changes ?? null}
-            commits={commits}
-            onOpenChanges={() => openTaskChanges(id)}
-            onOpenSubagent={openSubagent}
-            headerMemory={headerMemory}
-          />
+          <>
+            {/* The phone answers requests in upstream's panel; the desktop in our RequestDock. */}
+            {phone && (
+              <PhoneDecisions
+                key={JSON.stringify([phone.target?.request?.type, phone.target?.request?.id])}
+                task={task}
+                head={head}
+                entries={entries ?? null}
+                drafts={drafts}
+                changes={changes}
+              />
+            )}
+            {phone && member ? (
+              <CoordinatorLink task={task} />
+            ) : (
+              <SessionComposer
+                task={task}
+                focusRequest={inputFocus}
+                focusRoot={sessionRoot}
+                entries={entries ?? null}
+                drafts={drafts}
+                changes={changes ?? null}
+                commits={commits}
+                onOpenChanges={() => openTaskChanges(id)}
+                onOpenSubagent={openSubagent}
+                headerMemory={headerMemory}
+              />
+            )}
+          </>
         )}
       </div>
+      <AgentFontZoomIndicator indicator={indicator} />
     </div>
   );
 }

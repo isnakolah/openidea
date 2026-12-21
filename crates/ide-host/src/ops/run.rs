@@ -3,7 +3,7 @@ use crate::Host;
 use ide_command::command;
 use ide_core::remote_settings::RunTargetKind;
 use ide_core::{IdeError, IdeResult, RunId};
-use ide_run::{OutputChunk, RunAttach, RunConfig, RunInfo, StartOptions};
+use ide_run::{OutputChunk, RunAttach, RunClient, RunConfig, RunInfo, StartOptions};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -254,7 +254,7 @@ fn linked_build_dirs(
         dirs.dedup();
         dirs
     };
-    let canonical = |dir: &Path| dunce::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
+    let canonical = |dir: &Path| ide_core::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
     let activation = ide_build::maven::ProfileActivation::new(
         root,
         &settings.languages.java.maven,
@@ -454,11 +454,6 @@ pub async fn run_start(
     request: Option<ide_core::RequestId>,
 ) -> IdeResult<RunInfo> {
     super::term::apply_output_rate(host, window);
-    let client = Arc::new(RunClient::new(on_output));
-    let on_output: Emit<OutputChunk> = {
-        let client = client.clone();
-        Arc::new(move |chunk| client.emit(chunk))
-    };
     let operation = config.extras.params.get("plugin.operation").cloned();
     let plugin_debug =
         config.extras.params.contains_key("__pluginJavaDebug") || config.extras.params.contains_key("__pluginDebug");
@@ -466,6 +461,15 @@ pub async fn run_start(
     let user_config_snap = user_owner.as_ref().map(|_| config.clone());
     let mut config = config;
     let project = host.project(window)?;
+    let window_end = Arc::new(WindowEnd::new(on_output));
+    let client = RunClient::new(project.sink.clone(), {
+        let window_end = window_end.clone();
+        move |chunk| window_end.emit(chunk)
+    });
+    let on_output: Emit<OutputChunk> = {
+        let client = client.clone();
+        Arc::new(move |chunk| client.emit_output(chunk))
+    };
     let agent = host.mcp_agent_runs.launch(&project.root, window, &mut config)?;
     let cancel = request.map(|id| host.begin_request(id)).unwrap_or_default();
     let on_output = match &agent {
@@ -478,13 +482,18 @@ pub async fn run_start(
         Some(mcp) => mcp.wrap_output(on_output),
         None => on_output,
     };
+    let capture = crate::mcp::run::configs::process_capture_launch(&config);
+    let on_output = match &capture {
+        Some(capture) => capture.wrap_output(on_output),
+        None => on_output,
+    };
     let (on_output, plugin_output) = match host.plugin_host().filter(|_| project.require_trust().is_ok()) {
         Some(plugins) => plugins.wrap_run_output(window, &config.id, on_output),
         None => (on_output, None),
     };
-    let result = start_inner(host, window, config, on_output, agent.as_ref(), &cancel).await;
+    let result = start_inner(host, window, config, client, on_output, agent.as_ref(), &cancel).await;
     if let Ok(info) = &result {
-        host.run_clients.insert(host, info.id, client);
+        host.run_clients.insert(host, info.id, window_end);
     }
     if let Some(agent) = &agent {
         agent.started(&result);
@@ -512,6 +521,7 @@ async fn start_inner(
     host: &Host,
     window: &str,
     mut config: RunConfig,
+    client: RunClient,
     on_output: Emit<OutputChunk>,
     agent: Option<&crate::mcp::run::agent::Launch>,
     cancel: &ide_core::CancellationToken,
@@ -524,7 +534,7 @@ async fn start_inner(
     if config.extras.target.is_none() {
         config.extras.target = ide_sdk::apply::run_target(&config, &project.settings.effective()).map(str::to_owned);
     }
-    let mut sink = project.sink.clone();
+    let mut sink = client.shared_sink();
     let mut direct_stop = None;
     let mut plugin_authorized = false;
     if let Some(plugins) = host.plugin_host() {
@@ -582,7 +592,7 @@ async fn start_inner(
                 return Err(IdeError::cancelled());
             }
             project.require_trust()?;
-            return host.processes.start(
+            return host.processes.start_tapped(
                 &project.root,
                 &config,
                 &StartOptions {
@@ -595,6 +605,7 @@ async fn start_inner(
                     direct_stop: None,
                     plugin_authorized: true,
                 },
+                client,
                 sink,
                 Box::new(move |c| on_output(c)),
             );
@@ -629,10 +640,11 @@ async fn start_inner(
                 plugin_authorized,
             };
             project.require_trust()?;
-            return host.processes.start(
+            return host.processes.start_tapped(
                 &project.root,
                 &config,
                 &options,
+                client,
                 sink.clone(),
                 Box::new(move |c| on_output(c)),
             );
@@ -860,13 +872,20 @@ async fn start_inner(
         encoding: Some(encoding).filter(|e| !e.trim().is_empty()),
         python_paths,
         ruby_reporter: ruby_reporter_dir(host, &config),
-        plots: if is_python { super::plots::prepare(host, &project).await } else { None },
+        plots: if is_python || config.kind == "r" { super::plots::prepare(host, &project).await } else { None },
         junit_report_snapshot,
         conda,
         direct_stop,
         plugin_authorized,
     };
     project.require_trust()?;
+    if config.kind == "r"
+        && let Some(plots) = &options.plots
+    {
+        let prefix = format!("r-{}-", uuid::Uuid::new_v4().simple());
+        config.env.insert("OPENIDEA_R_PLOT_PREFIX".into(), prefix.clone());
+        sink = super::plots::on_r_exit(plots.dir.clone(), prefix, project.sink.clone(), sink);
+    }
     if config.kind == "go" && matches!(config.args.first().map(String::as_str), Some("mod" | "work")) {
         let previous = sink;
         let root = project.root.clone();
@@ -894,7 +913,7 @@ async fn start_inner(
         }
         None => on_output,
     };
-    host.processes.start(&project.root, &config, &options, sink, Box::new(move |c| on_output(c)))
+    host.processes.start_tapped(&project.root, &config, &options, client, sink, Box::new(move |c| on_output(c)))
 }
 
 /// The `-project` / `-workspace` an Xcode configuration builds, relative to its folder.
@@ -1218,7 +1237,7 @@ mod ownership_tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn maven_reactor_run_completes_and_returns_module_reports() {
         let temp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(temp.path()).unwrap().join("project");
+        let root = ide_core::canonicalize(temp.path()).unwrap().join("project");
         std::fs::create_dir_all(root.join("child")).unwrap();
         std::fs::write(
             root.join("pom.xml"),
@@ -1541,7 +1560,7 @@ mod ownership_tests {
 
         // A POM linked from outside the project folder (an extra content root).
         let (temp, outside) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        let external = dunce::canonicalize(outside.path()).unwrap().join("svc");
+        let external = ide_core::canonicalize(outside.path()).unwrap().join("svc");
         std::fs::create_dir_all(&external).unwrap();
         std::fs::write(external.join("pom.xml"), BOOT_POM).unwrap();
         let mut settings = ide_core::settings::Settings::default();
@@ -1555,7 +1574,7 @@ mod ownership_tests {
     #[test]
     fn cmake_configs_skips_unrelated_language_detectors() {
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let root = ide_core::canonicalize(tmp.path()).unwrap();
         std::fs::create_dir_all(root.join("cpp_mod")).unwrap();
         std::fs::write(root.join("cpp_mod/CMakeLists.txt"), "cmake_minimum_required(VERSION 3.16)\nproject(cpp_mod)\n")
             .unwrap();
@@ -1575,7 +1594,7 @@ mod ownership_tests {
     #[test]
     fn detected_configs_skip_excluded_folders_and_nested_worktrees() {
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap();
+        let root = ide_core::canonicalize(tmp.path()).unwrap();
 
         // Main nested repo with a CMake project.
         let app = root.join("app");
@@ -1738,9 +1757,9 @@ fn container_python_path(env: &mut std::collections::BTreeMap<String, String>, r
 
 /// The window end of a run's output: the channel of the window showing it, which a reattach
 /// swaps without dropping the other listeners wrapped around it.
-pub(crate) struct RunClient(parking_lot::Mutex<Option<Channel<OutputChunk>>>);
+pub(crate) struct WindowEnd(parking_lot::Mutex<Option<Channel<OutputChunk>>>);
 
-impl RunClient {
+impl WindowEnd {
     fn new(channel: Channel<OutputChunk>) -> Self {
         Self(parking_lot::Mutex::new(Some(channel)))
     }
@@ -1763,17 +1782,17 @@ impl RunClient {
 
 /// The window ends of the runs started from the Run tool window, by run.
 #[derive(Default)]
-pub(crate) struct RunClients(parking_lot::Mutex<std::collections::HashMap<RunId, Arc<RunClient>>>);
+pub(crate) struct RunClients(parking_lot::Mutex<std::collections::HashMap<RunId, Arc<WindowEnd>>>);
 
 impl RunClients {
-    fn insert(&self, host: &Host, id: RunId, client: Arc<RunClient>) {
+    fn insert(&self, host: &Host, id: RunId, client: Arc<WindowEnd>) {
         let live: std::collections::HashSet<RunId> = host.processes.list().into_iter().map(|r| r.id).collect();
         let mut clients = self.0.lock();
         clients.retain(|id, _| live.contains(id));
         clients.insert(id, client);
     }
 
-    fn get(&self, id: RunId) -> Option<Arc<RunClient>> {
+    fn get(&self, id: RunId) -> Option<Arc<WindowEnd>> {
         self.0.lock().get(&id).cloned()
     }
 

@@ -23,6 +23,7 @@ import {
   vcsMenuLabel,
 } from "@/workbench/contributions";
 import { pasteEditorClipboard } from "./cm/clipboard";
+import { renderedDocAtTarget } from "./cm/renderedDocs";
 import { documentLifecycle } from "./model/customDocuments";
 import { useDocMeta } from "./model/document";
 import type { EditorSlot } from "./model/slot";
@@ -60,13 +61,23 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
   e.preventDefault();
   const view = slot.view;
   if (!view) return;
-  // Right-click outside the selection moves the caret, like IDEA.
-  const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+  // Right-click outside the selection moves the caret, like IDEA. A right-click on a
+  // rendered doc comment leaves the caret where it is (else it would show its source).
+  const renderedDoc = e.target instanceof Node && view.dom.contains(e.target) ? renderedDocAtTarget(e.target) : null;
+  const pos = renderedDoc ? null : view.posAtCoords({ x: e.clientX, y: e.clientY });
   if (pos !== null && !view.state.selection.ranges.some((r) => r.from <= pos && pos <= r.to))
     view.dispatch({ selection: EditorSelection.cursor(pos) });
   const hasSel = !view.state.selection.main.empty;
   const caretLine = view.state.doc.lineAt(view.state.selection.main.head).number - 1;
   const { first, last } = selectedLines(view.state);
+  const renderedDocItems = renderedDoc
+    ? menuGroupItems("renderedDoc", {
+        paths: [slot.model.path],
+        text: view.state.doc.toString(),
+        line: caretLine,
+        renderedDoc,
+      })
+    : [];
   const hoverItems: MenuItem[] = hoverActionsAt(slot.model.doc, caretLine).map(({ plugin, action }) => ({
     label: action.label,
     verbatim: true,
@@ -87,6 +98,7 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
   });
   const items: MenuItem[] = [
     { kind: "action", action: "code.showIntentions", label: "Show Context Actions", icon: "bulb" },
+    ...(renderedDocItems.length ? ([{ kind: "separator" }, ...renderedDocItems] as MenuItem[]) : []),
     ...(hoverItems.length ? ([{ kind: "separator" }, ...hoverItems] as MenuItem[]) : []),
     { kind: "separator" },
     // Like IDEA, Cut / Copy only with a selection.
@@ -135,7 +147,7 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
                 kind: "action",
                 action: "agents.copyAgentReference",
                 label: "Copy Agent Reference",
-                arg: [{ path: slot.model.path, lines: { from: first, to: last } }],
+                arg: [{ path: slot.model.path, lines: hasSel ? { from: first, to: last } : undefined }],
               },
             ] as MenuItem[])),
         // As in IDEA: only the format Rich-Text Copy doesn't already give; rich text takes one selection.
@@ -225,7 +237,7 @@ export function showEditorContextMenu(slot: EditorSlot, e: MouseEvent): void {
           { kind: "action", action: "editor.splitRight" },
           openInMenu(slot.model.path, selectedLineContext(view.state)),
           { kind: "separator" },
-          localHistoryMenu(slot.model.path),
+          localHistoryMenu(slot.model.path, true),
           {
             label: vcsMenuLabel([slot.model.path]),
             submenu: gitMenuItems({ paths: [slot.model.path], file: true, ignore: true, editorSelection: true }),
@@ -372,6 +384,7 @@ export function buildTabContextMenu(host: TabMenuHost, paneId: string, tab: Tab)
         (tab.input.kind === "file" || documentLifecycle(tab.input, useContributions.getState().editorKinds))))
       ? ([{ label: "Open in New Window", run: () => void host.detachTab(paneId, tab.id) }] as MenuItem[])
       : []),
+    { kind: "action", action: "bookmarks.bookmarkOpenTabs" },
     { kind: "action", action: "file.settings", arg: "editor.general.editorTabs", label: "Configure Editor Tabs…" },
     { kind: "separator" },
     { kind: "action", action: "editor.reopenClosedTab", disabled: !reopenClosed(state) },
@@ -479,11 +492,20 @@ function openInMenu(path: string, lines?: { line: number; endLine?: number }): M
   };
 }
 
-function localHistoryMenu(path: string): MenuItem {
+function localHistoryMenu(path: string, selection = false): MenuItem {
   return {
     label: "Local History",
     submenu: [
       { kind: "action", action: "vcs.localHistory", arg: { path }, label: "Show History" },
+      ...(selection
+        ? [
+            {
+              kind: "action",
+              action: "localHistory.showSelectionHistory",
+              label: "Show History for Selection",
+            } as const,
+          ]
+        : []),
       { kind: "action", action: "localHistory.putLabel", label: "Put Label…" },
     ],
   };

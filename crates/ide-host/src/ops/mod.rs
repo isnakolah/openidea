@@ -4,6 +4,7 @@
 
 pub mod agent;
 pub mod analysis;
+pub mod android_preview;
 pub mod android_resources;
 pub mod assembly;
 pub mod azure_devops;
@@ -31,6 +32,7 @@ pub mod ios;
 pub mod java;
 pub mod jira;
 pub mod jvm_icons;
+pub(crate) mod library_files;
 pub mod lsp;
 pub mod maven_placeholder;
 pub mod nav;
@@ -97,8 +99,10 @@ impl<T> Clone for Channel<T> {
 ide_command::domains!(
     agent: crate::ops::agent,
     analysis: crate::ops::analysis,
+    android_preview: crate::ops::android_preview,
     assembly: crate::ops::assembly,
     azure_devops: crate::ops::azure_devops,
+    bdd: crate::ops::bdd,
     build: crate::ops::build,
     bytes: crate::ops::bytes,
     comments: crate::ops::comments,

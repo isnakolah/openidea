@@ -85,7 +85,6 @@
   border-radius: var(--radius-control);
   font: inherit;
   white-space: nowrap;
-  cursor: pointer;
   transition: background var(--dur-fast) var(--ease);
 }
 .actionLabel {
@@ -194,7 +193,6 @@
 }
 summary.line,
 button.line {
-  cursor: pointer;
 }
 summary.line:hover,
 button.line:hover {
@@ -273,7 +271,6 @@ button.line:hover {
   color: var(--link);
   font: inherit;
   font-size: var(--fs-small);
-  cursor: pointer;
 }
 .textButton:hover:not(:disabled) {
   text-decoration: underline;

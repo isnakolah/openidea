@@ -361,7 +361,7 @@ impl Drop for WatchedLibraryRoot {
 }
 
 fn canonical_or_owned(path: &Path) -> PathBuf {
-    if let Ok(real) = dunce::canonicalize(path) {
+    if let Ok(real) = ide_core::canonicalize(path) {
         return real;
     }
     let mut existing = path.to_path_buf();
@@ -371,7 +371,7 @@ fn canonical_or_owned(path: &Path) -> PathBuf {
             return path.to_path_buf();
         }
         tail.push(name);
-        if let Ok(mut real) = dunce::canonicalize(&existing) {
+        if let Ok(mut real) = ide_core::canonicalize(&existing) {
             for part in tail.into_iter().rev() {
                 real.push(part);
             }
@@ -756,7 +756,7 @@ pub(crate) fn named_roots(roots: Vec<(String, PathBuf)>) -> Vec<LibraryRoot> {
     let mut seen = std::collections::HashSet::new();
     roots
         .into_iter()
-        .filter(|(_, p)| p.is_dir() && seen.insert(dunce::canonicalize(p).unwrap_or_else(|_| p.clone())))
+        .filter(|(_, p)| p.is_dir() && seen.insert(ide_core::canonicalize(p).unwrap_or_else(|_| p.clone())))
         .map(|(name, p)| LibraryRoot { name, path: p.into() })
         .collect()
 }
@@ -936,7 +936,7 @@ fn classpath_groups(roots: &[PathBuf]) -> Vec<LibraryGroup> {
         let mut seen = std::collections::HashSet::new();
         let entries: Vec<LibraryRoot> = classpath_entries(dir, &text)
             .into_iter()
-            .filter(|path| seen.insert(dunce::canonicalize(path).unwrap_or_else(|_| path.clone())))
+            .filter(|path| seen.insert(ide_core::canonicalize(path).unwrap_or_else(|_| path.clone())))
             .filter_map(|path| {
                 let name = path
                     .file_name()
@@ -1027,11 +1027,28 @@ fn idea_java_project(root: &Path) -> bool {
 }
 
 pub(crate) fn jdk_library(jdk: &crate::java::Jdk) -> Option<LibraryGroup> {
+    // IDEA lists an SDK by its full name (`< temurin-21 >`) and puts its modules/packages
+    // directly below it, with no JDK-home or src.zip container row in between.
     let name = jdk_name(&jdk.home).unwrap_or_else(|| format!("JDK {}", jdk.major));
-    let mut roots = named_roots(vec![(name.clone(), jdk.home.clone())]);
-    if let Some(src) = ["lib/src.zip", "src.zip"].iter().map(|r| jdk.home.join(r)).find(|p| p.is_file()) {
-        roots.push(LibraryRoot { name: "src.zip".into(), path: ide_vfs::archive_root(&src).into() });
-    }
+    let src = ["lib/src.zip", "src.zip"].iter().map(|r| jdk.home.join(r)).find(|p| p.is_file());
+    let roots = match src {
+        Some(src) => {
+            let mut modules: Vec<LibraryRoot> = ide_vfs::read_dir(&ide_vfs::archive_root(&src), &[])
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|e| e.kind == ide_vfs::EntryKind::Dir)
+                .map(|e| LibraryRoot { name: e.name.clone(), path: ide_vfs::archive_entry_path(&src, &e.name).into() })
+                .collect();
+            modules.sort_by(|a, b| a.name.cmp(&b.name));
+            if modules.is_empty() {
+                // An unreadable/empty src.zip still leaves the JDK home browsable.
+                named_roots(vec![(name.clone(), jdk.home.clone())])
+            } else {
+                modules
+            }
+        }
+        None => named_roots(vec![(name.clone(), jdk.home.clone())]),
+    };
     group(name, "jdk", roots)
 }
 
@@ -1226,7 +1243,7 @@ pub(crate) fn node_libraries(root: &Path, node: Option<&Path>) -> Vec<LibraryGro
     let mut core: Vec<_> = resolve("@types/node").into_iter().collect();
     // `<prefix>/bin/node` → `<prefix>/lib/node_modules`.
     if let Some(prefix) =
-        node.and_then(|n| dunce::canonicalize(n).ok()).and_then(|n| Some(n.parent()?.parent()?.to_path_buf()))
+        node.and_then(|n| ide_core::canonicalize(n).ok()).and_then(|n| Some(n.parent()?.parent()?.to_path_buf()))
     {
         core.push(prefix.join("lib/node_modules/@types/node"));
     }
@@ -2223,7 +2240,8 @@ mod go_cache_tests {
                     tx.send(g).unwrap();
                 })
             });
-            let deadline = Instant::now() + Duration::from_secs(5);
+            // Generous: a loaded machine can take seconds to start the processes.
+            let deadline = Instant::now() + Duration::from_secs(30);
             let mut kinds = Vec::new();
             while Instant::now() < deadline
                 && !(kinds.contains(&"nodeModules".to_owned())
@@ -2234,12 +2252,14 @@ mod go_cache_tests {
                     kinds.extend(groups.into_iter().map(|g| g.kind));
                 }
             }
+            let cancelled = Instant::now();
             cancel.cancel();
             task.join().unwrap();
             assert!(started.is_file(), "cargo query should have started");
             assert!(kinds.contains(&"nodeModules".to_owned()));
             assert!(kinds.contains(&"maven".to_owned()));
-            assert!(Instant::now() < deadline, "cancellation should stop the graph query promptly");
+            // The fake cargo sleeps for 60 s: only cancellation ends the query this soon.
+            assert!(cancelled.elapsed() < Duration::from_secs(10), "cancellation should stop the graph query promptly");
         });
     }
 

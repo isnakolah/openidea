@@ -33,6 +33,11 @@
   z-index: 1;
 }
 
+/* Box-drawing runs stretched to the row's height (domRowCache); the transform needs a box. */
+.xterm .xterm-rows .openidea-terminal-box {
+  display: inline-block;
+}
+
 /* Always-on underline for highlighted URLs (linkHighlights) and modifier-hovered paths (pathLinks). */
 .xterm .xterm-decoration.openidea-terminal-link {
   box-sizing: border-box;
@@ -57,66 +62,6 @@
 .terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider:hover,
 .terminal.xterm > .xterm-scrollable-element > .xterm-scrollbar > .xterm-slider.xterm-active {
   background: var(--scrollbar-thumb-hover) content-box;
-}
-
-/* Command blocks (terminalColors): a bar left of the first column, in the pane's padding,
-   coloured by the command's status; a separator above each prompt; the exit badge. */
-.xterm .xterm-decoration.openidea-terminal-block-bar {
-  pointer-events: none;
-}
-.xterm .xterm-decoration.openidea-terminal-block-bar::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -6px;
-  width: 3px;
-  background: var(--accent);
-}
-.xterm .xterm-decoration.openidea-terminal-block-bar.ok::before {
-  background: var(--success);
-}
-.xterm .xterm-decoration.openidea-terminal-block-bar.failed::before {
-  background: var(--danger);
-}
-.xterm .xterm-decoration.openidea-terminal-block-separator {
-  box-sizing: border-box;
-  border-top: 1px solid var(--border);
-  pointer-events: none;
-}
-.xterm .xterm-decoration.openidea-terminal-block-badge {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  pointer-events: auto;
-  font-size: 0.85em;
-}
-.openidea-terminal-block-badge button {
-  height: calc(100% - 2px);
-  padding: 0 var(--space-1-5);
-  border: 0;
-  border-radius: var(--radius-control);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-  background: transparent;
-  color: var(--link);
-}
-.openidea-terminal-block-badge button:first-child {
-  background: var(--bg-feedback-success);
-  color: var(--success);
-}
-.openidea-terminal-block-badge.failed button:first-child {
-  background: var(--bg-feedback-error);
-  color: var(--danger);
-}
-.openidea-terminal-block-badge button:hover {
-  text-decoration: underline;
-}
-.openidea-terminal-block-badge button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 /* Command blocks (terminalColors): a separator above each command, a gutter bar in the pane's
@@ -162,7 +107,6 @@
   border-radius: var(--radius-control);
   font: inherit;
   white-space: nowrap;
-  cursor: pointer;
   background: transparent;
   color: var(--link);
 }
@@ -180,4 +124,16 @@
 .xterm .openidea-terminal-block-badge button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
+}
+
+/* Without OffscreenCanvas text metrics (WebKit before Safari 16.4) xterm measures the cell with a
+   span of 32 "W"s in its helpers. xterm 6's stylesheet no longer hides it, so it was drawn over
+   the first row of every terminal. */
+.xterm .xterm-char-measure-element {
+  display: inline-block;
+  visibility: hidden;
+  position: absolute;
+  top: 0;
+  left: -9999em;
+  line-height: normal;
 }

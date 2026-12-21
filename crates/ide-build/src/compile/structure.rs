@@ -974,6 +974,7 @@ pub struct StructureBuildContext<'a> {
     pub roots: &'a StructureRoots,
     pub jdk: &'a StructureJdk,
     pub language_level: &'a str,
+    pub javac_heap_mb: Option<u32>,
     pub cache: &'a Path,
     pub jar: &'a Path,
     pub service: &'a crate::jbuild::JavaBuildService,
@@ -1079,7 +1080,7 @@ fn build_structure_set(
             processor_path: Vec::new(),
             processor_states: Vec::new(),
             java_home: ctx.jdk.home.clone(),
-            jvm_args: Vec::new(),
+            jvm_args: crate::jbuild::with_heap_limit(Vec::new(), ctx.javac_heap_mb),
             encoding: Some(ctx.roots.encoding()),
             state_file: state_file.to_path_buf(),
             generated_dir: generated_dir.to_path_buf(),
@@ -1771,7 +1772,7 @@ mod tests {
             return;
         }
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap().join("demo");
+        let root = ide_core::canonicalize(tmp.path()).unwrap().join("demo");
         let good = root.join("src/p/Good.java");
         let broken_sibling = root.join("src/p/BrokenSibling.java");
         let bad_target = root.join("src/p/BadTarget.java");
@@ -1986,7 +1987,7 @@ mod tests {
         };
         let jar = Path::new(JAVA_BUILD_JAR);
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap().join("shop");
+        let root = ide_core::canonicalize(tmp.path()).unwrap().join("shop");
         let cache = tmp.path().join("cache");
         write(
             &root.join("src/com/a/Base.java"),
@@ -2029,6 +2030,7 @@ mod tests {
             roots: &roots,
             jdk: &jdk,
             language_level: &level,
+            javac_heap_mb: None,
             cache: &cache,
             jar,
             service: &service,
@@ -2097,7 +2099,7 @@ mod tests {
             return;
         };
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap().join("gbk");
+        let root = ide_core::canonicalize(tmp.path()).unwrap().join("gbk");
         let cache = tmp.path().join("cache");
         // "// 中文" in GBK: not valid UTF-8.
         let mut source = b"package com.a;\n// \xD6\xD0\xCE\xC4\n".to_vec();
@@ -2116,6 +2118,7 @@ mod tests {
             roots: &roots,
             jdk: &jdk,
             language_level: &level,
+            javac_heap_mb: None,
             cache: &cache,
             jar: Path::new(JAVA_BUILD_JAR),
             service: &service,
@@ -2139,7 +2142,7 @@ mod tests {
         };
         let jar = Path::new(JAVA_BUILD_JAR);
         let tmp = tempfile::tempdir().unwrap();
-        let root = dunce::canonicalize(tmp.path()).unwrap().join("webapp");
+        let root = ide_core::canonicalize(tmp.path()).unwrap().join("webapp");
         let cache = tmp.path().join("cache");
         write(&root.join("src/com/a/A.java"), "package com.a;\npublic class A { public int v() { return 1; } }\n");
         write(&root.join("src/com/a/B.java"), "package com.a;\npublic class B {}\n");
@@ -2190,6 +2193,7 @@ mod tests {
             roots: &roots,
             jdk: &jdk,
             language_level: &level,
+            javac_heap_mb: None,
             cache: &cache,
             jar,
             service: &service,
