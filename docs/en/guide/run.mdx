@@ -177,6 +177,18 @@ Each launch opens a tab in the **Run** tool window (bottom). The toolbar has **R
 
 **Settings › Build, Execution, Deployment › Run/Debug** controls whether the tool window opens when a process starts, whether rerun and closing a running tab ask first, and the time limit for a process to exit after Stop.
 
+## The built-in browser
+
+On macOS, web pages open in the **Browser** editor tab, with cookies and storage of the project's own. That goes for the app a configuration runs and for every web link in the IDE: chat, terminal, code, console output, commits and pull requests. A page that is already open is shown again instead of opened twice.
+
+- `⌘`-click opens a link behind the tab on screen; its tab gets a dot once the page is ready. In the editor and the terminal, where `⌘`-click is how a link opens, it opens in front.
+- `⌥`-click opens a link in your default browser, and the button at the right of the address does the same for the page shown.
+- Without a project window, while a dialog is open, and on Windows, Linux and the web, links open in your default browser.
+
+The right of the address row says what the page is doing. **Ready in 0.8 s** means that nothing the page asked for is still running; **live** that it also keeps a connection open or keeps asking the server. A page that still waits after 10 seconds names the request it waits for. Failed requests are counted, and a click shows them in the **Network** tool window. When the app of the page isn't running, **Start** runs its configuration and loads the page again.
+
+An agent that opens a page gets the same report. When you click or type in a tab it works in, the tab is marked **Yours**, and the agent leaves it alone until you hand it back (`⇧⌘↵`).
+
 ## Import configurations
 
 Two actions in Find Action (also linked from the dialog) import existing configurations:

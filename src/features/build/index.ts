@@ -7,6 +7,7 @@
 import type { DotnetCommand } from "@/bindings";
 import { getContext, type ContextKeys } from "@/platform/context";
 import { registerActions } from "@/platform/actions";
+import { showFollowedBuild, type FollowedBuild } from "./followedBuild";
 import { tx } from "@/platform/i18n";
 import { basename, useProject } from "@/platform/project";
 import { isVirtualUri } from "@/platform/virtualDocs";
@@ -96,6 +97,15 @@ export function activate(): () => void {
       component: BuildTitleItem,
     }),
     registerActions([
+      {
+        // Follow reached a build the agent ran (a `FollowedBuild`).
+        id: "build.followStep",
+        title: "Show Followed Build",
+        category: "Build",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => showFollowedBuild(arg as FollowedBuild),
+      },
       {
         id: "build.buildProject",
         title: "Build Project",

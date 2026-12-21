@@ -147,3 +147,15 @@
 .awaiting:empty {
   display: none;
 }
+/* The step being read under the work. */
+.shown {
+  background: color-mix(in srgb, var(--agent-claude) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--agent-claude) 40%, transparent);
+}
+.unread {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent-claude);
+}

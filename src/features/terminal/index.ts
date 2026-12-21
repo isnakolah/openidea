@@ -5,6 +5,7 @@
  */
 import { createElement } from "react";
 import { registerActions, type Action } from "@/platform/actions";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { commands, isTauri, onIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { isRemoteWindow, projectLocation } from "@/platform/remote";
@@ -377,7 +378,8 @@ export function activate(): () => void {
             throw new Error("terminal.agentTab needs { terminalId, name, cwd }");
           const rt = await loadTerminalRuntime();
           rt.showAgentTerminal(a.terminalId, a.name, a.cwd);
-          toolWindowService().show(WINDOW, false);
+          // While Follow guides the window, it shows the terminal when the user gets to it.
+          if (agentMayReveal()) toolWindowService().show(WINDOW, false);
         },
       },
       {

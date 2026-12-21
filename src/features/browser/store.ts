@@ -5,17 +5,21 @@
  * works in tabs it opened or was handed; a pinned tab is always the user's.
  */
 import { create } from "zustand";
-import { dispatchForwardedKey } from "@/platform/keymap";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { tx } from "@/platform/i18n";
+import { dispatchForwardedKey } from "@/platform/keymap";
+import { openInDefaultBrowser } from "@/platform/openUrl";
 import { maybeEditorService, notifyTabTitlesChanged, useWebRunConfigs } from "@/workbench/contributions";
 import {
   cssColorToRgb,
   hostLabel,
+  isBusy,
   parseSavedTabs,
   TAB_CAP,
   tabAfterClose,
   tabToReplace,
   type ConsoleEntry,
+  type LoadReport,
   type NetworkEntry,
   type SavedTabs,
 } from "./model";
@@ -56,6 +60,12 @@ export interface BrowserTab {
   url: string;
   title: string;
   loading: boolean;
+  /** How its last load went; null until one started. */
+  load: LoadReport | null;
+  /** How much of the page has arrived, 0 to 1. */
+  progress: number;
+  /** The run configuration being started to serve it. */
+  starting: string | null;
   canGoBack: boolean;
   canGoForward: boolean;
   error: string | null;
@@ -116,6 +126,9 @@ export const blankTab = (key: string): BrowserTab => ({
   url: "",
   title: "",
   loading: false,
+  load: null,
+  progress: 0,
+  starting: null,
   canGoBack: false,
   canGoForward: false,
   error: null,
@@ -302,12 +315,25 @@ function onEvent(key: string, e: BrowserEvent) {
         canGoForward: e.canGoForward,
         crashed: false,
         ...(e.loading && url !== before.url ? { error: null, stopped: false } : {}),
-        ...(moved && !e.loading && !onScreen(key) ? { changed: true } : {}),
+        // A page on its way is marked once it is ready.
+        ...(moved && !isBusy({ loading: e.loading, load: before.load }) && !onScreen(key) ? { changed: true } : {}),
       });
       if (!e.loading && e.title) remember(url, e.title);
       if (moved) notifyTabTitlesChanged();
       break;
     }
+    case "load": {
+      const { phase } = e.report;
+      updateTab(key, {
+        load: e.report,
+        ...(phase === "loading" ? { progress: 0, error: null, stopped: false, starting: null } : {}),
+        ...(phase === "ready" && !onScreen(key) ? { changed: true } : {}),
+      });
+      break;
+    }
+    case "progress":
+      updateTab(key, { progress: e.value });
+      break;
     case "loadFailed":
       updateTab(key, { error: e.message, loading: false });
       break;
@@ -343,7 +369,7 @@ function onEvent(key: string, e: BrowserEvent) {
       );
       break;
     case "newTab":
-      void openFromPage(key, e.url);
+      void openFromPage(key, e.url, e.place);
       break;
     case "crashed":
       updateTab(key, { crashed: true, loading: false });
@@ -355,10 +381,11 @@ function onEvent(key: string, e: BrowserEvent) {
 
 /**
  * The page of tab `from` asked for a new tab (a link opening a window, or a pinned tab's link to
- * another site): it opens beside it and is selected. Opened by Claude's click, it is Claude's
- * tab, and only for a site Claude may open.
+ * another site): it opens beside it, selected unless the user asked for it behind. Opened by
+ * Claude's click, it is Claude's tab, and only for a site Claude may open.
  */
-async function openFromPage(from: string, url: string) {
+async function openFromPage(from: string, url: string, place: "front" | "behind" | "outside") {
+  if (place === "outside") return openInDefaultBrowser(url).catch(() => {});
   const source = tabOf(from);
   const byClaude = !!source.agent && !source.tookOver && !source.pinned;
   if (byClaude) {
@@ -366,7 +393,12 @@ async function openFromPage(from: string, url: string) {
     if (!access || (access.kind !== "free" && access.kind !== "approved")) return;
   }
   if (!hasTab(from)) return;
-  const key = openTab({ url, select: true, claudes: byClaude, after: from });
+  const key = openTab({
+    url,
+    select: place === "front" && (!byClaude || agentMayReveal()),
+    claudes: byClaude,
+    after: from,
+  });
   if (byClaude && source.agent) claudeTabs.set(source.agent.taskId ?? "", key);
   void ensureView(key).catch(() => {});
 }
@@ -385,7 +417,8 @@ export function ensureView(key: string, url: string | null = null): Promise<numb
   const pending = opening.get(key);
   if (pending) return pending;
   const first = url ?? tab.pending;
-  updateTab(key, { pending: null });
+  // Set before it opens: a quick page is ready before `open` answers, and that must stand.
+  updateTab(key, { pending: null, loading: !!first, ...(first ? { url: first } : {}) });
   const open = browserNative
     .open(first, pointerColor(), (e) => onEvent(key, e))
     .then((id) => {
@@ -393,13 +426,13 @@ export function ensureView(key: string, url: string | null = null): Promise<numb
         void browserNative.close(id).catch(() => {});
         throw new Error(tx("This browser tab is closed"));
       }
-      updateTab(key, { view: id, unavailable: null, url: first ?? tabOf(key).url, loading: !!first });
+      updateTab(key, { view: id, unavailable: null });
       const now = tabOf(key);
       if (now.pinned) void browserNative.setPinned(id, now.url).catch(() => {});
       return id;
     })
     .catch((error: unknown) => {
-      updateTab(key, { unavailable: error instanceof Error ? error.message : String(error) });
+      updateTab(key, { loading: false, unavailable: error instanceof Error ? error.message : String(error) });
       throw error;
     })
     .finally(() => opening.delete(key));

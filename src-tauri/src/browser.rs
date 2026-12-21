@@ -4,14 +4,16 @@
 //! refs, the password rule, buffers) come from `ide-browser`.
 
 use ide_browser::messages::PageMessage;
-use ide_browser::{BrowserEvent, Buffers, ConsoleLevel, ResponseInfo, SitePolicy};
+use ide_browser::{BrowserEvent, Buffers, ConsoleLevel, LoadPhase, LoadReport, LoadTracker, ResponseInfo, SitePolicy};
 use ide_core::{IdeError, IdeResult};
 use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
 use tauri::ipc::Channel;
+use tokio::sync::oneshot;
 
 #[cfg(not(target_os = "macos"))]
 pub(crate) use self::unsupported as native;
@@ -54,7 +56,17 @@ pub struct ViewShared {
     pub page_title: Mutex<(String, String)>,
     /// The method of the main-frame navigation under way (a form post is `POST`), by its URL.
     pub document_method: Mutex<Option<(String, String)>>,
+    load: Mutex<LoadTracker>,
+    /// Answers the navigation a `browser_navigate` call waits for.
+    waiting: Mutex<Option<oneshot::Sender<LoadState>>>,
 }
+
+/// How often a running load is looked at.
+const TICK: Duration = Duration::from_millis(100);
+/// Once it is slow, it is looked at less often.
+const SLOW_TICK: Duration = Duration::from_millis(500);
+/// A cancelled navigation counts as stopped when nothing takes its place in this time.
+const CANCEL_SETTLE: Duration = Duration::from_millis(300);
 
 fn now_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64() * 1000.0)
@@ -70,7 +82,102 @@ impl ViewShared {
     pub fn on_document_response(&self, url: String, response: ResponseInfo) {
         let method = self.document_method.lock().clone().filter(|(u, _)| *u == url).map(|(_, m)| m);
         let entry = self.buffers.lock().document(method.as_deref().unwrap_or("GET"), &url, now_ms(), response, None);
+        self.load.lock().status(entry.status);
         self.emit(BrowserEvent::Network { entry });
+    }
+
+    /// The IDE opens a page here; the answer of the call that waits for it. An earlier call still
+    /// waiting hears that its page was replaced.
+    pub fn expect_load(&self) -> oneshot::Receiver<LoadState> {
+        self.load.lock().begin(now_ms());
+        self.answer(LoadState::Replaced);
+        let (tx, rx) = oneshot::channel();
+        *self.waiting.lock() = Some(tx);
+        rx
+    }
+
+    /// The answer of a call whose page is the one shown.
+    pub fn loaded_already(&self) -> oneshot::Receiver<LoadState> {
+        let (tx, rx) = oneshot::channel();
+        let _ = tx.send(LoadState::Loaded { report: self.load.lock().report() });
+        rx
+    }
+
+    /// Answers the call waiting for this view's page, if any.
+    pub fn answer(&self, state: LoadState) {
+        if let Some(tx) = self.waiting.lock().take() {
+            let _ = tx.send(state);
+        }
+    }
+
+    /// A main-frame navigation started: it is watched until the page is ready.
+    pub fn load_started(self: &Arc<Self>) {
+        let (generation, report) = {
+            let mut load = self.load.lock();
+            load.started(now_ms());
+            (load.generation(), load.report())
+        };
+        self.emit(BrowserEvent::Load { report });
+        tauri::async_runtime::spawn(watch(Arc::downgrade(self), generation));
+    }
+
+    pub fn load_committed(&self) {
+        self.load.lock().committed();
+    }
+
+    pub fn load_finished(&self) {
+        self.load.lock().finished(now_ms());
+    }
+
+    fn tell(&self, report: LoadReport, by_user: bool) {
+        match report.phase {
+            LoadPhase::Ready => self.answer(LoadState::Loaded { report: report.clone() }),
+            // Without the document's own answer there is nothing to read yet: the call waits on.
+            LoadPhase::Slow if report.status.is_some() => self.answer(LoadState::Slow { report: report.clone() }),
+            LoadPhase::Stopped => self.answer(LoadState::Stopped { by_user }),
+            _ => {}
+        }
+        self.emit(BrowserEvent::Load { report });
+    }
+
+    /// The user pressed Stop.
+    pub fn load_stopped(&self) {
+        let report = self.load.lock().stopped();
+        if let Some(report) = report {
+            self.tell(report, true);
+        }
+    }
+
+    /// The page may not open: `site` isn't allowed.
+    pub fn load_blocked(&self, site: String) {
+        self.answer(LoadState::Blocked { site });
+        let report = self.load.lock().blocked();
+        if let Some(report) = report {
+            self.tell(report, false);
+        }
+    }
+
+    pub fn load_failed(&self, message: String) {
+        let report = self.load.lock().failed();
+        self.answer(LoadState::Failed { message });
+        if let Some(report) = report {
+            self.tell(report, false);
+        }
+    }
+
+    /// The current navigation was cancelled: by another one about to start, or for good (a
+    /// download).
+    pub fn load_cancelled(self: &Arc<Self>) {
+        let generation = self.load.lock().generation();
+        let view = Arc::downgrade(self);
+        tauri::async_runtime::spawn(async move {
+            tokio::time::sleep(CANCEL_SETTLE).await;
+            let Some(view) = view.upgrade() else { return };
+            let report = view.load.lock().cancelled(generation);
+            if let Some(report) = report {
+                view.tell(report, false);
+            }
+        });
     }
 
     pub fn set_focused(&self, focused: bool) {
@@ -87,6 +194,7 @@ impl ViewShared {
                 self.emit(BrowserEvent::Console { entry });
             }
             PageMessage::Request { id, method, url, trace_id, via, headers, body } => {
+                self.load.lock().request_started(&id, &method, &url, &headers, now_ms());
                 let entry = self.buffers.lock().request_started(
                     &id,
                     &method,
@@ -99,7 +207,9 @@ impl ViewShared {
                 );
                 self.emit(BrowserEvent::Network { entry });
             }
-            PageMessage::Response { id, status, ms, error, headers, content_type, size } => {
+            PageMessage::Stream { id, open } => self.load.lock().stream(&id, open),
+            PageMessage::Response { id, status, ms, error, aborted, headers, content_type, size } => {
+                self.load.lock().request_finished(&id, status, error.as_deref(), aborted, now_ms());
                 let response = ResponseInfo { status, duration_ms: ms, error, headers, content_type, size };
                 if let Some(entry) = self.buffers.lock().request_finished(&id, response) {
                     self.emit(BrowserEvent::Network { entry });
@@ -126,6 +236,28 @@ impl ViewShared {
             PageMessage::Nav { url, title } => return Some((url, title)),
         }
         None
+    }
+}
+
+/// Looks at the load of `generation` until it is over or the view is gone.
+async fn watch(view: Weak<ViewShared>, generation: u64) {
+    loop {
+        let slow = {
+            let Some(view) = view.upgrade() else { return };
+            let (report, watching, phase) = {
+                let mut load = view.load.lock();
+                let report = if load.watching(generation) { load.tick(now_ms()) } else { None };
+                (report, load.watching(generation), load.phase())
+            };
+            if let Some(report) = report {
+                view.tell(report, false);
+            }
+            if !watching {
+                return;
+            }
+            phase == LoadPhase::Slow
+        };
+        tokio::time::sleep(if slow { SLOW_TICK } else { TICK }).await;
     }
 }
 
@@ -167,6 +299,8 @@ impl BrowserState {
             pinned_site: Mutex::new(None),
             page_title: Mutex::new(Default::default()),
             document_method: Mutex::new(None),
+            load: Mutex::new(LoadTracker::default()),
+            waiting: Mutex::new(None),
         });
         self.views.lock().insert(id, view.clone());
         view
@@ -205,11 +339,24 @@ pub struct BrowserFrame {
 
 /// How a navigation ended, for a caller that waits on it.
 #[derive(Clone, Debug, serde::Serialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum LoadState {
-    Loaded,
-    /// Still loading after the wait, or replaced by another navigation.
+    /// The page is ready.
+    Loaded {
+        report: LoadReport,
+    },
+    /// The page is there, but requests of its own haven't answered for a while.
+    Slow {
+        report: LoadReport,
+    },
+    /// Still loading after the wait.
     Loading,
+    /// Another page was opened in the tab meanwhile.
+    Replaced,
+    /// Stopped by the user, or it became a download.
+    Stopped {
+        by_user: bool,
+    },
     Failed {
         message: String,
     },
@@ -307,5 +454,33 @@ mod tests {
         assert!(state.remove_window("main").is_empty());
         // Ids aren't used again: a late call of the old page can't reach a new view.
         assert!(open("main") > second);
+    }
+
+    #[test]
+    fn a_waiting_navigation_always_hears_how_it_ended() {
+        let state = BrowserState::default();
+        let project = state.project("/p", std::path::Path::new("/nowhere"));
+        let view = state.add_view("main", project, Channel::new(|_| Ok(())));
+        let mut first = view.expect_load();
+        let mut second = view.expect_load();
+        assert!(matches!(first.try_recv(), Ok(LoadState::Replaced)));
+        view.load_started();
+        assert!(second.try_recv().is_err());
+        view.load_stopped();
+        assert!(matches!(second.try_recv(), Ok(LoadState::Stopped { by_user: true })));
+
+        // A cancelled navigation nothing replaces (a download) ends too; a replaced one goes on.
+        let download = view.expect_load();
+        view.load_started();
+        view.load_cancelled();
+        let state = tauri::async_runtime::block_on(download);
+        assert!(matches!(state, Ok(LoadState::Stopped { by_user: false })));
+        let page = view.expect_load();
+        view.load_started();
+        view.load_cancelled();
+        view.load_started();
+        view.load_finished();
+        let state = tauri::async_runtime::block_on(page);
+        assert!(matches!(state, Ok(LoadState::Loaded { .. })));
     }
 }

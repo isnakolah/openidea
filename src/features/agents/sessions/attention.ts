@@ -7,6 +7,7 @@
 import { useMemo } from "react";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
+import { useFollow } from "../follow/followStore";
 import { isInterrupted } from "../model";
 import { useAgents } from "../store";
 import { useWorkItems } from "../workItemState";
@@ -90,6 +91,18 @@ export function useCurrentSession(): string | null {
   const root = useProject((s) => s.project?.root);
   const items = useWorkItems();
   return (docked && tasks.has(docked) ? docked : currentWorkItem(items, root, docked)?.tasks[0]?.id) ?? null;
+}
+
+/**
+ * The session the title bar has open: the window's, or the one Follow shows here. A chat in an
+ * editor tab goes behind the files its steps open, and its marks stay at hand.
+ */
+export function useOpenSession(): string | null {
+  const current = useCurrentSession();
+  const followed = useFollow((s) => (s.open || s.active ? s.task : null));
+  const known = useAgents((s) => !!followed && s.tasks.has(followed));
+  const docked = useAgents((s) => s.docked);
+  return known && (!docked || docked !== current) ? followed : current;
 }
 
 export function useAttention(): AttentionSet & { current: string | null } {

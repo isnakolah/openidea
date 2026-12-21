@@ -1,7 +1,7 @@
 /** Opens file locations printed in run output (resolving relative and bare names). */
 import { executeAction, getAction } from "@/platform/actions";
 import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
-import { openExternalUrl } from "@/platform/openUrl";
+import { openExternalUrl, openInDefaultBrowser } from "@/platform/openUrl";
 import { useProject } from "@/platform/project";
 import { isAbsolutePath, isSameOrInside } from "@/platform/paths";
 import { hostSupports } from "@/platform/hostCommands";
@@ -292,9 +292,10 @@ export function debugConsoleUrl(e: { metaKey: boolean; ctrlKey: boolean; shiftKe
   return true;
 }
 
-export async function openUrl(url: string): Promise<void> {
+/** Opens a link; `outside` in the default browser even when the IDE's own could show it. */
+export async function openUrl(url: string, options: { outside?: boolean } = {}): Promise<void> {
   try {
-    await openExternalUrl(url);
+    await (options.outside ? openInDefaultBrowser(url) : openExternalUrl(url));
   } catch (e) {
     notifications().notify({ group: "run", level: "error", title: "Cannot open link", body: String(e) });
   }

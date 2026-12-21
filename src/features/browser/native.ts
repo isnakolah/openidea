@@ -4,10 +4,12 @@
  */
 import { Channel } from "@tauri-apps/api/core";
 import { callDesktop } from "@/platform/ipc";
-import type { Access, ConsoleEntry, LoadState, NetworkBody, NetworkEntry } from "./model";
+import type { Access, ConsoleEntry, LoadReport, LoadState, NetworkBody, NetworkEntry } from "./model";
 
 export type BrowserEvent =
   | { type: "navigation"; url: string; title: string; canGoBack: boolean; canGoForward: boolean; loading: boolean }
+  | { type: "load"; report: LoadReport }
+  | { type: "progress"; value: number }
   | { type: "loadFailed"; url: string; message: string }
   | { type: "console"; entry: ConsoleEntry }
   | { type: "network"; entry: NetworkEntry }
@@ -15,7 +17,8 @@ export type BrowserEvent =
   | { type: "shortcut"; key: string; code: string; meta: boolean; shift: boolean; alt: boolean; ctrl: boolean }
   | { type: "focus"; focused: boolean }
   | { type: "blocked"; url: string; site: string }
-  | { type: "newTab"; url: string }
+  /** A link that leaves its tab: shown, behind it (⌘-click), or in the default browser (⌥-click). */
+  | { type: "newTab"; url: string; place: "front" | "behind" | "outside" }
   | { type: "crashed" };
 
 export interface BrowserRead {
@@ -121,7 +124,7 @@ const OFFER_MS = 2000;
 const pageListeners = new Set<(view: number) => void>();
 const pageChanged = (view: number) => pageListeners.forEach((fn) => fn(view));
 /** Events after which the page may look different. */
-const CHANGES = new Set<BrowserEvent["type"]>(["navigation", "loadFailed", "console", "network", "crashed"]);
+const CHANGES = new Set<BrowserEvent["type"]>(["navigation", "load", "loadFailed", "console", "network", "crashed"]);
 
 /** For the still frame (`stillFrame.ts`): how each view shows, and when its page changes. */
 export const framePresenter = {

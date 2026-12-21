@@ -19,7 +19,6 @@ import styles from "../Session.module.css";
 import { LiveSessionAssets } from "../SessionAssets";
 import { useAgentSettings } from "@/platform/agentSettings";
 import { branchLabel, hasTaskTerminal, isBusy, sessionKey } from "../model";
-import { canPause, setPaused, stepTask, usePause } from "../pause";
 import { toggleTrailView, useTrailView } from "../trailView";
 import { agentIcon, openComparison, openTask, useAgents } from "../store";
 import { limitKey } from "../storeState";
@@ -150,49 +149,6 @@ function ToolProfileFact({ task }: { task: AgentTask }) {
         <T>Own tools</T>
       </span>
     </span>
-  );
-}
-
-/**
- * Pause and Step for a session that works through the IDE: Pause while it works; once paused,
- * what waits ("Paused before: …"), Step and Resume.
- */
-function PauseControls({ task }: { task: AgentTask }) {
-  const tx = useTx();
-  const state = usePause((s) => s.states.get(task.id));
-  if (!canPause(task)) return null;
-  if (!state?.paused) {
-    if (!isBusy(task.status)) return null;
-    return (
-      <IconButton
-        size="small"
-        icon="pause"
-        title={tx("Pause Agent")}
-        data-testid="session-pause"
-        onClick={() => void setPaused(task.id, true)}
-      />
-    );
-  }
-  const held = state.held;
-  return (
-    <>
-      <span
-        className={styles.fact}
-        data-testid="session-paused"
-        role="status"
-        {...tooltipAttrs(held ? tx`Paused before: ${held.title}` : tx("The next edit or command waits"))}
-      >
-        <Icon name="pause" size={12} />
-        <span className={styles.factText}>{held ? tx`Paused before: ${held.title}` : tx("Paused")}</span>
-      </span>
-      <IconButton size="small" icon="step-over" title={tx("Step Agent")} onClick={() => void stepTask(task.id)} />
-      <IconButton
-        size="small"
-        icon="resume"
-        title={tx("Resume Agent")}
-        onClick={() => void setPaused(task.id, false)}
-      />
-    </>
   );
 }
 
@@ -439,7 +395,6 @@ export function SessionHeader({
             />
           )}
           <AwaitingFact task={task} />
-          <PauseControls task={task} />
           <StatusMeter
             task={task}
             onOpenMemory={onOpenMemory}

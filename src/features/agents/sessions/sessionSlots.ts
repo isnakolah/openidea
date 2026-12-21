@@ -1,19 +1,19 @@
 /**
- * The title bar's recent-session buttons: the sessions you were in last, beside the one this
- * window shows. The one you leave takes the place of the one you open, so pressing a button twice
- * brings you back; a session with a question for you always takes the first place.
+ * The places of the title bar's session control: the sessions you were in last, each in a place it
+ * keeps. The one the window shows is open in its own place, so pressing another only moves which
+ * place is open. A session with a question for you takes the place of the one touched longest ago.
  */
 import { create } from "zustand";
 import type { AgentTask } from "@/bindings";
 
-/** How many recent sessions the title bar shows beside the current one. */
-export const SLOT_COUNT = 3;
+/** How many sessions the title bar shows, the open one included. */
+export const PLACE_COUNT = 4;
 
-export interface SlotInput {
+export interface PlacesInput {
   tasks: Iterable<AgentTask>;
-  /** The session this window shows; never a slot. */
+  /** The session this window shows; always has a place. */
   current: string | null;
-  /** The slots as they were last shown, which keep their places. */
+  /** The places as they were last shown. */
   order: readonly string[];
   /** Whether a session waits on the user (a question, a permission, a commit…). */
   asking: (task: AgentTask) => boolean;
@@ -21,40 +21,32 @@ export interface SlotInput {
 
 const recent = (a: AgentTask, b: AgentTask) => (b.updatedMs ?? 0) - (a.updatedMs ?? 0);
 
-/** The slots' session ids, first to last. */
-export function slotsOf({ tasks, current, order, asking }: SlotInput): string[] {
+/** The session ids by place, first to last. */
+export function placesOf({ tasks, current, order, asking }: PlacesInput): string[] {
   const eligible = new Map<string, AgentTask>();
-  for (const task of tasks) if (task.id !== current && task.status !== "archived") eligible.set(task.id, task);
-  const base = order.filter((id, i) => eligible.has(id) && order.indexOf(id) === i).slice(0, SLOT_COUNT);
-  for (const task of [...eligible.values()].sort(recent)) {
-    if (base.length >= SLOT_COUNT) break;
-    if (!base.includes(task.id)) base.push(task.id);
-  }
+  for (const task of tasks) if (task.id === current || task.status !== "archived") eligible.set(task.id, task);
+  const newest = [...eligible.values()].sort(recent);
+  const places = order.filter((id, i) => eligible.has(id) && order.indexOf(id) === i).slice(0, PLACE_COUNT);
   const asks = (id: string) => asking(eligible.get(id)!);
-  const waiting = [...eligible.values()]
-    .sort(recent)
-    .map((t) => t.id)
-    .filter((id) => !base.includes(id) && asks(id));
-  return [...base.filter(asks), ...waiting, ...base.filter((id) => !asks(id))].slice(0, SLOT_COUNT);
-}
-
-/** The slots after the window moved from session `from` to `to`: `from` takes `to`'s place. */
-export function afterSwitch(shown: readonly string[], from: string | null, to: string | null): string[] {
-  if (!from || from === to) return shown.filter((id) => id !== to);
-  const at = to ? shown.indexOf(to) : -1;
-  const rest = shown.filter((id) => id !== from);
-  if (at >= 0) return rest.map((id) => (id === to ? from : id));
-  return [from, ...rest.filter((id) => id !== to)].slice(0, SLOT_COUNT);
+  /** Gives `id` a free place, else that of the session touched longest ago that can go. */
+  const seat = (id: string) => {
+    if (places.includes(id)) return;
+    if (places.length < PLACE_COUNT) return void places.push(id);
+    const out = newest.findLast((t) => places.includes(t.id) && t.id !== current && !asks(t.id));
+    if (out) places[places.indexOf(out.id)] = id;
+  };
+  if (current && eligible.has(current)) seat(current);
+  for (const task of newest) if (asks(task.id)) seat(task.id);
+  for (const task of newest) if (places.length < PLACE_COUNT) seat(task.id);
+  return places;
 }
 
 interface SlotsState {
-  /** The order the next render starts from. */
-  order: string[];
-  /** The slots on screen, for the Switch to Recent Session N actions. */
+  /** The places on screen: what the next render starts from, and what the actions switch to. */
   shown: string[];
 }
 
-export const useSessionSlots = create<SlotsState>(() => ({ order: [], shown: [] }));
+export const useSessionSlots = create<SlotsState>(() => ({ shown: [] }));
 
-/** The action that switches to slot `n` (1-based). */
+/** The action that switches to the session in place `n` (1-based). */
 export const slotAction = (n: number) => `agents.switchToRecentSession${n}`;

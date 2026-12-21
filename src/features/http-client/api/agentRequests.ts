@@ -1,5 +1,6 @@
 /** Everything an agent sent to the API, as the user follows it: Claude's requests. */
 import { create } from "zustand";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { tx } from "@/platform/i18n";
 import { writeNewFlow, failed } from "./create";
 import { flowText } from "./good";
@@ -78,7 +79,16 @@ export const followAgain = () => useFollowing.setState({ picked: null, on: true 
 export function followAgent(agent: string | null): void {
   useFollowing.setState({ agent });
   const { on } = useFollowing.getState();
-  if (on) openAgentRequests({ focus: false, preview: false });
+  if (on && agentMayReveal()) openAgentRequests({ focus: false, preview: false });
+}
+
+/** Follow shows the requests of a call: the last one sent before it ended (`until`), without taking the keyboard. */
+export function showFollowedRequest(call: { task: string | null; until: number | null }): void {
+  const list = sentBy(useRuns.getState().runs, call.task);
+  const { until } = call;
+  const shown = until === null ? list.at(-1) : list.findLast((s) => (s.run.info.startedMs ?? 0) <= until);
+  useFollowing.setState({ agent: call.task, picked: shown?.key ?? null, on: !shown });
+  openAgentRequests({ focus: false, preview: false });
 }
 
 export const noteCaught = (c: Caught) => useFollowing.setState((s) => ({ caught: [...s.caught, c].slice(-30) }));

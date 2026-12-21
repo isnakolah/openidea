@@ -68,6 +68,39 @@ describe("observer script", () => {
     expect(body).toMatchObject({ id: request.id, text: '{"id":"s1"}', size: 11 });
   });
 
+  it("marks a request the page gave up", async () => {
+    install((async () => {
+      throw new DOMException("Fetch is aborted", "AbortError");
+    }) as typeof fetch);
+    await expect(window.fetch("/a")).rejects.toThrow();
+    await flush();
+    expect(posted.find((m) => m.kind === "response")).toMatchObject({
+      aborted: true,
+    });
+  });
+
+  it("reports streams as they open and close", () => {
+    class FakeSource extends EventTarget {
+      static readonly OPEN = 1;
+      readyState = 1;
+      constructor(readonly url: string) {
+        super();
+      }
+    }
+    vi.stubGlobal("EventSource", FakeSource);
+    install(nativeFetch);
+    const source = new window.EventSource("/events") as unknown as FakeSource;
+    expect(source).toBeInstanceOf(FakeSource);
+    expect(window.EventSource.OPEN).toBe(1);
+    // Lost and trying again is still open; closed isn't.
+    source.dispatchEvent(new Event("error"));
+    expect(posted.filter((m) => m.kind === "stream").map((m) => m.open)).toEqual([true]);
+    source.readyState = 2;
+    source.dispatchEvent(new Event("error"));
+    expect(posted.filter((m) => m.kind === "stream").map((m) => m.open)).toEqual([true, false]);
+    vi.unstubAllGlobals();
+  });
+
   it("does not read binary or streamed responses", async () => {
     install(
       (async () =>

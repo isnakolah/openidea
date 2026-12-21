@@ -18,6 +18,9 @@
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--border);
   min-width: 0;
+  /* The page's status and the progress line go by the row's width and edge. */
+  position: relative;
+  container: browser-row / inline-size;
   transition: background var(--dur) var(--ease);
 }
 .driving {
@@ -36,7 +39,7 @@
   white-space: nowrap;
 }
 
-.takeOver {
+.handOver {
   flex: none;
   white-space: nowrap;
   border-color: color-mix(in srgb, var(--agent-claude) 40%, var(--border-button));
@@ -49,11 +52,96 @@
   color: var(--fg-muted);
   font-size: var(--fs-tiny);
 }
-.kbdOnPrimary {
-  margin-left: var(--space-1-5);
-  font-family: var(--font-keys, var(--font-ui));
-  font-size: var(--fs-tiny);
-  opacity: 0.8;
+
+/* What the page is doing: one width whatever it says. */
+.status {
+  flex: none;
+  width: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1-5);
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.statusText,
+.statusLink {
+  min-width: 0;
+  display: flex;
+  gap: var(--space-1);
+}
+.statusFull {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.statusShort {
+  display: none;
+}
+.elapsed {
+  flex: none;
+}
+.statusLink {
+  padding: var(--space-0-5) var(--space-1);
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  font: inherit;
+}
+.statusLink:hover {
+  background: var(--bg-hover);
+  text-decoration: underline;
+}
+.statusDanger {
+  color: var(--danger);
+}
+.statusWarning {
+  color: var(--warning);
+}
+.statusButton {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.statusButtonText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container browser-row (max-width: 760px) {
+  .status {
+    width: 120px;
+  }
+  /* The button beside it says as much. */
+  .statusNote {
+    display: none;
+  }
+}
+@container browser-row (max-width: 560px) {
+  .status {
+    width: 60px;
+  }
+  .statusFull {
+    display: none;
+  }
+  .statusShort {
+    display: inline;
+  }
+  .statusButton {
+    padding: 0 var(--space-1);
+  }
+}
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform var(--dur) var(--ease);
+  pointer-events: none;
 }
 
 /* A site approval asked in the pane (no agent panel to ask in). */
@@ -87,12 +175,14 @@
   flex: 1;
   min-height: 0;
   position: relative;
+  isolation: isolate;
   overflow: hidden;
   background: var(--bg-app);
 }
-/* Where the native page sits; it covers this exactly. */
+/* Where the native page sits; it covers this exactly. Below what the pane says when a page can't show. */
 .page {
   position: absolute;
+  z-index: -1;
   background: var(--bg-editor, var(--bg-island));
 }
 .still {
@@ -366,7 +456,7 @@ button.startRow:hover {
 .selectedNarrow:hover,
 .selectedNarrow:focus-within {
   flex: 1 1 150px;
-  /* Beside Take over there is less than the 150px it asks for: it gives way and never runs under it. */
+  /* Beside Hand over there is less than the 150px it asks for: it gives way and never runs under it. */
   min-width: 0;
 }
 .selectedNarrow .chipName {
@@ -449,6 +539,17 @@ button.startRow:hover {
   color: color-mix(in srgb, var(--agent-claude) 55%, var(--fg-strong));
   --icon-color: var(--agent-claude);
   font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+/* A tab the user took from Claude. */
+.yours {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-small);
+  background: color-mix(in srgb, var(--accent) 16%, var(--bg-field, var(--bg-island)));
+  color: var(--fg-strong);
+  font-size: var(--fs-tiny);
+  line-height: 18px;
   white-space: nowrap;
 }
 .chipName {
@@ -543,6 +644,7 @@ button.startRow:hover {
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: reduce) {
+  .progress,
   .selected {
     transition: none;
   }

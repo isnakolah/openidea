@@ -347,10 +347,9 @@ describe("what an agent sends", () => {
     const rows = () => [...document.querySelectorAll("[data-sent]")];
     expect(rows().map((r) => r.getAttribute("aria-expanded"))).toEqual(["false", "true"]);
     fireEvent.click(rows()[0]!);
-    expect(screen.getByText("Following paused")).toBeTruthy();
     await send("GET", "/api/todos/a1");
     expect(rows().map((r) => r.getAttribute("aria-expanded"))).toEqual(["true", "false", "false"]);
-    fireEvent.click(button("Follow Again"));
+    fireEvent.click(rows()[2]!);
     expect(rows().map((r) => r.getAttribute("aria-expanded"))).toEqual(["false", "false", "true"]);
   });
 });

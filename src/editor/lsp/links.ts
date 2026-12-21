@@ -203,7 +203,7 @@ export async function followReference(ref: Reference): Promise<void> {
     return;
   }
   if (ref.kind === "url") {
-    await openExternalUrl(ref.url);
+    await openExternalUrl(ref.url, { modClickOpens: true });
     return;
   }
   if (ref.kind !== "file") return;

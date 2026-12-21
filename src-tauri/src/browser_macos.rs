@@ -8,7 +8,7 @@ use base64::Engine as _;
 use block2::RcBlock;
 use ide_browser::policy::{Access, site_of};
 use ide_browser::site_data::SiteDataRecord;
-use ide_browser::{BrowserEvent, Origin, scripts};
+use ide_browser::{BrowserEvent, NewTabPlace, Origin, scripts};
 use ide_core::{IdeError, IdeResult};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
@@ -68,9 +68,7 @@ struct Handles {
 struct Native {
     handles: Handles,
     /// Retained here: WebKit holds its delegates weakly.
-    _delegate: Retained<Delegate>,
-    /// Answers the navigation a `navigate(.., wait)` call waits for.
-    load: Option<oneshot::Sender<LoadState>>,
+    delegate: Retained<Delegate>,
 }
 
 thread_local! {
@@ -92,11 +90,8 @@ fn all_handles() -> Vec<Handles> {
     VIEWS.with_borrow(|views| views.values().map(|n| n.handles.clone()).collect())
 }
 
-fn finish_load(id: u32, state: LoadState) {
-    if let Some(tx) = VIEWS.with_borrow_mut(|views| views.get_mut(&id).and_then(|n| n.load.take())) {
-        let _ = tx.send(state);
-    }
-}
+/// The properties of a web view its delegate observes.
+const OBSERVED: [&str; 2] = ["estimatedProgress", "loading"];
 
 /// Runs `f` on the main thread and returns its result.
 async fn on_main<T: Send + 'static>(
@@ -224,6 +219,12 @@ fn same_page(current: &str, next: &str) -> bool {
     !current.is_empty() && bare(current) == bare(next) && !next.contains('#')
 }
 
+/// Whether `next` is another place (`#fragment`) of the page `current` shows: nothing loads.
+fn same_document(current: &str, next: &str) -> bool {
+    let (page, fragment) = next.split_once('#').unwrap_or((next, ""));
+    !fragment.is_empty() && current.split('#').next() == Some(page)
+}
+
 fn load(web: &WKWebView, url: &str) -> IdeResult<()> {
     let url = NSURL::URLWithString(&NSString::from_str(url)).ok_or_else(|| IdeError::invalid("not a web address"))?;
     unsafe { web.loadRequest(&NSURLRequest::requestWithURL(&url)) };
@@ -304,6 +305,14 @@ unsafe fn navigation_response(navigation: &AnyObject) -> Option<(String, ide_bro
 
 struct DelegateIvars {
     id: u32,
+    /// The main-frame navigation under way, by its address: the cancel of an earlier one says
+    /// nothing about it.
+    navigation: Cell<usize>,
+    progress: Cell<f64>,
+}
+
+fn identity(navigation: Option<&WKNavigation>) -> usize {
+    navigation.map_or(0, |n| std::ptr::from_ref(n) as usize)
 }
 
 define_class!(
@@ -314,6 +323,19 @@ define_class!(
     struct Delegate;
 
     unsafe impl NSObjectProtocol for Delegate {}
+
+    impl Delegate {
+        #[unsafe(method(observeValueForKeyPath:ofObject:change:context:))]
+        fn observe_value(
+            &self,
+            key: Option<&NSString>,
+            _object: Option<&AnyObject>,
+            _change: Option<&AnyObject>,
+            _context: *mut std::ffi::c_void,
+        ) {
+            self.observed(key.is_some_and(|k| k.to_string() == "loading"));
+        }
+    }
 
     unsafe impl WKNavigationDelegate for Delegate {
         #[unsafe(method(webView:decidePolicyForNavigationAction:decisionHandler:))]
@@ -340,9 +362,11 @@ define_class!(
         }
 
         #[unsafe(method(webView:didStartProvisionalNavigation:))]
-        fn started(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
+        fn started(&self, _web: &WKWebView, navigation: Option<&WKNavigation>) {
+            self.ivars().navigation.set(identity(navigation));
             if let Ok(h) = handles(self.ivars().id) {
                 h.shared.buffers.lock().page_changed();
+                h.shared.load_started();
                 emit_navigation(&h);
             }
         }
@@ -350,6 +374,7 @@ define_class!(
         #[unsafe(method(webView:didCommitNavigation:))]
         fn committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
             if let Ok(h) = handles(self.ivars().id) {
+                h.shared.load_committed();
                 emit_navigation(&h);
             }
         }
@@ -358,18 +383,18 @@ define_class!(
         fn finished(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>) {
             if let Ok(h) = handles(self.ivars().id) {
                 emit_navigation(&h);
+                h.shared.load_finished();
             }
-            finish_load(self.ivars().id, LoadState::Loaded);
         }
 
         #[unsafe(method(webView:didFailProvisionalNavigation:withError:))]
-        fn failed_provisional(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
-            self.failed(error);
+        fn failed_provisional(&self, _web: &WKWebView, navigation: Option<&WKNavigation>, error: &NSError) {
+            self.failed(navigation, error);
         }
 
         #[unsafe(method(webView:didFailNavigation:withError:))]
-        fn failed_committed(&self, _web: &WKWebView, _navigation: Option<&WKNavigation>, error: &NSError) {
-            self.failed(error);
+        fn failed_committed(&self, _web: &WKWebView, navigation: Option<&WKNavigation>, error: &NSError) {
+            self.failed(navigation, error);
         }
 
         /// Local development certificates (`dotnet dev-certs`, mkcert, self-signed) are accepted for
@@ -394,8 +419,8 @@ define_class!(
         fn terminated(&self, _web: &WKWebView) {
             if let Ok(h) = handles(self.ivars().id) {
                 h.shared.emit(BrowserEvent::Crashed);
+                h.shared.load_failed("The page stopped responding.".into());
             }
-            finish_load(self.ivars().id, LoadState::Failed { message: "The page stopped responding.".into() });
         }
     }
 
@@ -411,7 +436,9 @@ define_class!(
         ) -> Option<Retained<WKWebView>> {
             let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
             match handles(self.ivars().id) {
-                Ok(h) if !url.is_empty() => h.shared.emit(BrowserEvent::NewTab { url }),
+                Ok(h) if !url.is_empty() => {
+                    h.shared.emit(BrowserEvent::NewTab { url, place: place_of(action).unwrap_or(NewTabPlace::Front) });
+                }
                 // No pane to open it in: the page keeps working in this tab.
                 _ => unsafe {
                     web.loadRequest(&action.request());
@@ -436,9 +463,24 @@ define_class!(
     }
 );
 
+/// Where the modifiers of the user's click on a link send it: `None` follows it here.
+fn place_of(action: &WKNavigationAction) -> Option<NewTabPlace> {
+    if unsafe { action.navigationType() } != WKNavigationType::LinkActivated {
+        return None;
+    }
+    let flags = unsafe { action.modifierFlags() };
+    if flags.contains(NSEventModifierFlags::Option) {
+        Some(NewTabPlace::Outside)
+    } else if flags.contains(NSEventModifierFlags::Command) {
+        Some(NewTabPlace::Behind)
+    } else {
+        None
+    }
+}
+
 impl Delegate {
     fn new(mtm: MainThreadMarker, id: u32) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(DelegateIvars { id });
+        let this = Self::alloc(mtm).set_ivars(DelegateIvars { id, navigation: Cell::new(0), progress: Cell::new(0.0) });
         unsafe { msg_send![super(this), init] }
     }
 
@@ -456,12 +498,19 @@ impl Delegate {
             *h.shared.document_method.lock() = Some((url, string(method).to_ascii_uppercase()));
         }
         let url = string(unsafe { action.request().URL() }.and_then(|u| u.absoluteString()));
+        if main_frame
+            && let Some(place) = place_of(action)
+            && Origin::parse(&url).is_some()
+        {
+            h.shared.emit(BrowserEvent::NewTab { url, place });
+            return WKNavigationActionPolicy::Cancel;
+        }
         if main_frame && unsafe { action.navigationType() } == WKNavigationType::LinkActivated {
             let pinned = h.shared.pinned_site.lock().clone();
             if let Some(site) = pinned
                 && Origin::parse(&url).is_some_and(|origin| site_of(&origin) != site)
             {
-                h.shared.emit(BrowserEvent::NewTab { url });
+                h.shared.emit(BrowserEvent::NewTab { url, place: NewTabPlace::Front });
                 return WKNavigationActionPolicy::Cancel;
             }
         }
@@ -473,19 +522,25 @@ impl Delegate {
             Access::Free | Access::Approved => WKNavigationActionPolicy::Allow,
             Access::NeedsApproval { site } => {
                 h.shared.emit(BrowserEvent::Blocked { url, site: site.clone() });
-                finish_load(id, LoadState::Blocked { site });
+                h.shared.load_blocked(site);
                 WKNavigationActionPolicy::Cancel
             }
             Access::Refused { reason } => {
                 h.shared.emit(BrowserEvent::LoadFailed { url, message: reason.clone() });
-                finish_load(id, LoadState::Failed { message: reason });
+                h.shared.load_failed(reason);
                 WKNavigationActionPolicy::Cancel
             }
         }
     }
 
-    fn failed(&self, error: &NSError) {
+    fn failed(&self, navigation: Option<&WKNavigation>, error: &NSError) {
         if CANCELLED.contains(&error.code()) {
+            if let Ok(h) = handles(self.ivars().id)
+                && identity(navigation) == self.ivars().navigation.get()
+            {
+                emit_navigation(&h);
+                h.shared.load_cancelled();
+            }
             return;
         }
         let message = error.localizedDescription().to_string();
@@ -498,8 +553,20 @@ impl Delegate {
                 .unwrap_or_else(|| page_url(&h.web));
             h.shared.emit(BrowserEvent::LoadFailed { url, message: message.clone() });
             emit_navigation(&h);
+            h.shared.load_failed(message);
         }
-        finish_load(self.ivars().id, LoadState::Failed { message });
+    }
+
+    /// `estimatedProgress` or `loading` of the web view changed.
+    fn observed(&self, loading: bool) {
+        let Ok(h) = handles(self.ivars().id) else { return };
+        if loading {
+            return emit_navigation(&h);
+        }
+        let value = unsafe { h.web.estimatedProgress() };
+        if (value - self.ivars().progress.replace(value)).abs() >= 0.01 {
+            h.shared.emit(BrowserEvent::Progress { value });
+        }
     }
 }
 
@@ -765,7 +832,18 @@ pub async fn open(
         let world: Retained<AnyObject> =
             unsafe { msg_send![class!(WKContentWorld), worldWithName: &*NSString::from_str(scripts::CONTENT_WORLD)] };
         let handles = Handles { shared: view.clone(), window: ns_window, container, web: web.clone(), pointer, world };
-        VIEWS.with_borrow_mut(|views| views.insert(view.id, Native { handles, _delegate: delegate, load: None }));
+        for key in OBSERVED {
+            let _: () = unsafe {
+                msg_send![
+                    &*web,
+                    addObserver: &*delegate,
+                    forKeyPath: &*NSString::from_str(key),
+                    options: 0usize,
+                    context: std::ptr::null_mut::<std::ffi::c_void>()
+                ]
+            };
+        }
+        VIEWS.with_borrow_mut(|views| views.insert(view.id, Native { handles, delegate }));
         if let Some(url) = url {
             load(&web, &url)?;
         }
@@ -781,6 +859,13 @@ fn close_now(id: u32) {
         focus_ide(&h.window);
     }
     unsafe {
+        for key in OBSERVED {
+            let _: () = msg_send![
+                &*h.web,
+                removeObserver: &*native.delegate,
+                forKeyPath: &*NSString::from_str(key)
+            ];
+        }
         h.web.stopLoading();
         h.web.setNavigationDelegate(None);
         h.web.setUIDelegate(None);
@@ -789,9 +874,7 @@ fn close_now(id: u32) {
         controller.removeAllUserScripts();
     }
     h.container.removeFromSuperview();
-    if let Some(tx) = native.load {
-        let _ = tx.send(LoadState::Failed { message: "The browser tab was closed.".into() });
-    }
+    h.shared.load_failed("The browser tab was closed.".into());
 }
 
 pub async fn close(app: &AppHandle, id: u32) -> IdeResult<()> {
@@ -844,12 +927,16 @@ pub async fn set_frame(app: &AppHandle, id: u32, frame: BrowserFrame, visible: b
     .await
 }
 
-/// Opens `url`; with `wait`, answers when it has loaded (or failed, or after 30 seconds).
+/// Opens `url`; with `wait`, answers when the page is ready (or slow, stopped or failed, or after
+/// 30 seconds).
 pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeResult<LoadState> {
     let rx = on_main(app, move |_| {
         let h = handles(id)?;
-        let (tx, rx) = oneshot::channel();
-        VIEWS.with_borrow_mut(|views| views.get_mut(&id).map(|n| n.load = Some(tx)));
+        if same_document(&page_url(&h.web), &url) {
+            load(&h.web, &url)?;
+            return Ok(h.shared.loaded_already());
+        }
+        let rx = h.shared.expect_load();
         if same_page(&page_url(&h.web), &url) {
             // Opening the page shown again fetches it and its scripts anew, as after an edit to them.
             unsafe { drop(h.web.reloadFromOrigin()) };
@@ -864,7 +951,6 @@ pub async fn navigate(app: &AppHandle, id: u32, url: String, wait: bool) -> IdeR
     }
     Ok(match tokio::time::timeout(Duration::from_secs(30), rx).await {
         Ok(Ok(state)) => state,
-        // Another navigation replaced it, or it is still loading.
         Ok(Err(_)) | Err(_) => LoadState::Loading,
     })
 }
@@ -877,7 +963,11 @@ pub async fn history(app: &AppHandle, id: u32, op: HistoryOp) -> IdeResult<()> {
                 HistoryOp::Back => drop(h.web.goBack()),
                 HistoryOp::Forward => drop(h.web.goForward()),
                 HistoryOp::Reload => drop(h.web.reload()),
-                HistoryOp::Stop => h.web.stopLoading(),
+                HistoryOp::Stop => {
+                    h.web.stopLoading();
+                    h.shared.load_stopped();
+                    emit_navigation(&h);
+                }
             }
         }
         Ok(())

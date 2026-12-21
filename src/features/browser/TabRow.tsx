@@ -1,7 +1,8 @@
 /**
- * The browser pane's one row: history, the pinned tabs, the tabs, New Tab, Claude's control and
- * the page menu. The selected tab is the address field; the others show a favicon and a title,
- * shrink first, and in a narrow pane become icons and then entries of the overflow menu.
+ * The browser pane's one row: history, the pinned tabs, the tabs, New Tab, what the page is doing,
+ * the way out to the default browser and the page menu. The selected tab is the address field; the
+ * others show a favicon and a title, shrink first, and in a narrow pane become icons and then
+ * entries of the overflow menu.
  */
 import { useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react";
 import clsx from "clsx";
@@ -15,12 +16,14 @@ import {
   addressToUrl,
   configFor,
   displayUrl,
+  isBusy,
   PAGE_SIZES,
   rowLayout,
   securityBadge,
   tileOf,
   type RowLayout,
 } from "./model";
+import { PageStatusSlot } from "./PageStatus";
 import { browserNative } from "./native";
 import { orderedTabs, tabTitleOf, updateTab, useBrowser, type BrowserTab } from "./store";
 import styles from "./Browser.module.css";
@@ -28,12 +31,13 @@ import styles from "./Browser.module.css";
 const TONES = [styles.tone0, styles.tone1, styles.tone2, styles.tone3];
 
 const driving = (tab: BrowserTab) => !!tab.agent && !tab.tookOver;
-const paused = (tab: BrowserTab) => (!!tab.agent && tab.tookOver) || tab.stoppedByPin;
+/** The user took it from Claude, and has it until they give it back. */
+const yours = (tab: BrowserTab) => !!tab.agent && tab.tookOver;
 
 /** What a tab shows before its name: loading, a failed load, or its favicon tile. */
 function TabMark({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
-  if (tab.loading) return <Spinner size={14} label={tx("Loading")} className={styles.mark} />;
+  if (isBusy(tab)) return <Spinner size={14} label={tx("Loading")} className={styles.mark} />;
   if (tab.error || tab.crashed)
     return <Icon name="warning" size={14} className={styles.markWarning} aria-label={tx("The page didn't load")} />;
   const tile = tileOf(tab.url, tab.title);
@@ -57,7 +61,8 @@ function ClaudeMark({ tab }: { tab: BrowserTab }) {
         aria-label={tx("Claude asks to use this tab")}
       />
     );
-  if (paused(tab))
+  if (yours(tab)) return <span className={styles.yours}>{tx("Yours")}</span>;
+  if (tab.stoppedByPin)
     return <Icon name="pause" size={12} className={styles.claudeMark} aria-label={tx("Claude paused here")} />;
   if (tab.agent)
     return (
@@ -72,11 +77,13 @@ function tabTip(tab: BrowserTab, tx: ReturnType<typeof useTx>): string {
     tabTitleOf(tab.key),
     tab.request
       ? tx("Claude asks to use this tab")
-      : paused(tab)
-        ? tx("Claude paused here")
-        : tab.agent
-          ? tx("Claude is using this tab")
-          : "",
+      : yours(tab)
+        ? tx("You took over this tab")
+        : tab.stoppedByPin
+          ? tx("Claude paused here")
+          : tab.agent
+            ? tx("Claude is using this tab")
+            : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -108,7 +115,7 @@ function PinnedTab({ tab, selected }: { tab: BrowserTab; selected: boolean }) {
       onContextMenu={(e) => tabMenu(e, tab)}
     >
       <TabMark tab={tab} />
-      {paused(tab) ? (
+      {tab.stoppedByPin ? (
         <span className={styles.pinPaused} aria-hidden="true" />
       ) : (
         tab.changed && <span className={styles.pinChanged} aria-hidden="true" />
@@ -151,7 +158,7 @@ function OtherTab({ tab, icon }: { tab: BrowserTab; icon: boolean }) {
   );
 }
 
-/** Claude's chip inside the address field: driving (with its step), paused, or asking. */
+/** Inside the address field: Claude driving (with its step), asking or stopped, or that the tab is the user's. */
 function ClaudeChip({ tab }: { tab: BrowserTab }) {
   const tx = useTx();
   if (tab.request)
@@ -161,16 +168,18 @@ function ClaudeChip({ tab }: { tab: BrowserTab }) {
         {tx("Claude asks")}
       </span>
     );
-  if (paused(tab))
+  if (yours(tab))
     return (
       <span
-        className={styles.chip}
-        title={
-          tab.stoppedByPin
-            ? tx("Pinned tabs are yours: Claude stopped here and will open its own tab")
-            : tx("Claude paused here: you took over")
-        }
+        className={styles.yours}
+        title={tx("You took over this tab: Claude leaves it alone until you hand it back")}
       >
+        {tx("Yours")}
+      </span>
+    );
+  if (tab.stoppedByPin)
+    return (
+      <span className={styles.chip} title={tx("Pinned tabs are yours: Claude stopped here and will open its own tab")}>
         <Icon name="pause" size={10} />
         {tx("Paused")}
       </span>
@@ -226,7 +235,7 @@ function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; na
       )}
       onSubmit={submit}
     >
-      {tab.loading ? (
+      {isBusy(tab) ? (
         <Spinner size={14} label={tx("Loading")} className={styles.mark} />
       ) : badge === "secure" ? (
         <Icon name="lock" size={12} className={styles.markSecure} aria-label={tx("Secure connection")} />
@@ -297,63 +306,37 @@ function SelectedTab({ tab, only, narrow }: { tab: BrowserTab; only: boolean; na
   );
 }
 
-/** Take over while Claude drives; Hand back once the user has; an answer while Claude asks for the tab. */
 /**
- * What the user may do about Claude in the selected tab. A narrow pane keeps the one answer and
- * drops the key hints; Decline is in the overflow menu there.
+ * The answer Claude waits for when it asks for the selected tab. A narrow pane keeps the one
+ * answer and drops the key hint; Decline is in the overflow menu there.
  */
-function ClaudeControl({ tab, narrow }: { tab: BrowserTab; narrow: boolean }) {
+function ClaudeRequest({ tab, narrow }: { tab: BrowserTab; narrow: boolean }) {
   const tx = useTx();
-  if (tab.request) {
-    const who = tab.request.title || "Claude";
-    const reason = tab.request.reason;
-    return (
-      <>
-        <Button
-          size="small"
-          className={styles.takeOver}
-          title={tx`${who} asks to click and type in this tab: ${reason}`}
-          onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "hand" })}
-        >
-          {tx("Hand over")}
-          {!narrow && <kbd className={styles.kbd}>{shortcutLabel("browser.handBack")}</kbd>}
-        </Button>
-        {!narrow && (
-          <Button
-            size="small"
-            variant="ghost"
-            title={tx("Claude keeps reading this tab and works in its own")}
-            onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "decline" })}
-          >
-            {tx("Decline")}
-          </Button>
-        )}
-      </>
-    );
-  }
-  if (tab.agent && tab.tookOver)
-    return (
+  if (!tab.request) return null;
+  const who = tab.request.title || "Claude";
+  const reason = tab.request.reason;
+  return (
+    <>
       <Button
         size="small"
-        variant="primary"
-        title={tx("Claude paused in this tab and waits for you")}
-        onClick={() => void executeAction("browser.handBack", { tab: tab.key })}
+        className={styles.handOver}
+        title={tx`${who} asks to click and type in this tab: ${reason}`}
+        onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "hand" })}
       >
-        {tx("Hand back")}
-        {!narrow && <kbd className={styles.kbdOnPrimary}>{shortcutLabel("browser.handBack")}</kbd>}
+        {tx("Hand over")}
+        {!narrow && <kbd className={styles.kbd}>{shortcutLabel("browser.handBack")}</kbd>}
       </Button>
-    );
-  if (!driving(tab)) return null;
-  return (
-    <Button
-      size="small"
-      className={styles.takeOver}
-      title={tx("Take over, or just click or type in the page")}
-      onClick={() => void executeAction("browser.takeOver", { tab: tab.key })}
-    >
-      {tx("Take over")}
-      {!narrow && <kbd className={styles.kbd}>{shortcutLabel("browser.takeOver")}</kbd>}
-    </Button>
+      {!narrow && (
+        <Button
+          size="small"
+          variant="ghost"
+          title={tx("Claude keeps reading this tab and works in its own")}
+          onClick={() => void executeAction("browser.answerRequest", { tab: tab.key, choice: "decline" })}
+        >
+          {tx("Decline")}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -476,7 +459,7 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
         disabled={!selected.canGoForward || view === null}
         onClick={() => view !== null && void browserNative.history(view, "forward")}
       />
-      {selected.loading ? (
+      {isBusy(selected) ? (
         <IconButton
           icon="close"
           title={tx("Stop Loading")}
@@ -499,7 +482,14 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
         )}
         <IconButton icon="plus" size="small" className={styles.newTab} action="browser.newTab" />
       </div>
-      <ClaudeControl tab={selected} narrow={layout.narrow} />
+      <ClaudeRequest tab={selected} narrow={layout.narrow} />
+      {hasPage && <PageStatusSlot tab={selected} />}
+      <IconButton
+        action="browser.openInDefaultBrowser"
+        icon="external-link"
+        actionArg={{ tab: selected.key }}
+        disabled={!hasPage}
+      />
       {layout.narrow ? (
         <Button
           ref={more}
@@ -527,6 +517,13 @@ export function TabRow({ sizeLabel }: { sizeLabel: string }) {
           aria-haspopup="menu"
           title={tx`Page size ${sizeLabel}, Web Inspector, Open in Safari`}
           onClick={openMenu}
+        />
+      )}
+      {selected.load?.phase === "loading" && (
+        <span
+          className={styles.progress}
+          style={{ transform: `scaleX(${Math.max(0.05, selected.progress)})` }}
+          aria-hidden="true"
         />
       )}
     </Toolbar>

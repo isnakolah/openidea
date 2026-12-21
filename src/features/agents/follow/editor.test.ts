@@ -3,7 +3,8 @@ import { EditorView, type GutterMarker } from "@codemirror/view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gutterLaneMarkers, remoteChange } from "@/editor/api";
 import { followEditorExtensions, markEdit, revealMove } from "./editor";
-import { clearTasks, pauseFollow, resetFollow, savedMarks, useFollow } from "./followStore";
+import { AWAY } from "./followState";
+import { clearTasks, resetFollow, savedMarks, useFollow } from "./followStore";
 import { FRESH_MS } from "./ranges";
 
 const PATH = "/w/a.ts";
@@ -208,7 +209,7 @@ describe("revealing the followed agent's change", () => {
     ended(Date.now());
     const { view, scrolls } = mounted("a\nb\nc");
     try {
-      pauseFollow();
+      useFollow.setState({ follow: AWAY });
       view.dispatch({ changes: { from: 2, to: 3, insert: "b2" }, annotations: remoteChange.of(true) });
       await settle();
       expect(scrolls).toEqual([]);

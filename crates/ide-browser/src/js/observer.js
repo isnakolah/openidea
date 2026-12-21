@@ -162,6 +162,7 @@
             status: null,
             ms: performance.now() - started,
             error: String((error && error.message) || error),
+            aborted: !!error && error.name === "AbortError",
           });
           throw error;
         },
@@ -228,6 +229,8 @@
         }
       }
       const started = performance.now();
+      let aborted = false;
+      this.addEventListener("abort", () => (aborted = true), { once: true });
       post({
         kind: "request",
         id: meta.id,
@@ -250,6 +253,7 @@
             status: this.status || null,
             ms: performance.now() - started,
             error: this.status ? undefined : "The request failed",
+            aborted,
             headers: this.status ? xhrHeaders(this) : [],
             contentType: type,
             size: sizeOf(length, text),
@@ -261,6 +265,23 @@
     }
     return send.apply(this, arguments);
   };
+
+  // Connections that stay open: the page is ready without waiting for them.
+  for (const name of ["EventSource", "WebSocket"]) {
+    const Native = window[name];
+    if (typeof Native !== "function") continue;
+    window[name] = new Proxy(Native, {
+      construct(target, args, made) {
+        const stream = Reflect.construct(target, args, made);
+        const id = "s" + ++seq;
+        const closed = () => post({ kind: "stream", id, open: false });
+        post({ kind: "stream", id, open: true });
+        stream.addEventListener("close", closed);
+        stream.addEventListener("error", () => stream.readyState === 2 && closed());
+        return stream;
+      },
+    });
+  }
 
   let shown = { url: "", title: "" };
   const nav = () => {

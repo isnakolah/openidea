@@ -6,10 +6,16 @@
  * click or key of the user takes over). macOS only: the page is a native WKWebView.
  */
 import { createElement } from "react";
-import { registerActions } from "@/platform/actions";
+import { executeAction, registerActions } from "@/platform/actions";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { setContext } from "@/platform/context";
 import { tx } from "@/platform/i18n";
+import { isTauri } from "@/platform/ipc";
+import { openInDefaultBrowser, setLinkOpener } from "@/platform/openUrl";
+import { guessOs } from "@/platform/osInfo";
 import { useProject } from "@/platform/project";
+import { isWebMode } from "@/platform/webBridge";
+import { claimYours, releaseYours } from "@/platform/yours";
 import { Badge, lazyComponent } from "@/ui";
 import {
   maybeAgentsService,
@@ -24,8 +30,8 @@ import {
   type EditorInput,
   provideBrowserTraffic,
 } from "@/workbench/contributions";
-import { release, releaseAll, runAgentTool, runOpened, type AgentRef } from "./agentTools";
-import { addressToUrl, chatActivity, projectPorts, tabToClose } from "./model";
+import { givenBack, release, releaseAll, runAgentTool, runOpened, type AgentRef } from "./agentTools";
+import { addressToUrl, chatActivity, configFor, projectPorts, samePage, tabToClose } from "./model";
 import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
 import { NetworkTraceStatus } from "./network/TraceStatus";
 import { traffic } from "./network/traffic";
@@ -42,6 +48,7 @@ import {
   BROWSER_KIND,
   browserTabCount,
   claudeInBrowser,
+  claudeTabs,
   closeBrowser,
   closeTab,
   ensureView,
@@ -57,6 +64,7 @@ import {
   showBrowser,
   showTab,
   tabOf,
+  tabTitleOf,
   updateTab,
   useBrowser,
 } from "./store";
@@ -100,14 +108,14 @@ const sameOrigin = (a: string, b: string) => {
 };
 
 /**
- * The tab of the user's that a link, a run configuration or Open URL… loads in: one already at
+ * The tab of the user's that a run configuration or Open URL… loads in: one already at
  * this address, else the tab on screen when it is theirs (a pinned tab only for its own site),
  * else a new one. Claude's tabs are never taken.
  */
 function reusableTab(url: string): string | null {
   const tabs = orderedTabs();
   const free = (t: (typeof tabs)[number]) => !t.claudes && (!t.pinned || sameOrigin(t.url || t.pending || "", url));
-  const exact = tabs.find((t) => t.url === url && free(t));
+  const exact = tabs.find((t) => samePage(t.url, url) && free(t));
   if (exact) return exact.key;
   const shown = tabs.find((t) => t.key === selectedKey());
   return shown && free(shown) ? shown.key : null;
@@ -121,17 +129,114 @@ async function openUrl(arg: unknown) {
     focusAddress();
     return;
   }
-  const url = addressToUrl(a.url);
+  // Started from a tab of its app: that tab goes on to the page it was at.
+  const restarted = a.source === "run" && a.runConfigId ? waitingFor(a.runConfigId) : undefined;
+  if (a.source === "run") reloadStopped(a.url, restarted?.key);
+  const url = addressToUrl(restarted?.url ?? a.url);
   if (!url) throw new Error(tx`"${a.url}" is not a web address`);
+  // Claude started the app for its own tab: nothing else needs to show while Follow guides.
+  const forClaude = a.source === "run" && runOpened(a.runConfigId);
+  if (forClaude && !restarted && !agentMayReveal()) return;
   const named = a.tab && hasTab(a.tab) ? a.tab : null;
-  const key = named ?? (a.reuse === false ? null : reusableTab(url)) ?? openTab();
+  const key = restarted?.key ?? named ?? (a.reuse === false ? null : reusableTab(url)) ?? openTab();
   await showTab(key, a.focus ?? true);
   const view = await ensureView(key);
-  if (a.source === "run") runOpened(a.runConfigId);
   const tab = tabOf(key);
-  updateTab(key, { stopped: false, error: null });
-  if (tab.url === url && !tab.loading && !a.reload) return;
+  updateTab(key, { stopped: false, error: null, starting: null });
+  if (samePage(tab.url, url) && !tab.loading && !a.reload) return;
   await browserNative.navigate(view, url, false);
+}
+
+/** The tab that waits for the app of `configId`, started from its address row. */
+const waitingFor = (configId: string) => orderedTabs().find((t) => t.starting === configId);
+
+/** The app at `url` answers again: its tabs left at "App stopped" load again, but for `except`. */
+function reloadStopped(url: string, except?: string) {
+  for (const tab of orderedTabs())
+    if (tab.stopped && tab.view !== null && tab.key !== except && sameOrigin(tab.url, url))
+      void browserNative.history(tab.view, "reload").catch(() => {});
+}
+
+/** Starts the run configuration that serves the tab's page; the page loads again once it answers. */
+async function startApp(arg: unknown) {
+  const key = tabArg(arg);
+  if (key === null) return;
+  const config = configFor(useWebRunConfigs.getState().configs, tabOf(key).url);
+  if (!config) return;
+  updateTab(key, { starting: config.id });
+  await executeAction("run.runAndOpen", config.id);
+}
+
+/** Whether a link can show here: the page is a native view of a project window on macOS. */
+function canOpenLinks(): boolean {
+  if (!isTauri() || isWebMode() || guessOs() !== "macos" || !useProject.getState().project) return false;
+  // The page would load under a dialog that holds the window.
+  return !document.querySelector('[aria-modal="true"]');
+}
+
+/**
+ * A link of the IDE (chat, terminal, code, a pull request…): the user's tab already at that page,
+ * else a new tab. Behind, it loads out of sight and its tab is marked once it is ready.
+ */
+async function openLink(url: string, { behind }: { behind: boolean }): Promise<boolean> {
+  // The dialog a link was confirmed in is closing.
+  await new Promise((resolve) => setTimeout(resolve));
+  if (!canOpenLinks()) return false;
+  const open = orderedTabs().find((t) => !t.claudes && samePage(t.url, url));
+  // A tab with nothing in it yet takes the link.
+  const shown = tabOf(selectedKey() ?? "");
+  const empty = shown.key && !shown.url && !shown.pinned && !shown.claudes ? shown.key : null;
+  const key = open?.key ?? openTab({ url, select: !behind });
+  if (!open && empty) closeTab(empty);
+  // Behind needs a Browser tab to be behind in.
+  const placed = maybeEditorService()
+    ?.openTabs?.()
+    .some((t) => t.input.kind === BROWSER_KIND);
+  if (!behind || !placed) await showTab(key, true);
+  try {
+    await ensureView(key);
+    return true;
+  } catch {
+    if (!open) closeTab(key);
+    return false;
+  }
+}
+
+/** Follow shows the page a chat works in: its current tab, without taking the keyboard. */
+async function followStep(arg: unknown) {
+  const a = arg as { task?: string | null; focus?: boolean } | undefined;
+  const key = claudeTabs.get(a?.task ?? "");
+  if (key && hasTab(key)) await showTab(key, a?.focus ?? false);
+}
+
+/** Lists the tabs the user took from Claude among what is theirs, until they give them back. */
+function publishYours(): () => void {
+  const claimed = new Set<string>();
+  const sync = () => {
+    const taken = new Map<string, string | null>();
+    for (const t of orderedTabs()) if (t.agent && t.tookOver) taken.set(t.key, t.agent.taskId);
+    for (const [key, task] of taken) {
+      if (claimed.has(key)) continue;
+      claimed.add(key);
+      claimYours({
+        id: `browser:${key}`,
+        label: tabTitleOf(key),
+        task,
+        giveBack: () => handBack({ tab: key }),
+      });
+    }
+    for (const key of [...claimed]) {
+      if (taken.has(key)) continue;
+      claimed.delete(key);
+      releaseYours(`browser:${key}`);
+    }
+  };
+  const off = useBrowser.subscribe(sync);
+  sync();
+  return () => {
+    off();
+    for (const key of claimed) releaseYours(`browser:${key}`);
+  };
 }
 
 /** New Tab: the workspace's app when it runs, else the start page with the caret in the address. */
@@ -225,9 +330,10 @@ function handBack(arg: unknown) {
   if (!tab.tookOver) return;
   updateTab(key, { tookOver: false });
   if (tab.view !== null && tab.agent) void browserNative.setDriving(tab.view, true).catch(() => {});
-  // Claude was told to wait until the user hands the tab back: tell it to go on.
+  // Only a chat that was told to wait needs to hear that it may go on.
   const taskId = tab.agent?.taskId;
-  if (taskId) void maybeAgentsService()?.sendToTask(taskId, tx("I've handed the browser back to you. Carry on."));
+  if (givenBack(key) && taskId)
+    void maybeAgentsService()?.sendToTask(taskId, tx("I've handed the browser back to you. Carry on."));
 }
 
 function answerRequest(arg: unknown) {
@@ -485,6 +591,37 @@ export function activate() {
         },
       },
       {
+        // Follow's Browser step: `{ task }`, the chat it follows (null outside one).
+        id: "browser.followStep",
+        title: "Show the Agent's Browser Tab",
+        category: "Browser",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => followStep(arg),
+      },
+      {
+        // The address row's Start, while the page's app isn't running: `{ tab }`.
+        id: "browser.startApp",
+        title: "Start the Page's App",
+        category: "Browser",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => startApp(arg),
+      },
+      {
+        id: "browser.openInDefaultBrowser",
+        title: "Open in Default Browser",
+        category: "Browser",
+        description: "Open the page of the selected browser tab in the system's default browser",
+        icon: "external-link",
+        when: "browserActive",
+        run: ({ arg }) => {
+          const key = tabArg(arg);
+          const url = key === null ? "" : tabOf(key).url;
+          if (/^https?:/.test(url)) return openInDefaultBrowser(url);
+        },
+      },
+      {
         // Claude asks for one of the user's tabs: `{ tab, choice }` from the tab's row.
         id: "browser.answerRequest",
         title: "Answer Claude's Request for a Tab",
@@ -569,6 +706,10 @@ export function activate() {
       },
     ]),
   );
+
+  setLinkOpener(openLink);
+  disposers.push(() => setLinkOpener(null));
+  disposers.push(publishYours());
 
   // The project's localhost (where its run configurations serve) opens for Claude without asking.
   let ports = "";

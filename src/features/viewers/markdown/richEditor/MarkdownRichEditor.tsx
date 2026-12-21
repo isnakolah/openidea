@@ -56,8 +56,9 @@ interface MarkdownRichEditorProps {
   draftView?: EditorView;
 }
 
+/** While editing, a link opens with ⌘-click. */
 function openExternalUrl(url: string) {
-  void openPlatformExternalUrl(url).catch(() => {});
+  void openPlatformExternalUrl(url, { modClickOpens: true }).catch(() => {});
 }
 
 function allowedRootsFor(filePath: string): string[] {

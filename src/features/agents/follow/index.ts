@@ -1,19 +1,22 @@
 /**
- * Follow mode: the main window shows what this window's agent is doing (the files it reads
- * and edits, its caret on the lines it writes), pausing as soon as the user works in an
- * editor; agent changes stay marked in the editor, its tabs and the Project view.
+ * Follow mode: what this window's agent does, shown as steps the user reads at their own pace,
+ * each where it happened, with one line under the work to turn them; agent changes stay marked in
+ * the editor, its tabs and the Project view.
  */
 import { registerEditorContribution } from "@/editor/api";
 import { registerActions } from "@/platform/actions";
 import { auxiliaryWindow } from "@/platform/auxWindow";
-import { registerEditorBanner } from "@/workbench/contributions";
+import { lazyComponent } from "@/ui";
+import { registerEditorKind, registerStageLine } from "@/workbench/contributions";
 import type { McpUiRequest } from "@/bindings";
+import { STEP_KIND } from "../model";
 import { activateFollowController, revealStagedEdit } from "./controller";
 import { followEditorExtensions } from "./editor";
-import { FollowBar, useFollowBanner } from "./FollowBar";
 import { isFollowing } from "./followState";
-import { toggleFollow, useFollow } from "./followStore";
-import { stepChange } from "./navigate";
+import { lookAway, useFollow } from "./followStore";
+import { goBack, turnStep } from "./pacer";
+import { StepLine } from "./StepLine";
+import type { StepPageData } from "./StepPage";
 
 export function activateFollow(): () => void {
   // A lightweight window shows a conversation, not the project's editors.
@@ -21,24 +24,29 @@ export function activateFollow(): () => void {
   const disposers = [
     activateFollowController(),
     registerEditorContribution({ id: "agents.follow", extensions: followEditorExtensions }),
-    registerEditorBanner({
-      id: "agents.follow",
-      order: -5,
-      useBanner: useFollowBanner,
-      component: FollowBar,
+    registerStageLine(StepLine),
+    registerEditorKind({
+      kind: STEP_KIND,
+      component: lazyComponent(() => import("./StepPage").then((m) => m.StepPage)),
+      title: (input) => {
+        const { step } = input.data as StepPageData;
+        return useFollow.getState().steps.find((s) => s.id === step)?.title ?? "Step";
+      },
+      icon: () => "agent-claude",
+      singleton: true,
     }),
     registerActions([
       {
         id: "agents.toggleFollow",
         title: "Follow Agent",
         description:
-          "Shows what this window's agent is doing in the editor, or pauses that; resuming jumps to where the agent is now.",
+          "Goes back to the step of this window's agent that you were reading, or leaves it there while you look around.",
         category: "Agents",
         icon: "toolwindow-agents",
         when: "projectOpen",
         keywords: ["agent", "follow", "pause", "resume", "watch"],
         toggled: () => isFollowing(useFollow.getState().follow),
-        run: () => toggleFollow(),
+        run: () => (isFollowing(useFollow.getState().follow) ? lookAway(null) : goBack()),
       },
       {
         // Stage before execute (`McpUiRequest::StageCall`): the followed agent's edit, shown before it lands.
@@ -55,25 +63,23 @@ export function activateFollow(): () => void {
       },
       {
         id: "agents.followPreviousChange",
-        title: "Previous Agent Change",
-        description:
-          "Opens the change the followed agent made before this one in its current turn, and stops following.",
+        title: "Previous Step",
+        description: "Shows the step the followed agent did before this one, and stays there.",
         category: "Agents",
-        icon: "arrow-up",
+        icon: "chevron-left",
         when: "projectOpen",
-        keywords: ["agent", "follow", "change", "previous"],
-        run: () => stepChange(-1),
+        keywords: ["agent", "follow", "step", "change", "previous"],
+        run: () => turnStep(-1),
       },
       {
         id: "agents.followNextChange",
-        title: "Next Agent Change",
-        description:
-          "Opens the change the followed agent made after this one in its current turn, and stops following.",
+        title: "Next Step",
+        description: "Shows the step the followed agent did after this one.",
         category: "Agents",
-        icon: "arrow-down",
+        icon: "chevron-right",
         when: "projectOpen",
-        keywords: ["agent", "follow", "change", "next"],
-        run: () => stepChange(1),
+        keywords: ["agent", "follow", "step", "change", "next"],
+        run: () => turnStep(1),
       },
     ]),
   ];

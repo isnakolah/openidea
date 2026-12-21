@@ -54,17 +54,26 @@
   grid-template-columns:
     minmax(0, var(--tw-left, 0px)) var(--gap-left, 0px) minmax(200px, 1fr) var(--gap-right, 0px)
     minmax(0, var(--tw-right, 0px));
-  grid-template-rows: minmax(60px, 1fr) var(--gap-bottom, 0px) minmax(0, var(--tw-bottom, 0px));
+  grid-template-rows: minmax(60px, 1fr) var(--gap-bottom, 0px) minmax(0, var(--tw-bottom, 0px)) auto;
   grid-template-areas:
     "left gap-left editor gap-right right"
     "gap-bottom gap-bottom gap-bottom gap-bottom gap-bottom"
-    "bottom bottom bottom bottom bottom";
+    "bottom bottom bottom bottom bottom"
+    "line line line line line";
 }
+/* Also without a bottom window: the line under the work leaves the right side its full height. */
 .widescreen {
   grid-template-areas:
     "left gap-left editor gap-right right"
     "left gap-left gap-bottom gap-right right"
-    "left gap-left bottom gap-right right";
+    "left gap-left bottom gap-right right"
+    "line line line gap-right right";
+}
+/* Empty while nothing is followed: takes no height. */
+.stageLine {
+  container-type: inline-size;
+  grid-area: line;
+  min-width: 0;
 }
 .grid > [data-anchor="left"] {
   grid-area: left;
@@ -121,6 +130,19 @@
   overflow: hidden;
   background-color: var(--bg-island);
   border-radius: var(--island-radius);
+}
+/* Who works here: a thin frame over the island's edge, so its content never moves. */
+.island[data-stage]::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  border: 2px solid var(--agent-claude);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.island[data-stage="you"]::after {
+  border-color: var(--accent);
 }
 .anchor {
   composes: surface from "../../styles/BackgroundImage.module.css";

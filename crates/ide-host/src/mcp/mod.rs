@@ -502,7 +502,7 @@ impl ToolRegistry for Registry {
                     ));
                 }
                 stage::Hold::Cancelled => return Err(ToolCallError::Failed(IdeError::cancelled().message)),
-                stage::Hold::Expired(answer) => return Ok(answer),
+                stage::Hold::Answer(answer) => return Ok(answer),
             }
         }
         let tool = match found {
@@ -560,6 +560,11 @@ impl ToolRegistry for Registry {
         // What the agent's commands changed outside the Commit window, with whatever it called next.
         let result = match watched {
             Some((project, task)) => run::git_watch::tell(&project, &task, result),
+            None => result,
+        };
+        // What the user did and wrote while they had the lead, and files they gave back.
+        let result = match &task_id_for_ledger {
+            Some(task) => self.0.mcp_stage.tell(task, result),
             None => result,
         };
         let mapped = result.map_err(ToolCallError::Failed);

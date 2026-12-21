@@ -33,7 +33,7 @@ import styles from "./RunControl.module.css";
 function openInNewTab(url: string) {
   if (getAction("browser.openUrl")) {
     void executeAction("browser.openUrl", { url, reuse: false, focus: true, source: "user" });
-  } else void openUrl(url);
+  } else void openUrl(url, { outside: true });
 }
 
 /** The run `configId` ended with, when it ended badly; stopping it isn't a failure. */

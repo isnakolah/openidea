@@ -13,7 +13,6 @@ import {
   restoreMarks,
   spansFromBase,
   spansOfEdits,
-  editLine,
   uncoveredSpans,
   type AgentMark,
 } from "./ranges";
@@ -238,14 +237,5 @@ describe("marks of one edit", () => {
     const d = doc("x = 1", "y", "x = 1");
     const near = d.line(3).from;
     expect(lines(d, spansOfEdits([{ oldText: "x = 0", newText: "x = 1" }], d, near))).toEqual([[3, 3, false]]);
-  });
-});
-
-describe("the line a diff opens at", () => {
-  it("is where the last edit starts to differ, past the context it repeats", () => {
-    const text = "a\nb\nkeep\nchanged\nz";
-    expect(editLine(text, [{ oldText: "keep\nold", newText: "keep\nchanged" }])).toBe(3);
-    expect(editLine(text, [{ oldText: "", newText: "missing" }])).toBeNull();
-    expect(editLine(text, [])).toBeNull();
   });
 });

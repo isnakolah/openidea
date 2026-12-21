@@ -39,6 +39,7 @@ import { buildToolRecovery } from "@/platform/buildToolRecovery";
 import { useProject } from "@/platform/project";
 import { isRemoteWindow } from "@/platform/remote";
 import { executeAction } from "@/platform/actions";
+import { agentMayReveal } from "@/platform/agentReveal";
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
   maybeEditorService,
@@ -97,7 +98,7 @@ import { compoundChildren, uniqueName } from "./configs";
 import { remoteLabel, startWithRemedies } from "./remote";
 import { TerminalOutput } from "./terminalOutput";
 import { typeFor, typeForConfig } from "./types";
-import { agentName } from "./agentConfig";
+import { agentName, startedByAgent } from "./agentConfig";
 import { loadRunTemplates } from "./runTemplates";
 import { startedServer } from "@/platform/serverPort";
 import { isTomcatStartupLine, tomcatBrowserUrl } from "./tomcat";
@@ -1488,7 +1489,9 @@ async function startRunIn(
   rt.onExit = options.onExit;
   rt.beforeStop = options.beforeStop;
   try {
-    if (options.show !== false && config.focusToolWindow) {
+    if (startedByAgent(config) && !agentMayReveal()) {
+      // Follow shows the run when the user gets to it.
+    } else if (options.show !== false && config.focusToolWindow) {
       toolWindowService().show("run", true);
     } else if (options.show ?? config.openToolWindow ?? workflowSettings().run.showOnStart) {
       toolWindowService().show("run");

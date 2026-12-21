@@ -18,6 +18,7 @@ import {
 import { allocationProfilerSupports, liveObjectProfilerSupports, profilerSupports, treeNotice } from "./model";
 import { addSnapshot } from "./store";
 import { tx } from "@/platform/i18n";
+import { openExternalUrl } from "@/platform/openUrl";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -41,7 +42,7 @@ function notifyMissing(tool: string, message: string, install: ProfilerInstall |
   if (homepage)
     actions.push({
       label: "Download…",
-      run: () => void import("@tauri-apps/plugin-opener").then((o) => o.openUrl(homepage)).catch(() => undefined),
+      run: () => void openExternalUrl(homepage).catch(() => undefined),
     });
   const line = install ? [install.command, ...install.args].join(" ") : null;
   notifications().notify({

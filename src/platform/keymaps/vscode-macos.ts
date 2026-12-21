@@ -615,12 +615,15 @@ export const vscodeMacos: Record<string, string[]> = {
   "agents.switchToRecentSession1": ["Ctrl+Alt+1"],
   "agents.switchToRecentSession2": ["Ctrl+Alt+2"],
   "agents.switchToRecentSession3": ["Ctrl+Alt+3"],
+  "agents.switchToRecentSession4": ["Ctrl+Alt+4"],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.
   "agents.toggleFollow": ["Ctrl+Alt+F"],
   "agents.togglePause": ["Ctrl+Alt+P"],
   "agents.stepAgent": ["Ctrl+Alt+S"],
+  "agents.followPreviousChange": ["Ctrl+Alt+["],
+  "agents.followNextChange": ["Ctrl+Alt+]"],
   "agents.switchWorkItem": ["Alt+Shift+N"],
   // With focus in the Agents panel or a chat tab (keyWhen), over run.stop.
   "agents.stopTask": ["Shift+F5"],

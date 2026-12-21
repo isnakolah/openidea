@@ -111,19 +111,6 @@ export function spansOfEdits(edits: readonly EditText[], doc: Text, near = 0): C
   return mergeSpans(out);
 }
 
-/** The 0-based line of `text` where the last of `edits` begins to differ, or null when `text` lacks it. */
-export function editLine(text: string, edits: readonly EditText[]): number | null {
-  const edit = edits.findLast((e) => e.newText);
-  if (!edit) return null;
-  const at = text.indexOf(edit.newText);
-  if (at < 0) return null;
-  const first = diff(edit.oldText, edit.newText).find((c) => c.toB > c.fromB || c.toA > c.fromA);
-  const offset = at + (first?.fromB ?? 0);
-  let line = 0;
-  for (let i = text.indexOf("\n"); i >= 0 && i < offset; i = text.indexOf("\n", i + 1)) line++;
-  return line;
-}
-
 /** `spans` sorted, overlapping or adjacent line spans joined. */
 function mergeSpans(spans: ChangedSpan[]): ChangedSpan[] {
   const sorted = [...spans].sort((a, b) => a.from - b.from || a.to - b.to);
@@ -267,4 +254,14 @@ export function latestMark(marks: readonly AgentMark[], task: string): AgentMark
   let best: AgentMark | null = null;
   for (const m of marks) if (m.task === task && (!best || m.writtenAt >= best.writtenAt)) best = m;
   return best;
+}
+
+/** The 0-based line of `after` where it first differs from `before`; null when it doesn't. */
+export function firstChangedLine(before: string, after: string): number | null {
+  if (before === after) return null;
+  const a = before.split("\n");
+  const b = after.split("\n");
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return Math.min(i, b.length - 1);
 }

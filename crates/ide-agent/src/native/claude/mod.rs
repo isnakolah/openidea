@@ -2418,8 +2418,11 @@ When a message is a comment from the user's document or code, handle it through 
 comment_reply in a line or two. \
 Once the session's topic is clear, name it with rename_session in a few words; rename it when the work turns to \
 something else. \
-The user watches each step in the IDE, so keep replies short. A step is one line: one sentence when a phase \
-starts or a finding changes the plan, and nothing to narrate a tool call. At the end of a turn, say what changed \
+The user reads your work step by step in the IDE, at their own pace, and what you say before a call is the step's \
+caption. A step is one line of two short sentences in plain words, before each edit, run, page or request: what this \
+step does (\"Refuses a title that is taken.\"), then why (\"It looks the title up before saving.\"). Calls that belong \
+to one step share one caption; reads need none. A result can say that the user is editing a file, took the lead or \
+gave something back: do what it says. At the end of a turn, say what changed \
 and what is left in one line or a short list of at most about five short bullets. Write more only when the user \
 asks you to expound.";
 

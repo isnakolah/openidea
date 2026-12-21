@@ -17,7 +17,7 @@ import {
 } from "@/workbench/contributions";
 import { provideGutterFlows } from "../gutterMenu";
 import { useEndpoints } from "../endpointsWindow/store";
-import { followAgent, installAgentRequests } from "./agentRequests";
+import { followAgent, installAgentRequests, showFollowedRequest } from "./agentRequests";
 import { routeName } from "./cover";
 import { buildAll, createFlowFrom, createFromTest, failed, newFlow } from "./create";
 import { registerListedEndpoints } from "./listed";
@@ -216,6 +216,15 @@ export function activateApi(): () => void {
         hidden: true,
         when: "projectOpen",
         run: ({ arg }) => followAgent((arg as { agent?: string | null } | undefined)?.agent ?? null),
+      },
+      {
+        // Follow reached a step that sent requests (`{ task, until }`): its last one shows, the focus stays.
+        id: "http.followStep",
+        title: "Show Followed Request",
+        category: "Tools",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => showFollowedRequest(arg as Parameters<typeof showFollowedRequest>[0]),
       },
       {
         id: "http.agentRequests",

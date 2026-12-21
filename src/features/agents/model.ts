@@ -12,6 +12,8 @@ import type {
 import { isIconName, logoIcon, type IconName } from "@/ui/icons";
 
 export const SESSION_KIND = "agent-session";
+/** A step without a window of its own: what a search or a query found. */
+export const STEP_KIND = "agent-step";
 export const COMPARE_KIND = "agent-compare";
 export const HOME_KIND = "agent-home";
 export const HOME_KEY = "agent:new";

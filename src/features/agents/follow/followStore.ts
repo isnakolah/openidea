@@ -5,9 +5,10 @@
  */
 import type { Text } from "@codemirror/state";
 import { create } from "zustand";
-import { FOLLOWING, onInput, onPause, onResume, onToggle, type FollowState } from "./followState";
+import { AWAY, FOLLOWING, isFollowing, type FollowState } from "./followState";
 import type { EditTarget } from "./model";
 import type { AgentMark } from "./ranges";
+import type { Step } from "./steps";
 
 export interface TaskStyle {
   /** The agent's name ("Claude Code"). */
@@ -26,47 +27,66 @@ export interface ReadBand {
   until: number;
 }
 
-/** How Follow shows an edit: the file in its editor (the default), or a unified diff against the turn's start. */
-export type FollowView = "diff" | "editor";
+/** How the steps turn: once each had time to be read, only by the user, or with the agent as it works. */
+export type FollowPace = "read" | "manual" | "live";
 
-const VIEW_KEY = "openidea.agents.follow.view";
+const PACE_KEY = "openidea.agents.follow.pace";
 
-function storedView(): FollowView {
+function storedPace(): FollowPace {
   try {
-    return localStorage.getItem(VIEW_KEY) === "diff" ? "diff" : "editor";
+    const pace = localStorage.getItem(PACE_KEY);
+    return pace === "manual" || pace === "live" ? pace : "read";
   } catch {
-    return "editor";
+    return "read";
   }
 }
 
-export function setFollowView(view: FollowView) {
+export function setFollowPace(pace: FollowPace) {
   try {
-    localStorage.setItem(VIEW_KEY, view);
+    localStorage.setItem(PACE_KEY, pace);
   } catch {
     // Not kept: the choice lasts this session.
   }
-  useFollow.setState({ view });
+  useFollow.setState({ pace, held: false });
 }
+
+/** The reading time of the step shown, running down since `since`; null while it stands still. */
+export interface Reading {
+  id: string;
+  total: number;
+  left: number;
+  since: number | null;
+}
+
+export const readingLeft = (r: Reading, now = Date.now()) =>
+  Math.max(0, r.left - (r.since === null ? 0 : now - r.since));
 
 interface FollowStore {
   follow: FollowState;
-  view: FollowView;
   /** The task followed. */
   task: string | null;
   /** The followed task works now: input pauses following only then. */
   active: boolean;
-  /** The followed task was seen working in this window: once it stops, the bar says Done. */
-  worked: boolean;
+  /** The steps of the followed task, oldest first. */
+  steps: readonly Step[];
+  /** The step shown (its id), or the one the user left when they looked away. */
+  at: string | null;
+  /** The furthest step shown: those after it are unread. */
+  furthest: string | null;
+  /** The user reads the step at leisure (scrolled, selected, pressed Hold): it stays. */
+  held: boolean;
+  pace: FollowPace;
+  reading: Reading | null;
+  /** The step line shows: from the first step of a turn until the user closes it or moves on after the last. */
+  open: boolean;
+  /** What the user opened instead of the step. */
+  opened: string | null;
   /** Files agent edit tools write (or wrote lately), by path. */
   targets: Map<string, EditTarget>;
   bands: Map<string, ReadBand>;
   styles: Map<string, TaskStyle>;
   /** Archived tasks: their marks are gone. */
   cleared: ReadonlySet<string>;
-  /** The Done bar dismissed, as `task:updatedMs`. */
-  dismissedDone: string | null;
-  /** The turn change the user stepped to (its tool call id); null: the latest. */
-  changeAt: string | null;
   /** The file whose latest change shows the followed agent's caret between its writes, while following. */
   caretPath: string | null;
   /** Where an editor draws the followed agent's caret: the 0-based line, for the bar. */
@@ -75,34 +95,43 @@ interface FollowStore {
 
 export const useFollow = create<FollowStore>(() => ({
   follow: FOLLOWING,
-  view: storedView(),
   task: null,
   active: false,
-  worked: false,
+  steps: [],
+  at: null,
+  furthest: null,
+  held: false,
+  pace: storedPace(),
+  reading: null,
+  open: false,
+  opened: null,
   targets: new Map(),
   bands: new Map(),
   styles: new Map(),
   cleared: new Set(),
-  dismissedDone: null,
-  changeAt: null,
   caretPath: null,
   caretLine: null,
 }));
 
-const setFollow = (next: FollowState) => {
-  if (next !== useFollow.getState().follow) useFollow.setState({ follow: next });
-};
-
-/** The user typed, clicked, scrolled in an editor or a tool window, or opened a file. */
-export function noteUserInput(now = Date.now()) {
+/** The user scrolled, selected or clicked in the step shown: it stays until they go on. */
+export function holdStep() {
   const s = useFollow.getState();
-  if (s.active || s.follow.mode === "paused") setFollow(onInput(s.follow, now));
+  if (s.open && !s.held && s.at !== null && isFollowing(s.follow) && s.pace !== "manual")
+    useFollow.setState({ held: true });
 }
 
-export const pauseFollow = (now = Date.now()) => setFollow(onPause(useFollow.getState().follow, now));
-// Following follows in the checkout the window shows: switching to a session is what moves it.
-export const resumeFollow = () => setFollow(onResume());
-export const toggleFollow = (now = Date.now()) => setFollow(onToggle(useFollow.getState().follow, now));
+/** The user opened something else (`what`): their place among the steps is kept. */
+export function lookAway(what: string | null) {
+  const s = useFollow.getState();
+  if (!s.open) return;
+  // Everything was read and the agent is done: they simply moved on.
+  if (!s.active && s.at === (s.steps.at(-1)?.id ?? null)) return useFollow.setState({ open: false });
+  useFollow.setState({ follow: AWAY, opened: what });
+}
+
+/** Whether the step shown is the newest. */
+export const atLatest = (s: Pick<FollowStore, "steps" | "at"> = useFollow.getState()) =>
+  s.steps.length === 0 || s.at === s.steps.at(-1)!.id;
 
 export const taskStyle = (task: string): TaskStyle =>
   useFollow.getState().styles.get(task) ?? { label: task, color: "var(--agent-default)", icon: "toolwindow-agents" };
@@ -156,13 +185,17 @@ export function resetFollow() {
     follow: FOLLOWING,
     task: null,
     active: false,
-    worked: false,
+    steps: [],
+    at: null,
+    furthest: null,
+    held: false,
+    reading: null,
+    open: false,
+    opened: null,
     targets: new Map(),
     bands: new Map(),
     styles: new Map(),
     cleared: new Set(),
-    dismissedDone: null,
-    changeAt: null,
     caretPath: null,
     caretLine: null,
   });

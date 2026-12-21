@@ -12,6 +12,8 @@ import { useTx } from "@/platform/i18n";
 import { Icon, T } from "@/ui";
 import { editorService, toolWindowService } from "@/workbench/contributions";
 import clsx from "clsx";
+import { useFollow } from "../follow/followStore";
+import { goToCall } from "../follow/pacer";
 import { usePause } from "../pause";
 import {
   callIcon,
@@ -40,8 +42,20 @@ function jump(entry: ToolEntry) {
   else void executeAction(target.id);
 }
 
-function CallRow({ entry, last, held }: { entry: ToolEntry; last: boolean; held: boolean }) {
+/** How far the user has read: the step a call belongs to is the one shown, was read, or is still ahead. */
+function useStepState(task: string, call: string): "shown" | "read" | "unread" | null {
+  return useFollow((s) => {
+    if (s.task !== task) return null;
+    const i = s.steps.findIndex((x) => x.calls.some((c) => c.id === call));
+    if (i < 0) return null;
+    if (s.open && s.steps[i]!.id === s.at) return "shown";
+    return i > s.steps.findIndex((x) => x.id === s.furthest) ? "unread" : "read";
+  });
+}
+
+function CallRow({ task, entry, last, held }: { task: string; entry: ToolEntry; last: boolean; held: boolean }) {
   const tx = useTx();
+  const step = useStepState(task, entry.id);
   const ide = isIdeCall(entry);
   const chip = surfaceLabel(entry.surface);
   const result = callResult(entry);
@@ -56,14 +70,19 @@ function CallRow({ entry, last, held }: { entry: ToolEntry; last: boolean; held:
   return (
     <button
       type="button"
-      className={clsx(styles.row, !ide && styles.own, last && styles.current)}
-      disabled={!target}
+      className={clsx(styles.row, !ide && styles.own, last && styles.current, step === "shown" && styles.shown)}
+      aria-current={step === "shown" ? "step" : undefined}
+      disabled={!target && !step}
       title={target ? tx`${entry.title} · open where it happened` : entry.title}
-      onClick={() => jump(entry)}
+      // A step of the agent's shows as it was then; anything else, where it happened.
+      onClick={() => {
+        if (!step || !goToCall(entry.id)) jump(entry);
+      }}
       data-testid="trail-row"
     >
       <Icon name={callIcon(entry.kind)} size={14} className={styles.icon} />
       <span className={styles.title}>{entry.title}</span>
+      {step === "unread" && <span className={styles.unread} role="img" aria-label={tx("Not read yet")} />}
       {entry.outsideCommit && (
         <span className={styles.outside} title={tx("Changed the repository outside the Commit window")}>
           <Icon name="warning" size={12} label={tx("Changed the repository outside the Commit window")} />
@@ -146,7 +165,7 @@ export function Trail({ task, entries }: { task: AgentTask; entries: readonly Ag
             ) : row.type === "say" ? (
               <div className={styles.say}>{row.text}</div>
             ) : row.type === "call" ? (
-              <CallRow entry={row.entry} last={row.key === lastCall} held={heldId === row.entry.id} />
+              <CallRow task={task.id} entry={row.entry} last={row.key === lastCall} held={heldId === row.entry.id} />
             ) : (
               <SubagentRow entry={row.entry} />
             )}

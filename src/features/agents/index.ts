@@ -144,7 +144,8 @@ import { activateInlineAsk } from "./inlineAsk";
 import { activateAskBox } from "./askBox";
 import { sendToTask } from "./askBox/enqueue";
 import { watchOutsideCommits } from "./outsideCommit";
-import { pauseActions, trackPauses } from "./pause";
+import { leadActions } from "./lead";
+import { trackPauses } from "./pause";
 import { trailActions } from "./trailView";
 import { retargetActions } from "./retarget";
 import { followSessions, sessionEnvironmentActions } from "./sessionEnvironmentSwitch";
@@ -243,7 +244,7 @@ export function activate(): () => void {
     trackPauses(),
     followSessions(),
     registerActions([
-      ...pauseActions,
+      ...leadActions,
       ...trailActions,
       ...retargetActions,
       ...workflowActions,
