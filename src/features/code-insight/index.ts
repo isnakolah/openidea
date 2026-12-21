@@ -37,7 +37,7 @@ import { HierarchyTabs, HierarchyView } from "./HierarchyView";
 import { showBytecode } from "./bytecode";
 import { resetHierarchy, showHierarchy } from "./hierarchy";
 import { installServerEvents, linterCovers } from "./servers";
-import { ServerStatus } from "./ServerStatus";
+import { ServerStatus, useServersPopup } from "./ServerStatus";
 import { reportProblems } from "./problemsReport";
 import { installWorkspaceEditUndo } from "./workspaceUndo";
 
@@ -147,13 +147,21 @@ export function activate(): () => void {
     registerStatusItem({
       id: "code-insight.servers",
       align: "right",
-      // IDEA: after Position, before LineSeparator.
-      priority: 25,
+      // Beside the file corner, shown only while a server needs a look.
+      priority: 88,
       component: ServerStatus,
       title: "Language Services",
     }),
     registerOverlay({ id: "code-insight.usagesPopup", component: UsagesPopup }),
     registerActions([
+      {
+        id: "code-insight.showServers",
+        title: "Show Language Services",
+        description:
+          "Shows the language servers of the current file and the project, to restart, stop or configure them.",
+        category: "Code",
+        run: () => useServersPopup.setState({ open: true }),
+      },
       alsoInDiff(
         {
           id: "find.usages",

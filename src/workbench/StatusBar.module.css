@@ -21,14 +21,14 @@
   font-size: inherit;
   color: inherit;
 }
-/* StatusBar.Widget.widgetInsets 6,8 with hoverInsets 3,4,1,4: the hover fills all but 4px of
-   each side, so the item keeps 4px and its button the other 4px around the text. */
+/* Each item's button keeps 8px around its text (BarButton's status variant); the item adds 2px a
+   side, so neighbouring hovers stay 4px apart. */
 .item {
   flex: none;
   display: flex;
   align-items: center;
   min-width: 0;
-  padding: 0 4px;
+  padding: 0 2px;
 }
 /* Left items shrink on narrow windows; right items move into the overflow popup. */
 .shrink {
@@ -38,6 +38,14 @@
 .shrink[data-status-item="editor.breadcrumbs"]:not(:empty) {
   flex-shrink: 1000;
   min-width: min(152px, 28vw);
+}
+/* Now: the news takes the free space and sits at its end, beside the project's items. */
+.shrink[data-status-item="workbench.news"]:not(:empty) {
+  flex-grow: 1;
+  justify-content: flex-end;
+}
+.shrink[data-status-item="workbench.news"]:not(:empty) + .spacer {
+  flex-grow: 0;
 }
 .shrink > * {
   min-width: 0;
@@ -94,8 +102,9 @@
   text-overflow: ellipsis;
   font-family: var(--font-ui);
 }
+/* The mark first: a short bar, then the title, its percent and +N. */
 .taskBar {
-  width: 96px;
+  width: 40px;
   flex: none;
 }
 .taskMore {
@@ -172,6 +181,89 @@
   font-size: var(--fs-small);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+/* Other checkouts and MCP projects: one line each, the name, what it does, its actions. */
+.workSection {
+  flex: none;
+  padding: var(--space-1) 0;
+  border-block-start: 1px solid var(--border-popup);
+}
+.workHeader {
+  margin: 0;
+  padding: var(--space-1) var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.workList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--h-row);
+  margin: 0 var(--space-1-5);
+  padding: 0 var(--space-1) 0 10px;
+  border-radius: var(--radius-selection);
+}
+.workRow:hover,
+.workRow:focus-within {
+  background: var(--bg-tree-selected);
+}
+.workIcon {
+  flex: none;
+  color: var(--fg-subtle);
+}
+.workBadge {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.workName {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-strong);
+}
+.workState {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-subtle);
+  font-size: var(--fs-small);
+}
+.workActions {
+  flex: none;
+  display: flex;
+  gap: var(--space-0-5);
+}
+.workFooter {
+  padding: var(--space-1) var(--space-1-5) 0;
+}
+.workAction {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: var(--h-row);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+.workAction:hover,
+.workAction:focus-visible {
+  background: var(--bg-tree-selected);
+  outline: none;
 }
 .taskEmpty {
   display: grid;

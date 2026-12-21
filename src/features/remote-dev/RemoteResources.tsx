@@ -69,17 +69,6 @@ const REMOTE_PROCESS_SORT_KEY = "openidea.remote.processSort";
 const DEFAULT_REMOTE_SORT: ProcessSort = { key: "cpu", direction: "desc" };
 const EXTERNAL_GROUP_KEY = "__external__";
 
-function barHeightPercent(percent: number | null): string {
-  if (percent == null || !Number.isFinite(percent) || percent <= 0) return "0%";
-  return `${Math.min(100, Math.max(15, Math.round(percent)))}%`;
-}
-
-function fillLevelClass(level: PressureLevel): string | undefined {
-  if (level === "danger") return styles.meterFillDanger;
-  if (level === "warn") return styles.meterFillWarn;
-  return undefined;
-}
-
 function sparkLevelClass(level: PressureLevel): string | undefined {
   if (level === "danger") return styles.sparkDanger;
   if (level === "warn") return styles.sparkWarn;
@@ -141,7 +130,18 @@ export function RemoteResources() {
   const pressure = summarizePressure(metrics, rttMs);
   const memPct = memoryPercent(metrics);
   const tooltip = resourceTooltip(metrics, rttMs, devStatus);
-  const compact = compactResourceText(metrics, devStatus);
+  // The host's resources join its name only under pressure, and then say just what is short.
+  const quiet = pressure.level === "normal";
+  const short = [
+    pressure.cpuLevel !== "normal" && metrics?.cpuPercent != null ? tx`CPU ${formatPercent(metrics.cpuPercent)}` : null,
+    pressure.memoryLevel !== "normal" && memPct != null ? tx`Memory ${formatPercent(memPct)}` : null,
+    pressure.rttLevel !== "normal" && rttMs != null ? formatMs(rttMs) : null,
+    pressure.diskLevel !== "normal" ? tx("Disk") : null,
+  ].filter(Boolean);
+  const text = short.length ? short.join(" · ") : compactResourceText(metrics, devStatus);
+  // While quiet the popup opens from the host's name, where Show Remote Host Resources leads.
+  const host = quiet ? document.querySelector<HTMLElement>('[data-status-item="remote.location"] button') : null;
+  const anchor = quiet ? { current: host } : ref;
 
   const openRemoteLimitsDialog = async () => {
     if (session.target.kind !== "devContainer") return;
@@ -176,75 +176,53 @@ export function RemoteResources() {
 
   return (
     <>
-      <BarButton
-        ref={ref}
-        className={clsx(
-          styles.pill,
-          pressure.level === "warn" && styles.levelWarn,
-          pressure.level === "danger" && styles.levelDanger,
-        )}
-        data-no-tooltip=""
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={tx`Remote host resources: ${tooltip}`}
-        tooltip={tooltip}
-        onClick={() => useRemoteResources.setState({ popupOpen: !open })}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          showContextMenu(e, [
-            { kind: "action", action: "remote.showResources" },
-            ...(session.target.kind === "devContainer"
-              ? [
-                  {
-                    label: tx("Change Limits…"),
-                    run: () => void openRemoteLimitsDialog(),
-                  },
-                ]
-              : []),
-            ...(devLimits?.configPath
-              ? [
-                  {
-                    label: tx("Open Dev Container Configuration"),
-                    run: () => void openDevContainerConfig(devLimits.configPath!, devFolder),
-                  },
-                ]
-              : []),
-            { kind: "action", action: "remote.reloadEnvironment" },
-            { kind: "separator" },
-            { kind: "action", action: "remote.disconnect" },
-            { kind: "action", action: "remote.stopBackend" },
-          ]);
-        }}
-      >
-        <span className={styles.meter} aria-hidden="true">
-          <span className={styles.meterTrack}>
-            <span
-              className={clsx(styles.meterFill, fillLevelClass(pressure.cpuLevel))}
-              style={{ height: barHeightPercent(metrics?.cpuPercent ?? null) }}
-            />
-          </span>
-          <span className={styles.meterTrack}>
-            <span
-              className={clsx(styles.meterFill, fillLevelClass(pressure.memoryLevel))}
-              style={{ height: barHeightPercent(memPct) }}
-            />
-          </span>
-        </span>
-        <span className={styles.pillText}>{compact}</span>
-        {pressure.netSaturated && (
-          <span className={clsx(styles.badge, pressure.rttLevel === "danger" && styles.badgeDanger)}>
-            {pressure.rttLevel !== "normal" && rttMs != null ? formatMs(rttMs) : <T>Net</T>}
-          </span>
-        )}
-        {pressure.diskSaturated && (
-          <span className={clsx(styles.badge, pressure.diskLevel === "danger" && styles.badgeDanger)}>
-            <T>Disk</T>
-          </span>
-        )}
-      </BarButton>
+      {!quiet && (
+        <BarButton
+          ref={ref}
+          className={clsx(
+            styles.pill,
+            pressure.level === "warn" && styles.levelWarn,
+            pressure.level === "danger" && styles.levelDanger,
+          )}
+          data-no-tooltip=""
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          aria-label={tx`Remote host resources: ${tooltip}`}
+          tooltip={tooltip}
+          onClick={() => useRemoteResources.setState({ popupOpen: !open })}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            showContextMenu(e, [
+              { kind: "action", action: "remote.showResources" },
+              ...(session.target.kind === "devContainer"
+                ? [
+                    {
+                      label: tx("Change Limits…"),
+                      run: () => void openRemoteLimitsDialog(),
+                    },
+                  ]
+                : []),
+              ...(devLimits?.configPath
+                ? [
+                    {
+                      label: tx("Open Dev Container Configuration"),
+                      run: () => void openDevContainerConfig(devLimits.configPath!, devFolder),
+                    },
+                  ]
+                : []),
+              { kind: "action", action: "remote.reloadEnvironment" },
+              { kind: "separator" },
+              { kind: "action", action: "remote.disconnect" },
+              { kind: "action", action: "remote.stopBackend" },
+            ]);
+          }}
+        >
+          <span className={styles.pillText}>{text}</span>
+        </BarButton>
+      )}
       <Popup
-        open={open}
-        anchor={ref}
+        open={open && (!quiet || !!host)}
+        anchor={anchor}
         placement="top-start"
         offset={6}
         onClose={() => useRemoteResources.setState({ popupOpen: false })}

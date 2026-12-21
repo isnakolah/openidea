@@ -157,7 +157,7 @@ export function activatePhpStatus(): () => void {
       id: "php.languageLevel",
       title: "PHP Language Level",
       align: "right",
-      priority: 89,
+      priority: 86,
       component: PhpStatus,
     }),
     trackStatusWidgetAvailability("php.languageLevel", hasPhpFiles),

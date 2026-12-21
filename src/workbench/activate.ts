@@ -97,10 +97,18 @@ export function activateWorkbench(): () => void {
     registerOverlay({ id: "workbench.customizeToolbar", component: MainToolbarDialogHost }),
     registerOverlay({ id: "workbench.backgroundTasks", component: BackgroundTasksHost }),
     registerOverlay({ id: "workbench.projectColor", component: TabColorPicker }),
-    registerStatusItem({ id: "workbench.tasks", align: "right", priority: 0, component: TaskStatus, lightEdit: true }),
+    // In the Background: the project's work out of sight, after the news and before the file group.
+    registerStatusItem({
+      id: "workbench.tasks",
+      align: "right",
+      priority: -50,
+      component: TaskStatus,
+      lightEdit: true,
+    }),
     registerStatusItem({ id: "workbench.info", align: "left", priority: 5, component: StatusInfo, lightEdit: true }),
-    // News sits at the left edge, ahead of the file path; untitled, so it can't be hidden away.
-    registerStatusItem({ id: "workbench.news", align: "left", priority: 1000, component: StatusNews }),
+    // Now: the news, last of the left items, grows to stand just before the project's items on the
+    // right (StatusBar.module.css), and shrinks rather than overflowing. Untitled, so it can't be hidden.
+    registerStatusItem({ id: "workbench.news", align: "left", priority: -100, component: StatusNews }),
     registerActions([
       {
         id: "workbench.news.next",

@@ -1,5 +1,5 @@
 /**
- * News in the status bar (see `newsModel.ts`): the item, its severity dots, Fix with Claude, ✕ and
+ * News in the status bar (see `newsModel.ts`): the item, which of how many it is, Fix with Claude, ✕ and
  * the count that brings it back. Nothing opens over the editor: clicking goes to the code, or to the
  * Notifications window and its actions. It never takes focus; balloons stay for windows without a
  * status bar.
@@ -296,23 +296,15 @@ export function StatusNews() {
           )}
         </button>
         {items.length > 1 && (
-          <span className={styles.dots} role="group" aria-label={txt`${count} waiting`}>
-            {items.map((i, at) => {
-              const t = toneOf(i, phase.get(i.key));
-              const title = shownText(i.notification).title;
-              const where = i.problem ? `, ${placeLabel(i.problem)}` : "";
-              return (
-                <button
-                  key={i.key}
-                  type="button"
-                  className={clsx(styles.dot, styles[`dot-${t}`], i === item && styles.dotCurrent)}
-                  aria-label={`${txt`${at + 1} of ${count}`}: ${title}${where}`}
-                  aria-current={i === item ? "true" : undefined}
-                  onClick={() => showNews(i.key)}
-                />
-              );
-            })}
-          </span>
+          <button
+            type="button"
+            className={styles.step}
+            aria-label={txt`${index + 1} of ${count}. Show the next`}
+            {...tooltipAttrs(txt("Next Notification"), undefined, true)}
+            onClick={() => go(1)}
+          >
+            {txt`${index + 1} of ${count}`}
+          </button>
         )}
         {item.problem && tone !== "fixing" && tone !== "fixed" && (
           <IconButton

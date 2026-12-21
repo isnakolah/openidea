@@ -483,6 +483,23 @@
   margin-top: 1px;
   color: var(--fg-subtle);
 }
+/* The caret's numbers keep their width as they change. */
+.caretStatus {
+  font-variant-numeric: tabular-nums;
+}
+/* A file fact the bar shows only while it is unusual (CRLF, UTF-16, tabs): it reads a step stronger. */
+button.unusual {
+  color: var(--fg);
+}
+/* The corner: what the file is; its menu has every fact the bar leaves out. */
+.fileCorner {
+  max-width: 180px;
+}
+.fileCorner > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .lock {
   display: inline-flex;
   align-items: center;

@@ -84,7 +84,6 @@ vi.mock("@/workbench/contributions", () => ({
   }),
 }));
 vi.mock("./ConfirmDialog", () => ({ McpConfirmHost: () => null }));
-vi.mock("./BackgroundStatus", () => ({ BackgroundStatus: () => null }));
 const { activate } = await import("./index");
 
 describe("MCP editor reports", () => {

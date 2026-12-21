@@ -1,0 +1,5 @@
+/* Failing flows: the one API fact the bar shows, in the danger colour, hovered too. */
+button.failing,
+button.failing:not(:disabled):hover {
+  color: var(--danger);
+}

@@ -94,6 +94,7 @@ export function activate(): () => void {
       icon: "build-project",
       align: "right",
       priority: -1,
+      group: "run",
       component: BuildTitleItem,
     }),
     registerActions([

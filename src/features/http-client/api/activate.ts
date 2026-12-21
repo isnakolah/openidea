@@ -187,7 +187,7 @@ export function activateApi(): () => void {
       id: "http.profiles",
       component: lazyComponent(() => import("./ui/ProfilesDialog").then((m) => m.ProfilesDialog)),
     }),
-    registerStatusItem({ id: "http.api", title: "API Testing", align: "right", priority: 60, component: ApiStatus }),
+    registerStatusItem({ id: "http.api", title: "API Testing", align: "right", priority: -60, component: ApiStatus }),
     registerDebugNotice({ id: "http.flow", component: DebugNotice }),
     registerCommitNotice({ id: "http.flows", component: FlowCommitNotice }),
     registerSessionHeaderItem({ id: "http.api", order: 40, placement: "transcript", component: ChatItems }),

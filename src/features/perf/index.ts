@@ -8,8 +8,8 @@ import { PerfOverlay } from "./PerfOverlay";
 export function activate(): () => void {
   const disposers = [
     registerActions(perfActions()),
-    // Far right and hidden by default, like IDEA's memory indicator.
-    registerStatusItem({ ...MEMORY_WIDGET, align: "right", priority: 100, component: MemoryStatus }),
+    // With the project's work in the background, hidden by default like IDEA's memory indicator.
+    registerStatusItem({ ...MEMORY_WIDGET, align: "right", priority: -40, component: MemoryStatus }),
     registerOverlay({ id: "perf.overlay", component: PerfOverlay }),
   ];
   return () => disposers.reverse().forEach((d) => d());

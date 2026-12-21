@@ -1,4 +1,7 @@
-/** IdeaVim's status bar widget: the current mode, and a menu to toggle Vim and reach its settings. */
+/**
+ * IdeaVim's status bar widget: the current mode, and a menu to toggle Vim and reach its settings.
+ * Shown only while Vim is on; the corner's This File menu turns it on.
+ */
 import { useRef, useState } from "react";
 import clsx from "clsx";
 import { BarButton, Menu } from "@/ui";
@@ -11,6 +14,7 @@ export function VimStatus() {
   const mode = useVimMode();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLButtonElement>(null);
+  if (!enabled && !open) return null;
   const label = enabled ? modeLabel(mode) : "Vim";
   return (
     <>

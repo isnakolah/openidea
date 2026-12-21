@@ -24,6 +24,7 @@ import {
   firstSelectable,
   type MenuItem,
   T,
+  toolbarGroupChevron,
 } from "@/ui";
 import { useRowHeight } from "@/ui/density";
 import { notifications } from "@/workbench/contributions";
@@ -198,7 +199,7 @@ export function BranchWidget({ place = "toolbar" }: { place?: BranchWidgetPlace 
         )}
         {/* Like IDEA's widget: icons only; counts are in the tooltip. */}
         <BranchSync behind={branch.behind} ahead={ahead} unfetched={!!pending} showCounts={false} onSelect={openSync} />
-        {toolbar && <Icon name="chevron-down" size={16} className={styles.widgetChevron} />}
+        {toolbar && <Icon name="chevron-down" size={16} className={clsx(styles.widgetChevron, toolbarGroupChevron)} />}
       </BarButton>
     </>
   );
