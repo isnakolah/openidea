@@ -159,3 +159,55 @@ export const byTable = file(
         .join("")}`,
   ).join("")}</div></div>`,
 );
+
+// ---------------------------------------------------------------------------
+// Trattoria Nove: what a guest sees when the kitchen is closed
+
+const SHOP = `*{box-sizing:border-box}html,body{height:100%}body{margin:0;display:flex;flex-direction:column;background:#fffdf9;color:#1f2328;font:400 13px/18px Inter,system-ui,sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 10px}.top b{font-size:16px}.gr{color:#6b6f76;font-size:12px}
+.note{margin:0 12px 6px;padding:10px 12px;border-radius:10px;background:#fff1e6;border:1px solid #f3c9a5;color:#7a4a2b;font-size:12px}.note b{display:block;font-size:13px;color:#9a3412}
+.dishes{flex:1;padding:0 16px;overflow:hidden}.dish{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #efe9df}.off{opacity:.45}
+.dish i{flex:none;width:44px;height:44px;border-radius:8px;background:#f0e6d6}.dish span{flex:1}.dish b,.dish small{display:block}.dish small{color:#6b6f76;font-size:12px}
+.dish u{flex:none;width:26px;height:26px;border:1px solid #d9d2c5;border-radius:13px;color:#6b6f76;line-height:24px;text-align:center;text-decoration:none}
+.end{padding:10px 12px 14px}.act{height:40px;border-radius:10px;background:#c2410c;color:#fff;font-weight:600;line-height:40px;text-align:center}
+.line{border:1px solid #d9d2c5;background:none;color:inherit;line-height:38px}
+.mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 24px;text-align:center}.mid b{font-size:16px}
+.mid i{width:56px;height:56px;border-radius:28px;background:#fff1e6;border:1px solid #f3c9a5}.mid .go{color:#c2410c;font-size:13px;font-weight:600}
+.ghost{border:1px dashed #b9b2a6;background:none;color:#6b6f76;font-weight:400}.bar{flex:1;height:10px;border-radius:3px;background:#ece5d8}`;
+
+const shop = (body: string) =>
+  `<!doctype html><html><head><meta charset="utf-8"><style>${SHOP}</style></head><body>${body}</body></html>`;
+const shopTop = `<div class="top"><b>Trattoria Nove</b><span class="gr">Pickup</span></div>`;
+const DISHES = [
+  ["Margherita", "€ 9"],
+  ["Cacio e pepe", "€ 12"],
+  ["Tiramisù", "€ 6"],
+  ["Espresso", "€ 2"],
+] as const;
+const dishes = (off: string) =>
+  `<div class="dishes">${DISHES.map(([name, price]) => `<div class="dish ${off}"><i></i><span><b>${name}</b><small>${price}</small></span><u>+</u></div>`).join("")}</div>`;
+const end = (words: string, how = "") => `<div class="end"><div class="act ${how}">${words}</div></div>`;
+
+export const closedBanner = shop(
+  `${shopTop}<div class="note"><b>Closed now</b>Opens tomorrow at 11:00</div>${dishes("off")}${end("Order for tomorrow")}`,
+);
+export const closedPage = shop(
+  `${shopTop}<div class="mid"><i></i><b>The kitchen is closed</b><span class="gr">We open again tomorrow at 11:00.</span><span class="go">See the menu</span></div>${end("Tell me when it opens", "line")}`,
+);
+export const closedSketch = shop(
+  `<div class="top"><span class="bar" style="flex:none;width:120px"></span></div><div class="note ghost">Say it is closed, and when it opens</div><div class="dishes">${DISHES.map(() => `<div class="dish"><i></i><span class="bar"></span></div>`).join("")}</div>${end("What can the guest still do?", "ghost")}`,
+);
+export const photoMenu = shop(`${shopTop}${dishes("")}${end("Order")}`);
+export const tablePlan = shop(
+  `${shopTop}<div class="mid"><b>Tables tonight</b><span class="gr">Drag a booking onto a table.</span></div>${end("Save the plan")}`,
+);
+
+/** What the Tester's phone showed: the banner over the menu, with a button as wide as `button`. */
+export const closedShot = (button = 256) => {
+  const words = (x: number, y: number, text: string, over: string) => `<text x="${x}" y="${y}" ${over}>${text}</text>`;
+  const list = DISHES.map(([name, price], i) => {
+    const y = 126 + i * 65;
+    return `<g opacity=".45"><path d="M16 ${y}h248" stroke="#efe9df"/><rect x="16" y="${y + 10}" width="44" height="44" rx="8" fill="#f0e6d6"/>${words(70, y + 29, name, 'font-size="13" font-weight="600"')}${words(70, y + 46, price, 'font-size="12" fill="#6b6f76"')}<circle cx="251" cy="${y + 32}" r="13" fill="none" stroke="#d9d2c5"/>${words(251, y + 36, "+", 'font-size="13" text-anchor="middle" fill="#6b6f76"')}</g>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="500" viewBox="0 0 280 500" font-family="Inter, system-ui, sans-serif" fill="#1f2328"><path d="M0 0h280v500H0z" fill="#fffdf9"/>${words(16, 29, "Trattoria Nove", 'font-size="16" font-weight="600"')}${words(264, 28, "Pickup", 'font-size="12" text-anchor="end" fill="#6b6f76"')}<rect x="12.5" y="42.5" width="255" height="57" rx="10" fill="#fff1e6" stroke="#f3c9a5"/>${words(25, 66, "Closed now", 'font-size="13" font-weight="600" fill="#9a3412"')}${words(25, 85, "Opens tomorrow at 11:00", 'font-size="12" fill="#7a4a2b"')}${list}<path d="M0 436h280v64H0z" fill="#fffdf9"/><rect x="${(280 - button) / 2}" y="446" width="${button}" height="40" rx="10" fill="#c2410c"/>${words(140, 471, "Order for tomorrow", 'font-size="13" font-weight="600" text-anchor="middle" fill="#fff"')}</svg>`;
+};

@@ -333,6 +333,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         | A::DesignChoose { .. }
         | A::DesignMix { .. }
         | A::DesignOffer { .. }
+        | A::DesignCompare { .. }
+        | A::DesignAccept { .. }
         | A::DesignEntrySave { .. }
         | A::DesignAdd { .. } => design::apply(c, action),
     }

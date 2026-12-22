@@ -231,6 +231,10 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
             "Only a Designer or the Lead draws. Leave a comment on the design instead.",
         ),
         A::DesignChoose { .. } | A::DesignMix { .. } => only(lead, "The Lead or the person chooses between designs."),
+        A::DesignCompare { .. } => only(
+            lead || matches!(role, Role::Tester | Role::Designer),
+            "Only a Tester, a Designer or the Lead compares what was built with its design.",
+        ),
 
         A::Pause { .. }
         | A::Resume
@@ -256,6 +260,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::StandupRemoveNote { .. }
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
+        | A::DesignAccept { .. }
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
         | A::AskAboutTicket { .. }
@@ -649,6 +654,9 @@ mod tests {
         let ask = FactoryAction::AskLead { text: "x".into(), about: None, proof: vec![] };
         let pass = FactoryAction::PassToTeam { task: 1, text: "@Builder x".into(), message: "m".into() };
         let decide = FactoryAction::Decide { decision: "d".into(), revision: 1, option: "keep".into(), note: None };
+        let compare =
+            FactoryAction::DesignCompare { page: "p".into(), picture: None, checked: None, differences: vec![] };
+        let accept = FactoryAction::DesignAccept { page: "p".into(), candidate: "A".into() };
         // action, person, lead, builder, tester, host
         let table = [
             (&report, [false, false, false, true, false]),
@@ -660,6 +668,8 @@ mod tests {
             (&ask, [true, false, false, false, false]),
             (&pass, [false, true, false, false, false]),
             (&decide, [true, false, false, false, false]),
+            (&compare, [true, true, false, true, false]),
+            (&accept, [true, false, false, false, false]),
         ];
         for (action, allowed) in table {
             for (actor, allowed) in [&Actor::Person, &lead, &builder, &tester, &Actor::Host].into_iter().zip(allowed) {

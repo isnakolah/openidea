@@ -4,6 +4,7 @@ import { setNow } from "../../shared/format";
 import { setNarrow } from "../../design/state";
 import type { Scene, Scenes } from "../scene";
 import { designTexts, firstDesign, tableDesign } from "../design";
+import { shopCards, shopDesign, shopTasks, shopTexts, type ShopStage } from "../designShop";
 import { at, busy, designer, member, team } from "../people";
 import { tableForTwo } from "../table";
 
@@ -54,6 +55,21 @@ const choosing = (over: Partial<Scene> = {}) =>
     ...over,
   });
 
+/** The Design view of the Work tab, with the message of the closed shop as far as `stage`. */
+const working = (time: string, stage: ShopStage, over: Partial<Scene> = {}) =>
+  scene(time, () => executeAction("factory.design.decide", { page: "p-closed" }), {
+    factory: tableForTwo({
+      members: team,
+      decisions: [],
+      cards: shopCards(stage),
+      designsWaiting: stage === "options" ? 1 : 0,
+    }),
+    design: shopDesign(stage),
+    tasks: shopTasks(stage),
+    texts: shopTexts,
+    ...over,
+  });
+
 export const designScenes: Scenes = {
   DesignBook: () => scene("14:00", openBook),
   DesignStart: () => start(),
@@ -65,4 +81,9 @@ export const designScenes: Scenes = {
   DesignBookSmall: () => scene("14:00", openBook),
   DesignChangeSmall: () => scene("14:00", openChange),
   DesignChooseSmall: () => choosing(),
+  Design: () => working("15:08", "options", { dark: true }),
+  DesignChosen: () => working("15:14", "chosen", { dark: true }),
+  DesignBuilt: () => working("22:34", "built"),
+  DesignDiffers: () => working("22:34", "differs"),
+  DesignLight: () => working("15:08", "options"),
 };
