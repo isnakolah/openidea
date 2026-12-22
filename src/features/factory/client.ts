@@ -5,6 +5,7 @@ import type {
   DesignBook,
   FactoryAction,
   FactoryCoverage,
+  FactoryFlowRun,
   FactoryHost,
   FactoryKind,
   FactoryProject,
@@ -42,6 +43,8 @@ export interface FactoryClient {
   retros(): Promise<Retro[]>;
   retroMake(fromMs: number | null): Promise<Retro>;
   proof(digest: string): Promise<FactoryProofData>;
+  /** A recorded run of an API flow, with everything its steps sent and got. */
+  flowRun(digest: string): Promise<FactoryFlowRun>;
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
   /** What the checks of a candidate covered; `null` when none of them left a report. */
   coverage(task: number, letter: string): Promise<FactoryCoverage | null>;
@@ -87,6 +90,7 @@ const hostClient: FactoryClient = {
   retros: () => call(commands.factoryRetros()),
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
   proof: (digest) => call(commands.factoryProof(digest)),
+  flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
   coverage: (task, letter) => call(commands.factoryCoverage(task, letter)),
   readFile: (path) => call(commands.fsReadText(path)),

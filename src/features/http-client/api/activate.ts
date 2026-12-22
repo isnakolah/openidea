@@ -23,6 +23,15 @@ import { buildAll, createFlowFrom, createFromTest, failed, newFlow } from "./cre
 import { registerListedEndpoints } from "./listed";
 import { groupOf } from "./needs";
 import {
+  debugAskedStep,
+  openAskedConsole,
+  openAskedHandler,
+  runAskedFlow,
+  type AskedDebug,
+  type AskedHandler,
+  type AskedRun,
+} from "./outside";
+import {
   AGENT_KIND,
   EVERYONE_KIND,
   FLOW_KIND,
@@ -285,6 +294,42 @@ export function activateApi(): () => void {
           showRuns(null);
           await runAllFlows();
         },
+      },
+      {
+        // `{ path, from?, env?, address?, onResult? }`: a flow of any checkout of the project.
+        id: "http.runFlow",
+        title: "Run Flow",
+        category: "Tools",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => runAskedFlow(arg as AskedRun),
+      },
+      {
+        // `{ path, step, stop? }`: the API under the debugger, stopped in that step's handler.
+        id: "http.debugFlowStep",
+        title: "Debug Flow Step",
+        category: "Tools",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => debugAskedStep(arg as AskedDebug),
+      },
+      {
+        // `{ method, url, root? }`
+        id: "http.openHandler",
+        title: "Open Request Handler",
+        category: "Tools",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => openAskedHandler(arg as AskedHandler),
+      },
+      {
+        // `{ sql }`: filled in, not run.
+        id: "http.openConsole",
+        title: "Open Console of the API's Database",
+        category: "Tools",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => openAskedConsole(arg as { sql: string }),
       },
       {
         id: "http.setup",

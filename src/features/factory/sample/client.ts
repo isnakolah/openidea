@@ -259,6 +259,7 @@ export const sampleClient: FactoryClient = {
     base64: null,
     path: digest,
   }),
+  flowRun: async (digest) => currentScene()?.flowRuns?.[digest] ?? missing("flow run"),
   candidateDiff: async (task, letter) => currentScene()?.texts?.[`${task}:${letter}`] ?? "",
   coverage: async (task, letter) => currentScene()?.coverage?.[`${task}:${letter}`] ?? null,
   readFile: async (path) =>

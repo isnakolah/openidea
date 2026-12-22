@@ -291,7 +291,7 @@ impl Running {
         &self.runtime
     }
 
-    fn host(&self) -> IdeResult<Arc<Host>> {
+    pub(super) fn host(&self) -> IdeResult<Arc<Host>> {
         self.host.upgrade().ok_or_else(|| IdeError::unavailable("The host is closing"))
     }
 
@@ -410,7 +410,7 @@ impl Running {
     }
 
     /// The windows on the project or one of its worktrees; whether there was one.
-    fn tell(&self, event: &IdeEvent) -> bool {
+    pub(super) fn tell(&self, event: &IdeEvent) -> bool {
         let Ok(host) = self.host() else { return false };
         let mut told = false;
         for project in host.projects() {
