@@ -4,7 +4,7 @@ import type { TaskDetail } from "@/platform/ipc";
 import { setNow } from "../../shared/format";
 import { draftPlace } from "../../shared/comments";
 import { setDraft } from "../../store";
-import { boxPlace } from "../../task/ActivityBox";
+import { boxPlace } from "../../task/activityState";
 import { setActivity } from "../../task/activityState";
 import {
   CLEARER,

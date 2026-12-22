@@ -17,11 +17,17 @@ import { RoleFace } from "../shared/RoleFace";
 import { useSendKey } from "../shared/sendKey";
 import { act, loadTask, refused, setDraft, useFactory } from "../store";
 import styles from "./ActivityBox.module.css";
-import { boxMounted, destinationsOf, setActivity, useActivity, useActivityOf, type Destination } from "./activityState";
+import {
+  boxMounted,
+  boxPlace,
+  destinationsOf,
+  setActivity,
+  useActivity,
+  useActivityOf,
+  type Destination,
+} from "./activityState";
 import { improve, MOST_TO_IMPROVE } from "./improve";
 import { questionsOf } from "./stream";
-
-export const boxPlace = (task: number) => `activity:${task}`;
 
 interface Image {
   name: string | null;
@@ -206,8 +212,13 @@ export function ActivityBox({ detail, factory }: { detail: TaskDetail; factory: 
 
   useEffect(() => boxMounted(task), [task]);
   useEffect(() => {
-    if (focus) field.current?.focus();
-  }, [focus]);
+    const el = field.current;
+    if (!focus || !el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    // Taken: a box drawn later does not take the keyboard for it again.
+    useActivity.setState((s) => (s.focus?.task === task ? { focus: null } : s));
+  }, [focus, task]);
   useEffect(() => () => improving.current?.abort(), []);
 
   const write = (next: string, caret: number | null) => {

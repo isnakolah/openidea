@@ -79,9 +79,10 @@ test("Ask the Team About This Line puts the line in the task's message box", asy
   const done = await open(page, "Changes");
   await codeLine(page, "return Accept(order, now);").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Ask the Team About This Line" }).click();
-  const box = page.getByRole("textbox", { name: "Message", exact: true });
+  // The box is under the task's activity, on its overview.
+  const box = page.getByRole("textbox", { name: "Leave a comment, or @ someone on the team", exact: true });
   await expect(box).toBeFocused();
-  await expect(box).toHaveText(/src\/Orders\/OrderService\.cs:63/);
+  await expect(box).toHaveValue(/src\/Orders\/OrderService\.cs:63/);
   done();
 });
 
