@@ -6,6 +6,7 @@ import type {
   CleanupReceipt,
   DesignBook,
   FactoryCoverage,
+  FactoryFlowRun,
   FactoryHost,
   FactoryProject,
   FactoryRestorePreview,
@@ -21,6 +22,7 @@ import { isTauri } from "@/platform/ipc";
 import { toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { checksScenes } from "./checks";
+import { flowScenes } from "./flows";
 import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
@@ -50,6 +52,8 @@ export interface Scene {
   texts?: Record<string, string>;
   /** What the checks of a candidate covered, by `task:letter`. */
   coverage?: Record<string, FactoryCoverage>;
+  /** Recorded runs of API flows by digest. */
+  flowRuns?: Record<string, FactoryFlowRun>;
   dark?: boolean;
   /** Opens what the screen shows, once the workbench is up. */
   open?: () => void | Promise<void>;
@@ -65,6 +69,7 @@ const scenes: Scenes = {
   ...taskPageScenes,
   ...changesScenes,
   ...checksScenes,
+  ...flowScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

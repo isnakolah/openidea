@@ -22,6 +22,7 @@ import { activateChecks } from "./checksActions";
 import { tallyOf } from "./checksModel";
 import { openMerge, moveTicket, restartTask } from "./doing";
 import { showInPlace } from "./surface";
+import { activateFlows } from "./flowsView";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
 import { PlaceStatus } from "./PlaceStatus";
@@ -83,6 +84,7 @@ export function activateTask(): () => void {
     activateChanges(),
     // Where the file path stands for a file.
     registerStatusItem({ id: "factory.taskPlace", align: "left", priority: 10, component: PlaceStatus }),
+    activateFlows(),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),
     registerActions([
       {

@@ -3,7 +3,7 @@
 //! goes through the same [`ide_factory::Factory::act`] as the person's window.
 
 use super::runner::Running;
-use super::{checks, confine, git, prompts, versions};
+use super::{checks, confine, flow_runs, git, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::{
@@ -196,11 +196,13 @@ fn list() -> Vec<Tool> {
             "Runs the project's own tests in your copy of the candidate (a game's play tests) and records it: exit code, output \
              and the files it leaves. This is the only proof a check can pass with. Returns the proof ids for board_result. With \
              `command` it runs that instead, for what you try by hand; one that passes is run a second time, because a pass \
-             has to repeat.",
+             has to repeat. Checks whose test is an API flow (an .http file) are proven by running it, step by step, against \
+             the API you started in your copy.",
             true,
             json!({
                 "checks": texts("Ids of the checks it proves"), "command": text("Left out, the project's own tests run. Else one shell command that fails when the check fails"),
-                "files": texts("Pictures, recordings or reports the command writes, by path")
+                "files": texts("Pictures, recordings or reports the command writes, by path"),
+                "address": text("Only for API flows, when the API you started isn't found by itself: http://localhost:5100")
             }),
             &["checks"],
         ),
@@ -233,7 +235,8 @@ fn list() -> Vec<Tool> {
                                 "Failed: what is wrong. product (the default): it really does not work. proof: it works, and its \
                                  committed test does not show that. environment: this computer got in the way"
                             ),
-                            "proof": texts("Proof ids")
+                            "proof": texts("Proof ids"),
+                            "at": text("Failed API flow: the line that goes wrong, src/orders.ts:58. The debugger stops there")
                         },
                         "required": ["check", "state"], "additionalProperties": false
                     }
@@ -462,6 +465,7 @@ struct Check {
     command: Option<String>,
     #[serde(default)]
     files: Vec<String>,
+    address: Option<String>,
 }
 #[derive(Deserialize)]
 struct OfProof {
@@ -476,6 +480,7 @@ struct Outcome {
     cause: Option<FailureCause>,
     #[serde(default)]
     proof: Vec<String>,
+    at: Option<String>,
 }
 #[derive(Deserialize)]
 struct Defect {
@@ -656,7 +661,10 @@ async fn call(
             let task = own()?;
             let candidate =
                 seat.candidate.clone().ok_or_else(|| IdeError::invalid("You have no candidate to report on."))?;
+            let places = results.iter().filter_map(|o| Some((o.proof.clone(), o.at.clone()?))).collect();
+            let places = flow_runs::places(places)?;
             let results = super::erase(proven(running, task, &candidate, results)).await?;
+            flow_runs::keep_places(running, task, places).await?;
             let defects: Vec<NewDefect> = defects
                 .into_iter()
                 .map(|d| NewDefect {
@@ -961,15 +969,16 @@ async fn tested(running: &Arc<Running>, session: &str, task: u32, tests: &[Check
         let dir = root.join(git::project_folder(&project)?);
         for test in &named {
             // "tests/a.test.js › adds", "tests/test_a.py::test_b", "src/lib.rs (adds)", "a.js:12"
-            let file = test.split(['›', '(', '#', '>']).next().unwrap_or(test).trim();
-            let file = file.split("::").next().unwrap_or(file).trim();
+            let file = flow_runs::file_of(test);
             let there = |f: &str| !f.is_empty() && (dir.join(f).is_file() || root.join(f).is_file());
             let line = file.rsplit_once(':').map(|(f, _)| f);
             if !there(file) && !line.is_some_and(there) {
                 return Err(IdeError::invalid(format!("There is no test file {file} in your workspace.")));
             }
         }
-        if !named.is_empty() && !game && checks::suite(&dir).is_none() {
+        // A flow needs no suite: the factory runs it itself.
+        let suites = named.iter().any(|t| !flow_runs::is_flow(t));
+        if suites && !game && checks::suite(&dir).is_none() {
             return Err(IdeError::invalid(
                 "The project does not say how its tests are run, so nobody could run yours. Add that the way its language \
                  usually does (a `test` script in package.json, a `test` target in a Makefile, a tests folder), commit and \
@@ -994,7 +1003,7 @@ async fn check(
     session: &str,
     seat: &AgentTaskFactory,
     role: Role,
-    c: Check,
+    mut c: Check,
     cancel: CancellationToken,
 ) -> IdeResult<String> {
     let (Role::Tester, Some(task), Some(candidate)) = (role, seat.task, seat.candidate.clone()) else {
@@ -1017,6 +1026,7 @@ async fn check(
         return Err(IdeError::invalid("Name the checks this run is about."));
     }
     let ground = running.ground(session)?;
+    let mut flows_said = String::new();
     let command = match c.command.filter(|line| !line.trim().is_empty()) {
         Some(line) => line,
         None => {
@@ -1024,6 +1034,16 @@ async fn check(
             if game {
                 return play(running, session, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel)
                     .await;
+            }
+            let (flows, rest) = flow_runs::split(running, task, &c.checks).await?;
+            if !flows.is_empty() {
+                let tried =
+                    flow_runs::Tried { task, candidate: &candidate, commit: &commit, dir: &ground.worktree };
+                flows_said = super::erase(flow_runs::check(running, seat, &tried, flows, c.address, &cancel)).await?;
+                if rest.is_empty() {
+                    return Ok(flows_said);
+                }
+                c.checks = rest;
             }
             let (dir, project) = (ground.worktree.clone(), running.places.root.clone());
             let line = super::blocking(move || Ok(checks::suite(&dir.join(git::project_folder(&project)?)))).await?;
@@ -1128,7 +1148,7 @@ async fn check(
     super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
     running.acted(&seat.member);
     let _ = write!(out, "\nThe end of its output:\n{}", ran.tail(40));
-    Ok(out)
+    Ok(flows_said + &out)
 }
 
 /// Plays the game's play tests for these checks.
@@ -1200,7 +1220,7 @@ async fn play(
 }
 
 /// Refuses a checkout that is not the candidate as it was handed over.
-fn exact(dir: &Path, commit: &str) -> IdeResult<()> {
+pub(super) fn exact(dir: &Path, commit: &str) -> IdeResult<()> {
     if git::head(dir)? != commit {
         return Err(IdeError::invalid(
             "Your copy is no longer at the candidate's commit, so a run here proves nothing about it.",
@@ -1255,7 +1275,8 @@ async fn evidence(running: &Arc<Running>, OfProof { proof }: OfProof) -> IdeResu
         return Ok(format!("{} of {} bytes. Open it with your Read tool: {}", kept.mime, kept.bytes, shown.display()));
     }
     let text = super::blocking(move || Ok(std::fs::read(&path)?)).await?;
-    Ok(ending(&String::from_utf8_lossy(&text)))
+    let text = String::from_utf8_lossy(&text);
+    Ok(flow_runs::proof_text(&text).unwrap_or_else(|| ending(&text)))
 }
 
 /// The first lines, which say what ran, and the end.
