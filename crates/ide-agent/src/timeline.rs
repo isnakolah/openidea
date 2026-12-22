@@ -331,7 +331,7 @@ impl Timeline {
             .map(str::trim)
             .filter(|d| kind == "execute" && !d.is_empty());
         if let Some(purpose) = purpose {
-            *description = Some(purpose.to_owned());
+            *description = Some(Box::new(purpose.to_owned()));
         }
         if let Some(raw) = update.pointer("/rawInput/command").or_else(|| update.pointer("/rawInput/cmd"))
             && let Some(cmd) = crate::security::command_from_value(raw)
@@ -936,7 +936,7 @@ mod tests {
         t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "call_2", "title": "pwsh", "kind": "other",
             "rawInput": {"command": "Get-Content hello.txt", "description": "Read hello.txt using Get-Content"}}));
         assert!(matches!(&t.entries[1], AgentEntry::Tool { kind, command: Some(c), description: Some(d), .. }
-            if kind == "execute" && c.contains("Get-Content hello.txt") && d == "Read hello.txt using Get-Content"));
+            if kind == "execute" && c.contains("Get-Content hello.txt") && d.as_str() == "Read hello.txt using Get-Content"));
 
         t.apply(&json!({"sessionUpdate": "tool_call", "toolCallId": "call_3", "title": "glob", "kind": "other",
             "rawInput": {"pattern": "src/**/*.rs"}}));
@@ -971,11 +971,11 @@ mod tests {
             "_meta": {"claudeCode": {"toolName": "Bash"}}, "rawInput": {"description": "Show greeting"},
             "content": [{"type": "content", "content": {"type": "text", "text": "Show greeting"}}]}));
         assert!(matches!(&t.entries[0], AgentEntry::Tool { description: Some(d), output: None, command: Some(c), .. }
-            if d == "Show greeting" && c == "echo hello"));
+            if d.as_str() == "Show greeting" && c == "echo hello"));
         t.apply(&json!({"sessionUpdate": "tool_call_update", "toolCallId": "a", "status": "completed",
             "content": [{"type": "content", "content": {"type": "text", "text": "hello"}}]}));
         assert!(matches!(&t.entries[0], AgentEntry::Tool { description: Some(d), output: Some(o), .. }
-            if d == "Show greeting" && o == "hello"));
+            if d.as_str() == "Show greeting" && o == "hello"));
     }
 
     #[test]

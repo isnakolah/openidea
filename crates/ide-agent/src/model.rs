@@ -1088,9 +1088,10 @@ pub enum AgentEntry {
         /// and the tooltip; `None` when the agent gave no command or it was saved before this was kept.
         #[serde(default)]
         raw_command: Option<Box<String>>,
-        /// The purpose the agent supplied for this command.
+        /// The purpose the agent supplied for this command; a thin box, as above.
         #[serde(default)]
-        description: Option<String>,
+        #[allow(clippy::box_collection)]
+        description: Option<Box<String>>,
         /// Structured provenance (MCP server/tool, skill, memory, plugin, confidence, permission wait).
         #[serde(default)]
         attribution: Option<Box<AgentToolAttribution>>,

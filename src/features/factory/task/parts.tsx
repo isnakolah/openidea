@@ -61,6 +61,8 @@ export function CheckRow({
       {state === "running" ? <Spinner size={12} /> : <Icon name={icon} size={12} />}
       <span className={whole ? undefined : styles.short} {...(whole ? {} : tooltipAttrs(check.text, undefined, true))}>
         <CodeText>{check.text}</CodeText>
+        {whole && check.test && <small className={styles.quiet}>{tx`Its test: ${check.test}`}</small>}
+        {whole && check.untested && <small className={styles.quiet}>{tx`No test: ${check.untested}`}</small>}
       </span>
       {proof ? (
         <button

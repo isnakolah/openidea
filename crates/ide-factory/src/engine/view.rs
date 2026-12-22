@@ -232,7 +232,7 @@ pub(crate) fn sent_back(state: &State, from: f64, to: f64) -> impl Iterator<Item
                 .iter()
                 .rev()
                 .find(|o| o.kind == MessageKind::Result && o.task == m.task && o.candidate == m.candidate)?;
-            (failed && last.id == m.id && candidate.note.as_deref() != Some(work::ASKED)).then_some((task, m))
+            (failed && last.id == m.id && !candidate.note.as_deref().is_some_and(work::faultless)).then_some((task, m))
         },
     )
 }

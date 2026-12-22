@@ -56,6 +56,11 @@
   font-weight: 600;
 }
 
+.goalLines {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
 .foot {
   display: flex;
   flex: none;

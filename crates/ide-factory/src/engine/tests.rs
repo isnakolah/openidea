@@ -47,6 +47,8 @@ pub(crate) fn new_task(title: &str) -> NewTask {
         parent: None,
         from_message: None,
         findings: false,
+        person_judges: vec![],
+        fixes: vec![],
     }
 }
 
@@ -57,6 +59,7 @@ pub(crate) fn facts(commit: &str, files: &[&str]) -> CandidateFacts {
         branch: "factory/work".into(),
         files: files.iter().map(|p| FileChange { path: (*p).into(), old_path: None, added: 3, removed: 1 }).collect(),
         uncommitted: vec![],
+        tree: String::new(),
     }
 }
 
@@ -208,6 +211,7 @@ impl World {
                     | EffectKind::OpenPullRequest { .. }
                     | EffectKind::PushUpdate { .. }
                     | EffectKind::CleanUp { .. }
+                    | EffectKind::PrepareTry { .. }
             )
         });
     }
@@ -217,7 +221,7 @@ impl World {
         self.count += 1;
         let facts = facts(&format!("commit{}", self.count), files);
         let actor = member(&self.state, &builder);
-        let action = FactoryAction::Handover { task: id, note: note.into() };
+        let action = FactoryAction::Handover { task: id, note: note.into(), tests: vec![], person: None };
         policy::check(&self.state, &actor, &action)?;
         self.change(&actor, Some(facts), |c| apply(c, action))
     }
@@ -245,9 +249,11 @@ impl World {
                 note: failed.contains(&i).then(|| "It broke".into()),
                 expected: Some("It holds".into()),
                 proof: vec![run.clone()],
+                cause: None,
             })
             .collect();
-        self.by(&tester, FactoryAction::Report { task: id, candidate, results, note: String::new() }).map(drop)
+        self.by(&tester, FactoryAction::Report { task: id, candidate, results, note: String::new(), defects: vec![] })
+            .map(drop)
     }
 
     fn land(&mut self, id: u32) {
@@ -267,6 +273,39 @@ impl World {
             self.land(id);
         }
         self.start_all();
+    }
+
+    /// The task in which the factory has the whole product tried.
+    fn trial(&self) -> u32 {
+        let mut all = self.state.tasks.values().filter(|t| t.trial && t.card.state != TaskState::Done);
+        all.next().expect("nothing is tried").card.id
+    }
+
+    /// The host puts the version where the person can start it.
+    fn prepared(&mut self) {
+        let e = self.take(|k| matches!(k, EffectKind::PrepareTry { .. })).expect("nothing to prepare");
+        self.end(&e, EffectOutcome::Prepared { folder: ide_core::IpcPath("/copies/try".into()) });
+    }
+
+    fn reports(&mut self, id: u32, results: Vec<CheckResult>, defects: Vec<NewDefect>) -> IdeResult<()> {
+        let tester = self.task(id).holder().unwrap().to_owned();
+        let candidate = self.task(id).candidate().unwrap().letter.clone();
+        let action = FactoryAction::Report { task: id, candidate, results, note: String::new(), defects };
+        self.by(&tester, action).map(drop)
+    }
+
+    /// Every check with the same end.
+    fn all(&mut self, id: u32, state: CheckState, cause: Option<FailureCause>) -> Vec<CheckResult> {
+        let run = self.keep();
+        let one = |k: &TaskCheck| CheckResult {
+            check: k.id.clone(),
+            state,
+            note: (state != CheckState::Passed).then(|| "The port was in use".into()),
+            expected: None,
+            proof: vec![run.clone()],
+            cause,
+        };
+        self.task(id).checks.iter().map(one).collect()
     }
 
     fn decision(&self) -> Decision {
@@ -406,13 +445,20 @@ fn only_recorded_proof_of_this_candidate_passes_a_check() {
     let early = w.keep();
     w.hand_over(id, &["src/a.ts"], "").unwrap();
     w.start_all();
-    let result =
-        |proof: Vec<Proof>, state| CheckResult { check: "c1".into(), state, note: None, expected: None, proof };
+    let result = |proof: Vec<Proof>, state| CheckResult {
+        check: "c1".into(),
+        state,
+        note: None,
+        expected: None,
+        proof,
+        cause: None,
+    };
     let report = |candidate: &str, results| FactoryAction::Report {
         task: id,
         candidate: candidate.into(),
         results,
         note: String::new(),
+        defects: vec![],
     };
     let fresh = w.keep();
     for (action, why) in [
@@ -640,7 +686,9 @@ fn a_late_result_of_a_replaced_member_is_refused() {
     w.by("Lead", FactoryAction::ReplaceMember { member: "Builder-1".into(), reason: "It is stuck".into() }).unwrap();
     assert_eq!(w.task(id).holder(), Some("Builder-2"));
     assert_eq!(w.state.member("Builder-1").unwrap().replaced_by.as_deref(), Some("Builder-2"));
-    assert!(w.act(&old, FactoryAction::Handover { task: id, note: String::new() }).is_err());
+    assert!(
+        w.act(&old, FactoryAction::Handover { task: id, note: String::new(), tests: vec![], person: None }).is_err()
+    );
     assert!(check_lease(&w.state, id, "Builder-1", generation).is_err());
     let request = w.state.messages.iter().flat_map(|m| &m.deliveries).rev().find(|d| d.to == "Builder-1").unwrap();
     assert_eq!(request.member.as_deref(), Some("Builder-2"));
@@ -952,16 +1000,28 @@ fn comments_start_a_round_and_untouched_checks_need_no_second_run() {
     w.start_all();
     let run = w.keep();
     let results = vec![
-        CheckResult { check: "c1".into(), state: CheckState::Passed, note: None, expected: None, proof: vec![run] },
+        CheckResult {
+            check: "c1".into(),
+            state: CheckState::Passed,
+            note: None,
+            expected: None,
+            proof: vec![run],
+            cause: None,
+        },
         CheckResult {
             check: "c2".into(),
             state: CheckState::NotRun,
             note: Some("Only a size changed".into()),
             expected: None,
             proof: vec![],
+            cause: None,
         },
     ];
-    w.by("Tester-1", FactoryAction::Report { task: id, candidate: "B".into(), results, note: String::new() }).unwrap();
+    w.by(
+        "Tester-1",
+        FactoryAction::Report { task: id, candidate: "B".into(), results, note: String::new(), defects: vec![] },
+    )
+    .unwrap();
     assert!(w.task(id).rounds[1].quick);
     assert_eq!(w.task(id).checks[1].candidate.as_deref(), Some("A"), "it says what it was run on");
     w.land(id);
@@ -985,7 +1045,7 @@ fn a_merged_result_that_fails_goes_back() {
     w.start_all();
     w.report(id, &[]).unwrap();
     let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-    w.end(&e, EffectOutcome::Rejected { reason: "The suite fails: login".into(), proof: vec![] });
+    w.end(&e, EffectOutcome::Rejected { reason: "The suite fails: login".into(), proof: vec![], conflict: false });
     assert_eq!((w.is(id), w.state.versions.len()), (TaskState::Building, 0));
     assert!(w.task(id).card.line.contains("The suite fails"));
 }
@@ -999,16 +1059,30 @@ fn a_check_nobody_can_run_here_is_not_passed_and_not_failed() {
     w.start_all();
     let run = w.keep();
     let results = vec![
-        CheckResult { check: "c1".into(), state: CheckState::Passed, note: None, expected: None, proof: vec![run] },
+        CheckResult {
+            check: "c1".into(),
+            state: CheckState::Passed,
+            note: None,
+            expected: None,
+            proof: vec![run],
+            cause: None,
+        },
         CheckResult {
             check: "c2".into(),
             state: CheckState::NoRunner,
             note: Some("No phone".into()),
             expected: None,
             proof: vec![],
+            cause: None,
         },
     ];
-    w.by("Tester-1", FactoryAction::Report { task: id, candidate: "A".into(), results, note: String::new() }).unwrap();
+    w.reports(id, results.clone(), vec![]).unwrap();
+    assert!(w.task(id).card.hold.is_none(), "it is tried once more from a clean start");
+    assert_eq!(told_lead(&w, "No phone"), 0);
+    for _ in 0..2 {
+        w.start_all();
+        w.reports(id, vec![results[1].clone()], vec![]).unwrap();
+    }
     assert_eq!((w.is(id), w.task(id).card.returns), (TaskState::Testing, 0));
     assert_eq!(w.task(id).card.hold.as_ref().unwrap().reason, HoldReason::MissingRunner);
     assert!(w.by("Lead", FactoryAction::Land { task: id }).is_err());
@@ -1393,7 +1467,7 @@ fn any_sequence_keeps_the_rules() {
                                 branch: None,
                             },
                             (EffectKind::Integrate { .. }, 1) => {
-                                EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![] }
+                                EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![], conflict: false }
                             }
                             (EffectKind::Integrate { .. }, _) => {
                                 EffectOutcome::Integrated { landing: landing(&format!("l{}", w.count), w.now) }
@@ -1444,7 +1518,7 @@ fn what_passes_alone_and_fails_merged_counts_as_an_attempt() {
     for attempt in 1..=2 {
         round_trip(&mut w, id, &[]);
         let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![] });
+        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![], conflict: false });
         assert_eq!(w.task(id).attempts, attempt);
     }
     // Without the count it would go round for ever.
@@ -1580,9 +1654,10 @@ fn a_held_task_is_not_forgotten() {
 fn the_lead_is_asked_for_more_before_the_board_runs_dry() {
     let mut w = planned(1, &["Booking", "Paying"]);
     w.tick(1.0);
-    assert_eq!(told_lead(&w, "Planned is empty"), 1);
+    let asked = "Nothing is planned or being built";
+    assert_eq!(told_lead(&w, asked), 1);
     w.tick(PICKUP_MS / 2.0);
-    assert_eq!(told_lead(&w, "Planned is empty"), 1, "the same board is brought up once");
+    assert_eq!(told_lead(&w, asked), 1, "the same board is brought up once");
     let first = w.add(new_task("Booking"));
     let second = w.add(new_task("Paying"));
     w.build(first);
@@ -1595,8 +1670,9 @@ fn the_lead_is_asked_for_more_before_the_board_runs_dry() {
         d.state = DeliveryState::ForInformation;
     }
     w.tick(1.0);
-    assert_eq!(told_lead(&w, "one task is done"), 1);
+    assert_eq!(told_lead(&w, asked), 1, "work is still going on");
     w.build(second);
+    assert_eq!(told_lead(&w, "two tasks are done"), 1);
     for d in w.state.messages.iter_mut().flat_map(|m| &mut m.deliveries) {
         d.state = DeliveryState::ForInformation;
     }
@@ -1607,7 +1683,7 @@ fn the_lead_is_asked_for_more_before_the_board_runs_dry() {
         }
     }
     // Then the person hears of it, once, instead of silence.
-    assert_eq!(told_lead(&w, "Nothing is planned or being built"), 2);
+    assert_eq!(told_lead(&w, "the goal is not met"), 2);
     assert_eq!(w.state.messages.iter().filter(|m| m.text.contains("the Lead added nothing")).count(), 1);
 }
 
@@ -1628,24 +1704,23 @@ fn the_goal_is_met_only_when_the_record_shows_it() {
     refused(&mut w, FactoryAction::FinishGoal { items: vec![], note: String::new() }, "Booking");
     refused(&mut w, finish(&[]), "names no task");
     refused(&mut w, finish(&[99]), "no task #99");
-    refused(&mut w, finish(&[id]), "tried the whole product");
     assert!(w.by("Builder-1", finish(&[id])).is_err());
 
-    // The whole is tried by a task that changes nothing.
-    let whole = w.add(NewTask { findings: true, ..new_task("Try all of it") });
-    w.start_all();
-    assert!(w.hand_over(whole, &["src/a.ts"], "Fixed something").unwrap_err().message.contains("asks for an answer"));
-    assert!(w.hand_over(whole, &[], "").is_err());
-    w.hand_over(whole, &[], "Booked a table from the start page to the mail.").unwrap();
+    // The factory has it tried by itself, against the person's own lines.
+    w.by("Lead", finish(&[id])).unwrap();
+    let whole = w.trial();
+    assert_eq!(w.task(whole).checks.iter().map(|k| k.text.as_str()).collect::<Vec<_>>(), ["Booking"]);
+    w.by("Lead", finish(&[id])).unwrap();
+    assert_eq!(w.state.tasks.len(), 2, "asked twice, tried once");
     w.start_all();
     w.report(whole, &[]).unwrap();
     assert_eq!((w.is(whole), w.task(whole).card.version, w.state.versions.len()), (TaskState::Done, None, 1));
-    assert_eq!(w.task(whole).findings.as_deref(), Some("Booked a table from the start page to the mail."));
-    w.by("Lead", finish(&[id])).unwrap();
+    assert!(w.state.plan.met.is_none(), "the person has the last word");
+    w.prepared();
+    let asked = w.decision();
+    assert!(asked.why.as_deref().unwrap().contains("/copies/try"), "{asked:?}");
+    w.answer("keep", None).unwrap();
     assert_eq!(w.state.plan.met.as_ref().unwrap().version, Some(1));
-    assert!(
-        w.effects.iter().any(|e| matches!(&e.kind, EffectKind::Notify { title, .. } if title == "The goal is met"))
-    );
     // Nothing more is asked for, until the person wants something else.
     let before = w.state.messages.len();
     w.tick(24.0 * 60.0 * 60_000.0);
@@ -1671,8 +1746,10 @@ fn an_answer_needs_a_reason_where_nothing_can_be_run() {
             note: note.map(Into::into),
             expected: None,
             proof: vec![],
+            cause: None,
         }],
         note: String::new(),
+        defects: vec![],
     };
     assert!(w.by("Tester-1", report(None)).is_err());
     // The invariants of the harness ask for proof of every pass; here the judgement stands for it.
@@ -2172,17 +2249,17 @@ fn a_goal_is_reached_by_pull_requests_and_its_last_trial_needs_no_ticket() {
     w.seen(id, update(PullRequestState::Merged, vec![]));
     assert_eq!(w.is(id), TaskState::Done);
 
-    let whole = w.add(NewTask { findings: true, ..new_task("Try all of it") });
+    w.by("Lead", finish()).unwrap();
     assert_eq!(w.state.waiting().count(), 0, "an answer is for no ticket");
-    w.start_all();
-    w.hand_over(whole, &[], "Booked a table.").unwrap();
+    let whole = w.trial();
     w.start_all();
     w.report(whole, &[]).unwrap();
     assert_eq!((w.is(whole), w.state.waiting().count()), (TaskState::Done, 0));
     let asked =
         |k: &EffectKind| matches!(k, EffectKind::OpenPullRequest { .. } | EffectKind::DescribePullRequest { .. });
     assert!(!w.effects.iter().any(|e| asked(&e.kind)));
-    w.by("Lead", finish()).unwrap();
+    w.prepared();
+    w.answer("keep", None).unwrap();
     assert!(w.state.plan.met.is_some());
 }
 
@@ -2198,4 +2275,247 @@ fn a_merge_made_elsewhere_raises_no_alarm_about_tests() {
     w.open_for_review(id);
     w.seen(id, update(PullRequestState::Merged, vec![]));
     assert_eq!((w.is(id), told_lead(&w, "No tests were counted")), (TaskState::Done, 0));
+}
+
+fn close(tasks: &[u32]) -> FactoryAction {
+    let items = vec![GoalItem { text: "1".into(), tasks: tasks.to_vec(), note: None }];
+    FactoryAction::FinishGoal { items, note: "Open index.html".into() }
+}
+
+#[test]
+fn a_defect_against_a_line_keeps_the_goal_open_and_an_extra_does_not() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let results = w.all(id, CheckState::Passed, None);
+    let found = |line: Option<&str>, what: &str| NewDefect {
+        line: line.map(Into::into),
+        what: what.into(),
+        expected: None,
+        here: false,
+    };
+    let unknown = w.reports(id, results.clone(), vec![found(Some("7"), "It is slow")]).unwrap_err();
+    assert!(unknown.message.contains("no line"), "{}", unknown.message);
+    let defects = vec![found(Some("1"), "The date is a day off"), found(None, "The logo is no link")];
+    w.reports(id, results, defects).unwrap();
+    w.land(id);
+    assert_eq!(w.is(id), TaskState::Done, "what the change did not cause does not hold it up");
+
+    let refused = w.by("Lead", close(&[id])).unwrap_err().message;
+    assert!(refused.contains("a day off") && !refused.contains("logo"), "{refused}");
+    let waive = || FactoryAction::WaiveDefect { defect: "d1".into(), note: None };
+    assert!(w.by("Lead", waive()).is_err(), "only the person lets one be");
+
+    let fix = w.add(NewTask { fixes: vec!["d1".into()], ..new_task("The right date") });
+    w.build(fix);
+    assert_eq!(w.state.plan.defects[0].state, DefectState::Fixed);
+    w.by("Lead", close(&[id, fix])).unwrap();
+    let whole = w.trial();
+    w.start_all();
+    // The trial finds something; the person can live with it.
+    let results = w.all(whole, CheckState::Failed, None);
+    w.reports(whole, results, vec![]).unwrap();
+    assert!(w.by("Lead", close(&[id, fix])).is_err());
+    let open =
+        w.state.plan.defects.iter().find(|d| d.state == DefectState::Open && d.line.is_some()).unwrap().id.clone();
+    w.you(FactoryAction::WaiveDefect { defect: open, note: None }).unwrap();
+    w.by("Lead", close(&[id, fix])).unwrap();
+    w.prepared();
+    let asked = w.decision();
+    assert!(asked.why.as_deref().unwrap().contains("The logo is no link"), "{asked:?}");
+}
+
+#[test]
+fn what_the_person_wants_different_opens_the_goal_again() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    w.build(id);
+    w.by("Lead", close(&[id])).unwrap();
+    let whole = w.trial();
+    w.start_all();
+    w.report(whole, &[]).unwrap();
+    w.prepared();
+    w.answer("changes", Some("Make the button larger")).unwrap();
+    assert!(w.state.plan.met.is_none() && w.state.book.closing.is_none());
+    assert_eq!(told_lead(&w, "Make the button larger"), 1);
+    let said = w.state.messages.iter().rfind(|m| m.author == "You").unwrap().id.clone();
+    w.by(
+        "Lead",
+        FactoryAction::Post { task: None, text: "On it".into(), reply_to: Some(said), proof: vec![], pin: None },
+    )
+    .unwrap();
+    let bigger = w.add(NewTask { from_message: None, ..new_task("A larger button") });
+    w.build(bigger);
+    // What a user sees has changed, so it is tried again.
+    w.by("Lead", close(&[id, bigger])).unwrap();
+    assert_ne!(w.trial(), whole);
+}
+
+#[test]
+fn more_work_stops_the_closing_and_the_person_is_asked_anew() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    w.build(id);
+    w.by("Lead", close(&[id])).unwrap();
+    let whole = w.trial();
+    w.start_all();
+    // What it was like to use is told in words where no command can show it.
+    let used = |state| CheckResult {
+        check: "c1".into(),
+        state,
+        note: Some("Booked a table for two and saw it in the list".into()),
+        expected: None,
+        proof: vec![],
+        cause: None,
+    };
+    w.reports(whole, vec![used(CheckState::Passed)], vec![]).unwrap();
+    w.prepared();
+    let first = w.decision();
+    let told = |w: &World| w.state.messages.iter().filter(|m| m.decision.as_deref() == Some(&first.id)).count();
+    assert_eq!(told(&w), 1);
+
+    let idea = || FactoryAction::AddTask { task: new_task("A larger button") };
+    let refused = w.by("Lead", idea()).unwrap_err().message;
+    assert!(refused.contains("when the person asks"), "{refused}");
+    let extra = w.you(idea()).unwrap().unwrap().parse().unwrap();
+    assert!(w.state.book.closing.is_none() && w.state.waiting().next().is_none());
+    let aside = FactoryAction::SetAside { task: extra, reason: "Not needed".into() };
+    w.by("Lead", aside).unwrap();
+    w.by("Lead", close(&[id])).unwrap();
+    w.prepared();
+    let again = w.decision();
+    assert!(again.id == first.id && again.revision > first.revision);
+    assert_eq!(told(&w), 2, "the person hears of it again");
+}
+
+#[test]
+fn a_plan_changed_during_the_trial_ends_the_trial() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    w.build(id);
+    w.by("Lead", close(&[id])).unwrap();
+    let whole = w.trial();
+    w.start_all();
+    let change = PlanChange { in_scope: Some(vec!["Booking for groups".into()]), ..PlanChange::default() };
+    w.you(FactoryAction::SetPlan { revision: w.state.plan.revision, change }).unwrap();
+    assert!(w.task(whole).is_aside() && w.state.book.closing.is_none());
+}
+
+#[test]
+fn a_test_that_is_wrong_is_nobodys_failed_attempt_however_it_is_reported() {
+    let mut w = World::new(1, 1);
+    let id = w.add(NewTask { checks: vec!["One".into(), "Two".into()], ..new_task("Sign in") });
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let mut results = w.all(id, CheckState::Failed, Some(FailureCause::Proof));
+    let mut second = results.pop().unwrap();
+    w.reports(id, results, vec![]).unwrap();
+    (second.state, second.cause, second.note) = (CheckState::Passed, None, None);
+    w.reports(id, vec![second], vec![]).unwrap();
+    assert_eq!((w.is(id), w.task(id).attempts), (TaskState::Building, 0));
+}
+
+#[test]
+fn this_computers_fault_is_not_the_builders() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let results = w.all(id, CheckState::Failed, Some(FailureCause::Environment));
+    w.reports(id, results, vec![]).unwrap();
+    let t = w.task(id);
+    assert_eq!((t.card.returns, t.candidates.len()), (0, 1), "it did not go back");
+    assert!(t.checks.iter().all(|k| k.state != CheckState::Failed), "{:?}", t.checks);
+}
+
+#[test]
+fn the_same_files_need_no_second_test() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let hand_over = |w: &mut World, commit: &str, tree: &str| {
+        let holder = w.task(id).holder().unwrap().to_owned();
+        let actor = member(&w.state, &holder);
+        let facts = CandidateFacts { tree: tree.into(), ..facts(commit, &["src/a.ts"]) };
+        let tests = vec![CheckTest { check: "c1".into(), test: Some("src/a.test.ts".into()), why: None }];
+        let action = FactoryAction::Handover { task: id, note: String::new(), tests, person: None };
+        w.change(&actor, Some(facts), |c| apply(c, action)).unwrap();
+        w.start_all();
+    };
+    w.start_all();
+    hand_over(&mut w, "one", "t1");
+    assert_eq!(w.task(id).checks[0].test.as_deref(), Some("src/a.test.ts"));
+    w.report(id, &[]).unwrap();
+    // It conflicts with what landed meanwhile; merging the branch changes no file of the task.
+    let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+    let reason = "it conflicts".to_owned();
+    w.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true });
+    w.start_all();
+    assert_eq!(w.is(id), TaskState::Building);
+    hand_over(&mut w, "two", "t1");
+    assert!(w.task(id).checks.iter().all(|k| k.state == CheckState::Passed), "{:?}", w.task(id).checks);
+    w.land(id);
+    assert_eq!(w.is(id), TaskState::Done);
+}
+
+#[test]
+fn a_task_inside_what_was_handed_over_asks_nobody_and_keeps_its_access() {
+    let mut w = World::new(1, 1);
+    w.state.delegation.by_request = vec!["config.txt".into()];
+    let id = w.add(NewTask { may_touch: vec!["src/**".into()], ..new_task("Sign in") });
+    w.start_all();
+    let edit = |target: &str| FactoryAction::AskAccess {
+        task: id,
+        action: "Edit".into(),
+        target: target.into(),
+        why: "Its page is described there.".into(),
+    };
+    w.by("Builder-1", edit("docs/sign-in.md")).unwrap();
+    assert_eq!(w.state.grants[0].state, GrantState::Active, "nobody had to answer");
+    w.by("Builder-1", edit("config.txt")).unwrap();
+    let asked = w.state.grants[1].clone();
+    assert_eq!(asked.state, GrantState::Waiting, "this one is given on request");
+    let answer = FactoryAction::AnswerAccess {
+        grant: asked.id,
+        revision: asked.revision,
+        answer: GrantAnswer::ApproveForTask,
+        note: None,
+    };
+    w.by("Lead", answer).unwrap();
+    let files = ["src/a.ts", "docs/sign-in.md", "config.txt"];
+    w.hand_over(id, &files, "").unwrap();
+    w.start_all();
+    w.report(id, &[0]).unwrap();
+    w.start_all();
+    // The second round needs the same places.
+    w.hand_over(id, &files, "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    w.land(id);
+    assert!(w.state.grants.iter().all(|g| g.state != GrantState::Active), "it ends with the task");
+}
+
+#[test]
+fn nothing_new_starts_before_the_lead_has_read_the_person() {
+    let mut w = World::new(2, 1);
+    let first = w.add(new_task("Sign in"));
+    let later = w.add(NewTask { after: vec![first], ..new_task("Sign out") });
+    let other = w.add(NewTask { after: vec![first], ..new_task("Reset") });
+    w.start_all();
+    w.you(FactoryAction::Post {
+        task: None,
+        text: format!("Please set #{later} aside"),
+        reply_to: None,
+        proof: vec![],
+        pin: None,
+    })
+    .unwrap();
+    assert!(w.task(later).is_aside(), "a plain order needs nobody to read it");
+    w.build(first);
+    assert_eq!(w.is(other), TaskState::Planned, "the Lead has not read the message yet");
+    w.tick(HEARD_MS);
+    assert_ne!(w.is(other), TaskState::Planned, "a Lead that is gone holds nothing up for good");
 }

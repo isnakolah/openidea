@@ -387,6 +387,26 @@ fn a_new_idea_gets_a_kind_and_at_most_three_questions() {
 }
 
 #[test]
+fn an_agent_picks_the_kind_only_when_the_person_left_it_open() {
+    let kinds = kinds();
+    let picked = |chosen: Option<&str>| {
+        let start = SetupStart {
+            idea: Some("A fox that jumps over logs".into()),
+            kind: chosen.map(str::to_owned),
+            sources: None,
+            host: None,
+        };
+        let mut r = Review::new(&start, host(), Machine::default(), &kinds).unwrap();
+        let asked = understanding_prompt(&r, &kinds).contains("by its first word: ");
+        r.understood = understand(r#"{"kind": "game"}"#, &r.evidence, &[]).unwrap();
+        r.conclude(&Rules { kinds: &kinds, files: &files });
+        (asked, r.setup.kind.id)
+    };
+    assert_eq!(picked(None), (true, "game".to_owned()));
+    assert_eq!(picked(Some("web")), (false, "web".to_owned()));
+}
+
+#[test]
 fn a_refresh_says_what_changed() {
     let before = [issue("#29", "Email", true), issue("#30", "Same", true)];
     let now = [issue("#29", "Email", false), issue("#30", "Same", true), issue("#31", "New one", true)];

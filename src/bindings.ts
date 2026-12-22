@@ -7555,6 +7555,8 @@ export type AgentTaskFactory_Deserialize = {
 	task?: number | null,
 	/**  The candidate a Tester's checkout holds. */
 	candidate?: string | null,
+	/**  Which instructions the session began with. One that began with others is not continued. */
+	rules?: string | null,
 };
 
 /**  The seat a session holds in a project's factory. */
@@ -7569,6 +7571,8 @@ export type AgentTaskFactory_Serialize = {
 	task?: number | null,
 	/**  The candidate a Tester's checkout holds. */
 	candidate?: string | null,
+	/**  Which instructions the session began with. One that began with others is not continued. */
+	rules?: string | null,
 };
 
 export type AgentTaskGroup = {
@@ -9748,9 +9752,18 @@ export type CheckResult = {
 	note: string | null,
 	expected: string | null,
 	proof: Proof[],
+	/**  Where a failure comes from; the product when nobody says. */
+	cause?: FailureCause | null,
 };
 
 export type CheckState = "notRun" | "running" | "passed" | "failed" | "noRunner";
+
+export type CheckTest = {
+	check: string,
+	test: string | null,
+	/**  Why there is no test for it. */
+	why: string | null,
+};
 
 /**  What happened in a background checkout ([`IdeEvent::CheckoutActivity`]). */
 export type CheckoutActivity = 
@@ -12205,6 +12218,8 @@ export type DefaultPushTarget = {
 	setUpstream: boolean,
 };
 
+export type DefectState = "open" | "fixed" | "waived";
+
 /**  What the owner hands to the Lead. */
 export type Delegation = {
 	goal: string,
@@ -14025,13 +14040,21 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  `revision` is the plan's own ([`Plan::revision`]). */
 { type: "setPlan"; revision: number; change: PlanChange } | { type: "restoreVersion"; version: number } | { type: "answerProposal"; proposal: string; approve: boolean } | { type: "dismissRecap" } | { type: "dismissResumed" } | { type: "cleanUp" } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | { type: "editMessage"; message: string; text: string } | 
 /**  Sends the drafted pins of a task as one request: the next round. */
-{ type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | 
+{ type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | 
+/**  The person lets a defect be: it no longer keeps the goal open. */
+{ type: "waiveDefect"; defect: string; note: string | null } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | 
 /**  News for the person, said by the Lead whoever wrote it: they hear one voice. */
 { type: "tell"; task: number | null; text: string; proof: Proof[] } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
 /**  A Builder hands over its work for testing. */
-{ type: "handover"; task: number; note: string } | 
+{ type: "handover"; task: number; note: string; 
+/**  The committed test of each check. */
+tests?: CheckTest[]; 
+/**  What the person is told once it is part of the product. */
+person?: string | null } | 
 /**  A Tester reports the checks of one candidate; the host refuses one without recorded proof. */
-{ type: "report"; task: number; candidate: string; results: CheckResult[]; note: string } | 
+{ type: "report"; task: number; candidate: string; results: CheckResult[]; note: string; 
+/**  What else somebody using the product would run into. */
+defects?: NewDefect[] } | 
 /**  A Lead or the scheduler asks the host to integrate a proven candidate. */
 { type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
 /**  Everything the plan puts in scope is delivered: each line with the tasks that prove it. */
@@ -14174,6 +14197,12 @@ export type FactorySnapshot = {
 	/**  What the team remembers, newest first. */
 	lessons?: Lesson[],
 };
+
+/**
+ *  What went wrong when a check did not pass: only the product's own fault goes back to a Builder
+ *  as failed work.
+ */
+export type FailureCause = "product" | "proof" | "environment";
 
 export type FetchRemoteResult = {
 	remote: string,
@@ -15178,6 +15207,27 @@ export type GoSettings = {
 	modules?: GoModules,
 };
 
+/**
+ *  Something a person using the product would notice. One against a line of the goal keeps the
+ *  goal open until it is fixed or the person lets it be.
+ */
+export type GoalDefect = {
+	id: string,
+	/**  The line of the goal it breaks; `None` for an extra, which never holds anything up. */
+	line: string | null,
+	what: string,
+	expected: string | null,
+	/**  The task it was found in. */
+	task: number | null,
+	by: string,
+	atMs: number,
+	state: DefectState,
+	/**  The task that repairs it. */
+	fix: number | null,
+	/**  Why the person let it be. */
+	note: string | null,
+};
+
 /**  One line of the plan's scope and the finished tasks that deliver it. */
 export type GoalItem = {
 	text: string,
@@ -15326,7 +15376,7 @@ export type Grant = {
 	revision: number,
 };
 
-export type GrantAnswer = "approveOnce" | "approveUntilHandoff" | "narrow" | "deny" | "escalate";
+export type GrantAnswer = "approveOnce" | "approveUntilHandoff" | "approveForTask" | "narrow" | "deny" | "escalate";
 
 export type GrantState = "waiting" | "active" | "used" | "ended" | "denied" | "revoked" | "escalated";
 
@@ -20322,6 +20372,15 @@ export type NewDecision = {
 	blocks: number[],
 };
 
+export type NewDefect = {
+	/**  The line of the goal it breaks. */
+	line: string | null,
+	what: string,
+	expected: string | null,
+	/**  The task under test causes it, so it goes back with it. */
+	here: boolean,
+};
+
 /**  Where a link that leaves its tab opens. */
 export type NewTabPlace = 
 /**  A tab that is shown. */
@@ -20345,6 +20404,10 @@ export type NewTask = {
 	fromMessage: string | null,
 	/**  The result is an answer (research, a plan, trying the whole product), not a change. */
 	findings?: boolean,
+	/**  What only the person can say about the result, asked before it lands. */
+	personJudges?: string[],
+	/**  Defects ([`GoalDefect::id`]) that are repaired when it is done. */
+	fixes?: string[],
 };
 
 /**  The approvals new agent tasks start with. */
@@ -20966,6 +21029,8 @@ export type Plan = {
 	approvedMs: number | null,
 	/**  Everything in scope is delivered, as the record shows. An edit of the plan opens it again. */
 	met?: GoalMet | null,
+	/**  What somebody using the product would run into, oldest first. */
+	defects?: GoalDefect[],
 };
 
 /**
@@ -26314,6 +26379,7 @@ export type TaskChange = {
 	after?: number[] | null,
 	/**  Refused for anyone but the person once the checks are locked. */
 	checks?: string[] | null,
+	personJudges?: string[] | null,
 };
 
 /**  One line of a task's agreement with its last result. Locked when the plan is approved. */
@@ -26330,6 +26396,10 @@ export type TaskCheck = {
 	proof: Proof[],
 	/**  Came from a comment ("Add as criterion"). */
 	fromComment: boolean,
+	/**  The committed test that proves it: a file of the project, with a name in it when there are several. */
+	test?: string | null,
+	/**  Why no test in the project can prove it. */
+	untested?: string | null,
 };
 
 export type TaskCost = {

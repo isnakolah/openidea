@@ -274,7 +274,9 @@ impl Discovery {
         open.change(|r, rules| {
             r.machine = machine;
             r.setup.error = None;
-            r.setup.reading = r.setup.idea.is_none() && r.setup.external == ExternalMode::None;
+            // With an idea only the agent that works out what the person wants has anything to do.
+            let asks = r.setup.sources.iter().any(|s| s.state == SourceState::Waiting);
+            r.setup.reading = r.setup.external == ExternalMode::None && (r.setup.idea.is_none() || asks);
             if goes_on {
                 read_again(&mut r.setup.sources, now_ms());
             }
@@ -768,12 +770,15 @@ async fn read(
     let (o, stop, git) = (open.clone(), cancel.clone(), project.git_executable());
     let agents = project.agents.clone();
     let home = dirs::home_dir();
-    host.blocking(move || {
-        let tell = || told(&sink);
-        read_local(&o, git.as_deref(), &stop, &tell)?;
-        read_sessions(&o, git.as_deref(), &sessions::Homes::find(home), &stop, &tell, || own_and_external(&agents))
-    })
-    .await?;
+    let idea = open.setup().is_some_and(|s| s.idea.is_some());
+    if !idea {
+        host.blocking(move || {
+            let tell = || told(&sink);
+            read_local(&o, git.as_deref(), &stop, &tell)?;
+            read_sessions(&o, git.as_deref(), &sessions::Homes::find(home), &stop, &tell, || own_and_external(&agents))
+        })
+        .await?;
+    }
 
     let keys: Vec<String> = {
         let review = open.review.lock();
@@ -805,7 +810,7 @@ async fn read(
         told(&project.sink);
         let prompt = {
             let review = open.review.lock();
-            review.as_ref().map(|r| understanding_prompt(&r.evidence, &r.setup.found)).unwrap_or_default()
+            review.as_ref().map(|r| understanding_prompt(r, &open.kinds)).unwrap_or_default()
         };
         match ask_agent(project, &open.root, prompt, cancel).await {
             Ok((name, answer)) => open.change(|r, rules| {
@@ -833,8 +838,13 @@ async fn read(
                 // A failure is tried again with the next start; a missing agent is not.
                 if e.kind == ErrorKind::NotFound { SourceState::Skipped } else { SourceState::Failed },
                 format!(
-                    "{}. Titles come from commits and tickets as they are, and who uses it is not worked out.",
-                    e.message.trim_end_matches('.')
+                    "{}. {}",
+                    e.message.trim_end_matches('.'),
+                    if open.setup().is_some_and(|s| s.idea.is_some()) {
+                        "The goal is your sentence as it is. Edit the plan to say it in more lines."
+                    } else {
+                        "Titles come from commits and tickets as they are, and who uses it is not worked out."
+                    }
                 ),
                 0,
                 |_| {},

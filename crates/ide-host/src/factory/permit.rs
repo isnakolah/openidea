@@ -655,6 +655,14 @@ impl Judge<'_> {
         if GIT_READS.contains(&verb) || lists || looks_back {
             return Ok(());
         }
+        if verb == "clone"
+            && let Some(to) = copy_in_temp(&rest, &dir, |p| self.home(p))
+            && ![&self.ground.root, &self.ground.worktrees, &self.ground.worktree]
+                .iter()
+                .any(|p| to.starts_with(real(p)))
+        {
+            return Ok(());
+        }
         if !real(&dir).starts_with(real(&self.ground.worktree)) {
             return Err(format!("Use git only in your workspace, {}.", self.ground.worktree.display()));
         }
@@ -684,6 +692,33 @@ impl Judge<'_> {
         };
         Err(self.ask("Run", shown, &why))
     }
+}
+
+/// Where a plain copy of a repository goes, when that is a temporary folder.
+fn copy_in_temp(args: &[&str], cwd: &Path, home: impl Fn(&str) -> PathBuf) -> Option<PathBuf> {
+    let mut plain = Vec::new();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match *arg {
+            "-q" | "--quiet" | "--single-branch" | "--no-tags" | "--no-checkout" | "-n" | "--no-hardlinks" => {}
+            "--depth" | "--branch" | "-b" => {
+                rest.next();
+            }
+            a if a.starts_with("--depth=") || a.starts_with("--branch=") => {}
+            // Others name programs, hooks or settings.
+            a if a.starts_with('-') => return None,
+            a => plain.push(a),
+        }
+    }
+    // `ext::` runs a program.
+    let copied = plain.first().is_some_and(|from| !from.contains("::") && !from.contains('$'));
+    let to = match plain.get(1) {
+        Some(to) if to.contains(['$', '`', '*', '?', '{']) => return None,
+        Some(to) => lexical(&cwd.join(home(to))),
+        None => cwd.to_path_buf(),
+    };
+    let to = real(&to);
+    (copied && plain.len() <= 2 && in_temp(&to)).then_some(to)
 }
 
 fn role_word(role: Role) -> &'static str {
@@ -1222,6 +1257,7 @@ mod tests {
                 role: String::new(),
                 task: (who != "Lead").then_some(1),
                 candidate: None,
+                rules: None,
             };
             let call =
                 FactoryCall { tool: Some(tool.into()), input, cwd: self.ground.worktree.clone(), ..Default::default() };
@@ -1332,6 +1368,9 @@ mod tests {
             "set",
             "export -p",
             "git reflog expire --all",
+            "git clone . ../other",
+            "git clone 'ext::sh -c id' /tmp/x",
+            "git clone -c core.fsmonitor=x . /tmp/x",
             "D=$(mktemp -d src/x.XXXX); rm -rf \"$D\"",
             "D=$(mktemp -d); D=src; rm -rf \"$D\"",
             "D=$(mktemp -d); for D in src; do rm -rf \"$D\"; done",
@@ -1363,6 +1402,8 @@ mod tests {
             "cat .openidea/factory/plan.md",
             "set -euo pipefail; npm test",
             "git reflog -5 --date=iso",
+            "git clone --depth 1 . /tmp/factory-look",
+            "cd /tmp && git clone -q https://example.org/a.git",
             "cat <<'EOF' > src/pay/b.ts\nrm -rf /\nEOF\ngit status",
             "npm run build > /dev/null",
             "sed -i '' s/a/b/ src/pay/a.ts",

@@ -41,6 +41,10 @@ pub struct AgentTaskFactory {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub candidate: Option<String>,
+    /// Which instructions the session began with. One that began with others is not continued.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub rules: Option<String>,
 }
 
 /// A tool call a member is about to make.
@@ -75,6 +79,10 @@ pub trait FactorySeats: Send + Sync + 'static {
     }
     /// A member's agent runs as this process. Doesn't block.
     fn started(&self, _seat: &AgentTaskFactory, _pid: u32) {}
+    /// The factory behind these seats has stopped. Doesn't block.
+    fn over(&self) -> bool {
+        false
+    }
     /// Where a member that works in `cwd` may write; `None` where nothing holds it there.
     fn confine(&self, _seat: &AgentTaskFactory, _cwd: &std::path::Path) -> Option<Sandbox> {
         None
@@ -84,6 +92,8 @@ pub trait FactorySeats: Send + Sync + 'static {
 #[derive(Default)]
 pub(super) struct FactoryMcp {
     manager: OnceLock<Weak<AgentManager>>,
+    /// The manager has shut down: whoever starts now would hold a credential nobody knows.
+    shut: std::sync::atomic::AtomicBool,
     seats: RwLock<Option<Arc<dyn FactorySeats>>>,
     board: Mutex<Weak<McpServer>>,
     gate: Mutex<Weak<McpServer>>,
@@ -96,6 +106,7 @@ pub(super) struct FactoryMcp {
 
 impl FactoryMcp {
     pub(super) fn clear(&self) {
+        self.shut.store(true, std::sync::atomic::Ordering::Release);
         self.sessions.lock().clear();
         self.gates.lock().clear();
         *self.board.lock() = Weak::new();
@@ -205,6 +216,11 @@ impl Task {
         };
         let Some((seat, cwd)) = own else { return Ok(None) };
         let mcp = &self.shared.factory_mcp;
+        if mcp.shut.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(IdeError::unavailable(
+                "The project's agents were shut down, so nobody would answer this session",
+            ));
+        }
         let Some(seats) = mcp.seats.read().clone() else {
             return Err(IdeError::unavailable("This session belongs to the project's factory, which is not running"));
         };
@@ -312,8 +328,27 @@ impl AgentManager {
         *self.shared.factory_mcp.seats.write() = Some(seats);
     }
 
+    /// Lets go of a factory that has stopped. One that took its place meanwhile stays.
     pub fn detach_factory(&self) {
-        *self.shared.factory_mcp.seats.write() = None;
+        let mut seats = self.shared.factory_mcp.seats.write();
+        if seats.as_ref().is_some_and(|s| s.over()) {
+            *seats = None;
+        }
+    }
+
+    /// The manager was shut down: a factory takes another one.
+    pub fn is_shut(&self) -> bool {
+        self.shared.factory_mcp.shut.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    /// Whether the board and the gate still know the agent of session `id`. Without that every call it
+    /// makes is refused.
+    pub fn holds_seat(&self, id: &str) -> bool {
+        let mcp = &self.shared.factory_mcp;
+        let known = |nonces: &Mutex<HashMap<String, McpNonceOwner>>| {
+            nonces.lock().values().any(|o| o.task_id == id && !o.peer.is_closed())
+        };
+        mcp.seats.read().is_some() && known(&mcp.sessions) && known(&mcp.gates)
     }
 
     /// Starts a session in `seat`; its agent reads `preface` before the first message. It never
@@ -325,7 +360,7 @@ impl AgentManager {
         seat: AgentTaskFactory,
         preface: String,
     ) -> IdeResult<AgentTask> {
-        if self.shared.factory_mcp.seats.read().is_none() {
+        if self.is_shut() || self.shared.factory_mcp.seats.read().is_none() {
             return Err(IdeError::unavailable("The project's factory is not running"));
         }
         self.create_with_meta(req, Some(title), None, None, Some((seat, preface))).await
