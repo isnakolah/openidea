@@ -177,6 +177,23 @@ describe("opening and coming back", () => {
     const first = usePlace.getState().show;
     await showMessage("p2");
     expect(usePlace.getState().show).toEqual({ message: "p2", turn: first!.turn + 1 });
+  });
+
+  it("shows a message of a task in the task's activity, without opening the agents window", async () => {
+    await openTask(47);
+    await vi.waitFor(() => expect(useFactory.getState().details.has(47)).toBe(true));
+    await openTaskSubView(47, "changes");
+    world.windows.clear();
+    await showMessage("p2");
+    expect(world.active).toMatchObject({ data: { task: 47, view: "place" } });
+    expect(usePlace.getState().show?.message).toBe("p2");
+    expect(world.windows.has("agents")).toBe(false);
+  });
+
+  it("opens the agents window for what was said to the Lead", async () => {
+    const [said] = useFactory.getState().factory!.leadTalk.filter((m) => m.task === null);
+    await showMessage(said!.id);
+    expect(usePlace.getState().show?.message).toBe(said!.id);
     expect(world.windows.has("agents")).toBe(true);
   });
 });
