@@ -356,6 +356,9 @@ struct Spent {
 
 /// The retrospective of the work between `from_ms` and `now_ms`.
 pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
+    // Without an earlier one it looks back to where the work began.
+    let begun = state.tasks.values().map(|t| t.created_ms).filter(|at| *at > 0.0).fold(now_ms, f64::min);
+    let from_ms = from_ms.max(begun);
     let within = |at: f64| at >= from_ms && at <= now_ms;
     let done: Vec<&TaskRecord> = state.tasks.values().filter(|t| t.done_ms.is_some_and(within)).collect();
     let worked: Vec<(&TaskRecord, Spent)> = state
@@ -408,7 +411,12 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
         asked_by: "You".into(),
         done: done.len() as u32,
         time,
-        returns: sent_back.iter().map(|(t, r)| returned(state, t, r)).collect(),
+        returns: {
+            let mut all: Vec<BriefLine> = sent_back.iter().map(|(t, r)| returned(state, t, r)).collect();
+            all.extend(failed(state, from_ms, now_ms));
+            all.sort_by(|a, b| a.at_ms.unwrap_or_default().total_cmp(&b.at_ms.unwrap_or_default()));
+            all
+        },
         found_late: found_late(state, from_ms, now_ms).into_iter().map(|(_, _, line)| line).collect(),
         models: models(state, &done),
         proposals,
@@ -485,11 +493,34 @@ fn spent(state: &State, task: &TaskRecord, from_ms: f64, now_ms: f64) -> Spent {
             .filter(|c| c.round == round.number && c.at_ms >= start && c.at_ms <= until)
             .map(|c| c.at_ms)
             .reduce(f64::max);
-        let built = own((start, handed.unwrap_or(until))).max(0.0);
-        if i == 0 {
-            out.building += built
-        } else {
-            out.fixing += built
+        // What came back inside the round was repaired there: from each verdict to the next candidate.
+        let mut again: Vec<(&Candidate, f64)> = task
+            .candidates
+            .iter()
+            .filter(|c| c.round == round.number && c.at_ms >= start && c.at_ms <= until)
+            .map(|c| (c, c.at_ms))
+            .collect();
+        again.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let mut from = start;
+        let mut fixing = i > 0;
+        for (candidate, at) in &again {
+            let took = own((from, *at)).max(0.0);
+            if fixing {
+                out.fixing += took
+            } else {
+                out.building += took
+            }
+            if Some(*at) == handed {
+                break;
+            }
+            let judged = verdict(state, task.card.id, &candidate.letter).map_or(*at, |m| m.at_ms.max(*at));
+            out.testing += own((*at, judged)).max(0.0);
+            from = judged;
+            fixing = true;
+        }
+        if handed.is_none() {
+            let took = own((start, until)).max(0.0);
+            if i == 0 { out.building += took } else { out.fixing += took }
         }
         if let Some(handed) = handed {
             let waited: f64 = joined(waits(state, task.card.id, handed, until)).into_iter().map(own).sum();
@@ -542,6 +573,40 @@ fn joined(mut spans: Vec<Span>) -> Vec<Span> {
         }
     }
     out
+}
+
+/// Sent back by a Tester or by the merge, or by the person as a new round.
+fn came_back(task: &TaskRecord) -> bool {
+    task.card.returns > 0 || task.rounds.len() > 1
+}
+
+/// Candidates whose checks failed, alone or together with the product.
+fn failed(state: &State, from_ms: f64, now_ms: f64) -> Vec<BriefLine> {
+    let mut out = Vec::new();
+    for task in state.tasks.values() {
+        for k in task.candidates.iter().filter(|k| k.state == CandidateState::Returned) {
+            let Some(why) = k.note.as_deref().filter(|n| *n != crate::engine::ASKED) else { continue };
+            let result = verdict(state, task.card.id, &k.letter);
+            let at = result.map_or(k.at_ms, |m| m.at_ms);
+            if at < from_ms || at > now_ms {
+                continue;
+            }
+            out.push(BriefLine {
+                text: format!("#{} {}: candidate {} failed on {}", task.card.id, task.card.title, k.letter, short(why)),
+                task: Some(task.card.id),
+                message: result.map(|m| m.id.clone()),
+                at_ms: Some(at),
+            });
+        }
+    }
+    out
+}
+
+/// The last word on a candidate.
+fn verdict<'a>(state: &'a State, task: u32, letter: &str) -> Option<&'a Message> {
+    let of =
+        |m: &&Message| m.task == Some(task) && m.kind == MessageKind::Result && m.candidate.as_deref() == Some(letter);
+    state.messages.iter().rev().find(of)
 }
 
 fn returned(state: &State, task: &TaskRecord, round: &Round) -> BriefLine {
@@ -633,7 +698,7 @@ fn models(state: &State, done: &[&TaskRecord]) -> Vec<RetroModel> {
                 work: format!("{} tasks", size_word(size)),
                 model,
                 tasks: tasks.iter().map(|t| t.card.id).collect(),
-                sent_back: tasks.iter().filter(|t| t.rounds.len() > 1).count() as u32,
+                sent_back: tasks.iter().filter(|t| came_back(t)).count() as u32,
                 cost_usd: known.map(|costs| costs.iter().sum()),
             }
         })
@@ -690,7 +755,7 @@ fn earlier(state: &State, now_ms: f64) -> Vec<RetroProposal> {
             .values()
             .filter(|t| t.started_ms.is_some_and(|s| s >= retro.to_ms) && t.done_ms.is_some_and(|d| d <= now_ms))
             .collect();
-        let back = after.iter().filter(|t| t.rounds.len() > 1).count();
+        let back = after.iter().filter(|t| came_back(t)).count();
         for p in retro.proposals.iter().filter(|p| p.approved == Some(true)) {
             let since = match after.len() {
                 0 => "No task has started and finished since, so it can't be judged yet".to_owned(),
@@ -780,7 +845,7 @@ fn proposals(
         ));
     }
 
-    let back: Vec<u32> = done.iter().filter(|t| t.rounds.len() > 1).map(|t| t.card.id).collect();
+    let back: Vec<u32> = done.iter().filter(|t| came_back(t)).map(|t| t.card.id).collect();
     if let Some(builder) = state.team.iter().find(|s| s.role == Role::Builder)
         && done.len() >= ENOUGH_TASKS
         && back.len() * 2 >= done.len()

@@ -691,7 +691,12 @@ export const MessageView = memo(function MessageView({ message, members, childre
   const stamp = useStamp();
   const [editing, setEditing] = useState(false);
   const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
-  const answered = message.replyTo === null ? undefined : detail?.messages.find((m) => m.id === message.replyTo);
+  // An answer in the talk with the Lead is to something said there.
+  const answered = useFactory((s) => {
+    if (message.replyTo === null) return undefined;
+    const said = message.task === null ? s.factory?.leadTalk : s.details.get(message.task)?.messages;
+    return said?.find((m) => m.id === message.replyTo);
+  });
   if (isEvent(message)) return <EventLine message={message} />;
   const member = members.find((m) => m.name === message.author);
   const you = message.author === "You";

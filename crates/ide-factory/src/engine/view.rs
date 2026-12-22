@@ -64,6 +64,9 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         TaskState::Planned if !card.people.is_empty() => "Starts as soon as there is room.".into(),
         TaskState::Planned => stored("Starts as soon as there is room.".into()),
         TaskState::Building => {
+            if let Some(why) = state.book.trouble.get(&card.id) {
+                return format!("{why}. It is tried again.");
+            }
             if let Some(step) = task.step.as_ref().filter(|s| s.ended_ms.is_none()) {
                 return step.text.clone();
             }
@@ -72,6 +75,9 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         }
         TaskState::Testing => {
             let Some(candidate) = task.candidate() else { return stored(String::new()) };
+            if let Some(why) = state.book.trouble.get(&card.id) {
+                return format!("{why}. It is tried again.");
+            }
             if candidate.state == CandidateState::Passed {
                 return "Everything passed. Adding it to the product.".into();
             }
@@ -101,6 +107,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         },
         TaskState::Done => stored(match card.version {
             Some(version) => format!("Version {version}."),
+            None if task.finds => talk_line(task.findings.as_deref().unwrap_or_default()),
             None => "Done before the factory started.".into(),
         }),
     }
@@ -288,6 +295,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
             .cloned()
             .collect(),
         unassigned: state.edits.iter().filter(|e| e.task.is_none()).cloned().collect(),
+        lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
     }
 }
 
@@ -332,6 +340,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         landing: task.landing.clone(),
         cleanup: task.cleanup.clone(),
         time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
+        findings: task.findings.clone(),
         messages,
     })
 }

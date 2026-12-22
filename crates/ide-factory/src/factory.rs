@@ -15,7 +15,7 @@ use crate::files::{self, Files};
 use crate::kinds::{self, Kinds};
 use crate::model::*;
 use crate::policy;
-use crate::state::{Actor, Effect, EffectOutcome, State, TaskRecord};
+use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, TaskRecord};
 use crate::store::{Commit, EffectEnd, Event, PastEvent, ProofStore, Receipt, Store, WriterLock};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
@@ -26,8 +26,16 @@ use tokio::sync::{Mutex, MutexGuard, broadcast};
 
 /// Failures of one effect before it is given up.
 const TRIES: u32 = 3;
-/// Waits before the second and the third try.
-const BACKOFF_MS: [f64; 2] = [10_000.0, 60_000.0];
+/// Starting work and merging it depend on things that come back by themselves: the network, the
+/// agent's provider, a file somebody is about to commit. They are given up after about eight hours.
+const PATIENT_TRIES: u32 = 10;
+/// Waits before the next try; the last one repeats.
+const BACKOFF_MS: [f64; 7] =
+    [10_000.0, 60_000.0, 5.0 * 60_000.0, 15.0 * 60_000.0, 30.0 * 60_000.0, 60.0 * 60_000.0, 90.0 * 60_000.0];
+
+fn tries(kind: &EffectKind) -> u32 {
+    if matches!(kind, EffectKind::StartWork { .. } | EffectKind::Integrate { .. }) { PATIENT_TRIES } else { TRIES }
+}
 /// How often the agreement's files are compared with the record.
 const LOOK_MS: f64 = 30_000.0;
 /// A longer request is stored in the history by its beginning only.
@@ -143,7 +151,7 @@ fn differs(before: &TaskRecord, after: &TaskRecord) -> bool {
     same != *before
 }
 
-fn effect_of(task: Option<u32>, kind: crate::state::EffectKind, now: f64) -> Effect {
+fn effect_of(task: Option<u32>, kind: EffectKind, now: f64) -> Effect {
     Effect {
         id: uuid::Uuid::new_v4().simple().to_string(),
         kind,
@@ -432,6 +440,14 @@ impl Factory {
                     _ => {}
                 }
             }
+            // Runs and test results of its tasks: the new one has a #1 of its own.
+            for entry in std::fs::read_dir(&data)?.flatten() {
+                let name = entry.file_name();
+                let text = name.to_string_lossy();
+                if text == "runs.jsonl" || text == "suites.json" || text.starts_with("landing-") {
+                    std::fs::rename(entry.path(), to.join(&name))?;
+                }
+            }
             clear_off(&data)
         })
         .await?
@@ -646,14 +662,14 @@ impl Factory {
         Ok(out)
     }
 
-    /// Records how an effect ended. A failure is handed out again, three times in all. An effect
+    /// Records how an effect ended. A failure is handed out again later, see [`tries`]. An effect
     /// that has already ended changes nothing.
     pub async fn finish_effect(&self, id: &str, outcome: EffectOutcome) -> IdeResult<()> {
         let mut core = self.core().await?;
         let Some(effect) = core.effects.iter().find(|e| e.id == id).cloned() else { return Ok(()) };
         let now = self.now();
         let failed = matches!(outcome, EffectOutcome::Failed { .. });
-        let again = failed && effect.attempts < TRIES;
+        let again = failed && effect.attempts < tries(&effect.kind);
         let end = |outcome: &EffectOutcome| {
             let (id, outcome) = (effect.id.clone(), outcome.clone());
             if again {

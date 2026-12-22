@@ -11,6 +11,7 @@ import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
 import { showAgentView, useAgentPlace } from "@/workbench/contributions";
 import { inOrder } from "../shared/decide";
 import { clock, day, duration, money, useNow } from "../shared/format";
+import { MessageText } from "../shared/MessageText";
 import { CodeText, LinkedText, PriorityTag, SizeTag, TaskRef } from "../shared/ui";
 import { act, refreshFactory, useFactory } from "../store";
 import { writeToLead } from "../place/Conversation";
@@ -407,6 +408,12 @@ export function Overview({ detail, factory }: { detail: TaskDetail; factory: Fac
         )}
       </header>
       <Stage detail={detail} factory={factory} decision={decision} />
+      {detail.findings && (
+        <section>
+          <h2>{tx("What it found")}</h2>
+          <MessageText text={detail.findings} />
+        </section>
+      )}
       <div className={styles.below}>
         <Works detail={detail} />
         {decision ? (

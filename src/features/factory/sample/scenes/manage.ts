@@ -4,6 +4,8 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { setNow } from "../../shared/format";
 import {
   buildRetro,
+  lessons,
+  met,
   cleaning,
   delegated,
   diskQuestion,
@@ -98,7 +100,14 @@ export const manageScenes: Scenes = {
         },
       },
     ),
-  Retro: () => over(at("09:22", 2), later(), () => executeAction("factory.manage.retro"), { retros: [buildRetro()] }),
+  Retro: () =>
+    over(at("09:22", 2), later({ lessons: lessons() }), () => executeAction("factory.manage.retro"), {
+      retros: [buildRetro()],
+    }),
+  GoalMet: () => {
+    const f = later();
+    return over(at("16:40", 2), { ...f, plan: { ...f.plan, met: met() } }, () => executeAction("factory.plan.open"));
+  },
   SkillsView: () => over(LATER, later(), () => executeAction("file.settings", "factory.skills"), { skills: skills() }),
   SkillUpdate: () =>
     over(

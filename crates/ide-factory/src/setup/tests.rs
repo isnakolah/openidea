@@ -3,7 +3,7 @@ use super::*;
 const DAY: f64 = 86_400_000.0;
 
 fn kinds() -> Vec<FactoryKind> {
-    ["web", "game", "service"]
+    ["web", "game", "service", "library"]
         .map(|id| FactoryKind {
             id: id.into(),
             title: id.into(),
@@ -27,6 +27,7 @@ fn host() -> FactoryHost {
         as_of_ms: 0.0,
         enforces_limits: false,
         note: None,
+        uncontained: None,
     }
 }
 
@@ -375,6 +376,7 @@ fn a_new_idea_gets_a_kind_and_at_most_three_questions() {
         ("A booking site for a small restaurant", "web"),
         ("A platformer where you collect coins", "game"),
         ("An API that sends receipts", "service"),
+        ("A notes command that keeps short notes in a file", "library"),
     ] {
         let mut r = Review::new(&start(idea), host(), Machine::default(), &kinds).unwrap();
         r.conclude(&Rules { kinds: &kinds, files: &files });

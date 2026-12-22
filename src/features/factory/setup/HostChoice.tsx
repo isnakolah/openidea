@@ -102,7 +102,7 @@ function HostChoice({ current }: { current: FactoryHost }) {
               <Radio
                 name="factory-home"
                 checked={kind === "server"}
-                disabled={hosts !== null && servers.length === 0}
+                disabled={hosts !== null && !servers.some((h) => h.connected)}
                 onChange={() => setKind("server")}
                 label="A server"
               />
@@ -113,10 +113,10 @@ function HostChoice({ current }: { current: FactoryHost }) {
               <T>Keeps working when the IDE is closed and this computer sleeps.</T>
             </Fact>
             <Fact icon="lock">
-              {server && !server.enforcesLimits ? (
-                <T>This server cannot enforce the limits. Use is measured, and new starts wait at a limit.</T>
-              ) : (
+              {server?.enforcesLimits ? (
                 <T>Linux enforces the processor and memory limits. A worker cannot go past them.</T>
+              ) : (
+                <T>Use is measured, and new starts wait at a limit. A worker that runs can go past it.</T>
               )}
             </Fact>
             <Fact icon="remote">
@@ -177,6 +177,9 @@ function HostChoice({ current }: { current: FactoryHost }) {
               )}
             </Fact>
             {here?.note && <Fact icon="info">{here.note}</Fact>}
+            <Fact icon={current.uncontained ? "warning" : "lock"}>
+              {current.uncontained ?? <T>Members write only in their own workspace. The system holds them to it.</T>}
+            </Fact>
           </section>
         </div>
         <div className={styles.box}>

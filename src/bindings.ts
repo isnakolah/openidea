@@ -1489,6 +1489,8 @@ export const commands = {
 	grants: Grant[],
 	/**  Hand edits that belong to no task yet. */
 	unassigned: ManualEdit[],
+	/**  What the team remembers, newest first. */
+	lessons?: Lesson[],
 } | null, IdeError>(__TAURI_INVOKE("factory_snapshot")),
 	factoryTask: (task: number) => typedError<TaskDetail, IdeError>(__TAURI_INVOKE("factory_task", { task })),
 	/**  Stops the members at a saved step and turns the factory off. Its files and record stay. */
@@ -13712,7 +13714,11 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  A Tester reports the checks of one candidate; the host refuses one without recorded proof. */
 { type: "report"; task: number; candidate: string; results: CheckResult[]; note: string } | 
 /**  A Lead or the scheduler asks the host to integrate a proven candidate. */
-{ type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | { type: "setSkill"; skill: string; enabled: boolean; byNameOnly: boolean; roles: Role[] } | { type: "updateSkill"; skill: string } | { type: "rollBackSkill"; skill: string; digest: string } | { type: "chooseSkill"; name: string; skill: string } | { type: "designFrameSave"; frame: DesignFrame } | { type: "designFrameMove"; frame: string; x: number; y: number } | { type: "designFrameRemove"; frame: string } | { type: "designHold"; frame: string; hold: boolean } | { type: "designPageAdd"; title: string; task: number | null } | { type: "designComment"; page: string; frame: string | null; x: number; y: number; text: string } | { type: "designReply"; comment: string; text: string } | { type: "designResolve"; comment: string } | { type: "designChoose"; page: string; option: string } | { type: "designMix"; page: string; text: string } | { type: "designOffer"; page: string; question: string; options: DesignOption[] } | { type: "designEntrySave"; entry: DesignEntry; note: string } | { type: "designAdd"; paths: string[] };
+{ type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
+/**  Everything the plan puts in scope is delivered: each line with the tasks that prove it. */
+{ type: "finishGoal"; items: GoalItem[]; note: string } | 
+/**  Keeps something for whoever does similar work. */
+{ type: "remember"; text: string; why: string; paths: string[]; task: number | null } | { type: "forgetLesson"; lesson: string } | { type: "setSkill"; skill: string; enabled: boolean; byNameOnly: boolean; roles: Role[] } | { type: "updateSkill"; skill: string } | { type: "rollBackSkill"; skill: string; digest: string } | { type: "chooseSkill"; name: string; skill: string } | { type: "designFrameSave"; frame: DesignFrame } | { type: "designFrameMove"; frame: string; x: number; y: number } | { type: "designFrameRemove"; frame: string } | { type: "designHold"; frame: string; hold: boolean } | { type: "designPageAdd"; title: string; task: number | null } | { type: "designComment"; page: string; frame: string | null; x: number; y: number; text: string } | { type: "designReply"; comment: string; text: string } | { type: "designResolve"; comment: string } | { type: "designChoose"; page: string; option: string } | { type: "designMix"; page: string; text: string } | { type: "designOffer"; page: string; question: string; options: DesignOption[] } | { type: "designEntrySave"; entry: DesignEntry; note: string } | { type: "designAdd"; paths: string[] };
 
 export type FactoryHost = {
 	kind: HostKind,
@@ -13723,6 +13729,8 @@ export type FactoryHost = {
 	asOfMs: number,
 	enforcesLimits: boolean,
 	note: string | null,
+	/**  Why members are not held in a sandbox here; `None` when they are. */
+	uncontained?: string | null,
 };
 
 /**  What a kind of software supplies. The factory itself knows nothing else about it. */
@@ -13844,6 +13852,8 @@ export type FactorySnapshot = {
 	grants: Grant[],
 	/**  Hand edits that belong to no task yet. */
 	unassigned: ManualEdit[],
+	/**  What the team remembers, newest first. */
+	lessons?: Lesson[],
 };
 
 export type FetchRemoteResult = {
@@ -14838,6 +14848,22 @@ export type GoSettings = {
 	gofumpt?: boolean,
 	buildTags?: GoBuildTags,
 	modules?: GoModules,
+};
+
+/**  One line of the plan's scope and the finished tasks that deliver it. */
+export type GoalItem = {
+	text: string,
+	tasks: number[],
+	note: string | null,
+};
+
+export type GoalMet = {
+	atMs: number,
+	by: string,
+	note: string,
+	/**  The version that was tried as a whole. */
+	version: number | null,
+	items: GoalItem[],
 };
 
 export type GotoKind = "definition" | "declaration" | "typeDefinition" | "implementation";
@@ -17331,6 +17357,8 @@ export type Landing = {
 	suitePassed: number | null,
 	suiteTotal: number | null,
 	recoveryKept: boolean,
+	/**  Commands that failed first and passed when they ran again on the same result. */
+	unsteady?: string[],
 };
 
 /**  Editor › Code Style › <Language> › Tabs and Indents (unset fields inherit). */
@@ -17776,6 +17804,26 @@ export type LeadChange = {
 };
 
 export type LegacyPasswordAction = "check" | "retry" | "removePlaintext";
+
+/**  What the team learned from work that came back, told to whoever does similar work. */
+export type Lesson = {
+	id: string,
+	text: string,
+	why: string,
+	/**  Where it applies; everywhere when empty. */
+	paths: string[],
+	/**  The task it comes from. */
+	task: number | null,
+	/**  Who wrote it: a member, or `Factory` when it was drawn from the record. */
+	by: string,
+	atMs: number,
+	/**  Tasks whose Builder was told. */
+	given: number[],
+	/**  Those of them that came back all the same. */
+	cameBack: number[],
+	/**  Not told any more: it did not help, or somebody took it back. */
+	retired: boolean,
+};
 
 export type LfsStatus = {
 	/**  `git lfs` runs. */
@@ -19877,6 +19925,8 @@ export type NewTask = {
 	after: number[],
 	parent: number | null,
 	fromMessage: string | null,
+	/**  The result is an answer (research, a plan, trying the whole product), not a change. */
+	findings?: boolean,
 };
 
 /**  The approvals new agent tasks start with. */
@@ -20471,6 +20521,8 @@ export type Plan = {
 	text: string,
 	changes: LeadChange[],
 	approvedMs: number | null,
+	/**  Everything in scope is delivered, as the record shows. An edit of the plan opens it again. */
+	met?: GoalMet | null,
 };
 
 /**
@@ -25678,6 +25730,8 @@ export type TaskDetail = {
 	cleanup: CleanupReceipt | null,
 	/**  The proven checks of the integrated result. */
 	timeMs: number | null,
+	/**  What a task that changes nothing found out. */
+	findings?: string | null,
 };
 
 export type TaskHold = {

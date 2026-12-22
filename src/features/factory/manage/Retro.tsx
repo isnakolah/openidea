@@ -1,7 +1,8 @@
 /** Retrospectives: where the time went, what came back, and at most a few proposals to approve. */
+import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { useTx } from "@/platform/i18n";
-import type { BriefLine, FactorySnapshot, Retro, RetroProposal } from "@/platform/ipc";
+import type { BriefLine, FactorySnapshot, Lesson, Retro, RetroProposal } from "@/platform/ipc";
 import { Button, EmptyState, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { day, duration } from "../shared/format";
@@ -188,6 +189,36 @@ function Review({
   );
 }
 
+/** What earlier work taught, told to whoever starts similar work. */
+function Lessons({ lessons, fixed }: { lessons: readonly Lesson[]; fixed: boolean }) {
+  const tx = useTx();
+  const known = lessons.filter((l) => !l.retired).sort((a, b) => b.atMs - a.atMs);
+  if (known.length === 0) return null;
+  return (
+    <Section title="What the team remembers">
+      {known.map((l) => (
+        <article key={l.id} className={styles.proposal} aria-label={l.text}>
+          <p>
+            <LinkedText>{l.text}</LinkedText>
+          </p>
+          <div className={styles.answers}>
+            <span className={clsx(styles.muted, styles.grow)}>
+              <LinkedText>{l.why}</LinkedText>
+              {l.paths.length > 0 && ` · ${l.paths.join(", ")}`}
+              {l.given.length > 0 && ` · ${tx`told ${l.given.length} times, came back ${l.cameBack.length} times`}`}
+            </span>
+            {!fixed && (
+              <Button size="small" variant="ghost" onClick={() => void change({ type: "forgetLesson", lesson: l.id })}>
+                Forget
+              </Button>
+            )}
+          </div>
+        </article>
+      ))}
+    </Section>
+  );
+}
+
 export function RetroSection({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const [retros, setRetros] = useState<Retro[] | null>(null);
@@ -231,10 +262,29 @@ export function RetroSection({ factory }: { factory: FactorySnapshot }) {
         <Spinner size={14} />
       </EmptyState>
     );
+  const lessons = (
+    <Lessons lessons={factory.lessons ?? []} fixed={factory.external !== "none" || !factory.host.connected} />
+  );
+  if (!retro && factory.lessons?.some((l) => !l.retired))
+    return (
+      <div className={styles.pane}>
+        <div className={styles.answers}>
+          <span className={styles.muted}>{error ?? tx("No retrospective yet")}</span>
+          <span className={styles.grow} />
+          {button}
+        </div>
+        {lessons}
+      </div>
+    );
   if (!retro)
     return (
       <EmptyState title={error ?? "No retrospective yet"} actions={button}>
-        {!error && <T>One is written at the end of each stage, or when you ask. It looks at finished tasks only.</T>}
+        {!error && (
+          <T>
+            One is made after every ten finished tasks, when the goal is met, or when you ask. It looks at finished
+            tasks only.
+          </T>
+        )}
       </EmptyState>
     );
   return (
@@ -257,7 +307,7 @@ export function RetroSection({ factory }: { factory: FactorySnapshot }) {
         <span className={styles.muted}>
           {retro.askedBy === "You"
             ? tx`${retro.done} tasks done · asked for by you`
-            : tx`${retro.done} tasks done · at the end of the stage`}
+            : tx`${retro.done} tasks done · made by the factory`}
         </span>
         <span className={styles.grow} />
         {busy && <Spinner size={14} />}
@@ -271,6 +321,7 @@ export function RetroSection({ factory }: { factory: FactorySnapshot }) {
           if (await change({ type: "answerProposal", proposal: p.id, approve })) await read();
         }}
       />
+      {lessons}
     </div>
   );
 }
