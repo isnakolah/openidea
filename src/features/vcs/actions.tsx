@@ -1269,6 +1269,19 @@ export function registerVcsActions(): () => void {
       },
     },
     {
+      // `{ branch, repo }`: a local branch into what is checked out at `repo`.
+      id: "vcs.mergeBranch",
+      title: "Merge Branch",
+      category: "Git",
+      when: VCS,
+      hidden: true,
+      enabled: ({ arg }) => typeof (arg as { branch?: string } | undefined)?.branch === "string",
+      run: ({ arg }) => {
+        const { branch, repo } = arg as { branch: string; repo: string | null };
+        return mergeIntoCurrent(branch, repo, branchRef(branch, false));
+      },
+    },
+    {
       id: "vcs.pushTag",
       title: "Push Tag",
       category: "Git",

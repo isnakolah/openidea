@@ -1,4 +1,4 @@
-/** What the agents' tab can show of the Lead's work and of one task. */
+/** What there is to look at of the Lead's work, in the agents' tab, and of one task, in its own. */
 import { tx } from "@/platform/i18n";
 import type { FactorySnapshot, Member, TaskCard, TaskDetail } from "@/platform/ipc";
 import { executeAction, getAction } from "@/platform/actions";
@@ -6,7 +6,8 @@ import type { AgentView, EditorInput } from "@/workbench/contributions";
 import { BOARD, PLAN, tabInput } from "../board/tabs";
 import { DESIGN_KIND } from "../design/kind";
 import { showInPlace } from "../task/surface";
-import { tabKey, TASK_KIND, type TaskTab, type TaskView } from "../task/places";
+import { TASK_KIND, taskInput, type TaskTab } from "../task/places";
+import { openTaskSubView, SUB_VIEW_TITLES, taskSubViews } from "../task/taskViews";
 import { holderOf, isRunning } from "./rows";
 
 export const ALL_LIVE = "factory.live";
@@ -52,8 +53,6 @@ export function leadViews(surface: string | undefined): AgentView[] {
   ];
 }
 
-export const taskInput = (tab: TaskTab): EditorInput => ({ kind: TASK_KIND, key: tabKey(tab), data: tab });
-
 /** Whose session Live shows of a task: whoever has it in hand. */
 export function liveOf(factory: FactorySnapshot, card: TaskCard): Member | undefined {
   const holder = isRunning(card) ? holderOf(factory, card) : undefined;
@@ -68,22 +67,15 @@ export interface TaskFacts {
 
 export function taskViews({ factory, card, detail }: TaskFacts): AgentView[] {
   const { id } = card;
-  const page = (view: TaskView, more: Partial<TaskTab> = {}) => taskInput({ task: id, view, ...more });
-  const shows =
-    (...views: TaskView[]) =>
-    (input: EditorInput) =>
-      input.kind === TASK_KIND && (input.data as TaskTab).task === id && views.includes((input.data as TaskTab).view);
-  const live = liveOf(factory, card);
-  // Nobody works on it any more: whoever watched them sees what it came to.
   const views: AgentView[] = [
     {
       id: "overview",
       title: tx("Overview"),
-      input: page("place"),
-      covers: live ? shows("proof") : shows("proof", "live"),
+      input: taskInput({ task: id, view: "place" }),
+      covers: (input) => input.kind === TASK_KIND && (input.data as TaskTab).task === id,
     },
   ];
-  if (live) views.push({ id: "live", title: tx("Live"), input: page("live") });
+  if (liveOf(factory, card)) views.push({ id: "live", title: tx("Live"), input: taskInput({ task: id, view: "live" }) });
   const { surface } = factory.kind;
   const made = card.candidate !== null || !!detail?.candidates.length;
   // What is made is played, by the team or by the person.
@@ -94,18 +86,7 @@ export function taskViews({ factory, card, detail }: TaskFacts): AgentView[] {
       open: () => void showInPlace(id),
       covers: (input) => input.kind === surface,
     });
-  const proposed = [...factory.decisions, ...(detail?.decisions ?? [])].some(
-    (d) => d.task === id && d.state === "waiting" && d.diff !== null,
-  );
-  if (made)
-    views.push({
-      id: "changes",
-      title: tx("Changes"),
-      input: page("changes", { letter: card.candidate ?? detail?.candidates.at(-1)?.letter, against: null }),
-      covers: shows("changes"),
-    });
-  else if (live || proposed)
-    views.push({ id: "changes", title: tx("Changes"), input: page("changes"), covers: shows("changes") });
-  views.push({ id: "history", title: tx("History"), input: page("history"), covers: shows("history", "links") });
+  for (const view of taskSubViews())
+    views.push({ id: view.id, title: tx(SUB_VIEW_TITLES[view.id]), open: () => void openTaskSubView(id, view.id) });
   return views;
 }
