@@ -1563,9 +1563,9 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
         return Ok(());
     }
     let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
-    let aside = task.is_aside();
+    let (aside, review) = (task.is_aside(), task.is_review());
     decide::withdraw(c, id, |d| d.kind == DecisionKind::Stuck);
-    if aside {
+    if aside && !review {
         goal::goes_further(c);
     }
     go_back_to_work(c, id);
@@ -1582,6 +1582,9 @@ pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
     let Some(t) = c.state.tasks.get_mut(&id) else { return };
     t.card.hold = None;
     t.failed_restarts = 0;
+    if t.is_review() {
+        return super::reviewing::taken_back(c, id);
+    }
     let in_review =
         t.card.pull_request.as_ref().is_some_and(|p| {
             p.state == PullRequestState::Open && t.candidate().is_some_and(|k| k.letter == p.candidate)

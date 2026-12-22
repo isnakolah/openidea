@@ -124,10 +124,12 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
     };
     let lead = role == Role::Lead;
     if let Some(task) = team_task(action).and_then(|id| state.tasks.get(&id)).filter(|t| t.is_mirror()) {
-        return Err(denied(format!(
-            "#{} is a Jira ticket the person keeps. Only they hand it to the team.",
-            task.card.id
-        )));
+        let id = task.card.id;
+        return Err(denied(if task.is_review() {
+            format!("#{id} is the person's review of somebody else's pull request, not work for the team.")
+        } else {
+            format!("#{id} is a Jira ticket the person keeps. Only they hand it to the team.")
+        }));
     }
     match action {
         // Everyone on the team talks, picks up and reports what blocks them.
@@ -157,6 +159,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         A::Report { .. } => {
             only(role == Role::Tester, "Only a Tester can report checks. Nobody checks their own work.")
         }
+        A::DraftReview { .. } => only(role == Role::Reviewer, "Only a Reviewer drafts the comments of a review."),
 
         A::AddTask { .. } => only(
             lead && state.delegation.lead_may_add_tasks,
@@ -239,6 +242,19 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
         | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+        // What stands on somebody else's pull request is the person's own word.
+        A::StartReview { .. }
+        | A::ReadReviewAgain { .. }
+        | A::StopReview { .. }
+        | A::EditFinding { .. }
+        | A::AddFinding { .. }
+        | A::SetReviewVote { .. }
+        | A::SendReview { .. }
+        | A::ReviewComment { .. }
+        | A::ReviewThreadReply { .. }
+        | A::SetReviewThread { .. } => {
+            Err(denied("Only the person writes on somebody else's pull request, and chooses what they send."))
+        }
     }
 }
 
@@ -270,6 +286,7 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         A::Take { .. } | A::Handover { .. } => {
             Err(denied("Members take and hand over tasks. Assign the task, or say what to change in its conversation."))
         }
+        A::DraftReview { .. } => Err(denied("The Reviewer drafts. Add a comment of your own instead.")),
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
         A::RecordChange { .. } | A::Tell { .. } => Err(denied("This record is the Lead's.")),
         A::FinishGoal { .. } => {

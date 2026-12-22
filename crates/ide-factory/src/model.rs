@@ -133,6 +133,9 @@ ipc! {
         /// A Jira ticket shown as Jira has it: the team leaves it until the person hands it over.
         #[serde(default)]
         mirror: Option<Mirror>,
+        /// Somebody else's pull request the person was asked to review.
+        #[serde(default)]
+        review: Option<ReviewCard>,
     }
 }
 ipc! {
@@ -224,6 +227,157 @@ ipc! {
         opened_ms: f64,
         #[specta(type = Option<Num>)]
         checked_ms: Option<f64>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reviewing somebody else's pull request ([`crate::engine::reviewing`])
+
+ipc! {
+    /// Where the person's review of a pull request is. Nothing is on the pull request before `Sending`.
+    enum ReviewStage { Reading, Drafted, Sending, Sent }
+}
+ipc! { enum ReviewTag { MustFix, Suggestion, Question } }
+ipc! { enum ReviewVote { Approve, ApproveWithSuggestions, WaitForAuthor, Reject } }
+ipc! {
+    /// A review as its card on the board shows it.
+    struct ReviewCard {
+        pull_request: u32,
+        author: String,
+        url: String,
+        stage: ReviewStage,
+        /// Comments that are written and not on the pull request.
+        drafted: u32,
+        /// Those of them that are sent next.
+        kept: u32,
+        sent: u32,
+        /// The person's threads that are not resolved, and those of them somebody answered last.
+        open: u32,
+        replied: u32,
+        /// The vote that was cast.
+        vote: Option<ReviewVote>,
+        state: PullRequestState,
+    }
+}
+ipc! {
+    /// A comment for the pull request: a draft until it is sent.
+    struct ReviewFinding {
+        id: String,
+        /// Relative to the repository; `None` for the pull request as a whole.
+        path: Option<String>,
+        /// 0-based, in the new version of the file.
+        line: Option<u32>,
+        text: String,
+        tag: ReviewTag,
+        /// Why it matters: for the person, never posted.
+        why: Option<String>,
+        /// It goes along when the review is sent.
+        keep: bool,
+        /// The person wrote it.
+        own: bool,
+        /// The person changed the words of the Reviewer.
+        edited: bool,
+        /// Its thread on the pull request, once it is there.
+        thread: Option<u32>,
+    }
+}
+ipc! {
+    struct NewFinding {
+        path: Option<String>,
+        /// 0-based.
+        line: Option<u32>,
+        text: String,
+        tag: ReviewTag,
+        #[serde(default)]
+        why: Option<String>,
+    }
+}
+ipc! {
+    /// What the person changes of a comment before it is sent; `None` leaves it.
+    struct FindingChange {
+        keep: Option<bool>,
+        text: Option<String>,
+        tag: Option<ReviewTag>,
+    }
+}
+ipc! {
+    struct PullRequestReviewer {
+        name: String,
+        /// The person themself.
+        me: bool,
+        required: bool,
+        vote: Option<ReviewVote>,
+    }
+}
+ipc! { enum MergeCheckState { Passed, Running, Failed } }
+ipc! {
+    /// One thing that has to hold before the merge: a build by its name, a ticket by its key.
+    struct MergeCheck { name: String, state: MergeCheckState }
+}
+ipc! { enum ReviewThreadState { Active, Pending, Resolved, WontFix, Closed } }
+ipc! {
+    /// A thread of comments on the pull request, as the service has it.
+    struct PullRequestThread {
+        id: u32,
+        state: ReviewThreadState,
+        path: Option<String>,
+        /// 0-based.
+        line: Option<u32>,
+        url: String,
+        /// Oldest first, never empty.
+        comments: Vec<PullRequestComment>,
+    }
+}
+ipc! {
+    struct PullRequestComment {
+        id: u32,
+        author: String,
+        /// The person wrote it.
+        me: bool,
+        text: String,
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+    }
+}
+ipc! {
+    /// The person's review of somebody else's pull request.
+    struct PullRequestReview {
+        /// `azureDevOps`.
+        provider: String,
+        id: u32,
+        url: String,
+        title: String,
+        author: String,
+        description: String,
+        source: String,
+        target: String,
+        /// The newest commit that was read, and the one the change is measured from.
+        commit: Option<String>,
+        base: Option<String>,
+        state: PullRequestState,
+        stage: ReviewStage,
+        ticket: Option<Ticket>,
+        /// The ticket's status in Jira's own word.
+        ticket_status: Option<String>,
+        files: u32,
+        added: u32,
+        removed: u32,
+        /// The Reviewer in a sentence or two: what the change does and whether it holds.
+        summary: Option<String>,
+        findings: Vec<ReviewFinding>,
+        /// The vote that goes along when it is sent.
+        vote: ReviewVote,
+        #[specta(type = Option<Num>)]
+        sent_ms: Option<f64>,
+        sent_vote: Option<ReviewVote>,
+        reviewers: Vec<PullRequestReviewer>,
+        /// Approvals the merge needs; 0 when none are asked for.
+        approvals_needed: u32,
+        build: Option<MergeCheck>,
+        work_item: Option<MergeCheck>,
+        threads: Vec<PullRequestThread>,
+        /// Why it could not be read or sent.
+        problem: Option<String>,
     }
 }
 
@@ -472,6 +626,9 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// The person's review of somebody else's pull request; such a card is no work of the team.
+        #[serde(default)]
+        review: Option<PullRequestReview>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -1378,6 +1535,57 @@ pub enum FactoryAction {
     /// A Jira ticket on the board becomes the team's work.
     HandToTeam {
         task: u32,
+    },
+    // Reviewing somebody else's pull request. Only the person sends, and only the last three and
+    // `SendReview` reach the service.
+    /// Puts a pull request on the board as a review; the Reviewer reads it first.
+    StartReview {
+        pull_request: u32,
+    },
+    /// Has the Reviewer read it again. What the person kept, changed or wrote stays.
+    ReadReviewAgain {
+        task: u32,
+    },
+    StopReview {
+        task: u32,
+    },
+    /// The Reviewer's drafts, all at once; they take the place of its earlier ones.
+    DraftReview {
+        task: u32,
+        summary: String,
+        findings: Vec<NewFinding>,
+    },
+    EditFinding {
+        task: u32,
+        finding: String,
+        change: FindingChange,
+    },
+    AddFinding {
+        task: u32,
+        finding: NewFinding,
+    },
+    SetReviewVote {
+        task: u32,
+        vote: ReviewVote,
+    },
+    /// Posts the kept comments and the vote on the pull request, as the person.
+    SendReview {
+        task: u32,
+    },
+    /// Writes on the pull request itself.
+    ReviewComment {
+        task: u32,
+        text: String,
+    },
+    ReviewThreadReply {
+        task: u32,
+        thread: u32,
+        text: String,
+    },
+    SetReviewThread {
+        task: u32,
+        thread: u32,
+        state: ReviewThreadState,
     },
     Link {
         task: u32,
