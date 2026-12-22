@@ -24,6 +24,7 @@ pub mod policy;
 pub mod retro;
 pub mod setup;
 pub mod skills;
+pub mod standup;
 pub mod state;
 pub mod store;
 

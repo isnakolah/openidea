@@ -186,6 +186,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::ResolvePin { .. }
         | A::FinishGoal { .. }
         | A::Remember { .. }
+        | A::StandupWrite { .. }
         | A::ForgetLesson { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
         // What reaches past the delegation is refused where the proposal is carried out.
         A::AnswerProposal { .. } => only(lead, "Only the Lead or the person answers a proposal."),
@@ -236,6 +237,11 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::RestoreVersion { .. }
         | A::DismissRecap
         | A::DismissResumed
+        | A::StandupAsk { .. }
+        | A::StandupRefresh { .. }
+        | A::StandupForm { .. }
+        | A::StandupForget { .. }
+        | A::StandupRemoveNote { .. }
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
         | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
@@ -271,7 +277,7 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
             Err(denied("Members take and hand over tasks. Assign the task, or say what to change in its conversation."))
         }
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
-        A::RecordChange { .. } | A::Tell { .. } => Err(denied("This record is the Lead's.")),
+        A::RecordChange { .. } | A::Tell { .. } | A::StandupWrite { .. } => Err(denied("This record is the Lead's.")),
         A::FinishGoal { .. } => {
             Err(denied("The Lead closes the goal with what proves it. Change the plan if you want something else."))
         }

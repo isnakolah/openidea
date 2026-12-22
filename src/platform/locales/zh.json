@@ -1,5 +1,9 @@
 {
   "debugger.php.errors": "错误",
+  "factory.standup.done": "已完成",
+  "factory.standup.moving": "进行中",
+  "factory.standup.held": "受阻",
+  "factory.standup.next": "接下来",
   "vcs.imageDiff.changedPixels": "{count} 个像素发生更改",
   "vcs.svn.updateInfo.view": "查看",
   "markdown.codeLinks.status": "已链接到代码：{project} 中的 {count} 个符号，{stale, plural, =0 {全部找到} other {# 个现在找不到}} · 打开时检查",

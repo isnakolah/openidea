@@ -8,7 +8,7 @@ use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
     FactoryRequest, FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart,
-    Skill, State, TaskDetail,
+    Skill, Standup, StandupRange, State, TaskDetail,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -81,6 +81,18 @@ pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Optio
 #[command(trust = always)]
 pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<TaskDetail> {
     host.factory.required(host, window).await?.task(task).await
+}
+
+/// The standup of today, or of an earlier day (`2026-12-22`) as it last was.
+#[command(trust = always)]
+pub async fn factory_standup(
+    host: &Arc<Host>,
+    window: &str,
+    range: StandupRange,
+    day: Option<String>,
+) -> IdeResult<Standup> {
+    let factory = host.factory.required(host, window).await?;
+    factory.read(|s| ide_factory::standup::standup(s, range, day.as_deref(), crate::factory::now_ms())).await?
 }
 
 /// The key an answer links its task to, when it is one.
@@ -347,6 +359,7 @@ pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> 
 ide_command::domain!(
     factory: factory_snapshot,
     factory_task,
+    factory_standup,
     factory_act,
     factory_setup_start,
     factory_setup,

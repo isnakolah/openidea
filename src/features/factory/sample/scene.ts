@@ -13,6 +13,7 @@ import type {
   Retro,
   Setup,
   Skill,
+  Standup,
   TaskDetail,
 } from "@/platform/ipc";
 import { isTauri } from "@/platform/ipc";
@@ -22,6 +23,7 @@ import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
 import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
+import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
 
 export interface Scene {
@@ -32,6 +34,8 @@ export interface Scene {
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
+  /** Of today and, after it, of earlier days. */
+  standups?: Standup[];
   hits?: MemoryHit[];
   setup?: Setup | null;
   hosts?: FactoryHost[];
@@ -51,6 +55,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...taskScenes,
+  ...standupScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

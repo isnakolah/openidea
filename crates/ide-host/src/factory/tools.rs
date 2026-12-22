@@ -9,7 +9,8 @@ use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
     FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
-    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
+    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, StandupLine, StandupText, State, TaskPriority, TaskSize,
+    TaskState,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -343,6 +344,38 @@ fn list() -> Vec<Tool> {
             &["task"],
         ),
         tool(
+            "board_standup",
+            "Lead: writes the sentences of the standup the person reads. Only tasks that are in it, each in the section where \
+             the board has it. Leave out what stays as it is. With `reply_to` it carries out what the person asked for.",
+            true,
+            json!({
+                "summary": text("One to three sentences: what was finished, what moves, what is held up and what waits for the person"),
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "task": task(), "section": one_of(&["done", "moving", "held", "next"], "Where the board has it"),
+                            "title": text("What it does for somebody who uses the product, in one sentence"),
+                            "text": text("What happened and why it is where it is, in one or two sentences"),
+                            "ask": {
+                                "type": "object",
+                                "description": "Only when somebody outside the team has to be asked something",
+                                "properties": { "who": text("Their name, from the record"), "text": text("The question") },
+                                "required": ["who", "text"], "additionalProperties": false
+                            }
+                        },
+                        "required": ["task", "section", "title"], "additionalProperties": false
+                    }
+                },
+                "reply_to": text("The person's message it carries out"),
+                "remember": text("A wish of the person's to follow in the next standups too, in a few words"),
+                "short": { "type": "boolean", "description": "Hides the detail, or shows it again" },
+                "people": { "type": "boolean", "description": "Shows who worked on each task, or hides it" }
+            }),
+            &[],
+        ),
+        tool(
             "board_lead",
             "Lead: everything else you decide. `action.type` with its fields: editTask {task, revision, change: {title, goal, \
              size, priority, includes, excludes, mayTouch, after, checks, personJudges}}; orderPlanned {tasks}; setAside {task, reason}; \
@@ -559,6 +592,16 @@ struct AssignTo {
     member: String,
 }
 #[derive(Deserialize)]
+struct WriteStandup {
+    summary: Option<String>,
+    #[serde(default)]
+    items: Vec<StandupLine>,
+    reply_to: Option<String>,
+    remember: Option<String>,
+    short: Option<bool>,
+    people: Option<bool>,
+}
+#[derive(Deserialize)]
 struct LeadAction {
     action: Value,
 }
@@ -754,6 +797,10 @@ async fn call(
             FactoryAction::Assign { task, member: member.trim_start_matches('@').into() }
         }
         "board_land" => FactoryAction::Land { task: args::<OfTask>(arguments)?.task },
+        "board_standup" => {
+            let WriteStandup { summary, items, reply_to, remember, short, people } = args(arguments)?;
+            FactoryAction::StandupWrite { text: StandupText { summary, items, reply_to, remember, short, people } }
+        }
         "board_lead" => lead(args::<LeadAction>(arguments)?.action)?,
         "design_save" => return super::erase(save(running, actor, seat, args(arguments)?)).await,
         "design_comment" => {
@@ -1699,6 +1746,15 @@ mod tests {
         assert_eq!((task, text.as_str()), (Some(2), "@Lead Which?"));
         assert!(matches!(ask(Role::Lead, &seat, to(Some("person"))), Ok(FactoryAction::AskPerson { .. })));
         assert!(ask(Role::Lead, &seat, to(None)).is_err());
+    }
+
+    #[test]
+    fn the_standup_takes_what_its_schema_says() {
+        let line = json!({ "task": 4, "section": "held", "title": "Guests pay a deposit", "ask": { "who": "Ida", "text": "How much?" } });
+        let written = args::<WriteStandup>(json!({ "items": [line], "people": true })).unwrap();
+        assert_eq!((written.items[0].task, written.items[0].text.as_deref()), (4, None));
+        assert_eq!(written.items[0].ask.as_ref().unwrap().who, "Ida");
+        assert!(args::<WriteStandup>(json!({ "items": [{ "task": 4, "section": "late", "title": "x" }] })).is_err());
     }
 
     #[test]

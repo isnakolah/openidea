@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { setContext } from "@/platform/context";
 import { tx, useI18n } from "@/platform/i18n";
@@ -27,12 +28,15 @@ import { askBeforeQuit, resumeAfterQuit } from "./leaving";
 import { QuitDialog } from "./Quit";
 import { sessionWork } from "./sessions";
 import { FactoryActivity, FactoryAttention } from "./Status";
+import { StandupView } from "./Standup";
+import { copyStandup, writeAgain } from "./standupView";
 import { BOARD, keepTabs, openTab, PLAN } from "./tabs";
 import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
 import { usePlanView } from "./planView";
 import { setView } from "./view";
+import { openWorkView, registerWorkView } from "./workViews";
 
 const changeable = () => {
   const { factory } = useFactory.getState();
@@ -98,6 +102,7 @@ export function activateBoard(): () => void {
       restorable: true,
       singleton: true,
     }),
+    registerWorkView({ id: "standup", render: () => createElement(StandupView) }),
     registerStatusItem({
       id: "factory.attention",
       align: "right",
@@ -127,6 +132,44 @@ export function activateBoard(): () => void {
           if (project) setView(project, { resume: false });
           await openTab(BOARD);
         },
+      },
+      {
+        id: "factory.standup.open",
+        title: "Standup",
+        description: "What was done, what moves, what is held up and what comes next, in plain words",
+        category: "Software Factory",
+        icon: "list",
+        keywords: ["summary", "daily", "progress", "report", "done"],
+        when: "factoryOpen",
+        run: () => openWorkView("standup"),
+      },
+      {
+        id: "factory.standup.copy",
+        title: "Copy the Standup as Text",
+        category: "Software Factory",
+        icon: "copy",
+        keywords: ["summary", "chat"],
+        when: "factoryOpen",
+        run: () => copyStandup("text"),
+      },
+      {
+        id: "factory.standup.copyMarkdown",
+        title: "Copy the Standup as Markdown",
+        category: "Software Factory",
+        icon: "copy",
+        keywords: ["summary", "ticket"],
+        when: "factoryOpen",
+        run: () => copyStandup("markdown"),
+      },
+      {
+        id: "factory.standup.refresh",
+        title: "Write the Standup Again",
+        description: "The Lead writes it from the record as it is now",
+        category: "Software Factory",
+        icon: "refresh",
+        when: "factoryOpen",
+        enabled: changeable,
+        run: writeAgain,
       },
       {
         id: "factory.plan.open",

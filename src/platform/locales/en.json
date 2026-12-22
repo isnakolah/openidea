@@ -1,5 +1,9 @@
 {
   "debugger.php.errors": "Errors",
+  "factory.standup.done": "Done",
+  "factory.standup.moving": "Moving",
+  "factory.standup.held": "Held up",
+  "factory.standup.next": "Next",
   "vcs.imageDiff.changedPixels": "{count, plural, one {# changed pixel} other {# changed pixels}}",
   "vcs.svn.updateInfo.view": "View",
   "markdown.codeLinks.status": "Linked to code: {count, plural, one {# symbol} other {# symbols}} in {project}, {stale, plural, =0 {all found} other {# not found now}} · checked when opened",
