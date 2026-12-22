@@ -112,6 +112,34 @@ pub async fn jira_search(
     result
 }
 
+/// An issue with its whole conversation, linked issues, sub-tasks, attachments and web pages
+/// (Confluence and others). Read-only.
+#[command(trust = outside_restricted)]
+pub async fn jira_dossier(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+) -> IdeResult<ide_jira::JiraDossier> {
+    let client = client_for(host, Some(window), base_url).await?;
+    api::dossier(&client, &key, &CancellationToken::new()).await
+}
+
+/// Adds a comment written in Markdown, converted to wiki markup. Writes to Jira: only from a
+/// button the user clicked.
+#[command(trust = outside_restricted)]
+pub async fn jira_add_comment(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    markdown: String,
+) -> IdeResult<()> {
+    let client = client_for(host, Some(window), base_url).await?;
+    let wiki = ide_jira::wiki::markdown_to_wiki(&markdown).text;
+    api::add_comment(&client, &key, &wiki, &CancellationToken::new()).await
+}
+
 #[command(trust = outside_restricted)]
 pub async fn jira_transitions(
     host: &Host,
@@ -258,9 +286,11 @@ pub async fn jira_ticket_write(host: &Host, key: String, text: String, base: Opt
 ide_command::domain!(
     jira:
     jira_activity,
+    jira_add_comment,
     jira_auth_status,
     jira_clear_pat,
     jira_convert,
+    jira_dossier,
     jira_import_keychain_pat,
     jira_issue,
     jira_search,
@@ -282,7 +312,9 @@ mod tests {
         let dispatcher = Dispatcher::standard();
         for name in [
             "jira_activity",
+            "jira_add_comment",
             "jira_auth_status",
+            "jira_dossier",
             "jira_clear_pat",
             "jira_import_keychain_pat",
             "jira_issue",

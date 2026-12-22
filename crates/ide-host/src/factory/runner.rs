@@ -9,7 +9,8 @@
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, design, erase, git, landing, now_ms, prompts, review, serving, skills, tools, versions,
+    FactoryService, Listed, design, erase, git, landing, mirror, now_ms, prompts, review, serving, skills, tools,
+    versions,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -43,6 +44,8 @@ const READ_AGAIN: Duration = Duration::from_secs(2 * 60);
 const LOOK_FOR_EDITS: Duration = Duration::from_secs(60);
 /// Open pull requests are read this often.
 const READ_REVIEWS: Duration = Duration::from_secs(2 * 60);
+/// The person's Jira tickets are read this often.
+const READ_JIRA: Duration = Duration::from_secs(3 * 60);
 /// A session has this long to begin its turn.
 const TO_BEGIN: Duration = Duration::from_secs(180);
 /// A turn that ends when its member is taken off or paused has this long to end by itself.
@@ -178,6 +181,7 @@ pub struct Running {
     read_at: Mutex<Instant>,
     /// When the open pull requests are read again.
     reviewed_at: Mutex<Instant>,
+    jira_at: Mutex<Instant>,
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
     measuring: AtomicBool,
@@ -209,6 +213,7 @@ impl Running {
             left: Mutex::default(),
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
             reviewed_at: Mutex::new(Instant::now()),
+            jira_at: Mutex::new(Instant::now()),
             busy: AtomicBool::new(false),
             measuring: AtomicBool::new(false),
         });
@@ -500,6 +505,7 @@ impl Running {
                     }
                     self.read_sources();
                     self.read_reviews();
+                    self.read_jira();
                     if looked.elapsed() >= LOOK_FOR_EDITS {
                         looked = Instant::now();
                         if let Err(e) = erase(self.look_for_edits()).await {
@@ -595,6 +601,40 @@ impl Running {
                 },
             }
         });
+    }
+
+    /// Reads the person's Jira tickets now and then, for the board's Jira cards. Like the pull
+    /// requests, with the host's own sign-ins.
+    fn read_jira(self: &Arc<Self>) {
+        {
+            let mut at = self.jira_at.lock();
+            if Instant::now() < *at {
+                return;
+            }
+            *at = Instant::now() + READ_JIRA;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            tokio::select! {
+                _ = running.stop.cancelled() => {}
+                read = erase(running.mirror_jira()) => if let Err(e) = read {
+                    tracing::info!("factory: reading the Jira tickets: {}", e.message);
+                },
+            }
+        });
+    }
+
+    async fn mirror_jira(&self) -> IdeResult<()> {
+        let host = self.host()?;
+        let Some(tickets) = mirror::read(&host, &self.places.root, &self.stop).await? else { return Ok(()) };
+        let same = {
+            let tickets = tickets.clone();
+            self.factory.read(move |s| engine::mirror::unchanged(s, &tickets)).await?
+        };
+        if !same {
+            self.factory.record(move |c| engine::mirror::sync(c, tickets)).await?;
+        }
+        Ok(())
     }
 
     async fn watch_reviews(&self) -> IdeResult<()> {

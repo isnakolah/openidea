@@ -1,6 +1,6 @@
 /** The board, the Lead, the team and the plan, as the design's screens show them. */
 import { executeAction } from "@/platform/actions";
-import type { FactorySnapshot, Member, Message, PullRequest } from "@/platform/ipc";
+import type { FactorySnapshot, Member, Message, Mirror, PullRequest, TaskState } from "@/platform/ipc";
 import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
@@ -765,6 +765,71 @@ function PullRequests(): Scene {
   );
 }
 
+/** A Jira ticket the board only shows, as the host reads it every few minutes. */
+function jiraCard(id: number, key: string, title: string, state: TaskState, over: Partial<Mirror> = {}) {
+  const mirror: Mirror = {
+    kind: "assigned",
+    key,
+    status: "ToDo",
+    category: "new",
+    issueType: "Story",
+    assignee: "Dana",
+    updated: "2026-12-22T09:49:35.000+0000",
+    pullRequests: [],
+    gone: false,
+    ...over,
+  };
+  return card(id, {
+    title,
+    state,
+    line: `${mirror.status} in Jira`,
+    external: {
+      provider: "Jira",
+      label: key,
+      url: `https://jira.example.org/browse/${key}`,
+      state: mirror.status,
+      pending: null,
+    },
+    mirror,
+  });
+}
+
+/** The board of a team that works from Jira: the person's tickets stand beside the team's own work. */
+function JiraTickets(): Scene {
+  const base = PullRequests();
+  const pr = (id: number, status: string, source: string) => ({
+    id,
+    title: `[${source.split("/")[1]!.slice(0, 7)}] ${source}`,
+    url: `https://dev.azure.com/example/project/_git/repo/pullrequest/${id}`,
+    status,
+    draft: false,
+    source,
+    target: "main",
+    approvals: status === "completed" ? 2 : 0,
+  });
+  const tickets = [
+    jiraCard(60, "CRT-692", "Call the validation on save and confirm", "planned"),
+    jiraCard(61, "CRT-799", "Rehearse the disaster recovery in nonprod", "review", {
+      status: "Review",
+      category: "indeterminate",
+      pullRequests: [pr(8801, "active", "feature/CRT-799-dr-rehearsal")],
+    }),
+    jiraCard(62, "CRT-670", "Store SCRA level overrides", "testing", {
+      status: "Testing",
+      category: "indeterminate",
+      pullRequests: [pr(8790, "completed", "feature/CRT-670-scra-overrides")],
+    }),
+    jiraCard(63, "CRT-819", "Override SCRA levels page for QoI users", "review", {
+      kind: "following",
+      status: "Review",
+      category: "indeterminate",
+      assignee: "Jo",
+    }),
+  ];
+  const factory = base.factory!;
+  return { ...base, factory: { ...factory, cards: [...factory.cards, ...tickets] } };
+}
+
 const DELIVERED = ["Opening hours", "Footer links", "Photo gallery", "Address and map", "Image sizes", "Privacy page"];
 
 function FirstBoard(): Scene {
@@ -1168,6 +1233,7 @@ export const boardScenes: Scenes = {
   LeadOffline,
   Decisions3,
   PullRequests,
+  JiraTickets,
   SessionCard,
   Outside,
   Closed,

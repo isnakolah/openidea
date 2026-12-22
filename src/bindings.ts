@@ -1667,12 +1667,18 @@ export const commands = {
 	 *  Starts the window's game out of sight, to be shown as pictures; `from` is the one it takes
 	 *  over from, which ends.
 	 */
-	gameOpen: (width: number, height: number, from: number | null, candidate: GameCandidate | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from, candidate })),
+	gameOpen: (width: number, height: number, from: number | null, candidate: {
+	task: number,
+	letter: string,
+} | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from, candidate })),
 	/**
-	 *  Compiles and imports the window's game; answers whether it has C#. A build that fails is an
-	 *  error listing the compiler's errors.
+	 *  Compiles and imports the window's game, or a candidate's in a copy made for it; answers
+	 *  whether it has C#. A build that fails is an error listing the compiler's errors.
 	 */
-	gamePrepare: (candidate: GameCandidate | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare", { candidate })),
+	gamePrepare: (candidate: {
+	task: number,
+	letter: string,
+} | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare", { candidate })),
 	/**  The game's current frame, as a base64 PNG. */
 	gameScreenshot: (game: number) => typedError<string, IdeError>(__TAURI_INVOKE("game_screenshot", { game })),
 	/**  Lays the game over its placeholder (CSS pixels of the IDE's page), or hides it. */
@@ -1682,7 +1688,10 @@ export const commands = {
 	 *  until `game_set_frame` places it. `from` is the game it takes over from: its state comes along
 	 *  and it goes on showing until `game_stop`; the window's other games end.
 	 */
-	gameStart: (width: number, height: number, from: number | null, candidate: GameCandidate | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
+	gameStart: (width: number, height: number, from: number | null, candidate: {
+	task: number,
+	letter: string,
+} | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
 	/**
 	 *  Keeps the game's current picture for a comment pinned on it; answers its digest, or `None`
 	 *  in a project without a factory.
@@ -1929,11 +1938,21 @@ export const commands = {
 	 *  criteria edits, comments), newest first, at most `limit` (5 when left out). Read-only.
 	 */
 	jiraActivity: (baseUrl: string | null, key: string, limit: number | null) => typedError<JiraActivity[], IdeError>(__TAURI_INVOKE("jira_activity", { baseUrl, key, limit })),
+	/**
+	 *  Adds a comment written in Markdown, converted to wiki markup. Writes to Jira: only from a
+	 *  button the user clicked.
+	 */
+	jiraAddComment: (baseUrl: string | null, key: string, markdown: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_add_comment", { baseUrl, key, markdown })),
 	/**  Which site the window's Jira commands use and whether a token is saved for it. */
 	jiraAuthStatus: (baseUrl: string | null) => typedError<JiraAuthStatus, IdeError>(__TAURI_INVOKE("jira_auth_status", { baseUrl })),
 	jiraClearPat: (baseUrl: string) => typedError<null, IdeError>(__TAURI_INVOKE("jira_clear_pat", { baseUrl })),
 	/**  Converts between Jira wiki markup and Markdown; `lossy` names what did not convert cleanly. */
 	jiraConvert: (text: string, to: JiraWikiTarget) => typedError<JiraConversion, IdeError>(__TAURI_INVOKE("jira_convert", { text, to })),
+	/**
+	 *  An issue with its whole conversation, linked issues, sub-tasks, attachments and web pages
+	 *  (Confluence and others). Read-only.
+	 */
+	jiraDossier: (baseUrl: string | null, key: string) => typedError<JiraDossier, IdeError>(__TAURI_INVOKE("jira_dossier", { baseUrl, key })),
 	/**
 	 *  Copies the token kept in keychain item `item` (by default `jira-ra-pat`) into the IDE's own
 	 *  store for the site, once; afterwards only the IDE's copy is read. The token is checked first.
@@ -13721,7 +13740,9 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  Sends the drafted pins of a task as one request: the next round. */
 { type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | 
 /**  News for the person, said by the Lead whoever wrote it: they hear one voice. */
-{ type: "tell"; task: number | null; text: string; proof: Proof[] } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
+{ type: "tell"; task: number | null; text: string; proof: Proof[] } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
+/**  A Jira ticket on the board becomes the team's work. */
+{ type: "handToTeam"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
 /**  A Builder hands over its work for testing. */
 { type: "handover"; task: number; note: string } | 
 /**  A Tester reports the checks of one candidate; the host refuses one without recorded proof. */
@@ -16964,6 +16985,17 @@ export type JiraActivity = {
 
 export type JiraActivityKind = "status" | "assignee" | "fixVersion" | "sprint" | "description" | "criteria" | "comment";
 
+export type JiraAttachment = {
+	id: string,
+	filename: string,
+	mimeType: string | null,
+	size: number,
+	/**  Opens with the person's own sign-in in the browser. */
+	url: string,
+	created: string | null,
+	author: string | null,
+};
+
 /**  Which token the site would be read with (Settings › Version Control › Jira). */
 export type JiraAuthStatus = {
 	/**  The site asked about: the one given, the project's workflow's, or the one a token is saved for. */
@@ -16976,10 +17008,34 @@ export type JiraAuthStatus = {
 	keychainItem: string,
 };
 
+/**  One comment, its text as Markdown. */
+export type JiraComment = {
+	id: string,
+	author: JiraUser | null,
+	created: string | null,
+	updated: string | null,
+	markdown: string,
+	/**  The user names it mentions (`[~name]`). */
+	mentions: string[],
+	/**  The comment on the issue's page. */
+	url: string,
+};
+
 /**  Text converted between Jira wiki markup and Markdown, with what the conversion could not keep. */
 export type JiraConversion = {
 	text: string,
 	lossy: string[],
+};
+
+/**  An issue with all it holds, as its page in the factory shows it. */
+export type JiraDossier = {
+	issue: JiraIssue,
+	comments: JiraComment[],
+	links: JiraIssueLink[],
+	webLinks: JiraWebLink[],
+	attachments: JiraAttachment[],
+	/**  The signed-in user's name, to tell which comments mention them. */
+	me: string | null,
 };
 
 /**  Fields `jira_update_fields` changes; the ones left out stay as they are. */
@@ -17028,6 +17084,16 @@ export type JiraIssue = {
 	transitions: JiraTransition[],
 	created: string | null,
 	updated: string | null,
+};
+
+/**  Another issue this one is linked to, or one of its sub-tasks. */
+export type JiraIssueLink = {
+	/**  How this issue relates to it, in Jira's words: "blocks", "is cloned by", "sub-task". */
+	relation: string,
+	key: string,
+	summary: string | null,
+	status: JiraStatus | null,
+	url: string,
 };
 
 /**  Another issue an issue points at (its parent, its epic). */
@@ -17105,6 +17171,16 @@ export type JiraUser = {
 	name: string | null,
 	displayName: string,
 	email: string | null,
+};
+
+/**  A page the issue points at: a Confluence page or any other web link. */
+export type JiraWebLink = {
+	title: string,
+	url: string,
+	/**  `confluence` for a Confluence page, else `web`. */
+	kind: string,
+	/**  What it is to the issue: "Wiki Page", "mentioned in". */
+	relation: string | null,
 };
 
 export type JiraWikiTarget = "markdown" | "wiki";
@@ -19598,6 +19674,40 @@ export type MethodStat = {
 	calls: number | null,
 	/**  Calls that were not recursive (`pstats`' primitive calls). */
 	primitiveCalls: number | null,
+};
+
+/**  A Jira ticket on the board, read again every few minutes. */
+export type Mirror = {
+	kind: MirrorKind,
+	/**  `CRT-719`. */
+	key: string,
+	/**  The status in Jira's own word. */
+	status: string,
+	/**  `new`, `indeterminate` or `done`. */
+	category: string | null,
+	issueType: string | null,
+	assignee: string | null,
+	/**  When Jira last changed it (ISO 8601). */
+	updated: string | null,
+	/**  The pull requests whose branch or title names the ticket, newest first. */
+	pullRequests: MirrorPullRequest[],
+	/**  Not in the person's search any more. */
+	gone?: boolean,
+};
+
+/**  Why a ticket is on the board: it is the person's, or they follow it (watch, reported it). */
+export type MirrorKind = "assigned" | "following";
+
+export type MirrorPullRequest = {
+	id: number,
+	title: string,
+	url: string,
+	/**  `active`, `completed` or `abandoned`. */
+	status: string,
+	draft: boolean,
+	source: string,
+	target: string,
+	approvals: number,
 };
 
 export type MobileConversation = {
@@ -25734,6 +25844,8 @@ export type TaskCard = {
 	/**  The Jira ticket it is for, when finished work lands by pull request. */
 	ticket?: string | null,
 	pullRequest?: PullRequest | null,
+	/**  A Jira ticket shown as Jira has it: the team leaves it until the person hands it over. */
+	mirror?: Mirror | null,
 };
 
 export type TaskChange = {

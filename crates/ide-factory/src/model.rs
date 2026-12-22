@@ -124,6 +124,47 @@ ipc! {
         ticket: Option<String>,
         #[serde(default)]
         pull_request: Option<PullRequest>,
+        /// A Jira ticket shown as Jira has it: the team leaves it until the person hands it over.
+        #[serde(default)]
+        mirror: Option<Mirror>,
+    }
+}
+ipc! {
+    /// Why a ticket is on the board: it is the person's, or they follow it (watch, reported it).
+    enum MirrorKind { Assigned, Following }
+}
+ipc! {
+    /// A Jira ticket on the board, read again every few minutes.
+    struct Mirror {
+        kind: MirrorKind,
+        /// `CRT-719`.
+        key: String,
+        /// The status in Jira's own word.
+        status: String,
+        /// `new`, `indeterminate` or `done`.
+        category: Option<String>,
+        issue_type: Option<String>,
+        assignee: Option<String>,
+        /// When Jira last changed it (ISO 8601).
+        updated: Option<String>,
+        /// The pull requests whose branch or title names the ticket, newest first.
+        pull_requests: Vec<MirrorPullRequest>,
+        /// Not in the person's search any more.
+        #[serde(default)]
+        gone: bool,
+    }
+}
+ipc! {
+    struct MirrorPullRequest {
+        id: u32,
+        title: String,
+        url: String,
+        /// `active`, `completed` or `abandoned`.
+        status: String,
+        draft: bool,
+        source: String,
+        target: String,
+        approvals: u32,
     }
 }
 ipc! { struct TaskHold { reason: HoldReason, text: String, #[specta(type = Num)] since_ms: f64 } }
@@ -1296,6 +1337,10 @@ pub enum FactoryAction {
         reason: String,
     },
     TakeBack {
+        task: u32,
+    },
+    /// A Jira ticket on the board becomes the team's work.
+    HandToTeam {
         task: u32,
     },
     Link {

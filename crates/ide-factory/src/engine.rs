@@ -9,6 +9,7 @@ mod access;
 mod decide;
 pub mod goal;
 pub mod learn;
+pub mod mirror;
 mod plan;
 mod review;
 mod start;
@@ -221,6 +222,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::OrderPlanned { tasks } => work::order(c, &tasks),
         A::SetAside { task, reason } => work::set_aside(c, task, &reason),
         A::TakeBack { task } => work::take_back(c, task),
+        A::HandToTeam { task } => mirror::hand_to_team(c, task),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),
         A::Assign { task, member } => work::assign(c, task, &member),

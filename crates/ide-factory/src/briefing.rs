@@ -57,7 +57,9 @@ pub(crate) fn briefing(state: &State, now: f64) -> Briefing {
 /// else when the last one kept is old enough.
 pub(crate) fn keep(state: &mut State, now: f64) {
     let is = briefing(state, now);
-    let columns = || state.tasks.values().filter(|t| !t.is_aside()).map(|t| (t.card.id, t.card.state)).collect();
+    let columns = || {
+        state.tasks.values().filter(|t| !t.is_aside() && !t.is_mirror()).map(|t| (t.card.id, t.card.state)).collect()
+    };
     if let Some(was) = state.book.briefings.last() {
         let old = now - was.at_ms > KEEP_MS;
         if !(old || state.book.briefed != columns()) || !news(was, &is) {
@@ -103,7 +105,7 @@ fn happening(state: &State) -> Vec<BriefLine> {
     let mut active: Vec<&TaskRecord> = state
         .tasks
         .values()
-        .filter(|t| matches!(t.card.state, TaskState::Building | TaskState::Testing) && !t.is_aside())
+        .filter(|t| matches!(t.card.state, TaskState::Building | TaskState::Testing) && !t.is_aside() && !t.is_mirror())
         .collect();
     active.sort_by(|a, b| b.card.since_ms.total_cmp(&a.card.since_ms));
     for task in active.into_iter().take(LINES) {
@@ -116,8 +118,11 @@ fn happening(state: &State) -> Vec<BriefLine> {
 }
 
 fn coming(state: &State) -> Vec<BriefLine> {
-    let mut planned: Vec<&TaskRecord> =
-        state.tasks.values().filter(|t| t.card.state == TaskState::Planned && !t.is_aside()).collect();
+    let mut planned: Vec<&TaskRecord> = state
+        .tasks
+        .values()
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
+        .collect();
     planned.sort_by_key(|t| (!t.card.next, t.card.order, t.card.id));
     planned
         .into_iter()
@@ -139,7 +144,10 @@ fn watch(state: &State, now: f64) -> Vec<BriefLine> {
             out.push(about(task, format!("{}: {}", name(task), sentence(&hold.text)), Some(hold.since_ms)));
         }
     }
-    for task in state.tasks.values().filter(|t| t.card.state != TaskState::Done && t.card.returns >= 2 && !t.is_aside())
+    for task in state
+        .tasks
+        .values()
+        .filter(|t| t.card.state != TaskState::Done && t.card.returns >= 2 && !t.is_aside() && !t.is_mirror())
     {
         let times = number_word(task.card.returns as usize, false);
         out.push(about(task, format!("{} was sent back {times} times.", name(task)), None));

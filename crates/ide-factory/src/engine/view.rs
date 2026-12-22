@@ -57,6 +57,9 @@ pub(crate) fn listed<T: Display>(items: &[T]) -> String {
 pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     let card = &task.card;
     let stored = |or: String| if card.line.is_empty() { or } else { card.line.clone() };
+    if let Some(mirror) = &card.mirror {
+        return mirror_line(mirror);
+    }
     if let Some(hold) = &card.hold {
         return hold.text.clone();
     }
@@ -118,6 +121,27 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
             None => "Done before the factory started.".into(),
         }),
     }
+}
+
+/// "Testing in Jira · PR 8768 merged".
+fn mirror_line(mirror: &Mirror) -> String {
+    if mirror.gone {
+        return "No longer yours in Jira.".into();
+    }
+    let mut parts = vec![format!("{} in Jira", mirror.status)];
+    if mirror.kind == MirrorKind::Following {
+        parts.push(mirror.assignee.as_ref().map_or_else(|| "Nobody's".into(), |a| format!("{a}'s")));
+    }
+    if let Some(pr) = mirror.pull_requests.first() {
+        let state = match pr.status.as_str() {
+            "completed" => "merged",
+            "abandoned" => "abandoned",
+            _ if pr.draft => "draft",
+            _ => "open",
+        };
+        parts.push(format!("PR {} {state}", pr.id));
+    }
+    parts.join(" · ")
 }
 
 /// "PR 8768 · 1 approval · build running".
@@ -197,7 +221,7 @@ fn columns(state: &State) -> Vec<ColumnState> {
 }
 
 pub(crate) fn in_state(state: &State, wanted: TaskState) -> usize {
-    state.tasks.values().filter(|t| t.card.state == wanted && !t.is_aside()).count()
+    state.tasks.values().filter(|t| t.card.state == wanted && !t.is_aside() && !t.is_mirror()).count()
 }
 
 /// The middle time from Building to Done of the last finished tasks.

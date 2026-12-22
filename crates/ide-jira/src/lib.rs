@@ -3,13 +3,14 @@
 //! types the IDE shows (`model`), the endpoints (`api`), Jira wiki markup ↔ Markdown (`wiki`)
 //! and the ticket tab's local copy of an issue (`ticket`).
 //!
-//! Reads go through any caller; writes (`api::transition`, `api::update_fields`) are meant to
-//! run only from a user's click, never from an agent tool.
+//! Reads go through any caller; writes (`api::transition`, `api::update_fields`,
+//! `api::add_comment`) are meant to run only from a user's click, never from an agent tool.
 
 pub mod activity;
 pub mod api;
 pub mod auth;
 pub mod client;
+pub mod dossier;
 pub mod model;
 pub mod remote;
 pub mod ticket;
@@ -18,6 +19,7 @@ pub mod wiki;
 pub use activity::{JiraActivity, JiraActivityKind};
 pub use auth::{Auth, PatLookup};
 pub use client::JiraClient;
+pub use dossier::{JiraAttachment, JiraComment, JiraDossier, JiraIssueLink, JiraWebLink};
 pub use model::{
     JiraAuthStatus, JiraConversion, JiraFieldsUpdate, JiraIssue, JiraIssueRef, JiraIssueSummary, JiraSearchResult,
     JiraSection, JiraStatus, JiraTransition, JiraTransitionOutcome, JiraUser, JiraWikiTarget,

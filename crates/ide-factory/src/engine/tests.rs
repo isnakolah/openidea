@@ -2199,3 +2199,97 @@ fn a_merge_made_elsewhere_raises_no_alarm_about_tests() {
     w.seen(id, update(PullRequestState::Merged, vec![]));
     assert_eq!((w.is(id), told_lead(&w, "No tests were counted")), (TaskState::Done, 0));
 }
+
+fn mirrored(key: &str, status: &str, state: TaskState) -> super::mirror::MirroredTicket {
+    super::mirror::MirroredTicket {
+        title: format!("Ticket {key}"),
+        url: format!("https://jira.example/browse/{key}"),
+        state,
+        mirror: Mirror {
+            kind: MirrorKind::Assigned,
+            key: key.into(),
+            status: status.into(),
+            category: None,
+            issue_type: Some("Story".into()),
+            assignee: Some("Me".into()),
+            updated: None,
+            pull_requests: vec![],
+            gone: false,
+        },
+    }
+}
+
+impl World {
+    fn mirror(&mut self, tickets: Vec<super::mirror::MirroredTicket>) {
+        self.change(&Actor::Host, None, |c| super::mirror::sync(c, tickets)).unwrap();
+    }
+
+    fn mirror_of(&self, key: &str) -> u32 {
+        self.state.tasks.values().find(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == key)).unwrap().card.id
+    }
+}
+
+#[test]
+fn jira_tickets_sit_in_their_columns_and_nobody_works_on_them() {
+    let mut w = World::new(2, 1);
+    w.mirror(vec![
+        mirrored("CRT-1", "ToDo", TaskState::Planned),
+        mirrored("CRT-2", "In Progress", TaskState::Building),
+        mirrored("CRT-3", "Testing", TaskState::Testing),
+    ]);
+    let (todo, doing) = (w.mirror_of("CRT-1"), w.mirror_of("CRT-2"));
+    assert_eq!(w.is(todo), TaskState::Planned);
+    assert_eq!(w.is(doing), TaskState::Building);
+    w.tick(1000.0);
+    assert!(w.state.members.iter().all(|m| m.task.is_none()), "a member took a Jira ticket");
+    assert!(w.task(doing).lease.is_none());
+    // Not even when asked for it.
+    assert!(w.by("Lead", FactoryAction::Assign { task: todo, member: "Builder-1".into() }).is_err());
+    assert!(w.by("Builder-1", FactoryAction::Take { task: todo }).is_err());
+    // Real work still starts next to them.
+    let id = w.add(new_task("Search"));
+    assert!(w.state.members.iter().any(|m| m.task == Some(id)));
+    check(&w.state);
+}
+
+#[test]
+fn a_ticket_follows_jira_and_stays_when_it_leaves_the_search() {
+    let mut w = World::new(1, 1);
+    w.mirror(vec![mirrored("CRT-1", "ToDo", TaskState::Planned)]);
+    let id = w.mirror_of("CRT-1");
+    let revision = w.task(id).card.revision;
+    let same = vec![mirrored("CRT-1", "ToDo", TaskState::Planned)];
+    assert!(super::mirror::unchanged(&w.state, &same));
+    w.mirror(vec![mirrored("CRT-1", "Review", TaskState::Review)]);
+    assert_eq!(w.is(id), TaskState::Review);
+    assert!(w.task(id).card.revision > revision);
+    w.mirror(vec![]);
+    assert!(w.task(id).card.mirror.as_ref().unwrap().gone);
+    assert_eq!(super::view::line(&w.state, w.task(id)), "No longer yours in Jira.");
+    // Read again, it is one card, not two.
+    w.mirror(vec![mirrored("CRT-1", "Done", TaskState::Done)]);
+    assert_eq!(w.state.tasks.values().filter(|t| t.is_mirror()).count(), 1);
+    assert!(!w.task(id).card.mirror.as_ref().unwrap().gone);
+    check(&w.state);
+}
+
+#[test]
+fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
+    let mut w = World::new(1, 1);
+    w.mirror(vec![mirrored("CRT-1", "In Progress", TaskState::Building)]);
+    let id = w.mirror_of("CRT-1");
+    assert!(w.by("Lead", FactoryAction::HandToTeam { task: id }).is_err());
+    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    let task = w.task(id);
+    assert!(!task.is_mirror());
+    assert_eq!(task.card.state, TaskState::Planned);
+    assert_eq!(task.card.ticket.as_deref(), Some("CRT-1"));
+    assert_eq!(task.ticket.as_ref().map(|t| t.kind.clone()), Some(Some("Story".into())));
+    // Its checks come first; the next read of Jira leaves it to the team.
+    assert!(w.state.members.iter().all(|m| m.task != Some(id)));
+    w.mirror(vec![mirrored("CRT-1", "Testing", TaskState::Testing)]);
+    assert_eq!(w.is(id), TaskState::Planned);
+    assert_eq!(w.state.tasks.len(), 1);
+    assert!(w.you(FactoryAction::HandToTeam { task: id }).is_err());
+    check(&w.state);
+}

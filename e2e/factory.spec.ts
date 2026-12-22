@@ -44,6 +44,29 @@ test("a board that lands by pull request keeps its six columns on one row", asyn
   done();
 });
 
+test("Jira tickets stand in their columns, apart from the team's work, until they are handed over", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  const done = await open(page, "JiraTickets");
+  const ticket = (key: string) => page.locator("[data-card]", { hasText: key });
+  await expect(page.locator("[data-lane=planned] [data-mirror]")).toHaveCount(1);
+  await expect(page.locator("[data-lane=review] [data-mirror]")).toHaveCount(2);
+  await expect(page.locator("[data-lane=testing] [data-mirror]")).toHaveCount(1);
+  await expect(ticket("CRT-819").getByText("Following")).toBeVisible();
+  // The team's own planned work comes first.
+  const planned = await page
+    .locator("[data-lane=planned] [data-card]")
+    .evaluateAll((els) => els.map((el) => el.hasAttribute("data-mirror")));
+  expect(planned.at(-1)).toBe(true);
+  expect(planned.indexOf(true)).toBe(planned.length - 1);
+  await ticket("CRT-692").click({ button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Hand to Team" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Open in Jira" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Priority" })).toHaveCount(0);
+  done();
+});
+
 test("back to the board, and a card opens its task from the keyboard", async ({ page }) => {
   const done = await open(page, "TaskTesting");
   await page.keyboard.press("Meta+[");

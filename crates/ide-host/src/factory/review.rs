@@ -248,7 +248,7 @@ pub fn forget_branch(root: &Path, branch: &str) -> IdeResult<()> {
 }
 
 /// A Jira client for the project's site: the workflow's, else the one a token is saved for.
-async fn jira(host: &Host, root: &Path) -> IdeResult<(JiraClient, Option<Workflow>)> {
+pub(super) async fn jira(host: &Host, root: &Path) -> IdeResult<(JiraClient, Option<Workflow>)> {
     let found = {
         let root = root.to_path_buf();
         super::blocking(move || Ok(workflow(&root))).await?
