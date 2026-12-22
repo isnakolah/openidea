@@ -17,6 +17,7 @@ import type {
   Retro,
   Setup,
   Skill,
+  Standup,
   TaskDetail,
 } from "@/platform/ipc";
 import { isTauri } from "@/platform/ipc";
@@ -32,6 +33,7 @@ import { designScenes } from "./scenes/design";
 import { leadScenes } from "./scenes/lead";
 import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
+import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
 import { usageScenes } from "./usage";
@@ -52,6 +54,8 @@ export interface Scene {
   skills?: Skill[];
   retros?: Retro[];
   health?: Health;
+  /** Of today and, after it, of earlier days. */
+  standups?: Standup[];
   hits?: MemoryHit[];
   setup?: Setup | null;
   hosts?: FactoryHost[];
@@ -83,6 +87,7 @@ const scenes: Scenes = {
   ...usageScenes,
   ...ticketScenes,
   ...leadScenes,
+  ...standupScenes,
   ...setupScenes,
   ...manageScenes,
   ...healthScenes,
