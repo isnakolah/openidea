@@ -170,6 +170,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::OrderPlanned { .. }
         | A::SetAside { .. }
         | A::TakeBack { .. }
+        | A::Restart { .. }
         | A::Unlink { .. }
         | A::Assign { .. }
         | A::Land { .. }
@@ -238,6 +239,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DismissResumed
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
+        | A::TakeMerge { .. }
         | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
     }
 }
@@ -251,6 +253,7 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         | A::EditTask { task, .. }
         | A::SetAside { task, .. }
         | A::TakeBack { task }
+        | A::Restart { task }
         | A::Land { task }
         | A::AddCriterion { task, .. }
         | A::Handover { task, .. }

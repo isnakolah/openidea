@@ -412,6 +412,12 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
         PullRequestState::Open if state == TaskState::Review => {
             let task = work::get_mut(c.state, id)?;
             let new: Vec<_> = update.comments.into_iter().filter(|k| !task.seen_threads.contains(&k.thread)).collect();
+            // What it said of an earlier push is no news.
+            let conflicts = task.conflict.is_none() && update.conflict.as_deref() == Some(before.pushed.as_str());
+            if new.is_empty() && conflicts {
+                work::review_conflicts(c, id, &target, number)?;
+                return Ok(());
+            }
             if new.is_empty() {
                 c.touch(id);
                 return Ok(());

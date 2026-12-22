@@ -237,6 +237,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::OrderPlanned { tasks } => work::order(c, &tasks),
         A::SetAside { task, reason } => work::set_aside(c, task, &reason),
         A::TakeBack { task } => work::take_back(c, task),
+        A::Restart { task } => work::restart(c, task),
+        A::TakeMerge { task } => work::take_merge(c, task),
         A::HandToTeam { task } => mirror::hand_to_team(c, task),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),
@@ -358,6 +360,7 @@ fn sign_of_life(c: &mut Change<'_>, name: &str) {
         if let Some(lease) = task.lease.as_mut().filter(|l| l.member == name) {
             lease.until_ms = now + LEASE_MS;
             task.failed_restarts = 0;
+            task.silent_ms = None;
         }
     }
 }
@@ -539,7 +542,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::Integrate { candidate }, O::Integrated { landing }) => {
             work::landed(c, required(effect)?, candidate, landing)?;
         }
-        (K::Integrate { candidate }, O::Rejected { reason, proof, conflict }) => {
+        (K::Integrate { candidate }, O::Rejected { reason, proof, conflict, files }) => {
+            let conflict = conflict.then_some(files);
             work::rejected(c, required(effect)?, candidate, &reason, proof, conflict)?;
         }
         (K::PrepareTry { version }, O::Prepared { folder }) => goal::prepared(c, Some(*version), Some(folder)),
@@ -711,6 +715,9 @@ pub fn tick(c: &mut Change<'_>) {
         .collect();
     for (task, member) in lost {
         if !c.pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. })) {
+            if let Some(t) = c.state.tasks.get_mut(&task) {
+                t.silent_ms = t.silent_ms.or(t.lease.as_ref().map(|l| l.until_ms - LEASE_MS));
+            }
             work::start_again(c, task, &member);
         }
     }

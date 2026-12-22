@@ -20,6 +20,8 @@ const RETRY: &str = "retry";
 /// The person says it in their own words, whatever was offered. It never allows anything by itself.
 const OWN: &str = "own";
 const LINK: &str = "link";
+/// The person brought a task together with its branch.
+const MERGED: &str = "merged";
 pub(super) const OPEN: &str = "open";
 /// Choosing it moves the project to its next stage.
 const NEXT_STAGE: &str = "next-stage";
@@ -385,6 +387,31 @@ pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
     put(c, d);
 }
 
+/// The task and what landed meanwhile changed the same lines, and one of them has to give way.
+pub(super) fn merge(c: &mut Change<'_>, task: u32, conflict: &MergeConflict) {
+    let Some(letter) = c.state.tasks.get(&task).and_then(|t| t.candidate()).map(|k| k.letter.clone()) else { return };
+    let branch = &conflict.branch;
+    let mut d = blank(
+        DecisionKind::Stuck,
+        Some(task),
+        format!("The same lines were changed on {branch} too. Which ones stay?"),
+    );
+    // One question for each time: an answered one stays on the record.
+    d.id = format!("merge-{task}-{letter}-{}", c.now_ms as u64);
+    let place = if conflict.files.is_empty() { String::new() } else { format!(" in {}", listed(&conflict.files)) };
+    d.why = Some(format!(
+        "{branch} moved on while #{task} was built, and both changed the same lines{place}. Open the merge in the task to \
+         choose line by line, or let the Builder do it."
+    ));
+    d.options = vec![
+        option("builder", "Let the Builder do it", "It brings both together and hands it over again.", true),
+        option(MERGED, "I merged it", "In the task's own files. It is checked again before it lands.", false),
+    ];
+    d.proof = conflict.proof.iter().cloned().collect();
+    d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
+    put(c, d);
+}
+
 /// A request for access that only the person may answer. The member goes on meanwhile.
 pub(super) fn about_grant(c: &mut Change<'_>, g: &Grant, why: &str) {
     let mut d =
@@ -580,6 +607,10 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
                 CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
                 _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
             }
+            return Ok(());
+        }
+        (DecisionKind::Stuck, Some(task)) if d.id.starts_with("merge-") => {
+            work::merge_answered(c, task, chosen == MERGED, note.as_deref())?;
             return Ok(());
         }
         (DecisionKind::Stuck, Some(task)) => match chosen {

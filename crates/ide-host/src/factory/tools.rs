@@ -33,6 +33,7 @@ const LEAD_ACTIONS: &[&str] = &[
     "orderPlanned",
     "setAside",
     "takeBack",
+    "restart",
     "link",
     "unlink",
     "answerAccess",
@@ -346,7 +347,7 @@ fn list() -> Vec<Tool> {
             "board_lead",
             "Lead: everything else you decide. `action.type` with its fields: editTask {task, revision, change: {title, goal, \
              size, priority, includes, excludes, mayTouch, after, checks, personJudges}}; orderPlanned {tasks}; setAside {task, reason}; \
-             takeBack {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveForTask | \
+             takeBack {task}; restart {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveForTask | \
              approveOnce | approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \

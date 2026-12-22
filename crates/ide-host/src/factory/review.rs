@@ -207,6 +207,7 @@ pub async fn read(
         comments,
         merge_commit: None,
         note: None,
+        conflict: details.source_commit.filter(|_| details.pr.merge_status.as_deref() == Some("conflicts")),
     };
     let merged = (state == PullRequestState::Merged).then_some(details.merge_commit).flatten();
     Ok((update, merged))
