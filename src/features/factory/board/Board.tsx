@@ -31,6 +31,7 @@ import {
   isFiltered,
   isFirstBoard,
   isFixed,
+  landsByPullRequest,
   lanesOf,
   leadAway,
   moveFrom,
@@ -140,7 +141,11 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     });
   }, [factory, ordered]);
 
-  const lanes = useMemo(() => lanesOf({ cards, columns: factory.columns }, filter), [cards, factory.columns, filter]);
+  const pullRequests = landsByPullRequest(factory);
+  const lanes = useMemo(
+    () => lanesOf({ cards, columns: factory.columns }, filter, pullRequests),
+    [cards, factory.columns, filter, pullRequests],
+  );
   const filtering = isFiltered(filter);
   const first = isFirstBoard(factory);
   const visible = useMemo(
@@ -488,6 +493,8 @@ function Empty({
         return first
           ? tx("What is built is tried out here.")
           : tx("Every card is tried out here, never by who built it.");
+      case "review":
+        return tx("Cards wait here while their pull request is reviewed. They land when it is merged.");
       case "needsYou":
         return bare || first ? tx("Only what you kept for yourself arrives here.") : tx("Nothing is waiting for you.");
       case "done":

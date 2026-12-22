@@ -6,7 +6,8 @@ import clsx from "clsx";
 import { createElement, useState, type ReactNode } from "react";
 import { executeAction, getAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { CheckState, Decision, FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import { openExternalUrl } from "@/platform/openUrl";
+import type { CheckState, Decision, FactorySnapshot, PullRequest, TaskDetail } from "@/platform/ipc";
 import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
 import { showAgentView, useAgentPlace } from "@/workbench/contributions";
 import { inOrder } from "../shared/decide";
@@ -28,6 +29,7 @@ const NAMES: Record<WayStep["id"], { now: string; was: string }> = {
   planned: { now: "Planned", was: "Planned" },
   building: { now: "Building", was: "Built" },
   testing: { now: "Trying it out", was: "Tried" },
+  review: { now: "In review", was: "Reviewed" },
   done: { now: "Done", was: "Done" },
 };
 
@@ -125,6 +127,53 @@ function Fact({ name, children }: { name: string; children: ReactNode }) {
   );
 }
 
+/** Something that lives elsewhere; it opens in the browser where its address is known. */
+function Outside({ url, tip, children }: { url: string | null; tip: string; children: string }) {
+  if (!url) return children;
+  return (
+    <button
+      type="button"
+      className={styles.link}
+      onClick={() => void openExternalUrl(url)}
+      {...tooltipAttrs(tip, undefined, true)}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Where the work waits when it lands by pull request, and what its reviewers said. */
+function InReview({ pr }: { pr: PullRequest }) {
+  const tx = useTx();
+  const open = pr.state === "open";
+  return (
+    <section>
+      <h2>
+        {tx`Pull request ${pr.id}`}
+        <small>{open ? tx("Open") : pr.state === "merged" ? tx("Merged") : tx("Abandoned")}</small>
+      </h2>
+      <dl className={styles.facts}>
+        <Fact name={tx("Into")}>{pr.target}</Fact>
+        {open && (
+          <Fact name={tx("Approvals")}>
+            {pr.rejections > 0 ? tx`${pr.approvals}, ${pr.rejections} rejected` : pr.approvals}
+          </Fact>
+        )}
+        {open && <Fact name={tx("Open comments")}>{pr.threads}</Fact>}
+        {open && pr.checks && <Fact name={tx("Checks")}>{pr.checks}</Fact>}
+      </dl>
+      {open && pr.threads > 0 && (
+        <p className={styles.said}>{tx("I fix what reviewers ask for. Replies in the pull request are yours.")}</p>
+      )}
+      {pr.url && (
+        <Button size="small" onClick={() => void openExternalUrl(pr.url!)}>
+          Open the Pull Request
+        </Button>
+      )}
+    </section>
+  );
+}
+
 function Facts({ detail, factory }: { detail: TaskDetail; factory: FactorySnapshot }) {
   const tx = useTx();
   const { card, landing, timeMs, links } = detail;
@@ -165,6 +214,13 @@ function Facts({ detail, factory }: { detail: TaskDetail; factory: FactorySnapsh
             </button>
           </Fact>
         )}
+        {detail.ticket && (
+          <Fact name={tx("Ticket")}>
+            <Outside url={detail.ticket.url} tip={detail.ticket.title}>
+              {detail.ticket.key}
+            </Outside>
+          </Fact>
+        )}
         {!done && first.length > 0 && <Fact name={tx("Needs first")}>{tasks(first)}</Fact>}
         {next.length > 0 && <Fact name={done ? tx("Makes room for") : tx("Waiting for it")}>{tasks(next)}</Fact>}
         {!done && detail.excludes.length > 0 && <Fact name={tx("Not part of it")}>{detail.excludes.join(", ")}</Fact>}
@@ -190,7 +246,11 @@ function Facts({ detail, factory }: { detail: TaskDetail; factory: FactorySnapsh
 /** What else an answer touches, in place of the facts while it waits. */
 function Touches({ decision, factory, task }: { decision: Decision; factory: FactorySnapshot; task: number }) {
   const tx = useTx();
-  const { about, rest } = meaningOf(decision);
+  const meaning = meaningOf(decision);
+  const { about } = meaning;
+  // One side alone is no choice, but a fact.
+  const rest =
+    meaning.sides.length === 1 ? [...meaning.sides.map((s) => `${s.title}: ${s.text}`), ...meaning.rest] : meaning.rest;
   const waits = decision.blocks.filter((id) => id !== task && !about.some((a) => a.task === id));
   const files = decision.diff?.match(/^\+\+\+ /gm)?.length ?? 0;
   if (!about.length && !rest.length && !waits.length && !files) return null;
@@ -416,11 +476,11 @@ export function Overview({ detail, factory }: { detail: TaskDetail; factory: Fac
       )}
       <div className={styles.below}>
         <Works detail={detail} />
-        {decision ? (
-          <Touches decision={decision} factory={factory} task={card.id} />
-        ) : (
-          <Facts detail={detail} factory={factory} />
-        )}
+        <div className={styles.beside}>
+          {decision && <Touches decision={decision} factory={factory} task={card.id} />}
+          {(!decision || decision.kind === "pullRequest") && <Facts detail={detail} factory={factory} />}
+          {card.pullRequest && <InReview pr={card.pullRequest} />}
+        </div>
       </div>
       {passed !== null && (
         <button

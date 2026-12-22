@@ -10,6 +10,7 @@ mod decide;
 pub mod goal;
 pub mod learn;
 mod plan;
+mod review;
 mod start;
 mod talk;
 mod team;
@@ -28,9 +29,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use access::use_access;
+pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use team::members_of;
 pub(crate) use work::ASKED;
+pub use work::claim_version;
 pub use work::manual_edit;
 
 const MINUTE: f64 = 60_000.0;
@@ -84,6 +87,8 @@ pub struct Book {
     pub stuck: BTreeMap<u32, u32>,
     /// Held tasks the Lead was reminded of: when, and how often.
     pub reminded: BTreeMap<u32, (f64, u32)>,
+    /// Version numbers the host took for a commit before the version is recorded, by number.
+    pub claimed: BTreeMap<u32, String>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -116,6 +121,10 @@ pub enum Undo {
     },
     Specialist {
         member: String,
+    },
+    /// A ticket the factory linked by itself.
+    Ticket {
+        task: u32,
     },
     /// Only the Lead can put it back: it is asked to.
     Ask,
@@ -519,6 +528,35 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 );
             }
         }
+        (K::DescribePullRequest { candidate }, O::Described { diff }) => {
+            decide::described(c, required(effect)?, candidate, diff);
+        }
+        (K::OpenPullRequest { .. }, O::PullRequestOpened { pull_request, note }) => {
+            review::opened(c, required(effect)?, pull_request, note)?;
+        }
+        (K::PushUpdate { candidate }, O::Pushed { commit }) => {
+            review::pushed(c, required(effect)?, candidate, commit)?;
+        }
+        (K::FindTicket { keys }, O::TicketFound { ticket }) => {
+            review::found_ticket(c, required(effect)?, keys, ticket)?
+        }
+        (K::FindTicket { keys }, O::NoTicket { reason, unreachable }) => {
+            review::no_ticket(c, required(effect)?, keys, &reason, unreachable);
+        }
+        (K::FindTicket { keys }, O::Failed { reason }) => {
+            if gave_up {
+                review::no_ticket(c, required(effect)?, keys, &reason, true);
+            }
+        }
+        (K::OpenPullRequest { .. } | K::PushUpdate { .. }, O::Failed { reason }) => {
+            if gave_up {
+                let what = match effect.kind {
+                    K::OpenPullRequest { .. } => "Opening the pull request",
+                    _ => "Pushing to the pull request",
+                };
+                work::hold_and_ask(c, required(effect)?, &format!("{what} failed {} times: {reason}", effect.attempts));
+            }
+        }
         (K::RestoreVersion { version }, O::Restored { commit }) => work::restored(c, *version, commit)?,
         (K::RestoreVersion { version }, O::Failed { reason }) => {
             if gave_up {
@@ -544,6 +582,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             let what = match kind {
                 K::Integrate { candidate } => format!("merging candidate {candidate}"),
                 K::RestoreVersion { version } => format!("going back to Version {version}"),
+                K::OpenPullRequest { .. } => "opening the pull request".into(),
+                K::PushUpdate { .. } => "adding to the pull request".into(),
                 K::StartWork { .. } => "the last step".into(),
                 _ => "a step".into(),
             };
@@ -647,6 +687,7 @@ pub fn tick(c: &mut Change<'_>) {
     overdue(c);
     work::forgotten(c);
     goal::still(c);
+    review::look_up_tickets(c);
     team::let_go(c, IDLE_MS);
 }
 

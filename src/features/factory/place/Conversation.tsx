@@ -16,7 +16,7 @@ import {
 } from "@/workbench/contributions";
 import { isFixed, lead, waitingDecisions } from "../board/model";
 import { recorded } from "../shared/attachments";
-import { answerDecision, inOrder, wantsWords } from "../shared/decide";
+import { answerDecision, inOrder, wantsWords, suggestedTicket, ticketIn, wantsTicket } from "../shared/decide";
 import { ProofTag } from "../shared/Message";
 import { TaskRef } from "../shared/ui";
 import { act, refused, useFactory } from "../store";
@@ -85,17 +85,23 @@ function Below({
   );
 }
 
+const asksTicket = (d: Decision): boolean => d.options.some(wantsTicket);
+
 function questionOf(waiting: readonly Decision[]): TalkQuestion | null {
   const [d] = waiting;
   if (!d) return null;
+  const suggested = suggestedTicket(d);
   return {
     id: `${d.id}:${d.revision}`,
     text: d.question,
     // Asking for a change is saying it: that is what the message box under the question is for.
-    options: inOrder(d.options).filter((o) => !wantsWords(o)),
+    // A ticket the record already names is one press away; another one is written.
+    options: inOrder(d.options).flatMap((o) =>
+      wantsTicket(o) && suggested ? [{ ...o, label: tx`Link ${suggested}` }] : wantsWords(o) ? [] : [o],
+    ),
     more: waiting.length - 1,
     answer: async (option) => {
-      const outcome = await answerDecision(d, option);
+      const outcome = await answerDecision(d, option, asksTicket(d) && option === "link" ? suggested : null);
       if (outcome === "stale") throw new Error(tx("The question changed in the meantime. Read it again."));
     },
   };
@@ -169,7 +175,8 @@ function LeadTalk({
   const send = useCallback(
     async ({ text, files, images }: TalkSent): Promise<boolean> => {
       if (!fresh && first && text && !files.length && !images.length && !asksBack(text)) {
-        const outcome = await answerDecision(first, "own", text);
+        const ticket = asksTicket(first) ? ticketIn(text) : null;
+        const outcome = await (ticket ? answerDecision(first, "link", ticket) : answerDecision(first, "own", text));
         if (outcome === "done") return true;
         if (outcome === "failed") return false;
       }
@@ -204,9 +211,11 @@ function LeadTalk({
       placeholder={
         fresh
           ? t("What do you want built next?")
-          : task !== null && factory.kind.surface === "game"
-            ? t("Message the Lead, or pause and point at it")
-            : t("Message the Lead")
+          : first && asksTicket(first)
+            ? t("Write the ticket's key, such as CRT-719")
+            : task !== null && factory.kind.surface === "game"
+              ? t("Message the Lead, or pause and point at it")
+              : t("Message the Lead")
       }
       off={host.connected ? null : t`${host.name} is not connected. You can write now and send it later.`}
       show={show && { id: show.message, turn: show.turn }}

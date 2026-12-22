@@ -71,7 +71,17 @@ const sshSession = (host = "me@devbox", commands = ["host_metrics", "host_end_pr
   takenOver: false,
 });
 
+/** Opens the resources popup from the host's name, as the bar does while the host is under no pressure. */
+const openFromHostName = () => {
+  const item = document.createElement("div");
+  item.dataset.statusItem = "remote.location";
+  item.append(document.createElement("button"));
+  document.body.append(item);
+  act(() => useRemoteResources.setState({ popupOpen: true }));
+};
+
 afterEach(() => {
+  document.querySelectorAll('[data-status-item="remote.location"]').forEach((item) => item.remove());
   localStorage.removeItem("openidea.remote.processSort");
   closeChangeLimitsDialog();
   disableRemote();
@@ -161,13 +171,10 @@ describe("remote resources widget and dashboard", () => {
       await refreshRemoteResources(false);
     });
     expect(remoteCalls[0]).toEqual({ cmd: "host_metrics", args: { includeProcesses: false } });
-    const pill = screen.getByRole("button", { name: /Remote host resources:/ });
-    expect(pill.textContent).toContain("34% · 6G");
-    expect(pill.textContent).not.toContain("Net");
-    expect(pill.textContent).not.toContain("Disk");
-
+    // A host under no pressure adds nothing to the bar; its name opens the resources.
+    expect(screen.queryByRole("button", { name: /Remote host resources:/ })).toBeNull();
+    openFromHostName();
     await act(async () => {
-      fireEvent.click(pill);
       await refreshRemoteResources(true);
     });
 
@@ -398,10 +405,7 @@ describe("remote resources widget and dashboard", () => {
     await act(async () => {
       await refreshRemoteResources(false);
     });
-    const pill = screen.getByRole("button", { name: /Remote host resources:/ });
-    await act(async () => {
-      fireEvent.click(pill);
-    });
+    openFromHostName();
 
     const changeBtn = screen.getByRole("button", { name: "Change Limits…" });
     await act(async () => {

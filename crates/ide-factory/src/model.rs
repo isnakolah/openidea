@@ -33,8 +33,8 @@ macro_rules! ipc {
 // The board
 
 ipc! {
-    /// The board's columns, in order.
-    enum TaskState { Planned, Building, Testing, NeedsYou, Done }
+    /// The board's columns, in order. `Review`: its pull request waits to be merged.
+    enum TaskState { Planned, Building, Testing, Review, NeedsYou, Done }
 }
 ipc! { enum TaskSize { Small, Medium, Large } }
 ipc! { enum TaskPriority { Low, Normal, High } }
@@ -119,6 +119,11 @@ ipc! {
         /// Where an external board keeps it (Quipu, GitHub…).
         external: Option<ExternalRef>,
         revision: u32,
+        /// The Jira ticket it is for, when finished work lands by pull request.
+        #[serde(default)]
+        ticket: Option<String>,
+        #[serde(default)]
+        pull_request: Option<PullRequest>,
     }
 }
 ipc! { struct TaskHold { reason: HoldReason, text: String, #[specta(type = Num)] since_ms: f64 } }
@@ -132,6 +137,46 @@ ipc! {
         state: Option<String>,
         /// Set when the provider has not confirmed something the board would otherwise claim.
         pending: Option<String>,
+    }
+}
+
+ipc! {
+    /// The existing ticket a task is for ([`LandingMode::PullRequest`]).
+    struct Ticket {
+        /// `CRT-719`.
+        key: String,
+        title: String,
+        /// The issue type, which names the branch (`fix/…`, `feature/…`).
+        kind: Option<String>,
+        url: Option<String>,
+    }
+}
+ipc! { enum PullRequestState { Open, Merged, Abandoned } }
+ipc! {
+    /// The pull request a task's work waits in.
+    struct PullRequest {
+        /// `azureDevOps`.
+        provider: String,
+        id: u32,
+        url: Option<String>,
+        title: String,
+        source: String,
+        target: String,
+        state: PullRequestState,
+        approvals: u32,
+        rejections: u32,
+        /// Builds and policies in a few words: "build running".
+        checks: Option<String>,
+        /// Comment threads that are not resolved.
+        threads: u32,
+        /// The candidate whose commit was pushed last, and the commit.
+        candidate: String,
+        pushed: String,
+        merge_commit: Option<String>,
+        #[specta(type = Num)]
+        opened_ms: f64,
+        #[specta(type = Option<Num>)]
+        checked_ms: Option<f64>,
     }
 }
 
@@ -372,6 +417,8 @@ ipc! {
         edits: Vec<ManualEdit>,
         landing: Option<Landing>,
         cleanup: Option<CleanupReceipt>,
+        /// The full ticket; the card names only its key.
+        ticket: Option<Ticket>,
         /// The proven checks of the integrated result.
         #[specta(type = Option<Num>)]
         time_ms: Option<f64>,
@@ -443,7 +490,7 @@ ipc! {
     }
 }
 
-ipc! { enum DecisionKind { Result, Protected, Limit, Plan, Choice, Publish, Stuck } }
+ipc! { enum DecisionKind { Result, Protected, Limit, Plan, Choice, Publish, Stuck, Ticket, PullRequest } }
 ipc! { enum DecisionState { Waiting, Answered, Withdrawn } }
 ipc! {
     struct DecisionOption {
@@ -634,7 +681,22 @@ ipc! {
         branch: String,
         lead_may_add_tasks: bool,
         lead_may_add_specialists: bool,
+        #[serde(default)]
+        landing: LandingMode,
     }
+}
+
+/// How finished work lands.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum LandingMode {
+    /// The factory merges it into [`Delegation::branch`] here.
+    #[default]
+    Merge,
+    /// Each task is for an existing ticket. Its branch is pushed and a pull request opened once
+    /// the person agrees; it lands when the pull request is merged. `target`: the repository's
+    /// default branch when `None`.
+    PullRequest { target: Option<String> },
 }
 ipc! {
     struct RoleSetup {

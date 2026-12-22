@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { registerAction } from "@/platform/actions";
 import { useEditorRegistry } from "@/editor/api";
 import { useProject } from "@/platform/project";
-import { ServerStatus } from "./ServerStatus";
+import { ServerStatus, useServersPopup } from "./ServerStatus";
 import { useServers, type ServerEntry } from "./servers";
 import { useToolInstalls, useToolUpdates } from "@/workbench/contributions";
 
@@ -25,13 +25,24 @@ const ISSUE_49 =
 const server = (status: ServerEntry["status"], message: string | null): ServerEntry =>
   ({ id: 1, name: "jdtls", status, message, languages: ["Java"], root: null }) as unknown as ServerEntry;
 
+/** Opens the popup as This File's menu does when the servers are fine and the bar shows no button. */
+const openFromCorner = () => {
+  const corner = document.createElement("div");
+  corner.dataset.statusFile = "";
+  document.body.append(corner);
+  act(() => useServersPopup.setState({ open: true }));
+  return corner;
+};
+
 afterEach(() => {
+  document.querySelectorAll("[data-status-file]").forEach((corner) => corner.remove());
   fileIconName.mockClear();
   useServers.setState({ servers: new Map() });
   useToolUpdates.setState({ latest: {}, canInstall: {} });
   useToolInstalls.setState({ installing: {} });
   useEditorRegistry.setState({ active: null });
   useProject.setState({ project: null });
+  useServersPopup.setState({ open: false });
 });
 
 describe("Language server status popup", () => {
@@ -41,7 +52,7 @@ describe("Language server status popup", () => {
     useEditorRegistry.setState({ active: file(10, "/work/First.java") });
     useServers.setState({
       servers: new Map([
-        [1 as never, server("ready", null)],
+        [1 as never, server("starting", null)],
         [2 as never, { ...server("crashed", null), id: 2 as never, name: "java-analyzer" }],
       ]),
     });
@@ -76,7 +87,7 @@ describe("Language server status popup", () => {
       servers: new Map(
         (["pyright", "ruff", "ty"] as const).map((name, i) => [
           (i + 1) as never,
-          { ...server("ready", null), id: (i + 1) as never, name, languages: ["Python"] },
+          { ...server(i ? "ready" : "starting", null), id: (i + 1) as never, name, languages: ["Python"] },
         ]),
       ),
     });
@@ -131,7 +142,7 @@ describe("Language server status popup", () => {
 
   it("shows no update mark without one", () => {
     const off = registerAction({ id: "tools.install", title: "Install", run: () => {} });
-    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
+    useServers.setState({ servers: new Map([[1 as never, server("starting", null)]]) });
     render(<ServerStatus />);
     const button = screen.getByRole("button", { name: "Language servers" });
     expect(button).toHaveAttribute("data-tooltip", "Language servers");
@@ -146,13 +157,21 @@ describe("Language server status popup", () => {
     useEditorRegistry.setState({
       active: { ctx: { doc: 10, path: "/work/module.yaml", language: "yaml" } } as never,
     });
-    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
+    useServers.setState({ servers: new Map([[1 as never, server("starting", null)]]) });
     documentServers.mockImplementation(async () => ({ status: "ok", data: [1] }));
     render(<ServerStatus />);
     await screen.findByRole("button", { name: "Language servers: jdtls" });
     // The whole path as the file name, or a missing path, would never match a plugin's
     // file-icon patterns (e.g. Amper's module.yaml brand icon).
     expect(fileIconName).toHaveBeenCalledWith("module.yaml", "/work/module.yaml");
+  });
+
+  it("says nothing on the bar while the servers are fine, and opens over the file corner", () => {
+    useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
+    render(<ServerStatus />);
+    expect(screen.queryByRole("button", { name: /Language servers/ })).toBeNull();
+    openFromCorner();
+    expect(screen.getByRole("button", { name: "Restart jdtls" })).toBeInTheDocument();
   });
 
   it("offers Download JDK N when jdtls can't start for want of a JDK", () => {
@@ -171,7 +190,7 @@ describe("Language server status popup", () => {
     const off = registerAction({ id: "tools.languageServers", title: "Language Servers…", run: ({ arg }) => run(arg) });
     useServers.setState({ servers: new Map([[1 as never, server("ready", null)]]) });
     render(<ServerStatus />);
-    fireEvent.click(screen.getByRole("button", { name: /Language servers/ }));
+    openFromCorner();
     fireEvent.click(screen.getByRole("button", { name: "Configure jdtls…" }));
     expect(run).toHaveBeenCalledWith("jdtls");
     expect(screen.queryByRole("button", { name: "Configure jdtls…" })).toBeNull();
@@ -211,9 +230,11 @@ describe("Language server status popup", () => {
     ] as const) {
       useServers.setState({ servers: new Map([[1 as never, server(status, null)]]) });
       const { unmount } = render(<ServerStatus />);
-      fireEvent.click(screen.getByRole("button", { name: /Language servers/ }));
+      const corner = openFromCorner();
       expect(!!screen.queryByRole("button", { name: "Stop jdtls" }), status).toBe(stoppable);
       unmount();
+      corner.remove();
+      useServersPopup.setState({ open: false });
     }
   });
 

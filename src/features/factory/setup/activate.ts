@@ -17,12 +17,12 @@ import { SetupStatus } from "./SetupStatus";
 import { MissingRunner, runnerTask } from "./MissingRunner";
 import { enable, SetupTab } from "./SetupTab";
 import { startSetupStore, useSetup } from "./store";
+import { dropTab, followTab, SETUP_TAB } from "./tabFollows";
 import { WelcomeFactories } from "./WelcomeFactories";
 
-const TAB = { kind: "factory.setup", key: "factory.setup" };
 const READY = "factory.setup.ready";
 
-const openTab = () => maybeEditorService()?.openInput(TAB, { preview: false });
+const openTab = () => maybeEditorService()?.openInput(SETUP_TAB, { preview: false });
 
 /** The task asked for, else the first card held for want of a runner. */
 function runnerFor(arg: unknown): number | null {
@@ -39,6 +39,7 @@ export function activateSetup(): () => void {
       title: () => tx("Factory setup"),
       icon: () => "hot-reload",
       restorable: true,
+      onClose: dropTab,
     }),
     registerEditorKind({
       kind: "factory.runner",
@@ -111,14 +112,14 @@ export function activateSetup(): () => void {
         id: "factory.setup.background",
         title: "Close the Factory Setup Tab",
         hidden: true,
-        run: async () => void (await maybeEditorService()?.closeInput?.(TAB.key)),
+        run: async () => void (await maybeEditorService()?.closeInput?.(SETUP_TAB.key)),
       },
       {
         id: "factory.setup.later",
         title: "Decide on the Factory Later",
         hidden: true,
         run: async () => {
-          await maybeEditorService()?.closeInput?.(TAB.key);
+          await maybeEditorService()?.closeInput?.(SETUP_TAB.key);
           notifications().notify({
             level: "info",
             title: "The review is saved",
@@ -134,20 +135,21 @@ export function activateSetup(): () => void {
         title: "Show the New Factory",
         hidden: true,
         run: async () => {
-          await maybeEditorService()?.closeInput?.(TAB.key);
+          await maybeEditorService()?.closeInput?.(SETUP_TAB.key);
           await executeAction("factory.board.open");
           await executeAction("factory.lead.open");
         },
       },
     ]),
     startSetupStore(),
+    followTab(),
     useProject.subscribe((s, before) => {
       if (s.project && s.project.root !== before.project?.root) void continueWish();
     }),
     useSetup.subscribe((s, before) => {
       // Told only when it finished while nobody was watching the tab.
       if (!before.setup?.reading || !s.setup || s.setup.reading || s.stopped) return;
-      if (maybeEditorService()?.activeInput?.()?.key === TAB.key || s.setup.idea !== null) return;
+      if (maybeEditorService()?.activeInput?.()?.key === SETUP_TAB.key || s.setup.idea !== null) return;
       notifications().notify({
         level: "info",
         title: "The factory review is ready",

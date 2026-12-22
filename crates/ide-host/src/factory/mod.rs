@@ -17,6 +17,7 @@ mod notify;
 mod permit;
 mod prompts;
 pub mod resources;
+pub(crate) mod review;
 mod runner;
 mod serving;
 pub mod skills;

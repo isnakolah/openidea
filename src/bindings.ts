@@ -702,6 +702,18 @@ export const commands = {
 	appMetrics: () => typedError<AppMetrics, IdeError>(__TAURI_INVOKE("app_metrics")),
 	/**  Quits: closes every window in parallel, each of which runs its own unsaved-changes check. */
 	appQuit: () => __TAURI_INVOKE<void>("app_quit"),
+	/**  The answer to a question of the quit, which the other windows take without asking. */
+	appQuitAnswer: (question: string, answer: string) => __TAURI_INVOKE<void>("app_quit_answer", { question, answer }),
+	/**  Tells the quit what closing this window would stop, so one prompt can name every window's. */
+	appQuitReport: (report: QuitReport) => __TAURI_INVOKE<void>("app_quit_report", { report }),
+	/**  What every window closing in this quit would stop; waits briefly for windows still reporting. */
+	appQuitReports: () => __TAURI_INVOKE<QuitReport[]>("app_quit_reports"),
+	/**
+	 *  This window's turn at one question of the quit (`agents`, `processes`, `factory:<id>`, …):
+	 *  ask it for every window, take the answer another window gave, or learn the quit was cancelled.
+	 *  Outside a quit it always asks.
+	 */
+	appQuitTurn: (question: string) => __TAURI_INVOKE<QuitTurn>("app_quit_turn", { question }),
 	/**
 	 *  Release notes of `version` from the update manifest (`latest.json`), read
 	 *  through the configured source: the `notes` text under `"en"` plus any
@@ -1386,7 +1398,7 @@ export const commands = {
 	 *  (and the project's `remoteEnv` on a remote host); running ones keep theirs.
 	 */
 	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
-	/**  One change asked by the person at this window. */
+	/**  One change asked by the person at this window. A ticket it links is looked up in Jira first. */
 	factoryAct: (request: FactoryRequest) => typedError<FactoryReceipt, IdeError>(__TAURI_INVOKE("factory_act", { request })),
 	/**  Accepts the review as read at `revision`: writes the agreement and starts the factory. */
 	factoryActivate: (revision: number) => typedError<null, IdeError>(__TAURI_INVOKE("factory_activate", { revision })),
@@ -11789,7 +11801,7 @@ export type Decision = {
 	revision: number,
 };
 
-export type DecisionKind = "result" | "protected" | "limit" | "plan" | "choice" | "publish" | "stuck";
+export type DecisionKind = "result" | "protected" | "limit" | "plan" | "choice" | "publish" | "stuck" | "ticket" | "pullRequest";
 
 export type DecisionOption = {
 	id: string,
@@ -11907,6 +11919,7 @@ export type Delegation = {
 	branch: string,
 	leadMayAddTasks: boolean,
 	leadMayAddSpecialists: boolean,
+	landing?: LandingMode,
 };
 
 /**  A deleted local branch, enough to restore it (IDEA's "Restore" notification action). */
@@ -17361,6 +17374,17 @@ export type Landing = {
 	unsteady?: string[],
 };
 
+/**  How finished work lands. */
+export type LandingMode = 
+/**  The factory merges it into [`Delegation::branch`] here. */
+{ type: "merge" } | 
+/**
+ *  Each task is for an existing ticket. Its branch is pushed and a pull request opened once
+ *  the person agrees; it lands when the pull request is merged. `target`: the repository's
+ *  default branch when `None`.
+ */
+{ type: "pullRequest"; target: string | null };
+
 /**  Editor › Code Style › <Language> › Tabs and Indents (unset fields inherit). */
 export type LanguageCodeStyle = LanguageCodeStyle_Serialize | LanguageCodeStyle_Deserialize;
 
@@ -21754,6 +21778,32 @@ export type PruneTarget = "containers" |
 /**  Stopped containers, unused networks, dangling images and build cache. */
 "system";
 
+/**  The pull request a task's work waits in. */
+export type PullRequest = {
+	/**  `azureDevOps`. */
+	provider: string,
+	id: number,
+	url: string | null,
+	title: string,
+	source: string,
+	target: string,
+	state: PullRequestState,
+	approvals: number,
+	rejections: number,
+	/**  Builds and policies in a few words: "build running". */
+	checks: string | null,
+	/**  Comment threads that are not resolved. */
+	threads: number,
+	/**  The candidate whose commit was pushed last, and the commit. */
+	candidate: string,
+	pushed: string,
+	mergeCommit: string | null,
+	openedMs: number,
+	checkedMs: number | null,
+};
+
+export type PullRequestState = "open" | "merged" | "abandoned";
+
 export type PullRequestSummary = {
 	number: number,
 	title: string,
@@ -22058,6 +22108,24 @@ export type PythonStubLinks = {
 export type PythonSuppression = {
 	ids: string[],
 	range: Range,
+};
+
+/**  What one window closing in a quit would stop. */
+export type QuitReport = {
+	/**  Filled in from the reporting window. */
+	window?: string,
+	project: string | null,
+	agents: string[],
+	processes: string[],
+};
+
+/**
+ *  A window's turn at one question of a quit: it asks for every window, takes the answer another
+ *  window gave, or learns that the quit was cancelled (neither set).
+ */
+export type QuitTurn = {
+	ask: boolean,
+	answer: string | null,
 };
 
 /**  Color Scheme › Language Defaults › Rainbow brackets: which delimiters are coloured. */
@@ -25663,6 +25731,9 @@ export type TaskCard = {
 	/**  Where an external board keeps it (Quipu, GitHub…). */
 	external: ExternalRef | null,
 	revision: number,
+	/**  The Jira ticket it is for, when finished work lands by pull request. */
+	ticket?: string | null,
+	pullRequest?: PullRequest | null,
 };
 
 export type TaskChange = {
@@ -25728,6 +25799,8 @@ export type TaskDetail = {
 	edits: ManualEdit[],
 	landing: Landing | null,
 	cleanup: CleanupReceipt | null,
+	/**  The full ticket; the card names only its key. */
+	ticket: Ticket | null,
 	/**  The proven checks of the integrated result. */
 	timeMs: number | null,
 	/**  What a task that changes nothing found out. */
@@ -25771,8 +25844,8 @@ export type TaskRemote = {
 
 export type TaskSize = "small" | "medium" | "large";
 
-/**  The board's columns, in order. */
-export type TaskState = "planned" | "building" | "testing" | "needsYou" | "done";
+/**  The board's columns, in order. `Review`: its pull request waits to be merged. */
+export type TaskState = "planned" | "building" | "testing" | "review" | "needsYou" | "done";
 
 /**  [`crate::AgentTask::workflow`]: the session's ticket, tag, stage and pull request. */
 export type TaskWorkflow = {
@@ -26076,6 +26149,16 @@ export type ThinkingDisplay =
 export type ThreadInfo = {
 	id: number,
 	name: string,
+};
+
+/**  The existing ticket a task is for ([`LandingMode::PullRequest`]). */
+export type Ticket = {
+	/**  `CRT-719`. */
+	key: string,
+	title: string,
+	/**  The issue type, which names the branch (`fix/…`, `feature/…`). */
+	kind: string | null,
+	url: string | null,
 };
 
 /**  What moving a session into a ticket's worktree did ([`crate::AgentManager::move_to_ticket_worktree`]). */

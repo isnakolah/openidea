@@ -1,6 +1,6 @@
 /** The board, the Lead, the team and the plan, as the design's screens show them. */
 import { executeAction } from "@/platform/actions";
-import type { FactorySnapshot, Member, Message } from "@/platform/ipc";
+import type { FactorySnapshot, Member, Message, PullRequest } from "@/platform/ipc";
 import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
@@ -352,6 +352,7 @@ function Routing(): Scene {
       tasks: {
         43: {
           card: c43,
+          ticket: null,
           goal: "Staff can move a table on the floor plan by dragging it.",
           edits: [],
           includes: [],
@@ -651,6 +652,117 @@ function empty(): FactorySnapshot {
       ),
     ],
   };
+}
+
+/** Work lands by pull request: a card waits in review, one asks for its ticket, one for its pull request. */
+function PullRequests(): Scene {
+  const f = tableForTwo();
+  const ticket = decision("d47", "Which ticket is “Email confirmation” for?", HM("10:40"), {
+    kind: "ticket",
+    task: 47,
+    why: "Finished work lands through a pull request, and its branch is named after the ticket. Write the key of an existing ticket. The factory never makes one.",
+    recommendation: "Link CRT-731",
+    options: [
+      { id: "link", label: "Link the ticket", detail: "Write its key, such as CRT-719.", recommended: true },
+      { id: "stop", label: "Set it aside", detail: "It does not start.", recommended: false },
+    ],
+  });
+  const open = decision("d43", "Table plan drag is ready. Open its pull request?", HM("11:06"), {
+    kind: "pullRequest",
+    task: 43,
+    why: "All 4 checks passed. feature/CRT-724-table-plan-drag is pushed and a pull request opened into main.",
+    recommendation: "Open the pull request",
+    impact: [
+      "Title: [CRT-724] Table plan drag",
+      "CRT-724 moves to review in Jira.",
+      "Fixes for review comments are pushed to it without asking again.",
+      "It lands when the pull request is merged.",
+    ],
+    options: [
+      {
+        id: "open",
+        label: "Open the pull request",
+        detail: "The branch is pushed and the pull request opened.",
+        recommended: true,
+      },
+      { id: "changes", label: "Ask for changes", detail: "Your words start a new round.", recommended: false },
+      { id: "stop", label: "Stop", detail: "Work ends. What was built is kept aside.", recommended: false },
+    ],
+  });
+  const review = (id: number, over: Partial<PullRequest>): PullRequest => ({
+    provider: "azureDevOps",
+    id,
+    url: `https://dev.azure.com/example/project/_git/repo/pullrequest/${id}`,
+    title: "",
+    source: "",
+    target: "main",
+    state: "open",
+    approvals: 0,
+    rejections: 0,
+    checks: null,
+    threads: 0,
+    candidate: "A",
+    pushed: "4f1c2ab",
+    mergeCommit: null,
+    openedMs: HM("10:20"),
+    checkedMs: HM("11:08"),
+    ...over,
+  });
+  return scene(
+    "11:10",
+    {
+      ...f,
+      delegation: { ...f.delegation, autoLand: false, landing: { type: "pullRequest", target: null } },
+      cards: [
+        card(47, { line: "Waits for its ticket.", ticket: null, hold: null }),
+        ...f.cards.filter((c) => c.state === "planned" && c.id !== 47),
+        card(44, {
+          state: "review",
+          ticket: "CRT-722",
+          line: "Waits for review.",
+          checksTotal: 3,
+          checksPassed: 3,
+          sinceMs: HM("10:20"),
+          pullRequest: review(8768, {
+            title: "[CRT-722] Clearer declined-card message",
+            source: "fix/CRT-722-declined-card-message",
+            approvals: 1,
+            checks: "build running",
+          }),
+        }),
+        card(46, {
+          state: "review",
+          order: 1,
+          ticket: "CRT-726",
+          line: "A reviewer asked for a change. Builder-1 is on it.",
+          checksTotal: 2,
+          checksPassed: 2,
+          people: ["Builder-1"],
+          sinceMs: HM("09:40"),
+          pullRequest: review(8771, {
+            title: "[CRT-726] Narrow-screen fixes",
+            source: "feature/CRT-726-narrow-screen-fixes",
+            threads: 2,
+            checks: "build passed",
+            openedMs: HM("09:40"),
+          }),
+        }),
+        card(43, {
+          state: "needsYou",
+          ticket: "CRT-724",
+          checksTotal: 4,
+          checksPassed: 4,
+          costUsd: 6.3,
+          line: "Built and tested. Open its pull request?",
+          people: ["Builder-3", "Tester-1"],
+          sinceMs: HM("11:06"),
+        }),
+        ...f.cards.filter((c) => c.state === "done"),
+      ],
+      decisions: [open, ticket],
+    },
+    { open: () => useFactory.setState({ selected: 44 }) },
+  );
 }
 
 const DELIVERED = ["Opening hours", "Footer links", "Photo gallery", "Address and map", "Image sizes", "Privacy page"];
@@ -1055,6 +1167,7 @@ export const boardScenes: Scenes = {
   Routing,
   LeadOffline,
   Decisions3,
+  PullRequests,
   SessionCard,
   Outside,
   Closed,

@@ -79,7 +79,13 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
                 return format!("{why}. It is tried again.");
             }
             if candidate.state == CandidateState::Passed {
-                return "Everything passed. Adding it to the product.".into();
+                return match &card.pull_request {
+                    Some(pr) if pr.state == PullRequestState::Open => {
+                        format!("Everything passed. Adding it to pull request {}.", pr.id)
+                    }
+                    _ if super::review::by_pull_request(state) => "Everything passed. Opening its pull request.".into(),
+                    _ => "Everything passed. Adding it to the product.".into(),
+                };
             }
             let sum = |state: CheckState| task.checks.iter().filter(|k| k.state == state).count();
             let mut parts = Vec::new();
@@ -95,6 +101,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
             }
             if parts.is_empty() { "Being tried out.".into() } else { format!("{}.", parts.join(", ")) }
         }
+        TaskState::Review => card.pull_request.as_ref().map_or_else(|| stored(String::new()), review_line),
         TaskState::NeedsYou => match state.waiting().find(|d| d.task == Some(card.id)) {
             Some(_)
                 if !task.person_judges.is_empty()
@@ -111,6 +118,27 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
             None => "Done before the factory started.".into(),
         }),
     }
+}
+
+/// "PR 8768 · 1 approval · build running".
+fn review_line(pr: &PullRequest) -> String {
+    let mut parts = vec![format!("PR {}", pr.id)];
+    match (pr.approvals, pr.rejections) {
+        (0, 0) => parts.push("waiting for review".into()),
+        (a, r) => {
+            if a > 0 {
+                parts.push(digits(a as usize, "approval", "approvals"));
+            }
+            if r > 0 {
+                parts.push(digits(r as usize, "rejection", "rejections"));
+            }
+        }
+    }
+    if pr.threads > 0 {
+        parts.push(digits(pr.threads as usize, "open comment", "open comments"));
+    }
+    parts.extend(pr.checks.clone());
+    parts.join(" · ")
 }
 
 fn talk_line(goal: &str) -> String {
@@ -339,6 +367,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         edits: state.edits.iter().filter(|e| e.task == Some(id)).cloned().collect(),
         landing: task.landing.clone(),
         cleanup: task.cleanup.clone(),
+        ticket: task.ticket.clone(),
         time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
         findings: task.findings.clone(),
         messages,

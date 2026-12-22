@@ -7,17 +7,20 @@ import { checkState, currentCandidate } from "./places";
 
 export type WayState = "done" | "now" | "asks" | "later";
 export interface WayStep {
-  id: "planned" | "building" | "testing" | "done";
+  id: "planned" | "building" | "testing" | "review" | "done";
   state: WayState;
   /** When it was over; for the present step, since when it lasts. */
   atMs: number | null;
 }
 
 const STEPS = ["planned", "building", "testing", "done"] as const;
+/** Where work lands by pull request. */
+const REVIEWED = ["planned", "building", "testing", "review", "done"] as const;
 
 /** How far the task is. What was built and came back is being built again, not further. */
 export function wayOf(detail: TaskDetail): WayStep[] {
   const { card, rounds, candidates, landing } = detail;
+  const steps: readonly WayStep["id"][] = card.pullRequest || card.state === "review" ? REVIEWED : STEPS;
   const built = candidates.at(-1);
   const asks = card.state === "needsYou";
   const at =
@@ -25,15 +28,16 @@ export function wayOf(detail: TaskDetail): WayStep[] {
       ? built && detail.checks.some((c) => checkState(c, built.letter) !== "notRun")
         ? 2
         : 1
-      : STEPS.indexOf(card.state);
+      : steps.indexOf(card.state);
   const over = [
     rounds[0]?.askedMs ?? null,
     built?.atMs ?? null,
     rounds.findLast((r) => r.readyMs !== null)?.readyMs ?? landing?.atMs ?? null,
+    ...(steps === REVIEWED ? [landing?.atMs ?? null] : []),
     landing?.atMs ?? card.sinceMs,
   ];
-  return STEPS.map((id, i) => {
-    if (i < at || (i === 3 && at === 3)) return { id, state: "done", atMs: over[i]! };
+  return steps.map((id, i) => {
+    if (i < at || (id === "done" && i === at)) return { id, state: "done", atMs: over[i]! };
     if (i > at) return { id, state: "later", atMs: null };
     return { id, state: asks ? "asks" : "now", atMs: card.sinceMs };
   });

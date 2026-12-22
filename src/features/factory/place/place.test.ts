@@ -5,6 +5,7 @@ import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
+import { ticketIn } from "../shared/decide";
 import { setNow } from "../shared/format";
 import { useFactory } from "../store";
 import { rowsOf } from "./rows";
@@ -105,5 +106,13 @@ describe("the conversation", () => {
 
   it("tells a question back from an answer", () => {
     expect(["What does it cost?", "Yes, but only on Mondays."].map(asksBack)).toEqual([true, false]);
+  });
+});
+
+describe("a ticket's key in an answer", () => {
+  it("is the whole answer in any case, or named in it", () => {
+    expect(ticketIn(" crt-719 ")).toBe("CRT-719");
+    expect(ticketIn("It is for CRT-719, I think")).toBe("CRT-719");
+    expect(ticketIn("no idea, sorry")).toBeNull();
   });
 });

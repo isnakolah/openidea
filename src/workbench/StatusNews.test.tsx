@@ -43,7 +43,7 @@ describe("StatusNews", () => {
     provideEditorService(undefined);
   });
 
-  it("shows the most severe first, with dots to reach the rest; finished news fades", () => {
+  it("shows the most severe first, with a counter that steps to the rest; finished news fades", () => {
     vi.useFakeTimers();
     render(<StatusNews />);
     act(() => {
@@ -53,7 +53,7 @@ describe("StatusNews", () => {
     expect(news()).toHaveTextContent("Sync failed");
     expect(news()).toHaveTextContent("The server refused the token.");
     expect(screen.getByRole("alert")).toBe(news());
-    fireEvent.click(screen.getByRole("button", { name: /^2 of 2: Saved/ }));
+    fireEvent.click(screen.getByRole("button", { name: "1 of 2. Show the next" }));
     expect(news()).toHaveTextContent("Saved");
     act(() => vi.advanceTimersByTime(BALLOON_TIMEOUT.info! + 10));
     expect(news()).toHaveTextContent("Sync failed");

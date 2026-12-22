@@ -4,6 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { TaskCard } from "@/platform/ipc";
 import { Icon, IconButton } from "@/ui";
 import { duration, money, whenShort } from "../shared/format";
+import { pullRequestLine } from "../shared/pullRequest";
 import { CheckBar, CodeText, PriorityTag, SizeTag, Tag } from "../shared/ui";
 import { isHeld } from "./model";
 import styles from "./board.module.css";
@@ -50,9 +51,11 @@ export const Card = memo(function Card(props: CardProps) {
   const cost = done || asks ? money(card.costUsd) : "";
   const { external } = card;
   // The number stands above already when the board takes it from there.
-  const outside = external
-    ? [external.label === `#${card.id}` ? null : external.label, external.state, external.pending].filter(Boolean)
-    : [];
+  const outside = card.pullRequest
+    ? [pullRequestLine(card.pullRequest, tx)]
+    : external
+      ? [external.label === `#${card.id}` ? null : external.label, external.state, external.pending].filter(Boolean)
+      : [];
   const footer = since !== null || cost !== "";
   return (
     <div
@@ -78,6 +81,7 @@ export const Card = memo(function Card(props: CardProps) {
       >
         <span className={styles.top}>
           <span className={styles.number}>#{card.id}</span>
+          {card.ticket && <Tag tone="quiet">{card.ticket}</Tag>}
           {!unsized && <SizeTag size={card.size} />}
           {card.next && !held && <Tag>{tx("Next")}</Tag>}
           {held && (
@@ -120,7 +124,7 @@ export const Card = memo(function Card(props: CardProps) {
         )}
         {outside.length > 0 && (
           <span className={styles.outside}>
-            <Icon name="external-link" size={12} />
+            <Icon name={card.pullRequest ? "toolwindow-pull-requests" : "external-link"} size={12} />
             {outside.join(" · ")}
           </span>
         )}
