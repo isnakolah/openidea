@@ -121,7 +121,12 @@ const without = (tests: readonly RecordedTest[], taken: ReadonlySet<string>): Re
   });
 
 const failing = (rows: readonly TestRow[]): TestRow[] =>
-  rows.flatMap((r) => (r.test.status === "passed" ? [] : [{ ...r, children: failing(r.children) }]));
+  rows.flatMap((r) => {
+    if (r.test.status === "passed") return [];
+    const children = failing(r.children);
+    // A file whose failed test stands under its check has nothing left to show.
+    return r.children.length && !children.length ? [] : [{ ...r, children }];
+  });
 
 /** What failed first, then in the order of the task; `passed`: whether what passed is shown too. */
 export function rowsOf(detail: TaskDetail, runs: ReadonlyMap<string, ReadRun>, passed = true): Row[] {

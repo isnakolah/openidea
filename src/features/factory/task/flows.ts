@@ -205,7 +205,8 @@ export function mismatchOf(result: HttpStepResult, exchange: HttpExchange | null
   if (code) return { expected: code[1]!, actual: status };
   const field = /^(?:response\.)?(?:body\.)?([\w$.[\]]+) is (.+)$/.exec(failed.name);
   const body = jsonOf(exchange?.response?.body);
-  if (field && body !== undefined) {
+  // A message that says something else is the check's own account.
+  if (field && body !== undefined && !failed.message) {
     const value = fieldOf(body, field[1]!);
     return { expected: field[2]!, actual: value === undefined ? "undefined" : JSON.stringify(value) };
   }

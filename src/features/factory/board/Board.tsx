@@ -279,7 +279,9 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (doneOpen) done?.scrollIntoView({ block: "nearest", inline: "end" });
     if (!doneAsked.current) return;
     doneAsked.current = false;
-    const first = done?.querySelector<HTMLElement>("[data-card] > button, header button");
+    // Its first card, or its header when it holds none.
+    const first =
+      done?.querySelector<HTMLElement>("[data-card] > button") ?? done?.querySelector<HTMLElement>("header button");
     (doneOpen ? first : done)?.focus({ preventScroll: true });
   }, [doneOpen]);
 
