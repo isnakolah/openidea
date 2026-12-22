@@ -23,6 +23,7 @@
     "**/*.toml",
     "fixtures",
     "vendor",
+    "design",
     "plugins/*/web",
     "crates/**/tests/fixtures"
   ],
