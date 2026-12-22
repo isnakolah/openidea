@@ -1,0 +1,564 @@
+//! A software factory at work, with an agent that follows the prompts and the board like a real
+//! one but answers at once.
+
+use crate::common;
+use ide_agent::CustomAgentInput;
+use ide_factory::{
+    Actor, CandidateState, Factory, FactoryAction, FactoryRequest, GrantState, NewTask, Role, Setup, State,
+    TaskPriority, TaskSize, TaskState,
+};
+use ide_host::Host;
+use serde_json::json;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::Arc;
+use std::time::Duration;
+
+/// Builders write what the title of their task says (`write <file> <text>`), Testers look for it,
+/// the Lead answers what it is asked. Every turn is one line in `$TURNS`.
+const AGENT_JS: &str = r##"
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+import { execFileSync } from "node:child_process";
+
+const sessions = new Map();
+const pending = new Map();
+let next = 100;
+const send = (msg) => process.stdout.write(JSON.stringify(msg) + "\n");
+const ask = (method, params) => new Promise((resolve) => {
+  const id = next++;
+  pending.set(id, resolve);
+  send({ jsonrpc: "2.0", id, method, params });
+});
+
+async function board(s, name, args) {
+  const server = s.servers.find((m) => m.name === "OpenIDEAFactory");
+  if (!server) throw new Error("no board");
+  const headers = { "content-type": "application/json", accept: "application/json, text/event-stream" };
+  for (const h of server.headers) headers[h.name] = h.value;
+  const post = async (body) => {
+    const res = await fetch(server.url, { method: "POST", headers, body: JSON.stringify(body) });
+    const id = res.headers.get("mcp-session-id");
+    if (id) headers["mcp-session-id"] = id;
+    const text = await res.text();
+    const data = text.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5)).join("");
+    return text ? JSON.parse(data || text) : null;
+  };
+  await post({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } } });
+  const out = await post({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name, arguments: args } });
+  const text = (out.result?.content || []).map((c) => c.text || "").join("\n") || JSON.stringify(out.error || out);
+  fs.appendFileSync(process.env.TURNS, `${s.role} ${name}: ${text.split("\n")[0]}\n`);
+  return { text, failed: Boolean(out.error || out.result?.isError) };
+}
+
+const git = (s, ...args) => execFileSync("git", args, { cwd: s.cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+
+async function mayWrite(s, id, file) {
+  const answer = await ask("session/request_permission", {
+    sessionId: id,
+    toolCall: { toolCallId: "w" + next, title: "Write " + file, kind: "edit", locations: [{ path: path.join(s.cwd, file) }], rawInput: {} },
+    options: [{ optionId: "yes", name: "Allow", kind: "allow_once" }, { optionId: "no", name: "Reject", kind: "reject_once" }],
+  });
+  return answer?.outcome?.optionId === "yes";
+}
+
+async function build(s, id, text) {
+  const [, task, , file, content] = text.match(/#(\d+) (write) (\S+) (\S+)/) || [];
+  if (!task) return;
+  if (process.env.HOLD && fs.existsSync(process.env.HOLD)) return new Promise((resolve) => { s.release = resolve; });
+  for (let i = 0; !(await mayWrite(s, id, file)); i++) {
+    fs.appendFileSync(process.env.TURNS, `Builder refused ${file}\n`);
+    if (i === 0) await board(s, "board_access", { task: Number(task), action: "Edit", target: file, why: "The task is about it" });
+    if (i > 100) return;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (text.includes("came back")) {
+    try { git(s, "merge", "-q", "-X", "ours", "main"); } catch {}
+  }
+  const bad = file.startsWith("src/twice") && !text.includes("came back");
+  fs.mkdirSync(path.dirname(path.join(s.cwd, file)), { recursive: true });
+  fs.writeFileSync(path.join(s.cwd, file), (bad ? "wrong" : content) + "\n");
+  await board(s, "board_built", { note: "Wrote " + file });
+}
+
+async function test(s, text) {
+  const file = (text.match(/#\d+ write (\S+)/) || [])[1];
+  const word = (text.match(/#\d+ write \S+ (\S+)/) || [])[1];
+  const checks = [...text.matchAll(/^- \[(\S+)\]/gm)].map((m) => m[1]);
+  if (!file) return;
+  const results = [];
+  for (const check of checks) {
+    // The factory's own files are nothing the work changed, on the merged result either.
+    const only = "! git diff --name-only main...HEAD | grep -q '^.openidea/'";
+    const ran = await board(s, "board_check", { checks: [check], command: `grep -qx ${word} ${file} && ${only}` });
+    const proof = [...ran.text.matchAll(/^Proof (\w+)/gm)].map((m) => m[1]);
+    const ok = ran.text.startsWith("It passed");
+    results.push({ check, state: ok ? "passed" : "failed", note: ok ? undefined : `Expected ${word} in ${file}`, proof });
+  }
+  await board(s, "board_result", { results, note: "Looked for the word" });
+}
+
+async function lead(s, text) {
+  const all = await board(s, "board_read", {});
+  for (const m of all.text.matchAll(/^Access asked: (\S+) \(revision (\d+)\)/gm)) {
+    await board(s, "board_lead", { action: { type: "answerAccess", grant: m[1], revision: Number(m[2]), answer: "approveUntilHandoff", note: "Needed" } });
+  }
+  for (const m of text.matchAll(/^Message (\S+) from/gm)) {
+    await board(s, "board_note", { text: "Seen.", reply_to: m[1] });
+  }
+}
+
+readline.createInterface({ input: process.stdin }).on("line", async (line) => {
+  if (!line.trim()) return;
+  const { id, method, params, result } = JSON.parse(line);
+  if (id !== undefined && !method) {
+    pending.get(id)?.(result);
+    pending.delete(id);
+    return;
+  }
+  const ok = (result) => send({ jsonrpc: "2.0", id, result });
+  if (method === "initialize") {
+    ok({ protocolVersion: 1, authMethods: [], agentInfo: { name: "factory-test", version: "1" },
+      agentCapabilities: { loadSession: true, mcpCapabilities: { http: true }, sessionCapabilities: { resume: {} } } });
+  } else if (method === "session/new" || method === "session/load" || method === "session/resume") {
+    const session = params.sessionId || "s" + process.pid + "-" + next++;
+    sessions.set(session, { cwd: params.cwd, servers: params.mcpServers || [], role: "?" });
+    ok({ sessionId: session });
+  } else if (method === "session/prompt") {
+    const s = sessions.get(params.sessionId);
+    const text = params.prompt.map((p) => p.text || "").join("\n");
+    const names = path.basename(s.cwd);
+    s.role = names.startsWith("check-") ? "Tester" : names.startsWith("factory-") ? "Builder" : "Lead";
+    try {
+      if (s.role === "Tester") await test(s, text);
+      else if (s.role === "Builder") await build(s, params.sessionId, text);
+      else await lead(s, text);
+    } catch (e) {
+      fs.appendFileSync(process.env.TURNS, `${s.role} error: ${e.stack}\n`);
+    }
+    ok({ stopReason: s.cancelled ? "cancelled" : "end_turn" });
+    s.cancelled = false;
+  } else if (method === "session/cancel") {
+    const s = sessions.get(params.sessionId);
+    if (s?.release) {
+      s.cancelled = true;
+      s.release();
+      s.release = undefined;
+    }
+  } else if (id !== undefined) {
+    ok({});
+  }
+});
+"##;
+
+struct Shop {
+    base: PathBuf,
+    root: PathBuf,
+    /// The last host with a window, to say what its agents did when a test fails.
+    last: std::sync::Mutex<std::sync::Weak<Host>>,
+}
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let out = Command::new("git").args(args).current_dir(root).output().expect("git installed");
+    assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+impl Shop {
+    fn new(dir: &Path) -> Self {
+        let base = ide_core::canonicalize(dir).unwrap();
+        let root = base.join("shop");
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        git(&root, &["init", "-q", "-b", "main"]);
+        git(&root, &["config", "user.email", "test@example.com"]);
+        git(&root, &["config", "user.name", "Test User"]);
+        std::fs::write(root.join("README.md"), "# Shop\n").unwrap();
+        std::fs::write(root.join("src/shared.txt"), "one\n").unwrap();
+        git(&root, &["add", "-A"]);
+        git(&root, &["commit", "-q", "-m", "initial"]);
+        std::fs::write(base.join("agent.mjs"), AGENT_JS).unwrap();
+        Self { base, root, last: Default::default() }
+    }
+
+    fn hold(&self) -> PathBuf {
+        self.base.join("hold")
+    }
+
+    fn turns(&self) -> String {
+        std::fs::read_to_string(self.base.join("turns.log")).unwrap_or_default()
+    }
+
+    /// A host as it is after its process started, with the project open.
+    async fn host(&self) -> Arc<Host> {
+        let host = Host::new(common::host_config(&self.base)).shared();
+        host.automations.boot.set_override_dir(Some(self.base.join("boot-services")));
+        host.automations.boot.set_executable_override(Some(self.base.join("fake-openidea-bin")));
+        host.trust.decide(&self.root, true, false).unwrap();
+        let project = host.open_project("main", &self.root).unwrap();
+        let env = [
+            ("TURNS".to_owned(), self.base.join("turns.log").to_string_lossy().into_owned()),
+            ("HOLD".to_owned(), self.hold().to_string_lossy().into_owned()),
+        ];
+        let saved = project.agents.save_custom_agent(CustomAgentInput {
+            id: "factory-test".into(),
+            name: "Factory test".into(),
+            base: None,
+            command: "node".into(),
+            args: vec![self.base.join("agent.mjs").to_string_lossy().into_owned()],
+            env: env.into_iter().collect(),
+            icon: None,
+            icon_dark: None,
+        });
+        // The host before it saved the agent already.
+        assert!(saved.is_ok() || saved.as_ref().is_err_and(|e| e.message.contains("already")), "{saved:?}");
+        project.agents.reload_providers();
+        *self.last.lock().unwrap() = Arc::downgrade(&host);
+        host
+    }
+
+    fn sessions(&self) -> String {
+        let Some(host) = self.last.lock().unwrap().upgrade() else { return "no host".into() };
+        let Ok(project) = host.project("main") else { return "no window".into() };
+        let one = |t: ide_agent::AgentTask| {
+            let seat = t.factory.as_ref().map(|f| f.member.clone()).unwrap_or_default();
+            let said = project.agents.entries(&t.id, None).unwrap_or_default();
+            let said: Vec<String> = said.iter().map(|e| format!("    {:.300}", format!("{e:?}"))).collect();
+            format!("{seat} {} {:?} queue {} error {:?}\n{}", t.id, t.status, t.queue.len(), t.error, said.join("\n"))
+        };
+        project.agents.factory_members().into_iter().map(one).collect::<Vec<_>>().join("\n")
+    }
+
+    async fn activate(&self, host: &Arc<Host>) {
+        let role = |role: &str, count: u32| {
+            json!({ "role": role, "count": count, "provider": "factory-test", "fallback": [], "when": "", "responsibility": "",
+                    "tools": [] })
+        };
+        let setup: Setup = serde_json::from_value(json!({
+            "id": "shop", "revision": 1, "reading": false, "sources": [], "found": [], "corrections": [], "questions": [],
+            "kind": ide_factory::kinds::built_in()[0],
+            "host": { "kind": "thisComputer", "name": "here", "connected": true, "asOfMs": 0.0, "enforcesLimits": false },
+            "plan": { "revision": 1, "outcome": "A shop", "summary": "", "firstWorking": "", "riskiest": "", "inScope": [], "later": [],
+                      "outOfScope": [], "text": "", "changes": [] },
+            "delegation": { "goal": "A shop", "mayChange": ["src/**"], "byRequest": ["config.txt"], "protected": [],
+                            "alwaysAsk": [], "autoLand": true, "branch": "main", "leadMayAddTasks": true,
+                            "leadMayAddSpecialists": true },
+            "team": [role("lead", 1), role("builder", 2), role("tester", 1)],
+            "limits": { "builders": 2, "testers": 1 },
+            "files": [], "skills": [], "untouched": [], "external": "none"
+        }))
+        .unwrap();
+        let paths = host.factory.paths(host, "main").unwrap();
+        drop(Factory::activate(paths, setup).await.unwrap());
+    }
+}
+
+/// The host's process ends; `kill` leaves no time for goodbyes.
+async fn end(host: Arc<Host>) {
+    host.automations.stop();
+    host.shutdown().await;
+}
+
+async fn add(factory: &Factory, title: &str) -> u32 {
+    let task = NewTask {
+        title: title.into(),
+        goal: "The file says so".into(),
+        size: TaskSize::Small,
+        priority: TaskPriority::Normal,
+        checks: vec!["The file has the word".into()],
+        includes: vec![],
+        excludes: vec![],
+        may_touch: vec!["src/**".into()],
+        after: vec![],
+        parent: None,
+        from_message: None,
+    };
+    let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
+    let receipt = factory.act(Actor::Person, request).await.unwrap();
+    receipt.task.expect("the new card's number")
+}
+
+async fn until(shop: &Shop, factory: &Factory, what: &str, mut f: impl FnMut(&State) -> bool + Send) -> State {
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
+    loop {
+        let state = factory.read(State::clone).await.unwrap();
+        if f(&state) {
+            return state;
+        }
+        if tokio::time::Instant::now() > deadline {
+            let cards: Vec<String> = state
+                .tasks
+                .values()
+                .map(|t| format!("#{} {:?} {:?} {:?}", t.card.id, t.card.state, t.card.hold, t.candidates))
+                .collect();
+            let said: Vec<String> = state.messages.iter().map(|m| format!("{}: {}", m.author, m.text)).collect();
+            let members: Vec<String> = state
+                .members
+                .iter()
+                .map(|m| format!("{} {:?} {:?} {:?}", m.name, m.state, m.task, m.session))
+                .collect();
+            panic!(
+                "waiting for {what} (writer: {}, paused: {})\n{}\n{}\n--- said\n{}\n--- turns\n{}\n--- sessions\n{}",
+                factory.is_writer().await,
+                state.paused,
+                cards.join("\n"),
+                members.join("\n"),
+                said.join("\n"),
+                shop.turns(),
+                shop.sessions()
+            );
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+}
+
+fn done(id: u32) -> impl FnMut(&State) -> bool + Send {
+    move |s| s.tasks[&id].card.state == TaskState::Done
+}
+
+fn role_of(state: &State, member: &str) -> Role {
+    state.member(member).unwrap().role
+}
+
+fn landings(shop: &Shop) -> usize {
+    git(&shop.root, &["log", "main", "--format=%B"]).lines().filter(|l| l.starts_with("Factory-Landing:")).count()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn work_becomes_a_version_without_the_person() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    // The person's own open edit stays theirs.
+    std::fs::write(shop.root.join("README.md"), "# Mine\n").unwrap();
+
+    let first = add(&factory, "write src/a.txt good").await;
+    let state = until(&shop, &factory, "the version", done(first)).await;
+
+    let card = &state.tasks[&first];
+    let candidate = card.candidates.last().unwrap();
+    assert_eq!((candidate.state, card.candidates.len()), (CandidateState::Integrated, 1));
+    assert_eq!(role_of(&state, &candidate.by), Role::Builder);
+    assert_eq!(card.checks[0].proof.len(), 1);
+    assert_eq!(state.versions.len(), 1);
+    let landing = card.landing.as_ref().unwrap();
+    assert_eq!((landing.version, landing.rechecked), (1, 1));
+    assert_eq!(git(&shop.root, &["rev-parse", "main"]), landing.commit);
+    assert_eq!(std::fs::read_to_string(shop.root.join("src/a.txt")).unwrap(), "good\n");
+    assert_eq!(std::fs::read_to_string(shop.root.join("README.md")).unwrap(), "# Mine\n");
+    assert!(state.decisions.is_empty(), "{:?}", state.decisions);
+
+    // A failed check goes back to its Builder and comes round again.
+    let second = add(&factory, "write src/twice.txt good").await;
+    let state = until(&shop, &factory, "the second round", done(second)).await;
+    let letters: Vec<_> = state.tasks[&second].candidates.iter().map(|c| c.letter.as_str()).collect();
+    assert_eq!((letters, state.tasks[&second].card.returns), (vec!["A", "B"], 1));
+
+    // Access is asked for, given by the Lead, and over with the task.
+    let third = add(&factory, "write config.txt good").await;
+    let state = until(&shop, &factory, "the config", done(third)).await;
+    assert!(shop.turns().contains("Builder refused config.txt"), "{}", shop.turns());
+    let grant = state.grants.iter().find(|g| g.task == third).unwrap();
+    assert!(!matches!(grant.state, GrantState::Active | GrantState::Waiting), "{grant:?}");
+    assert_eq!(state.versions.len(), 3);
+    let files = git(&shop.root, &["ls-tree", "-r", "--name-only", "main"]);
+    assert!(files.lines().any(|f| f.starts_with(".openidea/factory/")), "{files}");
+    let commits = git(&shop.root, &["log", "main", "--first-parent", "--format=%s"]);
+    assert_eq!(commits.lines().count(), 4, "one commit for each version and no other: {commits}");
+    assert!(state.decisions.is_empty(), "{:?}", state.decisions);
+    end(host).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_merge_that_fails_goes_back_and_lands_later() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), "").unwrap();
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let task = add(&factory, "write src/shared.txt good").await;
+    until(&shop, &factory, "the workspace", |s| s.tasks[&task].workspace.path.is_some()).await;
+
+    // Meanwhile somebody changes the same line on the branch.
+    std::fs::write(shop.root.join("src/shared.txt"), "other\n").unwrap();
+    git(&shop.root, &["commit", "-q", "-am", "meanwhile"]);
+    std::fs::remove_file(shop.hold()).unwrap();
+    drop(factory);
+    end(host).await;
+
+    let host = shop.host().await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let state = until(&shop, &factory, "the landing", done(task)).await;
+    let card = &state.tasks[&task];
+    assert_eq!((card.candidates[0].state, card.card.returns), (CandidateState::Returned, 1), "{:?}", card.candidates);
+    assert_eq!(git(&shop.root, &["show", "main:src/shared.txt"]), "good");
+    assert_eq!(landings(&shop), 1);
+    end(host).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_restart_at_any_point_repeats_nothing() {
+    type At = fn(&State) -> bool;
+    let points: [(&str, At); 5] = [
+        ("before the start", |_| true),
+        ("the workspace", |s| s.tasks[&1].workspace.path.is_some()),
+        ("the candidate", |s| !s.tasks[&1].candidates.is_empty()),
+        ("the test", |s| s.tasks[&1].checks.iter().any(|c| c.state == ide_factory::CheckState::Passed)),
+        ("the version", |s| !s.versions.is_empty()),
+    ];
+    for (what, at) in points {
+        let dir = tempfile::tempdir().unwrap();
+        let shop = Shop::new(dir.path());
+        let host = shop.host().await;
+        shop.activate(&host).await;
+        host.automations.start(&host);
+        let factory = host.factory.required(&host, "main").await.unwrap();
+        let task = add(&factory, "write src/a.txt good").await;
+        assert_eq!(task, 1);
+        until(&shop, &factory, what, at).await;
+        drop(factory);
+        end(host).await;
+
+        let host = shop.host().await;
+        host.automations.start(&host);
+        let factory = host.factory.required(&host, "main").await.unwrap();
+        let state = until(&shop, &factory, &format!("the version after a restart at {what}"), done(task)).await;
+        assert_eq!((state.versions.len(), landings(&shop)), (1, 1), "{what}");
+        assert_eq!(state.tasks[&task].candidates.len(), 1, "{what}: {:?}", state.tasks[&task].candidates);
+        end(host).await;
+    }
+}
+
+/// The app quits and a scheduler without windows goes on; the next app takes the factory back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_background_host_goes_on_and_gives_the_factory_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), "").unwrap();
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let first = add(&factory, "write src/a.txt good").await;
+    until(&shop, &factory, "the workspace", |s| s.tasks[&first].workspace.path.is_some()).await;
+
+    // What the app writes before it starts one ("Keep it running in the background").
+    std::fs::write(app.factory.paths(&app, "main").unwrap().data.join("keep"), "").unwrap();
+    let background = Host::new(common::host_config(&shop.base)).shared();
+    background.automations.boot.set_override_dir(Some(shop.base.join("boot-services")));
+    background.automations.set_headless_worker_mode(true);
+    background.automations.start(&background);
+    let standby = app.factory.paths(&app, "main").unwrap().data.join("standby");
+    let wait = async |what: &str, f: &dyn Fn() -> bool| {
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(90);
+        while !f() {
+            assert!(tokio::time::Instant::now() < deadline, "waiting for {what}\n{}", shop.turns());
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    };
+    wait("the background host", &|| standby.exists()).await;
+    assert!(factory.is_writer().await, "the app has the factory until it ends");
+    assert!(background.automations.has_running_runs(), "it stays to take over");
+
+    std::fs::remove_file(shop.hold()).unwrap();
+    drop(factory);
+    end(app).await;
+    wait("the landing without a window", &|| landings(&shop) == 1).await;
+
+    let app = shop.host().await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    // It is the background host's until that has let go.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
+    while !factory.is_writer().await {
+        assert!(tokio::time::Instant::now() < deadline, "the app did not get the factory back");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    let second = add(&factory, "write src/b.txt good").await;
+    let state = until(&shop, &factory, "the second version", done(second)).await;
+    assert_eq!((state.versions.len(), landings(&shop)), (2, 2));
+    end(app).await;
+    end(background).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn turned_off_it_keeps_its_record_and_goes_on_when_turned_on() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), "").unwrap();
+    let app = shop.host().await;
+    shop.activate(&app).await;
+    app.automations.start(&app);
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    let state = until(&shop, &factory, "the workspace", |s| s.tasks[&task].workspace.path.is_some()).await;
+
+    // A window on the task's worktree shows the project's factory.
+    let worktree = &state.tasks[&task].workspace.path.as_ref().unwrap().0;
+    app.trust.decide(worktree, true, false).unwrap();
+    app.open_project("worktree", worktree).unwrap();
+    let there = app.factory.paths(&app, "worktree").unwrap();
+    let here = app.factory.paths(&app, "main").unwrap();
+    assert_eq!((there.root, there.data), (here.root, here.data));
+
+    let picture = ops::factory_attach(&app, "main", "C:\\shots\\wide.png".into(), "iVBORw0KGgo=".into()).await.unwrap();
+    assert_eq!((picture.title.as_str(), picture.bytes), ("wide.png", 8.0));
+    assert!(ops::factory_attach(&app, "main", "a.txt".into(), "not base64!".into()).await.is_err());
+    assert!(ops::factory_attach(&app, "main", "a.bin".into(), "A".repeat(36 << 20)).await.is_err());
+
+    drop(factory);
+    assert!(!ops::factory_kept(&app, "main").await.unwrap());
+    ops::factory_turn_off(&app, "main").await.unwrap();
+    assert!(app.factory.of(&app, "main").await.unwrap().is_none());
+    assert!(ops::factory_kept(&app, "main").await.unwrap());
+
+    std::fs::remove_file(shop.hold()).unwrap();
+    ops::factory_turn_on(&app, "main", false).await.unwrap();
+    let factory = app.factory.required(&app, "main").await.unwrap();
+    let state = until(&shop, &factory, "the version", done(task)).await;
+    assert_eq!((state.paused, state.versions.len(), landings(&shop)), (false, 1, 1));
+    end(app).await;
+}
+
+/// The app and the server of one computer keep their data apart; a project still has one factory.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn another_openidea_of_this_computer_does_not_run_it_too() {
+    use ide_host::ops::factory as ops;
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    host.factory.required(&host, "main").await.unwrap();
+
+    let elsewhere = |name: &str| {
+        let base = shop.base.join(name);
+        std::fs::create_dir_all(&base).unwrap();
+        let other = Host::new(common::host_config(&base)).shared();
+        other.automations.boot.set_override_dir(Some(base.join("boot-services")));
+        other.trust.decide(&shop.root, true, false).unwrap();
+        other.open_project("main", &shop.root).unwrap();
+        other
+    };
+    let second = elsewhere("second");
+    second.automations.start(&second);
+    let refused = ops::factory_snapshot(&second, "main").await.unwrap_err();
+    assert!(refused.message.contains("on this computer runs the factory of this project"), "{}", refused.message);
+
+    // A command line has no factory of its own: it shows the one there is and can't write beside it.
+    let line = elsewhere("line");
+    assert!(ops::factory_snapshot(&line, "main").await.unwrap().is_some());
+    let factory = line.factory.required(&line, "main").await.unwrap();
+    assert!(!factory.is_writer().await);
+    drop(factory);
+    for host in [line, second, host] {
+        end(host).await;
+    }
+}

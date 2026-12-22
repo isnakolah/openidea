@@ -2957,6 +2957,7 @@ mod tests {
             applied: false,
             prompt_suggestions: Box::default(),
             swarm: None,
+            factory: None,
             remote: None,
             expired_checkpoints: None,
         }

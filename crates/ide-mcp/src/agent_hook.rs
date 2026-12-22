@@ -13,6 +13,16 @@ use std::io::Read;
 pub const FLAG: &str = "--agent-hook";
 /// The hook event it answers, after [`FLAG`].
 pub const PRE_TOOL_USE: &str = "pre-tool-use";
+/// The same event for a member of a software factory: every call is asked of the factory.
+pub const FACTORY_TOOL_USE: &str = "factory-tool-use";
+/// Where the factory's gate listens, in the environment of a member's agent.
+pub const GATE_PORT_ENV: &str = "OPENIDEA_FACTORY_GATE_PORT";
+pub const GATE_TOKEN_ENV: &str = "OPENIDEA_FACTORY_GATE_TOKEN";
+/// The gate's one tool; its arguments are the hook's input.
+pub const PERMIT_TOOL: &str = "permit";
+/// Shorter than the time Claude Code gives a hook, after which it would let the call run.
+const GATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(20);
+const HOOK_TIMEOUT_SECS: u32 = 60;
 /// The IDE's server as Claude Code names its tools (`mcp__OpenIDEA__<tool>`).
 const SERVER: &str = "OpenIDEA";
 /// The tools the hook is asked about: the Agent tool (`Task` in older versions) and the IDE's.
@@ -28,6 +38,10 @@ pub fn request(args: &[String]) -> bool {
 /// `$` and `` ` `` escaped; on Windows its backslashes become slashes, which Git Bash and cmd
 /// both read as separators (a backslash would otherwise eat a following `\` of a UNC path).
 pub fn command(exe: &str) -> String {
+    command_for(exe, PRE_TOOL_USE)
+}
+
+fn command_for(exe: &str, event: &str) -> String {
     let exe = if cfg!(windows) { exe.replace('\\', "/") } else { exe.to_owned() };
     let mut quoted = String::with_capacity(exe.len() + 2);
     for c in exe.chars() {
@@ -36,7 +50,7 @@ pub fn command(exe: &str) -> String {
         }
         quoted.push(c);
     }
-    format!("\"{quoted}\" {FLAG} {PRE_TOOL_USE}")
+    format!("\"{quoted}\" {FLAG} {event}")
 }
 
 /// The `hooks` entry of Claude Code's `--settings` that runs the hook with `exe`.
@@ -44,14 +58,21 @@ pub fn settings_entry(exe: &str) -> Value {
     json!({ "matcher": MATCHER, "hooks": [{ "type": "command", "command": command(exe) }] })
 }
 
+/// The entry for a factory member: asked before every tool, whoever serves it.
+pub fn factory_settings_entry(exe: &str) -> Value {
+    let command = command_for(exe, FACTORY_TOOL_USE);
+    json!({ "matcher": "*", "hooks": [{ "type": "command", "command": command, "timeout": HOOK_TIMEOUT_SECS }] })
+}
+
 /// Runs the hook: 0 with a decision (or none: allowed) on stdout; 2, which blocks the call,
 /// when the input can't be read or the hook fails, so a broken input never lets a call through
 /// (Claude Code lets a call run after any other exit status, a panic's included).
 pub fn run() -> i32 {
-    std::panic::catch_unwind(answer).unwrap_or(2)
+    let member = std::env::args().nth(2).is_some_and(|event| event == FACTORY_TOOL_USE);
+    std::panic::catch_unwind(|| answer(member)).unwrap_or(2)
 }
 
-fn answer() -> i32 {
+fn answer(member: bool) -> i32 {
     let mut input = String::new();
     if let Err(e) = std::io::stdin().read_to_string(&mut input) {
         eprintln!("OpenIDEA: cannot read the hook input ({e}); the call is refused.");
@@ -68,7 +89,19 @@ fn answer() -> i32 {
         eprintln!("OpenIDEA: the hook input names no tool; the call is refused.");
         return 2;
     }
-    if let Some(reason) = decide(&value) {
+    let refusal = if member {
+        // Fail closed: a member whose factory can't be asked does nothing.
+        match ask_gate(value) {
+            Ok(answer) => answer,
+            Err(e) => {
+                eprintln!("OpenIDEA: the project's factory can't be asked ({e}); the call is refused. Try again.");
+                return 2;
+            }
+        }
+    } else {
+        decide(&value)
+    };
+    if let Some(reason) = refusal {
         use std::io::Write;
         let mut out = std::io::stdout().lock();
         if writeln!(out, "{}", deny(&reason)).and_then(|()| out.flush()).is_err() {
@@ -76,6 +109,32 @@ fn answer() -> i32 {
         }
     }
     0
+}
+
+/// Why the member's factory refuses the call `input`, or `None` when it may run.
+fn ask_gate(input: Value) -> Result<Option<String>, String> {
+    let port = std::env::var(GATE_PORT_ENV).ok().and_then(|v| v.parse::<u16>().ok()).ok_or("no gate")?;
+    let token = std::env::var(GATE_TOKEN_ENV).ok().filter(|t| !t.is_empty()).ok_or("no credential")?;
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().map_err(|e| e.to_string())?;
+    let call = json!({
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": PERMIT_TOOL, "arguments": input },
+    });
+    let answer = runtime
+        .block_on(async { tokio::time::timeout(GATE_TIMEOUT, crate::stdio::ask_private(port, token, &call)).await })
+        .map_err(|_| "it did not answer in time".to_owned())??;
+    gate_answer(&answer)
+}
+
+fn gate_answer(answer: &Value) -> Result<Option<String>, String> {
+    let result = answer
+        .get("result")
+        .ok_or_else(|| answer.pointer("/error/message").and_then(Value::as_str).unwrap_or("no answer").to_owned())?;
+    if result.get("isError").and_then(Value::as_bool) != Some(true) {
+        return Ok(None);
+    }
+    let reason = result.pointer("/content/0/text").and_then(Value::as_str).filter(|t| !t.is_empty());
+    Ok(Some(reason.unwrap_or("The factory refuses this call.").to_owned()))
 }
 
 /// Why the call `input` describes is refused, or `None` when it may run.
@@ -160,6 +219,19 @@ mod tests {
         assert_eq!(decide(&call("Read", json!({ "file_path": "/a" }), explore)), None);
         assert_eq!(decide(&call("mcp__other__write", json!({}), explore)), None);
         assert_eq!(decide(&json!({})), None);
+    }
+
+    #[test]
+    fn only_a_clear_answer_of_the_gate_lets_a_members_call_run() {
+        let allowed = json!({ "result": { "content": [{ "type": "text", "text": "" }], "isError": false } });
+        assert_eq!(gate_answer(&allowed), Ok(None));
+        let refused = json!({ "result": { "content": [{ "type": "text", "text": "not yours" }], "isError": true } });
+        assert_eq!(gate_answer(&refused), Ok(Some("not yours".into())));
+        assert_eq!(gate_answer(&json!({ "error": { "code": -32001, "message": "gone" } })), Err("gone".into()));
+        assert!(gate_answer(&json!({})).is_err());
+        let entry = factory_settings_entry("/opt/openidea");
+        assert_eq!(entry["matcher"], "*");
+        assert_eq!(entry["hooks"][0]["command"], "\"/opt/openidea\" --agent-hook factory-tool-use");
     }
 
     #[test]

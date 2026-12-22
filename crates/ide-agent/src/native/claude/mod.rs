@@ -273,6 +273,13 @@ struct Session {
     /// keeps its read tools only ([`cli::WORKBENCH_TOOLS`]) and edits, runs and commits through
     /// the IDE's ([`WORKBENCH_PROMPT`]).
     workbench: bool,
+    /// A member of a software factory. It works with the project's settings and the servers it is
+    /// given; the person's plugins, connectors, hooks and output style are for the person.
+    member: bool,
+    /// Added to the process's environment.
+    env: Vec<(String, String)>,
+    /// `_meta.openidea.noTools`: it answers from the prompt alone, without a tool or MCP server.
+    no_tools: bool,
     /// The project's `.openidea/workflow.toml`, when the built-in server is on. Checked at each
     /// process start, so a file that arrives mid-session (a worktree filled in later) counts:
     /// [`WORKFLOW_PROMPT`] goes into the system prompt while it exists.
@@ -617,6 +624,16 @@ impl Shim {
         // Only Explore subagents, and no IDE edits or commands from subagents (the PreToolUse hook).
         let hook = workbench.then(|| builtin_command(params)).flatten();
         let cli_settings = build_cli_settings(skills, memory, workbench, hook.as_deref());
+        let cli_settings = match params.pointer("/_meta/openidea/factoryGate").and_then(Value::as_str) {
+            Some(exe) => Some(with_factory_gate(cli_settings, exe)),
+            None => cli_settings,
+        };
+        let member = params.pointer("/_meta/openidea/factoryGate").is_some();
+        let own = if member { self.config.config_dir.clone() } else { None };
+        let (cli_settings, env) = match own.and_then(|dir| std::fs::read_to_string(dir.join("settings.json")).ok()) {
+            Some(own) => with_sign_in(cli_settings, &own),
+            None => (cli_settings, Vec::new()),
+        };
         // A session that works through the IDE never falls back to Claude Code's own tools.
         let refused = workbench.then(|| workbench_unavailable(params, mcp_config.is_some())).flatten();
         let session = Arc::new(Session {
@@ -629,6 +646,9 @@ impl Shim {
             ephemeral: params.pointer("/_meta/openidea/ephemeral").and_then(Value::as_bool).unwrap_or(false),
             ide_prompt: builtin_mcp_on(params),
             workbench,
+            member,
+            env,
+            no_tools: params.pointer("/_meta/openidea/noTools").and_then(Value::as_bool).unwrap_or(false),
             workflow_file: builtin_mcp_on(params).then(|| cwd.join(WORKFLOW_FILE)),
             shim: Arc::downgrade(self),
             st: Mutex::new(State {
@@ -1083,7 +1103,8 @@ impl Session {
         if no_bypass {
             args.retain(|a| a != cli::ALLOW_BYPASS);
         }
-        let env = shim.config.env.clone();
+        let mut env = shim.config.env.clone();
+        env.extend(self.env.iter().filter(|(k, _)| !shim.config.env.iter().any(|(set, _)| set == k)).cloned());
         let launch = Launch { program: shim.config.program.clone(), args, cwd: self.cwd.clone(), env };
         let output = Arc::new(Mutex::new(VecDeque::new()));
         let on_stderr: OnStderr = {
@@ -1194,11 +1215,19 @@ impl Session {
         if let Some(config) = &self.mcp_config {
             args.extend(["--mcp-config".to_owned(), config.to_string_lossy().into_owned()]);
         }
-        if self.workbench {
+        if self.no_tools {
+            args.extend(["--tools".to_owned(), String::new(), "--strict-mcp-config".to_owned()]);
+        } else if self.workbench {
             args.extend(["--tools".to_owned(), cli::WORKBENCH_TOOLS.to_owned()]);
             // Only the IDE's server and the ones attached to the task in OpenIDEA: not the user's
             // own Claude Code servers or claude.ai connectors.
             args.push("--strict-mcp-config".to_owned());
+        }
+        if self.member {
+            args.extend(["--setting-sources".to_owned(), "project".to_owned()]);
+            if !self.workbench && !self.no_tools {
+                args.extend(["--tools".to_owned(), cli::MEMBER_TOOLS.to_owned(), "--strict-mcp-config".to_owned()]);
+            }
         }
         // One flag: the CLI keeps the last of a repeated one.
         let mut disallowed: Vec<String> = Vec::new();
@@ -1820,7 +1849,11 @@ impl Session {
             updates.extend(st.tr.child_state(&session, true));
             (session, updates)
         };
-        let call = self.st.lock().tr.tool_call(&tool_use, &name, &input);
+        let mut call = self.st.lock().tr.tool_call(&tool_use, &name, &input);
+        if self.member {
+            // The factory judges a call by its tool.
+            call["_meta"]["claudeCode"]["toolName"] = json!(name);
+        }
         shim.notify(std::mem::take(&mut updates));
         let token = CancellationToken::new();
         proc.asks.lock().insert(request_id.to_owned(), token.clone());
@@ -1901,9 +1934,17 @@ fn browser_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
             },
         );
     }
-    // The running game: Claude may look and steer. `game_run` executes the project's code, so it asks.
-    if matches!(tool.name, "game_press" | "game_screenshot" | "game_output" | "game_stop") {
-        return Some(if mode == "plan" && matches!(tool.name, "game_press" | "game_stop") {
+    // The running game: Claude may look and steer. What runs code asks: `game_run` and `game_test`
+    // execute the project's, `game_eval` and `game_call` whatever they are given, `game_export` writes a build.
+    let looks =
+        ["game_screenshot", "game_output", "game_tree", "game_node", "game_physics", "game_performance", "game_wait"];
+    let steers =
+        ["game_press", "game_stop", "game_set", "game_signals", "game_input", "game_time", "game_scene", "game_record"];
+    if looks.contains(&tool.name) {
+        return Some(EditModeAnswer::Allow);
+    }
+    if steers.contains(&tool.name) {
+        return Some(if mode == "plan" {
             EditModeAnswer::Deny("Plan mode: only look at the game. Present the plan before steering or stopping it.")
         } else {
             EditModeAnswer::Allow
@@ -2245,6 +2286,51 @@ fn write_mcp_config(json: &str) -> std::io::Result<tempfile::TempPath> {
     Ok(file.into_temp_path())
 }
 
+/// What of the person's own settings a session needs to reach its provider, for one that leaves the
+/// rest out: the commands that sign in join `settings`, and the environment is given to the process.
+fn with_sign_in(settings: Option<String>, own: &str) -> (Option<String>, Vec<(String, String)>) {
+    const SIGN_IN: [&str; 7] = [
+        "apiKeyHelper",
+        "awsAuthRefresh",
+        "awsCredentialExport",
+        "gcpAuthRefresh",
+        "otelHeadersHelper",
+        "forceLoginMethod",
+        "forceLoginOrgUUID",
+    ];
+    let Ok(own) = serde_json::from_str::<Value>(own) else { return (settings, Vec::new()) };
+    let mut root = settings
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Map<String, Value>>(raw).ok())
+        .unwrap_or_default();
+    for key in SIGN_IN {
+        if let Some(value) = own.get(key) {
+            root.insert(key.into(), value.clone());
+        }
+    }
+    let env = own.get("env").and_then(Value::as_object).into_iter().flatten();
+    let env = env.filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_owned()))).collect();
+    ((!root.is_empty()).then(|| Value::Object(root).to_string()), env)
+}
+
+/// `settings` with the hook that asks a factory before each tool call of its member. Hooks a
+/// project turned off stay on here: without the gate the member would work without limits.
+fn with_factory_gate(settings: Option<String>, exe: &str) -> String {
+    let mut root =
+        settings.and_then(|raw| serde_json::from_str::<serde_json::Map<String, Value>>(&raw).ok()).unwrap_or_default();
+    root.insert("disableAllHooks".into(), json!(false));
+    let hooks = root.entry("hooks").or_insert_with(|| json!({}));
+    if !hooks.is_object() {
+        *hooks = json!({});
+    }
+    let entry = ide_mcp::agent_hook::factory_settings_entry(exe);
+    match hooks.get_mut("PreToolUse").and_then(Value::as_array_mut) {
+        Some(pre) => pre.push(entry),
+        None => hooks["PreToolUse"] = json!([entry]),
+    }
+    Value::Object(root).to_string()
+}
+
 /// The servers switched off for the session (`_meta.openidea.mcpServersOff`) as Claude Code
 /// permission rules that deny all of a server's tools (`mcp__<server>`), so a server of
 /// Claude Code's own configuration stays off too.
@@ -2419,7 +2505,9 @@ The browser has tabs: you work in tabs you opened (browser_tab_new, or your firs
 browser_tabs lists them all. You may read the user's tabs but click and type there only after browser_tab_request \
 is approved; never ask for a pinned tab. \
 To build a Godot game, use game_run after each change: it compiles the C# and restarts the game in the IDE's Game \
-tab, where the user watches it. Then check your change yourself with game_press, game_screenshot and game_output. \
+tab, where the user watches it. Then check your change yourself: play with game_input or game_press, look with \
+game_screenshot, game_tree, game_node and game_output, control time with game_time and game_wait, and keep what must \
+stay true as a play test (game_record, game_test). \
 To test the project's API, use list_endpoints, send_request, run_flow and get_request_details: the user follows \
 each request in the Endpoints window. Never call the API another way (curl, wget, a script). When you add or change \
 an endpoint, finish with a flow that covers it (propose_flow) and, when the project has a test suite, that flow as a \

@@ -139,6 +139,7 @@ pub struct AutomationService {
     shutdown: CancellationToken,
     started: AtomicBool,
     headless_worker_mode: AtomicBool,
+    factories: std::sync::OnceLock<Weak<crate::factory::FactoryService>>,
     sleeping: AtomicBool,
     wake_ready_at_ms: AtomicU64,
     wake_settle_ms: AtomicU64,
@@ -173,6 +174,7 @@ impl AutomationService {
             shutdown: CancellationToken::new(),
             started: AtomicBool::new(false),
             headless_worker_mode: AtomicBool::new(false),
+            factories: std::sync::OnceLock::new(),
             sleeping: AtomicBool::new(false),
             wake_ready_at_ms: AtomicU64::new(0),
             wake_settle_ms: AtomicU64::new(DEFAULT_WAKE_SETTLE_MS),
@@ -184,6 +186,10 @@ impl AutomationService {
 
     pub fn instance_id(&self) -> &str {
         &self.owner.instance_id
+    }
+
+    pub(crate) fn is_headless_worker(&self) -> bool {
+        self.headless_worker_mode.load(Ordering::Acquire)
     }
 
     pub fn set_headless_worker_mode(&self, enabled: bool) {
@@ -259,6 +265,8 @@ impl AutomationService {
         }
         self.ensure_owner_active(host);
         self.reconcile_abandoned_claims(Some(host));
+        let _ = self.factories.set(Arc::downgrade(&host.factory));
+        host.factory.start(host);
         self.sync_boot_service(host);
         let svc = self.clone();
         let weak_host = Arc::downgrade(host);
@@ -267,7 +275,15 @@ impl AutomationService {
         });
     }
 
+    /// The software factories this host runs, once it has started.
+    fn factories(&self) -> Option<Arc<crate::factory::FactoryService>> {
+        self.factories.get()?.upgrade()
+    }
+
     pub fn stop(&self) {
+        if let Some(factories) = self.factories() {
+            factories.stop();
+        }
         self.shutdown.cancel();
         self.notify.notify_waiters();
         self.owner.stop(&self.dir);
@@ -309,8 +325,11 @@ impl AutomationService {
     }
 
     /// Whether any scheduled automation (including a `Manual` automation with a pending agent
-    /// override) or unpaused session schedule is enabled.
+    /// override) or unpaused session schedule is enabled, or a software factory has work.
     pub fn has_enabled_schedules(&self) -> bool {
+        if self.factories().is_some_and(|f| f.at_work()) {
+            return true;
+        }
         self.reload_from_disk();
         let state = self.state.lock();
         let has_auto = state.automations.iter().any(is_actively_scheduled);
@@ -339,6 +358,10 @@ impl AutomationService {
     }
 
     pub fn has_running_runs(&self) -> bool {
+        // A scheduler that was started to go on with a factory stays while it has it.
+        if self.is_headless_worker() && self.factories().is_some_and(|f| f.holds()) {
+            return true;
+        }
         self.reconcile_abandoned_claims(None);
         self.reload_from_disk();
         let state = self.state.lock();
@@ -348,6 +371,9 @@ impl AutomationService {
 
     /// Whether `root` currently has an active automation run or unpaused session schedule.
     pub fn has_active_work_for(&self, root: &Path) -> bool {
+        if self.factories().is_some_and(|f| f.at_work_for(root)) {
+            return true;
+        }
         self.reconcile_abandoned_claims(None);
         self.reload_from_disk();
         let canon = canonical(root);
@@ -495,7 +521,9 @@ impl AutomationService {
             self.headless_agents.lock().insert(canonical(root), agents.clone());
             return true;
         }
-        if !host.global_settings.effective().agents.automations.keep_alive_in_background {
+        // A factory goes on without its window until it is paused.
+        let factory = self.factories().is_some_and(|f| f.at_work_for(root));
+        if !factory && !host.global_settings.effective().agents.automations.keep_alive_in_background {
             return false;
         }
         if !self.has_active_work_for(root) {
@@ -535,11 +563,12 @@ impl AutomationService {
         self.reconcile_abandoned_claims(None);
         self.reload_from_disk();
         let settings = host.global_settings.reload().agents.automations;
+        let factories = self.factories().is_some_and(|f| f.at_work());
         let (has_enabled, has_live_claims) = {
             // Strict lock order: `self.state` -> `self.in_flight`.
             let state = self.state.lock();
             let in_flight = self.in_flight.lock();
-            let has_enabled = state.automations.iter().any(is_actively_scheduled);
+            let has_enabled = factories || state.automations.iter().any(is_actively_scheduled);
             let live_runs = state
                 .runs
                 .iter()
@@ -2493,6 +2522,23 @@ impl AutomationService {
                 let _ = tx.send(RoutedAgentEvent { project_root: project_root.clone(), event });
             }),
         );
+    }
+
+    /// The agents of a factory's project that are there already.
+    pub(crate) fn factory_agents_there(&self, host: &Host, root: &Path) -> Option<Arc<AgentManager>> {
+        let canon = canonical(root);
+        let mut open = host.projects().into_iter().filter(|p| !p.light);
+        open.find(|p| canonical(p.agents.project_root()) == canon)
+            .map(|p| p.agents.clone())
+            .or_else(|| self.headless_agents.lock().get(&canon).cloned())
+    }
+
+    /// The agents of a factory's project, without a window when none is open.
+    pub(crate) fn factory_agents(&self, host: &Host, root: &Path) -> IdeResult<Arc<AgentManager>> {
+        match self.factory_agents_there(host, root) {
+            Some(agents) => Ok(agents),
+            None => self.resolve_project_agents(host, root),
+        }
     }
 
     fn resolve_project_agents(&self, host: &Host, root: &Path) -> IdeResult<Arc<AgentManager>> {

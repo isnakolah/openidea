@@ -1064,7 +1064,7 @@ impl AgentManager {
             preface: COORDINATOR_GUIDE.into(),
             machine: None,
         };
-        let task = match self.create_with_meta(req, None, None, Some(seat)).await {
+        let task = match self.create_with_meta(req, None, None, Some(seat), None).await {
             Ok(task) => task,
             Err(e) => {
                 self.swarms.runs.lock().remove(&id);
@@ -1740,7 +1740,7 @@ impl AgentManager {
             preface,
             machine,
         };
-        self.create_with_meta(req, Some(title), None, Some(seat)).await
+        self.create_with_meta(req, Some(title), None, Some(seat), None).await
     }
 
     // -----------------------------------------------------------------------------------------
@@ -2752,7 +2752,7 @@ pub(crate) fn fill_branch(preface: &str, branch: Option<&str>) -> String {
 }
 
 /// The option that sets how hard the agent thinks.
-fn is_effort_option(o: &crate::AgentConfigOption) -> bool {
+pub(crate) fn is_effort_option(o: &crate::AgentConfigOption) -> bool {
     o.category.as_deref() == Some("thought_level") || matches!(o.id.as_str(), "effort" | "reasoning_effort")
 }
 

@@ -1,0 +1,356 @@
+//! The software factory of the window's project (`crate::factory`, `ide-factory`).
+
+use crate::Host;
+use crate::factory::{discovery, versions};
+use base64::Engine as _;
+use ide_command::command;
+use ide_core::{IdeError, IdeResult, IpcPath};
+use ide_factory::{
+    Actor, CleanupReceipt, DesignBook, Factory, FactoryHost, FactoryKind, FactoryReceipt, FactoryRequest,
+    FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart, Skill, State,
+    TaskDetail,
+};
+use serde::{Deserialize, Serialize};
+use specta::Type;
+use std::sync::Arc;
+
+/// A recorded file, for showing it.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryProofData {
+    pub mime: String,
+    /// The content of a text file.
+    pub text: Option<String>,
+    /// Base64 of a picture or recording.
+    pub base64: Option<String>,
+    pub path: IpcPath,
+}
+
+/// A factory of this host, for Welcome.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryProject {
+    pub root: IpcPath,
+    pub title: String,
+    pub paused: bool,
+    pub running: u32,
+    pub needs_you: u32,
+}
+
+/// What going back to a version would undo.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryRestorePreview {
+    pub version: u32,
+    /// Versions whose work would no longer be in the product.
+    pub leaves_out: Vec<u32>,
+    pub files: Vec<String>,
+    /// Effects outside the project that a restore can't undo.
+    pub cannot_undo: Vec<String>,
+}
+
+/// What the product's own files need the whole record and Git for.
+async fn from_git<T: Send + 'static>(
+    host: &Arc<Host>,
+    window: &str,
+    f: impl FnOnce(&std::path::Path, &State) -> IdeResult<T> + Send + 'static,
+) -> IdeResult<T> {
+    let root = host.factory.paths(host, window)?.root;
+    let state = host.factory.required(host, window).await?.read(State::clone).await?;
+    host.blocking(move || f(&root, &state)).await
+}
+
+/// Files are shown only up to this size; larger ones are opened by their path.
+const SHOWN: u64 = 64 << 20;
+/// The largest file the person can add to a message.
+const ATTACHED: usize = 25 << 20;
+
+/// The factory as the window shows it; `None` when the project has none.
+#[command(trust = always)]
+pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Option<FactorySnapshot>> {
+    match host.factory.of(host, window).await? {
+        Some(factory) => factory.snapshot(discovery::this_host(host)).await.map(Some),
+        // Another tool may run this project's board: it is shown, not changed.
+        None if host.project(window)?.light => Ok(None),
+        None => host.factory.discovery().inspect(host, &host.factory.paths(host, window)?, false).await,
+    }
+}
+
+#[command(trust = always)]
+pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<TaskDetail> {
+    host.factory.required(host, window).await?.task(task).await
+}
+
+/// One change asked by the person at this window.
+#[command(trust = trusted)]
+pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
+    let factory = host.factory.required(host, window).await?;
+    let drawn = crate::factory::is_design(&request.action);
+    let receipt = factory.act(Actor::Person, request).await?;
+    if drawn {
+        crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
+    }
+    Ok(receipt)
+}
+
+/// Starts reading the project's history (or thinking through an idea) for the one review.
+#[command(trust = trusted)]
+pub async fn factory_setup_start(host: &Arc<Host>, window: &str, start: SetupStart) -> IdeResult<Setup> {
+    if host.factory.of(host, window).await?.is_some() {
+        return Err(IdeError::invalid("This project already has a factory"));
+    }
+    let paths = host.factory.paths(host, window)?;
+    host.factory.discovery().start(host, window, &paths, start).await
+}
+
+/// The open review, continued after a restart; `None` when none is open.
+#[command(trust = always)]
+pub async fn factory_setup(host: &Arc<Host>, window: &str) -> IdeResult<Option<Setup>> {
+    let (at, paths) = (host.clone(), host.factory.paths(host, window)?);
+    host.blocking(move || at.factory.discovery().current(&paths)).await
+}
+
+#[command(trust = trusted)]
+pub async fn factory_setup_edit(host: &Arc<Host>, window: &str, revision: u32, edit: SetupEdit) -> IdeResult<Setup> {
+    let (at, paths) = (host.clone(), host.factory.paths(host, window)?);
+    host.blocking(move || at.factory.discovery().edit(&paths, revision, edit)).await
+}
+
+/// Stops reading. What was read stays for the next time.
+#[command(trust = always)]
+pub async fn factory_setup_cancel(host: &Arc<Host>, window: &str) -> IdeResult<()> {
+    let (at, paths) = (host.clone(), host.factory.paths(host, window)?);
+    host.blocking(move || at.factory.discovery().cancel(&paths)).await
+}
+
+/// Accepts the review as read at `revision`: writes the agreement and starts the factory.
+#[command(trust = trusted)]
+pub async fn factory_activate(host: &Arc<Host>, window: &str, revision: u32) -> IdeResult<()> {
+    host.factory.activate(host, window, revision).await
+}
+
+#[command(trust = always)]
+pub async fn factory_kinds() -> IdeResult<Vec<FactoryKind>> {
+    Ok(ide_factory::kinds::built_in())
+}
+
+/// Machines a factory can live on: this computer and the SSH hosts.
+#[command(trust = always)]
+pub async fn factory_hosts(host: &Arc<Host>) -> IdeResult<Vec<FactoryHost>> {
+    let mut hosts = vec![discovery::this_host(host)];
+    let saved = host.global_settings.effective().ssh.configs.clone();
+    hosts.extend(saved.into_iter().map(|machine| FactoryHost {
+        kind: HostKind::Server,
+        name: machine.name.clone(),
+        connected: false,
+        as_of_ms: 0.0,
+        enforces_limits: false,
+        note: Some(format!("Open the project on {} to run its factory there", machine.name)),
+    }));
+    Ok(hosts)
+}
+
+#[command(trust = always)]
+pub async fn factory_projects(host: &Arc<Host>) -> IdeResult<Vec<FactoryProject>> {
+    let at = host.clone();
+    let listed = host.blocking(move || Ok(at.factory.listed(&at))).await?;
+    let project = |l: crate::factory::Listed| FactoryProject {
+        root: IpcPath(l.root),
+        title: l.title,
+        paused: l.paused,
+        running: l.running,
+        needs_you: l.needs_you,
+    };
+    Ok(listed.into_iter().map(project).collect())
+}
+
+#[command(trust = always)]
+pub async fn factory_design(host: &Arc<Host>, window: &str) -> IdeResult<DesignBook> {
+    host.factory.required(host, window).await?.read(|s| s.design.clone()).await
+}
+
+#[command(trust = always)]
+pub async fn factory_skills(host: &Arc<Host>, window: &str) -> IdeResult<Vec<Skill>> {
+    host.factory.required(host, window).await?.read(|s| s.skills.clone()).await
+}
+
+#[command(trust = always)]
+pub async fn factory_search(host: &Arc<Host>, window: &str, query: MemoryQuery) -> IdeResult<Vec<MemoryHit>> {
+    host.factory.required(host, window).await?.read(|s| ide_factory::memory::search(s, &query)).await
+}
+
+#[command(trust = always)]
+pub async fn factory_retros(host: &Arc<Host>, window: &str) -> IdeResult<Vec<Retro>> {
+    host.factory.required(host, window).await?.read(|s| s.retros.clone()).await
+}
+
+/// Makes a retrospective of the work since `from_ms` (since the last one when `None`).
+#[command(trust = trusted)]
+pub async fn factory_retro_make(host: &Arc<Host>, window: &str, from_ms: Option<f64>) -> IdeResult<Retro> {
+    let factory: Factory = host.factory.required(host, window).await?;
+    let now = crate::factory::now_ms();
+    factory
+        .record(|c| {
+            let from = from_ms.or_else(|| c.state.retros.iter().map(|r| r.to_ms).reduce(f64::max)).unwrap_or(0.0);
+            let retro = ide_factory::retro::make(c.state, from, now)?;
+            c.state.retros.push(retro.clone());
+            Ok(retro)
+        })
+        .await
+}
+
+#[command(trust = always)]
+pub async fn factory_proof(host: &Arc<Host>, window: &str, digest: String) -> IdeResult<FactoryProofData> {
+    let factory = host.factory.required(host, window).await?;
+    let gone = || IdeError::not_found("This proof is no longer on this computer");
+    let mime = factory.proof_info(&digest).await?.ok_or_else(gone)?.mime;
+    let path = factory.proof_path(&digest).ok_or_else(gone)?;
+    host.blocking(move || {
+        if std::fs::metadata(&path)?.len() > SHOWN {
+            return Ok(FactoryProofData { mime, text: None, base64: None, path: IpcPath(path) });
+        }
+        let is_text = mime.starts_with("text/") || mime.ends_with("json");
+        let (text, base64) = match String::from_utf8(std::fs::read(&path)?) {
+            Ok(text) if is_text => (Some(text), None),
+            Ok(text) => (None, Some(base64::engine::general_purpose::STANDARD.encode(text))),
+            Err(e) => (None, Some(base64::engine::general_purpose::STANDARD.encode(e.as_bytes()))),
+        };
+        Ok(FactoryProofData { mime, text, base64, path: IpcPath(path) })
+    })
+    .await
+}
+
+/// The unified diff of candidate `letter`, against its base or against another candidate.
+#[command(trust = always)]
+pub async fn factory_candidate_diff(
+    host: &Arc<Host>,
+    window: &str,
+    task: u32,
+    letter: String,
+    against: Option<String>,
+) -> IdeResult<String> {
+    from_git(host, window, move |root, state| versions::candidate_diff(root, state, task, &letter, against.as_deref()))
+        .await
+}
+
+#[command(trust = always)]
+pub async fn factory_restore_preview(host: &Arc<Host>, window: &str, version: u32) -> IdeResult<FactoryRestorePreview> {
+    from_git(host, window, move |root, state| versions::preview(root, state, version)).await
+}
+
+/// Reads the connected sources again, or only `source`; nothing is written to them.
+#[command(trust = trusted)]
+pub async fn factory_refresh_sources(host: &Arc<Host>, window: &str, source: Option<String>) -> IdeResult<()> {
+    let paths = host.factory.paths(host, window)?;
+    // The board of a project another tool runs is read again as a whole.
+    if host.factory.of(host, window).await?.is_none()
+        && host.factory.discovery().inspect(host, &paths, true).await?.is_some()
+    {
+        return Ok(());
+    }
+    let factory = host.factory.required(host, window).await?;
+    host.factory.discovery().refresh_source(host, window, &paths, &factory, source.as_deref()).await
+}
+
+/// Lets the factory go on in the background after this app has quit, and says where. An error
+/// means that it can't, and that it stops with the app.
+#[command(trust = trusted)]
+pub async fn factory_keep_running(host: &Arc<Host>, window: &str) -> IdeResult<FactoryHost> {
+    host.factory.keep_running(host, window).await
+}
+
+/// Stops the members at a saved step and turns the factory off. Its files and record stay.
+#[command(trust = trusted)]
+pub async fn factory_turn_off(host: &Arc<Host>, window: &str) -> IdeResult<()> {
+    host.factory.turn_off(host, window).await
+}
+
+/// Whether a factory that was turned off can go on here.
+#[command(trust = always)]
+pub async fn factory_kept(host: &Arc<Host>, window: &str) -> IdeResult<bool> {
+    let paths = host.factory.paths(host, window)?;
+    Ok(Factory::kept(&paths).await?.is_some())
+}
+
+/// Turns the factory on again with its record; `fresh` sets that aside for a new setup.
+#[command(trust = trusted)]
+pub async fn factory_turn_on(host: &Arc<Host>, window: &str, fresh: bool) -> IdeResult<()> {
+    host.factory.turn_on(host, window, fresh).await
+}
+
+/// Keeps a file or picture the person adds to a message.
+#[command(trust = trusted)]
+pub async fn factory_attach(host: &Arc<Host>, window: &str, name: String, base64: String) -> IdeResult<Proof> {
+    let too_big =
+        || IdeError::invalid("The file is larger than 25 MB. Add a smaller one, or name its path in the message.");
+    if base64.len() / 4 * 3 > ATTACHED + 3 {
+        return Err(too_big());
+    }
+    let factory = host.factory.required(host, window).await?;
+    let bytes = host
+        .blocking(move || {
+            base64::engine::general_purpose::STANDARD
+                .decode(base64.trim())
+                .map_err(|_| IdeError::invalid("The file did not arrive whole. Add it again."))
+        })
+        .await?;
+    if bytes.is_empty() {
+        return Err(IdeError::invalid("The file is empty"));
+    }
+    if bytes.len() > ATTACHED {
+        return Err(too_big());
+    }
+    let title = name.rsplit(['/', '\\']).next().unwrap_or_default().trim();
+    let title = if title.is_empty() { "Attached file".to_owned() } else { title.to_owned() };
+    crate::factory::attach(&factory, title, bytes).await
+}
+
+/// What cleaning up would remove and leave. Changes nothing.
+#[command(trust = always)]
+pub async fn factory_cleanup_preview(host: &Arc<Host>, window: &str) -> IdeResult<CleanupReceipt> {
+    host.factory.cleanup_preview(host, window).await
+}
+
+/// An earlier content of a drawing or entry of the design book; `None` when it was not kept.
+#[command(trust = always)]
+pub async fn factory_design_version(host: &Arc<Host>, window: &str, digest: String) -> IdeResult<Option<String>> {
+    let root = host.factory.paths(host, window)?.root;
+    host.blocking(move || crate::factory::design::version(&root, &digest)).await
+}
+
+/// The unified diff of an edit made by hand.
+#[command(trust = always)]
+pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> IdeResult<String> {
+    from_git(host, window, move |root, state| versions::edit_diff(root, state, &edit)).await
+}
+
+ide_command::domain!(
+    factory: factory_snapshot,
+    factory_task,
+    factory_act,
+    factory_setup_start,
+    factory_setup,
+    factory_setup_edit,
+    factory_setup_cancel,
+    factory_activate,
+    factory_kinds,
+    factory_hosts,
+    factory_projects,
+    factory_design,
+    factory_skills,
+    factory_search,
+    factory_retros,
+    factory_retro_make,
+    factory_proof,
+    factory_candidate_diff,
+    factory_restore_preview,
+    factory_refresh_sources,
+    factory_keep_running,
+    factory_turn_off,
+    factory_kept,
+    factory_turn_on,
+    factory_attach,
+    factory_cleanup_preview,
+    factory_edit_diff,
+    factory_design_version,
+);

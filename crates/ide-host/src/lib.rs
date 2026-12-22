@@ -19,6 +19,7 @@ pub mod devcontainer;
 pub mod diagnostics_store;
 mod direnv;
 pub mod environment;
+pub mod factory;
 mod formatter;
 pub mod github_auth;
 mod java_runtime;
@@ -144,6 +145,8 @@ pub struct Host {
     pub mcp_background: mcp::BackgroundProjects,
     /// Host-owned scheduled agent automations and in-session follow-up timers.
     pub automations: Arc<automations::AutomationService>,
+    /// The software factories of this host's projects.
+    pub factory: Arc<factory::FactoryService>,
     pub(crate) agent_catalogs: Arc<ide_agent::AgentCatalogs>,
     pub trust: std::sync::Arc<trust::TrustStore>,
     pub(crate) mcp_approvals: Arc<trust::McpServerApprovals>,
@@ -390,6 +393,7 @@ impl Host {
             dev_containers_attached: Default::default(),
             mcp_background: Default::default(),
             automations,
+            factory: Arc::default(),
             agent_catalogs: Arc::default(),
             trust: std::sync::Arc::new(trust::TrustStore::load(&config_dir, &data_dir)),
             mcp_approvals: Arc::new(trust::McpServerApprovals::load(&data_dir)),

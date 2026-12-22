@@ -151,6 +151,14 @@ impl TrustStore {
         self.state.lock().clone()
     }
 
+    /// Takes over what another OpenIDEA process recorded. A file that can't be read changes nothing.
+    pub fn catch_up(&self) {
+        let Ok(bytes) = std::fs::read(&self.file) else { return };
+        if let Ok(decisions) = serde_json::from_slice(&bytes) {
+            *self.state.lock() = Ok(decisions);
+        }
+    }
+
     /// Re-reads persisted `project-trust.json` from disk so trust revocations made by another
     /// OpenIDEA process (e.g. desktop revoking trust while `--scheduler` or `--daemon` runs)
     /// take effect immediately before scheduled execution.
@@ -589,6 +597,22 @@ mod tests {
         assert!(store.status(&wt).unwrap().decided, "no prompt for it");
         store.decide(&wt, false, false).unwrap();
         assert!(!store.trusted(&wt).unwrap(), "its own Restricted decision wins");
+    }
+
+    #[test]
+    fn a_decision_of_another_process_is_taken_over() {
+        let tmp = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(tmp.path()).unwrap();
+        let load = || super::TrustStore::load(&base.join("config"), &base.join("data"));
+        let (service, command_line) = (load(), load());
+        command_line.decide(&base, true, false).unwrap();
+        assert!(!service.trusted(&base).unwrap());
+        service.catch_up();
+        assert!(service.trusted(&base).unwrap());
+        // A file that is half written or broken doesn't lose what is known.
+        std::fs::write(base.join("data/project-trust.json"), "{").unwrap();
+        service.catch_up();
+        assert!(service.trusted(&base).unwrap());
     }
 
     #[test]

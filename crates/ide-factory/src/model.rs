@@ -1,0 +1,1500 @@
+//! What the factory's clients see: the window, the command line and the agents' board tools all
+//! read these types and change the factory through one [`FactoryRequest`].
+//!
+//! Nothing here knows what kind of software is built: a [`FactoryKind`] supplies the words, the
+//! place where the result runs and how a check is proven.
+//!
+//! Times are milliseconds since the epoch. An unknown cost or size is `None`, never zero.
+
+use ide_core::IpcPath;
+use serde::{Deserialize, Serialize};
+use specta::Type;
+
+/// How the screens see a time, a size or an amount. They are never NaN, so unlike an `f64` by
+/// default they are not `number | null` there.
+type Num = u32;
+
+macro_rules! ipc {
+    ($(#[$m:meta])* enum $name:ident { $($body:tt)* }) => {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Type)]
+        $(#[$m])*
+        #[serde(rename_all = "camelCase")]
+        pub enum $name { $($body)* }
+    };
+    ($(#[$m:meta])* struct $name:ident { $($(#[$f:meta])* $field:ident: $ty:ty),* $(,)? }) => {
+        #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+        $(#[$m])*
+        #[serde(rename_all = "camelCase")]
+        pub struct $name { $($(#[$f])* pub $field: $ty),* }
+    };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The board
+
+ipc! {
+    /// The board's columns, in order.
+    enum TaskState { Planned, Building, Testing, NeedsYou, Done }
+}
+ipc! { enum TaskSize { Small, Medium, Large } }
+ipc! { enum TaskPriority { Low, Normal, High } }
+ipc! {
+    /// Why a card does not move.
+    enum HoldReason { Dependency, Capacity, Memory, Disk, Spend, Decision, Blocked, SetAside, Paused, MissingRunner, FailedRestarts }
+}
+ipc! { enum Role { Lead, Builder, Tester, Designer, Architect, Reviewer, Specialist } }
+ipc! { enum CheckState { NotRun, Running, Passed, Failed, NoRunner } }
+
+ipc! {
+    /// One line of a task's agreement with its last result. Locked when the plan is approved.
+    struct TaskCheck {
+        id: String,
+        text: String,
+        state: CheckState,
+        /// What the run found, or why it did not run.
+        note: Option<String>,
+        /// What should have happened instead, when it failed.
+        expected: Option<String>,
+        /// The candidate the state is about; a newer candidate makes it stale.
+        candidate: Option<String>,
+        proof: Vec<Proof>,
+        /// Came from a comment ("Add as criterion").
+        from_comment: bool,
+    }
+}
+ipc! { enum ProofKind { Recording, Screenshot, Measurement, Log, Diff, Request, Transcript, File } }
+ipc! {
+    /// Evidence the host recorded, kept by content digest.
+    struct Proof {
+        digest: String,
+        kind: ProofKind,
+        title: String,
+        detail: Option<String>,
+        /// Milliseconds into a recording where it matters.
+        #[specta(type = Option<Num>)]
+        moment_ms: Option<f64>,
+        #[specta(type = Num)]
+        bytes: f64,
+        /// False when the recorded file is no longer on this host.
+        available: bool,
+    }
+}
+
+ipc! {
+    /// A card as the board draws it.
+    struct TaskCard {
+        id: u32,
+        title: String,
+        /// The line under the title: what is happening or what it waits for.
+        line: String,
+        state: TaskState,
+        size: TaskSize,
+        priority: TaskPriority,
+        /// Order inside its column; the Lead sets it for Planned.
+        order: u32,
+        /// The next eligible card.
+        next: bool,
+        /// Members at work or, when done, those who did it (their names).
+        people: Vec<String>,
+        checks_total: u32,
+        checks_passed: u32,
+        checks_failed: u32,
+        /// Letter of the current candidate ("A").
+        candidate: Option<String>,
+        /// Times it was sent back.
+        returns: u32,
+        /// When it entered its state.
+        #[specta(type = Num)]
+        since_ms: f64,
+        /// Known only once built and tested.
+        #[specta(type = Option<Num>)]
+        cost_usd: Option<f64>,
+        version: Option<u32>,
+        hold: Option<TaskHold>,
+        after: Vec<u32>,
+        /// Model shown when it differs from the role's usual one.
+        model: Option<String>,
+        /// Landed since the person last looked.
+        fresh: bool,
+        /// Where an external board keeps it (Quipu, GitHub…).
+        external: Option<ExternalRef>,
+        revision: u32,
+    }
+}
+ipc! { struct TaskHold { reason: HoldReason, text: String, #[specta(type = Num)] since_ms: f64 } }
+ipc! {
+    struct ExternalRef {
+        provider: String,
+        /// `#1044`, `PROJ-12`.
+        label: String,
+        url: Option<String>,
+        /// The state in the provider's own word.
+        state: Option<String>,
+        /// Set when the provider has not confirmed something the board would otherwise claim.
+        pending: Option<String>,
+    }
+}
+
+ipc! {
+    struct ColumnState {
+        state: TaskState,
+        /// The approved number of cards at once; `None` where there is none.
+        limit: Option<u32>,
+        /// Why no new card starts here.
+        held: Option<String>,
+    }
+}
+
+ipc! {
+    /// How the board is doing, in one line.
+    struct Flow {
+        /// `flowing`, `held`, `paused`, `idle` or `overnight`.
+        state: FlowState,
+        done_today: u32,
+        sent_back: u32,
+        /// Median time from Building to Done; `None` with too few cards.
+        #[specta(type = Option<Num>)]
+        typical_ms: Option<f64>,
+        stuck: Vec<u32>,
+    }
+}
+ipc! { enum FlowState { Flowing, Held, Paused, Idle } }
+
+// ---------------------------------------------------------------------------------------------
+// The team
+
+ipc! { enum MemberState { Idle, Working, Waiting, Paused, Gone, NotAnswering } }
+ipc! {
+    struct Member {
+        /// `Lead`, `Builder-1`: what a mention names.
+        name: String,
+        /// "Builder 1".
+        label: String,
+        /// "B1".
+        short: String,
+        role: Role,
+        state: MemberState,
+        /// The model that runs now.
+        model: Option<String>,
+        effort: Option<String>,
+        /// The role's usual model, when it differs.
+        usual_model: Option<String>,
+        /// Why it runs on this model.
+        model_reason: Option<String>,
+        /// The task it works on.
+        task: Option<u32>,
+        /// What it does right now, in a few words.
+        activity: Option<String>,
+        #[specta(type = Option<Num>)]
+        since_ms: Option<f64>,
+        /// The agent session behind it (`AgentTask::id`).
+        session: Option<String>,
+        worktree: Option<IpcPath>,
+        branch: Option<String>,
+        /// Requests waiting for it.
+        queued: u32,
+        responsibility: String,
+        tools: Vec<String>,
+        /// Added by the Lead: can be undone.
+        added_by_lead: bool,
+        replaced_by: Option<String>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The task's conversation
+
+ipc! {
+    /// The delivery of a request to one person.
+    enum DeliveryState { Queued, PickedUp, Answered, Blocked, PassedOn, ForInformation, NotDelivered }
+}
+ipc! {
+    struct Delivery {
+        id: String,
+        /// The mention as written (`Tester`, `Builder-1`).
+        to: String,
+        /// Who took it.
+        member: Option<String>,
+        state: DeliveryState,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// Why: what a busy worker finishes, why it is blocked, who has it now.
+        reason: Option<String>,
+        /// The message that answers it.
+        answer: Option<String>,
+        attempts: u32,
+    }
+}
+ipc! {
+    /// What a message in the task conversation is.
+    enum MessageKind { Text, Handoff, Result, Grant, Decision, Change, Round, Landed, ManualEdit, Notice, Question }
+}
+ipc! {
+    struct Message {
+        id: String,
+        /// `None` for the project's talk with the Lead.
+        task: Option<u32>,
+        kind: MessageKind,
+        /// A member's name, `You` or `Factory`.
+        author: String,
+        text: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        #[specta(type = Option<Num>)]
+        edited_ms: Option<f64>,
+        /// Earlier wordings, oldest first.
+        earlier: Vec<String>,
+        reply_to: Option<String>,
+        round: Option<u32>,
+        candidate: Option<String>,
+        deliveries: Vec<Delivery>,
+        proof: Vec<Proof>,
+        /// The access request, decision or recorded choice the message carries.
+        grant: Option<String>,
+        decision: Option<String>,
+        change: Option<String>,
+        /// Tasks it is about, besides its own.
+        links: Vec<u32>,
+        pin: Option<Pin>,
+        /// The turn of the author's session that produced it: "worked 14 min, ran 6 checks".
+        trail: Option<Trail>,
+    }
+}
+ipc! { struct Trail { session: String, summary: String, #[specta(type = Option<Num>)] duration_ms: Option<f64> } }
+ipc! {
+    /// A comment's place on the running result.
+    struct Pin {
+        /// Where it runs: a page address, a scene.
+        surface: String,
+        /// 0–1 of the picture.
+        #[specta(type = Num)]
+        x: f64,
+        #[specta(type = Num)]
+        y: f64,
+        /// What is under it, in words.
+        target: Option<String>,
+        version: Option<u32>,
+        #[specta(type = Option<Num>)]
+        moment_ms: Option<f64>,
+        /// The still it was placed on.
+        still: Option<String>,
+        /// `open`, `answered` or `resolved`.
+        state: PinState,
+    }
+}
+ipc! { enum PinState { Open, Answered, Resolved } }
+
+ipc! {
+    struct Candidate {
+        /// "A", "B"…
+        letter: String,
+        round: u32,
+        commit: String,
+        /// The commit its changes are measured from.
+        base: String,
+        branch: String,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        files: u32,
+        added: u32,
+        removed: u32,
+        /// `testing`, `returned`, `passed`, `integrated`, `replaced`.
+        state: CandidateState,
+        note: Option<String>,
+    }
+}
+ipc! { enum CandidateState { Testing, Returned, Passed, Integrated, Replaced } }
+
+ipc! {
+    struct Round {
+        number: u32,
+        #[specta(type = Num)]
+        asked_ms: f64,
+        /// When the result could be used.
+        #[specta(type = Option<Num>)]
+        ready_ms: Option<f64>,
+        /// What was asked: the first request or the comments.
+        asked: Vec<String>,
+        changed: Vec<ChangeLine>,
+        rechecked: Vec<String>,
+        #[specta(type = Option<Num>)]
+        cost_usd: Option<f64>,
+        /// Handled as a small change: only the checks it can affect were run again.
+        quick: bool,
+    }
+}
+ipc! { struct ChangeLine { what: String, before: Option<String>, after: Option<String> } }
+
+ipc! { enum LinkKind { Parent, Child, DependsOn, Blocks, Related, Duplicate, DiscoveredDuring, RegressionOf, PlannedIn } }
+ipc! {
+    struct TaskLink {
+        id: String,
+        kind: LinkKind,
+        task: Option<u32>,
+        title: String,
+        /// The message it came from.
+        message: Option<String>,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        note: Option<String>,
+        /// Undone: kept for the record.
+        removed: bool,
+    }
+}
+
+ipc! {
+    /// Everything the opened task shows.
+    struct TaskDetail {
+        card: TaskCard,
+        goal: String,
+        includes: Vec<String>,
+        excludes: Vec<String>,
+        /// What only the person can judge.
+        person_judges: Vec<String>,
+        may_touch: Vec<String>,
+        must_not_touch: Vec<String>,
+        checks: Vec<TaskCheck>,
+        checks_locked: bool,
+        people: Vec<Member>,
+        messages: Vec<Message>,
+        candidates: Vec<Candidate>,
+        rounds: Vec<Round>,
+        links: Vec<TaskLink>,
+        grants: Vec<Grant>,
+        decisions: Vec<Decision>,
+        changes: Vec<LeadChange>,
+        workspace: Workspace,
+        /// What the person changed by hand for it.
+        edits: Vec<ManualEdit>,
+        landing: Option<Landing>,
+        cleanup: Option<CleanupReceipt>,
+        /// The proven checks of the integrated result.
+        #[specta(type = Option<Num>)]
+        time_ms: Option<f64>,
+    }
+}
+ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
+ipc! {
+    #[serde(rename = "TaskWorkspace")]
+    struct Workspace {
+        state: WorkspaceState,
+        path: Option<IpcPath>,
+        branch: Option<String>,
+        /// What a recreated workspace lacks, or why it can't be opened.
+        note: Option<String>,
+        /// Address or scene where the result runs.
+        running: Option<String>,
+    }
+}
+ipc! {
+    struct Landing {
+        version: u32,
+        commit: String,
+        branch: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        candidate: String,
+        /// The checks run again on the integrated result.
+        rechecked: u32,
+        suite_passed: Option<u32>,
+        suite_total: Option<u32>,
+        recovery_kept: bool,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Access, decisions, the Lead's record
+
+ipc! { enum GrantState { Waiting, Active, Used, Ended, Denied, Revoked, Escalated } }
+ipc! {
+    struct Grant {
+        id: String,
+        task: u32,
+        by: String,
+        /// "Edit", "Read", "Run", "Start a runner".
+        action: String,
+        target: String,
+        why: String,
+        /// "until handoff", "for this attempt".
+        until: String,
+        state: GrantState,
+        #[specta(type = Num)]
+        asked_ms: f64,
+        #[specta(type = Option<Num>)]
+        answered_ms: Option<f64>,
+        #[specta(type = Option<Num>)]
+        ended_ms: Option<f64>,
+        answered_by: Option<String>,
+        /// What the Lead changed or the safer route after a refusal.
+        note: Option<String>,
+        /// "1 file, +16 −4".
+        used: Option<String>,
+        revision: u32,
+    }
+}
+
+ipc! { enum DecisionKind { Result, Protected, Limit, Plan, Choice, Publish, Stuck } }
+ipc! { enum DecisionState { Waiting, Answered, Withdrawn } }
+ipc! {
+    struct DecisionOption {
+        id: String,
+        label: String,
+        detail: Option<String>,
+        recommended: bool,
+    }
+}
+ipc! {
+    /// A question only the person can settle. At three waiting ones nothing new starts.
+    struct Decision {
+        id: String,
+        kind: DecisionKind,
+        task: Option<u32>,
+        question: String,
+        recommendation: Option<String>,
+        why: Option<String>,
+        /// What changes and what it costs.
+        impact: Vec<String>,
+        options: Vec<DecisionOption>,
+        proof: Vec<Proof>,
+        /// A proposed change that is not applied, as a unified diff.
+        diff: Option<String>,
+        /// Tasks that wait for the answer.
+        blocks: Vec<u32>,
+        by: String,
+        #[specta(type = Num)]
+        asked_ms: f64,
+        state: DecisionState,
+        answer: Option<String>,
+        #[specta(type = Option<Num>)]
+        answered_ms: Option<f64>,
+        /// An answer to an older revision is refused.
+        revision: u32,
+    }
+}
+
+ipc! {
+    /// Something the Lead decided inside its delegation: a record with an Undo, never a question.
+    struct LeadChange {
+        id: String,
+        task: Option<u32>,
+        what: String,
+        why: String,
+        /// What would have sent it to the person.
+        would_ask: Option<String>,
+        /// The value before and after, for a change of the plan, the team or a limit.
+        before: Option<String>,
+        after: Option<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+        undoable: bool,
+        undone: bool,
+    }
+}
+
+ipc! {
+    /// The Lead's rolling update, built from the record.
+    struct Briefing {
+        #[specta(type = Num)]
+        at_ms: f64,
+        #[specta(type = Num)]
+        since_ms: f64,
+        now: Vec<BriefLine>,
+        since: Vec<BriefLine>,
+        next: Vec<BriefLine>,
+        watch: Vec<BriefLine>,
+        needs_you: Vec<BriefLine>,
+    }
+}
+ipc! { struct BriefLine { text: String, task: Option<u32>, message: Option<String>, #[specta(type = Option<Num>)] at_ms: Option<f64> } }
+ipc! {
+    /// What happened while the person was away.
+    struct Recap {
+        #[specta(type = Num)]
+        from_ms: f64,
+        #[specta(type = Num)]
+        to_ms: f64,
+        done: Vec<u32>,
+        sent_back: Vec<u32>,
+        #[specta(type = Option<Num>)]
+        spent_usd: Option<f64>,
+        #[specta(type = Num)]
+        freed_bytes: f64,
+        events: Vec<BriefLine>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Limits
+
+ipc! {
+    struct Limits {
+        #[specta(type = Option<Num>)]
+        spend_usd: Option<f64>,
+        cpu_cores: Option<u32>,
+        #[specta(type = Option<Num>)]
+        memory_gb: Option<f64>,
+        #[specta(type = Option<Num>)]
+        disk_gb: Option<f64>,
+        builders: u32,
+        testers: u32,
+        /// Work stops here until the person renews it.
+        #[specta(type = Option<Num>)]
+        review_ms: Option<f64>,
+    }
+}
+ipc! {
+    struct Meter {
+        #[specta(type = Num)]
+        used: f64,
+        /// In use plus what running work may still need; never below `used`.
+        #[specta(type = Num)]
+        reserved: f64,
+        #[specta(type = Num)]
+        peak: f64,
+        #[specta(type = Option<Num>)]
+        limit: Option<f64>,
+        /// The host stops work at the limit; otherwise it is measured and holds new starts.
+        enforced: bool,
+        /// The number is an estimate or "at least".
+        estimate: bool,
+    }
+}
+ipc! {
+    struct Usage {
+        spend_usd: Meter,
+        cpu_cores: Meter,
+        memory_gb: Meter,
+        disk_gb: Meter,
+        /// What was reclaimed and what waits, newest first.
+        record: Vec<UsageRecord>,
+        by_task: Vec<TaskCost>,
+        days: Vec<UsageDay>,
+        suggestion: Option<String>,
+    }
+}
+ipc! { enum UsageKind { Wait, Cleanup, LimitReached, LimitChanged, Peak, Start } }
+ipc! { struct UsageRecord { #[specta(type = Num)] at_ms: f64, kind: UsageKind, text: String, task: Option<u32>, #[specta(type = Option<Num>)] bytes: Option<f64> } }
+ipc! { struct TaskCost { task: u32, title: String, #[specta(type = Option<Num>)] usd: Option<f64>, estimate: bool, done: bool } }
+ipc! { struct UsageDay { day: String, #[specta(type = Num)] usd: f64, #[specta(type = Num)] peak_cpu: f64, #[specta(type = Num)] peak_memory_gb: f64, #[specta(type = Num)] peak_disk_gb: f64 } }
+ipc! {
+    struct CleanupReceipt {
+        #[specta(type = Num)]
+        at_ms: f64,
+        #[specta(type = Num)]
+        freed_bytes: f64,
+        reclaimed: Vec<CleanupLine>,
+        kept: Vec<CleanupLine>,
+        left_alone: Vec<CleanupLine>,
+    }
+}
+ipc! { struct CleanupLine { what: String, why: String, #[specta(type = Option<Num>)] bytes: Option<f64> } }
+
+// ---------------------------------------------------------------------------------------------
+// Project, host and policy
+
+ipc! { enum HostKind { ThisComputer, Server } }
+ipc! {
+    struct FactoryHost {
+        kind: HostKind,
+        /// `atlas`, or this computer's name.
+        name: String,
+        connected: bool,
+        /// When this client's copy was read.
+        #[specta(type = Num)]
+        as_of_ms: f64,
+        enforces_limits: bool,
+        note: Option<String>,
+    }
+}
+ipc! {
+    /// What the owner hands to the Lead.
+    struct Delegation {
+        goal: String,
+        may_change: Vec<String>,
+        by_request: Vec<String>,
+        protected: Vec<String>,
+        /// Actions that always come to the person.
+        always_ask: Vec<String>,
+        /// Finished work lands by itself after a Tester passes it.
+        auto_land: bool,
+        /// The branch versions land on.
+        branch: String,
+        lead_may_add_tasks: bool,
+        lead_may_add_specialists: bool,
+    }
+}
+ipc! {
+    struct RoleSetup {
+        role: Role,
+        count: u32,
+        provider: String,
+        model: Option<String>,
+        effort: Option<String>,
+        /// Used when the first one is unavailable, in order.
+        fallback: Vec<String>,
+        /// "Always on", "When there is work", "When asked".
+        when: String,
+        responsibility: String,
+        tools: Vec<String>,
+    }
+}
+ipc! { enum StageState { Done, Now, Later } }
+ipc! { struct Stage { id: String, title: String, state: StageState } }
+
+ipc! {
+    /// What a kind of software supplies. The factory itself knows nothing else about it.
+    struct FactoryKind {
+        /// `web`, `game`, `service`…
+        id: String,
+        title: String,
+        /// The editor tab where the result runs (`browser`, `game`, `http`).
+        surface: String,
+        /// That tab's name.
+        surface_title: String,
+        /// "In the app", "In the game".
+        product_word: String,
+        /// "Tester", "Playtester".
+        tester_word: String,
+        stages: Vec<String>,
+        /// How a check is proven: `visit`, `play`, `flow`, `tests`.
+        prover: String,
+        /// Whether a comment can be pinned on the running result.
+        pins: bool,
+        /// The runners the proof needs.
+        runners: Vec<String>,
+    }
+}
+
+ipc! {
+    struct Version {
+        number: u32,
+        task: Option<u32>,
+        title: String,
+        commit: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        current: bool,
+        /// A copy that runs without a rebuild is kept.
+        playable: bool,
+        /// Set when it restored an earlier one.
+        restores: Option<u32>,
+        /// Later versions that build on it.
+        needed_by: Vec<u32>,
+    }
+}
+
+ipc! { enum ExternalMode { None, Inspect } }
+
+ipc! {
+    /// The whole factory as the window shows it; read again after `IdeEvent::FactoryChanged`.
+    struct FactorySnapshot {
+        project_id: String,
+        title: String,
+        revision: u32,
+        kind: FactoryKind,
+        host: FactoryHost,
+        /// Another tool (Quipu) stays in charge: the board only reads.
+        external: ExternalMode,
+        paused: bool,
+        paused_reason: Option<String>,
+        stages: Vec<Stage>,
+        flow: Flow,
+        columns: Vec<ColumnState>,
+        cards: Vec<TaskCard>,
+        set_aside: Vec<TaskCard>,
+        members: Vec<Member>,
+        decisions: Vec<Decision>,
+        briefing: Briefing,
+        /// Updates before the current one, newest first.
+        earlier_briefings: Vec<Briefing>,
+        /// Set on the first look after a longer time away.
+        recap: Option<Recap>,
+        delegation: Delegation,
+        team: Vec<RoleSetup>,
+        limits: Limits,
+        usage: Usage,
+        versions: Vec<Version>,
+        plan: Plan,
+        /// Set after a restart until the person dismisses it.
+        resumed: Option<ResumeReport>,
+        /// The talk with the Lead, newest last.
+        lead_talk: Vec<Message>,
+        sources: Vec<Source>,
+        grants: Vec<Grant>,
+        /// Hand edits that belong to no task yet.
+        unassigned: Vec<ManualEdit>,
+    }
+}
+ipc! {
+    struct Plan {
+        /// Grows with every edit; an edit of an older one is refused.
+        revision: u32,
+        outcome: String,
+        summary: String,
+        first_working: String,
+        riskiest: String,
+        in_scope: Vec<String>,
+        later: Vec<String>,
+        out_of_scope: Vec<String>,
+        /// `plan.md` as approved.
+        text: String,
+        changes: Vec<LeadChange>,
+        #[specta(type = Option<Num>)]
+        approved_ms: Option<f64>,
+    }
+}
+ipc! {
+    struct ManualEdit {
+        id: String,
+        files: Vec<String>,
+        added: u32,
+        removed: u32,
+        #[specta(type = Num)]
+        at_ms: f64,
+        worktree: IpcPath,
+        /// The task it was filed under; `None` while it is a draft.
+        task: Option<u32>,
+        suggestion: Option<u32>,
+    }
+}
+
+ipc! { struct ResumeLine { task: u32, title: String, member: String, saved: String, cut_off: String, resumed_at: String } }
+ipc! {
+    struct ResumeReport {
+        #[specta(type = Num)]
+        down_ms: f64,
+        #[specta(type = Num)]
+        up_ms: f64,
+        reason: String,
+        tasks: Vec<ResumeLine>,
+        kept: Vec<String>,
+        redone: Vec<String>,
+        held: Vec<u32>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Setup: a new project and an existing one
+
+ipc! { enum SourceState { Waiting, Reading, Done, Skipped, NotSignedIn, Failed } }
+ipc! {
+    /// Something the factory reads and never writes: commits, sessions, GitHub, Jira…
+    struct Source {
+        id: String,
+        title: String,
+        detail: String,
+        state: SourceState,
+        read: u32,
+        total: Option<u32>,
+        #[specta(type = Option<Num>)]
+        last_ms: Option<f64>,
+        /// What changed there since, and what the Lead did about it.
+        changes: Vec<BriefLine>,
+    }
+}
+ipc! { enum FoundState { ToDo, Started, Delivered, Verified } }
+ipc! { enum CorrectionKind { Merge, Split, Who, Attach, Drop } }
+ipc! {
+    /// A card worked out from the project's history.
+    struct FoundTask {
+        id: String,
+        title: String,
+        size: TaskSize,
+        priority: TaskPriority,
+        state: FoundState,
+        /// Where it came from, in words.
+        origin: String,
+        who: String,
+        sources: Vec<ExternalRef>,
+        commits: Vec<String>,
+        checks: Vec<String>,
+        /// The history is incomplete.
+        partial: bool,
+        accepted: bool,
+    }
+}
+ipc! {
+    struct Correction {
+        id: String,
+        kind: CorrectionKind,
+        /// Found tasks it is about.
+        tasks: Vec<String>,
+        question: String,
+        evidence: Vec<String>,
+        /// An answer is needed before activation.
+        required: bool,
+        /// `true` applied, `false` kept as it is, `None` open.
+        answer: Option<bool>,
+        /// The person can't tell: the Lead finds out after the start.
+        unsure: bool,
+    }
+}
+ipc! { struct SetupQuestion { id: String, question: String, options: Vec<String>, answer: u32, note: Option<String> } }
+ipc! { struct SetupFile { path: String, text: String, exists: bool } }
+ipc! {
+    /// The one review before a factory starts. Nothing is written until it is accepted.
+    struct Setup {
+        id: String,
+        /// Changes with every correction; accepting an older one is refused.
+        revision: u32,
+        /// The new project's sentence; `None` for an existing project.
+        idea: Option<String>,
+        reading: bool,
+        sources: Vec<Source>,
+        found: Vec<FoundTask>,
+        corrections: Vec<Correction>,
+        questions: Vec<SetupQuestion>,
+        kind: FactoryKind,
+        host: FactoryHost,
+        plan: Plan,
+        delegation: Delegation,
+        team: Vec<RoleSetup>,
+        limits: Limits,
+        files: Vec<SetupFile>,
+        skills: Vec<Skill>,
+        /// Worktrees with uncommitted work, which the factory leaves alone.
+        untouched: Vec<CleanupLine>,
+        /// Another tool already runs this project.
+        external: ExternalMode,
+        error: Option<String>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Memory, retrospective, skills
+
+ipc! {
+    struct MemoryQuery {
+        text: String,
+        task: Option<u32>,
+        person: Option<String>,
+        #[specta(type = Option<Num>)]
+        since_ms: Option<f64>,
+        #[specta(type = Option<Num>)]
+        until_ms: Option<f64>,
+        version: Option<u32>,
+    }
+}
+ipc! { enum MemoryKind { Message, Transcript, Diff, Run, Version, Decision, Design } }
+ipc! {
+    struct MemoryHit {
+        id: String,
+        kind: MemoryKind,
+        /// The text around the match.
+        text: String,
+        who: Option<String>,
+        task: Option<u32>,
+        task_title: Option<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+        message: Option<String>,
+        /// Part of this history is missing.
+        partial: bool,
+        /// Why it matched: "In the text", "Changes PayFooter.tsx".
+        why: Vec<String>,
+    }
+}
+ipc! { struct RetroTime { what: String, #[specta(type = Num)] ms: f64 } }
+ipc! {
+    struct RetroModel {
+        work: String,
+        model: String,
+        tasks: Vec<u32>,
+        sent_back: u32,
+        /// `None` when a part of it was never reported.
+        #[specta(type = Option<Num>)]
+        cost_usd: Option<f64>,
+    }
+}
+ipc! { struct RetroProposal { id: String, title: String, why: String, from: Vec<u32>, approved: Option<bool>, effect: Option<String> } }
+ipc! {
+    struct Retro {
+        id: String,
+        title: String,
+        #[specta(type = Num)]
+        from_ms: f64,
+        #[specta(type = Num)]
+        to_ms: f64,
+        asked_by: String,
+        done: u32,
+        time: Vec<RetroTime>,
+        returns: Vec<BriefLine>,
+        found_late: Vec<BriefLine>,
+        models: Vec<RetroModel>,
+        proposals: Vec<RetroProposal>,
+        earlier: Vec<RetroProposal>,
+        costs: Vec<TaskCost>,
+        limits_hit: Vec<BriefLine>,
+        access: Vec<BriefLine>,
+    }
+}
+ipc! { enum SkillSource { Personal, Project } }
+ipc! {
+    struct SkillVersion { digest: String, #[specta(type = Num)] at_ms: f64, note: String, active: bool }
+}
+ipc! {
+    /// A session that worked with a skill, and the version it had.
+    struct SkillUse { task: u32, member: String, digest: String, #[specta(type = Num)] at_ms: f64 }
+}
+ipc! {
+    /// A skill resolved once for the whole project, whatever branch a worktree is on.
+    struct Skill {
+        id: String,
+        name: String,
+        description: String,
+        source: SkillSource,
+        /// Where it was found.
+        folder: String,
+        roles: Vec<Role>,
+        digest: String,
+        enabled: bool,
+        /// Only when named in a message, never on its own.
+        by_name_only: bool,
+        /// Other skills of the same name; the person picks one.
+        collides_with: Vec<String>,
+        /// A newer copy waits for review, as a unified diff.
+        update: Option<String>,
+        versions: Vec<SkillVersion>,
+        unsupported: Vec<String>,
+        used_by: Vec<u32>,
+        /// The latest sessions, oldest first.
+        uses: Vec<SkillUse>,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The design book and canvas
+
+ipc! { enum DesignKind { Colour, Type, Spacing, Component, Screen, Asset } }
+ipc! { enum DesignState { InUse, Proposed, Drawing, Retired } }
+ipc! {
+    /// An entry of the design book: something the project builds on.
+    struct DesignEntry {
+        id: String,
+        kind: DesignKind,
+        name: String,
+        state: DesignState,
+        version: u32,
+        /// CSS value of a colour, type style or spacing.
+        value: Option<String>,
+        /// The frame that draws a component or screen.
+        frame: Option<String>,
+        /// Entries it is made of.
+        uses: Vec<String>,
+        width: Option<u32>,
+        comments: u32,
+        versions: Vec<DesignVersion>,
+        /// Where it was taken from, for assets and imported screens.
+        path: Option<String>,
+    }
+}
+ipc! { struct DesignVersion { number: u32, #[specta(type = Num)] at_ms: f64, by: String, note: String, digest: String } }
+ipc! {
+    struct DesignFrame {
+        id: String,
+        page: String,
+        title: String,
+        /// "Being built by #47", "Drawing now".
+        note: Option<String>,
+        #[specta(type = Num)]
+        x: f64,
+        #[specta(type = Num)]
+        y: f64,
+        #[specta(type = Num)]
+        width: f64,
+        #[specta(type = Num)]
+        height: f64,
+        /// Self-contained HTML; shown in a sandboxed frame without scripts.
+        html: String,
+        /// Who draws it now. One hand per frame; everyone else comments.
+        holder: Option<String>,
+        /// "A" or "B" when it is an option of the page's choice.
+        option: Option<String>,
+        entry: Option<String>,
+        revision: u32,
+    }
+}
+ipc! { enum ChoiceState { Open, Chosen } }
+ipc! {
+    struct DesignChoice {
+        question: String,
+        options: Vec<ChoiceOption>,
+        state: ChoiceState,
+        chosen: Option<String>,
+        by: Option<String>,
+        /// The request to mix them.
+        mix: Option<String>,
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+    }
+}
+ipc! { #[serde(rename = "DesignOption")] struct ChoiceOption { letter: String, title: String, tradeoff: String, pick: bool } }
+ipc! {
+    struct DesignPage {
+        id: String,
+        title: String,
+        task: Option<u32>,
+        in_use: bool,
+        choice: Option<DesignChoice>,
+    }
+}
+ipc! {
+    struct DesignComment {
+        id: String,
+        page: String,
+        frame: Option<String>,
+        number: u32,
+        /// 0–1 of the frame.
+        #[specta(type = Num)]
+        x: f64,
+        #[specta(type = Num)]
+        y: f64,
+        /// `open`, `drawing`, `changed`, `resolved`.
+        state: CommentState,
+        messages: Vec<Message>,
+    }
+}
+ipc! { enum CommentState { Open, Drawing, Changed, Resolved } }
+ipc! {
+    struct DesignBook {
+        revision: u32,
+        entries: Vec<DesignEntry>,
+        pages: Vec<DesignPage>,
+        frames: Vec<DesignFrame>,
+        comments: Vec<DesignComment>,
+        /// Who is on the canvas now, and where.
+        present: Vec<DesignPresence>,
+        history: Vec<BriefLine>,
+        #[specta(type = Option<Num>)]
+        saved_ms: Option<f64>,
+    }
+}
+ipc! { struct DesignPresence { member: String, page: String, frame: Option<String>, #[specta(type = Num)] x: f64, #[specta(type = Num)] y: f64 } }
+
+// ---------------------------------------------------------------------------------------------
+// Changing the factory
+
+/// Everything a client may ask. The host derives who asks from the connection, never from the
+/// request, and refuses what that person may not do.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum FactoryAction {
+    // The person
+    Pause {
+        reason: Option<String>,
+    },
+    Resume,
+    /// Answers a waiting decision; `revision` is the one that was read.
+    Decide {
+        decision: String,
+        revision: u32,
+        option: String,
+        note: Option<String>,
+    },
+    UndoChange {
+        change: String,
+    },
+    SetLimits {
+        limits: Limits,
+    },
+    SetDelegation {
+        delegation: Delegation,
+    },
+    SetTeam {
+        team: Vec<RoleSetup>,
+    },
+    /// `revision` is the plan's own ([`Plan::revision`]).
+    SetPlan {
+        revision: u32,
+        change: PlanChange,
+    },
+    RestoreVersion {
+        version: u32,
+    },
+    AnswerProposal {
+        proposal: String,
+        approve: bool,
+    },
+    DismissRecap,
+    DismissResumed,
+    CleanUp,
+    // The conversation: `task` is `None` for the talk with the Lead
+    Post {
+        task: Option<u32>,
+        text: String,
+        reply_to: Option<String>,
+        proof: Vec<Proof>,
+        pin: Option<Pin>,
+    },
+    EditMessage {
+        message: String,
+        text: String,
+    },
+    /// Sends the drafted pins of a task as one request: the next round.
+    SendPins {
+        task: u32,
+        pins: Vec<PinDraft>,
+    },
+    ResolvePin {
+        message: String,
+    },
+    AddCriterion {
+        task: u32,
+        text: String,
+        message: Option<String>,
+    },
+    PickUp {
+        delivery: String,
+    },
+    PassOn {
+        delivery: String,
+        to: String,
+        reason: String,
+    },
+    BlockDelivery {
+        delivery: String,
+        reason: String,
+    },
+    // Tasks
+    AddTask {
+        task: NewTask,
+    },
+    EditTask {
+        task: u32,
+        revision: u32,
+        change: TaskChange,
+    },
+    OrderPlanned {
+        tasks: Vec<u32>,
+    },
+    SetAside {
+        task: u32,
+        reason: String,
+    },
+    TakeBack {
+        task: u32,
+    },
+    Link {
+        task: u32,
+        kind: LinkKind,
+        to: u32,
+        message: Option<String>,
+        note: Option<String>,
+    },
+    Unlink {
+        task: u32,
+        link: String,
+    },
+    Assign {
+        task: u32,
+        member: String,
+    },
+    Take {
+        task: u32,
+    },
+    Stuck {
+        task: u32,
+        reason: String,
+    },
+    /// A Builder hands over its work for testing.
+    Handover {
+        task: u32,
+        note: String,
+    },
+    /// A Tester reports the checks of one candidate; the host refuses one without recorded proof.
+    Report {
+        task: u32,
+        candidate: String,
+        results: Vec<CheckResult>,
+        note: String,
+    },
+    /// A Lead or the scheduler asks the host to integrate a proven candidate.
+    Land {
+        task: u32,
+    },
+    AssignEdit {
+        edit: String,
+        task: Option<u32>,
+    },
+    RecreateWorkspace {
+        task: u32,
+    },
+    // Access
+    AskAccess {
+        task: u32,
+        action: String,
+        target: String,
+        why: String,
+    },
+    AnswerAccess {
+        grant: String,
+        revision: u32,
+        answer: GrantAnswer,
+        note: Option<String>,
+    },
+    RevokeAccess {
+        grant: String,
+    },
+    // The Lead
+    AskPerson {
+        decision: NewDecision,
+    },
+    RecordChange {
+        task: Option<u32>,
+        what: String,
+        why: String,
+        would_ask: Option<String>,
+    },
+    AddSpecialist {
+        name: String,
+        responsibility: String,
+        tools: Vec<String>,
+    },
+    ReplaceMember {
+        member: String,
+        reason: String,
+    },
+    SetModel {
+        member: String,
+        model: String,
+        effort: Option<String>,
+        reason: String,
+    },
+    // Skills
+    SetSkill {
+        skill: String,
+        enabled: bool,
+        by_name_only: bool,
+        roles: Vec<Role>,
+    },
+    UpdateSkill {
+        skill: String,
+    },
+    RollBackSkill {
+        skill: String,
+        digest: String,
+    },
+    ChooseSkill {
+        name: String,
+        skill: String,
+    },
+    // Design
+    DesignFrameSave {
+        frame: DesignFrame,
+    },
+    DesignFrameMove {
+        frame: String,
+        #[specta(type = Num)]
+        x: f64,
+        #[specta(type = Num)]
+        y: f64,
+    },
+    DesignFrameRemove {
+        frame: String,
+    },
+    DesignHold {
+        frame: String,
+        hold: bool,
+    },
+    DesignPageAdd {
+        title: String,
+        task: Option<u32>,
+    },
+    DesignComment {
+        page: String,
+        frame: Option<String>,
+        #[specta(type = Num)]
+        x: f64,
+        #[specta(type = Num)]
+        y: f64,
+        text: String,
+    },
+    DesignReply {
+        comment: String,
+        text: String,
+    },
+    DesignResolve {
+        comment: String,
+    },
+    DesignChoose {
+        page: String,
+        option: String,
+    },
+    DesignMix {
+        page: String,
+        text: String,
+    },
+    DesignOffer {
+        page: String,
+        question: String,
+        options: Vec<ChoiceOption>,
+    },
+    DesignEntrySave {
+        entry: DesignEntry,
+        note: String,
+    },
+    DesignAdd {
+        paths: Vec<String>,
+    },
+}
+
+ipc! { struct PinDraft { text: String, pin: Pin } }
+ipc! {
+    /// `note` is what happened, `expected` what should have.
+    struct CheckResult {
+        check: String,
+        state: CheckState,
+        note: Option<String>,
+        expected: Option<String>,
+        proof: Vec<Proof>,
+    }
+}
+ipc! { enum GrantAnswer { ApproveOnce, ApproveUntilHandoff, Narrow, Deny, Escalate } }
+ipc! {
+    struct NewTask {
+        title: String,
+        goal: String,
+        size: TaskSize,
+        priority: TaskPriority,
+        checks: Vec<String>,
+        includes: Vec<String>,
+        excludes: Vec<String>,
+        may_touch: Vec<String>,
+        after: Vec<u32>,
+        parent: Option<u32>,
+        from_message: Option<String>,
+    }
+}
+/// What to change about the plan; the rest stays. Without `text` the changed parts are written into
+/// the text the plan has.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PlanChange {
+    pub outcome: Option<String>,
+    pub summary: Option<String>,
+    pub first_working: Option<String>,
+    pub riskiest: Option<String>,
+    pub in_scope: Option<Vec<String>>,
+    pub later: Option<Vec<String>>,
+    pub out_of_scope: Option<Vec<String>>,
+    pub text: Option<String>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase", default)]
+pub struct TaskChange {
+    pub title: Option<String>,
+    pub goal: Option<String>,
+    pub line: Option<String>,
+    pub size: Option<TaskSize>,
+    pub priority: Option<TaskPriority>,
+    pub includes: Option<Vec<String>>,
+    pub excludes: Option<Vec<String>>,
+    pub may_touch: Option<Vec<String>>,
+    pub after: Option<Vec<u32>>,
+    /// Refused for anyone but the person once the checks are locked.
+    pub checks: Option<Vec<String>>,
+}
+ipc! {
+    struct NewDecision {
+        kind: DecisionKind,
+        task: Option<u32>,
+        question: String,
+        recommendation: Option<String>,
+        why: Option<String>,
+        impact: Vec<String>,
+        options: Vec<DecisionOption>,
+        diff: Option<String>,
+        blocks: Vec<u32>,
+    }
+}
+
+ipc! {
+    /// One change. A retry with the same `id` returns the first answer and changes nothing.
+    struct FactoryRequest {
+        id: String,
+        action: FactoryAction,
+    }
+}
+ipc! {
+    struct FactoryReceipt {
+        /// The factory's revision after the change.
+        revision: u32,
+        task: Option<u32>,
+        message: Option<String>,
+        /// The id of what was made: a decision, a grant, a frame…
+        made: Option<String>,
+        /// What the caller can do next, for agents and the command line.
+        next: Option<String>,
+        /// The request was a repeat of one that already ran.
+        repeated: bool,
+    }
+}
+
+ipc! {
+    /// How an existing project or a new idea is set up.
+    struct SetupStart {
+        idea: Option<String>,
+        kind: Option<String>,
+        /// Sources to read; all available ones when `None`.
+        sources: Option<Vec<String>>,
+        /// The machine it lives on; this one when `None`.
+        host: Option<String>,
+    }
+}
+/// A correction to the review before it is accepted.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum SetupEdit {
+    Correct {
+        correction: String,
+        apply: Option<bool>,
+    },
+    Answer {
+        question: String,
+        option: u32,
+    },
+    Accept {
+        task: String,
+        accepted: bool,
+    },
+    EditTask {
+        task: String,
+        title: String,
+        size: TaskSize,
+        priority: TaskPriority,
+    },
+    SetLimits {
+        limits: Limits,
+    },
+    SetTeam {
+        team: Vec<RoleSetup>,
+    },
+    SetDelegation {
+        delegation: Delegation,
+    },
+    SetPlan {
+        plan: Plan,
+    },
+    SetKind {
+        kind: String,
+    },
+    Skip {
+        source: String,
+    },
+    /// Leaves a correction to the Lead.
+    Unsure {
+        correction: String,
+    },
+    /// A correction the person makes on their own.
+    Propose {
+        kind: CorrectionKind,
+        tasks: Vec<String>,
+        note: String,
+    },
+    /// A folder or file to read as well.
+    AddSource {
+        path: String,
+    },
+}

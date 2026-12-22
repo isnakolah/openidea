@@ -1,0 +1,352 @@
+//! What the clients see, worked out from the record.
+
+use super::{starts_held, work};
+use crate::model::*;
+use crate::policy::{self, MAX_WAITING};
+use crate::state::{State, TaskRecord};
+use crate::{briefing, limits};
+use ide_core::IdeResult;
+use std::fmt::Display;
+
+/// Messages of the talk with the Lead a snapshot carries.
+const TALK: usize = 200;
+/// Answered questions a snapshot carries, for the cards that still show them.
+const ANSWERED: usize = 20;
+/// Finished tasks a typical time needs.
+const TYPICAL_FROM: usize = 3;
+
+// ---------------------------------------------------------------------------------------------
+// Words
+
+pub(crate) fn number_word(n: usize, capital: bool) -> String {
+    const WORDS: [&str; 13] =
+        ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    match WORDS.get(n) {
+        Some(word) if capital => format!("{}{}", word[..1].to_uppercase(), &word[1..]),
+        Some(word) => (*word).into(),
+        None => n.to_string(),
+    }
+}
+
+/// "Three tasks", to begin a sentence.
+pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{} {}", number_word(n, true), if n == 1 { one } else { many })
+}
+
+/// "3 files".
+pub(crate) fn digits(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// "a, b and c".
+pub(crate) fn listed<T: Display>(items: &[T]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [first @ .., last] => {
+            let first: Vec<String> = first.iter().map(ToString::to_string).collect();
+            format!("{} and {last}", first.join(", "))
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Cards
+
+/// The line under a card's title.
+pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
+    let card = &task.card;
+    let stored = |or: String| if card.line.is_empty() { or } else { card.line.clone() };
+    if let Some(hold) = &card.hold {
+        return hold.text.clone();
+    }
+    match card.state {
+        TaskState::Planned => match card.people.first() {
+            Some(name) => format!("Starts when {} is free.", state.label(name)),
+            None => stored("Starts when a Builder is free.".into()),
+        },
+        TaskState::Building => {
+            if let Some(step) = task.step.as_ref().filter(|s| s.ended_ms.is_none()) {
+                return step.text.clone();
+            }
+            let round = task.rounds.last().map_or(1, |r| r.number);
+            stored(if round > 1 { format!("Round {round}.") } else { talk_line(&task.goal) })
+        }
+        TaskState::Testing => {
+            let Some(candidate) = task.candidate() else { return stored(String::new()) };
+            let name = format!("Candidate {}", candidate.letter);
+            if candidate.state == CandidateState::Passed {
+                return format!("{name} passed. The factory is merging it.");
+            }
+            let sum = |state: CheckState| task.checks.iter().filter(|k| k.state == state).count();
+            let mut parts = Vec::new();
+            for (n, word) in [
+                (sum(CheckState::Failed), "failed"),
+                (sum(CheckState::Passed), "passed"),
+                (sum(CheckState::Running), "running"),
+            ] {
+                if n > 0 {
+                    let what = if parts.is_empty() { if n == 1 { " check" } else { " checks" } } else { "" };
+                    parts.push(format!("{}{what} {word}", number_word(n, parts.is_empty())));
+                }
+            }
+            if parts.is_empty() { format!("{name}.") } else { format!("{name}. {}.", parts.join(", ")) }
+        }
+        TaskState::NeedsYou => match state.waiting().find(|d| d.task == Some(card.id)) {
+            Some(_)
+                if !task.person_judges.is_empty()
+                    && task.candidate().is_some_and(|k| k.state == CandidateState::Passed) =>
+            {
+                format!("Built and tested. {}", task.person_judges[0])
+            }
+            Some(d) => d.question.clone(),
+            None => stored(String::new()),
+        },
+        TaskState::Done => stored(match card.version {
+            Some(version) => format!("Version {version}."),
+            None => "Done before the factory started.".into(),
+        }),
+    }
+}
+
+fn talk_line(goal: &str) -> String {
+    super::talk::first_line(goal)
+}
+
+fn card(state: &State, task: &TaskRecord) -> TaskCard {
+    TaskCard { line: line(state, task), ..task.card.clone() }
+}
+
+fn cards(state: &State) -> (Vec<TaskCard>, Vec<TaskCard>) {
+    let (mut aside, mut board): (Vec<&TaskRecord>, Vec<&TaskRecord>) = state.tasks.values().partition(|t| t.is_aside());
+    let place = |t: &TaskRecord| match t.card.state {
+        TaskState::Planned => f64::from(t.card.order),
+        TaskState::Done => -t.done_ms.unwrap_or_default(),
+        _ => t.card.since_ms,
+    };
+    board.sort_by(|a, b| {
+        a.card.state.cmp(&b.card.state).then(place(a).total_cmp(&place(b))).then(a.card.id.cmp(&b.card.id))
+    });
+    aside.sort_by(|a, b| b.card.since_ms.total_cmp(&a.card.since_ms));
+    let mut out: Vec<TaskCard> = Vec::with_capacity(board.len());
+    let mut order = 0;
+    for task in board {
+        let mut card = card(state, task);
+        order = if out.last().is_some_and(|l| l.state == card.state) { order + 1 } else { 1 };
+        card.order = order;
+        out.push(card);
+    }
+    (out, aside.into_iter().map(|t| card(state, t)).collect())
+}
+
+fn columns(state: &State) -> Vec<ColumnState> {
+    let building = in_state(state, TaskState::Building);
+    let held = starts_held(state).map(|(reason, text)| {
+        let free = (state.limits.builders as usize).saturating_sub(building);
+        if reason == HoldReason::Decision && policy::starts_wait(state) && free > 0 {
+            let places = if free == 1 {
+                "One place is free.".to_owned()
+            } else {
+                format!("{} places are free.", number_word(free, true))
+            };
+            let waiting = number_word(state.waiting().count(), false);
+            return format!("{places} Nothing new starts while {waiting} decisions wait.");
+        }
+        text
+    });
+    let column = |state, limit, held| ColumnState { state, limit, held };
+    vec![
+        column(TaskState::Planned, None, None),
+        column(TaskState::Building, Some(state.limits.builders), held),
+        column(TaskState::Testing, Some(state.limits.testers), None),
+        column(TaskState::NeedsYou, Some(MAX_WAITING as u32), None),
+        column(TaskState::Done, None, None),
+    ]
+}
+
+pub(crate) fn in_state(state: &State, wanted: TaskState) -> usize {
+    state.tasks.values().filter(|t| t.card.state == wanted && !t.is_aside()).count()
+}
+
+/// The middle time from Building to Done of the last finished tasks.
+fn typical(state: &State) -> Option<f64> {
+    let mut done: Vec<(f64, f64)> =
+        state.tasks.values().filter_map(|t| Some((t.done_ms?, t.done_ms? - t.started_ms?))).collect();
+    if done.len() < TYPICAL_FROM {
+        return None;
+    }
+    done.sort_by(|a, b| b.0.total_cmp(&a.0));
+    done.truncate(20);
+    let mut times: Vec<f64> = done.into_iter().map(|(_, took)| took).collect();
+    times.sort_by(f64::total_cmp);
+    Some(times[times.len() / 2])
+}
+
+/// Tasks somebody has to look at before they move.
+pub(crate) fn stuck(state: &State) -> Vec<u32> {
+    state.tasks.values().filter(|t| !t.is_aside() && work::is_held(t)).map(|t| t.card.id).collect()
+}
+
+/// Candidates a Tester sent back between two times: task, letter and the message with the result.
+pub(crate) fn sent_back(state: &State, from: f64, to: f64) -> impl Iterator<Item = (&TaskRecord, &Message)> {
+    state.messages.iter().filter(move |m| m.kind == MessageKind::Result && m.at_ms > from && m.at_ms <= to).filter_map(
+        |m| {
+            let task = state.tasks.get(&m.task?)?;
+            let candidate = task.candidates.iter().find(|k| Some(&k.letter) == m.candidate.as_ref())?;
+            let failed = candidate.state == CandidateState::Returned && candidate.note.is_some();
+            // The last word of its Tester is the one that sent it back.
+            let last = state
+                .messages
+                .iter()
+                .rev()
+                .find(|o| o.kind == MessageKind::Result && o.task == m.task && o.candidate == m.candidate)?;
+            (failed && last.id == m.id && candidate.note.as_deref() != Some(work::ASKED)).then_some((task, m))
+        },
+    )
+}
+
+fn flow(state: &State, now: f64) -> Flow {
+    let today = limits::day(now);
+    let active = [TaskState::Building, TaskState::Testing].into_iter().any(|s| in_state(state, s) > 0);
+    let ready = state.tasks.values().any(|t| t.card.next);
+    let flow = if state.paused {
+        FlowState::Paused
+    } else if ready && starts_held(state).is_some() {
+        FlowState::Held
+    } else if active || ready {
+        FlowState::Flowing
+    } else {
+        FlowState::Idle
+    };
+    Flow {
+        state: flow,
+        done_today: state.tasks.values().filter(|t| t.done_ms.is_some_and(|d| limits::day(d) == today)).count() as u32,
+        sent_back: sent_back(state, now - 48.0 * 3_600_000.0, now)
+            .filter(|(_, m)| limits::day(m.at_ms) == today)
+            .count() as u32,
+        typical_ms: typical(state),
+        stuck: stuck(state),
+    }
+}
+
+fn stages(state: &State, kind: &FactoryKind) -> Vec<Stage> {
+    kind.stages
+        .iter()
+        .enumerate()
+        .map(|(i, title)| Stage {
+            id: title.to_lowercase().replace(' ', "-"),
+            title: title.clone(),
+            state: match i.cmp(&(state.stage as usize)) {
+                std::cmp::Ordering::Less => StageState::Done,
+                std::cmp::Ordering::Equal => StageState::Now,
+                std::cmp::Ordering::Greater => StageState::Later,
+            },
+        })
+        .collect()
+}
+
+/// The whole factory as the window shows it.
+pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -> FactorySnapshot {
+    let (cards, set_aside) = cards(state);
+    let mut decisions: Vec<Decision> = state.waiting().cloned().collect();
+    decisions
+        .extend(state.decisions.iter().rev().filter(|d| d.state == DecisionState::Answered).take(ANSWERED).cloned());
+    let talk: Vec<&Message> = state.messages.iter().filter(|m| m.task.is_none()).collect();
+    FactorySnapshot {
+        project_id: state.project_id.clone(),
+        title: state.title.clone(),
+        revision: state.revision,
+        stages: stages(state, &kind),
+        kind,
+        host,
+        external: state.external,
+        paused: state.paused,
+        paused_reason: state.paused_reason.clone(),
+        flow: flow(state, now),
+        columns: columns(state),
+        cards,
+        set_aside,
+        members: state.members.iter().filter(|m| m.state != MemberState::Gone).cloned().collect(),
+        decisions,
+        briefing: briefing::briefing(state, now),
+        earlier_briefings: briefing::earlier(state),
+        recap: briefing::recap(state, now),
+        delegation: state.delegation.clone(),
+        team: state.team.clone(),
+        limits: state.limits.clone(),
+        usage: state.usage.clone(),
+        versions: state.versions.clone(),
+        plan: Plan {
+            changes: state.changes.iter().filter(|ch| changes_plan(state, ch)).cloned().collect(),
+            ..state.plan.clone()
+        },
+        resumed: state.resumed.clone(),
+        lead_talk: talk[talk.len().saturating_sub(TALK)..].iter().map(|m| (*m).clone()).collect(),
+        sources: state.sources.clone(),
+        grants: state
+            .grants
+            .iter()
+            .filter(|g| matches!(g.state, GrantState::Waiting | GrantState::Active | GrantState::Escalated))
+            .cloned()
+            .collect(),
+        unassigned: state.edits.iter().filter(|e| e.task.is_none()).cloned().collect(),
+    }
+}
+
+/// What is about the whole project or a card that is still ahead. What was decided inside
+/// finished work is in its card.
+fn changes_plan(state: &State, change: &LeadChange) -> bool {
+    change.task.is_none_or(|t| state.tasks.get(&t).is_some_and(|t| t.card.state != TaskState::Done))
+}
+
+/// Everything the opened task shows.
+pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
+    let task = work::get(state, id)?;
+    let messages: Vec<Message> = state.messages.iter().filter(|m| m.task == Some(id)).cloned().collect();
+    // Whoever works on it, built, tested or was asked in it.
+    let named = |name: &str| {
+        task.holder() == Some(name)
+            || task.card.people.iter().any(|p| p == name)
+            || task.candidates.iter().any(|k| k.by == name)
+            || messages
+                .iter()
+                .any(|m| m.author == name || m.deliveries.iter().any(|d| d.member.as_deref() == Some(name)))
+    };
+    Ok(TaskDetail {
+        card: card(state, task),
+        goal: task.goal.clone(),
+        includes: task.includes.clone(),
+        excludes: task.excludes.clone(),
+        person_judges: task.person_judges.clone(),
+        may_touch: task.may_touch.clone(),
+        must_not_touch: task.must_not_touch.clone(),
+        checks: task.checks.clone(),
+        checks_locked: task.checks_locked,
+        people: state.members.iter().filter(|m| named(&m.name)).cloned().collect(),
+        candidates: task.candidates.clone(),
+        rounds: task.rounds.clone(),
+        links: task.links.clone(),
+        grants: state.grants.iter().filter(|g| g.task == id).cloned().collect(),
+        decisions: state.decisions.iter().filter(|d| d.task == Some(id)).cloned().collect(),
+        changes: state.changes.iter().filter(|ch| ch.task == Some(id)).cloned().collect(),
+        workspace: task.workspace.clone(),
+        edits: state.edits.iter().filter(|e| e.task == Some(id)).cloned().collect(),
+        landing: task.landing.clone(),
+        cleanup: task.cleanup.clone(),
+        time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
+        messages,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words() {
+        assert_eq!(count(1, "task", "tasks"), "One task");
+        assert_eq!(count(13, "task", "tasks"), "13 tasks");
+        assert_eq!(listed(&["a", "b", "c"]), "a, b and c");
+        assert_eq!(listed(&["a"]), "a");
+    }
+}

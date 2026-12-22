@@ -20,6 +20,7 @@ mod config;
 mod conversation;
 mod elicitation;
 mod external;
+pub mod factory;
 mod frontmatter;
 mod handoff;
 pub mod hermes;
@@ -57,6 +58,7 @@ pub use automation::*;
 pub use catalogs::AgentCatalogs;
 pub use cli_update::{AgentCliInstallResult, AgentCliOffer, AgentCliUpdateResult};
 pub use external::{ExternalSession, SessionScope};
+pub use factory::{AgentTaskFactory, FactoryCall, FactorySeats};
 pub use mcp_registry::{
     DEFAULT_MCP_REGISTRY_URL, McpRegistryInputField, McpRegistryInputKind, McpRegistryInstallOption, McpRegistryPage,
     McpRegistryServer, OFFICIAL_MCP_REGISTRY_URL,
@@ -562,6 +564,7 @@ struct Shared {
     /// each entry is automatically dropped when its owning [`Live`] session closes.
     mcp_session_nonces: Arc<Mutex<HashMap<String, McpNonceOwner>>>,
     swarm_mcp: swarm_mcp::SwarmMcp,
+    factory_mcp: factory::FactoryMcp,
     recovery_settings: RwLock<Option<RecoverySettingsHook>>,
     network_probe_hook: RwLock<Option<Arc<NetworkProbeFn>>>,
     network_probe_initial_ms: AtomicU64,
@@ -1787,6 +1790,7 @@ struct Live {
     init: acp::Negotiated,
     mcp_nonce: Option<Arc<McpSessionNonceGuard>>,
     _swarm_session: Option<Arc<swarm_mcp::SwarmSession>>,
+    _factory_session: Option<Arc<factory::FactorySession>>,
     /// How a member on another machine reaches the IDE's tools.
     _ide_mcp_forward: Option<Arc<remote_mcp::IdeMcpForward>>,
 }
@@ -2078,6 +2082,7 @@ impl AgentManager {
             externally_live_tasks: Mutex::new(externally_live.clone()),
             mcp_session_nonces: Arc::new(Mutex::new(HashMap::new())),
             swarm_mcp: Default::default(),
+            factory_mcp: Default::default(),
             recovery_settings: RwLock::new(None),
             network_probe_hook: RwLock::new(None),
             network_probe_initial_ms: AtomicU64::new(NETWORK_PROBE_INITIAL_MS),
@@ -2986,6 +2991,7 @@ impl AgentManager {
             prompt_suggestions: Box::default(),
             workflow: None,
             swarm: None,
+            factory: None,
             remote: None,
         };
         let file = TaskFile {
@@ -3099,6 +3105,7 @@ impl AgentManager {
             prompt_suggestions: Box::default(),
             workflow: None,
             swarm: None,
+            factory: None,
             remote: None,
         };
         let file = TaskFile {
@@ -3146,7 +3153,7 @@ impl AgentManager {
         if req.swarm {
             return self.create_swarm_coordinator(req).await;
         }
-        self.create_with_meta(req, None, None, None).await
+        self.create_with_meta(req, None, None, None, None).await
     }
 
     /// Creates an automated task with an explicit display title and [`automation::AgentTaskAutomation`] provenance.
@@ -3156,7 +3163,7 @@ impl AgentManager {
         title: String,
         automation: automation::AgentTaskAutomation,
     ) -> IdeResult<AgentTask> {
-        self.create_with_meta(req, Some(title), Some(automation), None).await
+        self.create_with_meta(req, Some(title), Some(automation), None, None).await
     }
 
     async fn create_with_meta(
@@ -3165,6 +3172,7 @@ impl AgentManager {
         explicit_title: Option<String>,
         automation_meta: Option<automation::AgentTaskAutomation>,
         seat: Option<swarm::Seat>,
+        factory: Option<(factory::AgentTaskFactory, String)>,
     ) -> IdeResult<AgentTask> {
         let spec = self
             .shared
@@ -3348,6 +3356,16 @@ impl AgentManager {
             let mode = Some(meta.permissions.unwrap_or_default());
             config::clamp_automation_permissions(spec.base_id(), mode, interactive, &mut config, &mut wanted);
         }
+        if factory.is_some() {
+            // The factory answers what a member asks, so it always asks.
+            config::clamp_automation_permissions(
+                spec.base_id(),
+                Some(automation::AutomationPermissionMode::Default),
+                ide_core::settings::NewTaskApprovals::Ask,
+                &mut config,
+                &mut wanted,
+            );
+        }
         let now = now_ms();
         // Copies of the files the user had changed already, for rolling back the task's changes to them.
         let saved = if snapshot.before.is_empty() {
@@ -3367,7 +3385,7 @@ impl AgentManager {
             spec.driver,
             req.isolation,
             req.tool_profile,
-            req.ephemeral || automation_meta.is_some(),
+            req.ephemeral || automation_meta.is_some() || factory.is_some(),
             &req.mcp_overrides,
         );
         let before = snapshot.before;
@@ -3411,6 +3429,7 @@ impl AgentManager {
             prompt_suggestions: Box::default(),
             workflow: None,
             swarm: seat.as_ref().map(|seat| Box::new(seat.meta.clone())),
+            factory: factory.as_ref().map(|(seat, _)| Box::new(seat.clone())),
             remote,
         };
         let initial_scheduled = automation_meta.as_ref().map(|m| ScheduledTurnMeta {
@@ -3458,6 +3477,9 @@ impl AgentManager {
             }
             if let Some(seat) = seat {
                 s.shell_context.push(swarm::fill_branch(&seat.preface, task.branch.as_deref()));
+            }
+            if let Some((_, preface)) = factory {
+                s.shell_context.push(preface);
             }
         }
         let epoch = {
@@ -3726,6 +3748,7 @@ impl AgentManager {
                 prompt_suggestions: Box::default(),
                 workflow: None,
                 swarm: None,
+                factory: None,
                 remote: None,
             };
             let file = TaskFile {
@@ -4307,6 +4330,7 @@ impl AgentManager {
                 prompt_suggestions: Box::default(),
                 workflow: None,
                 swarm: None,
+                factory: None,
                 remote: None,
                 ..s.task.clone()
             };
@@ -4877,7 +4901,8 @@ impl AgentManager {
                 }
                 continue;
             }
-            if let Some(intr) = s.task.interrupted.as_deref() {
+            // A factory brings its members back by itself.
+            if let Some(intr) = s.task.interrupted.as_deref().filter(|_| s.task.factory.is_none()) {
                 if s.task.isolation == Isolation::Local {
                     *interrupted_local_counts.entry(cwd.clone()).or_insert(0) += 1;
                 }
@@ -7115,6 +7140,7 @@ on: edit files and run commands in that folder; the main checkout stays as it wa
         };
         self.shared.mcp_session_nonces.lock().clear();
         self.shared.swarm_mcp.clear();
+        self.shared.factory_mcp.clear();
         self.detach_sinks();
         for task in tasks {
             task.network_poke.notify_waiters();
@@ -10018,7 +10044,8 @@ impl Task {
         {
             let mut s = self.state.lock();
             if let Some(selection) = &s.prompt_optimization {
-                config::verify_optimization(selection, &s.task.config).map_err(Failure::from)?;
+                config::verify_optimization(selection, &s.task.config, live.driver == provider::Driver::Claude)
+                    .map_err(Failure::from)?;
             }
             s.history.conversation.main.seal();
             self.prompt_sent.store(true, Ordering::Release);
@@ -10573,7 +10600,7 @@ impl Task {
         // tools work on the checkout there, and its profile is kept for when it comes back.
         let adopted = remote.is_none() && {
             let mut s = self.state.lock();
-            let unattended = s.ephemeral || s.task.automation.is_some();
+            let unattended = s.ephemeral || s.task.automation.is_some() || s.task.factory.is_some();
             let wanted = self.shared.tool_profile_for_new_task(
                 spec.driver,
                 s.task.isolation,
@@ -10607,6 +10634,7 @@ impl Task {
                 s.history.conversation.main.isolate_session(start as usize);
             }
         }
+        let gate = self.seat_member(&mut spec.env).map_err(|e| SessionOpenError::no_fallback(e.message))?;
         let handler = acp::Dialect::wrap(client.clone());
         let started = match &remote {
             Some(remote) => self.connect_remote(&spec, remote, handler.clone(), on_stderr),
@@ -10704,12 +10732,31 @@ impl Task {
         } else {
             None
         };
+        let factory_session = match gate {
+            Some(gate) => {
+                let (entry, session) = self
+                    .open_factory_mcp(gate, &raw_peer, &init, spec.driver)
+                    .map_err(|e| SessionOpenError::no_fallback(e.message))?;
+                mcp_servers.servers.retain(|s| s["name"] != factory::BOARD);
+                mcp_servers.off.retain(|s| s != factory::BOARD);
+                mcp_servers.servers.push(entry);
+                Some(Arc::new(session))
+            }
+            None => None,
+        };
         let pending_native_fork = self.state.lock().pending_native_fork.clone();
 
         let mut opening_params =
             session_params(&cwd_s, &mcp_servers, skills_delivery.as_ref(), memory_delivery.as_ref(), &roots);
         if workbench && spec.driver == provider::Driver::Claude {
             set_openidea_meta(&mut opening_params, "toolProfile", json!("workbench"));
+        }
+        if factory_session.is_some() && spec.driver == provider::Driver::Claude {
+            let exe = self.shared.own_executable().map_err(|e| SessionOpenError::no_fallback(e.message))?;
+            set_openidea_meta(&mut opening_params, "factoryGate", json!(exe));
+        }
+        if optimizing && spec.driver == provider::Driver::Claude {
+            set_openidea_meta(&mut opening_params, "noTools", json!(true));
         }
         if spec.driver == provider::Driver::Codex || (!optimizing && init.session("options")) {
             let s = self.state.lock();
@@ -11182,7 +11229,8 @@ impl Task {
                 pending.apply(wanted, &task.config);
             }
             if let Some(selection) = &s.prompt_optimization {
-                config::verify_optimization(selection, &options).map_err(SessionOpenError::no_fallback)?;
+                config::verify_optimization(selection, &options, spec.driver == provider::Driver::Claude)
+                    .map_err(SessionOpenError::no_fallback)?;
             }
             if let Some(discovery) = adopted_discovery.take() {
                 discovery.consume().map_err(SessionOpenError::no_fallback)?;
@@ -11225,6 +11273,7 @@ impl Task {
             init,
             mcp_nonce,
             _swarm_session: swarm_session,
+            _factory_session: factory_session,
             _ide_mcp_forward: ide_mcp_forward,
         })
     }
@@ -11762,7 +11811,9 @@ impl Task {
                         None => json!({ "outcome": { "outcome": "cancelled" } }),
                     };
                 }
-                security::PolicyDecision::Allowed if !security::widens_access(params) => {
+                security::PolicyDecision::Allowed
+                    if !security::widens_access(params) && self.state.lock().task.factory.is_none() =>
+                {
                     if let Some(allow) = options
                         .iter()
                         .find(|o| o.kind == "allow_once")
@@ -11773,6 +11824,39 @@ impl Task {
                 }
                 security::PolicyDecision::Allowed | security::PolicyDecision::AskUser => {}
             }
+        }
+        // A member's requests are answered by its factory: nobody watches the session.
+        if let Some(permit) = self.factory_permit(params) {
+            let permit = if questions.is_empty() {
+                permit
+            } else {
+                Err("Nobody answers questions here; ask with board_ask".to_owned())
+            };
+            if permit.is_ok()
+                && let Some(allow) = options.iter().find(|o| o.kind == "allow_once")
+            {
+                return json!({ "outcome": { "outcome": "selected", "optionId": allow.id } });
+            }
+            let reason = permit.err().unwrap_or_else(|| "The request offers no single approval".to_owned());
+            let reject = options
+                .iter()
+                .find(|o| o.kind == "reject_once")
+                .or_else(|| options.iter().find(|o| o.kind.starts_with("reject")))
+                .cloned();
+            let _ = self.push_entry(AgentEntry::Permission {
+                id,
+                title,
+                command: shown,
+                options,
+                questions: Vec::new(),
+                form: None,
+                url_elicitation: None,
+                chosen: Some(format!("Refused by the factory: {reason}")),
+            });
+            return match reject {
+                Some(option) => json!({ "outcome": { "outcome": "selected", "optionId": option.id } }),
+                None => json!({ "outcome": { "outcome": "cancelled" } }),
+            };
         }
         // Short-circuit bypass approvals without recording a permission entry, flashing NeedsInput, or persisting.
         if !self.cancel_pending.load(Ordering::Acquire)
@@ -13664,6 +13748,7 @@ async fn start_judge_task(
         prompt_suggestions: Box::default(),
         workflow: None,
         swarm: None,
+        factory: None,
         remote: None,
     };
     let judge_prompt = AgentPrompt {

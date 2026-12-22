@@ -1,0 +1,17 @@
+namespace CoinRun;
+
+/// <summary>What the coins are worth and what the player has.</summary>
+public sealed class ScoreKeeper
+{
+    public const int PerCoin = 10;
+
+    public int Score { get; private set; }
+
+    // The bug: only the first coin uses the new value.
+    public void Collect() => Score += Score == 0 ? PerCoin : 1;
+
+    public void Reset() => Score = 0;
+
+    /// <summary>Goes on from a score that was kept while the game was rebuilt.</summary>
+    public void GoOnFrom(int score) => Score = score;
+}

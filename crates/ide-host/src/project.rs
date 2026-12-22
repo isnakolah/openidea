@@ -420,6 +420,8 @@ impl Host {
         let (views, live, revision_documents) = self.project_sink(window);
         let gate = crate::warm::Gate::new(live, &root, Some(self.debugger.clone()));
         let sink: SharedSink = gate.clone();
+        // Another OpenIDEA process, such as the command line, may have recorded a decision.
+        self.trust.catch_up();
         let trusted = Arc::new(AtomicBool::new(self.trust.window_trusted(&root)?));
         let settings = SettingsStore::load(&self.config_dir, Some(&root));
         // Builds may have changed while no watcher was looking.
@@ -1478,10 +1480,9 @@ impl Host {
             }));
         }
         {
-            let weak = Arc::downgrade(&project);
-            project.agents.set_security_hook(Arc::new(move || {
-                weak.upgrade().map(|p| p.settings.effective().agent_security).unwrap_or_default()
-            }));
+            // Agents can go on after their window has closed: what the settings say still holds.
+            let settings = project.settings.clone();
+            project.agents.set_security_hook(Arc::new(move || settings.effective().agent_security));
         }
         {
             let settings = project.settings.clone();
@@ -1500,10 +1501,10 @@ impl Host {
             }));
         }
         {
-            let weak = Arc::downgrade(&project);
-            project.agents.set_git_executable_hook(Arc::new(move || weak.upgrade()?.git_executable()));
-            let weak = Arc::downgrade(&project);
-            project.agents.set_git_enabled_hook(Arc::new(move || weak.upgrade().is_some_and(|p| p.git_enabled())));
+            let (settings, trusted) = (project.settings.clone(), project.trusted.clone());
+            project.agents.set_git_executable_hook(Arc::new(move || git_executable(&settings, &trusted)));
+            let settings = project.settings.clone();
+            project.agents.set_git_enabled_hook(Arc::new(move || settings.read_effective(|s| s.vcs.git.enabled)));
             let weak = Arc::downgrade(&project);
             let canon_root = ide_core::canonicalize(&project.root).unwrap_or_else(|_| project.root.clone());
             project.agents.set_repos_hook(Arc::new(move |cwd| {
@@ -2043,6 +2044,11 @@ impl Host {
         let carried_untitled = Some(restore_untitled(&project, carried));
         Ok(OpenedProject { project, carried_untitled })
     }
+}
+
+fn git_executable(settings: &SettingsStore, trusted: &AtomicBool) -> Option<PathBuf> {
+    let git = settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());
+    (trusted.load(Ordering::Acquire) && !git.is_empty()).then(|| PathBuf::from(git))
 }
 
 /// Why a tool that writes or runs refuses a project the user hasn't trusted.
@@ -2601,8 +2607,7 @@ impl Project {
     /// that opens repositories of its own (agent worktrees, gh, plugins) passes it to
     /// [`ide_vcs::with_git_executable`].
     pub fn git_executable(&self) -> Option<PathBuf> {
-        let git = self.settings.read_effective(|s| s.vcs.git.executable.trim().to_owned());
-        (self.is_trusted() && !git.is_empty()).then(|| PathBuf::from(git))
+        git_executable(&self.settings, &self.trusted)
     }
 
     /// The project's git repositories.
@@ -3731,7 +3736,7 @@ fn composer_changed<'a>(root: &Path, mut paths: impl Iterator<Item = &'a PathBuf
 /// Where agent tasks create their worktrees: next to the project, `<parent>/<name>.worktrees`,
 /// so they sit on the project's drive and outside its tree (not indexed, watched or shown in
 /// its git status); `fallback` for a project at a filesystem root.
-fn agent_worktrees_dir(root: &Path, fallback: impl FnOnce() -> PathBuf) -> PathBuf {
+pub(crate) fn agent_worktrees_dir(root: &Path, fallback: impl FnOnce() -> PathBuf) -> PathBuf {
     match (root.parent(), root.file_name()) {
         (Some(parent), Some(name)) => {
             let mut dir = name.to_os_string();

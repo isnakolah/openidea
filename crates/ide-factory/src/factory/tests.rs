@@ -1,0 +1,604 @@
+use super::*;
+use crate::engine::tests::{Dice, anything, check, facts, landing, lead, member, new_task, project, proof};
+use crate::state::EffectKind;
+use parking_lot::Mutex as Lock;
+
+/// A project folder with a clock the test sets. Opening it again is what a restart does.
+struct Place {
+    dir: tempfile::TempDir,
+    now: Arc<Lock<f64>>,
+}
+
+const HOUR: f64 = 3_600_000.0;
+
+impl Place {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join("root")).unwrap();
+        Self { dir, now: Arc::new(Lock::new(now_ms())) }
+    }
+
+    fn paths(&self) -> FactoryPaths {
+        FactoryPaths { root: self.dir.path().join("root"), data: self.dir.path().join("data") }
+    }
+
+    fn clock(&self) -> Clock {
+        let now = self.now.clone();
+        Arc::new(move || *now.lock())
+    }
+
+    fn later(&self, ms: f64) {
+        *self.now.lock() += ms;
+    }
+
+    async fn activate(&self, setup: Setup) -> Factory {
+        Factory::activate_at(self.paths(), setup, self.clock()).await.unwrap()
+    }
+
+    async fn open(&self) -> Factory {
+        self.later(1000.0);
+        Factory::open_at(self.paths(), self.clock()).await.unwrap().unwrap()
+    }
+
+    fn file(&self, path: &str) -> PathBuf {
+        self.paths().root.join(path)
+    }
+}
+
+fn setup(found: Vec<FoundTask>) -> Setup {
+    let state = project(1, 1);
+    let kind = kinds::built_in().remove(0);
+    Setup {
+        id: "project-1".into(),
+        revision: 1,
+        idea: None,
+        reading: false,
+        sources: vec![],
+        found,
+        corrections: vec![],
+        questions: vec![],
+        kind,
+        host: host(),
+        plan: Plan { outcome: "People can book".into(), ..state.plan },
+        delegation: state.delegation,
+        team: state.team,
+        limits: state.limits,
+        files: vec![],
+        skills: vec![],
+        untouched: vec![],
+        external: ExternalMode::None,
+        error: None,
+    }
+}
+
+fn host() -> FactoryHost {
+    FactoryHost {
+        kind: HostKind::ThisComputer,
+        name: "here".into(),
+        connected: true,
+        as_of_ms: 0.0,
+        enforces_limits: false,
+        note: None,
+    }
+}
+
+fn found(title: &str, state: FoundState) -> FoundTask {
+    FoundTask {
+        id: title.into(),
+        title: title.into(),
+        size: TaskSize::Small,
+        priority: TaskPriority::Normal,
+        state,
+        origin: "3 commits".into(),
+        who: "Ada".into(),
+        sources: vec![],
+        commits: vec!["0123456789abcdef".into()],
+        checks: vec!["It opens".into()],
+        partial: false,
+        accepted: true,
+    }
+}
+
+fn ask(id: &str, action: FactoryAction) -> FactoryRequest {
+    FactoryRequest { id: id.into(), action }
+}
+
+fn add(title: &str) -> FactoryAction {
+    FactoryAction::AddTask { task: new_task(title) }
+}
+
+async fn state(f: &Factory) -> State {
+    f.read(State::clone).await.unwrap()
+}
+
+/// Does what is open, as a host would.
+async fn work(f: &Factory) {
+    for effect in f.take_effects().await.unwrap() {
+        let outcome = match &effect.kind {
+            EffectKind::StartWork { member } => {
+                EffectOutcome::Started { member: member.clone(), session: "s".into(), worktree: None, branch: None }
+            }
+            EffectKind::Integrate { .. } => EffectOutcome::Integrated { landing: landing("landed", effect.at_ms) },
+            _ => EffectOutcome::Done,
+        };
+        f.finish_effect(&effect.id, outcome).await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn an_accepted_review_becomes_a_factory_and_opens_again() {
+    let place = Place::new();
+    assert!(Factory::open_at(place.paths(), place.clock()).await.unwrap().is_none());
+    let review = setup(vec![
+        found("Sign in", FoundState::Verified),
+        found("Search", FoundState::Delivered),
+        found("Pay", FoundState::ToDo),
+        FoundTask { accepted: false, ..found("Not this", FoundState::ToDo) },
+    ]);
+    let promised = files::preview(&place.paths().root, &review);
+    let f = place.activate(review.clone()).await;
+    // What was promised is what was written.
+    for file in &promised {
+        assert_eq!(std::fs::read_to_string(place.file(&file.path)).unwrap(), file.text, "{}", file.path);
+    }
+    let before = state(&f).await;
+    assert_eq!(
+        before.tasks.values().map(|t| t.card.state).collect::<Vec<_>>(),
+        [TaskState::Done, TaskState::Done, TaskState::Building]
+    );
+    assert!(before.tasks[&2].card.line.contains("Nothing recorded shows"));
+    assert!(before.versions.is_empty(), "no version is invented for old work");
+    let error = Factory::activate_at(place.paths(), review, place.clock()).await.err().unwrap();
+    assert_eq!(error.kind, ErrorKind::AlreadyExists);
+    f.close().await.unwrap();
+    drop(f);
+    let f = place.open().await;
+    let after = state(&f).await;
+    assert_eq!((after.tasks.len(), after.messages.len()), (before.tasks.len(), before.messages.len()));
+    let shown = f.snapshot(host()).await.unwrap();
+    assert_eq!((shown.cards.len(), shown.title.as_str(), shown.kind.id.as_str()), (3, "root", "web"));
+    assert_eq!(f.task(3).await.unwrap().checks.len(), 1);
+}
+
+#[tokio::test]
+async fn a_repeated_request_gets_its_first_answer() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    let first = f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    let again = f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    assert_eq!(again, FactoryReceipt { repeated: true, ..first.clone() });
+    drop(f);
+    let f = place.open().await;
+    let again = f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    assert_eq!(again, FactoryReceipt { repeated: true, ..first });
+    assert_eq!(state(&f).await.tasks.len(), 1);
+    assert!(f.act(lead(), ask("r1", add("Two"))).await.is_err());
+    assert!(f.act(Actor::Person, ask("r1", add("One"))).await.is_err());
+    // A refused request leaves nothing behind and may be asked again.
+    let revision = state(&f).await.revision;
+    assert!(f.act(Actor::Person, ask("r2", FactoryAction::Take { task: 1 })).await.is_err());
+    assert_eq!(state(&f).await.revision, revision);
+    f.act(Actor::Person, ask("r2", FactoryAction::DismissRecap)).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_effect_that_was_cut_off_comes_back_to_be_looked_up() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    work(&f).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    let taken = f.take_effects().await.unwrap();
+    let start = taken.iter().find(|e| matches!(e.kind, EffectKind::StartWork { .. })).unwrap().clone();
+    assert!(!start.interrupted);
+    assert!(f.take_effects().await.unwrap().is_empty(), "handed out once");
+    drop(f);
+    let f = place.open().await;
+    let taken = f.take_effects().await.unwrap();
+    let again: Vec<&Effect> = taken.iter().filter(|e| matches!(e.kind, EffectKind::StartWork { .. })).collect();
+    assert_eq!(again.len(), 1, "started once, not twice");
+    assert_eq!((again[0].id.as_str(), again[0].interrupted, again[0].attempts), (start.id.as_str(), true, 2));
+}
+
+#[tokio::test]
+async fn three_failures_hold_the_task_and_ask_the_person() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    work(&f).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    for attempt in 1..=3 {
+        let taken = f.take_effects().await.unwrap();
+        let start = taken.iter().find(|e| matches!(e.kind, EffectKind::StartWork { .. })).unwrap();
+        assert_eq!((start.attempts, start.interrupted), (attempt, attempt > 1));
+        assert_eq!(state(&f).await.tasks[&1].card.state, TaskState::Building);
+        f.finish_effect(&start.id, EffectOutcome::Failed { reason: "No disk".into() }).await.unwrap();
+        assert!(!f.take_effects().await.unwrap().iter().any(|e| e.id == start.id), "not at once");
+        place.later(61_000.0);
+    }
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&1].card.state, TaskState::NeedsYou);
+    assert_eq!(s.tasks[&1].card.hold.as_ref().unwrap().reason, HoldReason::FailedRestarts);
+    assert!(s.waiting().next().unwrap().why.as_ref().unwrap().contains("No disk"));
+}
+
+#[tokio::test]
+async fn a_crash_is_reported_with_what_was_kept_and_what_is_done_again() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    work(&f).await;
+    f.record(|c| engine::begin_step(c, 1, "Writing the form", Some(4))).await.unwrap();
+    drop(f);
+    let f = place.open().await;
+    let report = state(&f).await.resumed.unwrap();
+    assert_eq!(report.tasks.len(), 1);
+    assert_eq!(report.tasks[0].cut_off, "Step 1 of 4: Writing the form");
+    assert_eq!(report.redone, ["#1: Writing the form"]);
+    assert_eq!(state(&f).await.tasks[&1].failed_restarts, 1);
+    f.act(Actor::Person, ask("r2", FactoryAction::DismissResumed)).await.unwrap();
+    assert!(state(&f).await.resumed.is_none());
+    // Three crashes that never let the task get going hold it.
+    let mut f = f;
+    for _ in 0..3 {
+        work(&f).await;
+        drop(f);
+        f = place.open().await;
+    }
+    assert_eq!(state(&f).await.tasks[&1].card.state, TaskState::NeedsYou);
+}
+
+#[tokio::test]
+async fn two_processes_have_one_writer_and_the_other_follows() {
+    let place = Place::new();
+    let writer = place.activate(setup(vec![])).await;
+    let reader = place.open().await;
+    assert!(writer.is_writer().await && !reader.is_writer().await);
+    let mut news = reader.changed();
+    writer.act(lead(), ask("r1", add("One"))).await.unwrap();
+    reader.tick().await.unwrap();
+    assert_eq!(news.try_recv().unwrap().0, state(&writer).await.revision);
+    assert_eq!(state(&reader).await.tasks, state(&writer).await.tasks);
+    let error = reader.act(lead(), ask("r2", add("Two"))).await.unwrap_err();
+    assert_eq!(error.kind, ErrorKind::Unavailable);
+    assert!(reader.take_effects().await.unwrap().is_empty());
+    assert!(Factory::activate_at(place.paths(), setup(vec![]), place.clock()).await.is_err());
+    drop(writer);
+    reader.act(lead(), ask("r2", add("Two"))).await.unwrap();
+    assert!(reader.is_writer().await);
+    assert_eq!(state(&reader).await.tasks.len(), 2);
+}
+
+#[tokio::test]
+async fn reading_and_being_alive_make_no_revision() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    work(&f).await;
+    f.tick().await.unwrap();
+    let revision = state(&f).await.revision;
+    for _ in 0..5 {
+        place.later(5_000.0);
+        f.tick().await.unwrap();
+        f.snapshot(host()).await.unwrap();
+        f.record(|_| Ok(())).await.unwrap();
+    }
+    assert_eq!(state(&f).await.revision, revision);
+}
+
+#[tokio::test]
+async fn nobody_hands_over_by_describing_it_and_proof_is_what_was_recorded() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    work(&f).await;
+    let s = state(&f).await;
+    let hand = || FactoryAction::Handover { task: 1, note: "Done".into() };
+    assert!(f.act(member(&s, "Builder-1"), ask("r2", hand())).await.is_err());
+    f.hand_over(member(&s, "Builder-1"), ask("r3", hand()), facts("c1", &["src/a.ts"])).await.unwrap();
+    work(&f).await;
+    place.later(1000.0);
+    let digest = f.keep_proof(b"all green".to_vec(), "text/plain").await.unwrap();
+    assert_eq!(std::fs::read(f.proof_path(&digest).unwrap()).unwrap(), b"all green");
+    assert_eq!(f.proof_info(&digest).await.unwrap().unwrap().mime, "text/plain");
+    let results = ["c1", "c2"]
+        .map(|k| CheckResult {
+            check: k.into(),
+            state: CheckState::Passed,
+            note: None,
+            expected: None,
+            proof: vec![proof(&digest)],
+        })
+        .to_vec();
+    let report = FactoryAction::Report { task: 1, candidate: "A".into(), results, note: String::new() };
+    f.act(member(&s, "Tester-1"), ask("r4", report)).await.unwrap();
+    work(&f).await;
+    let s = state(&f).await;
+    assert_eq!((s.tasks[&1].card.state, s.versions.len()), (TaskState::Done, 1));
+    assert_eq!(s.tasks[&1].checks[0].proof[0].bytes, 9.0);
+    let card = std::fs::read_dir(place.file(".openidea/factory/cards")).unwrap().flatten().next().unwrap();
+    assert!(std::fs::read_to_string(card.path()).unwrap().contains("Landed as Version 1"));
+    assert!(place.file(".openidea/factory/versions.jsonl").exists());
+}
+
+#[tokio::test]
+async fn a_hand_edit_of_an_open_card_is_taken_over_and_any_other_is_reported() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    f.act(lead(), ask("r1", add("Runs"))).await.unwrap();
+    f.act(lead(), ask("r2", add("Open"))).await.unwrap();
+    let open = place.file(".openidea/factory/cards/002-open.md");
+    let text = std::fs::read_to_string(&open).unwrap();
+    std::fs::write(&open, text.replace("Open works", "Open works offline").replace("It saves", "It saves twice"))
+        .unwrap();
+    let plan = place.file(".openidea/factory/plan.md");
+    std::fs::write(&plan, "my own plan").unwrap();
+    // A crash in between loses neither.
+    drop(f);
+    let f = place.open().await;
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&2].goal, "Open works offline");
+    assert_eq!(s.tasks[&2].checks[1].text, "It saves twice");
+    assert_eq!(std::fs::read_to_string(&plan).unwrap(), "my own plan");
+    let said = |s: &State| s.messages.iter().filter(|m| m.text.contains("plan.md")).count();
+    assert_eq!(said(&s), 1);
+    // A started card's checks are locked, whoever edits the file.
+    let running = place.file(".openidea/factory/cards/001-runs.md");
+    let text = std::fs::read_to_string(&running).unwrap().replace("It saves", "It is fine");
+    std::fs::write(&running, &text).unwrap();
+    for _ in 0..3 {
+        place.later(LOOK_MS + 1.0);
+        f.tick().await.unwrap();
+    }
+    let s = state(&f).await;
+    assert_eq!(s.tasks[&1].checks[1].text, "It saves");
+    assert_eq!(std::fs::read_to_string(&running).unwrap(), text);
+    assert_eq!(said(&s), 1, "said once");
+    // Deleting it brings the record's back.
+    std::fs::remove_file(&plan).unwrap();
+    place.later(LOOK_MS + 1.0);
+    f.tick().await.unwrap();
+    assert!(std::fs::read_to_string(&plan).unwrap().contains("People can book"));
+}
+
+#[tokio::test]
+async fn an_edited_plan_is_in_its_file_and_earlier_updates_survive_a_restart() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    let change = PlanChange { in_scope: Some(vec!["Tables".into()]), ..PlanChange::default() };
+    let revision = state(&f).await.plan.revision;
+    f.act(Actor::Person, ask("r2", FactoryAction::SetPlan { revision, change })).await.unwrap();
+    let text = std::fs::read_to_string(place.file(".openidea/factory/plan.md")).unwrap();
+    assert!(text.contains("People can book") && text.contains("- Tables"), "{text}");
+    let before = f.snapshot(host()).await.unwrap().earlier_briefings;
+    assert!(!before.is_empty());
+    drop(f);
+    let f = place.open().await;
+    let after = f.snapshot(host()).await.unwrap().earlier_briefings;
+    assert!(before.iter().all(|b| after.contains(b)));
+}
+
+#[tokio::test]
+async fn an_earlier_agreement_and_files_of_the_project_are_kept() {
+    let place = Place::new();
+    let old = place.file(".openidea/factory/cards/001-old.md");
+    std::fs::create_dir_all(old.parent().unwrap()).unwrap();
+    std::fs::write(&old, "old card").unwrap();
+    std::fs::write(place.file("README.md"), "mine").unwrap();
+    let mut review = setup(vec![]);
+    let file = |path: &str| SetupFile { path: path.into(), text: "theirs".into(), exists: false };
+    review.files = vec![file("README.md"), file("docs/new.md"), file("../outside.md")];
+    drop(place.activate(review).await);
+    assert!(!old.exists());
+    let kept = place.paths().data.join("replaced/cards/001-old.md");
+    assert_eq!(std::fs::read_to_string(kept).unwrap(), "old card");
+    assert_eq!(std::fs::read_to_string(place.file("README.md")).unwrap(), "mine");
+    assert_eq!(std::fs::read_to_string(place.file("docs/new.md")).unwrap(), "theirs");
+    assert!(!place.dir.path().join("outside.md").exists());
+}
+
+#[tokio::test]
+async fn a_recap_waits_for_somebody_who_was_away() {
+    let place = Place::new();
+    let f = place.activate(setup(vec![])).await;
+    place.later(5.0 * HOUR);
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    place.later(1000.0);
+    let shown = f.snapshot(host()).await.unwrap();
+    assert!(!shown.recap.unwrap().events.is_empty());
+    f.act(Actor::Person, ask("r2", FactoryAction::DismissRecap)).await.unwrap();
+    assert!(f.snapshot(host()).await.unwrap().recap.is_none());
+}
+
+/// Work of every kind, with the process dying at any point: before an effect is done, after it
+/// was done and before that is recorded, and with requests sent again because no answer came.
+#[tokio::test]
+async fn nothing_is_lost_or_done_twice_whenever_it_stops() {
+    for seed in 1..=20u64 {
+        let mut dice = Dice(seed.wrapping_mul(0xD1B5_4A32_D192_ED03));
+        let place = Place::new();
+        let mut f = place.activate(setup(vec![])).await;
+        // Outside of the factory: commits that really are on the branch, by effect.
+        let mut merged: HashMap<String, Landing> = HashMap::new();
+        for step in 0..70u32 {
+            place.later(2_000.0);
+            let before = state(&f).await;
+            match dice.roll(6) {
+                0 | 1 => {
+                    let (actor, action) = anything(&before, &mut dice);
+                    let request = ask(&format!("q{step}"), action);
+                    let first = f.act(actor.clone(), request.clone()).await;
+                    if dice.roll(2) == 0 {
+                        drop(f);
+                        f = place.open().await;
+                    }
+                    if let Ok(first) = first {
+                        let again = f.act(actor, request).await.unwrap();
+                        assert_eq!(again, FactoryReceipt { repeated: true, ..first });
+                    }
+                }
+                2 => {
+                    let held = before.tasks.values().find(|t| t.lease.is_some());
+                    if let Some(t) = held {
+                        let who = member(&before, t.holder().unwrap());
+                        let id = t.card.id;
+                        if t.card.state == TaskState::Building {
+                            let action = FactoryAction::Handover { task: id, note: String::new() };
+                            let work = facts(&format!("commit{step}"), &["src/a.ts"]);
+                            let _ = f.hand_over(who, ask(&format!("q{step}"), action), work).await;
+                        } else {
+                            let run = f.keep_proof(format!("run {step}").into_bytes(), "text/plain").await.unwrap();
+                            let results = t
+                                .checks
+                                .iter()
+                                .map(|k| CheckResult {
+                                    check: k.id.clone(),
+                                    state: CheckState::Passed,
+                                    note: None,
+                                    expected: None,
+                                    proof: vec![proof(&run)],
+                                })
+                                .collect();
+                            let candidate = t.candidate().unwrap().letter.clone();
+                            let action = FactoryAction::Report { task: id, candidate, results, note: String::new() };
+                            let _ = f.act(who, ask(&format!("q{step}"), action)).await;
+                        }
+                    }
+                }
+                3 | 4 => {
+                    for effect in f.take_effects().await.unwrap() {
+                        assert!(effect.interrupted || !merged.contains_key(&effect.id), "done before and not marked");
+                        let outcome = match &effect.kind {
+                            EffectKind::StartWork { member } => EffectOutcome::Started {
+                                member: member.clone(),
+                                session: format!("s{step}"),
+                                worktree: None,
+                                branch: None,
+                            },
+                            EffectKind::Integrate { .. } => {
+                                let made = landing(&format!("merge-{}", effect.id), effect.at_ms);
+                                let landing = merged.entry(effect.id.clone()).or_insert(made).clone();
+                                EffectOutcome::Integrated { landing }
+                            }
+                            EffectKind::RestoreVersion { .. } => {
+                                EffectOutcome::Restored { commit: format!("back-{}", effect.id) }
+                            }
+                            _ => EffectOutcome::Done,
+                        };
+                        if dice.roll(5) == 0 {
+                            break;
+                        }
+                        f.finish_effect(&effect.id, outcome.clone()).await.unwrap();
+                        if dice.roll(3) == 0 {
+                            f.finish_effect(&effect.id, outcome).await.unwrap();
+                        }
+                    }
+                }
+                _ => {
+                    drop(f);
+                    f = place.open().await;
+                    let after = state(&f).await;
+                    assert_eq!(after.versions, before.versions);
+                    assert_eq!(after.tasks.len(), before.tasks.len());
+                    let text =
+                        |s: &State| s.messages.iter().map(|m| (m.id.clone(), m.text.clone())).collect::<Vec<_>>();
+                    let (old, new) = (text(&before), text(&after));
+                    assert_eq!(old[..], new[..old.len()], "a message is missing");
+                    f.tick().await.unwrap();
+                }
+            }
+            check(&state(&f).await);
+        }
+        // Everything that landed outside is a version here, once.
+        drop(f);
+        let f = place.open().await;
+        for _ in 0..4 {
+            place.later(120_000.0);
+            for effect in f.take_effects().await.unwrap() {
+                let outcome = match &effect.kind {
+                    EffectKind::Integrate { .. } => {
+                        let made = landing(&format!("merge-{}", effect.id), effect.at_ms);
+                        EffectOutcome::Integrated { landing: merged.entry(effect.id.clone()).or_insert(made).clone() }
+                    }
+                    EffectKind::RestoreVersion { .. } => {
+                        EffectOutcome::Restored { commit: format!("back-{}", effect.id) }
+                    }
+                    _ => EffectOutcome::Done,
+                };
+                f.finish_effect(&effect.id, outcome).await.unwrap();
+            }
+        }
+        let s = state(&f).await;
+        for landing in merged.values() {
+            assert_eq!(s.versions.iter().filter(|v| v.commit == landing.commit).count(), 1, "seed {seed}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_factory_that_was_turned_off_is_kept_and_goes_on_later() {
+    let place = Place::new();
+    let off = || Factory::turn_off_at(place.paths(), place.clock());
+    assert_eq!(off().await.unwrap_err().kind, ErrorKind::NotFound);
+    assert!(!place.paths().data.exists(), "looking left a folder behind");
+    let f = place.activate(setup(vec![])).await;
+    f.act(lead(), ask("r1", add("One"))).await.unwrap();
+    work(&f).await;
+    assert_eq!(off().await.unwrap_err().kind, ErrorKind::Unavailable, "it is still open");
+    drop(f);
+    let error = off().await.unwrap_err();
+    assert!(error.message.contains("#1") && error.message.contains("Pause"), "{}", error.message);
+
+    let f = place.open().await;
+    f.act(Actor::Person, ask("r2", FactoryAction::Pause { reason: None })).await.unwrap();
+    f.keep_proof(b"run".to_vec(), "text/plain").await.unwrap();
+    let before = state(&f).await;
+    f.close().await.unwrap();
+    drop(f);
+    off().await.unwrap();
+    off().await.unwrap();
+    assert!(Factory::open_at(place.paths(), place.clock()).await.unwrap().is_none());
+    assert!(place.file(".openidea/factory/plan.md").exists());
+    let kept = Factory::kept(&place.paths()).await.unwrap().unwrap();
+    assert_eq!((kept.title.as_str(), kept.tasks, kept.done), ("root", 1, 0));
+    // A new setup doesn't write over it.
+    let again = Factory::activate_at(place.paths(), setup(vec![]), place.clock()).await.err().unwrap();
+    assert!(again.kind == ErrorKind::AlreadyExists && again.message.contains("kept"), "{}", again.message);
+
+    let f = Factory::turn_on_at(place.paths(), place.clock()).await.unwrap();
+    let after = state(&f).await;
+    assert_eq!((after.tasks[&1].checks.len(), after.paused), (before.tasks[&1].checks.len(), true));
+    f.act(Actor::Person, ask("r3", FactoryAction::Resume)).await.unwrap();
+    assert!(!f.take_effects().await.unwrap().is_empty());
+
+    f.act(Actor::Person, ask("r4", FactoryAction::Pause { reason: None })).await.unwrap();
+    drop(f);
+    off().await.unwrap();
+    Factory::start_over(&place.paths()).await.unwrap();
+    let f = place.activate(setup(vec![])).await;
+    assert!(state(&f).await.tasks.is_empty());
+    let aside = std::fs::read_dir(place.paths().data.join("replaced")).unwrap().flatten();
+    assert!(aside.map(|d| d.path().join(crate::store::DATABASE)).any(|p| p.exists()));
+}
+
+#[tokio::test]
+async fn what_the_person_could_not_tell_is_the_leads_first_question() {
+    let place = Place::new();
+    let mut review = setup(vec![found("Sign in", FoundState::ToDo), found("Login", FoundState::ToDo)]);
+    review.corrections = vec![Correction {
+        id: "k".into(),
+        kind: CorrectionKind::Merge,
+        tasks: vec!["Sign in".into(), "Login".into()],
+        question: "Are these the same?".into(),
+        evidence: vec!["Both change login.ts".into()],
+        required: true,
+        answer: None,
+        unsure: true,
+    }];
+    let f = place.activate(review).await;
+    let s = state(&f).await;
+    let first = s.messages.iter().find(|m| m.deliveries.iter().any(|d| d.member.as_deref() == Some("Lead"))).unwrap();
+    assert!(
+        first.text.contains("- Are these the same? (#1, #2) What was found: Both change login.ts."),
+        "{}",
+        first.text
+    );
+}

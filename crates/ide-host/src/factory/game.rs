@@ -1,0 +1,273 @@
+//! The game kind of the software factory: its words and defaults, and the prover that plays a
+//! candidate's play tests in runs of their own and keeps the clips as proof.
+
+use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::{CheckResult, CheckState, Factory, FactoryKind, Proof, ProofKind, TaskCheck};
+use ide_game::build;
+use ide_game::play::{self, How, Outcome, PlayTest, Report};
+use std::path::{Path, PathBuf};
+
+/// What a game supplies to the factory.
+pub fn kind() -> FactoryKind {
+    let stages = ["Idea", "Plan", "Prototype", "First playable", "Production", "Playtest", "Polish", "Release", "Live"];
+    FactoryKind {
+        id: "game".into(),
+        title: "Game".into(),
+        surface: "game".into(),
+        surface_title: "Game".into(),
+        product_word: "In the game".into(),
+        tester_word: "Playtester".into(),
+        stages: stages.map(Into::into).into(),
+        prover: "play".into(),
+        pins: true,
+        runners: vec!["godot".into()],
+    }
+}
+
+/// Files a Builder of a game may change without asking.
+pub fn may_change() -> Vec<String> {
+    ["**/*.cs", "**/*.gd", "**/*.tscn", "**/*.tres", "**/*.gdshader", "playtests/**"].map(Into::into).into()
+}
+
+/// Files that decide how the whole game is built and shipped: asked for one at a time.
+pub fn by_request() -> Vec<String> {
+    ["project.godot", "**/*.csproj", "export_presets.cfg"].map(Into::into).into()
+}
+
+/// What every playable version of a game must do.
+pub fn first_checks() -> Vec<String> {
+    ["The game starts without an error", "The first scene can be played from start to finish"].map(Into::into).into()
+}
+
+/// Why this machine can't prove a game, or `None` when it can. Blocks.
+pub fn missing_runner(root: &Path) -> Option<String> {
+    let Some(game) = build::find_game(root) else {
+        return Some("There is no Godot game in this project yet.".into());
+    };
+    build::godot(&game).err().map(|e| e.message)
+}
+
+/// Keeps `bytes` as recorded proof.
+pub async fn keep(
+    factory: &Factory,
+    kind: ProofKind,
+    title: String,
+    mime: &str,
+    bytes: Vec<u8>,
+    detail: Option<String>,
+) -> IdeResult<Proof> {
+    let size = bytes.len() as f64;
+    let digest = factory.keep_proof(bytes, mime).await?;
+    Ok(Proof { digest, kind, title, detail, moment_ms: None, bytes: size, available: true })
+}
+
+/// Plays the candidate checked out at `root` and answers all it recorded, newest check first.
+/// The state of each check comes with [`results`].
+pub async fn prove(
+    factory: &Factory,
+    root: &Path,
+    checks: &[TaskCheck],
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<Proof>> {
+    let mut proof: Vec<Proof> = Vec::new();
+    for result in results(factory, root, checks, cancel).await? {
+        for p in result.proof {
+            if !proof.iter().any(|known| known.digest == p.digest) {
+                proof.push(p);
+            }
+        }
+    }
+    Ok(proof)
+}
+
+/// Plays the candidate checked out at `root` (its exact commit, nothing uncommitted) and answers
+/// for every check whether a play test proved it. A check no play test names stays not run.
+pub async fn results(
+    factory: &Factory,
+    root: &Path,
+    checks: &[TaskCheck],
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<CheckResult>> {
+    let (from, token) = (root.to_owned(), cancel.clone());
+    let texts: Vec<String> = checks.iter().map(|c| c.text.clone()).collect();
+    let played = tokio::task::spawn_blocking(move || play_all(&from, &texts, &token))
+        .await
+        .map_err(|e| IdeError::internal(e.to_string()))?;
+    let reports = match played {
+        Ok(reports) => reports,
+        Err(Unplayed::NoRunner(why)) => {
+            return Ok(checks.iter().map(|c| result(c, CheckState::NoRunner, why.clone(), Vec::new())).collect());
+        }
+        // A candidate that doesn't build or can't be played has failed, with the reason as its proof.
+        Err(Unplayed::Broken(why)) => {
+            let log =
+                keep(factory, ProofKind::Log, "The game did not run".into(), "text/plain", why.clone().into(), None);
+            let log = log.await?;
+            return Ok(checks.iter().map(|c| result(c, CheckState::Failed, why.clone(), vec![log.clone()])).collect());
+        }
+        Err(Unplayed::Error(e)) => return Err(e),
+    };
+    let mut kept = Vec::new();
+    for report in reports {
+        let mut proof = Vec::new();
+        if let Some(clip) = &report.clip {
+            let (mime, bytes) = (ide_game::clip::MIME, clip.to_bytes());
+            let detail = Some(length(clip.duration_ms));
+            proof.push(keep(factory, ProofKind::Recording, report.name.clone(), mime, bytes, detail).await?);
+        }
+        let text = serde_json::to_vec_pretty(&report).unwrap_or_default();
+        let title = format!("{}: what was played and found", report.name);
+        proof.push(keep(factory, ProofKind::Log, title, "application/json", text, report.no_clip.clone()).await?);
+        kept.push((report, proof));
+    }
+    Ok(checks.iter().map(|check| judge(check, &kept)).collect())
+}
+
+/// "0:14".
+pub(crate) fn length(ms: f64) -> String {
+    let seconds = (ms / 1000.0).round() as u64;
+    format!("{}:{:02}", seconds / 60, seconds % 60)
+}
+
+enum Unplayed {
+    NoRunner(String),
+    Broken(String),
+    Error(IdeError),
+}
+
+fn play_all(root: &Path, checks: &[String], cancel: &CancellationToken) -> Result<Vec<Report>, Unplayed> {
+    if let Some(why) = missing_runner(root) {
+        return Err(Unplayed::NoRunner(why));
+    }
+    let game = build::find_game(root).unwrap_or_else(|| root.to_owned());
+    let godot = build::godot(&game).map_err(Unplayed::Error)?;
+    build::prepare(&godot, &game).map_err(|e| Unplayed::Broken(e.message))?;
+    let mut out = Vec::new();
+    for file in play::tests(&game) {
+        let test = PlayTest::read(&file).map_err(|e| Unplayed::Broken(e.message))?;
+        if !test.expect.iter().any(|e| checks.iter().any(|c| same_words(c, &e.check))) {
+            continue;
+        }
+        let how = How { clip: true, update: false };
+        out.push(play::run(&godot, &game, &test, how, cancel).map_err(|e| match e.kind {
+            ide_core::error::ErrorKind::Cancelled => Unplayed::Error(e),
+            _ => Unplayed::Broken(e.message),
+        })?);
+    }
+    Ok(out)
+}
+
+/// The same check, whatever its capitals and punctuation.
+fn same_words(a: &str, b: &str) -> bool {
+    let words = |s: &str| {
+        s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>()
+    };
+    words(a) == words(b)
+}
+
+fn result(check: &TaskCheck, state: CheckState, note: String, proof: Vec<Proof>) -> CheckResult {
+    CheckResult { check: check.id.clone(), state, note: (!note.is_empty()).then_some(note), expected: None, proof }
+}
+
+/// Failed when any play test failed it, passed when one proved it and none failed.
+fn judge(check: &TaskCheck, played: &[(Report, Vec<Proof>)]) -> CheckResult {
+    let mut best: Option<(CheckState, String, Vec<Proof>)> = None;
+    for (report, proof) in played {
+        for found in report.checks.iter().filter(|c| same_words(&c.check, &check.text)) {
+            let state = match found.outcome {
+                Outcome::Passed => CheckState::Passed,
+                Outcome::Failed => CheckState::Failed,
+                Outcome::NotRun => CheckState::NotRun,
+            };
+            let rank = |s: CheckState| match s {
+                CheckState::Failed => 2,
+                CheckState::Passed => 1,
+                _ => 0,
+            };
+            if best.as_ref().is_none_or(|(b, ..)| rank(state) > rank(*b)) {
+                let moment = found.tick.map(|t| f64::from(t) * 1000.0 / f64::from(report.ticks_per_second.max(1)));
+                let mut proof = proof.clone();
+                for p in proof.iter_mut().filter(|p| p.kind == ProofKind::Recording) {
+                    p.moment_ms = moment;
+                }
+                best = Some((state, found.note.clone(), proof));
+            }
+        }
+    }
+    match best {
+        Some((state, note, proof)) => result(check, state, note, proof),
+        None => result(check, CheckState::NotRun, "No play test names this check.".into(), Vec::new()),
+    }
+}
+
+/// The play tests of the game at `root`, for a Tester's briefing.
+pub fn tests(root: &Path) -> Vec<PathBuf> {
+    build::find_game(root).map(|game| play::tests(&game)).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ide_game::play::Checked;
+
+    fn check(text: &str) -> TaskCheck {
+        TaskCheck {
+            id: "c1".into(),
+            text: text.into(),
+            state: CheckState::NotRun,
+            note: None,
+            expected: None,
+            candidate: None,
+            proof: Vec::new(),
+            from_comment: false,
+        }
+    }
+
+    fn played(outcomes: &[Outcome]) -> Vec<(Report, Vec<Proof>)> {
+        let clip = Proof {
+            digest: "d".into(),
+            kind: ProofKind::Recording,
+            title: "Three coins".into(),
+            detail: None,
+            moment_ms: None,
+            bytes: 1.0,
+            available: true,
+        };
+        let report = |outcome| Report {
+            name: "Three coins".into(),
+            checks: vec![Checked {
+                check: "Collect 3 coins: score should be 30".into(),
+                outcome,
+                note: "12".into(),
+                tick: Some(720),
+            }],
+            ticks: 840,
+            ticks_per_second: 60,
+            end_state: String::new(),
+            engine: String::new(),
+            seed: 1,
+            scene: String::new(),
+            log: Vec::new(),
+            clip: None,
+            pictures: Vec::new(),
+            no_clip: None,
+        };
+        outcomes.iter().map(|o| (report(*o), vec![clip.clone()])).collect()
+    }
+
+    #[test]
+    fn one_failed_play_fails_the_check_and_points_at_the_moment() {
+        let found = judge(&check("collect 3 coins, score should be 30."), &played(&[Outcome::Passed, Outcome::Failed]));
+        assert_eq!((found.state, found.proof[0].moment_ms), (CheckState::Failed, Some(12_000.0)));
+        assert_eq!(
+            judge(&check("Collect 3 coins: score should be 30"), &played(&[Outcome::Passed])).state,
+            CheckState::Passed
+        );
+    }
+
+    #[test]
+    fn a_check_without_a_play_test_never_passes() {
+        let found = judge(&check("Jumping feels right"), &played(&[Outcome::Passed]));
+        assert_eq!((found.state, found.proof.len()), (CheckState::NotRun, 0));
+    }
+}

@@ -4739,6 +4739,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "ide-factory"
+version = "0.1.62"
+dependencies = [
+ "blake3",
+ "globset",
+ "ide-core",
+ "ide-vfs",
+ "jiff",
+ "parking_lot 0.12.5",
+ "serde",
+ "serde_json",
+ "specta",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "ide-flutter"
 version = "0.1.62"
 dependencies = [
@@ -4759,6 +4780,22 @@ dependencies = [
  "serde_json",
  "specta",
  "windows",
+]
+
+[[package]]
+name = "ide-game"
+version = "0.1.62"
+dependencies = [
+ "base64 0.22.1",
+ "ide-core",
+ "ide-sdk",
+ "image",
+ "serde",
+ "serde_json",
+ "specta",
+ "tempfile",
+ "tracing",
+ "uuid",
 ]
 
 [[package]]
@@ -4825,7 +4862,9 @@ dependencies = [
  "ide-db",
  "ide-docker",
  "ide-extension",
+ "ide-factory",
  "ide-flutter",
+ "ide-game",
  "ide-github",
  "ide-heap",
  "ide-http",
@@ -7803,6 +7842,7 @@ dependencies = [
  "ide-drag-out",
  "ide-extension",
  "ide-fonts",
+ "ide-game",
  "ide-host",
  "ide-http",
  "ide-jsonrpc",

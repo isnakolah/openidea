@@ -1,0 +1,1296 @@
+//! The board as a member's session sees it: a private MCP server. Who calls comes from the
+//! session's credential ([`ide_agent::FactorySeats`]), never from an argument, and every change
+//! goes through the same [`ide_factory::Factory::act`] as the person's window.
+
+use super::runner::Running;
+use super::{checks, git, prompts, versions};
+use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
+use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::{
+    Actor, CheckResult, CheckState, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
+    FactoryAction, FactoryReceipt, FactoryRequest, GrantState, HoldReason, MemberState, MemoryQuery, NewDecision,
+    NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
+};
+use ide_mcp::Tool;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use std::fmt::Write as _;
+use std::path::Path;
+use std::sync::{Arc, Weak};
+use std::time::SystemTime;
+
+/// Messages of a task shown without asking for more.
+const LAST_MESSAGES: usize = 12;
+/// What `board_lead` may ask for; everything else has its own tool or is the person's.
+const LEAD_ACTIONS: &[&str] = &[
+    "editTask",
+    "orderPlanned",
+    "setAside",
+    "takeBack",
+    "link",
+    "unlink",
+    "answerAccess",
+    "revokeAccess",
+    "recordChange",
+    "setModel",
+    "replaceMember",
+    "addSpecialist",
+    "addCriterion",
+    "assignEdit",
+    "recreateWorkspace",
+    "resolvePin",
+    "cleanUp",
+    "setSkill",
+    "designChoose",
+    "designMix",
+];
+
+pub struct Seats(pub(super) Weak<Running>);
+
+impl FactorySeats for Seats {
+    fn tools(&self) -> Vec<Tool> {
+        list()
+    }
+
+    fn call(
+        &self,
+        session: &str,
+        seat: &AgentTaskFactory,
+        name: &str,
+        args: Value,
+        cancel: CancellationToken,
+    ) -> Result<String, String> {
+        let running = self.0.upgrade().ok_or("The factory is not running")?;
+        let answer = running.runtime().block_on(super::erase(call(&running, session, seat, name, args, cancel)));
+        answer.map_err(|e| e.message)
+    }
+
+    fn permit(&self, session: &str, seat: &AgentTaskFactory, call: &FactoryCall) -> Result<(), String> {
+        let running = self.0.upgrade().ok_or("The factory is not running")?;
+        running.runtime().block_on(super::erase(running.permit(session, seat, call))).map_err(|e| e.message)
+    }
+
+    fn env(&self) -> Vec<(String, String)> {
+        self.0.upgrade().map(|running| running.build_env()).unwrap_or_default()
+    }
+
+    fn started(&self, seat: &AgentTaskFactory, pid: u32) {
+        if let Some(running) = self.0.upgrade() {
+            running.agent_started(&seat.member, pid);
+        }
+    }
+}
+
+fn tool(name: &str, description: &str, writes: bool, properties: Value, required: &[&str]) -> Tool {
+    Tool {
+        name: name.into(),
+        description: description.into(),
+        input_schema: json!({
+            "type": "object", "properties": properties, "required": required, "additionalProperties": false
+        }),
+        output_schema: None,
+        read_only: !writes,
+        destructive: false,
+    }
+}
+
+fn list() -> Vec<Tool> {
+    let text = |d: &str| json!({ "type": "string", "description": d });
+    let number = |d: &str| json!({ "type": "integer", "description": d });
+    let texts = |d: &str| json!({ "type": "array", "items": { "type": "string" }, "description": d });
+    let one_of = |values: &[&str], d: &str| json!({ "type": "string", "enum": values, "description": d });
+    let task = || number("The task's number");
+    vec![
+        tool(
+            "board_read",
+            "Reads the board. Without arguments: the goal, every open task, the team and what waits. With `task`: that task, \
+             its checks and conversation. With `search`: what was said, decided or changed about something.",
+            false,
+            json!({
+                "task": task(), "search": text("Words to look for"),
+                "all": { "type": "boolean", "description": "The whole conversation of the task, not only the latest" }
+            }),
+            &[],
+        ),
+        tool(
+            "board_note",
+            "Writes in a task's conversation, or to the whole team without `task`. Name someone with @ to ask them; without \
+             a name nobody acts. With `reply_to` it answers that message.",
+            true,
+            json!({
+                "text": text("Short: what, where, what next"), "task": task(), "reply_to": text("The message it answers"),
+                "proof": texts("Proof ids from board_check")
+            }),
+            &["text"],
+        ),
+        tool(
+            "board_pickup",
+            "Settles a request that was sent to you: picks it up, passes it on to someone else (`pass_to`), or says what \
+             blocks it (`blocked`).",
+            true,
+            json!({
+                "message": text("The message id"), "pass_to": text("Who should have it, like Builder-2 or Architect"),
+                "blocked": text("What keeps you from it"), "reason": text("Why it is passed on")
+            }),
+            &["message"],
+        ),
+        tool(
+            "board_take",
+            "Takes a planned task, or a candidate that waits for a Tester. Work starts in a workspace of its own.",
+            true,
+            json!({ "task": task() }),
+            &["task"],
+        ),
+        tool(
+            "board_built",
+            "Hands your task over for testing. The factory reads your latest commit itself, so commit first. Uncommitted or \
+             forbidden changes are refused with their names.",
+            true,
+            json!({ "note": text("What changed and what to look at") }),
+            &["note"],
+        ),
+        tool(
+            "board_check",
+            "Runs a command in your copy of the candidate and records it: exit code, output and the files it leaves. This is \
+             the only proof a check can pass with. Returns the proof ids for board_result. Without `command` the project's own \
+             prover runs, where its kind has one (a game's play tests).",
+            true,
+            json!({
+                "checks": texts("Ids of the checks it proves"), "command": text("One shell command that fails when the check fails"),
+                "files": texts("Pictures, recordings or reports the command writes, by path")
+            }),
+            &["checks"],
+        ),
+        tool(
+            "board_result",
+            "Reports the checks of your candidate. A pass needs proof ids from board_check. When every check has a result, \
+             the task lands or goes back to its Builder.",
+            true,
+            json!({
+                "results": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "check": text("The check's id"),
+                            "state": one_of(&["passed", "failed", "noRunner", "notRun"], "How it ended"),
+                            "note": text("Failed: what you did and saw. noRunner or notRun: why"),
+                            "expected": text("Failed: what should have happened"),
+                            "proof": texts("Proof ids")
+                        },
+                        "required": ["check", "state"], "additionalProperties": false
+                    }
+                },
+                "note": text("The result in one or two sentences")
+            }),
+            &["results", "note"],
+        ),
+        tool(
+            "board_ask",
+            "Asks a question and goes on. It goes to the Lead unless `to` names someone. The Lead alone may ask \"person\", \
+             with options, a recommendation and what the answer changes.",
+            true,
+            json!({
+                "question": text("One question"), "task": task(), "to": text("Who: Lead, Architect, Builder-2, or person"),
+                "recommendation": text("Your answer, when you ask the person"), "why": text("Why you recommend it"),
+                "impact": texts("What changes and what it costs"),
+                "kind": one_of(&["protected", "limit", "plan", "choice", "publish", "stuck", "result"], "What the person decides"),
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "id": text("Short id"), "label": text("The button"), "detail": text("What it means"),
+                            "recommended": { "type": "boolean" }
+                        },
+                        "required": ["id", "label"], "additionalProperties": false
+                    }
+                },
+                "diff": text("A proposed change that is not applied, as a unified diff"),
+                "blocks": { "type": "array", "items": { "type": "integer" }, "description": "Tasks that wait for the answer" }
+            }),
+            &["question"],
+        ),
+        tool(
+            "board_access",
+            "Asks for something your task may not do yet. The Lead or the person answers in the conversation; go on meanwhile. \
+             The access is for exactly this action and target.",
+            true,
+            json!({
+                "task": task(), "action": one_of(&["Edit", "Read", "Run", "Use"], "Edit or Read a path, Run a command, Use a tool"),
+                "target": text("The exact path, command line or tool"), "why": text("What the task needs it for")
+            }),
+            &["action", "target", "why"],
+        ),
+        tool(
+            "board_stuck",
+            "Says that you can't go on with your task, what you tried and what would help. The Lead is asked.",
+            true,
+            json!({ "task": task(), "reason": text("What stops you, what you tried, what would help") }),
+            &["reason"],
+        ),
+        tool(
+            "board_propose",
+            "Lead: adds a task. Write checks a Tester can run and see fail; they are locked when work starts.",
+            true,
+            json!({
+                "title": text("What will be true when it is done"), "goal": text("Why, and what exactly"),
+                "checks": texts("One observable result each"), "may_touch": texts("Paths it may change, like src/cart/**"),
+                "includes": texts("What belongs to it"), "excludes": texts("What does not"),
+                "after": { "type": "array", "items": { "type": "integer" }, "description": "Tasks that must land first" },
+                "size": one_of(&["small", "medium", "large"], "Medium when left out"),
+                "priority": one_of(&["low", "normal", "high"], "Normal when left out"),
+                "parent": number("The task it is a part of"), "from_message": text("The message it comes from")
+            }),
+            &["title", "goal", "checks"],
+        ),
+        tool(
+            "board_assign",
+            "Lead: gives a task to a member. Tasks are also given out by themselves, so use it only to choose someone.",
+            true,
+            json!({ "task": task(), "member": text("The member's name") }),
+            &["task", "member"],
+        ),
+        tool(
+            "board_land",
+            "Lead: asks the factory to merge a candidate that passed every check. It normally happens by itself.",
+            true,
+            json!({ "task": task() }),
+            &["task"],
+        ),
+        tool(
+            "board_lead",
+            "Lead: everything else you decide. `action.type` with its fields: editTask {task, revision, change: {title, goal, \
+             size, priority, includes, excludes, mayTouch, after, checks}}; orderPlanned {tasks}; setAside {task, reason}; \
+             takeBack {task}; link {task, kind, to, note}; answerAccess {grant, revision, answer: approveOnce | \
+             approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
+             wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
+             responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
+             setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}.",
+            true,
+            json!({
+                "action": {
+                    "type": "object",
+                    "properties": { "type": one_of(LEAD_ACTIONS, "What to do") },
+                    "required": ["type"], "additionalProperties": true
+                }
+            }),
+            &["action"],
+        ),
+        tool(
+            "design_read",
+            "Reads the design book: colours, type, components, pages and open comments. With `frame`: that frame's HTML.",
+            false,
+            json!({ "frame": text("A frame's id") }),
+            &[],
+        ),
+        tool(
+            "design_save",
+            "Designer: saves a frame. Self-contained HTML and CSS without scripts. Without `frame` it is a new one on `page`.",
+            true,
+            json!({
+                "frame": text("The frame to change"), "page": text("The page's id, or the title of a new page"),
+                "title": text("What it shows"), "html": text("The whole frame"),
+                "width": number("In pixels"), "height": number("In pixels"), "option": one_of(&["A", "B"], "When it is one of two options")
+            }),
+            &["title", "html"],
+        ),
+        tool(
+            "design_comment",
+            "Comments on a page or frame, or answers a comment (`reply_to`).",
+            true,
+            json!({
+                "text": text("The comment"), "page": text("The page's id"), "frame": text("The frame's id"),
+                "x": { "type": "number", "description": "0 to 1 of the frame's width" },
+                "y": { "type": "number", "description": "0 to 1 of the frame's height" }, "reply_to": text("A comment's id")
+            }),
+            &["text"],
+        ),
+        tool(
+            "design_offer",
+            "Designer: offers the options drawn on a page for a choice, with what each costs and your pick.",
+            true,
+            json!({
+                "page": text("The page's id"), "question": text("What is chosen"),
+                "options": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "letter": one_of(&["A", "B"], "The option"), "title": text("Its name"),
+                            "tradeoff": text("What it costs and gains"), "pick": { "type": "boolean" }
+                        },
+                        "required": ["letter", "title", "tradeoff"], "additionalProperties": false
+                    }
+                }
+            }),
+            &["page", "question", "options"],
+        ),
+    ]
+}
+
+fn args<T: DeserializeOwned>(value: Value) -> IdeResult<T> {
+    serde_json::from_value(value).map_err(|e| IdeError::invalid(format!("The arguments don't fit: {e}")))
+}
+
+#[derive(Deserialize)]
+struct Read {
+    task: Option<u32>,
+    search: Option<String>,
+    #[serde(default)]
+    all: bool,
+}
+#[derive(Deserialize)]
+struct Note {
+    text: String,
+    task: Option<u32>,
+    reply_to: Option<String>,
+    #[serde(default)]
+    proof: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Pickup {
+    message: String,
+    pass_to: Option<String>,
+    blocked: Option<String>,
+    reason: Option<String>,
+}
+#[derive(Deserialize)]
+struct OfTask {
+    task: u32,
+}
+#[derive(Deserialize)]
+struct Built {
+    note: String,
+}
+#[derive(Deserialize)]
+struct Check {
+    checks: Vec<String>,
+    command: Option<String>,
+    #[serde(default)]
+    files: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Outcome {
+    check: String,
+    state: CheckState,
+    note: Option<String>,
+    expected: Option<String>,
+    #[serde(default)]
+    proof: Vec<String>,
+}
+#[derive(Deserialize)]
+struct Outcomes {
+    results: Vec<Outcome>,
+    note: String,
+}
+#[derive(Deserialize)]
+struct Choice {
+    id: String,
+    label: String,
+    detail: Option<String>,
+    #[serde(default)]
+    recommended: bool,
+}
+#[derive(Deserialize)]
+struct Ask {
+    question: String,
+    task: Option<u32>,
+    to: Option<String>,
+    recommendation: Option<String>,
+    why: Option<String>,
+    #[serde(default)]
+    impact: Vec<String>,
+    kind: Option<DecisionKind>,
+    #[serde(default)]
+    options: Vec<Choice>,
+    diff: Option<String>,
+    #[serde(default)]
+    blocks: Vec<u32>,
+}
+#[derive(Deserialize)]
+struct AccessTo {
+    task: Option<u32>,
+    action: String,
+    target: String,
+    why: String,
+}
+#[derive(Deserialize)]
+struct StuckOn {
+    task: Option<u32>,
+    reason: String,
+}
+#[derive(Deserialize)]
+struct Propose {
+    title: String,
+    goal: String,
+    checks: Vec<String>,
+    #[serde(default)]
+    may_touch: Vec<String>,
+    #[serde(default)]
+    includes: Vec<String>,
+    #[serde(default)]
+    excludes: Vec<String>,
+    #[serde(default)]
+    after: Vec<u32>,
+    size: Option<TaskSize>,
+    priority: Option<TaskPriority>,
+    parent: Option<u32>,
+    from_message: Option<String>,
+}
+#[derive(Deserialize)]
+struct AssignTo {
+    task: u32,
+    member: String,
+}
+#[derive(Deserialize)]
+struct LeadAction {
+    action: Value,
+}
+#[derive(Deserialize)]
+struct OfFrame {
+    frame: Option<String>,
+}
+#[derive(Deserialize)]
+struct SaveFrame {
+    frame: Option<String>,
+    page: Option<String>,
+    title: String,
+    html: String,
+    width: Option<f64>,
+    height: Option<f64>,
+    option: Option<String>,
+}
+#[derive(Deserialize)]
+struct CommentOn {
+    text: String,
+    page: Option<String>,
+    frame: Option<String>,
+    x: Option<f64>,
+    y: Option<f64>,
+    reply_to: Option<String>,
+}
+#[derive(Deserialize)]
+struct Offered {
+    letter: String,
+    title: String,
+    tradeoff: String,
+    #[serde(default)]
+    pick: bool,
+}
+#[derive(Deserialize)]
+struct Offer {
+    page: String,
+    question: String,
+    options: Vec<Offered>,
+}
+
+async fn call(
+    running: &Arc<Running>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    name: &str,
+    arguments: Value,
+    cancel: CancellationToken,
+) -> IdeResult<String> {
+    let role = running
+        .factory
+        .read(|s| s.member(&seat.member).filter(|m| m.state != MemberState::Gone).map(|m| m.role))
+        .await?
+        .ok_or_else(|| {
+            IdeError::unavailable("You are no longer on this project's team. Stop here; your work is kept.")
+        })?;
+    if running.holder(&seat.member).is_some_and(|holder| holder != session) {
+        return Err(IdeError::unavailable(format!(
+            "Another session is {} now, so this one's results are not taken. Stop here; your work is kept.",
+            seat.member
+        )));
+    }
+    let actor = Actor::Member { name: seat.member.clone(), role };
+    let own = || seat.task.ok_or_else(|| IdeError::invalid("You have no task now. Name one, or ask @Lead."));
+    let action = match name {
+        "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
+        "design_read" => return super::erase(design(running, args(arguments)?)).await,
+        "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
+        "board_built" => {
+            let Built { note } = args(arguments)?;
+            let task = own()?;
+            let facts = super::erase(facts(running, session, seat, task)).await?;
+            let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note });
+            let receipt = super::erase(running.factory.hand_over(actor, request(action), facts)).await?;
+            running.acted(&seat.member);
+            // The commit outlives its branch and workspace.
+            if let Some(letter) = receipt.made.clone() {
+                let root = running.places.root.clone();
+                let kept = super::blocking(move || versions::keep_candidate(&root, task, &letter, &commit)).await;
+                if let Err(e) = kept {
+                    tracing::warn!("keeping the candidate of #{task}: {}", e.message);
+                }
+            }
+            return Ok(said(&receipt));
+        }
+        "board_result" => {
+            let Outcomes { results, note } = args(arguments)?;
+            let task = own()?;
+            let candidate =
+                seat.candidate.clone().ok_or_else(|| IdeError::invalid("You have no candidate to report on."))?;
+            let results = super::erase(proven(running, seat, task, &candidate, results)).await?;
+            FactoryAction::Report { task, candidate, results, note }
+        }
+        "board_note" => {
+            let Note { text, task, reply_to, proof } = args(arguments)?;
+            // An answer belongs where the question is.
+            let task = match &reply_to {
+                Some(id) => running.factory.read(|s| s.message(id).map(|m| m.task)).await?.unwrap_or(task),
+                None => task.or(seat.task),
+            };
+            let proof = proofs(running, seat, &proof).await?;
+            FactoryAction::Post { task, text, reply_to, proof, pin: None }
+        }
+        "board_pickup" => {
+            let Pickup { message, pass_to, blocked, reason } = args(arguments)?;
+            let mine = |s: &State| {
+                let deliveries = s.messages.iter().filter(|m| m.id == message).flat_map(|m| &m.deliveries);
+                let mut open =
+                    deliveries.filter(|d| !matches!(d.state, DeliveryState::Answered | DeliveryState::PassedOn));
+                open.clone()
+                    .find(|d| d.member.as_deref() == Some(&seat.member))
+                    .or_else(|| open.find(|d| d.member.is_none()))
+                    .map(|d| d.id.clone())
+            };
+            let delivery = running
+                .factory
+                .read(mine)
+                .await?
+                .ok_or_else(|| IdeError::not_found("Nothing in this message waits for you."))?;
+            match (pass_to, blocked) {
+                (Some(to), _) => FactoryAction::PassOn { delivery, to, reason: reason.unwrap_or_default() },
+                (None, Some(why)) => FactoryAction::BlockDelivery { delivery, reason: why },
+                (None, None) => FactoryAction::PickUp { delivery },
+            }
+        }
+        "board_take" => FactoryAction::Take { task: args::<OfTask>(arguments)?.task },
+        "board_ask" => ask(role, seat, args(arguments)?)?,
+        "board_access" => {
+            let AccessTo { task, action, target, why } = args(arguments)?;
+            FactoryAction::AskAccess { task: task.map_or_else(own, Ok)?, action, target, why }
+        }
+        "board_stuck" => {
+            let StuckOn { task, reason } = args(arguments)?;
+            FactoryAction::Stuck { task: task.map_or_else(own, Ok)?, reason }
+        }
+        "board_propose" => {
+            let p: Propose = args(arguments)?;
+            FactoryAction::AddTask {
+                task: NewTask {
+                    title: p.title,
+                    goal: p.goal,
+                    size: p.size.unwrap_or(TaskSize::Medium),
+                    priority: p.priority.unwrap_or(TaskPriority::Normal),
+                    checks: p.checks,
+                    includes: p.includes,
+                    excludes: p.excludes,
+                    may_touch: p.may_touch,
+                    after: p.after,
+                    parent: p.parent,
+                    from_message: p.from_message,
+                },
+            }
+        }
+        "board_assign" => {
+            let AssignTo { task, member } = args(arguments)?;
+            FactoryAction::Assign { task, member: member.trim_start_matches('@').into() }
+        }
+        "board_land" => FactoryAction::Land { task: args::<OfTask>(arguments)?.task },
+        "board_lead" => lead(args::<LeadAction>(arguments)?.action)?,
+        "design_save" => return super::erase(save(running, actor, seat, args(arguments)?)).await,
+        "design_comment" => {
+            let c: CommentOn = args(arguments)?;
+            match (c.reply_to, c.page) {
+                (Some(comment), _) => FactoryAction::DesignReply { comment, text: c.text },
+                (None, Some(page)) => FactoryAction::DesignComment {
+                    page,
+                    frame: c.frame,
+                    x: c.x.unwrap_or(0.5).clamp(0.0, 1.0),
+                    y: c.y.unwrap_or(0.5).clamp(0.0, 1.0),
+                    text: c.text,
+                },
+                (None, None) => return Err(IdeError::invalid("Name the page, or the comment you answer.")),
+            }
+        }
+        "design_offer" => {
+            let Offer { page, question, options } = args(arguments)?;
+            let options = options
+                .into_iter()
+                .map(|o| ChoiceOption { letter: o.letter, title: o.title, tradeoff: o.tradeoff, pick: o.pick })
+                .collect();
+            FactoryAction::DesignOffer { page, question, options }
+        }
+        _ => return Err(IdeError::not_found(format!("The board has no tool {name}"))),
+    };
+    let taken = matches!(action, FactoryAction::Take { .. });
+    let drawn = super::is_design(&action);
+    let receipt = super::erase(running.factory.act(actor, request(action))).await?;
+    if drawn {
+        super::design_changed(&running.factory, &running.paths()).await;
+    }
+    running.acted(&seat.member);
+    if taken {
+        return Ok("It is yours. A new session starts in its workspace and does it: stop here.".into());
+    }
+    Ok(said(&receipt))
+}
+
+fn request(action: FactoryAction) -> FactoryRequest {
+    FactoryRequest { id: uuid::Uuid::new_v4().simple().to_string(), action }
+}
+
+fn said(receipt: &FactoryReceipt) -> String {
+    let mut out = String::from("Done.");
+    if let Some(made) = &receipt.made {
+        let _ = write!(out, " Made {made}.");
+    }
+    if let Some(message) = &receipt.message {
+        let _ = write!(out, " Message {message}.");
+    }
+    if let Some(next) = &receipt.next {
+        let _ = write!(out, " {next}");
+    }
+    out
+}
+
+fn ask(role: Role, seat: &AgentTaskFactory, a: Ask) -> IdeResult<FactoryAction> {
+    let to = a.to.as_deref().unwrap_or("Lead").trim().trim_start_matches('@').to_owned();
+    let task = a.task.or(seat.task);
+    if !to.eq_ignore_ascii_case("person") {
+        if role == Role::Lead && to == "Lead" {
+            return Err(IdeError::invalid("You are the Lead: decide it, or ask someone else with `to`."));
+        }
+        return Ok(FactoryAction::Post {
+            task,
+            text: format!("@{to} {}", a.question),
+            reply_to: None,
+            proof: vec![],
+            pin: None,
+        });
+    }
+    if role != Role::Lead {
+        return Err(IdeError::invalid("Only the Lead asks the person. Ask the Lead."));
+    }
+    let options = a
+        .options
+        .into_iter()
+        .map(|o| DecisionOption { id: o.id, label: o.label, detail: o.detail, recommended: o.recommended })
+        .collect();
+    Ok(FactoryAction::AskPerson {
+        decision: NewDecision {
+            kind: a.kind.unwrap_or(DecisionKind::Choice),
+            task,
+            question: a.question,
+            recommendation: a.recommendation,
+            why: a.why,
+            impact: a.impact,
+            options,
+            diff: a.diff,
+            blocks: a.blocks,
+        },
+    })
+}
+
+/// One of the Lead's actions, as the window would ask for it.
+fn lead(action: Value) -> IdeResult<FactoryAction> {
+    let kind = action.get("type").and_then(Value::as_str).unwrap_or_default().to_owned();
+    if !LEAD_ACTIONS.contains(&kind.as_str()) {
+        return Err(IdeError::invalid(format!("`{kind}` is not one of: {}.", LEAD_ACTIONS.join(", "))));
+    }
+    serde_json::from_value(action).map_err(|e| IdeError::invalid(format!("The fields of {kind} don't fit: {e}")))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Handing over and proving
+
+async fn facts(
+    running: &Arc<Running>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    task: u32,
+) -> IdeResult<ide_factory::change::CandidateFacts> {
+    let workspace = running.ground(session)?.worktree;
+    let (branch, title) = running
+        .factory
+        .read(|s| (s.delegation.branch.clone(), s.tasks.get(&task).map(|t| t.card.title.clone()).unwrap_or_default()))
+        .await?;
+    let (root, member) = (running.places.root.clone(), seat.member.clone());
+    super::blocking(move || {
+        if workspace == root {
+            return Err(IdeError::invalid(
+                "This session has no workspace of its own, so there is nothing to hand over.",
+            ));
+        }
+        // What only its author has seen must not get lost between here and the test.
+        git::commit_all(&workspace, &format!("{title}\n\nFactory-Task: #{task} by {member}\n"))?;
+        git::facts(&workspace, &git::branch_ref(&branch), &git::project_folder(&workspace)?)
+    })
+    .await
+}
+
+pub(super) fn kind_of(mime: &str) -> ProofKind {
+    match mime.split('/').next() {
+        Some("image") => ProofKind::Screenshot,
+        Some("video") => ProofKind::Recording,
+        _ => ProofKind::File,
+    }
+}
+
+async fn check(
+    running: &Arc<Running>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    role: Role,
+    c: Check,
+    cancel: CancellationToken,
+) -> IdeResult<String> {
+    let (Role::Tester, Some(task), Some(candidate)) = (role, seat.task, seat.candidate.clone()) else {
+        return Err(IdeError::invalid("Only a Tester records checks, in its copy of a candidate."));
+    };
+    let (known, commit) = running
+        .factory
+        .read(|s| {
+            let record = s.tasks.get(&task);
+            let ids: Vec<String> = record.map(|t| t.checks.iter().map(|k| k.id.clone()).collect()).unwrap_or_default();
+            (ids, record.and_then(|t| t.candidate()).filter(|k| k.letter == candidate).map(|k| k.commit.clone()))
+        })
+        .await?;
+    let commit =
+        commit.ok_or_else(|| IdeError::unavailable(format!("Candidate {candidate} was replaced. Stop here.")))?;
+    if let Some(unknown) = c.checks.iter().find(|id| !known.contains(id)) {
+        return Err(IdeError::not_found(format!("#{task} has no check {unknown}. It has {}.", known.join(", "))));
+    }
+    if c.checks.is_empty() {
+        return Err(IdeError::invalid("Name the checks this run is about."));
+    }
+    let ground = running.ground(session)?;
+    let Some(command) = c.command.filter(|line| !line.trim().is_empty()) else {
+        return play(running, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel).await;
+    };
+    // The same rules as the member's own shell.
+    let asked = FactoryCall {
+        tool: Some("Bash".into()),
+        input: json!({ "command": command }),
+        cwd: ground.worktree.clone(),
+        ..Default::default()
+    };
+    running.permit(session, seat, &asked).await?;
+
+    let begun = SystemTime::now();
+    let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
+    let stop = cancel.clone();
+    let _held = running.stop_with(&cancel);
+    let (ran, left) = super::blocking(move || {
+        exact(&dir, &wanted)?;
+        let ran = checks::run(&dir, &line, checks::TIMEOUT, &stop)?;
+        // The run must not have changed what it was testing.
+        exact(&dir, &wanted)?;
+        let left: Vec<_> = files.iter().map(|f| (f.clone(), checks::left_file(&dir, f, begun))).collect();
+        Ok((ran, left))
+    })
+    .await?;
+
+    let mut out = format!(
+        "{} with {} in {:.1} s on candidate {candidate}.\n",
+        if ran.passed() { "It passed" } else { "It failed" },
+        ran.how(),
+        ran.duration.as_secs_f64()
+    );
+    let record =
+        |digest: String, kind: ProofKind, title: String, command: Option<String>, passed, bytes: usize| checks::Run {
+            digest,
+            task,
+            candidate: candidate.clone(),
+            commit: commit.clone(),
+            by: seat.member.clone(),
+            checks: c.checks.clone(),
+            kind,
+            title,
+            command,
+            passed,
+            at_ms: super::now_ms(),
+            duration_ms: ran.duration.as_secs_f64() * 1000.0,
+            bytes: bytes as f64,
+        };
+    let log = ran.log(&command, &commit);
+    let bytes = log.len();
+    let digest = running.factory.keep_proof(log, "text/plain").await?;
+    let _ = writeln!(out, "Proof {digest}: the run");
+    let mut runs =
+        vec![record(digest, ProofKind::Log, command.clone(), Some(command.clone()), Some(ran.passed()), bytes)];
+    for (path, file) in left {
+        match file {
+            Ok((_, content, mime)) => {
+                let bytes = content.len();
+                let digest = running.factory.keep_proof(content, mime).await?;
+                let _ = writeln!(out, "Proof {digest}: {path}");
+                runs.push(record(digest, kind_of(mime), path, None, Some(ran.passed()), bytes));
+            }
+            Err(e) => {
+                let _ = writeln!(out, "No proof from {path}: {}", e.message);
+            }
+        }
+    }
+    let data = running.places.data.clone();
+    super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
+    running.acted(&seat.member);
+    let _ = write!(out, "\nThe end of its output:\n{}", ran.tail(40));
+    Ok(out)
+}
+
+/// The prover of the project's kind, for checks no command can show.
+#[allow(clippy::too_many_arguments)]
+async fn play(
+    running: &Arc<Running>,
+    seat: &AgentTaskFactory,
+    task: u32,
+    candidate: &str,
+    commit: &str,
+    wanted: Vec<String>,
+    dir: &Path,
+    cancel: CancellationToken,
+) -> IdeResult<String> {
+    let (kind, asked) = running
+        .factory
+        .read(|s| {
+            let checks = s.tasks.get(&task).map(|t| t.checks.clone()).unwrap_or_default();
+            (s.kind.clone(), checks.into_iter().filter(|k| wanted.contains(&k.id)).collect::<Vec<_>>())
+        })
+        .await?;
+    if kind != super::game::kind().id {
+        return Err(IdeError::invalid(
+            "Name the command that proves the check: this project has no prover of its own.",
+        ));
+    }
+    let (at, want) = (dir.to_path_buf(), commit.to_owned());
+    super::blocking(move || exact(&at, &want)).await?;
+    let _held = running.stop_with(&cancel);
+    let begun = std::time::Instant::now();
+    let results = super::game::results(&running.factory, dir, &asked, &cancel).await?;
+    let (at, want) = (dir.to_path_buf(), commit.to_owned());
+    super::blocking(move || exact(&at, &want)).await?;
+    let mut runs = Vec::new();
+    let mut out = String::new();
+    for result in results {
+        let note = result.note.as_deref().unwrap_or_default();
+        let _ = writeln!(out, "Check {}: {:?}. {note}", result.check, result.state);
+        for p in &result.proof {
+            let _ = writeln!(out, "Proof {}: {}", p.digest, p.title);
+            runs.push(checks::Run {
+                digest: p.digest.clone(),
+                task,
+                candidate: candidate.to_owned(),
+                commit: commit.to_owned(),
+                by: seat.member.clone(),
+                checks: vec![result.check.clone()],
+                kind: p.kind,
+                title: p.title.clone(),
+                command: None,
+                passed: match result.state {
+                    CheckState::Passed => Some(true),
+                    CheckState::Failed => Some(false),
+                    _ => None,
+                },
+                at_ms: super::now_ms(),
+                duration_ms: begun.elapsed().as_secs_f64() * 1000.0,
+                bytes: p.bytes,
+            });
+        }
+    }
+    let data = running.places.data.clone();
+    super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
+    running.acted(&seat.member);
+    Ok(out)
+}
+
+/// Refuses a checkout that is not the candidate as it was handed over.
+fn exact(dir: &Path, commit: &str) -> IdeResult<()> {
+    if git::head(dir)? != commit {
+        return Err(IdeError::invalid(
+            "Your copy is no longer at the candidate's commit, so a run here proves nothing about it.",
+        ));
+    }
+    let changed = git::text(dir, &["status", "--porcelain", "--untracked-files=no"])?;
+    if !changed.is_empty() {
+        let first = changed.lines().next().unwrap_or_default().trim();
+        return Err(IdeError::invalid(format!(
+            "The candidate's own files are changed here ({first}), so a run proves nothing about it. Undo that change."
+        )));
+    }
+    Ok(())
+}
+
+fn proof_of(run: &checks::Run) -> Proof {
+    let ended = match run.passed {
+        Some(true) => "passed",
+        Some(false) => "failed",
+        None => "recorded",
+    };
+    let short = run.commit.get(..8).unwrap_or(&run.commit);
+    Proof {
+        digest: run.digest.clone(),
+        kind: run.kind,
+        title: run.title.clone(),
+        detail: Some(format!("{ended}, {:.1} s, commit {short}", run.duration_ms / 1000.0)),
+        moment_ms: None,
+        bytes: run.bytes,
+        available: true,
+    }
+}
+
+async fn recorded(running: &Arc<Running>, task: u32) -> IdeResult<Vec<checks::Run>> {
+    let data = running.places.data.clone();
+    super::blocking(move || checks::runs(&data, task)).await
+}
+
+async fn proofs(running: &Arc<Running>, seat: &AgentTaskFactory, ids: &[String]) -> IdeResult<Vec<Proof>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let Some(task) = seat.task else {
+        return Err(IdeError::invalid("Proof belongs to a task you work on."));
+    };
+    let runs = recorded(running, task).await?;
+    ids.iter()
+        .map(|id| {
+            let run = runs.iter().rev().find(|r| r.digest == *id);
+            run.map(proof_of)
+                .ok_or_else(|| IdeError::not_found(format!("The factory recorded no proof {id} for #{task}")))
+        })
+        .collect()
+}
+
+/// Ties each result to runs the factory recorded, of this candidate and for this check.
+async fn proven(
+    running: &Arc<Running>,
+    seat: &AgentTaskFactory,
+    task: u32,
+    candidate: &str,
+    results: Vec<Outcome>,
+) -> IdeResult<Vec<CheckResult>> {
+    let runs = recorded(running, task).await?;
+    let ours = |r: &&checks::Run| r.candidate == candidate && r.by == seat.member;
+    results
+        .into_iter()
+        .map(|o| {
+            let mut proof = Vec::new();
+            for id in &o.proof {
+                let run = runs.iter().rev().filter(ours).find(|r| r.digest == *id && r.checks.contains(&o.check));
+                let run = run.ok_or_else(|| {
+                    IdeError::invalid(format!(
+                        "Proof {id} is not a run of yours for check {} on candidate {candidate}. Run it with board_check.",
+                        o.check
+                    ))
+                })?;
+                if o.state == CheckState::Passed && run.passed != Some(true) {
+                    return Err(IdeError::invalid(format!("Check {} can't pass with a run that did not pass: {}", o.check, run.title)));
+                }
+                proof.push(proof_of(run));
+            }
+            Ok(CheckResult { check: o.check, state: o.state, note: o.note, expected: o.expected, proof })
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading
+
+async fn read(running: &Arc<Running>, seat: &AgentTaskFactory, role: Role, r: Read) -> IdeResult<String> {
+    if let Some(text) = r.search.filter(|t| !t.trim().is_empty()) {
+        let query = MemoryQuery { text, task: r.task, person: None, since_ms: None, until_ms: None, version: None };
+        let hits = running.factory.read(|s| ide_factory::memory::search(s, &query)).await?;
+        if hits.is_empty() {
+            return Ok("Nothing on the board matches.".into());
+        }
+        let mut out = String::new();
+        for hit in hits.iter().take(20) {
+            let at = hit.task.map(|t| format!("#{t} ")).unwrap_or_default();
+            let _ = writeln!(out, "- {at}{}: {}", hit.who.as_deref().unwrap_or("Factory"), hit.text.replace('\n', " "));
+        }
+        return Ok(out);
+    }
+    match r.task {
+        Some(task) => running.factory.read(|s| one(s, task, r.all)).await?,
+        None => running.factory.read(|s| Ok(overview(s, seat, role))).await?,
+    }
+}
+
+fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
+    let mut out = format!("{} (revision {})\n", s.title, s.revision);
+    if s.paused {
+        let _ = writeln!(out, "Paused{}", s.paused_reason.as_deref().map(|r| format!(": {r}")).unwrap_or_default());
+    }
+    let list = |out: &mut String, title: &str, items: &[String]| {
+        if !items.is_empty() {
+            let _ = writeln!(out, "{title}: {}", items.join("; "));
+        }
+    };
+    let _ = writeln!(out, "Goal: {}", if s.delegation.goal.is_empty() { &s.plan.outcome } else { &s.delegation.goal });
+    list(&mut out, "In the plan", &s.plan.in_scope);
+    list(&mut out, "Not in the plan", &s.plan.out_of_scope);
+    list(&mut out, "Always the person's", &s.delegation.always_ask);
+    if role == Role::Lead {
+        list(&mut out, "Yours to change", &s.delegation.may_change);
+        list(&mut out, "Given only on request", &s.delegation.by_request);
+        list(&mut out, "Protected", &s.delegation.protected);
+        if !s.plan.text.is_empty() {
+            let _ = writeln!(out, "\nThe plan:\n{}", s.plan.text.trim());
+        }
+    }
+    for (state, title) in [
+        (TaskState::NeedsYou, "Waits for the person"),
+        (TaskState::Testing, "Testing"),
+        (TaskState::Building, "Building"),
+        (TaskState::Planned, "Planned"),
+    ] {
+        let mut cards: Vec<_> = s.tasks.values().filter(|t| t.card.state == state && !t.is_aside()).collect();
+        cards.sort_by_key(|t| t.card.order);
+        if cards.is_empty() {
+            continue;
+        }
+        let _ = writeln!(out, "\n{title}:");
+        for t in cards {
+            let who = t.holder().map(|h| format!(", {}", s.label(h))).unwrap_or_default();
+            let hold = t.card.hold.as_ref().map(|h| format!(". {}", h.text)).unwrap_or_default();
+            let after: Vec<String> = t.card.after.iter().map(|a| format!("#{a}")).collect();
+            let after = if after.is_empty() { String::new() } else { format!(", after {}", after.join(" ")) };
+            let _ = writeln!(out, "- #{} {}{who}{after}{hold}", t.card.id, t.card.title);
+        }
+    }
+    let aside: Vec<String> =
+        s.tasks.values().filter(|t| t.is_aside()).map(|t| format!("#{} {}", t.card.id, t.card.title)).collect();
+    list(&mut out, "\nSet aside", &aside);
+    let done: Vec<String> = s
+        .tasks
+        .values()
+        .filter(|t| t.card.state == TaskState::Done)
+        .map(|t| format!("#{} {}", t.card.id, t.card.title))
+        .collect();
+    list(&mut out, "\nDone", &done[done.len().saturating_sub(15)..]);
+    out.push_str("\nTeam:\n");
+    for m in s.members.iter().filter(|m| m.state != MemberState::Gone) {
+        let doing = match m.task {
+            Some(task) => format!("on #{task}"),
+            None if m.state == MemberState::NotAnswering => "not answering".into(),
+            None => "free".into(),
+        };
+        let model = m.model.as_deref().map(|model| format!(", {model}")).unwrap_or_default();
+        let _ = writeln!(out, "- @{}: {doing}{model}", m.name);
+    }
+    for g in s.grants.iter().filter(|g| g.state == GrantState::Waiting) {
+        let _ = writeln!(
+            out,
+            "Access asked: {} (revision {}), #{} {} wants to {} {}: {}",
+            g.id, g.revision, g.task, g.by, g.action, g.target, g.why
+        );
+    }
+    for d in s.waiting() {
+        let _ = writeln!(out, "Waits for the person: {} ({})", d.question, d.id);
+    }
+    if role == Role::Lead {
+        for e in s.edits.iter().filter(|e| e.task.is_none()) {
+            let _ = writeln!(out, "The person's own edit {} belongs to no task: {}", e.id, e.files.join(", "));
+        }
+        let _ = writeln!(out, "Space: {} Builders, {} Testers.", s.limits.builders, s.limits.testers);
+    }
+    if let Some(task) = seat.task {
+        let _ = writeln!(out, "\nYour task is #{task}. Read it with board_read and `task`.");
+    }
+    out
+}
+
+fn one(s: &State, id: u32, all: bool) -> IdeResult<String> {
+    let t = s.tasks.get(&id).ok_or_else(|| IdeError::not_found(format!("There is no task #{id}")))?;
+    let mut out = prompts::task(s, t);
+    let _ = writeln!(out, "State: {:?}, revision {}", t.card.state, t.card.revision);
+    if let Some(hold) = &t.card.hold {
+        let blocked = matches!(hold.reason, HoldReason::Blocked | HoldReason::FailedRestarts);
+        let _ = writeln!(out, "{}: {}", if blocked { "Blocked" } else { "Waits" }, hold.text);
+    }
+    for k in &t.candidates {
+        let _ = writeln!(
+            out,
+            "Candidate {} by {}: {:?}, commit {}, {} files, +{} −{}{}",
+            k.letter,
+            s.label(&k.by),
+            k.state,
+            k.commit,
+            k.files,
+            k.added,
+            k.removed,
+            k.note.as_deref().map(|n| format!(". {n}")).unwrap_or_default()
+        );
+    }
+    for l in t.links.iter().filter(|l| !l.removed) {
+        let to = l.task.map(|t| format!("#{t} ")).unwrap_or_default();
+        let _ = writeln!(out, "Link {}: {:?} {to}{}", l.id, l.kind, l.title);
+    }
+    for g in s.grants.iter().filter(|g| g.task == id) {
+        let _ = writeln!(
+            out,
+            "Access {} (revision {}): {} {} for {}: {:?}",
+            g.id, g.revision, g.action, g.target, g.by, g.state
+        );
+    }
+    let messages: Vec<_> = s.messages.iter().filter(|m| m.task == Some(id)).collect();
+    let from = if all { 0 } else { messages.len().saturating_sub(LAST_MESSAGES) };
+    out.push_str("\nConversation:\n");
+    if from > 0 {
+        let _ = writeln!(out, "({from} earlier messages: read them with all)");
+    }
+    for m in &messages[from..] {
+        let _ = writeln!(out, "{}\n", prompts::message(m));
+    }
+    Ok(out)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Design
+
+async fn design(running: &Arc<Running>, OfFrame { frame }: OfFrame) -> IdeResult<String> {
+    running
+        .factory
+        .read(|s| {
+            let book = &s.design;
+            if let Some(id) = frame {
+                let f = book.frames.iter().find(|f| f.id == id);
+                let f = f.ok_or_else(|| IdeError::not_found(format!("There is no frame {id}")))?;
+                return Ok(format!("{} ({} × {}, revision {})\n{}", f.title, f.width, f.height, f.revision, f.html));
+            }
+            let mut out = String::from("In the book:\n");
+            for e in &book.entries {
+                let value = e.value.as_deref().or(e.path.as_deref()).unwrap_or_default();
+                let _ = writeln!(out, "- {:?} {} ({:?}, version {}) {value}", e.kind, e.name, e.state, e.version);
+            }
+            for p in &book.pages {
+                let task = p.task.map(|t| format!(", #{t}")).unwrap_or_default();
+                let _ = writeln!(out, "\nPage {} {}{task}", p.id, p.title);
+                for f in book.frames.iter().filter(|f| f.page == p.id) {
+                    let holder = f.holder.as_deref().map(|h| format!(", {} draws it", s.label(h))).unwrap_or_default();
+                    let _ = writeln!(out, "- frame {} {}{holder}", f.id, f.title);
+                }
+                for c in
+                    book.comments.iter().filter(|c| c.page == p.id && c.state != ide_factory::CommentState::Resolved)
+                {
+                    for m in &c.messages {
+                        let _ = writeln!(out, "- comment {} by {}: {}", c.id, m.author, m.text.replace('\n', " "));
+                    }
+                }
+            }
+            Ok(out)
+        })
+        .await?
+}
+
+async fn save(running: &Arc<Running>, actor: Actor, seat: &AgentTaskFactory, f: SaveFrame) -> IdeResult<String> {
+    let old = running
+        .factory
+        .read(|s| f.frame.as_ref().map(|id| s.design.frames.iter().find(|x| x.id == *id).cloned()))
+        .await?;
+    let frame = match old {
+        Some(None) => return Err(IdeError::not_found("There is no such frame. Leave `frame` out for a new one.")),
+        Some(Some(old)) => DesignFrame {
+            title: f.title,
+            html: f.html,
+            width: f.width.unwrap_or(old.width),
+            height: f.height.unwrap_or(old.height),
+            option: f.option.or(old.option.clone()),
+            ..old
+        },
+        None => {
+            let wanted = f.page.ok_or_else(|| IdeError::invalid("Name the page the new frame goes on."))?;
+            let known = running
+                .factory
+                .read(|s| {
+                    let page = s.design.pages.iter().find(|p| p.id == wanted || p.title.eq_ignore_ascii_case(&wanted));
+                    page.map(|p| p.id.clone())
+                })
+                .await?;
+            let page = match known {
+                Some(page) => page,
+                None => {
+                    let add = FactoryAction::DesignPageAdd { title: wanted, task: seat.task };
+                    let made = running.factory.act(actor.clone(), request(add)).await?.made;
+                    made.ok_or_else(|| IdeError::internal("the new page has no id"))?
+                }
+            };
+            // To the right of what is there.
+            let x = running
+                .factory
+                .read(|s| {
+                    let right = s.design.frames.iter().filter(|x| x.page == page).map(|x| x.x + x.width);
+                    right.fold(None, |a: Option<f64>, b| Some(a.map_or(b, |a| a.max(b)))).map_or(0.0, |r| r + 80.0)
+                })
+                .await?;
+            DesignFrame {
+                id: String::new(),
+                page,
+                title: f.title,
+                note: None,
+                x,
+                y: 0.0,
+                width: f.width.unwrap_or(1280.0),
+                height: f.height.unwrap_or(800.0),
+                html: f.html,
+                holder: None,
+                option: f.option,
+                entry: None,
+                revision: 0,
+            }
+        }
+    };
+    let receipt = running.factory.act(actor, request(FactoryAction::DesignFrameSave { frame })).await?;
+    super::design_changed(&running.factory, &running.paths()).await;
+    running.acted(&seat.member);
+    Ok(said(&receipt))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_lead_can_only_ask_for_what_is_listed() {
+        assert!(lead(json!({ "type": "setAside", "task": 3, "reason": "Later" })).is_ok());
+        assert!(lead(json!({ "type": "setLimits" })).unwrap_err().message.contains("not one of"));
+        assert!(lead(json!({ "type": "report" })).is_err());
+        let wrong = lead(json!({ "type": "setAside", "task": 3 })).unwrap_err().message;
+        assert!(wrong.contains("reason"), "{wrong}");
+    }
+
+    #[test]
+    fn a_question_to_the_person_is_the_leads() {
+        let seat = AgentTaskFactory {
+            project: "p".into(),
+            member: "Builder-1".into(),
+            role: "builder".into(),
+            task: Some(2),
+            candidate: None,
+        };
+        let to = |to: Option<&str>| args::<Ask>(json!({ "question": "Which?", "to": to })).unwrap();
+        assert!(ask(Role::Builder, &seat, to(Some("person"))).is_err());
+        let FactoryAction::Post { task, text, .. } = ask(Role::Builder, &seat, to(None)).unwrap() else { panic!() };
+        assert_eq!((task, text.as_str()), (Some(2), "@Lead Which?"));
+        assert!(matches!(ask(Role::Lead, &seat, to(Some("person"))), Ok(FactoryAction::AskPerson { .. })));
+        assert!(ask(Role::Lead, &seat, to(None)).is_err());
+    }
+
+    #[test]
+    fn every_schema_names_its_required_arguments() {
+        for tool in list() {
+            let required = tool.input_schema["required"].as_array().unwrap();
+            assert!(
+                required.iter().all(|r| tool.input_schema["properties"].get(r.as_str().unwrap()).is_some()),
+                "{}",
+                tool.name
+            );
+        }
+    }
+}

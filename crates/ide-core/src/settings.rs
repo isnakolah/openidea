@@ -89,9 +89,30 @@ pub struct Settings {
     pub mobile: MobileSettings,
     /// Settings › Tools › Web Server (global only): the web IDE server's sign-in and listener.
     pub web_server: WebServerSettings,
+    /// Settings › Software Factory (global only).
+    pub factory: FactorySettings,
     /// Plugin settings (`[contributes.settings]`): plugin id → its values by key.
     #[specta(type = BTreeMap<String, BTreeMap<String, specta_typescript::Unknown>>)]
     pub plugins: BTreeMap<String, serde_json::Map<String, serde_json::Value>>,
+}
+
+/// Settings › Software Factory.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FactorySettings {
+    pub when_quitting: FactoryQuitPolicy,
+}
+
+/// What happens to a factory that works on this computer when the app quits.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub enum FactoryQuitPolicy {
+    #[default]
+    Ask,
+    /// The background service goes on with the work.
+    KeepRunning,
+    /// The current step ends and the work is saved.
+    Pause,
 }
 
 /// Settings › Agents: what the conversation shows and how messages are sent.
@@ -1280,6 +1301,7 @@ impl Default for Settings {
             settings_sync: SettingsSyncSettings::default(),
             mobile: MobileSettings::default(),
             web_server: WebServerSettings::default(),
+            factory: FactorySettings::default(),
             plugins: BTreeMap::new(),
         }
     }

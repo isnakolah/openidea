@@ -298,7 +298,7 @@ pub fn run() {
         }
         app.manage(application_focus::ApplicationFocus::default());
         app.manage(browser::BrowserState::default());
-        app.manage(game::GameState::default());
+        app.manage(game::GameState);
         system_notifications::init(app.handle());
         #[cfg(target_os = "macos")]
         macos::intercept_system_quit(app.handle());

@@ -1,0 +1,2261 @@
+//! Tasks: from Planned through Building and Testing to a version, and back.
+
+use super::talk::{self, Mention, Target};
+use super::view::{count, digits, listed, number_word};
+use super::{Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, decide, seat, starts_held};
+use crate::change::Change;
+use crate::limits;
+use crate::model::*;
+use crate::policy::{self, Access, denied};
+use crate::state::{Actor, EffectKind, Lease, State, TaskRecord};
+use ide_core::error::ErrorKind;
+use ide_core::{IdeError, IdeResult, IpcPath};
+use std::collections::BTreeSet;
+
+pub(super) fn get(state: &State, task: u32) -> IdeResult<&TaskRecord> {
+    state.tasks.get(&task).ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))
+}
+
+pub(super) fn get_mut(state: &mut State, task: u32) -> IdeResult<&mut TaskRecord> {
+    state.tasks.get_mut(&task).ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))
+}
+
+/// Why a candidate went back that no check had failed.
+pub(super) const ASKED: &str = "Changes were asked for";
+
+pub(super) fn stale(message: impl Into<String>) -> IdeError {
+    IdeError::new(ErrorKind::OutOfSync, message)
+}
+
+/// Held until somebody does something about it; the other holds are worked out every time.
+pub(super) fn is_held(task: &TaskRecord) -> bool {
+    let Some(hold) = &task.card.hold else { return false };
+    match hold.reason {
+        HoldReason::SetAside => true,
+        HoldReason::Blocked | HoldReason::FailedRestarts | HoldReason::MissingRunner => {
+            task.card.state != TaskState::Planned
+        }
+        _ => false,
+    }
+}
+
+fn set_hold(task: &mut TaskRecord, now: f64, hold: Option<(HoldReason, String)>) {
+    task.card.hold = hold.map(|(reason, text)| {
+        let since = task.card.hold.as_ref().filter(|h| h.reason == reason).map_or(now, |h| h.since_ms);
+        TaskHold { reason, text, since_ms: since }
+    });
+}
+
+fn enter(task: &mut TaskRecord, state: TaskState, now: f64) {
+    if task.card.state != state {
+        task.card.state = state;
+        task.card.since_ms = now;
+    }
+}
+
+/// A, B … Z, AA.
+fn letter(n: usize) -> String {
+    let mut n = n + 1;
+    let mut out = Vec::new();
+    while n > 0 {
+        n -= 1;
+        out.push(b'A' + (n % 26) as u8);
+        n /= 26;
+    }
+    out.reverse();
+    out.into_iter().map(char::from).collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Who holds a task
+
+/// Gives the task to `member`; anything an earlier holder still sends is refused.
+fn lease(c: &mut Change<'_>, task: u32, member: &str) {
+    let now = c.now_ms;
+    let generation = c.state.book.generations.entry(task).or_default();
+    *generation += 1;
+    let generation = *generation;
+    if let Some(t) = c.state.tasks.get_mut(&task) {
+        t.lease = Some(Lease { member: member.into(), generation, until_ms: now + LEASE_MS });
+        t.step = None;
+        t.failed_restarts = 0;
+    }
+    c.touch(task);
+}
+
+/// Makes the task the one its holder works on and has the host start it.
+fn begin(c: &mut Change<'_>, task: u32, member: &str) {
+    let now = c.now_ms;
+    if let Some(m) = c.state.member_mut(member) {
+        m.task = Some(task);
+        m.since_ms = Some(now);
+        m.activity = None;
+    }
+    if let Some(l) = c.state.tasks.get_mut(&task).and_then(|t| t.lease.as_mut()) {
+        l.until_ms = now + LEASE_MS;
+    }
+    c.freed.remove(member);
+    c.effect(Some(task), EffectKind::StartWork { member: member.into() });
+    c.touch(task);
+}
+
+/// Takes the task from whoever holds it. Their extra access ends with it.
+fn release(c: &mut Change<'_>, task: u32) -> Option<String> {
+    let member = c.state.tasks.get_mut(&task)?.lease.take()?.member;
+    access::end_for(c, task, &member);
+    c.drop_pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. }));
+    let now = c.now_ms;
+    if let Some(m) = c.state.member_mut(&member).filter(|m| m.task == Some(task)) {
+        m.task = None;
+        m.since_ms = Some(now);
+        m.activity = None;
+        c.freed.insert(member.clone());
+    }
+    c.touch(task);
+    Some(member)
+}
+
+/// Picking up a request of another task it holds: the member turns to that one. The first keeps
+/// its place and goes on afterwards.
+pub(super) fn turn_to(c: &mut Change<'_>, member: &str, task: u32) {
+    let holds = c.state.tasks.get(&task).is_some_and(|t| t.holder() == Some(member) && !is_held(t));
+    let elsewhere = c.state.member(member).is_some_and(|m| m.task != Some(task));
+    if holds && elsewhere {
+        begin(c, task, member);
+    }
+}
+
+/// After a crash or a long silence: the same member goes on from the last saved step, three
+/// times at most.
+pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str) {
+    let now = c.now_ms;
+    let Some(t) = c.state.tasks.get_mut(&task) else { return };
+    if t.failed_restarts >= MAX_TRIES {
+        let label = c.state.label(member);
+        hold_and_ask(c, task, &format!("{label} was restarted three times and did not get going"));
+        return;
+    }
+    t.failed_restarts += 1;
+    if let Some(l) = &mut t.lease {
+        l.until_ms = now + LEASE_MS;
+    }
+    c.effect(Some(task), EffectKind::StartWork { member: member.into() });
+    c.touch(task);
+}
+
+/// Stops a task and asks the person how to go on. The rest of the board goes on.
+pub(super) fn hold_and_ask(c: &mut Change<'_>, task: u32, why: &str) {
+    release(c, task);
+    let now = c.now_ms;
+    let Some(t) = c.state.tasks.get_mut(&task) else { return };
+    enter(t, TaskState::NeedsYou, now);
+    set_hold(t, now, Some((HoldReason::FailedRestarts, why.into())));
+    c.touch(task);
+    decide::stuck(c, Some(task), why);
+}
+
+/// The host started somebody.
+pub(super) fn started(
+    c: &mut Change<'_>,
+    task: Option<u32>,
+    name: &str,
+    session: Option<String>,
+    worktree: Option<IpcPath>,
+    branch: Option<String>,
+) {
+    let now = c.now_ms;
+    c.state.book.running.insert(name.into());
+    let Some(m) = c.state.member_mut(name) else { return };
+    if session.is_some() {
+        m.session = session;
+    }
+    let current = task.is_none() || m.task == task;
+    if !current || m.state == MemberState::Gone {
+        // It lost the task while it was starting.
+        if m.task.is_none() {
+            c.effect(None, EffectKind::Release { member: name.into() });
+        }
+        return;
+    }
+    m.worktree = worktree.clone().or(m.worktree.take());
+    m.branch = branch.clone().or(m.branch.take());
+    let Some(task) = task else { return };
+    if let Some(t) = c.state.tasks.get_mut(&task) {
+        if let Some(l) = &mut t.lease {
+            l.until_ms = now + LEASE_MS;
+        }
+        // A Tester runs the candidate in a copy of its own; the task's workspace is the Builder's.
+        if t.card.state == TaskState::Building && worktree.is_some() {
+            t.workspace = Workspace {
+                state: WorkspaceState::Ready,
+                path: worktree,
+                branch: branch.or(t.workspace.branch.take()),
+                note: None,
+                running: t.workspace.running.take(),
+            };
+        }
+    }
+    for d in c.state.messages.iter_mut().filter(|m| m.task == Some(task)).flat_map(|m| &mut m.deliveries) {
+        if d.member.as_deref() == Some(name) && d.state == DeliveryState::Queued {
+            d.state = DeliveryState::PickedUp;
+            d.at_ms = now;
+        }
+    }
+    c.touch(task);
+}
+
+pub(super) fn unblock(c: &mut Change<'_>, task: u32, member: &str) {
+    if let Some(t) = c.state.tasks.get_mut(&task)
+        && t.holder() == Some(member)
+        && t.card.hold.as_ref().is_some_and(|h| h.reason == HoldReason::Blocked)
+    {
+        t.card.hold = None;
+        c.touch(task);
+    }
+}
+
+/// Everything `member` holds goes on without it.
+pub(super) fn give_up_all(c: &mut Change<'_>, member: &str) {
+    let held: Vec<u32> = c.state.tasks.values().filter(|t| t.holder() == Some(member)).map(|t| t.card.id).collect();
+    for id in held {
+        release(c, id);
+    }
+}
+
+/// Everything `from` holds goes to `to`, which starts with the one that was being worked on.
+pub(super) fn hand_all(c: &mut Change<'_>, from: &str, to: &str) {
+    let current = c.state.member(from).and_then(|m| m.task);
+    let held: Vec<u32> = c.state.tasks.values().filter(|t| t.holder() == Some(from)).map(|t| t.card.id).collect();
+    for t in c.state.tasks.values_mut().filter(|t| t.card.state == TaskState::Planned) {
+        for p in t.card.people.iter_mut().filter(|p| *p == from) {
+            *p = to.into();
+        }
+    }
+    for id in held {
+        let step = c.state.tasks[&id].step.clone();
+        release(c, id);
+        lease(c, id, to);
+        if let Some(t) = c.state.tasks.get_mut(&id) {
+            t.step = step;
+        }
+        if current == Some(id) && !c.state.paused {
+            begin(c, id, to);
+        } else if current == Some(id)
+            && let Some(m) = c.state.member_mut(to)
+        {
+            m.task = Some(id);
+        }
+    }
+}
+
+/// The task can't go on before the person has answered.
+pub(super) fn wait_for_person(c: &mut Change<'_>, id: u32) {
+    release(c, id);
+    let now = c.now_ms;
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        t.card.hold = None;
+        enter(t, TaskState::NeedsYou, now);
+    }
+    c.touch(id);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Planned
+
+pub(super) fn new_checks(existing: &[TaskCheck], texts: &[String]) -> Vec<TaskCheck> {
+    let mut out: Vec<TaskCheck> = Vec::with_capacity(texts.len());
+    let mut next = existing.iter().filter_map(|k| k.id.strip_prefix('c')?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+    for text in texts.iter().map(|t| t.trim()).filter(|t| !t.is_empty()) {
+        if out.iter().any(|k| k.text == text) {
+            continue;
+        }
+        if let Some(same) = existing.iter().find(|k| k.text == text) {
+            out.push(same.clone());
+            continue;
+        }
+        out.push(TaskCheck {
+            id: format!("c{next}"),
+            text: text.into(),
+            state: CheckState::NotRun,
+            note: None,
+            expected: None,
+            candidate: None,
+            proof: Vec::new(),
+            from_comment: false,
+        });
+        next += 1;
+    }
+    out
+}
+
+fn lines(list: Vec<String>) -> Vec<String> {
+    list.into_iter().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect()
+}
+
+/// Places the Lead opens to a task have to be inside what it was handed.
+fn check_places(c: &Change<'_>, places: &[String]) -> IdeResult<()> {
+    if c.is_person() {
+        return Ok(());
+    }
+    for place in places {
+        policy::lead_may_grant(c.state, "edit", place)?;
+    }
+    Ok(())
+}
+
+pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
+    let title = new.title.trim().to_owned();
+    if title.is_empty() {
+        return Err(IdeError::invalid("A task needs a title"));
+    }
+    let same =
+        c.state.tasks.values().find(|t| t.card.state != TaskState::Done && t.card.title.eq_ignore_ascii_case(&title));
+    if let Some(same) = same {
+        return Err(IdeError::new(
+            ErrorKind::AlreadyExists,
+            format!("#{} is already called “{title}”. Write in its conversation instead.", same.card.id),
+        ));
+    }
+    for other in new.after.iter().chain(&new.parent) {
+        get(c.state, *other)?;
+    }
+    let from = match &new.from_message {
+        None => None,
+        Some(id) => Some(c.state.message(id).ok_or_else(|| IdeError::not_found("The message it comes from is gone"))?),
+    };
+    let from_task = from.and_then(|m| m.task);
+    let may_touch = lines(new.may_touch);
+    check_places(c, &may_touch)?;
+
+    let now = c.now_ms;
+    let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
+    c.state.next_task = id + 1;
+    let mut task = TaskRecord::new(id, &title, now);
+    task.goal = new.goal.trim().into();
+    task.card.size = new.size;
+    task.card.priority = new.priority;
+    task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+    task.includes = lines(new.includes);
+    task.excludes = lines(new.excludes);
+    task.checks = new_checks(&[], &new.checks);
+    for standing in crate::retro::standing_checks(c.state, &may_touch) {
+        if !task.checks.iter().any(|k| k.id == standing.id || k.text == standing.text) {
+            task.checks.push(standing);
+        }
+    }
+    // What the person wrote is approved by writing it.
+    task.checks_locked = c.is_person() && !task.checks.is_empty();
+    task.may_touch = may_touch;
+    c.state.tasks.insert(id, task);
+    c.touch(id);
+    let by = c.author();
+    let message = new.from_message.as_deref();
+    for before in &new.after {
+        connect(c, id, LinkKind::DependsOn, *before, message, None, &by)?;
+    }
+    if let Some(parent) = new.parent {
+        connect(c, id, LinkKind::Parent, parent, message, None, &by)?;
+    }
+    if let Some(from_task) = from_task.filter(|t| Some(*t) != new.parent) {
+        connect(c, id, LinkKind::DiscoveredDuring, from_task, message, None, &by)?;
+    }
+    if c.is_lead() {
+        let why = match from_task {
+            Some(t) => format!("It came up in #{t}."),
+            None => "Part of the plan.".into(),
+        };
+        let limit = c.state.limits.spend_usd;
+        let would_ask = limit.map(|l| format!("Only if it would take the goal past {}.", limits::money(l)));
+        let undo = Some(Undo::Added { task: id });
+        // It is said where the task came up; its own conversation starts empty.
+        let change = decide::did_in(c, from_task, Some(id), &format!("Added #{id} {title}"), &why, would_ask, undo);
+        if let Some(m) = c.state.messages.iter_mut().rev().find(|m| m.change.as_ref() == Some(&change)) {
+            m.links = vec![id];
+        }
+        let new = summary(&agreement(get(c.state, id)?));
+        decide::shows(c, &change, None, Some(new));
+    }
+    c.task = Some(id);
+    c.made = Some(id.to_string());
+    c.next = Some(if c.state.tasks[&id].checks.is_empty() {
+        format!("Write the checks of #{id}: it can't start without them.")
+    } else {
+        format!("#{id} starts when its turn comes and a Builder is free.")
+    });
+    Ok(())
+}
+
+fn agreement(t: &TaskRecord) -> Agreement {
+    Agreement {
+        title: t.card.title.clone(),
+        goal: t.goal.clone(),
+        line: t.card.line.clone(),
+        size: t.card.size,
+        priority: t.card.priority,
+        includes: t.includes.clone(),
+        excludes: t.excludes.clone(),
+        may_touch: t.may_touch.clone(),
+        after: t.card.after.clone(),
+        checks: t.checks.clone(),
+    }
+}
+
+pub(super) fn edit(c: &mut Change<'_>, id: u32, revision: u32, change: TaskChange) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    if task.card.revision != revision {
+        return Err(stale(format!(
+            "#{id} has changed since you read it (revision {}, you have {revision}). Read it again.",
+            task.card.revision
+        )));
+    }
+    let person = c.is_person();
+    if task.card.state == TaskState::Done && !person {
+        return Err(IdeError::invalid(format!("#{id} is done. Start a new round or add a task.")));
+    }
+    if change.checks.is_some() && task.checks_locked && !person {
+        return Err(denied("The checks are locked. Only the person can change them: ask with a decision."));
+    }
+    let brief = change.goal.is_some() || change.includes.is_some() || change.excludes.is_some();
+    if brief && task.started_ms.is_some() && !person {
+        return Err(denied(format!("#{id} has started. A different outcome is a new task, or the person's decision.")));
+    }
+    if let Some(places) = &change.may_touch {
+        check_places(c, places)?;
+    }
+    if change.title.as_ref().is_some_and(|t| t.trim().is_empty()) {
+        return Err(IdeError::invalid("A task needs a title"));
+    }
+    let before = agreement(task);
+    if let Some(after) = &change.after {
+        depend(c, id, after)?;
+    }
+    let task = get_mut(c.state, id)?;
+    let mut what = Vec::new();
+    if let Some(title) = change.title {
+        task.card.title = title.trim().into();
+        what.push("title");
+    }
+    if let Some(goal) = change.goal {
+        task.goal = goal.trim().into();
+        what.push("goal");
+    }
+    if let Some(line) = change.line {
+        task.card.line = line.trim().into();
+    }
+    if let Some(size) = change.size {
+        task.card.size = size;
+        what.push("size");
+    }
+    if let Some(priority) = change.priority {
+        task.card.priority = priority;
+        what.push("priority");
+    }
+    if let Some(includes) = change.includes {
+        task.includes = lines(includes);
+        what.push("what is part of it");
+    }
+    if let Some(excludes) = change.excludes {
+        task.excludes = lines(excludes);
+        what.push("what is not part of it");
+    }
+    if let Some(places) = change.may_touch {
+        task.may_touch = lines(places);
+        what.push("where it may work");
+    }
+    if change.after.is_some() {
+        what.push("what it waits for");
+    }
+    if let Some(checks) = change.checks {
+        task.checks = new_checks(&task.checks, &checks);
+        task.checks_locked = person || task.checks_locked;
+        what.push("checks");
+        checks_changed(c, id)?;
+    }
+    c.touch(id);
+    c.task = Some(id);
+    let after = agreement(get(c.state, id)?);
+    if after == before || what.is_empty() {
+        return Ok(());
+    }
+    if c.is_lead() {
+        let text = format!("Changed #{id}: {}", listed(&what));
+        let (was, is) = rows(&before, &after);
+        let undo = Undo::Edited { task: id, before: Box::new(before), after: Box::new(after) };
+        let change = decide::did(c, Some(id), &text, "", None, Some(undo));
+        decide::shows(c, &change, was, is);
+    } else if person && get(c.state, id)?.holder().is_some() {
+        // Whoever works on it has to know.
+        let holder = get(c.state, id)?.holder().unwrap_or_default().to_owned();
+        let message = talk::say(c, Some(id), MessageKind::Change, "You", &format!("Changed {}.", listed(&what)));
+        talk::send(c, &message, &holder, Some(&holder), DeliveryState::Queued, None);
+    }
+    Ok(())
+}
+
+fn numbers(tasks: &[u32]) -> String {
+    tasks.iter().map(|t| format!("#{t}")).collect::<Vec<_>>().join(", ")
+}
+
+/// A card in a few words: "Booking form · Large · 5 checks".
+fn summary(a: &Agreement) -> String {
+    format!("{} · {:?} · {}", a.title, a.size, digits(a.checks.len(), "check", "checks"))
+}
+
+/// What an edit changed about a card, before and after: its summary when that differs, then the
+/// other fields, a line each.
+fn rows(before: &Agreement, after: &Agreement) -> (Option<String>, Option<String>) {
+    let checks = |a: &Agreement, b: &Agreement| {
+        let new: Vec<&str> =
+            a.checks.iter().map(|k| k.text.as_str()).filter(|t| !b.checks.iter().any(|k| k.text == *t)).collect();
+        new.join("; ")
+    };
+    let fields = |a: &Agreement, b: &Agreement| {
+        [
+            ("Goal", a.goal.clone()),
+            ("Status line", a.line.clone()),
+            ("Priority", format!("{:?}", a.priority)),
+            ("Part of it", a.includes.join("; ")),
+            ("Not part of it", a.excludes.join("; ")),
+            ("Works in", a.may_touch.join(", ")),
+            ("After", numbers(&a.after)),
+            ("Checks", checks(a, b)),
+        ]
+    };
+    let (mut was, mut is) = (Vec::new(), Vec::new());
+    if summary(before) != summary(after) {
+        was.push(summary(before));
+        is.push(summary(after));
+    }
+    let line = |name: &str, text: &str| format!("{name}: {}", if text.is_empty() { "–" } else { text });
+    for ((name, b), (_, a)) in fields(before, after).into_iter().zip(fields(after, before)).filter(|(b, a)| b != a) {
+        was.push(line(name, &b));
+        is.push(line(name, &a));
+    }
+    let text = |lines: Vec<String>| (!lines.is_empty()).then(|| lines.join("\n"));
+    (text(was), text(is))
+}
+
+/// New checks make an earlier pass incomplete: the candidate goes back to a Tester.
+fn checks_changed(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let t = get_mut(c.state, id)?;
+    let open = t.checks.iter().any(|k| k.state != CheckState::Passed);
+    let Some(candidate) = t.candidates.last_mut() else { return Ok(()) };
+    if open && candidate.state == CandidateState::Passed {
+        candidate.state = CandidateState::Testing;
+        let now = c.now_ms;
+        enter(t, TaskState::Testing, now);
+        stop_merge(c, id)?;
+        decide::withdraw(c, id, |d| d.kind == DecisionKind::Result);
+    }
+    Ok(())
+}
+
+/// Takes back a merge that has not begun.
+fn stop_merge(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let merge = |k: &EffectKind| matches!(k, EffectKind::Integrate { .. });
+    c.drop_pending(Some(id), merge);
+    if c.pending(Some(id), merge) {
+        return Err(IdeError::unavailable(format!("#{id} is being merged right now. Try again when it is done.")));
+    }
+    Ok(())
+}
+
+/// Puts back what still is as the Lead's edit left it.
+pub(super) fn undo_edit(c: &mut Change<'_>, id: u32, before: &Agreement, after: &Agreement) -> IdeResult<()> {
+    let task = get_mut(c.state, id)?;
+    macro_rules! back {
+        ($($slot:expr => $field:ident),* $(,)?) => {
+            $(if $slot == after.$field { $slot = before.$field.clone(); })*
+        };
+    }
+    back!(
+        task.card.title => title,
+        task.goal => goal,
+        task.card.line => line,
+        task.card.size => size,
+        task.card.priority => priority,
+        task.includes => includes,
+        task.excludes => excludes,
+        task.may_touch => may_touch,
+    );
+    if task.checks == after.checks && !task.checks_locked {
+        task.checks = before.checks.clone();
+    }
+    if task.card.after == after.after && before.after != after.after {
+        depend(c, id, &before.after)?;
+    }
+    c.touch(id);
+    Ok(())
+}
+
+fn planned(state: &State) -> Vec<u32> {
+    let mut out: Vec<(u32, u32)> = state
+        .tasks
+        .values()
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside())
+        .map(|t| (t.card.order, t.card.id))
+        .collect();
+    out.sort_unstable();
+    out.into_iter().map(|(_, id)| id).collect()
+}
+
+pub(super) fn order(c: &mut Change<'_>, tasks: &[u32]) -> IdeResult<()> {
+    let before = planned(c.state);
+    let mut seen = BTreeSet::new();
+    for id in tasks {
+        if !before.contains(id) {
+            get(c.state, *id)?;
+            return Err(stale(format!("#{id} is not in Planned any more. Read the board again.")));
+        }
+        if !seen.insert(*id) {
+            return Err(IdeError::invalid(format!("#{id} is named twice")));
+        }
+    }
+    let after: Vec<u32> = tasks.iter().chain(before.iter().filter(|id| !seen.contains(id))).copied().collect();
+    if after == before {
+        return Ok(());
+    }
+    reorder(c, &after);
+    if c.is_lead() {
+        let moved = after.iter().zip(&before).find(|(a, b)| a != b).map(|(a, _)| *a);
+        let what = match moved {
+            Some(first) => format!("Changed the order of Planned: #{first} moves up"),
+            None => "Changed the order of Planned".into(),
+        };
+        let (was, is) = (numbers(&before), numbers(&after));
+        let id = decide::did(c, None, &what, "", None, Some(Undo::Ordered { before }));
+        decide::shows(c, &id, Some(was), Some(is));
+    }
+    Ok(())
+}
+
+pub(super) fn reorder(c: &mut Change<'_>, ids: &[u32]) {
+    for (i, id) in ids.iter().enumerate() {
+        if let Some(t) = c.state.tasks.get_mut(id)
+            && t.card.order != i as u32 + 1
+        {
+            t.card.order = i as u32 + 1;
+            c.tasks.insert(*id);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Links
+
+fn inverse(kind: LinkKind) -> LinkKind {
+    match kind {
+        LinkKind::Parent => LinkKind::Child,
+        LinkKind::Child => LinkKind::Parent,
+        LinkKind::DependsOn => LinkKind::Blocks,
+        LinkKind::Blocks => LinkKind::DependsOn,
+        LinkKind::Duplicate => LinkKind::Duplicate,
+        LinkKind::Related | LinkKind::DiscoveredDuring | LinkKind::RegressionOf | LinkKind::PlannedIn => {
+            LinkKind::Related
+        }
+    }
+}
+
+/// Whether following `kind` from `from` leads to `to`.
+fn leads_to(state: &State, from: u32, kind: LinkKind, to: u32) -> bool {
+    let mut open = vec![from];
+    let mut seen = BTreeSet::new();
+    while let Some(id) = open.pop() {
+        if id == to {
+            return true;
+        }
+        if !seen.insert(id) {
+            continue;
+        }
+        if let Some(t) = state.tasks.get(&id) {
+            open.extend(t.links.iter().filter(|l| l.kind == kind && !l.removed).filter_map(|l| l.task));
+        }
+    }
+    false
+}
+
+/// Links two tasks in both directions under one id.
+fn connect(
+    c: &mut Change<'_>,
+    task: u32,
+    kind: LinkKind,
+    to: u32,
+    message: Option<&str>,
+    note: Option<String>,
+    by: &str,
+) -> IdeResult<String> {
+    if task == to {
+        return Err(IdeError::invalid("A task can't be linked to itself"));
+    }
+    let title = get(c.state, to)?.card.title.clone();
+    let record = get(c.state, task)?;
+    if let Some(same) = record.links.iter().find(|l| l.kind == kind && l.task == Some(to) && !l.removed) {
+        return Ok(same.id.clone());
+    }
+    let own_title = record.card.title.clone();
+    if matches!(kind, LinkKind::DependsOn | LinkKind::Blocks | LinkKind::Parent | LinkKind::Child)
+        && leads_to(c.state, to, kind, task)
+    {
+        let word = if matches!(kind, LinkKind::DependsOn | LinkKind::Blocks) { "wait for" } else { "belong to" };
+        return Err(IdeError::invalid(format!("#{task} and #{to} would {word} each other")));
+    }
+    let id = talk::new_id();
+    let at_ms = c.now_ms;
+    let mut put = |owner: u32, kind: LinkKind, other: u32, title: String| {
+        if let Some(t) = c.state.tasks.get_mut(&owner) {
+            t.links.push(TaskLink {
+                id: id.clone(),
+                kind,
+                task: Some(other),
+                title,
+                message: message.map(Into::into),
+                by: by.into(),
+                at_ms,
+                note: note.clone(),
+                removed: false,
+            });
+            if kind == LinkKind::DependsOn && !t.card.after.contains(&other) {
+                t.card.after.push(other);
+            }
+        }
+        c.tasks.insert(owner);
+    };
+    put(task, kind, to, title);
+    put(to, inverse(kind), task, own_title);
+    Ok(id)
+}
+
+fn disconnect(c: &mut Change<'_>, link: &str) {
+    for t in c.state.tasks.values_mut() {
+        for l in t.links.iter_mut().filter(|l| l.id == link && !l.removed) {
+            l.removed = true;
+            if l.kind == LinkKind::DependsOn {
+                t.card.after.retain(|a| Some(*a) != l.task);
+            }
+            c.tasks.insert(t.card.id);
+        }
+    }
+}
+
+/// Makes `after` exactly what the task waits for.
+fn depend(c: &mut Change<'_>, id: u32, after: &[u32]) -> IdeResult<()> {
+    let old: Vec<(String, Option<u32>)> = get(c.state, id)?
+        .links
+        .iter()
+        .filter(|l| l.kind == LinkKind::DependsOn && !l.removed)
+        .map(|l| (l.id.clone(), l.task))
+        .collect();
+    for (link, to) in old {
+        if !to.is_some_and(|t| after.contains(&t)) {
+            disconnect(c, &link);
+        }
+    }
+    let by = c.author();
+    for to in after {
+        connect(c, id, LinkKind::DependsOn, *to, None, None, &by)?;
+    }
+    let task = get_mut(c.state, id)?;
+    task.card.after.retain(|a| after.contains(a));
+    Ok(())
+}
+
+pub(super) fn link(
+    c: &mut Change<'_>,
+    task: u32,
+    kind: LinkKind,
+    to: u32,
+    message: Option<String>,
+    note: Option<String>,
+) -> IdeResult<()> {
+    if let Some(id) = &message
+        && c.state.message(id).is_none()
+    {
+        return Err(IdeError::not_found("The message it comes from is gone"));
+    }
+    let by = c.author();
+    let id = connect(c, task, kind, to, message.as_deref(), note, &by)?;
+    c.task = Some(task);
+    c.made = Some(id);
+    Ok(())
+}
+
+pub(super) fn unlink(c: &mut Change<'_>, task: u32, link: &str) -> IdeResult<()> {
+    if !get(c.state, task)?.links.iter().any(|l| l.id == link) {
+        return Err(IdeError::not_found("There is no such link"));
+    }
+    disconnect(c, link);
+    c.task = Some(task);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Starting
+
+/// Why a planned task can't start whoever is free; `None` when it is ready.
+pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, String)> {
+    let undone: Vec<&TaskRecord> = task
+        .card
+        .after
+        .iter()
+        .filter_map(|id| state.tasks.get(id))
+        .filter(|t| t.card.state != TaskState::Done)
+        .collect();
+    if let Some(first) = undone.first() {
+        let text = match undone.len() {
+            1 if first.card.state == TaskState::Planned => format!("After #{}.", first.card.id),
+            1 => format!("Once #{} is done.", first.card.id),
+            _ => format!("After {}.", listed(&undone.iter().map(|t| format!("#{}", t.card.id)).collect::<Vec<_>>())),
+        };
+        return Some((HoldReason::Dependency, text));
+    }
+    if let Some(d) = state.waiting().find(|d| d.blocks.contains(&task.card.id) || d.task == Some(task.card.id)) {
+        return Some((HoldReason::Decision, format!("Waits for your answer: {}", d.question)));
+    }
+    if task.checks.is_empty() {
+        return Some((HoldReason::Blocked, "Its checks are not written yet.".into()));
+    }
+    let at_work = |t: &&TaskRecord| {
+        matches!(t.card.state, TaskState::Building | TaskState::Testing) && t.card.id != task.card.id && !t.is_aside()
+    };
+    // A pattern that starts with a wildcard names a kind of file, not a place.
+    let place = |p: &&String| !p.trim_start_matches("./").starts_with('*');
+    let shared = state.tasks.values().filter(at_work).find(|t| {
+        t.may_touch.iter().filter(place).any(|a| task.may_touch.iter().filter(place).any(|b| policy::overlap(a, b)))
+    });
+    shared.map(|t| (HoldReason::Dependency, format!("After #{}, which changes the same files.", t.card.id)))
+}
+
+fn free_member(state: &State, role: Role, task: &TaskRecord) -> (Option<String>, Vec<String>) {
+    let mut others = Vec::new();
+    for m in state.members.iter().filter(|m| m.role == role && m.state != MemberState::Gone) {
+        match seat(state, m, Some(task)) {
+            // Somebody a planned card is kept for takes that one first.
+            Seat::Free if reserved_for(state, &m.name).is_none_or(|r| r == task.card.id) => {
+                return (Some(m.name.clone()), others);
+            }
+            Seat::Free => others.push(format!("{} has something else next", m.label)),
+            Seat::Taken(why) => others.push(why),
+        }
+    }
+    (None, others)
+}
+
+/// The planned card that waits for this member by name.
+fn reserved_for(state: &State, member: &str) -> Option<u32> {
+    planned(state).into_iter().find(|id| {
+        let t = &state.tasks[id];
+        t.card.people.first().map(String::as_str) == Some(member) && waits(state, t).is_none()
+    })
+}
+
+fn places_left(state: &State) -> bool {
+    let building =
+        state.tasks.values().filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside()).count();
+    building < state.limits.builders as usize
+}
+
+/// Fills free places from Planned, in the Lead's order.
+pub(super) fn refill(c: &mut Change<'_>) {
+    for id in planned(c.state) {
+        if starts_held(c.state).is_some() || !places_left(c.state) {
+            return;
+        }
+        let task = &c.state.tasks[&id];
+        if waits(c.state, task).is_some() {
+            continue;
+        }
+        let member = match task.card.people.first().cloned() {
+            Some(name) => match c.state.member(&name) {
+                Some(m) if m.state != MemberState::Gone => match seat(c.state, m, Some(task)) {
+                    Seat::Free => Some(name),
+                    Seat::Taken(_) => None,
+                },
+                _ => free_member(c.state, Role::Builder, task).0,
+            },
+            None => free_member(c.state, Role::Builder, task).0,
+        };
+        let Some(member) = member else { continue };
+        if limits::reserve(c, id).is_err() {
+            continue;
+        }
+        start(c, id, &member);
+    }
+}
+
+/// Planned → Building.
+fn start(c: &mut Change<'_>, id: u32, member: &str) {
+    let now = c.now_ms;
+    lease(c, id, member);
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    let first = t.started_ms.is_none();
+    t.started_ms.get_or_insert(now);
+    t.checks_locked = true;
+    t.card.hold = None;
+    enter(t, TaskState::Building, now);
+    if t.rounds.is_empty() {
+        let asked = if t.goal.is_empty() { t.card.title.clone() } else { t.goal.clone() };
+        t.rounds.push(new_round(1, now, vec![asked]));
+    }
+    let text = if first {
+        format!("@{member} Please build this task.")
+    } else {
+        format!("@{member} Please go on with this task.")
+    };
+    let message = talk::say(c, Some(id), MessageKind::Handoff, "Factory", &text);
+    talk::deliver(c, &message, member, Some(member), DeliveryState::Queued, None);
+    begin(c, id, member);
+}
+
+fn new_round(number: u32, now: f64, asked: Vec<String>) -> Round {
+    Round {
+        number,
+        asked_ms: now,
+        ready_ms: None,
+        asked,
+        changed: Vec::new(),
+        rechecked: Vec::new(),
+        cost_usd: None,
+        quick: false,
+    }
+}
+
+/// Work that came back or waits in a member's hands goes on before anything new starts.
+pub(super) fn continue_returned(c: &mut Change<'_>) {
+    let mut waiting: Vec<(bool, f64, u32)> = c
+        .state
+        .tasks
+        .values()
+        .filter(|t| t.card.state == TaskState::Building && !is_held(t))
+        .filter(|t| t.holder().is_none_or(|h| c.state.member(h).is_none_or(|m| m.task != Some(t.card.id))))
+        .map(|t| (t.card.priority != TaskPriority::High, t.card.since_ms, t.card.id))
+        .collect();
+    waiting.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    for (_, _, id) in waiting {
+        let task = &c.state.tasks[&id];
+        let holder = task.holder().map(str::to_owned);
+        match holder.as_deref().and_then(|h| c.state.member(h)) {
+            Some(m) if m.state != MemberState::Gone => {
+                if m.task.is_none() && m.state != MemberState::NotAnswering {
+                    let name = m.name.clone();
+                    begin(c, id, &name);
+                }
+            }
+            _ => {
+                if let (Some(name), _) = free_member(c.state, Role::Builder, task) {
+                    if let Some(gone) = holder {
+                        release(c, id);
+                        talk::inherit(c, Some(id), &gone, &name);
+                    }
+                    lease(c, id, &name);
+                    begin(c, id, &name);
+                }
+            }
+        }
+    }
+}
+
+/// A candidate nobody tests yet.
+pub(super) fn wants_tester(t: &TaskRecord) -> bool {
+    t.card.state == TaskState::Testing
+        && t.lease.is_none()
+        && !is_held(t)
+        && t.candidate().is_some_and(|k| k.state == CandidateState::Testing)
+}
+
+/// The open request for a Tester under the newest handover: message, delivery and whom it names.
+fn tester_request(state: &State, task: u32) -> Option<(usize, usize, Option<String>)> {
+    let (m, message) = state
+        .messages
+        .iter()
+        .enumerate()
+        .rev()
+        .find(|(_, m)| m.task == Some(task) && m.kind == MessageKind::Handoff)?;
+    message.deliveries.iter().enumerate().find_map(|(d, delivery)| {
+        if delivery.state != DeliveryState::Queued {
+            return None;
+        }
+        match talk::resolve(state, &delivery.to)? {
+            Target::Role(Role::Tester) => Some((m, d, None)),
+            Target::Member(name) if state.member(&name)?.role == Role::Tester => Some((m, d, Some(name))),
+            _ => None,
+        }
+    })
+}
+
+/// Gives every waiting candidate to a free Tester who did not build it.
+pub(super) fn seat_testers(c: &mut Change<'_>) {
+    let mut waiting: Vec<(bool, f64, u32)> = c
+        .state
+        .tasks
+        .values()
+        .filter(|t| wants_tester(t))
+        .map(|t| (t.card.priority != TaskPriority::High, t.card.since_ms, t.card.id))
+        .collect();
+    waiting.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+    for (_, _, id) in waiting {
+        let busy = c.state.tasks.values().filter(|t| t.card.state == TaskState::Testing && t.lease.is_some()).count();
+        let task = &c.state.tasks[&id];
+        let request = tester_request(c.state, id);
+        let named = request.as_ref().and_then(|(_, _, name)| name.clone());
+        // An independent Tester that was asked by name is waited for; one that can't judge this
+        // candidate is not.
+        let named = named.filter(|n| policy::not_independent(c.state, task, n).is_none());
+        let full = busy >= c.state.limits.testers.max(1) as usize;
+        let (member, reason) = match &named {
+            _ if full => (None, Some("Every place in Testing is taken. The first one free takes it.".to_owned())),
+            Some(name) => match c.state.member(name).map(|m| seat(c.state, m, Some(task))) {
+                Some(Seat::Free) => (Some(name.clone()), None),
+                Some(Seat::Taken(why)) => (None, Some(format!("{why}."))),
+                None => (None, None),
+            },
+            None => {
+                let (member, others) = free_member(c.state, Role::Tester, task);
+                let reason = match &member {
+                    Some(_) => (!others.is_empty()).then(|| format!("{}.", others.join(", "))),
+                    None => Some(format!("{} The first one free takes it.", talk::everyone(&others, Role::Tester))),
+                };
+                (member, reason)
+            }
+        };
+        if let Some((m, d, _)) = request {
+            let delivery = &mut c.state.messages[m].deliveries[d];
+            if delivery.member != member || delivery.reason != reason {
+                delivery.member = member.clone();
+                delivery.reason = reason;
+                c.tasks.insert(id);
+            }
+        }
+        if let Some(member) = member {
+            lease(c, id, &member);
+            begin(c, id, &member);
+        }
+    }
+}
+
+/// What the cards that don't move say, and which one is next.
+pub(super) fn show_holds(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let global = starts_held(c.state);
+    let order = planned(c.state);
+    let mut next = None;
+    let mut holds: Vec<(u32, Option<(HoldReason, String)>)> = Vec::new();
+    for id in &order {
+        let task = &c.state.tasks[id];
+        let hold = waits(c.state, task).or_else(|| global.clone()).or_else(|| limits::fits(c.state, *id));
+        if hold.is_none() && next.is_none() {
+            next = Some(*id);
+        }
+        holds.push((*id, hold));
+    }
+    // Everything ready is held for one reason: the first of it still is what comes next.
+    let next =
+        next.or_else(|| holds.iter().find(|(id, _)| waits(c.state, &c.state.tasks[id]).is_none()).map(|(id, _)| *id));
+    for t in c.state.tasks.values() {
+        if t.card.state != TaskState::Planned && !is_held(t) {
+            let hold = wants_tester(t).then(|| {
+                let letter = t.card.candidate.clone().or_else(|| t.candidate().map(|k| k.letter.clone()));
+                (HoldReason::Capacity, format!("Candidate {} waits for a Tester.", letter.unwrap_or_default()))
+            });
+            holds.push((t.card.id, hold));
+        }
+    }
+    for (id, hold) in holds {
+        let waited = hold
+            .as_ref()
+            .filter(|(reason, _)| matches!(reason, HoldReason::Memory | HoldReason::Disk | HoldReason::Spend));
+        if let Some((_, text)) = waited.filter(|_| next == Some(id)) {
+            limits::waited(c.state, now, Some(id), text);
+        }
+        let Some(t) = c.state.tasks.get_mut(&id) else { continue };
+        let before = (t.card.hold.clone(), t.card.next);
+        set_hold(t, now, hold);
+        t.card.next = next == Some(id);
+        if before != (t.card.hold.clone(), t.card.next) {
+            c.tasks.insert(id);
+        }
+    }
+}
+
+/// The numbers and names on every card.
+pub(super) fn show_numbers(c: &mut Change<'_>) {
+    let seen = c.state.seen_ms;
+    let models: Vec<(String, Option<String>)> =
+        c.state.members.iter().map(|m| (m.name.clone(), m.model_reason.as_ref().and(m.model.clone()))).collect();
+    for t in c.state.tasks.values_mut() {
+        let before = t.card.clone();
+        let sum = |state: CheckState| t.checks.iter().filter(|k| k.state == state).count() as u32;
+        let (total, passed, failed) = (t.checks.len() as u32, sum(CheckState::Passed), sum(CheckState::Failed));
+        t.card.checks_total = total;
+        t.card.checks_passed = passed;
+        t.card.checks_failed = failed;
+        t.card.candidate = t.candidate().map(|k| k.letter.clone());
+        if let Some(holder) = t.holder() {
+            let model = models.iter().find(|(m, _)| m == holder).and_then(|(_, m)| m.clone());
+            t.card.people = vec![holder.to_owned()];
+            t.card.model = model;
+        } else if t.card.state != TaskState::Planned && t.card.state != TaskState::Done {
+            t.card.people = Vec::new();
+            t.card.model = None;
+        }
+        if t.card.state != TaskState::Planned {
+            t.card.next = false;
+        }
+        t.card.fresh = t.card.state == TaskState::Done && t.done_ms.is_some_and(|d| d > seen);
+        if t.card != before {
+            c.tasks.insert(t.card.id);
+        }
+    }
+}
+
+pub(super) fn take(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let name = c.author();
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if task.holder() == Some(&name) {
+        turn_to(c, &name, id);
+        return Ok(());
+    }
+    if let Some(holder) = task.holder() {
+        return Err(IdeError::new(ErrorKind::AlreadyExists, format!("{} already has #{id}.", c.state.label(holder))));
+    }
+    let member = c.state.member(&name).ok_or_else(|| denied("Only a member takes a task."))?;
+    if let Seat::Taken(why) = seat(c.state, member, Some(task)) {
+        return Err(IdeError::unavailable(format!("{why}.")));
+    }
+    let tester = member.role == Role::Tester;
+    if is_held(task) {
+        return Err(IdeError::unavailable(task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default()));
+    }
+    match task.card.state {
+        TaskState::Testing if tester && wants_tester(task) => {
+            if c.state.paused {
+                return Err(IdeError::unavailable("The factory is paused."));
+            }
+            if let Some((m, d, _)) = tester_request(c.state, id) {
+                c.state.messages[m].deliveries[d].member = Some(name.clone());
+                c.state.messages[m].deliveries[d].reason = None;
+            }
+            lease(c, id, &name);
+            begin(c, id, &name);
+            Ok(())
+        }
+        TaskState::Planned if !tester => {
+            may_start(c.state, id, Some(&name))?;
+            limits::reserve(c, id)?;
+            start(c, id, &name);
+            Ok(())
+        }
+        _ if tester => Err(IdeError::invalid(format!("#{id} has no candidate that waits for a Tester."))),
+        _ => Err(IdeError::invalid(format!("#{id} is not planned."))),
+    }
+}
+
+/// Whether a planned task may start now, for somebody who asks for it by name.
+fn may_start(state: &State, id: u32, member: Option<&str>) -> IdeResult<()> {
+    let task = get(state, id)?;
+    if let Some((_, why)) = waits(state, task).or_else(|| starts_held(state)) {
+        return Err(IdeError::unavailable(why));
+    }
+    if !places_left(state) {
+        return Err(IdeError::unavailable("Every place in Building is taken."));
+    }
+    let kept_for = task.card.people.first().filter(|p| Some(p.as_str()) != member);
+    if let Some(name) = kept_for.filter(|n| state.member(n).is_some_and(|m| m.state != MemberState::Gone)) {
+        return Err(IdeError::unavailable(format!("#{id} is kept for {}.", state.label(name))));
+    }
+    Ok(())
+}
+
+pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()> {
+    let name = match talk::resolve(c.state, member.trim().trim_start_matches('@')) {
+        Some(Target::Member(name)) => name,
+        Some(Target::Role(role)) => {
+            let task = get(c.state, id)?;
+            let (free, others) = free_member(c.state, role, task);
+            free.ok_or_else(|| IdeError::unavailable(talk::everyone(&others, role)))?
+        }
+        None => return Err(IdeError::not_found(format!("Nobody is called {member}"))),
+    };
+    let role = c.state.member(&name).map(|m| m.role).unwrap_or(Role::Builder);
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let label = c.state.label(&name);
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+    }
+    match task.card.state {
+        TaskState::Planned => {
+            if matches!(role, Role::Lead | Role::Tester | Role::Reviewer) {
+                return Err(IdeError::invalid(format!("{label} does not build. Name a Builder.")));
+            }
+            let task = get_mut(c.state, id)?;
+            task.card.people = vec![name];
+            c.touch(id);
+            c.next = Some(format!("#{id} is kept for {label} and starts when it can."));
+            Ok(())
+        }
+        TaskState::Building => {
+            if matches!(role, Role::Lead | Role::Tester | Role::Reviewer) {
+                return Err(IdeError::invalid(format!("{label} does not build. Name a Builder.")));
+            }
+            hand_to(c, id, &name)
+        }
+        TaskState::Testing => {
+            if role != Role::Tester {
+                return Err(IdeError::invalid(format!("{label} does not test. Name a Tester.")));
+            }
+            if let Some(why) = policy::not_independent(c.state, task, &name) {
+                return Err(denied(format!("{why}, so someone else checks it.")));
+            }
+            if task.candidate().is_none_or(|k| k.state != CandidateState::Testing) {
+                return Err(IdeError::invalid(format!("#{id} has no candidate to test.")));
+            }
+            hand_to(c, id, &name)
+        }
+        TaskState::NeedsYou => Err(IdeError::unavailable(format!("#{id} waits for the person's decision."))),
+        TaskState::Done => Err(IdeError::invalid(format!("#{id} is done. Say what to change to start a new round."))),
+    }
+}
+
+/// Moves running work to somebody else, with its open requests and without its access.
+fn hand_to(c: &mut Change<'_>, id: u32, name: &str) -> IdeResult<()> {
+    let now = c.now_ms;
+    let label = c.state.label(name);
+    let task = get(c.state, id)?;
+    if task.holder() == Some(name) && !is_held(task) {
+        return Ok(());
+    }
+    let member = c.state.member(name).ok_or_else(|| IdeError::not_found(format!("Nobody is called {name}")))?;
+    let same = task.holder() == Some(name);
+    if !same && let Seat::Taken(why) = seat(c.state, member, Some(task)) {
+        return Err(IdeError::unavailable(format!("{why}. Name somebody free, or wait.")));
+    }
+    let before = release(c, id);
+    let earlier = before.clone().or_else(|| c.state.tasks[&id].candidate().map(|k| k.by.clone()));
+    let task = get_mut(c.state, id)?;
+    set_hold(task, now, None);
+    lease(c, id, name);
+    if let Some(before) = before.filter(|b| b != name) {
+        talk::inherit(c, Some(id), &before, name);
+    }
+    let text = match earlier.filter(|e| e != name) {
+        Some(from) => format!("#{id} moved from {} to {label}", c.state.label(&from)),
+        None => format!("{label} goes on with #{id}"),
+    };
+    talk::say(c, Some(id), MessageKind::Change, "Factory", &text);
+    if c.state.member(name).is_some_and(|m| m.task.is_none()) {
+        begin(c, id, name);
+    }
+    if c.is_lead() {
+        decide::did(c, Some(id), &text, "", None, None);
+    }
+    Ok(())
+}
+
+pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> {
+    let reason = reason.trim();
+    if reason.is_empty() {
+        return Err(IdeError::invalid("Say what you are stuck on and what you tried"));
+    }
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if matches!(task.card.state, TaskState::Done | TaskState::Planned) {
+        return Err(IdeError::invalid(format!("Nobody works on #{id} now.")));
+    }
+    let author = c.author();
+    let now = c.now_ms;
+    if c.is_lead() || matches!(c.actor, Actor::Host | Actor::Person) {
+        // The Lead could not solve it either: one question to the person.
+        release(c, id);
+        let task = get_mut(c.state, id)?;
+        enter(task, TaskState::NeedsYou, now);
+        set_hold(task, now, Some((HoldReason::Blocked, reason.into())));
+        decide::stuck(c, Some(id), reason);
+        return Ok(());
+    }
+    if task.holder() != Some(&author) {
+        return Err(denied(format!("You don't work on #{id}. Write in its conversation instead.")));
+    }
+    set_hold(get_mut(c.state, id)?, now, Some((HoldReason::Blocked, reason.into())));
+    let message = talk::say(c, Some(id), MessageKind::Question, &author, &format!("@Lead I am stuck: {reason}"));
+    match talk::lead_name(c.state) {
+        Some(lead) => {
+            talk::send(c, &message, "Lead", Some(&lead), DeliveryState::Queued, None);
+        }
+        None => decide::stuck(c, Some(id), reason),
+    }
+    c.message = Some(message);
+    c.next = Some("The Lead has been asked. Its answer comes in this conversation.".into());
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Aside and back
+
+pub(super) fn set_aside(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if task.card.state == TaskState::Done {
+        return Err(IdeError::invalid(format!("#{id} is done. Go back to an earlier version instead.")));
+    }
+    if task.is_aside() {
+        return Ok(());
+    }
+    // It would take the question away with it.
+    if c.is_lead() && c.state.waiting().any(|d| d.task == Some(id)) {
+        return Err(IdeError::invalid(format!(
+            "The person has an open question about #{id}. It holds up nothing else, and the work goes on by itself when \
+             they answer. Leave it."
+        )));
+    }
+    stop_merge(c, id)?;
+    release(c, id);
+    let now = c.now_ms;
+    let text = if reason.trim().is_empty() { "Set aside.".to_owned() } else { reason.trim().to_owned() };
+    set_hold(get_mut(c.state, id)?, now, Some((HoldReason::SetAside, text.clone())));
+    close_requests(c, id, "The task was set aside");
+    decide::withdraw(c, id, |_| true);
+    limits::settle(c, id, false);
+    super::team::usual_model_again(c, id);
+    talk::say(
+        c,
+        Some(id),
+        MessageKind::Notice,
+        "Factory",
+        &(if reason.trim().is_empty() { "Set aside".to_owned() } else { format!("Set aside · {text}") }),
+    );
+    if c.is_lead() {
+        decide::did(c, Some(id), &format!("Set #{id} aside"), &text, None, Some(Undo::Aside { task: id }));
+    }
+    c.touch(id);
+    Ok(())
+}
+
+/// Requests nobody works on any more.
+fn close_requests(c: &mut Change<'_>, id: u32, why: &str) {
+    let now = c.now_ms;
+    for d in c.state.messages.iter_mut().filter(|m| m.task == Some(id)).flat_map(|m| &mut m.deliveries) {
+        if d.state == DeliveryState::Queued {
+            d.state = DeliveryState::NotDelivered;
+            d.reason = Some(why.into());
+            d.at_ms = now;
+        }
+    }
+}
+
+/// Takes back a task that was set aside, or tries a held one again.
+pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if !task.is_aside() && !is_held(task) {
+        return Ok(());
+    }
+    let reason = task.card.hold.as_ref().map(|h| h.text.clone()).unwrap_or_default();
+    let aside = task.is_aside();
+    decide::withdraw(c, id, |d| d.kind == DecisionKind::Stuck);
+    go_back_to_work(c, id);
+    talk::say(c, Some(id), MessageKind::Notice, "Factory", "Taken back");
+    if c.is_lead() && aside {
+        decide::did(c, Some(id), &format!("Took #{id} back"), "", None, Some(Undo::TakenBack { task: id, reason }));
+    }
+    Ok(())
+}
+
+/// Puts a task where its last candidate says it belongs.
+pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
+    let now = c.now_ms;
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    t.card.hold = None;
+    t.failed_restarts = 0;
+    match t.candidate().map(|k| k.state) {
+        Some(CandidateState::Testing) => enter(t, TaskState::Testing, now),
+        Some(CandidateState::Passed) => {
+            enter(t, TaskState::Testing, now);
+            conclude(c, id);
+        }
+        _ if t.started_ms.is_none() => enter(t, TaskState::Planned, now),
+        _ if t.card.state != TaskState::Planned && t.lease.is_none() => {
+            // It had been started, so it goes on before anything new does.
+            enter(t, TaskState::Building, now);
+        }
+        _ => {}
+    }
+    c.touch(id);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Candidates
+
+/// `None` for the first problem with changing these files, else everything is in place.
+fn outside(state: &State, id: u32, member: &str, files: &[crate::change::FileChange]) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for path in files.iter().flat_map(|f| std::iter::once(&f.path).chain(&f.old_path)) {
+        if let Access::Refused(why) = policy::may_write(state, member, id, path)
+            && !out.contains(&why)
+        {
+            out.push(why);
+        }
+    }
+    out
+}
+
+pub(super) fn handover(c: &mut Change<'_>, id: u32, note: &str) -> IdeResult<()> {
+    let author = c.author();
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    match task.holder() {
+        Some(holder) if holder == author => {}
+        Some(holder) => {
+            return Err(stale(format!(
+                "{} holds #{id} now, so this result is not taken. Your work stays on its branch.",
+                c.state.label(holder)
+            )));
+        }
+        None => return Err(stale(format!("You no longer hold #{id}, so this result is not taken."))),
+    }
+    if task.card.state != TaskState::Building {
+        return Err(IdeError::invalid(format!("#{id} is not being built now.")));
+    }
+    let facts = c.facts.take().ok_or_else(|| {
+        IdeError::unavailable("The factory could not read this task's workspace, so there is no candidate to test.")
+    })?;
+    if !facts.uncommitted.is_empty() {
+        let some: Vec<&String> = facts.uncommitted.iter().take(5).collect();
+        return Err(IdeError::invalid(format!(
+            "Commit your work first. In no commit yet: {}{}",
+            listed(&some),
+            if facts.uncommitted.len() > 5 { " and more" } else { "" }
+        )));
+    }
+    if facts.files.is_empty() || facts.commit.is_empty() {
+        return Err(IdeError::invalid(format!("Nothing is committed for #{id} yet.")));
+    }
+    if let Some(last) = task.candidate().filter(|k| k.commit == facts.commit) {
+        return Err(IdeError::invalid(format!("This is still candidate {}. Commit a change first.", last.letter)));
+    }
+    let refused = outside(c.state, id, &author, &facts.files);
+    if !refused.is_empty() {
+        return Err(denied(format!(
+            "The candidate changes files it may not: {}. Undo those changes, or ask for access first.",
+            refused.join("; ")
+        )));
+    }
+
+    let now = c.now_ms;
+    access::record_use(c, id, &author, &facts.files);
+    release(c, id);
+    let task = get_mut(c.state, id)?;
+    let name = letter(task.candidates.len());
+    for k in task.candidates.iter_mut().filter(|k| matches!(k.state, CandidateState::Testing | CandidateState::Passed))
+    {
+        k.state = CandidateState::Replaced;
+    }
+    let landed = task.landing.as_ref().map(|l| l.candidate.clone());
+    for check in &mut task.checks {
+        // A pass on what is already in the product is kept in sight, so that a Tester can say
+        // that this change does not touch it.
+        let keep = check.state == CheckState::Passed && landed.is_some() && check.candidate == landed;
+        check.state = CheckState::NotRun;
+        check.note = None;
+        check.expected = None;
+        if !keep {
+            check.candidate = Some(name.clone());
+            check.proof.clear();
+        }
+    }
+    let round = task.rounds.last().map_or(1, |r| r.number);
+    task.candidates.push(Candidate {
+        letter: name.clone(),
+        round,
+        commit: facts.commit.clone(),
+        base: facts.base.clone(),
+        branch: facts.branch.clone(),
+        by: author.clone(),
+        at_ms: now,
+        files: facts.files.len() as u32,
+        added: facts.files.iter().map(|f| f.added).sum(),
+        removed: facts.files.iter().map(|f| f.removed).sum(),
+        state: CandidateState::Testing,
+        note: (!note.trim().is_empty()).then(|| talk::first_line(note)),
+    });
+    if let Some(round) = task.rounds.last_mut()
+        && !note.trim().is_empty()
+    {
+        round.changed.push(ChangeLine { what: talk::first_line(note), before: None, after: None });
+    }
+    task.card.candidate = Some(name.clone());
+    task.card.line = String::new();
+    enter(task, TaskState::Testing, now);
+
+    // The request goes to the Tester it names, else to one of them.
+    let names = talk::mentions(note);
+    let is_tester = |n: &Mention| match talk::resolve(c.state, &n.name) {
+        Some(Target::Role(role)) => role == Role::Tester,
+        Some(Target::Member(m)) => c.state.member(&m).is_some_and(|m| m.role == Role::Tester),
+        None => false,
+    };
+    let (testers, others): (Vec<Mention>, Vec<Mention>) = names.into_iter().partition(is_tester);
+    let to = testers.first().map_or_else(|| "Tester".to_owned(), |t| t.name.clone());
+    let text = match (testers.is_empty(), note.trim().is_empty()) {
+        (true, true) => format!("@Tester Candidate {name} is ready."),
+        (true, false) => format!("@Tester {}", note.trim()),
+        (false, _) => note.trim().to_owned(),
+    };
+    let message = talk::say(c, Some(id), MessageKind::Handoff, &author, &text);
+    talk::deliver(c, &message, &to, None, DeliveryState::Queued, None);
+    talk::dispatch(c, &message, Some(id), &others);
+    // It answers whatever had asked for this work.
+    settle_requests(c, id, &author, &message);
+    c.message = Some(message);
+    c.made = Some(name.clone());
+    c.next = Some(format!("Candidate {name} goes to a Tester. If a check fails, it comes back to you here."));
+    Ok(())
+}
+
+/// The work a member was asked for on a task is in: its open requests from the factory, a
+/// Tester or a new round are answered by `reply`.
+fn settle_requests(c: &mut Change<'_>, id: u32, member: &str, reply: &str) {
+    let now = c.now_ms;
+    let kinds = [MessageKind::Handoff, MessageKind::Result, MessageKind::Round];
+    for m in c.state.messages.iter_mut().filter(|m| m.task == Some(id) && m.id != reply && kinds.contains(&m.kind)) {
+        for d in &mut m.deliveries {
+            if d.member.as_deref() == Some(member) && talk::is_open(d.state) {
+                d.state = DeliveryState::Answered;
+                d.answer = Some(reply.into());
+                d.at_ms = now;
+            }
+        }
+    }
+}
+
+pub(super) fn report(
+    c: &mut Change<'_>,
+    id: u32,
+    candidate: &str,
+    results: Vec<CheckResult>,
+    note: &str,
+) -> IdeResult<()> {
+    let author = c.author();
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let current = task.candidate().ok_or_else(|| IdeError::invalid(format!("#{id} has no candidate yet.")))?.clone();
+    if current.letter != candidate {
+        return Err(stale(format!(
+            "Candidate {candidate} of #{id} is replaced by {}. Nothing was recorded; test {} instead.",
+            current.letter, current.letter
+        )));
+    }
+    if let Some(why) = policy::not_independent(c.state, task, &author) {
+        return Err(denied(format!("{why}, so someone else checks it.")));
+    }
+    if task.card.state != TaskState::Testing || current.state != CandidateState::Testing {
+        return Err(stale(format!("Candidate {candidate} of #{id} is not being tested any more.")));
+    }
+    if task.holder() != Some(&author) {
+        let who = task.holder().map_or_else(|| "Nobody".into(), |h| c.state.label(h));
+        return Err(stale(format!("{who} tests #{id} now, so this result is not taken.")));
+    }
+    if results.is_empty() {
+        return Err(IdeError::invalid("A report names the checks and how each ended"));
+    }
+
+    // Everything is looked at before anything is recorded.
+    let landed = task.landing.as_ref().map(|l| l.candidate.clone());
+    let mut taken: Vec<(usize, CheckResult, bool)> = Vec::new();
+    for mut result in results {
+        let at = task
+            .checks
+            .iter()
+            .position(|k| k.id == result.check)
+            .ok_or_else(|| IdeError::not_found(format!("#{id} has no check {}", result.check)))?;
+        if taken.iter().any(|(i, _, _)| *i == at) {
+            return Err(IdeError::invalid(format!("Check {} is reported twice", result.check)));
+        }
+        let text = &task.checks[at].text;
+        let said = |t: Option<String>| t.map(|t| t.trim().to_owned()).filter(|t| !t.is_empty());
+        result.note = said(result.note);
+        // Only a failure differs from what was expected.
+        result.expected = said(result.expected).filter(|_| result.state == CheckState::Failed);
+        result.proof = talk::known_proof(c, result.proof)?;
+        for p in &result.proof {
+            if c.proof.get(&p.digest).is_some_and(|k| k.at_ms < current.at_ms) {
+                return Err(IdeError::invalid(format!(
+                    "“{}” was recorded before candidate {candidate} existed. Run the check on this candidate.",
+                    p.title
+                )));
+            }
+        }
+        let mut carried = false;
+        match result.state {
+            CheckState::Passed if result.proof.is_empty() => {
+                return Err(IdeError::invalid(format!(
+                    "“{text}” can't pass without a recorded run. Attach what the factory recorded."
+                )));
+            }
+            CheckState::Failed | CheckState::NoRunner if result.note.is_none() => {
+                return Err(IdeError::invalid(format!("Say what went wrong with “{text}”.")));
+            }
+            CheckState::NotRun if result.note.is_none() => {
+                return Err(IdeError::invalid(format!("Say why “{text}” was not run.")));
+            }
+            CheckState::NotRun => {
+                let check = &task.checks[at];
+                carried = landed.is_some() && check.candidate == landed && !check.proof.is_empty();
+            }
+            _ => {}
+        }
+        taken.push((at, result, carried));
+    }
+
+    let mut unchecked = BTreeSet::new();
+    let mut proof: Vec<Proof> = Vec::new();
+    let task = get_mut(c.state, id)?;
+    let mut rechecked = Vec::new();
+    let mut quick = false;
+    for (at, result, carried) in taken {
+        let check = &mut task.checks[at];
+        if carried {
+            // It passed on what is in the product and the Tester says this change can't affect it.
+            check.state = CheckState::Passed;
+            check.note = result.note;
+            quick = true;
+            continue;
+        }
+        if result.state == CheckState::NotRun {
+            unchecked.insert(at);
+        } else if result.state != CheckState::Running {
+            rechecked.push(check.text.clone());
+        }
+        check.state = result.state;
+        check.note = result.note;
+        check.expected = result.expected;
+        check.candidate = Some(candidate.into());
+        for p in &result.proof {
+            if !proof.iter().any(|o| o.digest == p.digest && o.moment_ms == p.moment_ms) {
+                proof.push(p.clone());
+            }
+        }
+        check.proof = result.proof;
+    }
+    if let Some(round) = task.rounds.last_mut() {
+        round.quick |= quick;
+        for text in rechecked {
+            if !round.rechecked.contains(&text) {
+                round.rechecked.push(text);
+            }
+        }
+    }
+    let running = task
+        .checks
+        .iter()
+        .enumerate()
+        .any(|(i, k)| k.state == CheckState::Running || k.state == CheckState::NotRun && !unchecked.contains(&i));
+    c.touch(id);
+    if running {
+        if !note.trim().is_empty() {
+            c.message = Some(say_result(c, id, &author, note, proof));
+        }
+        c.next = Some("Recorded. Report the other checks when they have run.".into());
+        return Ok(());
+    }
+
+    let task = get(c.state, id)?;
+    let failed: Vec<String> =
+        task.checks.iter().filter(|k| k.state == CheckState::Failed).map(|k| k.text.clone()).collect();
+    let no_runner: Vec<String> =
+        task.checks.iter().filter(|k| k.state == CheckState::NoRunner).map(|k| k.text.clone()).collect();
+    let skipped = task.checks.iter().filter(|k| k.state == CheckState::NotRun).count();
+    let total = task.checks.len();
+    let passed = task.checks.iter().filter(|k| k.state == CheckState::Passed).count();
+    let words = if note.trim().is_empty() {
+        format!("{} of {} passed.", number_word(passed, true), number_word(total, false))
+    } else {
+        note.trim().to_owned()
+    };
+    let message = say_result(c, id, &author, &words, proof);
+    settle_requests(c, id, &author, &message);
+    c.message = Some(message.clone());
+    if !failed.is_empty() {
+        release(c, id);
+        send_back(c, id, &message, &failed);
+        c.next = Some("Sent back with what failed. The next candidate comes to a Tester again.".into());
+    } else if !no_runner.is_empty() || skipped > 0 {
+        release(c, id);
+        let now = c.now_ms;
+        let text = if no_runner.is_empty() {
+            format!("{} not checked yet.", count(skipped, "check is", "checks are"))
+        } else {
+            let why = get(c.state, id)?
+                .checks
+                .iter()
+                .find(|k| k.state == CheckState::NoRunner)
+                .and_then(|k| k.note.clone())
+                .unwrap_or_default();
+            format!("{} can't run here: {why}", count(no_runner.len(), "check", "checks"))
+        };
+        set_hold(get_mut(c.state, id)?, now, Some((HoldReason::MissingRunner, text.clone())));
+        talk::tell_lead(c, Some(id), &text);
+        c.next = Some("The card stays in Testing. The Lead has been told.".into());
+    } else {
+        release(c, id);
+        let task = get_mut(c.state, id)?;
+        task.attempts = 0;
+        if let Some(k) = task.candidates.last_mut() {
+            k.state = CandidateState::Passed;
+        }
+        conclude(c, id);
+        c.next = Some(match get(c.state, id)?.card.state {
+            TaskState::NeedsYou => "Every check passed. The person decides whether to keep it.".into(),
+            _ => "Every check passed. The factory merges it.".into(),
+        });
+    }
+    Ok(())
+}
+
+fn say_result(c: &mut Change<'_>, id: u32, author: &str, text: &str, proof: Vec<Proof>) -> String {
+    let message = talk::say(c, Some(id), MessageKind::Result, author, text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.proof = proof;
+    }
+    let names: Vec<Mention> = talk::mentions(text)
+        .into_iter()
+        // Whoever built it is asked by the return itself.
+        .filter(|n| match talk::resolve(c.state, &n.name) {
+            Some(Target::Member(m)) => c.state.tasks[&id].candidate().is_none_or(|k| k.by != m),
+            Some(Target::Role(role)) => role != Role::Builder,
+            None => false,
+        })
+        .collect();
+    talk::dispatch(c, &message, Some(id), &names);
+    message
+}
+
+/// Back to Building with the names of what failed. The second time in a row the Lead looks first.
+fn send_back(c: &mut Change<'_>, id: u32, message: &str, failed: &[String]) {
+    let now = c.now_ms;
+    let Some(t) = c.state.tasks.get_mut(&id) else { return };
+    t.card.returns += 1;
+    t.attempts += 1;
+    let attempts = t.attempts;
+    let what = listed(failed);
+    if let Some(k) = t.candidates.last_mut() {
+        k.state = CandidateState::Returned;
+        k.note = Some(what.clone());
+    }
+    t.card.line = format!("Sent back: {what}");
+    enter(t, TaskState::Building, now);
+    c.touch(id);
+    let again = MAX_TRIES + 1;
+    if attempts >= again {
+        // The Lead changed the approach once and it failed again.
+        let why = format!("{} attempts failed. The last one on: {what}", number_word(attempts as usize, true));
+        let Some(t) = c.state.tasks.get_mut(&id) else { return };
+        enter(t, TaskState::NeedsYou, now);
+        set_hold(t, now, Some((HoldReason::Blocked, why.clone())));
+        decide::stuck(c, Some(id), &why);
+        return;
+    }
+    if attempts == 2 {
+        let why = "Two attempts failed. The Lead decides how to go on.";
+        if let Some(lead) = talk::lead_name(c.state) {
+            if let Some(t) = c.state.tasks.get_mut(&id) {
+                set_hold(t, now, Some((HoldReason::Blocked, why.into())));
+            }
+            let text = format!(
+                "@Lead Two attempts at #{id} failed, the last one on: {what}. Say what to try instead, or assign it to somebody else."
+            );
+            let notice = talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
+            talk::send(c, &notice, "Lead", Some(&lead), DeliveryState::Queued, None);
+            return;
+        }
+    }
+    return_to_builder(c, id, message, format!("Failed: {what}."));
+}
+
+/// Work goes back to whoever built it, or to a free Builder when they are gone.
+fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
+    let Some(task) = c.state.tasks.get(&id) else { return };
+    let by = task.candidate().map(|k| k.by.clone());
+    let builder = by.as_deref().and_then(|b| match talk::resolve(c.state, b)? {
+        Target::Member(name) => Some(name),
+        Target::Role(_) => None,
+    });
+    let builder = builder
+        .filter(|b| c.state.member(b).is_some_and(|m| m.state != MemberState::NotAnswering))
+        .or_else(|| free_member(c.state, Role::Builder, task).0);
+    let Some(builder) = builder else {
+        // `continue_returned` gives it to the first Builder that is free.
+        talk::deliver(c, message, "Builder", None, DeliveryState::Queued, Some(text));
+        return;
+    };
+    lease(c, id, &builder);
+    let busy = c.state.member(&builder).and_then(|m| m.task).filter(|t| *t != id);
+    let reason = match busy {
+        Some(other) => format!("{text} {} finishes a step on #{other} first.", c.state.label(&builder)),
+        None => text,
+    };
+    let delivery = talk::deliver(c, message, &builder, Some(&builder), DeliveryState::Queued, Some(reason));
+    if busy.is_some() {
+        talk::wake(c, &builder, &delivery);
+    } else if !c.state.paused {
+        begin(c, id, &builder);
+    }
+}
+
+/// Every check passed: the person judges what no check can, everything else lands.
+fn conclude(c: &mut Change<'_>, id: u32) {
+    let Some(t) = c.state.tasks.get(&id) else { return };
+    let Some(candidate) = t.candidate().cloned() else { return };
+    let kept = decide::kept(c.state, id, &candidate.letter);
+    if !kept && (!t.person_judges.is_empty() || !c.state.delegation.auto_land) {
+        let now = c.now_ms;
+        if let Some(t) = c.state.tasks.get_mut(&id) {
+            enter(t, TaskState::NeedsYou, now);
+        }
+        decide::result(c, id, &candidate.letter);
+        c.touch(id);
+        return;
+    }
+    integrate(c, id, &candidate.letter);
+}
+
+fn integrate(c: &mut Change<'_>, id: u32, candidate: &str) {
+    let now = c.now_ms;
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        enter(t, TaskState::Testing, now);
+    }
+    if !c.pending(Some(id), |k| matches!(k, EffectKind::Integrate { candidate: other } if other == candidate)) {
+        c.effect(Some(id), EffectKind::Integrate { candidate: candidate.into() });
+    }
+    c.touch(id);
+}
+
+pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let passed = task.candidate().filter(|k| k.state == CandidateState::Passed).map(|k| k.letter.clone());
+    let Some(candidate) = passed else {
+        return Err(IdeError::invalid(format!("#{id} has no candidate that passed every check.")));
+    };
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside.")));
+    }
+    let waits = c.state.waiting().any(|d| d.task == Some(id));
+    let judged = decide::kept(c.state, id, &candidate);
+    if waits || (!task.person_judges.is_empty() || !c.state.delegation.auto_land) && !judged {
+        return Err(denied(format!("#{id} waits for the person's answer. Nobody else can keep it.")));
+    }
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        t.card.hold = None;
+    }
+    integrate(c, id, &candidate);
+    Ok(())
+}
+
+/// The person chose to keep a result.
+pub(super) fn keep(c: &mut Change<'_>, id: u32, candidate: &str) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    if task.candidate().is_none_or(|k| k.letter != candidate || k.state != CandidateState::Passed) {
+        return Err(stale(format!("Candidate {candidate} of #{id} is not the newest one any more.")));
+    }
+    integrate(c, id, candidate);
+    Ok(())
+}
+
+pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: Landing) -> IdeResult<()> {
+    let now = c.now_ms;
+    let task = get(c.state, id)?;
+    if task.landing.as_ref().is_some_and(|l| l.commit == landing.commit) {
+        return Ok(());
+    }
+    // The branch has moved, whatever happened to the card meanwhile: the version is recorded.
+    let number = c.state.next_version();
+    landing.version = number;
+    landing.candidate = candidate.into();
+    let after = task.card.after.clone();
+    let title = task.card.title.clone();
+    let mut people: Vec<String> = Vec::new();
+    for name in task.candidates.iter().map(|k| k.by.clone()).chain(testers_of(c.state, id)) {
+        if !people.contains(&name) {
+            people.push(name);
+        }
+    }
+    let newest = task.candidate().is_some_and(|k| k.letter == candidate);
+    let needs: Vec<u32> = c
+        .state
+        .versions
+        .iter()
+        .filter(|v| v.task.is_some_and(|t| after.contains(&t) || t == id))
+        .map(|v| v.number)
+        .collect();
+    for v in &mut c.state.versions {
+        v.current = false;
+        if needs.contains(&v.number) && !v.needed_by.contains(&number) {
+            v.needed_by.push(number);
+        }
+    }
+    c.state.versions.push(Version {
+        number,
+        task: Some(id),
+        title,
+        commit: landing.commit.clone(),
+        at_ms: landing.at_ms,
+        current: true,
+        playable: landing.recovery_kept,
+        restores: None,
+        needed_by: Vec::new(),
+    });
+    let branch = landing.branch.clone();
+    let task = get_mut(c.state, id)?;
+    if let Some(k) = task.candidates.iter_mut().find(|k| k.letter == candidate) {
+        k.state = CandidateState::Integrated;
+    }
+    task.landing = Some(landing);
+    task.card.version = Some(number);
+    talk::say(c, Some(id), MessageKind::Landed, "Factory", &format!("Integrated on {branch} · Version {number}"));
+    if !newest {
+        // A new round had begun while it was merged; that one goes on.
+        return Ok(());
+    }
+    release(c, id);
+    limits::settle(c, id, true);
+    let task = get_mut(c.state, id)?;
+    enter(task, TaskState::Done, now);
+    task.done_ms = Some(now);
+    task.card.hold = None;
+    task.card.people = people;
+    task.card.line = String::new();
+    let before: f64 = task.rounds.iter().rev().skip(1).filter_map(|r| r.cost_usd).sum();
+    let spent = task.card.cost_usd;
+    if let Some(round) = task.rounds.last_mut() {
+        round.ready_ms = Some(now);
+        round.cost_usd = spent.map(|s| (s - before).max(0.0));
+    }
+    // An accepted answer closes its thread.
+    for m in c.state.messages.iter_mut().filter(|m| m.task == Some(id)) {
+        if let Some(pin) = &mut m.pin {
+            pin.state = PinState::Resolved;
+            pin.version.get_or_insert(number);
+        }
+    }
+    close_requests(c, id, "The task is done");
+    super::team::usual_model_again(c, id);
+    access::end_task(c, id);
+    Ok(())
+}
+
+fn testers_of(state: &State, id: u32) -> Vec<String> {
+    state
+        .messages
+        .iter()
+        .filter(|m| m.task == Some(id) && m.kind == MessageKind::Result)
+        .filter(|m| state.member(&m.author).is_some_and(|m| m.role == Role::Tester))
+        .map(|m| m.author.clone())
+        .collect()
+}
+
+/// The merged result failed its checks: nothing landed.
+pub(super) fn rejected(c: &mut Change<'_>, id: u32, candidate: &str, reason: &str, proof: Vec<Proof>) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    let current = task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed);
+    if !current || task.is_aside() {
+        return Ok(());
+    }
+    let text = format!("Candidate {candidate} passed alone and failed together with the product: {reason}");
+    let message = talk::say(c, Some(id), MessageKind::Result, "Factory", &text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.proof = proof;
+    }
+    send_back(c, id, &message, &[reason.trim().trim_end_matches('.').to_owned()]);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rounds, pins, criteria
+
+/// Starts the next round of a task that has something to look at. Returns the message that asks
+/// for it.
+fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: &str) -> IdeResult<String> {
+    let now = c.now_ms;
+    // One that is being merged lands as its own version; the round goes on from there.
+    let _ = stop_merge(c, id);
+    decide::withdraw(c, id, |d| matches!(d.kind, DecisionKind::Result | DecisionKind::Stuck));
+    let task = get(c.state, id)?;
+    let building = task.card.state == TaskState::Building;
+    let holder = task.holder().map(str::to_owned);
+    if !building {
+        release(c, id);
+    }
+    let by = c.author();
+    let task = get_mut(c.state, id)?;
+    let number = task.rounds.last().map_or(0, |r| r.number) + 1;
+    task.rounds.push(new_round(number, now, asked));
+    if let Some(k) = task.candidates.last_mut()
+        && matches!(k.state, CandidateState::Testing | CandidateState::Passed)
+    {
+        k.state = CandidateState::Returned;
+        k.note = Some(ASKED.into());
+    }
+    task.done_ms = None;
+    task.attempts = 0;
+    task.card.cost_usd = None;
+    task.card.hold = None;
+    task.card.line = talk::first_line(text);
+    enter(task, TaskState::Building, now);
+    let message = talk::say(c, Some(id), MessageKind::Round, &by, text);
+    if building && let Some(holder) = holder {
+        talk::send(c, &message, &holder, Some(&holder), DeliveryState::Queued, None);
+    } else {
+        return_to_builder(c, id, &message, format!("Round {number}."));
+    }
+    c.touch(id);
+    Ok(message)
+}
+
+pub(super) fn send_pins(c: &mut Change<'_>, id: u32, pins: Vec<PinDraft>) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if task.candidates.is_empty() {
+        return Err(IdeError::invalid(format!("#{id} has nothing to look at yet. Write in its conversation instead.")));
+    }
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+    }
+    let pins: Vec<PinDraft> = pins.into_iter().filter(|p| !p.text.trim().is_empty()).collect();
+    if pins.is_empty() {
+        return Err(IdeError::invalid("The comments are empty"));
+    }
+    if pins.iter().any(|p| !(0.0..=1.0).contains(&p.pin.x) || !(0.0..=1.0).contains(&p.pin.y)) {
+        return Err(IdeError::invalid("A comment is placed outside the picture"));
+    }
+    let author = c.author();
+    let asked: Vec<String> = pins.iter().map(|p| p.text.trim().to_owned()).collect();
+    let text = match asked.as_slice() {
+        [one] => one.clone(),
+        many => format!("{} on the running result.", count(many.len(), "comment", "comments")),
+    };
+    let message = next_round(c, id, asked, &text)?;
+    for draft in pins {
+        let pin = talk::say(c, Some(id), MessageKind::Text, &author, &draft.text);
+        if let Some(m) = c.state.message_mut(&pin) {
+            m.reply_to = Some(message.clone());
+            m.pin = Some(Pin { state: PinState::Open, ..draft.pin });
+        }
+    }
+    c.message = Some(message);
+    Ok(())
+}
+
+/// "Ask for changes" on a result: the words start the next round.
+pub(super) fn ask_changes(c: &mut Change<'_>, id: u32, words: &str) -> IdeResult<()> {
+    let words = words.trim();
+    if words.is_empty() {
+        return Err(IdeError::invalid("Say what to change"));
+    }
+    c.message = Some(next_round(c, id, vec![words.into()], words)?);
+    Ok(())
+}
+
+pub(super) fn resolve_pin(c: &mut Change<'_>, message: &str) -> IdeResult<()> {
+    let m = c.state.message_mut(message).ok_or_else(|| IdeError::not_found("There is no such comment"))?;
+    let pin = m.pin.as_mut().ok_or_else(|| IdeError::invalid("This message is not placed on the result"))?;
+    pin.state = PinState::Resolved;
+    c.task = m.task;
+    c.message = Some(message.into());
+    let task = m.task;
+    if let Some(task) = task {
+        c.touch(task);
+    }
+    Ok(())
+}
+
+pub(super) fn add_criterion(c: &mut Change<'_>, id: u32, text: &str, message: Option<String>) -> IdeResult<()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(IdeError::invalid("The check is empty"));
+    }
+    if let Some(m) = &message
+        && c.state.message(m).is_none()
+    {
+        return Err(IdeError::not_found("The comment it comes from is gone"));
+    }
+    c.task = Some(id);
+    let task = get_mut(c.state, id)?;
+    if let Some(same) = task.checks.iter().find(|k| k.text.eq_ignore_ascii_case(text)) {
+        c.made = Some(same.id.clone());
+        return Ok(());
+    }
+    let mut all: Vec<String> = task.checks.iter().map(|k| k.text.clone()).collect();
+    all.push(text.into());
+    let mut checks = new_checks(&task.checks, &all);
+    if let Some(new) = checks.last_mut() {
+        new.from_comment = message.is_some();
+        c.made = Some(new.id.clone());
+    }
+    task.checks = checks;
+    if task.card.state != TaskState::Done {
+        checks_changed(c, id)?;
+    }
+    c.touch(id);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Hand edits, workspaces, versions
+
+pub(super) fn assign_edit(c: &mut Change<'_>, edit: &str, to: Option<u32>) -> IdeResult<()> {
+    let at =
+        c.state.edits.iter().position(|e| e.id == edit).ok_or_else(|| IdeError::not_found("There is no such edit"))?;
+    let e = c.state.edits[at].clone();
+    let what = format!(
+        "{} by hand, +{} −{}: {}",
+        count(e.files.len(), "file", "files"),
+        e.added,
+        e.removed,
+        e.files.join(", ")
+    );
+    let id = match to {
+        Some(id) => {
+            get(c.state, id)?;
+            if e.task == Some(id) {
+                return Ok(());
+            }
+            id
+        }
+        // Filed nowhere: a task of its own.
+        None => {
+            let now = c.now_ms;
+            let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
+            c.state.next_task = id + 1;
+            let title = match e.files.as_slice() {
+                [one] => format!("Edits to {one}"),
+                files => format!("Edits to {}", digits(files.len(), "file", "files")),
+            };
+            let mut task = TaskRecord::new(id, &title, now);
+            task.goal = "Review and keep the changes made by hand.".into();
+            task.may_touch = e.files.clone();
+            task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+            c.state.tasks.insert(id, task);
+            c.made = Some(id.to_string());
+            id
+        }
+    };
+    if let Some(old) = e.task.filter(|t| *t != id) {
+        talk::say(c, Some(old), MessageKind::ManualEdit, "Factory", &format!("Moved to #{id} · {what}"));
+    }
+    c.state.edits[at].task = Some(id);
+    let message = talk::say(c, Some(id), MessageKind::ManualEdit, "You", &what);
+    c.message = Some(message);
+    c.task = Some(id);
+    Ok(())
+}
+
+/// Files changed by hand, found by the host. Edits in a task's own workspace belong to it.
+pub fn manual_edit(c: &mut Change<'_>, mut edit: ManualEdit) {
+    if c.state.edits.iter().any(|e| e.id == edit.id) {
+        return;
+    }
+    let owner = c
+        .state
+        .tasks
+        .values()
+        .find(|t| t.workspace.path.as_ref() == Some(&edit.worktree) && t.card.state != TaskState::Done)
+        .map(|t| t.card.id);
+    edit.task = edit.task.or(owner);
+    if edit.task.is_none() {
+        let fits = |t: &&TaskRecord| {
+            !t.may_touch.is_empty() && edit.files.iter().all(|f| t.may_touch.iter().any(|p| policy::covers(p, f)))
+        };
+        edit.suggestion =
+            c.state.tasks.values().filter(|t| t.card.state != TaskState::Done).find(fits).map(|t| t.card.id);
+    }
+    if let Some(task) = edit.task {
+        let files = count(edit.files.len(), "file", "files");
+        let text = format!("{files} by hand, +{} −{}: {}", edit.added, edit.removed, edit.files.join(", "));
+        talk::say(c, Some(task), MessageKind::ManualEdit, "You", &text);
+    }
+    c.state.edits.push(edit);
+}
+
+pub(super) fn recreate(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if task.candidates.is_empty() && task.landing.is_none() && task.workspace.branch.is_none() {
+        return Err(IdeError::invalid(format!("#{id} never had a workspace.")));
+    }
+    if task.workspace.state == WorkspaceState::Ready {
+        return Ok(());
+    }
+    if !c.pending(Some(id), |k| *k == EffectKind::RecreateWorkspace) {
+        c.effect(Some(id), EffectKind::RecreateWorkspace);
+    }
+    c.touch(id);
+    Ok(())
+}
+
+pub(super) fn restore(c: &mut Change<'_>, version: u32) -> IdeResult<()> {
+    let v = c
+        .state
+        .versions
+        .iter()
+        .find(|v| v.number == version)
+        .ok_or_else(|| IdeError::not_found(format!("There is no Version {version}")))?;
+    if v.current {
+        return Err(IdeError::invalid(format!("Version {version} is the current one.")));
+    }
+    if c.pending(None, |k| matches!(k, EffectKind::RestoreVersion { .. })) {
+        return Err(IdeError::unavailable("Going back to a version is already under way."));
+    }
+    c.effect(None, EffectKind::RestoreVersion { version });
+    c.next = Some("It becomes a new version. Nothing is lost.".into());
+    Ok(())
+}
+
+pub(super) fn restored(c: &mut Change<'_>, version: u32, commit: String) -> IdeResult<()> {
+    if c.state.versions.iter().any(|v| v.restores == Some(version) && v.commit == commit) {
+        return Ok(());
+    }
+    let number = c.state.next_version();
+    let at_ms = c.now_ms;
+    let playable = c.state.versions.iter().find(|v| v.number == version).is_some_and(|v| v.playable);
+    for v in &mut c.state.versions {
+        v.current = false;
+    }
+    c.state.versions.push(Version {
+        number,
+        task: None,
+        title: format!("Back to Version {version}"),
+        commit,
+        at_ms,
+        current: true,
+        playable,
+        restores: Some(version),
+        needed_by: Vec::new(),
+    });
+    talk::say(
+        c,
+        None,
+        MessageKind::Landed,
+        "Factory",
+        &format!("Version {number} · the product as it was at Version {version}. The versions between them are kept."),
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn candidates_are_lettered_like_columns() {
+        assert_eq!([0, 25, 26, 27, 702].map(letter), ["A", "Z", "AA", "AB", "AAA"]);
+    }
+
+    #[test]
+    fn checks_keep_their_id_and_result_when_the_text_stays() {
+        let old = new_checks(&[], &["One".into(), " ".into(), "Two".into(), "One".into()]);
+        assert_eq!(old.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["c1", "c2"]);
+        let new = new_checks(&old, &["Two".into(), "Three".into()]);
+        assert_eq!(new.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["c2", "c3"]);
+    }
+}

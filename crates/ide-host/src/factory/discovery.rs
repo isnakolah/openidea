@@ -1,0 +1,1281 @@
+//! Reads a project's history for the one review before its factory starts.
+//!
+//! Reading happens on this machine, source by source, and can be stopped; what was read is kept
+//! in the host's private folder and continued after a restart. Until the review is accepted
+//! nothing is written into the project. A project that Quipu runs is only shown ([`quipu`]).
+
+pub(super) mod files;
+mod history;
+mod quipu;
+mod sessions;
+#[cfg(test)]
+mod tests;
+mod trackers;
+
+use super::git;
+use crate::Host;
+use crate::project::Project;
+use ide_agent::{AgentConfigChoice, AgentEntry, AgentPrompt, AgentStatus, Isolation, NewAgentTask, SessionScope};
+use ide_core::error::ErrorKind;
+use ide_core::{CancellationToken, IdeError, IdeEvent, IdeResult};
+use ide_factory::setup::{
+    ADDED, DocFact, Evidence, LEFT_OUT, Machine, NoteFact, Review, Rules, TicketFact, added_path, is_secret_file,
+    source, ticket_changes, understand, understanding_prompt,
+};
+use ide_factory::{
+    BriefLine, ExternalMode, Factory, FactoryHost, FactoryKind, FactoryPaths, FactorySnapshot, HostKind, Setup,
+    SetupEdit, SetupFile, SetupStart, Source, SourceState,
+};
+use parking_lot::Mutex;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+use trackers::Read;
+
+const REVIEW: &str = "setup.json";
+const SOURCES: &str = "sources.json";
+/// Present while the factory of a project is turned off.
+const OFF: &str = "off";
+const UNDERSTANDING: Duration = Duration::from_secs(180);
+/// The board of another tool is read again after this long.
+const FRESH_MS: f64 = 60_000.0;
+const MOST_CHANGES: usize = 50;
+
+/// Prepares the setups of this host's projects.
+pub struct Discovery {
+    kinds: fn() -> Vec<FactoryKind>,
+    /// The exact files accepting a setup writes.
+    files: fn(&Path, &Setup) -> Vec<SetupFile>,
+    open: Mutex<HashMap<PathBuf, Arc<Open>>>,
+    boards: tokio::sync::Mutex<HashMap<PathBuf, FactorySnapshot>>,
+}
+
+/// One project's review.
+struct Open {
+    file: PathBuf,
+    root: PathBuf,
+    paths: FactoryPaths,
+    kinds: Vec<FactoryKind>,
+    files: fn(&Path, &Setup) -> Vec<SetupFile>,
+    review: Mutex<Option<Review>>,
+    reading: Mutex<Option<CancellationToken>>,
+}
+
+impl Open {
+    fn load(discovery: &Discovery, paths: &FactoryPaths) -> IdeResult<Self> {
+        let file = paths.data.join(REVIEW);
+        let mut kinds = (discovery.kinds)();
+        // The project's own kinds.
+        for kind in ide_factory::kinds::all(&paths.root) {
+            if !kinds.iter().any(|k| k.id == kind.id) {
+                kinds.push(kind);
+            }
+        }
+        Ok(Self {
+            review: Mutex::new(Review::load(&file)?),
+            file,
+            root: paths.root.clone(),
+            paths: paths.clone(),
+            kinds,
+            files: discovery.files,
+            reading: Mutex::new(None),
+        })
+    }
+
+    fn setup(&self) -> Option<Setup> {
+        self.review.lock().as_ref().filter(|r| r.accepted_ms.is_none()).map(|r| r.setup.clone())
+    }
+
+    /// Changes the review with the rules for concluding from it, and keeps it.
+    fn change<R>(&self, f: impl FnOnce(&mut Review, &Rules<'_>) -> IdeResult<R>) -> IdeResult<R> {
+        let files = |setup: &Setup| (self.files)(&self.root, setup);
+        let mut slot = self.review.lock();
+        let mut next = slot.clone().ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
+        let made = f(&mut next, &Rules { kinds: &self.kinds, files: &files })?;
+        next.save(&self.file)?;
+        *slot = Some(next);
+        Ok(made)
+    }
+
+    /// Notes how reading a source goes. Not kept: a restart reads the source again.
+    fn progress(&self, id: &str, read: u32, total: Option<u32>) {
+        if let Some(s) = self.review.lock().as_mut().and_then(|r| r.source(id)) {
+            s.state = SourceState::Reading;
+            s.read = read;
+            s.total = total;
+        }
+    }
+
+    /// Whether the source still has to be read. One that failed is tried again.
+    fn wanted(&self, id: &str) -> bool {
+        let mut review = self.review.lock();
+        review.as_mut().and_then(|r| r.source(id)).is_some_and(|s| {
+            matches!(
+                s.state,
+                SourceState::Waiting | SourceState::Reading | SourceState::Failed | SourceState::NotSignedIn
+            )
+        })
+    }
+
+    fn end(
+        &self,
+        id: &str,
+        state: SourceState,
+        detail: String,
+        read: u32,
+        found: impl FnOnce(&mut Evidence),
+    ) -> IdeResult<()> {
+        self.change(|r, rules| {
+            // Left out by the person while it was read.
+            if !r.source(id).is_some_and(|s| s.state != SourceState::Skipped) {
+                return Ok(());
+            }
+            if let Some(s) = r.source(id) {
+                s.state = state;
+                s.detail = detail;
+                s.read = read;
+                s.total = None;
+                s.last_ms = Some(now_ms());
+            }
+            found(&mut r.evidence);
+            r.conclude(rules);
+            Ok(())
+        })
+    }
+
+    /// Reads a folder or file the person added.
+    fn read_added(&self, id: &str, cancel: &CancellationToken) -> IdeResult<()> {
+        if !self.wanted(id) {
+            return Ok(());
+        }
+        self.progress(id, 0, None);
+        match read_text(&self.root, id, cancel) {
+            Ok(text) => self.end(id, SourceState::Done, text.detail(), text.count(), |e| text.put(e, id)),
+            Err(e) => {
+                if e.kind == ErrorKind::Cancelled
+                    && let Some(s) = self.review.lock().as_mut().and_then(|r| r.source(id))
+                {
+                    s.state = SourceState::Waiting;
+                }
+                self.failed(id, e)
+            }
+        }
+    }
+
+    fn failed(&self, id: &str, e: IdeError) -> IdeResult<()> {
+        if e.kind == ErrorKind::Cancelled {
+            return Err(e);
+        }
+        self.end(id, SourceState::Failed, e.message, 0, |_| {})
+    }
+}
+
+pub(super) fn now_ms() -> f64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+}
+
+fn many(n: usize, one: &str, more: &str) -> String {
+    if n == 1 { format!("1 {one}") } else { format!("{n} {more}") }
+}
+
+/// The machine this host runs on.
+pub fn this_host(host: &Host) -> FactoryHost {
+    let name = {
+        #[cfg(unix)]
+        {
+            rustix::system::uname().nodename().to_string_lossy().split('.').next().unwrap_or_default().to_owned()
+        }
+        #[cfg(not(unix))]
+        {
+            std::env::var("COMPUTERNAME").unwrap_or_default()
+        }
+    };
+    let here = host.local_desktop;
+    FactoryHost {
+        kind: if here { HostKind::ThisComputer } else { HostKind::Server },
+        name: if name.is_empty() { if here { "This computer" } else { "Server" }.into() } else { name },
+        connected: true,
+        as_of_ms: now_ms(),
+        // Limits hold new starts; no process is capped.
+        enforces_limits: false,
+        note: None,
+    }
+}
+
+/// What the project itself says may have changed since a review was left, so it is read again.
+/// Slow and paid sources keep what they gave, and what the person left out stays out.
+fn read_again(sources: &mut [Source], now_ms: f64) {
+    const OWN: [&str; 5] = [source::COMMITS, source::WORKTREES, source::DOCS, source::CHECKS, source::NOTES];
+    for s in sources.iter_mut().filter(|s| s.state == SourceState::Done && OWN.contains(&s.id.as_str())) {
+        if s.last_ms.is_none_or(|read| now_ms - read > FRESH_MS) {
+            s.state = SourceState::Waiting;
+        }
+    }
+}
+
+impl Discovery {
+    pub fn new(kinds: fn() -> Vec<FactoryKind>, files: fn(&Path, &Setup) -> Vec<SetupFile>) -> Self {
+        Self { kinds, files, open: Mutex::default(), boards: tokio::sync::Mutex::default() }
+    }
+
+    fn open(&self, paths: &FactoryPaths) -> IdeResult<Arc<Open>> {
+        let mut all = self.open.lock();
+        if let Some(open) = all.get(&paths.root) {
+            return Ok(open.clone());
+        }
+        let open = Arc::new(Open::load(self, paths)?);
+        all.insert(paths.root.clone(), open.clone());
+        Ok(open)
+    }
+
+    /// The open review, continued after a restart; `None` when none is open.
+    pub fn current(&self, paths: &FactoryPaths) -> IdeResult<Option<Setup>> {
+        Ok(self.open(paths)?.setup())
+    }
+
+    /// Starts reading, or goes on where an open review stopped. A new idea starts a new review.
+    pub async fn start(
+        &self,
+        host: &Arc<Host>,
+        window: &str,
+        paths: &FactoryPaths,
+        start: SetupStart,
+    ) -> IdeResult<Setup> {
+        let project = host.project(window)?;
+        let machine = machine(host, window).await;
+        let open = self.open(paths)?;
+        if open.reading.lock().is_some()
+            && let Some(setup) = open.setup()
+        {
+            return Ok(setup);
+        }
+        let idea = start.idea.as_deref().map(str::trim).filter(|i| !i.is_empty());
+        let goes_on = open.setup().is_some_and(|s| s.idea.is_none() && idea.is_none());
+        if !goes_on {
+            let mut review = Review::new(&start, this_host(host), machine, &open.kinds)?;
+            if idea.is_none() && quipu::find(&paths.root).is_some() {
+                review.setup.external = ExternalMode::Inspect;
+                for s in &mut review.setup.sources {
+                    s.state = SourceState::Skipped;
+                    s.detail = "Quipu manages this project".into();
+                }
+            }
+            review.save(&open.file)?;
+            *open.review.lock() = Some(review);
+        }
+        open.change(|r, rules| {
+            r.machine = machine;
+            r.setup.error = None;
+            r.setup.reading = r.setup.idea.is_none() && r.setup.external == ExternalMode::None;
+            if goes_on {
+                read_again(&mut r.setup.sources, now_ms());
+            }
+            r.conclude(rules);
+            Ok(())
+        })?;
+        let setup = open.setup().ok_or_else(|| IdeError::internal("the setup is gone"))?;
+        if setup.reading {
+            let cancel = CancellationToken::new();
+            *open.reading.lock() = Some(cancel.clone());
+            let (host, window) = (host.clone(), window.to_owned());
+            let sink = project.sink.clone();
+            super::spawn(&host.runtime.clone(), async move {
+                let ended = read(&host, &window, &project, &open, &cancel).await;
+                let kept = open.change(|r, rules| {
+                    r.setup.reading = false;
+                    for s in r.setup.sources.iter_mut().filter(|s| s.state == SourceState::Reading) {
+                        s.state = SourceState::Waiting;
+                    }
+                    if let Err(e) = ended
+                        && e.kind != ErrorKind::Cancelled
+                    {
+                        r.setup.error = Some(e.message);
+                    }
+                    r.conclude(rules);
+                    Ok(())
+                });
+                if let Err(e) = kept {
+                    tracing::warn!("keeping the setup: {e}");
+                }
+                *open.reading.lock() = None;
+                told(&sink);
+            });
+        } else {
+            told(&project.sink);
+        }
+        Ok(setup)
+    }
+
+    /// One correction by the person, on the revision they read.
+    pub fn edit(&self, paths: &FactoryPaths, revision: u32, edit: SetupEdit) -> IdeResult<Setup> {
+        let open = self.open(paths)?;
+        if open.setup().is_none() {
+            return Err(IdeError::not_found("No setup is open for this project"));
+        }
+        let mut edit = edit;
+        if let SetupEdit::AddSource { path } = &mut edit {
+            *path = path.trim().trim_end_matches(['/', '\\']).to_owned();
+            // Refused before it stands in the review.
+            added_place(&open.root, path)?;
+        }
+        let added = match &edit {
+            SetupEdit::AddSource { path } => Some(format!("{ADDED}{path}")),
+            _ => None,
+        };
+        let setup = open.change(|r, rules| {
+            r.edit(revision, edit, rules)?;
+            Ok(r.setup.clone())
+        })?;
+        let Some(id) = added else { return Ok(setup) };
+        // Beside a reading that is under way it stops with that one.
+        let cancel = open.reading.lock().clone().unwrap_or_default();
+        match open.read_added(&id, &cancel) {
+            Err(e) if e.kind != ErrorKind::Cancelled => return Err(e),
+            _ => {}
+        }
+        open.setup().ok_or_else(|| IdeError::not_found("No setup is open for this project"))
+    }
+
+    /// Stops reading. What was read stays for the next time.
+    pub fn cancel(&self, paths: &FactoryPaths) -> IdeResult<()> {
+        if let Some(cancel) = self.open(paths)?.reading.lock().as_ref() {
+            cancel.cancel();
+        }
+        Ok(())
+    }
+
+    /// Accepts the review as it was read at `revision`, as a whole: the project's files and the
+    /// record are written by [`Factory::activate`].
+    pub async fn accept(
+        &self,
+        host: &Arc<Host>,
+        window: &str,
+        paths: &FactoryPaths,
+        revision: u32,
+    ) -> IdeResult<Factory> {
+        let open = self.open(paths)?;
+        let review = {
+            let slot = open.review.lock();
+            let review = slot
+                .as_ref()
+                .filter(|r| r.accepted_ms.is_none())
+                .ok_or_else(|| IdeError::not_found("No setup is open for this project"))?;
+            review.acceptable(revision)?;
+            review.clone()
+        };
+        if review.setup.idea.is_some() {
+            begin(host, paths, &review.setup).await?;
+        }
+        let factory = Factory::activate(paths.clone(), review.setup.clone()).await?;
+        let _ = std::fs::remove_file(paths.data.join(OFF));
+        keep_sources(paths, &review.evidence.tickets)?;
+        open.change(|r, _| {
+            r.accepted_ms = Some(now_ms());
+            Ok(())
+        })?;
+        if let Ok(project) = host.project(window) {
+            told(&project.sink);
+        }
+        Ok(factory)
+    }
+
+    /// The board of a project another tool runs; `None` when no such tool does. `again` reads it
+    /// now instead of showing a copy that is up to a minute old.
+    pub async fn inspect(
+        &self,
+        host: &Arc<Host>,
+        paths: &FactoryPaths,
+        again: bool,
+    ) -> IdeResult<Option<FactorySnapshot>> {
+        let Some(project) = quipu::find(&paths.root) else { return Ok(None) };
+        let mut boards = self.boards.lock().await;
+        if let Some(known) = boards.get(&paths.root)
+            && !again
+            && now_ms() - known.host.as_of_ms < FRESH_MS
+        {
+            return Ok(Some(known.clone()));
+        }
+        let kind = (self.kinds)().into_iter().next().ok_or_else(|| IdeError::internal("no kinds"))?;
+        let (at, root) = (this_host(host), paths.root.clone());
+        let read = host
+            .blocking(move || {
+                let issues = quipu::read(&root, &project, &CancellationToken::new())?;
+                Ok(quipu::snapshot(&project, &issues, kind, at, now_ms()))
+            })
+            .await;
+        match read {
+            Ok(board) => {
+                boards.insert(paths.root.clone(), board.clone());
+                Ok(Some(board))
+            }
+            // An older copy says from when it is.
+            Err(e) => match boards.get_mut(&paths.root) {
+                Some(known) => {
+                    known.host.connected = false;
+                    known.host.note = Some(e.message);
+                    Ok(Some(known.clone()))
+                }
+                None => Err(e),
+            },
+        }
+    }
+
+    /// Reads the connected sources again. Nothing is written to them.
+    pub async fn refresh(
+        &self,
+        host: &Arc<Host>,
+        window: &str,
+        paths: &FactoryPaths,
+        factory: &Factory,
+    ) -> IdeResult<()> {
+        self.refresh_source(host, window, paths, factory, None).await
+    }
+
+    /// Reads the source `only` again, or without it every one the person did not leave out.
+    pub async fn refresh_source(
+        &self,
+        host: &Arc<Host>,
+        window: &str,
+        paths: &FactoryPaths,
+        factory: &Factory,
+        only: Option<&str>,
+    ) -> IdeResult<()> {
+        const AGAIN: &[&str] =
+            &[source::COMMITS, source::GITHUB, source::JIRA, source::AZURE, source::DOCS, source::NOTES];
+        let known = factory.read(|s| s.sources.clone()).await?;
+        let wanted: Vec<String> = match only {
+            Some(id) if AGAIN.contains(&id) || known.iter().any(|s| s.id == id && added_path(id).is_some()) => {
+                vec![id.into()]
+            }
+            Some(id) => {
+                return Err(match known.iter().find(|s| s.id == id) {
+                    Some(s) => IdeError::unavailable(format!("{} is only read while the factory is set up", s.title)),
+                    None => IdeError::not_found(format!("There is no source {id}")),
+                });
+            }
+            None => {
+                let left_out = |id: &str| {
+                    known.iter().any(|s| s.id == id && s.state == SourceState::Skipped && s.detail == LEFT_OUT)
+                };
+                let added = known.iter().map(|s| s.id.as_str()).filter(|id| added_path(id).is_some());
+                AGAIN.iter().copied().chain(added).filter(|id| !left_out(id)).map(str::to_owned).collect()
+            }
+        };
+        let wants = |id: &str| wanted.iter().any(|w| w == id);
+        self.refresh_local(host, paths, factory, &wanted).await?;
+        if ![source::COMMITS, source::GITHUB, source::JIRA, source::AZURE].into_iter().any(wants) {
+            return Ok(());
+        }
+
+        let project = host.project(window)?;
+        let cancel = CancellationToken::new();
+        let before = kept_sources(paths)?;
+        let mut keys: Vec<String> =
+            before.tickets.iter().filter(|t| t.provider == "Jira").map(|t| t.label.clone()).collect();
+        let (root, git) = (project.root.clone(), project.git_executable());
+        let stop = cancel.clone();
+        // Commits name the Jira tickets.
+        let (with_commits, with_github) = (wants(source::COMMITS) || wants(source::JIRA), wants(source::GITHUB));
+        let (commits, github) = host
+            .blocking(move || {
+                let commits = with_commits.then(|| -> IdeResult<_> {
+                    Ok(match history::main_branch(&root, git.as_deref(), &stop)? {
+                        Some(branch) => history::commits(&root, git.as_deref(), &branch, &stop)?.0,
+                        None => Vec::new(),
+                    })
+                });
+                let github = with_github.then(|| trackers::github(&root, &stop));
+                Ok((commits.map(|c| c.map_err(|e| e.message)), github))
+            })
+            .await?;
+        if let Some(Ok(commits)) = &commits {
+            keys.extend(commits.iter().flat_map(|c| &c.refs).filter(|r| !r.starts_with('#')).cloned());
+        }
+        let commits = commits.filter(|_| wants(source::COMMITS));
+        let failed = |e: IdeError| Read::Failed(e.message);
+        let github = github.map(|read| read.unwrap_or_else(failed));
+        let jira = match wants(source::JIRA) {
+            true => Some(trackers::jira(host, window, &keys, &cancel).await.unwrap_or_else(failed)),
+            false => None,
+        };
+        let azure = match wants(source::AZURE) {
+            true => Some(trackers::azure(host, window, &cancel).await.unwrap_or_else(failed)),
+            false => None,
+        };
+
+        let now = now_ms();
+        let mut tickets = before.tickets.clone();
+        let mut outcome = Vec::new();
+        for (id, provider, read) in
+            [(source::GITHUB, "GitHub", github), (source::JIRA, "Jira", jira), (source::AZURE, "Azure DevOps", azure)]
+        {
+            let Some(read) = read else { continue };
+            let (state, detail, count) = match read {
+                Read::Tickets { tickets: new, cut } => {
+                    let count = new.len();
+                    // A shorter answer doesn't mean the older tickets are gone.
+                    tickets.retain(|t| t.provider != provider || (cut && !new.iter().any(|n| n.label == t.label)));
+                    tickets.extend(new);
+                    (SourceState::Done, tickets_line(count, cut), count)
+                }
+                Read::NotUsed(why) => (SourceState::Skipped, why, 0),
+                Read::NotSignedIn(why) => (SourceState::NotSignedIn, why, 0),
+                Read::Failed(why) => (SourceState::Failed, why, 0),
+            };
+            outcome.push((id, provider, state, detail, count as u32));
+        }
+        let old_commit = before.newest_commit_ms;
+        let first = before.read_ms.is_none();
+        factory
+            .record(|c| {
+                let linked: Vec<(u32, String)> = c
+                    .state
+                    .tasks
+                    .values()
+                    .filter_map(|t| Some((t.card.id, t.card.external.as_ref()?.label.clone())))
+                    .collect();
+                for (id, provider, state, detail, count) in outcome {
+                    let of =
+                        |all: &[TicketFact]| all.iter().filter(|t| t.provider == provider).cloned().collect::<Vec<_>>();
+                    // The first reading has nothing to compare with.
+                    let changes = if first || state != SourceState::Done {
+                        Vec::new()
+                    } else {
+                        ticket_changes(&of(&before.tickets), &of(&tickets), &linked, now)
+                    };
+                    set_source(&mut c.state.sources, id, state, detail, count, now, changes);
+                }
+                match &commits {
+                    None => {}
+                    Some(Ok(commits)) => {
+                        let new = commits.iter().filter(|c| c.at_ms > old_commit).count();
+                        let changes = if first || new == 0 {
+                            Vec::new()
+                        } else {
+                            let text = many(new, "new commit", "new commits");
+                            vec![BriefLine { text, task: None, message: None, at_ms: Some(now) }]
+                        };
+                        let detail = many(commits.len(), "commit", "commits");
+                        set_source(
+                            &mut c.state.sources,
+                            source::COMMITS,
+                            SourceState::Done,
+                            detail,
+                            commits.len() as u32,
+                            now,
+                            changes,
+                        );
+                    }
+                    Some(Err(why)) => {
+                        set_source(
+                            &mut c.state.sources,
+                            source::COMMITS,
+                            SourceState::Failed,
+                            why.clone(),
+                            0,
+                            now,
+                            Vec::new(),
+                        );
+                    }
+                }
+                // The card shows the ticket's own state; where the card stands is the factory's.
+                let mut touched = Vec::new();
+                for task in c.state.tasks.values_mut() {
+                    let Some(external) = &mut task.card.external else { continue };
+                    if let Some(t) =
+                        tickets.iter().find(|t| t.provider == external.provider && t.label == external.label)
+                        && external.state.as_ref() != Some(&t.state)
+                    {
+                        external.state = Some(t.state.clone());
+                        task.card.revision += 1;
+                        touched.push(task.card.id);
+                    }
+                }
+                touched.into_iter().for_each(|id| c.touch(id));
+                Ok(())
+            })
+            .await?;
+        let newest = commits.and_then(Result::ok).into_iter().flatten().map(|c| c.at_ms).fold(old_commit, f64::max);
+        write_sources(paths, &Kept { tickets, newest_commit_ms: newest, read_ms: Some(now) })
+    }
+
+    /// The documents, the notes in the code and what the person added, compared with what was read before.
+    async fn refresh_local(
+        &self,
+        host: &Arc<Host>,
+        paths: &FactoryPaths,
+        factory: &Factory,
+        wanted: &[String],
+    ) -> IdeResult<()> {
+        let ids: Vec<String> = wanted
+            .iter()
+            .filter(|id| [source::DOCS, source::NOTES].contains(&id.as_str()) || added_path(id).is_some())
+            .cloned()
+            .collect();
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let open = self.open(paths)?;
+        let before = open.review.lock().as_ref().map(|r| r.evidence.clone());
+        let root = paths.root.clone();
+        let read = host
+            .blocking(move || {
+                let cancel = CancellationToken::new();
+                Ok(ids
+                    .into_iter()
+                    .map(|id| {
+                        let read = read_text(&root, &id, &cancel);
+                        (id, read)
+                    })
+                    .collect::<Vec<_>>())
+            })
+            .await?;
+        let now = now_ms();
+        let mut after = before.clone().unwrap_or_default();
+        let mut outcome = Vec::new();
+        for (id, read) in read {
+            match read {
+                Ok(text) => {
+                    let line = |text: String| BriefLine { text, task: None, message: None, at_ms: Some(now) };
+                    // Without an earlier reading everything would look new.
+                    let changes =
+                        before.as_ref().map(|b| text.new_since(b)).unwrap_or_default().into_iter().map(line).collect();
+                    outcome.push((id.clone(), SourceState::Done, text.detail(), text.count(), changes));
+                    text.put(&mut after, &id);
+                }
+                Err(e) => outcome.push((id, SourceState::Failed, e.message, 0, Vec::new())),
+            }
+        }
+        factory
+            .record(|c| {
+                for (id, state, detail, count, changes) in outcome {
+                    set_source(&mut c.state.sources, &id, state, detail, count, now, changes);
+                }
+                Ok(())
+            })
+            .await?;
+        if before.is_some() {
+            open.change(|r, _| {
+                r.evidence = after;
+                Ok(())
+            })?;
+        }
+        Ok(())
+    }
+}
+
+fn told(sink: &ide_core::SharedSink) {
+    sink.emit(IdeEvent::FactoryChanged { revision: 0, tasks: Vec::new() });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn set_source(
+    all: &mut Vec<ide_factory::Source>,
+    id: &str,
+    state: SourceState,
+    detail: String,
+    read: u32,
+    now: f64,
+    mut changes: Vec<BriefLine>,
+) {
+    let at = all.iter().position(|s| s.id == id).unwrap_or_else(|| {
+        all.push(ide_factory::setup::waiting(id));
+        all.len() - 1
+    });
+    let s = &mut all[at];
+    s.state = state;
+    s.detail = detail;
+    s.read = read;
+    s.total = None;
+    // A failed try doesn't count as reading it.
+    if state == SourceState::Done {
+        s.last_ms = Some(now);
+    }
+    changes.append(&mut s.changes);
+    changes.truncate(MOST_CHANGES);
+    s.changes = changes;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Turning it off
+
+/// Whether the project's factory was turned off here ([`Factory::turn_off`]).
+pub fn is_off(paths: &FactoryPaths) -> bool {
+    paths.data.join(OFF).exists()
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the last reading saw
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+struct Kept {
+    tickets: Vec<TicketFact>,
+    newest_commit_ms: f64,
+    read_ms: Option<f64>,
+}
+
+fn kept_sources(paths: &FactoryPaths) -> IdeResult<Kept> {
+    match std::fs::read(paths.data.join(SOURCES)) {
+        // Only what changed since can't be said then.
+        Ok(text) => Ok(serde_json::from_slice(&text).unwrap_or_default()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Kept::default()),
+        Err(e) => Err(e.into()),
+    }
+}
+
+fn write_sources(paths: &FactoryPaths, kept: &Kept) -> IdeResult<()> {
+    let text = serde_json::to_vec(kept).map_err(|e| IdeError::internal(e.to_string()))?;
+    std::fs::create_dir_all(&paths.data)?;
+    ide_vfs::write_atomic_private(&paths.data.join(SOURCES), &text).map(|_| ())
+}
+
+fn keep_sources(paths: &FactoryPaths, tickets: &[TicketFact]) -> IdeResult<()> {
+    write_sources(paths, &Kept { tickets: tickets.to_vec(), newest_commit_ms: now_ms(), read_ms: Some(now_ms()) })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading
+
+async fn machine(host: &Arc<Host>, window: &str) -> Machine {
+    const GB: f64 = 1_073_741_824.0;
+    let metrics = crate::ops::host_metrics::host_metrics(host, window, false).await.ok();
+    Machine {
+        cores: metrics.as_ref().map(|m| m.cpu_cores).filter(|c| *c > 0),
+        memory_gb: metrics.as_ref().and_then(|m| m.memory_total_bytes).map(|b| b as f64 / GB),
+        free_disk_gb: metrics.as_ref().and_then(|m| m.disk_available_bytes).map(|b| b as f64 / GB),
+        now_ms: now_ms(),
+    }
+}
+
+/// Reads every wanted source. A source that fails says so and the others go on.
+async fn read(
+    host: &Arc<Host>,
+    window: &str,
+    project: &Arc<Project>,
+    open: &Arc<Open>,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let sink = project.sink.clone();
+    let (o, stop, git) = (open.clone(), cancel.clone(), project.git_executable());
+    let agents = project.agents.clone();
+    let home = dirs::home_dir();
+    host.blocking(move || {
+        let tell = || told(&sink);
+        read_local(&o, git.as_deref(), &stop, &tell)?;
+        read_sessions(&o, git.as_deref(), &sessions::Homes::find(home), &stop, &tell, || own_and_external(&agents))
+    })
+    .await?;
+
+    let keys: Vec<String> = {
+        let review = open.review.lock();
+        let e = review.as_ref().map(|r| &r.evidence);
+        let commits = e.into_iter().flat_map(|e| &e.commits).flat_map(|c| &c.refs);
+        let sessions = e.into_iter().flat_map(|e| &e.sessions).flat_map(|s| &s.refs);
+        commits.chain(sessions).filter(|r| !r.starts_with('#')).cloned().collect()
+    };
+    if open.wanted(source::GITHUB) {
+        open.progress(source::GITHUB, 0, None);
+        told(&project.sink);
+        let (root, stop) = (open.root.clone(), cancel.clone());
+        let read = host.blocking(move || trackers::github(&root, &stop)).await;
+        took(open, source::GITHUB, read)?;
+        told(&project.sink);
+    }
+    if open.wanted(source::JIRA) {
+        open.progress(source::JIRA, 0, None);
+        took(open, source::JIRA, trackers::jira(host, window, &keys, cancel).await)?;
+        told(&project.sink);
+    }
+    if open.wanted(source::AZURE) {
+        open.progress(source::AZURE, 0, None);
+        took(open, source::AZURE, trackers::azure(host, window, cancel).await)?;
+        told(&project.sink);
+    }
+    if open.wanted(source::AGENT) {
+        open.progress(source::AGENT, 0, None);
+        told(&project.sink);
+        let prompt = {
+            let review = open.review.lock();
+            review.as_ref().map(|r| understanding_prompt(&r.evidence, &r.setup.found)).unwrap_or_default()
+        };
+        match ask_agent(project, &open.root, prompt, cancel).await {
+            Ok((name, answer)) => open.change(|r, rules| {
+                let (state, detail) = match understand(&answer, &r.evidence, &r.setup.found) {
+                    Ok(understood) => {
+                        r.understood = understood;
+                        (SourceState::Done, format!("{name} read the findings. Only what they back up is used."))
+                    }
+                    Err(_) => (
+                        SourceState::Failed,
+                        format!("{name}'s answer could not be used. The cards come from the records alone."),
+                    ),
+                };
+                if let Some(s) = r.source(source::AGENT) {
+                    s.state = state;
+                    s.detail = detail;
+                    s.last_ms = Some(now_ms());
+                }
+                r.conclude(rules);
+                Ok(())
+            })?,
+            Err(e) if e.kind == ErrorKind::Cancelled => return Err(e),
+            Err(e) => open.end(
+                source::AGENT,
+                // A failure is tried again with the next start; a missing agent is not.
+                if e.kind == ErrorKind::NotFound { SourceState::Skipped } else { SourceState::Failed },
+                format!(
+                    "{}. Titles come from commits and tickets as they are, and who uses it is not worked out.",
+                    e.message.trim_end_matches('.')
+                ),
+                0,
+                |_| {},
+            )?,
+        }
+    }
+    Ok(())
+}
+
+fn tickets_line(count: usize, cut: bool) -> String {
+    let line = many(count, "ticket", "tickets");
+    if cut { format!("{line}, the newest ones. Older ones were not read.") } else { line }
+}
+
+fn took(open: &Open, id: &str, read: IdeResult<Read>) -> IdeResult<()> {
+    match read {
+        Ok(Read::Tickets { tickets, cut }) => {
+            open.end(id, SourceState::Done, tickets_line(tickets.len(), cut), tickets.len() as u32, |e| {
+                e.forget(id);
+                e.tickets.extend(tickets);
+            })
+        }
+        Ok(Read::NotUsed(why)) => open.end(id, SourceState::Skipped, why, 0, |_| {}),
+        Ok(Read::NotSignedIn(why)) => open.end(id, SourceState::NotSignedIn, why, 0, |_| {}),
+        Ok(Read::Failed(why)) => open.end(id, SourceState::Failed, why, 0, |_| {}),
+        Err(e) => open.failed(id, e),
+    }
+}
+
+/// Folders that hold keys and sign-ins, whatever their files are called.
+const SECRET_FOLDERS: &[&str] =
+    &[".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "Keychains"];
+
+/// Where an added source is: in the project, or anywhere on this machine that holds no secrets.
+fn added_place(root: &Path, path: &str) -> IdeResult<PathBuf> {
+    let home = dirs::home_dir();
+    let given = match (path.strip_prefix("~/"), &home) {
+        (Some(rest), Some(home)) => home.join(rest),
+        _ => root.join(path),
+    };
+    let real =
+        ide_core::canonicalize(&given).map_err(|e| IdeError::not_found(format!("{path} can't be opened: {e}")))?;
+    let secret = real.components().any(|c| SECRET_FOLDERS.iter().any(|s| c.as_os_str() == *s));
+    if secret || is_secret_file(&real.to_string_lossy()) {
+        return Err(IdeError::invalid(format!("{path} may hold secrets, so it is not read")));
+    }
+    let whole = |of: &Path| of == real.as_path();
+    if real.parent().is_none() || home.and_then(|h| ide_core::canonicalize(&h).ok()).is_some_and(|h| whole(&h)) {
+        return Err(IdeError::invalid("Pick a folder inside it. All of it is too much to read"));
+    }
+    if ide_core::canonicalize(root).is_ok_and(|r| whole(&r)) {
+        return Err(IdeError::invalid("The project itself is read already"));
+    }
+    Ok(real)
+}
+
+/// Documents and notes of one source.
+#[derive(Default)]
+struct TextRead {
+    docs: Vec<DocFact>,
+    notes: Vec<NoteFact>,
+    /// Files that were not read, and why.
+    left: Vec<String>,
+}
+
+impl TextRead {
+    fn count(&self) -> u32 {
+        (self.docs.len() + self.notes.len()) as u32
+    }
+
+    fn detail(&self) -> String {
+        let mut out =
+            format!("{}, {}", many(self.docs.len(), "document", "documents"), many(self.notes.len(), "note", "notes"));
+        for left in &self.left {
+            out.push_str(&format!(". {left}"));
+        }
+        out
+    }
+
+    /// Open items and notes that `before` did not have.
+    fn new_since(&self, before: &Evidence) -> Vec<String> {
+        let mut out = Vec::new();
+        for d in &self.docs {
+            let old = before.docs.iter().find(|o| o.path == d.path && o.from == d.from);
+            let new = d.open.iter().filter(|item| old.is_none_or(|o| !o.open.contains(item)));
+            out.extend(new.map(|item| format!("{} now lists: {item}", d.path)));
+            let done = old.into_iter().flat_map(|o| &o.open).filter(|item| d.done.contains(item));
+            out.extend(done.map(|item| format!("{} now says it is done: {item}", d.path)));
+        }
+        let new = self
+            .notes
+            .iter()
+            .filter(|n| !before.notes.iter().any(|o| o.path == n.path && o.text == n.text && o.from == n.from));
+        out.extend(new.map(|n| format!("New note in {}: {}", n.path, n.text)));
+        out
+    }
+
+    fn put(self, e: &mut Evidence, id: &str) {
+        e.forget(id);
+        e.docs.extend(self.docs);
+        e.notes.extend(self.notes);
+    }
+}
+
+/// Reads the documents or notes of `id`; an added source has both. Nothing is written anywhere.
+fn read_text(root: &Path, id: &str, cancel: &CancellationToken) -> IdeResult<TextRead> {
+    let mut out = TextRead::default();
+    let (root, listing) = match added_path(id) {
+        Some(path) => {
+            let place = added_place(root, path)?;
+            if place.is_dir() {
+                let listing = files::list(&place, cancel)?;
+                (place, listing)
+            } else {
+                let name = place.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let folder = place.parent().map(Path::to_path_buf).unwrap_or_default();
+                (folder, files::Listing { paths: vec![name], ..Default::default() })
+            }
+        }
+        None => (root.to_path_buf(), files::list(root, cancel)?),
+    };
+    if id != source::NOTES {
+        let (docs, left) = files::docs(&root, &listing, cancel)?;
+        out.docs = docs;
+        if left > 0 {
+            out.left.push(format!("{left} more documents were not read"));
+        }
+    }
+    if id != source::DOCS {
+        let (notes, unread) = files::notes(&root, &listing, |_, _| {}, cancel)?;
+        out.notes = notes;
+        if unread > 0 || listing.cut {
+            out.left.push(format!("{} not read because of size", many(unread, "file was", "files were")));
+        }
+    }
+    if listing.secrets > 0 {
+        out.left.push(format!("{} with secrets left closed", many(listing.secrets, "file", "files")));
+    }
+    if added_path(id).is_some() {
+        out.docs.iter_mut().for_each(|d| d.from = id.into());
+        out.notes.iter_mut().for_each(|n| n.from = id.into());
+    }
+    Ok(out)
+}
+
+/// The project's files and its Git history.
+fn read_local(open: &Open, git: Option<&Path>, cancel: &CancellationToken, tell: &dyn Fn()) -> IdeResult<()> {
+    let root = open.root.as_path();
+    let branch = history::main_branch(root, git, cancel)?;
+    let listing = files::list(root, cancel)?;
+    let facts = files::facts(root, &listing);
+    // Shown once with the review; a skill that can't be read says why itself.
+    let skills = super::skills::for_review(&open.paths, dirs::home_dir().as_deref(), now_ms())?;
+    open.change(|r, _| {
+        r.setup.skills = skills;
+        // What the person left out stays out.
+        let skipped = r.source(source::CHECKS).is_none_or(|s| s.state == SourceState::Skipped);
+        r.evidence.project = facts.clone();
+        r.evidence.project.branch = branch.clone().unwrap_or_default();
+        if skipped {
+            r.evidence.forget(source::CHECKS);
+        }
+        Ok(())
+    })?;
+    if open.wanted(source::COMMITS) {
+        open.progress(source::COMMITS, 0, None);
+        tell();
+        match branch.as_deref().map(|b| history::commits(root, git, b, cancel)) {
+            None => open.end(source::COMMITS, SourceState::Skipped, "There are no commits yet".into(), 0, |_| {})?,
+            Some(Ok((commits, left))) => {
+                let mut detail = many(commits.len(), "commit", "commits");
+                if left > 0 {
+                    detail.push_str(&format!(". {left} older ones were not read"));
+                }
+                open.end(source::COMMITS, SourceState::Done, detail, commits.len() as u32, |e| {
+                    e.commits = commits;
+                    files::areas_from_history(e);
+                })?;
+            }
+            Some(Err(e)) => open.failed(source::COMMITS, e)?,
+        }
+        tell();
+    }
+    if open.wanted(source::WORKTREES) {
+        match history::worktrees(root, git, cancel) {
+            Ok((trees, unread)) => {
+                let dirty = trees.iter().filter(|t| !t.dirty.is_empty()).count();
+                let mut detail = many(trees.len(), "checkout", "checkouts");
+                if dirty > 0 {
+                    detail.push_str(&format!(", {dirty} with work that is not committed"));
+                }
+                if !unread.is_empty() {
+                    detail.push_str(&format!(". Not readable: {}", unread.join(", ")));
+                }
+                open.end(source::WORKTREES, SourceState::Done, detail, trees.len() as u32, |e| e.worktrees = trees)?;
+            }
+            Err(e) if branch.is_none() && e.kind != ErrorKind::Cancelled => {
+                open.end(source::WORKTREES, SourceState::Skipped, "The project is not in Git yet".into(), 0, |_| {})?;
+            }
+            Err(e) => open.failed(source::WORKTREES, e)?,
+        }
+        tell();
+    }
+    if open.wanted(source::DOCS) {
+        let (docs, left) = files::docs(root, &listing, cancel)?;
+        let mut detail = many(docs.len(), "document", "documents");
+        if left > 0 {
+            detail.push_str(&format!(". {left} more were not read"));
+        }
+        open.end(source::DOCS, SourceState::Done, detail, docs.len() as u32, |e| {
+            e.forget(source::DOCS);
+            e.docs.extend(docs);
+        })?;
+        tell();
+    }
+    if open.wanted(source::CHECKS) {
+        let read = facts.tests.len() + facts.ci.len();
+        let detail = if read == 0 {
+            "No test command and no automatic build were found".to_owned()
+        } else {
+            format!(
+                "{}, {}",
+                many(facts.tests.len(), "command", "commands"),
+                many(facts.ci.len(), "automatic build", "automatic builds")
+            )
+        };
+        open.end(source::CHECKS, SourceState::Done, detail, read as u32, |_| {})?;
+        tell();
+    }
+    if open.wanted(source::NOTES) {
+        let progress = |read, total| {
+            open.progress(source::NOTES, read, Some(total));
+            tell();
+        };
+        let (notes, unread) = files::notes(root, &listing, progress, cancel)?;
+        let mut detail = many(notes.len(), "note", "notes");
+        if unread > 0 || listing.cut {
+            detail.push_str(&format!(". {} not read because of size", many(unread, "file was", "files were")));
+        }
+        if listing.secrets > 0 {
+            detail.push_str(&format!(". {} with secrets left closed", many(listing.secrets, "file", "files")));
+        }
+        open.end(source::NOTES, SourceState::Done, detail, notes.len() as u32, |e| {
+            e.forget(source::NOTES);
+            e.notes.extend(notes);
+        })?;
+        tell();
+    }
+    let added: Vec<String> = open
+        .setup()
+        .map(|s| s.sources.into_iter().map(|s| s.id).filter(|id| added_path(id).is_some()).collect())
+        .unwrap_or_default();
+    for id in added.iter().filter(|id| open.wanted(id)) {
+        open.read_added(id, cancel)?;
+        tell();
+    }
+    Ok(())
+}
+
+fn read_sessions(
+    open: &Open,
+    git: Option<&Path>,
+    homes: &sessions::Homes,
+    cancel: &CancellationToken,
+    tell: &dyn Fn(),
+    find: impl FnOnce() -> Vec<ide_agent::ExternalSession>,
+) -> IdeResult<()> {
+    if !open.wanted(source::SESSIONS) {
+        return Ok(());
+    }
+    open.progress(source::SESSIONS, 0, None);
+    tell();
+    let found = find();
+    let mut checkouts = vec![open.root.clone()];
+    if let Ok((trees, _)) = history::worktrees(&open.root, git, cancel) {
+        checkouts.extend(trees.into_iter().map(|t| PathBuf::from(t.path)));
+    }
+    let progress = |read, total| {
+        open.progress(source::SESSIONS, read, Some(total));
+        if read % 10 == 0 {
+            tell();
+        }
+    };
+    let read = sessions::read(&found, homes, &checkouts, progress, cancel)?;
+    let dated = read.iter().filter(|s| !s.transcript).count();
+    let mut detail = many(read.len(), "session", "sessions");
+    if dated > 0 {
+        detail.push_str(&format!(". {dated} without a readable transcript, so only the dates are known"));
+    }
+    open.end(source::SESSIONS, SourceState::Done, detail, read.len() as u32, |e| e.sessions = read)?;
+    tell();
+    Ok(())
+}
+
+/// Sessions of this project: the ones OpenIDEA keeps and the agents' own.
+fn own_and_external(agents: &ide_agent::AgentManager) -> Vec<ide_agent::ExternalSession> {
+    let mut all = agents.external_sessions(SessionScope::Project);
+    all.extend(own_tasks(agents).into_iter().filter_map(|t| {
+        Some(ide_agent::ExternalSession {
+            provider: agents.base_provider_id(&t.provider),
+            session_id: agents.session_id(&t.id).ok().flatten()?,
+            title: t.title,
+            cwd: Some(t.cwd.0.to_string_lossy().into_owned()),
+            updated_ms: t.updated_ms,
+            created_ms: Some(t.created_ms),
+            in_use: false,
+            forkable: false,
+        })
+    }));
+    all.sort_by(|a, b| b.updated_ms.total_cmp(&a.updated_ms));
+    all
+}
+
+fn own_tasks(agents: &ide_agent::AgentManager) -> Vec<ide_agent::AgentTask> {
+    let name = format!("factory-setup-{}", uuid::Uuid::new_v4());
+    let all = agents.subscribe_as(&name, Arc::new(|_| {}));
+    agents.unsubscribe(&name);
+    all
+}
+
+/// One question to an installed agent that may use no tools. Its name and its answer.
+async fn ask_agent(
+    project: &Arc<Project>,
+    root: &Path,
+    prompt: String,
+    cancel: &CancellationToken,
+) -> IdeResult<(String, String)> {
+    let agents = project.agents.clone();
+    let a = agents.clone();
+    let claude =
+        crate::ops::blocking(move || Ok(a.providers().into_iter().find(|p| p.id == "claude" && p.installed))).await?;
+    // Only Claude Code can be held to answering without tools in a way that is checked.
+    let claude =
+        claude.ok_or_else(|| IdeError::not_found("No agent that can read this without tools is installed here"))?;
+    let choice = |id: &str, value: &str| AgentConfigChoice { id: id.into(), value: value.into() };
+    let task = agents
+        .create(NewAgentTask {
+            project_root: Some(root.to_path_buf().into()),
+            prompt: AgentPrompt { text: prompt, ..Default::default() },
+            provider: claude.id,
+            config: vec![choice("model", "sonnet"), choice("mode", "plan")],
+            isolation: Isolation::Local,
+            ephemeral: true,
+            prompt_optimization: true,
+            ..Default::default()
+        })
+        .await?;
+    let answer = answer_of(&agents, &task.id, cancel).await;
+    if answer.is_err() {
+        let _ = agents.cancel(&task.id, None);
+    }
+    if let Err(e) = agents.delete(&task.id, false, true).await {
+        tracing::warn!("removing the setup's question: {e}");
+    }
+    answer.map(|text| (claude.name, text))
+}
+
+async fn answer_of(agents: &ide_agent::AgentManager, id: &str, cancel: &CancellationToken) -> IdeResult<String> {
+    let until = tokio::time::Instant::now() + UNDERSTANDING;
+    loop {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        if tokio::time::Instant::now() > until {
+            return Err(IdeError::unavailable("The agent took too long"));
+        }
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let task = agents.task_snapshot(id);
+        match task.as_ref().map(|t| t.status) {
+            Some(AgentStatus::Starting | AgentStatus::Running) => {}
+            Some(AgentStatus::Ready) => break,
+            Some(AgentStatus::Limited) => return Err(IdeError::unavailable("The agent's usage limit is reached")),
+            Some(AgentStatus::NeedsInput) => {
+                return Err(IdeError::unavailable("The agent asked for more than it may do"));
+            }
+            _ => {
+                let why = task
+                    .and_then(|t| t.error)
+                    .map(|why| ide_factory::setup::short(why.trim(), 200))
+                    .filter(|why| !why.is_empty());
+                return Err(IdeError::unavailable(match why {
+                    Some(why) => format!("The agent could not answer: {why}"),
+                    None => "The agent could not answer".to_owned(),
+                }));
+            }
+        }
+    }
+    let text: Vec<String> = agents
+        .entries(id, None)?
+        .into_iter()
+        .filter_map(|e| match e {
+            AgentEntry::Agent { text } => Some(text),
+            _ => None,
+        })
+        .collect();
+    if text.is_empty() { Err(IdeError::unavailable("The agent gave no answer")) } else { Ok(text.join("\n")) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A new project
+
+/// Gives a new project what the first task starts from: the files of the kind's template, when it
+/// has one that needs no download and the folder is still empty, and a first commit.
+async fn begin(host: &Arc<Host>, paths: &FactoryPaths, setup: &Setup) -> IdeResult<()> {
+    let generator = (setup.kind.id == "web").then_some("html");
+    let (root, branch) = (paths.root.clone(), setup.delegation.branch.clone());
+    host.blocking(move || begin_at(&root, generator, &branch)).await
+}
+
+fn begin_at(root: &Path, generator: Option<&str>, branch: &str) -> IdeResult<()> {
+    if ide_vcs::Repo::discover(root)?.is_none() {
+        ide_vcs::init(root)?;
+    }
+    if git::commit_of(root, "HEAD")?.is_some() {
+        return Ok(());
+    }
+    // The project may be a folder in a repository that isn't its own.
+    let own = root.join(".git");
+    if !own.is_dir() {
+        return Ok(());
+    }
+    let mut starter: Vec<String> = Vec::new();
+    let empty = std::fs::read_dir(root)?.flatten().all(|e| e.file_name() == ".git");
+    if let Some(generator) = generator.filter(|_| empty) {
+        let request = ide_scaffold::CreateRequest {
+            generator: generator.into(),
+            location: own.clone().into(),
+            name: ide_scaffold::free_name(&own, "openidea-starter"),
+            git: false,
+            values: ide_scaffold::Values::default(),
+        };
+        let made = ide_scaffold::create(&request, None, &CancellationToken::new(), &|_| {})?;
+        for entry in std::fs::read_dir(&made)? {
+            let entry = entry?;
+            std::fs::rename(entry.path(), root.join(entry.file_name()))?;
+            starter.push(entry.file_name().to_string_lossy().into_owned());
+        }
+        std::fs::remove_dir(&made)?;
+    }
+    git::text(root, &["symbolic-ref", "HEAD", &git::branch_ref(branch)])?;
+    if !starter.is_empty() {
+        let names = starter.iter().map(String::as_str);
+        git::text(root, &["add", "--"].into_iter().chain(names).collect::<Vec<_>>())?;
+    }
+    // Files the person already has there stay theirs to commit.
+    let identity = git::identity(root)?;
+    let mut args: Vec<&str> = identity.iter().map(String::as_str).collect();
+    args.extend(["commit", "--quiet", "--no-verify", "--allow-empty", "-m", "Start the project"]);
+    git::text(root, &args).map(|_| ())
+}

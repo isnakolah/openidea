@@ -1,6 +1,7 @@
 //! Input for the game, in Godot's `InputEvent` bytes (`core/input/input_event_codec.cpp`).
 
 use serde::Deserialize;
+use serde_json::json;
 use specta::Type;
 
 const SHIFT: u8 = 1;
@@ -61,9 +62,49 @@ pub enum GameInput {
     },
 }
 
+const SPECIAL: u32 = 1 << 22;
+const F1: u32 = SPECIAL | 0x1c;
+/// Web `KeyboardEvent.code`s with Godot's keys; letters, digits and function keys follow a rule.
+/// Where both sides of the keyboard give one key, the left comes first.
+const KEYS: &[(&str, u32)] = &[
+    ("Space", 0x20),
+    ("Quote", 0x27),
+    ("Comma", 0x2c),
+    ("Minus", 0x2d),
+    ("Period", 0x2e),
+    ("Slash", 0x2f),
+    ("Semicolon", 0x3b),
+    ("Equal", 0x3d),
+    ("BracketLeft", 0x5b),
+    ("Backslash", 0x5c),
+    ("BracketRight", 0x5d),
+    ("Backquote", 0x60),
+    ("Escape", SPECIAL | 0x01),
+    ("Tab", SPECIAL | 0x02),
+    ("Backspace", SPECIAL | 0x04),
+    ("Enter", SPECIAL | 0x05),
+    ("NumpadEnter", SPECIAL | 0x06),
+    ("Delete", SPECIAL | 0x08),
+    ("Home", SPECIAL | 0x0d),
+    ("End", SPECIAL | 0x0e),
+    ("ArrowLeft", SPECIAL | 0x0f),
+    ("ArrowUp", SPECIAL | 0x10),
+    ("ArrowRight", SPECIAL | 0x11),
+    ("ArrowDown", SPECIAL | 0x12),
+    ("PageUp", SPECIAL | 0x13),
+    ("PageDown", SPECIAL | 0x14),
+    ("ShiftLeft", SPECIAL | 0x15),
+    ("ShiftRight", SPECIAL | 0x15),
+    ("ControlLeft", SPECIAL | 0x16),
+    ("ControlRight", SPECIAL | 0x16),
+    ("MetaLeft", SPECIAL | 0x17),
+    ("MetaRight", SPECIAL | 0x17),
+    ("AltLeft", SPECIAL | 0x18),
+    ("AltRight", SPECIAL | 0x18),
+];
+
 /// Godot's key for a web `KeyboardEvent.code`.
 pub fn key_code(code: &str) -> Option<u32> {
-    const SPECIAL: u32 = 1 << 22;
     if let Some(letter) = code.strip_prefix("Key").or_else(|| code.strip_prefix("Digit")) {
         return match letter.as_bytes() {
             [c] if c.is_ascii_alphanumeric() => Some(u32::from(*c)),
@@ -71,40 +112,42 @@ pub fn key_code(code: &str) -> Option<u32> {
         };
     }
     if let Some(n) = code.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()) {
-        return (1..=24).contains(&n).then_some(SPECIAL | (0x1b + n));
+        return (1..=24).contains(&n).then(|| F1 + n - 1);
     }
-    Some(match code {
-        "Space" => 0x20,
-        "Quote" => 0x27,
-        "Comma" => 0x2c,
-        "Minus" => 0x2d,
-        "Period" => 0x2e,
-        "Slash" => 0x2f,
-        "Semicolon" => 0x3b,
-        "Equal" => 0x3d,
-        "BracketLeft" => 0x5b,
-        "Backslash" => 0x5c,
-        "BracketRight" => 0x5d,
-        "Backquote" => 0x60,
-        "Escape" => SPECIAL | 0x01,
-        "Tab" => SPECIAL | 0x02,
-        "Backspace" => SPECIAL | 0x04,
-        "Enter" => SPECIAL | 0x05,
-        "NumpadEnter" => SPECIAL | 0x06,
-        "Delete" => SPECIAL | 0x08,
-        "Home" => SPECIAL | 0x0d,
-        "End" => SPECIAL | 0x0e,
-        "ArrowLeft" => SPECIAL | 0x0f,
-        "ArrowUp" => SPECIAL | 0x10,
-        "ArrowRight" => SPECIAL | 0x11,
-        "ArrowDown" => SPECIAL | 0x12,
-        "PageUp" => SPECIAL | 0x13,
-        "PageDown" => SPECIAL | 0x14,
-        "ShiftLeft" | "ShiftRight" => SPECIAL | 0x15,
-        "ControlLeft" | "ControlRight" => SPECIAL | 0x16,
-        "MetaLeft" | "MetaRight" => SPECIAL | 0x17,
-        "AltLeft" | "AltRight" => SPECIAL | 0x18,
-        _ => return None,
+    KEYS.iter().find(|(name, _)| *name == code).map(|(_, key)| *key)
+}
+
+/// The web name of one of Godot's keys.
+pub fn key_name(key: u32) -> Option<String> {
+    match (key, char::from_u32(key)) {
+        (_, Some(c)) if c.is_ascii_uppercase() => Some(format!("Key{c}")),
+        (_, Some(c)) if c.is_ascii_digit() => Some(format!("Digit{c}")),
+        (F1.., _) if key < F1 + 24 => Some(format!("F{}", key - F1 + 1)),
+        _ => KEYS.iter().find(|(_, k)| *k == key).map(|(name, _)| (*name).to_owned()),
+    }
+}
+
+/// The bridge's event for `input`, whose positions are parts of the picture (0 to 1); `None` for a
+/// key Godot doesn't know.
+pub(crate) fn event(input: &GameInput) -> Option<serde_json::Value> {
+    let with = |mut event: serde_json::Value, m: &Modifiers| {
+        for (name, on) in [("shift", m.shift), ("ctrl", m.ctrl), ("alt", m.alt), ("meta", m.meta)] {
+            event[name] = on.into();
+        }
+        event
+    };
+    Some(match input {
+        GameInput::Key { code, text, pressed, modifiers, .. } => with(
+            json!({ "type": "key", "key": key_code(code)?, "pressed": pressed,
+                "unicode": text.chars().next().map_or(0, u32::from) }),
+            modifiers,
+        ),
+        GameInput::MouseButton { x, y, button, pressed, modifiers, .. } => {
+            with(json!({ "type": "button", "button": button, "pressed": pressed, "x": x, "y": y }), modifiers)
+        }
+        GameInput::MouseMove { x, y, dx, dy, modifiers, .. } => {
+            with(json!({ "type": "move", "x": x, "y": y, "dx": dx, "dy": dy }), modifiers)
+        }
     })
 }
 
@@ -159,6 +202,9 @@ mod tests {
         assert_eq!(key_code("KeyÄ"), None);
         assert_eq!(key_code("F25"), None);
         assert_eq!(key_code("Nope"), None);
+        for code in ["KeyW", "Digit3", "Space", "ArrowLeft", "ShiftLeft", "F1", "F24"] {
+            assert_eq!(key_name(key_code(code).unwrap()).as_deref(), Some(code));
+        }
     }
 
     #[test]
