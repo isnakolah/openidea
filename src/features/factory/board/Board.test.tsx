@@ -108,7 +108,8 @@ function orders(name = "Main") {
   useFactory.setState({ factory: scene.factory, selected: null });
   return scene.factory!;
 }
-const rail = () => screen.getByRole("button", { name: /^Show Done/ });
+/** The strip of Done; a search that only finished cards match offers a button of the same name. */
+const rail = () => screen.getAllByRole("button", { name: /^Show Done/ }).find((b) => b.dataset.lane === "done")!;
 
 it("keeps Done a strip with its count until it is opened, and remembers the choice", () => {
   orders();
@@ -130,7 +131,7 @@ it("keeps Done a strip with its count until it is opened, and remembers the choi
 it("goes on from the last card to Done, and back", () => {
   orders();
   render(<BoardEditor />);
-  card(48).focus();
+  act(() => card(48).focus());
   fireEvent.keyDown(card(48), { key: "ArrowRight" });
   expect(document.activeElement).toBe(rail());
   fireEvent.keyDown(rail(), { key: "ArrowLeft" });
