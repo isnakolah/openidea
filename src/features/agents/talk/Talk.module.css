@@ -5,12 +5,6 @@
 .stream {
   padding-right: var(--agent-chat-stream-padding);
 }
-.question {
-  flex: 0 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  border-bottom: 1px solid var(--border);
-}
 .answered {
   display: flex;
   align-items: flex-start;

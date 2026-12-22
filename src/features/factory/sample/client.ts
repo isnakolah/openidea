@@ -125,36 +125,74 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
-    if (action.type === "post") {
+    if (action.type === "post" || action.type === "askLead") {
+      const ask = action.type === "askLead" ? action : null;
+      const post = action.type === "post" ? action : null;
+      const to = factory.members.find((m) => m.role === "lead");
       const message: Message = {
         id: `sample-${++posted}`,
-        task: action.task,
+        task: post?.task ?? null,
         kind: "text",
         author: "You",
         text: action.text,
         atMs: now(),
         editedMs: null,
         earlier: [],
-        replyTo: action.replyTo,
+        replyTo: post?.replyTo ?? null,
         round: null,
         candidate: null,
-        deliveries: [],
+        deliveries:
+          ask && to?.state === "notAnswering"
+            ? [
+                {
+                  id: `sample-delivery-${posted}`,
+                  to: to.name,
+                  member: to.name,
+                  state: "queued",
+                  atMs: now(),
+                  reason: null,
+                  answer: null,
+                  attempts: 0,
+                },
+              ]
+            : [],
         proof: action.proof,
         grant: null,
         decision: null,
         change: null,
         links: [],
-        pin: action.pin,
+        pin: post?.pin ?? null,
         trail: null,
+        about: ask?.about ?? null,
       };
-      task = action.task;
+      ({ task } = message);
       const detail = task === null ? undefined : scene.tasks?.[task];
       if (task === null) next = { ...next, leadTalk: [...next.leadTalk, message] };
       else if (detail) scene.tasks![task] = { ...detail, messages: [...detail.messages, message] };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
-    else if (action.type === "decide")
-      next = { ...next, decisions: next.decisions.filter((d) => d.id !== action.decision) };
+    else if (action.type === "decide") {
+      const asked = next.decisions.find((d) => d.id === action.decision);
+      next = {
+        ...next,
+        decisions: next.decisions.filter((d) => d !== asked),
+        cards: next.cards.map((c) =>
+          c.id === asked?.task && c.state === "needsYou" ? { ...c, state: "building" } : c,
+        ),
+      };
+    } else if (action.type === "setModel")
+      next = {
+        ...next,
+        members: next.members.map((m) =>
+          m.name === action.member
+            ? {
+                ...m,
+                model: action.model,
+                ...(m.state === "notAnswering" && { state: "idle" as const, activity: null, sinceMs: null }),
+              }
+            : m,
+        ),
+      };
     else if (action.type === "dismissRecap") next = { ...next, recap: null };
     else if (action.type === "dismissResumed") next = { ...next, resumed: null };
     else if (action.type === "setLimits") next = { ...next, limits: action.limits };

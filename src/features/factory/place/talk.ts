@@ -1,11 +1,10 @@
-/** What the person and the Lead said to each other, out of a record that also holds the team's own talk. */
+/** What the person and the Lead said to each other. What is said on a task stands in its activity. */
 import { tx } from "@/platform/i18n";
-import type { Decision, Member, Message, TaskCard } from "@/platform/ipc";
+import type { Decision, Member, Message, PassedOn } from "@/platform/ipc";
 import { lead } from "../board/model";
-import { inOneVoice } from "../shared/voice";
 
-type Said =
-  | { kind: "you" | "them"; id: string; text: string; atMs: number; message: Message | null }
+export type Said =
+  | { kind: "you" | "them"; id: string; atMs: number; message: Message }
   | { kind: "answered"; id: string; question: string; answer: string };
 
 /**
@@ -29,15 +28,11 @@ function isTold(
 
 const answerOf = (d: Decision): string => d.options.find((o) => o.id === d.answer)?.label ?? tx("Answered");
 
-/**
- * The conversation about `about`: a task, or the whole work with `null`. A question that waits is
- * asked over the message box; only its reason stands here.
- */
+/** The conversation in `messages`. A question that waits stands over the message box, not here. */
 export function talkOf(
   messages: readonly Message[],
   decisions: readonly Decision[],
   members: readonly Member[],
-  about: number | null,
 ): Said[] {
   const leadName = lead({ members: [...members] })?.name;
   const byId = new Map(messages.map((m) => [m.id, m]));
@@ -55,41 +50,35 @@ export function talkOf(
     const { id, atMs } = m;
     if (m.decision) {
       const d = asked.get(m.decision);
-      if (!d || met.has(d.id)) continue;
+      if (!d || d.state !== "answered" || d.task !== null || met.has(d.id)) continue;
       met.add(d.id);
-      if (d.why && d.task === about)
-        out.push({ kind: "them", id, text: inOneVoice(d.why), atMs: d.askedMs, message: null });
-      if (d.state === "answered")
-        out.push({
-          kind: "answered",
-          id: `answer:${id}`,
-          question: d.question,
-          answer: words.get(d.id) ?? answerOf(d),
-        });
+      out.push({ kind: "answered", id: `answer:${id}`, question: d.question, answer: words.get(d.id) ?? answerOf(d) });
     } else if (m.author === "You") {
       if (m.kind === "text" || m.kind === "handoff" || m.kind === "round")
-        out.push({ kind: "you", id, text: inOneVoice(m.text), atMs, message: m });
-    } else if (isTold(m, leadName, byId, answers))
-      out.push({ kind: "them", id, text: inOneVoice(m.text), atMs, message: m });
+        out.push({ kind: "you", id, atMs, message: m });
+    } else if (isTold(m, leadName, byId, answers) && (m.task === null || m.replyTo === null))
+      out.push({ kind: "them", id, atMs, message: m });
   }
   return out;
 }
 
-/** What a record without any news says about its task, so that the conversation is never empty. */
-export function standing(card: TaskCard): string | null {
-  if (card.state === "done")
-    return card.version === null ? tx("This is done.") : tx`This is done. You have it in Version ${card.version}.`;
-  if (card.state === "planned") return tx("I haven't started on this yet.");
-  return null;
+/**
+ * What was handed to a task out of each message, under the Lead's answer to it, or under the message
+ * itself until there is one.
+ */
+export function passedBy(said: readonly Said[]): ReadonlyMap<string, readonly PassedOn[]> {
+  const out = new Map<string, readonly PassedOn[]>();
+  for (const l of said) {
+    if (l.kind !== "you" || !l.message.passed?.length) continue;
+    const answer = said.findLast((a) => a.kind === "them" && a.message.replyTo === l.id);
+    const at = answer?.id ?? l.id;
+    out.set(at, [...(out.get(at) ?? []), ...l.message.passed]);
+  }
+  return out;
 }
 
-/** What is being done on `card` now, without who does it. */
-export function doingNow(card: TaskCard, holder: Member | undefined): { text: string; sinceMs: number | null } | null {
-  if (holder?.state !== "working" || holder.task !== card.id) return null;
-  const doing = holder.activity && holder.activity !== card.title ? holder.activity : null;
-  const text = doing ?? (card.state === "testing" ? tx("Trying it out") : tx("Building it"));
-  return { text, sinceMs: holder.sinceMs };
-}
-
-/** Words typed while a question waits: a question of theirs goes to the Lead, all else is the answer. */
-export const asksBack = (text: string): boolean => /[?？]["'”’)]*$/.test(text.trim());
+/** The Lead still has an answer to give. */
+export const awaited = (said: readonly Said[]): boolean =>
+  said.some(
+    (l) => l.kind === "you" && l.message.deliveries.some((d) => d.state === "queued" || d.state === "pickedUp"),
+  );

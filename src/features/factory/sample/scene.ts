@@ -20,6 +20,7 @@ import { toolWindowService } from "@/workbench/contributions";
 import { boardScenes } from "./scenes/board";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
+import { leadScenes } from "./scenes/lead";
 import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
@@ -51,6 +52,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...taskScenes,
+  ...leadScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

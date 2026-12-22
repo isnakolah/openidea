@@ -82,6 +82,14 @@ export interface PickOptions {
   quiet?: boolean;
 }
 
+/** One conversation for a whole source: it stays while another of its rows is picked. */
+export interface AgentWhole {
+  /** The row whose conversation it is. */
+  row: string;
+  /** In the window's header, in place of the list: who it is with and how they are. */
+  Title: ComponentType;
+}
+
 export interface AgentSource {
   id: string;
   /** Lower first. */
@@ -104,6 +112,7 @@ export interface AgentSource {
   tabIcon(key: string): string;
   onPick?(key: string): void;
   Conversation: ComponentType<{ row: string }>;
+  whole?: AgentWhole;
   /** At the right of the conversation's title. */
   Tools?: ComponentType<{ row: string }>;
   /** At the right of the tab's views: where the work is, what else can be done with it. */
@@ -202,6 +211,9 @@ export function foldAgents(folded: boolean): void {
 
 export const agentSourceOf = (key: string | null): AgentSource | undefined =>
   key === null ? undefined : useAgentPlace.getState().sources.find((s) => s.owns(key));
+
+/** The row whose conversation shows while `key` is picked. */
+export const conversationRow = (key: string | null): string | null => agentSourceOf(key)?.whole?.row ?? key;
 
 /** The row the tab and the conversation are about: the picked one, else the first source's home. */
 export function pickedAgent(s: Pick<AgentsState, "picked" | "sources"> = useAgentPlace.getState()): string | null {

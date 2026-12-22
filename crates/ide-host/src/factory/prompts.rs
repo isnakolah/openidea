@@ -372,7 +372,11 @@ fn looked_at(about: &TalkAbout) -> String {
     on_screen.extend(about.ticket.as_deref().map(|t| format!("ticket {}", line(t))));
     on_screen.extend(about.file.as_deref().map(|f| format!("file {}", line(f))));
     on_screen.retain(|s| !s.is_empty());
-    let mut out = format!("\nOn their screen: {}.", on_screen.join(", "));
+    let mut out = String::new();
+    // Something can be asked about from a page that says nothing itself.
+    if !on_screen.is_empty() {
+        let _ = write!(out, "\nOn their screen: {}.", on_screen.join(", "));
+    }
     if let Some(quote) = &about.quote {
         let on = quote.task.map(|t| format!(" on #{t}")).unwrap_or_default();
         let _ = write!(out, "\nThey ask about this, from {}{on}:\n{}", line(&quote.label), quoted(&quote.text));

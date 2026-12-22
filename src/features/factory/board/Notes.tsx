@@ -9,6 +9,8 @@ import { clock, restartedName } from "../shared/format";
 import { Note } from "../shared/ui";
 import { act, refreshFactory, refused, useFactory } from "../store";
 import { Synced } from "./Inspecting";
+import { leadAway } from "./model";
+import { RestartLead } from "./Restart";
 import { setView } from "./view";
 
 export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
@@ -66,6 +68,11 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
             : resumed.held.length === 1
               ? tx`#${heldTask!} is held: it could not go on safely.`
               : tx`${resumed.held.length} tasks are held: they could not go on safely.`}
+        </Note>
+      )}
+      {leadAway(factory) && !lost && (
+        <Note tone="warning" action={<RestartLead factory={factory} />}>
+          <b>{tx("The Lead is not answering.")}</b> {tx("It is tried again by itself, so you can simply wait.")}
         </Note>
       )}
       {factory.paused && !lost && (

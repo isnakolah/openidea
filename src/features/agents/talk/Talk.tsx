@@ -1,31 +1,14 @@
 /** The agents' chat over a conversation another feature keeps (`TalkProps`). */
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-  type UIEvent,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import { Icon, IconButton, Spinner } from "@/ui";
-import { ReportLine } from "@/workbench/ChatCard";
-import type { TalkLine, TalkProps, TalkQuestion } from "@/workbench/contributions";
-import type { AgentEntry } from "@/bindings";
+import type { TalkLine, TalkProps } from "@/workbench/contributions";
 import { Composer } from "../Composer";
 import { canSend, isAttachment } from "../composerModel";
-import { formatSentAt } from "../conversation";
-import { Markdown } from "../Markdown";
-import { ReferencedText } from "../ReferenceChip";
 import { composerDraft, removeComposerDraft, updateComposer, useAgents } from "../store";
 import { SubmitButton } from "../SubmitButton";
 import { RecipientChoice } from "../place/RecipientChoice";
-import { QuestionForm, type QuestionAnswer } from "../session/QuestionForm";
-import type { RowTask } from "../session/shared";
 import { Elapsed } from "../session/WorkingRow";
 import session from "../Session.module.css";
 import styles from "./Talk.module.css";
@@ -34,9 +17,6 @@ const NO_COMMANDS: never[] = [];
 const NO_CONFIG: never[] = [];
 /** So close to the end, new lines take the page along. */
 const NEAR_END = 40;
-
-/** How agents mark the answer they would pick; the form shows it as a tag. */
-const RECOMMENDED = " (Recommended)";
 
 const draftKey = (id: string) => `talk:${id}`;
 const carets = new Map<string, () => void>();
@@ -49,108 +29,15 @@ export function writeIn(id: string, text: string): void {
   requestAnimationFrame(() => carets.get(key)?.());
 }
 
-/** The fields the chat's parts read of a session, for a conversation that has none. */
-const rowTask = (id: string, root: string): RowTask => ({
-  id,
-  provider: "claude",
-  cwd: root,
-  projectRoot: root,
-  status: "ready",
-  error: null,
-  isolation: "local",
-  branch: null,
-  base: null,
-});
-
-function Line({ line, root }: { line: TalkLine; root: string }) {
-  if (line.kind === "answered")
-    return (
-      <div className={styles.answered}>
-        <Icon name="green-checkmark" size={14} />
-        <span>
-          {line.question}
-          <b>{line.answer}</b>
-        </span>
-      </div>
-    );
-  const time = line.atMs !== null && (
-    <span className={session.messageTime} title={new Date(line.atMs).toLocaleString()}>
-      {formatSentAt(line.atMs)}
-    </span>
-  );
-  if (line.kind === "you")
-    return (
-      <div className={clsx(session.message, session.userMessage)}>
-        <div className={session.messageHead}>{time}</div>
-        {line.text && (
-          <div className={session.user}>
-            <ReferencedText text={line.text} cwd={root} />
-          </div>
-        )}
-        {line.below}
-      </div>
-    );
+function Line({ line }: { line: TalkLine }) {
+  if (line.kind !== "answered") return line.node;
   return (
-    <div className={session.agentMessage}>
-      <div className={session.agentCard}>
-        <Markdown text={line.text} cwd={root} projectRoot={root} />
-      </div>
-      {line.below}
-      {time && <div className={session.messageFooter}>{time}</div>}
-    </div>
-  );
-}
-
-function Question({
-  question,
-  task,
-  drafts,
-  onLater,
-}: {
-  question: TalkQuestion;
-  task: RowTask;
-  drafts: RefObject<Map<string, QuestionAnswer[]>>;
-  onLater: () => void;
-}) {
-  const { id, text, options, answer } = question;
-  const entry = useMemo(
-    (): Extract<AgentEntry, { type: "question" }> => ({
-      type: "question",
-      id,
-      title: text,
-      chosen: null,
-      questions: [
-        {
-          answerKey: "answer",
-          header: "",
-          question: text,
-          multiSelect: false,
-          options: options.map((o) => ({
-            label: o.recommended ? o.label + RECOMMENDED : o.label,
-            description: o.detail ?? "",
-            preview: null,
-          })),
-        },
-      ],
-    }),
-    [id, text, options],
-  );
-  return (
-    <div className={styles.question} data-requests="">
-      <QuestionForm
-        task={task}
-        entry={entry}
-        questions={entry.questions!}
-        drafts={drafts}
-        docked
-        onLater={onLater}
-        onReply={async (value) => {
-          const [said] = value ? ((JSON.parse(value) as { answer?: string[] }).answer ?? []) : [];
-          if (!said) return;
-          const picked = options.find((o) => said === o.label || said === `${o.label} (Recommended)`);
-          if (picked) await answer(picked.id);
-        }}
-      />
+    <div className={styles.answered}>
+      <Icon name="green-checkmark" size={14} />
+      <span>
+        {line.question}
+        <b>{line.answer}</b>
+      </span>
     </div>
   );
 }
@@ -162,19 +49,17 @@ const endOf = (el: HTMLElement): number => {
   return news && !said ? Math.min(news.offsetTop - el.offsetTop, el.scrollHeight) : el.scrollHeight;
 };
 
-export function Talk({ id, root, lines, working, question, placeholder, off, show, news, send }: TalkProps) {
+export function Talk(props: TalkProps) {
+  const { id, root, lines, working, placeholder, off, show, news, after, dock, above, send } = props;
   const tx = useTx();
   const key = draftKey(id);
-  const task = useMemo(() => rowTask(key, root), [key, root]);
   const sendable = useAgents((s) => {
     const draft = s.composers.get(key);
     return !!draft && canSend(draft);
   });
   const [sending, setSending] = useState(false);
-  const [later, setLater] = useState<string | null>(null);
   const [away, setAway] = useState(false);
   const [focus, setFocus] = useState(0);
-  const drafts = useRef(new Map<string, QuestionAnswer[]>());
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const offId = useId();
@@ -191,7 +76,7 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
   useLayoutEffect(() => {
     if (atEnd.current || last?.kind === "you") toEnd();
   }, [last?.id, last?.kind, working?.text, toEnd]);
-  // The end stays in view while the window, the question or the box changes height.
+  // The end stays in view while the window, the dock or the box changes height.
   useEffect(() => {
     const el = list.current;
     if (!el || typeof ResizeObserver === "undefined") return;
@@ -236,15 +121,6 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
   };
   const since = news ? lines.findIndex((l) => l.kind !== "answered" && l.atMs !== null && l.atMs > news.atMs) : -1;
   const before = since < 0 ? lines : lines.slice(0, since);
-  const put = question !== null && later === question.id;
-  // A question that was answered or put off goes with the keyboard in it: the message box is next.
-  const asking = question && !put ? question.id : null;
-  const asked = useRef(asking);
-  useEffect(() => {
-    if (asked.current !== null && asked.current !== asking && document.activeElement === document.body)
-      setFocus((n) => n + 1);
-    asked.current = asking;
-  }, [asking]);
 
   return (
     <div className={clsx(session.session, styles.talk)}>
@@ -260,23 +136,15 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
           >
             {before.map((line) => (
               <div key={line.id} className={session.conversationRow} data-line={line.id}>
-                <Line line={line} root={root} />
+                <Line line={line} />
               </div>
             ))}
             {news && <div data-news="">{news.node}</div>}
             {lines.slice(before.length).map((line) => (
               <div key={line.id} className={session.conversationRow} data-line={line.id}>
-                <Line line={line} root={root} />
+                <Line line={line} />
               </div>
             ))}
-            {put && (
-              <ReportLine
-                title={question.text}
-                figure={tx("Waiting for you")}
-                icon="arrow-down"
-                onShow={() => setLater(null)}
-              />
-            )}
             {working && (
               <div className={session.working} role="status">
                 <Spinner size={12} />
@@ -284,11 +152,13 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
                 {working.sinceMs !== null && <Elapsed since={working.sinceMs} />}
               </div>
             )}
+            {after && <div data-after="">{after}</div>}
           </div>
           {away && (
             <IconButton icon="arrow-down" title="Jump to Latest" className={session.jumpToLatest} onClick={toEnd} />
           )}
         </div>
+        {dock}
         <div className={session.composerArea}>
           {off && (
             <div id={offId} className={clsx(session.banner, session.bannerNeutral)} role="status">
@@ -296,19 +166,11 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
             </div>
           )}
           <div className={session.messageFrame}>
-            {question && !put && (
-              <Question
-                key={question.id}
-                question={question}
-                task={task}
-                drafts={drafts}
-                onLater={() => setLater(question.id)}
-              />
-            )}
+            {above}
             <Composer
               id={key}
               className={session.framedComposer}
-              placeholder={question && !put ? tx("Or tell me what you want instead") : placeholder}
+              placeholder={placeholder}
               root={root}
               projectRoot={root}
               commands={NO_COMMANDS}
