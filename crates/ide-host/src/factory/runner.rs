@@ -24,7 +24,7 @@ use ide_factory::limits::{self, SpendReport};
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
     Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
-    Message, PullRequest, PullRequestState, Role, State, TaskState, WorkspaceState, engine,
+    Message, OutsideReading, PullRequest, PullRequestState, Role, State, TaskState, WorkspaceState, engine,
 };
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -184,6 +184,8 @@ pub struct Running {
     /// When the open pull requests are read again.
     reviewed_at: Mutex<Instant>,
     jira_at: Mutex<Instant>,
+    /// How that went, when the project names a Jira site.
+    outside: Mutex<Option<OutsideReading>>,
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
     measuring: AtomicBool,
@@ -216,6 +218,7 @@ impl Running {
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
             reviewed_at: Mutex::new(Instant::now()),
             jira_at: Mutex::new(Instant::now()),
+            outside: Mutex::default(),
             busy: AtomicBool::new(false),
             measuring: AtomicBool::new(false),
         });
@@ -637,7 +640,50 @@ impl Running {
 
     async fn mirror_jira(&self) -> IdeResult<()> {
         let host = self.host()?;
-        let Some(tickets) = mirror::read(&host, &self.places.root, &self.stop).await? else { return Ok(()) };
+        let root = self.places.root.clone();
+        let named = super::blocking(move || Ok(review::workflow(&root).is_some_and(|w| w.jira.is_some()))).await?;
+        if !named {
+            *self.outside.lock() = None;
+            return Ok(());
+        }
+        let first = {
+            let mut outside = self.outside.lock();
+            let outside = outside.get_or_insert(OutsideReading { reading: false, last_ms: None, problem: None });
+            outside.reading = true;
+            outside.last_ms.is_none()
+        };
+        // Later looks are too short to be worth a word.
+        if first {
+            self.tell_outside();
+        }
+        let read = erase(self.mirror_tickets(&host)).await;
+        if let Some(outside) = self.outside.lock().as_mut() {
+            outside.reading = false;
+            outside.problem = read.as_ref().err().map(|e| e.message.clone());
+            if read.is_ok() {
+                outside.last_ms = Some(now_ms());
+            }
+        }
+        self.tell_outside();
+        read
+    }
+
+    pub fn outside(&self) -> Option<OutsideReading> {
+        self.outside.lock().clone()
+    }
+
+    pub fn read_outside_now(&self) {
+        *self.jira_at.lock() = Instant::now();
+        *self.reviewed_at.lock() = Instant::now();
+    }
+
+    /// The window reads the snapshot again. No task has the number 0: the open ones did not change.
+    fn tell_outside(&self) {
+        self.tell(&IdeEvent::FactoryChanged { revision: 0, tasks: vec![0] });
+    }
+
+    async fn mirror_tickets(&self, host: &Arc<Host>) -> IdeResult<()> {
+        let Some(tickets) = mirror::read(host, &self.places.root, &self.stop).await? else { return Ok(()) };
         let same = {
             let tickets = tickets.clone();
             self.factory.read(move |s| engine::mirror::unchanged(s, &tickets)).await?

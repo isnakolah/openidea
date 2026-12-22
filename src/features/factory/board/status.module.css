@@ -2,9 +2,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0 6px;
-  border: 1px solid var(--border-feedback-warning);
-  background: var(--bg-feedback-warning);
   color: var(--fg);
 }
 
@@ -16,11 +13,6 @@
   color: var(--warning);
 }
 
-.lost {
-  border-color: var(--border-feedback-error);
-  background: var(--bg-feedback-error);
-}
-
 .lost > :is(b, svg) {
   color: var(--danger);
 }
@@ -29,4 +21,19 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
+}
+
+.crumbs {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: 0 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  white-space: nowrap;
+}
+
+.crumbs > span {
+  display: inline-flex;
+  align-items: center;
 }

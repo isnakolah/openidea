@@ -70,7 +70,10 @@ const ATTACHED: usize = 25 << 20;
 pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Option<FactorySnapshot>> {
     match host.factory.of(host, window).await? {
         Some(factory) => {
-            factory.snapshot(discovery::of_project(host, &host.factory.paths(host, window)?.root)).await.map(Some)
+            let root = host.factory.paths(host, window)?.root;
+            let mut snapshot = factory.snapshot(discovery::of_project(host, &root)).await?;
+            snapshot.outside = host.factory.outside(&root);
+            Ok(Some(snapshot))
         }
         // Another tool may run this project's board: it is shown, not changed.
         None if host.project(window)?.light => Ok(None),
@@ -269,6 +272,9 @@ pub async fn factory_refresh_sources(host: &Arc<Host>, window: &str, source: Opt
         return Ok(());
     }
     let factory = host.factory.required(host, window).await?;
+    if source.is_none() {
+        host.factory.read_outside(&paths.root);
+    }
     host.factory.discovery().refresh_source(host, window, &paths, &factory, source.as_deref()).await
 }
 

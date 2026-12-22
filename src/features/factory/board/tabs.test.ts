@@ -30,6 +30,8 @@ vi.mock("@/workbench/contributions", async (original) => ({
 }));
 
 const { keepTabs, openTab, BOARD, PLAN } = await import("./tabs");
+const { openWorkView } = await import("./workViews");
+const { viewOf } = await import("./view");
 const settle = () => new Promise((r) => setTimeout(r));
 const keys = () => tabs.map((t) => t.input.key);
 const front = () => tabs.toSorted((a, b) => b.lastActive - a.lastActive)[0]?.input.key;
@@ -71,6 +73,19 @@ it("does not cover a tab asked for meanwhile", async () => {
   await openTab(PLAN);
   await settle();
   expect(front()).toBe(PLAN);
+});
+
+it("opens Work on one of its views, which is there again after a restart", async () => {
+  const factory = tableForTwo();
+  useFactory.setState({ factory });
+  await settle();
+  await openTab(PLAN);
+  await openWorkView("standup");
+  expect(front()).toBe(BOARD);
+  expect(viewOf(factory.projectId).view).toBe("standup");
+  expect(JSON.parse(localStorage.getItem(`openidea.factory.board.${factory.projectId}`)!)).toMatchObject({
+    view: "standup",
+  });
 });
 
 it("opens it once: a tab the person closed stays closed", async () => {

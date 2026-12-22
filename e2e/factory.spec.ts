@@ -4,7 +4,7 @@ import { agentList, expect, test } from "./fixtures";
 
 const SCREENS = {
   board:
-    "Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
+    "Main LightBoard BoardDone BoardUpdates Empty Loading NoMatch Paused Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
   task: "AllLive TaskPlanned TaskBuilding TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
   manage:
@@ -25,20 +25,23 @@ for (const [area, screens] of Object.entries(SCREENS))
   for (const screen of screens.split(" "))
     test(`${area}: ${screen} opens`, async ({ page }) => (await open(page, screen))());
 
-test("the board's five columns fit a small window", async ({ page }) => {
+test("a small window scrolls the board sideways, each column whole", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 600 });
   const done = await open(page, "BoardSmall");
   const lanes = page.locator("[data-lane]");
   await expect(lanes).toHaveCount(5);
-  for (const lane of await lanes.all()) await expect(lane).toBeInViewport({ ratio: 0.99 });
+  for (const lane of await lanes.all()) {
+    await lane.scrollIntoViewIfNeeded();
+    await expect(lane).toBeInViewport({ ratio: 0.99 });
+  }
   done();
 });
 
-test("a board that lands by pull request keeps its six columns on one row", async ({ page }) => {
+test("a board that lands by pull request keeps its five columns on one row", async ({ page }) => {
   await page.setViewportSize({ width: 1400, height: 800 });
   const done = await open(page, "PullRequests");
   const lanes = page.locator("[data-lane]");
-  await expect(lanes).toHaveCount(6);
+  await expect(lanes).toHaveCount(5);
   const tops = await lanes.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
   expect(new Set(tops).size).toBe(1);
   done();
@@ -73,7 +76,7 @@ const conversation = (page: Page, title: string) => page.getByRole("region", { n
 test("back to the board, and a card opens its task from the keyboard", async ({ page }) => {
   const done = await open(page, "TaskTesting");
   await page.keyboard.press("Meta+[");
-  const card = page.locator("[data-lane=testing]").getByRole("button", { name: /Finish mobile checkout/ });
+  const card = page.locator("[data-lane=testing]").getByRole("button", { name: "Finish mobile checkout", exact: true });
   await expect(card).toBeVisible();
   await expect(conversation(page, "Lead")).toBeVisible();
   await card.focus();

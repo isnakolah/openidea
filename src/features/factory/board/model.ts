@@ -1,7 +1,28 @@
 /** What the board shows and how the keyboard walks it, without any drawing. */
-import type { FactorySnapshot, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
+import type { Decision, FactorySnapshot, Member, Role, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
 
-export const LANES: readonly TaskState[] = ["planned", "building", "testing", "review", "needsYou", "done"];
+/** A column of the board. A card that needs the person stays in the one its work has come to. */
+export type Column = Exclude<TaskState, "needsYou">;
+
+export const COLUMNS: readonly Column[] = ["planned", "building", "testing", "review", "done"];
+
+export function columnOf(card: Pick<TaskCard, "state" | "waitsIn" | "pullRequest">): Column {
+  if (card.state !== "needsYou") return card.state;
+  const at = card.waitsIn;
+  return at && at !== "needsYou" ? at : card.pullRequest ? "review" : "building";
+}
+
+/** The cards that wait for the person: stopped until they answer, or going on with a question open. */
+export function askingCards(factory: Pick<FactorySnapshot, "cards" | "decisions">): ReadonlySet<number> {
+  const asked = decisionsByTask(factory);
+  // A blocked Jira ticket asks them nothing.
+  return new Set(
+    factory.cards.filter((c) => !c.mirror && (c.state === "needsYou" || asked.has(c.id))).map((c) => c.id),
+  );
+}
+
+/** It has a place in the order of Planned, which the person can change. */
+export const isMovable = (card: TaskCard) => card.state === "planned" && !card.mirror;
 
 /** Finished work lands by pull request. */
 export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">) =>
@@ -15,16 +36,33 @@ export interface BoardFilter {
   people: readonly string[];
   /** Only cards that wait for something: held, sent back, failed or asking. */
   attention: boolean;
+  /** Only cards with a question for the person. */
+  needsYou: boolean;
+  /** Only cards that changed in Jira or Azure DevOps since the person looked. */
+  updates: boolean;
+  only: OnlyCards | null;
 }
 
-export const NO_FILTER: BoardFilter = { text: "", sizes: [], priorities: [], people: [], attention: false };
+/** Being worked on, with a Jira ticket, or a ticket of the person's own. */
+export type OnlyCards = "working" | "jira" | "mine";
+
+export const NO_FILTER: BoardFilter = {
+  text: "",
+  sizes: [],
+  priorities: [],
+  people: [],
+  attention: false,
+  needsYou: false,
+  updates: false,
+  only: null,
+};
+
+/** Choices of the filter menu; the search text and the two buttons beside it are not among them. */
+export const filterCount = (f: BoardFilter) =>
+  f.sizes.length + f.priorities.length + f.people.length + (f.attention ? 1 : 0) + (f.only ? 1 : 0);
 
 export const isFiltered = (f: BoardFilter) =>
-  f.text.trim() !== "" || f.sizes.length > 0 || f.priorities.length > 0 || f.people.length > 0 || f.attention;
-
-/** Choices of the filter menu; the search text is not one of them. */
-export const filterCount = (f: BoardFilter) =>
-  f.sizes.length + f.priorities.length + f.people.length + (f.attention ? 1 : 0);
+  f.text.trim() !== "" || f.needsYou || f.updates || filterCount(f) > 0;
 
 /** Waiting on a card it depends on is ordinary order, not something to look at. */
 export const isHeld = (card: TaskCard) => card.hold !== null && card.hold.reason !== "dependency";
@@ -32,14 +70,25 @@ export const isHeld = (card: TaskCard) => card.hold !== null && card.hold.reason
 export const wantsAttention = (card: TaskCard) =>
   card.state === "needsYou" || (card.state !== "done" && (card.checksFailed > 0 || card.returns > 0 || isHeld(card)));
 
+const isOnly: Record<OnlyCards, (card: TaskCard) => boolean> = {
+  working: (card) => !card.mirror && (card.state === "building" || card.state === "testing"),
+  jira: (card) => !!card.mirror || !!card.ticket,
+  mine: (card) => card.mirror?.kind === "assigned",
+};
+
 const name = (person: string) => person.toLowerCase().replace(/-/g, " ");
 
-export function matches(card: TaskCard, f: BoardFilter): boolean {
+/** `asks`: the card waits for the person. */
+export function matches(card: TaskCard, f: BoardFilter, asks = card.state === "needsYou" && !card.mirror): boolean {
   if (f.sizes.length && !f.sizes.includes(card.size)) return false;
   if (f.priorities.length && !f.priorities.includes(card.priority)) return false;
   if (f.people.length && !card.people.some((p) => f.people.includes(p))) return false;
   if (f.attention && !wantsAttention(card)) return false;
-  const text = `#${card.id} ${card.title} ${card.line} ${card.people.map(name).join(" ")}`.toLowerCase();
+  if (f.needsYou && !asks) return false;
+  if (f.updates && !card.update) return false;
+  if (f.only && !isOnly[f.only](card)) return false;
+  const ticket = card.mirror?.key ?? card.ticket ?? "";
+  const text = `#${card.id} ${ticket} ${card.title} ${card.line} ${card.people.map(name).join(" ")}`.toLowerCase();
   // Every word, in any order: "builder drag" finds Builder 3's table plan drag.
   return f.text
     .toLowerCase()
@@ -48,27 +97,30 @@ export function matches(card: TaskCard, f: BoardFilter): boolean {
 }
 
 export interface Lane {
-  state: TaskState;
+  state: Column;
   /** All cards of the column. */
   total: number;
   /** The cards the filter lets through, in order. */
   cards: TaskCard[];
+  /** The cards of the board that wait for the person. */
+  asking: ReadonlySet<number>;
   limit: number | null;
   held: string | null;
 }
 
+/** What waits for the person first, then the team's own work, then the Jira tickets it only shows. */
+const rank = (card: TaskCard, asking: ReadonlySet<number>) => (card.mirror ? 2 : asking.has(card.id) ? 0 : 1);
+
 /** Newest version first in Done, the agreed order everywhere else. */
 export function lanesOf(
-  factory: Pick<FactorySnapshot, "cards" | "columns">,
+  factory: Pick<FactorySnapshot, "cards" | "columns" | "decisions">,
   filter: BoardFilter,
-  pullRequests = false,
 ): Lane[] {
   const filtered = isFiltered(filter);
-  // In review only where work lands by pull request, or a card still waits in one.
-  const review = pullRequests || factory.cards.some((c) => c.state === "review");
-  return LANES.filter((state) => state !== "review" || review).map((state) => {
-    const all = factory.cards.filter((c) => c.state === state);
-    const shown = filtered ? all.filter((c) => matches(c, filter)) : all;
+  const asking = askingCards(factory);
+  return COLUMNS.map((state) => {
+    const all = factory.cards.filter((c) => columnOf(c) === state);
+    const shown = filtered ? all.filter((c) => matches(c, filter, asking.has(c.id))) : all;
     const column = factory.columns.find((c) => c.state === state);
     return {
       state,
@@ -76,50 +128,35 @@ export function lanesOf(
       cards: shown.sort(
         state === "done"
           ? (a, b) => (b.version ?? 0) - (a.version ?? 0) || b.sinceMs - a.sinceMs
-          : // The team's own work before the Jira tickets it only shows.
-            (a, b) => Number(!!a.mirror) - Number(!!b.mirror) || a.order - b.order || a.id - b.id,
+          : (a, b) => rank(a, asking) - rank(b, asking) || a.order - b.order || a.id - b.id,
       ),
+      asking,
       limit: column?.limit ?? null,
       held: column?.held ?? null,
     };
   });
 }
 
-/** How many finished cards stand in Done before the rest is asked for: of only a few, the newest. */
-export const doneShown = (versions: number) => (versions > 3 ? 3 : 1);
-
-/** How many planned cards stand on the first board before the rest is asked for. */
-export const FIRST_SHOWN = 5;
-
 export interface Unfolded {
-  /** Every version, not only the last few. */
-  versions: boolean;
-  /** What was delivered before the factory. */
+  /** Done stands open; closed it is a strip with its count. */
+  done: boolean;
+  /** What was delivered before the factory is listed in it. */
   earlier: boolean;
-  /** Every planned card. */
-  planned: boolean;
 }
 
-/** The cards on screen; the rest of a column waits behind a button that says how many there are. */
+/** The cards on screen, which is where the keyboard walks. */
 export const shownLanes = (lanes: readonly Lane[], open: Unfolded): Lane[] =>
   lanes.map((l) => {
-    if (l.state === "planned" && !open.planned) return { ...l, cards: l.cards.slice(0, FIRST_SHOWN) };
     if (l.state !== "done") return l;
-    const versions = l.cards.filter((c) => !isEarlier(c));
-    return {
-      ...l,
-      cards: [
-        ...(open.versions ? versions : versions.slice(0, doneShown(versions.length))),
-        ...(open.earlier ? l.cards.filter(isEarlier) : []),
-      ],
-    };
+    if (!open.done) return { ...l, cards: [] };
+    return open.earlier ? l : { ...l, cards: l.cards.filter((c) => !isEarlier(c)) };
   });
 
 /** The card the board starts on: the one selected before, else the first question, else the first card. */
 export function startCard(lanes: readonly Lane[], selected: number | null): number | null {
   const all = lanes.flatMap((l) => l.cards);
   if (selected !== null && all.some((c) => c.id === selected)) return selected;
-  return lanes.find((l) => l.state === "needsYou")?.cards[0]?.id ?? all[0]?.id ?? null;
+  return (lanes.flatMap((l) => l.cards.filter((c) => l.asking.has(c.id)))[0] ?? all[0])?.id ?? null;
 }
 
 export type Move = "up" | "down" | "left" | "right" | "first" | "last";
@@ -209,19 +246,71 @@ export function dropIndex(rects: readonly { top: number; height: number }[], y: 
 export const isFixed = (factory: Pick<FactorySnapshot, "host" | "external">) =>
   !factory.host.connected || factory.external === "inspect";
 
-/** Nothing has been built yet: the first minutes of a factory. */
-export const isFirstBoard = (factory: Pick<FactorySnapshot, "cards" | "versions" | "external">) =>
-  factory.external === "none" &&
-  factory.versions.length === 0 &&
-  factory.cards.some((c) => c.state === "planned") &&
-  factory.cards.every((c) => c.state === "planned" || isEarlier(c));
-
 /** Delivered before the factory started: taken over from the project's history, so it has no version. */
 export const isEarlier = (card: Pick<TaskCard, "state" | "version">) => card.state === "done" && card.version === null;
 
 /** Decisions that wait for the person, oldest first. */
 export const waitingDecisions = (factory: Pick<FactorySnapshot, "decisions">) =>
   factory.decisions.filter((d) => d.state === "waiting").sort((a, b) => a.askedMs - b.askedMs);
+
+/** The question each card waits with; of several the oldest. */
+export function decisionsByTask(factory: Pick<FactorySnapshot, "decisions">): ReadonlyMap<number, Decision> {
+  const out = new Map<number, Decision>();
+  for (const d of waitingDecisions(factory)) if (d.task !== null && !out.has(d.task)) out.set(d.task, d);
+  return out;
+}
+
+const NEXT_IN: Partial<Record<Column, Role>> = { building: "builder", testing: "tester", review: "reviewer" };
+
+export interface Holder {
+  role: Role;
+  /** Who of the team; `null` when only the kind of work is known. */
+  member: Member | null;
+}
+
+/** Whose hands a card is in; one that waits for the person goes on with whoever does its column's work. */
+export function whoHas(factory: Pick<FactorySnapshot, "members">, card: TaskCard): Holder | null {
+  if (card.mirror || card.state === "planned" || card.state === "done") return null;
+  const here = factory.members.filter((m) => m.role !== "lead" && m.state !== "gone");
+  const member = here.find((m) => m.task === card.id) ?? here.find((m) => card.people.includes(m.name));
+  if (member) return { role: member.role, member };
+  const role = card.state === "needsYou" ? NEXT_IN[columnOf(card)] : undefined;
+  return role ? { role, member: null } : null;
+}
+
+/** Cards that changed outside; what is done is counted on its own strip. */
+export const updatesOf = (factory: Pick<FactorySnapshot, "cards">) =>
+  factory.cards.filter((c) => c.update && columnOf(c) !== "done").length;
+
+/** Something came to Done by itself since the person looked. */
+export const isNewlyDone = (card: TaskCard) => card.state === "done" && (card.fresh || !!card.update);
+
+export interface Sync {
+  /** Jira is read for the first time, so its cards are still to come. */
+  first: boolean;
+  reading: boolean;
+  lastMs: number | null;
+  problem: string | null;
+}
+
+/** Where Jira tickets and pull requests come from, by the ids of their sources. */
+export const outsideSources = (factory: Pick<FactorySnapshot, "sources">) =>
+  factory.sources.filter((s) => (s.id === "jira" || s.id === "azure") && s.state !== "skipped");
+
+/** How fresh what comes from outside is; `null` when nothing does. */
+export function syncOf(factory: Pick<FactorySnapshot, "outside" | "sources" | "cards">): Sync | null {
+  const sources = outsideSources(factory);
+  const read = sources.map((s) => s.lastMs).filter((ms) => ms !== null);
+  const lastRead = read.length ? Math.max(...read) : null;
+  const { outside } = factory;
+  if (!outside)
+    return sources.length ? { first: false, reading: false, lastMs: lastRead, problem: null } : null;
+  const { reading, problem } = outside;
+  const lastMs = outside.lastMs ?? null;
+  // After a restart the cards of the last time are there already.
+  const first = reading && lastMs === null && !factory.cards.some((c) => c.mirror);
+  return { first, reading, lastMs: lastMs ?? lastRead, problem };
+}
 
 export const lead = (factory: Pick<FactorySnapshot, "members">) => factory.members.find((m) => m.role === "lead");
 

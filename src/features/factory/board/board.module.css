@@ -1,109 +1,38 @@
-.board {
+.work,
+.board,
+.shown {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
   min-width: 0;
-  position: relative;
+  min-height: 0;
+}
+
+.work {
+  height: 100%;
+  container: work / inline-size;
   background: var(--bg-island);
   color: var(--fg);
   font-size: var(--fs-ui);
-  container-type: inline-size;
+}
+
+.shown,
+.board {
+  position: relative;
+  flex: 1;
 }
 
 .grow {
   flex: 1;
 }
 
-.link {
+/* Where the row of the views comes once the record is read. */
+.space {
   flex: none;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: var(--radius-small);
-  background: none;
-  color: var(--link);
-  font: inherit;
-  font-size: var(--fs-small);
-  text-align: start;
+  height: 40px;
+  border-bottom: 1px solid var(--border);
 }
 
-.link:hover {
-  text-decoration: underline;
-}
-
-/* The line that says how it is going */
-
-.flow {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  margin: 0;
-  color: var(--fg-secondary);
-}
-
-.flow > i {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--fg-muted);
-}
-
-.flow-good > i {
-  background: var(--success);
-}
-
-.flow-held > i {
-  background: var(--warning);
-}
-
-.flow > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.flow b {
-  color: var(--fg);
-  font-weight: 600;
-}
-
-/* Set aside, filter, search */
-
-.tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.search {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  width: 200px;
-  height: 28px;
-  padding: 0 2px 0 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-small);
-  background: var(--bg-input);
-}
-
-.search:focus-within {
-  border-color: var(--accent);
-}
-
-.search > input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-}
+/* What was set aside */
 
 .aside {
   width: 360px;
@@ -153,85 +82,57 @@
   font-size: var(--fs-small);
 }
 
-/* Columns */
+/* Columns: plain, with one line between two of them */
 
 .lanes {
-  display: grid;
+  display: flex;
   flex: 1;
-  /* One row whatever the number of columns (In review shows only when work lands by pull request). */
-  grid-auto-columns: minmax(148px, 1fr);
-  grid-auto-flow: column;
-  gap: var(--space-2);
   min-height: 0;
-  padding: 0 10px 10px;
   overflow: auto hidden;
 }
 
 .lane {
   display: flex;
+  flex: 1 0 0;
   flex-direction: column;
-  min-width: 0;
+  min-width: 240px;
   min-height: 0;
-  border-radius: 10px;
-  background: var(--bg-elev);
+  border-right: 1px solid var(--border);
+}
+
+.lane:last-child {
+  border-right: 0;
 }
 
 .laneHead {
-  position: relative;
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-1-5);
-  height: 32px;
-  padding: 0 10px;
+  height: 34px;
+  padding: 0 8px 0 12px;
   white-space: nowrap;
 }
 
 .laneHead > h2 {
   margin: 0;
-  overflow: hidden;
+  color: var(--fg-strong);
   font-size: var(--fs-ui);
   font-weight: 600;
-  text-overflow: ellipsis;
+}
+
+.count,
+.laneNote {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
 }
 
 .laneNote {
-  flex: 0 1000 auto;
+  flex: 1;
   min-width: 0;
   overflow: hidden;
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
+  text-align: end;
   text-overflow: ellipsis;
-}
-
-.dots {
-  display: flex;
-  flex: none;
-  gap: var(--space-0-5);
-  height: 100%;
-  align-items: center;
-}
-
-.dots > i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--fg-secondary);
-}
-
-.dots > .used {
-  background: var(--fg-secondary);
-  box-shadow: none;
-}
-
-.add {
-  position: absolute;
-  right: 4px;
-  background: var(--bg-elev);
-}
-
-.lane:not(:hover, :focus-within) .add:not([aria-expanded="true"]) {
-  opacity: 0;
 }
 
 .cards {
@@ -240,7 +141,7 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 6px 6px;
+  padding: 0 8px;
   overflow: hidden auto;
   scrollbar-width: none;
 }
@@ -248,13 +149,14 @@
 .slot {
   position: relative;
   flex: none;
-  padding-bottom: 6px;
+  padding-bottom: 8px;
 }
 
 .dropBefore::before,
+.dropAfter::after,
 .dropEnd {
   position: absolute;
-  top: -4px;
+  top: -5px;
   right: 0;
   left: 0;
   z-index: 1;
@@ -264,236 +166,163 @@
   content: "";
 }
 
+.dropAfter::after {
+  top: auto;
+  bottom: 3px;
+}
+
 .dropEnd {
   position: static;
   flex: none;
-  margin: -4px 0 2px;
 }
 
-/* One card */
+/* Done, closed */
 
-.card {
-  position: relative;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-island);
-  touch-action: pan-y;
-  container: card / inline-size;
-}
-
-.open {
+.rail {
   display: flex;
+  flex: none;
   flex-direction: column;
-  gap: var(--space-0-5);
-  width: 100%;
-  padding: 7px 9px 6px;
+  align-items: center;
+  gap: var(--space-2);
+  width: 40px;
+  padding: 9px 0 0;
   border: 0;
-  border-radius: 7px;
-  outline: 0;
   background: none;
-  color: var(--fg);
+  color: var(--fg-secondary);
   font: inherit;
-  text-align: start;
 }
 
-.card:hover {
-  border-color: var(--border-strong);
+.rail:hover {
+  background: var(--bg-toolbar-hover);
 }
 
-.selected,
-.card:has(> .open:focus-visible) {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+.rail:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
 
-.failing,
-.returned,
-.asks {
-  border-left-width: 3px;
+.railName {
+  color: var(--fg-strong);
+  font-weight: 600;
+  writing-mode: vertical-rl;
 }
 
-.failing > .open,
-.returned > .open,
-.asks > .open {
-  padding-left: 7px;
+.news {
+  width: 6px;
+  height: 6px;
+  margin: -2px 0;
+  border-radius: 50%;
+  background: var(--info);
 }
 
-.failing,
-.failing:hover {
-  border-left-color: var(--danger);
+/* Cards still to come */
+
+.ghost {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 10px;
+  height: 112px;
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
 }
 
-.returned,
-.returned:hover {
-  border-left-color: var(--warning);
+.ghost > i {
+  width: 72%;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--bg-hover);
+  animation: coming 1.6s ease-in-out infinite alternate;
 }
 
-.asks,
-.asks:hover {
-  border-color: var(--accent);
+.ghost:nth-of-type(even) > i:first-child {
+  width: 58%;
 }
 
-/* A Jira ticket the board only shows: quieter, with a dashed edge, until it is handed over. */
-.mirror {
-  border-style: dashed;
-  background: var(--bg-app);
+.ghost > i + i {
+  width: 46%;
+  height: 8px;
 }
 
-.mirror .title {
-  color: var(--fg-muted);
-}
-
-.arrived {
-  animation: arrive 1.2s var(--ease);
-}
-
-@keyframes arrive {
-  from {
-    background: var(--bg-tab-selected);
+@keyframes coming {
+  to {
+    opacity: 0.45;
   }
 }
 
-.top {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  min-width: 0;
-  min-height: 18px;
-  flex-wrap: wrap;
-  row-gap: var(--space-0-5);
+@media (prefers-reduced-motion: reduce) {
+  .ghost > i {
+    animation: none;
+  }
 }
 
-.number {
-  flex: none;
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
+/* Below the cards, or in place of them */
 
-.title {
-  display: -webkit-box;
-  overflow: hidden;
-  font-weight: 600;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
-}
-
-.line {
-  display: -webkit-box;
-  overflow: hidden;
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-  line-height: 15px;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.line:empty {
-  display: none;
-}
-
-.outside {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-.foot {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 26px;
-  margin-top: 3px;
-  border-top: 1px solid var(--border);
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-
-.cost {
-  color: var(--fg);
-}
-
-.more {
-  position: absolute;
-  right: 4px;
-  bottom: 3px;
-  background: var(--bg-island);
-  opacity: 0;
-}
-
-.card:hover > .more,
-.more:focus-visible {
-  opacity: 1;
-}
-
-/* Below the cards */
-
-.ask {
+.below {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--space-1-5);
   align-self: flex-start;
-  height: 24px;
+  min-height: 24px;
+  margin-bottom: 8px;
   padding: 0 6px;
   border: 0;
   border-radius: var(--radius-small);
   background: none;
-  color: var(--fg-secondary);
+  color: var(--fg-muted);
   font: inherit;
   font-size: var(--fs-small);
+  text-align: start;
 }
 
-.ask:hover {
+.below:hover,
+.say:hover {
   background: var(--bg-toolbar-hover);
 }
 
 .held,
-.empty > :is(p, button) {
-  width: 100%;
+.say,
+.nothing {
   margin: 0;
-  padding: 8px 10px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 8px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-small);
   background: none;
-  color: var(--fg-secondary);
+  color: var(--fg-muted);
   font: inherit;
   font-size: var(--fs-small);
   line-height: 17px;
   text-align: start;
+  text-wrap: pretty;
 }
 
-.empty > button:hover {
-  background: var(--bg-toolbar-hover);
-}
-
-.held b,
-.empty b {
+.held b {
   color: var(--fg);
   font-weight: 600;
 }
 
-.nothing,
+.nothing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.nothing > p {
+  width: 100%;
+  margin: 0;
+}
+
 .none {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  color: var(--fg-secondary);
-}
-
-.nothing {
-  position: absolute;
-  inset: 40% 0 auto;
-}
-
-.none {
   height: 100%;
+  color: var(--fg-secondary);
 }
 
 .none > p {
@@ -547,12 +376,6 @@
   gap: var(--space-2);
 }
 
-@container (max-width: 860px) {
-  .laneNote {
-    display: none;
-  }
-}
-
 .off {
   display: flex;
   flex-direction: column;
@@ -593,9 +416,4 @@
 .off > .problem,
 .startOver > .problem {
   color: var(--danger);
-}
-
-/* All is well: beside the tools, out of the way. What is held stays at the start of the row. */
-.flow-good {
-  margin-inline-start: auto;
 }

@@ -169,8 +169,23 @@ fn talk_line(goal: &str) -> String {
     super::talk::first_line(goal)
 }
 
+/// The column of a card that needs the person: they answer, and it goes on from there.
+fn waits_in(task: &TaskRecord) -> Option<TaskState> {
+    if task.card.state != TaskState::NeedsYou {
+        return None;
+    }
+    Some(match task.candidate().map(|k| k.state) {
+        _ if task.card.pull_request.is_some() => TaskState::Review,
+        Some(CandidateState::Passed) => TaskState::Review,
+        Some(CandidateState::Testing) => TaskState::Testing,
+        // A blocked ticket of someone's is work under way.
+        _ if task.started_ms.is_some() || task.is_mirror() => TaskState::Building,
+        _ => TaskState::Planned,
+    })
+}
+
 fn card(state: &State, task: &TaskRecord) -> TaskCard {
-    TaskCard { line: line(state, task), ..task.card.clone() }
+    TaskCard { line: line(state, task), waits_in: waits_in(task), ..task.card.clone() }
 }
 
 fn cards(state: &State) -> (Vec<TaskCard>, Vec<TaskCard>) {
@@ -348,6 +363,8 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
             .collect(),
         unassigned: state.edits.iter().filter(|e| e.task.is_none()).cloned().collect(),
         lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
+        // The host knows this one.
+        outside: None,
     }
 }
 

@@ -90,6 +90,7 @@ export function card(id: number, over: Partial<TaskCard> = {}): TaskCard {
     fresh: false,
     external: null,
     revision: 1,
+    waitsIn: over.state === "needsYou" ? "building" : null,
     ...TITLES[id],
     ...over,
   };

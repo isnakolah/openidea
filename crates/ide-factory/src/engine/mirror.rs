@@ -2,8 +2,8 @@
 //! minutes and [`sync`] keeps one card per ticket in the column its status maps to; nobody on
 //! the team works on such a card until the person hands it over ([`hand_to_team`]).
 
-use super::Change;
 use super::work::{self, enter};
+use super::{Change, outside};
 use crate::model::*;
 use crate::state::TaskRecord;
 use ide_core::{IdeError, IdeResult};
@@ -17,19 +17,27 @@ pub struct MirroredTicket {
     pub mirror: Mirror,
 }
 
+/// A ticket the team already works on keeps its own card.
+fn owned(task: &TaskRecord, key: &str) -> bool {
+    let external = task.card.external.as_ref();
+    !task.is_mirror()
+        && (task.card.ticket.as_deref() == Some(key)
+            || external.is_some_and(|e| e.provider.eq_ignore_ascii_case("jira") && e.label == key))
+}
+
 /// The tickets read now: their cards are added or brought up to date; a card whose ticket is no
 /// longer in the search stays, marked gone, until the person clears it.
 pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
     let now = c.now_ms;
-    // A ticket the team already works on keeps its own card.
-    let owned = |t: &TaskRecord, key: &str| {
-        !t.is_mirror()
-            && (t.card.ticket.as_deref() == Some(key)
-                || t.card.external.as_ref().is_some_and(|e| e.provider.eq_ignore_ascii_case("jira") && e.label == key))
-    };
     for ticket in &tickets {
         let key = ticket.mirror.key.as_str();
-        if c.state.tasks.values().any(|t| owned(t, key)) {
+        let ours: Vec<u32> = c.state.tasks.values().filter(|t| owned(t, key)).map(|t| t.card.id).collect();
+        if !ours.is_empty() {
+            for id in ours {
+                if outside::ticket(work::get_mut(c.state, id)?, ticket, now) {
+                    c.touch(id);
+                }
+            }
             continue;
         }
         let found = c.state.tasks.values().find(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == key));
@@ -58,6 +66,10 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
         task.card.mirror = Some(ticket.mirror.clone());
         task.card.external = Some(external);
         if (task.card.title.clone(), task.card.state, task.card.mirror.clone(), task.card.external.clone()) != before {
+            // A ticket that is new on the board has nothing to compare with.
+            if let Some(mirror) = &before.2 {
+                outside::mirrored(task, &before.0, mirror, now);
+            }
             task.card.revision += 1;
             c.touch(id);
         }
@@ -83,14 +95,12 @@ pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
 /// Whether [`sync`] would change nothing, so the host need not write a journal entry.
 pub fn unchanged(state: &crate::state::State, tickets: &[MirroredTicket]) -> bool {
     let shown = |k: &MirroredTicket| {
+        let mut ours = state.tasks.values().filter(|t| owned(t, &k.mirror.key)).peekable();
+        if ours.peek().is_some() {
+            return ours.all(|t| outside::is_read(t, k));
+        }
         state.tasks.values().any(|t| {
-            let ours = !t.is_mirror()
-                && (t.card.ticket.as_deref() == Some(k.mirror.key.as_str())
-                    || t.card
-                        .external
-                        .as_ref()
-                        .is_some_and(|e| e.provider.eq_ignore_ascii_case("jira") && e.label == k.mirror.key));
-            ours || (t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
+            t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state
         })
     };
     let still = |m: &Mirror| m.gone || tickets.iter().any(|k| k.mirror.key == m.key);
