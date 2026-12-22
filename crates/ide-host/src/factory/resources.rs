@@ -140,12 +140,7 @@ impl Around {
 
 /// Our own descendants that work for the factory: the trees of `roots` (a member's name, or none
 /// for a build or run) and whatever works inside one of its worktrees.
-fn processes(
-    table: &ProcessTable,
-    places: &Places,
-    state: &State,
-    roots: &[(Option<String>, u32)],
-) -> BTreeSet<u32> {
+fn processes(table: &ProcessTable, places: &Places, state: &State, roots: &[(Option<String>, u32)]) -> BTreeSet<u32> {
     let ours: HashSet<u32> = table.tree(std::process::id()).into_iter().skip(1).collect();
     let folders: Vec<PathBuf> =
         folders(places, state, &[]).into_iter().filter(|f| f.place == UsagePlace::Worktree).map(|f| f.path).collect();
@@ -241,7 +236,9 @@ fn owners(
         let owner = match (folder, parent) {
             (Some(i), _) => Owner::Folder(i),
             (None, Some(parent)) => parent,
-            (None, None) if at.as_ref().is_some_and(|at| around.others.iter().any(|o| at.starts_with(o))) => Owner::Other,
+            (None, None) if at.as_ref().is_some_and(|at| around.others.iter().any(|o| at.starts_with(o))) => {
+                Owner::Other
+            }
             (None, None) => Owner::Ide,
         };
         out.insert(pid, owner);
@@ -256,7 +253,8 @@ impl Sampler {
         let table = ProcessTable::snapshot();
         let mut folders = folders(places, state, &self.worktrees(places));
         // Who has no worktree works in the main checkout, beside the person.
-        let working = |m: &&Member| m.role == Role::Lead && roots.iter().any(|(name, _)| name.as_ref() == Some(&m.name));
+        let working =
+            |m: &&Member| m.role == Role::Lead && roots.iter().any(|(name, _)| name.as_ref() == Some(&m.name));
         if let Some(lead) = state.members.iter().find(working) {
             (folders[0].member, folders[0].role) = (Some(lead.name.clone()), Some(lead.role));
         }
@@ -265,7 +263,8 @@ impl Sampler {
             known.or_else(|| place_of(&folders, &ide_terminal::process_cwd(pid)?))
         };
         let members: Vec<(Option<usize>, u32)> = roots.iter().map(|(name, pid)| (home(name, *pid), *pid)).collect();
-        let helpers: Vec<u32> = memory::responsible_webkit_helpers(&table, me).into_iter().map(|(pid, _)| pid).collect();
+        let helpers: Vec<u32> =
+            memory::responsible_webkit_helpers(&table, me).into_iter().map(|(pid, _)| pid).collect();
         let owners = owners(&table, me, &helpers, around, &folders, &members, ide_terminal::process_cwd);
         self.cpu.retain(&table);
 
@@ -326,7 +325,9 @@ impl Sampler {
             part.disk_gb = part.disk_gb.map(limits::round);
         }
         // Checkouts nobody uses and nobody has measured say nothing.
-        let says = |p: &UsagePart| p.place != UsagePlace::Worktree || p.member.is_some() || p.memory_gb > 0.0 || p.disk_gb.is_some();
+        let says = |p: &UsagePart| {
+            p.place != UsagePlace::Worktree || p.member.is_some() || p.memory_gb > 0.0 || p.disk_gb.is_some()
+        };
         parts.retain(says);
         let known = table.get(me).is_some();
         let sizes = self.fresh.take();
@@ -436,14 +437,29 @@ fn on_disk(meta: &std::fs::Metadata, _links: &mut HashSet<(u64, u64)>) -> u64 {
     if meta.is_file() { meta.len() } else { 0 }
 }
 
-/// Measures and records it when it says something new.
+/// What each task's worktree takes now, as (cores, GB of memory).
+pub type TaskLooks = BTreeMap<u32, (f64, f64)>;
+
+fn by_task(sample: &Sample) -> TaskLooks {
+    let mut out = TaskLooks::new();
+    for part in sample.parts.iter().filter(|p| p.place == UsagePlace::Worktree) {
+        if let Some(task) = part.task {
+            let look = out.entry(task).or_default();
+            (look.0, look.1) = (look.0 + part.cpu_cores, look.1 + part.memory_gb);
+        }
+    }
+    out
+}
+
+/// Measures and records it when it says something new. Returns what each task takes, which is
+/// the same look by task.
 pub async fn measure(
     host: &Host,
     factory: &Factory,
     sampler: &Arc<Mutex<Sampler>>,
     places: &Places,
     roots: Vec<(Option<String>, u32)>,
-) -> IdeResult<()> {
+) -> IdeResult<TaskLooks> {
     let state = factory.read(State::clone).await?;
     let (sampler, places, around) = (sampler.clone(), places.clone(), Around::of(host, &places.root));
     let (state, sample) = host
@@ -452,15 +468,17 @@ pub async fn measure(
             Ok((state, sample))
         })
         .await?;
+    let looks = by_task(&sample);
     if !limits::worth_recording(&state, &sample) {
-        return Ok(());
+        return Ok(looks);
     }
     factory
         .record(move |change| {
             limits::measured(change, sample);
             Ok(())
         })
-        .await
+        .await?;
+    Ok(looks)
 }
 
 /// Measures the folders; the next look takes the result along. Takes as long as they are large, and
@@ -530,8 +548,7 @@ pub fn step_back(pid: u32) -> bool {
 /// Ends the tree of `pid` if it is one of this factory's own processes. Blocks up to `grace`.
 pub fn stop(places: &Places, state: &State, roots: &[(Option<String>, u32)], pid: u32, grace: Duration) -> bool {
     let table = ProcessTable::snapshot();
-    processes(&table, places, state, roots).contains(&pid)
-        && memory::end_process_tree(std::process::id(), pid, grace)
+    processes(&table, places, state, roots).contains(&pid) && memory::end_process_tree(std::process::id(), pid, grace)
 }
 
 // ---------------------------------------------------------------------------------------------
