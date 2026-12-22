@@ -51,7 +51,9 @@ function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode
           <Note tone="info" action={<BackToWork />}>
             {detail.card.state === "planned"
               ? tx`#${id} has not started, so it has no worktree yet. You are still on ${branch}.`
-              : tx`#${id} is being built. This is what was agreed.`}
+              : detail.card.state === "review"
+                ? tx`#${id} waits in its pull request. It lands when the pull request is merged.`
+                : tx`#${id} is being built. This is what was agreed.`}
           </Note>
           <BriefPage detail={detail} />
         </>

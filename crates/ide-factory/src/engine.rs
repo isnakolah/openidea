@@ -8,6 +8,7 @@
 mod access;
 mod decide;
 mod plan;
+mod review;
 mod start;
 mod talk;
 mod team;
@@ -26,8 +27,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub use access::use_access;
+pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use team::members_of;
+pub use work::claim_version;
 pub use work::manual_edit;
 
 const MINUTE: f64 = 60_000.0;
@@ -69,6 +72,8 @@ pub struct Book {
     pub briefings: Vec<Briefing>,
     /// Where every card was in the last of them.
     pub briefed: BTreeMap<u32, TaskState>,
+    /// Version numbers the host took for a commit before the version is recorded, by number.
+    pub claimed: BTreeMap<u32, String>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -475,6 +480,24 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                 work::hold_and_ask(c, required(effect)?, &format!("Merging it failed three times: {reason}"));
             }
         }
+        (K::DescribePullRequest { candidate }, O::Described { diff }) => {
+            decide::described(c, required(effect)?, candidate, diff);
+        }
+        (K::OpenPullRequest { .. }, O::PullRequestOpened { pull_request, note }) => {
+            review::opened(c, required(effect)?, pull_request, note)?;
+        }
+        (K::PushUpdate { candidate }, O::Pushed { commit }) => {
+            review::pushed(c, required(effect)?, candidate, commit)?;
+        }
+        (K::OpenPullRequest { .. } | K::PushUpdate { .. }, O::Failed { reason }) => {
+            if gave_up {
+                let what = match effect.kind {
+                    K::OpenPullRequest { .. } => "Opening the pull request",
+                    _ => "Pushing to the pull request",
+                };
+                work::hold_and_ask(c, required(effect)?, &format!("{what} failed three times: {reason}"));
+            }
+        }
         (K::RestoreVersion { version }, O::Restored { commit }) => work::restored(c, *version, commit)?,
         (K::RestoreVersion { version }, O::Failed { reason }) => {
             if gave_up {
@@ -500,6 +523,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             let what = match kind {
                 K::Integrate { candidate } => format!("merging candidate {candidate}"),
                 K::RestoreVersion { version } => format!("going back to Version {version}"),
+                K::OpenPullRequest { candidate } => format!("opening the pull request of candidate {candidate}"),
+                K::PushUpdate { candidate } => format!("pushing candidate {candidate}"),
                 K::StartWork { member } => format!("the last step of {}", c.state.label(member)),
                 _ => "a step".into(),
             };

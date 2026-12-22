@@ -457,6 +457,7 @@ fn state_word(state: TaskState) -> &'static str {
         TaskState::Planned => "planned",
         TaskState::Building => "building",
         TaskState::Testing => "testing",
+        TaskState::Review => "in review",
         TaskState::NeedsYou => "needs you",
         TaskState::Done => "done",
     }
@@ -527,14 +528,23 @@ fn status(s: &FactorySnapshot, service: bool) -> String {
         "not running"
     };
     let mut out = format!("{} on {} · {how}\n", line(&s.title), line(here));
-    let states = [TaskState::Planned, TaskState::Building, TaskState::Testing, TaskState::NeedsYou, TaskState::Done];
+    let states = [
+        TaskState::Planned,
+        TaskState::Building,
+        TaskState::Testing,
+        TaskState::Review,
+        TaskState::NeedsYou,
+        TaskState::Done,
+    ];
     let parts: Vec<String> =
         states.into_iter().filter(|t| count(*t) > 0).map(|t| format!("{} {}", count(t), state_word(t))).collect();
     let _ = writeln!(out, "{}", if parts.is_empty() { "No tasks yet".into() } else { parts.join(" · ") });
     if let Some(why) = s.paused_reason.as_ref().filter(|_| s.paused) {
         let _ = writeln!(out, "{}", line(why));
     }
-    let working = |c: &&TaskCard| matches!(c.state, TaskState::Building | TaskState::Testing | TaskState::NeedsYou);
+    let working = |c: &&TaskCard| {
+        matches!(c.state, TaskState::Building | TaskState::Testing | TaskState::Review | TaskState::NeedsYou)
+    };
     for c in s.cards.iter().filter(working) {
         let _ = writeln!(out, "  #{:<4} {:<10} {}  {}", c.id, state_word(c.state), line(&c.title), line(&c.line));
     }

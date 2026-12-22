@@ -2,6 +2,7 @@
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
+import { openExternalUrl } from "@/platform/openUrl";
 import type { Member, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
 import type { MenuItem } from "@/ui";
 import { personLabel } from "../shared/ui";
@@ -83,9 +84,11 @@ export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: C
     label: "Copy Name",
     run: () => void writeClipboardText(`#${card.id} ${card.title}`),
   };
+  const pr = card.pullRequest?.url;
+  const review: MenuItem[] = pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : [];
   // Another tool runs the project: what it alone may change is not offered at all.
   if (fixed && !offline) return [open, { kind: "separator" }, copy];
-  if (card.state === "done") return [open, talk, { kind: "separator" }, copy];
+  if (card.state === "done") return [open, talk, ...review, { kind: "separator" }, copy];
   const at = planned.indexOf(card.id);
   const move = (index: number) => () => void orderPlanned(reorder(planned, card.id, index));
   const order: MenuItem[] =
@@ -101,6 +104,7 @@ export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: C
   return [
     open,
     talk,
+    ...review,
     { kind: "separator" },
     ...order,
     ...(people.length

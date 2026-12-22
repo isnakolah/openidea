@@ -717,9 +717,12 @@ async fn facts(
     task: u32,
 ) -> IdeResult<ide_factory::change::CandidateFacts> {
     let workspace = running.ground(session)?.worktree;
-    let (branch, title) = running
+    let (branch, title, pull_request) = running
         .factory
-        .read(|s| (s.delegation.branch.clone(), s.tasks.get(&task).map(|t| t.card.title.clone()).unwrap_or_default()))
+        .read(|s| {
+            let title = s.tasks.get(&task).map(|t| t.card.title.clone()).unwrap_or_default();
+            (s.delegation.branch.clone(), title, super::review::by_pull_request(s))
+        })
         .await?;
     let (root, member) = (running.places.root.clone(), seat.member.clone());
     super::blocking(move || {
@@ -730,7 +733,8 @@ async fn facts(
         }
         // What only its author has seen must not get lost between here and the test.
         git::commit_all(&workspace, &format!("{title}\n\nFactory-Task: #{task} by {member}\n"))?;
-        git::facts(&workspace, &git::branch_ref(&branch), &git::project_folder(&workspace)?)
+        let base = super::review::base_ref(&root, pull_request, &branch, false);
+        git::facts(&workspace, &base, &git::project_folder(&workspace)?)
     })
     .await
 }

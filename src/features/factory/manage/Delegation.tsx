@@ -37,6 +37,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const stamp = useStamp();
   const { delegation: d, limits, plan } = factory;
+  const pullRequests = d.landing?.type === "pullRequest";
   const recent = [...plan.changes].sort((a, b) => b.atMs - a.atMs).slice(0, 5);
   const team = factory.team.filter((r) => r.count > 0).map(roleCount);
   return (
@@ -86,7 +87,11 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
               tx("Give a worker extra access inside the allowed areas, for one attempt"),
               tx("Replace a stuck worker"),
               ...(d.leadMayAddSpecialists ? [tx("Add a specialist when a task needs one")] : []),
-              ...(d.autoLand ? [tx`Put finished work on ${d.branch} after a Tester passed it`] : []),
+              ...(pullRequests
+                ? [tx("Push fixes for review comments to an open pull request")]
+                : d.autoLand
+                  ? [tx`Put finished work on ${d.branch} after a Tester passed it`]
+                  : []),
             ]}
           />
         </Section>

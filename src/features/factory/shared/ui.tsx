@@ -186,6 +186,7 @@ const STATES: Record<TaskState, [string, Tone]> = {
   planned: ["Planned", "neutral"],
   building: ["Building", "accent"],
   testing: ["Testing", "accent"],
+  review: ["In review", "accent"],
   needsYou: ["Needs you", "warning"],
   done: ["Done", "success"],
 };

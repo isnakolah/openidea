@@ -628,6 +628,7 @@ fn default_delegation(goal: &str, branch: &str, p: &ProjectFacts) -> Delegation 
         branch: branch.into(),
         lead_may_add_tasks: true,
         lead_may_add_specialists: true,
+        landing: if p.pull_requests { LandingMode::PullRequest { target: None } } else { LandingMode::Merge },
     }
 }
 
