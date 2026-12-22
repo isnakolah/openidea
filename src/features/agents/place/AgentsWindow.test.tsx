@@ -8,6 +8,7 @@ import {
   registerAgentSide,
   registerAgentSource,
   useAgentPlace,
+  type AgentRow,
   type AgentSource,
   type EditorInput,
 } from "@/workbench/contributions";
@@ -394,6 +395,64 @@ describe("a new message", () => {
     fireEvent.click(within(list).getByText(/in a copy of the project/));
     await waitFor(() => expect(useAgentPlace.getState().writing).toBe("own:worktree"));
     expect(useAgents.getState().draft.isolation).toBe("worktree");
+  });
+});
+
+describe("a source with one conversation for all it has", () => {
+  const rows: AgentRow[] = [
+    { key: "lead", group: "now", mark: "working", title: "Lead" },
+    { key: "task:7", group: "now", mark: "working", title: "#7 Menu page", parent: "lead" },
+  ];
+  const work: AgentSource = {
+    id: "factory",
+    order: 0,
+    rows: () => rows,
+    subscribe: () => () => {},
+    owns: (key) => rows.some((r) => r.key === key),
+    home: () => "lead",
+    takes: () => false,
+    rowOf: () => null,
+    views: () => [],
+    first: () => null,
+    tabTitle: () => "Work",
+    tabIcon: () => "board",
+    Conversation: ({ row: of }) => <textarea aria-label={`To ${of}`} />,
+    whole: { row: "lead", Title: () => <span>Lead, the whole board</span> },
+    Tools: () => <button type="button">Pause</button>,
+  };
+  const title = () => screen.getByRole("button", { name: "Lead, the whole board" });
+  const start = async () => {
+    await setup(inOrder("one"));
+    act(() => void disposers.push(registerAgentSource(work)));
+  };
+
+  it("has the window for it, with its own title and tools and no list", async () => {
+    await start();
+    expect(title()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("tree")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Lead" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Pause" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "New" })).toBeNull();
+  });
+
+  it("keeps the conversation while another of its rows is picked", async () => {
+    await start();
+    const box = await screen.findByLabelText("To lead");
+    fireEvent.click(title());
+    press("#7 Menu page");
+    await waitFor(() => expect(useAgentPlace.getState().picked).toBe("task:7"));
+    expect(screen.getByLabelText("To lead")).toBe(box);
+    expect(shownChat()).toBe("lead");
+  });
+
+  it("leaves the other conversations, a new one and the search a click away", async () => {
+    await start();
+    fireEvent.click(title());
+    fireEvent.click(screen.getByRole("button", { name: "Find a conversation" }));
+    expect(screen.getByRole("textbox", { name: "Find a conversation" })).toBeInTheDocument();
+    press("one");
+    expect(await screen.findByLabelText("Message one")).toBeInTheDocument();
+    expect(shownChat()).toBe("session:one");
   });
 });
 

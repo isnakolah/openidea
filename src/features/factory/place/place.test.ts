@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Message, TaskDetail } from "@/platform/ipc";
-import { tableForTwo } from "../sample/table";
-import { holdDecision, task41, task47, task50 } from "../sample/task-others";
-import { say } from "../sample/task-parts";
+import type { Decision, Message, TaskDetail } from "@/platform/ipc";
+import { decision, tableForTwo } from "../sample/table";
+import { task41, task47 } from "../sample/task-others";
+import { delivery, say } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { at, lead } from "../sample/people";
 import { ticketIn } from "../shared/decide";
@@ -11,7 +11,7 @@ import { useFactory } from "../store";
 import { registerTaskSubView } from "../task/taskViews";
 import { rowsOf } from "./rows";
 import { factorySource } from "./source";
-import { asksBack, standing, talkOf } from "./talk";
+import { awaited, passedBy, talkOf } from "./talk";
 import { leadViews, taskViews } from "./views";
 
 vi.mock("@/platform/actions", async (load) => ({
@@ -79,52 +79,71 @@ describe("the views of a task", () => {
 });
 
 describe("the conversation", () => {
-  const talk = (messages: Message[], about: number | null = 42) => talkOf(messages, [], [lead], about);
+  const whole = { task: null };
+  const talk = (messages: Message[], decisions: Decision[] = []) => talkOf(messages, decisions, [lead]);
 
   it("leaves out what the team says to each other", () => {
     const messages = [
-      say("a", "Builder-1", "10:00", "@Tester-1 Try it."),
-      say("b", "Tester-1", "10:01", "It jumps."),
+      say("a", "Builder-1", "10:00", "@Tester-1 Try it.", whole),
+      say("b", "Tester-1", "10:01", "It jumps.", whole),
       say("c", "Lead", "10:02", "The page jumps when the keyboard opens. I am putting that right.", { kind: "told" }),
     ];
     expect(talk(messages).map((l) => l.id)).toEqual(["c"]);
   });
 
+  it("leaves what is answered on a task to its activity", () => {
+    const messages = [
+      say("a", "Lead", "10:01", "Because of the keyboard.", { kind: "told", task: 42, replyTo: "x" }),
+      say("b", "Lead", "10:02", "#42 is done.", { kind: "told", task: 42 }),
+    ];
+    expect(talk(messages).map((l) => l.id)).toEqual(["b"]);
+  });
+
   it("leaves out what the Lead answers the factory itself", () => {
     const messages = [
-      say("a", "Factory", "10:00", "The plan is approved.", { task: null }),
-      say("b", "Lead", "10:01", "Two tasks, closed with finishGoal.", { task: null, replyTo: "a" }),
-      say("c", "Lead", "10:02", "I start with the menu.", { task: null }),
+      say("a", "Factory", "10:00", "The plan is approved.", whole),
+      say("b", "Lead", "10:01", "Two tasks, closed with finishGoal.", { ...whole, replyTo: "a" }),
+      say("c", "Lead", "10:02", "I start with the menu.", whole),
     ];
-    expect(talk(messages, null).map((l) => l.id)).toEqual(["c"]);
+    expect(talk(messages).map((l) => l.id)).toEqual(["c"]);
   });
 
   it("has the person's own words and the Lead's answer to them", () => {
     const messages = [
-      say("a", "You", "10:00", "@Lead Is it done?"),
-      say("b", "Lead", "10:01", "Nearly.", { replyTo: "a" }),
+      say("a", "You", "10:00", "Is it done?", whole),
+      say("b", "Lead", "10:01", "Nearly.", { ...whole, replyTo: "a" }),
     ];
-    expect(talk(messages).map((l) => l.kind !== "answered" && [l.kind, l.text])).toEqual([
-      ["you", "Is it done?"],
-      ["them", "Nearly."],
+    expect(talk(messages).map((l) => [l.kind, l.id])).toEqual([
+      ["you", "a"],
+      ["them", "b"],
     ]);
   });
 
-  it("keeps a settled question with the words it was settled with", () => {
-    const { messages } = task50();
-    const settled = { ...holdDecision, state: "answered" as const, answer: "own" };
-    const words = say("w", "You", "10:20", "Only for groups of six.", { decision: settled.id, task: 50 });
-    const lines = talkOf([...messages.filter((m) => m.author !== "You"), words], [settled], [lead], 50);
-    expect(lines.find((l) => l.kind === "answered")).toMatchObject({ answer: "Only for groups of six." });
+  it("has a question once it is settled, with the words it was settled with", () => {
+    const asked = decision("d", "Publish it?", at("10:10"));
+    const messages = [
+      say("q", "Lead", "10:10", "Publish it?", { ...whole, kind: "decision", decision: "d" }),
+      say("w", "You", "10:20", "Only on Monday.", { ...whole, decision: "d" }),
+    ];
+    expect(talk(messages, [asked])).toEqual([]);
+    expect(talk(messages, [{ ...asked, state: "answered", answer: "own" }])).toMatchObject([
+      { kind: "answered", question: "Publish it?", answer: "Only on Monday." },
+    ]);
   });
 
-  it("is never empty on a task", () => {
-    expect(standing(task47().card)).toBe("I haven't started on this yet.");
-    expect(standing(task41().card)).toMatch(/This is done/);
+  it("puts what was handed over under the answer, and under the message until there is one", () => {
+    const passed = [{ task: 50, to: "builder" as const, message: "k" }];
+    const asked = say("a", "You", "10:00", "tell #50 that cash stays", { ...whole, passed });
+    const answer = say("b", "Lead", "10:01", "I did.", { ...whole, replyTo: "a" });
+    expect([...passedBy(talk([asked]))]).toEqual([["a", passed]]);
+    expect([...passedBy(talk([asked, answer]))]).toEqual([["b", passed]]);
   });
 
-  it("tells a question back from an answer", () => {
-    expect(["What does it cost?", "Yes, but only on Mondays."].map(asksBack)).toEqual([true, false]);
+  it("waits for the Lead only while a message of the person is open with it", () => {
+    const asked = (state: "queued" | "answered") =>
+      say("a", "You", "10:00", "Is it done?", { ...whole, deliveries: [delivery("Lead", "Lead", state, "10:00")] });
+    expect(awaited(talk([asked("queued")]))).toBe(true);
+    expect(awaited(talk([asked("answered")]))).toBe(false);
   });
 });
 

@@ -147,11 +147,13 @@ fn list() -> Vec<Tool> {
             "board_note",
             "Writes in a task's conversation, or to the whole team without `task`. Name someone with @ to ask them; without \
              a name nobody acts. With `reply_to` it answers that message. Lead: with `to_person` it tells the person \
-             something, and an answer to the person's message always reaches them.",
+             something, and an answer to the person's message always reaches them. With `from_message` it passes on what the \
+             person wrote there to the team of `task`; name who acts with @.",
             true,
             json!({
                 "text": text("Short: what, where, what next"), "task": task(), "reply_to": text("The message it answers"),
                 "to_person": { "type": "boolean", "description": "Lead only: news for the person" },
+                "from_message": text("Lead only: the person's message this passes on"),
                 "proof": texts("Proof ids from board_check")
             }),
             &["text"],
@@ -447,6 +449,7 @@ struct Note {
     to_person: bool,
     task: Option<u32>,
     reply_to: Option<String>,
+    from_message: Option<String>,
     #[serde(default)]
     proof: Vec<String>,
 }
@@ -698,8 +701,11 @@ async fn call(
             }
             FactoryAction::Report { task, candidate, results, note, defects }
         }
+        "board_note" if role == Role::Lead && arguments.get("from_message").is_some_and(|m| !m.is_null()) => {
+            pass_to_team(args(arguments)?)?
+        }
         "board_note" => {
-            let Note { text, to_person, task, reply_to, proof } = args(arguments)?;
+            let Note { text, to_person, task, reply_to, proof, .. } = args(arguments)?;
             // An answer belongs where the question is.
             let task = match &reply_to {
                 Some(id) => running.factory.read(|s| s.message(id).map(|m| m.task)).await?.unwrap_or(task),
@@ -1723,9 +1729,27 @@ async fn save(running: &Arc<Running>, actor: Actor, seat: &AgentTaskFactory, f: 
     Ok(said(&receipt))
 }
 
+/// What the person wrote goes to the team of another task, with where it comes from.
+fn pass_to_team(note: Note) -> IdeResult<FactoryAction> {
+    let Note { text, task, from_message, .. } = note;
+    let task = task.ok_or_else(|| IdeError::invalid("Name the task whose team should have it"))?;
+    let message = from_message.ok_or_else(|| IdeError::invalid("Name the message it passes on"))?;
+    Ok(FactoryAction::PassToTeam { task, text, message })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_the_person_wrote_is_passed_on_to_a_task() {
+        let note = |task: Option<u32>| {
+            args::<Note>(json!({ "text": "@Builder x", "task": task, "from_message": "m" })).unwrap()
+        };
+        let passed = pass_to_team(note(Some(50))).unwrap();
+        assert!(matches!(passed, FactoryAction::PassToTeam { task: 50, message, .. } if message == "m"));
+        assert!(pass_to_team(note(None)).is_err());
+    }
 
     #[test]
     fn the_lead_can_only_ask_for_what_is_listed() {

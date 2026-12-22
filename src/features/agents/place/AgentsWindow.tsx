@@ -1,6 +1,8 @@
 /**
  * The Agents window: everyone who works in one list, and under it the conversation with the one
  * picked. Picking is looking: it changes the conversation and what the one tab shows, nothing else.
+ * A source with one conversation for all it has (`AgentWhole`) takes the window for it: the list then
+ * opens from the header.
  */
 import {
   useCallback,
@@ -11,6 +13,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type RefObject,
 } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
@@ -20,6 +23,7 @@ import { PaneShownProvider } from "@/ui/paneShown";
 import {
   agentRecipients,
   agentSourceOf,
+  conversationRow,
   foldAgents,
   maybeEditorService,
   pickAgent,
@@ -30,6 +34,7 @@ import {
   writeToAgent,
   type AgentRow,
   type AgentSide,
+  type AgentWhole,
   type EditorInput,
 } from "@/workbench/contributions";
 import { ToolWindowHeader, useInToolWindow, useOwnToolWindowHeader } from "@/workbench/toolwindows/ToolWindows";
@@ -43,7 +48,7 @@ import { AgentRowBody } from "./AgentRowBody";
 import { isExternalRow } from "./keys";
 import { NewMessage } from "./NewMessage";
 import { externalNow } from "./ownSource";
-import { closeAgentSearch, matchingRows, useAgentsWindow } from "./windowState";
+import { closeAgentSearch, matchingRows, openAgentSearch, useAgentsWindow } from "./windowState";
 import styles from "./AgentsWindow.module.css";
 
 /** Below this the list folds by itself: a conversation needs the room more. */
@@ -104,6 +109,127 @@ function Title({ folded, onFold }: { folded: boolean; onFold: (folded: boolean) 
   );
 }
 
+/** Every conversation, over the window: opened from its folded list or its header. */
+function ListPopup({
+  open,
+  anchor,
+  rows,
+  picked,
+  whole = false,
+  onClose,
+  onOpen,
+}: {
+  open: boolean;
+  anchor: RefObject<HTMLButtonElement | null>;
+  rows: readonly AgentRow[];
+  picked: string | null;
+  /** The header's own buttons are the source's: these are here. */
+  whole?: boolean;
+  onClose: () => void;
+  onOpen: (key: string) => void;
+}) {
+  const tx = useTx();
+  const finished = useAgentPlace((s) => s.finished);
+  return (
+    <Popup
+      open={open}
+      onClose={onClose}
+      anchor={anchor}
+      placement="bottom-start"
+      matchWidth={!whole}
+      aria-label={tx("Conversations")}
+      className={clsx(styles.popup, whole && styles.wide)}
+    >
+      <AgentList
+        rows={shownRows(rows, finished, picked)}
+        picked={picked}
+        autoFocus
+        onPick={(key) => pickAgent(key)}
+        onOpen={(key) => {
+          onClose();
+          onOpen(key);
+        }}
+      />
+      <FinishedLine rows={rows} />
+      {whole && (
+        <div className={styles.popupTools}>
+          <Button
+            size="small"
+            variant="ghost"
+            icon="plus"
+            onClick={() => {
+              onClose();
+              writeToAgent();
+            }}
+          >
+            New…
+          </Button>
+          <Button
+            size="small"
+            variant="ghost"
+            icon="search"
+            onClick={() => {
+              onClose();
+              openAgentSearch();
+            }}
+          >
+            Find a conversation
+          </Button>
+        </div>
+      )}
+    </Popup>
+  );
+}
+
+/** The header of a source with one conversation; the others are a click away. */
+function WholeTitle({
+  whole,
+  rows,
+  picked,
+  onOpen,
+}: {
+  whole: AgentWhole;
+  rows: readonly AgentRow[];
+  picked: string | null;
+  onOpen: (key: string) => void;
+}) {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={clsx(styles.windowTitle, styles.wholeTitle)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      >
+        <whole.Title />
+        <Icon name="chevron-down" size={12} />
+      </button>
+      <ListPopup
+        whole
+        open={open}
+        anchor={anchor}
+        rows={rows}
+        picked={picked}
+        onClose={() => setOpen(false)}
+        onOpen={onOpen}
+      />
+    </>
+  );
+}
+
+/** A row that asks for the person, whatever else is picked. */
+function AskingRow({ row }: { row: AgentRow }) {
+  return (
+    <button type="button" className={clsx(styles.foldedRow, styles.asks)} onClick={() => pickAgent(row.key)}>
+      <AgentRowBody row={row} />
+    </button>
+  );
+}
+
 /** Folded: the picked row, which opens the whole list over the conversation, and what needs you. */
 function FoldedList({
   rows,
@@ -117,7 +243,6 @@ function FoldedList({
   const tx = useTx();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const finished = useAgentPlace((s) => s.finished);
   const at = rows.findIndex((r) => r.key === picked);
   const row = rows[at];
   const needs = rows.filter((r) => r.group === "needs" && r.key !== picked);
@@ -154,36 +279,16 @@ function FoldedList({
         )}
       </button>
       {needs.map((r) => (
-        <button
-          key={r.key}
-          type="button"
-          className={clsx(styles.foldedRow, styles.asks)}
-          onClick={() => pickAgent(r.key)}
-        >
-          <AgentRowBody row={r} />
-        </button>
+        <AskingRow key={r.key} row={r} />
       ))}
-      <Popup
+      <ListPopup
         open={open}
-        onClose={() => setOpen(false)}
         anchor={anchor}
-        placement="bottom-start"
-        matchWidth
-        aria-label={tx("Conversations")}
-        className={styles.popup}
-      >
-        <AgentList
-          rows={shownRows(rows, finished, picked)}
-          picked={picked}
-          autoFocus
-          onPick={(key) => pickAgent(key)}
-          onOpen={(key) => {
-            setOpen(false);
-            onOpen(key);
-          }}
-        />
-        <FinishedLine rows={rows} />
-      </Popup>
+        rows={rows}
+        picked={picked}
+        onClose={() => setOpen(false)}
+        onOpen={onOpen}
+      />
     </div>
   );
 }
@@ -214,11 +319,14 @@ function Conversation({
   row,
   shown,
   side,
+  titled,
 }: {
   rowKey: string;
   row: AgentRow | undefined;
   shown: boolean;
   side: AgentSide | null;
+  /** False: the window's header says whose it is and has its tools. */
+  titled: boolean;
 }) {
   const tx = useTx();
   const over = useAgentPlace((s) => side !== null && s.side === side.id);
@@ -237,18 +345,20 @@ function Conversation({
         inert={!shown}
         data-agents-conversation={rowKey}
       >
-        <div className={styles.title}>
-          {side ? (
-            <SideSwitch key={side.id} side={side} shown={over} />
-          ) : (
-            <h3 className={styles.name} title={title}>
-              {title}
-            </h3>
-          )}
-          <span className={styles.tools}>
-            {SidePage ? SideTools && <SideTools /> : Tools && <Tools row={rowKey} />}
-          </span>
-        </div>
+        {(titled || side) && (
+          <div className={styles.title}>
+            {side ? (
+              <SideSwitch key={side.id} side={side} shown={over} />
+            ) : (
+              <h3 className={styles.name} title={title}>
+                {title}
+              </h3>
+            )}
+            <span className={styles.tools}>
+              {SidePage ? SideTools && <SideTools /> : titled && Tools && <Tools row={rowKey} />}
+            </span>
+          </div>
+        )}
         <PaneShownProvider value={!SidePage}>
           <div className={clsx(styles.body, SidePage && styles.behind)} inert={!!SidePage}>
             <Page row={rowKey} />
@@ -337,8 +447,9 @@ export function AgentsWindow() {
   };
 
   const current = writing ? null : picked;
+  const whole = searching ? undefined : agentSourceOf(current)?.whole;
   // The list answers at once; a long conversation follows when it is ready.
-  const shown = useDeferredValue(picked);
+  const shown = conversationRow(useDeferredValue(picked));
   const kept = useKept(shown, rows);
   const typed = query.trim() !== "";
   const listed = useMemo(
@@ -348,7 +459,7 @@ export function AgentsWindow() {
 
   const wantsFocus = useRef(false);
   useEffect(() => {
-    if (!wantsFocus.current || shown !== picked) return;
+    if (!wantsFocus.current || shown !== conversationRow(picked)) return;
     wantsFocus.current = false;
     focusConversation(ref.current);
   });
@@ -365,11 +476,17 @@ export function AgentsWindow() {
       return;
     }
     if (key !== picked || writing) pickAgent(key);
-    if (shown === key && !writing) focusConversation(ref.current);
+    if (shown === conversationRow(key) && !writing) focusConversation(ref.current);
     else wantsFocus.current = true;
   };
 
-  const title = <Title folded={folded} onFold={fold} />;
+  const title = whole ? (
+    <WholeTitle whole={whole} rows={rows} picked={current} onOpen={open} />
+  ) : (
+    <Title folded={folded} onFold={fold} />
+  );
+  // The source's own are in its conversation.
+  const asking = whole ? rows.filter((r) => r.group === "needs" && agentSourceOf(r.key)?.whole !== whole) : [];
   return (
     <div ref={ref} className={styles.window} data-agents-window="">
       {framed ? <ToolWindowHeader title={false}>{title}</ToolWindowHeader> : title}
@@ -396,7 +513,15 @@ export function AgentsWindow() {
           }}
         />
       )}
-      {folded ? (
+      {whole ? (
+        asking.length > 0 && (
+          <div className={styles.folded}>
+            {asking.map((r) => (
+              <AskingRow key={r.key} row={r} />
+            ))}
+          </div>
+        )
+      ) : folded ? (
         rows.length > 0 && <FoldedList rows={rows} picked={current} onOpen={open} />
       ) : (
         <div className={styles.listArea}>
@@ -412,7 +537,7 @@ export function AgentsWindow() {
           {!typed && <FinishedLine rows={rows} />}
         </div>
       )}
-      <div className={clsx(styles.lower, rows.length > 0 && styles.divided)}>
+      <div className={clsx(styles.lower, (whole ? asking.length > 0 : rows.length > 0) && styles.divided)}>
         {writing && <NewMessage />}
         {kept.map((key) => (
           <Conversation
@@ -421,6 +546,7 @@ export function AgentsWindow() {
             row={rows.find((r) => r.key === key)}
             shown={!writing && key === shown}
             side={key === shown ? side : null}
+            titled={!whole}
           />
         ))}
         {!writing && picked === null && <NothingPicked rows={rows} />}

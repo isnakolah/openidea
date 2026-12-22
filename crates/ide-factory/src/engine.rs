@@ -227,6 +227,8 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         }
 
         A::Post { task, text, reply_to, proof, pin } => talk::post(c, task, &text, reply_to, proof, pin),
+        A::AskLead { text, about, proof } => talk::ask_lead(c, &text, about, proof),
+        A::PassToTeam { task, text, message } => talk::pass_to_team(c, task, &text, &message),
         A::EditMessage { message, text } => talk::edit(c, &message, &text),
         A::SendPins { task, pins } => work::send_pins(c, task, pins),
         A::ResolvePin { message } => work::resolve_pin(c, &message),

@@ -35,6 +35,9 @@ pub(super) fn say(c: &mut Change<'_>, task: Option<u32>, kind: MessageKind, auth
         links: Vec::new(),
         pin: None,
         trail: None,
+        about: None,
+        passed: Vec::new(),
+        through: None,
     };
     c.state.messages.push(message);
     if let Some(task) = task {
@@ -550,6 +553,98 @@ pub(super) fn post(
     });
     c.message = Some(id);
     Ok(())
+}
+
+/// A quote longer than this is cut: the Lead reads the rest where it stands.
+const QUOTE: usize = 4000;
+
+/// The person writes to the Lead: see [`FactoryAction::AskLead`]. Names in it are for the Lead to
+/// pass on; it asks nobody else.
+pub(super) fn ask_lead(
+    c: &mut Change<'_>,
+    text: &str,
+    about: Option<TalkAbout>,
+    proof: Vec<Proof>,
+) -> IdeResult<()> {
+    if text.trim().is_empty() && proof.is_empty() {
+        return Err(IdeError::invalid("The message is empty"));
+    }
+    let about = match about {
+        None => None,
+        Some(mut about) => {
+            for task in about.task.iter().chain(about.quote.iter().filter_map(|q| q.task.as_ref())) {
+                work::get(c.state, *task)?;
+            }
+            if let Some(quote) = &mut about.quote
+                && let Some((end, _)) = quote.text.char_indices().nth(QUOTE)
+            {
+                quote.text.truncate(end);
+                quote.text.push('…');
+            }
+            Some(about)
+        }
+    };
+    let proof = known_proof(c, proof)?;
+    let id = say(c, None, MessageKind::Text, "You", text);
+    if let Some(m) = c.state.message_mut(&id) {
+        m.about = about;
+        m.proof = proof;
+    }
+    // What they plainly ordered is done before anybody has read it.
+    super::orders::carry_out(c, None, text);
+    if let Some(lead) = lead_name(c.state) {
+        let reason = delay(c.state, &lead, None);
+        send(c, &id, "Lead", Some(&lead), DeliveryState::Queued, reason);
+    }
+    c.message = Some(id);
+    Ok(())
+}
+
+/// The Lead passes on what the person wrote: see [`FactoryAction::PassToTeam`]. The team reads it
+/// in the task, and both messages say where the other one is.
+pub(super) fn pass_to_team(c: &mut Change<'_>, task: u32, text: &str, message: &str) -> IdeResult<()> {
+    let said = c.state.message(message).ok_or_else(|| IdeError::not_found("There is no such message"))?;
+    if said.author != "You" {
+        return Err(IdeError::invalid("Only what the person wrote is passed on this way. Use board_note without it."));
+    }
+    let from = said.about.as_ref().and_then(|a| a.task).or(said.task);
+    let shown = said.proof.clone();
+    let role = |n: &Mention| match resolve(c.state, &n.name)? {
+        Target::Member(name) => c.state.member(&name).map(|m| m.role),
+        Target::Role(role) => Some(role),
+    };
+    let to = mentions(text).iter().filter(|n| !n.informs).filter_map(role).find(|r| *r != Role::Lead);
+    let to = to.ok_or_else(|| IdeError::invalid("Name who should act on it with @, like @Builder"))?;
+    post(c, Some(task), text, None, Vec::new(), None)?;
+    let Some(id) = c.message.clone() else { return Ok(()) };
+    if let Some(m) = c.state.message_mut(&id) {
+        m.through = Some(PassedFrom { message: message.into(), task: from });
+        m.proof = shown;
+    }
+    if let Some(m) = c.state.message_mut(message) {
+        m.passed.push(PassedOn { task, to, message: id });
+    }
+    c.next = Some("Passed on; it is in the task. Say so when you answer the person.".into());
+    Ok(())
+}
+
+/// The person starts a Lead that does not answer again: everything it has not read is asked anew.
+pub(super) fn start_lead_again(c: &mut Change<'_>) {
+    let Some(lead) = lead_name(c.state) else { return };
+    let waiting: Vec<String> = c
+        .state
+        .messages
+        .iter()
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| d.state == DeliveryState::Queued && d.member.as_deref() == Some(&lead))
+        .map(|d| d.id.clone())
+        .collect();
+    for id in &waiting {
+        wake(c, &lead, id);
+    }
+    if waiting.is_empty() {
+        tell_lead(c, None, "You were restarted. Look at the board and go on where you were.");
+    }
 }
 
 /// Tells the person something, as the Lead: see [`FactoryAction::Tell`]. It asks nobody.

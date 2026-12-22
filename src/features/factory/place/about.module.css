@@ -1,0 +1,46 @@
+.about {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 6px 6px 0 10px;
+}
+
+.quote,
+.page {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.quote {
+  height: 24px;
+  padding-inline-start: 8px;
+  border: 1px solid var(--border-popup);
+  border-radius: var(--radius-small);
+  background: var(--bg-elev);
+  color: var(--fg);
+  font-size: var(--fs-small);
+}
+
+.page {
+  color: var(--fg-muted);
+  font-size: var(--fs-tiny);
+}
+
+.quote > span,
+.page > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quote > svg,
+.page > svg {
+  flex: none;
+}

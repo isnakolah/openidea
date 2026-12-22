@@ -424,7 +424,7 @@ export function Composer(props: ComposerProps) {
   const taskCapabilities = useAgents((s) => s.tasks.get(id)?.capabilities);
   const capabilities = props.capabilities !== undefined ? props.capabilities : (taskCapabilities ?? null);
   const currentFile =
-    settings.attachOpenFile && editorPath && !id.startsWith("edit:") && !automation ? refOf(editorPath)?.rel : null;
+    settings.attachOpenFile && editorPath && !/^(edit|talk):/.test(id) && !automation ? refOf(editorPath)?.rel : null;
   const chip =
     currentFile &&
     !removed?.untilSend &&
