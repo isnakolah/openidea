@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentWorkStatus } from "@/bindings";
+import type { AgentTask, AgentWorkStatus } from "@/bindings";
 import { compareRow, sessionRow } from "./keys";
 import { ownRows, sameRows, waited, type OwnRowsInput } from "./ownRows";
 import { NOW, copy, session } from "./testAgents";
@@ -85,6 +85,16 @@ describe("the rows of your own sessions", () => {
     ]);
     expect(brief(list)).toEqual(["needs asks session:b", "now waiting session:lead", "now working session:a"]);
     expect(list[2]).toMatchObject({ title: "frontend", parent: "session:lead" });
+  });
+
+  it("show a coordinator of today as waiting only while its team works", () => {
+    const swarm = (member: string) => ({ swarmId: "s", member }) as unknown as ReturnType<typeof session>["swarm"];
+    const team = (status: AgentTask["status"]) =>
+      brief(
+        rows([session("lead", { swarm: swarm("coordinator") }), session("a", { swarm: swarm("frontend"), status })]),
+      );
+    expect(team("running")).toEqual(["now waiting session:lead", "now working session:a"]);
+    expect(team("ready")).toEqual(["now done session:lead", "now done session:a"]);
   });
 
   it("are the same rows only when nothing they say changed", () => {

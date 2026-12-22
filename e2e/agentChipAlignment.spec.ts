@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { expect, maximizeAgents, test } from "./fixtures";
 
 const TASK: AgentTask = {
   id: "chip-alignment",
@@ -154,7 +154,6 @@ test("inline link and file reference chips align with surrounding text baseline 
         ]),
         unread: new Set(),
         docked: null,
-        sessionLocation: "editor",
       });
       store.openTask(task.id);
       store.updateComposer(task.id, {
@@ -165,6 +164,8 @@ test("inline link and file reference chips align with surrounding text baseline 
     },
     { task: TASK, longUrl: LONG_URL },
   );
+  // Each chip is measured against the text on its own line, so the lines must not wrap.
+  await maximizeAgents(page);
 
   const session = page.locator("[class*='_session_']").first();
   await expect(session.locator("button[data-link-url]").first()).toBeVisible();

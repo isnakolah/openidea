@@ -29,7 +29,7 @@ test("focuses docked Agents tool window instead of getting stuck on its hidden f
 
   await page.evaluate(async (task) => {
     const agentsStorePath = "/src/features/agents/store.ts";
-    const { useAgents, dockTask } = await import(/* @vite-ignore */ agentsStorePath);
+    const { useAgents, openTask } = await import(/* @vite-ignore */ agentsStorePath);
     useAgents.setState({
       loaded: true,
       error: null,
@@ -39,9 +39,8 @@ test("focuses docked Agents tool window instead of getting stuck on its hidden f
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "toolWindow",
     });
-    dockTask(task.id);
+    openTask(task.id);
   }, TASK);
 
   const agents = page.locator('[data-toolwindow="agents"]');

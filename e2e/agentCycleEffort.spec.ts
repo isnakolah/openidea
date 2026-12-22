@@ -1,8 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { AgentConfigOption, AgentEntry, AgentProvider, AgentTask } from "../src/bindings";
-import { expect, ipcCalls, openFromTree, stubDesktop, test } from "./fixtures";
+import { agentList, expect, ipcCalls, openFromTree, stubDesktop, test } from "./fixtures";
 
-type Placement = "editor" | "toolWindow";
 const effortId = "deliberation-budget";
 const modelId = "cortex";
 const draft = "draft keep this unsent";
@@ -79,7 +78,8 @@ const firstTask: AgentTask = {
   baseCommit: null,
   error: null,
   createdMs: 0,
-  updatedMs: 0,
+  // Worked on today: older ones are folded into the finished line.
+  updatedMs: Date.now(),
   config: [models, atlas],
   commands: [],
   usage: null,
@@ -104,7 +104,6 @@ const subagent: AgentEntry = {
 
 async function seed(
   page: Page,
-  placement: Placement,
   surface: "new" | "task" = "task",
   model = "atlas",
   status: AgentTask["status"] = "ready",
@@ -113,7 +112,7 @@ async function seed(
 ) {
   await stubDesktop(page);
   await page.evaluate(
-    async ({ placement, surface, provider, firstTask, secondTask, subagent, model, status, modelId, catalogOnly }) => {
+    async ({ surface, provider, firstTask, secondTask, subagent, model, status, modelId, catalogOnly }) => {
       // In-memory sample tasks belong to Vite's browser realm. Static Node imports create a different store and cannot seed the workbench.
       const storePath = "/src/features/agents/store.ts";
       const store = await import(storePath);
@@ -213,13 +212,12 @@ async function seed(
         unread: new Set(),
         docked: null,
         homeOpen: false,
-        sessionLocation: placement,
         draft: store.savedDraft({ provider: provider.id, config: { [modelId]: model } }),
       });
       if (surface === "new") store.openHome();
       else store.openTask(firstTask.id);
     },
-    { placement, surface, provider: offered, firstTask, secondTask, subagent, model, status, modelId, catalogOnly },
+    { surface, provider: offered, firstTask, secondTask, subagent, model, status, modelId, catalogOnly },
   );
   await expect(box(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -293,7 +291,7 @@ async function expectNoSubmission(page: Page) {
 
 for (const delivery of ["queue", "send later", "/loop"] as const) {
   test(`a handoff preserves the chosen recipient, model and effort with ${delivery}`, async ({ workbench: page }) => {
-    await seed(page, "editor", "task", "atlas", "running");
+    await seed(page, "task", "atlas", "running");
     const recipient = {
       ...provider,
       id: "incoming",
@@ -391,7 +389,7 @@ test("effort descriptions share a column regardless of label and description len
     "false",
   );
   fast.name = "Fast";
-  await seed(page, "editor", "task", "atlas", "ready", false, {
+  await seed(page, "task", "atlas", "ready", false, {
     ...provider,
     thoughtLevels: { ...provider.thoughtLevels, atlas: [effort, fast] },
   });
@@ -454,7 +452,7 @@ for (const surface of ["new", "task"] as const) {
       ...provider,
       thoughtLevels: { ...provider.thoughtLevels, atlas: [atlas, context], swift: [swift, context] },
     };
-    await seed(page, "editor", surface, "atlas", "ready", false, offered);
+    await seed(page, surface, "atlas", "ready", false, offered);
     await box(page).fill("Review the project structure");
     await modelButton(page).click();
     const row = page.getByRole("option", { name: /^Swift\b/ });
@@ -474,54 +472,52 @@ for (const surface of ["new", "task"] as const) {
   });
 }
 
-for (const placement of ["editor", "toolWindow"] as const) {
-  test(`${placement}: existing task cycles advertised values and wraps without editing, moving focus or scrolling`, async ({
-    workbench: page,
-  }) => {
-    await seed(page, placement);
-    const stream = history(page);
-    await stream.click({ position: { x: 12, y: 20 } });
-    await stream.press("Home");
-    await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
-    await selectDraft(page);
-    for (const [value, name] of [
-      ["budget-23", "Balanced"],
-      ["budget-91", "Deep"],
-      ["budget-7", "Gentle"],
-    ]) {
-      await page.keyboard.press("Alt+t");
-      await expectEffort(page, name!);
-      await expect(box(page)).toBeFocused();
-      await expect(box(page)).toHaveText(draft);
-      await expect.poll(() => selected(box(page))).toEqual({ anchor: 6, head: 10, text: "keep" });
-      await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
-      expect((await ipcCalls(page, "agent_set_config")).at(-1)).toEqual({
-        task: firstTask.id,
-        option: effortId,
-        value,
-      });
-      await expect(page.getByRole("listbox", { name: "Reasoning", exact: true })).toHaveCount(0);
-    }
-    await expectNoSubmission(page);
-    await stream.click({ position: { x: 12, y: 20 } });
+test("existing task cycles advertised values and wraps without editing, moving focus or scrolling", async ({
+  workbench: page,
+}) => {
+  await seed(page);
+  const stream = history(page);
+  await stream.click({ position: { x: 12, y: 20 } });
+  await stream.press("Home");
+  await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
+  await selectDraft(page);
+  for (const [value, name] of [
+    ["budget-23", "Balanced"],
+    ["budget-91", "Deep"],
+    ["budget-7", "Gentle"],
+  ]) {
     await page.keyboard.press("Alt+t");
-    await expectEffort(page, "Balanced");
-    await expect(stream).toBeFocused();
-    await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
-  });
-
-  test(`${placement}: New Task cycles effort without changing or submitting the draft`, async ({ workbench: page }) => {
-    await seed(page, placement, "new");
-    await selectDraft(page);
-    // macOS Option+T may report † as key; the dispatcher's physical code must still resolve Alt+T.
-    await box(page).dispatchEvent("keydown", { key: "†", code: "KeyT", altKey: true, bubbles: true, cancelable: true });
-    await expectEffort(page, "Balanced");
+    await expectEffort(page, name!);
     await expect(box(page)).toBeFocused();
     await expect(box(page)).toHaveText(draft);
     await expect.poll(() => selected(box(page))).toEqual({ anchor: 6, head: 10, text: "keep" });
-    await expectNoSubmission(page);
-  });
-}
+    await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
+    expect((await ipcCalls(page, "agent_set_config")).at(-1)).toEqual({
+      task: firstTask.id,
+      option: effortId,
+      value,
+    });
+    await expect(page.getByRole("listbox", { name: "Reasoning", exact: true })).toHaveCount(0);
+  }
+  await expectNoSubmission(page);
+  await stream.click({ position: { x: 12, y: 20 } });
+  await page.keyboard.press("Alt+t");
+  await expectEffort(page, "Balanced");
+  await expect(stream).toBeFocused();
+  await expect.poll(() => stream.evaluate((element) => element.scrollTop)).toBe(0);
+});
+
+test("New Task cycles effort without changing or submitting the draft", async ({ workbench: page }) => {
+  await seed(page, "new");
+  await selectDraft(page);
+  // macOS Option+T may report † as key; the dispatcher's physical code must still resolve Alt+T.
+  await box(page).dispatchEvent("keydown", { key: "†", code: "KeyT", altKey: true, bubbles: true, cancelable: true });
+  await expectEffort(page, "Balanced");
+  await expect(box(page)).toBeFocused();
+  await expect(box(page)).toHaveText(draft);
+  await expect.poll(() => selected(box(page))).toEqual({ anchor: 6, head: 10, text: "keep" });
+  await expectNoSubmission(page);
+});
 
 for (const [surface, model, status] of [
   ["new", "plain", "ready"],
@@ -533,7 +529,7 @@ for (const [surface, model, status] of [
   test(`${surface} ${model} ${status}: unavailable effort leaves configuration untouched`, async ({
     workbench: page,
   }) => {
-    await seed(page, "editor", surface, model, status);
+    await seed(page, surface, model, status);
     if (status === "archived") await history(page).click({ position: { x: 12, y: 20 } });
     else await box(page).focus();
     const before = await modelName(page).textContent();
@@ -545,7 +541,7 @@ for (const [surface, model, status] of [
 }
 
 test("subagent conversation never changes its hidden parent's effort", async ({ workbench: page }) => {
-  await seed(page, "editor");
+  await seed(page);
   await page.getByTitle("Open the subagent's conversation", { exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Subagent", exact: true })).toBeVisible();
   await history(page).click({ position: { x: 12, y: 20 } });
@@ -559,7 +555,7 @@ test("subagent conversation never changes its hidden parent's effort", async ({ 
 });
 
 test("Settings and effort popup exclude the agent shortcut", async ({ workbench: page }) => {
-  await seed(page, "editor");
+  await seed(page);
   await box(page).fill(draft);
   await page.keyboard.press("Meta+,");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -583,7 +579,7 @@ test("Settings and effort popup exclude the agent shortcut", async ({ workbench:
 
 test("code editor and terminal do not mutate the previously focused docked agent", async ({ workbench: page }) => {
   const editor = await openFromTree(page, "README.md");
-  await seed(page, "toolWindow");
+  await seed(page);
   await box(page).fill(draft);
   await editor.locator(".cm-content").click();
   await page.keyboard.press("Alt+t");
@@ -598,8 +594,8 @@ test("code editor and terminal do not mutate the previously focused docked agent
   await expectNoSubmission(page);
 });
 
-test("hidden kept-alive editor tasks stay isolated", async ({ workbench: page }) => {
-  await seed(page, "editor");
+test("conversations kept behind the shown one stay isolated", async ({ workbench: page }) => {
+  await seed(page);
   await box(page).fill("first draft");
   await page.evaluate(async (id) => {
     // Open the existing browser store; a static Node import cannot reach the mounted workbench.
@@ -609,7 +605,7 @@ test("hidden kept-alive editor tasks stay isolated", async ({ workbench: page })
   await box(page).fill("second draft");
   await page.keyboard.press("Alt+t");
   await expectEffort(page, "Balanced");
-  await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
+  await agentList(page).getByText(firstTask.title, { exact: true }).click();
   await expectEffort(page, "Gentle");
   await expect(box(page)).toHaveText("first draft");
   await box(page).focus();
@@ -622,7 +618,7 @@ test("hidden kept-alive editor tasks stay isolated", async ({ workbench: page })
 });
 
 test("Settings → Keymap rebinds Cycle Agent Effort and removes Alt+T", async ({ workbench: page }) => {
-  await seed(page, "editor");
+  await seed(page);
   await selectDraft(page);
   await page.keyboard.press("Meta+,");
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
@@ -652,7 +648,7 @@ test("Settings → Keymap rebinds Cycle Agent Effort and removes Alt+T", async (
 });
 
 test("Find Action executes Cycle Agent Effort after closing its popup", async ({ workbench: page }) => {
-  await seed(page, "editor");
+  await seed(page);
   await selectDraft(page);
   await page.keyboard.press("Meta+Shift+A");
   const search = page.getByRole("dialog", { name: "Search Everywhere", exact: true });
@@ -669,7 +665,7 @@ test("Find Action executes Cycle Agent Effort after closing its popup", async ({
 
 test("compact docked composer shows the cycled effort visibly", async ({ workbench: page }) => {
   await page.setViewportSize({ width: 600, height: 800 });
-  await seed(page, "toolWindow");
+  await seed(page);
   await box(page).focus();
   await page.keyboard.press("Alt+t");
   await expect(page.getByText("Effort: Balanced", { exact: true }).filter({ visible: true })).toBeVisible();
@@ -687,7 +683,7 @@ for (const preset of [
   "eclipse-windows",
 ]) {
   test(`${preset}: Alt+T cycles effort using the preset's default binding`, async ({ workbench: page }) => {
-    await seed(page, "editor");
+    await seed(page);
     await page.evaluate(async (preset) => {
       // The dispatcher lives in Vite's browser realm; a Node import cannot update its active keymap.
       const keymapPath = "/src/platform/keymap.ts";
@@ -704,7 +700,7 @@ for (const preset of [
 
 for (const setting of ["effort", "model"] as const) {
   test(`pending ${setting} changes do not block Send or serialize shortcut presses`, async ({ workbench: page }) => {
-    await seed(page, "editor");
+    await seed(page);
     await box(page).fill(draft);
     await page.evaluate(() => {
       document.documentElement.dataset.holdConfig = "true";
@@ -742,7 +738,7 @@ for (const setting of ["effort", "model"] as const) {
 }
 
 test("New Task discovers uncached model effort before the first prompt", async ({ workbench: page }, testInfo) => {
-  await seed(page, "editor", "new");
+  await seed(page, "new");
   await expect
     .poll(() =>
       page.evaluate(async () => {
@@ -810,7 +806,7 @@ test("New Task discovers uncached model effort before the first prompt", async (
 });
 
 test("an existing chat can choose effort for a refreshed model before sending", async ({ workbench: page }) => {
-  await seed(page, "editor", "task", "atlas", "ready", true);
+  await seed(page, "task", "atlas", "ready", true);
   await box(page).fill(draft);
   await expectEffort(page, "Gentle");
   await modelButton(page).click();

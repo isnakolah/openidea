@@ -90,7 +90,7 @@ async function showImages(page: Page) {
         entries: new Map([[task.id, entries]]),
         unread: new Set(),
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries },
   );

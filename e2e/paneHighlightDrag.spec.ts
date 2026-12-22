@@ -101,7 +101,7 @@ test("dragging in a large file after visiting Markdown and hiding an Agent searc
   await page.evaluate(async () => {
     const store = "/src/features/agents/store.ts";
     const sample = "/src/features/agents/sampleConversation.ts";
-    (await import(store)).useAgents.setState({ sessionLocation: "toolWindow", loaded: true, error: null });
+    (await import(store)).useAgents.setState({ loaded: true, error: null });
     (await import(sample)).openSampleConversations(1, 2);
   });
   const dock = page.locator("[data-toolwindow=agents]");

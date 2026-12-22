@@ -8,7 +8,7 @@ import type {
   SessionObservabilityReport,
   WorkspaceObservabilityReport,
 } from "../src/bindings";
-import { expect, stubDesktop, stubSettingsWrites, test } from "./fixtures";
+import { expect, stubDesktop, stubSettingsWrites, test, widenAgents } from "./fixtures";
 
 const claudeProvider: AgentProvider = {
   id: "claude",
@@ -479,6 +479,8 @@ test("session usage inspector and workspace observability render cleanly in Ligh
 }) => {
   await page.setViewportSize({ width: 1440, height: 860 });
   await setupHarness(page);
+  // The links of a run take room: they leave a narrow conversation.
+  await widenAgents(page, 760);
 
   // Per-run links in the summary; the header's usage meter opens the usage popover.
   const failure = page.getByRole("button", { name: "1 failed" });
@@ -532,21 +534,16 @@ test("session usage inspector and workspace observability render cleanly in Ligh
   await expect(page.locator('details[open] [data-entry-index="4"]')).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 860 });
   await page.evaluate(() => document.documentElement.setAttribute("data-theme", "light"));
-  const sessionTab = page.getByRole("tab", { name: /^Fix K8s rollout/ });
   await failure.click();
   await expect(timeline.getByRole("button", { name: /get_pr_diff/ })).toBeFocused();
-  await sessionTab.click();
   await skill.click();
   await expect(page.getByTestId("usage-skills-table")).toBeVisible();
-  await sessionTab.click();
   await memory.click();
   await expect(page.getByTestId("usage-memory-table")).toBeVisible();
-  await sessionTab.click();
   await mcp.click();
   await expect(page.getByTestId("usage-mcp-table")).toBeVisible();
   await expect(scope).toHaveText("Turn 1");
-  await sessionTab.click();
-  // The header's usage meter opens the usage popover, and its link the full trace.
+  // The conversation is beside its usage all along. The meter opens the usage popover, and its link the full trace.
   await page.getByTestId("session-usage-meter").click();
   await page.getByRole("button", { name: "Full trace and tools ›" }).click();
   await expect(inspector).toContainText("Whole Session");

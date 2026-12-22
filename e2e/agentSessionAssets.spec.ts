@@ -84,7 +84,6 @@ test("surfaces session pull requests, issues, references, and artifacts above th
         composers: new Map(),
         unread: new Set(),
         docked: null,
-        sessionLocation: "editor",
       });
       store.openTask(task.id);
     },
@@ -194,7 +193,6 @@ test("shows the open error instead of a blank preview when opening an unreadable
       composers: new Map(),
       unread: new Set(),
       docked: null,
-      sessionLocation: "editor",
     });
     store.openTask(task.id);
   });
