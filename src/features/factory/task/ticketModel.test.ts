@@ -166,7 +166,12 @@ describe("a pull request's threads", () => {
     const right = { line: 41, col: 0, endLine: 41, endCol: 4 };
     const anchor = { path: "src/hold.ts", right, left: null };
     const pr = { id: 8801 } as Parameters<typeof threadCard>[1];
-    const view = threadCard(thread(1, "fixed", { anchor } as Partial<AdoThread>), pr, () => {}, () => {});
+    const view = threadCard(
+      thread(1, "fixed", { anchor } as Partial<AdoThread>),
+      pr,
+      () => {},
+      () => {},
+    );
     expect(view.file).toMatchObject({ path: "src/hold.ts", line: 42 });
     expect(view.thread).toEqual({ status: "Resolved", closed: true });
     expect(view.replies.map((r) => r.body)).toEqual(["Fixed."]);

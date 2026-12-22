@@ -45,8 +45,7 @@ const textIn = (arg: unknown, key: string): string | null => {
 /** The task named by the call, or the open one. */
 const taskIn = (arg: unknown) => numberIn(arg) ?? useFactory.getState().openTask;
 
-const mirrored = (task: number | null) =>
-  !!useFactory.getState().factory?.cards.find((c) => c.id === task)?.mirror;
+const mirrored = (task: number | null) => !!useFactory.getState().factory?.cards.find((c) => c.id === task)?.mirror;
 
 function titleOf(input: EditorInput): string {
   const { task, proof } = input.data as TaskTab;

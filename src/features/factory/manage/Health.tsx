@@ -494,8 +494,7 @@ function HealthPage({ factory }: { factory: FactorySnapshot }) {
     );
   const stop = (lesson: string) => void once(REPAIRED, () => change({ type: "forgetLesson", lesson }));
 
-  if (!read)
-    return <EmptyState title={error ?? "Reading the record…"}>{!error && <Spinner size={14} />}</EmptyState>;
+  if (!read) return <EmptyState title={error ?? "Reading the record…"}>{!error && <Spinner size={14} />}</EmptyState>;
   const { health } = read;
   const { suggestions, repairs, rules, putOff } = health;
   const fixed = readOnly(factory);

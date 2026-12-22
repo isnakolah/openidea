@@ -26,9 +26,9 @@ beforeEach(() => {
   useStandup.setState(fresh, true);
   useFactory.setState({ factory });
   host.snapshot.mockImplementation(async () => factory);
-  host.standup.mockReset().mockImplementation(async (range: StandupRange, day: string | null) =>
-    standupOf(standups, range, day),
-  );
+  host.standup
+    .mockReset()
+    .mockImplementation(async (range: StandupRange, day: string | null) => standupOf(standups, range, day));
   host.act.mockReset().mockImplementation(async (action: FactoryAction): Promise<FactoryReceipt> => {
     standups = applyStandup(standups, action);
     factory = { ...factory, revision: factory.revision + 1 };

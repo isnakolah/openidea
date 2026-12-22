@@ -75,9 +75,7 @@ export function EmbeddedPage({ page, size, onWidth }: EmbeddedPageProps) {
       {still && rect && (
         <figure className={styles.still} style={rect}>
           <img src={still} alt={tx("Still frame of the page")} className={styles.stillImage} />
-          <figcaption className={styles.stillLabel}>
-            {tx("Still frame · live again when the popup closes")}
-          </figcaption>
+          <figcaption className={styles.stillLabel}>{tx("Still frame · live again when the popup closes")}</figcaption>
         </figure>
       )}
       {tab.unavailable ? (

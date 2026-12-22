@@ -84,8 +84,7 @@ beforeEach(() => {
   setUsageView(0, { table: false });
   world.task.mockImplementation(async () => detail);
   world.act.mockImplementation(async (action: FactoryAction) => {
-    if (action.type === "setTaskServers")
-      detail = { ...detail, usage: { ...detail.usage!, serversOff: action.off } };
+    if (action.type === "setTaskServers") detail = { ...detail, usage: { ...detail.usage!, serversOff: action.off } };
     return { revision: 2, task: 52, message: null, made: null, next: null, repeated: false };
   });
   activateUsage();

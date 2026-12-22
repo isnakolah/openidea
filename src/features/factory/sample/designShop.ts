@@ -72,14 +72,7 @@ const closed = (stage: ShopStage): DesignPage => {
   });
 };
 
-const drawn = (
-  id: string,
-  on: string,
-  title: string,
-  column: number,
-  html: string,
-  over: Partial<DesignFrame> = {},
-) =>
+const drawn = (id: string, on: string, title: string, column: number, html: string, over: Partial<DesignFrame> = {}) =>
   frame(id, on, title, [column * 340, 0, 280, 500], html, over);
 
 export function shopDesign(stage: ShopStage): DesignBook {

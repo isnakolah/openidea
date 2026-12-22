@@ -252,8 +252,7 @@ function moreOf(task: number, c: TaskComment): CommentAction[] {
     const remove = () => void deleteComment(task, c, lastOwn.id);
     rest.push({ id: "deleteReply", label: tx("Delete Your Reply"), danger: true, run: remove });
   }
-  if (c.path !== null)
-    rest.push({ id: "line", label: tx("Open the Line in Changes"), run: () => openLine(task, c) });
+  if (c.path !== null) rest.push({ id: "line", label: tx("Open the Line in Changes"), run: () => openLine(task, c) });
   const { url } = c;
   if (url) {
     const copy = async () => {

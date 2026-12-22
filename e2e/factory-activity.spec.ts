@@ -55,9 +55,7 @@ test("a permission is given in the activity and stays there", async ({ page }) =
 
 test("words the Lead passed on are the person's, and say where they come from", async ({ page }) => {
   const done = await open(page, "ActivityHandover");
-  await expect(activity(page).getByRole("article", { name: "You, 15:07" })).toContainText(
-    "through the Lead, from #52",
-  );
+  await expect(activity(page).getByRole("article", { name: "You, 15:07" })).toContainText("through the Lead, from #52");
   done();
 });
 
