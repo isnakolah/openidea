@@ -16,6 +16,7 @@ import { activatePlace } from "../place/source";
 import { loadTask, useFactory } from "../store";
 import { PlaceBanner, usePlaceBanner } from "./banner";
 import { showInPlace } from "./surface";
+import { activateFlows } from "./flowsView";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
 import { beforeIt, candidateOf, TASK_KIND, type TaskTab } from "./places";
 
@@ -78,6 +79,7 @@ export function activateTask(): () => void {
       restorable: true,
     }),
     activatePlace(),
+    activateFlows(),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),
     registerActions([
       {

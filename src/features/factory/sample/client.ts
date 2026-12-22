@@ -185,6 +185,7 @@ export const sampleClient: FactoryClient = {
     base64: null,
     path: digest,
   }),
+  flowRun: async (digest) => currentScene()?.flowRuns?.[digest] ?? missing("flow run"),
   candidateDiff: async (task, letter) => currentScene()?.texts?.[`${task}:${letter}`] ?? "",
   restorePreview: async () => currentScene()?.restore ?? missing("version"),
   refreshSources: async () => {},
