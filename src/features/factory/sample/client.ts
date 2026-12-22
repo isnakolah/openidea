@@ -1,4 +1,5 @@
 /** Answers the factory's calls from the current scene; simple changes are applied to it. */
+import { docBackend } from "@/editor/core/backend";
 import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
@@ -200,6 +201,19 @@ export const sampleClient: FactoryClient = {
         m.id === action.message && m.pin ? { ...m, pin: { ...m.pin, state: "resolved" as const } } : m,
       );
       scene.tasks![task] = { ...detail, messages };
+    } else if (action.type === "runChecks") {
+      const detail = scene.tasks?.[action.task];
+      if (!detail) return missing(`task ${action.task}`);
+      const again = (id: string) => action.checks.length === 0 || action.checks.includes(id);
+      task = action.task;
+      scene.tasks![task] = {
+        ...detail,
+        checks: detail.checks.map((c) =>
+          again(c.id)
+            ? { ...c, state: "notRun", note: null, expected: null, cause: null, by: null, atMs: null, proof: [] }
+            : c,
+        ),
+      };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
     else if (action.type === "dismissRecap") next = { ...next, recap: null };
@@ -246,6 +260,9 @@ export const sampleClient: FactoryClient = {
     path: digest,
   }),
   candidateDiff: async (task, letter) => currentScene()?.texts?.[`${task}:${letter}`] ?? "",
+  coverage: async (task, letter) => currentScene()?.coverage?.[`${task}:${letter}`] ?? null,
+  readFile: async (path) =>
+    (docBackend() as { files?: Map<string, string> }).files?.get(path) ?? missing(`file ${path}`),
   restorePreview: async () => currentScene()?.restore ?? missing("version"),
   refreshSources: async () => {},
   cleanupPreview: async () => currentScene()?.cleanup ?? missing("cleaning"),

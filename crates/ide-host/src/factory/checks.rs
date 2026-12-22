@@ -40,6 +40,9 @@ pub struct Run {
     /// The Git tree of the commit: what was shown about one holds for every commit of the same files.
     #[serde(default)]
     pub tree: String,
+    /// What the run covered, when it left a report ([`super::coverage`]).
+    #[serde(default)]
+    pub coverage: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -556,6 +559,7 @@ mod tests {
             duration_ms: 1.0,
             bytes: 1.0,
             tree: String::new(),
+            coverage: None,
         };
         record(dir.path(), &one).unwrap();
         std::fs::OpenOptions::new()
@@ -566,5 +570,14 @@ mod tests {
             .unwrap();
         assert_eq!(runs(dir.path(), 4).unwrap(), [one]);
         assert!(runs(dir.path(), 5).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_run_recorded_before_coverage_was_kept_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let line = r#"{"digest":"d","task":4,"candidate":"A","commit":"c","by":"Tester-1","checks":["1"],"kind":"log","title":"t","command":"npm test","passed":true,"atMs":1.0,"durationMs":1.0,"bytes":1.0,"tree":"t"}"#;
+        std::fs::write(dir.path().join(RUNS), format!("{line}\n")).unwrap();
+        let read = runs(dir.path(), 4).unwrap();
+        assert_eq!((read.len(), read[0].coverage.as_deref()), (1, None));
     }
 }

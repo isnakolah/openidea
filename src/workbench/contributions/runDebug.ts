@@ -500,6 +500,57 @@ export function selectPluginTests(config: string, tests: string[][]) {
   return pluginTestSelector?.(config, tests) ?? Promise.resolve(null);
 }
 
+/** Where a recorded test failed or is written, as its runner printed it. */
+export interface RecordedLocation {
+  path: string;
+  /** 1-based. */
+  line?: number;
+  col?: number;
+  fallbackPath?: string;
+  resolve: "path" | "name" | "rubyTest" | "pythonModule";
+  className?: string;
+  test?: string[];
+}
+
+export interface RecordedTest {
+  id: string;
+  name: string;
+  /** The names from the file or the outermost suite to this one. */
+  path: string[];
+  status: "passed" | "failed" | "skipped" | null;
+  durationMs?: number;
+  children: RecordedTest[];
+  output: string[];
+  /** Of a failed test, when its runner or its output says both values. */
+  comparison: { expected: string; actual: string; labels?: { expected: string; actual: string } } | null;
+  location: RecordedLocation | null;
+}
+
+export interface RecordedRun {
+  tests: RecordedTest[];
+  passed: number;
+  failed: number;
+  skipped: number;
+  durationMs?: number;
+}
+
+/** Reads the output of a test run made elsewhere as the Run tool window reads its own; the Run feature provides it. */
+export interface RecordedTestReader {
+  read(command: string, output: string, exitCode: number | null): RecordedRun;
+  /** The files a line of output names, with where they stand in it. */
+  links(line: string): { start: number; end: number; location: RecordedLocation }[];
+  /** Opens a place; `cwd` is what its relative path starts from. */
+  open(location: RecordedLocation, cwd: string): Promise<void>;
+}
+let recordedTestReader: RecordedTestReader | null = null;
+export function provideRecordedTests(reader: RecordedTestReader): () => void {
+  recordedTestReader = reader;
+  return () => {
+    if (recordedTestReader === reader) recordedTestReader = null;
+  };
+}
+export const recordedTests = (): RecordedTestReader | null => recordedTestReader;
+
 export interface BuildCompletedEvent {
   kind: "compileFile" | BuildKind;
   file: string | null;

@@ -1,7 +1,11 @@
 /** Recorded evidence, read once per window. */
 import { useEffect, useState } from "react";
+import { create } from "zustand";
 import type { FactoryProofData, Proof } from "@/platform/ipc";
 import { factoryClient } from "../client";
+
+/** The evidence that was asked for: its check brings it into view once, then this is `null` again. */
+export const usePickedProof = create<{ digest: string | null }>(() => ({ digest: null }));
 
 export type Loaded<T> = { state: "loading" } | { state: "ready"; data: T } | { state: "failed"; why: string };
 

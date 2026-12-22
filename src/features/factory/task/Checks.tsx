@@ -10,7 +10,7 @@ import { RoleFace } from "../shared/RoleFace";
 import { CodeText } from "../shared/ui";
 import { didFor, worksOf, type Did } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView, type TaskSubViewEntry } from "./taskViews";
-import styles from "./Checks.module.css";
+import styles from "./checkList.module.css";
 
 function StateIcon({ state }: { state: CheckState }) {
   const tx = useTx();

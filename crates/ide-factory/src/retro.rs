@@ -50,6 +50,9 @@ fn task_check(check: &StandingCheck) -> TaskCheck {
         from_comment: false,
         test: None,
         untested: None,
+        cause: None,
+        by: None,
+        at_ms: None,
     }
 }
 

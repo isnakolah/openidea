@@ -8,6 +8,7 @@
 mod checks;
 pub mod cli;
 mod confine;
+pub mod coverage;
 mod craft;
 pub mod design;
 pub mod discovery;

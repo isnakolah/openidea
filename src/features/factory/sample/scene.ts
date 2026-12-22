@@ -5,6 +5,7 @@
 import type {
   CleanupReceipt,
   DesignBook,
+  FactoryCoverage,
   FactoryHost,
   FactoryProject,
   FactoryRestorePreview,
@@ -19,6 +20,7 @@ import type {
 import { isTauri } from "@/platform/ipc";
 import { toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
+import { checksScenes } from "./checks";
 import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
@@ -46,6 +48,8 @@ export interface Scene {
   cleanup?: CleanupReceipt;
   /** Text of proof and diffs by digest or `task:letter`. */
   texts?: Record<string, string>;
+  /** What the checks of a candidate covered, by `task:letter`. */
+  coverage?: Record<string, FactoryCoverage>;
   dark?: boolean;
   /** Opens what the screen shows, once the workbench is up. */
   open?: () => void | Promise<void>;
@@ -60,6 +64,7 @@ const scenes: Scenes = {
   ...taskScenes,
   ...taskPageScenes,
   ...changesScenes,
+  ...checksScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

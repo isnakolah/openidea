@@ -36,6 +36,22 @@ describe("parseComparison", () => {
     ).toEqual({ expected: "3", actual: "4" });
   });
 
+  it("vitest, a value of its own under each heading", () => {
+    expect(
+      parseComparison([
+        "AssertionError: expected undefined to be 'Shop is closed' // Object.is equality",
+        "",
+        "- Expected: ",
+        '"Shop is closed"',
+        "",
+        "+ Received: ",
+        "undefined",
+        "",
+        "     12|     clock.now = at(22, 0);",
+      ]),
+    ).toEqual({ expected: '"Shop is closed"', actual: "undefined" });
+  });
+
   it("rust assert_eq! keeps left / right", () => {
     expect(parseComparison(["assertion `left == right` failed", "  left: 3", " right: 4"])).toEqual({
       expected: "3",
