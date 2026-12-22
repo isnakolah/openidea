@@ -426,8 +426,6 @@ function Recorded({ last }: { last: Recording }) {
   return tx`Play the last recording, ${task} at ${time}`;
 }
 
-const MARKS = { ok: "check", failed: "close" } as const;
-
 function Beside({
   look,
   tried,
@@ -470,7 +468,7 @@ function Beside({
                     <span className={clsx(styles.now, !held && styles.live)} aria-hidden="true" />
                   ) : (
                     <Icon
-                      name={MARKS[step.state]}
+                      name={step.state === "ok" ? "check" : "close"}
                       size={16}
                       className={step.state === "ok" ? styles.ok : styles.failed}
                       label={step.state === "ok" ? tx("Done") : tx("Failed")}

@@ -111,7 +111,7 @@ export function mergeOf(review: PullRequestReview, tx: typeof Tx): Merge {
       ok: build.state === "passed",
       value:
         build.state === "passed"
-          ? tx`${build.name} passed`
+          ? tx`${build.name} has passed`
           : build.state === "failed"
             ? tx`${build.name} failed`
             : tx`${build.name} is not done`,

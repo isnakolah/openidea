@@ -76,12 +76,8 @@ const REPLY = {
   teamReview: "Reply to the Reviewer",
 } as const;
 
-const MARK: Record<CommentCardView["state"]["tone"], CommentMark> = {
-  info: "new",
-  warn: "bell",
-  ok: "check",
-  muted: "check",
-};
+const markOf = (tone: CommentCardView["state"]["tone"]): CommentMark =>
+  tone === "info" ? "new" : tone === "warn" ? "bell" : "check";
 
 function Mark({ mark }: { mark: CommentMark | null }) {
   if (mark === null) return null;
@@ -208,7 +204,7 @@ function More({ actions }: { actions: readonly CommentAction[] }) {
 
 function Footer({ view }: { view: CommentCardView }) {
   const { state, source, more } = view;
-  const mark = state.mark === undefined ? MARK[state.tone] : state.mark;
+  const mark = state.mark === undefined ? markOf(state.tone) : state.mark;
   const team = source === "teamReview";
   return (
     <footer className={styles.footer}>
