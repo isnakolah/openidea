@@ -12,6 +12,7 @@ mod craft;
 pub mod design;
 pub mod discovery;
 pub mod game;
+mod gate;
 mod git;
 mod landing;
 mod mirror;

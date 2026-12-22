@@ -1012,12 +1012,16 @@ fn reserved_for(state: &State, member: &str) -> Option<u32> {
 }
 
 fn places_left(state: &State) -> bool {
+    places_free(state) > 0
+}
+
+fn places_free(state: &State) -> usize {
     let building = state
         .tasks
         .values()
         .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside() && !t.is_mirror())
         .count();
-    building < state.limits.builders as usize
+    (state.limits.builders as usize).saturating_sub(building)
 }
 
 /// Fills free places from Planned, in the Lead's order.
@@ -1240,6 +1244,7 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
         if t.card.state != TaskState::Planned && !is_held(t) {
             let hold =
                 wants_tester(t).then(|| (HoldReason::Capacity, "Built. Waits its turn to be tried out.".to_owned()));
+            let hold = hold.or_else(|| limits::waits_in_line(c.state, t.card.id));
             holds.push((t.card.id, hold));
         }
     }
@@ -1258,6 +1263,8 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
             c.tasks.insert(id);
         }
     }
+    let places = places_free(c.state);
+    limits::line_up(c.state, &order, places);
 }
 
 /// The numbers and names on every card.

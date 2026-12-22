@@ -18,6 +18,7 @@ mod factory;
 pub mod files;
 pub mod kinds;
 pub mod limits;
+pub mod line;
 pub mod memory;
 pub mod model;
 pub mod policy;

@@ -5,10 +5,11 @@
 use super::checks;
 use super::resources::Places;
 use super::runner::Running;
-use super::{confine, git};
+use super::{confine, gate, git};
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::line::Start;
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, Landing, Proof, ProofKind};
+use ide_factory::{Candidate, Landing, Proof, ProofKind, StartKind, State};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -128,7 +129,17 @@ pub async fn integrate(
     let project = stage.join(git_folder(&places.root).await?);
     let mut unsteady = Vec::new();
     let mut again = false;
-    if kind == super::game::kind().id {
+    let plays = kind == super::game::kind().id;
+    let line = checks::suite(&project);
+    let _room = if plays || line.is_some() {
+        let start = Start { kind: StartKind::Landing, task: Some(task), member: None, what: line.clone() };
+        let there = |s: &State| s.tasks.contains_key(&task);
+        let room = super::erase(gate::room(running, start, there, cancel)).await?;
+        Some(room.ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))?)
+    } else {
+        None
+    };
+    if plays {
         match play(running, &places, &project, (&stage, &head, &commit), cancel, &mut unsteady).await? {
             Plays::Held => again = true,
             Plays::NotHere => {}
@@ -140,7 +151,7 @@ pub async fn integrate(
 
     let mut suite = None;
     let mut tested = None;
-    if let Some(line) = checks::suite(&project) {
+    if let Some(line) = line {
         packages(&places, made_in, &stage, &project, cancel).await?;
         let ran = run_twice(&places, &project, &line, cancel, &mut unsteady).await?;
         // One that never ends may be the candidate's doing: what was there before tells.
