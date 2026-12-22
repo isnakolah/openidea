@@ -622,11 +622,10 @@
 .secretGroup + .secretGroup {
   border-top: 1px solid var(--border);
 }
-.secretGroup summary {
-  cursor: pointer;
+.secretGroupSummary {
   overflow-wrap: anywhere;
 }
-.secretGroup summary > * + * {
+.secretGroupSummary > .secretStatus {
   margin-inline-start: var(--space-2);
 }
 .secretGroup details > :not(summary) {

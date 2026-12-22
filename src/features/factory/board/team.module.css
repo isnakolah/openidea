@@ -19,6 +19,10 @@
   padding: 0;
 }
 
+.summary {
+  color: var(--fg-secondary);
+}
+
 .team :is(b, h2),
 .page :is(b, h2) {
   font-weight: 600;
