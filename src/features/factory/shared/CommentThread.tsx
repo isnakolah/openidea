@@ -195,6 +195,11 @@ function Checked({ comment: c, draft }: { comment: TaskComment; draft: TaskComme
       <p className={styles.checked}>
         <Icon name="check" size={12} />
         <span>
+          {c.doing && (
+            <>
+              <MessageText text={c.doing} />{" "}
+            </>
+          )}
           {c.source === "jira" ? tx("This goes to Jira as you.") : tx("This goes to the pull request as you.")}
         </span>
       </p>

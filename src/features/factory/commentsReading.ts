@@ -6,8 +6,7 @@ import { factoryClient } from "./client";
 export function readComments(task: number): { done: Promise<TaskCommentsRead>; stop: () => void } {
   const request = nextRequestId();
   let over = false;
-  const done = factoryClient()
-    .readComments(request, task)
-    .finally(() => (over = true));
+  const read = async () => factoryClient().readComments(request, task);
+  const done = read().finally(() => (over = true));
   return { done, stop: () => void (over || commands.cancelRequest(request).catch(() => undefined)) };
 }

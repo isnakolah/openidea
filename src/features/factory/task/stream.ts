@@ -1,4 +1,4 @@
-/** A task's activity as rows: what was said, what changed its state, what people wrote outside, what waits for the person. */
+/** A task's activity as rows: what was said, what changed its state, what people wrote outside, what waits. */
 import type { Decision, Message, TaskComment, TaskDetail, TaskState } from "@/platform/ipc";
 import { isEvent } from "../shared/Message";
 import { mentionsOf } from "../shared/mentions";
@@ -98,7 +98,7 @@ export function matches(row: StreamRow, filter: StreamFilter): boolean {
   const { message: m } = row;
   if (filter === "team") return true;
   if (filter === "changes")
-    return LANDS.has(m.kind) || (m.kind === "handoff" && m.candidate !== null) || (m.kind === "result" && !!m.candidate);
+    return LANDS.has(m.kind) || (m.candidate !== null && (m.kind === "handoff" || m.kind === "result"));
   return filter === "you" && (m.author === "You" || mentionsOf(m.text).includes("You"));
 }
 

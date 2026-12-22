@@ -8,7 +8,7 @@ import { delivery, grant, say } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { declining, dockKey, inOrder } from "./decide";
 import { setNow } from "./format";
-import { AccessRecord, DeliveryLine, MessageView } from "./Message";
+import { AccessRecord, DeliveryLine, MessageView, TeamMessage } from "./Message";
 
 const fresh = useFactory.getInitialState();
 beforeEach(() => {
@@ -136,5 +136,36 @@ describe("the dock's keys", () => {
       undefined,
     ]);
     expect(dockKey("Escape", [options[2]!])).toBeNull();
+  });
+});
+
+describe("in a task's activity", () => {
+  const team = [lead, builder1];
+  beforeEach(() => useFactory.setState({ factory: tableForTwo({ members: team }) }));
+
+  it("everybody speaks under their own name, and a mention keeps it", () => {
+    render(<TeamMessage message={say("t", "Builder-1", "10:00", "@Lead the deposit changes a rule.")} />);
+    const said = screen.getByRole("article", { name: "Builder, 10:00" });
+    expect(said).toHaveTextContent("@Lead the deposit changes a rule.");
+  });
+
+  it.each<[DeliveryState, string]>([
+    ["queued", "Queued for Builder. behind #46"],
+    ["pickedUp", "Builder picked up, 09:59. behind #46"],
+    ["answered", "Builder answered, 09:59. behind #46"],
+    ["blocked", "Builder is blocked, 09:59. behind #46"],
+    ["notDelivered", "Not delivered to Builder. behind #46"],
+  ])("says of a message that is %s who has it", (state, words) => {
+    const deliveries = [delivery("Builder-1", "Builder-1", state, "09:59", { reason: "behind #46" })];
+    render(<TeamMessage message={say("t", "Lead", "09:58", "@Builder this one is yours.", { deliveries })} />);
+    expect(screen.getByRole("article")).toHaveTextContent(words);
+  });
+
+  it("gives the person's words to the person when the Lead passed them on", () => {
+    const passed = Object.assign(say("t", "Lead", "10:00", "@Builder cash stays as it is."), {
+      through: { message: "l", task: 52 },
+    });
+    render(<TeamMessage message={passed} />);
+    expect(screen.getByRole("article", { name: "You, 10:00" })).toHaveTextContent("through the Lead, from #52");
   });
 });

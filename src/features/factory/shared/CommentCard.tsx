@@ -91,7 +91,7 @@ function Mark({ mark }: { mark: CommentMark | null }) {
 }
 
 /** Who wrote it: a member of the team, the person, or somebody outside by their initials. */
-export function AuthorFace({
+function AuthorFace({
   author,
   role,
   source,

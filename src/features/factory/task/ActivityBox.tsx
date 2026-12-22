@@ -163,7 +163,7 @@ async function send(
     return false;
   }
   const plain = text && !added.files.length && !added.images.length && !mentionsOf(text).length && !asksBack(text);
-  const [asked] = waitingDecisions({ decisions: questionsOf(detail, factory.decisions) }).filter((d) => d.task === task);
+  const [asked] = waitingDecisions({ decisions: questionsOf(detail, factory.decisions) });
   if (plain && asked) {
     // A plain sentence while a question waits is its answer.
     const ticket = asked.options.some(wantsTicket) ? ticketIn(text) : null;
