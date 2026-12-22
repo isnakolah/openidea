@@ -873,7 +873,9 @@ impl Running {
         if known.is_empty() {
             return;
         }
-        let folders = known.iter().map(|(id, path, _)| (*id, path.clone())).collect();
+        // A Tester runs the candidate in its own copy.
+        let copies = known.iter().map(|(id, ..)| (*id, self.places.worktrees.join(check_folder(*id))));
+        let folders = known.iter().map(|(id, path, _)| (*id, path.clone())).chain(copies).collect();
         let Ok(now) = super::blocking(move || Ok(serving::addresses(folders))).await else { return };
         let changed: Vec<(u32, Option<String>)> = known
             .into_iter()
@@ -903,7 +905,9 @@ impl Running {
             EffectKind::StartWork { member }
             | EffectKind::Wake { member, .. }
             | EffectKind::EndTurn { member }
-            | EffectKind::Release { member } => format!("member {member}"),
+            | EffectKind::Release { member }
+            | EffectKind::HoldMember { member }
+            | EffectKind::FreeMember { member } => format!("member {member}"),
             // The branch moves for one at a time.
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
             EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => {
@@ -977,6 +981,8 @@ impl Running {
             EffectKind::Release { member } => erase(self.release(member)).await,
             EffectKind::PauseAll => erase(self.pause()).await,
             EffectKind::ResumeAll => erase(self.resume(&effect.id)).await,
+            EffectKind::HoldMember { member } => erase(self.hold(member)).await,
+            EffectKind::FreeMember { member } => erase(self.free(&effect.id, member)).await,
             EffectKind::Integrate { candidate } => {
                 let task = effect.task.ok_or_else(|| IdeError::internal("a landing without a task"))?;
                 let outcome = erase(landing::integrate(self, task, candidate, &self.stop)).await?;
@@ -1207,8 +1213,8 @@ impl Running {
         let (Some(member), Some(record)) = (state.member(name), state.tasks.get(&task)) else {
             return Ok(EffectOutcome::Done);
         };
-        // It was taken back in the meantime.
-        if record.holder() != Some(name) || member.state == MemberState::Gone {
+        // It was taken back in the meantime, or the person has it for now.
+        if record.holder() != Some(name) || member.state == MemberState::Gone || engine::held(&state, name) {
             return Ok(EffectOutcome::Done);
         }
         let agents = self.agents()?;
@@ -1516,7 +1522,9 @@ impl Running {
 
     async fn wake(self: &Arc<Self>, effect: &Effect, name: &str, deliveries: &[String]) -> IdeResult<EffectOutcome> {
         let state = self.factory.read(State::clone).await?;
-        let Some(member) = state.member(name).filter(|m| m.state != MemberState::Gone) else {
+        // Whoever is held is woken again when it is handed back.
+        let Some(member) = state.member(name).filter(|m| m.state != MemberState::Gone && !engine::held(&state, name))
+        else {
             return Ok(EffectOutcome::Done);
         };
         let agents = self.agents()?;
@@ -1773,43 +1781,67 @@ impl Running {
     /// Everyone who holds a task goes on from its last step.
     async fn resume(self: &Arc<Self>, mark: &str) -> IdeResult<EffectOutcome> {
         let state = self.factory.read(State::clone).await?;
-        let agents = self.agents()?;
         let mut failed = None;
-        for member in state.members.iter().filter(|m| m.state != MemberState::Gone && m.role != Role::Lead) {
-            let Some(record) = member.task.and_then(|t| state.tasks.get(&t)) else { continue };
-            if record.holder() != Some(&member.name) {
-                continue;
-            }
-            let seat = self.holder(&member.name);
-            let session = seat.filter(|id| {
-                let known = agents.task_snapshot(id);
-                known.and_then(|t| t.factory).is_some_and(|f| f.task == member.task)
-            });
-            let outcome = match session {
-                Some(session) => {
-                    let text = prompts::go_on("The factory was paused and goes on now.", mark);
-                    self.say(&agents, member, &session, mark, text).await
-                }
-                // Its session ended with the host: it starts like after a crash.
-                None => {
-                    let effect = Effect {
-                        id: format!("{mark}-{}", member.name),
-                        kind: EffectKind::StartWork { member: member.name.clone() },
-                        task: member.task,
-                        at_ms: now_ms(),
-                        attempts: 0,
-                        started_ms: None,
-                        interrupted: true,
-                        due_ms: 0.0,
-                    };
-                    erase(self.start_work(&effect, &member.name)).await.map(drop)
-                }
-            };
-            if let Err(e) = outcome {
+        let there = |m: &&Member| m.state != MemberState::Gone && m.role != Role::Lead;
+        for member in state.members.iter().filter(there).filter(|m| !engine::held(&state, &m.name)) {
+            let why = "The factory was paused and goes on now.";
+            if let Err(e) = erase(self.from_last_step(&state, member, why, mark)).await {
                 failed = Some(format!("{} did not go on: {}", member.label, e.message));
             }
         }
         Ok(failed.map_or(EffectOutcome::Done, |reason| EffectOutcome::Failed { reason }))
+    }
+
+    /// The person took the running product: the member's turn ends, what it runs stays up.
+    async fn hold(self: &Arc<Self>, name: &str) -> IdeResult<EffectOutcome> {
+        if self.factory.read(|s| engine::held(s, name)).await?
+            && let Some(session) = self.holder(name)
+        {
+            self.end_turns(&self.agents()?, &[session]).await;
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    async fn free(self: &Arc<Self>, mark: &str, name: &str) -> IdeResult<EffectOutcome> {
+        let state = self.factory.read(State::clone).await?;
+        let Some(member) = state.member(name).filter(|m| m.state != MemberState::Gone) else {
+            return Ok(EffectOutcome::Done);
+        };
+        // Taken again, or paused: then resuming brings it back.
+        if !state.paused && !engine::held(&state, name) {
+            let why = "The person had taken over what you were running and hands it back now. It may not be as you left it.";
+            erase(self.from_last_step(&state, member, why, mark)).await?;
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    /// A member that holds a task goes on with it, in its session if that is still there.
+    async fn from_last_step(self: &Arc<Self>, state: &State, member: &Member, why: &str, mark: &str) -> IdeResult<()> {
+        let agents = self.agents()?;
+        let Some(record) = member.task.and_then(|t| state.tasks.get(&t)) else { return Ok(()) };
+        if record.holder() != Some(&member.name) {
+            return Ok(());
+        }
+        let seat = self.holder(&member.name);
+        let session = seat.filter(|id| {
+            let known = agents.task_snapshot(id);
+            known.and_then(|t| t.factory).is_some_and(|f| f.task == member.task)
+        });
+        if let Some(session) = session {
+            return self.say(&agents, member, &session, mark, prompts::go_on(why, mark)).await;
+        }
+        // Its session ended with the host: it starts like after a crash.
+        let effect = Effect {
+            id: format!("{mark}-{}", member.name),
+            kind: EffectKind::StartWork { member: member.name.clone() },
+            task: member.task,
+            at_ms: now_ms(),
+            attempts: 0,
+            started_ms: None,
+            interrupted: true,
+            due_ms: 0.0,
+        };
+        erase(self.start_work(&effect, &member.name)).await.map(drop)
     }
 
     // -----------------------------------------------------------------------------------------
@@ -2005,7 +2037,9 @@ impl Running {
             })
             .await?;
         let state = self.factory.read(State::clone).await?;
-        let Some(member) = state.member(name).filter(|_| !state.paused) else { return Ok(()) };
+        let Some(member) = state.member(name).filter(|_| !state.paused && !engine::held(&state, name)) else {
+            return Ok(());
+        };
         let agents = self.agents()?;
         if !agents.holds_seat(&task.id) && self.holder(name).as_deref() == Some(&task.id) {
             // Everything it tried was refused. A new process gets a new credential.
@@ -2213,8 +2247,8 @@ impl Running {
     /// Continues a session that is not working, if it still is this member's.
     async fn go_on(self: &Arc<Self>, name: &str, session: &str, why: &str) -> IdeResult<()> {
         let state = self.factory.read(State::clone).await?;
-        let paused = state.paused;
-        let Some(member) = state.member(name).filter(|m| !paused || m.role == Role::Lead) else { return Ok(()) };
+        let stopped = |m: &Member| state.paused && m.role != Role::Lead || engine::held(&state, name);
+        let Some(member) = state.member(name).filter(|m| !stopped(m)) else { return Ok(()) };
         if self.holder(name).as_deref() != Some(session) {
             return Ok(());
         }

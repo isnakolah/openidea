@@ -6,7 +6,7 @@
 
 use ide_agent::{AgentTaskFactory, FactoryCall};
 use ide_factory::policy::{self, Access};
-use ide_factory::{GrantState, MemberState, Role, State};
+use ide_factory::{GrantState, MemberState, Role, State, engine};
 use ide_mcp::descriptors::{Surface, ToolKind, descriptor};
 use serde_json::Value;
 use std::cell::Cell;
@@ -219,6 +219,11 @@ pub fn permit(
     }
     if state.paused && member.role != Role::Lead {
         return Err("The factory is paused. Stop here: you continue from this step when it resumes.".into());
+    }
+    if engine::held(state, &seat.member) {
+        return Err("The person has taken over what you were running. Stop here: you continue from this step when they \
+                    hand it back."
+            .into());
     }
     let judge =
         Judge { state, member: &seat.member, role: member.role, task: seat.task, ground, used: Cell::default() };
@@ -1498,6 +1503,11 @@ mod tests {
         s.state.paused = true;
         assert!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).is_err());
         s.state.paused = false;
+        let task = s.state.member("Builder-1").unwrap().task;
+        s.state.book.held.insert("Builder-1".into(), task.unwrap());
+        let refused = s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).unwrap_err();
+        assert!(refused.contains("taken over"), "{refused}");
+        s.state.book.held.clear();
         s.holder = Some("s2");
         assert!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).is_err());
         s.holder = None;

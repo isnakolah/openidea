@@ -144,6 +144,7 @@ fn detail(text: String) -> String {
 fn differs(before: &TaskRecord, after: &TaskRecord) -> bool {
     let mut same = after.clone();
     same.step.clone_from(&before.step);
+    same.steps.clone_from(&before.steps);
     same.lease.clone_from(&before.lease);
     same.spent_usd = before.spent_usd;
     same.failed_restarts = before.failed_restarts;

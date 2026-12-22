@@ -740,6 +740,22 @@ ipc! {
         /// The person's review of somebody else's pull request; such a card is no work of the team.
         #[serde(default)]
         review: Option<PullRequestReview>,
+        /// The last steps of whoever has it, or had it last, oldest first.
+        #[serde(default)]
+        steps: Vec<TaskStep>,
+    }
+}
+ipc! {
+    /// One thing a member did for a task, and what the host recorded meanwhile.
+    struct TaskStep {
+        text: String,
+        #[specta(type = Num)]
+        started_ms: f64,
+        #[specta(type = Option<Num>)]
+        ended_ms: Option<f64>,
+        /// How the recorded runs in it ended; absent while there are none.
+        passed: Option<bool>,
+        proof: Vec<Proof>,
     }
 }
 ipc! {
@@ -2386,6 +2402,12 @@ pub enum FactoryAction {
         task: u32,
         thread: u32,
         state: ReviewThreadState,
+    },
+    /// The person takes the running product from a member that drives it (`hold`), or hands it back.
+    /// The member keeps its task: it stops at its next step and goes on from there.
+    HoldMember {
+        member: String,
+        hold: bool,
     },
     Link {
         task: u32,

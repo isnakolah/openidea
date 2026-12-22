@@ -431,6 +431,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         flows: Vec::new(),
         usage: crate::usage::of(state, id),
         review: task.review.clone(),
+        steps: task.steps.clone(),
         messages,
     })
 }

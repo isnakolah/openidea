@@ -28,6 +28,7 @@ import { flowScenes } from "./flows";
 import { healthScenes } from "./health";
 import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
+import { browserScenes } from "./scenes/browser";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
 import { leadScenes } from "./scenes/lead";
@@ -80,6 +81,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...workScenes,
+  ...browserScenes,
   ...taskScenes,
   ...taskPageScenes,
   ...changesScenes,

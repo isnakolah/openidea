@@ -93,6 +93,7 @@ fn lease(c: &mut Change<'_>, task: u32, member: &str) {
     if let Some(t) = c.state.tasks.get_mut(&task) {
         t.lease = Some(Lease { member: member.into(), generation, until_ms: now + LEASE_MS });
         t.step = None;
+        t.steps.clear();
         t.failed_restarts = 0;
         t.silent_ms = None;
     }
@@ -393,11 +394,11 @@ pub(super) fn hand_all(c: &mut Change<'_>, from: &str, to: &str) {
         }
     }
     for id in held {
-        let step = c.state.tasks[&id].step.clone();
+        let (step, steps) = (c.state.tasks[&id].step.clone(), c.state.tasks[&id].steps.clone());
         release(c, id);
         lease(c, id, to);
         if let Some(t) = c.state.tasks.get_mut(&id) {
-            t.step = step;
+            (t.step, t.steps) = (step, steps);
         }
         if current == Some(id) && !c.state.paused {
             begin(c, id, to);

@@ -1186,6 +1186,110 @@ fn a_pause_holds_everything_and_goes_on_where_it_was() {
 }
 
 #[test]
+fn a_member_held_by_the_person_stops_and_goes_on_when_handed_back() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let hold = |hold| FactoryAction::HoldMember { member: "Tester-1".into(), hold };
+    let is = |w: &World| w.state.member("Tester-1").unwrap().state;
+    assert!(w.by("Lead", hold(true)).is_err(), "only the person takes it");
+    w.you(hold(true)).unwrap();
+    assert_eq!((is(&w), w.task(id).holder()), (MemberState::Paused, Some("Tester-1")));
+    let asked = w.take(|k| *k == EffectKind::HoldMember { member: "Tester-1".into() }).unwrap();
+    w.end(&asked, EffectOutcome::Done);
+    // Asking twice changes nothing.
+    w.you(hold(true)).unwrap();
+    assert!(w.take(|k| matches!(k, EffectKind::HoldMember { .. })).is_none());
+    // Its silence is no fault, and nobody wakes it.
+    w.you(text(id, "@Tester try it on a small screen")).unwrap();
+    w.tick(LEASE_MS * 3.0);
+    let about_it = |e: &Effect| match &e.kind {
+        EffectKind::Wake { member, .. } | EffectKind::StartWork { member } => member == "Tester-1",
+        _ => false,
+    };
+    assert!(!w.effects.iter().any(about_it), "{:?}", w.effects);
+    assert_eq!((w.task(id).failed_restarts, is(&w)), (0, MemberState::Paused));
+
+    w.you(hold(false)).unwrap();
+    assert_eq!(is(&w), MemberState::Working);
+    assert!(w.take(|k| *k == EffectKind::FreeMember { member: "Tester-1".into() }).is_some());
+    assert!(w.effects.iter().any(about_it), "what was asked meanwhile waits for nobody");
+    w.report(id, &[]).unwrap();
+    assert_eq!(w.task(id).holder(), None);
+}
+
+#[test]
+fn a_hold_ends_with_its_task_and_with_the_host() {
+    let mut w = World::new(1, 1);
+    let hold = || FactoryAction::HoldMember { member: "Builder-1".into(), hold: true };
+    assert!(w.you(hold()).is_err(), "it works on nothing");
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.you(hold()).unwrap();
+    w.you(FactoryAction::SetAside { task: id, reason: "Later".into() }).unwrap();
+    assert!(w.state.book.held.is_empty());
+    let next = w.add(new_task("Next"));
+    w.start_all();
+    assert_eq!(w.task(next).holder(), Some("Builder-1"));
+    w.you(hold()).unwrap();
+    w.change(&Actor::Host, None, |c| {
+        super::resume(c, true);
+        Ok(())
+    })
+    .unwrap();
+    assert!(w.state.book.held.is_empty());
+    assert_eq!(w.state.member("Builder-1").unwrap().state, MemberState::Working);
+}
+
+#[test]
+fn the_last_steps_are_kept_with_what_was_recorded_in_them() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let step = |w: &mut World, text: &str| {
+        w.change(&Actor::Host, None, |c| {
+            end_step(c, id)?;
+            begin_step(c, id, text, None)
+        })
+        .unwrap();
+    };
+    let ran = |w: &mut World, digest: &str, passed| {
+        w.change(&Actor::Host, None, |c| proved(c, id, vec![proof(digest)], passed)).unwrap();
+    };
+    for n in 0..STEPS_KEPT + 2 {
+        step(&mut w, &format!("Step {n}"));
+    }
+    ran(&mut w, "a", Some(true));
+    ran(&mut w, "a", None);
+    ran(&mut w, "b", Some(false));
+    ran(&mut w, "c", Some(true));
+    let steps = view::task(&w.state, id).unwrap().steps;
+    assert_eq!((steps.len(), steps[0].text.as_str()), (STEPS_KEPT, "Step 2"));
+    assert!(steps[..STEPS_KEPT - 1].iter().all(|s| s.ended_ms.is_some() && s.passed.is_none()));
+    let last = steps.last().unwrap();
+    let digests: Vec<&str> = last.proof.iter().map(|p| p.digest.as_str()).collect();
+    assert_eq!((last.ended_ms, last.passed, digests), (None, Some(false), vec!["a", "b", "c"]));
+    // The next one who has the task starts its own list.
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    assert!(w.task(id).steps.is_empty());
+}
+
+#[test]
+fn a_record_from_before_holds_and_kept_steps_still_loads() {
+    let mut w = World::new(1, 1);
+    w.add(new_task("Sign in"));
+    let mut old = serde_json::to_value(&w.state).unwrap();
+    old["book"].as_object_mut().unwrap().remove("held").unwrap();
+    let mut task = serde_json::to_value(w.task(1)).unwrap();
+    task.as_object_mut().unwrap().remove("steps").unwrap();
+    let book: Book = serde_json::from_value(old["book"].take()).unwrap();
+    assert_eq!(book, w.state.book);
+    assert_eq!(serde_json::from_value::<TaskRecord>(task).unwrap(), w.state.tasks[&1]);
+}
+
+#[test]
 fn comments_start_a_round_and_untouched_checks_need_no_second_run() {
     let mut w = World::new(1, 1);
     let id = w.add(new_task("Sign in"));
@@ -1554,7 +1658,7 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
         .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
         .collect();
     let (person, lead, someone) = (Actor::Person, lead(), member(state, &name));
-    match dice.roll(24) {
+    match dice.roll(25) {
         0..=3 => {
             let after = if dice.roll(3) == 0 { vec![task] } else { vec![] };
             let checks = if dice.roll(6) == 0 { vec![] } else { vec!["It opens".into(), "It saves".into()] };
@@ -1627,6 +1731,7 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
             let change = TaskChange { goal: Some("Other".into()), after: Some(vec![]), ..TaskChange::default() };
             (lead, A::EditTask { task, revision, change })
         }
+        23 => (person, A::HoldMember { member: name, hold: dice.roll(2) == 0 }),
         _ => (
             someone,
             A::Post {
