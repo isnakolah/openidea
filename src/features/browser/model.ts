@@ -232,6 +232,14 @@ export function samePage(a: string, b: string): boolean {
   return !!first && first.href === parse(b)?.href;
 }
 
+export const sameOrigin = (a: string, b: string) => {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+};
+
 /** Sites that refuse to sign anyone in inside an app's own browser. */
 const NO_EMBEDDED_SIGN_IN = new Set(["accounts.google.com"]);
 

@@ -6,6 +6,7 @@
  */
 import { isTauri } from "@/platform/ipc";
 import { activateBoard } from "./board/activate";
+import { activateBrowserView } from "./board/browserActivate";
 import { activateDesign } from "./design/activate";
 import { activateManage } from "./manage/activate";
 import { activateSetup } from "./setup/activate";
@@ -30,6 +31,7 @@ export function activate(): () => void {
   const disposers = [
     startFactoryStore(),
     activateBoard(),
+    activateBrowserView(),
     activateTask(),
     activateSetup(),
     activateManage(),
