@@ -85,10 +85,7 @@ function Elsewhere({ kind }: { kind: FactoryKind }) {
 /** The pages of the browser, read again whenever one changes. */
 function usePages(): BrowserPagesService | null {
   const service = useBrowserPages((s) => s.service);
-  const subscribe = useCallback(
-    (changed: () => void) => (service ? service.subscribe(changed) : () => {}),
-    [service],
-  );
+  const subscribe = useCallback((changed: () => void) => (service ? service.subscribe(changed) : () => {}), [service]);
   useSyncExternalStore(subscribe, () => service?.snapshot() ?? null);
   return service;
 }
@@ -158,7 +155,12 @@ function Watching({ factory }: { factory: FactorySnapshot }) {
     >
       <Bar factory={factory} look={now} page={page} pages={pages} />
       {now.shown === null || view.starting === now.shown || !now.running.includes(now.shown) ? (
-        <Nothing look={now} starting={view.starting} last={lastRecording(details.values())} canStart={!!ofProject(web).length} />
+        <Nothing
+          look={now}
+          starting={view.starting}
+          last={lastRecording(details.values())}
+          canStart={!!ofProject(web).length}
+        />
       ) : (
         <div className={styles.body}>
           {now.page && Page ? (
@@ -384,7 +386,8 @@ function Nothing({
     );
   }
   const task = look.startable.find((s) => s !== "merged");
-  const offers = [task, look.startable.includes("merged") ? "merged" : undefined].filter((s) => s !== undefined);
+  const merged: Shown | undefined = look.startable.includes("merged") ? "merged" : undefined;
+  const offers = [task, merged].filter((s) => s !== undefined);
   return (
     <div className={styles.empty}>
       <Icon name="web" size={24} className={styles.emptyIcon} />
