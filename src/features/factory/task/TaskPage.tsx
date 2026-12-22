@@ -1,20 +1,23 @@
-/** What the agents' tab shows of a task: its page, its live work, its changes, its history or a proof. */
-import { createElement, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+/** A task's tab: its header over its overview, one of its views, its live work, its links or a proof. */
+import { createElement, lazy, Suspense, useEffect, useMemo, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
-import type { TaskDetail } from "@/platform/ipc";
-import { Button, Spinner } from "@/ui";
-import { showAgentView, useAgentPlace, type EditorInput } from "@/workbench/contributions";
-import { taskRow } from "../place/rows";
+import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
+import { Button, isPopupOpen, Spinner } from "@/ui";
+import { usePaneShown } from "@/ui/paneShown";
+import { maybeEditorService, pickAgent, pickedAgent, useAgentPlace, type EditorInput } from "@/workbench/contributions";
+import { LEAD_ROW, taskRow } from "../place/rows";
 import { liveOf } from "../place/views";
+import { needsOf } from "../shared/needs";
 import { loadTask, useFactory } from "../store";
 import { landOn, usePlace } from "./open";
 import { Overview } from "./Overview";
 import { tabKey, type TaskTab } from "./places";
 import { useRead } from "./proof";
+import { troubleOf } from "./standing";
+import { TaskHeader } from "./TaskHeader";
+import { openTaskSubView, useTaskSubViews } from "./taskViews";
 import styles from "./task.module.css";
 
-const ChangesPage = lazy(() => import("./ChangesPage").then((m) => ({ default: m.ChangesPage })));
-const HistoryPage = lazy(() => import("./HistoryPage").then((m) => ({ default: m.HistoryPage })));
 const LinksPage = lazy(() => import("./LinksPage").then((m) => ({ default: m.LinksPage })));
 const TicketPage = lazy(() => import("./TicketPage").then((m) => ({ default: m.TicketPage })));
 const ProofPage = lazy(() => import("./ProofPage").then((m) => ({ default: m.ProofPage })));
@@ -37,7 +40,7 @@ function LivePage({ task }: { task: number }) {
     return (
       <div className={styles.lost}>
         <p>{tx("Nothing is being done on this right now")}</p>
-        <Button size="small" onClick={() => showAgentView(taskRow(task), "overview")}>
+        <Button size="small" onClick={() => void openTaskSubView(task, null)}>
           Show How It Stands
         </Button>
       </div>
@@ -45,77 +48,150 @@ function LivePage({ task }: { task: number }) {
   return createElement(Live, { session });
 }
 
-function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode {
-  const factory = useFactory((s) => s.factory);
-  switch (tab.view) {
-    case "history":
-      return <HistoryPage detail={detail} />;
-    case "links":
-      return <LinksPage detail={detail} />;
-    case "changes":
-      return <ChangesPage detail={detail} letter={tab.letter} against={tab.against ?? null} grant={tab.grant} />;
-    default:
-      // A Jira ticket the board only shows has the ticket's own page.
-      if (detail.card.mirror) return <TicketPage detail={detail} />;
-      return factory ? <Overview detail={detail} factory={factory} /> : <Waiting />;
-  }
-}
+/** Where Escape means something else: writing, code, and what is open over the page. */
+const KEEPS_ESCAPE =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor, [role="dialog"], [role="menu"], [data-popup]';
 
-/** The tab's scrolling page; it takes the keyboard when the task was opened here. */
-function Page({ tab, children }: { tab: TaskTab; children: ReactNode }) {
-  const page = useRef<HTMLDivElement>(null);
+/** The part that scrolls, for a page that does not bring its own. */
+const Scroll = ({ children }: { children: ReactNode }) => (
+  <div className={styles.page} data-task-scroll="" tabIndex={-1}>
+    {children}
+  </div>
+);
+
+/** Around everything the tab shows; its page takes the keyboard when the task was opened here. */
+function Frame({ tab, children }: { tab: TaskTab; children: ReactNode }) {
+  const frame = useRef<HTMLDivElement>(null);
   const key = tabKey(tab);
   const land = usePlace((s) => s.land === key);
+  const page = () => frame.current?.querySelector<HTMLElement>("[data-task-scroll]") ?? frame.current;
   useEffect(() => {
-    if (land) landOn(page.current);
+    if (land) landOn(page());
   }, [land]);
   useEffect(() => {
     // The editor focuses the tab's wrapper; the page inside is what scrolls.
-    const el = page.current;
-    const wrapper = el?.closest<HTMLElement>("[data-editor-focus]");
+    const wrapper = frame.current?.closest<HTMLElement>("[data-editor-focus]");
     const onFocus = (e: FocusEvent) => {
-      if (e.target === wrapper) el!.focus({ preventScroll: true });
+      if (e.target === wrapper) page()?.focus({ preventScroll: true });
     };
     wrapper?.addEventListener("focus", onFocus);
     return () => wrapper?.removeEventListener("focus", onFocus);
   }, []);
+  // Escape goes one step out: from a view to the overview, from there to the board.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Escape" || e.defaultPrevented || isPopupOpen()) return;
+    if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    // A popup of the page is drawn elsewhere in the document, and its keys still come by here.
+    if (!(e.target instanceof Element) || !e.currentTarget.contains(e.target) || e.target.closest(KEEPS_ESCAPE)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (tab.task && tab.view !== "place") return void openTaskSubView(tab.task, null);
+    pickAgent(LEAD_ROW);
+    // The page that had the keyboard is gone: it is with the one that comes, not nowhere.
+    requestAnimationFrame(() => {
+      const at = document.activeElement;
+      if (!at || at === document.body || at.checkVisibility?.() === false) maybeEditorService()?.focus?.();
+    });
+  };
   return (
-    <div ref={page} className={styles.page} data-factory-task={tab.task} data-view={tab.view} tabIndex={-1}>
+    <div
+      ref={frame}
+      className={styles.frame}
+      data-factory-task={tab.task}
+      data-view={tab.view}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+    >
       <Suspense fallback={<Waiting />}>{children}</Suspense>
     </div>
   );
 }
 
-export function TaskPage({ input }: { input: EditorInput }) {
-  const tab = input.data as TaskTab;
+/** What stands under the header. */
+function Body({
+  tab,
+  detail,
+  factory,
+  ...rest
+}: { tab: TaskTab; detail: TaskDetail; factory: FactorySnapshot } & Pick<
+  Parameters<typeof Overview>[0],
+  "needs" | "asks" | "trouble"
+>): ReactNode {
+  const view = useTaskSubViews().find((v) => v.id === tab.view);
+  if (view) return <Scroll>{view.render({ detail })}</Scroll>;
   if (tab.view === "live") return <LivePage task={tab.task} />;
+  if (tab.view === "links")
+    return (
+      <Scroll>
+        <LinksPage detail={detail} />
+      </Scroll>
+    );
   if (tab.view === "proof" && tab.proof)
     return (
-      <Page tab={tab}>
+      <Scroll>
         <ProofPage proof={tab.proof} task={tab.task} />
-      </Page>
+      </Scroll>
     );
-  return <OfTask tab={tab} />;
+  return <Overview detail={detail} factory={factory} {...rest} />;
 }
 
 function OfTask({ tab }: { tab: TaskTab }) {
   const tx = useTx();
   const detail = useFactory((s) => s.details.get(tab.task));
+  const factory = useFactory((s) => s.factory);
   // A restored tab reads its task again; one opened from the board has it.
   const read = useRead(detail ? null : `${tab.task}`, () => loadTask(tab.task));
-  if (!detail)
-    return read.state === "failed" ? (
+  const needs = useMemo(() => (factory && detail ? needsOf(factory, tab.task, detail) : []), [factory, detail, tab.task]);
+  if (!detail && read.state === "failed")
+    return (
       <div className={styles.lost} role="alert">
         <p>{tx`Can't open #${tab.task}`}</p>
         <small>{read.why}</small>
         <Button onClick={() => void loadTask(tab.task).catch(() => undefined)}>{tx("Try Again")}</Button>
       </div>
-    ) : (
-      <Waiting />
     );
+  if (!detail || !factory) return <Waiting />;
+  // A Jira ticket the board only shows has the ticket's own page.
+  if (detail.card.mirror)
+    return (
+      <Frame tab={tab}>
+        <Scroll>
+          <TicketPage detail={detail} />
+        </Scroll>
+      </Frame>
+    );
+  const trouble = troubleOf(detail, factory);
+  const asks = detail.card.state === "needsYou" || needs.some((n) => n.blocking);
   return (
-    <Page tab={tab}>
-      <Shown tab={tab} detail={detail} />
-    </Page>
+    <Frame tab={tab}>
+      <TaskHeader detail={detail} factory={factory} view={tab.view} trouble={trouble} asks={asks} />
+      <Body tab={tab} detail={detail} factory={factory} needs={needs} asks={asks} trouble={trouble} />
+    </Frame>
   );
+}
+
+/** The conversation, the status bar and the keys go with the task whose tab is in front. */
+function useInFront(task: number) {
+  const shown = usePaneShown();
+  const known = useFactory((s) => !!s.factory);
+  useEffect(() => {
+    if (!task || !shown || !known) return;
+    if (pickedAgent() !== taskRow(task)) pickAgent(taskRow(task), { quiet: true });
+    usePlace.setState({ front: task });
+    return () => usePlace.setState((s) => (s.front === task ? { front: null } : s));
+  }, [task, shown, known]);
+}
+
+export function TaskPage({ input }: { input: EditorInput }) {
+  const tab = input.data as TaskTab;
+  useInFront(tab.task);
+  if (!tab.task && tab.proof)
+    return (
+      <Frame tab={tab}>
+        <Scroll>
+          <ProofPage proof={tab.proof} task={0} />
+        </Scroll>
+      </Frame>
+    );
+  return <OfTask tab={tab} />;
 }

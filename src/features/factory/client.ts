@@ -11,6 +11,8 @@ import type {
   FactoryReceipt,
   FactoryRestorePreview,
   FactorySnapshot,
+  JiraIssue,
+  JiraTransitionOutcome,
   MemoryHit,
   MemoryQuery,
   Retro,
@@ -47,6 +49,10 @@ export interface FactoryClient {
   cleanupPreview(): Promise<CleanupReceipt>;
   /** The unified diff of the person's own edit. */
   editDiff(edit: string): Promise<string>;
+  /** A task's ticket as Jira has it now. */
+  ticket(key: string): Promise<JiraIssue>;
+  /** Moves a ticket to status `to`; only from the person's click. */
+  moveTicket(key: string, to: string): Promise<JiraTransitionOutcome>;
   /** Hands the factory to this computer's background host, so it goes on without a window. */
   keepRunning(): Promise<FactoryHost>;
   /** Pauses and turns the factory off; its record and files stay. */
@@ -81,6 +87,8 @@ const hostClient: FactoryClient = {
   refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),
   cleanupPreview: () => call(commands.factoryCleanupPreview()),
   editDiff: (edit) => call(commands.factoryEditDiff(edit)),
+  ticket: (key) => call(commands.jiraIssue(null, key)),
+  moveTicket: (key, to) => call(commands.jiraTransition(null, key, to)),
   keepRunning: () => call(commands.factoryKeepRunning()),
   turnOff: async () => void (await call(commands.factoryTurnOff())),
   kept: () => call(commands.factoryKept()),

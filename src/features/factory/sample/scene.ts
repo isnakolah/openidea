@@ -9,6 +9,7 @@ import type {
   FactoryProject,
   FactoryRestorePreview,
   FactorySnapshot,
+  JiraIssue,
   MemoryHit,
   Retro,
   Setup,
@@ -29,6 +30,8 @@ export interface Scene {
   /** The factory that was turned off here; its record is kept. */
   off?: FactorySnapshot;
   tasks?: Record<number, TaskDetail>;
+  /** Tickets as Jira has them, by key. */
+  tickets?: Record<string, JiraIssue>;
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
