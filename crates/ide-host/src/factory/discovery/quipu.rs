@@ -239,6 +239,7 @@ pub(super) fn snapshot(
     let states = [TaskState::Planned, TaskState::Building, TaskState::Testing, TaskState::NeedsYou, TaskState::Done];
     FactorySnapshot {
         lessons: Vec::new(),
+        tickets: Vec::new(),
         project_id: empty.project_id,
         title: empty.title,
         revision: 0,

@@ -113,7 +113,8 @@ pub async fn jira_search(
 }
 
 /// An issue with its whole conversation, linked issues, sub-tasks, attachments and web pages
-/// (Confluence and others). Read-only.
+/// (Confluence and others). Changes nothing in Jira. When Jira can't be read, what was read last
+/// comes back with `offline` set.
 #[command(trust = outside_restricted)]
 pub async fn jira_dossier(
     host: &Host,
@@ -121,8 +122,42 @@ pub async fn jira_dossier(
     base_url: Option<String>,
     key: String,
 ) -> IdeResult<ide_jira::JiraDossier> {
+    let key = ide_jira::normalize_issue_key(&key)?;
+    let dirs = ticket_dirs(host);
+    let read = match client_for(host, Some(window), base_url).await {
+        Ok(client) => api::dossier(&client, &key, &CancellationToken::new()).await,
+        Err(e) => Err(e),
+    };
+    match read {
+        Ok(dossier) => {
+            blocking(move || {
+                // The copy is for later: without it this read still counts.
+                if let Err(e) = ticket::store_dossier(&dirs, &dossier) {
+                    tracing::warn!("keeping {key} for later: {}", e.message);
+                }
+                Ok(dossier)
+            })
+            .await
+        }
+        Err(e) => {
+            let message = e.message.clone();
+            blocking(move || ticket::cached_dossier(&dirs, &key, message)).await?.ok_or(e)
+        }
+    }
+}
+
+/// Follows the issue (its watchers in Jira) or stops following it. Writes to Jira: only from a
+/// button the user clicked.
+#[command(trust = outside_restricted)]
+pub async fn jira_watch(
+    host: &Host,
+    window: &str,
+    base_url: Option<String>,
+    key: String,
+    watch: bool,
+) -> IdeResult<()> {
     let client = client_for(host, Some(window), base_url).await?;
-    api::dossier(&client, &key, &CancellationToken::new()).await
+    api::watch(&client, &key, watch, &CancellationToken::new()).await
 }
 
 /// Adds a comment written in Markdown, converted to wiki markup. Writes to Jira: only from a
@@ -300,6 +335,7 @@ ide_command::domain!(
     jira_transition,
     jira_transitions,
     jira_update_fields,
+    jira_watch,
 );
 
 #[cfg(test)]
@@ -325,6 +361,7 @@ mod tests {
             "jira_transition",
             "jira_transitions",
             "jira_update_fields",
+            "jira_watch",
         ] {
             assert_eq!(dispatcher.trust(name), Some(TrustClass::OutsideRestricted), "{name}");
         }

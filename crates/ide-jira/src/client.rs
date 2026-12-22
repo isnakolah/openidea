@@ -61,6 +61,17 @@ impl JiraClient {
         self.send(method, url, Some(body), cancel).await.map(drop)
     }
 
+    /// `DELETE`s what `segments` and `query` name; the answer has no body.
+    pub async fn delete(
+        &self,
+        segments: &[&str],
+        query: &[(&str, String)],
+        cancel: &CancellationToken,
+    ) -> IdeResult<()> {
+        let url = self.site.api_url(segments, query)?;
+        self.send(Method::DELETE, url, None, cancel).await.map(drop)
+    }
+
     async fn send(
         &self,
         method: Method,

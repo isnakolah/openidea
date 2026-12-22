@@ -348,6 +348,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
             .collect(),
         unassigned: state.edits.iter().filter(|e| e.task.is_none()).cloned().collect(),
         lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
+        tickets: state.book.tickets.clone(),
     }
 }
 

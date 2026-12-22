@@ -173,6 +173,42 @@ ipc! {
         approvals: u32,
     }
 }
+ipc! {
+    /// What the Lead wrote down about a Jira ticket for the person. None of it is in Jira.
+    struct TicketNotes {
+        key: String,
+        /// A comment for the person to change and post.
+        draft: Option<TicketDraft>,
+        /// The person asked for a draft that is not there yet.
+        #[specta(type = Option<Num>)]
+        drafting_ms: Option<f64>,
+        touches: Option<TicketTouches>,
+        /// The person asked where the ticket is in the code and does not know yet.
+        #[specta(type = Option<Num>)]
+        looking_ms: Option<f64>,
+    }
+}
+ipc! { struct TicketDraft { text: String, #[specta(type = Num)] at_ms: f64 } }
+ipc! {
+    /// Where a ticket is in the code, as the Lead found it.
+    struct TicketTouches {
+        endpoints: Vec<TouchedEndpoint>,
+        /// Paths from the project's root.
+        files: Vec<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+    }
+}
+ipc! {
+    struct TouchedEndpoint {
+        method: String,
+        path: String,
+        /// How many API flows call it; `None` when nobody looked.
+        #[serde(default)]
+        flows: Option<u32>,
+    }
+}
+ipc! { enum TicketAsk { Draft, Touches } }
 ipc! { struct TaskHold { reason: HoldReason, text: String, #[specta(type = Num)] since_ms: f64 } }
 ipc! {
     struct ExternalRef {
@@ -848,6 +884,9 @@ ipc! {
         /// What the team remembers, newest first.
         #[serde(default)]
         lessons: Vec<Lesson>,
+        /// What the Lead wrote down about Jira tickets.
+        #[serde(default)]
+        tickets: Vec<TicketNotes>,
     }
 }
 ipc! {
@@ -1378,6 +1417,26 @@ pub enum FactoryAction {
     /// A Jira ticket on the board becomes the team's work.
     HandToTeam {
         task: u32,
+    },
+    /// The person asks the Lead for a comment to post on a Jira ticket, or where it is in the code.
+    AskAboutTicket {
+        ticket: String,
+        ask: TicketAsk,
+        note: String,
+    },
+    /// The Lead's comment for the person to post.
+    DraftComment {
+        ticket: String,
+        text: String,
+    },
+    /// The draft was posted, or is not wanted.
+    DropDraft {
+        ticket: String,
+    },
+    NoteTouches {
+        ticket: String,
+        endpoints: Vec<TouchedEndpoint>,
+        files: Vec<String>,
     },
     Link {
         task: u32,

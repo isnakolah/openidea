@@ -2,8 +2,10 @@
 //! `<tickets>/<KEY>.md` is the issue as Markdown (`# summary`, then the description), the file
 //! the comments layer anchors on and the agent edits; `<bases>/<KEY>.md` is that Markdown as
 //! Jira last had it, so local edits show until "Update in Jira" sends them, and
-//! `<bases>/<KEY>.json` keeps the issue for the tab when Jira can't be reached.
+//! `<bases>/<KEY>.json` keeps the issue for the tab when Jira can't be reached;
+//! `<bases>/<KEY>.dossier.json` keeps the same with its conversation for the board's ticket page.
 
+use crate::dossier::JiraDossier;
 use crate::model::JiraIssue;
 use crate::remote::normalize_issue_key;
 use ide_core::{IdeError, IdeResult};
@@ -51,6 +53,10 @@ impl TicketDirs {
 
     fn issue(&self, key: &str) -> IdeResult<PathBuf> {
         Ok(self.bases.join(format!("{}.json", normalize_issue_key(key)?)))
+    }
+
+    fn dossier(&self, key: &str) -> IdeResult<PathBuf> {
+        Ok(self.bases.join(format!("{}.dossier.json", normalize_issue_key(key)?)))
     }
 }
 
@@ -144,6 +150,20 @@ pub fn cached(dirs: &TicketDirs, key: &str, offline: String) -> IdeResult<Option
     }))
 }
 
+/// Keeps a dossier as it was read, for when Jira can't be reached.
+pub fn store_dossier(dirs: &TicketDirs, dossier: &JiraDossier) -> IdeResult<()> {
+    let json = serde_json::to_string(dossier).map_err(|e| IdeError::internal(e.to_string()))?;
+    write(&dirs.dossier(&dossier.issue.key)?, &json)
+}
+
+/// The dossier read last, saying why it is not today's; none before the first read, or when an
+/// earlier version of the IDE kept it in another form.
+pub fn cached_dossier(dirs: &TicketDirs, key: &str, offline: String) -> IdeResult<Option<JiraDossier>> {
+    let Some(json) = read(&dirs.dossier(key)?)? else { return Ok(None) };
+    let kept: Option<JiraDossier> = serde_json::from_str(&json).ok();
+    Ok(kept.map(|d| JiraDossier { offline: Some(offline), ..d }))
+}
+
 /// Writes the working file (Undo, Discard) and, after "Update in Jira" sent it, Jira's copy.
 pub fn write_ticket(dirs: &TicketDirs, key: &str, text: &str, base: Option<&str>) -> IdeResult<String> {
     let file = dirs.file(key)?;
@@ -181,6 +201,7 @@ mod tests {
             questions: vec![],
             sections: vec![],
             transitions: vec![],
+            sprint: None,
             created: None,
             updated: None,
         }
@@ -220,6 +241,30 @@ mod tests {
         let copy = cached(&dirs, "crt-7", "offline".into()).unwrap().unwrap();
         assert_eq!(copy.offline.as_deref(), Some("offline"));
         assert_eq!(copy.issue.summary, "A");
+    }
+
+    #[test]
+    fn keeps_the_dossier_read_last() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dirs = TicketDirs::under(tmp.path());
+        assert!(cached_dossier(&dirs, "CRT-7", "down".into()).unwrap().is_none());
+        let read = JiraDossier {
+            issue: issue("A", "B"),
+            comments: vec![],
+            links: vec![],
+            web_links: vec![],
+            attachments: vec![],
+            me: Some("dan".into()),
+            read_ms: 5,
+            offline: None,
+        };
+        store_dossier(&dirs, &read).unwrap();
+        let kept = cached_dossier(&dirs, "crt-7", "down".into()).unwrap().unwrap();
+        assert_eq!(kept, JiraDossier { offline: Some("down".into()), ..read });
+        // The ticket tab's own copy is another file.
+        assert!(cached(&dirs, "CRT-7", "down".into()).unwrap().is_none());
+        std::fs::write(dirs.dossier("CRT-7").unwrap(), "{}").unwrap();
+        assert!(cached_dossier(&dirs, "CRT-7", "down".into()).unwrap().is_none());
     }
 
     #[test]

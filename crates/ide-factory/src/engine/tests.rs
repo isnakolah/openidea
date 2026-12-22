@@ -2391,6 +2391,64 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     check(&w.state);
 }
 
+#[test]
+fn the_lead_drafts_a_comment_the_person_posts() {
+    let mut w = World::new(1, 1);
+    let ask = |note: &str| FactoryAction::AskAboutTicket {
+        ticket: "crt-1".into(),
+        ask: TicketAsk::Draft,
+        note: note.into(),
+    };
+    let draft = |text: &str| FactoryAction::DraftComment { ticket: "CRT-1".into(), text: text.into() };
+    assert!(w.by("Lead", ask("")).is_err(), "only the person asks");
+    w.you(ask("say it ships on Monday")).unwrap();
+    let told = w.state.messages.last().unwrap();
+    assert!(told.text.contains("CRT-1") && told.text.contains("say it ships on Monday"), "{}", told.text);
+    assert_eq!(told.deliveries[0].member.as_deref(), Some("Lead"));
+    let messages = w.state.messages.len();
+    w.you(ask("")).unwrap();
+    assert_eq!(w.state.messages.len(), messages, "asked twice at once, told once");
+    assert!(w.state.book.tickets[0].drafting_ms.is_some());
+
+    assert!(w.you(draft("Mine")).is_err());
+    assert!(w.by("Builder-1", draft("Mine")).is_err());
+    assert!(w.by("Lead", draft(" ")).is_err());
+    w.by("Lead", draft("It ships on Monday.")).unwrap();
+    let notes = &w.state.book.tickets[0];
+    assert_eq!((w.state.book.tickets.len(), notes.key.as_str(), notes.drafting_ms), (1, "CRT-1", None));
+    assert_eq!(notes.draft.as_ref().unwrap().text, "It ships on Monday.");
+    w.you(FactoryAction::DropDraft { ticket: "CRT-1".into() }).unwrap();
+    assert!(w.state.book.tickets[0].draft.is_none());
+    check(&w.state);
+}
+
+#[test]
+fn the_lead_notes_where_a_ticket_is_in_the_code() {
+    let mut w = World::new(1, 1);
+    let found = |files: &[&str]| FactoryAction::NoteTouches {
+        ticket: "CRT-1".into(),
+        endpoints: vec![TouchedEndpoint { method: "post".into(), path: " /orders ".into(), flows: Some(0) }],
+        files: files.iter().map(|f| (*f).into()).collect(),
+    };
+    w.you(FactoryAction::AskAboutTicket { ticket: "CRT-1".into(), ask: TicketAsk::Touches, note: String::new() })
+        .unwrap();
+    assert!(w.by("Lead", found(&["../secrets"])).is_err());
+    assert!(w.you(FactoryAction::DropDraft { ticket: "no key".into() }).is_err());
+    w.by("Lead", found(&["./src/Orders.cs", "src/Orders.cs"])).unwrap();
+    let notes = &w.state.book.tickets[0];
+    let touches = notes.touches.as_ref().unwrap();
+    assert_eq!((touches.endpoints[0].method.as_str(), touches.endpoints[0].path.as_str()), ("POST", "/orders"));
+    assert_eq!(touches.files, ["src/Orders.cs"]);
+    assert!(notes.looking_ms.is_none());
+}
+
+#[test]
+fn a_book_without_ticket_notes_still_loads() {
+    let mut old = serde_json::to_value(Book::default()).unwrap();
+    old.as_object_mut().unwrap().remove("tickets").unwrap();
+    assert!(serde_json::from_value::<Book>(old).unwrap().tickets.is_empty());
+}
+
 fn close(tasks: &[u32]) -> FactoryAction {
     let items = vec![GoalItem { text: "1".into(), tasks: tasks.to_vec(), note: None }];
     FactoryAction::FinishGoal { items, note: "Open index.html".into() }
