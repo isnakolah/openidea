@@ -440,6 +440,9 @@ pub(super) fn new_checks(existing: &[TaskCheck], texts: &[String]) -> Vec<TaskCh
             from_comment: false,
             test: None,
             untested: None,
+            cause: None,
+            by: None,
+            at_ms: None,
         });
         next += 1;
     }
@@ -1615,6 +1618,83 @@ pub(super) fn take_back(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     Ok(())
 }
 
+/// The person wants to see checks of the newest candidate run once more. What is being put right
+/// or already is part of the product has nothing to run again.
+pub(super) fn run_checks(c: &mut Change<'_>, id: u32, which: &[String]) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let candidate =
+        task.candidate().ok_or_else(|| IdeError::invalid(format!("Nothing is built for #{id} yet.")))?.clone();
+    if let Some(unknown) = which.iter().find(|w| !task.checks.iter().any(|k| k.id == **w)) {
+        return Err(IdeError::not_found(format!("#{id} has no check {unknown}")));
+    }
+    if task.checks.is_empty() {
+        return Err(IdeError::invalid(format!("#{id} has no checks to run.")));
+    }
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+    }
+    let asks = |state: &State| state.waiting().any(|d| d.task == Some(id) && d.kind == DecisionKind::Result);
+    match (task.card.state, candidate.state) {
+        (TaskState::Testing, CandidateState::Testing | CandidateState::Passed) => {}
+        (TaskState::NeedsYou, CandidateState::Passed) if asks(c.state) => {}
+        (TaskState::NeedsYou | TaskState::Review, _) => {
+            return Err(IdeError::invalid(format!("#{id} waits for an answer first.")));
+        }
+        (_, CandidateState::Returned) => {
+            return Err(IdeError::invalid(format!(
+                "Candidate {} came back and is being put right. The next one is checked again.",
+                candidate.letter
+            )));
+        }
+        _ => return Err(IdeError::invalid(format!("#{id} is not being tested now."))),
+    }
+    stop_merge(c, id)?;
+    decide::withdraw(c, id, |d| d.kind == DecisionKind::Result);
+
+    let (now, by) = (c.now_ms, c.author());
+    let task = get_mut(c.state, id)?;
+    let mut again = Vec::new();
+    for check in task.checks.iter_mut().filter(|k| which.is_empty() || which.contains(&k.id)) {
+        check.state = CheckState::NotRun;
+        check.note = None;
+        check.expected = None;
+        check.cause = None;
+        check.by = None;
+        check.at_ms = None;
+        check.candidate = Some(candidate.letter.clone());
+        check.proof.clear();
+        again.push(format!("- {}", check.text));
+    }
+    if let Some(k) = task.candidates.last_mut() {
+        k.state = CandidateState::Testing;
+    }
+    task.card.hold = None;
+    enter(task, TaskState::Testing, now);
+    let holder = task.holder().map(str::to_owned);
+    c.state.book.no_fault.remove(&id);
+
+    let text = format!("@Tester Please run this again on candidate {}:\n{}", candidate.letter, again.join("\n"));
+    let earlier = tester_request(c.state, id).map(|(m, _, _)| c.state.messages[m].id.clone());
+    let message = talk::say(c, Some(id), MessageKind::Handoff, &by, &text);
+    match holder {
+        Some(holder) => {
+            talk::send(c, &message, &holder, Some(&holder), DeliveryState::Queued, None);
+        }
+        None => {
+            // One request for a Tester is enough.
+            if let Some(earlier) = earlier {
+                close_message(c, &earlier);
+            }
+            talk::deliver(c, &message, "Tester", None, DeliveryState::Queued, None);
+        }
+    }
+    c.message = Some(message);
+    c.touch(id);
+    c.next = Some("A Tester runs them again.".into());
+    Ok(())
+}
+
 /// Puts a task where its last candidate says it belongs.
 pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
     let now = c.now_ms;
@@ -1799,9 +1879,12 @@ pub(super) fn handover(
         check.state = CheckState::NotRun;
         check.note = None;
         check.expected = None;
+        check.cause = None;
         if !keep {
             check.candidate = Some(name.clone());
             check.proof.clear();
+            check.by = None;
+            check.at_ms = None;
         }
     }
     let round = task.rounds.last().map_or(1, |r| r.number);
@@ -2009,6 +2092,7 @@ pub(super) fn report(
     }
 
     let judges = task.finds;
+    let now = c.now_ms;
     let mut elsewhere = Vec::new();
     for d in defects {
         if d.here && !judges {
@@ -2028,6 +2112,8 @@ pub(super) fn report(
                 check.state = CheckState::Failed;
                 check.note = Some(what);
                 check.candidate = Some(candidate.into());
+                check.by = Some(author.clone());
+                check.at_ms = Some(now);
                 task.only_test_wrong.remove(&check.id);
             }
         } else {
@@ -2075,6 +2161,9 @@ pub(super) fn report(
         check.state = result.state;
         check.note = result.note;
         check.expected = result.expected;
+        check.cause = result.cause.filter(|_| result.state != CheckState::Passed);
+        check.by = Some(author.clone());
+        check.at_ms = Some(now);
         check.candidate = Some(candidate.into());
         for p in &result.proof {
             if !proof.iter().any(|o| o.digest == p.digest && o.moment_ms == p.moment_ms) {

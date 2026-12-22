@@ -5,13 +5,14 @@
  */
 import { registerEditorContribution } from "@/editor/api";
 import { executeAction, registerActions } from "@/platform/actions";
+import type { CoverageSuite } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { registerOverlay, registerRunExecutor, registerToolWindow, toolWindowService } from "@/workbench/contributions";
 import { CoverageHeaderActions, CoverageTabs, CoverageView } from "./CoverageView";
 import { coverageExecutor } from "./executor";
 import { coverageGutter } from "./gutter";
 import { ManageReportsOverlay, closeManageReports, importReport, openManageReports } from "./reports";
-import { resetCoverage, setCoverageVisible, syncCoverageViews, useCoverage } from "./store";
+import { addSuite, resetCoverage, setCoverageVisible, syncCoverageViews, useCoverage } from "./store";
 
 export function activate(): () => void {
   const disposers: Array<() => void> = [
@@ -62,6 +63,20 @@ export function activate(): () => void {
         when: "projectOpen",
         keywords: ["coverage", "lcov", "jacoco", "ci", "import"],
         run: ({ arg }) => importReport(typeof arg === "string" ? arg : undefined).then(() => undefined),
+      },
+      {
+        // `{ name, data }`: a report another feature already read, its paths absolute.
+        id: "coverage.showSuite",
+        title: "Show Coverage",
+        category: "Run",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => {
+          const { name, data } = (arg ?? {}) as { name?: string; data?: CoverageSuite };
+          if (!name || !data?.files) return;
+          addSuite(name, data);
+          toolWindowService().show("coverage");
+        },
       },
       {
         id: "coverage.manageReports",

@@ -67,6 +67,9 @@ fn taken_over(id: u32, found: &FoundTask, now: f64) -> TaskRecord {
             from_comment: false,
             test: None,
             untested: None,
+            cause: None,
+            by: None,
+            at_ms: None,
         });
     }
     // Accepting the review approves them.

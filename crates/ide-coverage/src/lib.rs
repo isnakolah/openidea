@@ -26,12 +26,14 @@ mod goprofile;
 mod import;
 mod jacoco;
 mod lcov;
+mod left;
 mod plan;
 mod simplecov;
 mod xccov;
 
 pub use coveragepy::is_data_file;
 pub use import::{import, import_data};
+pub use left::{left_since, merge};
 pub use plan::{is_php_test, prepare};
 
 use ide_core::{IdeError, IdeResult, IpcPath};

@@ -240,6 +240,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::TakeBack { task } => work::take_back(c, task),
         A::Restart { task } => work::restart(c, task),
         A::TakeMerge { task } => work::take_merge(c, task),
+        A::RunChecks { task, checks } => work::run_checks(c, task, &checks),
         A::HandToTeam { task } => mirror::hand_to_team(c, task),
         A::MarkSeen { tasks } => outside::seen(c, &tasks),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),

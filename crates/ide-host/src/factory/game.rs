@@ -272,6 +272,9 @@ mod tests {
             from_comment: false,
             test: None,
             untested: None,
+            cause: None,
+            by: None,
+            at_ms: None,
         }
     }
 
