@@ -183,7 +183,7 @@ function mirrorMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolea
       label: "Hand to Team",
       hint: tx("The team plans and builds it like any task, starting with its checks."),
       disabled: fixed,
-      run: () => void act({ type: "handToTeam", task: card.id }),
+      run: () => void executeAction("factory.ticket.handOver", { task: card.id }),
     },
     { kind: "separator" },
     ...(jira ? [{ label: "Open in Jira", run: () => void openExternalUrl(jira) }] : []),
