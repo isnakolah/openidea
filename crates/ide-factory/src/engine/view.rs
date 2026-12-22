@@ -4,7 +4,7 @@ use super::{starts_held, work};
 use crate::model::*;
 use crate::policy::{self, MAX_WAITING};
 use crate::state::{State, TaskRecord};
-use crate::{briefing, limits};
+use crate::{briefing, design, limits};
 use ide_core::IdeResult;
 use std::fmt::Display;
 
@@ -348,6 +348,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
             .collect(),
         unassigned: state.edits.iter().filter(|e| e.task.is_none()).cloned().collect(),
         lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
+        designs_waiting: state.design.pages.iter().filter(|p| design::waits(p)).count() as u32,
     }
 }
 

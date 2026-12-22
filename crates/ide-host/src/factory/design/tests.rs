@@ -37,7 +37,14 @@ fn frame(id: &str, html: &str) -> DesignFrame {
 
 fn book(frames: Vec<DesignFrame>) -> DesignBook {
     let mut book = State::new("p", "P", "web").design;
-    book.pages.push(DesignPage { id: "p".into(), title: "Booking".into(), task: None, in_use: true, choice: None });
+    book.pages.push(DesignPage {
+        id: "p".into(),
+        title: "Booking".into(),
+        task: None,
+        in_use: true,
+        choice: None,
+        built: None,
+    });
     book.present.push(DesignPresence { member: "Mira".into(), page: "p".into(), frame: None, x: 0.0, y: 0.0 });
     book.frames = frames;
     book
