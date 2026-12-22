@@ -133,7 +133,7 @@ export async function saveEdit(
   return true;
 }
 
-export async function deleteComment(task: number, comment: TaskComment, reply: string | null): Promise<void> {
+async function deleteComment(task: number, comment: TaskComment, reply: string | null): Promise<void> {
   const jira = comment.source === "jira";
   const sure = await confirm({
     title: jira ? "Delete Your Comment in Jira?" : "Delete Your Comment on the Pull Request?",
@@ -213,7 +213,9 @@ function stateOf(c: TaskComment): CommentCardView["state"] {
         ? tx`Sent to the team. Your note: ${c.note}`
         : tx("Sent to the team.")
       : null;
-  return { label: word, tone, mark, note: c.doing ?? sent };
+  // What the team did stands with the words it drafted.
+  const told = c.draft && c.draft.by !== "You" ? null : c.doing;
+  return { label: word, tone, mark, note: told ?? sent };
 }
 
 function whereOf(c: TaskComment): string {

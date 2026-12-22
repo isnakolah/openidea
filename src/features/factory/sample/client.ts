@@ -2,6 +2,7 @@
 import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
+import { keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
 import { currentScene } from "./scene";
 
@@ -117,6 +118,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
 export const sampleClient: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
+  readComments: async () => ({ jira: null, pullRequest: null }),
   act: async (action): Promise<FactoryReceipt> => {
     const scene = currentScene();
     const factory = scene?.factory;
@@ -125,6 +127,12 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
+    const commented = onComment(scene.tasks, action);
+    if (commented) {
+      scene.factory = next;
+      return { revision, ...commented, message: null, next: null, repeated: false };
+    }
+    if (action.type === "decide") keepAnswer(scene.tasks, factory, action);
     if (action.type === "post") {
       const message: Message = {
         id: `sample-${++posted}`,

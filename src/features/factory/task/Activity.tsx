@@ -22,7 +22,7 @@ import { stateWord } from "../shared/ui";
 import { act, useFactory } from "../store";
 import styles from "./Activity.module.css";
 import { ActivityBox } from "./ActivityBox";
-import { markSeen, seenAt, setActivity, useActivityOf } from "./activityState";
+import { destinationsOf, markSeen, seenAt, setActivity, useActivityOf } from "./activityState";
 import { Checked, checkedIn, Made, madeBy, WorkFold } from "./Brought";
 import { usePlace } from "./open";
 import { foldedOf, isUnread, isWaiting, matches, rowsOf, type StreamFilter, type StreamRow } from "./stream";
@@ -82,6 +82,11 @@ function Cleaned({ atMs, freedBytes }: { atMs: number; freedBytes: number }) {
   );
 }
 
+const ASKS = /^(?:Add|Allow|Are|Can|Change|Do|Does|How|Is|Keep|May|Merge|Open|Remove|Should|Use|What|When|Which|Who)\b/;
+
+/** A question begins a sentence of its own; after a name it goes on. */
+const afterName = (question: string) => question.replace(ASKS, (word) => word.toLowerCase());
+
 /** A question or a permission: it carries its own answers, and stays when it is answered. */
 function Question({ decision: d, reading }: { decision: Decision; reading: boolean }) {
   const tx = useTx();
@@ -103,7 +108,7 @@ function Question({ decision: d, reading }: { decision: Decision; reading: boole
     <div ref={root} tabIndex={-1} className={styles.question} data-question={d.id} data-state={d.state}>
       <Say author={d.by === "Factory" ? "Lead" : d.by} atMs={d.askedMs} tone={waiting ? "waiting" : undefined}>
         <p>
-          <MessageText text={`@You ${[d.question, d.why].filter(Boolean).join(" ")}`} />
+          <MessageText text={`@You ${[afterName(d.question), d.why].filter(Boolean).join(" ")}`} />
         </p>
         {waiting && d.impact.length > 0 && (
           <ul className={styles.impact}>
@@ -256,9 +261,10 @@ function Filter({ task, filter }: { task: number; filter: StreamFilter }) {
   );
 }
 
-/** Reads the comments again where they were written, while the task is open. */
-function Reading({ task }: { task: number }) {
+/** Reads the comments again where they were written, while the task is open. `first`: none are known yet. */
+function Reading({ task, first }: { task: number; first: boolean }) {
   const tx = useTx();
+  const [busy, setBusy] = useState(true);
   const [turn, setTurn] = useState(0);
   const [failed, setFailed] = useState<readonly string[]>([]);
   useEffect(() => {
@@ -267,12 +273,17 @@ function Reading({ task }: { task: number }) {
     done.then(
       ({ jira, pullRequest }) => {
         if (!live) return;
+        setBusy(false);
         setFailed([
           ...(jira ? [tx`Jira can't be read now: ${jira}`] : []),
           ...(pullRequest ? [tx`The pull request can't be read now: ${pullRequest}`] : []),
         ]);
       },
-      (e: unknown) => live && setFailed([e instanceof Error ? e.message : String(e)]),
+      (e: unknown) => {
+        if (!live) return;
+        setBusy(false);
+        setFailed([e instanceof Error ? e.message : String(e)]);
+      },
     );
     return () => {
       live = false;
@@ -281,14 +292,24 @@ function Reading({ task }: { task: number }) {
     // A change of language does not read them again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [task, turn]);
+  if (busy && first)
+    return (
+      <p className={styles.empty} role="status">
+        {tx("Reading the comments in Jira and on the pull request…")}
+      </p>
+    );
   if (!failed.length) return null;
+  const again = () => {
+    setBusy(true);
+    setTurn((n) => n + 1);
+  };
   return (
     <div className={styles.failed} role="status">
       <Icon name="warning" size={14} />
       <span>
         {failed.join(" ")} {tx("What was read before stays here.")}
       </span>
-      <button type="button" className={styles.link} onClick={() => setTurn((n) => n + 1)}>
+      <button type="button" className={styles.link} disabled={busy} onClick={again}>
         {tx("Try Again")}
       </button>
     </div>
@@ -407,7 +428,7 @@ export function TaskActivity({ detail }: { detail: TaskDetail }) {
           {!rows.length && <p className={styles.empty}>{tx("Nothing here for this choice.")}</p>}
           {(filter === "all" || filter === "team") && <Typing members={members} task={task} />}
         </Named.Provider>
-        {!reading && <Reading task={task} />}
+        {!reading && destinationsOf(detail).length > 1 && <Reading task={task} first={!detail.comments?.length} />}
         {factory && <ActivityBox detail={detail} factory={factory} />}
       </section>
     </People.Provider>

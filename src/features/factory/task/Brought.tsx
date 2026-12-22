@@ -141,7 +141,11 @@ function Diff({ detail, made, files }: { detail: TaskDetail; made: Candidate; fi
   const path = shown?.file.path;
   const letter = detail.card.candidate === made.letter ? {} : { letter: made.letter };
   const open = () =>
-    void openTaskSubView(detail.card.id, "changes", { ...(path && { path }), line: shown?.line ?? undefined, ...letter });
+    void openTaskSubView(detail.card.id, "changes", {
+      ...(path && { path }),
+      line: shown?.line ?? undefined,
+      ...letter,
+    });
   const others = made.files - 1;
   return (
     <section className={styles.diff} aria-label={path ?? tx("What was changed")} data-diff={made.letter}>

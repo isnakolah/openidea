@@ -119,8 +119,7 @@
   padding-left: 24px;
 }
 
-.event > svg,
-.status > svg {
+.event > svg {
   flex: none;
 }
 

@@ -17,6 +17,7 @@ import type {
 } from "@/platform/ipc";
 import { isTauri } from "@/platform/ipc";
 import { toolWindowService } from "@/workbench/contributions";
+import { activityScenes } from "./scenes/activity";
 import { boardScenes } from "./scenes/board";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
@@ -51,6 +52,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...taskScenes,
+  ...activityScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

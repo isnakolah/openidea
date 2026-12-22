@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { linkTo, mentionsOf, piecesOf } from "./mentions";
+import { builder1, builder2, lead } from "../sample/people";
+import { calledIn, linkTo, mentionsOf, piecesOf } from "./mentions";
 
 describe("mentions", () => {
   it("finds who a message asks, each once", () => {
@@ -33,4 +34,11 @@ describe("mentions", () => {
       ["bold", "now"],
     ]);
   });
+});
+
+it("calls a member by the role while nobody shares it", () => {
+  expect(calledIn("Builder-1", [lead, builder1])).toBe("Builder");
+  expect(calledIn("Builder-1", [lead, builder1, builder2])).toBe("Builder 1");
+  expect(calledIn("Builder-1", [lead, builder1, { ...builder2, state: "gone" }])).toBe("Builder");
+  expect(calledIn("Builder-7", [lead])).toBe("Builder 7");
 });
