@@ -2,11 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import type { CleanupLine, CleanupReceipt, FactorySnapshot, UsageDay, UsageKind } from "@/platform/ipc";
-import { Button, Dialog, EmptyState, Icon, Spinner, T } from "@/ui";
+import { Button, Dialog, EmptyState, Icon, Spinner, T, tooltipAttrs } from "@/ui";
 import { factoryClient } from "../client";
 import { bytes, day, dollars, when } from "../shared/format";
-import { LinkedText, Tag, TaskRef } from "../shared/ui";
+import { LinkedText, Tag } from "../shared/ui";
 import { useFactory } from "../store";
+import { openTaskSubView } from "../task/taskViews";
 import { meterRows, receipts, type MeterRow } from "./limits";
 import { Lines, Problem, Section } from "./parts";
 import { change, editNow, useManage } from "./state";
@@ -107,7 +108,14 @@ export function Costs({ factory, most = Infinity }: { factory: FactorySnapshot; 
             {done.slice(0, most).map((t) => (
               <tr key={t.task}>
                 <td>
-                  <TaskRef id={t.task} title={t.title} />
+                  <button
+                    type="button"
+                    className={styles.link}
+                    onClick={() => void openTaskSubView(t.task, "usage")}
+                    {...tooltipAttrs("Show what used the tokens and the time")}
+                  >
+                    #{t.task} {t.title}
+                  </button>
                 </td>
                 <td>{versionOf.get(t.task) ?? ""}</td>
                 <td data-end="">
