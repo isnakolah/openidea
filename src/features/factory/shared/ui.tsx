@@ -9,6 +9,7 @@ import { AgentsBar } from "@/workbench/AgentsBar";
 import { landsByPullRequest } from "../board/model";
 import { useFactory } from "../store";
 import { codeName } from "./proof-name";
+import { RoleFace } from "./RoleFace";
 import { inOneVoice } from "./voice";
 import { ticketSummary, type SummaryPart } from "./ticketSummary";
 import styles from "./ui.module.css";
@@ -28,12 +29,6 @@ export const personLabel = (name: string, member?: Member) => member?.label ?? n
 export const voiceOf = (name: string, member?: Member) =>
   name === "You" || name === "Factory" ? name : (member?.role ?? roleOf(name)) === "lead" ? "Lead" : "The team";
 
-/** "Builder-1" → "B1". */
-const personShort = (name: string) => {
-  const [word = "", number = ""] = name.split(/[-\s]/);
-  return `${word.charAt(0).toUpperCase()}${/^\d+$/.test(number) ? number : ""}`;
-};
-
 export interface AvatarProps {
   /** A member's name, `You` or `Factory`. */
   name: string;
@@ -43,32 +38,27 @@ export interface AvatarProps {
   active?: boolean;
 }
 
-/** A person's initials. The role is the colour: Lead blue, Testers green, specialists outlined. */
+/** Somebody of the team by name: the face of their role, and whether they are at work. */
 export function Avatar({ name, member, size = "normal", active }: AvatarProps) {
   const known = useFactory((s) => member ?? s.factory?.members.find((m) => m.name === name));
   const label = personLabel(name, known);
-  const role = known?.role ?? roleOf(name);
-  const look =
-    name === "You"
-      ? styles.you
-      : name === "Factory"
-        ? styles.outlined
-        : role === "lead"
-          ? styles.lead
-          : role === "tester"
-            ? styles.tester
-            : role === "builder"
-              ? undefined
-              : styles.outlined;
   const text = active ? tx`${label}, at work` : tx(label);
+  const px = size === "small" ? 18 : 20;
   return (
-    <span
-      className={clsx(styles.avatar, look, size === "small" && styles.avatarSmall, active && styles.active)}
-      role="img"
-      aria-label={text}
-      {...tooltipAttrs(text, undefined, true)}
-    >
-      {name === "Factory" ? <Icon name="hot-reload" size={11} /> : (known?.short ?? personShort(name))}
+    <span className={clsx(styles.avatar, active && styles.active)}>
+      {name === "Factory" ? (
+        <span
+          className={styles.factory}
+          style={{ width: px, height: px }}
+          role="img"
+          aria-label={text}
+          {...tooltipAttrs(text, undefined, true)}
+        >
+          <Icon name="hot-reload" size={11} />
+        </span>
+      ) : (
+        <RoleFace role={name === "You" ? "person" : (known?.role ?? roleOf(name))} size={px} title={text} />
+      )}
     </span>
   );
 }
