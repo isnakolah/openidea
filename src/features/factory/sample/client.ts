@@ -159,6 +159,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
 export const sampleClient: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
+  taskTrace: async (id) => currentScene()?.texts?.[`${id}:trace`] ?? missing(`trace of ${id}`),
   act: async (action): Promise<FactoryReceipt> => {
     const scene = currentScene();
     const factory = scene?.factory;
@@ -219,7 +220,12 @@ export const sampleClient: FactoryClient = {
     else if (action.type === "dismissRecap") next = { ...next, recap: null };
     else if (action.type === "dismissResumed") next = { ...next, resumed: null };
     else if (action.type === "setLimits") next = { ...next, limits: action.limits };
-    else if (action.type.startsWith("design") && scene.design) {
+    else if (action.type === "setTaskServers") {
+      task = action.task;
+      const detail = scene.tasks?.[task];
+      if (detail?.usage)
+        scene.tasks![task] = { ...detail, usage: { ...detail.usage, serversOff: [...action.off].sort() } };
+    } else if (action.type.startsWith("design") && scene.design) {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
       made = applied.made;

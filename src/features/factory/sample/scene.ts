@@ -31,6 +31,7 @@ import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
 import { taskPageScenes } from "./scenes/taskPage";
+import { usageScenes } from "./usage";
 
 export interface Scene {
   factory: FactorySnapshot | null;
@@ -70,6 +71,7 @@ const scenes: Scenes = {
   ...changesScenes,
   ...checksScenes,
   ...flowScenes,
+  ...usageScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

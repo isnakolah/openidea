@@ -275,6 +275,14 @@ pub struct TaskRecord {
     /// Since when its holder has given no sign of life, once its time ran out.
     #[serde(default)]
     pub silent_ms: Option<f64>,
+    /// What its members' sessions used ([`crate::usage`]).
+    #[serde(default)]
+    pub uses: Vec<SessionUse>,
+    #[serde(default)]
+    pub machine: Option<TaskMachine>,
+    /// MCP servers its agents work without.
+    #[serde(default)]
+    pub servers_off: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -552,6 +560,9 @@ impl TaskRecord {
             judged: false,
             conflict: None,
             silent_ms: None,
+            uses: Vec::new(),
+            machine: None,
+            servers_off: BTreeSet::new(),
         }
     }
 
