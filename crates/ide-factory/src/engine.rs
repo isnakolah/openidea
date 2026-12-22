@@ -34,7 +34,7 @@ pub(crate) use access::THIS_TASK;
 pub use access::use_access;
 pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
-pub use team::members_of;
+pub use team::{held, members_of};
 pub(crate) use work::ASKED;
 pub use work::manual_edit;
 pub use work::{claim_version, comes_again};
@@ -53,6 +53,8 @@ const IDLE_MS: f64 = 10.0 * MINUTE;
 const HEARD_MS: f64 = 10.0 * MINUTE;
 /// Undo steps that are kept.
 const UNDO_STEPS: usize = 300;
+/// Steps of a task that are kept to look at.
+const STEPS_KEPT: usize = 8;
 
 /// The engine's own notes.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -103,6 +105,8 @@ pub struct Book {
     pub no_fault: BTreeMap<u32, u32>,
     /// What the Lead was only told, by delivery: it reads it with the next thing that needs it.
     pub untold: Vec<String>,
+    /// Members the person has taken the running product from, with the task they had then.
+    pub held: BTreeMap<String, u32>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -238,6 +242,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::SetAside { task, reason } => work::set_aside(c, task, &reason),
         A::TakeBack { task } => work::take_back(c, task),
         A::HandToTeam { task } => mirror::hand_to_team(c, task),
+        A::HoldMember { member, hold } => team::hold(c, &member, hold),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),
         A::Assign { task, member } => work::assign(c, task, &member),
@@ -328,17 +333,7 @@ fn go_on(c: &mut Change<'_>) -> IdeResult<()> {
     }
     c.drop_pending(None, |k| *k == EffectKind::PauseAll);
     c.effect(None, EffectKind::ResumeAll);
-    let waiting: Vec<(String, String)> = c
-        .state
-        .messages
-        .iter()
-        .flat_map(|m| &m.deliveries)
-        .filter(|d| d.state == DeliveryState::Queued)
-        .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
-        .collect();
-    for (member, delivery) in waiting {
-        talk::wake(c, &member, &delivery);
-    }
+    talk::wake_waiting(c, None);
     Ok(())
 }
 
@@ -394,6 +389,22 @@ pub fn begin_step(c: &mut Change<'_>, task: u32, text: &str, total: Option<u32>)
     let record = work::get_mut(c.state, task)?;
     let number = record.step.as_ref().map_or(0, |s| s.number) + 1;
     record.step = Some(Step { number, total, text: text.into(), started_ms: now, ended_ms: None });
+    if let Some(last) = record.steps.last_mut() {
+        last.ended_ms.get_or_insert(now);
+    }
+    // After a restart the step that was cut off is done again.
+    match record.steps.iter().position(|s| s.text == text) {
+        Some(at) if at + 1 == record.steps.len() => record.steps[at].ended_ms = None,
+        _ => record.steps.push(TaskStep {
+            text: text.into(),
+            started_ms: now,
+            ended_ms: None,
+            passed: None,
+            proof: Vec::new(),
+        }),
+    }
+    let old = record.steps.len().saturating_sub(STEPS_KEPT);
+    record.steps.drain(..old);
     if let Some(holder) = record.holder().map(str::to_owned) {
         renew(c, &holder, Some(text.into()));
     }
@@ -408,9 +419,29 @@ pub fn end_step(c: &mut Change<'_>, task: u32) -> IdeResult<()> {
     if let Some(step) = &mut record.step {
         step.ended_ms.get_or_insert(now);
     }
+    if let Some(step) = record.steps.last_mut() {
+        step.ended_ms.get_or_insert(now);
+    }
     if let Some(holder) = record.holder().map(str::to_owned) {
         sign_of_life(c, &holder);
     }
+    c.touch(task);
+    Ok(())
+}
+
+/// The host recorded a run while the holder was at its step. One that failed marks the step.
+pub fn proved(c: &mut Change<'_>, task: u32, proof: Vec<Proof>, passed: Option<bool>) -> IdeResult<()> {
+    let record = work::get_mut(c.state, task)?;
+    let Some(step) = record.steps.last_mut() else { return Ok(()) };
+    for p in proof {
+        if !step.proof.iter().any(|known| known.digest == p.digest) {
+            step.proof.push(p);
+        }
+    }
+    step.passed = match (step.passed, passed) {
+        (Some(false), _) | (_, Some(false)) => Some(false),
+        (before, now) => now.or(before),
+    };
     c.touch(task);
     Ok(())
 }
@@ -457,6 +488,7 @@ pub fn settle(c: &mut Change<'_>) {
         goal::feed(c);
     }
     work::show_holds(c);
+    team::end_holds(c);
     team::release_idle(c);
     team::states(c);
     work::show_numbers(c);
@@ -707,6 +739,7 @@ pub fn tick(c: &mut Change<'_>) {
         .filter(|(t, l)| l.until_ms <= now && !work::is_held(t))
         // Only the one being worked on can fall silent; the member's others wait for it.
         .filter(|(t, l)| c.state.member(&l.member).is_some_and(|m| m.task == Some(t.card.id)))
+        .filter(|(_, l)| !team::held(c.state, &l.member))
         .map(|(t, l)| (t.card.id, l.member.clone()))
         .collect();
     for (task, member) in lost {
@@ -772,7 +805,7 @@ fn overdue(c: &mut Change<'_>) {
             let since = c.state.book.woken.get(&delivery.id).copied().unwrap_or(delivery.at_ms).max(delivery.at_ms);
             // A busy member finishes its step first; that is no silence.
             let busy = c.state.member(member).is_some_and(|m| m.task.is_some() && m.task != message.task);
-            if now - since >= PICKUP_MS && !busy {
+            if now - since >= PICKUP_MS && !busy && !team::held(c.state, member) {
                 late.push((m, d, member.clone(), delivery.id.clone()));
             }
         }
@@ -812,6 +845,8 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
     let down = c.state.alive_ms;
     c.state.alive_ms = down.max(now);
     c.state.book.running.clear();
+    // The page the person had is gone with the host.
+    c.state.book.held.clear();
     if c.state.external == ExternalMode::Inspect {
         return;
     }

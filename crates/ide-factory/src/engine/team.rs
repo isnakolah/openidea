@@ -455,6 +455,59 @@ pub(super) fn let_go(c: &mut Change<'_>, idle_ms: f64) {
     }
 }
 
+/// Whether the person has taken the running product from `member`. A hold is about the task the
+/// member had then and ends with it.
+pub fn held(state: &State, member: &str) -> bool {
+    let Some(task) = state.book.held.get(member) else { return false };
+    state.member(member).is_some_and(|m| m.state != MemberState::Gone && m.task == Some(*task))
+}
+
+pub(super) fn hold(c: &mut Change<'_>, member: &str, hold: bool) -> IdeResult<()> {
+    let m = c
+        .state
+        .member(member)
+        .filter(|m| m.state != MemberState::Gone)
+        .ok_or_else(|| IdeError::not_found(format!("Nobody on the team is called {member}")))?;
+    let (label, task) = (m.label.clone(), m.task);
+    if held(c.state, member) == hold {
+        return Ok(());
+    }
+    let Some(task) = task else {
+        return Err(IdeError::unavailable(format!("{label} works on nothing now")));
+    };
+    c.touch(task);
+    if hold {
+        c.state.book.held.insert(member.into(), task);
+        c.drop_pending(Some(task), |k| matches!(k, EffectKind::FreeMember { member: m } if m == member));
+        c.effect(Some(task), EffectKind::HoldMember { member: member.into() });
+        c.next = Some(format!("{label} stops at its next step and goes on from there when you hand it back."));
+        return Ok(());
+    }
+    c.state.book.held.remove(member);
+    // The time the person had it is nobody's silence.
+    let until = c.now_ms + super::LEASE_MS;
+    for lease in c.state.tasks.values_mut().filter_map(|t| t.lease.as_mut()).filter(|l| l.member == member) {
+        lease.until_ms = until;
+    }
+    c.drop_pending(Some(task), |k| matches!(k, EffectKind::HoldMember { member: m } if m == member));
+    if !c.state.paused {
+        c.effect(Some(task), EffectKind::FreeMember { member: member.into() });
+        talk::wake_waiting(c, Some(member));
+    }
+    Ok(())
+}
+
+/// Holds whose task is over, and the requests that waited behind them.
+pub(super) fn end_holds(c: &mut Change<'_>) {
+    let over: Vec<String> = c.state.book.held.keys().filter(|m| !held(c.state, m)).cloned().collect();
+    for member in over {
+        c.state.book.held.remove(&member);
+        if c.state.member(&member).is_some_and(|m| m.state != MemberState::Gone) {
+            talk::wake_waiting(c, Some(&member));
+        }
+    }
+}
+
 /// What each member's row says.
 pub(super) fn states(c: &mut Change<'_>) {
     let now = c.now_ms;
@@ -464,7 +517,7 @@ pub(super) fn states(c: &mut Change<'_>) {
         let queued = talk::queued(c.state, &m.name);
         let state = match m.state {
             MemberState::Gone | MemberState::NotAnswering => m.state,
-            _ if paused && m.role != Role::Lead => MemberState::Paused,
+            _ if paused && m.role != Role::Lead || held(c.state, &m.name) => MemberState::Paused,
             _ => match m.task.and_then(|t| c.state.tasks.get(&t)) {
                 Some(t) if work::is_held(t) => MemberState::Waiting,
                 Some(_) => MemberState::Working,

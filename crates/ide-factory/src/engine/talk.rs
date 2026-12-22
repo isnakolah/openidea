@@ -1,6 +1,6 @@
 //! The conversation: messages, mentions and how a request travels to the one who answers it.
 
-use super::{Seat, busy_with, work};
+use super::{Seat, busy_with, team, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::{denied, word};
@@ -118,7 +118,7 @@ pub(super) fn unheard(state: &State) -> bool {
 pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
     let lead = c.state.member(member).is_some_and(|m| m.role == Role::Lead);
     // While paused only the Lead talks; the others are woken when work goes on.
-    if c.state.paused && !lead {
+    if c.state.paused && !lead || team::held(c.state, member) {
         return;
     }
     let now = c.now_ms;
@@ -138,6 +138,22 @@ pub(super) fn wake(c: &mut Change<'_>, member: &str, delivery: &str) {
     deliveries.retain(|d| d != delivery);
     deliveries.push(delivery.into());
     c.effect(task, EffectKind::Wake { member: member.into(), deliveries });
+}
+
+/// Wakes whoever still has a request to pick up: everyone, or one member.
+pub(super) fn wake_waiting(c: &mut Change<'_>, only: Option<&str>) {
+    let waiting: Vec<(String, String)> = c
+        .state
+        .messages
+        .iter()
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| d.state == DeliveryState::Queued)
+        .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
+        .filter(|(member, _)| only.is_none_or(|o| o == member))
+        .collect();
+    for (member, delivery) in waiting {
+        wake(c, &member, &delivery);
+    }
 }
 
 /// News for the person, in the voice of the Lead.
