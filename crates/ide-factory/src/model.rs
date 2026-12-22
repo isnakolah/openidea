@@ -493,6 +493,38 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// It can't be merged by itself.
+        #[serde(default)]
+        conflict: Option<MergeConflict>,
+        /// Whoever has it does not answer.
+        #[serde(default)]
+        silence: Option<Silence>,
+    }
+}
+ipc! {
+    /// What landed meanwhile changed the same lines as the task.
+    struct MergeConflict {
+        /// The branch both have to be brought together with.
+        branch: String,
+        /// Empty when only the pull request says that it conflicts.
+        files: Vec<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// The lines both changed.
+        #[serde(default)]
+        proof: Option<Proof>,
+        /// The person was asked, or took it over; else the Builder brings them together.
+        #[serde(default)]
+        with_person: bool,
+    }
+}
+ipc! {
+    struct Silence {
+        member: String,
+        #[specta(type = Num)]
+        since_ms: f64,
+        /// Times it was started again since.
+        restarts: u32,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -1408,6 +1440,14 @@ pub enum FactoryAction {
         reason: String,
     },
     TakeBack {
+        task: u32,
+    },
+    /// Whoever has the task doesn't answer: its turn ends and it starts again from the last saved step.
+    Restart {
+        task: u32,
+    },
+    /// The person brings the task together with what landed, in place of the Builder.
+    TakeMerge {
         task: u32,
     },
     /// A Jira ticket on the board becomes the team's work.

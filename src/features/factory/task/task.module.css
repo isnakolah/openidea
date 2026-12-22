@@ -1,84 +1,22 @@
-/* ---------------------------------------------------------------- the panel */
-
-.people {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border);
-}
-
-.people > i {
-  width: 1px;
-  height: 16px;
-  margin: 0 4px;
-  background: var(--border-strong);
-}
-
-.all,
-.person > button {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  height: 26px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  white-space: nowrap;
-}
-
-.all:hover,
-.person > button:hover {
-  background: var(--bg-toolbar-hover);
-}
-
-.all[aria-pressed="true"] {
-  background: var(--bg-tab-selected);
-  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
-}
-
-.person {
-  display: inline-flex;
-  border-radius: 6px;
-}
-
-/* ---------------------------------------------------------------- the conversation */
-
-.messages {
+/* ---------------------------------------------------------------- the tab */
+.frame {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 14px;
-  min-height: 100%;
-  padding: 12px;
+  height: 100%;
+  container: task-tab / inline-size;
+  background: var(--bg-island);
+  color: var(--fg);
 }
-
-.messages > div {
-  border-radius: 6px;
-}
-
-[data-phase="building"] {
-  background: var(--accent);
-}
-
-[data-phase="testing"] {
-  background: var(--success);
-}
-
-[data-phase="merging"] {
-  background: var(--fg-muted);
+.frame:focus {
+  outline: none;
 }
 
 /* ---------------------------------------------------------------- pages */
 .page {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  height: 100%;
+  min-height: 0;
   overflow: auto;
   container-type: inline-size;
   background: var(--bg-island);
@@ -150,8 +88,7 @@
   gap: var(--space-4) 28px;
 }
 
-.columns > div,
-.beside > section {
+.columns > div {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -183,19 +120,7 @@
   color: var(--fg-secondary);
 }
 
-.lines {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.lines > p {
-  color: var(--fg-strong);
-}
-
-.lines > ul,
 .checks,
-.files,
 .trace,
 .changedLines,
 .linkLog > ul {
@@ -327,23 +252,6 @@
   color: var(--fg-secondary);
 }
 
-.person > img {
-  gap: var(--space-1-5);
-  margin-right: 12px;
-}
-
-.files > li {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: 2px 0;
-}
-
-.files em {
-  color: var(--fg-secondary);
-  font-style: normal;
-}
-
 .picture {
   display: block;
   align-self: flex-start;
@@ -383,38 +291,6 @@
 .lost > p {
   margin: 0;
   color: var(--fg);
-}
-
-/* The candidate under test */
-.result {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  background: var(--bg-elev);
-}
-
-.beside {
-  display: flex;
-  justify-content: center;
-  gap: 24px 56px;
-  padding: 16px 20px 24px;
-}
-
-.beside > section {
-  flex: 0 1 302px;
-}
-
-/* A decision */
-.sides {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-3);
-}
-
-.sides > div {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
 }
 
 .proposed,
@@ -805,21 +681,11 @@
 
 @container (max-width: 640px) {
   .columns,
-  .sides,
   .linkMap {
     grid-template-columns: minmax(0, 1fr);
   }
 
   .linkMap {
     gap: var(--space-4);
-  }
-
-  .beside {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .beside > section {
-    flex: none;
   }
 }

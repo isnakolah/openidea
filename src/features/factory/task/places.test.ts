@@ -1,31 +1,96 @@
 import { describe, expect, it } from "vitest";
-import type { TaskDetail } from "@/platform/ipc";
+import type { PullRequest, TaskCheck, TaskDetail, TaskHold } from "@/platform/ipc";
 import { setNow } from "../shared/format";
 import { at } from "../sample/people";
-import { task41, task47, task50 } from "../sample/task-others";
+import { tableForTwo } from "../sample/table";
+import { task41, task47 } from "../sample/task-others";
+import { proof } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
 import { traceOf } from "./history";
 import { checkState, inFolder, pictureOf, tabKey } from "./places";
-import { wayOf } from "./standing";
+import { didFor, isStuck, stageOf, troubleOf, worksOf } from "./standing";
 
 setNow(at("11:00"));
 
-describe("how far a task is", () => {
-  const way = (detail: TaskDetail) => wayOf(detail).map((s) => s.state);
-
-  it("goes from planned to done, one step at a time", () => {
-    expect(way(task47())).toEqual(["now", "later", "later", "later"]);
-    expect(way(task42("09:30"))).toEqual(["done", "now", "later", "later"]);
-    expect(way(task42("10:10"))).toEqual(["done", "done", "now", "later"]);
-    expect(way(task41())).toEqual(["done", "done", "done", "done"]);
+describe("where a task is", () => {
+  const review = { state: "open" } as PullRequest;
+  const asking = (detail: TaskDetail, over: Partial<TaskDetail["card"]> = {}): TaskDetail => ({
+    ...detail,
+    card: { ...detail.card, state: "needsYou", ...over },
   });
 
-  it("is being built again after it came back", () => {
-    expect(way(task42("10:24"))).toEqual(["done", "now", "later", "later"]);
+  it("is its column of the board", () => {
+    const stages = [task47(), task42("09:30"), task42("10:10"), task42("10:24"), task41()].map(stageOf);
+    expect(stages).toEqual(["planned", "building", "testing", "building", "done"]);
   });
 
-  it("waits where it stood when it asks", () => {
-    expect(way(task50())).toContain("asks");
+  it("is where it stopped when it asks", () => {
+    expect(stageOf(asking(task47()))).toBe("planned");
+    expect(stageOf(asking(task42("09:30")))).toBe("building");
+    expect(stageOf(asking(task42("10:10")))).toBe("testing");
+    expect(stageOf(asking(task42("10:58"), { pullRequest: review }))).toBe("review");
+  });
+});
+
+describe("what keeps a task", () => {
+  const factory = tableForTwo();
+  const hold = (reason: TaskHold["reason"]) => ({ reason, text: "Why.", sinceMs: at("10:20") });
+  const conflict = { branch: "main", files: ["a.ts"], atMs: at("10:20") };
+  const silence = { member: "Tester-1", sinceMs: at("10:20"), restarts: 0 };
+  const troubled = (over: Partial<TaskDetail>, card: Partial<TaskDetail["card"]> = {}) => {
+    const detail = task42("10:10");
+    return troubleOf({ ...detail, ...over, card: { ...detail.card, ...card } }, factory);
+  };
+
+  it("is nothing while it goes on by itself, also when it waits for its turn", () => {
+    expect(troubled({})).toBeNull();
+    expect(troubled({}, { hold: hold("capacity") })).toBeNull();
+  });
+
+  it("is what the person can do something about, the most urgent first", () => {
+    expect(troubled({ silence })).toMatchObject({ kind: "silent", role: "tester" });
+    expect(troubled({ silence }, { hold: hold("failedRestarts") })).toMatchObject({ kind: "held" });
+    expect(troubled({ silence, conflict }, { hold: hold("blocked") })).toMatchObject({ kind: "merge" });
+    const away = { ...factory, host: { ...factory.host, connected: false } };
+    expect(troubleOf({ ...task42("10:10"), conflict }, away)).toEqual({ kind: "offline", host: "atlas" });
+  });
+
+  it("is being stuck when nobody works on it although somebody should", () => {
+    expect(isStuck(troubled({ silence }))).toBe(true);
+    expect(isStuck(troubled({}, { hold: hold("failedRestarts") }))).toBe(true);
+    expect(isStuck(troubled({}, { hold: hold("setAside") }))).toBe(false);
+    expect(isStuck(troubled({ conflict }))).toBe(false);
+  });
+});
+
+describe("what was done for a check", () => {
+  const factory = tableForTwo();
+  const done = (detail: TaskDetail, i: number) => didFor(detail.checks[i]!, detail, factory);
+
+  it("is who built it and how it went, with what each opens", () => {
+    const lines = done(task42("10:24"), 1);
+    expect(lines.map((d) => d.role)).toEqual(["builder", "tester", "tester"]);
+    expect(lines[0]).toMatchObject({ text: "Built in try A", opens: { candidate: "A" } });
+    expect(lines[1]!.opens).toHaveProperty("proof");
+    expect(lines[2]!.text).toContain("sits on top of Pay");
+    expect(lines[2]!.opens).toEqual({ check: "check-2" });
+  });
+
+  it("is nothing before it was tried", () => {
+    expect(done(task42("09:30"), 0)).toEqual([]);
+  });
+
+  it("names its test, or why there is none", () => {
+    const detail = task42("10:24");
+    const [first, ...rest] = detail.checks;
+    const tested = (over: Partial<TaskCheck>) => done({ ...detail, checks: [{ ...first!, ...over }, ...rest] }, 0)[1];
+    expect(tested({ test: "checkout.test.ts" })).toMatchObject({ role: "builder", text: "Its test: checkout.test.ts" });
+    expect(tested({ untested: "A matter of taste" })!.text).toContain("A matter of taste");
+  });
+
+  it("counts for the try that is there now", () => {
+    expect(worksOf(task42("10:24")).map((w) => w.state)).toContain("failed");
+    expect(worksOf(task42("10:41")).map((w) => w.state)).not.toContain("failed");
   });
 });
 
@@ -40,9 +105,17 @@ describe("candidates", () => {
     expect([pictureOf(detail, "A")?.digest, pictureOf(detail, "B")?.digest]).toEqual(["checkout-a", "checkout-b"]);
   });
 
-  it("has one tab for each comparison", () => {
-    const tab = { task: 42, view: "changes" as const, letter: "B" };
-    expect(tabKey({ ...tab, against: "A" })).not.toBe(tabKey({ ...tab, against: null }));
+});
+
+describe("the tab of a task", () => {
+  it("is one, whatever it shows", () => {
+    expect(tabKey({ task: 42, view: "changes" })).toBe(tabKey({ task: 42, view: "place" }));
+    expect(tabKey({ task: 42, view: "place" })).not.toBe(tabKey({ task: 41, view: "place" }));
+  });
+
+  it("is one for each proof of no task", () => {
+    const [a, b] = [proof("a", "log", "A"), proof("b", "log", "B")];
+    expect(tabKey({ task: 0, view: "proof", proof: a })).not.toBe(tabKey({ task: 0, view: "proof", proof: b }));
   });
 });
 

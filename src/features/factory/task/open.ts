@@ -1,18 +1,19 @@
 /**
- * Opening a task is picking it: the conversation and the one agents' tab show it, and the window
+ * Opening a task is picking it: the conversation and the task's own tab show it, and the window
  * stays where it is. Only Edit There goes to the task's own checkout, by the workbench's switch, so
  * tabs, drafts, unsaved edits and terminals stay with the checkout they belong to.
  */
 import { create } from "zustand";
+import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { AGENTS_WINDOW, editorService, notifications, pickAgent, toolWindowService } from "@/workbench/contributions";
-import { switchCheckout } from "@/workbench/switchCheckout";
+import { isOpenHere, switchCheckout } from "@/workbench/switchCheckout";
+import { landsByPullRequest } from "../board/model";
 import { LEAD_ROW, taskRow } from "../place/rows";
-import { taskInput } from "../place/views";
 import { loadTask, refreshFactory, useFactory } from "../store";
-import { tabKey, type TaskTab } from "./places";
+import { TASK_KIND, tabKey, taskInput, type TaskTab } from "./places";
 
 interface PlaceState {
   /** The checkout Edit There came from, while this window stands in a task's own one. */
@@ -21,9 +22,11 @@ interface PlaceState {
   show: { message: string; turn: number } | null;
   /** The page the keyboard goes to once it is on screen. */
   land: string | null;
+  /** The task whose tab is in front. */
+  front: number | null;
 }
 
-export const usePlace = create<PlaceState>(() => ({ from: null, show: null, land: null }));
+export const usePlace = create<PlaceState>(() => ({ from: null, show: null, land: null, front: null }));
 
 const TEXT = "input, textarea, [contenteditable='true']";
 
@@ -33,11 +36,21 @@ export function landOn(el: HTMLElement | null): void {
   if (!document.activeElement?.matches(TEXT)) el?.focus({ preventScroll: true });
 }
 
-/** Shows a page of a task in the agents' tab. */
+/** Shows a page of a task in the task's tab. */
 export async function showTab(tab: TaskTab, focus = false): Promise<void> {
+  const key = tabKey(tab);
   if (tab.task) pickAgent(taskRow(tab.task), { quiet: true });
-  if (focus) usePlace.setState({ land: tabKey(tab) });
-  await editorService().openInput(taskInput(tab), { focus: false });
+  if (focus) usePlace.setState({ land: key });
+  const editors = editorService();
+  await editors.openInput(taskInput(tab), { focus: false });
+  if (!tab.task) return;
+  // A session from before had a tab for every page of the task.
+  const earlier = editors.openTabs?.().map((t) => t.input) ?? [];
+  await Promise.all(
+    earlier
+      .filter((i) => i.kind === TASK_KIND && i.key !== key && (i.data as TaskTab).task === tab.task)
+      .map((i) => editors.closeInput?.(i.key)),
+  );
 }
 
 const refusedOpen = (id: number, error: unknown) =>
@@ -64,22 +77,36 @@ export async function openTask(id: number, view?: string): Promise<void> {
   if (turn === opening) pickAgent(taskRow(id), { view });
 }
 
+/**
+ * Merges `branch` into the checkout at `repo`; the lines both changed open in the merge viewer.
+ * Where work lands by pull request, the branch is what the host of the repository has.
+ */
+function startMerge(branch: string, repo: string) {
+  const { factory } = useFactory.getState();
+  const remote = factory && landsByPullRequest(factory) ? "origin" : undefined;
+  return executeAction("vcs.mergeBranch", { branch, repo, remote });
+}
+
 /** The task's own checkout is about to be shown, by Edit There in the one at `from`. */
-export async function arrive(task: number, from: string): Promise<void> {
+export async function arrive(task: number, from: string, merge: string | null = null): Promise<void> {
   usePlace.setState({ from });
   if (!useFactory.getState().factory) await refreshFactory();
   // Its files are what the person came for: the middle stays theirs.
   pickAgent(taskRow(task), { quiet: true });
+  const here = useProject.getState().project?.root;
+  // The frame waits for the arrival before it shows this window, and a merge can ask.
+  if (merge && here) void startMerge(merge, here);
 }
 
-/** Goes into the task's own checkout, to work in it by hand. */
-export async function editThere(task: number): Promise<void> {
+/** Goes into the task's own checkout, to work in it by hand; with `merge` to bring that branch in. */
+export async function editThere(task: number, merge: string | null = null): Promise<void> {
   const { workspace, card } = useFactory.getState().details.get(task) ?? (await loadTask(task));
   if (workspace.state !== "ready" || !workspace.path) return;
+  if (merge && isOpenHere(workspace.path)) return void (await startMerge(merge, workspace.path));
   const from = useProject.getState().project?.root ?? "";
-  const shown = await switchCheckout(workspace.path, workspace.branch ?? card.title, () => arrive(task, from), {
+  const shown = await switchCheckout(workspace.path, workspace.branch ?? card.title, () => arrive(task, from, merge), {
     action: "factory.task.arrive",
-    arg: { task, from },
+    arg: merge ? { task, from, merge } : { task, from },
   });
   if (shown === false)
     notifications().notify({ level: "warning", title: tx`The files of #${task} could not be opened here` });

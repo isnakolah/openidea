@@ -804,9 +804,10 @@ impl Running {
 
     fn queue(self: &Arc<Self>, effect: Effect) {
         let lane = match &effect.kind {
-            EffectKind::StartWork { member } | EffectKind::Wake { member, .. } | EffectKind::Release { member } => {
-                format!("member {member}")
-            }
+            EffectKind::StartWork { member }
+            | EffectKind::Wake { member, .. }
+            | EffectKind::EndTurn { member }
+            | EffectKind::Release { member } => format!("member {member}"),
             // The branch moves for one at a time.
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
             EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "review".into(),
@@ -866,6 +867,13 @@ impl Running {
         match &effect.kind {
             EffectKind::StartWork { member } => erase(self.start_work(effect, member)).await,
             EffectKind::Wake { member, deliveries } => erase(self.wake(effect, member, deliveries)).await,
+            EffectKind::EndTurn { member } => {
+                if let Some(session) = self.holder(member) {
+                    let agents = self.agents()?;
+                    erase(self.end_turns(&agents, std::slice::from_ref(&session))).await;
+                }
+                Ok(EffectOutcome::Done)
+            }
             EffectKind::Release { member } => erase(self.release(member)).await,
             EffectKind::PauseAll => erase(self.pause()).await,
             EffectKind::ResumeAll => erase(self.resume(&effect.id)).await,

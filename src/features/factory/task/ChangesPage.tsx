@@ -10,10 +10,10 @@ import { clock } from "../shared/format";
 import { CodeText } from "../shared/ui";
 import { useFactory } from "../store";
 import { currentCandidate, inFolder, waitingDecision } from "./places";
-import { showTab } from "./open";
 import { parsePatch, type PatchFile } from "./patch";
 import { PatchView } from "./PatchView";
 import { useRead } from "./proof";
+import { openTaskSubView } from "./taskViews";
 import styles from "./task.module.css";
 
 /** One side of a comparison: a candidate, or the commit the work started from. */
@@ -197,7 +197,7 @@ export function ChangesPage({ detail, letter, against, grant: id }: ChangesPageP
               ...earlier.map((c) => ({ value: c.letter, label: tx`Try ${c.letter}` })),
             ]}
             onChange={(v) =>
-              void showTab({ task: detail.card.id, view: "changes", letter: to.letter, against: v || null }, true)
+              void openTaskSubView(detail.card.id, "changes", { letter: to.letter, against: v || null })
             }
           />
         )}

@@ -1,4 +1,4 @@
-/** The task's screens: `/?factory=TaskBuilding` and the others, each opened the way a person gets there. */
+/** The task's screens: `/?factory=TaskTesting` and the others, each opened the way a person gets there. */
 import { executeAction } from "@/platform/actions";
 import type { FactorySnapshot, Member, TaskCard, TaskDetail } from "@/platform/ipc";
 import { editorService, pickAgent } from "@/workbench/contributions";
@@ -11,7 +11,6 @@ import type { Scene, Scenes } from "../scene";
 import { card, tableForTwo } from "../table";
 import {
   CHECKOUT,
-  checkoutAt0930,
   checkoutAt1026,
   DECLINED,
   declinedMessage,
@@ -25,54 +24,23 @@ import {
   payFooter,
   putFiles,
 } from "../task-files";
-import { bookingPicture, checkoutPicture, emailPicture, floorPicture, tablePlanPicture } from "../task-pictures";
-import { holdDecision, task41, task43Away, task43Handoffs, task44, task47, task50 } from "../task-others";
+import { checkoutPicture, floorPicture, tablePlanPicture } from "../task-pictures";
+import { holdDecision, task43Away, task43Handoffs, task44, task50 } from "../task-others";
 import { putSessions, type SampleSession } from "../task-sessions";
-import { delivery } from "../task-parts";
-import { BRANCH, interruptedLine, sessionOf, task42, termsLink, withMessage } from "../task42";
+import { BRANCH, interruptedLine, sessionOf, task42, termsLink } from "../task42";
 
 const texts: Record<string, string> = {
   "checkout-a": checkoutPicture("A"),
   "checkout-b": checkoutPicture("B"),
   "checkout-layout": checkoutPicture("layout"),
-  "booking-a": bookingPicture(),
-  "email-narrow": emailPicture(),
   "floor-plan": floorPicture(),
   "table-plan": tablePlanPicture(),
   "measured-b": "Layout shift with the keyboard opening: 0.02\nAllowed: 0.10",
   "42:A": patchAToB,
   "42:B": patchAToB,
-  "41:A": patchAToB,
 };
 
 const sessions = {
-  builder1At0930: {
-    name: "Builder-1",
-    title: "Finish mobile checkout",
-    branch: BRANCH,
-    since: "09:12",
-    steps: [
-      { title: "Read the approved layout", command: "open checkout-375.png" },
-      { title: "Add the order summary", file: "src/checkout/OrderSummary.tsx" },
-      { title: "Add the card fields", file: "src/checkout/CardFields.tsx" },
-      { title: "Show the declined card", file: "src/checkout/DeclinedNotice.tsx" },
-      { title: "Put the page together", file: CHECKOUT, line: 9 },
-      { title: "Run the checkout tests", command: "pnpm test checkout" },
-      {
-        title: "Connect the Pay button to the payment call",
-        why: "The button is off while a payment runs, so a retry cannot charge twice",
-        file: CHECKOUT,
-        line: 25,
-        was: `      <button className="pay" onClick={pay}>`,
-        wrote: `      <button
-        className="pay"
-        disabled={payment.busy}
-        onClick={() => payment.submit(card)}
-      >`,
-        running: true,
-      },
-    ],
-  },
   builder1At1024: {
     name: "Builder-1",
     title: "Finish mobile checkout",
@@ -150,8 +118,6 @@ interface Place {
   sessions?: SampleSession[];
   /** Files open in the window before the task is. */
   tabs?: string[];
-  /** The one of them in front. */
-  front?: string;
   dark?: boolean;
   /** The width of the panel; 400 when left out. */
   panel?: number;
@@ -161,8 +127,8 @@ interface Place {
   then?: () => void | Promise<void>;
 }
 
-function place(of: Place): Scene {
-  const { time, detail, also = [], over, files, sessions: people, tabs = [], front, dark, panel = 400 } = of;
+export function place(of: Place): Scene {
+  const { time, detail, also = [], over, files, sessions: people, tabs = [], dark, panel = 400 } = of;
   const task = detail.card.id;
   return {
     factory: project(time, detail, over),
@@ -174,11 +140,10 @@ function place(of: Place): Scene {
       useToolWindowLayout.setState((s) => ({ sizes: { ...s.sizes, right: panel } }));
       if (files) putFiles(files);
       if (people) await putSessions(people);
-      for (const path of front ? [...tabs, front] : tabs)
+      for (const path of tabs)
         // oxlint-disable-next-line no-await-in-loop -- tabs open in this order
         await editorService().openFile(inRoot(path), { focus: false });
-      // Without a file in front, the person comes from the board.
-      if (!front) await executeAction("factory.board.open");
+      await executeAction("factory.board.open");
       await of.first?.();
       await executeAction("factory.task.open", { task });
       await of.then?.();
@@ -194,20 +159,6 @@ const show = (path: string, line?: number) =>
 const look = (view: "overview" | "live", task = 42) => pickAgent(taskRow(task), { view });
 
 const files42 = { [CHECKOUT]: checkoutAt1026, [PAY_FOOTER]: payFooter, [INSET]: insetAt1033 };
-
-const building = (dark = false): Scene =>
-  place({
-    time: "09:30",
-    detail: withMessage(task42("09:30"), "m1", {
-      deliveries: [delivery("Builder-1", "Builder-1", "pickedUp", "09:12")],
-    }),
-    over: { decisions: [] },
-    files: { ...files42, [CHECKOUT]: checkoutAt0930 },
-    tabs: [CHECKOUT, PAY_FOOTER],
-    front: CHECKOUT,
-    sessions: [sessions.builder1At0930],
-    dark,
-  });
 
 const testing = (dark = false, panel?: number): Scene =>
   place({
@@ -350,8 +301,6 @@ const allLive = (dark = false): Scene => {
 export const taskScenes: Scenes = {
   AllLive: () => allLive(),
   AllLiveDark: () => allLive(true),
-  TaskPlanned: () => place({ time: "10:10", detail: task47() }),
-  TaskBuilding: () => building(),
   TaskTyping: () =>
     place({
       time: "10:24",
@@ -408,7 +357,6 @@ export const taskScenes: Scenes = {
         await executeAction("factory.task.history", { task: 42 });
       },
     }),
-  TaskDone: () => place({ time: "10:10", detail: task41() }),
   TaskUnavailable: () => {
     const factory = tableForTwo();
     return place({

@@ -9,6 +9,7 @@ import type {
   FactoryProject,
   FactoryRestorePreview,
   FactorySnapshot,
+  JiraIssue,
   MemoryHit,
   Retro,
   Setup,
@@ -24,12 +25,15 @@ import { designScenes } from "./scenes/design";
 import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
+import { taskPageScenes } from "./scenes/taskPage";
 
 export interface Scene {
   factory: FactorySnapshot | null;
   /** The factory that was turned off here; its record is kept. */
   off?: FactorySnapshot;
   tasks?: Record<number, TaskDetail>;
+  /** Tickets as Jira has them, by key. */
+  tickets?: Record<string, JiraIssue>;
   design?: DesignBook;
   skills?: Skill[];
   retros?: Retro[];
@@ -53,6 +57,7 @@ const scenes: Scenes = {
   ...boardScenes,
   ...workScenes,
   ...taskScenes,
+  ...taskPageScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

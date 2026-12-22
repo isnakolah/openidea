@@ -1,0 +1,156 @@
+/** The page of one task, at each step of its life and where it stands still, on the software factory's samples. */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+async function open(page: Page, screen: string) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${screen}: ${e.stack ?? e.message}`));
+  await page.goto(`/?factory=${screen}`);
+  await expect(page.locator("html[data-factory-scene=open]")).toBeAttached({ timeout: 20_000 });
+  return () => expect(errors, "uncaught page errors").toEqual([]);
+}
+
+const task = (page: Page) => page.locator("[data-factory-task]");
+const properties = (page: Page) => page.getByRole("complementary", { name: "Properties" });
+const checks = (page: Page) => task(page).getByRole("region", { name: "Checks", exact: true });
+
+const STAGES = [
+  { screen: "TaskPlanned", stage: "Planned", count: "0 of 3", worktree: false },
+  { screen: "TaskBuilding", stage: "Building", count: "0 of 3", worktree: true },
+  { screen: "TaskFailed", stage: "Testing", count: "1 of 3, 1 failed", worktree: true },
+  { screen: "Task", stage: "In review", count: "3 of 3", worktree: true },
+  { screen: "TaskDone", stage: "Done", count: "4 of 4", worktree: false },
+];
+
+for (const { screen, stage, count, worktree } of STAGES)
+  test(`${screen} says where the task is and what works`, async ({ page }) => {
+    const done = await open(page, screen);
+    await expect(task(page).getByRole("heading", { level: 1 })).toHaveText("Refuse orders after closing");
+    await expect(properties(page)).toContainText(stage);
+    await expect(checks(page)).toContainText(count);
+    await expect(properties(page).getByRole("button", { name: "CRT-733", exact: true }).first()).toBeVisible();
+    // Its files have a place of their own while it is worked on, and the status bar says where.
+    await expect(properties(page).getByText("Worktree")).toHaveCount(worktree ? 1 : 0);
+    await expect(page.getByText("orders.worktrees")).toHaveCount(worktree ? 1 : 0);
+    done();
+  });
+
+test("the ticket is read in full on the page", async ({ page }) => {
+  const done = await open(page, "TaskPlanned");
+  const ticket = task(page).getByRole("region", { name: "Jira ticket" });
+  await expect(ticket).toContainText("The guest is told the shop is closed");
+  await ticket.getByRole("button", { name: "Less" }).press("Enter");
+  await expect(ticket).not.toContainText("The guest is told the shop is closed");
+  await expect(ticket.getByRole("button", { name: "Read" })).toBeFocused();
+  done();
+});
+
+test("a ticket that was handed over is a planned task with its checks", async ({ page }) => {
+  const done = await open(page, "TicketHanded");
+  await expect(properties(page)).toContainText("Planned");
+  await expect(checks(page)).toContainText("0 of 4");
+  await expect(properties(page)).toContainText("CRT-820");
+  done();
+});
+
+test("a check opens to what each agent did for it, and leads to its proof", async ({ page }) => {
+  const done = await open(page, "Task");
+  const row = checks(page).getByRole("button", { name: /An order after closing is refused/ });
+  await expect(row).toHaveAttribute("aria-expanded", "false");
+  await row.press("Enter");
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  await expect(checks(page)).toContainText("Built in try B");
+  await expect(checks(page)).toContainText("OrderServiceShould.RefuseAfterClosing");
+  await checks(page).getByRole("button", { name: /The refused order/ }).click();
+  await expect(task(page)).toHaveAttribute("data-view", "proof");
+  await page.keyboard.press("Escape");
+  await expect(task(page)).toHaveAttribute("data-view", "place");
+  done();
+});
+
+test("a failed check says why without being opened", async ({ page }) => {
+  const done = await open(page, "TaskFailed");
+  await expect(checks(page).getByText("Got 201, expected 409. Sent back to the Builder")).toBeVisible();
+  done();
+});
+
+test("what waits for the person is answered from the top of the properties", async ({ page }) => {
+  const done = await open(page, "Permission");
+  const need = properties(page).getByRole("button", { name: /Allow a change to a payment rule\?/ });
+  await need.press("Enter");
+  const question = page.getByRole("dialog");
+  await question.getByRole("button", { name: "Allow for this task" }).click();
+  await expect(question).toHaveCount(0);
+  await expect(need).toHaveCount(0);
+  done();
+});
+
+test("the views are reached and left with the keyboard", async ({ page }) => {
+  const done = await open(page, "Task");
+  const views = task(page).getByRole("navigation", { name: "Views of the task" }).getByRole("button");
+  await expect(views).toHaveCount(4);
+  await views.first().focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(views.nth(1)).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(views.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await expect(properties(page)).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: /#52 Refuse orders/ })).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(properties(page)).toBeVisible();
+  await expect(views.nth(1)).toHaveAttribute("aria-pressed", "false");
+  done();
+});
+
+test("a ticket moves on from the page, and back", async ({ page }) => {
+  const done = await open(page, "Task");
+  await expect(properties(page)).toContainText("In Progress");
+  await properties(page).getByRole("button", { name: "Move to Review" }).click();
+  await expect(properties(page).getByRole("button", { name: "Move to Review" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(properties(page)).toContainText("In Progress");
+  done();
+});
+
+test("the menu of the branch copies it", async ({ page }) => {
+  const done = await open(page, "Task");
+  await properties(page).getByRole("button", { name: /^fix\/CRT-733/ }).press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Copy Branch Name" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Copy Worktree Path" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menuitem")).toHaveCount(0);
+  done();
+});
+
+test("a Builder that does not answer is restarted", async ({ page }) => {
+  const done = await open(page, "Stuck");
+  await expect(task(page).getByText("Stuck", { exact: true })).toBeVisible();
+  const what = task(page).getByText(/The Builder has not answered since 12:38/);
+  await expect(what).toBeVisible();
+  await expect(task(page).getByRole("button", { name: "Give It to Someone Else" })).toBeVisible();
+  await task(page).getByRole("button", { name: "Restart It Now" }).first().click();
+  await expect(what).toHaveCount(0);
+  await expect(task(page).getByText("Stuck", { exact: true })).toHaveCount(0);
+  done();
+});
+
+test("lines that main changed too are merged by the person or by the Builder", async ({ page }) => {
+  const done = await open(page, "Merge");
+  const strip = task(page).getByRole("status").filter({ hasText: "main changed the same lines as this task" });
+  await expect(strip).toContainText("QueueRules.cs");
+  await expect(strip.getByRole("button", { name: "Open the Merge" })).toBeVisible();
+  await strip.getByRole("button", { name: "Let the Builder Do It" }).click();
+  await expect(strip).toContainText("The Builder is bringing both together.");
+  await expect(properties(page)).toContainText("Building");
+  done();
+});
+
+test("a narrow tab keeps the whole page within reach", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  const done = await open(page, "Task");
+  const wide = await task(page).evaluate((el) => el.scrollWidth - el.clientWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+  await properties(page).getByText("Spent").scrollIntoViewIfNeeded();
+  await expect(properties(page).getByText("Spent")).toBeInViewport();
+  done();
+});

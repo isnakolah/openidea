@@ -54,49 +54,6 @@ export function checkoutPicture(of: "A" | "B" | "layout"): string {
   );
 }
 
-export const bookingPicture = () =>
-  frame(
-    300,
-    420,
-    text(16, 28, "Table for Two", 'font-weight="600"') +
-      text(222, 28, "Step 1 of 3", `fill="${DIM}"`) +
-      `<line x1="0" x2="300" y1="42" y2="42" stroke="${LINE}"/>` +
-      text(16, 72, "Book a table", 'font-size="17" font-weight="600"') +
-      [
-        ["Sat 9 Jan", 16, 88, 130],
-        ["19:30", 154, 88, 130],
-        ["2 guests", 16, 132, 130],
-        ["Window table", 154, 132, 130],
-        ["Your name", 16, 176, 268],
-        ["Email", 16, 220, 268],
-      ]
-        .map(([t, x, y, w]) => box(+x!, +y!, +w!, 34) + text(+x! + 12, +y! + 21, String(t)))
-        .join("") +
-      box(16, 266, 268, 52) +
-      text(28, 288, "Table 7 is free at 19:30") +
-      text(28, 306, "Held for 10 minutes while you book", `fill="${DIM}" font-size="11"`) +
-      `<rect x="16" y="332" width="268" height="38" rx="8" fill="#2d6cdf"/><text x="150" y="356" font-size="13" font-weight="600" fill="#fff" text-anchor="middle">Hold my table</text>` +
-      text(16, 402, "Questions? Call 555 0142", `font-size="11" fill="${DIM}"`) +
-      text(250, 402, "Terms", `font-size="11" fill="${DIM}"`),
-  );
-
-export const emailPicture = () =>
-  frame(
-    260,
-    210,
-    text(14, 26, "Table for Two", 'font-weight="600"') +
-      text(214, 26, "Email", `fill="${DIM}"`) +
-      `<line x1="0" x2="260" y1="38" y2="38" stroke="${LINE}"/>` +
-      text(14, 66, "Your table is booked", 'font-size="16" font-weight="600"') +
-      box(14, 80, 232, 62) +
-      text(26, 104, "Sat 9 Jan, 19:30", 'font-weight="600"') +
-      text(188, 104, "2 guests") +
-      text(26, 128, "Window table", `fill="${DIM}"`) +
-      text(192, 128, "Table 7", `fill="${DIM}"`) +
-      text(14, 168, "Need to change something?", `fill="${DIM}"`) +
-      text(14, 186, "Call 555 0142.", `fill="${DIM}"`),
-  );
-
 export const floorPicture = () => {
   const table = (x: number, y: number, w: number, n: number, dash = "") =>
     `<rect x="${x}" y="${y}" width="${w}" height="40" rx="6" fill="#fff" stroke="${INK}" ${dash && 'stroke-dasharray="4 3"'}/><text x="${x + w / 2}" y="${y + 25}" text-anchor="middle" font-size="13" font-weight="600" fill="${INK}">${n}</text>`;

@@ -1,79 +1,123 @@
-/** What the page of a task says: how far it is, how it stands in a sentence, and what will work when it is done. */
+/** What the page of a task says: where it is, what keeps it, and what was done for each check. */
 import { tx } from "@/platform/i18n";
-import type { Decision, FactoryHost, FactorySnapshot, TaskCheck, TaskDetail } from "@/platform/ipc";
-import { talkOf } from "../place/talk";
-import { inOneVoice } from "../shared/voice";
+import type {
+  Decision,
+  FactorySnapshot,
+  MergeConflict,
+  Proof,
+  Role,
+  Silence,
+  TaskCheck,
+  TaskDetail,
+  TaskHold,
+  TaskState,
+} from "@/platform/ipc";
+import { proofName } from "../shared/proof-name";
 import { checkState, currentCandidate } from "./places";
 
-export type WayState = "done" | "now" | "asks" | "later";
-export interface WayStep {
-  id: "planned" | "building" | "testing" | "review" | "done";
-  state: WayState;
-  /** When it was over; for the present step, since when it lasts. */
-  atMs: number | null;
+const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
+
+/** The role behind a name of the record; one who left the team is known by the name alone. */
+export function roleOf(name: string, detail: TaskDetail, factory: Pick<FactorySnapshot, "members">): Role | "person" {
+  if (name === "You") return "person";
+  const member = [...detail.people, ...factory.members].find((m) => m.name === name);
+  return member?.role ?? ROLES.find((r) => name.toLowerCase().startsWith(r)) ?? "lead";
 }
 
-const STEPS = ["planned", "building", "testing", "done"] as const;
-/** Where work lands by pull request. */
-const REVIEWED = ["planned", "building", "testing", "review", "done"] as const;
+export const ROLE_WORDS: Record<Role, string> = {
+  lead: "Lead",
+  builder: "Builder",
+  tester: "Tester",
+  designer: "Designer",
+  architect: "Architect",
+  reviewer: "Reviewer",
+  specialist: "Specialist",
+};
 
-/** How far the task is. What was built and came back is being built again, not further. */
-export function wayOf(detail: TaskDetail): WayStep[] {
-  const { card, rounds, candidates, landing } = detail;
-  const steps: readonly WayStep["id"][] = card.pullRequest || card.state === "review" ? REVIEWED : STEPS;
-  const built = candidates.at(-1);
-  const asks = card.state === "needsYou";
-  const at =
-    card.state === "needsYou"
-      ? built && detail.checks.some((c) => checkState(c, built.letter) !== "notRun")
-        ? 2
-        : 1
-      : steps.indexOf(card.state);
-  const over = [
-    rounds[0]?.askedMs ?? null,
-    built?.atMs ?? null,
-    rounds.findLast((r) => r.readyMs !== null)?.readyMs ?? landing?.atMs ?? null,
-    ...(steps === REVIEWED ? [landing?.atMs ?? null] : []),
-    landing?.atMs ?? card.sinceMs,
-  ];
-  return steps.map((id, i) => {
-    if (i < at || (id === "done" && i === at)) return { id, state: "done", atMs: over[i]! };
-    if (i > at) return { id, state: "later", atMs: null };
-    return { id, state: asks ? "asks" : "now", atMs: card.sinceMs };
-  });
+/** Where the task is; one that waits for the person is where it stopped. */
+export function stageOf(detail: TaskDetail): Exclude<TaskState, "needsYou"> {
+  const { state, pullRequest } = detail.card;
+  if (state !== "needsYou") return state;
+  if (pullRequest?.state === "open" && !detail.conflict) return "review";
+  const built = detail.candidates.at(-1);
+  if (built && built.state !== "returned" && detail.checks.some((c) => checkState(c, built.letter) !== "notRun"))
+    return "testing";
+  return detail.rounds.length || built ? "building" : "planned";
 }
 
-const LONG = 220;
+export type Trouble =
+  | { kind: "offline"; host: string }
+  | { kind: "merge"; conflict: MergeConflict }
+  | { kind: "silent"; silence: Silence; role: Role }
+  | { kind: "held"; hold: TaskHold };
 
-/** The first sentences of `text` that fit. */
-export function briefly(text: string): string {
-  const plain = text.replace(/\s+/g, " ").trim();
-  if (plain.length <= LONG) return plain;
-  const some = /^(?:.*?[.?!](?=\s|$)){1,2}/.exec(plain)?.[0] ?? plain;
-  return some.length <= LONG ? some : `${some.slice(0, LONG).trimEnd()}…`;
-}
+/** Holds that end only when somebody does something. */
+const HELD = new Set<TaskHold["reason"]>(["blocked", "failedRestarts", "missingRunner", "setAside"]);
 
-/** How it stands: the Lead's own newest words since the task came here, else what the record says. */
-export function lineOf(
-  detail: TaskDetail,
-  factory: Pick<FactorySnapshot, "members">,
-  decision: Decision | undefined,
-  host: Pick<FactoryHost, "connected" | "name">,
-): string {
-  const { card, landing } = detail;
-  if (!host.connected) return tx`${host.name} is not connected. This is what was here last.`;
-  if (decision) return briefly(inOneVoice(decision.why ?? decision.question));
-  const said = talkOf(detail.messages, detail.decisions, factory.members, card.id).findLast((l) => l.kind === "them");
-  const version = landing?.version ?? card.version;
-  if (card.state === "done") {
-    const where = version === null ? tx("This is done.") : tx`It is in Version ${version}.`;
-    return said?.kind === "them" && said.message ? `${briefly(said.text)} ${where}` : where;
+/** What keeps the task from going on by itself, the most urgent of it. */
+export function troubleOf(detail: TaskDetail, factory: Pick<FactorySnapshot, "host" | "members">): Trouble | null {
+  const { conflict, silence, card } = detail;
+  if (!factory.host.connected) return { kind: "offline", host: factory.host.name };
+  if (conflict) return { kind: "merge", conflict };
+  if (card.hold && HELD.has(card.hold.reason)) return { kind: "held", hold: card.hold };
+  if (silence) {
+    const role = roleOf(silence.member, detail, factory);
+    return { kind: "silent", silence, role: role === "person" ? "lead" : role };
   }
-  if (card.hold) return inOneVoice(card.hold.text);
-  if (said?.kind === "them" && said.atMs >= card.sinceMs) return briefly(said.text);
-  const wrong = worksOf(detail).find((w) => w.state === "failed");
-  if (wrong) return tx`Not right yet: ${wrong.check.text}. I'm on it.`;
-  return card.line ? inOneVoice(card.line) : briefly(detail.goal);
+  return null;
+}
+
+/** Nobody works on it although somebody should. */
+export const isStuck = (trouble: Trouble | null): boolean =>
+  trouble?.kind === "silent" ||
+  (trouble?.kind === "held" && (trouble.hold.reason === "blocked" || trouble.hold.reason === "failedRestarts"));
+
+/** One thing an agent did for a check. */
+export interface Did {
+  key: string;
+  role: Role | "person";
+  text: string;
+  atMs: number | null;
+  /** What it opens: the changes of a try, the check itself, or what was recorded. */
+  opens: { candidate: string } | { check: string } | { proof: Proof } | null;
+}
+
+/** What was done for `check`, oldest first; the last is how it went. */
+export function didFor(check: TaskCheck, detail: TaskDetail, factory: Pick<FactorySnapshot, "members">): Did[] {
+  if (check.candidate === null || check.state === "notRun") return [];
+  const made = detail.candidates.find((c) => c.letter === check.candidate);
+  const result = detail.messages.findLast(
+    (m) => m.kind === "result" && m.candidate === check.candidate && m.author !== "Factory",
+  );
+  const tester = result ? roleOf(result.author, detail, factory) : "tester";
+  const atMs = result?.atMs ?? null;
+  const out: Did[] = [];
+  if (made)
+    out.push({
+      key: "built",
+      role: roleOf(made.by, detail, factory),
+      text: tx`Built in try ${made.letter}`,
+      atMs: made.atMs,
+      opens: { candidate: made.letter },
+    });
+  if (check.test || check.untested)
+    out.push({
+      key: "test",
+      role: "builder",
+      text: check.test ? tx`Its test: ${check.test}` : tx`No test: ${check.untested!}`,
+      atMs: null,
+      opens: null,
+    });
+  for (const proof of check.proof.filter((p) => p.available))
+    out.push({ key: proof.digest, role: tester, text: proofName(proof), atMs: null, opens: { proof } });
+  const how = {
+    passed: tx("Tested, it passes"),
+    failed: check.note ?? tx("Failed. Sent back to the Builder"),
+    running: tx("Trying it now"),
+    noRunner: check.note ?? tx("It can't be tried here"),
+  }[check.state];
+  out.push({ key: "result", role: tester, text: how, atMs, opens: { check: check.id } });
+  return out;
 }
 
 /** The checks as they stand for what was built last, those that went wrong with why. */

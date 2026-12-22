@@ -1,4 +1,4 @@
-/** The Agents window and its one tab, on the software factory's samples: the Lead and its tasks. */
+/** The Agents window, its one tab and the tabs of its tasks, on the software factory's samples: the Lead and its tasks. */
 import type { Page } from "@playwright/test";
 import { agentList, expect, test } from "./fixtures";
 
@@ -14,7 +14,7 @@ async function open(page: Page, screen: string) {
 const conversation = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
 const editorTabs = (page: Page) => page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
 
-test("a picked row changes the one tab at the far left, and the files stay open", async ({ page }) => {
+test("a picked task has a tab of its own, and the work and the files stay open", async ({ page }) => {
   const done = await open(page, "Board");
   const tabs = editorTabs(page);
   await page.evaluate(async () => {
@@ -23,16 +23,15 @@ test("a picked row changes the one tab at the far left, and the files stay open"
   });
   await expect(tabs).toHaveCount(2);
   await expect(tabs.first()).toHaveAccessibleName(/^Work/);
-  const files = (await tabs.allTextContents()).slice(1);
   await agentList(page).getByText("#42 Finish mobile checkout").click();
-  await expect(tabs.first()).toHaveAccessibleName(/^#42 Finish mobile checkout/);
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-  expect((await tabs.allTextContents()).slice(1)).toEqual(files);
-  const views = page.getByRole("radiogroup", { name: "What to look at" });
-  await expect(views.getByRole("radio", { name: "Overview" })).toBeChecked();
-  await expect(views.getByRole("radio", { name: "Changes" })).toBeVisible();
-  await page.getByRole("toolbar", { name: "Views" }).getByRole("button", { name: "Board" }).click();
+  const task = tabs.filter({ hasText: "#42 Finish mobile checkout" });
+  await expect(task).toHaveAttribute("aria-selected", "true");
+  await expect(tabs).toHaveCount(3);
   await expect(tabs.first()).toHaveAccessibleName(/^Work/);
+  await expect(tabs.filter({ hasText: "README.md" })).toHaveCount(1);
+  await expect(page.getByRole("complementary", { name: "Properties" })).toBeVisible();
+  await tabs.first().click();
+  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("[data-lane=testing]")).toBeVisible();
   done();
 });
@@ -54,11 +53,19 @@ test("a new message goes to the Lead, or to an agent of your own", async ({ page
   done();
 });
 
-for (const screen of ["Board", "AllLive", "TaskTesting", "TaskReturn", "TaskDone", "Decision"])
+// A task's own page names its team; what is said to the person comes from the Lead alone.
+for (const [screen, ...parts] of [
+  ["Board", "[data-agents-tab]"],
+  ["AllLive", "[data-agents-tab]"],
+  ["TaskTesting"],
+  ["TaskReturn"],
+  ["TaskDone"],
+  ["Decision"],
+] as const)
   test(`only the Lead speaks: ${screen} names nobody else of the team`, async ({ page }) => {
     const done = await open(page, screen);
     await expect(page.locator("[data-toolwindow=agents]")).toContainText("Lead");
-    for (const part of ["[data-agents-tab]", "[data-toolwindow=agents]"])
+    for (const part of [...parts, "[data-toolwindow=agents]"])
       await expect(page.locator(part)).not.toContainText(/\b(Builder|Tester|Designer)\b/);
     done();
   });

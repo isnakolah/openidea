@@ -7,6 +7,7 @@ import { task42 } from "../sample/task42";
 import { useFactory } from "../store";
 import { activatePlace } from "../place/source";
 import { editThere, goBack, openTask, showMessage, usePlace } from "./open";
+import { openTaskSubView } from "./taskViews";
 
 const world = vi.hoisted(() => ({
   root: "/main",
@@ -58,6 +59,12 @@ vi.mock("../client", () => ({
   }),
 }));
 
+/** A tab an earlier version kept for one page of a task. */
+const earlier = (task: number, key: string): EditorInput => ({
+  kind: "factory.task",
+  key,
+  data: { task, view: "changes" },
+});
 const file: EditorInput = { kind: "file", key: "/main/a.ts", path: "/main/a.ts" };
 
 beforeEach(() => {
@@ -66,7 +73,7 @@ beforeEach(() => {
   world.tabs = [{ input: file }];
   world.active = file;
   world.windows = new Set();
-  usePlace.setState({ from: null, show: null, land: null });
+  usePlace.setState({ from: null, show: null, land: null, front: null });
   useAgentPlace.setState({ picked: null, views: {}, side: null });
   useFactory.setState({ ...useFactory.getInitialState(), factory: tableForTwo() }, true);
   for (const id of Object.keys(tasks)) delete tasks[+id];
@@ -80,12 +87,22 @@ beforeEach(() => (off = activatePlace()));
 afterEach(() => off());
 
 describe("opening and coming back", () => {
-  it("shows the task in the one tab, without leaving this checkout", async () => {
+  it("shows the task in a tab of its own, without leaving this checkout", async () => {
     await openTask(42);
     expect(world.active).toMatchObject({ kind: "factory.task", data: { task: 42, view: "place" } });
     expect(world.switchTo).not.toHaveBeenCalled();
     expect(pickedAgent()).toBe("task:42");
     expect(world.tabs.map((t) => t.input.key)).toContain(file.key);
+  });
+
+  it("shows every page of a task in its one tab", async () => {
+    world.tabs.push({ input: earlier(42, "factory.task:42:changes:B:A") });
+    world.tabs.push({ input: earlier(41, "factory.task:41:changes") });
+    await openTaskSubView(42, "changes", { path: "src/a.ts" });
+    expect(world.active).toMatchObject({ key: "factory.task:42", data: { task: 42, view: "changes" } });
+    await openTaskSubView(42, null);
+    expect(world.active).toMatchObject({ key: "factory.task:42", data: { task: 42, view: "place" } });
+    expect(world.tabs.map((t) => t.input.key)).toEqual([file.key, "factory.task:41:changes", "factory.task:42"]);
   });
 
   it("always opens a task on its page, and the board as it was", async () => {
@@ -118,6 +135,27 @@ describe("opening and coming back", () => {
     await goBack();
     expect(world.root).toBe("/main");
     expect(usePlace.getState().from).toBeNull();
+  });
+
+  it("starts the merge in the task's own files, once they are here", async () => {
+    world.switchTo.mockImplementation(async (path: string, _name?: string, whenOpen?: () => Promise<void>) => {
+      world.root = path;
+      await whenOpen?.();
+      return "here";
+    });
+    await editThere(42, "main");
+    expect(world.run).toHaveBeenCalledWith("vcs.mergeBranch", { branch: "main", repo: "/work/42" });
+    world.switchTo.mockClear();
+    const factory = tableForTwo();
+    const landing = { type: "pullRequest" as const, target: null };
+    useFactory.setState({ factory: { ...factory, delegation: { ...factory.delegation, landing } } });
+    await editThere(42, "main");
+    expect(world.switchTo).not.toHaveBeenCalled();
+    expect(world.run).toHaveBeenLastCalledWith("vcs.mergeBranch", {
+      branch: "main",
+      repo: "/work/42",
+      remote: "origin",
+    });
   });
 
   it("says so when the files can't be opened here", async () => {

@@ -1,25 +1,3 @@
-.tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  margin-inline-start: auto;
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-.branch {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 220px;
-}
-.branch > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* In the conversation */
 
 .waiting {

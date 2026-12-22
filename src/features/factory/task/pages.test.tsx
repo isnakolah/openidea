@@ -1,17 +1,18 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
-import { tableForTwo } from "../sample/table";
+import { at } from "../sample/people";
+import { decision, tableForTwo } from "../sample/table";
 import { patchAToB, INSET, PAY_FOOTER, ROOT } from "../sample/task-files";
 import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
 import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
-import { Overview } from "./Overview";
 import { landOn, usePlace } from "./open";
-import { beforeIt, candidateOf, tabKey } from "./places";
+import { beforeIt, candidateOf, tabKey, type TaskView } from "./places";
 import { TaskPage } from "./TaskPage";
+import { registerTaskSubView } from "./taskViews";
 
 const world = vi.hoisted(() => ({ opened: vi.fn(), diff: vi.fn(), run: vi.fn(async () => true), place: false }));
 vi.mock("@/platform/ipc", async (load) => ({ ...(await load<object>()), isTauri: () => true }));
@@ -31,9 +32,11 @@ vi.mock("@/workbench/contributions", async (load) => ({
   ...(await load<object>()),
   editorService: () => ({ openInput: world.opened }),
 }));
+vi.mock("./Activity", () => ({ TaskActivity: () => null }));
 vi.mock("../client", () => ({
   factoryClient: () => ({
     candidateDiff: world.diff,
+    ticket: async () => Promise.reject(new Error("No Jira here")),
     proof: async () => ({ mime: "text/plain", text: "", base64: null }),
   }),
 }));
@@ -46,7 +49,7 @@ beforeEach(() => {
   world.place = false;
   world.diff.mockResolvedValue(patchAToB);
   useFactory.setState(useFactory.getInitialState(), true);
-  usePlace.setState({ from: null, show: null, land: null });
+  usePlace.setState({ from: null, show: null, land: null, front: null });
 });
 
 describe("what changed", () => {
@@ -82,8 +85,6 @@ describe("what changed", () => {
     expect(screen.getByText("Edited under a grant from the Lead · ended 10:41")).toBeInTheDocument();
     expect(await screen.findByRole("button", { name: new RegExp(INSET) })).toBeInTheDocument();
     expect(screen.queryByText(PAY_FOOTER)).toBeNull();
-    const tab = { task: 42, view: "changes" as const, letter: "B", against: "A" };
-    expect(tabKey({ ...tab, grant: grant.id })).not.toBe(tabKey(tab));
   });
 
   it("says so when nothing was built under the access yet", () => {
@@ -93,52 +94,121 @@ describe("what changed", () => {
   });
 });
 
-describe("the page of a task", () => {
-  const open = (detail: TaskDetail, over: Partial<FactorySnapshot> = {}) => {
-    show(detail);
-    const factory = tableForTwo(over);
-    useFactory.setState({ factory });
-    return render(<Overview detail={detail} factory={factory} />);
+/** The tab of `detail`, on `view`. */
+const open = (detail: TaskDetail, over: Partial<FactorySnapshot> = {}, view: TaskView = "place") => {
+  const { id } = detail.card;
+  const base = tableForTwo(over);
+  const factory = {
+    ...base,
+    cards: [...base.cards.filter((c) => c.id !== id), detail.card],
+    members: base.members.map((m) => detail.people.find((p) => p.name === m.name) ?? m),
   };
-  const names = /Builder|Tester|Designer/;
+  useFactory.setState({ factory, openTask: id, details: new Map([[id, detail]]) });
+  const tab = { task: id, view };
+  return render(<TaskPage input={{ kind: "factory.task", key: tabKey(tab), data: tab } as EditorInput} />);
+};
+const properties = () => screen.getByRole("complementary", { name: "Properties" });
 
-  it("says how far it is and what works, and why something does not", () => {
+describe("the page of a task", () => {
+  it("says what works, and why something does not", () => {
     const { container } = open(task42("10:24"));
-    expect(screen.getByRole("list", { name: "How far it is" })).toHaveTextContent(
-      /Planned.*Building.*Trying it out.*Done/,
-    );
-    expect(container.querySelector("[aria-current=step]")).toHaveTextContent("Building");
-    expect(container.querySelectorAll("[data-check]")).toHaveLength(task42("10:24").checks.length);
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Finish mobile checkout #42");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Finish mobile checkout");
+    expect(properties()).toHaveTextContent(/Status.*Building/);
+    expect(container.querySelectorAll("[data-check]")).toHaveLength(6);
+    expect(screen.getByText("5 of 6, 1 failed")).toBeInTheDocument();
+    expect(container.querySelector("[data-check=failed]")).toHaveTextContent("sits on top of Pay");
+    expect(container.querySelector("[data-check=passed]")).not.toHaveTextContent("Tested, it passes");
   });
 
-  it("names nobody of the team", () => {
-    for (const detail of [task41(), task42("09:30"), task42("10:10"), task42("10:24"), task47()]) {
-      const { container, unmount } = open(detail);
-      expect(container.querySelector("ol, header")?.parentElement?.textContent).not.toMatch(names);
-      unmount();
-    }
+  it("opens a check to what each agent did for it, and a line of it to its proof", () => {
+    open(task42("10:24"));
+    const check = screen.getByRole("button", { name: /Pay is visible and reachable at 375 px/ });
+    expect(check).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(check);
+    expect(check).toHaveAttribute("aria-expanded", "true");
+    const done = within(check.closest("li")!);
+    expect(done.getByText("Built in try A")).toBeInTheDocument();
+    const shown = done.getAllByRole("button").find((b) => b !== check)!;
+    fireEvent.click(shown);
+    expect(world.run).toHaveBeenCalledWith("factory.task.proof", expect.objectContaining({ proof: expect.anything() }));
   });
 
-  it("shows both sides of a question and what else it touches", () => {
+  it("shows what else a question touches", () => {
     open(task50(), { decisions: [holdDecision] });
-    expect(screen.getByRole("list", { name: "How far it is" })).toHaveTextContent("Waits for you");
     expect(screen.getByRole("heading", { name: "What else it touches" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "About it" })).toBeNull();
+    expect(properties()).toHaveTextContent("You, to answer");
   });
 
   it("tells what a finished task cost and which version it is in", () => {
     open(task41());
-    const about = screen.getByRole("heading", { name: "About it" }).parentElement!;
-    expect(about).toHaveTextContent("Version");
-    expect(about).toHaveTextContent("Cost");
-    expect(about).not.toHaveTextContent("Size");
+    expect(screen.getByRole("heading", { name: "What works now" })).toBeInTheDocument();
+    expect(properties()).toHaveTextContent(/Version.*6/);
+    expect(properties()).toHaveTextContent("Spent$3.20");
+    expect(properties()).toHaveTextContent("Nobody, it is done");
   });
 
-  it("offers to put a planned task off or to change it", () => {
+  it("leaves out what a planned task does not have yet", () => {
     open(task47());
-    expect(screen.getByRole("button", { name: "Not Now" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Change It" })).toBeInTheDocument();
+    expect(properties()).toHaveTextContent("StartedNot yet");
+    expect(properties()).toHaveTextContent("Nobody yet");
+    for (const label of ["Branch", "Worktree", "Changes", "Pull request"])
+      expect(within(properties()).queryByText(label)).toBeNull();
+  });
+
+  it("offers to restart whoever does not answer", () => {
+    const detail = task42("10:24");
+    open({ ...detail, silence: { member: "Builder-1", sinceMs: at("10:18"), restarts: 0 } });
+    expect(screen.getByText("Stuck")).toBeInTheDocument();
+    expect(screen.getByText(/The Builder has not answered since 10:18/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restart It Now" }));
+    expect(world.run).toHaveBeenCalledWith("factory.task.restart", { task: 42 });
+  });
+
+  it("asks who merges when its branch changed the same lines", () => {
+    const detail = task42("10:24");
+    const conflict = { branch: "main", files: [PAY_FOOTER], atMs: at("10:20"), withPerson: true };
+    const asked = decision("merge-42-A-1", "Which ones stay?", at("10:22"), { kind: "stuck", task: 42 });
+    open({ ...detail, card: { ...detail.card, state: "needsYou" }, conflict }, { decisions: [asked] });
+    expect(screen.getByText(/main changed the same lines as this task/)).toHaveTextContent("PayFooter.tsx");
+    expect(screen.getByRole("button", { name: "Let the Builder Do It" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open the Merge" }));
+    expect(world.run).toHaveBeenCalledWith("factory.task.merge", { task: 42 });
+  });
+});
+
+describe("the views of a task", () => {
+  const usage = () => registerTaskSubView({ id: "usage", count: () => "412k", render: () => <p>What it took</p> });
+  const changes = () =>
+    registerTaskSubView({ id: "changes", count: () => "3", failed: () => true, render: () => null });
+  let off: (() => void)[] = [];
+  beforeEach(() => (off = [usage(), changes()]));
+  afterEach(() => off.forEach((d) => d()));
+
+  it("stand in the header in their order with their counts, and open in the same tab", () => {
+    open(task42("10:24"));
+    const nav = screen.getByRole("navigation", { name: "Views of the task" });
+    const [first, second, ...rest] = within(nav).getAllByRole("button");
+    expect([first!.textContent, second!.textContent, rest.length]).toEqual(["Changes3", "Usage412k", 0]);
+    first!.focus();
+    fireEvent.keyDown(first!, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(second);
+    fireEvent.click(second!);
+    expect(world.opened).toHaveBeenCalledWith(
+      expect.objectContaining({ key: "factory.task:42", data: { task: 42, view: "usage" } }),
+      expect.anything(),
+    );
+  });
+
+  it("show their page in place of the overview", () => {
+    open(task42("10:24"), {}, "usage");
+    expect(screen.getByText("What it took")).toBeInTheDocument();
+    expect(screen.queryByRole("complementary", { name: "Properties" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Usage/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("are not there before anything is made", () => {
+    open(task47());
+    expect(screen.queryByRole("navigation", { name: "Views of the task" })).toBeNull();
   });
 });
 
@@ -151,7 +221,7 @@ describe("the keyboard", () => {
     const { container } = render(<TaskPage input={input} />);
     expect(document.activeElement).toBe(document.body);
     act(() => usePlace.setState({ land: tabKey(tab) }));
-    expect(document.activeElement).toBe(container.querySelector("[data-factory-task]"));
+    expect(document.activeElement).toBe(container.querySelector("[data-task-scroll]"));
     expect(usePlace.getState().land).toBeNull();
   });
 
@@ -163,7 +233,7 @@ describe("the keyboard", () => {
       </div>,
     );
     act(() => container.querySelector<HTMLElement>("[data-editor-focus]")!.focus());
-    expect(document.activeElement).toBe(container.querySelector("[data-factory-task]"));
+    expect(document.activeElement).toBe(container.querySelector("[data-task-scroll]"));
   });
 
   it("stays with someone who writes", () => {
@@ -178,9 +248,6 @@ describe("the keyboard", () => {
 });
 
 describe("a task in review", () => {
-  const tab = { task: 42, view: "place" as const };
-  const input = { kind: "factory.task", key: tabKey(tab), data: tab } as EditorInput;
-
   it("shows its ticket and its pull request, each with a way to open it", () => {
     const base = task42("10:10");
     const detail: TaskDetail = {
@@ -215,13 +282,11 @@ describe("a task in review", () => {
         url: "https://jira.example/CRT-722",
       },
     };
-    show(detail);
-    render(<TaskPage input={input} />);
-    expect(screen.getByText("In review")).toBeInTheDocument();
-    expect(screen.getByText("Pull request 8768")).toBeInTheDocument();
-    expect(screen.getByText("build running")).toBeInTheDocument();
-    expect(screen.getByText("Replies in the pull request are yours.", { exact: false })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open the Pull Request" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "CRT-722" })).toBeInTheDocument();
+    open(detail);
+    expect(properties()).toHaveTextContent(/Status.*In review/);
+    expect(properties()).toHaveTextContent("8768open, 2 comments");
+    expect(properties()).toHaveTextContent("Buildbuild running");
+    expect(within(properties()).getByRole("button", { name: "8768" })).toBeInTheDocument();
+    expect(within(properties()).getByRole("button", { name: "CRT-722" })).toBeInTheDocument();
   });
 });
