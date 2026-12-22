@@ -1,9 +1,10 @@
 //! What the factory uses on this machine, keeping it inside its limits, and cleaning up.
 //!
 //! Measuring reads one process listing and the working folder of our own child processes; the
-//! folders are measured less often. Nothing here caps a process: a limit is kept by not starting
-//! more, by telling builds how many cores to take and by a lower priority. Only processes this
-//! host started are ever stopped.
+//! folders are measured less often. Everything the project needs is counted: the IDE with its
+//! language servers, the person's checkout and every worktree. Nothing here caps a process: a limit
+//! is kept by what [`super::gate`] lets start, by telling builds how many cores to take and by a
+//! lower priority. Only processes this host started are ever stopped.
 //!
 //! Cleaning removes what can be made again. A folder is checked right before it goes, moved aside
 //! in one step and deleted from there, with a journal in the factory's private folder, so a
@@ -12,15 +13,18 @@
 use super::git;
 use super::versions::{self, same};
 use crate::Host;
-use ide_core::{IdeError, IdeResult};
+use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, Sample};
 use ide_factory::state::TaskRecord;
-use ide_factory::{CleanupLine, CleanupReceipt, Factory, Limits, MemberState, State, TaskState, WorkspaceState};
+use ide_factory::{
+    CleanupLine, CleanupReceipt, Factory, Limits, Member, MemberState, Role, State, TaskState, UsagePart, UsagePlace,
+    WorkspaceState,
+};
 use ide_vcs::Repo;
 use ide_workspace::memory::{self, CpuSampler, ProcessTable};
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime};
@@ -34,6 +38,7 @@ const JOURNAL: &str = "cleanup.json";
 const RECENT_BUILDS: usize = 3;
 const OLD_TRANSCRIPT: Duration = Duration::from_secs(30 * 24 * 3600);
 const DISK_EVERY: Duration = Duration::from_secs(600);
+const LIST_EVERY: Duration = Duration::from_secs(60);
 /// Ignored folders that a build or an install makes again.
 const OUTPUT: &[&str] = &[
     "node_modules",
@@ -82,116 +87,315 @@ pub struct Places {
 #[derive(Default)]
 pub struct Sampler {
     cpu: CpuSampler,
-    disk_at: Option<Instant>,
+    listed: Option<(Instant, Vec<PathBuf>)>,
+    sizes_at: Option<Instant>,
+    sizing: bool,
+    /// Measured since the last look, which takes it along.
+    fresh: Option<Sizes>,
+    /// By folder, as last measured.
+    sizes: HashMap<PathBuf, f64>,
 }
 
-/// The processes of a factory: by member where that is known, and all of them.
+/// What the folders take on the disk. `total` is `None` when one that exists can't be read.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Processes {
-    pub members: BTreeMap<String, Vec<u32>>,
-    pub all: BTreeSet<u32>,
+struct Sizes {
+    total: Option<f64>,
+    folders: HashMap<PathBuf, f64>,
+    /// The workspaces, by their task.
+    tasks: Vec<(u32, f64)>,
+}
+
+/// A checkout of the project that is counted on its own.
+#[derive(Clone, Debug, PartialEq)]
+struct Folder {
+    path: PathBuf,
+    place: UsagePlace,
+    task: Option<u32>,
+    member: Option<String>,
+    role: Option<Role>,
+}
+
+/// What of the IDE works for this project, and what doesn't.
+#[derive(Clone, Debug, Default)]
+pub struct Around {
+    /// The project's language servers.
+    pub servers: Vec<u32>,
+    /// Other projects that are open here: what runs in them is not this one's.
+    pub others: Vec<PathBuf>,
+}
+
+impl Around {
+    pub fn of(host: &Host, root: &Path) -> Self {
+        let mut out = Self::default();
+        for project in host.projects() {
+            if same(&super::home(&project), root) {
+                out.servers.extend(project.lsp.servers().iter().filter_map(|s| s.pid));
+            } else {
+                out.others.push(ide_core::canonicalize(&project.root).unwrap_or_else(|_| project.root.clone()));
+            }
+        }
+        out
+    }
 }
 
 /// Our own descendants that work for the factory: the trees of `roots` (a member's name, or none
 /// for a build or run) and whatever works inside one of its worktrees.
-pub fn processes(table: &ProcessTable, places: &Places, state: &State, roots: &[(Option<String>, u32)]) -> Processes {
+fn processes(
+    table: &ProcessTable,
+    places: &Places,
+    state: &State,
+    roots: &[(Option<String>, u32)],
+) -> BTreeSet<u32> {
     let ours: HashSet<u32> = table.tree(std::process::id()).into_iter().skip(1).collect();
-    let folders: Vec<(PathBuf, Option<String>)> = state
-        .members
-        .iter()
-        .filter(|m| m.state != MemberState::Gone)
-        .filter_map(|m| Some((m.worktree.as_ref()?.0.clone(), Some(m.name.clone()))))
-        .chain(state.tasks.values().filter_map(|t| Some((t.workspace.path.as_ref()?.0.clone(), None))))
-        .filter(|(path, _)| !same(path, &places.root))
-        .map(|(path, name)| (ide_core::canonicalize(&path).unwrap_or(path), name))
-        .collect();
-    let mut out = Processes::default();
-    let mut add = |member: Option<&String>, pid: u32| {
-        for pid in table.tree(pid) {
-            if ours.contains(&pid)
-                && out.all.insert(pid)
-                && let Some(member) = member
-            {
-                out.members.entry(member.clone()).or_default().push(pid);
-            }
-        }
+    let folders: Vec<PathBuf> =
+        folders(places, state, &[]).into_iter().filter(|f| f.place == UsagePlace::Worktree).map(|f| f.path).collect();
+    let here = |pid: &u32| {
+        ide_terminal::process_cwd(*pid).is_some_and(|cwd| folders.iter().any(|folder| cwd.starts_with(folder)))
     };
-    for (member, pid) in roots {
-        add(member.as_ref(), *pid);
+    let tops = roots.iter().map(|(_, pid)| *pid).chain(ours.iter().copied().filter(here));
+    tops.flat_map(|pid| table.tree(pid)).filter(|pid| ours.contains(pid)).collect()
+}
+
+/// The person's checkout first, then every worktree: those Git lists and those the record names.
+fn folders(places: &Places, state: &State, listed: &[PathBuf]) -> Vec<Folder> {
+    let canon = |p: &Path| ide_core::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let main = canon(&places.root);
+    let mut out = vec![Folder { path: main.clone(), place: UsagePlace::Main, task: None, member: None, role: None }];
+    let worktree = |path| Folder { path, place: UsagePlace::Worktree, task: None, member: None, role: None };
+    // The project may be a folder inside its repository: then the main checkout holds it.
+    let listed = listed.iter().map(|p| canon(p)).filter(|p| !main.starts_with(p));
+    out.extend(listed.map(worktree));
+    // One Git was not asked about yet is added.
+    let mut at = |path: &IpcPath| {
+        let path = Some(canon(&path.0)).filter(|p| *p != main && p.is_dir())?;
+        let known = place_of(&out, &path).filter(|i| *i > 0);
+        Some(known.unwrap_or_else(|| {
+            out.push(worktree(path));
+            out.len() - 1
+        }))
+    };
+    let named = |t: &TaskRecord| Some((t.workspace.path.clone()?, t.card.id));
+    let tasks: Vec<(usize, u32)> =
+        state.tasks.values().filter_map(named).filter_map(|(path, id)| Some((at(&path)?, id))).collect();
+    let there = state.members.iter().filter(|m| m.state != MemberState::Gone && m.task.is_some());
+    let members: Vec<(usize, &Member)> = there.filter_map(|m| Some((at(m.worktree.as_ref()?)?, m))).collect();
+    for (i, m) in members {
+        (out[i].member, out[i].role, out[i].task) = (Some(m.name.clone()), Some(m.role), m.task);
     }
-    if !folders.is_empty() {
-        let mut pids: Vec<u32> = ours.iter().copied().collect();
-        pids.sort_unstable();
-        for pid in pids {
-            let Some(cwd) = ide_terminal::process_cwd(pid) else { continue };
-            if let Some((_, member)) = folders.iter().find(|(folder, _)| cwd.starts_with(folder)) {
-                add(member.as_ref(), pid);
-            }
+    for (i, id) in tasks {
+        out[i].task.get_or_insert(id);
+    }
+    out
+}
+
+/// The innermost folder that holds `path`: a worktree may lie inside the main checkout.
+fn place_of(folders: &[Folder], path: &Path) -> Option<usize> {
+    let holds = folders.iter().enumerate().filter(|(_, f)| path.starts_with(&f.path));
+    holds.max_by_key(|(_, f)| f.path.components().count()).map(|(i, _)| i)
+}
+
+/// Whose a process is: the IDE's, or that of a folder by its place in the list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Owner {
+    Ide,
+    Folder(usize),
+    /// Another project's.
+    Other,
+}
+
+/// Everything this host runs, each process once. A process belongs where its working folder is,
+/// one without a folder of the project to whoever started it.
+fn owners(
+    table: &ProcessTable,
+    me: u32,
+    helpers: &[u32],
+    around: &Around,
+    folders: &[Folder],
+    members: &[(Option<usize>, u32)],
+    cwd: impl Fn(u32) -> Option<PathBuf>,
+) -> BTreeMap<u32, Owner> {
+    let mut out = BTreeMap::from([(me, Owner::Ide)]);
+    let ours = table.tree(me);
+    let mine: HashSet<u32> = ours.iter().copied().collect();
+    for pid in helpers {
+        out.insert(*pid, Owner::Ide);
+    }
+    for (folder, pid) in members {
+        for pid in table.tree(*pid).into_iter().filter(|p| mine.contains(p) && *p != me) {
+            out.entry(pid).or_insert(folder.map_or(Owner::Ide, Owner::Folder));
         }
+    }
+    for pid in &around.servers {
+        for pid in table.tree(*pid).into_iter().filter(|p| mine.contains(p) && *p != me) {
+            out.entry(pid).or_insert(Owner::Ide);
+        }
+    }
+    // Parents come first.
+    for pid in ours {
+        if out.contains_key(&pid) {
+            continue;
+        }
+        let at = cwd(pid);
+        let folder = at.as_ref().and_then(|at| place_of(folders, at));
+        let parent = table.get(pid).map(|p| p.ppid).filter(|p| *p != me).and_then(|p| out.get(&p).copied());
+        let owner = match (folder, parent) {
+            (Some(i), _) => Owner::Folder(i),
+            (None, Some(parent)) => parent,
+            (None, None) if at.as_ref().is_some_and(|at| around.others.iter().any(|o| at.starts_with(o))) => Owner::Other,
+            (None, None) => Owner::Ide,
+        };
+        out.insert(pid, owner);
     }
     out
 }
 
 impl Sampler {
-    /// One look. Blocks, longest when it is time to measure the folders again.
-    pub fn look(&mut self, places: &Places, state: &State, roots: &[(Option<String>, u32)]) -> Sample {
+    /// One look at the processes. Blocks for a moment.
+    pub fn look(&mut self, places: &Places, state: &State, roots: &[(Option<String>, u32)], around: &Around) -> Sample {
+        let me = std::process::id();
         let table = ProcessTable::snapshot();
-        // Where the system doesn't tell a process's folder, only `roots` are found: nothing is not zero.
-        let finds = cfg!(any(target_os = "macos", target_os = "linux")) || !roots.is_empty();
-        let known = finds && table.get(std::process::id()).is_some();
-        let found = processes(&table, places, state, roots);
-        self.cpu.retain(&table);
-        let bytes = |pids: &[u32]| pids.iter().filter_map(|p| memory::footprint_bytes(*p)).sum::<u64>() as f64;
-        let all: Vec<u32> = found.all.iter().copied().collect();
-        let load: Vec<Option<f32>> = all.iter().map(|p| self.cpu.percent(*p)).collect();
-        // The first look at a process only starts its counter.
-        let cores = load.iter().flatten().map(|p| f64::from(*p) / 100.0).sum::<f64>();
-        let measured = known && (all.is_empty() || all.iter().any(|p| memory::footprint_bytes(*p).is_some()));
-        let (disk_bytes, worktrees) = if self.disk_at.is_none_or(|at| at.elapsed() >= DISK_EVERY) {
-            self.disk_at = Some(Instant::now());
-            let (total, worktrees) = disk(places, state);
-            (Some(total), worktrees)
-        } else {
-            (None, Vec::new())
+        let mut folders = folders(places, state, &self.worktrees(places));
+        // Who has no worktree works in the main checkout, beside the person.
+        let working = |m: &&Member| m.role == Role::Lead && roots.iter().any(|(name, _)| name.as_ref() == Some(&m.name));
+        if let Some(lead) = state.members.iter().find(working) {
+            (folders[0].member, folders[0].role) = (Some(lead.name.clone()), Some(lead.role));
+        }
+        let home = |name: &Option<String>, pid: u32| {
+            let known = folders.iter().position(|f| f.member.is_some() && f.member == *name);
+            known.or_else(|| place_of(&folders, &ide_terminal::process_cwd(pid)?))
         };
+        let members: Vec<(Option<usize>, u32)> = roots.iter().map(|(name, pid)| (home(name, *pid), *pid)).collect();
+        let helpers: Vec<u32> = memory::responsible_webkit_helpers(&table, me).into_iter().map(|(pid, _)| pid).collect();
+        let owners = owners(&table, me, &helpers, around, &folders, &members, ide_terminal::process_cwd);
+        self.cpu.retain(&table);
+
+        let part = |place, name: String, size: Option<&f64>| UsagePart {
+            place,
+            name,
+            task: None,
+            member: None,
+            role: None,
+            cpu_cores: 0.0,
+            memory_gb: 0.0,
+            disk_gb: size.map(|b| b / limits::DISK_GB),
+        };
+        let mut parts = vec![part(UsagePlace::Ide, "OpenIDEA".into(), self.sizes.get(&places.data))];
+        parts.extend(folders.iter().map(|f| UsagePart {
+            task: f.task,
+            member: f.member.clone(),
+            role: f.role,
+            ..part(
+                f.place,
+                f.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                self.sizes.get(&f.path),
+            )
+        }));
+        let (mut cores, mut bytes, mut seen) = (0.0, 0.0, false);
+        let mut memory_of: BTreeMap<u32, f64> = BTreeMap::new();
+        for (pid, owner) in owners {
+            let part = match owner {
+                Owner::Ide => &mut parts[0],
+                Owner::Folder(i) => &mut parts[i + 1],
+                Owner::Other => continue,
+            };
+            // The first look at a process only starts its counter.
+            let load = self.cpu.percent(pid).map_or(0.0, |p| f64::from(p) / 100.0);
+            let memory = memory::footprint_bytes(pid);
+            seen |= memory.is_some();
+            let memory = memory.unwrap_or(0) as f64;
+            memory_of.insert(pid, memory);
+            (cores, bytes) = (cores + load, bytes + memory);
+            part.cpu_cores += load;
+            part.memory_gb += memory / limits::MEMORY_GB;
+        }
+        let mut workers: BTreeMap<String, f64> = BTreeMap::new();
+        for part in parts.iter().filter(|p| p.place == UsagePlace::Worktree) {
+            if let Some(member) = &part.member {
+                *workers.entry(member.clone()).or_default() += part.memory_gb * limits::MEMORY_GB;
+            }
+        }
+        for (name, pid) in roots {
+            if let Some(name) = name.as_ref().filter(|n| !workers.contains_key(*n)) {
+                let own = table.tree(*pid).iter().filter_map(|p| memory_of.get(p)).sum();
+                workers.insert(name.clone(), own);
+            }
+        }
+        for part in &mut parts {
+            part.cpu_cores = limits::round(part.cpu_cores);
+            part.memory_gb = limits::round(part.memory_gb);
+            part.disk_gb = part.disk_gb.map(limits::round);
+        }
+        // Checkouts nobody uses and nobody has measured say nothing.
+        let says = |p: &UsagePart| p.place != UsagePlace::Worktree || p.member.is_some() || p.memory_gb > 0.0 || p.disk_gb.is_some();
+        parts.retain(says);
+        let known = table.get(me).is_some();
+        let sizes = self.fresh.take();
         Sample {
             cpu_cores: known.then_some(cores),
-            memory_bytes: measured.then(|| bytes(&all)),
-            disk_bytes,
-            workers: found.members.iter().map(|(name, pids)| (name.clone(), bytes(pids))).collect(),
-            worktrees,
+            memory_bytes: (known && seen).then_some(bytes),
+            disk_bytes: sizes.as_ref().map(|s| s.total),
+            workers: workers.into_iter().collect(),
+            worktrees: sizes.map(|s| s.tasks).unwrap_or_default(),
+            parts,
         }
     }
 
-    /// The folders are measured again at the next look: after a landing or a cleanup.
+    /// The worktrees Git knows, asked again after a minute.
+    fn worktrees(&mut self, places: &Places) -> Vec<PathBuf> {
+        if let Some((at, known)) = &self.listed
+            && at.elapsed() < LIST_EVERY
+        {
+            return known.clone();
+        }
+        let known = worktrees_of(places);
+        self.listed = Some((Instant::now(), known.clone()));
+        known
+    }
+
+    /// The folders are measured again soon: after a landing or a cleanup.
     pub fn disk_changed(&mut self) {
-        self.disk_at = None;
+        self.sizes_at = None;
+    }
+
+    pub fn sizes_due(&self) -> bool {
+        !self.sizing && self.sizes_at.is_none_or(|at| at.elapsed() >= DISK_EVERY)
     }
 }
 
-/// The private folder and every worktree of a task; `None` when a folder that exists can't be read.
-fn disk(places: &Places, state: &State) -> (Option<f64>, Vec<(u32, f64)>) {
-    let mut total = if places.data.exists() { size_of(&places.data) } else { Some(0) };
-    let mut worktrees = Vec::new();
-    let mut seen = Vec::new();
-    for (id, task) in &state.tasks {
-        let Some(path) = task.workspace.path.as_ref().map(|p| &p.0) else { continue };
-        if !path.is_dir() || same(path, &places.root) || seen.iter().any(|p: &PathBuf| same(p, path)) {
-            continue;
+fn worktrees_of(places: &Places) -> Vec<PathBuf> {
+    let listed = main_repository(places).and_then(|main| main.worktrees()).unwrap_or_default();
+    listed.into_iter().filter(|w| !w.main && !w.prunable).map(|w| w.path.0).collect()
+}
+
+/// The factory's private folder, the project and every worktree of it.
+fn sizes(places: &Places, folders: &[Folder]) -> Sizes {
+    let mut out = Sizes { total: Some(0.0), ..Sizes::default() };
+    let data = ide_core::canonicalize(&places.data).unwrap_or_else(|_| places.data.clone());
+    let all: Vec<PathBuf> = folders.iter().map(|f| f.path.clone()).chain([data]).collect();
+    for (i, path) in all.iter().enumerate().filter(|(_, path)| path.is_dir()) {
+        // What lies inside another one is counted there.
+        let inside: Vec<PathBuf> = all.iter().filter(|p| *p != path && p.starts_with(path)).cloned().collect();
+        let size = size_without(path, &inside).map(|b| b as f64);
+        out.total = out.total.zip(size).map(|(a, b)| a + b);
+        let Some(size) = size else { continue };
+        out.folders.insert(folders.get(i).map_or(&places.data, |f| &f.path).clone(), size);
+        // A Tester's copy is not what a task needs for itself.
+        if let Some(f) = folders.get(i).filter(|f| f.role != Some(Role::Tester))
+            && let Some(task) = f.task
+        {
+            out.tasks.push((task, size));
         }
-        seen.push(path.clone());
-        let size = size_of(path);
-        if let Some(size) = size {
-            worktrees.push((*id, size as f64));
-        }
-        total = total.zip(size).map(|(a, b)| a + b);
     }
-    (total.map(|t| t as f64), worktrees)
+    out
 }
 
 /// Bytes a folder takes on the disk; a file with several links counts once, a link itself does
 /// not. Copy-on-write clones count in full: the system does not say what they share.
 pub fn size_of(path: &Path) -> Option<u64> {
+    size_without(path, &[])
+}
+
+fn size_without(path: &Path, inside: &[PathBuf]) -> Option<u64> {
     let mut links = HashSet::new();
     let mut total = on_disk(&std::fs::symlink_metadata(path).ok()?, &mut links);
     let mut folders = vec![path.to_path_buf()];
@@ -206,6 +410,9 @@ pub fn size_of(path: &Path) -> Option<u64> {
         first = false;
         for entry in entries.flatten() {
             let Ok(meta) = entry.metadata() else { continue };
+            if meta.is_dir() && inside.contains(&entry.path()) {
+                continue;
+            }
             total += on_disk(&meta, &mut links);
             if meta.is_dir() {
                 folders.push(entry.path());
@@ -238,10 +445,10 @@ pub async fn measure(
     roots: Vec<(Option<String>, u32)>,
 ) -> IdeResult<()> {
     let state = factory.read(State::clone).await?;
-    let (sampler, places) = (sampler.clone(), places.clone());
+    let (sampler, places, around) = (sampler.clone(), places.clone(), Around::of(host, &places.root));
     let (state, sample) = host
         .blocking(move || {
-            let sample = sampler.lock().look(&places, &state, &roots);
+            let sample = sampler.lock().look(&places, &state, &roots, &around);
             Ok((state, sample))
         })
         .await?;
@@ -254,6 +461,28 @@ pub async fn measure(
             Ok(())
         })
         .await
+}
+
+/// Measures the folders; the next look takes the result along. Takes as long as they are large, and
+/// the counters stay free meanwhile.
+pub async fn measure_folders(factory: &Factory, sampler: &Arc<Mutex<Sampler>>, places: &Places) -> IdeResult<()> {
+    let state = factory.read(State::clone).await?;
+    {
+        let mut sampler = sampler.lock();
+        (sampler.sizing, sampler.sizes_at) = (true, Some(Instant::now()));
+    }
+    let at = places.clone();
+    let measured = super::blocking(move || {
+        let folders = folders(&at, &state, &worktrees_of(&at));
+        Ok(sizes(&at, &folders))
+    });
+    let measured = measured.await;
+    let mut sampler = sampler.lock();
+    sampler.sizing = false;
+    let sizes = measured?;
+    sampler.sizes.clone_from(&sizes.folders);
+    sampler.fresh = Some(sizes);
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -301,7 +530,7 @@ pub fn step_back(pid: u32) -> bool {
 /// Ends the tree of `pid` if it is one of this factory's own processes. Blocks up to `grace`.
 pub fn stop(places: &Places, state: &State, roots: &[(Option<String>, u32)], pid: u32, grace: Duration) -> bool {
     let table = ProcessTable::snapshot();
-    processes(&table, places, state, roots).all.contains(&pid)
+    processes(&table, places, state, roots).contains(&pid)
         && memory::end_process_tree(std::process::id(), pid, grace)
 }
 
@@ -1002,7 +1231,7 @@ fn receipt(state: &State, tasks: &[u32], reclaimed: Vec<CleanupLine>, left_alone
 mod tests {
     use super::super::versions::tests::{Project, commit, git_in, landed, project};
     use super::*;
-    use ide_core::IpcPath;
+    use ide_workspace::memory::ProcEntry;
 
     /// Task 1 landed as version 1 from its worktree, which is clean.
     fn finished() -> (Project, Places, PathBuf) {
@@ -1194,6 +1423,75 @@ mod tests {
         assert!(!cache.exists() && !old.exists() && new.exists());
         assert_eq!(read_transcript(&old).unwrap(), text.as_bytes());
         assert_eq!(read_transcript(&new).unwrap(), text.as_bytes());
+    }
+
+    fn member(name: &str, role: Role, task: u32, worktree: &Path) -> Member {
+        let mut m: Member = serde_json::from_value(serde_json::json!({
+            "name": name, "label": name, "short": name, "role": role, "state": "working", "task": task, "queued": 0,
+            "responsibility": "", "tools": [], "addedByLead": false,
+        }))
+        .unwrap();
+        m.worktree = Some(IpcPath(worktree.to_path_buf()));
+        m
+    }
+
+    #[test]
+    fn every_worktree_is_counted_on_its_own() {
+        let mut p = project();
+        let (one, two) = (p.worktree(1), p.worktree(2));
+        // The person's own, inside the project: only Git knows it.
+        let inner = p.root.join("trees/mine");
+        git_in(&p.root, &["worktree", "add", "-q", "-b", "mine", inner.to_str().unwrap()]);
+        p.state.members = vec![member("Builder-1", Role::Builder, 1, &one), member("Tester-1", Role::Tester, 2, &two)];
+        std::fs::write(inner.join("big.bin"), vec![1u8; 200_000]).unwrap();
+
+        let places = Places { root: p.root.clone(), data: p.dir.path().join("data"), worktrees: p.worktrees.clone() };
+        let all = folders(&places, &p.state, &worktrees_of(&places));
+        let at = |path: &Path| all.iter().find(|f| same(&f.path, path)).unwrap();
+        assert_eq!((all.len(), all[0].place), (4, UsagePlace::Main));
+        assert_eq!((at(&one).member.as_deref(), at(&one).task), (Some("Builder-1"), Some(1)));
+        assert_eq!((at(&two).role, at(&two).task), (Some(Role::Tester), Some(2)));
+        assert_eq!(at(&inner).member, None);
+        assert_eq!(place_of(&all, &at(&inner).path.join("src")), all.iter().position(|f| same(&f.path, &inner)));
+        // Without Git's list, the record's own are there all the same.
+        assert_eq!(folders(&places, &p.state, &[]).len(), 3);
+
+        let sizes = sizes(&places, &all);
+        assert!(sizes.folders[&at(&inner).path] >= 200_000.0);
+        assert!(sizes.folders[&all[0].path] < sizes.total.unwrap() - 200_000.0, "each folder counts once");
+        assert_eq!(sizes.tasks.iter().map(|t| t.0).collect::<Vec<_>>(), [1], "a Tester's copy is not the task's need");
+    }
+
+    #[test]
+    fn a_process_belongs_to_the_ide_or_to_a_worktree() {
+        let entry = |pid, ppid| ProcEntry { pid, ppid, name: format!("p{pid}") };
+        // 1 the IDE; 2 a language server with its child 3; 4 an agent with its build 5; 6 a terminal
+        // in the project; 7 a terminal in a worktree with 8, which works elsewhere; 9 another
+        // project's; 10 not ours; 11 a helper of the window.
+        let parents = [(1, 0), (2, 1), (3, 2), (4, 1), (5, 4), (6, 1), (7, 1), (8, 7), (9, 1), (10, 0), (11, 0)];
+        let table = ProcessTable::from_entries(parents.map(|(pid, ppid)| entry(pid, ppid)));
+        let folder = |path: &str, place| Folder { path: path.into(), place, task: None, member: None, role: None };
+        let folders = [folder("/p", UsagePlace::Main), folder("/p/trees/a", UsagePlace::Worktree)];
+        let around = Around { servers: vec![2], others: vec!["/other".into()] };
+        let cwd = |pid: u32| {
+            let at = match pid {
+                2 | 3 | 6 => "/p",
+                7 => "/p/trees/a/src",
+                5 | 8 => "/tmp",
+                9 => "/other/src",
+                _ => return None,
+            };
+            Some(PathBuf::from(at))
+        };
+        let owners = owners(&table, 1, &[11], &around, &folders, &[(Some(1), 4)], cwd);
+        let of = |pid: u32| owners.get(&pid).copied();
+        for pid in [1, 2, 3, 11] {
+            assert_eq!(of(pid), Some(Owner::Ide), "{pid}");
+        }
+        for pid in [4, 5, 7, 8] {
+            assert_eq!(of(pid), Some(Owner::Folder(1)), "{pid}");
+        }
+        assert_eq!((of(6), of(9), of(10)), (Some(Owner::Folder(0)), Some(Owner::Other), None));
     }
 
     #[test]
