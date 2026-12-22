@@ -111,6 +111,7 @@ function FileStat({ stat }: { stat: DiffData["stat"] }) {
   if (!stat) return null;
   return (
     <>
+      {" "}
       <span className={styles.added}>+{stat.added}</span> <span className={styles.removed}>−{stat.removed}</span>
     </>
   );
@@ -234,7 +235,8 @@ export function DiffFilesPopup({
           <span className={styles.filesPopupDetail}>
             {n.type === "file" ? (
               <>
-                {n.detail} <FileStat stat={statOf(n)} />
+                {n.detail}
+                <FileStat stat={statOf(n)} />
               </>
             ) : n.module && n.detail ? (
               `${fileCount(n.files.length)} ${n.detail}`

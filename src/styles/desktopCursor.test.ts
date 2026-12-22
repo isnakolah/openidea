@@ -57,6 +57,8 @@ const POINTER_OWNERS = new Set(
       ["src/features/agents/session/Stream.module.css", ".liveFile"],
       ["src/features/http-client/api/ui/Flow.module.css", ".path"],
       ["src/features/vcs/selfReview.tsx", ".cm-selfReviewGutter"],
+      ["src/features/factory/task/changesDiff.tsx", ".cm-factoryAskGutter"],
+      ["src/features/factory/shared/MessageText.module.css", ".unfold"],
     ] as Array<[string, string]>
   ).map(([file, owner]) => `${file}\0${owner.toLowerCase()}`),
 );

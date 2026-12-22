@@ -39,9 +39,8 @@
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.header > h1 + * {
-  margin-inline-start: auto;
+  /* What follows stands at the right. */
+  margin-inline-end: auto;
 }
 .views {
   display: flex;
