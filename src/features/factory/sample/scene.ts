@@ -23,6 +23,7 @@ import { designScenes } from "./scenes/design";
 import { manageScenes } from "./scenes/manage";
 import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
+import { usageScenes } from "./usage";
 
 export interface Scene {
   factory: FactorySnapshot | null;
@@ -51,6 +52,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...taskScenes,
+  ...usageScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,
