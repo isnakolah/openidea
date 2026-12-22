@@ -324,7 +324,9 @@ export function FactoryRow({ left, right }: { left: ReactNode; right?: ReactNode
 
 /** Brings a board column into view and focuses its first card; the board may still be opening. */
 export async function showLane(lane: SummaryPart["lane"]) {
-  await executeAction("factory.board.open");
+  // Done is a strip until it is asked for.
+  if (lane === "done") await executeAction("factory.board.done", { open: true });
+  else await executeAction("factory.board.open");
   for (let frame = 0; frame < 20; frame++) {
     const column = document.querySelector<HTMLElement>(`[data-lane="${lane}"]`);
     if (column) {

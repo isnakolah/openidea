@@ -1,4 +1,4 @@
-/** The Work tab: every task of the factory as a card in one of five columns. */
+/** The Work tab: its views, and the board with every task as a card in one of five columns. */
 import {
   useCallback,
   useEffect,
@@ -12,26 +12,27 @@ import {
 } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, TaskCard, TaskState } from "@/platform/ipc";
-import { Button, Icon, IconButton, showContextMenu, Spinner, startPointerDrag } from "@/ui";
+import type { FactorySnapshot, TaskCard } from "@/platform/ipc";
+import { Button, IconButton, showContextMenu, startPointerDrag } from "@/ui";
+import { AgentsBarProvider } from "@/workbench/AgentsBar";
 import { usePaneShown } from "@/workbench/contributions";
-import { useNow } from "../shared/format";
-import { FactoryRow, stateWord } from "../shared/ui";
-import { Unread } from "../shared/Unread";
-import { useFactory } from "../store";
-import { FlowLine } from "./Flow";
-import { CARD_DRAG, Lane } from "./Lane";
-import { useKept } from "./kept";
 import { writeToLead } from "../place/Conversation";
+import { useNow } from "../shared/format";
+import { FactoryRow, Note, stateWord } from "../shared/ui";
+import { Unread } from "../shared/Unread";
+import { act, useFactory } from "../store";
+import { useKept } from "./kept";
+import { CARD_DRAG, DoneRail, Lane } from "./Lane";
 import { cardMenu, orderPlanned } from "./menu";
 import {
-  doneShown,
-  FIRST_SHOWN,
+  COLUMNS,
+  columnOf,
+  decisionsByTask,
+  filterCount,
   isEarlier,
   isFiltered,
-  isFirstBoard,
   isFixed,
-  landsByPullRequest,
+  isMovable,
   lanesOf,
   leadAway,
   moveFrom,
@@ -41,16 +42,22 @@ import {
   sameOrder,
   shownLanes,
   startCard,
+  syncOf,
   typeAhead,
+  whoHas,
+  type Column,
   type Lane as LaneModel,
   type Move,
 } from "./model";
 import { NewTask } from "./NewTask";
 import { BoardNotes } from "./Notes";
 import { ResumePage } from "./Resume";
+import { SetAside } from "./SetAside";
 import { BoardTools } from "./Tools";
 import { TurnedOff } from "./TurnedOff";
-import { setFilter, setView, useBoardView, type BoardView } from "./view";
+import { setView, useBoardView } from "./view";
+import { WorkBar } from "./WorkBar";
+import { useWorkEntries, useWorkView } from "./workViews";
 import styles from "./board.module.css";
 
 export function BoardEditor() {
@@ -64,13 +71,7 @@ export function BoardEditor() {
         <Unread />
       </div>
     );
-  if (factory === undefined)
-    return (
-      <div className={styles.none}>
-        <Spinner size={16} />
-        <span>{tx("Reading the factory…")}</span>
-      </div>
-    );
+  if (factory === undefined) return <Coming />;
   if (factory === null && kept) return <TurnedOff />;
   if (factory === null)
     return (
@@ -82,10 +83,78 @@ export function BoardEditor() {
   return <Work factory={factory} />;
 }
 
+/** Cards still to come in each column, as empty shapes. */
+const GHOSTS: Readonly<Record<Column, number>> = { planned: 2, building: 2, testing: 2, review: 1, done: 0 };
+const NOBODY: ReadonlyMap<number, never> = new Map();
+const nothing = () => {};
+
+/** The board while the factory's record is read. */
+function Coming() {
+  const tx = useTx();
+  return (
+    <div className={styles.work}>
+      <span className={styles.said} role="status">
+        {tx("Reading the factory…")}
+      </span>
+      <div className={styles.space} />
+      <div className={styles.lanes} aria-busy="true">
+        {COLUMNS.filter((state) => state !== "done").map((state) => (
+          <Lane
+            key={state}
+            project=""
+            lane={{ state, total: 0, cards: [], asking: NO_CARDS, limit: null, held: null }}
+            title={tx(stateWord(state))}
+            count={null}
+            ghosts={GHOSTS[state]}
+            now={0}
+            selected={null}
+            tabbable={null}
+            stale={false}
+            unsized={false}
+            still={false}
+            holders={NOBODY}
+            asks={NOBODY}
+            stuck={NO_CARDS}
+            arrived={NO_CARDS}
+            onOpen={nothing}
+            onSelect={nothing}
+            onMenu={nothing}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Work({ factory }: { factory: FactorySnapshot }) {
-  const view = useBoardView(factory.projectId);
-  if (view.resume && factory.resumed) return <ResumePage factory={factory} report={factory.resumed} />;
-  return <Board factory={factory} />;
+  const tx = useTx();
+  const { resume } = useBoardView(factory.projectId);
+  const current = useWorkView();
+  const entry = useWorkEntries().find((e) => e.id === current);
+  // The shown view draws its own controls into the row of the views.
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  return (
+    <div className={styles.work}>
+      <BoardNotes factory={factory} />
+      {syncOf(factory)?.first && (
+        <Note tone="info">
+          <b>{tx("Reading your Jira tickets.")}</b> {tx("Cards appear as they are read.")}
+        </Note>
+      )}
+      <WorkBar factory={factory} slot={setSlot} />
+      <div className={styles.shown}>
+        <AgentsBarProvider value={slot}>
+          {resume && factory.resumed ? (
+            <ResumePage factory={factory} report={factory.resumed} />
+          ) : entry ? (
+            entry.render()
+          ) : (
+            <Board factory={factory} />
+          )}
+        </AgentsBarProvider>
+      </div>
+    </div>
+  );
 }
 
 const MOVES: Readonly<Record<string, Move>> = {
@@ -97,15 +166,15 @@ const MOVES: Readonly<Record<string, Move>> = {
   End: "last",
 };
 const TYPE_AHEAD_MS = 900;
-const NONE: ReadonlySet<number> = new Set();
+const NO_CARDS: ReadonlySet<number> = new Set();
 
 /** Cards that changed column since the last drawing, while the board was on screen. */
 function useArrived(cards: readonly TaskCard[]): ReadonlySet<number> {
-  const [known, setKnown] = useState(() => ({ cards, places: placesOf(cards), arrived: NONE }));
+  const [known, setKnown] = useState(() => ({ cards, places: placesOf(cards), arrived: NO_CARDS }));
   if (known.cards !== cards) {
     const places = placesOf(cards);
     const arrived = new Set(
-      cards.filter((c) => known.places.has(c.id) && known.places.get(c.id) !== c.state).map((c) => c.id),
+      cards.filter((c) => known.places.has(c.id) && known.places.get(c.id) !== columnOf(c)).map((c) => c.id),
     );
     const next = { cards, places, arrived: arrived.size ? arrived : known.arrived };
     setKnown(next);
@@ -113,22 +182,22 @@ function useArrived(cards: readonly TaskCard[]): ReadonlySet<number> {
   }
   return known.arrived;
 }
-const placesOf = (cards: readonly TaskCard[]) => new Map(cards.map((c) => [c.id, c.state]));
+const placesOf = (cards: readonly TaskCard[]) => new Map(cards.map((c) => [c.id, columnOf(c)]));
 
 export function Board({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const now = useNow();
   const shown = usePaneShown();
-  const { projectId: project, host } = factory;
+  const { projectId: project, host, columns, decisions } = factory;
   const offline = !host.connected;
   // Another tool runs the project, or its computer is out of reach: looking only.
   const fixed = isFixed(factory);
   const view = useBoardView(project);
-  const { filter, allDone, allEarlier, allPlanned } = view;
+  const { filter, doneOpen, allEarlier } = view;
   const root = useRef<HTMLDivElement>(null);
   const [said, setSaid] = useState("");
-  const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
+  const field = useRef<HTMLInputElement>(null);
   const arrived = useArrived(factory.cards);
 
   // The order the person just gave stands until the factory answers with its own.
@@ -141,31 +210,28 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     });
   }, [factory, ordered]);
 
-  const pullRequests = landsByPullRequest(factory);
-  const lanes = useMemo(
-    () => lanesOf({ cards, columns: factory.columns }, filter, pullRequests),
-    [cards, factory.columns, filter, pullRequests],
-  );
+  const lanes = useMemo(() => lanesOf({ cards, columns, decisions }, filter), [cards, columns, decisions, filter]);
   const filtering = isFiltered(filter);
-  const first = isFirstBoard(factory);
   const visible = useMemo(
     () =>
       shownLanes(lanes, {
-        versions: allDone || filtering,
+        done: doneOpen,
         // Another tool's board has no versions: what it finished is all there is to show.
         earlier: allEarlier || filtering || factory.external === "inspect",
-        planned: allPlanned || filtering || !first,
       }),
-    [lanes, allDone, allEarlier, allPlanned, filtering, first, factory.external],
+    [lanes, doneOpen, allEarlier, filtering, factory.external],
   );
   const planned = useMemo(
     () =>
       cards
-        .filter((c) => c.state === "planned" && !c.mirror)
+        .filter(isMovable)
         .sort((a, b) => a.order - b.order || a.id - b.id)
         .map((c) => c.id),
     [cards],
   );
+  const asks = useMemo(() => decisionsByTask(factory), [factory]);
+  const holders = useMemo(() => new Map(factory.cards.map((c) => [c.id, whoHas(factory, c)])), [factory]);
+  const stuck = useMemo(() => new Set(factory.flow.stuck), [factory.flow.stuck]);
 
   const chosen = useFactory((s) => s.selected) ?? view.selected;
   const selected = chosen !== null && visible.some((l) => l.cards.some((c) => c.id === chosen)) ? chosen : null;
@@ -199,6 +265,24 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     if (!focusCard(id)) focusNext.current = id;
   };
 
+  // Opening Done puts the keyboard in it, and closing it on the strip that is left.
+  const doneWas = useRef(doneOpen);
+  const doneAsked = useRef(false);
+  const showDone = (open: boolean) => {
+    doneAsked.current = true;
+    setView(project, { doneOpen: open });
+  };
+  useLayoutEffect(() => {
+    if (doneWas.current === doneOpen) return;
+    doneWas.current = doneOpen;
+    const done = root.current?.querySelector<HTMLElement>('[data-lane="done"]');
+    if (doneOpen) done?.scrollIntoView({ block: "nearest", inline: "end" });
+    if (!doneAsked.current) return;
+    doneAsked.current = false;
+    const first = done?.querySelector<HTMLElement>("[data-card] > button, header button");
+    (doneOpen ? first : done)?.focus({ preventScroll: true });
+  }, [doneOpen]);
+
   // The click that ends a drag does not open the card.
   const dragged = useRef(false);
   const open = useCallback(
@@ -213,13 +297,15 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   const menu = useCallback(
     (card: TaskCard, at: { x: number; y: number }) => {
       select(card.id);
-      showContextMenu(at, cardMenu(card, { planned, offline, fixed }), {
+      showContextMenu(at, cardMenu(card, { planned, offline, fixed, ask: asks.get(card.id) }), {
         owner: root.current,
         title: `#${card.id} ${card.title}`,
       });
     },
-    [planned, offline, fixed, select],
+    [planned, offline, fixed, asks, select],
   );
+
+  const hand = useCallback((card: TaskCard) => void act({ type: "handToTeam", task: card.id }), []);
 
   const place = async (id: number, next: number[]) => {
     if (sameOrder(planned, next)) return;
@@ -255,23 +341,28 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       e.preventDefault();
       e.stopPropagation();
       setView(project, { searching: true });
-      root.current?.querySelector<HTMLInputElement>("input")?.focus();
+      field.current?.focus();
       return;
     }
-    const onCard = (e.target as HTMLElement).closest<HTMLElement>("[data-card]");
+    // Keys of a menu or of the tools come by here too, though they are drawn elsewhere.
+    const target = e.target as HTMLElement;
+    const onCard = root.current?.contains(target) ? target.closest<HTMLElement>("[data-card]") : null;
     if (!onCard) return;
     const id = Number(onCard.dataset.card);
     const card = cards.find((c) => c.id === id);
     if (!card) return;
     const move = MOVES[e.key];
     if (move && e.altKey && !e.metaKey && !e.ctrlKey && (move === "up" || move === "down")) {
-      if (card.state !== "planned" || fixed) return;
+      if (!isMovable(card) || fixed) return;
       e.preventDefault();
       const at = planned.indexOf(id);
       void place(id, reorder(planned, id, move === "up" ? Math.max(0, at - 1) : at + 2));
     } else if (move && !e.metaKey && !e.ctrlKey) {
       e.preventDefault();
-      goTo(moveFrom(visible, id, move));
+      const next = moveFrom(visible, id, move);
+      if (move === "right" && next === id && !doneOpen)
+        root.current?.querySelector<HTMLElement>('[data-lane="done"]')?.focus();
+      else goTo(next);
     } else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       e.preventDefault();
       const r = onCard.getBoundingClientRect();
@@ -297,118 +388,82 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   }, [shown]);
 
   const bare = factory.cards.length === 0;
-  const versions = factory.versions.length;
+  const first = syncOf(factory)?.first ?? false;
+  const none = filtering && visible.every((l) => l.cards.length === 0);
+  const finished = lanes.at(-1)!;
+  // The two buttons are about work under way: what is done is counted whole beside them.
+  const narrowed = filter.text.trim() !== "" || filterCount(filter) > 0;
+  const done = narrowed ? finished.cards : factory.cards.filter((c) => c.state === "done");
+  const onlyFinished = !doneOpen && finished.cards.length > 0;
 
-  const lane = (l: LaneModel) => {
-    const whole = lanes.find((w) => w.state === l.state)!;
+  const note = (state: Column): string | null => {
+    if (state !== "planned" || bare || fixed || filtering || first) return null;
+    if (leadAway(factory)) return tx("nothing new starts");
+    return factory.flow.state === "held" ? tx("held") : tx("in the Lead's order");
+  };
+
+  const empty = (state: Column): ReactNode => {
+    if (state !== "planned" || first) return null;
+    if (none)
+      return (
+        <div className={styles.nothing} role="status">
+          <p>{onlyFinished ? tx("Only finished cards match.") : tx("No card matches.")}</p>
+          {onlyFinished && (
+            <Button size="small" onClick={() => showDone(true)}>
+              Show Done
+            </Button>
+          )}
+          <Button size="small" onClick={() => setView(project, { filter: NO_FILTER, searching: false })}>
+            Show All Cards
+          </Button>
+        </div>
+      );
+    // What it says is about this factory's own team.
+    if (filtering || fixed) return null;
     return (
-      <Lane
-        key={l.state}
-        project={project}
-        lane={l}
-        title={tx(stateWord(l.state))}
-        note={note(l.state)}
-        empty={
-          <Empty state={l.state} factory={factory} filtering={filtering && whole.total > 0} first={first} bare={bare} />
-        }
-        now={now}
-        selected={selected}
-        tabbable={tabbable}
-        stale={offline}
-        unsized={factory.external === "inspect"}
-        arrived={arrived}
-        onOpen={open}
-        onSelect={onSelect}
-        onMenu={menu}
-        onGrab={l.state === "planned" && !fixed ? grab : undefined}
-        onDrop={
-          l.state === "planned" && !fixed
-            ? (id, index) =>
-                void place(
-                  id,
-                  reorderShown(
-                    planned,
-                    l.cards.map((c) => c.id),
-                    id,
-                    index,
-                  ),
-                )
-            : undefined
-        }
-        headerAction={
-          l.state === "planned" && !fixed ? (
-            <IconButton
-              ref={addButton}
-              icon="plus"
-              size="small"
-              title="New Task"
-              className={styles.add}
-              aria-haspopup="dialog"
-              aria-expanded={adding}
-              onClick={() => setAdding(true)}
-            />
-          ) : undefined
-        }
-        footer={footer(l, whole)}
-      />
-    );
-  };
-
-  const note = (state: TaskState): string | null => {
-    const l = lanes.find((x) => x.state === state)!;
-    if (state === "planned") {
-      if (bare || fixed) return null;
-      if (leadAway(factory)) return tx("nothing new starts");
-      return factory.flow.state === "held" ? tx("held") : tx("ordered by the Lead");
-    }
-    if (state === "done") return versions === 0 ? null : versions === 1 ? tx("1 version") : tx`${versions} versions`;
-    return l.limit === null ? null : tx`${l.total} of ${l.limit}`;
-  };
-
-  const footer = (l: LaneModel, whole: LaneModel) => {
-    const link = (text: string, change: Partial<BoardView>) => (
-      <button type="button" className={styles.link} onClick={() => setView(project, change)}>
-        {text}
+      <button type="button" className={styles.say} onClick={() => writeToLead(null)}>
+        {tx("Nothing planned.")} {tx("Ask the Lead for something. It turns your sentence into cards with checks.")}
       </button>
     );
-    if (l.state === "planned") {
-      const more = whole.cards.length - l.cards.length;
+  };
+
+  const head = (state: Column): ReactNode => {
+    if (state === "planned" && !fixed)
       return (
-        <>
-          {more > 0
-            ? link(more === 1 ? tx("1 more planned") : tx`${more} more planned`, { allPlanned: true })
-            : first && allPlanned && !filtering && l.cards.length > FIRST_SHOWN
-              ? link(tx("Show fewer"), { allPlanned: false })
-              : null}
-          {!fixed && !bare && more === 0 && (
-            <button type="button" className={styles.ask} onClick={() => writeToLead(null)}>
-              <Icon name="plus" size={14} />
-              {tx("Ask the Lead")}
-            </button>
-          )}
-        </>
+        <IconButton
+          ref={addButton}
+          icon="plus"
+          size="small"
+          title="New Task"
+          aria-haspopup="dialog"
+          aria-expanded={view.adding}
+          onClick={() => setView(project, { adding: true })}
+        />
       );
-    }
+    if (state === "done")
+      return <IconButton icon="chevron-right" size="small" title="Collapse Done" onClick={() => showDone(false)} />;
+    return null;
+  };
+
+  const footer = (l: LaneModel): ReactNode => {
+    if (l.state === "planned")
+      return filtering ? null : <SetAside cards={factory.setAside} fixed={isFixed(factory)} />;
     if (l.state === "done") {
-      if (filtering || factory.external === "inspect") return null;
-      const all = whole.cards.filter((c) => !isEarlier(c)).length;
-      const more = all - l.cards.filter((c) => !isEarlier(c)).length;
-      const earlier = whole.cards.length - all;
+      const earlier = finished.cards.filter(isEarlier).length;
+      if (filtering || factory.external === "inspect" || earlier === 0) return null;
       return (
-        <>
-          {more > 0
-            ? link(more === 1 ? tx("1 earlier version") : tx`${more} earlier versions`, { allDone: true })
-            : allDone && all > doneShown(all)
-              ? link(tx("Show fewer"), { allDone: false })
-              : null}
-          {earlier > 0 &&
-            (allEarlier
-              ? link(tx("Hide what was delivered before the factory"), { allEarlier: false })
-              : link(
-                  earlier === 1 ? tx("1 delivered before the factory") : tx`${earlier} delivered before the factory`,
-                  { allEarlier: true },
-                ))}
-        </>
+        <button
+          type="button"
+          className={styles.below}
+          aria-expanded={allEarlier}
+          onClick={() => setView(project, { allEarlier: !allEarlier })}
+        >
+          {allEarlier
+            ? tx("Hide what was delivered before the factory")
+            : earlier === 1
+              ? tx("1 delivered before the factory")
+              : tx`${earlier} delivered before the factory`}
+        </button>
       );
     }
     if (l.held && !fixed && !leadAway(factory))
@@ -419,6 +474,50 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
       );
     return null;
   };
+
+  const lane = (l: LaneModel) => (
+    <Lane
+      key={l.state}
+      project={project}
+      lane={l}
+      title={tx(stateWord(l.state))}
+      count={bare || first ? null : filtering ? l.cards.length : l.total}
+      note={note(l.state)}
+      empty={empty(l.state)}
+      ghosts={first ? GHOSTS[l.state] : 0}
+      now={now}
+      selected={selected}
+      tabbable={tabbable}
+      stale={offline}
+      unsized={factory.external === "inspect"}
+      still={factory.paused}
+      holders={holders}
+      asks={asks}
+      stuck={stuck}
+      arrived={arrived}
+      onOpen={open}
+      onSelect={onSelect}
+      onMenu={menu}
+      onGrab={l.state === "planned" && !fixed ? grab : undefined}
+      onHand={fixed ? undefined : hand}
+      onDrop={
+        l.state === "planned" && !fixed
+          ? (id, index) =>
+              void place(
+                id,
+                reorderShown(
+                  planned,
+                  l.cards.filter(isMovable).map((c) => c.id),
+                  id,
+                  index,
+                ),
+              )
+          : undefined
+      }
+      headerAction={head(l.state)}
+      footer={footer(l)}
+    />
+  );
 
   return (
     <div
@@ -432,85 +531,34 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
         if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) hadFocus.current = false;
       }}
     >
-      <BoardNotes factory={factory} />
       <FactoryRow
-        left={<FlowLine factory={factory} />}
-        right={<BoardTools factory={factory} view={view} onLeaveSearch={() => goTo(startCard(visible, selected))} />}
+        left={null}
+        right={
+          <BoardTools
+            factory={factory}
+            view={view}
+            field={field}
+            onLeaveSearch={() => goTo(startCard(visible, selected))}
+          />
+        }
       />
-      <div className={styles.lanes}>{visible.map(lane)}</div>
-      {filtering && visible.every((l) => l.cards.length === 0) && (
-        <div className={styles.nothing} role="status">
-          <span>{tx("No card matches.")}</span>
-          <Button size="small" onClick={() => setFilter(project, NO_FILTER)}>
-            Show All Cards
-          </Button>
-        </div>
-      )}
+      <div className={styles.lanes}>
+        {visible.filter((l) => l.state !== "done" || doneOpen).map(lane)}
+        {!doneOpen && (
+          <DoneRail
+            cards={done}
+            title={tx(stateWord("done"))}
+            counted={!bare && !first}
+            onOpen={() => showDone(true)}
+            onBack={() => goTo(startCard(visible, selected))}
+          />
+        )}
+      </div>
       <span className={styles.said} role="status">
         {said}
       </span>
-      {adding && <NewTask anchor={addButton} onClose={() => setAdding(false)} onMade={goTo} />}
-    </div>
-  );
-}
-
-/** What an empty column is for, in the words of the moment. */
-function Empty({
-  state,
-  factory,
-  filtering,
-  first,
-  bare,
-}: {
-  state: TaskState;
-  factory: FactorySnapshot;
-  filtering: boolean;
-  first: boolean;
-  bare: boolean;
-}): ReactNode {
-  const tx = useTx();
-  if (filtering) return null;
-  const text = (): ReactNode => {
-    switch (state) {
-      case "planned":
-        return (
-          <>
-            <b>{tx("Nothing planned.")}</b>{" "}
-            {tx("Ask the Lead for something. It turns your sentence into cards with checks.")}
-          </>
-        );
-      case "building": {
-        const next = factory.cards.find((c) => c.next);
-        if (first && next && factory.flow.state === "flowing")
-          return (
-            <>
-              <Spinner size={12} /> <b>{tx("Assigning.")}</b> {tx`#${next.id} ${next.title} is about to start.`}
-            </>
-          );
-        return tx("Cards move here when work on them starts.");
-      }
-      case "testing":
-        return first
-          ? tx("What is built is tried out here.")
-          : tx("Every card is tried out here, never by who built it.");
-      case "review":
-        return tx("Cards wait here while their pull request is reviewed. They land when it is merged.");
-      case "needsYou":
-        return bare || first ? tx("Only what you kept for yourself arrives here.") : tx("Nothing is waiting for you.");
-      case "done":
-        return tx("Each finished card becomes a version you can open or restore.");
-    }
-  };
-  // What it says is about this factory's own team and columns.
-  if (factory.external === "inspect") return null;
-  return state === "planned" && !factory.host.connected ? null : (
-    <div className={styles.empty}>
-      {state === "planned" && bare ? (
-        <button type="button" onClick={() => writeToLead(null)}>
-          {text()}
-        </button>
-      ) : (
-        <p>{text()}</p>
+      {view.adding && !fixed && (
+        <NewTask anchor={addButton} onClose={() => setView(project, { adding: false })} onMade={goTo} />
       )}
     </div>
   );

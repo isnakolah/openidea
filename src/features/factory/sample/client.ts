@@ -109,6 +109,44 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
         },
         task: null,
       };
+    case "decide": {
+      const asked = factory.decisions.find((d) => d.id === action.decision);
+      // A question only the task's own page holds.
+      if (!asked) return { next: factory, task: null };
+      const decisions = factory.decisions.filter((d) => d !== asked);
+      const next = { ...factory, decisions };
+      const card = next.cards.find((c) => c.id === asked.task);
+      if (card?.state !== "needsYou" || decisions.some((d) => d.task === card.id)) return { next, task: asked.task };
+      // It goes on from the column it waited in; what had not begun begins.
+      const at = card.waitsIn === "review" || card.waitsIn === "testing" ? card.waitsIn : "building";
+      const answer = asked.options.find((o) => o.id === action.option)?.label ?? action.option;
+      return {
+        next: withCard(next, card.id, { state: at, waitsIn: null, sinceMs: now(), line: `You answered: ${answer}` }),
+        task: card.id,
+      };
+    }
+    case "markSeen":
+      return {
+        next: {
+          ...factory,
+          cards: factory.cards.map((c) =>
+            c.update && (!action.tasks.length || action.tasks.includes(c.id)) ? { ...c, update: null } : c,
+          ),
+        },
+        task: null,
+      };
+    case "handToTeam": {
+      const card = factory.cards.find((c) => c.id === action.task)!;
+      return {
+        next: withCard(factory, card.id, {
+          mirror: null,
+          ticket: card.mirror?.key ?? null,
+          state: "planned",
+          line: "The Lead is writing its checks.",
+        }),
+        task: card.id,
+      };
+    }
     default:
       throw new Error("The sample does not do this");
   }
@@ -153,8 +191,6 @@ export const sampleClient: FactoryClient = {
       else if (detail) scene.tasks![task] = { ...detail, messages: [...detail.messages, message] };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
-    else if (action.type === "decide")
-      next = { ...next, decisions: next.decisions.filter((d) => d.id !== action.decision) };
     else if (action.type === "dismissRecap") next = { ...next, recap: null };
     else if (action.type === "dismissResumed") next = { ...next, resumed: null };
     else if (action.type === "setLimits") next = { ...next, limits: action.limits };

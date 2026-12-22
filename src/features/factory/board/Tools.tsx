@@ -1,14 +1,21 @@
-/** The board's own controls: what was set aside, the filter and the search. */
-import { useEffect, useRef, useState } from "react";
+/** The board's own controls: search, what needs the person, what changed outside, and the filter. */
+import clsx from "clsx";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, TaskCard, TaskPriority, TaskSize } from "@/platform/ipc";
-import { Button, Icon, IconButton, Menu, Popup, type MenuItem } from "@/ui";
-import { executeAction } from "@/platform/actions";
-import { act } from "../store";
-import { filterCount, isFixed, NO_FILTER, type BoardFilter } from "./model";
+import type { FactorySnapshot, TaskPriority, TaskSize } from "@/platform/ipc";
+import { formatBinding, isMacHost } from "@/platform/keymap";
+import { IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { askingCards, filterCount, NO_FILTER, updatesOf, type BoardFilter, type OnlyCards } from "./model";
+import { SyncButton } from "./Sync";
 import { setFilter, setView, type BoardView } from "./view";
-import styles from "./board.module.css";
+import styles from "./work.module.css";
 
+const ONLY: [OnlyCards | null, string][] = [
+  [null, "All Cards"],
+  ["working", "Being Worked On"],
+  ["jira", "From Jira"],
+  ["mine", "Mine in Jira"],
+];
 const SIZES: [TaskSize, string][] = [
   ["small", "Small"],
   ["medium", "Medium"],
@@ -23,9 +30,16 @@ const PRIORITIES: [TaskPriority, string][] = [
 const toggled = <T,>(list: readonly T[], item: T): T[] =>
   list.includes(item) ? list.filter((i) => i !== item) : [...list, item];
 
-function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] {
+function filterItems(factory: FactorySnapshot, { filter, doneOpen }: BoardView): MenuItem[] {
   const { projectId } = factory;
+  const inspects = factory.external === "inspect";
   return [
+    ...ONLY.map(([only, label]): MenuItem => ({
+      label,
+      checked: filter.only === only,
+      run: () => setFilter(projectId, { only }),
+    })),
+    { kind: "separator" },
     {
       label: "Needs a Look",
       hint: "Waiting for you, held, failed or sent back",
@@ -33,8 +47,21 @@ function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] 
       keepOpen: true,
       run: () => setFilter(projectId, { attention: !filter.attention }),
     },
-    ...(factory.external === "inspect" ? [] : [{ kind: "header", label: "Size" } as MenuItem]),
-    ...(factory.external === "inspect" ? [] : SIZES).map(([size, label]): MenuItem => ({
+    {
+      label: "Only Updates",
+      hint: "Changed in Jira or Azure DevOps since you last looked",
+      checked: filter.updates,
+      keepOpen: true,
+      run: () => setFilter(projectId, { updates: !filter.updates }),
+    },
+    {
+      label: "Show Done",
+      checked: doneOpen,
+      keepOpen: true,
+      run: () => setView(projectId, { doneOpen: !doneOpen }),
+    },
+    ...(inspects ? [] : [{ kind: "header", label: "Size" } as MenuItem]),
+    ...(inspects ? [] : SIZES).map(([size, label]): MenuItem => ({
       label,
       checked: filter.sizes.includes(size),
       keepOpen: true,
@@ -52,7 +79,7 @@ function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] 
     { kind: "separator" },
     {
       label: "Clear Filter",
-      disabled: filterCount(filter) === 0,
+      disabled: filterCount(filter) === 0 && !filter.needsYou && !filter.updates,
       run: () => setFilter(projectId, { ...NO_FILTER, text: filter.text }),
     },
   ];
@@ -61,10 +88,13 @@ function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] 
 export function BoardTools({
   factory,
   view,
+  field,
   onLeaveSearch,
 }: {
   factory: FactorySnapshot;
   view: BoardView;
+  /** The search field while it is open. */
+  field: RefObject<HTMLInputElement | null>;
   /** Down or Return in the search field goes on to the cards. */
   onLeaveSearch: () => void;
 }) {
@@ -73,21 +103,78 @@ export function BoardTools({
   const { filter, searching } = view;
   const [filtering, setFiltering] = useState(false);
   const filterButton = useRef<HTMLButtonElement>(null);
-  const field = useRef<HTMLInputElement>(null);
   const wasSearching = useRef(searching);
   // Opened now, not found open on coming back: the caret goes in only when it was asked for.
   useEffect(() => {
     if (searching && !wasSearching.current) field.current?.focus();
     wasSearching.current = searching;
-  }, [searching]);
-  const chosen = filterCount(filter);
+  }, [searching, field]);
   const close = () => {
     setView(projectId, { searching: false, filter: { ...filter, text: "" } });
     onLeaveSearch();
   };
+  const chosen = filterCount(filter);
+  const needs = askingCards(factory).size;
+  const updates = updatesOf(factory);
+  const only = (key: "needsYou" | "updates", count: number, text: string, tip: string) =>
+    (count > 0 || filter[key]) && (
+      <button
+        type="button"
+        className={styles.only}
+        aria-pressed={filter[key]}
+        onClick={() => setFilter(projectId, { [key]: !filter[key] } satisfies Partial<BoardFilter>)}
+        {...tooltipAttrs(tip, undefined, true)}
+      >
+        <i aria-hidden="true" className={clsx(styles.dot, key === "updates" && styles.info)} />
+        {text}
+      </button>
+    );
   return (
     <div className={styles.tools}>
-      <SetAside cards={factory.setAside} offline={isFixed(factory)} />
+      {searching && (
+        <input
+          ref={field}
+          type="text"
+          className={styles.search}
+          value={filter.text}
+          placeholder={tx("Search cards")}
+          aria-label={tx("Search cards")}
+          autoComplete="off"
+          onChange={(e) => setFilter(projectId, { text: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              close();
+            } else if (e.key === "Enter" || e.key === "ArrowDown") {
+              e.preventDefault();
+              e.stopPropagation();
+              onLeaveSearch();
+            }
+          }}
+        />
+      )}
+      {only(
+        "needsYou",
+        needs,
+        needs === 1 ? tx("1 needs you") : tx`${needs} need you`,
+        tx("Show only the cards that wait for you"),
+      )}
+      {only(
+        "updates",
+        updates,
+        updates === 1 ? tx("1 update") : tx`${updates} updates`,
+        tx("Show only the cards that changed in Jira or Azure DevOps since you last looked"),
+      )}
+      <SyncButton factory={factory} />
+      <IconButton
+        icon="search"
+        title="Search Cards"
+        shortcut={formatBinding(isMacHost() ? "Meta+F" : "Ctrl+F")}
+        pressed={searching}
+        onClick={() => (searching ? close() : setView(projectId, { searching: true }))}
+      />
       <IconButton
         ref={filterButton}
         icon="filter"
@@ -107,92 +194,10 @@ export function BoardTools({
         open={filtering}
         onClose={() => setFiltering(false)}
         anchor={filterButton}
-        items={filtering ? filterItems(factory, filter) : []}
+        items={filtering ? filterItems(factory, view) : []}
         placement="bottom-end"
         aria-label={tx("Filter Cards")}
       />
-      {searching ? (
-        <span className={styles.search}>
-          <Icon name="search" size={14} />
-          <input
-            ref={field}
-            type="text"
-            value={filter.text}
-            placeholder={tx("Search cards")}
-            aria-label={tx("Search cards")}
-            onChange={(e) => setFilter(projectId, { text: e.target.value })}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                close();
-              } else if (e.key === "Enter" || e.key === "ArrowDown") {
-                e.preventDefault();
-                e.stopPropagation();
-                onLeaveSearch();
-              }
-            }}
-          />
-          <IconButton icon="close" size="small" title="Close Search" onClick={close} />
-        </span>
-      ) : (
-        <IconButton icon="search" title="Search Cards" onClick={() => setView(projectId, { searching: true })} />
-      )}
     </div>
-  );
-}
-
-function SetAside({ cards, offline }: { cards: readonly TaskCard[]; offline: boolean }) {
-  const tx = useTx();
-  const [open, setOpen] = useState(false);
-  const anchor = useRef<HTMLButtonElement>(null);
-  if (!cards.length) return null;
-  return (
-    <>
-      <button
-        ref={anchor}
-        type="button"
-        className={styles.link}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {tx`Set aside: ${cards.length}`}
-      </button>
-      <Popup
-        open={open}
-        onClose={() => setOpen(false)}
-        anchor={anchor}
-        placement="bottom-end"
-        role="dialog"
-        aria-label={tx("Set aside")}
-        className={styles.aside}
-      >
-        <ul>
-          {cards.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                className={styles.asideCard}
-                disabled={offline}
-                onClick={() => {
-                  setOpen(false);
-                  void executeAction("factory.task.open", { task: c.id });
-                }}
-              >
-                <b>
-                  #{c.id} {c.title}
-                </b>
-                <span>{c.hold?.text || c.line}</span>
-              </button>
-              <Button size="small" disabled={offline} onClick={() => void act({ type: "takeBack", task: c.id })}>
-                Take Back
-              </Button>
-            </li>
-          ))}
-        </ul>
-      </Popup>
-    </>
   );
 }

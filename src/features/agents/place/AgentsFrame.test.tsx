@@ -95,6 +95,16 @@ describe("the way back in the agents' tab", () => {
     expect(opened()).toEqual(["board"]);
   });
 
+  it("leaves the row of the views to a page that draws its own", () => {
+    disposers.push(registerAgentSource({ ...source, id: "own", drawsViews: (input) => input.kind === "board" }));
+    useAgentPlace.setState((s) => ({ sources: s.sources.filter((x) => x.id === "own"), picked: "lead" }));
+    const shown = show("board");
+    expect(screen.queryByRole("toolbar", { name: "Views" })).toBeNull();
+    shown.unmount();
+    show("live");
+    expect(screen.getByRole("toolbar", { name: "Views" })).toBeTruthy();
+  });
+
   it("stands before the views, then the page's own row, then what the source adds", () => {
     show("overview");
     const order = [

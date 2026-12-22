@@ -61,37 +61,40 @@ export function AgentsFrame({ input, children }: { input: EditorInput; children:
       if (!at || at === document.body || at.checkVisibility?.() === false) maybeEditorService()?.focus?.();
     });
   };
+  const ownViews = !!source?.drawsViews?.(input);
   return (
     <div className={styles.frame} data-agents-tab={picked ?? ""} onKeyDown={onKeyDown}>
-      <div className={styles.bar} role="toolbar" aria-label={tx("Views")}>
-        {back && (
-          <Button
-            size="small"
-            variant="secondary"
-            icon="chevron-left"
-            className={styles.back}
-            onClick={goBack}
-            {...tooltipAttrs(
-              back.view.id === "board" ? tx("Back to the Board") : tx`Back to ${back.view.title}`,
-              "Esc",
-              true,
-            )}
-          >
-            {back.view.title}
-          </Button>
-        )}
-        {views.length > 0 && (view || picked !== home?.row) && (
-          <SegmentedControl
-            aria-label={tx("What to look at")}
-            value={view?.id ?? ""}
-            options={views.map((v) => ({ value: v.id, label: v.title }))}
-            onChange={(id) => showAgentView(picked!, id)}
-          />
-        )}
-        {!view && <span className={styles.page}>{ownTitle(input)}</span>}
-        <div ref={setBar} className={styles.own} />
-        {picked !== null && Tools && view && <Tools row={picked} input={input} />}
-      </div>
+      {!ownViews && (
+        <div className={styles.bar} role="toolbar" aria-label={tx("Views")}>
+          {back && (
+            <Button
+              size="small"
+              variant="secondary"
+              icon="chevron-left"
+              className={styles.back}
+              onClick={goBack}
+              {...tooltipAttrs(
+                back.view.id === "board" ? tx("Back to the Board") : tx`Back to ${back.view.title}`,
+                "Esc",
+                true,
+              )}
+            >
+              {back.view.title}
+            </Button>
+          )}
+          {views.length > 0 && (view || picked !== home?.row) && (
+            <SegmentedControl
+              aria-label={tx("What to look at")}
+              value={view?.id ?? ""}
+              options={views.map((v) => ({ value: v.id, label: v.title }))}
+              onChange={(id) => showAgentView(picked!, id)}
+            />
+          )}
+          {!view && <span className={styles.page}>{ownTitle(input)}</span>}
+          <div ref={setBar} className={styles.own} />
+          {picked !== null && Tools && view && <Tools row={picked} input={input} />}
+        </div>
+      )}
       <div className={styles.view}>
         <AgentsBarProvider value={bar}>{children}</AgentsBarProvider>
       </div>
