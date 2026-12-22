@@ -81,6 +81,13 @@ function Place({ text, tip, task }: { text: string; tip: string; task: number })
   );
 }
 
+/** The host says how the checks went in words that end with it. */
+function BuildIcon({ checks }: { checks: string }) {
+  if (checks.endsWith("passed")) return <Icon name="check" size={14} className={styles.passed} />;
+  if (checks.endsWith("failed")) return <Icon name="close" size={14} className={styles.bad} />;
+  return <Icon name="run" size={14} className={styles.muted} />;
+}
+
 function NowWith({ detail, factory, asks }: { detail: TaskDetail; factory: FactorySnapshot; asks: boolean }) {
   const tx = useTx();
   const { card } = detail;
@@ -236,7 +243,7 @@ export function Properties({
           </Row>
         )}
         {pr?.checks && (
-          <Row label={tx("Build")} icon={<Icon name="run" size={14} className={styles.muted} />}>
+          <Row label={tx("Build")} icon={<BuildIcon checks={pr.checks} />}>
             <span className={styles.quiet}>{pr.checks}</span>
           </Row>
         )}

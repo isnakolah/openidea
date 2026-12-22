@@ -89,10 +89,10 @@ function Row({
   const tx = useTx();
   const id = useId();
   const did = didFor(check, detail, factory);
-  const failed = state === "failed" || state === "noRunner";
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const open = did.length > 0 && (chosen ?? failed);
+  const [open, setOpen] = useState(false);
   const last = did.at(-1);
+  // One that went wrong says why without being opened.
+  const why = !open && (state === "failed" || state === "noRunner") ? last : undefined;
   const roles = [...new Set(did.map((d) => d.role))];
   const tip = !did.length
     ? tx("Nothing done for it yet")
@@ -107,28 +107,32 @@ function Row({
         aria-expanded={did.length ? open : undefined}
         aria-controls={open ? id : undefined}
         aria-disabled={!did.length || undefined}
-        onClick={() => did.length && setChosen(!open)}
+        onClick={() => did.length && setOpen(!open)}
         {...tooltipAttrs(tip, undefined, true)}
       >
         <StateIcon state={state} />
         <span className={clsx(styles.text, open && styles.whole)}>
           <CodeText>{check.text}</CodeText>
         </span>
-        <span className={styles.why}>{!open && failed && last?.text}</span>
-        {!open && (
+        {!open && !why && (
           <span className={styles.faces}>
             {roles.map((role) => (
               <RoleFace key={role} role={role} size={16} />
             ))}
           </span>
         )}
-        <time>{!open && last?.atMs != null && clock(last.atMs)}</time>
+        {!open && !why && <time>{last?.atMs != null && clock(last.atMs)}</time>}
       </button>
       {open && (
         <ul id={id} className={styles.did}>
           {did.map((d) => (
             <Line key={d.key} did={d} task={detail.card.id} />
           ))}
+        </ul>
+      )}
+      {why && (
+        <ul className={styles.did}>
+          <Line did={why} task={detail.card.id} />
         </ul>
       )}
     </li>

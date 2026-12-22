@@ -102,6 +102,9 @@
 .quiet {
   color: var(--fg-secondary);
 }
+.passed {
+  color: var(--success);
+}
 .faint {
   color: var(--fg-faint);
 }

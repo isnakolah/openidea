@@ -71,11 +71,11 @@ function Merge({ detail, what }: { detail: TaskDetail; what: Extract<What, { kin
         <>
           {detail.workspace.state === "ready" && (
             <Do primary run={() => executeAction("factory.task.merge", { task: id })}>
-              Open the Merge
+              {tx("Open the Merge")}
             </Do>
           )}
-          {asked && <Do run={() => settleMerge(detail, "builder")}>Let the Builder Do It</Do>}
-          {asked && <Do run={() => settleMerge(detail, "merged")}>I Merged It</Do>}
+          {asked && <Do run={() => settleMerge(detail, "builder")}>{tx("Let the Builder Do It")}</Do>}
+          {asked && <Do run={() => settleMerge(detail, "merged")}>{tx("I Merged It")}</Do>}
         </>
       }
     >
@@ -98,7 +98,7 @@ export function Trouble({ detail, what }: { detail: TaskDetail; what: What }) {
   switch (what.kind) {
     case "offline":
       return (
-        <Strip actions={<Do run={reconnect}>Reconnect</Do>}>
+        <Strip actions={<Do run={reconnect}>{tx("Reconnect")}</Do>}>
           {tx`${what.host} is not connected. This is what was here last.`}
         </Strip>
       );
@@ -111,8 +111,8 @@ export function Trouble({ detail, what }: { detail: TaskDetail; what: What }) {
         <Strip
           actions={
             <>
-              <Do run={() => executeAction("factory.task.restart", { task: id })}>Restart It Now</Do>
-              <Do run={() => giveToAnother(id, what.role)}>Give It to Someone Else</Do>
+              <Do run={() => executeAction("factory.task.restart", { task: id })}>{tx("Restart It Now")}</Do>
+              <Do run={() => giveToAnother(id, what.role)}>{tx("Give It to Someone Else")}</Do>
             </>
           }
         >
@@ -127,14 +127,14 @@ export function Trouble({ detail, what }: { detail: TaskDetail; what: What }) {
         <Strip
           actions={
             reason === "setAside" ? (
-              <Do run={() => act({ type: "takeBack", task: id })}>Go On with It</Do>
+              <Do run={() => act({ type: "takeBack", task: id })}>{tx("Go On with It")}</Do>
             ) : (
               <>
                 <Do run={() => executeAction("factory.task.restart", { task: id })}>
-                  {reason === "missingRunner" ? "Try Again" : "Restart It Now"}
+                  {tx(reason === "missingRunner" ? "Try Again" : "Restart It Now")}
                 </Do>
                 {reason === "failedRestarts" && (
-                  <Do run={() => giveToAnother(id, role)}>Give It to Someone Else</Do>
+                  <Do run={() => giveToAnother(id, role)}>{tx("Give It to Someone Else")}</Do>
                 )}
               </>
             )

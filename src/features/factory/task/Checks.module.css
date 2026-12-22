@@ -93,18 +93,9 @@
   padding: 6px 0;
   white-space: normal;
 }
-.why {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--danger);
-  font-size: var(--fs-small);
-  text-align: end;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .faces {
   display: flex;
+  margin-inline-start: auto;
   flex: none;
   gap: var(--space-0-5);
 }
