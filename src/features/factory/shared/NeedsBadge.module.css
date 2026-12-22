@@ -1,0 +1,185 @@
+/* Above the press area that covers a card. */
+.badge {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  border-radius: var(--radius-small);
+  color: var(--warning);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge:hover,
+.badge[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+
+.badge:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.card {
+  height: 17px;
+  margin: -1px 0 -1px -4px;
+  padding: 0 5px 0 3px;
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+
+.row {
+  height: 18px;
+  padding: 0 5px 0 3px;
+  font-size: var(--fs-small);
+}
+
+.icon {
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+}
+
+.question {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px 10px 10px 12px;
+}
+
+.question > * {
+  flex: none;
+}
+
+.question h3 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.question h3:focus {
+  outline: none;
+}
+
+.question p {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.question p > b {
+  font-weight: 600;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 22px;
+  font-size: var(--fs-small);
+}
+
+.bell {
+  flex: none;
+  color: var(--warning);
+}
+
+.number {
+  flex: none;
+  font-family: var(--font-mono);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waited {
+  flex: none;
+  color: var(--fg-muted);
+  white-space: nowrap;
+}
+
+.question > .changed,
+.words > .wrong {
+  color: var(--warning);
+}
+
+.answers {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin-top: 4px;
+}
+
+/* A long answer is read whole. */
+.answers > button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--h-control);
+  padding-block: 3px;
+  line-height: 16px;
+  white-space: normal;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: 4px;
+}
+
+.words textarea {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-height: 160px;
+  padding: 5px 8px;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  outline: none;
+  background: var(--bg-field);
+  box-shadow: inset 0 0 0 1px var(--border-button);
+  color: var(--fg);
+  font: inherit;
+  line-height: 18px;
+}
+
+.words textarea::placeholder {
+  color: var(--fg-secondary);
+}
+
+.words textarea:focus {
+  box-shadow:
+    inset 0 0 0 1px var(--focus-ring),
+    0 0 0 1px var(--focus-ring);
+}
+
+.words textarea[aria-invalid="true"] {
+  box-shadow:
+    inset 0 0 0 1px var(--danger),
+    0 0 0 1px var(--danger);
+}

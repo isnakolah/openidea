@@ -176,6 +176,11 @@ html[data-os="windows"] {
   --agent-claude: #d97757;
   --agent-default: #dfe1e5;
   --fg-on-agent: #191a1c;
+  /* factory team (the face of each role; the others are drawn in the text colour) */
+  --role-lead: #b3ae60;
+  --role-builder: #2aa395;
+  --role-tester: var(--success);
+  --role-reviewer: #c77dbb;
   /* profiler flame graph: warm, low-contrast frames; search matches in the accent */
   --flame-1: color-mix(in srgb, var(--warning) 45%, var(--bg-elev));
   --flame-2: color-mix(in srgb, var(--warning) 32%, var(--bg-elev));
@@ -800,6 +805,12 @@ html[data-os="windows"] {
   --agent-default: #494b57;
   --fg-on-agent: #ffffff;
 
+  /* factory team (the face of each role; the others are drawn in the text colour) */
+  --role-lead: #9e880d;
+  --role-builder: #1f9483;
+  --role-tester: var(--success);
+  --role-reviewer: #871094;
+
   /* syntax (Light scheme + Default / Python defaults) */
   --syn-keyword: #0033b3;
   --syn-string: #067d17;
@@ -1173,6 +1184,11 @@ html[data-os="windows"] {
   --agent-claude: #ff9a70;
   --agent-default: #ffffff;
   --fg-on-agent: #000000;
+
+  --role-lead: #d6d17a;
+  --role-builder: #4ad9c0;
+  --role-tester: var(--success);
+  --role-reviewer: #e0a0d6;
 
   --syn-keyword: #e8a885;
   --syn-string: #8ccc94;
@@ -1555,6 +1571,10 @@ html[data-os="windows"] {
   --agent-claude: var(--palette-orange);
   --agent-default: var(--palette-fg);
   --fg-on-agent: var(--palette-bg);
+  --role-lead: var(--palette-yellow);
+  --role-builder: var(--palette-cyan);
+  --role-tester: var(--success);
+  --role-reviewer: var(--palette-magenta);
   --syn-link: var(--palette-blue);
   --link-hover: var(--palette-cyan);
   --danger: var(--palette-red);

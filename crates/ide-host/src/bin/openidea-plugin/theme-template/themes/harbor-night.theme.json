@@ -92,6 +92,12 @@
     "--agent-default": "#dfe1e5",
     "--fg-on-agent": "#191a1c",
 
+    // Factory team
+    "--role-lead": "#b3ae60",
+    "--role-builder": "#2b9e93",
+    "--role-tester": "var(--success)",
+    "--role-reviewer": "#b78cf2",
+
     // Repository colours
     "--repo-color-1": "#865762",
     "--repo-color-2": "#436946",
