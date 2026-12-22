@@ -1,5 +1,5 @@
 /** Answers the factory's calls from the current scene; simple changes are applied to it. */
-import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard } from "@/platform/ipc";
+import type { FactoryAction, FactoryReceipt, FactorySnapshot, Limits, Message, TaskCard } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
@@ -114,6 +114,20 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
   }
 }
 
+function withNewLimits(factory: FactorySnapshot, limits: Limits): FactorySnapshot {
+  const { usage } = factory;
+  const meters = {
+    cpuCores: { ...usage.cpuCores, limit: limits.cpuCores },
+    memoryGb: { ...usage.memoryGb, limit: limits.memoryGb },
+    diskGb: { ...usage.diskGb, limit: limits.diskGb },
+    spendUsd: { ...usage.spendUsd, limit: limits.spendUsd },
+  };
+  // More memory lets in what waits for it, as the host does at its next look.
+  const room = limits.memoryGb === null || limits.memoryGb > usage.memoryGb.used;
+  const queue = usage.queue?.filter((s) => !(room && s.reason === "memory"));
+  return { ...factory, limits, usage: { ...usage, ...meters, queue } };
+}
+
 export const sampleClient: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
@@ -157,7 +171,7 @@ export const sampleClient: FactoryClient = {
       next = { ...next, decisions: next.decisions.filter((d) => d.id !== action.decision) };
     else if (action.type === "dismissRecap") next = { ...next, recap: null };
     else if (action.type === "dismissResumed") next = { ...next, resumed: null };
-    else if (action.type === "setLimits") next = { ...next, limits: action.limits };
+    else if (action.type === "setLimits") next = withNewLimits(next, action.limits);
     else if (action.type.startsWith("design") && scene.design) {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;

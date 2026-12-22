@@ -132,7 +132,13 @@ export function activateManage(): () => void {
       restorable: true,
     }),
     registerOverlay({ id: MANAGE_TAB, component: ManageOverlays }),
-    registerStatusItem({ id: "factory.spend", align: "right", priority: 58, component: SpendStatus }),
+    registerStatusItem({
+      id: "factory.spend",
+      title: "Factory limits",
+      align: "right",
+      priority: 58,
+      component: SpendStatus,
+    }),
     offerHistory(),
     useFactory.subscribe((s, before) => {
       if (s.factory?.projectId !== before.factory?.projectId)
@@ -142,8 +148,8 @@ export function activateManage(): () => void {
       factoryAction({
         id: "factory.limits.open",
         title: "Show Factory Limits",
-        description: "What is used, reserved and held, and what finished tasks cost.",
-        keywords: ["cost", "spend", "memory", "disk", "processor"],
+        description: "What the project uses of this computer, the plan and the budget, and what waits for room.",
+        keywords: ["cost", "spend", "memory", "disk", "processor", "plan", "queue"],
         run: () => showPopup("limits"),
       }),
       factoryAction({

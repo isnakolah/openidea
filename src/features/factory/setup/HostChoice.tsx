@@ -171,8 +171,7 @@ function HostChoice({ current }: { current: FactoryHost }) {
                 <T>The processor and memory limits are enforced here.</T>
               ) : (
                 <T>
-                  The limits are not enforced here. Use is measured, and the factory holds new starts when a limit is
-                  reached.
+                  At a limit, new starts wait in line. A worker that already runs is not stopped, so it can go past it.
                 </T>
               )}
             </Fact>

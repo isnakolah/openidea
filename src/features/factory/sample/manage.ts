@@ -23,10 +23,10 @@ const GB = 1e9;
 
 /** 10:10 with a record behind it and the disk question open. */
 export const usage = (): Usage => ({
-  spendUsd: meter(21, 60, { reserved: 28, enforced: false }),
+  spendUsd: meter(21, 60, { reserved: 28 }),
   cpuCores: meter(5, 8, { reserved: 6, peak: 7 }),
   memoryGb: meter(11, 16, { reserved: 13, peak: 13.4 }),
-  diskGb: meter(18, 40, { reserved: 26, peak: 19, enforced: false }),
+  diskGb: meter(18, 40, { reserved: 26, peak: 19 }),
   record: [
     {
       atMs: at("02:10", -1),
