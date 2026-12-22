@@ -32,12 +32,13 @@ export function CodeLines({
 }) {
   const [colours, setColours] = useState<{ text: string; of: Colours } | null>(null);
   const lines = useMemo(() => {
+    const out: { start: number; text: string }[] = [];
     let from = 0;
-    return text.split("\n").map((line) => {
-      const start = from;
+    for (const line of text.split("\n")) {
+      out.push({ start: from, text: line.replace(/\r$/, "") });
       from += line.length + 1;
-      return { start, text: line.replace(/\r$/, "") };
-    });
+    }
+    return out;
   }, [text]);
   useEffect(() => {
     let live = true;

@@ -18,7 +18,7 @@ export function PlaceStatus() {
   return (
     <span className={styles.place} {...tooltipAttrs(tx`The files of #${front}: ${path}`, undefined, true)}>
       {crumbs.map((name, i) => (
-        <span key={`${i}:${name}`}>
+        <span key={crumbs.slice(0, i + 1).join("/")}>
           {i > 0 && <Icon name="chevron-right" size={12} />}
           {name}
         </span>

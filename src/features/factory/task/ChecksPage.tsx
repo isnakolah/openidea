@@ -109,10 +109,13 @@ export function ChecksPage({ detail }: { detail: TaskDetail }) {
   const files = useMemo(() => filesOf(detail, project, folder), [detail, project, folder]);
 
   // Opened from a check or a run: that one is shown.
+  const [opened, setOpened] = useState<typeof at>(null);
+  if (opened !== at) {
+    setOpened(at);
+    if (at?.check) setPicked(`check:${at.check}`);
+  }
   useEffect(() => {
-    if (!at?.check) return;
-    setPicked(`check:${at.check}`);
-    useChecksView.setState({ mode: "tests" });
+    if (at?.check) useChecksView.setState({ mode: "tests" });
   }, [at]);
 
   const all = useMemo(() => rowsOf(detail, runs), [detail, runs]);

@@ -203,6 +203,7 @@ export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const who = lead(factory);
   if (!Talk) return <Waiting />;
   return (
+    // oxlint-disable-next-line react/static-components -- the agents feature registers one view; it is not made here
     <Talk
       key={talkId()}
       id={talkId()}
@@ -237,6 +238,7 @@ export function NewTalk({ factory }: { factory: FactorySnapshot }) {
   const { host } = factory;
   if (!Talk) return <Waiting />;
   return (
+    // oxlint-disable-next-line react/static-components -- the agents feature registers one view; it is not made here
     <Talk
       key="new"
       id={`${talkId()}:new`}

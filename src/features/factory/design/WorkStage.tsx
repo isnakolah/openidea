@@ -60,11 +60,13 @@ const openNote = (id: string) => useWorkDesign.setState((s) => ({ note: s.note =
 /** A drawing as narrow as this is a phone's. */
 const PHONE = 480;
 
+const NO_NOTES: readonly DesignComment[] = [];
+
 /** Drawings as they lie to each other, on their own paper, with the notes that were put on them. */
 function Drawing({
   frames,
   scale,
-  notes = [],
+  notes = NO_NOTES,
   children,
 }: {
   frames: readonly DesignFrame[];

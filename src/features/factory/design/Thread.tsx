@@ -93,10 +93,12 @@ export function ThreadMessages({ comment }: { comment: DesignComment }) {
 /** What a change is held against: the entry as it was in an earlier version. */
 type Before = NonNullable<ReturnType<typeof useDesign.getState>["compare"]>;
 
+const showBefore = (compare: Before) => useDesign.setState({ compare });
+
 /** What the person can do with the comment. `onBefore` shows the version before it elsewhere than here. */
 export function ThreadActions({
   comment,
-  onBefore = (compare) => useDesign.setState({ compare }),
+  onBefore = showBefore,
 }: {
   comment: DesignComment;
   onBefore?: (before: Before) => void;

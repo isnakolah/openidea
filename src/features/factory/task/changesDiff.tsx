@@ -152,7 +152,8 @@ const askGutter = (ask: (line: number) => void): Extension =>
   });
 
 /** The diff built last, for the action without a line of its own. */
-let shown: ChangesDiff | null = null;
+/** The diff that is on the screen. */
+const shown: { diff: ChangesDiff | null } = { diff: null };
 
 class ChangesDiff implements DiffViewerContribution {
   private host: DiffViewerHost | null = null;
@@ -182,11 +183,11 @@ class ChangesDiff implements DiffViewerContribution {
 
   attach(host: DiffViewerHost) {
     this.host = host;
-    shown = this;
+    shown.diff = this;
     this.push();
     return () => {
       if (this.host === host) this.host = null;
-      if (shown === this) shown = null;
+      if (shown.diff === this) shown.diff = null;
     };
   }
 
@@ -246,8 +247,8 @@ class ChangesDiff implements DiffViewerContribution {
   }
 }
 
-export const canAskAboutLine = () => shown !== null;
-export const askAboutLineAtCaret = () => shown?.askAtCaret();
+export const canAskAboutLine = () => shown.diff !== null;
+export const askAboutLineAtCaret = () => shown.diff?.askAtCaret();
 
 const isContext = (c: DiffData["context"]): c is ChangesContext => c?.kind === CHANGES_CONTEXT;
 
