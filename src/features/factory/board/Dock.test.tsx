@@ -1,0 +1,126 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Decision } from "@/platform/ipc";
+import { at } from "../sample/people";
+import { sampleClient } from "../sample/client";
+import { setScene } from "../sample/scene";
+import { card, decision, tableForTwo } from "../sample/table";
+import { setNow } from "../shared/format";
+import { useFactory } from "../store";
+import { Dock } from "./Dock";
+import { useWaits } from "./waits";
+
+const options = [
+  { id: "add", label: "Add It", detail: null, recommended: true },
+  { id: "no", label: "Keep As Is", detail: null, recommended: false },
+];
+const refusal = decision("a", "Add the opening time?", at("15:03"), {
+  task: 52,
+  why: "It changes the API.",
+  options,
+  blocks: [52],
+});
+const deposit = decision("b", "Change the payment rule?", at("15:04"), { task: 50, options, blocks: [50] });
+const photos = decision("c", "Keep the old photos?", at("14:00"), { task: 53, options });
+
+function Shown() {
+  const factory = useFactory((s) => s.factory);
+  return factory ? <Dock factory={factory} /> : null;
+}
+function show(...decisions: Decision[]) {
+  const factory = {
+    ...tableForTwo(),
+    cards: [
+      card(50, { state: "building", title: "Deposits" }),
+      card(52, { state: "review", title: "Refuse orders" }),
+      card(53, { state: "building", title: "Staff view" }),
+    ],
+    decisions,
+  };
+  setScene({ factory });
+  useFactory.setState({ ...useFactory.getInitialState(), factory }, true);
+  render(<Shown />);
+}
+const dock = () => screen.getByRole("region", { name: "Waits for you" });
+const open = (question: string) => within(dock()).getByRole("group", { name: question });
+const shut = () =>
+  within(dock())
+    .queryAllByRole("button", { expanded: false })
+    .map((b) => b.textContent);
+
+beforeEach(() => {
+  setNow(at("15:07"));
+  localStorage.clear();
+  useWaits.setState({ open: null, later: [] });
+});
+afterEach(() => {
+  cleanup();
+  setScene(null);
+  setNow(null);
+  vi.restoreAllMocks();
+});
+
+describe("the dock", () => {
+  it("opens what is most urgent, has the rest in one line each, and counts both kinds", () => {
+    show(photos, deposit, refusal);
+    expect(within(dock()).getByText("2 blocking")).toBeInTheDocument();
+    expect(within(dock()).getByText("1 not blocking")).toBeInTheDocument();
+    const first = open("Add the opening time?");
+    expect(first).toHaveTextContent("It changes the API.");
+    expect(first).toHaveTextContent("Blocks it");
+    expect(shut()).toEqual(["#50Change the payment rule?", "#53Keep the old photos?"]);
+  });
+
+  it("is not there when nothing waits", () => {
+    show();
+    expect(screen.queryByRole("region", { name: "Waits for you" })).toBeNull();
+  });
+
+  it("opens another in place, and the keyboard goes to its question", () => {
+    show(refusal, deposit);
+    fireEvent.click(screen.getByRole("button", { name: /Change the payment rule/ }));
+    expect(open("Change the payment rule?")).toBeInTheDocument();
+    expect(shut()).toEqual(["#52Add the opening time?"]);
+    expect(document.activeElement).toHaveTextContent("Change the payment rule?");
+  });
+
+  it("answers, and goes on to the next question", async () => {
+    const act = vi.spyOn(sampleClient, "act");
+    show(refusal, deposit);
+    fireEvent.click(screen.getByRole("button", { name: "Add It" }));
+    await waitFor(() => expect(open("Change the payment rule?")).toBeInTheDocument());
+    expect(act).toHaveBeenCalledWith({ type: "decide", decision: "a", revision: 1, option: "add", note: null });
+    expect(document.activeElement).toHaveTextContent("Change the payment rule?");
+  });
+
+  it("takes an answer in the person's own words", async () => {
+    const act = vi.spyOn(sampleClient, "act");
+    show(refusal);
+    fireEvent.click(screen.getByRole("button", { name: "Other…" }));
+    const box = screen.getByRole("textbox", { name: "Your answer" });
+    fireEvent.change(box, { target: { value: "Only for web orders" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await waitFor(() =>
+      expect(act).toHaveBeenCalledWith(expect.objectContaining({ option: "own", note: "Only for web orders" })),
+    );
+  });
+
+  it("says when the question changed, and decides nothing", async () => {
+    vi.spyOn(sampleClient, "act").mockRejectedValue(new Error("changed"));
+    show(refusal);
+    setScene({ factory: { ...useFactory.getState().factory!, decisions: [{ ...refusal, revision: 2 }] } });
+    fireEvent.click(screen.getByRole("button", { name: "Add It" }));
+    expect(await screen.findByText(/The question changed in the meantime/)).toBeInTheDocument();
+    expect(open("Add the opening time?")).toBeInTheDocument();
+  });
+
+  it("puts off only what does not block", () => {
+    show(refusal, photos);
+    expect(screen.queryByRole("button", { name: "Later" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Keep the old photos/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(shut()).toEqual([]);
+    expect(open("Add the opening time?")).toBeInTheDocument();
+    expect(within(dock()).queryByText(/not blocking/)).toBeNull();
+  });
+});

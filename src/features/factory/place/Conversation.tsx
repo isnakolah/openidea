@@ -1,71 +1,77 @@
-/** The one conversation the person has: with the Lead, about the whole work or one task, in the agents' chat. */
-import { useCallback, useMemo, type ReactNode } from "react";
-import { tx, useTx } from "@/platform/i18n";
-import type { Decision, FactorySnapshot, Message, TaskDetail } from "@/platform/ipc";
+/** The person's one conversation with the Lead, about any part of the work, in the agents' chat. */
+import { useMemo, type ReactNode } from "react";
+import { executeAction } from "@/platform/actions";
+import { useTx } from "@/platform/i18n";
+import type { FactorySnapshot, Message, PassedOn, Role } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { Button, Spinner } from "@/ui";
-import {
-  AGENTS_WINDOW,
-  pickAgent,
-  toolWindowService,
-  useTalkView,
-  writeInTalk,
-  type TalkLine,
-  type TalkQuestion,
-  type TalkSent,
-} from "@/workbench/contributions";
-import { isFixed, lead, waitingDecisions } from "../board/model";
+import { Button, Icon, Spinner, tooltipAttrs } from "@/ui";
+import { pickAgent, useTalkView, type TalkLine, type TalkSent } from "@/workbench/contributions";
+import { Dock } from "../board/Dock";
+import { lead, leadAway } from "../board/model";
 import { recorded } from "../shared/attachments";
-import { answerDecision, inOrder, wantsWords, suggestedTicket, ticketIn, wantsTicket } from "../shared/decide";
-import { ProofTag } from "../shared/Message";
+import { MessageView } from "../shared/Message";
 import { TaskRef } from "../shared/ui";
-import { act, refused, useFactory } from "../store";
+import { act, refused } from "../store";
 import { ProofPicture } from "../task/parts";
 import { usePlace } from "../task/open";
-import { asksBack, doingNow, standing, talkOf } from "./talk";
-import { holderOf, LEAD_ROW, taskRow } from "./rows";
+import { About } from "./About";
+import { aboutOf, chooseTask, emptyBox, openBox, talkId, useActiveInput, useBox, usePage, type Page } from "./context";
+import { LEAD_ROW, taskRow } from "./rows";
+import { awaited, passedBy, talkOf } from "./talk";
 import styles from "./place.module.css";
 
 type TalkNews = { atMs: number; node: ReactNode };
 const NO_LINES: readonly TalkLine[] = [];
+const NONE_PASSED: readonly PassedOn[] = [];
 
-const talkId = (task: number | null) =>
-  `factory:${useFactory.getState().factory?.projectId ?? ""}:${task === null ? "lead" : task}`;
+const ROLES: Record<Role, string> = {
+  lead: "Lead",
+  builder: "Builder",
+  tester: "Tester",
+  designer: "Designer",
+  architect: "Architect",
+  reviewer: "Reviewer",
+  specialist: "Specialist",
+};
 
-/** Puts the caret in the conversation's message box, after `words` when they are not there yet. */
+/** Puts the caret in the Lead's message box, after `words` when they are not there yet; about `task`, if given. */
 export function writeToLead(task: number | null, words = ""): void {
-  pickAgent(task === null ? LEAD_ROW : taskRow(task), { quiet: true });
-  toolWindowService().show(AGENTS_WINDOW, false);
-  writeInTalk(talkId(task), words);
+  if (task !== null) chooseTask(task);
+  openBox(words);
 }
 
-function Below({
+/** Under a message: what it was about, what it carries, and what became of it. */
+function Under({
   message,
-  about,
+  passed,
+  held,
   ready,
 }: {
-  message: Message | null;
-  about: number | null;
+  message: Message;
+  /** What was handed to a task out of it. */
+  passed: readonly PassedOn[];
+  /** The Lead doesn't answer, so it was not delivered. */
+  held: boolean;
+  /** The task it is about is done, and nothing was said since. */
   ready: boolean;
-}): ReactNode {
-  const proof = message?.proof ?? [];
-  const pictures = proof.filter((p) => p.kind === "screenshot");
-  const others = proof.filter((p) => p.kind !== "screenshot");
-  const task = message?.task ?? about;
+}) {
+  const t = useTx();
+  const { task, about } = message;
   return (
     <>
-      {pictures.map((p) => (
-        <div key={p.digest} className={styles.picture}>
-          <ProofPicture proof={p} />
-        </div>
-      ))}
-      {others.length > 0 && (
-        <div className={styles.files}>
-          {others.map((p) => (
-            <ProofTag key={p.digest} proof={p} />
-          ))}
+      {about?.quote && (
+        <div className={styles.quote} {...tooltipAttrs(about.quote.text, undefined, true)}>
+          <Icon name="toolwindow-comments" size={12} />
+          <span>{about.quote.label}</span>
         </div>
       )}
+      {message.proof
+        .filter((p) => p.kind === "screenshot")
+        .map((p) => (
+          <div key={p.digest} className={styles.picture}>
+            <ProofPicture proof={p} />
+          </div>
+        ))}
       {ready && task !== null && (
         <div className={styles.ready}>
           <Button size="small" icon="run" onClick={() => pickAgent(taskRow(task), { view: "overview" })}>
@@ -76,166 +82,174 @@ function Below({
           </Button>
         </div>
       )}
-      {about === null && message?.task != null && (
+      {task !== null && (
         <small className={styles.about}>
-          <TaskRef id={message.task} />
+          <TaskRef id={task} />
         </small>
+      )}
+      {passed.map((p) => {
+        const role = t(ROLES[p.to]);
+        return (
+          <button
+            key={p.message}
+            type="button"
+            className={styles.passed}
+            onClick={() => void executeAction("factory.task.showMessage", { message: p.message, task: p.task })}
+            {...tooltipAttrs("Open the task")}
+          >
+            <Icon name="check" size={12} />
+            <span>{t`Your note is on #${p.task}, for the ${role}`}</span>
+          </button>
+        );
+      })}
+      {held && (
+        <div className={styles.held} role="status">
+          <Icon name="clock" size={12} />
+          <span>{t("Not delivered yet. It is sent when the Lead answers again")}</span>
+        </div>
       )}
     </>
   );
 }
 
-const asksTicket = (d: Decision): boolean => d.options.some(wantsTicket);
+/** The record's own message, without what the lines under it say in the Lead's words. */
+const bare = (m: Message): Message => ({
+  ...m,
+  deliveries: [],
+  proof: m.proof.filter((p) => p.kind !== "screenshot"),
+});
 
-function questionOf(waiting: readonly Decision[]): TalkQuestion | null {
-  const [d] = waiting;
-  if (!d) return null;
-  const suggested = suggestedTicket(d);
-  return {
-    id: `${d.id}:${d.revision}`,
-    text: d.question,
-    // Asking for a change is saying it: that is what the message box under the question is for.
-    // A ticket the record already names is one press away; another one is written.
-    options: inOrder(d.options).flatMap((o) =>
-      wantsTicket(o) && suggested ? [{ ...o, label: tx`Link ${suggested}` }] : wantsWords(o) ? [] : [o],
-    ),
-    more: waiting.length - 1,
-    answer: async (option) => {
-      const outcome = await answerDecision(d, option, asksTicket(d) && option === "link" ? suggested : null);
-      if (outcome === "stale") throw new Error(tx("The question changed in the meantime. Read it again."));
-    },
-  };
+const isHeldBack = (m: Message) => m.deliveries.some((d) => d.state === "queued" || d.state === "notDelivered");
+
+function useLines(factory: FactorySnapshot): { lines: readonly TalkLine[]; open: boolean } {
+  const { leadTalk, decisions, members, cards } = factory;
+  const away = leadAway(factory);
+  return useMemo(() => {
+    const said = talkOf(leadTalk, decisions, members);
+    const passed = passedBy(said);
+    const last = said.at(-1);
+    const lines = said.map((l): TalkLine => {
+      if (l.kind === "answered") return l;
+      const { kind, id, atMs, message } = l;
+      const done = cards.some((c) => c.id === message.task && c.state === "done");
+      return {
+        kind,
+        id,
+        atMs,
+        text: message.text,
+        node: (
+          <MessageView message={bare(message)} members={members}>
+            <Under
+              message={message}
+              passed={passed.get(id) ?? NONE_PASSED}
+              held={away && kind === "you" && isHeldBack(message)}
+              ready={l === last && done}
+            />
+          </MessageView>
+        ),
+      };
+    });
+    return { lines, open: awaited(said) };
+  }, [leadTalk, decisions, members, cards, away]);
 }
 
-function LeadTalk({
-  factory,
-  detail,
-  task,
-  news,
-  fresh,
-}: {
+function usePlaceholder(factory: FactorySnapshot, page: Page | null, quoted: boolean): string {
+  const t = useTx();
+  const { surface } = factory.kind;
+  const playing = useActiveInput()?.kind === surface && surface === "game";
+  if (quoted) return t("Ask the Lead about this comment");
+  if (page?.ticket) return t`Ask the Lead about ${page.ticket}`;
+  if (page?.task != null) return t`Ask the Lead about #${page.task}, or any task`;
+  if (playing) return t("Message the Lead, or pause and point at it");
+  return factory.cards.length ? t("Message the Lead") : t("What do you want built next?");
+}
+
+/** Sends to the Lead what `message` holds, with what it is about; false keeps the draft. */
+async function ask({ text, files, images }: TalkSent, about: ReturnType<typeof aboutOf>): Promise<boolean> {
+  let proof;
+  try {
+    proof = await recorded({ files, images });
+  } catch (error) {
+    refused("The file could not be added", error);
+    return false;
+  }
+  return (await act({ type: "askLead", text, about, proof })) !== null;
+}
+
+const Waiting = () => (
+  <div className={styles.waiting}>
+    <Spinner size={18} />
+  </div>
+);
+
+interface WorkTalkProps {
   factory: FactorySnapshot;
-  detail: TaskDetail | undefined;
-  /** `null` for the whole work. */
-  task: number | null;
+  /** Stands where it belongs in time. */
   news?: TalkNews;
-  /** Only the box: a new message, sent into the conversation. */
-  fresh?: boolean;
-}) {
+  /** After the last message. */
+  after?: ReactNode;
+}
+
+export function WorkTalk({ factory, news, after }: WorkTalkProps) {
   const t = useTx();
   const Talk = useTalkView((s) => s.view?.Talk);
   const root = useProject((s) => s.project?.root) ?? "";
   const show = usePlace((s) => s.show);
-  const { members, host, decisions, leadTalk } = factory;
-  const messages = task === null ? leadTalk : detail?.messages;
-  const known = useMemo(
-    () => [...decisions, ...(detail?.decisions.filter((d) => !decisions.some((o) => o.id === d.id)) ?? [])],
-    [decisions, detail],
-  );
-  const card = task === null ? undefined : (factory.cards.find((c) => c.id === task) ?? detail?.card);
-  const lines = useMemo((): TalkLine[] => {
-    const said = talkOf(messages ?? [], known, members, task);
-    const last = said.findLast((l) => l.kind === "them");
-    const out = said.map((l): TalkLine =>
-      l.kind === "answered"
-        ? l
-        : {
-            kind: l.kind,
-            id: l.id,
-            text: l.text,
-            atMs: l.atMs,
-            below: <Below message={l.message} about={task} ready={l === last && card?.state === "done"} />,
-          },
-    );
-    const text = !last && card ? standing(card) : null;
-    if (text)
-      out.push({
-        kind: "them",
-        id: "standing",
-        text,
-        atMs: null,
-        below: <Below message={null} about={task} ready={card?.state === "done"} />,
-      });
-    return out;
-  }, [messages, known, members, task, card]);
-  const waiting = isFixed(factory) ? [] : waitingDecisions({ decisions: known }).filter((d) => d.task === task);
-  const [first] = waiting;
-  // One object per question, or every news of the project would take what was picked.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const question = useMemo(() => questionOf(waiting), [first?.id, first?.revision, waiting.length]);
+  const quote = useBox((s) => s.quote);
+  const page = usePage(factory, root);
+  const placeholder = usePlaceholder(factory, page, quote !== null);
+  const { lines, open } = useLines(factory);
+  const { host } = factory;
   const who = lead(factory);
-  const working = !host.connected
-    ? null
-    : card
-      ? doingNow(card, holderOf(factory, card))
-      : who?.state === "working"
-        ? { text: who.activity ?? t("Thinking"), sinceMs: who.sinceMs }
-        : null;
-
-  const send = useCallback(
-    async ({ text, files, images }: TalkSent): Promise<boolean> => {
-      if (!fresh && first && text && !files.length && !images.length && !asksBack(text)) {
-        const ticket = asksTicket(first) ? ticketIn(text) : null;
-        const outcome = await (ticket ? answerDecision(first, "link", ticket) : answerDecision(first, "own", text));
-        if (outcome === "done") return true;
-        if (outcome === "failed") return false;
-      }
-      let proof;
-      try {
-        proof = await recorded({ files, images });
-      } catch (error) {
-        refused("The file could not be added", error);
-        return false;
-      }
-      if ((await act({ type: "post", task, text, replyTo: null, proof, pin: null })) === null) return false;
-      if (fresh) pickAgent(LEAD_ROW, { quiet: true });
-      return true;
-    },
-    [first, task, fresh],
-  );
-  if (!Talk || !messages)
-    return (
-      <div className={styles.waiting}>
-        <Spinner size={18} />
-      </div>
-    );
+  if (!Talk) return <Waiting />;
   return (
     <Talk
-      key={fresh ? "new" : talkId(task)}
-      id={fresh ? `${talkId(null)}:new` : talkId(task)}
+      key={talkId()}
+      id={talkId()}
       root={root}
       news={news}
-      lines={fresh ? NO_LINES : lines}
-      working={fresh ? null : working}
-      question={fresh ? null : question}
-      placeholder={
-        fresh
-          ? t("What do you want built next?")
-          : first && asksTicket(first)
-            ? t("Write the ticket's key, such as CRT-719")
-            : task !== null && factory.kind.surface === "game"
-              ? t("Message the Lead, or pause and point at it")
-              : t("Message the Lead")
+      lines={lines}
+      after={after}
+      working={
+        host.connected && open && who?.state === "working"
+          ? { text: who.activity ?? t("Thinking"), sinceMs: who.sinceMs }
+          : null
       }
+      dock={<Dock factory={factory} />}
+      above={<About page={page} quote={quote} />}
+      placeholder={placeholder}
       off={host.connected ? null : t`${host.name} is not connected. You can write now and send it later.`}
       show={show && { id: show.message, turn: show.turn }}
-      send={send}
+      send={async (message) => {
+        const sent = await ask(message, aboutOf(page, quote));
+        if (sent) emptyBox();
+        return sent;
+      }}
     />
   );
 }
 
-/** About the whole work; `news` stands where it belongs in time. */
-export function WorkTalk({ factory, news }: { factory: FactorySnapshot; news?: TalkNews }) {
-  return <LeadTalk factory={factory} detail={undefined} task={null} news={news} />;
-}
-
 /** A new message to the Lead, before its conversation shows. */
 export function NewTalk({ factory }: { factory: FactorySnapshot }) {
-  return <LeadTalk factory={factory} detail={undefined} task={null} fresh />;
-}
-
-export function TaskConversation({ task }: { task: number }) {
-  const factory = useFactory((s) => s.factory);
-  const detail = useFactory((s) => s.details.get(task));
-  return factory ? <LeadTalk factory={factory} detail={detail} task={task} /> : null;
+  const t = useTx();
+  const Talk = useTalkView((s) => s.view?.Talk);
+  const root = useProject((s) => s.project?.root) ?? "";
+  const { host } = factory;
+  if (!Talk) return <Waiting />;
+  return (
+    <Talk
+      key="new"
+      id={`${talkId()}:new`}
+      root={root}
+      lines={NO_LINES}
+      working={null}
+      placeholder={t("What do you want built next?")}
+      off={host.connected ? null : t`${host.name} is not connected. You can write now and send it later.`}
+      send={async (message) => {
+        if (!(await ask(message, null))) return false;
+        pickAgent(LEAD_ROW, { quiet: true });
+        return true;
+      }}
+    />
+  );
 }

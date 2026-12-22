@@ -1,13 +1,61 @@
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { FactoryAction, FactorySnapshot } from "@/platform/ipc";
+import { provideTalk, type TalkProps } from "@/workbench/contributions";
+import { emptyBox, useBox } from "../place/context";
+import { sampleClient } from "../sample/client";
+import { at, lead } from "../sample/people";
 import { setScene } from "../sample/scene";
+import { tableForTwo } from "../sample/table";
+import { delivery, say } from "../sample/task-parts";
+import { setNow } from "../shared/format";
 import { useFactory } from "../store";
-import { LeadPanel } from "./Lead";
+import { LeadPanel, LeadTitle } from "./Lead";
 import { FactoryAttention } from "./Status";
+
+/** The chat with only what the factory gives it. */
+function Talk({ lines, above, dock, news, after, placeholder, send }: TalkProps) {
+  const [text, setText] = useState("");
+  return (
+    <>
+      {lines.map((l) => (
+        <div key={l.id}>{l.kind === "answered" ? `${l.question} ${l.answer}` : l.node}</div>
+      ))}
+      {news?.node}
+      {after}
+      {dock}
+      {above}
+      <input aria-label="Message" placeholder={placeholder} value={text} onChange={(e) => setText(e.target.value)} />
+      <button type="button" onClick={() => void send({ text, files: [], images: [] })}>
+        Send
+      </button>
+    </>
+  );
+}
+
+let stop = () => {};
+function show(over: Partial<FactorySnapshot> = {}) {
+  setNow(at("15:07"));
+  const factory = tableForTwo({ decisions: [], ...over });
+  setScene({ factory, retros: [] });
+  useFactory.setState({ ...useFactory.getInitialState(), factory }, true);
+  stop = provideTalk({ Talk, write: () => {} });
+  render(
+    <>
+      <LeadTitle />
+      <LeadPanel />
+    </>,
+  );
+}
 
 afterEach(() => {
   cleanup();
+  stop();
   setScene(null);
+  setNow(null);
+  emptyBox();
+  vi.restoreAllMocks();
 });
 
 it("offers to try again when the factory could not be read", () => {
@@ -24,4 +72,65 @@ it("says in the status bar that the factory could not be read, and nothing where
   expect(screen.getByRole("button").textContent).toBe("Factorycould not be read");
   act(() => useFactory.setState({ factory: null, unread: null }));
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+describe("the conversation with the Lead", () => {
+  const away = [{ ...lead, state: "notAnswering" as const, activity: null, sinceMs: at("15:05") }];
+
+  it("says who it is with and where the plan stands", () => {
+    show();
+    expect(screen.getByText("the whole board")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Plan.*stage 5 of 9/ })).toBeInTheDocument();
+  });
+
+  it("carries what the person asks about, once", async () => {
+    const sent: FactoryAction[] = [];
+    const real = sampleClient.act;
+    vi.spyOn(sampleClient, "act").mockImplementation((action) => (sent.push(action), real(action)));
+    show();
+    act(() => useBox.setState({ quote: { label: "Ida Holm in CRT-733", text: "When do they open?", task: 42 } }));
+    expect(screen.getByRole("group", { name: "You ask about this" })).toHaveTextContent("Ida Holm in CRT-733");
+    const box = screen.getByPlaceholderText("Ask the Lead about this comment");
+    fireEvent.change(box, { target: { value: "What do we answer?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      type: "askLead",
+      text: "What do we answer?",
+      about: { task: null, quote: { text: "When do they open?", task: 42 } },
+    });
+    await waitFor(() => expect(screen.queryByRole("group", { name: "You ask about this" })).toBeNull());
+    expect(await screen.findByText("What do we answer?")).toBeInTheDocument();
+  });
+
+  it("says what was handed to another task under the Lead's answer", () => {
+    show({
+      leadTalk: [
+        say("a", "You", "15:06", "tell them that cash stays", {
+          task: null,
+          passed: [{ task: 50, to: "builder", message: "k" }],
+        }),
+        say("b", "Lead", "15:07", "I did.", { task: null, replyTo: "a" }),
+      ],
+    });
+    const note = screen.getByRole("button", { name: "Your note is on #50, for the Builder" });
+    expect(note.closest("article")).toHaveTextContent("I did.");
+  });
+
+  it("says that it does not answer, what waits for it, and starts it again", async () => {
+    show({
+      members: away,
+      leadTalk: [
+        say("a", "You", "15:06", "what is holding it up?", {
+          task: null,
+          deliveries: [delivery("Lead", "Lead", "queued", "15:06")],
+        }),
+      ],
+    });
+    expect(screen.getByText("not answering")).toBeInTheDocument();
+    expect(screen.getByText(/It has not answered since 15:05/)).toBeInTheDocument();
+    expect(screen.getByText(/^Not delivered yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restart the Lead on Opus 5.6" }));
+    await waitFor(() => expect(screen.getByText("the whole board")).toBeInTheDocument());
+  });
 });
