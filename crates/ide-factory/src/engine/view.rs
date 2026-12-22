@@ -60,6 +60,11 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     if let Some(mirror) = &card.mirror {
         return mirror_line(mirror);
     }
+    if let Some(review) = &card.review
+        && !task.is_aside()
+    {
+        return super::reviewing::line(review);
+    }
     if let Some(hold) = &card.hold {
         return hold.text.clone();
     }
@@ -394,6 +399,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         ticket: task.ticket.clone(),
         time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
         findings: task.findings.clone(),
+        review: task.review.clone(),
         messages,
     })
 }

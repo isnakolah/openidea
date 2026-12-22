@@ -13,6 +13,7 @@ pub mod mirror;
 mod orders;
 mod plan;
 mod review;
+pub mod reviewing;
 mod start;
 mod talk;
 mod team;
@@ -238,6 +239,17 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::SetAside { task, reason } => work::set_aside(c, task, &reason),
         A::TakeBack { task } => work::take_back(c, task),
         A::HandToTeam { task } => mirror::hand_to_team(c, task),
+        A::StartReview { .. }
+        | A::ReadReviewAgain { .. }
+        | A::StopReview { .. }
+        | A::DraftReview { .. }
+        | A::EditFinding { .. }
+        | A::AddFinding { .. }
+        | A::SetReviewVote { .. }
+        | A::SendReview { .. }
+        | A::ReviewComment { .. }
+        | A::ReviewThreadReply { .. }
+        | A::SetReviewThread { .. } => reviewing::apply(c, action),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),
         A::Assign { task, member } => work::assign(c, task, &member),
@@ -585,6 +597,18 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
                     _ => "Pushing to the pull request",
                 };
                 work::hold_and_ask(c, required(effect)?, &format!("{what} failed {} times: {reason}", effect.attempts));
+            }
+        }
+        (K::PrepareReview { ask }, O::ReviewPrepared { reading, checkout }) => {
+            reviewing::prepared(c, required(effect)?, *reading, checkout, *ask)?;
+        }
+        (K::SendReview, O::ReviewSent { reading }) => reviewing::sent(c, required(effect)?, *reading)?,
+        (K::DropReview, O::Workspace { workspace }) => {
+            work::get_mut(c.state, required(effect)?)?.workspace = workspace;
+        }
+        (K::PrepareReview { .. } | K::SendReview, O::Failed { reason }) => {
+            if gave_up {
+                reviewing::failed(c, required(effect)?, &reason)?;
             }
         }
         (K::RestoreVersion { version }, O::Restored { commit }) => work::restored(c, *version, commit)?,
