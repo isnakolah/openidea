@@ -75,7 +75,8 @@ export function taskViews({ factory, card, detail }: TaskFacts): AgentView[] {
       covers: (input) => input.kind === TASK_KIND && (input.data as TaskTab).task === id,
     },
   ];
-  if (liveOf(factory, card)) views.push({ id: "live", title: tx("Live"), input: taskInput({ task: id, view: "live" }) });
+  if (liveOf(factory, card))
+    views.push({ id: "live", title: tx("Live"), input: taskInput({ task: id, view: "live" }) });
   const { surface } = factory.kind;
   const made = card.candidate !== null || !!detail?.candidates.length;
   // What is made is played, by the team or by the person.

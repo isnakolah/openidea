@@ -374,9 +374,3 @@ export function task42(time: string, over: Partial<TaskDetail> = {}, cardOver: P
 }
 
 export const interruptedLine = () => talk().find((m) => m.id === "m4b")!;
-
-/** Changes one message of a task. */
-export const withMessage = (detail: TaskDetail, id: string, over: Partial<Message>): TaskDetail => ({
-  ...detail,
-  messages: detail.messages.map((m) => (m.id === id ? { ...m, ...over } : m)),
-});

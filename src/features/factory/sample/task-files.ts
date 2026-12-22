@@ -11,39 +11,6 @@ export const INSET = "src/layout/keyboardInset.ts";
 export const DECLINED = "src/checkout/DeclinedMessage.tsx";
 export const HOLD = "src/payments/rules/hold.ts";
 
-export const checkoutAt0930 = `import { useState } from "react";
-import { OrderSummary } from "./OrderSummary";
-import { CardFields, emptyCard } from "./CardFields";
-import { DeclinedNotice } from "./DeclinedNotice";
-import { PayFooter } from "./PayFooter";
-import { usePayment } from "./usePayment";
-
-export function CheckoutPage({ booking }: Props) {
-  const [card, setCard] = useState(emptyCard);
-  const payment = usePayment(booking.id);
-
-  return (
-    <main className="checkout">
-      <h1>Confirm and pay</h1>
-      <OrderSummary
-        items={booking.items}
-        total={booking.deposit}
-        time={booking.time}
-      />
-      {payment.declined && <DeclinedNotice heldFor={10} />}
-      <CardFields value={card} onChange={setCard} />
-      <button
-        className="pay"
-        disabled={payment.busy}
-        onClick={() => payment.submit(card)}
-      >
-        Pay {formatMoney(booking.deposit)}
-      </button>
-    </main>
-  );
-}
-`;
-
 export const checkoutAt1026 = `export function CheckoutPage({ booking }: Props) {
   const [card, setCard] = useState(emptyCard);
   const payment = usePayment(booking.id);

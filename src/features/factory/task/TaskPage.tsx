@@ -141,7 +141,10 @@ function OfTask({ tab }: { tab: TaskTab }) {
   const factory = useFactory((s) => s.factory);
   // A restored tab reads its task again; one opened from the board has it.
   const read = useRead(detail ? null : `${tab.task}`, () => loadTask(tab.task));
-  const needs = useMemo(() => (factory && detail ? needsOf(factory, tab.task, detail) : []), [factory, detail, tab.task]);
+  const needs = useMemo(
+    () => (factory && detail ? needsOf(factory, tab.task, detail) : []),
+    [factory, detail, tab.task],
+  );
   if (!detail && read.state === "failed")
     return (
       <div className={styles.lost} role="alert">
