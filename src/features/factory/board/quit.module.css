@@ -1,0 +1,62 @@
+.quit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 4px 16px 8px;
+}
+
+.quit b {
+  font-weight: 600;
+}
+
+.quit p {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin-top: 4px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+}
+
+.card[data-chosen] {
+  border-color: var(--accent);
+  outline: 1px solid var(--accent);
+}
+
+.quit > .error {
+  color: var(--danger);
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 4px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  list-style: none;
+}
+
+.notes > li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: var(--space-2);
+}
+
+.once {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

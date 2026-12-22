@@ -108,6 +108,9 @@ const shared = [
   ["debug.runToCursor", "browser.network.replay"],
   ["editor.increaseFontSize", "image.zoomIn"],
   ["editor.decreaseFontSize", "image.zoomOut"],
+  // The design canvas's keys only apply while it has focus.
+  ["editor.increaseFontSize", "factory.design.zoomIn"],
+  ["editor.decreaseFontSize", "factory.design.zoomOut"],
 ];
 
 describe.each(presets)("%s", (preset, title, km, parent, mod) => {

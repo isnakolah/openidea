@@ -11,6 +11,10 @@ export const eclipseWindows: Record<string, string[]> = {
   "editor.copyPathWithLineNumber": [],
   "editor.copyAbsolutePathWithLineNumber": [],
   ...intellijWindows,
+  // Quick Fix and Go to Line keep these keys here.
+  "factory.board.open": [],
+  "factory.message": [],
+  "factory.task.back": [],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
   // $Undo / $Redo stay unbound as in the parent keymap: the focused editor or view handles them.

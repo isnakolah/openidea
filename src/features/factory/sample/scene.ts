@@ -1,0 +1,85 @@
+/**
+ * Sample factories for a plain browser, one per screen of the design: `/?factory=Board` shows
+ * the workbench as the design's Board screen does. Each area adds its screens to `scenes`.
+ */
+import type {
+  CleanupReceipt,
+  DesignBook,
+  FactoryHost,
+  FactoryProject,
+  FactoryRestorePreview,
+  FactorySnapshot,
+  MemoryHit,
+  Retro,
+  Setup,
+  Skill,
+  TaskDetail,
+} from "@/platform/ipc";
+import { isTauri } from "@/platform/ipc";
+import { toolWindowService } from "@/workbench/contributions";
+import { boardScenes } from "./scenes/board";
+import { coinScenes } from "./scenes/coin";
+import { designScenes } from "./scenes/design";
+import { manageScenes } from "./scenes/manage";
+import { setupScenes } from "./scenes/setup";
+import { taskScenes } from "./scenes/task";
+
+export interface Scene {
+  factory: FactorySnapshot | null;
+  /** The factory that was turned off here; its record is kept. */
+  off?: FactorySnapshot;
+  tasks?: Record<number, TaskDetail>;
+  design?: DesignBook;
+  skills?: Skill[];
+  retros?: Retro[];
+  hits?: MemoryHit[];
+  setup?: Setup | null;
+  hosts?: FactoryHost[];
+  projects?: FactoryProject[];
+  restore?: FactoryRestorePreview;
+  cleanup?: CleanupReceipt;
+  /** Text of proof and diffs by digest or `task:letter`. */
+  texts?: Record<string, string>;
+  dark?: boolean;
+  /** Opens what the screen shows, once the workbench is up. */
+  open?: () => void | Promise<void>;
+}
+
+/** Built on demand, so a scene costs nothing until it is asked for. */
+export type Scenes = Record<string, () => Scene>;
+
+const scenes: Scenes = {
+  ...boardScenes,
+  ...taskScenes,
+  ...setupScenes,
+  ...manageScenes,
+  ...designScenes,
+  ...coinScenes,
+};
+
+let current: Scene | null | undefined;
+
+export function currentScene(): Scene | null {
+  if (current !== undefined) return current;
+  const name = isTauri() ? null : new URLSearchParams(location.search).get("factory");
+  current = (name && scenes[name]?.()) || null;
+  return current;
+}
+
+/** Makes `scene` the sample that answers (tests). */
+export const setScene = (scene: Scene | null) => void (current = scene);
+
+export function startScene(): () => void {
+  const scene = currentScene();
+  if (!scene) return () => {};
+  // The project tree and the restored tabs come first; the scene opens over them.
+  const timer = setTimeout(async () => {
+    if (scene.dark) document.documentElement.dataset.theme = "dark";
+    // The design's screens show the factory alone, without the project tree beside it.
+    toolWindowService().hide("project");
+    await scene.open?.();
+    // Says to whoever takes a picture that the screen is up.
+    document.documentElement.dataset.factoryScene = "open";
+  }, 600);
+  return () => clearTimeout(timer);
+}

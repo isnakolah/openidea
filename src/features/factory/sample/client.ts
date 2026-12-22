@@ -1,0 +1,205 @@
+/** Answers the factory's calls from the current scene; simple changes are applied to it. */
+import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard } from "@/platform/ipc";
+import type { FactoryClient } from "../client";
+import { now } from "../shared/format";
+import { applyDesign } from "./design";
+import { currentScene } from "./scene";
+
+const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
+let posted = 0;
+
+const withCard = (factory: FactorySnapshot, id: number, change: Partial<TaskCard>): FactorySnapshot => ({
+  ...factory,
+  cards: factory.cards.map((c) => (c.id === id ? { ...c, ...change } : c)),
+});
+
+/** The changes the board, the plan and the team make; anything else is said to be missing. */
+function changed(factory: FactorySnapshot, action: FactoryAction): { next: FactorySnapshot; task: number | null } {
+  switch (action.type) {
+    case "orderPlanned":
+      return {
+        next: {
+          ...factory,
+          cards: factory.cards.map((c) =>
+            action.tasks.includes(c.id) ? { ...c, order: action.tasks.indexOf(c.id) } : c,
+          ),
+        },
+        task: null,
+      };
+    case "setPlan": {
+      const { plan } = factory;
+      if (action.revision !== plan.revision) throw new Error("The plan has changed since you read it");
+      const given = Object.fromEntries(Object.entries(action.change).filter(([, v]) => v !== null && v !== undefined));
+      return { next: { ...factory, plan: { ...plan, ...given, revision: plan.revision + 1 } }, task: null };
+    }
+    case "setAside": {
+      const card = factory.cards.find((c) => c.id === action.task)!;
+      return {
+        next: {
+          ...factory,
+          cards: factory.cards.filter((c) => c !== card),
+          setAside: [...factory.setAside, { ...card, line: action.reason }],
+        },
+        task: action.task,
+      };
+    }
+    case "takeBack": {
+      const card = factory.setAside.find((c) => c.id === action.task)!;
+      return {
+        next: {
+          ...factory,
+          setAside: factory.setAside.filter((c) => c !== card),
+          cards: [...factory.cards, { ...card, state: "planned", hold: null, order: factory.cards.length }],
+        },
+        task: action.task,
+      };
+    }
+    case "editTask": {
+      const { title, size, priority, line } = action.change;
+      return {
+        next: withCard(factory, action.task, {
+          ...(title && { title }),
+          ...(size && { size }),
+          ...(priority && { priority }),
+          ...(line && { line }),
+        }),
+        task: action.task,
+      };
+    }
+    case "addTask": {
+      const { title, size, priority, checks, after } = action.task;
+      const id = Math.max(0, ...factory.cards.map((c) => c.id), ...factory.setAside.map((c) => c.id)) + 1;
+      const card: TaskCard = {
+        id,
+        revision: 1,
+        title,
+        line: "",
+        state: "planned",
+        size,
+        priority,
+        order: factory.cards.length,
+        next: false,
+        hold: null,
+        people: [],
+        checksTotal: checks.length,
+        checksPassed: 0,
+        checksFailed: 0,
+        candidate: null,
+        costUsd: null,
+        version: null,
+        sinceMs: now(),
+        fresh: false,
+        returns: 0,
+        after,
+        external: null,
+        model: null,
+      };
+      return { next: { ...factory, cards: [...factory.cards, card] }, task: id };
+    }
+    case "assign":
+      return { next: withCard(factory, action.task, { people: [action.member] }), task: action.task };
+    case "undoChange":
+      return {
+        next: {
+          ...factory,
+          plan: {
+            ...factory.plan,
+            changes: factory.plan.changes.map((c) => (c.id === action.change ? { ...c, undone: true } : c)),
+          },
+        },
+        task: null,
+      };
+    default:
+      throw new Error("The sample does not do this");
+  }
+}
+
+export const sampleClient: FactoryClient = {
+  snapshot: async () => currentScene()?.factory ?? null,
+  task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
+  act: async (action): Promise<FactoryReceipt> => {
+    const scene = currentScene();
+    const factory = scene?.factory;
+    if (!factory) return missing("factory");
+    const revision = factory.revision + 1;
+    let task: number | null = null;
+    let made: string | null = null;
+    let next = { ...factory, revision };
+    if (action.type === "post") {
+      const message: Message = {
+        id: `sample-${++posted}`,
+        task: action.task,
+        kind: "text",
+        author: "You",
+        text: action.text,
+        atMs: now(),
+        editedMs: null,
+        earlier: [],
+        replyTo: action.replyTo,
+        round: null,
+        candidate: null,
+        deliveries: [],
+        proof: action.proof,
+        grant: null,
+        decision: null,
+        change: null,
+        links: [],
+        pin: action.pin,
+        trail: null,
+      };
+      task = action.task;
+      const detail = task === null ? undefined : scene.tasks?.[task];
+      if (task === null) next = { ...next, leadTalk: [...next.leadTalk, message] };
+      else if (detail) scene.tasks![task] = { ...detail, messages: [...detail.messages, message] };
+    } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
+    else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
+    else if (action.type === "decide")
+      next = { ...next, decisions: next.decisions.filter((d) => d.id !== action.decision) };
+    else if (action.type === "dismissRecap") next = { ...next, recap: null };
+    else if (action.type === "dismissResumed") next = { ...next, resumed: null };
+    else if (action.type === "setLimits") next = { ...next, limits: action.limits };
+    else if (action.type.startsWith("design") && scene.design) {
+      const applied = applyDesign(scene.design, action);
+      scene.design = applied.book;
+      made = applied.made;
+    } else ({ next, task } = changed(next, action));
+    scene.factory = next;
+    return { revision, task, message: null, made, next: null, repeated: false };
+  },
+  setupStart: async () => currentScene()?.setup ?? missing("setup"),
+  setup: async () => currentScene()?.setup ?? null,
+  setupEdit: async () => currentScene()?.setup ?? missing("setup"),
+  setupCancel: async () => {},
+  activate: async () => {},
+  kinds: async () => [currentScene()?.factory?.kind].filter((k) => k !== undefined),
+  hosts: async () => currentScene()?.hosts ?? [],
+  projects: async () => currentScene()?.projects ?? [],
+  design: async () => currentScene()?.design ?? missing("design book"),
+  skills: async () => currentScene()?.skills ?? [],
+  search: async () => currentScene()?.hits ?? [],
+  retros: async () => currentScene()?.retros ?? [],
+  retroMake: async () => currentScene()?.retros?.[0] ?? missing("retrospective"),
+  proof: async (digest) => ({
+    mime: "text/plain",
+    text: currentScene()?.texts?.[digest] ?? "",
+    base64: null,
+    path: digest,
+  }),
+  candidateDiff: async (task, letter) => currentScene()?.texts?.[`${task}:${letter}`] ?? "",
+  restorePreview: async () => currentScene()?.restore ?? missing("version"),
+  refreshSources: async () => {},
+  cleanupPreview: async () => currentScene()?.cleanup ?? missing("cleaning"),
+  editDiff: async (edit) => currentScene()?.texts?.[edit] ?? "",
+  keepRunning: async () => currentScene()?.factory?.host ?? missing("factory"),
+  turnOff: async () => {
+    const scene = currentScene();
+    if (scene) Object.assign(scene, { off: scene.factory, factory: null });
+  },
+  kept: async () => !!currentScene()?.off,
+  turnOn: async (fresh) => {
+    const scene = currentScene();
+    if (!scene?.off) return missing("factory that was turned off");
+    if (!fresh) scene.factory = scene.off;
+    scene.off = undefined;
+  },
+};

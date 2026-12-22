@@ -446,6 +446,8 @@ const ICONS = {
   document: "openidea/general/document",
   "code-link": "openidea/general/codeLink",
   chessboard: "openidea/general/chessboard",
+  "board-columns": "openidea/general/boardColumns",
+  people: "openidea/general/people",
   grid: "openidea/general/grid",
   eyedropper: "openidea/general/eyedropper",
   archive: "openidea/general/archive",

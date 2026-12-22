@@ -1,0 +1,122 @@
+.page {
+  height: 100%;
+  padding: 20px 24px;
+  overflow: auto;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+
+.page > h1 {
+  margin: 0;
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+}
+
+.page > p {
+  margin: 2px 0 14px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 110px repeat(3, minmax(220px, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+.grid > div {
+  min-width: 0;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-small);
+}
+
+.head > span,
+.project {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+
+.project > b {
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+
+.result {
+  height: 300px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  overflow: hidden;
+}
+
+.result > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: 36px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-island);
+  color: var(--fg-secondary);
+}
+
+.result > header > b {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg);
+}
+
+.result > img {
+  display: block;
+  height: 264px;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.result > pre {
+  margin: 0;
+  padding: 14px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+
+.parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.parts h2 {
+  margin: 0 0 6px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.parts ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-small);
+  list-style: none;
+}
+
+.parts li {
+  display: flex;
+  gap: var(--space-1-5);
+}
+
+.parts li > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}

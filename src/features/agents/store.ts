@@ -1230,6 +1230,8 @@ const preparedCheckouts = new Set<string>();
  * as it runs, so the first look at it (or the agent's first IDE tool) is a swap, not a first open.
  */
 function prepareCheckout(task: AgentTask) {
+  // A factory runs several at once with nobody looking; a window for each would only cost memory.
+  if (task.factory) return;
   if (task.status !== "running" || task.isolation !== "worktree" || preparedCheckouts.has(task.id)) return;
   if (!worksElsewhere(task)) return;
   preparedCheckouts.add(task.id);

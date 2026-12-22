@@ -683,6 +683,21 @@ function reconcileMaximizedWindows(
   return next;
 }
 
+/** A side still at its default size grows to what a window shown there asks for. */
+function withWantedSizes(patch: Partial<ToolWindowLayoutState>): Partial<ToolWindowLayoutState> {
+  const s = useToolWindowLayout.getState();
+  if (!patch.visible || patch.sizes) return patch;
+  const { toolWindows } = useContributions.getState();
+  let sizes: Record<ToolWindowAnchor, number> | null = null;
+  for (const anchor of ANCHORS) {
+    if (s.sizes[anchor] !== DEFAULT_SIZES[anchor]) continue;
+    const before = windowsOn(anchor, s.visible);
+    const wanted = windowsOn(anchor, patch.visible).find((id) => !before.includes(id) && toolWindows.get(id)?.size);
+    if (wanted) (sizes ??= { ...s.sizes })[anchor] = toolWindows.get(wanted)!.size!;
+  }
+  return sizes ? { ...patch, sizes } : patch;
+}
+
 /** A window shown on a side brings back its remembered size. */
 function withRememberedSizes(patch: Partial<ToolWindowLayoutState>): Partial<ToolWindowLayoutState> {
   const s = useToolWindowLayout.getState();
@@ -700,7 +715,7 @@ function withRememberedSizes(patch: Partial<ToolWindowLayoutState>): Partial<Too
 }
 
 function update(patch: Partial<ToolWindowLayoutState>, save = true) {
-  useToolWindowLayout.setState(withRememberedSizes(patch));
+  useToolWindowLayout.setState(withWantedSizes(withRememberedSizes(patch)));
   keepNarrowStashToHiddenSides();
   publishVisibility();
   if (save) persist();

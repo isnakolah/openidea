@@ -1,0 +1,230 @@
+.design {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-island);
+  color: var(--fg);
+  container-type: inline-size;
+  font-size: 12px;
+  line-height: 17px;
+}
+.design[data-dropping] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.loading {
+  margin: auto;
+}
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 36px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.bar > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.barTitle {
+  flex: none;
+  margin-right: 2px;
+  font-weight: 600;
+}
+.search {
+  width: 180px;
+}
+.people {
+  display: inline-flex;
+  gap: var(--space-1);
+}
+.fact {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: 22px;
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-toolbar-group);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+button.fact:hover {
+  background: var(--bg-hover);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 184px;
+  padding: var(--space-2);
+  overflow: hidden auto;
+  border-right: 1px solid var(--border);
+}
+.group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 1px;
+}
+.groupTitle {
+  padding: 8px 6px 3px;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.item {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 25px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.item > svg {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.item:hover {
+  background: var(--bg-hover);
+}
+.itemOn,
+.itemOn:hover {
+  background: var(--bg-selected);
+}
+.itemName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.itemEnd {
+  display: inline-flex;
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.itemEnd b {
+  color: var(--link);
+  font-weight: 600;
+}
+.itemLetter {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bg-elev);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 22px;
+  text-align: center;
+}
+.itemOn .itemLetter {
+  background: var(--accent);
+  box-shadow: none;
+  color: var(--fg-on-accent);
+}
+.dot {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-island);
+}
+.more {
+  margin: var(--space-1) 0 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 11px;
+  line-height: 15px;
+  text-align: left;
+}
+.more:hover {
+  background: var(--bg-hover);
+}
+.rule {
+  flex: none;
+  margin: var(--space-2) 0 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  color: var(--fg-secondary);
+  font-size: 11px;
+  line-height: 15px;
+}
+.rule b {
+  color: var(--fg);
+}
+
+.narrow {
+  width: 44px;
+  padding: 8px 5px;
+  scrollbar-width: none;
+}
+.narrow .group {
+  gap: var(--space-0-5);
+}
+.narrow .group + .group {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.narrow .item,
+.narrow .more {
+  justify-content: center;
+  width: 33px;
+  height: 30px;
+  padding: 0;
+  text-align: center;
+}
+.narrow :is(.groupTitle, .itemName, .itemEnd, .rule) {
+  display: none;
+}
+
+/* In a narrow window the facts give way to the tools. */
+@container (max-width: 640px) {
+  .people,
+  .barTitle {
+    display: none;
+  }
+}

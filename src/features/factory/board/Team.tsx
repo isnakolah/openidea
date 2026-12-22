@@ -1,0 +1,477 @@
+/** The Team tool window: who is here, on what, and with which model; one page per person. */
+import clsx from "clsx";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { executeAction, useActions } from "@/platform/actions";
+import { useTx } from "@/platform/i18n";
+import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ipc";
+import { Button, Icon, IconButton, Popup, showContextMenu, type MenuItem } from "@/ui";
+import { LeadRecord } from "../shared/Message";
+import { clock, duration, useNow, when } from "../shared/format";
+import { Avatar, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
+import { act, loadTask, useFactory } from "../store";
+import { askLead } from "./menu";
+import { isFixed } from "./model";
+import { useTeamView } from "./teamView";
+import styles from "./team.module.css";
+
+export function TeamHeader() {
+  const factory = useFactory((s) => s.factory);
+  const member = useTeamView((s) => s.member);
+  const [adding, setAdding] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  if (!factory || member !== null || factory.external === "inspect") return null;
+  return (
+    <>
+      <IconButton
+        ref={anchor}
+        icon="plus"
+        size="small"
+        title="Add a Specialist"
+        disabled={!factory.host.connected}
+        aria-haspopup="dialog"
+        aria-expanded={adding}
+        onClick={() => setAdding(true)}
+      />
+      {adding && <AddSpecialist anchor={anchor} onClose={() => setAdding(false)} />}
+    </>
+  );
+}
+
+function AddSpecialist({ anchor, onClose }: { anchor: React.RefObject<HTMLElement | null>; onClose: () => void }) {
+  const tx = useTx();
+  const [name, setName] = useState("");
+  const [responsibility, setResponsibility] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ready = name.trim() !== "" && responsibility.trim() !== "" && !busy;
+  return (
+    <Popup
+      open
+      onClose={onClose}
+      anchor={anchor}
+      placement="bottom-end"
+      role="dialog"
+      aria-label={tx("Add a Specialist")}
+      trapFocus
+      className={styles.add}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!ready) return;
+          setBusy(true);
+          const done = await act({
+            type: "addSpecialist",
+            name: name.trim(),
+            responsibility: responsibility.trim(),
+            tools: [],
+          });
+          setBusy(false);
+          if (done) onClose();
+        }}
+      >
+        <label>
+          <span>{tx("Name")}</span>
+          <input
+            data-autofocus=""
+            type="text"
+            value={name}
+            placeholder={tx("Accessibility")}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </label>
+        <label>
+          <span>{tx("Responsible for")}</span>
+          <textarea rows={2} value={responsibility} onChange={(e) => setResponsibility(e.target.value)} />
+        </label>
+        <footer>
+          <small>{tx("Works only when called, with the tools every member has.")}</small>
+          <Button size="small" variant="primary" type="submit" disabled={!ready}>
+            Add
+          </Button>
+        </footer>
+      </form>
+    </Popup>
+  );
+}
+
+export function TeamPanel() {
+  const tx = useTx();
+  const factory = useFactory((s) => s.factory);
+  const { member } = useTeamView();
+  if (!factory)
+    return factory === null ? <p className={styles.none}>{tx("This project has no software factory.")}</p> : null;
+  if (factory.external === "inspect")
+    return <p className={styles.none}>{tx("Another tool runs this project. Nobody of this factory works on it.")}</p>;
+  const shown = factory.members.find((m) => m.name === member);
+  return shown ? <MemberPage key={shown.name} member={shown} factory={factory} /> : <Everyone factory={factory} />;
+}
+
+function Everyone({ factory }: { factory: FactorySnapshot }) {
+  const tx = useTx();
+  const { members } = factory;
+  const busy = members.filter((m) => m.state === "working" || m.state === "waiting" || m.state === "notAnswering");
+  const free = members.filter((m) => m.state === "idle" || m.state === "paused");
+  const gone = members.filter((m) => m.state === "gone");
+  // Someone the Lead brought in: its reason, and the way back.
+  const joined = factory.plan.changes.filter(
+    (c) =>
+      !c.undone && c.undoable && members.some((m) => m.addedByLead && m.state !== "gone" && c.what.includes(m.label)),
+  );
+  return (
+    <div className={styles.team}>
+      <div className={styles.list}>
+        <Group id="busy" title={tx("On a task")} count={busy.length} members={busy} factory={factory} />
+        <Group
+          id="free"
+          title={factory.paused ? tx("Paused") : tx("Free")}
+          note={factory.paused ? undefined : tx("using no memory")}
+          count={free.length}
+          members={free}
+          factory={factory}
+        />
+        <Group id="gone" title={tx("Replaced")} count={gone.length} members={gone} factory={factory} closed />
+      </div>
+      {joined.map((c) => (
+        <div key={c.id} className={styles.joined}>
+          <LeadRecord change={c} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Group({
+  id,
+  title,
+  note,
+  count,
+  members,
+  factory,
+  closed = false,
+}: {
+  id: string;
+  title: string;
+  note?: string;
+  count: number;
+  members: readonly Member[];
+  factory: FactorySnapshot;
+  closed?: boolean;
+}) {
+  const folded = useTeamView((s) => s.folded[id]) ?? closed;
+  if (!count) return null;
+  return (
+    <section>
+      <button
+        type="button"
+        className={styles.group}
+        aria-expanded={!folded}
+        onClick={() => useTeamView.setState((s) => ({ folded: { ...s.folded, [id]: !folded } }))}
+      >
+        <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
+        <b>{title}</b>
+        <span>
+          {count}
+          {note && `, ${note}`}
+        </span>
+      </button>
+      {!folded && (
+        <ul>
+          {members.map((m) => (
+            <Row key={m.name} member={m} factory={factory} />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+const quiet = (m: Member) => m.role !== "specialist" && personLabel(m.name, m).toLowerCase().startsWith(m.role);
+
+/** "Sonnet 5.6 · medium"; the role only when the name does not say it. */
+function withModel(m: Member, tx: ReturnType<typeof useTx>): string {
+  return [quiet(m) ? null : tx("Specialist"), m.model, m.effort].filter(Boolean).join(" · ");
+}
+
+function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySnapshot): MenuItem[] {
+  const offline = !factory.host.connected;
+  const fixed = isFixed(factory);
+  return [
+    { label: "Open", run: () => useTeamView.setState({ member: m.name }) },
+    ...(m.task === null
+      ? []
+      : [
+          {
+            label: tx`Open #${m.task}`,
+            verbatim: true,
+            disabled: offline,
+            run: () => void executeAction("factory.task.open", { task: m.task }),
+          } satisfies MenuItem,
+        ]),
+    {
+      label: tx`Ask the Lead About ${personLabel(m.name, m)}`,
+      verbatim: true,
+      disabled: fixed,
+      run: () => askLead(`${personLabel(m.name, m)}: `),
+    },
+    ...(m.role === "lead" || m.state === "gone"
+      ? []
+      : [
+          { kind: "separator" } satisfies MenuItem,
+          {
+            label: "Replace",
+            hint: tx("Someone new takes over the task, with the conversation, the files and the open requests"),
+            disabled: fixed,
+            run: () => void act({ type: "replaceMember", member: m.name, reason: "Asked for by the person" }),
+          } satisfies MenuItem,
+        ]),
+  ];
+}
+
+function Row({ member: m, factory }: { member: Member; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const open = useTeamView((s) => s.open === m.name);
+  const title = factory.cards.find((c) => c.id === m.task)?.title;
+  const doing =
+    m.state === "notAnswering"
+      ? tx("not answering")
+      : m.state === "gone"
+        ? m.replacedBy
+          ? tx`replaced by ${personLabel(m.replacedBy)}`
+          : tx("left")
+        : m.task !== null
+          ? null
+          : (m.activity ?? (m.state === "paused" ? tx("paused") : tx("free")));
+  return (
+    <li>
+      <div className={clsx(styles.row, open && styles.openRow)}>
+        <button
+          type="button"
+          className={styles.name}
+          aria-expanded={open}
+          onClick={() => useTeamView.setState({ open: open ? null : m.name })}
+          onDoubleClick={() => useTeamView.setState({ member: m.name })}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            showContextMenu(e, memberMenu(m, tx, factory));
+          }}
+        >
+          <Avatar name={m.name} member={m} active={m.state === "working" && factory.host.connected} />
+          <b>{personLabel(m.name, m)}</b>
+          <span className={styles.what}>
+            {withModel(m, tx)}
+            {doing && ` · ${doing}`}
+            {m.task !== null && ` · #${m.task} ${title ?? m.activity ?? ""}`}
+          </span>
+        </button>
+        {m.queued > 0 && <Tag tooltip={tx("Requests waiting for this person")}>{String(m.queued)}</Tag>}
+        {m.addedByLead && <Tag tone="quiet">{tx("Added by the Lead")}</Tag>}
+      </div>
+      {open && (
+        <div className={styles.detail}>
+          <Rules member={m} factory={factory} />
+          <div className={styles.actions}>
+            <Button size="small" onClick={() => useTeamView.setState({ member: m.name })}>
+              Model and History
+            </Button>
+            {m.task !== null && (
+              <Button
+                size="small"
+                variant="ghost"
+                disabled={!factory.host.connected}
+                onClick={() => void executeAction("factory.task.open", { task: m.task })}
+              >
+                {tx`Open #${m.task}`}
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Paths({ paths }: { paths: readonly string[] }) {
+  return paths.map((p, i) => (
+    <span key={p}>
+      {i > 0 && ", "}
+      {p.includes("/") ? <code>{p}</code> : p}
+    </span>
+  ));
+}
+
+/** What the person agreed for everyone, and this member's own part of it. */
+function Rules({ member: m, factory }: { member: Member; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const { delegation: d } = factory;
+  const writes = m.role === "builder" || m.role === "designer";
+  const rows: [string, ReactNode][] = [
+    [tx("Responsible for"), m.responsibility],
+    [
+      tx("May always"),
+      m.tools.length ? (
+        m.tools.join(", ")
+      ) : writes ? (
+        <>
+          {tx("Read the project, and edit in its own worktree:")} <Paths paths={d.mayChange} />
+        </>
+      ) : m.role === "lead" ? (
+        tx("Plan, give out work and settle requests inside what you delegated")
+      ) : (
+        tx("Read the project")
+      ),
+    ],
+  ];
+  if (m.role !== "lead" && d.byRequest.length)
+    rows.push([tx("Must ask the Lead"), <Paths key="p" paths={d.byRequest} />]);
+  rows.push([
+    m.role === "lead" ? tx("Must ask you") : tx("Never"),
+    <Paths key="n" paths={[...d.protected, ...d.alwaysAsk]} />,
+  ]);
+  return (
+    <dl className={styles.rules}>
+      {rows.map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+type Event = { atMs: number; who: string; text: string };
+
+function eventsOf(messages: readonly Message[], changes: readonly LeadChange[]): Event[] {
+  const moves = messages
+    .filter((m) => m.kind === "notice" || m.kind === "round")
+    .map((m) => ({ atMs: m.atMs, who: m.author, text: m.text }));
+  const decided = changes
+    .filter((c) => !c.undone)
+    .map((c) => ({ atMs: c.atMs, who: "Lead", text: `${c.what}. ${c.why}` }));
+  return [...moves, ...decided].sort((a, b) => a.atMs - b.atMs);
+}
+
+function MemberPage({ member: m, factory }: { member: Member; factory: FactorySnapshot }) {
+  const tx = useTx();
+  const now = useNow();
+  const { task } = m;
+  const detail = useFactory((s) => (task === null ? undefined : s.details.get(task)));
+  const [failed, setFailed] = useState<string | null>(null);
+  const limits = useActions((s) => s.actions.has("factory.limits.open"));
+  useEffect(() => {
+    if (task === null || !factory.host.connected) return;
+    loadTask(task).catch((e: unknown) => setFailed(e instanceof Error ? e.message : String(e)));
+  }, [task, factory.host.connected]);
+  const title = factory.cards.find((c) => c.id === task)?.title;
+  const label = personLabel(m.name, m);
+  const events = detail ? eventsOf(detail.messages, detail.changes) : [];
+  const last = detail?.changes.findLast((c) => c.undoable && !c.undone);
+  return (
+    <div className={styles.page}>
+      <nav className={styles.crumbs} aria-label={tx("Team")}>
+        <IconButton
+          icon="arrow-left"
+          size="small"
+          title="Back to the Team"
+          onClick={() => useTeamView.setState({ member: null })}
+        />
+        <span>{tx("Team")} /</span>
+        <b>{label}</b>
+        <span className={styles.grow} />
+        <IconButton
+          icon="more"
+          size="small"
+          title="Actions"
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            showContextMenu({ x: r.left, y: r.bottom + 2 }, memberMenu(m, tx, factory).slice(1));
+          }}
+        />
+      </nav>
+      <div className={styles.pageBody}>
+        <header className={styles.who}>
+          <Avatar name={m.name} member={m} active={m.state === "working"} />
+          <div>
+            <b>{label}</b>
+            <span>
+              {task !== null ? (
+                <>
+                  {tx("On")} <TaskRef id={task} title={title} />
+                  {m.sinceMs !== null && ` ${tx`for ${duration(now - m.sinceMs)}`}`}
+                </>
+              ) : (
+                (m.activity ?? tx("free"))
+              )}
+            </span>
+          </div>
+        </header>
+        <dl className={clsx(styles.rules, styles.model)}>
+          <div>
+            <dt>{tx("Model")}</dt>
+            <dd>
+              <b>{m.model ?? tx("The provider's own choice")}</b>
+              {m.usualModel && m.usualModel !== m.model && ` · ${tx`usually ${m.usualModel}`}`}
+            </dd>
+          </div>
+          {m.effort && (
+            <div>
+              <dt>{tx("Effort")}</dt>
+              <dd>{m.effort}</dd>
+            </div>
+          )}
+          {m.modelReason && (
+            <div>
+              <dt>{tx("Why this one")}</dt>
+              <dd>{m.modelReason}</dd>
+            </div>
+          )}
+          {m.branch && (
+            <div>
+              <dt>{tx("Branch")}</dt>
+              <dd>
+                <code>{m.branch}</code>
+              </dd>
+            </div>
+          )}
+        </dl>
+        {task !== null && (
+          <section>
+            <h2 className={styles.heading}>{tx`What happened on #${task}`}</h2>
+            {failed && !detail ? (
+              <p className={styles.quiet}>{failed}</p>
+            ) : detail && events.length === 0 ? (
+              <p className={styles.quiet}>{tx("Nothing unusual so far.")}</p>
+            ) : (
+              <ol className={styles.events}>
+                {events.map((e) => (
+                  <li key={`${e.atMs} ${e.text}`}>
+                    <time title={when(e.atMs)}>{clock(e.atMs)}</time>
+                    <Avatar name={e.who} size="small" />
+                    <span>
+                      <LinkedText>{e.text}</LinkedText>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+        )}
+        <section>
+          <h2 className={styles.heading}>{tx("What was agreed")}</h2>
+          <Rules member={m} factory={factory} />
+        </section>
+      </div>
+      {last && (
+        <div className={styles.joined}>
+          <LeadRecord change={last} />
+        </div>
+      )}
+      {limits && (
+        <button type="button" className={styles.link} onClick={() => void executeAction("factory.limits.open")}>
+          {tx("What the Lead may decide")}
+        </button>
+      )}
+    </div>
+  );
+}

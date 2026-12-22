@@ -193,3 +193,35 @@ it("marks the files an agent changed with its logo, in the Project view and on t
   });
   expect(getFileDecoration(NEW)).toMatchObject({ mark: "agent-claude", tooltip: "claude is editing" });
 });
+
+describe("a session chosen by its id", () => {
+  const two = () => {
+    const task = (id: string) => ({ id, status: "running", provider: "claude", title: id }) as AgentTask;
+    useAgents.setState({
+      tasks: new Map([
+        ["t1", task("t1")],
+        ["t2", task("t2")],
+      ]),
+      docked: "t1",
+    });
+  };
+
+  it("is followed instead of the docked one, until none is chosen", () => {
+    two();
+    start();
+    expect(useFollow.getState().task).toBe("t1");
+    useFollow.setState({ picked: "t2" });
+    expect(useFollow.getState().task).toBe("t2");
+    useFollow.setState({ picked: null });
+    expect(useFollow.getState().task).toBe("t1");
+  });
+
+  it("gives way to a session docked after it", () => {
+    two();
+    start();
+    useFollow.setState({ picked: "t2" });
+    useAgents.setState({ docked: "t2" });
+    useAgents.setState({ docked: "t1" });
+    expect(useFollow.getState()).toMatchObject({ task: "t1", picked: null });
+  });
+});

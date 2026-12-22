@@ -8,6 +8,8 @@ const native = vi.hoisted(() => ({
   input: vi.fn(async (_game: number, _input: GameInput) => {}),
   focus: vi.fn(async () => {}),
   setFrame: vi.fn(async () => {}),
+  ask: vi.fn(async () => ({ value: null, picture: null })),
+  list: vi.fn(async () => []),
 }));
 vi.mock("./native", () => ({ gameNative: native }));
 
@@ -19,7 +21,15 @@ const sent = (type: GameInput["type"]) => native.input.mock.calls.map((c) => c[1
 beforeEach(() => {
   vi.clearAllMocks();
   HTMLElement.prototype.setPointerCapture ??= () => {};
-  useGame.setState({ game: 3, phase: "running", message: null, output: [], takeFocus: false });
+  useGame.setState({
+    game: 3,
+    phase: "running",
+    pictures: false,
+    paused: false,
+    message: null,
+    output: [],
+    takeFocus: false,
+  });
   render(<GameEditor input={{} as EditorInput} />);
 });
 afterEach(cleanup);

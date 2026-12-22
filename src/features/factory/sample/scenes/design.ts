@@ -1,0 +1,68 @@
+import { executeAction } from "@/platform/actions";
+import { toolWindowService } from "@/workbench/contributions";
+import { setNow } from "../../shared/format";
+import { setNarrow } from "../../design/state";
+import type { Scene, Scenes } from "../scene";
+import { designTexts, firstDesign, tableDesign } from "../design";
+import { at, busy, designer, member, team } from "../people";
+import { tableForTwo } from "../table";
+
+const people = [
+  ...team.filter((m) => m.role !== "designer"),
+  { ...designer, ...busy(47, "Email confirmation", "13:40") },
+  member("designer", 2, busy(47, "No table number yet", "13:56")),
+];
+
+function scene(time: string, open: () => unknown, over: Partial<Scene> = {}): Scene {
+  return {
+    factory: tableForTwo({ members: people, decisions: [] }),
+    design: tableDesign(),
+    texts: designTexts,
+    open: async () => {
+      setNow(at(time));
+      for (const id of ["project", "factory-lead"]) toolWindowService().hide(id);
+      await open();
+    },
+    ...over,
+  };
+}
+const design = (arg?: object) => executeAction("factory.design.open", arg);
+const openChange = async () => {
+  setNarrow(false);
+  await design({ comment: "c2" });
+  await executeAction("factory.design.comments");
+};
+const openChoose = async () => {
+  setNarrow(false);
+  await design({ page: "p-staff" });
+};
+const openBook = async () => {
+  setNarrow(true);
+  await design();
+  const { openEntry } = await import("../../design/state");
+  openEntry("checkout", "screen");
+};
+const openStart = async () => {
+  setNarrow(false);
+  await design({ comment: "q1" });
+};
+const start = (over: Partial<Scene> = {}) => scene("09:20", openStart, { design: firstDesign(), ...over });
+/** The Designer waits beside the two options. */
+const choosing = (over: Partial<Scene> = {}) =>
+  scene("14:00", openChoose, {
+    design: tableDesign({ present: [{ member: "Designer", page: "p-staff", frame: "gone", x: 0, y: 0 }] }),
+    ...over,
+  });
+
+export const designScenes: Scenes = {
+  DesignBook: () => scene("14:00", openBook),
+  DesignStart: () => start(),
+  DesignChange: () => scene("14:00", openChange),
+  DesignChoose: () => choosing(),
+  DesignBookDark: () => scene("14:00", openBook, { dark: true }),
+  DesignChangeDark: () => scene("14:00", openChange, { dark: true }),
+  DesignChooseDark: () => choosing({ dark: true }),
+  DesignBookSmall: () => scene("14:00", openBook),
+  DesignChangeSmall: () => scene("14:00", openChange),
+  DesignChooseSmall: () => choosing(),
+};

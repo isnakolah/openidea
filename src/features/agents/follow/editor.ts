@@ -472,6 +472,8 @@ class FollowView {
   private readonly visibleSince = new Map<number, number>();
   private readonly unsubscribe: () => void;
   private destroyed = false;
+  /** This view told the bar where the caret is. */
+  private caretTold = false;
 
   constructor(
     private readonly view: EditorView,
@@ -517,6 +519,7 @@ class FollowView {
   /** Tells the bar the line of the followed agent's caret in this file. */
   private publishCaret() {
     const caret = this.shown.caret;
+    this.caretTold = !!caret;
     setCaretLine(this.pathOf(), caret?.task ?? null, caret?.line ?? null);
   }
 
@@ -624,7 +627,8 @@ class FollowView {
     const open = views.get(this.pathOf());
     open?.delete(this.view);
     if (open && !open.size) views.delete(this.pathOf());
-    if (this.shown.caret) setCaretLine(this.pathOf(), null, null);
+    // The view may hold its next document's state by now, which has no such field.
+    if (this.caretTold) setCaretLine(this.pathOf(), null, null);
     this.unsubscribe();
     if (this.timer !== null) clearTimeout(this.timer);
   }

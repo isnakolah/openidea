@@ -1,0 +1,32 @@
+.attention {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 6px;
+  border: 1px solid var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+  color: var(--fg);
+}
+
+.attention > b {
+  font-weight: 600;
+}
+
+.warn > :is(b, svg) {
+  color: var(--warning);
+}
+
+.lost {
+  border-color: var(--border-feedback-error);
+  background: var(--bg-feedback-error);
+}
+
+.lost > :is(b, svg) {
+  color: var(--danger);
+}
+
+.activity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}

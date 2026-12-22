@@ -34,11 +34,19 @@ function HeaderButtons() {
   const canRemote = useActions((s) => s.actions.has("remote.connect"));
   const opening = useProject((s) => s.opening);
   const canCreate = useActions((s) => s.actions.has("file.newProject"));
+  const canFactory = useActions((s) => s.actions.has("factory.setup.new"));
   const openKey = shortcutLabel("file.openProject");
   const [moreOpen, setMoreOpen] = useState(false);
   const more = useRef<HTMLButtonElement>(null);
   const primary = [
     { id: "file.newProject", label: "New Project", icon: "plus", available: canCreate, disabled: opening },
+    {
+      id: "factory.setup.new",
+      label: "New Factory Project",
+      icon: "board-columns",
+      available: canFactory,
+      disabled: opening,
+    },
     {
       id: "file.openProject",
       label: "Open",

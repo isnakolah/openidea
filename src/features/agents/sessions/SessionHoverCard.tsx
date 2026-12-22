@@ -9,6 +9,7 @@ import type { AgentEntry, AgentQuestion, AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { Button, Kbd, Popup, T } from "@/ui";
+import { useSessionWork, type SessionQuestion } from "@/workbench/contributions";
 import { age, taskDisplayTitle } from "../model";
 import { permissionDetails, permissionOption, type PermissionEntry } from "../permission";
 import { answerQuestion, respond, useAgents } from "../store";
@@ -51,6 +52,21 @@ export function latestWords(entries: readonly AgentEntry[] | undefined, max = 22
 const questionsOf = (entry: Pending | null): AgentQuestion[] =>
   !entry ? [] : entry.type === "question" ? entry.questions : (entry.questions ?? []);
 
+/** Sends an answer the way the agent reads it. */
+const answerAgent = (task: AgentTask, entry: Pending, question: AgentQuestion) => (picked: string[], other: string) => {
+  const items = [...picked, ...(other ? [other] : [])];
+  const answer = JSON.stringify({ [question.answerKey ?? question.question]: items });
+  return entry.type === "question" ? answerQuestion(task.id, entry.id, answer) : respond(task.id, entry.id, answer);
+};
+
+/** A question of the work behind the session, in the words of an agent's question. */
+const asAgentQuestion = (q: SessionQuestion) =>
+  ({
+    question: q.question,
+    multiSelect: false,
+    options: q.options.map((o) => ({ label: o.label, description: o.detail })),
+  }) as AgentQuestion;
+
 const PILL: Record<SlotState, string> = {
   needs: "Needs you",
   failed: "Failed",
@@ -80,30 +96,39 @@ export function SessionHoverCard({ task, state, slot, anchor, onClose, onPointer
   const pending = pendingEntry(entries);
   const questions = questionsOf(pending);
   const [sent, setSent] = useState<string | null>(null);
-  const quote = latestWords(entries);
-  const asks = !sent && !!pending && questions.length > 0;
+  const said = latestWords(entries);
+  // A factory's session works on a task: its name, and the question that waits there.
+  const work = useSessionWork(task.id);
+  const decision = sent || pending ? null : (work?.question ?? null);
+  const title = work?.title ?? taskDisplayTitle(task);
+  const asks = !sent && (!!decision || (!!pending && questions.length > 0));
+  const quote = decision ? decision.why && `“${decision.why}”` : said || work?.line;
   const permission = !sent && pending?.type === "permission" && !questions.length && !pending.form ? pending : null;
   const pill = asks ? tx("Has a question for you") : sent ? tx("Running") : tx(PILL[state]);
-  const when = task.updatedMs
-    ? state === "running"
-      ? tx`Working · ${age(task.updatedMs)}`
-      : age(task.updatedMs) === "now"
-        ? tx("now")
-        : tx`${age(task.updatedMs)} ago`
-    : null;
-  const work = workOf(task, status);
+  const when = decision
+    ? tx`waiting ${decision.waited()}`
+    : task.updatedMs
+      ? state === "running"
+        ? tx`Working · ${age(task.updatedMs)}`
+        : age(task.updatedMs) === "now"
+          ? tx("now")
+          : tx`${age(task.updatedMs)} ago`
+      : null;
+  const changed = workOf(task, status);
   const where = task.isolation === "worktree" ? task.branch || tx("Worktree") : tx("Main checkout");
-  const changes = awaits
-    ? awaits === "commit"
-      ? tx("Prepared a commit · press Commit")
-      : tx("Prepared a push · press Push")
-    : status?.uncommitted
-      ? status.uncommitted === 1
-        ? tx("1 file not committed")
-        : tx`${status.uncommitted} files not committed`
-      : work
-        ? tx(work.label)
-        : null;
+  const changes = decision?.proposed
+    ? tx`${decision.proposed}, proposed, not applied`
+    : awaits
+      ? awaits === "commit"
+        ? tx("Prepared a commit · press Commit")
+        : tx("Prepared a push · press Push")
+      : status?.uncommitted
+        ? status.uncommitted === 1
+          ? tx("1 file not committed")
+          : tx`${status.uncommitted} files not committed`
+        : changed
+          ? tx(changed.label)
+          : null;
   const key = shortcutLabel(`agents.switchToRecentSession${slot}`);
   const tone = sent ? "running" : asks ? "needs" : state;
   return (
@@ -117,7 +142,7 @@ export function SessionHoverCard({ task, state, slot, anchor, onClose, onPointer
       closeOnOutsideClick
       onClose={onClose}
       role="dialog"
-      aria-label={taskDisplayTitle(task)}
+      aria-label={title}
       className={styles.card}
     >
       <div
@@ -136,16 +161,28 @@ export function SessionHoverCard({ task, state, slot, anchor, onClose, onPointer
             <span className={styles.grow} />
             {when && <span className={styles.time}>{when}</span>}
           </div>
-          <span className={styles.title}>{taskDisplayTitle(task)}</span>
+          <span className={styles.title}>{title}</span>
           {sent ? (
             <div className={styles.sent} role="status">
               {tx`Sent “${sent}” · it goes on without you`}
             </div>
+          ) : decision ? (
+            <>
+              {quote && <div className={styles.quote}>{quote}</div>}
+              <QuestionBlock
+                key={decision.question}
+                questions={[asAgentQuestion(decision)]}
+                send={(picked, other) =>
+                  decision.answer(decision.options.find((o) => o.label === picked[0])?.id ?? null, other || null)
+                }
+                onSent={setSent}
+                onOpen={() => onOpen()}
+              />
+            </>
           ) : asks ? (
             <QuestionBlock
-              task={task}
-              entry={pending!}
               questions={questions}
+              send={answerAgent(task, pending!, questions[0]!)}
               onSent={setSent}
               onOpen={() => onOpen()}
             />
@@ -170,7 +207,11 @@ export function SessionHoverCard({ task, state, slot, anchor, onClose, onPointer
           )}
         </dl>
         <div className={styles.foot}>
-          <span className={styles.grow}>{tx("Click to switch · ⌥-click for the chat only")}</span>
+          <span className={styles.grow}>
+            {task.factory?.task != null
+              ? tx("Click to open the task · ⌥-click for the chat only")
+              : tx("Click to switch · ⌥-click for the chat only")}
+          </span>
           {key && <Kbd>{key}</Kbd>}
         </div>
       </div>
@@ -179,15 +220,14 @@ export function SessionHoverCard({ task, state, slot, anchor, onClose, onPointer
 }
 
 function QuestionBlock({
-  task,
-  entry,
   questions,
+  send: deliver,
   onSent,
   onOpen,
 }: {
-  task: AgentTask;
-  entry: Pending;
   questions: AgentQuestion[];
+  /** Gives the picked labels and the typed words to who asked; rejects with the reason when it did not arrive. */
+  send: (picked: string[], other: string) => Promise<unknown>;
   onSent: (answer: string) => void;
   onOpen: () => void;
 }) {
@@ -210,12 +250,9 @@ function QuestionBlock({
     pending.current = true;
     setBusy(true);
     setError(null);
-    const answer = JSON.stringify({ [question.answerKey ?? question.question]: items });
-    const sent =
-      entry.type === "question" ? answerQuestion(task.id, entry.id, answer) : respond(task.id, entry.id, answer);
-    void sent
+    void deliver(picked, other.trim())
       .then(() => onSent(items.join(", ")))
-      .catch((e: unknown) => setError(String(e)))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(() => {
         pending.current = false;
         setBusy(false);

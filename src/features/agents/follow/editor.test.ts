@@ -166,6 +166,15 @@ function mounted(doc: string) {
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
+it("goes quietly when the editor takes another document's state", () => {
+  const { view } = mounted("a\nb");
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+  view.setState(EditorState.create({ doc: "other" }));
+  expect(errors).not.toHaveBeenCalled();
+  errors.mockRestore();
+  view.destroy();
+});
+
 describe("revealing the followed agent's change", () => {
   afterEach(() => {
     vi.useRealTimers();

@@ -65,6 +65,8 @@ interface FollowStore {
   follow: FollowState;
   /** The task followed. */
   task: string | null;
+  /** The task the user chose to follow (`agents.followSession`), over the docked one until they dock another. */
+  picked: string | null;
   /** The followed task works now: input pauses following only then. */
   active: boolean;
   /** The steps of the followed task, oldest first. */
@@ -96,6 +98,7 @@ interface FollowStore {
 export const useFollow = create<FollowStore>(() => ({
   follow: FOLLOWING,
   task: null,
+  picked: null,
   active: false,
   steps: [],
   at: null,
@@ -184,6 +187,7 @@ export function resetFollow() {
   useFollow.setState({
     follow: FOLLOWING,
     task: null,
+    picked: null,
     active: false,
     steps: [],
     at: null,

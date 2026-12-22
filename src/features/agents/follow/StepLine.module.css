@@ -9,10 +9,16 @@
   margin-top: var(--island-gap);
   padding: 0 var(--space-3) 0 var(--space-2);
   overflow: hidden;
+  container-type: inline-size;
   border-radius: var(--island-radius);
   background: var(--bg-island);
   color: var(--fg);
   font-size: var(--fs-ui);
+}
+.turns {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
 }
 .count {
   flex: none;
@@ -93,11 +99,16 @@
     transform: scaleX(0);
   }
 }
-/* A narrow window keeps the step and its button. */
+/* A narrow window keeps the step and its button; the count's list still goes to any step. */
 @container (max-width: 560px) {
+  .turns,
   .progress,
   .skip {
     display: none;
+  }
+  .count,
+  .main {
+    min-width: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

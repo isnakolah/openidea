@@ -16,10 +16,11 @@ import {
   type ReactNode,
 } from "react";
 import type { AgentTask } from "@/bindings";
-import type { Action } from "@/platform/actions";
+import { executeAction, type Action } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { Icon, Spinner, ToolbarGroupDivider } from "@/ui";
+import { useAskingWork } from "@/workbench/contributions";
 import { taskDisplayTitle } from "../model";
 import { switchToSession } from "../sessionEnvironmentSwitch";
 import { openTask, useAgents } from "../store";
@@ -46,9 +47,10 @@ function useSlots(current: string | null): { task: AgentTask; state: SlotState }
   const awaitingPush = useAgents((s) => s.awaitingPush);
   const status = useSessionsUi((s) => s.status);
   const order = useSessionSlots((s) => s.shown);
+  const asks = useAskingWork(tasks.keys());
   const slots = useMemo(() => {
     const awaiting = { awaitingCommit, awaitingPush };
-    const asking = (t: AgentTask) => attentionOf(t, entries.get(t.id), unread, awaiting) === "needs";
+    const asking = (t: AgentTask) => asks.has(t.id) || attentionOf(t, entries.get(t.id), unread, awaiting) === "needs";
     // A session whose worktree went leaves the buttons unless it asks something.
     const live = [...tasks.values()].filter((t) => t.id === current || !isRemoved(t, status.get(t.id)) || asking(t));
     return placesOf({ tasks: live, current, order, asking }).map((id) => {
@@ -65,7 +67,7 @@ function useSlots(current: string | null): { task: AgentTask; state: SlotState }
               : "seen";
       return { task, state };
     });
-  }, [tasks, entries, unread, awaitingCommit, awaitingPush, status, order, current]);
+  }, [tasks, entries, unread, awaitingCommit, awaitingPush, status, order, asks, current]);
   const ids = slots.map((s) => s.task.id).join("\n");
   useEffect(() => {
     useSessionSlots.setState({ shown: ids ? ids.split("\n") : [] });
@@ -101,6 +103,9 @@ function SlotMark({ state }: { state: SlotState }) {
 
 /** Opens `id`: switching the window to it, or with `chatOnly` showing only its chat here. */
 function openSlot(id: string, chatOnly: boolean) {
+  // A factory's session belongs to a task, and the task is the place.
+  const task = useAgents.getState().tasks.get(id)?.factory?.task;
+  if (!chatOnly && task != null) return void executeAction("factory.task.open", { task });
   if (chatOnly) openTask(id, { here: true });
   else void switchToSession(id);
 }
@@ -114,7 +119,7 @@ export function SessionButtons({ open }: { open: ReactNode }) {
   // The button pressed became the open session: the keyboard stays on it.
   const pressed = useRef<string | null>(null);
   useEffect(() => {
-    if (pressed.current !== current) return;
+    if (pressed.current === null || pressed.current !== current) return;
     pressed.current = null;
     if (document.activeElement === document.body)
       places.current?.querySelector<HTMLElement>("[data-session-open] button")?.focus({ preventScroll: true });

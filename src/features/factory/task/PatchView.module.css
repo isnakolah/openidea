@@ -1,0 +1,67 @@
+.patch {
+  overflow-x: auto;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.patch > div {
+  width: max-content;
+  min-width: 100%;
+  padding: 3px 0;
+}
+
+.line {
+  display: flex;
+  min-height: 20px;
+}
+
+.number {
+  flex: none;
+  width: 36px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  text-align: right;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sign {
+  flex: none;
+  width: 20px;
+  text-align: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.line > code {
+  font: inherit;
+  white-space: pre;
+}
+
+.added {
+  background: var(--diff-inserted);
+}
+
+.removed {
+  background: var(--diff-deleted);
+}
+
+.skipped {
+  padding: 0 12px 0 56px;
+  background: var(--bg-elev);
+  color: var(--fg-secondary);
+  font-style: italic;
+}
+
+.empty {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

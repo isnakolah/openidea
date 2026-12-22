@@ -17,6 +17,7 @@ import { LeadMarks } from "../sessions/LeadMarks";
 import { useAgents } from "../store";
 import { isFollowing } from "./followState";
 import { atLatest, readingLeft, setFollowPace, useFollow, type FollowPace } from "./followStore";
+import { MemberMarks, seatName } from "./MemberMarks";
 import { askForStep, continueSteps, goBack, goToStep, skipToNow, stepsAhead, turnStep } from "./pacer";
 import { PLACE_LABEL, placeInTurn, type Step } from "./steps";
 import styles from "./StepLine.module.css";
@@ -284,28 +285,37 @@ function Controls({ line }: { line: Line }) {
 }
 
 export function StepLine() {
+  const tx = useTx();
   const line = useLine();
   const first = useFollow((s) => !s.steps.length || s.at === null || s.steps[0]!.id === s.at);
   const latest = useFollow((s) => atLatest(s));
   if (!line) return null;
+  const seat = line.task.factory;
   return (
-    <section className={styles.line} aria-label="Claude's steps" data-testid="step-line" data-state={line.state}>
+    <section
+      className={styles.line}
+      aria-label={seat ? tx`Following ${seatName(seat)}` : "Claude's steps"}
+      data-testid="step-line"
+      data-state={line.state}
+    >
       <ReadingTime />
-      <LeadMarks task={line.task} />
-      <IconButton
-        icon="chevron-left"
-        title="Previous Step"
-        shortcut={shortcutLabel("agents.followPreviousChange")}
-        disabled={first}
-        onClick={() => turnStep(-1)}
-      />
-      <IconButton
-        icon="chevron-right"
-        title="Next Step"
-        shortcut={shortcutLabel("agents.followNextChange")}
-        disabled={latest}
-        onClick={() => turnStep(1)}
-      />
+      {seat ? <MemberMarks task={line.task} seat={seat} /> : <LeadMarks task={line.task} />}
+      <span className={styles.turns}>
+        <IconButton
+          icon="chevron-left"
+          title="Previous Step"
+          shortcut={shortcutLabel("agents.followPreviousChange")}
+          disabled={first}
+          onClick={() => turnStep(-1)}
+        />
+        <IconButton
+          icon="chevron-right"
+          title="Next Step"
+          shortcut={shortcutLabel("agents.followNextChange")}
+          disabled={latest}
+          onClick={() => turnStep(1)}
+        />
+      </span>
       <StepCount step={line.step} />
       <Caption line={line} />
       <Controls line={line} />
