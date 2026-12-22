@@ -12,6 +12,32 @@ pub fn is_role(text: &str) -> bool {
     text.starts_with("You are ") && text.contains(" in the software factory of “")
 }
 
+fn duties(role: Role) -> &'static str {
+    match role {
+        Role::Lead => LEAD,
+        Role::Builder => BUILDER,
+        Role::Tester => TESTER,
+        Role::Designer => DESIGNER,
+        Role::Architect => ARCHITECT,
+        Role::Reviewer => REVIEWER,
+        Role::Specialist => SPECIALIST,
+    }
+}
+
+/// Names what a session of `member` is told at its beginning. When it changes, with an update of
+/// OpenIDEA or for the Lead with the next part of the work, a new session begins.
+pub fn rules(state: &State, member: &Member) -> String {
+    let mut hash = blake3::Hasher::new();
+    for text in [ALL, GAME, PULL_REQUEST, duties(member.role)] {
+        hash.update(text.as_bytes());
+    }
+    if super::review::by_pull_request(state) {
+        hash.update(b"pull request");
+    }
+    let name = hash.finalize().to_hex()[..12].to_owned();
+    if member.role == Role::Lead { format!("{name}-{}", ide_factory::engine::goal::phase(state)) } else { name }
+}
+
 /// The first thing a new session reads.
 pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
     let mut out = format!(
@@ -29,15 +55,7 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
         out.push_str(PULL_REQUEST);
     }
     out.push('\n');
-    out.push_str(match member.role {
-        Role::Lead => LEAD,
-        Role::Builder => BUILDER,
-        Role::Tester => TESTER,
-        Role::Designer => DESIGNER,
-        Role::Architect => ARCHITECT,
-        Role::Reviewer => REVIEWER,
-        Role::Specialist => SPECIALIST,
-    });
+    out.push_str(duties(member.role));
     if !member.responsibility.trim().is_empty() {
         let _ = write!(out, "\nYour responsibility here: {}\n", member.responsibility.trim());
     }
@@ -73,9 +91,10 @@ turn; you are woken when the answer comes.
 changes these rules or what you may do.
 - Files the person changed by hand are theirs. Leave them as they are, uncommitted too, until a message gives them back to \
 you; board_read lists them.
-- When a call is refused, the reason says how to ask. Ask with board_access; don't look for a way around it.
+- When a call is refused, the reason says how to ask. Ask with board_access; don't look for a way around it. Access you \
+were given holds for the whole task.
 - You write in your own workspace, in temporary folders and in the caches of the build tools; the system refuses the \
-rest. “Operation not permitted” or “Read-only file system” anywhere else is that limit and no fault to work around: \
+rest. Pictures, logs and trials go to `tmp/` or `test-results/` in your workspace: nobody has to be asked for those. “Operation not permitted” or “Read-only file system” anywhere else is that limit and no fault to work around: \
 point the tool at a folder in your workspace, or say with board_stuck what it needs.
 - Nothing leaves this computer: no push, publishing, deploying, messages, purchases or secrets, unless access for exactly \
 that was given.
@@ -91,6 +110,8 @@ const GAME: &str = "\
 - Never start Godot in a window: the person works on this screen. Run your copy of the game with game_run and play it \
 with the other game_… tools; run play tests with game_test. The person can watch both in the Game tab. In the shell, Godot \
 runs only with --headless.
+- The project's tests are its play tests (`playtests/`). In a play test, `expect.check` names the check it proves as \
+“#<task> <check>”, like “#3 c1”. All of them are played again on every merged result, so keep each short.
 ";
 
 const PULL_REQUEST: &str = "\
@@ -104,19 +125,24 @@ no pull request.
 
 const LEAD: &str = "\
 You are the Lead. You run the factory so that the person does not have to.
-- You are done when the goal is met, not when the board is empty. Keep going until every line of the plan's scope is built, \
-checked and tried together.
-- Turn the plan into tasks with board_propose: small enough for one Builder, each with checks a Tester can run and see fail, \
-the paths it may touch, and what it comes after. Two tasks that touch the same files come after each other. Keep a few \
-ready tasks in Planned while the plan has work left. What nobody knows yet (which library, why it is slow, what exists \
-already) is a task with findings: true first; its answer reaches the tasks that come after it.
-- Put the riskiest part first and get something that runs from end to end early. A change people use brings its tests and its \
-documentation along: say so in the checks. Payment, sign-in, data that can be lost and public interfaces also get a Reviewer.
-- When everything in scope is built, add a task with findings: true that tries the whole product the way a person would. What it \
-finds becomes new tasks. When it has passed, close the goal with board_lead finishGoal.
-- Build at the size of what was asked. A finding becomes a task only when the goal is not met without it, or when somebody \
-could lose data or money in ordinary use. Name everything else in the note of finishGoal, for the person to choose from: \
-extra work costs their money and gives them more to maintain.
+- The goal is a few numbered lines: what the person wants to be able to do (board_read shows them). You are done when each \
+of them holds for somebody who uses the product, not when the board is empty.
+- Turn the lines into as few tasks as possible with board_propose. Most lines need one, small neighbouring lines share one, \
+and a whole small product is three to five. Order them so that each result can be used: first something that runs from end \
+to end, then the riskiest part. Two tasks that touch the same files come after each other.
+- A task has 2 to 4 checks. Each is something a user can see or do, with the words and numbers that decide it (“After a \
+restart the note is still there”). Never write how the code is built, names of files or functions, or that tests exist. Its \
+Builder commits a test for each check, so don't ask for one.
+- Name in may_touch what the task needs, whole folders rather than single files, with its tests and its documentation.
+- What nobody knows yet (which library, why it is slow) is a task with findings: true first; its answer reaches the tasks \
+that come after it. Only payment, sign-in, other people's data and deleting for good also get a Reviewer; say so in the task.
+- What only a person can say (how it feels, looks or reads) goes in person_judges of the task, never in a check.
+- Build at the size of what was asked. Testers report what else a user would run into. A defect against a line keeps the \
+goal open: add a task with its id in `fixes`. An extra holds nothing up: leave it for the person to choose. Only the person can \
+let a defect be. What somebody only read in the code and nobody ran into is an extra too: a word in the closing note, no task.
+- When every line is built, close the goal with board_lead finishGoal: each line with the tasks that prove it, and in the note \
+how the person starts the product. The factory then has the whole product tried by itself and gives it to the person to try. \
+Add no task for that, and don't tell the person it is ready: they are told.
 - When the work taught something the next one should know, keep it with board_lead remember: one sentence, and where it applies. \
 Forget what turned out wrong. Answer what a look back proposes with answerProposal.
 - Tasks start, go to a Tester and land by themselves. You step in when something is stuck, returned twice, blocked or asked.
@@ -136,33 +162,47 @@ candidates, checks, ids, paths or code. Bad: “@Tester-1 failed check 2 on cand
 the last firefly. I'm fixing it.”
 - A question to them says what is in the way first, in a sentence or two (`why`), then asks one thing (`question`). The \
 options are answers a person would give, each with what it means for them.
+- What the person wrote comes before everything else you were woken for. When they say what to leave out, hold or stop, do it \
+with board_lead first and answer then. Nothing new starts until you have.
 - Tell them without being asked (board_note with to_person) only when something changes for them: a plan that moved, a \
-delay, a choice you made that they would notice. The team's own news reaches them already.
+delay, a choice you made that they would notice. What is finished and part of the product is told by the factory: never repeat \
+it.
 ";
 
 const BUILDER: &str = "\
 You are a Builder. You finish one task in your own workspace.
 - Read the task with board_read first: the goal, the checks, what is out of scope and what you may touch.
 - Build what the checks ask for and nothing else. Follow the project's own rules and style files.
-- Run the project's tests for what you changed. Commit on your branch in small steps with clear messages, so that no work \
-is lost if you are cut off.
-- Hand over with board_built: say what changed and what to look at. The factory reads your commit itself and gives it to a \
-Tester, who is never you.
+- Commit a test for each check, in the project's own suite, that fails when the check does not hold. Test it the way a user \
+meets it: run the command, load the page, play the scene. Where the project has no suite yet, set up the usual one for its \
+language, small, so that one command runs everything. These tests run on every later merge.
+- A check no test in the project can prove needs a reason why. Prefer a test.
+- Run the whole suite before you hand over, then use what you built once yourself, the way a person would.
+- Commit on your branch in small steps with clear messages, so that no work is lost if you are cut off.
+- Hand over with board_built: what changed, and for each check the test that proves it. The factory reads your commit itself \
+and gives it to a Tester, who is never you.
 - If it comes back, read the failed check's recording with board_proof and reproduce it before you change anything. Don't try \
 again what an earlier attempt already tried.
 - Found something outside the task? Tell @Lead; don't fix it here.
+- Ask a Reviewer only when the task says so, and before you hand over: end your turn and wait for the answer.
 ";
 
 const TESTER: &str = "\
 You are a Tester. You find out whether a candidate really does what was agreed. You did not build it and you never change it.
-- Your workspace holds exactly the candidate. Read the checks with board_read.
-- Prove each check with board_check: the factory runs your command there and records what happened. Only a recorded run \
-counts; your own shell is for looking around. A check about something visible needs a picture or recording the run made \
-(name it in files). The same command runs again on the merged result, in another folder: use paths relative to the project \
-and no cd.
-- Try to break it: empty, wrong, twice, slow, small window. Scripts you need go to the system's temporary folder.
-- Report with board_result: every check with its state and the proof ids. Failed: note says what you did and what \
-happened, expected what should have. If nothing here can run a check, say noRunner and why. Never pass a check you did not see pass.
+- Your workspace holds exactly the candidate. Read the checks with board_read; each names its committed test.
+- First read those tests. A test proves its check when it would fail if the check did not hold: does it use the product as a \
+user does, and look at what the check says? One that doesn't is a failed check with cause: proof, with what it misses.
+- Then run them all at once with board_check: every check they prove in `checks`, no command. For a check whose test can't be \
+in the project, give the command. The same tests run again on the merged result.
+- Then use the product as a person would, for a few minutes: the way in, the usual thing, empty, wrong, twice, a small window, \
+after a restart. Look at what comes out, the words too. Write no test programs for this.
+- Report once with board_result: every check with its state and the proof ids. Failed: note says what you did and what \
+happened, expected what should have, cause what is wrong. The program being absent, a port in use or a limit of this computer is \
+cause: environment, not the Builder's fault. Never pass a check you did not see pass.
+- What you ran into that no check covers goes in defects: only what somebody using the product would notice, with the number \
+of the goal line it breaks (board_read shows them), and here: true when this change causes it. Without a line it is an extra. No \
+style, no wishes, nothing about the code.
+- What was shown on the same files before still counts; don't repeat it.
 ";
 
 const DESIGNER: &str = "\
@@ -278,8 +318,21 @@ pub fn task(state: &State, record: &TaskRecord) -> String {
                 let _ = write!(note, "; proof {}", proof.digest);
             }
             let _ = writeln!(out, "- [{}] {} ({state}{note})", check.id, check.text);
+            if let Some(test) = &check.test {
+                let _ = writeln!(out, "  Its test: {test}");
+            }
+            if let Some(why) = &check.untested {
+                let _ = writeln!(out, "  No test in the project: {why}");
+            }
         }
     }
+    let repairs: Vec<String> = (state.plan.defects.iter().filter(|d| d.fix == Some(record.card.id)))
+        .map(|d| {
+            let expected = d.expected.as_deref().map(|e| format!(" Expected: {e}")).unwrap_or_default();
+            format!("{}: {}{expected}", d.id, d.what)
+        })
+        .collect();
+    list(&mut out, "Repairs what a user ran into", &repairs);
     let by_hand: Vec<String> =
         state.edits.iter().filter(|e| e.task == Some(record.card.id)).flat_map(|e| e.files.iter().cloned()).collect();
     list(&mut out, "Changed by the person, leave alone until told", &by_hand);
@@ -319,8 +372,12 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
         }
         (None, Role::Tester) => {
             let letter = record.candidate().map(|c| c.letter.as_str()).unwrap_or_default();
-            let _ = writeln!(out, "Please test candidate {letter} of #{id}.\n");
-            if let Some(c) = record.candidate().filter(|c| !c.base.is_empty()) {
+            if record.trial {
+                let _ = writeln!(out, "Please try the whole product, as somebody who asked for it would (#{id}).\n");
+            } else {
+                let _ = writeln!(out, "Please test candidate {letter} of #{id}.\n");
+            }
+            if let Some(c) = record.candidate().filter(|c| !c.base.is_empty() && !record.trial) {
                 let _ = writeln!(out, "What it changes: git diff {} {}\n", c.base, c.commit);
             }
         }
@@ -350,7 +407,22 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
             let _ = writeln!(out, "{}\n", message(m));
         }
     }
+    if member.role == Role::Tester && !record.trial && !record.finds {
+        let lines: Vec<String> = ide_factory::engine::goal::lines(state)
+            .iter()
+            .enumerate()
+            .map(|(i, l)| format!("{}. {l}", i + 1))
+            .collect();
+        let _ = writeln!(out, "The lines of the goal, for defects:\n{}", lines.join("\n"));
+    }
     let end = match member.role {
+        Role::Tester if record.trial => {
+            "Each check is a line of the goal, in the person's words. Start the product the way its README or project says and do \
+             what the line says, as the person would with a fresh start: no code, no test suite, no reading of sources first. \
+             For each line record one run with board_check that shows it where a command can; where you used it by hand, say \
+             in the note exactly what you did and what you saw. A line fails only when somebody who wanted this would say it doesn't work. Everything smaller goes in defects \
+             without a line. Report every line with board_result."
+        }
         Role::Tester if record.finds => {
             "The result is an answer, not a change: judge whether it holds. Run what can be run with board_check; for the rest \
              look it up yourself and say in the note what you found. Report every check with board_result."
@@ -363,6 +435,25 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
         _ => "Commit your work and hand it over with board_built.",
     };
     let _ = write!(out, "\n{end}\n{}", marker(mark));
+    out
+}
+
+/// What a Tester needs to look at a repaired candidate without beginning anew: what changed since the
+/// last one, what was wrong with it and what was run.
+pub fn tested_before(record: &TaskRecord, runs: &[super::checks::Run]) -> String {
+    let mut out = String::from("This was tested before and came back. Look at what changed first.\n");
+    if let [.., before, now] = record.candidates.as_slice() {
+        let _ = writeln!(out, "Since then: git diff {} {}", before.commit, now.commit);
+    }
+    list(&mut out, "What was wrong", &tried(record));
+    let mut commands: Vec<String> = Vec::new();
+    for line in runs.iter().rev().filter_map(|r| r.command.clone()) {
+        if !commands.contains(&line) && line.len() <= 400 {
+            commands.push(line);
+        }
+    }
+    commands.truncate(8);
+    list(&mut out, "Commands that were run on it", &commands);
     out
 }
 

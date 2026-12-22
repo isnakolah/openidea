@@ -118,6 +118,23 @@ pub(super) fn effort_of(state: &State, role: Role, task: Option<u32>) -> Option<
     if raised { Some("high".into()) } else { usual }
 }
 
+/// Trying the whole product takes judgement: the Tester works with the Lead's model for it.
+pub(super) fn strong_for(c: &mut Change<'_>, member: &str, task: u32) {
+    let (Some(lead), Some(tester)) = (setup(&c.state.team, Role::Lead), setup(&c.state.team, Role::Tester)) else {
+        return;
+    };
+    if lead.provider != tester.provider || lead.model.is_none() {
+        return;
+    }
+    let (model, effort, usual) = (lead.model.clone(), lead.effort.clone(), tester.model.clone());
+    let Some(m) = c.state.member_mut(member).filter(|m| m.model_reason.is_none()) else { return };
+    m.model = model;
+    m.effort = effort;
+    m.usual_model = usual;
+    m.model_reason = Some("It tries the whole product.".into());
+    c.state.book.model_for.insert(member.to_owned(), task);
+}
+
 /// Brings the roster in line with the team and the limits. Nobody at work is taken off.
 pub(super) fn sync(c: &mut Change<'_>) {
     for role in ROLES {

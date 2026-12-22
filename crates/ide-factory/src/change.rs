@@ -19,6 +19,8 @@ pub struct KeptProof {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CandidateFacts {
     pub commit: String,
+    /// The Git tree of that commit.
+    pub tree: String,
     /// The commit of the project's branch the work left from.
     pub base: String,
     pub branch: String,

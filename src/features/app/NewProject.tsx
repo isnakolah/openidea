@@ -25,6 +25,7 @@ import {
   type Sdk,
   type SdkKind,
 } from "@/platform/ipc";
+import { executeAction } from "@/platform/actions";
 import { choosePath } from "@/platform/choosePath";
 import { dirname, useProject } from "@/platform/project";
 import { isModuleLocation } from "@/platform/projectModules";
@@ -66,6 +67,10 @@ const showInPage = () => useNewProject.setState({ open: true });
 
 /** Sent by the New Project window to its project window with the created folder. */
 export const NEW_PROJECT_CREATED = "openidea://new-project/created";
+/** Sent by the New Project window to its project window: a team of agents is to build the project. */
+export const NEW_PROJECT_FACTORY = "openidea://new-project/factory";
+
+export const startFactoryProject = () => void executeAction("factory.setup.new");
 
 /** File › New Project…: its own window in the desktop app, else a dialog in this page. */
 export function showNewProject() {
@@ -89,18 +94,36 @@ export function NewProjectOverlay() {
   useEffect(() => {
     if (!isTauri()) return;
     let disposed = false;
-    let off: (() => void) | undefined;
-    void getCurrentWebviewWindow()
+    const offs: (() => void)[] = [];
+    const keep = (off: () => void) => void (disposed ? off() : offs.push(off));
+    const window = getCurrentWebviewWindow();
+    void window
       .listen<{ dir: string }>(NEW_PROJECT_CREATED, ({ payload }) => {
         void openCreatedProject(payload.dir).catch((e: unknown) => logError("cannot open the new project", e));
       })
-      .then((u) => (disposed ? u() : (off = u)));
+      .then(keep);
+    void window
+      .listen(NEW_PROJECT_FACTORY, () => {
+        void window.setFocus().catch(() => {});
+        startFactoryProject();
+      })
+      .then(keep);
     return () => {
       disposed = true;
-      off?.();
+      offs.forEach((off) => off());
     };
   }, []);
-  return open ? <NewProjectDialog onClose={() => useNewProject.setState({ open: false })} /> : null;
+  const close = () => useNewProject.setState({ open: false });
+  if (!open) return null;
+  return (
+    <NewProjectDialog
+      onClose={close}
+      onFactory={() => {
+        close();
+        startFactoryProject();
+      }}
+    />
+  );
 }
 
 /** Why `name` cannot be a project folder name, or null. */
@@ -154,6 +177,11 @@ function initialLocation(): string {
   const root = useProject.getState().project?.root;
   return root ? root.slice(0, Math.max(root.lastIndexOf("/"), 1)) : "";
 }
+
+/** The list entry for a project a team of agents builds from one sentence. */
+const FACTORY_ENTRY = "factory";
+/** What finds it in the generator search. */
+const FACTORY_KEYWORDS = ["factory project", "software factory", "agents", "team", "idea", "game", "godot"];
 
 /** The list entry standing for every Xcode template (generators with `platforms`). */
 const XCODE_ENTRY = "xcode";
@@ -336,10 +364,13 @@ export function NewProjectDialog({
   onClose,
   standalone = false,
   onCreated,
+  onFactory,
   moduleRoot,
   location: presetLocation,
 }: {
   onClose: () => void;
+  /** Hands over to New Factory Project; without it that is not offered. */
+  onFactory?: () => void;
   standalone?: boolean;
   /** Opens the created project; defaults to opening it from this window. */
   onCreated?: (dir: string, values?: Values) => Promise<void>;
@@ -601,16 +632,24 @@ export function NewProjectDialog({
     );
 
   const choosingTemplate = xcode && xcodeStep === "template";
-  const buttons: DialogButton[] = choosingTemplate
+  const factory = selected === FACTORY_ENTRY;
+  const wanted = query.trim().toLowerCase();
+  const offersFactory = !!onFactory && (!wanted || FACTORY_KEYWORDS.some((w) => w.includes(wanted)));
+  const buttons: DialogButton[] = factory
     ? [
-        { label: "Continue", role: "default", onClick: () => setXcodeStep("options") },
+        { label: "Continue", role: "default", onClick: onFactory },
         { label: "Cancel", role: "cancel" },
       ]
-    : [
-        { label: "Create", role: "default", disabled: invalid, onClick: () => void createProject() },
-        ...(xcode ? [{ label: "Back", role: "extra" as const, onClick: () => setXcodeStep("template") }] : []),
-        { label: "Cancel", role: "cancel" },
-      ];
+    : choosingTemplate
+      ? [
+          { label: "Continue", role: "default", onClick: () => setXcodeStep("options") },
+          { label: "Cancel", role: "cancel" },
+        ]
+      : [
+          { label: "Create", role: "default", disabled: invalid, onClick: () => void createProject() },
+          ...(xcode ? [{ label: "Back", role: "extra" as const, onClick: () => setXcodeStep("template") }] : []),
+          { label: "Cancel", role: "cancel" },
+        ];
   /** Picks a template of the Xcode Project chooser. */
   const chooseTemplate = (id: string) => {
     setSelected(id);
@@ -627,6 +666,21 @@ export function NewProjectDialog({
       />
       <div className={styles.list} role="listbox" aria-label={tx("Generators")}>
         {catalogError && <div className={styles.error}>{txTemplate(catalogError)}</div>}
+        {offersFactory && (
+          <div role="group" aria-label={tx("Software Factory")}>
+            <div className={styles.groupLabel}>{tx("Software Factory")}</div>
+            <button
+              type="button"
+              role="option"
+              aria-selected={factory}
+              className={styles.entry}
+              onClick={() => setSelected(FACTORY_ENTRY)}
+            >
+              <Icon name="hot-reload" />
+              <span>{tx("Factory Project")}</span>
+            </button>
+          </div>
+        )}
         {groupedEntries(catalog ?? [], query).map(([group, entries]) => (
           <div key={group} role="group" aria-label={tx(group)}>
             <div className={styles.groupLabel}>{tx(group)}</div>
@@ -764,7 +818,16 @@ export function NewProjectDialog({
     </form>
   );
 
-  const content = choosingTemplate ? (
+  const content = factory ? (
+    <div className={styles.form}>
+      <div className={styles.description}>
+        <T>Say what you want built. A team of agents plans, builds and tests it.</T>
+      </div>
+      <div className={styles.description}>
+        <T>It can be a game made with Godot, a web app, a service or a command line tool.</T>
+      </div>
+    </div>
+  ) : choosingTemplate ? (
     <TemplateChooser
       templates={(catalog ?? []).filter(isXcodeTemplate)}
       platform={platform}

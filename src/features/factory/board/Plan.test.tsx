@@ -26,7 +26,7 @@ it("sends only what was changed, by the revision that was read", async () => {
   const act = vi.spyOn(sampleClient, "act");
   render(<PlanEditor />);
   fireEvent.click(screen.getByRole("button", { name: "Edit the Plan" }));
-  fireEvent.change(field(/^In scope/), { target: { value: "Booking\n\n Deposit \nGift cards" } });
+  fireEvent.change(field(/^What you will be able to do/), { target: { value: "Booking\n\n Deposit \nGift cards" } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("form")).toBeNull());
   const sent = act.mock.calls[0]![0];
@@ -52,6 +52,32 @@ it("keeps what was typed when the plan changed meanwhile, and shows the newer on
   fireEvent.click(screen.getByRole("button", { name: "Keep Mine and Go On" }));
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(currentScene()!.factory!.plan).toMatchObject({ outcome: "Mine", riskiest: "New risk" }));
+});
+
+it("shows what keeps a line from holding, and lets the person leave it", async () => {
+  const defect = {
+    id: "d1",
+    line: "Deposit",
+    what: "The amount is cut off on a small phone.",
+    expected: null,
+    task: 42,
+    by: "Tester-1",
+    atMs: 1,
+    state: "open" as const,
+    fix: null,
+    note: null,
+  };
+  const extra = { ...defect, id: "d2", line: null, what: "The logo is not a link." };
+  const now = { ...factory, plan: { ...factory.plan, defects: [defect, extra] } };
+  setScene({ factory: now });
+  useFactory.setState({ factory: now });
+  const act = vi.spyOn(sampleClient, "act");
+  render(<PlanEditor />);
+  expect(screen.getByText(/The amount is cut off/).closest("li")!.textContent).toContain("Deposit");
+  expect(screen.getByText("The logo is not a link.")).toBeTruthy();
+  // An extra holds nothing up, so there is nothing to leave.
+  fireEvent.click(screen.getByRole("button", { name: "Leave It As It Is" }));
+  await waitFor(() => expect(act).toHaveBeenCalledWith({ type: "waiveDefect", defect: "d1", note: null }));
 });
 
 it("does not send a field typed back to what it was", () => {

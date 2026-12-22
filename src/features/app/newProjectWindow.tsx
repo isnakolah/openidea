@@ -7,7 +7,7 @@ import { closeDialogWindow, useDialogWindow } from "@/workbench/dialogWindow";
 import { OverlayHost } from "@/workbench/OverlayHost";
 import { useApplyTheme } from "@/workbench/theme";
 import { WindowResizeHandles } from "@/workbench/WindowResizeHandles";
-import { NEW_PROJECT_CREATED, NewProjectDialog } from "./NewProject";
+import { NEW_PROJECT_CREATED, NEW_PROJECT_FACTORY, NewProjectDialog } from "./NewProject";
 
 export function NewProjectWindow() {
   useApplyTheme();
@@ -17,9 +17,16 @@ export function NewProjectWindow() {
     await emitTo(parent, NEW_PROJECT_CREATED, { dir });
     closeDialogWindow();
   };
+  const factory = async () => {
+    if (!parent) return;
+    await emitTo(parent, NEW_PROJECT_FACTORY);
+    closeDialogWindow();
+  };
   return (
     <>
-      {parent && <NewProjectDialog standalone onClose={closeDialogWindow} onCreated={created} />}
+      {parent && (
+        <NewProjectDialog standalone onClose={closeDialogWindow} onCreated={created} onFactory={() => void factory()} />
+      )}
       <OverlayHost />
       <WindowResizeHandles />
     </>

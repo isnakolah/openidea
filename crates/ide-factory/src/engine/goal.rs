@@ -1,13 +1,14 @@
-//! From a plan to its outcome: the Lead is asked for more work before the board runs dry, and the
-//! goal is met only when the record shows it.
+//! From a plan to its outcome: the Lead is asked for more work when the board has run dry. When it
+//! says that everything is there, the factory has the whole product tried line by line, what a user
+//! would run into keeps the goal open, and the person tries it before it is closed.
 
-use super::view::{count, listed, number_word};
-use super::{decide, talk};
+use super::view::{count, listed};
+use super::{decide, talk, work};
 use crate::change::Change;
 use crate::model::*;
 use crate::policy::denied;
 use crate::state::{EffectKind, State, TaskRecord};
-use ide_core::{IdeError, IdeResult};
+use ide_core::{IdeError, IdeResult, IpcPath};
 use serde::{Deserialize, Serialize};
 
 const MINUTE: f64 = 60_000.0;
@@ -29,6 +30,39 @@ pub struct Fed {
     /// Times this same board was brought up again.
     pub again: u32,
     pub message: Option<String>,
+}
+
+/// There is more to do, so the goal is not being closed any more: the Lead closes it again.
+pub(super) fn goes_further(c: &mut Change<'_>) {
+    c.state.book.closing = None;
+    c.state.book.fed = None;
+    decide::withdraw_goal(c);
+}
+
+/// What the Lead says delivers the goal, kept while the factory tries it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Closing {
+    pub items: Vec<GoalItem>,
+    pub note: String,
+    /// Lines nobody could try here, and why: the person looks at them.
+    pub unjudged: Vec<String>,
+    pub at_ms: f64,
+}
+
+/// While the finished product is tried, only what is wrong with it or what the person asks for is
+/// more work. Everything else that comes to mind is theirs to choose afterwards.
+pub(super) fn may_add(c: &Change<'_>, fixes: bool) -> IdeResult<()> {
+    let Some(closing) = c.state.book.closing.as_ref().filter(|_| c.is_lead() && !fixes) else { return Ok(()) };
+    if c.state.messages.iter().rev().any(|m| m.author == "You" && m.at_ms >= closing.at_ms) {
+        return Ok(());
+    }
+    Err(denied(
+        "Every line of the goal is built and the factory is trying the product now. A task is added only to repair a \
+         defect (`fixes`) or when the person asks for more. Leave anything else out: what is worth knowing is told to the person \
+         with the result."
+            .to_owned(),
+    ))
 }
 
 fn done(state: &State) -> usize {
@@ -82,10 +116,15 @@ fn on_its_way(state: &State, fed: &Fed, now: f64) -> bool {
     fed.message.as_deref().and_then(|id| state.message(id)).is_some_and(|m| m.deliveries.iter().any(open))
 }
 
-/// Asks the Lead for the next tasks when fewer wait than there are places to build in. Once for
-/// each finished task or change of the plan, so an answer of "nothing more now" holds until then.
+/// Asks the Lead for the next tasks when nothing is planned and nothing is at work. Once for each
+/// finished task or change of the plan, so an answer of "nothing more now" holds until then.
 pub(super) fn feed(c: &mut Change<'_>) {
-    if !unfinished(c.state) || ahead(c.state) >= (c.state.limits.builders as usize).max(1) {
+    if !unfinished(c.state)
+        || c.state.book.closing.is_some()
+        || ahead(c.state) > 0
+        || at_work(c.state)
+        || c.state.waiting().next().is_some()
+    {
         return;
     }
     let (plan, finished) = (c.state.plan.revision, done(c.state));
@@ -95,26 +134,20 @@ pub(super) fn feed(c: &mut Change<'_>) {
     {
         return;
     }
-    let waits = match ahead(c.state) {
-        0 => "Planned is empty".to_owned(),
-        n => format!("Planned is down to {}", number_word(n, false)),
-    };
-    ask(c, &waits, 0);
+    ask(c, "Nothing is planned or being built", 0);
 }
 
 fn ask(c: &mut Change<'_>, why: &str, again: u32) {
     let (plan, finished) = (c.state.plan.revision, done(c.state));
     let mut text = format!("{why} and {}.", count(finished, "task is done", "tasks are done").to_lowercase());
-    if !c.state.plan.in_scope.is_empty() {
-        text.push_str(" The plan puts in scope:\n");
-        for item in &c.state.plan.in_scope {
-            text.push_str(&format!("- {item}\n"));
-        }
+    text.push_str(" The person wants:\n");
+    for line in lines(c.state) {
+        text.push_str(&format!("- {line}\n"));
     }
+    text.push_str(&known_defects(c.state));
     text.push_str(
-        "\nAdd what is still missing with board_propose. If everything is built, add a task with findings: true that \
-         tries the whole product as it is now; when it has passed, close the goal with board_lead finishGoal. If more \
-         work has to wait for something, end your turn: you are asked again when a task is done.",
+        "\nAdd only what one of these lines still lacks, with board_propose. If nothing is lacking, close the goal with \
+         board_lead finishGoal: the factory then has the whole product tried by itself. Add no task for that.",
     );
     let message = talk::tell_lead(c, None, &text);
     c.state.book.fed = Some(Fed { plan, done: finished, at_ms: c.now_ms, again, message: Some(message) });
@@ -155,8 +188,154 @@ fn unproven(task: &TaskRecord) -> Option<String> {
     None
 }
 
-/// The Lead closes the goal. Its word is not enough: every line of the scope needs finished,
-/// checked work, and the product as it is now has to have been tried as a whole.
+// ---------------------------------------------------------------------------------------------
+// Lines and defects
+
+/// What the person wants, one line each.
+pub fn lines(state: &State) -> Vec<String> {
+    let scope: Vec<String> =
+        state.plan.in_scope.iter().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect();
+    if scope.is_empty() { vec![state.plan.outcome.trim().to_owned()] } else { scope }
+}
+
+fn same(a: &str, b: &str) -> bool {
+    a.trim().eq_ignore_ascii_case(b.trim())
+}
+
+/// The line of the goal somebody means: its words or its number.
+fn line_of(state: &State, given: &str) -> IdeResult<String> {
+    let lines = lines(state);
+    let number = given.trim().trim_end_matches('.').parse::<usize>().ok();
+    let found = number.and_then(|n| lines.get(n.checked_sub(1)?)).or_else(|| lines.iter().find(|l| same(l, given)));
+    found.cloned().ok_or_else(|| {
+        let known: Vec<String> = lines.iter().enumerate().map(|(i, l)| format!("{}. {l}", i + 1)).collect();
+        IdeError::invalid(format!("The goal has no line “{given}”. It has: {}", known.join(" ")))
+    })
+}
+
+/// Defects that keep the goal open.
+pub fn open_defects(state: &State) -> impl Iterator<Item = &GoalDefect> {
+    state.plan.defects.iter().filter(|d| d.state == DefectState::Open && d.line.is_some())
+}
+
+/// "- d3 against “I can …”: what" for each open one.
+fn known_defects(state: &State) -> String {
+    let mut out = String::new();
+    for d in open_defects(state) {
+        let line = d.line.as_deref().unwrap_or_default();
+        let fix = d.fix.map(|t| format!(" #{t} repairs it.")).unwrap_or_default();
+        out.push_str(&format!("- {} against “{line}”: {}{fix}\n", d.id, d.what));
+    }
+    if out.is_empty() { out } else { format!("Found by using the product and still open:\n{out}") }
+}
+
+/// Writes down what somebody using the product would run into. The same finding is kept once.
+pub(super) fn defect(
+    c: &mut Change<'_>,
+    line: Option<&str>,
+    what: &str,
+    expected: Option<String>,
+    task: u32,
+) -> IdeResult<String> {
+    let what = what.trim();
+    if what.is_empty() {
+        return Err(IdeError::invalid("Say what a user of the product would run into"));
+    }
+    let line = line.map(str::trim).filter(|l| !l.is_empty()).map(|l| line_of(c.state, l)).transpose()?;
+    let known = &c.state.plan.defects;
+    if let Some(known) = known.iter().find(|d| d.state == DefectState::Open && d.line == line && same(&d.what, what)) {
+        return Ok(known.id.clone());
+    }
+    let id = format!("d{}", known.len() + 1);
+    let by = c.author();
+    if let Some(line) = &line {
+        // It passed once and does not hold any more.
+        c.state.book.tried.remove(line);
+    }
+    c.state.plan.defects.push(GoalDefect {
+        id: id.clone(),
+        line,
+        what: what.into(),
+        expected,
+        task: Some(task),
+        by,
+        at_ms: c.now_ms,
+        state: DefectState::Open,
+        fix: None,
+        note: None,
+    });
+    Ok(id)
+}
+
+/// `task` was added to repair these.
+pub(super) fn repairs(c: &mut Change<'_>, task: u32, defects: &[String]) -> IdeResult<()> {
+    for id in defects.iter().map(|d| d.trim()).filter(|d| !d.is_empty()) {
+        let found = c.state.plan.defects.iter_mut().find(|d| d.id.eq_ignore_ascii_case(id));
+        let found = found.ok_or_else(|| IdeError::not_found(format!("There is no defect {id}")))?;
+        if found.state != DefectState::Open {
+            return Err(IdeError::invalid(format!("{} is not open any more.", found.id)));
+        }
+        found.fix = Some(task);
+    }
+    Ok(())
+}
+
+/// The person lets a defect be.
+pub(super) fn waive(c: &mut Change<'_>, defect: &str, note: Option<String>) -> IdeResult<()> {
+    let found = c.state.plan.defects.iter_mut().find(|d| d.id == defect);
+    let found = found.ok_or_else(|| IdeError::not_found("There is no such defect"))?;
+    if found.state != DefectState::Open {
+        return Ok(());
+    }
+    found.state = DefectState::Waived;
+    found.note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
+    let (what, line, task) = (found.what.clone(), found.line.clone(), found.task);
+    let as_a_whole = task.and_then(|t| c.state.tasks.get(&t)).is_some_and(|t| t.trial);
+    if let Some(line) = line.filter(|_| as_a_whole) {
+        // Tried, and good enough for the person.
+        let version = c.state.versions.iter().find(|v| v.current).map_or(0, |v| v.number);
+        c.state.book.tried.insert(line, version);
+    }
+    let message = talk::say(c, None, MessageKind::Change, "You", &format!("This is fine as it is: {what}"));
+    if let Some(lead) = talk::lead_name(c.state) {
+        talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
+    }
+    c.message = Some(message);
+    // It may have been the last thing in the way.
+    c.state.book.fed = None;
+    Ok(())
+}
+
+/// A task is done: what it was added to repair is repaired.
+pub(super) fn repaired(c: &mut Change<'_>, task: u32) {
+    for d in c.state.plan.defects.iter_mut().filter(|d| d.fix == Some(task) && d.state == DefectState::Open) {
+        d.state = DefectState::Fixed;
+    }
+}
+
+/// A version landed. What a user sees has changed, so what was tried before says little about it; a
+/// repair only opens the lines it is about.
+pub(super) fn landed(c: &mut Change<'_>, task: u32) {
+    if !c.state.tasks.get(&task).is_some_and(|t| t.visible) {
+        return;
+    }
+    let repairs: Vec<String> =
+        c.state.plan.defects.iter().filter(|d| d.fix == Some(task)).filter_map(|d| d.line.clone()).collect();
+    if repairs.is_empty() {
+        c.state.book.tried.clear();
+    }
+    for line in repairs {
+        c.state.book.tried.remove(&line);
+    }
+    decide::withdraw_goal(c);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Closing
+
+/// The Lead closes the goal. Its word is not enough: every line needs finished, checked work, no
+/// defect may be open against one, the product as it is now is tried as a whole, and the person
+/// has the last word.
 pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> IdeResult<()> {
     if c.state.plan.met.is_some() {
         return Ok(());
@@ -164,20 +343,22 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
     if c.state.plan.approved_ms.is_none() {
         return Err(IdeError::invalid("There is no approved plan to finish."));
     }
-    let open: Vec<String> = c
-        .state
-        .tasks
-        .values()
-        .filter(|t| t.card.state != TaskState::Done && !t.is_aside())
-        .map(|t| format!("#{}", t.card.id))
-        .collect();
+    let open: Vec<&TaskRecord> =
+        c.state.tasks.values().filter(|t| t.card.state != TaskState::Done && !t.is_aside()).collect();
+    if open.iter().any(|t| t.trial) {
+        c.next = Some("The factory is trying the whole product. You hear how it went.".into());
+        return Ok(());
+    }
     if !open.is_empty() {
+        let open: Vec<String> = open.iter().map(|t| format!("#{}", t.card.id)).collect();
         return Err(denied(format!(
             "{} still open. Finish them, or set aside what the goal does not need.",
             are(&open)
         )));
     }
-    let same = |a: &str, b: &str| a.trim().eq_ignore_ascii_case(b.trim());
+    // A line may be named by its number.
+    let items: Vec<GoalItem> =
+        items.into_iter().map(|i| GoalItem { text: line_of(c.state, &i.text).unwrap_or(i.text), ..i }).collect();
     let scope = &c.state.plan.in_scope;
     let missing: Vec<&String> = scope.iter().filter(|line| !items.iter().any(|i| same(&i.text, line))).collect();
     if !missing.is_empty() {
@@ -202,39 +383,120 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
     if !wrong.is_empty() {
         return Err(denied(format!("The goal is not proven yet: {}.", wrong.join("; "))));
     }
-    let version = c.state.versions.iter().find(|v| v.current).map(|v| (v.number, v.at_ms));
-    if let Some((number, at_ms)) = version {
-        let tried = c.state.tasks.values().any(|t| {
-            t.finds
-                && unproven(t).is_none()
-                && t.started_ms.is_some_and(|s| s >= at_ms)
-                && t.checks.iter().any(|k| !k.proof.is_empty())
-        });
-        if !tried {
-            return Err(denied(format!(
-                "Nobody has tried the whole product as it is at Version {number}. Add a task with findings: true whose \
-                 checks run it from the start to the end, and close the goal when it has passed."
-            )));
+    if open_defects(c.state).next().is_some() {
+        return Err(denied(format!(
+            "The goal stays open. {}Add a task for each with `fixes`. Only the person can let one be.",
+            known_defects(c.state)
+        )));
+    }
+    c.state.book.closing = Some(Closing { items, note: note.trim().into(), unjudged: Vec::new(), at_ms: c.now_ms });
+    close(c);
+    Ok(())
+}
+
+/// Goes one step further towards the end: the lines nobody has tried yet are tried, then the person
+/// gets the product to try.
+fn close(c: &mut Change<'_>) {
+    let current = c.state.versions.iter().find(|v| v.current).map(|v| (v.number, v.commit.clone()));
+    let Some((version, commit)) = current else {
+        // Nothing was merged, so there is nothing to start: the answers themselves are the result.
+        prepared(c, None, None);
+        c.next = Some("The person is asked whether this is what they wanted.".into());
+        return;
+    };
+    let untried: Vec<String> = lines(c.state).into_iter().filter(|l| !c.state.book.tried.contains_key(l)).collect();
+    if !untried.is_empty() {
+        work::try_whole(c, version, commit, &untried);
+        c.next = Some(
+            "The factory now has the whole product tried against each line of the goal. Whatever is wrong comes to you; \
+             otherwise the person gets it to try. End your turn."
+                .into(),
+        );
+        return;
+    }
+    if !c.pending(None, |k| matches!(k, EffectKind::PrepareTry { .. })) {
+        c.effect(None, EffectKind::PrepareTry { version });
+    }
+    c.next = Some("It was tried as a whole and holds. The person gets it to try. End your turn.".into());
+}
+
+/// The whole product was tried: what failed is a defect against its line.
+pub(super) fn tried(c: &mut Change<'_>, task: u32) -> IdeResult<()> {
+    let checks = work::get(c.state, task)?.checks.clone();
+    let version = c.state.versions.iter().find(|v| v.current).map_or(0, |v| v.number);
+    let mut unjudged = Vec::new();
+    // The person may have changed the plan meanwhile.
+    let wanted = lines(c.state);
+    for k in checks.iter().filter(|k| wanted.contains(&k.text)) {
+        match k.state {
+            CheckState::Failed => {
+                let what = k.note.clone().unwrap_or_else(|| "It does not hold".into());
+                defect(c, Some(&k.text), &what, k.expected.clone(), task)?;
+            }
+            CheckState::Passed => {
+                c.state.book.tried.insert(k.text.clone(), version);
+            }
+            _ => {
+                c.state.book.tried.insert(k.text.clone(), version);
+                unjudged.push(format!("{} ({})", k.text, k.note.as_deref().unwrap_or("it could not be tried here")));
+            }
         }
     }
-    let (now, by) = (c.now_ms, c.author());
+    if let Some(closing) = &mut c.state.book.closing {
+        closing.unjudged.retain(|u| !checks.iter().any(|k| u.starts_with(&k.text)));
+        closing.unjudged.extend(unjudged);
+    }
+    if open_defects(c.state).next().is_some() {
+        c.state.book.closing = None;
+        let text = format!(
+            "The whole product was tried at Version {version} in #{task} and is not there yet. {}\nAdd the fewest tasks that \
+             repair this, each with `fixes`. Then close the goal again: only what was repaired is tried once more.",
+            known_defects(c.state)
+        );
+        talk::tell_lead(c, None, &text);
+        told(c);
+    } else if c.state.book.closing.is_some() {
+        close(c);
+    }
+    Ok(())
+}
+
+/// The product is there to be tried by the person, in `folder` when a copy could be made.
+pub(super) fn prepared(c: &mut Change<'_>, version: Option<u32>, folder: Option<IpcPath>) {
+    let current = c.state.versions.iter().find(|v| v.current).map(|v| v.number);
+    let Some(closing) = c.state.book.closing.clone() else { return };
+    if c.state.plan.met.is_some() || current != version {
+        return;
+    }
+    let extras: Vec<String> = c
+        .state
+        .plan
+        .defects
+        .iter()
+        .filter(|d| d.state == DefectState::Open && d.line.is_none())
+        .map(|d| d.what.clone())
+        .collect();
+    decide::goal(c, version, folder, &closing, extras);
+}
+
+/// The person tried it and it is what they wanted.
+pub(super) fn keep(c: &mut Change<'_>) {
+    let Some(closing) = c.state.book.closing.take() else { return };
+    let by = talk::lead_name(c.state).unwrap_or_else(|| "Lead".into());
     let outcome = c.state.plan.outcome.trim().to_owned();
     c.state.plan.met = Some(GoalMet {
-        at_ms: now,
+        at_ms: c.now_ms,
         by: by.clone(),
-        note: note.trim().into(),
-        version: version.map(|(number, _)| number),
-        items,
+        note: closing.note.clone(),
+        version: c.state.versions.iter().find(|v| v.current).map(|v| v.number),
+        items: closing.items,
     });
-    let text = match note.trim() {
+    let text = match closing.note.as_str() {
         "" => format!("The goal is met: {outcome}"),
         note => format!("The goal is met: {outcome}\n{note}"),
     };
-    c.message = Some(talk::say(c, None, MessageKind::Notice, &by, &text));
-    c.effect(None, EffectKind::Notify { title: "The goal is met".into(), text: outcome, decision: None });
-    c.next = Some("The person has been told. Nothing more is asked of the team until the plan changes.".into());
+    talk::say(c, None, MessageKind::Notice, &by, &text);
     look_back(c, true);
-    Ok(())
 }
 
 fn are(tasks: &[String]) -> String {
@@ -264,4 +526,17 @@ pub(super) fn look_back(c: &mut Change<'_>, end: bool) {
         "\nAnswer each with board_lead answerProposal {proposal, approve}. What only the person may change stays for them.",
     );
     talk::tell_lead(c, None, &text);
+}
+
+/// Which part of the work the Lead is in: laying it out, building, or closing. Each needs other
+/// knowledge, so its conversation begins anew with each.
+pub fn phase(state: &State) -> &'static str {
+    let begun = |t: &TaskRecord| t.card.state != TaskState::Planned;
+    if state.book.closing.is_some() || state.plan.met.is_some() {
+        "close"
+    } else if state.versions.is_empty() && !state.tasks.values().any(begun) {
+        "plan"
+    } else {
+        "build"
+    }
 }

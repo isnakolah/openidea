@@ -65,6 +65,8 @@ fn taken_over(id: u32, found: &FoundTask, now: f64) -> TaskRecord {
             candidate: None,
             proof: Vec::new(),
             from_comment: false,
+            test: None,
+            untested: None,
         });
     }
     // Accepting the review approves them.

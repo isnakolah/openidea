@@ -4,7 +4,7 @@
 use crate::model::*;
 use ide_core::IpcPath;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Who asks. The host derives it from the connection: the window and the command line are the
 /// person, a board tool call is the member whose session made it.
@@ -84,6 +84,10 @@ pub enum EffectKind {
         keys: Vec<String>,
     },
     RecreateWorkspace,
+    /// A copy of a version the person can start, for the question whether the goal is met.
+    PrepareTry {
+        version: u32,
+    },
     CleanUp {
         task: Option<u32>,
     },
@@ -115,6 +119,9 @@ pub enum EffectOutcome {
     Rejected {
         reason: String,
         proof: Vec<Proof>,
+        /// It could not be joined with what landed meanwhile: nobody's work failed.
+        #[serde(default)]
+        conflict: bool,
     },
     Restored {
         commit: String,
@@ -140,6 +147,9 @@ pub enum EffectOutcome {
     },
     Workspace {
         workspace: Workspace,
+    },
+    Prepared {
+        folder: IpcPath,
     },
     Cleaned {
         receipt: CleanupReceipt,
@@ -228,6 +238,21 @@ pub struct TaskRecord {
     /// The answer of the last candidate, in full.
     #[serde(default)]
     pub findings: Option<String>,
+    /// The factory's own look at the whole product before the goal is closed ([`crate::engine::goal`]).
+    #[serde(default)]
+    pub trial: bool,
+    /// The Git tree of each candidate, by letter: the same tree keeps its proof.
+    #[serde(default)]
+    pub trees: BTreeMap<String, String>,
+    /// The newest candidate changes something a user of the product can see.
+    #[serde(default)]
+    pub visible: bool,
+    /// What the person is told once it has landed, in the Lead's voice.
+    #[serde(default)]
+    pub news: Option<String>,
+    /// Checks whose failure is the test's and not the product's, by their ids.
+    #[serde(default)]
+    pub only_test_wrong: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -330,6 +355,7 @@ impl State {
                 changes: Vec::new(),
                 approved_ms: None,
                 met: None,
+                defects: Vec::new(),
             },
             delegation: Delegation {
                 goal: String::new(),
@@ -483,6 +509,11 @@ impl TaskRecord {
             spent_usd: None,
             finds: false,
             findings: None,
+            trial: false,
+            trees: BTreeMap::new(),
+            visible: false,
+            news: None,
+            only_test_wrong: BTreeSet::new(),
         }
     }
 

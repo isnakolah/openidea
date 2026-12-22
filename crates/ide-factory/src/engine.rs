@@ -9,6 +9,7 @@ mod access;
 mod decide;
 pub mod goal;
 pub mod learn;
+mod orders;
 mod plan;
 mod review;
 mod start;
@@ -28,13 +29,14 @@ use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
+pub(crate) use access::THIS_TASK;
 pub use access::use_access;
 pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use team::members_of;
 pub(crate) use work::ASKED;
-pub use work::claim_version;
 pub use work::manual_edit;
+pub use work::{claim_version, comes_again};
 
 const MINUTE: f64 = 60_000.0;
 /// A member that shows no sign of life for this long lost its task. Any act of the member, a
@@ -46,6 +48,8 @@ pub const PICKUP_MS: f64 = 5.0 * MINUTE;
 pub const MAX_TRIES: u32 = 3;
 /// An idle member's session is let go after this.
 const IDLE_MS: f64 = 10.0 * MINUTE;
+/// Nothing new starts while the Lead has not read what the person wrote, for this long at most.
+const HEARD_MS: f64 = 10.0 * MINUTE;
 /// Undo steps that are kept.
 const UNDO_STEPS: usize = 300;
 
@@ -89,6 +93,15 @@ pub struct Book {
     pub reminded: BTreeMap<u32, (f64, u32)>,
     /// Version numbers the host took for a commit before the version is recorded, by number.
     pub claimed: BTreeMap<u32, String>,
+    /// The goal is being closed ([`goal`]).
+    pub closing: Option<goal::Closing>,
+    /// Lines of the goal that held when the whole product was tried, and at which version.
+    pub tried: BTreeMap<String, u32>,
+    /// How often a task went round for a reason that was not its product's: the test, this computer
+    /// or a merge.
+    pub no_fault: BTreeMap<u32, u32>,
+    /// What the Lead was only told, by delivery: it reads it with the next thing that needs it.
+    pub untold: Vec<String>,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -144,6 +157,8 @@ pub struct Agreement {
     pub may_touch: Vec<String>,
     pub after: Vec<u32>,
     pub checks: Vec<TaskCheck>,
+    #[serde(default)]
+    pub person_judges: Vec<String>,
 }
 
 /// Whether a member can take something on.
@@ -226,8 +241,11 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::Assign { task, member } => work::assign(c, task, &member),
         A::Take { task } => work::take(c, task),
         A::Stuck { task, reason } => work::stuck(c, task, &reason),
-        A::Handover { task, note } => work::handover(c, task, &note),
-        A::Report { task, candidate, results, note } => work::report(c, task, &candidate, results, &note),
+        A::Handover { task, note, tests, person } => work::handover(c, task, &note, tests, person),
+        A::Report { task, candidate, results, note, defects } => {
+            work::report(c, task, &candidate, results, &note, defects)
+        }
+        A::WaiveDefect { defect, note } => goal::waive(c, &defect, note),
         A::Land { task } => work::land(c, task),
         A::AssignEdit { edit, task } => work::assign_edit(c, &edit, task),
         A::RecreateWorkspace { task } => work::recreate(c, task),
@@ -409,6 +427,9 @@ pub fn starts_held(state: &State) -> Option<(HoldReason, String)> {
     if state.members.iter().any(|m| m.role == Role::Lead && m.state == MemberState::NotAnswering) {
         return Some((HoldReason::Blocked, "Ready. Starts when the Lead is back.".into()));
     }
+    if talk::unheard(state) {
+        return Some((HoldReason::Blocked, "Ready. Starts when the Lead has read what you wrote.".into()));
+    }
     let waiting = state.tasks.values().filter(|t| work::wants_tester(t)).count();
     if waiting >= state.limits.testers.max(1) as usize {
         return Some((HoldReason::Capacity, "Waits until Testing has room for what is already built.".into()));
@@ -516,8 +537,15 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::Integrate { candidate }, O::Integrated { landing }) => {
             work::landed(c, required(effect)?, candidate, landing)?;
         }
-        (K::Integrate { candidate }, O::Rejected { reason, proof }) => {
-            work::rejected(c, required(effect)?, candidate, &reason, proof)?;
+        (K::Integrate { candidate }, O::Rejected { reason, proof, conflict }) => {
+            work::rejected(c, required(effect)?, candidate, &reason, proof, conflict)?;
+        }
+        (K::PrepareTry { version }, O::Prepared { folder }) => goal::prepared(c, Some(*version), Some(folder)),
+        (K::PrepareTry { version }, O::Done) => goal::prepared(c, Some(*version), None),
+        (K::PrepareTry { version }, O::Failed { .. }) => {
+            if gave_up {
+                goal::prepared(c, Some(*version), None);
+            }
         }
         (K::Integrate { .. }, O::Failed { reason }) => {
             if gave_up {

@@ -35,6 +35,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
 const SUBSCRIBER: &str = "__factory__";
+/// The folder of the version the person is asked to try.
+const TRY: &str = "try";
 const TICK: Duration = Duration::from_secs(5);
 const MEASURE: Duration = Duration::from_secs(30);
 const READ_SOURCES: Duration = Duration::from_secs(15 * 60);
@@ -222,6 +224,10 @@ impl Running {
         self.stop.cancel();
     }
 
+    pub fn uses(&self, agents: &Arc<AgentManager>) -> bool {
+        !self.is_stopped() && self.subscribed.lock().upgrade().is_some_and(|known| Arc::ptr_eq(&known, agents))
+    }
+
     /// Agents may run here now.
     fn may_work(&self) -> bool {
         self.works && self.host().is_ok_and(|host| super::trusted(&host, &self.places.root))
@@ -234,7 +240,7 @@ impl Running {
         let sessions: Vec<String> = self.seats.lock().values().map(|s| s.session.clone()).collect();
         let agents = self.subscribed.lock().upgrade();
         if let Some(agents) = agents {
-            agents.unsubscribe(SUBSCRIBER);
+            agents.unsubscribe(&self.subscriber());
             self.end_turns(&agents, &sessions).await;
             agents.detach_factory();
         }
@@ -301,13 +307,18 @@ impl Running {
         Ok(agents)
     }
 
+    /// The next factory of the project may listen before this one has stopped.
+    fn subscriber(&self) -> String {
+        format!("{SUBSCRIBER}{}", self.run)
+    }
+
     fn attach(self: &Arc<Self>, agents: &Arc<AgentManager>) {
         let mut subscribed = self.subscribed.lock();
         if !subscribed.upgrade().is_some_and(|known| Arc::ptr_eq(&known, agents)) {
             agents.attach_factory(Arc::new(tools::Seats(Arc::downgrade(self))));
             let events = self.events.clone();
             agents.subscribe_as(
-                SUBSCRIBER,
+                &self.subscriber(),
                 Arc::new(move |event| {
                     let _ = events.send(event);
                 }),
@@ -715,7 +726,9 @@ impl Running {
             EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "review".into(),
             EffectKind::DescribePullRequest { .. } => "describe".into(),
             EffectKind::FindTicket { .. } => "tickets".into(),
-            EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } => "folders".into(),
+            EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } | EffectKind::PrepareTry { .. } => {
+                "folders".into()
+            }
             EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
             EffectKind::Notify { .. } => "notify".into(),
             EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
@@ -816,6 +829,17 @@ impl Running {
                 let places = self.places.clone();
                 let made = super::blocking(move || versions::recreate(&places.root, &places.worktrees, &record));
                 Ok(EffectOutcome::Workspace { workspace: made.await? })
+            }
+            EffectKind::PrepareTry { version } => {
+                let (root, at, version) = (self.places.root.clone(), self.places.worktrees.join(TRY), *version);
+                let folder = super::blocking(move || {
+                    let commit = versions::commit_of(&root, &versions::version_ref(version))
+                        .ok_or_else(|| IdeError::not_found(format!("Version {version} is not kept here")))?;
+                    // What the person made while trying the last one stays.
+                    git::moved(&root, &at, &commit, false)?;
+                    Ok(at.join(git::project_folder(&root)?))
+                });
+                Ok(EffectOutcome::Prepared { folder: IpcPath(folder.await?) })
             }
             EffectKind::CleanUp { task } => {
                 let host = self.host()?;
@@ -984,6 +1008,7 @@ impl Running {
             role: role_id(member.role).into(),
             task: Some(task),
             candidate,
+            rules: Some(prompts::rules(&state, member)),
         };
         let at_work = state.members.iter().filter(|m| m.task.is_some()).count().max(1) as u32;
         *self.env.lock() = resources::build_env(&state.limits, at_work);
@@ -1013,7 +1038,12 @@ impl Running {
         self.sit(name, &session.id);
         let cut = effect.interrupted && self.was_cut(&agents, &session.id, &effect.id)?;
         let mark = if cut { format!("{}-{}", effect.id, effect.attempts) } else { effect.id.clone() };
-        let text = prompts::work(&state, member, record, cut, &mark);
+        let mut text = prompts::work(&state, member, record, cut, &mark);
+        if member.role == Role::Tester && record.candidates.len() > 1 {
+            let data = self.places.data.clone();
+            let runs = super::blocking(move || super::checks::runs(&data, task)).await.unwrap_or_default();
+            text = format!("{}\n{text}", prompts::tested_before(record, &runs));
+        }
         self.say(&agents, member, &session.id, &mark, text).await?;
         Ok(EffectOutcome::Started {
             member: name.to_owned(),
@@ -1030,9 +1060,9 @@ impl Running {
         let (root, worktrees) = (self.places.root.clone(), self.places.worktrees.clone());
         if member.role == Role::Tester {
             let candidate = record.candidate().ok_or_else(|| IdeError::invalid(format!("#{id} has no candidate")))?;
-            let (at, commit) = (worktrees.join(check_folder(id, &candidate.letter)), candidate.commit.clone());
+            let (at, commit) = (worktrees.join(check_folder(id)), candidate.commit.clone());
             return super::blocking(move || {
-                git::detached(&root, &at, &commit)?;
+                git::moved(&root, &at, &commit, true)?;
                 Ok(at.join(git::project_folder(&root)?))
             })
             .await;
@@ -1079,13 +1109,18 @@ impl Running {
         .await
     }
 
-    /// A session that already has this seat and folder.
+    /// A session that already has this seat and folder. A Tester goes on with the next candidate in the
+    /// conversation in which it tested the one before.
     fn seated(&self, agents: &AgentManager, seat: &AgentTaskFactory, workspace: &Path) -> Option<AgentTask> {
         let mut all = agents.factory_members();
         // An archived one may have been put away for its model.
         all.sort_by_key(|t| t.status == AgentStatus::Archived);
         let mut all = all.into_iter();
-        let known = all.find(|t| t.factory.as_deref() == Some(seat) && versions::same(&t.cwd.0, workspace))?;
+        let same = |f: &AgentTaskFactory| AgentTaskFactory { candidate: seat.candidate.clone(), ..f.clone() } == *seat;
+        let known = all.find(|t| t.factory.as_deref().is_some_and(same) && versions::same(&t.cwd.0, workspace))?;
+        if known.factory.as_deref() != Some(seat) {
+            agents.reseat(&known.id, seat.clone()).ok()?;
+        }
         if known.status == AgentStatus::Archived {
             agents.unarchive(&known.id).ok()?;
         }
@@ -1290,19 +1325,30 @@ impl Running {
         if open.is_empty() {
             return Ok(EffectOutcome::Done);
         }
+        let mut fresh = false;
         let session = match self.session_to_wake(&agents, &state, member).await? {
             Some(session) => session,
+            // Who builds or tests has a session for a task. Without one it would start in the person's
+            // checkout, knowing nothing, to answer what the board answers.
+            None if member.task.is_none() && matches!(member.role, Role::Builder | Role::Tester) => {
+                return erase(self.nobody_there(&state, member, open)).await;
+            }
             None => {
+                fresh = true;
                 let seat = AgentTaskFactory {
                     project: self.key.clone(),
                     member: name.to_owned(),
                     role: role_id(member.role).into(),
                     task: None,
                     candidate: None,
+                    rules: Some(prompts::rules(&state, member)),
                 };
                 self.open_session(&agents, &state, member, seat, None, member.label.clone()).await?.id
             }
         };
+        if fresh {
+            self.leave_others(&agents, name, &session);
+        }
         self.sit(name, &session);
         let mut left = Vec::new();
         for id in &open {
@@ -1318,7 +1364,11 @@ impl Running {
         let again: Vec<String> = open.iter().filter(|id| !left.contains(id) && edited(id)).cloned().collect();
         if let Some(first) = left.first().cloned() {
             left.extend(again);
-            self.say(&agents, member, &session, &first, prompts::wake(&state, member, &left)).await?;
+            let mut text = prompts::wake(&state, member, &left);
+            if fresh && member.role == Role::Lead {
+                text = format!("Where the work stands:\n{}\n{text}", tools::board(&state, member));
+            }
+            self.say(&agents, member, &session, &first, text).await?;
         } else if !again.is_empty() {
             let text = prompts::wake(&state, member, &again);
             agents.prompt(&session, AgentPrompt { text, ..Default::default() }, false).await?;
@@ -1338,6 +1388,25 @@ impl Running {
             // Someone may have settled it while the session began.
             if let Err(e) = self.factory.act(actor.clone(), request).await {
                 tracing::debug!("factory: picking up for {name}: {}", e.message);
+            }
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    /// Nobody would read these: who asked hears it and asks somebody else or reads the board.
+    async fn nobody_there(&self, state: &State, member: &Member, open: Vec<String>) -> IdeResult<EffectOutcome> {
+        let actor = Actor::Member { name: member.name.clone(), role: member.role };
+        for delivery in open {
+            let informs = |d: &ide_factory::Delivery| d.id == delivery && d.state == DeliveryState::ForInformation;
+            if state.messages.iter().flat_map(|m| &m.deliveries).any(informs) {
+                continue;
+            }
+            let reason = format!(
+                "{} has no task now, so nobody reads this. What it did is on the board; new work is a task",
+                member.label
+            );
+            if let Err(e) = self.act(actor.clone(), FactoryAction::BlockDelivery { delivery, reason }).await {
+                tracing::debug!("factory: turning a request to {} down: {}", member.name, e.message);
             }
         }
         Ok(EffectOutcome::Done)
@@ -1371,6 +1440,13 @@ impl Running {
             .and_then(|t| state.tasks.get(&t))
             .is_some_and(|t| t.card.state == TaskState::Done);
         if over && member.task.is_none() {
+            return Ok(None);
+        }
+        // It began with other instructions, or for another part of the work. One that is in the middle of a
+        // turn ends that first.
+        let idle = !matches!(last.status, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput);
+        let same = seat.and_then(|f| f.rules.as_deref()) == Some(prompts::rules(state, member).as_str());
+        if member.task.is_none() && idle && !same && last.queue.is_empty() {
             return Ok(None);
         }
         if last.status == AgentStatus::Archived {
@@ -1422,9 +1498,11 @@ impl Running {
         }
         // A Tester's copy was only for its checks; what they proved is kept elsewhere.
         if let Some(seat) = task.and_then(|t| t.factory).filter(|f| f.candidate.is_some())
-            && let (Some(task), Some(letter)) = (seat.task, seat.candidate)
+            && let Some(task) = seat.task
+            // One that came back is tested again there, in the same conversation.
+            && self.factory.read(|s| s.tasks.get(&task).is_none_or(|t| !engine::comes_again(t))).await?
         {
-            let (root, at) = (self.places.root.clone(), self.places.worktrees.join(check_folder(task, &letter)));
+            let (root, at) = (self.places.root.clone(), self.places.worktrees.join(check_folder(task)));
             if let Err(e) = super::blocking(move || git::drop_checkout(&root, &at)).await {
                 tracing::warn!("factory: removing a Tester's copy: {}", e.message);
             }
@@ -1699,6 +1777,19 @@ impl Running {
         let state = self.factory.read(State::clone).await?;
         let Some(member) = state.member(name).filter(|_| !state.paused) else { return Ok(()) };
         let agents = self.agents()?;
+        if !agents.holds_seat(&task.id) && self.holder(name).as_deref() == Some(&task.id) {
+            // Everything it tried was refused. A new process gets a new credential.
+            tracing::warn!("factory: {name} lost its seat and starts again");
+            agents.archive(&task.id)?;
+            agents.unarchive(&task.id)?;
+            self.factory
+                .record(|c| {
+                    engine::unreachable(c, name, "It lost its connection to the board and starts again.");
+                    Ok(())
+                })
+                .await?;
+            return self.try_later(name, "it lost its connection to the board").await;
+        }
         let actor = Actor::Member { name: name.to_owned(), role: member.role };
         let mine = member.task.and_then(|t| state.tasks.get(&t)).filter(|t| {
             let wanted = if member.role == Role::Tester { TaskState::Testing } else { TaskState::Building };
@@ -2044,8 +2135,8 @@ fn role_id(role: Role) -> &'static str {
     }
 }
 
-pub(super) fn check_folder(task: u32, letter: &str) -> String {
-    format!("check-{task}-{letter}")
+pub(super) fn check_folder(task: u32) -> String {
+    format!("check-{task}")
 }
 
 #[cfg(test)]
