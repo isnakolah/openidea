@@ -42,7 +42,6 @@ import {
   useContributions,
   type ToolWindowAnchor,
   type ToolWindowContribution,
-  endTallStage,
   useStage,
 } from "../contributions";
 import { useDistractionFree } from "../distractionFree";
@@ -1372,10 +1371,7 @@ function syncTracks(grid: HTMLElement, visible: SlotRecord) {
   const s = useToolWindowLayout.getState();
   for (const a of ["left", "right", "bottom"] as const) {
     const shown = sideVisible(visible, a);
-    // The step being followed is read here: most of the height, the remembered size untouched.
-    const read = useStage.getState().tall;
-    const tall = a === "bottom" && !!read && visibleOn(visible, a).includes(read);
-    const size = !shown ? "0px" : tall ? `max(${s.sizes[a]}px, 62%)` : `${s.sizes[a]}px`;
+    const size = shown ? `${s.sizes[a]}px` : "0px";
     grid.style.setProperty(`--tw-${a}`, size);
     grid.style.setProperty(`--gap-${a}`, shown ? "var(--island-gap)" : "0px");
   }
@@ -1416,7 +1412,6 @@ function GapHandle({
     const s = useToolWindowLayout.getState();
     if (visibleIds[0] && s.maximized === anchor) toggleMaximizeToolWindow(visibleIds[0]);
     setToolWindowSize(anchor, px);
-    if (anchor === "bottom") endTallStage();
     sync();
   };
 
@@ -1563,9 +1558,8 @@ export function ToolWindowLayout({ editor }: { editor: ReactNode }) {
     if (gridRef.current) syncTracks(gridRef.current, docked);
   };
   const frame = useStage((s) => s.frame);
-  const tall = useStage((s) => s.tall);
   const stageLine = useStage((s) => s.line);
-  useLayoutEffect(sync, [docked, sizes, maximized, tall]);
+  useLayoutEffect(sync, [docked, sizes, maximized]);
   useLayoutEffect(() => {
     if (!maximized || !editorRef.current?.contains(document.activeElement)) return;
     const id = visibleOn(visible, maximized)[0];
