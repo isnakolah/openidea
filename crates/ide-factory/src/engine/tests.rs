@@ -1137,12 +1137,19 @@ fn a_reviewer_from_the_first_two_editions_gets_the_strongest_model_once() {
         let r = w.state.team.iter().find(|r| r.role == Role::Reviewer).unwrap();
         (r.model.clone().unwrap(), r.effort.clone(), r.fallback.clone())
     };
+    // The usual world has no Reviewer.
+    let world = || {
+        let mut w = World::new(1, 1);
+        w.state.team = default_team();
+        w.state.members = members_of(&w.state.team, &w.state.limits);
+        w
+    };
     let before = |w: &mut World, model: &str| {
         let r = w.state.team.iter_mut().find(|r| r.role == Role::Reviewer).unwrap();
         (r.model, r.effort) = (Some(model.into()), None);
     };
     for edition in [0, 1] {
-        let mut w = World::new(1, 1);
+        let mut w = world();
         let (_, model) = crate::setup::SECOND_MODELS[0];
         before(&mut w, model);
         let lead = w.state.team[0].clone();
@@ -1160,7 +1167,7 @@ fn a_reviewer_from_the_first_two_editions_gets_the_strongest_model_once() {
         assert_eq!(reviewer(&w).0, model);
     }
 
-    let mut w = World::new(1, 1);
+    let mut w = world();
     before(&mut w, "claude-opus-5-6");
     w.state.book.team_edition = 1;
     w.tick(1.0);
