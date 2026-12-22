@@ -43,16 +43,7 @@ import {
   type TicketTab,
 } from "./ticket";
 import { TicketBox, useTicketBox } from "./TicketBox";
-import {
-  ago,
-  columnOf,
-  commentCards,
-  criteriaOf,
-  descriptionOf,
-  forTheTeam,
-  jiraTime,
-  mentionOf,
-} from "./ticketModel";
+import { ago, columnOf, commentCards, criteriaOf, descriptionOf, forTheTeam, jiraTime, mentionOf } from "./ticketModel";
 import { TicketPullRequests } from "./TicketPullRequests";
 import styles from "./TicketPage.module.css";
 
@@ -137,6 +128,7 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
 
   const cards =
     dossier &&
+    // oxlint-disable-next-line react/refs -- the ref is read when Reply is clicked, not while the cards are made
     commentCards(dossier, {
       ticket,
       task,
@@ -222,9 +214,7 @@ function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
                 {cards.length > 0 &&
                   (linked ? tx`from Jira. Pull request comments are in #${linked.id}` : tx("from Jira"))}
               </Heading>
-              {cards.length === 0 && (
-                <p className={styles.nothing}>{tx("Nobody has commented in Jira yet.")}</p>
-              )}
+              {cards.length === 0 && <p className={styles.nothing}>{tx("Nobody has commented in Jira yet.")}</p>}
               <ul className={styles.comments}>
                 {cards.map((view) => (
                   <li key={view.id}>
@@ -527,7 +517,9 @@ function Touches({ ticket, notes, fixed }: { ticket: string; notes: TicketNotes 
       <Heading title={tx("What it touches")}>{touches && tx("found in the code by the Lead")}</Heading>
       {!touches && (
         <div className={styles.nothing}>
-          <span>{looking ? tx("The Lead is looking for it in the code.") : tx("Nobody has looked in the code yet.")}</span>
+          <span>
+            {looking ? tx("The Lead is looking for it in the code.") : tx("Nobody has looked in the code yet.")}
+          </span>
           {!looking && (
             <Button size="small" variant="ghost" disabled={fixed} onClick={look}>
               {tx("Ask the Lead")}

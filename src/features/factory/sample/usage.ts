@@ -148,7 +148,7 @@ function turnsOf(done: number, running: boolean): { who: Who; turn: TurnUse }[] 
   });
 }
 
-function useOf(done: number, running: boolean): TaskUse {
+function usageOf(done: number, running: boolean): TaskUse {
   const turns = turnsOf(done, running);
   const sessions = (Object.keys(AGENTS) as Who[]).flatMap((who): SessionUse[] => {
     const mine = turns.filter((t) => t.who === who).map((t) => t.turn);
@@ -243,7 +243,7 @@ export const usageDetail = (done: number = STEPS.length, running = false): TaskD
         note: null,
         running: null,
       },
-      usage: useOf(done, running),
+      usage: usageOf(done, running),
     },
   );
 

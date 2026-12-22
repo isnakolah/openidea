@@ -101,12 +101,12 @@ type Colors = ((from: number, to: number) => SourceToken[]) | null;
 function Lines({ lines, path }: { lines: readonly PatchLine[]; path: string }) {
   const tx = useTx();
   const { text, starts } = useMemo(() => {
+    const starts: number[] = [];
     let next = 0;
-    const starts = lines.map((l) => {
-      const at = next;
+    for (const l of lines) {
+      starts.push(next);
       next += l.text.length + 1;
-      return at;
-    });
+    }
     return { text: lines.map((l) => l.text).join("\n"), starts };
   }, [lines]);
   const [colors, setColors] = useState<{ text: string; colors: Colors } | null>(null);
