@@ -97,6 +97,8 @@ export interface AgentSource {
   /** The row `input` is about; null when it says nothing about one. */
   rowOf(input: EditorInput): string | null;
   views(key: string): readonly AgentView[];
+  /** The page of `input` has a row of views of its own, and the tab draws none over it. */
+  drawsViews?(input: EditorInput): boolean;
   /** The view a pick shows first; null leaves the middle to the person. */
   first(key: string): string | null;
   /** The tab's title while `key` is picked. */

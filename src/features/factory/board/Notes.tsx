@@ -70,9 +70,9 @@ export function BoardNotes({ factory }: { factory: FactorySnapshot }) {
       )}
       {factory.paused && !lost && (
         <Note
-          tone="warning"
+          tone="info"
           action={
-            <Button size="small" variant="primary" onClick={() => void executeAction("factory.resume")}>
+            <Button size="small" onClick={() => void executeAction("factory.resume")}>
               Resume
             </Button>
           }

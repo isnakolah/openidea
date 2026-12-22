@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { boardScenes } from "../sample/scenes/board";
-import { tableForTwo } from "../sample/table";
+import { workScenes } from "../sample/board";
+import { card as makeCard, tableForTwo } from "../sample/table";
 import {
-  doneShown,
+  askingCards,
+  columnOf,
   dropIndex,
-  isFirstBoard,
+  isFiltered,
+  isNewlyDone,
   lanesOf,
   matches,
   moveFrom,
@@ -13,67 +16,63 @@ import {
   reorderShown,
   shownLanes,
   startCard,
+  syncOf,
   typeAhead,
+  updatesOf,
+  whoHas,
 } from "./model";
 
-const FOLDED = { versions: false, earlier: false, planned: true };
+const OPEN = { done: true, earlier: false };
 const factory = tableForTwo();
-const lanes = shownLanes(lanesOf(factory, NO_FILTER), FOLDED);
+const lanes = shownLanes(lanesOf(factory, NO_FILTER), OPEN);
+const orders = workScenes.Main!().factory!;
 const ids = (state: string) => lanes.find((l) => l.state === state)!.cards.map((c) => c.id);
 
 describe("columns", () => {
-  it("show In review only where work lands by pull request, or a card still waits in one", () => {
-    const states = (l: ReturnType<typeof lanesOf>) => l.map((x) => x.state);
-    expect(states(lanesOf(factory, NO_FILTER))).not.toContain("review");
-    expect(states(lanesOf(factory, NO_FILTER, true))).toEqual([
-      "planned",
-      "building",
-      "testing",
-      "review",
-      "needsYou",
-      "done",
-    ]);
-    const waiting = {
-      ...factory,
-      cards: [...factory.cards, { ...factory.cards[0]!, id: 99, state: "review" as const }],
-    };
-    expect(
-      lanesOf(waiting, NO_FILTER)
-        .find((l) => l.state === "review")!
-        .cards.map((c) => c.id),
-    ).toEqual([99]);
+  it("are the same five for every factory", () => {
+    const states = lanesOf(factory, NO_FILTER).map((l) => l.state);
+    expect(states).toEqual(["planned", "building", "testing", "review", "done"]);
+    expect(lanesOf({ ...factory, cards: [], columns: [] }, NO_FILTER).map((l) => l.state)).toEqual(states);
   });
 
-  it("keep the Lead's order, and put the newest version first", () => {
+  it("keep a card that needs the person where its work has come to", () => {
+    const at = (over: Parameters<typeof makeCard>[1]) => columnOf(makeCard(1, { state: "needsYou", ...over }));
+    expect(at({ waitsIn: "testing" })).toBe("testing");
+    // Read from a factory that does not say it yet.
+    expect(at({ waitsIn: undefined })).toBe("building");
+    expect(columnOf(orders.cards.find((c) => c.id === 52)!)).toBe("review");
+  });
+
+  it("put what needs the person first, then the team's order, then the tickets it only shows", () => {
     expect(ids("planned")).toEqual([47, 52, 53]);
-    expect(ids("building")).toEqual([44, 43, 46]);
-    expect(ids("done")).toEqual([41, 40, 38]);
+    expect(ids("building")).toEqual([50, 44, 43, 46]);
+    const of = (state: string) =>
+      lanesOf(orders, NO_FILTER)
+        .find((l) => l.state === state)!
+        .cards.map((c) => c.id);
+    expect(of("planned")).toEqual([53, 47, 60]);
+    expect(of("building")).toEqual([50, 49, 61]);
+    expect(of("review")).toEqual([52, 43, 48]);
   });
 
-  it("fold what was delivered before the factory, and the rest of a first plan", () => {
-    const { factory: first } = boardScenes.FirstBoard!();
-    expect(isFirstBoard(first!)).toBe(true);
-    const all = lanesOf(first!, NO_FILTER);
-    const shown = (open: Partial<typeof FOLDED>) =>
-      shownLanes(all, { ...FOLDED, planned: false, ...open }).map((l) => l.cards.length);
-    expect(shown({})).toEqual([5, 0, 0, 0, 0]);
-    expect(shown({ planned: true, earlier: true })).toEqual([8, 0, 0, 0, 37]);
+  it("put the newest version first in Done, which shows no card while it is closed", () => {
+    expect(ids("done")).toEqual([41, 40, 38, 37, 36, 35]);
+    expect(shownLanes(lanesOf(factory, NO_FILTER), { ...OPEN, done: false }).at(-1)!.cards).toEqual([]);
   });
 
-  it("show the newest of a few versions, and three of many", () => {
-    const { factory: coin } = boardScenes.CoinBoard!();
-    const done = (open: Partial<typeof FOLDED>) =>
-      shownLanes(lanesOf(coin!, NO_FILTER), { ...FOLDED, ...open }).at(-1)!;
-    expect(done({}).cards).toHaveLength(1);
-    expect(done({ versions: true }).cards).toHaveLength(2);
-    expect([doneShown(3), doneShown(4)]).toEqual([1, 3]);
+  it("fold what was delivered before the factory", () => {
+    const first = lanesOf(boardScenes.FirstBoard!().factory!, NO_FILTER);
+    const shown = (open: Partial<typeof OPEN>) =>
+      shownLanes(first, { ...OPEN, ...open }).map((l) => l.cards.length);
+    expect(shown({})).toEqual([8, 0, 0, 0, 0]);
+    expect(shown({ earlier: true })).toEqual([8, 0, 0, 0, 37]);
   });
 
   it("say how many cards there are, not how many a filter shows", () => {
     const small = lanesOf(factory, { ...NO_FILTER, sizes: ["small"] });
     const building = small.find((l) => l.state === "building")!;
     expect(building.cards.map((c) => c.id)).toEqual([46]);
-    expect(building.total).toBe(3);
+    expect(building.total).toBe(4);
   });
 
   it("start on the question that waits", () => {
@@ -93,15 +92,15 @@ describe("arrows", () => {
   });
 
   it("keep the height sideways as far as the next column reaches", () => {
-    expect(moveFrom(lanes, 53, "right")).toBe(46);
+    expect(moveFrom(lanes, 53, "right")).toBe(43);
     expect(moveFrom(lanes, 46, "right")).toBe(45);
     expect(moveFrom(lanes, 38, "right")).toBe(38);
   });
 
   it("pass over empty columns", () => {
     const without = lanesOf({ ...factory, cards: factory.cards.filter((c) => c.state !== "testing") }, NO_FILTER);
-    expect(moveFrom(without, 44, "right")).toBe(50);
-    expect(moveFrom(without, 50, "left")).toBe(44);
+    expect(moveFrom(without, 44, "right")).toBe(40);
+    expect(moveFrom(without, 40, "left")).toBe(44);
   });
 });
 
@@ -138,6 +137,63 @@ describe("filter", () => {
         .sort(),
     ).toEqual([42, 50]);
   });
+
+  const shown = (over: Partial<typeof NO_FILTER>) =>
+    lanesOf(orders, { ...NO_FILTER, ...over })
+      .flatMap((l) => l.cards.map((c) => c.id))
+      .sort((a, b) => a - b);
+
+  it("shows only what waits for the person, a question on a card that goes on included", () => {
+    expect(shown({ needsYou: true })).toEqual([43, 50, 52]);
+    const { factory: landing } = boardScenes.PullRequests!();
+    // Its ticket is asked for while the card still stands in Planned.
+    expect([...askingCards(landing!)].sort()).toEqual([43, 47]);
+  });
+
+  it("shows only what changed outside", () => {
+    expect(shown({ updates: true })).toEqual([46, 52, 60, 61]);
+    expect(isFiltered({ ...NO_FILTER, updates: true })).toBe(true);
+  });
+
+  it("shows only what is worked on, what is in Jira, or the person's own tickets", () => {
+    expect(shown({ only: "working" })).toEqual([44, 45, 49]);
+    expect(shown({ only: "jira" })).toEqual([45, 47, 52, 60, 61]);
+    expect(shown({ only: "mine" })).toEqual([60]);
+  });
+
+  it("finds a card by the key of its ticket", () => {
+    expect(shown({ text: "crt-733" })).toEqual([52]);
+    expect(shown({ text: "crt-806" })).toEqual([61]);
+  });
+});
+
+describe("what changed outside", () => {
+  it("is counted on the board, and in Done by a dot", () => {
+    expect(updatesOf(orders)).toBe(3);
+    expect(orders.cards.filter(isNewlyDone).map((c) => c.id)).toEqual([46]);
+  });
+
+  it("says how fresh it is, and when Jira is read for the first time", () => {
+    expect(syncOf(orders)).toMatchObject({ first: false, reading: false, problem: null, lastMs: orders.outside!.lastMs });
+    expect(syncOf(workScenes.Loading!().factory!)).toMatchObject({ first: true, reading: true, lastMs: null });
+    // The tickets of the last time are on the board already.
+    const again = { ...orders, outside: { reading: true, lastMs: null, problem: null } };
+    expect(syncOf(again)).toMatchObject({ first: false, reading: true });
+    expect(syncOf(factory)).toBeNull();
+  });
+});
+
+describe("who has a card", () => {
+  const who = (id: number) => whoHas(orders, orders.cards.find((c) => c.id === id)!);
+  it("is the one who works on it, or whose turn is next once the person has answered", () => {
+    expect(who(49)).toMatchObject({ role: "builder", member: { name: "Builder-1" } });
+    expect(who(45)).toMatchObject({ role: "tester", member: { name: "Tester-1" } });
+    expect(who(52)).toEqual({ role: "reviewer", member: null });
+  });
+
+  it("is nobody before the work, after it, and for a ticket of Jira", () => {
+    expect([who(53), who(46), who(61)]).toEqual([null, null, null]);
+  });
 });
 
 describe("order of Planned", () => {
@@ -164,7 +220,7 @@ describe("order of Planned", () => {
 });
 
 it("every sample screen can be built", () => {
-  for (const make of Object.values(boardScenes)) {
+  for (const make of [...Object.values(boardScenes), ...Object.values(workScenes)]) {
     const { factory: shown, off } = make();
     expect(shown ?? off).toBeTruthy();
   }

@@ -2178,6 +2178,9 @@ fn review_comments_start_a_round_and_the_fix_is_pushed_without_asking() {
     let round = w.state.messages.iter().rev().find(|m| m.kind == MessageKind::Round).unwrap();
     assert!(round.text.contains("Pawel L. on src/a.ts:12: Use the existing helper"), "{}", round.text);
     assert_eq!(w.task(id).rounds.last().map(|r| r.number), Some(2));
+    let told = w.task(id).card.update.clone().unwrap();
+    assert_eq!((told.kind, told.who.as_deref()), (CardUpdateKind::Comment, Some("Pawel L.")));
+    assert_eq!((told.source.as_str(), told.text.as_str()), ("Azure DevOps", "Use the existing helper"));
 
     // The same thread is passed on once, also while the fix is being made.
     w.seen(id, update(PullRequestState::Open, vec![comment(3, "Use the existing helper")]));
@@ -2198,6 +2201,7 @@ fn review_comments_start_a_round_and_the_fix_is_pushed_without_asking() {
     w.seen(id, update(PullRequestState::Merged, vec![comment(3, "Use the existing helper")]));
     assert_eq!(w.is(id), TaskState::Done);
     assert_eq!(w.task(id).candidates.last().map(|k| k.state), Some(CandidateState::Integrated));
+    assert_eq!(w.task(id).card.update.as_ref().map(|u| u.kind), Some(CardUpdateKind::Merged));
 }
 
 #[test]
@@ -2425,6 +2429,110 @@ fn a_handed_over_ticket_is_the_teams_work_for_that_ticket() {
     assert_eq!(w.state.tasks.len(), 1);
     assert!(w.you(FactoryAction::HandToTeam { task: id }).is_err());
     check(&w.state);
+}
+
+#[test]
+fn a_ticket_that_changed_is_marked_until_the_person_looks() {
+    let mut w = World::new(1, 1);
+    let read = |status: &str, updated: &str| {
+        let mut ticket = mirrored("CRT-1", status, TaskState::Planned);
+        ticket.mirror.updated = Some(updated.into());
+        ticket
+    };
+    w.mirror(vec![read("ToDo", "09:00")]);
+    let id = w.mirror_of("CRT-1");
+    assert_eq!(w.task(id).card.update, None, "a ticket that is new on the board did not change");
+
+    w.mirror(vec![read("In Progress", "09:05")]);
+    let update = w.task(id).card.update.clone().unwrap();
+    assert_eq!((update.source.as_str(), update.kind), ("Jira", CardUpdateKind::Moved));
+    assert_eq!(update.text, "Moved from ToDo to In Progress");
+
+    assert!(w.by("Lead", FactoryAction::MarkSeen { tasks: vec![id] }).is_err(), "only the person looks for themselves");
+    w.you(FactoryAction::MarkSeen { tasks: vec![id] }).unwrap();
+    assert_eq!(w.task(id).card.update, None);
+
+    // The same word in Jira, but something else is different.
+    w.mirror(vec![read("In Progress", "09:10")]);
+    assert_eq!(w.task(id).card.update.as_ref().map(|u| u.kind), Some(CardUpdateKind::Edited));
+    // Nothing named is everything.
+    w.you(FactoryAction::MarkSeen { tasks: vec![] }).unwrap();
+    assert!(w.state.tasks.values().all(|t| t.card.update.is_none()));
+    check(&w.state);
+}
+
+#[test]
+fn a_merged_pull_request_of_a_ticket_is_an_update() {
+    let mut w = World::new(1, 1);
+    let read = |status: &str| {
+        let mut ticket = mirrored("CRT-1", "Review", TaskState::Review);
+        ticket.mirror.pull_requests = vec![MirrorPullRequest {
+            id: 7,
+            title: "Store the table".into(),
+            url: "https://dev.example/pr/7".into(),
+            status: status.into(),
+            draft: false,
+            source: "feature/CRT-1".into(),
+            target: "main".into(),
+            approvals: 1,
+        }];
+        ticket
+    };
+    w.mirror(vec![read("active")]);
+    let id = w.mirror_of("CRT-1");
+    w.mirror(vec![read("completed")]);
+    let update = w.task(id).card.update.clone().unwrap();
+    assert_eq!((update.kind, update.text.as_str()), (CardUpdateKind::Merged, "Pull request 7 was merged"));
+}
+
+#[test]
+fn the_ticket_of_the_teams_own_task_is_followed_too() {
+    let mut w = World::new(1, 1);
+    let read = |updated: &str| {
+        let mut ticket = mirrored("CRT-1", "ToDo", TaskState::Planned);
+        ticket.mirror.updated = Some(updated.into());
+        ticket
+    };
+    w.mirror(vec![read("09:00")]);
+    let id = w.mirror_of("CRT-1");
+    w.you(FactoryAction::HandToTeam { task: id }).unwrap();
+    assert!(!super::mirror::unchanged(&w.state, &[read("09:00")]), "it is read once to compare with");
+    w.mirror(vec![read("09:00")]);
+    assert_eq!(w.task(id).card.update, None);
+    assert!(super::mirror::unchanged(&w.state, &[read("09:00")]));
+
+    assert!(!super::mirror::unchanged(&w.state, &[read("09:30")]));
+    let revision = w.task(id).card.revision;
+    w.mirror(vec![read("09:30")]);
+    assert_eq!(w.task(id).card.update.as_ref().map(|u| u.text.as_str()), Some("The ticket was changed"));
+    assert_eq!(w.task(id).card.revision, revision, "an edit the person has open is still taken");
+}
+
+#[test]
+fn a_card_that_needs_the_person_stands_where_its_work_is() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    let column = |w: &World| view::task(&w.state, id).unwrap().card.waits_in;
+    assert_eq!((w.is(id), column(&w)), (TaskState::NeedsYou, Some(TaskState::Planned)));
+    w.link("CRT-719", true).unwrap();
+    assert_eq!((w.is(id), column(&w)), (TaskState::Building, None));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    assert_eq!((w.is(id), column(&w)), (TaskState::NeedsYou, Some(TaskState::Review)));
+}
+
+#[test]
+fn a_record_from_before_updates_were_kept_still_opens() {
+    let mut w = World::new(1, 1);
+    w.mirror(vec![mirrored("CRT-1", "ToDo", TaskState::Planned)]);
+    let record = w.task(w.mirror_of("CRT-1")).clone();
+    let mut json = serde_json::to_value(&record).unwrap();
+    assert!(json.as_object_mut().unwrap().remove("ticketRead").is_some());
+    let card = json["card"].as_object_mut().unwrap();
+    assert!(card.remove("update").is_some() && card.remove("waitsIn").is_some());
+    assert_eq!(serde_json::from_value::<TaskRecord>(json).unwrap(), record);
 }
 
 fn close(tasks: &[u32]) -> FactoryAction {

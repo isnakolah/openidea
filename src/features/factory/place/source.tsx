@@ -148,6 +148,7 @@ export const factorySource: AgentSource = {
     const facts = factsOf(key);
     return facts ? taskViews(facts) : [];
   },
+  drawsViews: (input) => input.kind === BOARD,
   first: (key) => (isLeadRow(key) ? "board" : "overview"),
   tabTitle: (key) => {
     const card = cardOf(taskOfRow(key));

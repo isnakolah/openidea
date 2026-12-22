@@ -1,0 +1,319 @@
+/* One card: where it is linked, its name, two lines on what goes on, and who has it. */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 9px 8px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-elev);
+  touch-action: pan-y;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+}
+
+.asks,
+.asks:hover {
+  border-color: var(--border-feedback-warning);
+}
+
+.failed,
+.failed:hover {
+  border-color: var(--border-feedback-error);
+}
+
+/* A Jira ticket the board only shows: a dashed edge until it is handed over. */
+.mirror {
+  border-color: var(--border-strong);
+  border-style: dashed;
+  background: none;
+}
+
+.mirror:hover {
+  background: var(--bg-elev);
+}
+
+.still {
+  opacity: 0.6;
+}
+
+.selected,
+.selected:hover {
+  border-color: var(--accent);
+}
+
+.card:has(> .open:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.arrived {
+  animation: arrive 1.2s var(--ease);
+}
+
+@keyframes arrive {
+  from {
+    background: var(--bg-tab-selected);
+  }
+}
+
+.grow {
+  flex: 1;
+}
+
+/* Where it is linked */
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 16px;
+  min-width: 0;
+  padding-right: 4px;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+.ref {
+  flex: none;
+}
+
+.chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+button.chip:hover:enabled {
+  text-decoration: underline;
+}
+
+.link {
+  color: var(--link);
+}
+
+.priority {
+  display: flex;
+  flex: none;
+  margin-left: -3px;
+}
+
+.high {
+  color: var(--warning);
+}
+
+.low {
+  color: var(--info);
+}
+
+.good {
+  color: var(--success);
+}
+
+.request {
+  color: var(--syn-property);
+}
+
+.changes {
+  width: 5px;
+  height: 5px;
+  margin-left: 1px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.when {
+  flex: none;
+  font-family: var(--font-ui);
+}
+
+.more.more {
+  width: 22px;
+  height: 20px;
+  margin: -2px -4px -2px 0;
+}
+
+/* A finished card says when; its actions come with the pointer. */
+.done .more {
+  position: absolute;
+  top: 9px;
+  right: 12px;
+  background: var(--bg-elev);
+}
+
+.done:not(:hover) .more:not(:focus-visible) {
+  opacity: 0;
+}
+
+/* Its name, which opens it */
+
+.open {
+  width: 100%;
+  height: 18px;
+  margin-top: 3px;
+  padding: 0 4px 0 0;
+  border: 0;
+  outline: 0;
+  overflow: hidden;
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What goes on */
+
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: 30px;
+  min-width: 0;
+  margin-top: 2px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+}
+
+.short {
+  height: 15px;
+}
+
+.line {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.short .line,
+.one {
+  -webkit-line-clamp: 1;
+}
+
+.bad {
+  color: var(--danger);
+}
+
+.waits,
+.ticket {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: 15px;
+  white-space: nowrap;
+}
+
+.waits {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.going {
+  color: var(--info);
+}
+
+.owner {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-muted);
+  text-overflow: ellipsis;
+}
+
+.changed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  height: 15px;
+}
+
+.changed > svg {
+  flex: none;
+  color: var(--info);
+}
+
+.changed > :nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.changed b {
+  color: var(--fg);
+  font-weight: inherit;
+}
+
+/* Who has it, and how far its checks are */
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 24px;
+  margin-top: 6px;
+  padding-right: 4px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+.tag {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag.high {
+  color: var(--warning);
+}
+
+.tag.bad {
+  color: var(--danger);
+}
+
+.age {
+  flex: none;
+  color: var(--fg-muted);
+}
+
+.checks {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.checks > i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--success) var(--passed),
+    var(--danger) var(--passed) var(--answered),
+    var(--border-strong) 0
+  );
+  -webkit-mask: radial-gradient(circle, transparent 3px, black 3.6px);
+  mask: radial-gradient(circle, transparent 3px, black 3.6px);
+}
