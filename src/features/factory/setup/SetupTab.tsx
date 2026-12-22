@@ -10,6 +10,7 @@ import { Findings } from "./Findings";
 import { Reading } from "./Reading";
 import { Review, start } from "./Review";
 import { loadSetup, startSetup, useSetup, type SetupStep } from "./store";
+import { wantTab } from "./tabFollows";
 import styles from "./setup.module.css";
 
 const closeTab = () => void executeAction("factory.setup.background");
@@ -21,6 +22,10 @@ export function SetupTab() {
   useEffect(() => {
     if (useSetup.getState().setup === undefined) void loadSetup();
   }, []);
+  const id = setup?.id;
+  useEffect(() => {
+    if (id) wantTab(id);
+  }, [id]);
 
   if (setup === undefined)
     return (

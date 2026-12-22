@@ -1397,6 +1397,124 @@ fn a_task_for_no_ticket_waits_for_one_before_it_starts() {
     assert_eq!((w.is(other), w.state.waiting().count()), (TaskState::Planned, 0));
 }
 
+impl World {
+    /// The host's lookup of the ticket a task names.
+    fn looked_up(&mut self, id: u32, outcome: EffectOutcome) {
+        let e = self
+            .take(|k| matches!(k, EffectKind::FindTicket { .. }))
+            .unwrap_or_else(|| panic!("#{id} looks nothing up"));
+        assert_eq!(e.task, Some(id));
+        self.end(&e, outcome);
+    }
+
+    fn looks_up(&self) -> Option<Vec<String>> {
+        self.effects.iter().find_map(|e| match &e.kind {
+            EffectKind::FindTicket { keys } => Some(keys.clone()),
+            _ => None,
+        })
+    }
+}
+
+fn found(key: &str) -> EffectOutcome {
+    EffectOutcome::TicketFound { ticket: ticket(key) }
+}
+
+fn no_ticket(reason: &str, unreachable: bool) -> EffectOutcome {
+    EffectOutcome::NoTicket { reason: reason.into(), unreachable }
+}
+
+#[test]
+fn a_ticket_its_title_names_is_linked_without_a_question() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("[CRT-692] Validate the scope standards"));
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0), "nothing is asked yet");
+    assert_eq!(w.looks_up(), Some(vec!["CRT-692".to_owned()]));
+
+    w.looked_up(id, found("CRT-692"));
+    assert_eq!(w.task(id).ticket.as_ref().map(|t| t.key.as_str()), Some("CRT-692"));
+    assert_eq!(w.state.waiting().count(), 0);
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+    let record = w.state.changes.last().unwrap();
+    assert_eq!(record.what, "Linked CRT-692 (named in its title)");
+    assert!(record.undoable && record.task == Some(id));
+    let undo = record.id.clone();
+    let refused = w.you(FactoryAction::UndoChange { change: undo }).unwrap_err();
+    assert!(refused.message.contains("started"), "{}", refused.message);
+}
+
+#[test]
+fn a_ticket_is_asked_for_when_none_or_several_are_named_or_jira_has_none() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Merge CRT-1 into CRT-2"));
+    assert_eq!(w.looks_up(), Some(vec!["CRT-1".to_owned(), "CRT-2".to_owned()]));
+    w.looked_up(id, no_ticket("It names CRT-1 and CRT-2.", false));
+    let d = w.decision();
+    assert_eq!((d.kind, d.recommendation.as_deref()), (DecisionKind::Ticket, None));
+    assert!(d.why.as_deref().unwrap().starts_with("It names CRT-1 and CRT-2."), "{:?}", d.why);
+    w.tick(10.0 * 60.0 * 1000.0);
+    assert_eq!(w.looks_up(), None, "an answer of Jira is not asked for again");
+    w.answer("stop", None).unwrap();
+
+    let mut w = by_pull_request();
+    let id = w.add(new_task("[CRT-9] Store the round table"));
+    w.looked_up(id, no_ticket("Jira has no ticket CRT-9.", false));
+    let d = w.decision();
+    assert_eq!(d.recommendation, None, "a key Jira doesn't know is not recommended");
+    assert!(d.why.as_deref().unwrap().starts_with("Jira has no ticket CRT-9."));
+    w.link("CRT-719", true).unwrap();
+    assert_eq!(w.is(id), TaskState::Building);
+}
+
+#[test]
+fn a_ticket_jira_could_not_be_asked_about_links_itself_later() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("[CRT-692] Validate the scope standards"));
+    w.looked_up(id, no_ticket("Jira asked to sign in.", true));
+    let d = w.decision();
+    assert_eq!(d.recommendation.as_deref(), Some("Link CRT-692"));
+    assert_eq!(
+        d.why.as_deref(),
+        Some("Jira couldn't be reached: Jira asked to sign in. Link it here, or sign in to Jira and it links itself.")
+    );
+    w.tick(30.0 * 1000.0);
+    assert_eq!(w.looks_up(), None, "not again right away");
+    w.tick(2.0 * 60.0 * 1000.0);
+    assert_eq!(w.looks_up(), Some(vec!["CRT-692".to_owned()]));
+
+    w.looked_up(id, found("CRT-692"));
+    assert_eq!(w.state.waiting().count(), 0, "the question is withdrawn");
+    assert!(w.state.decisions.iter().any(|d| d.id == "ticket-1" && d.state == DecisionState::Withdrawn));
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+}
+
+#[test]
+fn a_waiting_ticket_question_is_settled_by_a_lookup_and_undone_back_to_it() {
+    let mut w = by_pull_request();
+    let busy = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    assert_eq!(w.is(busy), TaskState::Building);
+    // Asked before lookups existed, as a record from an earlier version has it.
+    let id = w.add(new_task("[CRT-692] Validate the scope standards"));
+    assert_eq!(w.looks_up(), None, "the only Builder is busy");
+    w.change(&Actor::Host, None, |c| {
+        review::ask_ticket(c, id);
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(w.decision().id, "ticket-2");
+
+    w.tick(1000.0);
+    w.looked_up(id, found("CRT-692"));
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Planned, 0));
+    let undo = w.state.changes.last().unwrap().id.clone();
+    w.you(FactoryAction::UndoChange { change: undo }).unwrap();
+    assert_eq!(w.task(id).ticket, None);
+    assert_eq!(w.task(id).card.ticket, None);
+    w.tick(10.0 * 60.0 * 1000.0);
+    assert_eq!(w.looks_up(), None, "a link taken back is not made again");
+    assert!(review::ticket_why(w.task(id)).starts_with("You took back the link to CRT-692."));
+}
+
 #[test]
 fn a_task_lands_when_its_pull_request_is_merged() {
     let mut w = by_pull_request();

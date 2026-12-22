@@ -107,6 +107,10 @@ pub enum Undo {
     Specialist {
         member: String,
     },
+    /// A ticket the factory linked by itself.
+    Ticket {
+        task: u32,
+    },
     /// Only the Lead can put it back: it is asked to.
     Ask,
 }
@@ -489,6 +493,17 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::PushUpdate { candidate }, O::Pushed { commit }) => {
             review::pushed(c, required(effect)?, candidate, commit)?;
         }
+        (K::FindTicket { keys }, O::TicketFound { ticket }) => {
+            review::found_ticket(c, required(effect)?, keys, ticket)?
+        }
+        (K::FindTicket { keys }, O::NoTicket { reason, unreachable }) => {
+            review::no_ticket(c, required(effect)?, keys, &reason, unreachable);
+        }
+        (K::FindTicket { keys }, O::Failed { reason }) => {
+            if gave_up {
+                review::no_ticket(c, required(effect)?, keys, &reason, true);
+            }
+        }
         (K::OpenPullRequest { .. } | K::PushUpdate { .. }, O::Failed { reason }) => {
             if gave_up {
                 let what = match effect.kind {
@@ -626,6 +641,7 @@ pub fn tick(c: &mut Change<'_>) {
         }
     }
     overdue(c);
+    review::look_up_tickets(c);
     team::let_go(c, IDLE_MS);
 }
 

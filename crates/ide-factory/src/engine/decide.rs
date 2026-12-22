@@ -173,14 +173,9 @@ pub(super) fn ticket(c: &mut Change<'_>, task: u32) {
         return;
     }
     let Some(t) = c.state.tasks.get(&task) else { return };
-    let suggested = review::suggested_ticket(t);
     let mut d = blank(DecisionKind::Ticket, Some(task), format!("Which ticket is “{}” for?", t.card.title));
-    d.why = Some(
-        "Finished work lands through a pull request, and its branch is named after the ticket. Write the key of an \
-         existing ticket. The factory never makes one."
-            .into(),
-    );
-    d.recommendation = suggested.map(|key| format!("Link {key}"));
+    d.why = Some(review::ticket_why(t));
+    d.recommendation = review::recommended_ticket(t).map(|key| format!("Link {key}"));
     d.options = vec![
         option(LINK, "Link the ticket", "Write its key, such as CRT-719.", true),
         option(STOP, "Set it aside", "It does not start.", false),
@@ -718,6 +713,7 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
             Ok(())
         }
         Undo::Specialist { member } => team::dismiss(c, &member),
+        Undo::Ticket { task } => review::unlink(c, task),
         Undo::Ask => {
             let text = format!("Please take this back: {}", change.what);
             let message = talk::say(c, change.task, MessageKind::Handoff, "You", &format!("@Lead {text}"));

@@ -7,8 +7,9 @@ use crate::Host;
 use ide_azure_devops::{
     AdoCheckState, AdoClient, AdoCommentKind, AdoPrStatus, AdoPrSummary, AdoRepoRef, AdoThreadStatus,
 };
+use ide_core::error::ErrorKind;
 use ide_core::{CancellationToken, IdeError, IdeResult};
-use ide_factory::state::{ReviewComment, ReviewUpdate, TaskRecord};
+use ide_factory::state::{EffectOutcome, ReviewComment, ReviewUpdate, TaskRecord};
 use ide_factory::{LandingMode, PullRequest, PullRequestState, State, Ticket};
 use ide_jira::{JiraClient, JiraSite};
 use ide_workspace::workflow::{Workflow, WorkflowWorktree};
@@ -275,6 +276,49 @@ pub async fn find_ticket(host: &Host, root: &Path, key: &str) -> IdeResult<Ticke
     Ok(Ticket { key: issue.key, title: issue.summary, kind: issue.issue_type, url: Some(issue.url) })
 }
 
+/// The one key a lookup asks Jira about: of the workflow's project, when it names one.
+pub fn ticket_key(keys: &[String], project: Option<&str>) -> Result<String, String> {
+    let ours =
+        |key: &&String| project.is_none_or(|p| key.split_once('-').is_some_and(|(q, _)| q.eq_ignore_ascii_case(p)));
+    match keys.iter().filter(ours).collect::<Vec<_>>().as_slice() {
+        [key] => Ok((*key).clone()),
+        [] => Err(match project {
+            Some(p) => format!("It names no {p} ticket."),
+            None => "It names no ticket.".into(),
+        }),
+        several => {
+            let names: Vec<&str> = several.iter().map(|k| k.as_str()).collect();
+            Err(format!("It names {}.", names.join(" and ")))
+        }
+    }
+}
+
+/// How a lookup of `key` ended: a ticket Jira doesn't have is asked for, one it couldn't be asked
+/// about is looked up again later.
+pub fn ticket_outcome(key: &str, found: IdeResult<Ticket>) -> EffectOutcome {
+    match found {
+        Ok(ticket) => EffectOutcome::TicketFound { ticket },
+        Err(e) if e.kind == ErrorKind::NotFound => {
+            EffectOutcome::NoTicket { reason: format!("Jira has no ticket {key}."), unreachable: false }
+        }
+        Err(e) => EffectOutcome::NoTicket { reason: e.message, unreachable: true },
+    }
+}
+
+/// Looks up the ticket a task names, to link it without asking.
+pub async fn look_up_ticket(host: &Host, root: &Path, keys: &[String]) -> IdeResult<EffectOutcome> {
+    let found = {
+        let root = root.to_path_buf();
+        super::blocking(move || Ok(workflow(&root))).await?
+    };
+    let project = found.and_then(|w| w.jira).map(|j| j.project).filter(|p| !p.trim().is_empty());
+    let key = match ticket_key(keys, project.as_deref()) {
+        Ok(key) => key,
+        Err(reason) => return Ok(EffectOutcome::NoTicket { reason, unreachable: false }),
+    };
+    Ok(ticket_outcome(&key, find_ticket(host, root, &key).await))
+}
+
 /// Moves the ticket to the workflow's status for `step` (`review`, `merged`). What did not work
 /// comes back as a sentence for the task's conversation; nothing is moved without a status set.
 pub async fn move_ticket(host: &Host, root: &Path, record: &TaskRecord, step: &str) -> Option<String> {
@@ -431,6 +475,31 @@ mod tests {
         assert_eq!(
             checks_line(&checks(vec![policy("Build", AdoCheckState::Succeeded, true)])).as_deref(),
             Some("checks passed")
+        );
+    }
+
+    #[test]
+    fn a_lookup_asks_jira_about_the_one_key_of_the_project() {
+        let keys = |k: &[&str]| k.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>();
+        assert_eq!(ticket_key(&keys(&["CRT-692"]), Some("CRT")), Ok("CRT-692".into()));
+        assert_eq!(ticket_key(&keys(&["OPS-1", "CRT-692"]), Some("crt")), Ok("CRT-692".into()));
+        assert_eq!(ticket_key(&keys(&["OPS-1"]), Some("CRT")), Err("It names no CRT ticket.".into()));
+        assert_eq!(ticket_key(&keys(&["CRT-1", "CRT-2"]), Some("CRT")), Err("It names CRT-1 and CRT-2.".into()));
+        assert_eq!(ticket_key(&keys(&["OPS-1"]), None), Ok("OPS-1".into()));
+    }
+
+    #[test]
+    fn a_ticket_jira_lacks_is_asked_for_and_one_it_could_not_be_asked_about_is_looked_up_again() {
+        assert_eq!(ticket_outcome("CRT-692", Ok(ticket())), EffectOutcome::TicketFound { ticket: ticket() });
+        let missing = IdeError::new(ErrorKind::NotFound, "Issue Does Not Exist");
+        assert_eq!(
+            ticket_outcome("CRT-9", Err(missing)),
+            EffectOutcome::NoTicket { reason: "Jira has no ticket CRT-9.".into(), unreachable: false }
+        );
+        let signed_out = IdeError::new(ErrorKind::PermissionDenied, "Jira asked to sign in.");
+        assert_eq!(
+            ticket_outcome("CRT-9", Err(signed_out)),
+            EffectOutcome::NoTicket { reason: "Jira asked to sign in.".into(), unreachable: true }
         );
     }
 }

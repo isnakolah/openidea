@@ -18646,5 +18646,10 @@
   "pushed {openedMs}": "推送于 {openedMs}",
   "{approvals} approvals": "{approvals} 个批准",
   "{approvals}, {rejections} rejected": "{approvals} 个，{rejections} 个拒绝",
-  "{rejections} rejections": "{rejections} 个拒绝"
+  "{rejections} rejections": "{rejections} 个拒绝",
+  "{count} merged this week": "本周合并 {count} 项",
+  "Nothing in progress": "没有进行中的工作",
+  "Show Building": "显示正在构建",
+  "Show In Review": "显示审查中",
+  "Show Done": "显示完成"
 }

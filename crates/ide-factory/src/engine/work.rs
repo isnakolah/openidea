@@ -876,8 +876,8 @@ pub(super) fn refill(c: &mut Change<'_>) {
         };
         let Some(member) = member else { continue };
         if review::needs_ticket(c.state, task) {
-            // One ticket question at a time; the others wait their turn in Planned.
-            if !c.state.waiting().any(|d| d.kind == DecisionKind::Ticket) {
+            // A ticket it names is looked up first; one question at a time, the others wait in Planned.
+            if !review::find_ticket(c, id) && !c.state.waiting().any(|d| d.kind == DecisionKind::Ticket) {
                 review::ask_ticket(c, id);
             }
             continue;

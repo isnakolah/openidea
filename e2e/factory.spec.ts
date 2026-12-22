@@ -34,6 +34,16 @@ test("the board's five columns fit a small window", async ({ page }) => {
   done();
 });
 
+test("a board that lands by pull request keeps its six columns on one row", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 800 });
+  const done = await open(page, "PullRequests");
+  const lanes = page.locator("[data-lane]");
+  await expect(lanes).toHaveCount(6);
+  const tops = await lanes.evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+  expect(new Set(tops).size).toBe(1);
+  done();
+});
+
 test("back to the board, and a card opens its task from the keyboard", async ({ page }) => {
   const done = await open(page, "TaskTesting");
   await page.keyboard.press("Meta+[");

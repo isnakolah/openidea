@@ -2,11 +2,12 @@
 //! proven work is pushed and a pull request opened once the person agrees, review comments start
 //! new rounds, and it is done when the pull request is merged.
 
+use super::Undo;
 use super::{decide, talk, work};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
-use crate::state::{EffectKind, ReviewUpdate, State, TaskRecord};
+use crate::state::{EffectKind, ReviewUpdate, State, TaskRecord, TicketLookup};
 use ide_core::{IdeError, IdeResult};
 
 pub(super) fn by_pull_request(state: &State) -> bool {
@@ -25,12 +26,149 @@ pub(super) fn needs_ticket(state: &State, task: &TaskRecord) -> bool {
     by_pull_request(state) && task.ticket.is_none()
 }
 
-/// A key the card already names: the tracker it came from, else its title.
-pub(super) fn suggested_ticket(task: &TaskRecord) -> Option<String> {
+/// Jira is asked again this long after it could not be reached.
+const LOOK_AGAIN_MS: f64 = 2.0 * 60.0 * 1000.0;
+
+/// The keys the card names: the Jira card it came from, else every key in its title.
+pub(super) fn named_tickets(task: &TaskRecord) -> Vec<String> {
     if let Some(external) = task.card.external.as_ref().filter(|e| e.provider.eq_ignore_ascii_case("jira")) {
-        return Some(external.label.clone());
+        return vec![external.label.clone()];
     }
-    task.card.title.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).find(|w| is_key(w)).map(str::to_owned)
+    let mut keys: Vec<String> = Vec::new();
+    for word in task.card.title.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).filter(|w| is_key(w)) {
+        if !keys.iter().any(|k| k == word) {
+            keys.push(word.to_owned());
+        }
+    }
+    keys
+}
+
+/// The key the question recommends: the only one named, unless Jira didn't know it.
+pub(super) fn recommended_ticket(task: &TaskRecord) -> Option<String> {
+    match (named_tickets(task).as_slice(), &task.ticket_lookup) {
+        ([key], Some(l)) if !l.unreachable && l.keys.contains(key) => None,
+        ([key], _) => Some(key.clone()),
+        _ => None,
+    }
+}
+
+pub(super) fn ticket_why(task: &TaskRecord) -> String {
+    const WHY: &str = "Finished work lands through a pull request, and its branch is named after the ticket. Write the \
+                       key of an existing ticket. The factory never makes one.";
+    match &task.ticket_lookup {
+        Some(l) if l.unreachable => {
+            let reason = l.reason.trim_end_matches('.');
+            format!("Jira couldn't be reached: {reason}. Link it here, or sign in to Jira and it links itself.")
+        }
+        Some(l) => format!("{} {WHY}", l.reason),
+        None => WHY.into(),
+    }
+}
+
+/// Starts a lookup of the ticket the task names, so it is linked without a question; whether
+/// the task waits for one.
+pub(super) fn find_ticket(c: &mut Change<'_>, id: u32) -> bool {
+    let Some(task) = c.state.tasks.get(&id) else { return false };
+    let keys = named_tickets(task);
+    if keys.is_empty() {
+        return false;
+    }
+    if c.pending(Some(id), |k| matches!(k, EffectKind::FindTicket { .. })) {
+        return true;
+    }
+    let due = match &task.ticket_lookup {
+        Some(l) if l.keys == keys => l.unreachable && c.now_ms - l.at_ms >= LOOK_AGAIN_MS,
+        _ => true,
+    };
+    if due {
+        c.effect(Some(id), EffectKind::FindTicket { keys });
+    }
+    due
+}
+
+/// Waiting ticket questions whose task names a ticket that can be looked up (again).
+pub(super) fn look_up_tickets(c: &mut Change<'_>) {
+    if !by_pull_request(c.state) {
+        return;
+    }
+    let asked: Vec<u32> = c
+        .state
+        .waiting()
+        .filter(|d| d.kind == DecisionKind::Ticket)
+        .filter_map(|d| d.task)
+        .filter(|id| c.state.tasks.get(id).is_some_and(|t| t.ticket.is_none()))
+        .collect();
+    for id in asked {
+        find_ticket(c, id);
+    }
+}
+
+/// Jira knows the ticket the task names: it is linked, on the record with an Undo.
+pub(super) fn found_ticket(c: &mut Change<'_>, id: u32, keys: &[String], ticket: Ticket) -> IdeResult<()> {
+    let task = work::get_mut(c.state, id)?;
+    if task.ticket.is_some() || named_tickets(task) != keys {
+        return Ok(());
+    }
+    let from = if task.card.external.is_some() { "its Jira card" } else { "its title" };
+    task.card.ticket = Some(ticket.key.clone());
+    task.ticket_lookup = None;
+    let what = format!("Linked {} (named in {from})", ticket.key);
+    let why = format!("{} · {}", ticket.key, ticket.title);
+    task.ticket = Some(ticket);
+    let waited = task.card.state == TaskState::NeedsYou;
+    decide::withdraw(c, id, |d| d.kind == DecisionKind::Ticket);
+    decide::did(c, Some(id), &what, &why, Some("Which ticket it is for".into()), Some(Undo::Ticket { task: id }));
+    if waited && !c.state.waiting().any(|d| d.task == Some(id)) {
+        work::go_back_to_work(c, id);
+    }
+    c.touch(id);
+    Ok(())
+}
+
+/// The ticket could not be linked by itself: the question says why.
+pub(super) fn no_ticket(c: &mut Change<'_>, id: u32, keys: &[String], reason: &str, unreachable: bool) {
+    let now = c.now_ms;
+    let Some(task) = c.state.tasks.get_mut(&id) else { return };
+    if task.ticket.is_some() {
+        return;
+    }
+    task.ticket_lookup =
+        Some(TicketLookup { keys: keys.to_vec(), at_ms: now, reason: reason.trim().into(), unreachable });
+    let (why, recommendation) = (ticket_why(task), recommended_ticket(task).map(|key| format!("Link {key}")));
+    let asked = decide::ticket_id(id);
+    if let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == asked && d.state == DecisionState::Waiting) {
+        if d.why.as_deref() != Some(why.as_str()) || d.recommendation != recommendation {
+            d.why = Some(why);
+            d.recommendation = recommendation;
+            d.revision += 1;
+        }
+    } else if !c.state.waiting().any(|d| d.kind == DecisionKind::Ticket)
+        && c.state.tasks.get(&id).is_some_and(|t| t.card.state == TaskState::Planned)
+    {
+        ask_ticket(c, id);
+    }
+    c.touch(id);
+}
+
+/// Undo of a ticket the factory linked: the task asks which ticket it is for.
+pub(super) fn unlink(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let now = c.now_ms;
+    let task = work::get_mut(c.state, id)?;
+    if task.started_ms.is_some() {
+        return Err(IdeError::unavailable(format!(
+            "#{id} started on the ticket's branch already. Set it aside instead."
+        )));
+    }
+    let key = task.ticket.take().map(|t| t.key).unwrap_or_default();
+    task.card.ticket = None;
+    task.ticket_lookup = Some(TicketLookup {
+        keys: named_tickets(task),
+        at_ms: now,
+        reason: format!("You took back the link to {key}."),
+        unreachable: false,
+    });
+    c.touch(id);
+    Ok(())
 }
 
 /// `CRT-719`: capital letters (and digits after the first), a hyphen, a number.
@@ -300,8 +438,11 @@ mod tests {
     fn a_ticket_key_is_found_in_a_title() {
         assert!(is_key("CRT-719") && is_key("AB2-1"));
         assert!(!is_key("crt-719") && !is_key("CRT-") && !is_key("CRT-7a") && !is_key("-719") && !is_key("2AB-1"));
-        let mut task = TaskRecord::new(1, "Store the round table (CRT-719)", 0.0);
-        assert_eq!(suggested_ticket(&task).as_deref(), Some("CRT-719"));
+        let mut task = TaskRecord::new(1, "Store the round table (CRT-719, CRT-719)", 0.0);
+        assert_eq!(named_tickets(&task), ["CRT-719"]);
+        task.card.title = "Merge CRT-1 into CRT-2".into();
+        assert_eq!(named_tickets(&task), ["CRT-1", "CRT-2"]);
+        assert_eq!(recommended_ticket(&task), None);
         task.card.external = Some(ExternalRef {
             provider: "Jira".into(),
             label: "CRT-12".into(),
@@ -309,6 +450,6 @@ mod tests {
             state: None,
             pending: None,
         });
-        assert_eq!(suggested_ticket(&task).as_deref(), Some("CRT-12"));
+        assert_eq!(named_tickets(&task), ["CRT-12"]);
     }
 }
