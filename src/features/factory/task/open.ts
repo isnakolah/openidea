@@ -228,6 +228,12 @@ async function restore(left: Left | null, opened: readonly string[]): Promise<vo
 
 /** Brings a message of the open task into view, opening its task (`of`, when it is known) if needed. */
 export async function showMessage(message: string, of: number | null = null): Promise<void> {
+  const { factory } = useFactory.getState();
+  if (of === null && factory?.leadTalk.some((m) => m.id === message && m.task === null)) {
+    await executeAction("factory.lead.open");
+    useFactory.setState((s) => ({ leadShow: { message, turn: (s.leadShow?.turn ?? 0) + 1 } }));
+    return;
+  }
   const holds = (d: TaskDetail) => d.messages.some((m) => m.id === message);
   const { details, openTask: current } = useFactory.getState();
   const here = current === null ? undefined : details.get(current);

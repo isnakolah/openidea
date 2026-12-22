@@ -3,11 +3,12 @@ import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, LeadChange, TaskCard, TaskPriority, TaskSize } from "@/platform/ipc";
+import type { FactorySnapshot, GoalMet, LeadChange, TaskCard, TaskPriority, TaskSize } from "@/platform/ipc";
 import { Button, Icon, IconButton, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
 import { day, when } from "../shared/format";
 import { Avatar, ChangeRows, FactoryRow, LinkedText, PriorityTag, SizeTag, stateWord } from "../shared/ui";
+import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
 import { askLead, editCard, orderPlanned } from "./menu";
 import { isEarlier, isFixed, isHeld, reorder } from "./model";
@@ -18,14 +19,50 @@ import styles from "./plan.module.css";
 export function PlanEditor() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
+  const unread = useFactory((s) => s.unread !== null);
   if (!factory)
     return factory === null ? (
       <div className={styles.none}>
         <p>{tx("This project has no software factory.")}</p>
         <Button onClick={() => void executeAction("factory.setup.enable")}>Set Up a Software Factory…</Button>
       </div>
+    ) : unread ? (
+      <div className={styles.none}>
+        <Unread />
+      </div>
     ) : null;
   return <Plan factory={factory} />;
+}
+
+/** The Lead closed the goal: every part of the plan with the tasks that prove it. */
+function Met({ met }: { met: GoalMet }) {
+  const tx = useTx();
+  return (
+    <section className={styles.met} aria-label={tx("The goal is met")}>
+      <b>
+        <Icon name="check" size={14} />
+        {met.version === null
+          ? tx`The goal is met · ${when(met.atMs)}`
+          : tx`The goal is met with Version ${met.version} · ${when(met.atMs)}`}
+      </b>
+      {met.note && (
+        <p>
+          <LinkedText>{met.note}</LinkedText>
+        </p>
+      )}
+      <ul>
+        {met.items.map((item) => (
+          <li key={item.text}>
+            {item.text}{" "}
+            <small>
+              <LinkedText>{item.tasks.map((id) => `#${id}`).join(", ")}</LinkedText>
+              {item.note && ` · ${item.note}`}
+            </small>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /** What is being worked on first, then what is planned, in the agreed order. */
@@ -110,6 +147,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
                 </h2>
                 <h1>{plan.outcome}</h1>
                 {plan.summary && <p className={styles.quiet}>{plan.summary}</p>}
+                {plan.met && <Met met={plan.met} />}
               </>
             )}
 

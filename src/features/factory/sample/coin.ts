@@ -321,6 +321,7 @@ const version3 = {
   atMs: at("14:31"),
   candidate: "B",
   rechecked: 3,
+  unsteady: [],
   suitePassed: null,
   suiteTotal: null,
   recoveryKept: true,

@@ -88,11 +88,33 @@ export const candidateOf = (detail: TaskDetail, grant: Grant): Candidate | undef
 export const beforeIt = (detail: TaskDetail, candidate: Candidate): Candidate | undefined =>
   detail.candidates[detail.candidates.indexOf(candidate) - 1];
 
-/** Whether `file` is what `pattern` names: a file, or everything under a folder (`a/b/**`). */
+/** `**` any folders, `*` and `?` inside one, `[…]` and `{a,b}`: as the factory reads a pattern. */
+function globOf(pattern: string): RegExp {
+  let out = "";
+  let depth = 0;
+  for (let i = 0; i < pattern.length; i++) {
+    const c = pattern[i]!;
+    if (pattern.startsWith("**/", i)) [out, i] = [`${out}(?:.*/)?`, i + 2];
+    else if (pattern.startsWith("**", i)) [out, i] = [`${out}.*`, i + 1];
+    else if (c === "*") out += "[^/]*";
+    else if (c === "?") out += "[^/]";
+    else if (c === "{") [out, depth] = [`${out}(?:`, depth + 1];
+    else if (c === "}" && depth > 0) [out, depth] = [`${out})`, depth - 1];
+    else if (c === "," && depth > 0) out += "|";
+    else if (c === "[" && pattern.includes("]", i)) {
+      const end = pattern.indexOf("]", i);
+      out += pattern.slice(i, end + 1).replace("[!", "[^");
+      i = end;
+    } else out += c.replace(/[.+^$()|\\{}\]]/g, "\\$&");
+  }
+  return new RegExp(`^${out}$`);
+}
+
+/** Whether `file` is what `pattern` names: a file, everything under a folder, or what a glob matches. */
 export function inFolder(file: string, pattern: string): boolean {
-  if (file === pattern) return true;
-  const folder = /^(.*?)\/?\*\*?$/.exec(pattern)?.[1];
-  return folder !== undefined && !folder.includes("*") && (folder === "" || file.startsWith(`${folder}/`));
+  const plain = pattern.replace(/^\.\//, "").replace(/\/+$/, "");
+  if (/[*?[{]/.test(plain)) return globOf(plain).test(file);
+  return plain === "" || plain === "." || file === plain || file.startsWith(`${plain}/`);
 }
 
 /** Everything recorded about candidate `letter`, newest first, each once. */

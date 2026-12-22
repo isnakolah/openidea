@@ -360,6 +360,7 @@ export function task42(time: string, over: Partial<TaskDetail> = {}, cardOver: P
             atMs: at("10:58"),
             candidate: "B",
             rechecked: 6,
+            unsteady: [],
             suitePassed: 41,
             suiteTotal: 41,
             recoveryKept: true,

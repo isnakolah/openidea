@@ -6,7 +6,8 @@ import type { TaskDetail } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
 import { bytes, clock, money, when } from "../shared/format";
 import { Avatar, CodeText, personLabel, SizeTag, StateTag, Tag } from "../shared/ui";
-import { act, loadTask, refreshFactory, useFactory } from "../store";
+import { MessageText } from "../shared/Message";
+import { recreateWorkspace, refreshFactory, useFactory } from "../store";
 import { useCheckCount } from "./BriefPage";
 import { openTask, showMessage, showTab } from "./open";
 import { BackToWork, Card, ChecksCard, Facts, ProofPicture, Ways } from "./parts";
@@ -31,8 +32,7 @@ function WorkspaceCard({ detail }: { detail: TaskDetail }) {
   const version = landing?.version ?? card.version;
   const recreate = async () => {
     setBusy(true);
-    await act({ type: "recreateWorkspace", task: card.id });
-    await loadTask(card.id).catch(() => undefined);
+    await recreateWorkspace(card.id).catch(() => false);
     setBusy(false);
   };
   if (workspace.state === "ready" && workspace.path)
@@ -95,6 +95,12 @@ export function DonePage({ detail }: { detail: TaskDetail }) {
         <p>
           <CodeText>{detail.goal}</CodeText>
         </p>
+        {detail.findings && (
+          <section className={styles.lines}>
+            <h3>{tx("What it found")}</h3>
+            <MessageText text={detail.findings} />
+          </section>
+        )}
         <Facts
           rows={[
             [
@@ -201,7 +207,12 @@ export function AwayPage({ detail }: { detail: TaskDetail }) {
               variant="primary"
               icon="restart"
               disabled={busy}
-              onClick={() => void act({ type: "recreateWorkspace", task: card.id }).then((r) => r && openTask(card.id))}
+              onClick={() =>
+                void recreateWorkspace(card.id).then(
+                  (made) => (made ? openTask(card.id) : undefined),
+                  () => undefined,
+                )
+              }
             >
               Recreate the Workspace
             </Button>

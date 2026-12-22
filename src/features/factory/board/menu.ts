@@ -1,4 +1,5 @@
 /** What a card offers besides opening it. */
+import { formatBinding } from "@/platform/keymap";
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
@@ -93,8 +94,13 @@ export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: C
       ? []
       : [
           { label: "Do First", disabled: fixed || at === 0, run: move(0) },
-          { label: "Move Up", shortcut: "⌥↑", disabled: fixed || at === 0, run: move(at - 1) },
-          { label: "Move Down", shortcut: "⌥↓", disabled: fixed || at === planned.length - 1, run: move(at + 2) },
+          { label: "Move Up", shortcut: formatBinding("Alt+Up"), disabled: fixed || at === 0, run: move(at - 1) },
+          {
+            label: "Move Down",
+            shortcut: formatBinding("Alt+Down"),
+            disabled: fixed || at === planned.length - 1,
+            run: move(at + 2),
+          },
           { kind: "separator" },
         ];
   const people = takers(card, members);

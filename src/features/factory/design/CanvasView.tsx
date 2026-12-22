@@ -1,4 +1,5 @@
 /** The Canvas view of the Design tab: a page's frames, the whole book, or the options of a choice. */
+import { formatBinding, isMacHost } from "@/platform/keymap";
 import { useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { tx as translate, useTx } from "@/platform/i18n";
@@ -48,13 +49,14 @@ function zoomItems(): MenuItem[] {
     const c = canvasControls();
     if (c) f(c);
   };
+  const key = (name: string) => (isMacHost() ? `${formatBinding("Meta+0").slice(0, -1)}${name}` : `Ctrl+${name}`);
   return [
-    { label: "Zoom In", shortcut: "⌘+", run: run((c) => c.zoomIn()) },
-    { label: "Zoom Out", shortcut: "⌘−", run: run((c) => c.zoomOut()) },
-    { label: "Actual Size", shortcut: "⌘0", run: run((c) => c.actualSize()) },
+    { label: "Zoom In", shortcut: key("+"), run: run((c) => c.zoomIn()) },
+    { label: "Zoom Out", shortcut: key("−"), run: run((c) => c.zoomOut()) },
+    { label: "Actual Size", shortcut: key("0"), run: run((c) => c.actualSize()) },
     { kind: "separator" },
-    { label: "Fit Page", shortcut: "⇧1", run: run((c) => c.fit()) },
-    { label: "Fit Selection", shortcut: "⇧2", run: run((c) => c.fitSelection()) },
+    { label: "Fit Page", shortcut: formatBinding("Shift+1"), run: run((c) => c.fit()) },
+    { label: "Fit Selection", shortcut: formatBinding("Shift+2"), run: run((c) => c.fitSelection()) },
   ];
 }
 

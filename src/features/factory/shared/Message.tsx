@@ -759,7 +759,12 @@ export const MessageView = memo(function MessageView({ message, members, live, c
   const stamp = useStamp();
   const [editing, setEditing] = useState(false);
   const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
-  const answered = message.replyTo === null ? undefined : detail?.messages.find((m) => m.id === message.replyTo);
+  // An answer in the talk with the Lead is to something said there.
+  const answered = useFactory((s) => {
+    if (message.replyTo === null) return undefined;
+    const said = message.task === null ? s.factory?.leadTalk : s.details.get(message.task)?.messages;
+    return said?.find((m) => m.id === message.replyTo);
+  });
   if (isEvent(message)) return <EventLine message={message} />;
   const member = members.find((m) => m.name === message.author);
   const you = message.author === "You";
@@ -1316,8 +1321,8 @@ function DockedDecision({ dock, decision, place, total, others, notice, onNotice
       const target = e.target instanceof Element ? e.target : null;
       if (!el || !target || e.defaultPrevented || e.isComposing) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const pane = el.closest("[data-toolwindow]") ?? el;
-      if (!pane.contains(target) || target.closest(TYPING)) return;
+      // An answer can allow something for good: only keys meant for the question count.
+      if (!el.contains(target) || target.closest(TYPING)) return;
       // Return on a button presses that button.
       if (e.key === "Enter" && target.closest("button, a")) return;
       const key = dockKey(e.key, options);

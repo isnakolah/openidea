@@ -9,9 +9,9 @@ import { Button, Dialog, EmptyState, Icon, Kbd, SearchField, Select, Spinner, T 
 import { when } from "../shared/format";
 import { MessageView } from "../shared/Message";
 import { Avatar, personLabel, StateTag, Tag } from "../shared/ui";
-import { loadTask, useFactory } from "../store";
+import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { marked, openHit, search, startSearch, useSearch, wordsOf, type Period } from "./search";
-import { change, showPopup, useManage } from "./state";
+import { showPopup, useManage } from "./state";
 import styles from "./manage.module.css";
 
 const KINDS: Record<MemoryKind, { word: string; icon: string }> = {
@@ -233,7 +233,10 @@ export function MemoryPopup({ factory }: { factory: FactorySnapshot }) {
   const gone = workspace?.state === "reclaimed";
   const recreate = () => {
     if (hit?.task != null && gone)
-      void change({ type: "recreateWorkspace", task: hit.task }).then((done) => (done ? openHit(hit) : undefined));
+      void recreateWorkspace(hit.task).then(
+        (done) => (done ? openHit(hit) : undefined),
+        () => undefined,
+      );
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!s.hits?.length) return;

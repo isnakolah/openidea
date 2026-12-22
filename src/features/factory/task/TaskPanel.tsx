@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { Decision, Member, Role, TaskDetail } from "@/platform/ipc";
-import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs, type MenuItem } from "@/ui";
+import { Button, Icon, IconButton, Menu, Spinner, Toolbar, tooltipAttrs, type MenuItem } from "@/ui";
 import { DecisionDock, focusMessageBox, MessageBox, type MessageExtras } from "../shared/Message";
 import { clock, duration, money, useNow } from "../shared/format";
 import { mentionsOf } from "../shared/mentions";
@@ -328,7 +328,7 @@ function PeopleBar({ detail }: { detail: TaskDetail }) {
   });
   const few = roles.length <= 3;
   return (
-    <div className={styles.people} role="toolbar" aria-label={tx("People on this task")}>
+    <Toolbar className={styles.people} aria-label="People on this task">
       <button type="button" className={styles.all} aria-pressed={following === null} onClick={stopFollowing}>
         <Icon name="swarm" size={14} />
         {few ? tx("Everyone") : tx("All")}
@@ -343,7 +343,7 @@ function PeopleBar({ detail }: { detail: TaskDetail }) {
           named={few || (person.state === "working" && person.task === detail.card.id)}
         />
       ))}
-    </div>
+    </Toolbar>
   );
 }
 
