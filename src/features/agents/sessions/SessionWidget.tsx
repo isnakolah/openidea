@@ -17,6 +17,7 @@ import {
   toolbarGroupChevron,
 } from "@/ui";
 import { useChromeIconSize } from "@/ui/density";
+import { useSessionWork } from "@/workbench/contributions";
 import { providerLogo } from "../model";
 import { useWorkflowTitle } from "../session/useWorkflowTitle";
 import { useAgents } from "../store";
@@ -41,11 +42,14 @@ export function SessionWidget() {
   const current = currentId ? tasks.get(currentId) : undefined;
   // The session this window is in waits on a commit or push it prepared: its mark says so, and the tooltip what to press.
   const awaits = useAwaiting(current?.id);
+  const asks = !!useSessionWork(currentId ?? "")?.question;
   const kind = current
-    ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id)) || !!awaits)
+    ? rowKind(current, status.get(current.id), !!pendingRequest(entries.get(current.id)) || !!awaits || asks)
     : null;
   const titled = useWorkflowTitle(current);
-  const name = current ? titled : tx("Sessions");
+  // A factory's session reads "Builder-1 · #42 …"; the window shows the task, not who has it.
+  const at = current?.factory?.task != null ? titled.indexOf(`#${current.factory.task} `) : -1;
+  const name = current ? titled.slice(Math.max(at, 0)) : tx("Sessions");
   const ownWait =
     awaits === "commit"
       ? tx("Waiting for you · press Commit in the Commit window")

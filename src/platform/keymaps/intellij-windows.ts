@@ -563,6 +563,14 @@ export const intellijWindows: Record<string, string[]> = {
   "agents.newTask": ["Ctrl+Alt+Shift+I"],
   // Git Log / File History (outside popups): before the Agents input, which yields to a panel claiming Ctrl+L.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
+  // Only in a project with a software factory, or on its design canvas (`keyWhen` of the actions).
+  "factory.board.open": ["Alt+1"],
+  "factory.message": ["Ctrl+L"],
+  "factory.task.window": ["Ctrl+Alt+T"],
+  "factory.task.back": ["Ctrl+Alt+Left"],
+  "factory.design.actualSize": ["Ctrl+0"],
+  "factory.design.zoomIn": ["Ctrl+="],
+  "factory.design.zoomOut": ["Ctrl+-"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: Ctrl+Alt+F is Introduce Field here, and Ctrl+Alt is AltGr on many layouts.

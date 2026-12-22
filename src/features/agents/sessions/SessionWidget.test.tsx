@@ -128,9 +128,8 @@ describe("session buttons", () => {
     useFollow.setState({ task: "a", active: true });
     render(<SessionWidget />);
     expect(document.querySelector("[data-session-open]")!.textContent).toContain("Task a");
-    expect(screen.getByTestId("lead-marks")).toBeTruthy();
     act(() => resetFollow());
-    expect(screen.queryByTestId("lead-marks")).toBeNull();
+    expect(document.querySelector("[data-session-open]")?.textContent ?? "").not.toContain("Task a");
   });
 
   it("opens the session you click where it is: no other one moves", () => {

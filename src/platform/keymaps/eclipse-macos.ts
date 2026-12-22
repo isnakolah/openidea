@@ -11,6 +11,9 @@ export const eclipseMacos: Record<string, string[]> = {
   "editor.copyPathWithLineNumber": [],
   "editor.copyAbsolutePathWithLineNumber": [],
   ...intellijMacos,
+  // Quick Fix and Go to Line keep these keys here.
+  "factory.board.open": [],
+  "factory.message": [],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
   // $Undo / $Redo stay unbound as in the parent keymap: the focused editor or view handles them.

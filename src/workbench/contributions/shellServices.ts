@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useMemo, useSyncExternalStore, type ReactNode } from "react";
 import type {
   CommitSelection,
   ConsoleLinkRule,
@@ -197,6 +197,33 @@ export interface RunConfigurationCheckService {
   run(id: string, signal: AbortSignal): Promise<RunConfigurationCheckResult[]>;
 }
 
+/** The question a session's work waits on, for the person to answer. */
+export interface SessionQuestion {
+  question: string;
+  why: string | null;
+  options: readonly { id: string; label: string; detail: string | null }[];
+  /** A change that waits for the answer and is not applied: `hold.ts +8 −7`. */
+  proposed: string | null;
+  /** How long it has waited, in words. */
+  waited(): string;
+  /** Answers with an option, in the person's own words, or both; rejects with the reason when it did not count. */
+  answer(option: string | null, words: string | null): Promise<void>;
+}
+
+/** What a session works on when the work is tracked outside the Agents panel. */
+export interface SessionWork {
+  title: string;
+  /** What is happening, in a line. */
+  line: string;
+  question: SessionQuestion | null;
+}
+
+export interface SessionWorkService {
+  /** The same object until something about it changes. */
+  of(session: string): SessionWork | null;
+  subscribe(listener: () => void): () => void;
+}
+
 const services: {
   editor?: EditorService;
   toolWindows?: ToolWindowService;
@@ -206,6 +233,8 @@ const services: {
   runOutput?: RunOutputService;
   runConfigurationChecks?: RunConfigurationCheckService;
   hasRunConfiguration?: (kind: string, directory: string) => boolean;
+  beforeClose?: () => Promise<boolean>;
+  sessionWork?: SessionWorkService;
 } = {};
 
 function need<T>(s: T | undefined, name: string): T {
@@ -227,6 +256,46 @@ export const provideRunConfigurationLookup = (lookup: typeof services.hasRunConf
   void (services.hasRunConfiguration = lookup);
 export const hasRunConfiguration = (kind: string, directory: string): boolean =>
   services.hasRunConfiguration?.(kind, directory) ?? false;
+
+/**
+ * Asked before a window that ends its project closes, for work a feature keeps going there.
+ * `false` keeps the window open; the feature then has shown why.
+ */
+export const provideBeforeClose = (ask: () => Promise<boolean>): (() => void) => {
+  services.beforeClose = ask;
+  return () => {
+    if (services.beforeClose === ask) services.beforeClose = undefined;
+  };
+};
+export const beforeClose = async (): Promise<boolean> => (await services.beforeClose?.()) ?? true;
+
+/** Tells what a session works on: `useSessionWork`. */
+export const provideSessionWork = (s: SessionWorkService): (() => void) => {
+  services.sessionWork = s;
+  const changed = () => workListeners.forEach((listener) => listener());
+  const off = s.subscribe(changed);
+  changed();
+  return () => {
+    off();
+    if (services.sessionWork === s) services.sessionWork = undefined;
+    changed();
+  };
+};
+const workListeners = new Set<() => void>();
+const subscribeWork = (listener: () => void) => {
+  workListeners.add(listener);
+  return () => void workListeners.delete(listener);
+};
+export const sessionWorkOf = (session: string): SessionWork | null => services.sessionWork?.of(session) ?? null;
+export const useSessionWork = (session: string): SessionWork | null =>
+  useSyncExternalStore(subscribeWork, () => sessionWorkOf(session));
+/** Which of `sessions` work on something that asks you. */
+export function useAskingWork(sessions: Iterable<string>): ReadonlySet<string> {
+  const ids = useSyncExternalStore(subscribeWork, () =>
+    [...sessions].filter((id) => sessionWorkOf(id)?.question).join("\n"),
+  );
+  return useMemo(() => new Set(ids ? ids.split("\n") : []), [ids]);
+}
 
 export const editorService = (): EditorService => need(services.editor, "editor");
 export const toolWindowService = (): ToolWindowService => need(services.toolWindows, "toolWindows");

@@ -1,4 +1,5 @@
 import { activateSettingsPages as azureDevOpsPages } from "./azure-devops/settingsPages";
+import { activateSettingsPages as factoryPages } from "./factory/manage/settingsPages";
 import { activateSettingsPages as githubPages } from "./github/settingsPages";
 import { activateSettingsPages as httpPages } from "./http-client/settingsPages";
 import { activateSettingsPages as jiraPages } from "./jira/settingsPages";
@@ -18,4 +19,5 @@ export const deferredSettingsPages: Array<[string, () => () => void]> = [
   ["azureDevOps.settings", azureDevOpsPages],
   ["jira.settings", jiraPages],
   ["http.settings", httpPages],
+  ["factory.settings", factoryPages],
 ];

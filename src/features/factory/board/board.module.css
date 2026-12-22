@@ -1,0 +1,584 @@
+.board {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  container-type: inline-size;
+}
+
+.grow {
+  flex: 1;
+}
+
+.link {
+  flex: none;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: var(--fs-small);
+  text-align: start;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+/* The line that says how it is going */
+
+.flow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.flow > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--fg-muted);
+}
+
+.flow-good > i {
+  background: var(--success);
+}
+
+.flow-held > i {
+  background: var(--warning);
+}
+
+.flow > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.flow b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* Set aside, filter, search */
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 200px;
+  height: 28px;
+  padding: 0 2px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+}
+
+.search:focus-within {
+  border-color: var(--accent);
+}
+
+.search > input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.aside {
+  width: 360px;
+  padding: 6px;
+}
+
+.aside ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aside li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px 6px;
+}
+
+.asideCard {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+
+.asideCard:hover:enabled {
+  background: var(--bg-toolbar-hover);
+}
+
+.asideCard > b {
+  font-weight: 600;
+}
+
+.asideCard > span {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+/* Columns */
+
+.lanes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(5, minmax(148px, 1fr));
+  gap: var(--space-2);
+  min-height: 0;
+  padding: 0 10px 10px;
+  overflow: auto hidden;
+}
+
+.lane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  background: var(--bg-elev);
+}
+
+.laneHead {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 32px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.laneHead > h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.laneNote {
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  text-overflow: ellipsis;
+}
+
+.dots {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+  height: 100%;
+  align-items: center;
+}
+
+.dots > i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--fg-secondary);
+}
+
+.dots > .used {
+  background: var(--fg-secondary);
+  box-shadow: none;
+}
+
+.add {
+  position: absolute;
+  right: 4px;
+  background: var(--bg-elev);
+}
+
+.lane:not(:hover, :focus-within) .add:not([aria-expanded="true"]) {
+  opacity: 0;
+}
+
+.cards {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding: 4px 6px 6px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.slot {
+  position: relative;
+  flex: none;
+  padding-bottom: 6px;
+}
+
+.dropBefore::before,
+.dropEnd {
+  position: absolute;
+  top: -4px;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  content: "";
+}
+
+.dropEnd {
+  position: static;
+  flex: none;
+  margin: -4px 0 2px;
+}
+
+/* One card */
+
+.card {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-island);
+  touch-action: pan-y;
+  container: card / inline-size;
+}
+
+.open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  width: 100%;
+  padding: 7px 9px 6px;
+  border: 0;
+  border-radius: 7px;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+}
+
+.selected,
+.card:has(> .open:focus-visible) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.failing,
+.returned,
+.asks {
+  border-left-width: 3px;
+}
+
+.failing > .open,
+.returned > .open,
+.asks > .open {
+  padding-left: 7px;
+}
+
+.failing,
+.failing:hover {
+  border-left-color: var(--danger);
+}
+
+.returned,
+.returned:hover {
+  border-left-color: var(--warning);
+}
+
+.asks,
+.asks:hover {
+  border-color: var(--accent);
+}
+
+.arrived {
+  animation: arrive 1.2s var(--ease);
+}
+
+@keyframes arrive {
+  from {
+    background: var(--bg-tab-selected);
+  }
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  min-height: 18px;
+  flex-wrap: wrap;
+  row-gap: var(--space-0-5);
+}
+
+.number {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.line {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 15px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.line:empty {
+  display: none;
+}
+
+.outside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 26px;
+  margin-top: 3px;
+  border-top: 1px solid var(--border);
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  white-space: nowrap;
+}
+
+.cost {
+  color: var(--fg);
+}
+
+.more {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  background: var(--bg-island);
+  opacity: 0;
+}
+
+.card:hover > .more,
+.more:focus-visible {
+  opacity: 1;
+}
+
+/* Below the cards */
+
+.ask {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+}
+
+.ask:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.held,
+.empty > :is(p, button) {
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 8px;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: var(--fs-small);
+  line-height: 17px;
+  text-align: start;
+}
+
+.empty > button:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.held b,
+.empty b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.nothing,
+.none {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--fg-secondary);
+}
+
+.nothing {
+  position: absolute;
+  inset: 40% 0 auto;
+}
+
+.none {
+  height: 100%;
+}
+
+.none > p {
+  margin: 0;
+}
+
+.said {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A card written by hand */
+
+.newTask {
+  width: 380px;
+  padding: 12px;
+}
+
+.newTask form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.newTask label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+
+.newTask :is(input, textarea) {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-ui);
+  resize: vertical;
+}
+
+.newTaskRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@container (max-width: 860px) {
+  .laneNote {
+    display: none;
+  }
+}
+
+.off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.off > b {
+  font-weight: 600;
+}
+
+.off > p {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+
+.off > div {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 8px;
+}
+
+.startOver {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 4px 16px;
+}
+
+.startOver > p {
+  margin: 0;
+}
+
+.off > .problem,
+.startOver > .problem {
+  color: var(--danger);
+}

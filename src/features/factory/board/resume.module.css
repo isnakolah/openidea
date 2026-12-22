@@ -1,0 +1,144 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-island);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 20px 20px;
+  overflow: auto;
+}
+
+.heading {
+  margin: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+}
+
+.scroll > .heading {
+  margin: 20px 0 6px;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps > li {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-top: 2px solid var(--success);
+}
+
+.steps > li[aria-current] {
+  border-top-color: var(--accent);
+  background: var(--bg-tab-selected);
+}
+
+.steps b {
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.steps span {
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  line-height: 17px;
+}
+
+.tasks {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-small);
+}
+
+.tasks th {
+  padding: 6px 8px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  text-align: start;
+}
+
+.tasks td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  line-height: 17px;
+  vertical-align: top;
+}
+
+.who {
+  display: flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.who > svg {
+  flex: none;
+  color: var(--success);
+}
+
+.who[data-held] > svg {
+  color: var(--warning);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin-top: 16px;
+}
+
+.cards > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+
+.cards :is(h3, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cards h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+
+.cards li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: var(--space-1-5);
+  padding: 2px 0;
+}
+
+.cards li > svg {
+  margin-top: 1px;
+  color: var(--success);
+}
+
+.cards small {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}

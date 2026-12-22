@@ -1,0 +1,4 @@
+<!-- OpenIDEA: board columns in the expui style. -->
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M2 2.5H5.5V13.5H2V2.5ZM6.25 2.5H9.75V9.5H6.25V2.5ZM10.5 2.5H14V11.5H10.5V2.5Z" stroke="#6C707E" stroke-linejoin="round"/>
+</svg>

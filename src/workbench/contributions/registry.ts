@@ -17,6 +17,8 @@ export interface ToolWindowContribution {
   anchor: ToolWindowAnchor;
   /** Order within its stripe group; lower first. */
   order?: number;
+  /** Width (height at the bottom) its side grows to when it first shows; a size the user set stays. */
+  size?: number;
   /**
    * Docks in the side's split area (IDEA `secondary` / `isSplit`): Left Bottom,
    * Bottom Right or Right Bottom, so it can show beside the primary window.

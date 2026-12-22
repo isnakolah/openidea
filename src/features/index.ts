@@ -66,6 +66,7 @@ import { activate as database } from "./database";
 import { activate as graphql } from "./graphql";
 import { activate as deployment } from "./deployment";
 import { activate as agents } from "./agents";
+import { activate as factory } from "./factory";
 import { activate as workflowCards } from "./workflow-cards";
 import { activate as vim } from "./vim";
 import { activate as ssh } from "./ssh";
@@ -140,6 +141,7 @@ const features: Array<[string, Activate]> = [
   ["graphql", graphql],
   ["deployment", deployment],
   ["agents", agents],
+  ["factory", factory],
   ["workflow-cards", workflowCards],
   ["vim", vim],
   ["ssh", ssh],

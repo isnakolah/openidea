@@ -87,6 +87,14 @@ export const vscodeWindows: Record<string, string[]> = {
   "markdown.previewOnly": ["Ctrl+Shift+V"],
   // Agents (VS Code's chat: Ctrl+Shift+I)
   "agents.newTask": ["Ctrl+Shift+I"],
+  // Only in a project with a software factory, or on its design canvas (`keyWhen` of the actions).
+  "factory.board.open": ["Alt+1"],
+  "factory.message": ["Ctrl+L"],
+  "factory.task.window": ["Ctrl+Alt+T"],
+  "factory.task.back": ["Ctrl+Alt+Left"],
+  "factory.design.actualSize": ["Ctrl+0"],
+  "factory.design.zoomIn": ["Ctrl+="],
+  "factory.design.zoomOut": ["Ctrl+-"],
   "agents.focusInput": ["Ctrl+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: Ctrl+Alt is AltGr on many Windows layouts.

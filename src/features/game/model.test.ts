@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { outputText, stepsOf, withLine, type OutputLine } from "./model";
+import { isGameFile, outputText, stepsOf, timeOf, whenBuildFails, withLine, type OutputLine } from "./model";
 
 describe("the live game view's model", () => {
   it("reads Claude's key steps and says what is wrong with others", () => {
@@ -34,5 +34,27 @@ describe("the live game view's model", () => {
     ];
     expect(outputText("running", null, lines, 1)).toBe("The game is running.\nERROR boom (Player.cs:7)");
     expect(outputText("exited", "The game quit.", [], 50)).toBe("The game ended. The game quit.\nNo output.");
+  });
+
+  it("stops at the error only when a person ran their own change", () => {
+    expect(whenBuildFails("user")).toBe("stop");
+    expect(whenBuildFails("agent")).toBe("keep");
+    expect(whenBuildFails("change")).toBe("keep");
+  });
+
+  it("builds again for the game's files, not for what a build writes", () => {
+    for (const path of ["/g/Player.cs", "/g/Main.tscn", "/g/project.godot", "/g/art/Coin.PNG", "C:\\g\\Coin.cs"])
+      expect(isGameFile(path), path).toBe(true);
+    for (const path of [
+      "/g/.godot/mono/temp/obj/Coin.cs",
+      "/g/obj/x.cs",
+      "/g/README.md",
+      "/g/.godot/imported/coin.tres",
+    ])
+      expect(isGameFile(path), path).toBe(false);
+  });
+
+  it("says times as a clip's clock", () => {
+    expect([0, 12_000, 59_600, 61_000].map(timeOf)).toEqual(["0:00", "0:12", "1:00", "1:01"]);
   });
 });

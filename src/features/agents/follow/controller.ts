@@ -272,7 +272,10 @@ export function activateFollowController(): () => void {
     watchTabs();
     const s = useAgents.getState();
     const f = useFollow.getState();
-    const task = pickFollowedTask(s.tasks.values(), s.docked, f.task, useProject.getState().project?.root ?? null);
+    if (f.picked && last && s.docked && last.docked !== s.docked) useFollow.setState({ picked: null });
+    const { picked } = useFollow.getState();
+    const chosen = picked && s.tasks.has(picked) ? picked : s.docked;
+    const task = pickFollowedTask(s.tasks.values(), chosen, f.task, useProject.getState().project?.root ?? null);
     const followed = task ? s.tasks.get(task) : undefined;
     const busy = !!followed && isBusy(followed.status);
     const entries = task ? s.entries.get(task) : undefined;
@@ -328,7 +331,9 @@ export function activateFollowController(): () => void {
       const styles = new Map<string, TaskStyle>();
       for (const t of live)
         styles.set(t.id, {
-          label: s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
+          // A factory's member goes by their own name: "Builder 1".
+          label:
+            t.factory?.member.replace(/-/g, " ") ?? s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
           color: agentColor(t.provider),
           icon: agentIcon(t.provider, s.providers),
         });
@@ -373,6 +378,10 @@ export function activateFollowController(): () => void {
   };
 
   const onFollow = (next: ReturnType<typeof useFollow.getState>, prev: ReturnType<typeof useFollow.getState>) => {
+    if (next.picked !== prev.picked) {
+      sync();
+      return frame(useFollow.getState());
+    }
     if (next.follow !== prev.follow) {
       const s = useAgents.getState();
       const followed = next.task ? s.tasks.get(next.task) : undefined;

@@ -42,11 +42,13 @@ import {
 } from "@/platform/remote";
 import { workflowSettings } from "@/platform/workflowSettings";
 import {
+  beforeClose,
   maybeAgentsService,
   maybeEditorService,
   notifications,
   runningAgentTasks as liveAgentTasks,
   runningProcesses as liveProcesses,
+  sessionWorkOf,
   setAgentAutoResumeOnce,
   stopRunningProcesses,
   type EditorCloseSession,
@@ -578,7 +580,10 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean | "quit"> {
           confirmTerminate,
           processes: confirmTerminate ? await processNames(deps) : [],
           confirmTerminateAgents,
-          agentTasks: confirmTerminateAgents ? await agentTasksForClose(deps) : [],
+          // `beforeClose` asks about sessions whose work is tracked elsewhere.
+          agentTasks: confirmTerminateAgents
+            ? (await agentTasksForClose(deps)).filter((task) => !sessionWorkOf(task.id))
+            : [],
           ownDocumentsOnly: shared,
           dirty: (shared ? ownDirtyDocumentIds() : dirtyDocumentIds()).size,
           project: s.project?.displayName || s.project?.name || null,
@@ -598,6 +603,8 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean | "quit"> {
       )),
     );
     if (!ok) return await cancel();
+    // Last, since it may already hand work over: nothing after it asks again.
+    if (!remote.session && stopsProject && !(await beforeClose())) return await cancel();
     if (stop) {
       try {
         await shutdownRemoteBackend();

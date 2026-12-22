@@ -331,6 +331,11 @@ describe("catalogs", () => {
     "App.xcodeproj",
     // An AVD's Android API level in the run device chooser, as Android Studio shows it in every locale.
     "API {level}",
+    // The processor's own abbreviation, in the factory's limits.
+    "CPU {value}",
+    "{n} GB",
+    // A product name: one of the factory's sources.
+    "GitHub",
     // A device connected over wireless debugging, the same word in Chinese, Japanese and Korean.
     "Wi-Fi",
     // The Swift settings field naming the Xcode a project uses.

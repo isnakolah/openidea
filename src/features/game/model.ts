@@ -46,8 +46,8 @@ export interface OutputLine {
 /** `idle`: never ran or was stopped. `failed`: the build or the start failed. `exited`: it ended by itself. */
 export type Phase = "idle" | "building" | "starting" | "running" | "failed" | "exited";
 
-/** Who asked for a run: the user's Run button, or Claude's `game_run`. */
-export type RunBy = "user" | "agent";
+/** Who asked for a run: the user's Run button, Claude's `game_run`, or a saved change to the game's files. */
+export type RunBy = "user" | "agent" | "change";
 
 const NO_MODIFIERS: Modifiers = {
   shift: false,
@@ -123,9 +123,34 @@ export function outputText(phase: Phase, message: string | null, lines: OutputLi
 
 /**
  * What happens to the game on screen when a new build fails: `keep` leaves the last version that
- * worked running, `stop` ends it.
+ * worked running, marked as old, `stop` ends it. A person who ran their own change wants its
+ * error, not yesterday's game; an agent's half-done work must not take the game away from whoever
+ * is playing it.
  */
-export function whenBuildFails(_by: RunBy): "keep" | "stop" {
-  // TODO(human): decide per who started the run ("user" or "agent"). Until then the game keeps running.
-  return "keep";
+export function whenBuildFails(by: RunBy): "keep" | "stop" {
+  return by === "user" ? "stop" : "keep";
 }
+
+/** Files a running game is made of; Godot's and .NET's own output is not. */
+export function isGameFile(path: string): boolean {
+  if (/[\\/](\.godot|\.mono|bin|obj|\.git)[\\/]/.test(path)) return false;
+  return /\.(cs|csproj|gd|tscn|scn|tres|res|gdshader|gdshaderinc|png|svg|jpe?g|webp|wav|ogg|mp3|glb|gltf|ttf|otf)$|[\\/]project\.godot$/i.test(
+    path,
+  );
+}
+
+/** What a new version took over from the one before, or a game that went back in time. */
+export interface Kept {
+  restored: number;
+  missing: string[];
+  lost: string[];
+}
+
+/** "0:12" for a place in a clip or in the last minute. */
+export function timeOf(ms: number): string {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** The rates offered beside normal speed. */
+export const SPEEDS = [0.25, 0.5, 1, 2, 4] as const;

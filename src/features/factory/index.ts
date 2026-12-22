@@ -1,0 +1,40 @@
+/**
+ * The software factory: a team of agents that plans, builds and tests this project while one
+ * person directs. The Work, Plan and Design tabs, the Lead, Task and Team tool windows, setup,
+ * limits, memory and skills. Every part reads the store (`store.ts`) and changes the factory
+ * with `act` (`client.ts`); the record itself lives on the host (`crates/ide-factory`).
+ */
+import { isTauri } from "@/platform/ipc";
+import { activateBoard } from "./board/activate";
+import { activateDesign } from "./design/activate";
+import { activateManage } from "./manage/activate";
+import { activateSetup } from "./setup/activate";
+import { startFactoryStore } from "./store";
+import { activateTask } from "./task/activate";
+
+/** In a plain browser `/?factory=<Screen>` opens a sample (`sample/scene.ts`). */
+function startSample(): () => void {
+  if (isTauri() || !new URLSearchParams(location.search).has("factory")) return () => {};
+  let stop: (() => void) | null = null;
+  let stopped = false;
+  void import("./sample/scene").then(({ startScene }) => {
+    if (!stopped) stop = startScene();
+  });
+  return () => {
+    stopped = true;
+    stop?.();
+  };
+}
+
+export function activate(): () => void {
+  const disposers = [
+    startFactoryStore(),
+    activateBoard(),
+    activateTask(),
+    activateSetup(),
+    activateManage(),
+    activateDesign(),
+    startSample(),
+  ];
+  return () => disposers.reverse().forEach((d) => d());
+}

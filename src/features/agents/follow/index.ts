@@ -12,7 +12,7 @@ import type { McpUiRequest } from "@/bindings";
 import { STEP_KIND } from "../model";
 import { activateFollowController, revealStagedEdit } from "./controller";
 import { followEditorExtensions } from "./editor";
-import { isFollowing } from "./followState";
+import { FOLLOWING, isFollowing } from "./followState";
 import { lookAway, useFollow } from "./followStore";
 import { goBack, turnStep } from "./pacer";
 import { StepLine } from "./StepLine";
@@ -47,6 +47,26 @@ export function activateFollow(): () => void {
         keywords: ["agent", "follow", "pause", "resume", "watch"],
         toggled: () => isFollowing(useFollow.getState().follow),
         run: () => (isFollowing(useFollow.getState().follow) ? lookAway(null) : goBack()),
+      },
+      {
+        // The factory's Task panel: one person's session by its id, or `null` to choose none.
+        // `{ session, hold: true }` shows its line and leaves the work area as it is.
+        id: "agents.followSession",
+        title: "Follow Session",
+        category: "Agents",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => {
+          const { session, hold } =
+            typeof arg === "object" && arg !== null
+              ? (arg as { session?: unknown; hold?: unknown })
+              : { session: arg, hold: false };
+          if (session !== null && typeof session !== "string") return;
+          useFollow.setState({ picked: session });
+          if (session === null || useFollow.getState().task !== session) return;
+          if (hold !== true) return goBack();
+          useFollow.setState((s) => ({ follow: FOLLOWING, held: true, open: s.active, opened: null, reading: null }));
+        },
       },
       {
         // Stage before execute (`McpUiRequest::StageCall`): the followed agent's edit, shown before it lands.

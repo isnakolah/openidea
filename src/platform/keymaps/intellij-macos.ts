@@ -557,6 +557,14 @@ export const intellijMacos: Record<string, string[]> = {
   "agents.switchToRecentSession4": ["Ctrl+Alt+4"],
   // Git Log / File History, outside popups.
   "vcs.log.focusTextFilter": ["Ctrl+L"],
+  // Only in a project with a software factory, or on its design canvas (`keyWhen` of the actions).
+  "factory.board.open": ["Meta+1"],
+  "factory.message": ["Meta+L"],
+  "factory.task.window": ["Meta+Alt+T"],
+  "factory.task.back": ["Meta+["],
+  "factory.design.actualSize": ["Meta+0"],
+  "factory.design.zoomIn": ["Meta+="],
+  "factory.design.zoomOut": ["Meta+-"],
   "agents.focusInput": ["Meta+L"],
   "agents.cycleEffort": ["Alt+T"],
   // Follow mode: pause / Resume Following.

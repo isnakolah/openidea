@@ -1,0 +1,218 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+  line-height: 17px;
+}
+.filters {
+  flex: none;
+  padding: 8px 12px;
+}
+.threads {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding: 6px 12px 12px;
+  overflow: auto;
+}
+.foot {
+  flex: none;
+  padding: 8px;
+}
+.to {
+  padding: 0 2px 4px;
+  color: var(--fg-secondary);
+  font-size: 11px;
+}
+.to b {
+  color: var(--fg);
+}
+
+.thread {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.threadOpen {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.threadHead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  font-size: 11px;
+  text-align: left;
+}
+.threadHead .mark {
+  width: 18px;
+  height: 18px;
+  border-radius: 9px 9px 9px 2px;
+}
+.place {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px 12px 12px 3px;
+  background: var(--bg-island);
+  box-shadow: 0 0 0 1px var(--border-strong);
+  color: var(--fg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+.markOpen {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-island);
+  color: var(--fg-on-accent);
+}
+.markDone {
+  color: var(--success);
+}
+.markDone.markOpen {
+  color: var(--fg-on-accent);
+}
+
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+.message > div {
+  flex: 1;
+  min-width: 0;
+}
+.message time {
+  color: var(--fg-secondary);
+  font-size: 11px;
+}
+.message b {
+  font-weight: 600;
+}
+.message p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.message p .mention {
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--bg-tab-selected);
+  color: var(--link);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.composer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 7px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--bg-elev);
+}
+.composer:focus-within {
+  border-color: var(--accent);
+}
+.composer textarea {
+  min-height: 34px;
+  max-height: 160px;
+  padding: 0 2px;
+  field-sizing: content;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+.composer textarea::placeholder {
+  color: var(--fg-secondary);
+}
+.compact textarea {
+  min-height: 17px;
+}
+.sendHint {
+  color: var(--fg-secondary);
+  font-size: 11px;
+}
+.composerFoot .send {
+  background: var(--border-strong);
+}
+.composerFoot .ready {
+  --icon-color: var(--fg-on-accent);
+
+  background: var(--accent);
+  color: var(--fg-on-accent);
+}
+.composerFoot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.grow {
+  flex: 1;
+}
+.people {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 2;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border-popup);
+  border-radius: 8px;
+  background: var(--bg-popup);
+  box-shadow: var(--shadow-popup);
+  list-style: none;
+}
+/* On the canvas the card would cut the list off: there it takes room of its own. */
+.compact .people {
+  position: static;
+  margin-bottom: 6px;
+  box-shadow: none;
+}
+.people li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.people li[aria-selected="true"] {
+  background: var(--bg-selected);
+}
+.people li > span:last-child {
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

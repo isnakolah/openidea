@@ -52,6 +52,16 @@ describe("the step line", () => {
     for (const text of ["1 of 3", "First", "Why a.", "2 steps ahead"]) expect(screen.getByText(text)).toBeTruthy();
   });
 
+  it("shows the badge of a factory's member in place of the agent's logo", () => {
+    const task = useAgents.getState().tasks.get("t")!;
+    const factory = { project: "p", member: "Tester-1", role: "tester", task: 7 };
+    useAgents.setState({ tasks: new Map([["t", { ...task, factory } as AgentTask]]) });
+    render(<StepLine />);
+    expect(screen.getByRole("img", { name: "Tester 1 leads, and you are with it" })).toHaveTextContent("T1Y");
+    expect(screen.queryByTestId("lead-marks")).toBeNull();
+    expect(screen.getByRole("region", { name: "Following Tester 1" })).toBeTruthy();
+  });
+
   it("holds the step, and goes to the next one on Continue", () => {
     render(<StepLine />);
     click("Hold");

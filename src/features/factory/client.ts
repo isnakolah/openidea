@@ -1,0 +1,100 @@
+/** Calls to the factory's host; in a plain browser (tests, design review) a sample answers. */
+import { call, commands, isTauri } from "@/platform/ipc";
+import type {
+  CleanupReceipt,
+  DesignBook,
+  FactoryAction,
+  FactoryHost,
+  FactoryKind,
+  FactoryProject,
+  FactoryProofData,
+  FactoryReceipt,
+  FactoryRestorePreview,
+  FactorySnapshot,
+  MemoryHit,
+  MemoryQuery,
+  Retro,
+  Setup,
+  SetupEdit,
+  SetupStart,
+  Skill,
+  TaskDetail,
+} from "@/platform/ipc";
+
+export interface FactoryClient {
+  snapshot(): Promise<FactorySnapshot | null>;
+  task(id: number): Promise<TaskDetail>;
+  act(action: FactoryAction): Promise<FactoryReceipt>;
+  setupStart(start: SetupStart): Promise<Setup>;
+  setup(): Promise<Setup | null>;
+  setupEdit(revision: number, edit: SetupEdit): Promise<Setup>;
+  setupCancel(): Promise<void>;
+  activate(revision: number): Promise<void>;
+  kinds(): Promise<FactoryKind[]>;
+  hosts(): Promise<FactoryHost[]>;
+  projects(): Promise<FactoryProject[]>;
+  design(): Promise<DesignBook>;
+  skills(): Promise<Skill[]>;
+  search(query: MemoryQuery): Promise<MemoryHit[]>;
+  retros(): Promise<Retro[]>;
+  retroMake(fromMs: number | null): Promise<Retro>;
+  proof(digest: string): Promise<FactoryProofData>;
+  candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
+  restorePreview(version: number): Promise<FactoryRestorePreview>;
+  /** One source, or all when `null`. */
+  refreshSources(source: string | null): Promise<void>;
+  /** What cleaning would remove and keep, with sizes; nothing is removed. */
+  cleanupPreview(): Promise<CleanupReceipt>;
+  /** The unified diff of the person's own edit. */
+  editDiff(edit: string): Promise<string>;
+  /** Hands the factory to this computer's background host, so it goes on without a window. */
+  keepRunning(): Promise<FactoryHost>;
+  /** Pauses and turns the factory off; its record and files stay. */
+  turnOff(): Promise<void>;
+  /** Whether a factory that was turned off left its record here. */
+  kept(): Promise<boolean>;
+  /** Goes on with that record; `fresh` sets it aside for a new setup. */
+  turnOn(fresh: boolean): Promise<void>;
+}
+
+const hostClient: FactoryClient = {
+  snapshot: () => call(commands.factorySnapshot()),
+  task: (id) => call(commands.factoryTask(id)),
+  // One id per request: a retry after a lost answer changes nothing twice.
+  act: (action) => call(commands.factoryAct({ id: crypto.randomUUID(), action })),
+  setupStart: (start) => call(commands.factorySetupStart(start)),
+  setup: () => call(commands.factorySetup()),
+  setupEdit: (revision, edit) => call(commands.factorySetupEdit(revision, edit)),
+  setupCancel: async () => void (await call(commands.factorySetupCancel())),
+  activate: async (revision) => void (await call(commands.factoryActivate(revision))),
+  kinds: () => call(commands.factoryKinds()),
+  hosts: () => call(commands.factoryHosts()),
+  projects: () => call(commands.factoryProjects()),
+  design: () => call(commands.factoryDesign()),
+  skills: () => call(commands.factorySkills()),
+  search: (query) => call(commands.factorySearch(query)),
+  retros: () => call(commands.factoryRetros()),
+  retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
+  proof: (digest) => call(commands.factoryProof(digest)),
+  candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
+  restorePreview: (version) => call(commands.factoryRestorePreview(version)),
+  refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),
+  cleanupPreview: () => call(commands.factoryCleanupPreview()),
+  editDiff: (edit) => call(commands.factoryEditDiff(edit)),
+  keepRunning: () => call(commands.factoryKeepRunning()),
+  turnOff: async () => void (await call(commands.factoryTurnOff())),
+  kept: () => call(commands.factoryKept()),
+  turnOn: async (fresh) => void (await call(commands.factoryTurnOn(fresh))),
+};
+
+/** Loaded on its first call, so the app itself never carries the sample. */
+const sampleClient = new Proxy({} as FactoryClient, {
+  get:
+    (_, name: keyof FactoryClient) =>
+    async (...args: unknown[]) => {
+      const { sampleClient: sample } = await import("./sample/client");
+      return (sample[name] as (...a: unknown[]) => unknown)(...args);
+    },
+});
+
+export const factoryClient = (): FactoryClient => (isTauri() ? hostClient : sampleClient);

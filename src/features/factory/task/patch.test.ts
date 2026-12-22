@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import { patchAToB } from "../sample/task-files";
+import { parsePatch } from "./patch";
+
+describe("parsePatch", () => {
+  it("numbers the lines of each side", () => {
+    const [file] = parsePatch(
+      "diff --git a/a.ts b/a.ts\n--- a/a.ts\n+++ b/a.ts\n@@ -3,2 +3,3 @@\n one\n-two\n+2\n+3\n",
+    );
+    expect(file).toMatchObject({ path: "a.ts", state: "changed", added: 2, removed: 1 });
+    expect(file!.hunks[0]!.lines.map((l) => [l.kind, l.before, l.after])).toEqual([
+      ["same", 3, 3],
+      ["removed", 4, null],
+      ["added", null, 4],
+      ["added", null, 5],
+    ]);
+    expect(file!.hunks[0]!.skipped).toBe(2);
+  });
+
+  it("does not take a removed line that starts with dashes for a file", () => {
+    const files = parsePatch("--- a/a.sql\n+++ b/a.sql\n@@ -1,2 +1 @@\n--- old\n+++ new\n--- gone\n");
+    expect(files).toHaveLength(1);
+    expect(files[0]).toMatchObject({ added: 1, removed: 2 });
+  });
+
+  it("knows new, deleted, moved and binary files", () => {
+    const files = parsePatch(
+      [
+        "diff --git a/n b/n\nnew file mode 100644\n--- /dev/null\n+++ b/n\n@@ -0,0 +1 @@\n+x",
+        "diff --git a/d b/d\ndeleted file mode 100644\n--- a/d\n+++ /dev/null\n@@ -1 +0,0 @@\n-x",
+        "diff --git a/o b/m\nsimilarity index 100%\nrename from o\nrename to m",
+        "diff --git a/p.png b/p.png\nBinary files a/p.png and b/p.png differ",
+      ].join("\n"),
+    );
+    expect(files.map((f) => [f.path, f.state, f.from, f.binary])).toEqual([
+      ["n", "added", null, false],
+      ["d", "deleted", null, false],
+      ["m", "changed", "o", false],
+      ["p.png", "changed", null, true],
+    ]);
+  });
+
+  it("reads the sample's three files", () => {
+    expect(parsePatch(patchAToB).map((f) => f.path)).toEqual([
+      "src/checkout/CheckoutPage.tsx",
+      "src/checkout/PayFooter.tsx",
+      "src/layout/keyboardInset.ts",
+    ]);
+  });
+});

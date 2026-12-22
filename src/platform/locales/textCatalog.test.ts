@@ -549,7 +549,10 @@ function scanTypeScript(): Scan {
   const keys: Use[] = [];
   const literals = new Set<string>();
   const files = [
-    ...walk(`${ROOT}src`, (p) => /\.tsx?$/.test(p) && !isTest(p) && !p.endsWith("/bindings.ts")),
+    ...walk(
+      `${ROOT}src`,
+      (p) => /\.tsx?$/.test(p) && !isTest(p) && !p.endsWith("/bindings.ts") && !p.includes("/factory/sample/"),
+    ),
     `${ROOT}public/boot.js`,
   ];
   for (const file of files) {
