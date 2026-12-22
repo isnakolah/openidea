@@ -16,6 +16,8 @@ import {
 import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
 import { loadTask, useFactory } from "../store";
+import { activityActions } from "./activityActions";
+import { focusBox } from "./activityState";
 import { PlaceBanner, usePlaceBanner } from "./banner";
 import { activateChanges } from "./activateChanges";
 import { activateChecks } from "./checksActions";
@@ -320,9 +322,13 @@ export function activateTask(): () => void {
         icon: "comment-add",
         when: "projectOpen",
         enabled: () => useFactory.getState().openTask !== null,
-        run: () => writeToLead(useFactory.getState().openTask),
+        run: () => {
+          const task = useFactory.getState().openTask;
+          if (task === null || !focusBox(task)) writeToLead(task);
+        },
       },
       ...reviewActions(),
+      ...activityActions(),
     ]),
     // Inside a task the usual keys mean the task: go to the box, and back to where one was.
     registerKeyClaim((e, stroke) => {

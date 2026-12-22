@@ -18,6 +18,7 @@ import type {
   Health,
   MemoryHit,
   MemoryQuery,
+  RequestId,
   Retro,
   Setup,
   SetupEdit,
@@ -25,6 +26,7 @@ import type {
   Skill,
   Standup,
   StandupRange,
+  TaskCommentsRead,
   TaskDetail,
 } from "@/platform/ipc";
 
@@ -35,6 +37,8 @@ export interface FactoryClient {
   taskTrace(id: number): Promise<string>;
   /** Of today, or of an earlier day (`2026-12-22`) as it last was. */
   standup(range: StandupRange, day: string | null): Promise<Standup>;
+  /** Reads a task's comments again in Jira and on its pull request; says what could not be read. */
+  readComments(request: RequestId, task: number): Promise<TaskCommentsRead>;
   act(action: FactoryAction): Promise<FactoryReceipt>;
   setupStart(start: SetupStart): Promise<Setup>;
   setup(): Promise<Setup | null>;
@@ -88,6 +92,7 @@ const hostClient: FactoryClient = {
   task: (id) => call(commands.factoryTask(id)),
   taskTrace: (id) => call(commands.factoryTaskTrace(id)),
   standup: (range, day) => call(commands.factoryStandup(range, day)),
+  readComments: (request, task) => call(commands.factoryReadComments(request, task)),
   // One id per request: a retry after a lost answer changes nothing twice.
   act: (action) => call(commands.factoryAct({ id: crypto.randomUUID(), action })),
   setupStart: (start) => call(commands.factorySetupStart(start)),

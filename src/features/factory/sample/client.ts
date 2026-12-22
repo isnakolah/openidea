@@ -13,6 +13,7 @@ import type {
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { waits } from "../design/work";
+import { keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
 import { applyHealth, noHealth } from "./health";
 import { reviewed } from "./review";
@@ -257,6 +258,7 @@ export const sampleClient: FactoryClient = {
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
   taskTrace: async (id) => currentScene()?.texts?.[`${id}:trace`] ?? missing(`trace of ${id}`),
   standup: async (range, day) => standupOf(currentScene()?.standups, range, day) ?? missing("standup"),
+  readComments: async () => ({ jira: null, pullRequest: null }),
   act: async (action): Promise<FactoryReceipt> => {
     const scene = currentScene();
     const factory = scene?.factory;
@@ -265,6 +267,12 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
+    const commented = onComment(scene.tasks, action);
+    if (commented) {
+      scene.factory = next;
+      return { revision, ...commented, message: null, next: null, repeated: false };
+    }
+    if (action.type === "decide") keepAnswer(scene.tasks, factory, action);
     const healed = scene.health && applyHealth(scene.health, action);
     const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
     const review = open && reviewed(open, action);

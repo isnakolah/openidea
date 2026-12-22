@@ -142,6 +142,14 @@ impl AdoClient {
         let (response, _) = self.send(method, url, Some(body), cancel).await?;
         decode(&response.body)
     }
+
+    /// Sends a request whose answer has no body worth reading.
+    pub async fn send_empty(&self, method: Method, segments: &[&str], cancel: &CancellationToken) -> IdeResult<()> {
+        let url = self.url(segments, &[])?;
+        // A POST without a body needs one of length zero to be let through.
+        let body = (method == Method::POST).then(|| serde_json::json!({}));
+        self.send(method, url, body.as_ref(), cancel).await.map(drop)
+    }
 }
 
 /// Azure DevOps refused the api-version because the resource is still a preview of it.

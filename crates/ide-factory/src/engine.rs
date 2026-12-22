@@ -6,6 +6,7 @@
 //! functions over a [`Change`]; storing and undoing on error is the caller's.
 
 mod access;
+pub mod comments;
 mod decide;
 pub mod goal;
 mod heal;
@@ -265,6 +266,24 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::PassOn { delivery, to, reason } => talk::pass_on(c, &delivery, &to, &reason),
         A::BlockDelivery { delivery, reason } => talk::block(c, &delivery, &reason),
         A::Tell { task, text, proof } => talk::tell(c, task, &text, proof),
+
+        A::CommentReply { task, comment, text } => comments::reply(c, task, &comment, &text),
+        A::CommentWrite { task, source, text } => comments::write(c, task, source, &text),
+        A::CommentSend { task, comment, note } => comments::send(c, task, &comment, note),
+        A::CommentPost { task, comment, .. } => comments::begin_post(c, task, &comment),
+        A::CommentDiscard { task, comment } => comments::discard(c, task, &comment),
+        A::CommentThread { task, comment, status } => comments::set_thread(c, task, &comment, status),
+        A::CommentLike { task, comment, liked } => comments::like(c, task, &comment, liked),
+        A::CommentEdit { task, comment, reply, text } => comments::edit(c, task, &comment, reply.as_deref(), &text),
+        A::CommentDelete { task, comment, reply } => comments::delete(c, task, &comment, reply.as_deref()),
+        A::CommentOnLine { task, path, line, text, blocking } => {
+            comments::on_line(c, task, &path, line, &text, blocking)
+        }
+        A::CommentAnswer { task, comment, text } => comments::answer(c, task, &comment, &text),
+        A::CommentCheck { task, comment, fine, note } => comments::check(c, task, &comment, fine, &note),
+        A::CommentReport { task, comment, doing, done, decision } => {
+            comments::report(c, task, &comment, &doing, done, decision)
+        }
 
         A::AddTask { task } => work::add(c, task),
         A::EditTask { task, revision, change } => work::edit(c, task, revision, change),
@@ -547,6 +566,7 @@ pub fn settle(c: &mut Change<'_>) {
     team::release_idle(c);
     team::states(c);
     work::show_numbers(c);
+    comments::settle(c);
     let undo = &mut c.state.book.undo;
     while undo.len() > UNDO_STEPS {
         // The oldest records lose their button, not their entry.
@@ -932,6 +952,7 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
     if c.state.external == ExternalMode::Inspect {
         return;
     }
+    comments::cut_off(c);
     let holding: Vec<(u32, String)> = c
         .state
         .tasks

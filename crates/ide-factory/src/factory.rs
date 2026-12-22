@@ -149,6 +149,7 @@ fn differs(before: &TaskRecord, after: &TaskRecord) -> bool {
     same.spent_usd = before.spent_usd;
     same.failed_restarts = before.failed_restarts;
     same.workspace.clone_from(&before.workspace);
+    same.comments.clone_from(&before.comments);
     same.card.revision = before.card.revision;
     same != *before
 }

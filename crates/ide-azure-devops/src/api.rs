@@ -381,6 +381,54 @@ pub async fn thread_reply(
     Ok(AdoComment::from_wire(w))
 }
 
+/// Changes the text of the signed-in user's own comment.
+pub async fn comment_edit(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    (thread, comment): (u32, u32),
+    content: &str,
+    cancel: &CancellationToken,
+) -> IdeResult<AdoComment> {
+    if content.trim().is_empty() {
+        return Err(IdeError::invalid("The comment is empty"));
+    }
+    let c = connection(client, repo, cancel).await?;
+    let (n, t, k) = (id.to_string(), thread.to_string(), comment.to_string());
+    let segments = pr_segments(&c, &n, &["threads", &t, "comments", &k]);
+    let w: wire::Comment =
+        client.send_json(Method::PATCH, &segments, &[], &json!({ "content": content }), cancel).await?;
+    Ok(AdoComment::from_wire(w))
+}
+
+/// Deletes the signed-in user's own comment.
+pub async fn comment_delete(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    (thread, comment): (u32, u32),
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let c = connection(client, repo, cancel).await?;
+    let (n, t, k) = (id.to_string(), thread.to_string(), comment.to_string());
+    client.send_empty(Method::DELETE, &pr_segments(&c, &n, &["threads", &t, "comments", &k]), cancel).await
+}
+
+/// Likes a comment as the signed-in user, or takes the like back.
+pub async fn comment_like(
+    client: &AdoClient,
+    repo: &AdoRepoRef,
+    id: u32,
+    (thread, comment): (u32, u32),
+    liked: bool,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let c = connection(client, repo, cancel).await?;
+    let (n, t, k) = (id.to_string(), thread.to_string(), comment.to_string());
+    let method = if liked { Method::POST } else { Method::DELETE };
+    client.send_empty(method, &pr_segments(&c, &n, &["threads", &t, "comments", &k, "likes"]), cancel).await
+}
+
 pub async fn thread_set_status(
     client: &AdoClient,
     repo: &AdoRepoRef,

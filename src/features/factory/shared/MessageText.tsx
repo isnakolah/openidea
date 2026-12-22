@@ -3,10 +3,23 @@ import clsx from "clsx";
 import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
+import { openExternalUrl } from "@/platform/openUrl";
 import type { Member, TaskState } from "@/platform/ipc";
 import { Icon, tooltipAttrs } from "@/ui";
 import { useFactory } from "../store";
-import { blocksOf, folded, shaped, spansOf, statusIn, type Block, type Item, type Span } from "./message-blocks";
+import {
+  blocksOf,
+  folded,
+  holdsOf,
+  opening,
+  shaped,
+  spansOf,
+  statusIn,
+  type Block,
+  type Item,
+  type Span,
+} from "./message-blocks";
+import { calledIn } from "./mentions";
 import styles from "./MessageText.module.css";
 import { codeName } from "./proof-name";
 import { inOneVoice } from "./voice";
@@ -18,6 +31,24 @@ const NO_MEMBERS: readonly Member[] = [];
 export const People = createContext<readonly Member[]>(NO_MEMBERS);
 /** When the words were written: a task is marked with its state only if it was in it by then. */
 export const WrittenAt = createContext(-Infinity);
+/**
+ * In a task's activity everybody speaks for themself, so names and mentions stay. Elsewhere the
+ * person hears one voice.
+ */
+export const Named = createContext(false);
+/** Opens a file that is attached where the text was written. */
+const OpenFile = createContext<((name: string) => void) | null>(null);
+
+export function useVoice(): (text: string) => string {
+  return useContext(Named) ? String : inOneVoice;
+}
+
+/** The project's team, or who is in the conversation when it has none yet. */
+export function useMembers(): readonly Member[] {
+  const here = useContext(People);
+  const all = useFactory((s) => s.factory?.members ?? NO_MEMBERS);
+  return all.length ? all : here;
+}
 
 function useMember(name: string): Member | undefined {
   const here = useContext(People).find((m) => m.name === name);
@@ -46,6 +77,30 @@ function Person({ name }: { name: string }) {
     <span className={styles.person} {...tooltipAttrs(member.responsibility, undefined, true)}>
       {personLabel(name, member)}
     </span>
+  );
+}
+
+/** "@Builder-1" as people say it: "@Builder", or "@Builder 1" when there are more. */
+function Mention({ name }: { name: string }) {
+  const members = useMembers();
+  return <span className={styles.mention}>@{members.some((m) => m.name === name) ? calledIn(name, members) : name}</span>;
+}
+
+/** A file attached to a comment. Its content stays where the comment is. */
+function FileChip({ name, href }: { name: string; href?: string }) {
+  const openFile = useContext(OpenFile);
+  const open = href ? () => void openExternalUrl(href) : openFile && (() => openFile(name));
+  const label = (
+    <>
+      <Icon name="paperclip" size={14} />
+      <span>{name}</span>
+    </>
+  );
+  if (!open) return <span className={styles.file}>{label}</span>;
+  return (
+    <button type="button" className={styles.file} onClick={open} {...tooltipAttrs("Open it where it is attached")}>
+      {label}
+    </button>
   );
 }
 
@@ -94,7 +149,9 @@ function SpanView({ span: s }: { span: Span }) {
     case "person":
       return <Person name={s.text} />;
     case "mention":
-      return <span className={styles.mention}>@{s.text}</span>;
+      return <Mention name={s.text} />;
+    case "file":
+      return <FileChip name={s.text} href={s.href} />;
     case "task":
       return <TaskRef id={Number(s.text)} />;
     case "message":
@@ -201,7 +258,18 @@ function ListView({ list }: { list: Extract<Block, { type: "list" }> }) {
   );
 }
 
+const NUMBER = /^[\d.,]+(?:\s?%)?$/;
+
+/** Numbers stand under each other even where the writer did not say so. */
+function alignsOf(b: Extract<Block, { type: "table" }>, written: boolean) {
+  return b.header.map(
+    (_, i) => b.align[i] ?? (written && i > 0 && b.rows.every((r) => NUMBER.test(r[i] ?? "")) ? "right" : undefined),
+  );
+}
+
 function BlockView({ block: b, inItem }: { block: Block; inItem?: boolean }) {
+  const tx = useTx();
+  const named = useContext(Named);
   switch (b.type) {
     case "line":
       return (
@@ -226,15 +294,17 @@ function BlockView({ block: b, inItem }: { block: Block; inItem?: boolean }) {
       );
     case "list":
       return <ListView list={b} />;
-    case "table":
+    case "table": {
+      const align = alignsOf(b, named);
       return (
-        <div className={styles.table}>
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a wide table scrolls from the keyboard
+        <div className={styles.table} tabIndex={0} role="region" aria-label={tx`Table: ${b.header.join(", ")}`}>
           <table>
             <thead>
               <tr>
                 {b.header.map((cell, i) => (
                   // oxlint-disable-next-line react/no-array-index-key -- columns have no identity but their place
-                  <th key={i} style={{ textAlign: b.align[i] ?? undefined }}>
+                  <th key={i} style={{ textAlign: align[i] }}>
                     <Text text={cell} />
                   </th>
                 ))}
@@ -246,7 +316,7 @@ function BlockView({ block: b, inItem }: { block: Block; inItem?: boolean }) {
                 <tr key={r}>
                   {row.map((cell, i) => (
                     // oxlint-disable-next-line react/no-array-index-key -- as above
-                    <td key={i} style={{ textAlign: b.align[i] ?? undefined }}>
+                    <td key={i} style={{ textAlign: align[i] }}>
                       <Told text={cell} whole />
                     </td>
                   ))}
@@ -256,6 +326,7 @@ function BlockView({ block: b, inItem }: { block: Block; inItem?: boolean }) {
           </table>
         </div>
       );
+    }
     case "code":
       return <pre>{b.text}</pre>;
     case "quote":
@@ -278,10 +349,12 @@ function Blocks({ blocks, inItem }: { blocks: readonly Block[]; inItem?: boolean
 
 /** Words of an agent inside something else: one line stays in its sentence, more become blocks. */
 export function MessageText({ text }: { text: string }) {
-  const blocks = useMemo(() => blocksOf(inOneVoice(text)), [text]);
+  const voice = useVoice();
+  const said = voice(text);
+  const blocks = useMemo(() => blocksOf(said), [said]);
   const [first] = blocks;
   if (!first) return null;
-  if (blocks.length === 1 && first.type === "line") return <Text text={inOneVoice(text.trim())} />;
+  if (blocks.length === 1 && first.type === "line") return <Text text={said.trim()} />;
   return (
     <div className={styles.blocks}>
       <Blocks blocks={blocks} />
@@ -293,11 +366,13 @@ export function MessageText({ text }: { text: string }) {
 export function MessageBody({ text, own }: { text: string; own?: boolean }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
+  const voice = useVoice();
+  const said = voice(text);
   const { all, start } = useMemo(() => {
-    const blocks = blocksOf(inOneVoice(text));
+    const blocks = blocksOf(said);
     const all = own ? blocks : shaped(blocks, text.length);
     return { all, start: folded(all) };
-  }, [text, own]);
+  }, [said, text, own]);
   return (
     <div className={styles.blocks}>
       <Blocks blocks={start && !open ? start : all} />
@@ -308,5 +383,54 @@ export function MessageBody({ text, own }: { text: string; own?: boolean }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** "and a table, 3 steps, a quote, code and 2 files". */
+function useHeld(blocks: readonly Block[] | undefined): string {
+  const tx = useTx();
+  if (!blocks) return "";
+  const { tables, steps, points, quotes, code, files } = holdsOf(blocks);
+  const parts = [
+    tables === 1 ? tx("a table") : tables > 1 && tx`${tables} tables`,
+    steps === 1 ? tx("1 step") : steps > 1 && tx`${steps} steps`,
+    points === 1 ? tx("1 point") : points > 1 && tx`${points} points`,
+    quotes === 1 ? tx("a quote") : quotes > 1 && tx`${quotes} quotes`,
+    code > 0 && tx("code"),
+    files === 1 ? tx("1 file") : files > 1 && tx`${files} files`,
+  ].filter((p) => p !== false);
+  const last = parts.pop();
+  if (last === undefined) return tx("and more text");
+  return parts.length ? tx`and ${parts.join(", ")} and ${last}` : tx`and ${last}`;
+}
+
+/**
+ * What somebody wrote in Jira or on a pull request, as they wrote it: nothing is reshaped, a long
+ * one shows its first words and says what else it holds.
+ */
+export function WrittenText({ text, onFile }: { text: string; onFile?: (name: string) => void }) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const { all, first } = useMemo(() => {
+    const all = blocksOf(text);
+    return { all, first: opening(all) };
+  }, [text]);
+  const held = useHeld(first?.rest);
+  return (
+    <Named.Provider value>
+      <OpenFile.Provider value={onFile ?? null}>
+        <div className={clsx(styles.blocks, styles.written)}>
+          <Blocks blocks={first && !open ? first.start : all} />
+          {first && (
+            <div className={styles.held}>
+              <button type="button" className={styles.link} aria-expanded={open} onClick={() => setOpen(!open)}>
+                {open ? tx("Show Less") : tx("Show All")}
+              </button>
+              {!open && <span>{held}</span>}
+            </div>
+          )}
+        </div>
+      </OpenFile.Provider>
+    </Named.Provider>
   );
 }

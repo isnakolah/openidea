@@ -432,6 +432,8 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         usage: crate::usage::of(state, id),
         review: task.review.clone(),
         steps: task.steps.clone(),
+        comments: task.comments.clone(),
+        moves: task.moves.clone(),
         messages,
     })
 }

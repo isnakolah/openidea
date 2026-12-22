@@ -10,8 +10,8 @@ use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, design, erase, git, landing, mirror, now_ms, prompts, review, reviewing, serving, skills,
-    tools, usage, versions,
+    FactoryService, Listed, comments, design, erase, git, landing, mirror, now_ms, prompts, review, reviewing, serving,
+    skills, tools, usage, versions,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -53,6 +53,8 @@ const LOOK_FOR_EDITS: Duration = Duration::from_secs(60);
 const READ_REVIEWS: Duration = Duration::from_secs(2 * 60);
 /// The person's Jira tickets are read this often.
 const READ_JIRA: Duration = Duration::from_secs(3 * 60);
+/// The comments of open tasks, in Jira and on their pull requests, are read this often.
+const READ_COMMENTS: Duration = Duration::from_secs(3 * 60);
 /// A session has this long to begin its turn.
 const TO_BEGIN: Duration = Duration::from_secs(180);
 /// A turn that ends when its member is taken off or paused has this long to end by itself.
@@ -195,6 +197,7 @@ pub struct Running {
     jira_at: Mutex<Instant>,
     /// How that went, when the project names a Jira site.
     outside: Mutex<Option<OutsideReading>>,
+    comments_at: Mutex<Instant>,
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
     measuring: AtomicBool,
@@ -232,6 +235,7 @@ impl Running {
             reviewed_at: Mutex::new(Instant::now()),
             jira_at: Mutex::new(Instant::now()),
             outside: Mutex::default(),
+            comments_at: Mutex::new(Instant::now() + READ_AGAIN),
             busy: AtomicBool::new(false),
             measuring: AtomicBool::new(false),
             line_renewed: Mutex::default(),
@@ -539,6 +543,7 @@ impl Running {
                     self.read_sources();
                     self.read_reviews();
                     self.read_jira();
+                    self.read_comments();
                     if looked.elapsed() >= LOOK_FOR_EDITS {
                         looked = Instant::now();
                         if let Err(e) = erase(self.look_for_edits()).await {
@@ -713,6 +718,30 @@ impl Running {
                 _ = running.stop.cancelled() => {}
                 read = erase(running.mirror_jira()) => if let Err(e) = read {
                     tracing::info!("factory: reading the Jira tickets: {}", e.message);
+                },
+            }
+        });
+    }
+
+    /// Reads now and then what people wrote about the open tasks, with the host's own sign-ins.
+    fn read_comments(self: &Arc<Self>) {
+        {
+            let mut at = self.comments_at.lock();
+            if Instant::now() < *at {
+                return;
+            }
+            *at = Instant::now() + READ_COMMENTS;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            let read = async {
+                let host = running.host()?;
+                comments::read_all(&host, &running.places.root, &running.factory, &running.stop).await
+            };
+            tokio::select! {
+                _ = running.stop.cancelled() => {}
+                read = erase(read) => if let Err(e) = read {
+                    tracing::info!("factory: reading the comments: {}", e.message);
                 },
             }
         });

@@ -5,12 +5,12 @@ use crate::factory::flow_runs::{self, FactoryFlowRun};
 use crate::factory::{coverage, discovery, reviewing, versions};
 use base64::Engine as _;
 use ide_command::command;
-use ide_core::{IdeError, IdeResult, IpcPath};
+use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_coverage::CoverageSuite;
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
     FactoryRequest, FactorySnapshot, Health, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit,
-    SetupStart, Skill, Standup, StandupRange, State, TaskDetail,
+    SetupStart, Skill, Standup, StandupRange, State, TaskCommentsRead, TaskDetail,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -135,6 +135,23 @@ pub async fn factory_standup(
     factory.read(|s| ide_factory::standup::standup(s, range, day.as_deref(), crate::factory::now_ms())).await?
 }
 
+/// Reads the comments of a task in Jira and on its pull request again, for the person who opened
+/// it. What can't be read is told; the comments known so far stay.
+#[command(trust = trusted)]
+pub async fn factory_read_comments(
+    host: &Arc<Host>,
+    window: &str,
+    request: RequestId,
+    task: u32,
+) -> IdeResult<TaskCommentsRead> {
+    let factory = host.factory.required(host, window).await?;
+    let root = host.factory.paths(host, window)?.root;
+    let cancel = host.begin_request(request);
+    let read = crate::factory::comments::read(host, &root, &factory, task, &cancel).await;
+    host.end_request(request);
+    read
+}
+
 /// The key an answer links its task to, when it is one.
 fn linked_ticket(action: &FactoryAction) -> Option<String> {
     match action {
@@ -150,6 +167,10 @@ fn linked_ticket(action: &FactoryAction) -> Option<String> {
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
+    if crate::factory::comments::goes_outside(&request.action) {
+        let root = host.factory.paths(host, window)?.root;
+        return crate::factory::comments::carry_out(host, &root, &factory, request).await;
+    }
     let drawn = crate::factory::is_design(&request.action);
     let writes = reviewing::writes(&request.action);
     if writes || matches!(request.action, FactoryAction::StartReview { .. }) {
@@ -463,6 +484,7 @@ ide_command::domain!(
     factory_task,
     factory_task_trace,
     factory_standup,
+    factory_read_comments,
     factory_act,
     factory_setup_start,
     factory_setup,

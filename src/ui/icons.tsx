@@ -135,6 +135,7 @@ const ICONS = {
   paperclip: "openidea/general/paperclip",
   "comment-add": "openidea/general/commentAdd",
   "comment-pin": "openidea/general/commentPin",
+  "comment-reply": "openidea/general/reply",
   "comment-mode-on": "openidea/general/commentModeOn",
   scale: "openidea/general/scale",
   image: "openidea/general/image",

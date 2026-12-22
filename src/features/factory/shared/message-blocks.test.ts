@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   blocksOf,
   folded,
+  holdsOf,
   oneLine,
+  opening,
   sentencesOf,
   shaped,
   spansOf,
@@ -226,4 +228,23 @@ describe("the shape of a message", () => {
 
 it("says a message in one line without its marks", () => {
   expect(oneLine("## Done\n- **#1** `a.ts` by @Lead\n```sh\n")).toBe("Done #1 a.ts by @Lead");
+});
+
+describe("a comment from outside", () => {
+  it("has its attachments as files", () => {
+    const files = spansOf("See [^receipt.pdf], ![the order](https://x.test/a/order.png) and ![](shots/late.png)");
+    expect(files.filter((s) => s.type === "file")).toEqual([
+      { type: "file", text: "receipt.pdf" },
+      { type: "file", text: "the order", href: "https://x.test/a/order.png" },
+      { type: "file", text: "late.png" },
+    ]);
+  });
+
+  it("stands whole while it is short, and opens with its first words when it is long", () => {
+    expect(opening(blocksOf("Please add a case.\n\n- one\n- two"))).toBeNull();
+    const steps = Array.from({ length: 12 }, (_, i) => `${i + 1}. Step`).join("\n");
+    const { start, rest } = opening(blocksOf(`## Refunds\n\nThis is what we agreed.\n\n${steps}\n\n> Ask first`))!;
+    expect(start.map((b) => b.type)).toEqual(["heading", "line"]);
+    expect(holdsOf(rest)).toEqual({ tables: 0, steps: 12, points: 0, quotes: 1, code: 0, files: 0 });
+  });
 });

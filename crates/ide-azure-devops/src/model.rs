@@ -262,6 +262,8 @@ pub struct AdoComment {
     pub kind: AdoCommentKind,
     pub published_at: String,
     pub updated_at: String,
+    #[serde(default)]
+    pub liked_by: Vec<AdoIdentity>,
 }
 
 /// A discussion thread of a pull request: on a file's lines, or on the whole pull request.
@@ -569,6 +571,7 @@ pub mod wire {
         pub published_date: String,
         pub last_updated_date: String,
         pub is_deleted: bool,
+        pub users_liked: Vec<IdentityRef>,
     }
 
     #[derive(Deserialize, Default)]
@@ -864,6 +867,7 @@ impl AdoComment {
             kind: comment_kind(&w.comment_type),
             published_at: w.published_date,
             updated_at: w.last_updated_date,
+            liked_by: w.users_liked.into_iter().map(Into::into).collect(),
         }
     }
 }
