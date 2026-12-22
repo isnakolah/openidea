@@ -221,9 +221,11 @@ pub fn permit(
         return Err("The factory is paused. Stop here: you continue from this step when it resumes.".into());
     }
     if engine::held(state, &seat.member) {
-        return Err("The person has taken over what you were running. Stop here: you continue from this step when they \
+        return Err(
+            "The person has taken over what you were running. Stop here: you continue from this step when they \
                     hand it back."
-            .into());
+                .into(),
+        );
     }
     let judge =
         Judge { state, member: &seat.member, role: member.role, task: seat.task, ground, used: Cell::default() };

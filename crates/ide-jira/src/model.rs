@@ -597,10 +597,19 @@ mod tests {
             JiraIssue::from_json(&site(), &v).unwrap().sprint
         };
         let text = |name: &str, state: &str| {
-            format!("com.atlassian.greenhopper.service.sprint.Sprint@1f[id=4,rapidViewId=2,state={state},name={name},startDate=2026-12-01,goal=<null>]")
+            format!(
+                "com.atlassian.greenhopper.service.sprint.Sprint@1f[id=4,rapidViewId=2,state={state},name={name},startDate=2026-12-01,goal=<null>]"
+            )
         };
-        assert_eq!(issue(json!([text("Sprint 30", "CLOSED"), text("Sprint 31", "ACTIVE"), text("Sprint 32", "FUTURE")])).as_deref(), Some("Sprint 31"));
-        assert_eq!(issue(json!([text("Sprint 29", "CLOSED"), text("Sprint 30", "CLOSED")])).as_deref(), Some("Sprint 30"));
+        assert_eq!(
+            issue(json!([text("Sprint 30", "CLOSED"), text("Sprint 31", "ACTIVE"), text("Sprint 32", "FUTURE")]))
+                .as_deref(),
+            Some("Sprint 31")
+        );
+        assert_eq!(
+            issue(json!([text("Sprint 29", "CLOSED"), text("Sprint 30", "CLOSED")])).as_deref(),
+            Some("Sprint 30")
+        );
         assert_eq!(issue(json!([text("Orders, part 2", "ACTIVE")])).as_deref(), Some("Orders, part 2"));
         assert_eq!(issue(json!([{ "id": 4, "name": "Sprint 31", "state": "active" }])).as_deref(), Some("Sprint 31"));
         assert_eq!(issue(Value::Null), None);

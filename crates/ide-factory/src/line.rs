@@ -193,10 +193,8 @@ impl Line {
             return Vec::new();
         }
         // One at a time: the next look says whether there is room for another.
-        let next = self
-            .waiting
-            .iter_mut()
-            .find(|w| !w.called && w.start.member.as_ref().is_some_and(|m| idle.contains(m)));
+        let next =
+            self.waiting.iter_mut().find(|w| !w.called && w.start.member.as_ref().is_some_and(|m| idle.contains(m)));
         next.map(|w| {
             (w.called, w.asked_ms) = (true, now_ms);
             w.start.member.clone().unwrap_or_default()

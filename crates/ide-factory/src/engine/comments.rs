@@ -247,7 +247,14 @@ pub fn posted(c: &mut Change<'_>, id: u32, comment: &str, result: Result<Sent, S
         return Ok(());
     }
     if !k.replies.iter().any(|r| r.id == sent.id) {
-        let reply = TaskCommentReply { id: sent.id.clone(), author: "You".into(), role: None, at_ms: Some(now), text, own: true };
+        let reply = TaskCommentReply {
+            id: sent.id.clone(),
+            author: "You".into(),
+            role: None,
+            at_ms: Some(now),
+            text,
+            own: true,
+        };
         k.replies.push(reply);
     }
     if sent.resolved {
@@ -263,7 +270,10 @@ pub(super) fn cut_off(c: &mut Change<'_>) {
     for k in c.state.tasks.values_mut().flat_map(|t| &mut t.comments) {
         if let Some(d) = k.draft.as_mut().filter(|d| d.posting_ms.is_some()) {
             d.posting_ms = None;
-            d.failed = Some("OpenIDEA stopped while this was being posted. Look whether it is there before you post it again.".into());
+            d.failed = Some(
+                "OpenIDEA stopped while this was being posted. Look whether it is there before you post it again."
+                    .into(),
+            );
         }
     }
 }
@@ -417,7 +427,14 @@ pub(super) fn reply(c: &mut Change<'_>, task: u32, comment: &str, text: &str) ->
         return draft(c, task, comment, text);
     }
     let (author, place) = (k.author.clone(), named(work::get(c.state, task)?, k));
-    let reply = TaskCommentReply { id: talk::new_id(), author: "You".into(), role: None, at_ms: Some(now), text: text.clone(), own: true };
+    let reply = TaskCommentReply {
+        id: talk::new_id(),
+        author: "You".into(),
+        role: None,
+        at_ms: Some(now),
+        text: text.clone(),
+        own: true,
+    };
     let said = format!(
         "The person answers your note ({place}):\n{}\n\nAnswer there with board_comment: comment \"{comment}\" and text.",
         quoted(&text)
@@ -607,12 +624,15 @@ pub(super) fn on_line(
     blocking: bool,
 ) -> IdeResult<()> {
     let text = filled(text)?;
-    let path = policy::plain_path(path).ok_or_else(|| IdeError::invalid(format!("{path} is not a file of the project.")))?;
+    let path =
+        policy::plain_path(path).ok_or_else(|| IdeError::invalid(format!("{path} is not a file of the project.")))?;
     let (author, role, now) = (c.author(), role_of(c), c.now_ms);
     let record = work::get(c.state, task)?;
     c.task = Some(task);
-    if let Some(same) =
-        record.comments.iter().find(|k| k.author == author && k.path.as_ref() == Some(&path) && k.line == Some(line) && k.text == text)
+    if let Some(same) = record
+        .comments
+        .iter()
+        .find(|k| k.author == author && k.path.as_ref() == Some(&path) && k.line == Some(line) && k.text == text)
     {
         c.made = Some(same.id.clone());
         return Ok(());
@@ -701,7 +721,8 @@ pub(super) fn check(c: &mut Change<'_>, task: u32, comment: &str, fine: bool, no
     let k = find_mut(c.state, task, comment)?;
     let requests = k.requests.clone();
     let draft = k.draft.as_mut().filter(|d| d.by == "You");
-    let draft = draft.ok_or_else(|| IdeError::not_found("The person posted it or took it back. Nothing is left to check."))?;
+    let draft =
+        draft.ok_or_else(|| IdeError::not_found("The person posted it or took it back. Nothing is left to check."))?;
     draft.checked = Some(TaskDraftCheck { by, fine, note: note.trim().into() });
     answered(c, &requests);
     c.task = Some(task);

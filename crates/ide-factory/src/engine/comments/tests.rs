@@ -123,8 +123,14 @@ fn a_comment_is_new_answered_or_older_than_the_task() {
     assert_eq!(w.one("jira:10").state, TaskCommentState::Earlier);
     w.read(JIRA, vec![Found { names_you: true, ..ida("When does it open again?", 500.0) }]);
     assert_eq!(w.one("jira:10").state, TaskCommentState::New, "it asks the person by name");
-    let mine =
-        Found { id: jira_id("11"), author: "D".into(), own: true, text: "Soon.".into(), at_ms: Some(3000.0), ..Found::default() };
+    let mine = Found {
+        id: jira_id("11"),
+        author: "D".into(),
+        own: true,
+        text: "Soon.".into(),
+        at_ms: Some(3000.0),
+        ..Found::default()
+    };
     w.read(JIRA, vec![ida("When does it open again?", 2000.0), mine]);
     assert_eq!(w.one("jira:10").state, TaskCommentState::Answered);
     assert_eq!((w.one("jira:11").author.as_str(), w.one("jira:11").state), ("You", TaskCommentState::Posted));
@@ -171,7 +177,10 @@ fn a_reply_waits_until_the_person_posts_it() {
     w.posted(id, sent("pr:7:3:2", true));
     let k = w.one(id);
     assert_eq!((k.state, k.thread), (TaskCommentState::Closed, Some(TaskThreadStatus::Resolved)));
-    assert_eq!((k.replies[0].id.as_str(), k.replies[0].text.as_str(), k.replies[0].own), ("pr:7:3:2", "Good catch.", true));
+    assert_eq!(
+        (k.replies[0].id.as_str(), k.replies[0].text.as_str(), k.replies[0].own),
+        ("pr:7:3:2", "Good catch.", true)
+    );
     assert!(k.draft.is_none());
 }
 
@@ -182,13 +191,8 @@ fn a_jira_reply_stays_under_the_comment_it_answers() {
     w.you(reply_to("jira:10", "Today.")).unwrap();
     w.you(post("jira:10", false)).unwrap();
     w.posted("jira:10", sent("jira:12", false));
-    let mine = |text: &str| Found {
-        id: jira_id("12"),
-        own: true,
-        text: text.into(),
-        at_ms: Some(4000.0),
-        ..Found::default()
-    };
+    let mine =
+        |text: &str| Found { id: jira_id("12"), own: true, text: text.into(), at_ms: Some(4000.0), ..Found::default() };
     w.read(JIRA, vec![ida("When?", 2000.0), mine("Today, I hope.")]);
     assert_eq!(w.all().len(), 1);
     assert_eq!(w.one("jira:10").replies[0].text, "Today, I hope.");
@@ -351,10 +355,7 @@ fn only_the_persons_own_comments_change() {
     assert!(w.you(edit(None)).is_err());
     w.you(edit(Some("pr:7:3:2"))).unwrap();
     assert_eq!(w.one(id).replies[0].text, "Yes, today");
-    assert_eq!(
-        place(&w.state, 1, id, Some("pr:7:3:2")).unwrap(),
-        Place::PullRequest { id: 7, thread: Some((3, 2)) }
-    );
+    assert_eq!(place(&w.state, 1, id, Some("pr:7:3:2")).unwrap(), Place::PullRequest { id: 7, thread: Some((3, 2)) });
     w.you(FactoryAction::CommentLike { task: 1, comment: id.into(), liked: true }).unwrap();
     assert!(w.one(id).liked);
     // The Lead settles its own notes, not what others wrote on the pull request.

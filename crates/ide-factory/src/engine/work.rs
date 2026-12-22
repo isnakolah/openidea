@@ -2845,8 +2845,7 @@ pub(super) fn merge_answered(c: &mut Change<'_>, id: u32, merged: bool, note: Op
 pub(super) fn review_conflicts(c: &mut Change<'_>, id: u32, target: &str, number: u32) -> IdeResult<()> {
     let asked = format!("Bring it together with {target}");
     let at_ms = c.now_ms;
-    let conflict =
-        MergeConflict { branch: target.into(), files: Vec::new(), at_ms, proof: None, with_person: false };
+    let conflict = MergeConflict { branch: target.into(), files: Vec::new(), at_ms, proof: None, with_person: false };
     if get(c.state, id)?.rounds.last().is_some_and(|r| r.asked == [asked.as_str()]) {
         get_mut(c.state, id)?.conflict = Some(conflict);
         give_back(c, id, format!("{REJOIN}{target} changed the same lines"));

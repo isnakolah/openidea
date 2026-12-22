@@ -131,14 +131,30 @@ pub struct Pattern {
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum Fix {
     /// Every new task that touches one of `paths` gets this check.
-    Check { text: String, paths: Vec<String> },
+    Check {
+        text: String,
+        paths: Vec<String>,
+    },
     /// Whoever starts work there is told.
-    Rule { text: String, paths: Vec<String> },
-    Member { role: Role, count: u32 },
+    Rule {
+        text: String,
+        paths: Vec<String>,
+    },
+    Member {
+        role: Role,
+        count: u32,
+    },
     /// Members of `role` do this without asking the person.
-    Access { role: Role, action: String, target: String },
+    Access {
+        role: Role,
+        action: String,
+        target: String,
+    },
     /// The skill is not used any more.
-    Skill { skill: String, name: String },
+    Skill {
+        skill: String,
+        name: String,
+    },
 }
 
 /// A suggestion the person agreed to.
@@ -198,8 +214,8 @@ pub(crate) fn mark(state: &State) -> u64 {
 /// Words that say nothing about what failed.
 const EMPTY_WORDS: &[&str] = &[
     "the", "and", "for", "with", "that", "this", "not", "was", "were", "are", "has", "have", "had", "from", "into",
-    "its", "does", "did", "than", "then", "when", "still", "can", "could", "will", "check", "test", "failed",
-    "fail", "error",
+    "its", "does", "did", "than", "then", "when", "still", "can", "could", "will", "check", "test", "failed", "fail",
+    "error",
 ];
 
 fn words(text: &str) -> BTreeSet<String> {
@@ -307,9 +323,8 @@ fn judged(state: &State, from: f64, to: f64) -> BTreeSet<u32> {
 
 /// Tasks somebody worked on in this time.
 fn worked(state: &State, from: f64, to: f64) -> BTreeSet<u32> {
-    let at_work = |t: &&TaskRecord| {
-        t.started_ms.is_some_and(|s| s < to) && t.done_ms.is_none_or(|d| d >= from) && !t.is_mirror()
-    };
+    let at_work =
+        |t: &&TaskRecord| t.started_ms.is_some_and(|s| s < to) && t.done_ms.is_none_or(|d| d >= from) && !t.is_mirror();
     state.tasks.values().filter(at_work).map(|t| t.card.id).collect()
 }
 
@@ -699,8 +714,7 @@ fn waiting(state: &State, from: f64, now: f64) -> Vec<Found> {
         let name = word(role);
         let what = if role == Role::Tester { "Finished work" } else { "Work" };
         let are = if count == 1 { format!("There is one {name}") } else { format!("There are {count} {name}s") };
-        let cause =
-            format!("{are}, and {} waited until one was free, {} on average.", refs(&tasks), duration(took));
+        let cause = format!("{are}, and {} waited until one was free, {} on average.", refs(&tasks), duration(took));
         out.push(found(
             state,
             Pattern::new(HealthKind::Waiting, name),
@@ -877,9 +891,7 @@ pub(crate) fn put_off(state: &State, now: f64) -> impl Iterator<Item = &Answer> 
 pub(crate) fn in_effect(state: &State, rule: &Rule) -> bool {
     match &rule.fix {
         Fix::Check { .. } => state.ledger.checks.iter().any(|c| c.id == rule.id),
-        Fix::Rule { .. } => {
-            state.book.lessons.iter().any(|l| Some(&l.id) == rule.lesson.as_ref() && !l.retired)
-        }
+        Fix::Rule { .. } => state.book.lessons.iter().any(|l| Some(&l.id) == rule.lesson.as_ref() && !l.retired),
         Fix::Member { role, count } => state.team.iter().any(|s| s.role == *role && s.count >= *count),
         Fix::Access { .. } => true,
         Fix::Skill { skill, .. } => state.skills.iter().any(|s| s.id == *skill && !s.enabled),
@@ -889,9 +901,7 @@ pub(crate) fn in_effect(state: &State, rule: &Rule) -> bool {
 /// Counts a pattern in a stretch of time. `new`: only in tasks that began in it, for what is told
 /// or added when a task begins.
 pub(crate) fn measure(state: &State, pattern: &Pattern, from: f64, to: f64, new: bool) -> HealthMeasure {
-    let counts = |t: &u32| {
-        !new || state.tasks.get(t).and_then(|t| t.started_ms).is_some_and(|s| s >= from)
-    };
+    let counts = |t: &u32| !new || state.tasks.get(t).and_then(|t| t.started_ms).is_some_and(|s| s >= from);
     let of_tasks = |hits: BTreeSet<u32>, of: BTreeSet<u32>| {
         let hits = hits.iter().filter(|t| counts(t)).count() as u32;
         HealthMeasure { hits, of: (of.iter().filter(|t| counts(t)).count() as u32).max(hits), ms: None }
@@ -1093,19 +1103,9 @@ fn repairs(state: &State, from: f64, to: f64) -> Vec<HealthRepair> {
             "Something outside the product stopped it. A Tester tried again and nothing went back to the Builder.",
             "what it said",
         ),
-        (
-            K::NotStarted,
-            "An agent could not be started",
-            "The factory tried again until it did.",
-            "what it said",
-        ),
+        (K::NotStarted, "An agent could not be started", "The factory tried again until it did.", "what it said"),
         (K::NotMerged, "A merge did not go through", "The factory tried again until it did.", "what it said"),
-        (
-            K::Recreated,
-            "A workspace was gone",
-            "The factory made it anew from the task's branch.",
-            "the task's branch",
-        ),
+        (K::Recreated, "A workspace was gone", "The factory made it anew from the task's branch.", "the task's branch"),
     ] {
         let mut all = incidents(state, &[kind], from, to);
         all.retain(|i| recovered(state, i));

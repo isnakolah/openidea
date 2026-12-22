@@ -103,8 +103,7 @@ pub(super) fn accept(c: &mut Change<'_>, found: Found) -> IdeResult<()> {
         undone: false,
     });
     // What was changed elsewhere since is no rule any more.
-    let held: Vec<Rule> =
-        c.state.book.health.rules.iter().filter(|r| health::in_effect(c.state, r)).cloned().collect();
+    let held: Vec<Rule> = c.state.book.health.rules.iter().filter(|r| health::in_effect(c.state, r)).cloned().collect();
     c.state.book.health.rules = held;
     c.state.book.health.rules.push(Rule {
         id: id.clone(),

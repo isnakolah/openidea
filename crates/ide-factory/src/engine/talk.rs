@@ -583,12 +583,7 @@ const QUOTE: usize = 4000;
 
 /// The person writes to the Lead: see [`FactoryAction::AskLead`]. Names in it are for the Lead to
 /// pass on; it asks nobody else.
-pub(super) fn ask_lead(
-    c: &mut Change<'_>,
-    text: &str,
-    about: Option<TalkAbout>,
-    proof: Vec<Proof>,
-) -> IdeResult<()> {
+pub(super) fn ask_lead(c: &mut Change<'_>, text: &str, about: Option<TalkAbout>, proof: Vec<Proof>) -> IdeResult<()> {
     if text.trim().is_empty() && proof.is_empty() {
         return Err(IdeError::invalid("The message is empty"));
     }
