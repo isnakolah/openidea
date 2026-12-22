@@ -859,6 +859,7 @@ mod tests {
         card.state = TaskState::NeedsYou;
         value(&FactorySnapshot {
             lessons: Vec::new(),
+            tickets: Vec::new(),
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

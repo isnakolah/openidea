@@ -90,6 +90,9 @@ pub struct JiraIssue {
     /// The description's sections, in order.
     pub sections: Vec<JiraSection>,
     pub transitions: Vec<JiraTransition>,
+    /// The sprint it is in: the active one, else the next, else the last it was in.
+    #[serde(default)]
+    pub sprint: Option<String>,
     pub created: Option<String>,
     pub updated: Option<String>,
 }
@@ -209,6 +212,44 @@ fn field_named<'a>(issue: &'a Value, name: &str) -> Option<&'a str> {
         .map(|(id, _)| id.as_str())
 }
 
+/// A sprint's name and state. Jira Server sends each sprint as text,
+/// `…Sprint@1f[id=4,state=ACTIVE,name=Sprint 31,startDate=…]`; newer sites send an object.
+fn sprint_of(v: &Value) -> Option<(String, String)> {
+    let Some(text) = v.as_str() else {
+        return Some((owned(v, "/name")?, owned(v, "/state").unwrap_or_default().to_ascii_lowercase()));
+    };
+    let inner = text.split_once('[')?.1.trim_end_matches(']');
+    // A name may hold commas: only `,word=` begins the next field.
+    let mut fields: Vec<(&str, String)> = Vec::new();
+    for part in inner.split(',') {
+        match part.split_once('=').filter(|(k, _)| !k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric())) {
+            Some((key, value)) => fields.push((key, value.to_owned())),
+            None => {
+                if let Some((_, value)) = fields.last_mut() {
+                    value.push(',');
+                    value.push_str(part);
+                }
+            }
+        }
+    }
+    let field = |name: &str| fields.iter().find(|(k, _)| *k == name).map(|(_, v)| v.trim().to_owned());
+    let name = field("name").filter(|n| !n.is_empty())?;
+    Some((name, field("state").unwrap_or_default().to_ascii_lowercase()))
+}
+
+/// The sprint to show of all the issue was in.
+fn sprint(field: &Value) -> Option<String> {
+    let mut all: Vec<(String, String)> = match field.as_array() {
+        Some(list) => list.iter().filter_map(sprint_of).collect(),
+        None => sprint_of(field).into_iter().collect(),
+    };
+    let at = ["active", "future"].iter().find_map(|state| all.iter().position(|(_, s)| s == state));
+    match at {
+        Some(i) => Some(all.swap_remove(i).0),
+        None => all.pop().map(|(name, _)| name),
+    }
+}
+
 pub(crate) fn transition(v: &Value) -> Option<JiraTransition> {
     Some(JiraTransition { id: owned(v, "/id")?, name: owned(v, "/name")?, to: v.get("to").and_then(status) })
 }
@@ -271,6 +312,7 @@ impl JiraIssue {
             questions: parts.questions,
             sections: parts.sections,
             transitions: transitions(v),
+            sprint: field_named(v, "Sprint").and_then(|id| f.get(id)).and_then(sprint),
             created: owned(f, "/created"),
             updated: owned(f, "/updated"),
             key,
@@ -544,6 +586,32 @@ mod tests {
         assert_eq!(issue.what_and_why.as_deref(), Some("Intro text."));
         assert_eq!(issue.parent.as_ref().and_then(|p| p.summary.as_deref()), Some("The epic"));
         assert_eq!(issue.epic.as_ref().map(|e| e.key.as_str()), Some("ABC-0"));
+    }
+
+    #[test]
+    fn reads_the_sprint_it_is_in() {
+        let issue = |sprints: Value| {
+            let v = json!({
+                "key": "ABC-1", "names": { "customfield_9": "Sprint" }, "fields": { "customfield_9": sprints }
+            });
+            JiraIssue::from_json(&site(), &v).unwrap().sprint
+        };
+        let text = |name: &str, state: &str| {
+            format!("com.atlassian.greenhopper.service.sprint.Sprint@1f[id=4,rapidViewId=2,state={state},name={name},startDate=2026-12-01,goal=<null>]")
+        };
+        assert_eq!(issue(json!([text("Sprint 30", "CLOSED"), text("Sprint 31", "ACTIVE"), text("Sprint 32", "FUTURE")])).as_deref(), Some("Sprint 31"));
+        assert_eq!(issue(json!([text("Sprint 29", "CLOSED"), text("Sprint 30", "CLOSED")])).as_deref(), Some("Sprint 30"));
+        assert_eq!(issue(json!([text("Orders, part 2", "ACTIVE")])).as_deref(), Some("Orders, part 2"));
+        assert_eq!(issue(json!([{ "id": 4, "name": "Sprint 31", "state": "active" }])).as_deref(), Some("Sprint 31"));
+        assert_eq!(issue(Value::Null), None);
+    }
+
+    #[test]
+    fn reads_an_issue_kept_before_sprints_were_read() {
+        let v = json!({ "key": "ABC-1", "fields": { "summary": "S" } });
+        let mut kept = serde_json::to_value(JiraIssue::from_json(&site(), &v).unwrap()).unwrap();
+        kept.as_object_mut().unwrap().remove("sprint").unwrap();
+        assert_eq!(serde_json::from_value::<JiraIssue>(kept).unwrap().sprint, None);
     }
 
     #[test]
