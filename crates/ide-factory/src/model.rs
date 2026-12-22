@@ -472,6 +472,22 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// The last steps of whoever has it, or had it last, oldest first.
+        #[serde(default)]
+        steps: Vec<TaskStep>,
+    }
+}
+ipc! {
+    /// One thing a member did for a task, and what the host recorded meanwhile.
+    struct TaskStep {
+        text: String,
+        #[specta(type = Num)]
+        started_ms: f64,
+        #[specta(type = Option<Num>)]
+        ended_ms: Option<f64>,
+        /// How the recorded runs in it ended; absent while there are none.
+        passed: Option<bool>,
+        proof: Vec<Proof>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -1378,6 +1394,12 @@ pub enum FactoryAction {
     /// A Jira ticket on the board becomes the team's work.
     HandToTeam {
         task: u32,
+    },
+    /// The person takes the running product from a member that drives it (`hold`), or hands it back.
+    /// The member keeps its task: it stops at its next step and goes on from there.
+    HoldMember {
+        member: String,
+        hold: bool,
     },
     Link {
         task: u32,

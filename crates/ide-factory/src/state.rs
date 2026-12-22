@@ -59,6 +59,14 @@ pub enum EffectKind {
     },
     PauseAll,
     ResumeAll,
+    /// The person has the running product: the member's turn ends, its session and task stay.
+    HoldMember {
+        member: String,
+    },
+    /// It goes on from the step it was held at.
+    FreeMember {
+        member: String,
+    },
     /// Merge the proven candidate into a staging copy, run its checks and the suite, then move
     /// the branch forward.
     Integrate {
@@ -231,6 +239,9 @@ pub struct TaskRecord {
     pub lease: Option<Lease>,
     /// The last saved step, for resuming: what it was and whether it had ended.
     pub step: Option<Step>,
+    /// The last steps of the present holder, the running one included, oldest first.
+    #[serde(default)]
+    pub steps: Vec<TaskStep>,
     pub spent_usd: Option<f64>,
     /// Its result is an answer, not a change: nothing is merged.
     #[serde(default)]
@@ -510,6 +521,7 @@ impl TaskRecord {
             failed_restarts: 0,
             lease: None,
             step: None,
+            steps: Vec::new(),
             spent_usd: None,
             finds: false,
             findings: None,

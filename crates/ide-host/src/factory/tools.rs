@@ -10,6 +10,7 @@ use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
     FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
     NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
+    engine,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -1118,8 +1119,7 @@ async fn check(
             }
         }
     }
-    let data = running.places.data.clone();
-    super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
+    keep_runs(running, task, runs).await?;
     running.acted(&seat.member);
     let _ = write!(out, "\nThe end of its output:\n{}", ran.tail(40));
     Ok(out)
@@ -1186,10 +1186,19 @@ async fn play(
             });
         }
     }
-    let data = running.places.data.clone();
-    super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
+    keep_runs(running, task, runs).await?;
     running.acted(&seat.member);
     Ok(out)
+}
+
+/// Recorded runs are proof for the checks, and belong to the step they were made in.
+async fn keep_runs(running: &Arc<Running>, task: u32, runs: Vec<checks::Run>) -> IdeResult<()> {
+    let proof: Vec<Proof> = runs.iter().map(proof_of).collect();
+    let ended: Vec<bool> = runs.iter().filter_map(|run| run.passed).collect();
+    let passed = (!ended.is_empty()).then(|| ended.iter().all(|ok| *ok));
+    let data = running.places.data.clone();
+    super::blocking(move || runs.iter().try_for_each(|run| checks::record(&data, run))).await?;
+    running.factory.record(|c| engine::proved(c, task, proof, passed)).await
 }
 
 /// Refuses a checkout that is not the candidate as it was handed over.
