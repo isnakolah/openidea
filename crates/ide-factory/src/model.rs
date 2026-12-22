@@ -438,6 +438,7 @@ ipc! {
     }
 }
 
+ipc! { struct TaskMove { state: TaskState, #[specta(type = Num)] at_ms: f64 } }
 ipc! {
     /// Where a comment about a task was written.
     enum TaskCommentSource { Jira, PullRequest, TeamReview }
@@ -574,6 +575,9 @@ ipc! {
         /// What people and the team's Reviewer wrote about it, oldest first.
         #[serde(default)]
         comments: Vec<TaskComment>,
+        /// The states it came through, oldest first; empty for a task older than this record.
+        #[serde(default)]
+        moves: Vec<TaskMove>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }

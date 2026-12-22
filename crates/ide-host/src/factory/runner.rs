@@ -9,8 +9,8 @@
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, comments, design, erase, git, landing, mirror, now_ms, prompts, review, serving, skills, tools,
-    versions,
+    FactoryService, Listed, comments, design, erase, git, landing, mirror, now_ms, prompts, review, serving, skills,
+    tools, versions,
 };
 use crate::Host;
 use futures::FutureExt as _;

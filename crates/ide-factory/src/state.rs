@@ -222,6 +222,8 @@ pub struct TaskRecord {
     /// Comments from Jira, its pull request and the team's Reviewer ([`crate::engine::comments`]).
     #[serde(default)]
     pub comments: Vec<TaskComment>,
+    #[serde(default)]
+    pub moves: Vec<TaskMove>,
     pub cleanup: Option<CleanupReceipt>,
     pub created_ms: f64,
     pub started_ms: Option<f64>,
@@ -506,6 +508,7 @@ impl TaskRecord {
             ticket_lookup: None,
             seen_threads: Vec::new(),
             comments: Vec::new(),
+            moves: vec![TaskMove { state: TaskState::Planned, at_ms: now_ms }],
             cleanup: None,
             created_ms: now_ms,
             started_ms: None,

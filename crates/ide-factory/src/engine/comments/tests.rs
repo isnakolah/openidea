@@ -385,7 +385,9 @@ fn a_post_cut_off_by_a_crash_is_not_repeated_by_itself() {
 #[test]
 fn a_record_without_comments_still_loads() {
     let mut old = serde_json::to_value(TaskRecord::new(1, "Old", 0.0)).unwrap();
-    old.as_object_mut().unwrap().remove("comments").unwrap();
+    for new in ["comments", "moves"] {
+        old.as_object_mut().unwrap().remove(new).unwrap();
+    }
     let task: TaskRecord = serde_json::from_value(old).unwrap();
-    assert!(task.comments.is_empty());
+    assert!(task.comments.is_empty() && task.moves.is_empty());
 }

@@ -64,6 +64,7 @@ pub(super) fn enter(task: &mut TaskRecord, state: TaskState, now: f64) {
     if task.card.state != state {
         task.card.state = state;
         task.card.since_ms = now;
+        task.moves.push(TaskMove { state, at_ms: now });
     }
 }
 

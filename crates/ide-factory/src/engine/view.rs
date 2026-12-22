@@ -395,6 +395,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
         findings: task.findings.clone(),
         comments: task.comments.clone(),
+        moves: task.moves.clone(),
         messages,
     })
 }
