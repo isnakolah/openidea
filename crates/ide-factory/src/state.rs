@@ -216,6 +216,9 @@ pub struct TaskRecord {
     /// The last lookup of the ticket it names that did not link one.
     #[serde(default)]
     pub ticket_lookup: Option<TicketLookup>,
+    /// Its ticket as it was last read, to tell what changed there since.
+    #[serde(default)]
+    pub ticket_read: Option<TicketRead>,
     /// Review threads of its pull request that were passed on already.
     #[serde(default)]
     pub seen_threads: Vec<u32>,
@@ -256,6 +259,15 @@ pub struct TaskRecord {
     /// The person tried the finished product with it, so what only they can judge is answered.
     #[serde(default)]
     pub judged: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TicketRead {
+    pub key: String,
+    pub title: String,
+    pub status: String,
+    pub updated: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -485,6 +497,8 @@ impl TaskRecord {
                 ticket: None,
                 pull_request: None,
                 mirror: None,
+                update: None,
+                waits_in: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -501,6 +515,7 @@ impl TaskRecord {
             landing: None,
             ticket: None,
             ticket_lookup: None,
+            ticket_read: None,
             seen_threads: Vec::new(),
             cleanup: None,
             created_ms: now_ms,

@@ -24,7 +24,7 @@ pub fn by_pull_request(state: &State) -> bool {
     matches!(state.delegation.landing, LandingMode::PullRequest { .. })
 }
 
-fn workflow(root: &Path) -> Option<Workflow> {
+pub(super) fn workflow(root: &Path) -> Option<Workflow> {
     match Workflow::load(root) {
         Ok(found) => found,
         Err(e) => {

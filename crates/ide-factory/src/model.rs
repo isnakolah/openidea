@@ -133,6 +133,27 @@ ipc! {
         /// A Jira ticket shown as Jira has it: the team leaves it until the person hands it over.
         #[serde(default)]
         mirror: Option<Mirror>,
+        /// Changed in Jira or on its pull request since the person last opened it.
+        #[serde(default)]
+        update: Option<CardUpdate>,
+        /// Where a card that needs the person stands on the board: as far as its work has come.
+        #[serde(default)]
+        waits_in: Option<TaskState>,
+    }
+}
+ipc! { enum CardUpdateKind { Comment, Edited, Moved, Merged } }
+ipc! {
+    /// The newest change outside that the person has not seen.
+    struct CardUpdate {
+        /// `Jira` or `Azure DevOps`.
+        source: String,
+        kind: CardUpdateKind,
+        /// Who did it, where the source says so.
+        who: Option<String>,
+        /// "Moved from ToDo to Testing", or the first line of a comment.
+        text: String,
+        #[specta(type = Num)]
+        at_ms: f64,
     }
 }
 ipc! {
@@ -848,6 +869,20 @@ ipc! {
         /// What the team remembers, newest first.
         #[serde(default)]
         lessons: Vec<Lesson>,
+        /// Set when the project's Jira tickets stand on the board.
+        #[serde(default)]
+        outside: Option<OutsideReading>,
+    }
+}
+ipc! {
+    /// The host's regular look at Jira and the pull requests. It is not part of the record.
+    struct OutsideReading {
+        reading: bool,
+        /// When it last worked; `None` before the first time.
+        #[specta(type = Option<Num>)]
+        last_ms: Option<f64>,
+        /// Why the last look did not work.
+        problem: Option<String>,
     }
 }
 ipc! {
@@ -1378,6 +1413,10 @@ pub enum FactoryAction {
     /// A Jira ticket on the board becomes the team's work.
     HandToTeam {
         task: u32,
+    },
+    /// The person saw what changed outside on these cards; on every card when none is named.
+    MarkSeen {
+        tasks: Vec<u32>,
     },
     Link {
         task: u32,
