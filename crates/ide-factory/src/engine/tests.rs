@@ -2612,6 +2612,183 @@ fn a_task_inside_what_was_handed_over_asks_nobody_and_keeps_its_access() {
     assert!(w.state.grants.iter().all(|g| g.state != GrantState::Active), "it ends with the task");
 }
 
+impl World {
+    fn standup(&self) -> Standup {
+        crate::standup::standup(&self.state, StandupRange::Today, None, self.now).unwrap()
+    }
+
+    fn ask_standup(&mut self, task: Option<u32>, section: Option<StandupSectionId>, text: &str) -> String {
+        let range = StandupRange::Today;
+        self.you(FactoryAction::StandupAsk { range, task, section, text: text.into() }).unwrap();
+        self.state.messages.last().unwrap().id.clone()
+    }
+
+    fn write(&mut self, text: StandupText) -> IdeResult<()> {
+        self.by("Lead", FactoryAction::StandupWrite { text }).map(drop)
+    }
+}
+
+fn line(task: u32, section: StandupSectionId, title: &str) -> StandupLine {
+    StandupLine { task, section, title: title.into(), text: Some("The page is being built.".into()), ask: None }
+}
+
+fn standup_text(items: Vec<StandupLine>) -> StandupText {
+    StandupText { summary: None, items, reply_to: None, remember: None, short: None, people: None }
+}
+
+fn in_standup(standup: &Standup, id: u32) -> (StandupSectionId, StandupItem) {
+    let mut all = standup.sections.iter().flat_map(|s| s.items.iter().map(move |i| (s.id, i.clone())));
+    all.find(|(_, i)| i.task == id).unwrap()
+}
+
+#[test]
+fn an_answer_to_a_question_about_the_standup_becomes_a_note_under_its_task() {
+    let mut w = World::new(2, 1);
+    let first = w.add(new_task("Sign in"));
+    let later = w.add(NewTask { after: vec![first], ..new_task("Sign out") });
+    w.start_all();
+    // The task is found in the words when none was picked.
+    let asked = w.ask_standup(None, None, &format!("What is still open on #{first}?"));
+    let wakes = |e: &Effect| matches!(&e.kind, EffectKind::Wake { member, .. } if member == "Lead");
+    assert!(w.effects.iter().any(wakes));
+    assert_eq!(w.state.message(&asked).unwrap().text, format!("Standup, #{first}: What is still open on #{first}?"));
+    let waits = w.standup().pending;
+    assert_eq!((waits.len(), waits[0].task), (1, Some(first)));
+    // It changes no work, so nothing waits for it.
+    w.build(first);
+    assert_ne!(w.is(later), TaskState::Planned);
+    let answer = FactoryAction::Post {
+        task: None,
+        text: "Nothing. It is part of the product.".into(),
+        reply_to: Some(asked),
+        proof: vec![],
+        pin: None,
+    };
+    w.by("Lead", answer).unwrap();
+    let is = w.standup();
+    assert!(is.pending.is_empty());
+    assert_eq!((is.notes.len(), is.notes[0].task), (1, Some(first)));
+    assert_eq!(is.notes[0].question, format!("What is still open on #{first}?"));
+    assert_eq!(is.notes[0].text, "Nothing. It is part of the product.");
+    w.you(FactoryAction::StandupRemoveNote { note: is.notes[0].id.clone() }).unwrap();
+    assert!(w.standup().notes.is_empty());
+    assert!(w.you(FactoryAction::StandupRemoveNote { note: is.notes[0].id.clone() }).is_err());
+}
+
+#[test]
+fn a_question_needs_words_and_a_task_that_is_in_the_standup() {
+    let mut w = World::new(1, 1);
+    w.add(new_task("Sign in"));
+    let ask = |task, text: &str| FactoryAction::StandupAsk {
+        range: StandupRange::Today,
+        task,
+        section: None,
+        text: text.into(),
+    };
+    assert!(w.you(ask(None, "  ")).is_err());
+    assert_eq!(w.you(ask(Some(9), "Where is it?")).unwrap_err().kind, ErrorKind::NotFound);
+    assert!(w.by("Lead", ask(None, "Where is it?")).is_err(), "only the person asks here");
+}
+
+#[test]
+fn the_leads_sentences_hold_until_their_task_moves() {
+    use StandupSectionId::{Done, Moving};
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    assert_eq!(w.standup().written_ms, None);
+    let summary = Some("One thing is moving.".into());
+    w.write(StandupText { summary, ..standup_text(vec![line(id, Moving, "Guests can sign in")]) }).unwrap();
+    let is = w.standup();
+    assert_eq!((is.summary.as_str(), is.written_ms, is.outdated), ("One thing is moving.", Some(w.now), false));
+    let (_, item) = in_standup(&is, id);
+    assert_eq!((item.title.as_str(), item.detail.as_deref()), ("Guests can sign in", Some("The page is being built.")));
+    w.build(id);
+    let is = w.standup();
+    let (section, item) = in_standup(&is, id);
+    // What it does for a user is still so; where it is, is not.
+    assert_eq!((section, item.title.as_str()), (Done, "Guests can sign in"));
+    assert_ne!(item.detail.as_deref(), Some("The page is being built."));
+    assert_eq!(is.summary, "One thing was released.");
+    assert!(is.outdated);
+}
+
+#[test]
+fn the_lead_writes_only_what_the_record_has() {
+    use StandupSectionId::{Done, Moving};
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let mut refused = |items: Vec<StandupLine>, why: &str| {
+        let e = w.write(standup_text(items)).unwrap_err().message;
+        assert!(e.contains(why), "{e}");
+    };
+    refused(vec![], "nothing to write");
+    refused(vec![line(99, Moving, "Something")], "#99 is not in this standup");
+    refused(vec![line(id, Done, "Guests can sign in")], "the board has it in Moving");
+    refused(vec![line(id, Moving, "Sign in"), line(id, Moving, "Sign in")], "twice");
+    refused(vec![line(id, Moving, "It waits for #99")], "no such task");
+    let asks = |who: &str| StandupLine {
+        ask: Some(StandupQuestion { who: who.into(), text: "Is the text right?".into() }),
+        ..line(id, Moving, "Guests can sign in")
+    };
+    refused(vec![asks("Builder 1")], "outside the team");
+    refused(vec![asks("@Tester")], "outside the team");
+    assert_eq!(in_standup(&w.standup(), id).1.title, "Sign in", "a refused text changes nothing");
+    w.write(standup_text(vec![asks("Ida Holm")])).unwrap();
+    assert_eq!(in_standup(&w.standup(), id).1.ask.unwrap().who, "Ida Holm");
+    let text = standup_text(vec![line(id, Moving, "Guests can sign in")]);
+    let write = FactoryAction::StandupWrite { text };
+    assert!(w.you(write.clone()).is_err() && w.by("Builder-1", write).is_err());
+}
+
+#[test]
+fn a_wish_rewrites_the_standup_and_is_remembered() {
+    use StandupSectionId::Moving;
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let asked = w.ask_standup(None, Some(Moving), "Say it for people who don't build software, without the detail");
+    let text = StandupText {
+        reply_to: Some(asked.clone()),
+        remember: Some("Write for people who don't build software".into()),
+        short: Some(true),
+        ..standup_text(vec![line(id, Moving, "Guests can sign in")])
+    };
+    w.write(text).unwrap();
+    let is = w.standup();
+    assert!(is.pending.is_empty() && is.notes.is_empty());
+    assert_eq!((is.form.short, is.form.wishes.len()), (vec![Moving], 1));
+    let told = w.state.messages.last().unwrap();
+    assert_eq!((told.kind, told.reply_to.as_deref()), (MessageKind::Told, Some(asked.as_str())));
+    w.you(FactoryAction::StandupForget { wish: is.form.wishes[0].clone() }).unwrap();
+    w.you(FactoryAction::StandupForm { section: None, short: Some(false), people: Some(true) }).unwrap();
+    let form = w.standup().form;
+    assert!(form.wishes.is_empty() && form.short.is_empty());
+    assert_eq!(form.people.len(), 4);
+    let text = StandupText { reply_to: Some("nothing".into()), ..standup_text(vec![line(id, Moving, "Sign in")]) };
+    assert!(w.write(text).is_err());
+}
+
+#[test]
+fn writing_it_again_is_asked_once_and_ends_with_the_text() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let again = FactoryAction::StandupRefresh { range: StandupRange::Today };
+    w.you(again.clone()).unwrap();
+    let messages = w.state.messages.len();
+    w.you(again).unwrap();
+    assert_eq!(w.state.messages.len(), messages);
+    assert!(w.standup().writing);
+    let request = w.state.messages.last().unwrap().id.clone();
+    let brief = crate::standup::brief(&w.state, &[&request], w.now).unwrap();
+    assert!(brief.contains(&format!("#{id} “Sign in”")) && brief.contains("board_standup"), "{brief}");
+    assert!(crate::standup::brief(&w.state, &["another"], w.now).is_none());
+    w.write(standup_text(vec![line(id, StandupSectionId::Moving, "Guests can sign in")])).unwrap();
+    assert!(!w.standup().writing);
+}
+
 #[test]
 fn nothing_new_starts_before_the_lead_has_read_the_person() {
     let mut w = World::new(2, 1);

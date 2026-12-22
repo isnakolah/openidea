@@ -13,6 +13,7 @@ pub mod mirror;
 mod orders;
 mod plan;
 mod review;
+mod standup;
 mod start;
 mod talk;
 mod team;
@@ -103,6 +104,8 @@ pub struct Book {
     pub no_fault: BTreeMap<u32, u32>,
     /// What the Lead was only told, by delivery: it reads it with the next thing that needs it.
     pub untold: Vec<String>,
+    /// The standups of the last days, with what the Lead wrote for them.
+    pub standups: crate::standup::Standups,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -221,6 +224,11 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
             c.state.resumed = None;
             Ok(())
         }
+        A::StandupAsk { range, task, section, text } => standup::ask(c, range, task, section, &text),
+        A::StandupRefresh { range } => standup::refresh(c, range),
+        A::StandupForm { section, short, people } => standup::form(c, section, short, people),
+        A::StandupForget { wish } => standup::forget(c, &wish),
+        A::StandupRemoveNote { note } => standup::remove_note(c, &note),
 
         A::Post { task, text, reply_to, proof, pin } => talk::post(c, task, &text, reply_to, proof, pin),
         A::EditMessage { message, text } => talk::edit(c, &message, &text),
@@ -265,6 +273,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::FinishGoal { items, note } => goal::finish(c, items, &note),
         A::Remember { text, why, paths, task } => learn::remember(c, &text, &why, paths, task),
         A::ForgetLesson { lesson } => learn::forget(c, &lesson),
+        A::StandupWrite { text } => standup::write(c, text),
 
         A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
         A::AnswerProposal { .. } => retro::apply(c, action),
@@ -472,6 +481,7 @@ pub fn settle(c: &mut Change<'_>) {
         }
     }
     crate::briefing::keep(c.state, c.now_ms);
+    crate::standup::keep(c.state, c.now_ms);
 }
 
 // ---------------------------------------------------------------------------------------------

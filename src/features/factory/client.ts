@@ -18,12 +18,16 @@ import type {
   SetupEdit,
   SetupStart,
   Skill,
+  Standup,
+  StandupRange,
   TaskDetail,
 } from "@/platform/ipc";
 
 export interface FactoryClient {
   snapshot(): Promise<FactorySnapshot | null>;
   task(id: number): Promise<TaskDetail>;
+  /** Of today, or of an earlier day (`2026-12-22`) as it last was. */
+  standup(range: StandupRange, day: string | null): Promise<Standup>;
   act(action: FactoryAction): Promise<FactoryReceipt>;
   setupStart(start: SetupStart): Promise<Setup>;
   setup(): Promise<Setup | null>;
@@ -60,6 +64,7 @@ export interface FactoryClient {
 const hostClient: FactoryClient = {
   snapshot: () => call(commands.factorySnapshot()),
   task: (id) => call(commands.factoryTask(id)),
+  standup: (range, day) => call(commands.factoryStandup(range, day)),
   // One id per request: a retry after a lost answer changes nothing twice.
   act: (action) => call(commands.factoryAct({ id: crypto.randomUUID(), action })),
   setupStart: (start) => call(commands.factorySetupStart(start)),

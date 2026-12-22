@@ -4,6 +4,7 @@ import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
 import { currentScene } from "./scene";
+import { applyStandup, standupOf } from "./standup";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -117,6 +118,7 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
 export const sampleClient: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
+  standup: async (range, day) => standupOf(currentScene()?.standups, range, day) ?? missing("standup"),
   act: async (action): Promise<FactoryReceipt> => {
     const scene = currentScene();
     const factory = scene?.factory;
@@ -162,7 +164,8 @@ export const sampleClient: FactoryClient = {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
       made = applied.made;
-    } else ({ next, task } = changed(next, action));
+    } else if (!action.type.startsWith("standup")) ({ next, task } = changed(next, action));
+    if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
     return { revision, task, message: null, made, next: null, repeated: false };
   },

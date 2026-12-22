@@ -6,6 +6,7 @@ use crate::engine::starts_held;
 use crate::engine::view::{digits, in_state, line, number_word, sent_back, stuck};
 use crate::limits::{self, Level, level, money, number};
 use crate::model::*;
+use crate::standup::{finished, planned};
 use crate::state::{State, TaskRecord};
 
 const HOUR: f64 = 3_600_000.0;
@@ -33,7 +34,7 @@ fn name(task: &TaskRecord) -> String {
 }
 
 /// A sentence that ends once.
-fn sentence(text: &str) -> String {
+pub(crate) fn sentence(text: &str) -> String {
     let text = text.trim();
     if text.is_empty() || text.ends_with(['.', '?', '!', '…']) { text.into() } else { format!("{text}.") }
 }
@@ -118,13 +119,7 @@ fn happening(state: &State) -> Vec<BriefLine> {
 }
 
 fn coming(state: &State) -> Vec<BriefLine> {
-    let mut planned: Vec<&TaskRecord> = state
-        .tasks
-        .values()
-        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
-        .collect();
-    planned.sort_by_key(|t| (!t.card.next, t.card.order, t.card.id));
-    planned
+    planned(state)
         .into_iter()
         .take(3)
         .map(|t| {
@@ -259,9 +254,6 @@ pub(crate) fn recap(state: &State, now: f64) -> Option<Recap> {
         return None;
     }
     events.truncate(EVENTS);
-    let mut done: Vec<(f64, u32)> =
-        state.tasks.values().filter_map(|t| Some((t.done_ms.filter(|d| *d > from)?, t.card.id))).collect();
-    done.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut back: Vec<u32> = sent_back(state, from, now).map(|(t, _)| t.card.id).collect();
     back.sort_unstable();
     back.dedup();
@@ -276,7 +268,7 @@ pub(crate) fn recap(state: &State, now: f64) -> Option<Recap> {
     Some(Recap {
         from_ms: from,
         to_ms: now,
-        done: done.into_iter().map(|(_, id)| id).collect(),
+        done: finished(state, from).into_iter().map(|t| t.card.id).collect(),
         sent_back: back,
         // Left out when a part was never reported.
         spent_usd: state.book.seen_spend_usd.filter(|_| !meter.estimate).map(|before| (meter.used - before).max(0.0)),

@@ -165,7 +165,13 @@ fn review_line(pr: &PullRequest) -> String {
     parts.join(" · ")
 }
 
-fn talk_line(goal: &str) -> String {
+/// What the last result lacks, when it was sent back for a fault of its own.
+pub(crate) fn back_for(task: &TaskRecord) -> Option<&str> {
+    let candidate = task.candidate().filter(|k| k.state == CandidateState::Returned)?;
+    candidate.note.as_deref().filter(|n| !work::faultless(n))
+}
+
+pub(crate) fn talk_line(goal: &str) -> String {
     super::talk::first_line(goal)
 }
 
