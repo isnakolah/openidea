@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeliveryState } from "@/platform/ipc";
 import { at, builder1, lead } from "../sample/people";
@@ -161,10 +161,18 @@ describe("in a task's activity", () => {
     expect(screen.getByRole("article")).toHaveTextContent(words);
   });
 
+  it("keeps whom the person wrote to, also where the others speak with one voice", () => {
+    const own = say("o", "You", "10:00", "@Builder keep cash as it is. Tester-1 looks after that.");
+    render(<MessageView message={own} members={team} />);
+    expect(screen.getByRole("article")).toHaveTextContent("@Builder keep cash as it is. Tester-1 looks after that.");
+    cleanup();
+    render(<MessageView message={say("l", "Lead", "10:01", "@Builder keep cash as it is.")} members={team} />);
+    expect(screen.getByRole("article")).toHaveTextContent("Keep cash as it is.");
+    expect(screen.getByRole("article")).not.toHaveTextContent("@Builder");
+  });
+
   it("gives the person's words to the person when the Lead passed them on", () => {
-    const passed = Object.assign(say("t", "Lead", "10:00", "@Builder cash stays as it is."), {
-      through: { message: "l", task: 52 },
-    });
+    const passed = say("t", "Lead", "10:00", "@Builder cash stays as it is.", { through: { message: "l", task: 52 } });
     render(<TeamMessage message={passed} />);
     expect(screen.getByRole("article", { name: "You, 10:00" })).toHaveTextContent("through the Lead, from #52");
   });
