@@ -8,7 +8,7 @@ const SCREENS = {
   task: "AllLive TaskPlanned TaskBuilding TaskFailed Task TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone Permission Stuck Merge TicketHanded TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
   manage:
-    "Sources MissingRunner Cli Resources Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
+    "Sources MissingRunner Cli Resources Limits LimitsFull Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
   design: "DesignStart DesignBook DesignChange DesignChoose",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
 };

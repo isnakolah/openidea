@@ -4,6 +4,9 @@
 //! [`Ledger`], which keeps what sessions reported and what running tasks may still use. A cost
 //! nobody reported stays unknown: the total is then "at least", never lower than it was and never
 //! filled in with a zero.
+//!
+//! A limit holds what is about to start ([`held`] for the board's next task, [`room`] for whatever
+//! the host starts, in the order of [`crate::line`]). Nothing that runs is stopped for one.
 
 use crate::change::Change;
 use crate::model::*;
@@ -15,8 +18,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Share of a limit from which the record warns and the cleaner runs.
 pub const WARNING: f64 = 0.8;
-const MEMORY_GB: f64 = (1u64 << 30) as f64;
-const DISK_GB: f64 = 1e9;
+pub const MEMORY_GB: f64 = (1u64 << 30) as f64;
+pub const DISK_GB: f64 = 1e9;
 /// Lines of the usage record that are kept; the days and the costs are kept for good.
 const RECORD_LINES: usize = 1000;
 /// Finished tasks an estimate looks back on.
@@ -147,9 +150,19 @@ pub struct Sample {
     pub memory_bytes: Option<f64>,
     /// Left out when this look did not measure the disk.
     pub disk_bytes: Option<Option<f64>>,
-    /// Memory of each member's process tree.
+    /// Memory of each member's processes.
     pub workers: Vec<(String, f64)>,
     pub worktrees: Vec<(u32, f64)>,
+    /// The same use by who has it.
+    pub parts: Vec<UsagePart>,
+}
+
+/// What was let in and no look has seen yet.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Coming {
+    pub starts: u32,
+    /// Those of them that are a member's session.
+    pub workers: u32,
 }
 
 /// What a task is likely to cost, and the finished tasks that says so.
@@ -446,18 +459,26 @@ pub fn hold(state: &State) -> Option<String> {
 
 /// [`hold`] with the reason a card shows.
 pub fn held(state: &State) -> Option<(HoldReason, String)> {
-    if let Some(stop) = stop(state) {
-        return Some(stop);
-    }
+    stop(state).or_else(|| all_kept(state)).or_else(|| room(state, true, Coming::default()))
+}
+
+fn all_kept(state: &State) -> Option<(HoldReason, String)> {
+    let (kept, limit) = (state.usage.spend_usd.reserved, state.limits.spend_usd?);
+    (kept >= limit).then(|| {
+        (HoldReason::Spend, format!("{} of {} is spent or kept for running tasks.", money(kept), money(limit)))
+    })
+}
+
+/// Why a session may not start for its cost. Money kept for its task is there for it.
+pub fn costs_too_much(state: &State, task: Option<u32>) -> Option<(HoldReason, String)> {
+    let kept = task.is_some_and(|t| state.ledger.reservations.contains_key(&t));
+    stop(state).or_else(|| if kept { None } else { all_kept(state) })
+}
+
+/// Why this computer has no room for one more start; `worker` for a member's session, which needs
+/// memory of its own. A run inside a session uses what was reserved for that.
+pub fn room(state: &State, worker: bool, coming: Coming) -> Option<(HoldReason, String)> {
     let (usage, limits) = (&state.usage, &state.limits);
-    if let Some(limit) = limits.spend_usd
-        && usage.spend_usd.reserved >= limit
-    {
-        return Some((
-            HoldReason::Spend,
-            format!("{} of {} is spent or kept for running tasks.", money(usage.spend_usd.reserved), money(limit)),
-        ));
-    }
     if let Some(limit) = limits.disk_gb
         && usage.disk_gb.used >= limit
     {
@@ -469,28 +490,35 @@ pub fn held(state: &State) -> Option<(HoldReason, String)> {
     if let Some(limit) = limits.memory_gb {
         let need = typical(state.ledger.worker_memory_gb.values());
         let meter = &usage.memory_gb;
+        let kept = meter.reserved + need.unwrap_or(0.0) * f64::from(coming.workers);
         if meter.used >= limit {
             return Some((
                 HoldReason::Memory,
                 format!("Memory is full: {} of {} GB is in use.", number(meter.used), number(limit)),
             ));
         }
-        if let Some(need) = need.filter(|need| meter.reserved + need > limit) {
+        if let Some(need) = need.filter(|need| worker && kept + need > limit) {
             return Some((
                 HoldReason::Memory,
                 format!(
                     "Another worker needs about {} GB of memory. {} of {} GB is in use or reserved.",
                     number(need),
-                    number(meter.reserved),
+                    number(kept),
                     number(limit)
                 ),
             ));
         }
     }
-    if let Some(limit) = limits.cpu_cores
-        && usage.cpu_cores.used >= f64::from(limit)
-    {
-        return Some((HoldReason::Capacity, format!("All {limit} cores of this project are in use.")));
+    if let Some(limit) = limits.cpu_cores {
+        let used = usage.cpu_cores.used;
+        if used >= f64::from(limit) {
+            return Some((HoldReason::Capacity, format!("All {limit} cores of this project are in use.")));
+        }
+        // Each takes a core at least; how much it really takes, the next look says.
+        if coming.starts > 0 && used + f64::from(coming.starts) >= f64::from(limit) {
+            let text = format!("{} of {limit} cores are in use, and the rest was just given out.", number(used));
+            return Some((HoldReason::Capacity, text));
+        }
     }
     state.ledger.unmeasured.iter().find_map(|what| {
         let (limited, reason, name) = match what {
@@ -630,6 +658,105 @@ pub fn waited(state: &mut State, now_ms: f64, task: Option<u32>, reason: &str) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The line
+
+fn is_planned(start: &WaitingStart) -> bool {
+    start.kind == StartKind::Task
+}
+
+/// Takes in what the host's own starts wait for ([`crate::line::Line::shown`]).
+pub fn in_line(change: &mut Change<'_>, starts: Vec<WaitingStart>) {
+    let now = change.now_ms;
+    let (planned, before): (Vec<_>, Vec<_>) =
+        std::mem::take(&mut change.state.usage.queue).into_iter().partition(is_planned);
+    let same = |a: &WaitingStart, b: &WaitingStart| {
+        (a.kind, a.task, &a.member, &a.what, a.since_ms) == (b.kind, b.task, &b.member, &b.what, b.since_ms)
+    };
+    for start in starts.iter().filter(|s| !before.iter().any(|b| same(b, s))) {
+        let text = format!("{} waits in line. {}", name_of(start), start.text);
+        record(change.state, now, UsageKind::Wait, text, start.task, None);
+    }
+    for task in starts.iter().chain(&before).filter_map(|s| s.task) {
+        change.touch(task);
+    }
+    change.state.usage.queue = starts.into_iter().chain(planned).collect();
+}
+
+/// Puts the planned tasks that only a limit holds behind the host's starts: as many as there are
+/// free places in Building.
+pub(crate) fn line_up(state: &mut State, planned: &[u32], places: usize) {
+    let held: Vec<WaitingStart> = planned
+        .iter()
+        .filter_map(|id| {
+            let hold = state.tasks.get(id)?.card.hold.clone()?;
+            let why = fits(state, *id)?;
+            (why == (hold.reason, hold.text.clone())).then_some(WaitingStart {
+                kind: StartKind::Task,
+                task: Some(*id),
+                member: None,
+                what: None,
+                reason: hold.reason,
+                text: hold.text,
+                since_ms: hold.since_ms,
+            })
+        })
+        .take(places)
+        .collect();
+    state.usage.queue.retain(|s| !is_planned(s));
+    state.usage.queue.extend(held);
+}
+
+/// What a card says while something of its task waits in line.
+pub(crate) fn waits_in_line(state: &State, task: u32) -> Option<(HoldReason, String)> {
+    let start = state.usage.queue.iter().find(|s| s.task == Some(task) && !is_planned(s))?;
+    Some((start.reason, format!("{} waits in line. {}", name_of(start), start.text)))
+}
+
+fn name_of(start: &WaitingStart) -> &'static str {
+    match start.kind {
+        StartKind::Task => "The task",
+        StartKind::Session => "Its next session",
+        StartKind::Check => "A check run",
+        StartKind::Build => "A build",
+        StartKind::Server => "A dev server",
+        StartKind::Landing => "Its landing",
+    }
+}
+
+/// Whether the first in line waits for memory and the person was not asked about it since.
+pub fn is_stuck(state: &State) -> bool {
+    let Some(first) = state.usage.queue.first().filter(|s| s.reason == HoldReason::Memory) else { return false };
+    !state.decisions.iter().any(|d| {
+        d.id.starts_with("limit-memory-") && (d.state == DecisionState::Waiting || d.asked_ms >= first.since_ms)
+    })
+}
+
+/// Nothing runs that could give memory back, so only the person can help: they are asked once for
+/// each start that waits like that.
+pub fn stuck(change: &mut Change<'_>) {
+    if is_stuck(change.state) {
+        ask_to_raise(change, Resource::Memory);
+    }
+}
+
+/// Keeps what the agents said about their plans. A window nobody spoke of again stays until it ends.
+pub fn plans(change: &mut Change<'_>, windows: Vec<PlanWindow>) {
+    change.state.usage.plans = plans_after(change.state, change.now_ms, windows);
+}
+
+pub fn plans_after(state: &State, now_ms: f64, windows: Vec<PlanWindow>) -> Vec<PlanWindow> {
+    let mut out = windows;
+    for old in &state.usage.plans {
+        if !out.iter().any(|w| (&w.provider, &w.window) == (&old.provider, &old.window)) {
+            out.push(old.clone());
+        }
+    }
+    out.retain(|w| w.resets_ms.is_none_or(|at| at > now_ms));
+    out.sort_by(|a, b| (&a.provider, &a.window).cmp(&(&b.provider, &b.window)));
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
 // What is used
 
 /// Counts what a session reports. Reports carry totals, so a repeated or late one adds nothing.
@@ -718,7 +845,9 @@ pub fn worth_recording(state: &State, sample: &Sample) -> bool {
     let memory = sample.memory_bytes.map(|b| b / MEMORY_GB);
     let disk = sample.disk_bytes.flatten().map(|b| b / DISK_GB);
     let cores = state.limits.cpu_cores.map(f64::from);
+    let names = |parts: &[UsagePart]| parts.iter().map(|p| (p.name.clone(), p.member.clone())).collect::<Vec<_>>();
     state.alive_ms - last >= 300_000.0
+        || names(&sample.parts) != names(&usage.parts)
         || missing(sample, &state.ledger.unmeasured) != state.ledger.unmeasured
         || moved(sample.cpu_cores, usage.cpu_cores.used, cores, 0.5)
         || moved(memory, usage.memory_gb.used, state.limits.memory_gb, 0.25)
@@ -755,6 +884,8 @@ pub fn measured(change: &mut Change<'_>, sample: Sample) {
     ];
     state.ledger.unmeasured = missing(&sample, &state.ledger.unmeasured);
     state.ledger.sampled_ms = Some(now);
+    state.usage.read_ms = Some(now);
+    state.usage.parts.clone_from(&sample.parts);
     if let Some(cores) = sample.cpu_cores {
         state.usage.cpu_cores.used = round(cores);
     }
@@ -1053,7 +1184,7 @@ fn today(state: &mut State, now_ms: f64) -> &mut UsageDay {
 
 /// A usage with nothing in it, for a factory that starts.
 pub fn no_usage(limits: &Limits) -> Usage {
-    let meter = |limit| Meter { used: 0.0, reserved: 0.0, peak: 0.0, limit, enforced: false, estimate: false };
+    let meter = |limit| Meter { used: 0.0, reserved: 0.0, peak: 0.0, limit, enforced: true, estimate: false };
     Usage {
         spend_usd: meter(limits.spend_usd),
         cpu_cores: meter(limits.cpu_cores.map(f64::from)),
@@ -1063,6 +1194,10 @@ pub fn no_usage(limits: &Limits) -> Usage {
         by_task: Vec::new(),
         days: Vec::new(),
         suggestion: None,
+        queue: Vec::new(),
+        parts: Vec::new(),
+        plans: Vec::new(),
+        read_ms: None,
     }
 }
 
@@ -1102,7 +1237,10 @@ pub fn refresh(state: &mut State, now_ms: f64) {
     }
     let active = |m: &&Member| matches!(m.state, MemberState::Working | MemberState::Waiting) && m.session.is_some();
     let workers = state.members.iter().filter(active).count() as f64;
-    let memory = typical(state.ledger.worker_memory_gb.values()).unwrap_or(0.0) * workers;
+    // The IDE and what no member runs keep what they have; a member at work may take what one usually does.
+    let others = state.usage.parts.iter().filter(|p| p.place != UsagePlace::Worktree || p.member.is_none());
+    let others: f64 = others.map(|p| p.memory_gb).sum();
+    let memory = others + typical(state.ledger.worker_memory_gb.values()).unwrap_or(0.0) * workers;
     let peaks = today(state, now_ms).clone();
 
     let limits = state.limits.clone();
@@ -1112,6 +1250,7 @@ pub fn refresh(state: &mut State, now_ms: f64) {
         meter.reserved = round(reserved.max(meter.used));
         meter.peak = peak;
         meter.limit = limit;
+        meter.enforced = true;
         meter.estimate = estimate;
     };
     usage.spend_usd.used = used;
@@ -1213,7 +1352,7 @@ fn typical<'a>(values: impl Iterator<Item = &'a f64>) -> Option<f64> {
     }
 }
 
-fn round(v: f64) -> f64 {
+pub fn round(v: f64) -> f64 {
     // An empty sum is -0.0, which people would read as "-0".
     (v * 100.0).round() / 100.0 + 0.0
 }
@@ -1556,6 +1695,7 @@ mod tests {
             disk_bytes: Some(Some(disk_gb * DISK_GB)),
             workers: vec![("Builder-1".into(), 4.0 * MEMORY_GB)],
             worktrees: vec![(1, 3.0 * DISK_GB)],
+            parts: Vec::new(),
         }
     }
 
@@ -1566,6 +1706,139 @@ mod tests {
         assert_eq!(hold(&s), None);
         measured(&mut Change::new(&mut s, &HOST, T0), sample(12.5, 10.0));
         assert!(matches!(held(&s), Some((HoldReason::Memory, _))));
+    }
+
+    #[test]
+    fn the_ide_and_the_persons_own_checkout_are_counted_beside_the_workers() {
+        let part = |place, name: &str, member: Option<&str>, memory_gb| UsagePart {
+            place,
+            name: name.into(),
+            task: None,
+            member: member.map(Into::into),
+            role: member.map(|_| Role::Builder),
+            cpu_cores: 0.5,
+            memory_gb,
+            disk_gb: None,
+        };
+        let mut s = state();
+        let builder = serde_json::json!({
+            "name": "Builder-1", "label": "Builder 1", "short": "B1", "role": "builder", "state": "working",
+            "session": "s1", "queued": 0, "responsibility": "", "tools": [], "addedByLead": false,
+        });
+        s.members = vec![serde_json::from_value(builder).unwrap()];
+        let mut look = sample(6.0, 10.0);
+        look.parts = vec![
+            part(UsagePlace::Ide, "OpenIDEA", None, 2.0),
+            part(UsagePlace::Main, "shop", None, 1.0),
+            part(UsagePlace::Worktree, "task-1", Some("Builder-1"), 3.0),
+        ];
+        assert!(worth_recording(&s, &look));
+        measured(&mut Change::new(&mut s, &HOST, T0), look.clone());
+        // Builder-1 has used 4 GB before, so that much stays reserved for it.
+        assert_eq!((s.usage.memory_gb.used, s.usage.memory_gb.reserved), (6.0, 7.0));
+        assert_eq!((s.usage.parts.len(), s.usage.read_ms), (3, Some(T0)));
+        assert!(!worth_recording(&s, &look));
+        look.parts.pop();
+        assert!(worth_recording(&s, &look), "a worktree that went is news");
+    }
+
+    #[test]
+    fn a_run_uses_what_was_reserved_for_its_session() {
+        let mut s = state();
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(13.0, 10.0));
+        assert!(matches!(room(&s, true, Coming::default()), Some((HoldReason::Memory, _))));
+        assert_eq!(room(&s, false, Coming::default()), None);
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(16.0, 10.0));
+        assert!(matches!(room(&s, false, Coming::default()), Some((HoldReason::Memory, _))));
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(1.0, 10.0));
+        let coming = |starts| Coming { starts, workers: 0 };
+        assert_eq!(room(&s, false, coming(5)), None);
+        assert!(matches!(room(&s, false, coming(6)), Some((HoldReason::Capacity, _))), "2 of 8 cores are in use");
+    }
+
+    fn waiting(kind: StartKind, task: u32) -> WaitingStart {
+        WaitingStart {
+            kind,
+            task: Some(task),
+            member: None,
+            what: None,
+            reason: HoldReason::Memory,
+            text: "Memory is full.".into(),
+            since_ms: T0,
+        }
+    }
+
+    #[test]
+    fn the_queue_shows_runs_first_and_then_as_many_tasks_as_have_a_place() {
+        let mut s = state();
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(16.0, 10.0));
+        let (reason, text) = held(&s).unwrap();
+        for id in 1..=4 {
+            let mut t = task(id, TaskSize::Small);
+            t.card.hold = Some(TaskHold { reason, text: text.clone(), since_ms: T0 });
+            s.tasks.insert(id, t);
+        }
+        // This one waits for another task, not for a limit.
+        s.tasks.get_mut(&2).unwrap().card.hold =
+            Some(TaskHold { reason: HoldReason::Dependency, text: "After #1.".into(), since_ms: T0 });
+        line_up(&mut s, &[1, 2, 3, 4], 2);
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![waiting(StartKind::Check, 9)]);
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![waiting(StartKind::Check, 9)]);
+        let order: Vec<_> = s.usage.queue.iter().map(|q| (q.kind, q.task.unwrap())).collect();
+        assert_eq!(order, [(StartKind::Check, 9), (StartKind::Task, 1), (StartKind::Task, 3)]);
+        assert_eq!(waits_in_line(&s, 9).unwrap().1, "A check run waits in line. Memory is full.");
+        assert_eq!(waits_in_line(&s, 1), None);
+        assert_eq!(s.usage.record.iter().filter(|r| r.kind == UsageKind::Wait).count(), 1);
+        in_line(&mut Change::new(&mut s, &HOST, T0), vec![]);
+        line_up(&mut s, &[], 2);
+        assert!(s.usage.queue.is_empty());
+    }
+
+    #[test]
+    fn who_waits_for_memory_nobody_gives_back_asks_once() {
+        let mut s = state();
+        let mut c = Change::new(&mut s, &HOST, T0);
+        stuck(&mut c);
+        in_line(&mut c, vec![waiting(StartKind::Check, 9)]);
+        stuck(&mut c);
+        stuck(&mut c);
+        assert_eq!(s.decisions.len(), 1);
+        // "Not now" is an answer for this start.
+        s.decisions[0].state = DecisionState::Answered;
+        assert!(!is_stuck(&s));
+    }
+
+    #[test]
+    fn a_plan_window_stays_until_it_ends() {
+        let window = |name: &str, used_percent, resets_ms| PlanWindow {
+            provider: "claude".into(),
+            window: name.into(),
+            used_percent,
+            resets_ms,
+        };
+        let mut s = state();
+        let two = vec![window("seven_day", 61.0, None), window("five_hour", 38.0, Some(T0 + 1000.0))];
+        plans(&mut Change::new(&mut s, &HOST, T0), two);
+        plans(&mut Change::new(&mut s, &HOST, T0), vec![window("seven_day", 62.0, None)]);
+        assert_eq!(s.usage.plans.iter().map(|p| p.used_percent).collect::<Vec<_>>(), [38.0, 62.0]);
+        assert_eq!(plans_after(&s, T0 + 1000.0, vec![]).len(), 1);
+    }
+
+    #[test]
+    fn limits_and_usage_of_the_previous_version_still_open() {
+        let mut s = state();
+        measured(&mut Change::new(&mut s, &HOST, T0), sample(4.0, 10.0));
+        let mut json = serde_json::to_value(&s).unwrap();
+        let usage = json["usage"].as_object_mut().unwrap();
+        for new in ["queue", "parts", "plans", "readMs"] {
+            assert!(usage.remove(new).is_some(), "{new}");
+        }
+        usage["memoryGb"]["enforced"] = false.into();
+        let mut old: State = serde_json::from_value(json).unwrap();
+        assert_eq!((&old.limits, old.usage.memory_gb.used), (&s.limits, 4.0));
+        assert!(old.usage.queue.is_empty() && old.usage.parts.is_empty() && !old.usage.memory_gb.enforced);
+        refresh(&mut old, T0);
+        assert!(old.usage.memory_gb.enforced);
     }
 
     #[test]

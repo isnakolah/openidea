@@ -198,7 +198,7 @@ pub fn this_host(host: &Host) -> FactoryHost {
         name: if name.is_empty() { if here { "This computer" } else { "Server" }.into() } else { name },
         connected: true,
         as_of_ms: now_ms(),
-        // Limits hold new starts; no process is capped.
+        // Limits hold every new start of the factory; no process that runs is capped.
         enforces_limits: false,
         note: None,
         uncontained: None,
