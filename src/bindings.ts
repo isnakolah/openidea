@@ -1428,7 +1428,7 @@ export const commands = {
 	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
 	/**
 	 *  One change asked by the person at this window. A ticket it links is looked up in Jira first, and
-	 *  what they write on somebody else's pull request is there before the record says so.
+	 *  what they do with a comment in Jira or on a pull request is done there before the record says so.
 	 */
 	factoryAct: (request: FactoryRequest) => typedError<FactoryReceipt, IdeError>(__TAURI_INVOKE("factory_act", { request })),
 	/**  Accepts the review as read at `revision`: writes the agreement and starts the factory. */
@@ -14225,8 +14225,6 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 { type: "draftReview"; task: number; summary: string; findings: NewFinding[] } | { type: "editFinding"; task: number; finding: string; change: FindingChange } | { type: "addFinding"; task: number; finding: NewFinding } | { type: "setReviewVote"; task: number; vote: ReviewVote } | 
 /**  Posts the kept comments and the vote on the pull request, as the person. */
 { type: "sendReview"; task: number } | 
-/**  Writes on the pull request itself. */
-{ type: "reviewComment"; task: number; text: string } | { type: "reviewThreadReply"; task: number; thread: number; text: string } | { type: "setReviewThread"; task: number; thread: number; state: ReviewThreadState } | 
 /**
  *  The person takes the running product from a member that drives it (`hold`), or hands it back.
  *  The member keeps its task: it stops at its next step and goes on from there.
@@ -23052,7 +23050,7 @@ export type PullRequestSummary = {
 /**  A thread of comments on the pull request, as the service has it. */
 export type PullRequestThread = {
 	id: number,
-	state: ReviewThreadState,
+	state: TaskThreadStatus,
 	path: string | null,
 	/**  0-based. */
 	line: number | null,
@@ -24226,8 +24224,6 @@ export type ReviewThread = {
 	canResolve: boolean,
 	comments: ReviewComment[],
 };
-
-export type ReviewThreadState = "active" | "pending" | "resolved" | "wontFix" | "closed";
 
 export type ReviewVote = "approve" | "approveWithSuggestions" | "waitForAuthor" | "reject";
 

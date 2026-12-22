@@ -75,7 +75,6 @@ export const Card = memo(function Card(props: CardProps) {
       )}
       data-card={card.id}
       data-mirror={mirror ? mirror.kind : undefined}
-      data-review={review ? review.pullRequest : undefined}
       onClick={onOpen ? (e) => !onControl(e) && onOpen(card) : undefined}
       onPointerDown={onGrab && !mirror && !review ? (e) => !onControl(e) && onGrab(card, e) : undefined}
       onContextMenu={

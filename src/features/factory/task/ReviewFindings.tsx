@@ -23,7 +23,7 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
   const tx = useTx();
   const [writing, setWriting] = useState(false);
   const title = useId();
-  const add = useRef<HTMLButtonElement>(null);
+  const add = useFocusBack<HTMLButtonElement>(writing);
   const draft = isDraft(review);
   const sent = review.findings.filter((f) => f.thread !== null).length;
   const waiting = review.findings.filter((f) => f.thread === null);
@@ -38,10 +38,7 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
       : review.findings.length
         ? tx`${waiting.length} drafted, ${kept} to send`
         : null;
-  const stopWriting = () => {
-    setWriting(false);
-    requestAnimationFrame(() => add.current?.focus());
-  };
+  const stopWriting = () => setWriting(false);
   if (!draft && review.stage !== "sending" && review.stage !== "sent" && !shown.length) return null;
   return (
     <section className={styles.section} aria-labelledby={title}>
@@ -75,6 +72,17 @@ export function ReviewFindings({ task, review }: { task: number; review: PullReq
   );
 }
 
+/** The button that opened a box has the focus again once the box is closed and the button is back. */
+function useFocusBack<T extends HTMLElement>(open: boolean) {
+  const opener = useRef<T>(null);
+  const was = useRef(open);
+  useEffect(() => {
+    if (was.current && !open) opener.current?.focus();
+    was.current = open;
+  }, [open]);
+  return opener;
+}
+
 interface FindingProps {
   task: number;
   pr: number;
@@ -85,16 +93,13 @@ interface FindingProps {
 function Finding({ task, pr, finding: f, draft }: FindingProps) {
   const tx = useTx();
   const [editing, setEditing] = useState(false);
-  const change = useRef<HTMLButtonElement>(null);
+  const change = useFocusBack<HTMLButtonElement>(editing);
   const editable = draft && f.thread === null;
   const line = f.line === null ? null : f.line + 1;
   const { path } = f;
   const edit = (to: Partial<{ keep: boolean; text: string; tag: ReviewTag }>) =>
     act({ type: "editFinding", task, finding: f.id, change: { keep: null, text: null, tag: null, ...to } });
-  const stop = () => {
-    setEditing(false);
-    requestAnimationFrame(() => change.current?.focus());
-  };
+  const stop = () => setEditing(false);
   return (
     <li className={clsx(styles.finding, !f.keep && f.thread === null && styles.out)} data-finding={f.id}>
       {editable ? (

@@ -84,13 +84,17 @@ function settled(c: TaskComment): TaskComment {
   return { ...c, state: state() };
 }
 
+/** The Lead reads the person's words on the team's own work only. */
+const unread = (detail: TaskDetail): Partial<TaskCommentDraft> =>
+  detail.review || detail.card.mirror ? { checked: null } : {};
+
 /** One change of a comment; null when it is gone. */
-function changed(c: TaskComment, action: FactoryAction): TaskComment | null {
+function changed(detail: TaskDetail, c: TaskComment, action: FactoryAction): TaskComment | null {
   switch (action.type) {
     case "commentReply":
       return c.source === "teamReview"
         ? { ...c, replies: [...c.replies, replyOf(action.text)] }
-        : { ...c, draft: draftOf(action.text) };
+        : { ...c, draft: draftOf(action.text, unread(detail)) };
     case "commentSend":
       return { ...c, sentMs: now(), note: action.note };
     case "commentPost": {
@@ -122,7 +126,8 @@ function applied(detail: TaskDetail, action: FactoryAction): { detail: TaskDetai
   if (action.type === "commentWrite") {
     const id = `new:${++made}`;
     const thread = action.source === "jira" ? null : ("active" as const);
-    const written = comment(id, action.source, "You", null, "", { own: true, thread, draft: draftOf(action.text) });
+    const draft = draftOf(action.text, unread(detail));
+    const written = comment(id, action.source, "You", null, "", { own: true, thread, draft });
     return { detail: { ...detail, comments: [...comments, settled(written)] }, made: id };
   }
   if (!("comment" in action) || typeof action.comment !== "string") return { detail, made: null };
@@ -130,7 +135,7 @@ function applied(detail: TaskDetail, action: FactoryAction): { detail: TaskDetai
   if (!comments.some((c) => c.id === id)) throw new Error("The comment is gone");
   const next = comments.flatMap((c) => {
     if (c.id !== id) return c;
-    const after = changed(c, action);
+    const after = changed(detail, c, action);
     return after ? settled(after) : [];
   });
   return { detail: { ...detail, comments: next }, made: null };

@@ -1,9 +1,10 @@
 /** The change of #52, "Refuse orders after closing": its files, its patch and what was said about it. */
-import type { FileCoverage, Member, Message, TaskDetail } from "@/platform/ipc";
+import type { FileCoverage, Member, Role, TaskComment, TaskCommentReply, TaskDetail } from "@/platform/ipc";
+import { comment } from "./comments";
 import { at, builder1, lead, reviewer } from "./people";
 import { card } from "./table";
 import { inRoot, ROOT } from "./task-files";
-import { candidate, checksOf, delivery, detailOf, event, say } from "./task-parts";
+import { candidate, checksOf, detailOf, event } from "./task-parts";
 
 export const ORDER_SERVICE = "src/Orders/OrderService.cs";
 export const ORDER_TESTS = "tests/Orders/OrderServiceShould.cs";
@@ -300,8 +301,58 @@ export function orderCoverage(path: string): FileCoverage | null {
 
 const placed = (who: Member): Member => ({ ...who, task: 52, branch: ORDER_BRANCH });
 
-const toAgent = (id: string, from: string, to: string, time: string, text: string, replyTo: string | null): Message =>
-  say(id, from, time, text, { candidate: "A", replyTo, deliveries: [delivery(to, to, "answered", time)] });
+const PULL = "https://dev.azure.com/example/project/_git/orders/pullrequest/8768";
+
+const answer = (id: string, author: string, role: Role, time: string, text: string): TaskCommentReply => ({
+  id,
+  author,
+  role,
+  atMs: at(time),
+  text,
+  own: false,
+});
+
+const noteOnNow = (): TaskComment =>
+  comment(
+    "note:now",
+    "teamReview",
+    "Reviewer",
+    at("14:55"),
+    "Short, and nothing here the task does not need. Is the `now` variable needed?",
+    {
+      role: "reviewer",
+      path: ORDER_SERVICE,
+      line: 56,
+      blocking: false,
+      state: "answered",
+      replies: [
+        answer(
+          "note:now:1",
+          "Builder-1",
+          "builder",
+          "14:56",
+          "Yes. The line that accepts the order uses the same reading of the clock. Two readings could differ across 22:00:00.",
+        ),
+        answer(
+          "note:now:2",
+          "Reviewer",
+          "reviewer",
+          "14:57",
+          "Agreed, keep it. `Refuses_an_order_at_closing_time` covers it.",
+        ),
+      ],
+    },
+  );
+
+const fromNoor = (): TaskComment =>
+  comment(
+    "pr:8768:12:1",
+    "pullRequest",
+    "Noor Bakr",
+    at("15:00"),
+    "Please add the minute before closing too, 21:59 should pass.",
+    { path: ORDER_TESTS, line: 100, url: `${PULL}?discussionId=12`, state: "atWork", sentMs: at("15:04") },
+  );
 
 /** #52 in review: a note of the Reviewer and a comment on its pull request, each on its line. */
 export function task52(): TaskDetail {
@@ -323,7 +374,7 @@ export function task52(): TaskDetail {
       pullRequest: {
         provider: "azureDevOps",
         id: 8768,
-        url: "https://dev.azure.com/example/project/_git/orders/pullrequest/8768",
+        url: PULL,
         title: "[CRT-733] Refuse orders after closing",
         source: ORDER_BRANCH,
         target: "main",
@@ -361,72 +412,9 @@ export function task52(): TaskDetail {
           costUsd: null,
           quick: false,
         },
-        {
-          number: 2,
-          askedMs: at("15:04"),
-          readyMs: null,
-          asked: [`Noor Bakr on ${ORDER_TESTS}:101: Please add the minute before closing too, 21:59 should pass.`],
-          changed: [],
-          rechecked: [],
-          costUsd: null,
-          quick: false,
-        },
       ],
-      messages: [
-        event("o1", "14:50", "**Moved to Testing**"),
-        toAgent(
-          "o2",
-          "Reviewer",
-          "Builder-1",
-          "14:55",
-          "OrderService.cs:57 `var now = clock.Now` could be inlined at :58 unless it is read again.",
-          null,
-        ),
-        toAgent(
-          "o3",
-          "Builder-1",
-          "Reviewer",
-          "14:56",
-          ":63 Accept(order, now) reads it again. Two calls to clock.Now could differ across 22:00:00.",
-          "o2",
-        ),
-        say(
-          "o4",
-          "Reviewer",
-          "14:57",
-          "Agreed, keep it. No change asked. Covered by Refuses_an_order_at_closing_time.",
-          { candidate: "A", replyTo: "o3" },
-        ),
-        say(
-          "o5",
-          "Reviewer",
-          "14:58",
-          `\`${ORDER_SERVICE}:57\`: Short, and nothing here the task does not need. Is the \`now\` variable needed?`,
-          {
-            candidate: "A",
-            pin: {
-              surface: ORDER_SERVICE,
-              x: 0,
-              y: 0,
-              target: null,
-              version: null,
-              momentMs: null,
-              still: null,
-              state: "open",
-            },
-          },
-        ),
-        say("o6", "Builder-1", "15:00", "Yes. The line that accepts the order uses the same reading of the clock.", {
-          candidate: "A",
-          replyTo: "o5",
-        }),
-        event(
-          "o7",
-          "15:04",
-          `Review comments on pull request 8768:\n- Noor Bakr on ${ORDER_TESTS}:101: Please add the minute before closing too, 21:59 should pass.\nFix what they ask. Replies in the pull request are the person's.`,
-          { kind: "round" },
-        ),
-      ],
+      messages: [event("o1", "14:50", "**Moved to Testing**")],
+      comments: [noteOnNow(), fromNoor()],
       workspace: { state: "ready", path: ROOT, branch: ORDER_BRANCH, note: null, running: null },
     },
   );

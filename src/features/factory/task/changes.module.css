@@ -95,34 +95,3 @@
   line-height: 18px;
   white-space: normal;
 }
-
-.exchange {
-  color: var(--fg-secondary);
-  font-size: var(--fs-small);
-}
-
-.exchange > summary {
-  width: fit-content;
-  color: var(--fg-muted);
-}
-
-.exchange > summary:focus-visible {
-  outline: 2px solid var(--focus-ring);
-}
-
-.exchange > div {
-  margin-top: 2px;
-  padding-left: 10px;
-  border-left: 1px solid var(--border-strong);
-  font-family: var(--font-mono);
-  line-height: 17px;
-}
-
-.exchange p {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.exchange p > span {
-  color: var(--fg-muted);
-}

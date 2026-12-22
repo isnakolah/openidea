@@ -66,7 +66,7 @@ export function ReviewPage({ detail }: { detail: TaskDetail }) {
                 </div>
               )}
               <ReviewFindings task={task} review={review} />
-              <ReviewThreads task={task} review={review} />
+              <ReviewThreads detail={detail} />
               <ReviewTalk messages={detail.messages} />
             </div>
           </div>

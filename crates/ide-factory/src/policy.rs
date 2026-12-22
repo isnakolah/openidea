@@ -293,10 +293,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::EditFinding { .. }
         | A::AddFinding { .. }
         | A::SetReviewVote { .. }
-        | A::SendReview { .. }
-        | A::ReviewComment { .. }
-        | A::ReviewThreadReply { .. }
-        | A::SetReviewThread { .. } => {
+        | A::SendReview { .. } => {
             Err(denied("Only the person writes on somebody else's pull request, and chooses what they send."))
         }
     }

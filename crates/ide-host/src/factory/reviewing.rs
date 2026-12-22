@@ -1,22 +1,24 @@
 //! Reviewing somebody else's pull request on the host ([`ide_factory::engine::reviewing`]): finds
 //! those that ask for the person's review, reads and checks them out, and posts what the person
 //! sends. It goes through the same Azure DevOps client as the pull requests the team opens
-//! ([`super::review`]). Only [`send`] and [`write`] post, both on the person's own click.
+//! ([`super::review`]). Only [`send`] posts, on the person's own click; what they write on the pull
+//! request afterwards goes the way of every comment ([`super::comments`]).
 
+use super::comments::status_of;
 use super::resources::Places;
 use super::{git, review};
 use crate::Host;
 use ide_agent::automation::parse_iso_timestamp_ms;
 use ide_azure_devops::{
     AdoCheckState, AdoClient, AdoCommentKind, AdoNewThread, AdoPolicyCheck, AdoPrQuery, AdoPrScope, AdoPrStatus,
-    AdoRepoRef, AdoThread, AdoThreadStatus, AdoWorkItem, api,
+    AdoRepoRef, AdoThread, AdoWorkItem, api,
 };
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::engine::reviewing::{self, ReviewRequest};
 use ide_factory::state::{EffectOutcome, PullRequestReading, ReviewCheckout};
 use ide_factory::{
-    Factory, FactoryAction, MergeCheck, MergeCheckState, PullRequestComment, PullRequestReview, PullRequestReviewer,
-    PullRequestThread, ReviewFinding, ReviewThreadState, ReviewVote, Ticket, Workspace, WorkspaceState,
+    Factory, MergeCheck, MergeCheckState, PullRequestComment, PullRequestReview, PullRequestReviewer,
+    PullRequestThread, ReviewFinding, ReviewVote, Ticket, Workspace, WorkspaceState,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -174,27 +176,6 @@ fn wire_vote(vote: ReviewVote) -> i8 {
     }
 }
 
-fn state_of(status: AdoThreadStatus) -> ReviewThreadState {
-    match status {
-        AdoThreadStatus::Active | AdoThreadStatus::Unknown => ReviewThreadState::Active,
-        AdoThreadStatus::Pending => ReviewThreadState::Pending,
-        AdoThreadStatus::Fixed => ReviewThreadState::Resolved,
-        AdoThreadStatus::WontFix | AdoThreadStatus::ByDesign => ReviewThreadState::WontFix,
-        AdoThreadStatus::Closed => ReviewThreadState::Closed,
-    }
-}
-
-fn wire_state(state: ReviewThreadState) -> AdoThreadStatus {
-    match state {
-        ReviewThreadState::Active => AdoThreadStatus::Active,
-        ReviewThreadState::Pending => AdoThreadStatus::Pending,
-        ReviewThreadState::Resolved => AdoThreadStatus::Fixed,
-        ReviewThreadState::WontFix => AdoThreadStatus::WontFix,
-        ReviewThreadState::Closed => AdoThreadStatus::Closed,
-    }
-}
-
-/// What people wrote; the service's own entries (pushes, votes) are left out.
 fn thread(t: &AdoThread, me: &str) -> Option<PullRequestThread> {
     let comments: Vec<PullRequestComment> = t
         .comments
@@ -210,7 +191,7 @@ fn thread(t: &AdoThread, me: &str) -> Option<PullRequestThread> {
         .collect();
     (!t.system && !comments.is_empty()).then(|| PullRequestThread {
         id: t.id,
-        state: state_of(t.status),
+        state: status_of(t.status),
         path: t.anchor.as_ref().map(|a| a.path.clone()),
         line: t.anchor.as_ref().and_then(|a| a.right.or(a.left)).map(|range| range.line),
         url: t.web_url.clone(),
@@ -400,37 +381,6 @@ pub async fn drop_checkout(
     Ok(EffectOutcome::Workspace { workspace: workspace.await? })
 }
 
-/// Whether `action` writes on somebody else's pull request, so that [`write`] comes first.
-pub fn writes(action: &FactoryAction) -> bool {
-    matches!(
-        action,
-        FactoryAction::ReviewComment { .. }
-            | FactoryAction::ReviewThreadReply { .. }
-            | FactoryAction::SetReviewThread { .. }
-    )
-}
-
-/// Writes on the pull request as the person. The record takes it in once it is there.
-pub async fn write(host: &Arc<Host>, factory: &Factory, root: &Path, action: &FactoryAction) -> IdeResult<()> {
-    let asked = action.clone();
-    let id = factory.read(move |s| reviewing::may_write(s, &asked)).await??;
-    let cancel = CancellationToken::new();
-    let (client, repo) = connect(host, root).await?;
-    match action {
-        FactoryAction::ReviewComment { text, .. } => {
-            let new = AdoNewThread { content: text.trim().into(), path: None, line: None, end_line: None };
-            api::thread_create(&client, &repo, id, &new, &cancel).await.map(drop)
-        }
-        FactoryAction::ReviewThreadReply { thread, text, .. } => {
-            api::thread_reply(&client, &repo, id, *thread, text.trim(), &cancel).await.map(drop)
-        }
-        FactoryAction::SetReviewThread { thread, state, .. } => {
-            api::thread_set_status(&client, &repo, id, *thread, wire_state(*state), &cancel).await.map(drop)
-        }
-        _ => Err(IdeError::internal("This writes nothing on a pull request")),
-    }
-}
-
 /// Reads the pull request of card `task` again, for the board. A failure is only logged: it is
 /// read again in a few minutes anyway.
 pub async fn refresh(host: &Arc<Host>, factory: &Factory, root: &Path, task: u32) {
@@ -447,7 +397,9 @@ pub async fn refresh(host: &Arc<Host>, factory: &Factory, root: &Path, task: u32
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::factory::comments::wire_status;
     use ide_factory::ReviewTag;
+    use ide_factory::TaskThreadStatus;
 
     fn policy(kind: &str, state: AdoCheckState) -> AdoPolicyCheck {
         AdoPolicyCheck {
@@ -512,7 +464,7 @@ mod tests {
         };
         let thread = PullRequestThread {
             id: 7,
-            state: ReviewThreadState::Active,
+            state: TaskThreadStatus::Active,
             path: Some("src/Menu.cs".into()),
             line: Some(40),
             url: String::new(),
@@ -540,13 +492,13 @@ mod tests {
         }
         assert_eq!(vote_of(0), None);
         for state in [
-            ReviewThreadState::Active,
-            ReviewThreadState::Pending,
-            ReviewThreadState::Resolved,
-            ReviewThreadState::WontFix,
-            ReviewThreadState::Closed,
+            TaskThreadStatus::Active,
+            TaskThreadStatus::Pending,
+            TaskThreadStatus::Resolved,
+            TaskThreadStatus::WontFix,
+            TaskThreadStatus::Closed,
         ] {
-            assert_eq!(state_of(wire_state(state)), state);
+            assert_eq!(status_of(wire_status(state)), state);
         }
     }
 

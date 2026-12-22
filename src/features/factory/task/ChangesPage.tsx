@@ -259,8 +259,7 @@ function LineToggles({
 }) {
   const tx = useTx();
   const { comments, coverage } = useChangesView();
-  const members = useFactory((s) => s.factory?.members);
-  const count = useMemo(() => changesThreads(detail, letter, files, members).length, [detail, letter, files, members]);
+  const count = useMemo(() => changesThreads(detail, letter, files).length, [detail, letter, files]);
   const coverageOf = useLineCoverage((s) => s.of);
   const measured = !!coverageOf && !!checkout && files.some((f) => coverageOf(`${checkout}/${f}`));
   return (

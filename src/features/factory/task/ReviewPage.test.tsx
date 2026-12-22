@@ -2,14 +2,19 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FactoryAction, TaskDetail } from "@/platform/ipc";
-import { draftedReview, REVIEW, reviewed, sentReview } from "../sample/review";
+import { onComment } from "../sample/comments";
+import { draftedReview, followed, REVIEW, reviewed, sentReview } from "../sample/review";
 import { tableForTwo } from "../sample/table";
 import type { CommentCardView } from "../shared/CommentCard";
 import { useFactory } from "../store";
 import { ReviewPage } from "./ReviewPage";
 
-const world = vi.hoisted(() => ({ run: vi.fn(async () => true), act: vi.fn() }));
+const world = vi.hoisted(() => ({ run: vi.fn(async () => true), act: vi.fn(), notify: vi.fn() }));
 vi.mock("@/platform/actions", async (load) => ({ ...(await load<object>()), executeAction: world.run }));
+vi.mock("@/workbench/contributions", async (load) => ({
+  ...(await load<object>()),
+  notifications: () => ({ notify: world.notify }),
+}));
 vi.mock("../client", () => ({
   factoryClient: () => ({
     act: world.act,
@@ -46,9 +51,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   useFactory.setState({ ...useFactory.getInitialState(), factory: tableForTwo() }, true);
   world.act.mockImplementation(async (action: FactoryAction) => {
-    const next = reviewed(useFactory.getState().details.get(REVIEW)!, action);
+    const detail = useFactory.getState().details.get(REVIEW)!;
+    // As the sample does it: a comment is changed, and the review's threads follow.
+    const tasks = { [REVIEW]: detail };
+    const commented = onComment(tasks, action);
+    const next = commented ? followed(tasks[REVIEW]!) : reviewed(detail, action);
     if (next) put(next);
-    return { revision: 1, task: REVIEW, message: null, made: null, next: null, repeated: false };
+    return { revision: 1, task: REVIEW, message: null, made: commented?.made ?? null, next: null, repeated: false };
   });
 });
 
@@ -146,15 +155,40 @@ describe("after it was sent", () => {
     }
   });
 
+  const answer = (text: string) => {
+    fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[0]!);
+    const field = screen.getByRole("textbox", { name: "Reply to Noor" });
+    fireEvent.change(field, { target: { value: text } });
+    return field;
+  };
+
   it("keeps a reply that was not taken", async () => {
     show(sentReview());
-    fireEvent.click(screen.getAllByRole("button", { name: "Reply" })[0]!);
-    const field = screen.getByRole("textbox", { name: "Reply on the pull request" });
-    fireEvent.change(field, { target: { value: "Thanks" } });
+    const field = answer("Thanks");
     world.act.mockRejectedValueOnce(new Error("No network"));
-    fireEvent.keyDown(field, { key: "Enter", metaKey: true, ctrlKey: true });
+    fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() => expect(world.act).toHaveBeenCalledTimes(1));
     expect(field).toHaveValue("Thanks");
+  });
+
+  it("holds a reply as a draft until the person posts it, and can resolve the thread with it", async () => {
+    show(sentReview());
+    const merge = () => within(screen.getByRole("region", { name: "To merge" })).getByRole("status");
+    fireEvent.keyDown(answer("Thanks"), { key: "Enter" });
+    const waits = await screen.findByRole("region", { name: "Not posted yet" });
+    expect(waits).toHaveTextContent("Your reply");
+    expect(waits).toHaveTextContent("Thanks");
+    // Nobody of the team reads what the person writes on somebody else's pull request.
+    expect(waits).not.toHaveTextContent("The Lead");
+    expect(asked()).toEqual([{ type: "commentReply", task: REVIEW, comment: "pr:8790:311:1", text: "Thanks" }]);
+    expect(merge()).toHaveTextContent("3 comments open");
+    fireEvent.click(within(waits).getByRole("button", { name: "Post and Resolve" }));
+    await waitFor(() => expect(merge()).toHaveTextContent("2 comments open"));
+    expect(asked().at(-1)).toEqual({ type: "commentPost", task: REVIEW, comment: "pr:8790:311:1", resolve: true });
+    expect(screen.queryByRole("region", { name: "Not posted yet" })).toBeNull();
+    expect(world.notify).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: "Posted on the pull request as you, and the thread is resolved." }),
+    );
   });
 });
 
@@ -179,6 +213,27 @@ describe("the box", () => {
     fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
     expect(world.act).not.toHaveBeenCalled();
     fireEvent.keyDown(box(), { key: "Enter" });
-    await waitFor(() => expect(asked()).toEqual([{ type: "reviewComment", task: REVIEW, text: "Looks good" }]));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    // It is the person's own word on the pull request: written and posted in one go.
+    expect(asked()).toEqual([
+      { type: "commentWrite", task: REVIEW, source: "pullRequest", text: "Looks good" },
+      { type: "commentPost", task: REVIEW, comment: expect.stringMatching(/^new:/), resolve: false },
+    ]);
+    expect(await screen.findByText("5 comments, 4 of yours open")).toBeInTheDocument();
+    expect(screen.getByRole("article", { name: "Looks good" })).toHaveTextContent("Waits for the author");
+  });
+
+  it("keeps what could not be posted as a draft that says why", async () => {
+    show(sentReview());
+    fireEvent.click(screen.getByRole("button", { name: "Where this comment goes" }));
+    fireEvent.click(await screen.findByRole("menuitemcheckbox", { name: /Pull Request 8790/ }));
+    fireEvent.change(box(), { target: { value: "Looks good" } });
+    world.act.mockImplementationOnce(world.act.getMockImplementation()!);
+    world.act.mockRejectedValueOnce(new Error("No network"));
+    fireEvent.keyDown(box(), { key: "Enter" });
+    await waitFor(() => expect(world.act).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(box()).toHaveValue(""));
+    expect(await screen.findByRole("button", { name: "Post on the Pull Request" })).toBeEnabled();
+    expect(screen.getByText("4 comments, 3 of yours open")).toBeInTheDocument();
   });
 });

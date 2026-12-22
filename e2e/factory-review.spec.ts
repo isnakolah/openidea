@@ -59,6 +59,27 @@ test("the threads are resolved until it can be merged", async ({ page }) => {
   done();
 });
 
+test("a reply waits under its thread until it is posted", async ({ page }) => {
+  const done = await open(page, "ReviewSent");
+  const answered = page.locator("[data-thread='pr:8790:311:1']");
+  await answered.getByRole("button", { name: "Reply on the Pull Request" }).click();
+  const box = answered.getByRole("textbox", { name: "Reply to Noor" });
+  await expect(box).toBeFocused();
+  await box.fill("Thanks, that will do.");
+  await page.keyboard.press("Enter");
+  const waits = answered.getByRole("region", { name: "Not posted yet" });
+  await expect(waits).toContainText("Thanks, that will do.");
+  // It is the person's own review: nobody of the team reads it first.
+  await expect(waits).not.toContainText("Lead");
+  await expect(merge(page)).toHaveText("3 comments open");
+  await waits.getByRole("button", { name: "Post and Resolve" }).click();
+  await expect(waits).toHaveCount(0);
+  await expect(answered).toHaveAttribute("data-state", "resolved");
+  await expect(answered).toContainText("Thanks, that will do.");
+  await expect(merge(page)).toHaveText("2 comments open");
+  done();
+});
+
 test("the box says where a comment goes, and Enter sends it", async ({ page }) => {
   const done = await open(page, "ReviewSent");
   await page.getByRole("textbox", { name: "Ask the Reviewer about this pull request" }).fill("Is it worth an enum?");
@@ -67,7 +88,10 @@ test("the box says where a comment goes, and Enter sends it", async ({ page }) =
   await expect(page.locator("[data-thread]")).toHaveCount(4);
   await page.getByRole("button", { name: "Where this comment goes" }).focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("menuitemcheckbox", { name: /Pull Request 8790/ }).press("Enter");
+  await expect(page.getByRole("menuitemcheckbox", { name: "The Reviewer, Here" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitemcheckbox", { name: /Pull Request 8790/ })).toBeFocused();
+  await page.keyboard.press("Enter");
   const box = page.getByRole("textbox", { name: "Comment on pull request 8790" });
   await expect(box).toBeFocused();
   await box.fill("Looks good to me.");
