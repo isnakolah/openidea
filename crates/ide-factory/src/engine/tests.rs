@@ -960,6 +960,42 @@ fn a_factory_from_before_takes_over_the_new_models_once() {
 }
 
 #[test]
+fn a_reviewer_from_the_first_two_editions_gets_the_strongest_model_once() {
+    let reviewer = |w: &World| {
+        let r = w.state.team.iter().find(|r| r.role == Role::Reviewer).unwrap();
+        (r.model.clone().unwrap(), r.effort.clone(), r.fallback.clone())
+    };
+    let before = |w: &mut World, model: &str| {
+        let r = w.state.team.iter_mut().find(|r| r.role == Role::Reviewer).unwrap();
+        (r.model, r.effort) = (Some(model.into()), None);
+    };
+    for edition in [0, 1] {
+        let mut w = World::new(1, 1);
+        let (_, model) = crate::setup::SECOND_MODELS[0];
+        before(&mut w, model);
+        let lead = w.state.team[0].clone();
+        w.state.book.team_edition = edition;
+        w.tick(1.0);
+        let strongest = ("claude-fable-5-2".to_owned(), Some("high".to_owned()));
+        assert_eq!((reviewer(&w).0, reviewer(&w).1), strongest, "from edition {edition}");
+        assert_eq!(reviewer(&w).2, ["claude-opus-5-6", "claude-sonnet-5-6"]);
+        if edition == 1 {
+            assert_eq!(w.state.team[0].model, lead.model, "the first edition's step is not taken again");
+        }
+        // Picked again later, it stays.
+        before(&mut w, model);
+        w.tick(1.0);
+        assert_eq!(reviewer(&w).0, model);
+    }
+
+    let mut w = World::new(1, 1);
+    before(&mut w, "claude-opus-5-6");
+    w.state.book.team_edition = 1;
+    w.tick(1.0);
+    assert_eq!(reviewer(&w).0, "claude-opus-5-6", "the person picked this one");
+}
+
+#[test]
 fn a_pause_holds_everything_and_goes_on_where_it_was() {
     let mut w = World::new(1, 1);
     let id = w.add(new_task("Sign in"));
