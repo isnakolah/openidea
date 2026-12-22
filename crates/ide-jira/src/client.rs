@@ -61,6 +61,23 @@ impl JiraClient {
         self.send(method, url, Some(body), cancel).await.map(drop)
     }
 
+    /// POSTs a JSON body and decodes what was made.
+    pub async fn create<T: DeserializeOwned>(
+        &self,
+        segments: &[&str],
+        body: &serde_json::Value,
+        cancel: &CancellationToken,
+    ) -> IdeResult<T> {
+        let url = self.site.api_url(segments, &[])?;
+        let response = self.send(Method::POST, url, Some(body.to_string()), cancel).await?;
+        decode(&response.body)
+    }
+
+    pub async fn delete(&self, segments: &[&str], cancel: &CancellationToken) -> IdeResult<()> {
+        let url = self.site.api_url(segments, &[])?;
+        self.send(Method::DELETE, url, None, cancel).await.map(drop)
+    }
+
     async fn send(
         &self,
         method: Method,

@@ -10,6 +10,7 @@ pub mod activity;
 pub mod api;
 pub mod auth;
 pub mod client;
+pub mod comment;
 pub mod dossier;
 pub mod model;
 pub mod remote;

@@ -140,7 +140,17 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::Stuck { .. }
         | A::AskAccess { .. }
         | A::DesignComment { .. }
-        | A::DesignReply { .. } => Ok(()),
+        | A::DesignReply { .. }
+        | A::CommentAnswer { .. }
+        | A::CommentReport { .. } => Ok(()),
+        A::CommentOnLine { .. } => only(
+            matches!(role, Role::Lead | Role::Reviewer | Role::Architect),
+            "Reviewers leave notes on lines. Say it in the task's conversation.",
+        ),
+        A::CommentCheck { .. } => only(lead, "The Lead reads what the person is about to post."),
+        A::CommentThread { .. } => {
+            only(lead || role == Role::Reviewer, "The Reviewer or the person settles a note on a line.")
+        }
         // Links that only describe; what changes the order of work is the Lead's.
         A::Link { kind, .. } => match kind {
             LinkKind::Related | LinkKind::Duplicate | LinkKind::DiscoveredDuring | LinkKind::RegressionOf => Ok(()),
@@ -238,7 +248,15 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DismissResumed
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
-        | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+        | A::HandToTeam { .. }
+        | A::CommentReply { .. }
+        | A::CommentWrite { .. }
+        | A::CommentSend { .. }
+        | A::CommentPost { .. }
+        | A::CommentDiscard { .. }
+        | A::CommentLike { .. }
+        | A::CommentEdit { .. }
+        | A::CommentDelete { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
     }
 }
 
@@ -256,7 +274,10 @@ fn team_task(action: &FactoryAction) -> Option<u32> {
         | A::Handover { task, .. }
         | A::Report { task, .. }
         | A::Stuck { task, .. }
-        | A::RecreateWorkspace { task } => Some(*task),
+        | A::RecreateWorkspace { task }
+        | A::CommentOnLine { task, .. }
+        | A::CommentAnswer { task, .. }
+        | A::CommentReport { task, .. } => Some(*task),
         _ => None,
     }
 }
@@ -272,6 +293,9 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         }
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
         A::RecordChange { .. } | A::Tell { .. } => Err(denied("This record is the Lead's.")),
+        A::CommentOnLine { .. } | A::CommentAnswer { .. } | A::CommentCheck { .. } | A::CommentReport { .. } => {
+            Err(denied("This is how the team answers. Reply to the comment instead."))
+        }
         A::FinishGoal { .. } => {
             Err(denied("The Lead closes the goal with what proves it. Change the plan if you want something else."))
         }

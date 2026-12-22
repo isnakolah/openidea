@@ -4,11 +4,11 @@ use crate::Host;
 use crate::factory::{discovery, versions};
 use base64::Engine as _;
 use ide_command::command;
-use ide_core::{IdeError, IdeResult, IpcPath};
+use ide_core::{IdeError, IdeResult, IpcPath, RequestId};
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
     FactoryRequest, FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart,
-    Skill, State, TaskDetail,
+    Skill, State, TaskCommentsRead, TaskDetail,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -83,6 +83,23 @@ pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResul
     host.factory.required(host, window).await?.task(task).await
 }
 
+/// Reads the comments of a task in Jira and on its pull request again, for the person who opened
+/// it. What can't be read is told; the comments known so far stay.
+#[command(trust = trusted)]
+pub async fn factory_read_comments(
+    host: &Arc<Host>,
+    window: &str,
+    request: RequestId,
+    task: u32,
+) -> IdeResult<TaskCommentsRead> {
+    let factory = host.factory.required(host, window).await?;
+    let root = host.factory.paths(host, window)?.root;
+    let cancel = host.begin_request(request);
+    let read = crate::factory::comments::read(host, &root, &factory, task, &cancel).await;
+    host.end_request(request);
+    read
+}
+
 /// The key an answer links its task to, when it is one.
 fn linked_ticket(action: &FactoryAction) -> Option<String> {
     match action {
@@ -97,6 +114,10 @@ fn linked_ticket(action: &FactoryAction) -> Option<String> {
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
+    if crate::factory::comments::goes_outside(&request.action) {
+        let root = host.factory.paths(host, window)?.root;
+        return crate::factory::comments::carry_out(host, &root, &factory, request).await;
+    }
     let drawn = crate::factory::is_design(&request.action);
     let receipt = match linked_ticket(&request.action) {
         Some(key) => {
@@ -347,6 +368,7 @@ pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> 
 ide_command::domain!(
     factory: factory_snapshot,
     factory_task,
+    factory_read_comments,
     factory_act,
     factory_setup_start,
     factory_setup,

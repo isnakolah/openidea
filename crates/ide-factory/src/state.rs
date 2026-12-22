@@ -219,6 +219,9 @@ pub struct TaskRecord {
     /// Review threads of its pull request that were passed on already.
     #[serde(default)]
     pub seen_threads: Vec<u32>,
+    /// Comments from Jira, its pull request and the team's Reviewer ([`crate::engine::comments`]).
+    #[serde(default)]
+    pub comments: Vec<TaskComment>,
     pub cleanup: Option<CleanupReceipt>,
     pub created_ms: f64,
     pub started_ms: Option<f64>,
@@ -502,6 +505,7 @@ impl TaskRecord {
             ticket: None,
             ticket_lookup: None,
             seen_threads: Vec::new(),
+            comments: Vec::new(),
             cleanup: None,
             created_ms: now_ms,
             started_ms: None,
