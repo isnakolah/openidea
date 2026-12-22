@@ -498,9 +498,11 @@ factory_activate                             trusted            project_host bin
 factory_attach                               trusted            project_host bindings async
 factory_candidate_diff                       always             project_host bindings async
 factory_cleanup_preview                      always             project_host bindings async
+factory_coverage                             always             project_host bindings async
 factory_design                               always             project_host bindings async
 factory_design_version                       always             project_host bindings async
 factory_edit_diff                            always             project_host bindings async
+factory_flow_run                             always             project_host bindings async
 factory_health                               always             project_host bindings async
 factory_hosts                                always             project_host bindings async
 factory_keep_running                         trusted            project_host bindings async
@@ -508,6 +510,7 @@ factory_kept                                 always             project_host bin
 factory_kinds                                always             project_host bindings async
 factory_projects                             always             project_host bindings async
 factory_proof                                always             project_host bindings async
+factory_read_comments                        trusted            project_host bindings async
 factory_refresh_sources                      trusted            project_host bindings async
 factory_restore_preview                      always             project_host bindings async
 factory_retro_make                           trusted            project_host bindings async
@@ -519,7 +522,9 @@ factory_setup_edit                           trusted            project_host bin
 factory_setup_start                          trusted            project_host bindings async
 factory_skills                               always             project_host bindings async
 factory_snapshot                             always             project_host bindings async
+factory_standup                              always             project_host bindings async
 factory_task                                 always             project_host bindings async
+factory_task_trace                           always             project_host bindings async
 factory_turn_off                             trusted            project_host bindings async
 factory_turn_on                              trusted            project_host bindings async
 file_dialog_needs_gtk                        always             desktop      bindings async
@@ -672,6 +677,7 @@ jira_ticket_write                            outside_restricted project_host bin
 jira_transition                              outside_restricted project_host bindings async
 jira_transitions                             outside_restricted project_host bindings async
 jira_update_fields                           outside_restricted project_host bindings async
+jira_watch                                   outside_restricted project_host bindings async
 jupyter_server_add                           trusted            project_host bindings async
 jupyter_server_remove                        always             project_host bindings sync
 jupyter_servers                              trusted            project_host bindings async
