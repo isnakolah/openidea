@@ -1,9 +1,17 @@
 /** Answers the factory's calls from the current scene; simple changes are applied to it. */
-import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard } from "@/platform/ipc";
+import type {
+  FactoryAction,
+  FactoryReceipt,
+  FactorySnapshot,
+  JiraComment,
+  Message,
+  TaskCard,
+  TicketNotes,
+} from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
-import { currentScene } from "./scene";
+import { currentScene, type Scene } from "./scene";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -12,6 +20,60 @@ const withCard = (factory: FactorySnapshot, id: number, change: Partial<TaskCard
   ...factory,
   cards: factory.cards.map((c) => (c.id === id ? { ...c, ...change } : c)),
 });
+
+const withNotes = (factory: FactorySnapshot, key: string, change: Partial<TicketNotes>): FactorySnapshot => {
+  const tickets = factory.tickets ?? [];
+  const was = tickets.find((t) => t.key === key) ?? {
+    key,
+    draft: null,
+    draftingMs: null,
+    touches: null,
+    lookingMs: null,
+  };
+  return { ...factory, tickets: [...tickets.filter((t) => t !== was), { ...was, ...change }] };
+};
+
+/** What the person does with a Jira ticket; `null` for any other change. */
+function onTicket(
+  scene: Scene,
+  factory: FactorySnapshot,
+  action: FactoryAction,
+): { next: FactorySnapshot; task: number | null } | null {
+  switch (action.type) {
+    case "handToTeam": {
+      const card = factory.cards.find((c) => c.id === action.task)!;
+      const ticket = card.mirror!.key;
+      const detail = scene.tasks?.[action.task];
+      const checksTotal = detail?.checks.length ?? 0;
+      const handed: Partial<TaskCard> = { mirror: null, ticket, state: "planned", line: "", checksTotal };
+      if (detail) scene.tasks![action.task] = { ...detail, card: { ...detail.card, ...handed } };
+      return { next: withCard(factory, action.task, handed), task: action.task };
+    }
+    case "askAboutTicket": {
+      const text = scene.leadDrafts?.[action.ticket];
+      const change =
+        action.ask === "touches"
+          ? { lookingMs: now() }
+          : text
+            ? { draft: { text, atMs: now() }, draftingMs: null }
+            : { draftingMs: now() };
+      return { next: withNotes(factory, action.ticket, change), task: null };
+    }
+    case "dropDraft":
+      return { next: withNotes(factory, action.ticket, { draft: null, draftingMs: null }), task: null };
+    default:
+      return null;
+  }
+}
+
+/** A Jira write: refused while Jira is out of reach, like a read. */
+function inJira(key: string) {
+  const scene = currentScene();
+  const dossier = scene?.tickets?.[key];
+  if (scene?.jiraDown) throw new Error(scene.jiraDown);
+  if (!scene || !dossier) throw new Error(`The sample has no ticket ${key}`);
+  return { scene, dossier, put: (next: typeof dossier) => void (scene.tickets![key] = next) };
+}
 
 /** The changes the board, the plan and the team make; anything else is said to be missing. */
 function changed(factory: FactorySnapshot, action: FactoryAction): { next: FactorySnapshot; task: number | null } {
@@ -162,7 +224,7 @@ export const sampleClient: FactoryClient = {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
       made = applied.made;
-    } else ({ next, task } = changed(next, action));
+    } else ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
     scene.factory = next;
     return { revision, task, message: null, made, next: null, repeated: false };
   },
@@ -195,6 +257,35 @@ export const sampleClient: FactoryClient = {
     const scene = currentScene();
     if (scene) Object.assign(scene, { off: scene.factory, factory: null });
   },
+  ticket: async (key) => {
+    const scene = currentScene();
+    const dossier = scene?.tickets?.[key];
+    if (!dossier) return scene?.jiraDown ? Promise.reject(new Error(scene.jiraDown)) : missing(`ticket ${key}`);
+    return scene.jiraDown ? { ...dossier, offline: scene.jiraDown } : { ...dossier, readMs: now(), offline: null };
+  },
+  ticketComment: async (key, markdown) => {
+    const { dossier, put } = inJira(key);
+    const written = new Date(now()).toISOString();
+    const comment: JiraComment = {
+      id: `sample-${++posted}`,
+      author: { name: dossier.me, displayName: "Dana", email: null },
+      created: written,
+      updated: written,
+      markdown,
+      mentions: [],
+      url: `${dossier.issue.url}#comment`,
+    };
+    put({ ...dossier, comments: [...dossier.comments, comment] });
+  },
+  ticketMove: async (key, target) => {
+    const { dossier, put } = inJira(key);
+    const { issue } = dossier;
+    const transition = issue.transitions.find((t) => t.id === target);
+    if (!transition?.to) throw new Error(`${key} can't move there`);
+    put({ ...dossier, issue: { ...issue, status: transition.to } });
+    return { moved: true, status: transition.to.name, transition };
+  },
+  ticketWatch: async (key) => void inJira(key),
   kept: async () => !!currentScene()?.off,
   turnOn: async (fresh) => {
     const scene = currentScene();
