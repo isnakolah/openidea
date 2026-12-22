@@ -256,6 +256,14 @@ pub struct TaskRecord {
     /// The person tried the finished product with it, so what only they can judge is answered.
     #[serde(default)]
     pub judged: bool,
+    /// What its members' sessions used ([`crate::usage`]).
+    #[serde(default)]
+    pub uses: Vec<SessionUse>,
+    #[serde(default)]
+    pub machine: Option<TaskMachine>,
+    /// MCP servers its agents work without.
+    #[serde(default)]
+    pub servers_off: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -519,6 +527,9 @@ impl TaskRecord {
             news: None,
             only_test_wrong: BTreeSet::new(),
             judged: false,
+            uses: Vec::new(),
+            machine: None,
+            servers_off: BTreeSet::new(),
         }
     }
 

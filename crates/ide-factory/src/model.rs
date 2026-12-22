@@ -472,6 +472,9 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// What the work on it used; `None` before anything of it was recorded.
+        #[serde(default)]
+        usage: Option<TaskUse>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -692,6 +695,140 @@ ipc! {
     }
 }
 ipc! { struct CleanupLine { what: String, why: String, #[specta(type = Option<Num>)] bytes: Option<f64> } }
+
+// What one task used ([`crate::usage`])
+ipc! {
+    /// `fresh`: read or written for the first time, so not from the cache.
+    struct TokenUse { fresh: u32, cached: u32, output: u32 }
+}
+ipc! {
+    /// The calls of one tool in one turn. `tokens` is estimated from what they returned.
+    struct ToolUse {
+        name: String,
+        /// The MCP server it belongs to; `None` for the agent's own tools.
+        server: Option<String>,
+        calls: u32,
+        failed: u32,
+        #[specta(type = Num)]
+        ms: f64,
+        tokens: u32,
+    }
+}
+ipc! {
+    struct CallUse {
+        name: String,
+        server: Option<String>,
+        #[specta(type = Num)]
+        at_ms: f64,
+        #[specta(type = Num)]
+        ms: f64,
+        /// The part of `ms` it waited for a permission.
+        #[specta(type = Num)]
+        wait_ms: f64,
+        failed: bool,
+    }
+}
+ipc! {
+    struct TurnUse {
+        number: u32,
+        #[specta(type = Num)]
+        started_ms: f64,
+        /// `None` while it runs.
+        #[specta(type = Option<Num>)]
+        ended_ms: Option<f64>,
+        /// Where the task was then.
+        state: TaskState,
+        /// The task had been sent back before.
+        again: bool,
+        /// `None` while it runs, and when the agent doesn't report them.
+        tokens: Option<TokenUse>,
+        /// `None` when no cost was reported for it.
+        #[specta(type = Option<Num>)]
+        cost_usd: Option<f64>,
+        #[specta(type = Num)]
+        model_ms: f64,
+        #[specta(type = Num)]
+        tool_ms: f64,
+        #[specta(type = Num)]
+        wait_ms: f64,
+        tools: Vec<ToolUse>,
+        /// The calls one by one, for the trace.
+        calls: Vec<CallUse>,
+        /// Calls that are only in `tools` now, to keep the record small.
+        left_out: u32,
+    }
+}
+ipc! { enum ContextPart { System, Servers, Memory, Conversation } }
+ipc! { struct ContextShare { part: ContextPart, tokens: u32 } }
+ipc! {
+    /// What is in the context window of a session.
+    struct ContextUse {
+        used: u32,
+        size: u32,
+        /// Empty when the agent doesn't say what fills it.
+        parts: Vec<ContextShare>,
+        /// The conversation is shortened at this many tokens.
+        compact_at: Option<u32>,
+    }
+}
+ipc! { enum LoadedKind { Server, Skill, Memory, Plugin } }
+ipc! {
+    /// Something a session started with. `tokens` is what it adds to every turn, estimated.
+    struct LoadedUse {
+        kind: LoadedKind,
+        name: String,
+        used: bool,
+        tokens: u32,
+        /// The IDE's own server: it carries the board's tools and stays on.
+        builtin: bool,
+    }
+}
+ipc! {
+    /// One session of a member on the task.
+    struct SessionUse {
+        session: String,
+        member: String,
+        role: Role,
+        provider: String,
+        model: Option<String>,
+        turns: Vec<TurnUse>,
+        context: Option<ContextUse>,
+        loaded: Vec<LoadedUse>,
+    }
+}
+ipc! {
+    /// What the processes and the worktree of the task take on this computer, now and at most.
+    struct TaskMachine {
+        #[specta(type = Num)]
+        cores: f64,
+        #[specta(type = Num)]
+        cores_peak: f64,
+        #[specta(type = Num)]
+        memory_gb: f64,
+        #[specta(type = Num)]
+        memory_peak_gb: f64,
+        #[specta(type = Num)]
+        disk_gb: f64,
+        #[specta(type = Num)]
+        disk_peak_gb: f64,
+    }
+}
+ipc! {
+    struct TaskUse {
+        sessions: Vec<SessionUse>,
+        machine: Option<TaskMachine>,
+        /// MCP servers its agents work without, by name.
+        servers_off: Vec<String>,
+        #[specta(type = Option<Num>)]
+        started_ms: Option<f64>,
+        #[specta(type = Option<Num>)]
+        done_ms: Option<f64>,
+        #[specta(type = Option<Num>)]
+        cost_usd: Option<f64>,
+        /// Some of the work reported no cost.
+        at_least: bool,
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Project, host and policy
@@ -1432,6 +1569,11 @@ pub enum FactoryAction {
     },
     RecreateWorkspace {
         task: u32,
+    },
+    /// The MCP servers the agents of this task work without, from their next turn on.
+    SetTaskServers {
+        task: u32,
+        off: Vec<String>,
     },
     // Access
     AskAccess {

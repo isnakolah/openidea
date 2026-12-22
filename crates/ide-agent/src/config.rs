@@ -797,7 +797,7 @@ pub(crate) fn usage_of(update: &Value) -> Option<AgentUsage> {
     Some(AgentUsage { used: tokens("used")?, size: tokens("size").filter(|s| *s > 0)?, cost })
 }
 
-/// The `usage` of a `session/prompt` result: `{ inputTokens, cachedReadTokens, outputTokens }`.
+/// The `usage` of a `session/prompt` result: `{ inputTokens, cachedReadTokens, outputTokens, totalTokens }`.
 pub(crate) fn tokens_of(result: &Value) -> Option<AgentTokens> {
     let usage = result.get("usage")?;
     let tokens = |key: &str| usage.get(key).and_then(Value::as_u64).map_or(0, |n| u32::try_from(n).unwrap_or(u32::MAX));
@@ -805,6 +805,7 @@ pub(crate) fn tokens_of(result: &Value) -> Option<AgentTokens> {
         input: tokens("inputTokens"),
         cached: tokens("cachedReadTokens"),
         output: tokens("outputTokens"),
+        total: tokens("totalTokens"),
     };
     (tokens != AgentTokens::default()).then_some(tokens)
 }
@@ -924,7 +925,7 @@ mod tests {
     fn a_hermes_prompt_result_reports_the_turns_tokens() {
         let result = json!({"stopReason": "end_turn", "usage": {"cachedReadTokens": 51306, "inputTokens": 77284,
             "outputTokens": 509, "thoughtTokens": 0, "totalTokens": 77793}});
-        assert_eq!(tokens_of(&result), Some(AgentTokens { input: 77284, cached: 51306, output: 509 }));
+        assert_eq!(tokens_of(&result), Some(AgentTokens { input: 77284, cached: 51306, output: 509, total: 77793 }));
         assert_eq!(tokens_of(&json!({"stopReason": "end_turn"})), None);
         assert_eq!(tokens_of(&json!({"usage": {}})), None);
     }

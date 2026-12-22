@@ -342,6 +342,10 @@ pub struct AgentTokens {
     pub input: u32,
     pub cached: u32,
     pub output: u32,
+    /// All tokens of the turn as the agent counts them; 0 when it doesn't say. Agents disagree
+    /// whether `input` includes the cached tokens, and what they wrote to the cache is only in here.
+    #[serde(default)]
+    pub total: u32,
 }
 
 /// One `usage_update` the agent published: its standard fields plus the token counters

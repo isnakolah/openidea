@@ -394,6 +394,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         ticket: task.ticket.clone(),
         time_ms: task.started_ms.zip(task.done_ms).map(|(from, to)| to - from),
         findings: task.findings.clone(),
+        usage: crate::usage::of(state, id),
         messages,
     })
 }

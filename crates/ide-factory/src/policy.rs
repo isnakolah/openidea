@@ -233,6 +233,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SetTeam { .. }
         | A::SetPlan { .. }
         | A::WaiveDefect { .. }
+        | A::SetTaskServers { .. }
         | A::RestoreVersion { .. }
         | A::DismissRecap
         | A::DismissResumed

@@ -4019,7 +4019,7 @@ async fn build_observability_catalog(host: &Host, window: &str) -> Observability
 
 const OBSERVABILITY_CATALOG_TTL: std::time::Duration = std::time::Duration::from_secs(15);
 
-async fn cached_observability_catalog(
+pub(crate) async fn cached_observability_catalog(
     host: &Host,
     window: &str,
     project: &crate::Project,
