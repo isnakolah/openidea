@@ -328,7 +328,8 @@ fn review(out: &mut String, record: &TaskRecord, r: &PullRequestReview) {
         let _ = writeln!(out, "Its files are checked out in {}. Read them there.", path.0.display());
     }
     if let (Some(base), Some(commit)) = (&r.base, &r.commit) {
-        let _ = writeln!(out, "The change ({} files, +{} −{}): `git diff {base} {commit}`", r.files, r.added, r.removed);
+        let _ =
+            writeln!(out, "The change ({} files, +{} −{}): `git diff {base} {commit}`", r.files, r.added, r.removed);
     }
     let place = |path: &Option<String>, line: Option<u32>| match (path, line) {
         (Some(path), Some(line)) => format!("{path}:{}: ", line + 1),

@@ -572,15 +572,9 @@ fn accept(change: &mut Change<'_>, page: &str, candidate: String) -> IdeResult<(
     let (by, at_ms) = (change.author(), change.now_ms);
     change.state.design.pages[at].built = Some(match kept {
         Some(built) => DesignBuilt { accepted: true, ..built },
-        None => DesignBuilt {
-            candidate,
-            picture: None,
-            checked: None,
-            differences: Vec::new(),
-            by,
-            at_ms,
-            accepted: true,
-        },
+        None => {
+            DesignBuilt { candidate, picture: None, checked: None, differences: Vec::new(), by, at_ms, accepted: true }
+        }
     });
     let title = change.state.design.pages[at].title.clone();
     note(change, format!("{} said {title} looks right", voice(&change.author())), Some(task));

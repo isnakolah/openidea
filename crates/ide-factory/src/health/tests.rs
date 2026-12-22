@@ -201,10 +201,7 @@ fn what_the_person_always_allows_need_not_be_asked() {
     assert!(kinds(&s).is_empty(), "the Lead's own answers cost the person nothing");
     grant(&mut s, 3, "flows/waiting.http", "You", GrantState::Ended);
     let found = open(&s, NOW).remove(0);
-    assert_eq!(
-        found.fix,
-        Fix::Access { role: Role::Builder, action: "Edit".into(), target: "flows/**".into() }
-    );
+    assert_eq!(found.fix, Fix::Access { role: Role::Builder, action: "Edit".into(), target: "flows/**".into() });
     assert_eq!(found.suggestion.note, "3 asked, 3 allowed");
     let before = before(&s, &found.pattern, NOW);
     assert_eq!((before.hits, before.of), (3, 3));

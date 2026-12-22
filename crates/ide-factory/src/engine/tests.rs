@@ -1357,7 +1357,15 @@ fn a_merged_result_that_fails_goes_back() {
     w.start_all();
     w.report(id, &[]).unwrap();
     let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-    w.end(&e, EffectOutcome::Rejected { reason: "The suite fails: login".into(), proof: vec![], conflict: false, files: vec![] });
+    w.end(
+        &e,
+        EffectOutcome::Rejected {
+            reason: "The suite fails: login".into(),
+            proof: vec![],
+            conflict: false,
+            files: vec![],
+        },
+    );
     assert_eq!((w.is(id), w.state.versions.len()), (TaskState::Building, 0));
     assert!(w.task(id).card.line.contains("The suite fails"));
 }
@@ -1782,9 +1790,12 @@ fn any_sequence_keeps_the_rules() {
                                 worktree: None,
                                 branch: None,
                             },
-                            (EffectKind::Integrate { .. }, 1) => {
-                                EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![], conflict: false, files: vec![] }
-                            }
+                            (EffectKind::Integrate { .. }, 1) => EffectOutcome::Rejected {
+                                reason: "Suite".into(),
+                                proof: vec![],
+                                conflict: false,
+                                files: vec![],
+                            },
                             (EffectKind::Integrate { .. }, _) => {
                                 EffectOutcome::Integrated { landing: landing(&format!("l{}", w.count), w.now) }
                             }
@@ -1834,7 +1845,15 @@ fn what_passes_alone_and_fails_merged_counts_as_an_attempt() {
     for attempt in 1..=2 {
         round_trip(&mut w, id, &[]);
         let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![], conflict: false, files: vec![] });
+        w.end(
+            &e,
+            EffectOutcome::Rejected {
+                reason: "the tests fail with it".into(),
+                proof: vec![],
+                conflict: false,
+                files: vec![],
+            },
+        );
         assert_eq!(w.task(id).attempts, attempt);
     }
     // Without the count it would go round for ever.
@@ -2257,9 +2276,8 @@ fn what_is_put_off_comes_back_and_what_is_refused_does_not() {
     // Left alone it is back after a week, while the record still shows it.
     const DAY: f64 = 24.0 * 60.0 * MINUTE;
     w.you(suggestion(&found, SuggestionAnswer::PutOff)).unwrap();
-    let back = |w: &World, days: f64| {
-        health::open(&w.state, w.now + days * DAY).iter().any(|f| f.suggestion.id == found.id)
-    };
+    let back =
+        |w: &World, days: f64| health::open(&w.state, w.now + days * DAY).iter().any(|f| f.suggestion.id == found.id);
     assert!(!back(&w, 6.0) && back(&w, 8.0));
     w.you(suggestion(&found, SuggestionAnswer::BringBack)).unwrap();
     w.you(suggestion(&found, SuggestionAnswer::Refuse)).unwrap();
@@ -2946,11 +2964,8 @@ fn a_ticket_that_changed_is_marked_until_the_person_looks() {
 #[test]
 fn the_lead_drafts_a_comment_the_person_posts() {
     let mut w = World::new(1, 1);
-    let ask = |note: &str| FactoryAction::AskAboutTicket {
-        ticket: "crt-1".into(),
-        ask: TicketAsk::Draft,
-        note: note.into(),
-    };
+    let ask =
+        |note: &str| FactoryAction::AskAboutTicket { ticket: "crt-1".into(), ask: TicketAsk::Draft, note: note.into() };
     let draft = |text: &str| FactoryAction::DraftComment { ticket: "CRT-1".into(), text: text.into() };
     assert!(w.by("Lead", ask("")).is_err(), "only the person asks");
     w.you(ask("say it ships on Monday")).unwrap();

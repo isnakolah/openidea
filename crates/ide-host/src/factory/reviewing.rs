@@ -131,8 +131,7 @@ async fn ticket(host: &Arc<Host>, root: &Path, key: &str) -> (Option<Ticket>, Op
     match read.await {
         Ok(issue) => {
             let status = issue.status.map(|s| s.name);
-            let ticket =
-                Ticket { key: issue.key, title: issue.summary, kind: issue.issue_type, url: Some(issue.url) };
+            let ticket = Ticket { key: issue.key, title: issue.summary, kind: issue.issue_type, url: Some(issue.url) };
             (Some(ticket), status)
         }
         Err(e) => {
@@ -273,9 +272,8 @@ pub async fn prepare(
 
 async fn record(factory: &Factory, task: Option<u32>) -> IdeResult<(u32, PullRequestReview, Workspace)> {
     let task = task.ok_or_else(|| IdeError::internal("the effect names no task"))?;
-    let found = factory
-        .read(|s| s.tasks.get(&task).and_then(|t| Some((task, t.review.clone()?, t.workspace.clone()))))
-        .await?;
+    let found =
+        factory.read(|s| s.tasks.get(&task).and_then(|t| Some((task, t.review.clone()?, t.workspace.clone())))).await?;
     found.ok_or_else(|| IdeError::not_found(format!("There is no review #{task}")))
 }
 

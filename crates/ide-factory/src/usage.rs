@@ -268,8 +268,7 @@ pub fn of(state: &State, id: u32) -> Option<TaskUse> {
 pub fn trace(task: &TaskRecord, now_ms: f64) -> IdeResult<String> {
     let turns = || task.uses.iter().flat_map(|s| &s.turns);
     let end = |t: &TurnUse| t.ended_ms.unwrap_or(now_ms).max(t.started_ms);
-    let (Some(from), Some(to)) =
-        (turns().map(|t| t.started_ms).reduce(f64::min), turns().map(end).reduce(f64::max))
+    let (Some(from), Some(to)) = (turns().map(|t| t.started_ms).reduce(f64::min), turns().map(end).reduce(f64::max))
     else {
         return Err(IdeError::invalid(format!("Nothing is recorded of the work on #{} yet.", task.card.id)));
     };
@@ -472,10 +471,7 @@ mod tests {
     #[test]
     fn a_cost_goes_to_the_turn_that_ended_then() {
         let mut s = with_task();
-        let turns = vec![
-            turn(1, T0, Some(T0 + MIN), Some(1)),
-            turn(2, T0 + 2.0 * MIN, Some(T0 + 9.0 * MIN), Some(1)),
-        ];
+        let turns = vec![turn(1, T0, Some(T0 + MIN), Some(1)), turn(2, T0 + 2.0 * MIN, Some(T0 + 9.0 * MIN), Some(1))];
         take(&mut s, &session(Role::Builder, Some(1), turns), Some(Paid { usd: 1.0, at_ms: T0 + MIN + 200.0 }));
         let costs: Vec<_> = s.tasks[&1].uses[0].turns.iter().map(|t| t.cost_usd).collect();
         assert_eq!(costs, [Some(1.0), None]);

@@ -10,8 +10,8 @@ use ide_factory::line::Start;
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
     FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
-    NewDecision, NewDefect, NewFinding, NewTask, Proof, ProofKind, ReviewTag, Role, StandupLine, StandupText, StartKind,
-    State, TaskPriority, TaskSize, TaskState, engine,
+    NewDecision, NewDefect, NewFinding, NewTask, Proof, ProofKind, ReviewTag, Role, StandupLine, StandupText,
+    StartKind, State, TaskPriority, TaskSize, TaskState, engine,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -1238,8 +1238,7 @@ async fn check(
             }
             let (flows, rest) = flow_runs::split(running, task, &c.checks).await?;
             if !flows.is_empty() {
-                let tried =
-                    flow_runs::Tried { task, candidate: &candidate, commit: &commit, dir: &ground.worktree };
+                let tried = flow_runs::Tried { task, candidate: &candidate, commit: &commit, dir: &ground.worktree };
                 flows_said = super::erase(flow_runs::check(running, seat, &tried, flows, c.address, &cancel)).await?;
                 if rest.is_empty() {
                     return Ok(flows_said);
@@ -1968,7 +1967,8 @@ mod tests {
         assert!(lead(json!({ "type": "report" })).is_err());
         let everywhere = lead(json!({ "type": "remember", "text": "Seed first", "why": "It is empty" })).unwrap();
         assert!(matches!(everywhere, FactoryAction::Remember { paths, task: None, .. } if paths.is_empty()));
-        let found = json!({ "type": "noteTouches", "ticket": "CRT-1", "endpoints": [{ "method": "GET", "path": "/orders" }] });
+        let found =
+            json!({ "type": "noteTouches", "ticket": "CRT-1", "endpoints": [{ "method": "GET", "path": "/orders" }] });
         assert!(
             matches!(lead(found).unwrap(), FactoryAction::NoteTouches { endpoints, files, .. } if endpoints[0].flows.is_none() && files.is_empty())
         );

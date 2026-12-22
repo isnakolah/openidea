@@ -225,7 +225,8 @@ const SERVERS: &[&str] =
     &["nodemon", "http-server", "live-server", "webpack-dev-server", "uvicorn", "gunicorn", "flask", "serve"];
 /// What package managers only look up.
 const LOOKUPS: &[&str] = &[
-    "ls", "list", "why", "view", "info", "show", "outdated", "config", "root", "bin", "prefix", "pkg", "help", "version", "search",
+    "ls", "list", "why", "view", "info", "show", "outdated", "config", "root", "bin", "prefix", "pkg", "help",
+    "version", "search",
 ];
 
 /// Whether these words start a build, a test run or a server: what takes the machine for a while.
@@ -247,7 +248,16 @@ fn starts(words: &[String]) -> Option<StartKind> {
         "npx" | "pnpx" | "bunx" => run(!verb.is_empty()),
         "cargo" => run(!matches!(
             verb,
-            "" | "fmt" | "metadata" | "tree" | "add" | "remove" | "search" | "locate-project" | "pkgid" | "help" | "version"
+            "" | "fmt"
+                | "metadata"
+                | "tree"
+                | "add"
+                | "remove"
+                | "search"
+                | "locate-project"
+                | "pkgid"
+                | "help"
+                | "version"
         )),
         "go" => run(matches!(verb, "build" | "test" | "run" | "vet" | "install" | "generate" | "tool")),
         "dotnet" => run(matches!(verb, "build" | "test" | "run" | "restore" | "publish" | "pack" | "watch")),
@@ -300,7 +310,9 @@ mod tests {
         ] {
             assert_eq!(kind(line), Some(StartKind::Build), "{line}");
         }
-        for line in ["npm run dev", "pnpm --filter web dev:app", "npx vite preview", "python -m http.server 8000", "npm start"] {
+        for line in
+            ["npm run dev", "pnpm --filter web dev:app", "npx vite preview", "python -m http.server 8000", "npm start"]
+        {
             assert_eq!(kind(line), Some(StartKind::Server), "{line}");
         }
         for line in [

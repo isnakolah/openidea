@@ -173,7 +173,8 @@ mod tests {
                 lines,
             }],
         };
-        let both = merge([suite(vec![line(0, 1, 1), line(1, 0, 0)]), suite(vec![line(1, 2, 2), line(4, 0, 0)])]).unwrap();
+        let both =
+            merge([suite(vec![line(0, 1, 1), line(1, 0, 0)]), suite(vec![line(1, 2, 2), line(4, 0, 0)])]).unwrap();
         assert_eq!(both.runner, "lcov");
         assert_eq!(both.files[0].lines, [line(0, 1, 1), line(1, 2, 2), line(4, 0, 0)]);
         assert_eq!((both.files[0].lines_total, both.files[0].lines_covered), (3, 2));

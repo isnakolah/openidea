@@ -401,14 +401,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> 
                 talk::say(c, Some(id), MessageKind::Notice, "Factory", note);
             }
             let text = format!("Pull request {number} was merged");
-            outside::mark(
-                work::get_mut(c.state, id)?,
-                outside::PULL_REQUESTS,
-                CardUpdateKind::Merged,
-                None,
-                text,
-                now,
-            );
+            outside::mark(work::get_mut(c.state, id)?, outside::PULL_REQUESTS, CardUpdateKind::Merged, None, text, now);
             c.effect(Some(id), EffectKind::CleanUp { task: Some(id) });
         }
         PullRequestState::Abandoned if before.state == PullRequestState::Open => {

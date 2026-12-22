@@ -99,9 +99,10 @@ pub fn unchanged(state: &crate::state::State, tickets: &[MirroredTicket]) -> boo
         if ours.peek().is_some() {
             return ours.all(|t| outside::is_read(t, k));
         }
-        state.tasks.values().any(|t| {
-            t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state
-        })
+        state
+            .tasks
+            .values()
+            .any(|t| t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
     };
     let still = |m: &Mirror| m.gone || tickets.iter().any(|k| k.mirror.key == m.key);
     tickets.iter().all(shown) && state.tasks.values().filter_map(|t| t.card.mirror.as_ref()).all(still)
