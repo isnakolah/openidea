@@ -9,7 +9,8 @@ import { RetroPane } from "../manage/Retro";
 import { day, when } from "../shared/format";
 import { Avatar, ChangeRows, FactoryRow, LinkedText, PriorityTag, SizeTag, stateWord } from "../shared/ui";
 import { act, useFactory } from "../store";
-import { askLead, editCard, orderPlanned } from "./menu";
+import { writeToLead } from "../place/Conversation";
+import { editCard, orderPlanned } from "./menu";
 import { isEarlier, isFixed, isHeld, reorder } from "./model";
 import { editPlan, PlanForm, usePlanDraft } from "./PlanForm";
 import { usePlanView } from "./planView";
@@ -141,7 +142,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
               <p className={styles.quiet}>
                 {tx("Nothing is planned.")}{" "}
                 {!fixed && (
-                  <button type="button" className={styles.link} onClick={() => askLead("")}>
+                  <button type="button" className={styles.link} onClick={() => writeToLead(null)}>
                     {tx("Ask the Lead for something")}
                   </button>
                 )}
@@ -188,7 +189,7 @@ function Plan({ factory }: { factory: FactorySnapshot }) {
             </p>
             <p>
               {tx(
-                "Only a Tester can pass a check, on the exact candidate. The whole suite runs again before a version is made.",
+                "Every check is tried on what was built, never by who built it. The whole suite runs again before a version is made.",
               )}
             </p>
           </article>
@@ -448,7 +449,7 @@ function Agreement({ factory }: { factory: FactorySnapshot }) {
               <button type="button" className={styles.link} onClick={() => editPlan(factory.projectId, plan)}>
                 {tx("Edit the Plan")}
               </button>
-              <button type="button" className={styles.link} onClick={() => askLead(tx("About the plan: "))}>
+              <button type="button" className={styles.link} onClick={() => writeToLead(null, tx("About the plan: "))}>
                 {tx("Ask the Lead to change it")}
               </button>
             </p>

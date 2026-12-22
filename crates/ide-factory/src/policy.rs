@@ -55,6 +55,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::PickUp { .. }
         | A::PassOn { .. }
         | A::BlockDelivery { .. }
+        | A::Tell { .. }
         | A::Stuck { .. }
         | A::AskAccess { .. }
         | A::DesignComment { .. }
@@ -164,7 +165,7 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
             Err(denied("Members take and hand over tasks. Assign the task, or say what to change in its conversation."))
         }
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
-        A::RecordChange { .. } => Err(denied("This record is the Lead's.")),
+        A::RecordChange { .. } | A::Tell { .. } => Err(denied("This record is the Lead's.")),
         _ => Ok(()),
     }
 }

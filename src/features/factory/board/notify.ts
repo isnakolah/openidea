@@ -5,7 +5,7 @@ import type { Decision, FactorySnapshot } from "@/platform/ipc";
 import { notifications } from "@/workbench/contributions";
 import { useFactory } from "../store";
 import { lead, leadAway, waitingDecisions } from "./model";
-import { leadShown } from "./panels";
+import { agentsShown } from "./panels";
 
 const STORE = "factory.told";
 const KEPT = 200;
@@ -46,8 +46,6 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
   if (!factory.host.connected) return;
   const { projectId } = factory;
   const waiting = waitingDecisions(factory);
-  // The question is on screen already when the Lead is.
-  const seen = leadShown();
   for (const d of waiting) {
     // A new revision is a new question.
     if (!first(keyOf(projectId, `${d.id}:${d.revision}`))) continue;
@@ -59,17 +57,15 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
       body: d.why ?? d.recommendation ?? undefined,
       verbatim: true,
       sticky: true,
-      balloon: !seen,
+      balloon: !agentsShown(),
       actions: [
-        { label: tx("Show the Question"), run: () => void executeAction("factory.lead.open") },
-        ...(d.task === null
-          ? []
-          : [
-              {
-                label: tx`Open #${d.task}`,
-                run: () => void executeAction("factory.task.open", { task: d.task }),
-              },
-            ]),
+        {
+          label: tx("Answer"),
+          run: () =>
+            void (d.task === null
+              ? executeAction("factory.lead.open")
+              : executeAction("factory.task.open", { task: d.task })),
+        },
       ],
     });
   }
@@ -88,15 +84,10 @@ export function announce(factory: FactorySnapshot, before: FactorySnapshot | nul
       title: tx("The Lead is not answering"),
       body: tx("Work in progress continues. Nothing new starts until it is back."),
       verbatim: true,
-      balloon: !seen,
+      balloon: !agentsShown(),
       actions: [{ label: tx("Show"), run: () => void executeAction("factory.lead.open") }],
     });
 }
-
-/** The Lead shows the questions themselves: a balloon beside them would say it twice. */
-export const questionsSeen = (waiting: readonly Decision[]) => {
-  for (const d of waiting) notifications().expire?.(balloon(d));
-};
 
 /** Opening a project brings its tabs and the Lead up first; what waits may be on screen by then. */
 const SETTLE_MS = 2000;

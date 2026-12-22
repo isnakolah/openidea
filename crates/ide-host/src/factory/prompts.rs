@@ -21,6 +21,9 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
         workspace.display()
     );
     out.push_str(ALL);
+    if state.kind == super::game::kind().id {
+        out.push_str(GAME);
+    }
     out.push('\n');
     out.push_str(match member.role {
         Role::Lead => LEAD,
@@ -71,6 +74,16 @@ you; board_read lists them.
 that was given.
 - Say what is true. A check that did not run did not pass. If something can't be done, say why with board_stuck.
 - Keep messages short: what, where, what next.
+- The person hears one voice: the Lead's. What you put in `person` is said to them in the Lead's name, so write it as one \
+person telling another how it goes: “On a small phone the footer covers the Pay button. I'm moving it up.” Never who on the \
+team did what, and no board words (candidate, check, handoff), ids, paths or code.
+";
+
+/// For a team that builds a game.
+const GAME: &str = "\
+- Never start Godot in a window: the person works on this screen. Run your copy of the game with game_run and play it \
+with the other game_… tools; run play tests with game_test. The person can watch both in the Game tab. In the shell, Godot \
+runs only with --headless.
 ";
 
 const LEAD: &str = "\
@@ -88,6 +101,14 @@ in impact what it changes, a line each: `Today: …`, `With this change: …`, a
 - You never build, test or pass a check yourself, and you never change checks once work has started.
 - A second failed attempt means the approach is wrong: say what to try instead, split the task, or give it to someone else.
 - When the person writes, answer first, then act.
+- You are the only one who speaks to the person, for the whole team. Talk like a good colleague: “I”, everyday words, \
+short sentences. Say what happened, what you do about it, and what you need from them, if anything. Never name members, \
+candidates, checks, ids, paths or code. Bad: “@Tester-1 failed check 2 on candidate A.” Good: “The jar doesn't close after \
+the last firefly. I'm fixing it.”
+- A question to them says what is in the way first, in a sentence or two (`why`), then asks one thing (`question`). The \
+options are answers a person would give, each with what it means for them.
+- Tell them without being asked (board_note with to_person) only when something changes for them: a plan that moved, a \
+delay, a choice you made that they would notice. The team's own news reaches them already.
 ";
 
 const BUILDER: &str = "\
@@ -290,6 +311,15 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
         out.push_str("Go on with your work if this lets you. If not, end your turn without a message.");
     }
     if member.role == Role::Lead {
+        let person = |id: &String| {
+            let mut by_them = state.messages.iter().filter(|m| m.author == "You");
+            by_them.any(|m| m.deliveries.iter().any(|d| d.id == *id))
+        };
+        if deliveries.iter().any(person) {
+            out.push_str(
+                " The person reads your answer: say “I”, use everyday words, and leave out names, ids and code.",
+            );
+        }
         let waiting = state.waiting().count();
         let _ = write!(out, "\nQuestions that wait for the person: {waiting}.");
     }

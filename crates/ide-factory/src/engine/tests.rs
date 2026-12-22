@@ -825,6 +825,65 @@ fn a_stronger_model_lasts_as_long_as_its_task() {
 }
 
 #[test]
+fn a_tester_thinks_harder_about_a_hard_test() {
+    let mut w = World::new(2, 1);
+    let of = |w: &World, name: &str| {
+        let m = w.state.member(name).unwrap();
+        (m.model.clone().unwrap(), m.effort.clone().unwrap_or_default())
+    };
+    assert_eq!(of(&w, "Lead"), ("claude-opus-5-6".into(), "high".into()));
+    assert_eq!(of(&w, "Builder-1"), ("claude-opus-5-6".into(), "low".into()));
+
+    let small = w.add(new_task("Small"));
+    w.start_all();
+    w.hand_over(small, &["src/a.ts"], "").unwrap();
+    assert_eq!(w.task(small).holder(), Some("Tester-1"));
+    assert_eq!(of(&w, "Tester-1"), ("claude-sonnet-5-6".into(), "medium".into()));
+    w.start_all();
+    w.report(small, &[0]).unwrap();
+    w.start_all();
+    w.hand_over(small, &["src/a.ts"], "").unwrap();
+    assert_eq!(of(&w, "Tester-1").1, "high", "it came back once");
+    w.start_all();
+    w.report(small, &[]).unwrap();
+    w.land(small);
+    w.start_all();
+    assert_eq!(of(&w, "Tester-1").1, "medium");
+
+    let large = w.add(NewTask { size: TaskSize::Large, ..new_task("Large") });
+    w.start_all();
+    w.hand_over(large, &["src/b.ts"], "").unwrap();
+    assert_eq!(of(&w, "Tester-1").1, "high");
+    // Another effort than the usual one was somebody's choice.
+    w.state.team.iter_mut().find(|r| r.role == Role::Tester).unwrap().effort = Some("low".into());
+    w.tick(1.0);
+    assert_eq!(of(&w, "Tester-1").1, "low");
+}
+
+#[test]
+fn a_factory_from_before_takes_over_the_new_models_once() {
+    let mut w = World::new(1, 1);
+    let first = |w: &mut World| {
+        for (role, model) in crate::setup::FIRST_MODELS {
+            let r = w.state.team.iter_mut().find(|r| r.role == role).unwrap();
+            (r.model, r.effort) = (Some(model.into()), None);
+        }
+    };
+    first(&mut w);
+    w.state.team[1].model = Some("claude-opus-5-5".into());
+    w.state.book.team_edition = 0;
+    w.tick(1.0);
+    let models: Vec<_> = w.state.team.iter().map(|r| (r.model.clone().unwrap(), r.effort.clone())).collect();
+    assert_eq!(models[0], ("claude-opus-5-6".into(), Some("high".into())));
+    assert_eq!(models[1], ("claude-opus-5-5".into(), None), "the person picked this one");
+    assert_eq!(models[2], ("claude-sonnet-5-6".into(), Some("medium".into())));
+    // Picked again later, it stays.
+    first(&mut w);
+    w.tick(1.0);
+    assert_eq!(w.state.team[0].model.as_deref(), Some("claude-fable-5-2"));
+}
+
+#[test]
 fn a_pause_holds_everything_and_goes_on_where_it_was() {
     let mut w = World::new(1, 1);
     let id = w.add(new_task("Sign in"));
@@ -1102,6 +1161,52 @@ fn a_request_is_passed_on_or_blocked_with_a_reason() {
     let delivery = ask(&mut w);
     w.by("Builder-1", FactoryAction::BlockDelivery { delivery, reason: "No design yet".into() }).unwrap();
     assert_eq!(all(&w), [("Builder-1".to_owned(), DeliveryState::Blocked)]);
+}
+
+#[test]
+fn the_person_talks_with_the_lead_alone() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.you(text(id, "Can it remember me?")).unwrap();
+    let asked = w.state.messages.last().unwrap().clone();
+    let to: Vec<_> = asked.deliveries.iter().map(|d| d.member.as_deref()).collect();
+    assert_eq!(to, [Some("Lead")], "words on a task reach the Lead without naming it");
+    let reply = |text: &str| FactoryAction::Post {
+        task: Some(id),
+        text: text.into(),
+        reply_to: Some(asked.id.clone()),
+        proof: vec![],
+        pin: None,
+    };
+    w.by("Lead", reply("Yes, for a month.")).unwrap();
+    assert_eq!(w.state.messages.last().unwrap().kind, MessageKind::Told);
+
+    let tell = |text: &str| FactoryAction::Tell { task: Some(id), text: text.into(), proof: vec![] };
+    let wakes = w.effects.len();
+    w.by("Builder-1", tell("You can sign in now, @Lead.")).unwrap();
+    let said = w.state.messages.last().unwrap().clone();
+    assert_eq!(
+        (said.author.as_str(), said.kind, said.text.as_str(), said.deliveries.len()),
+        ("Lead", MessageKind::Told, "You can sign in now, Lead.", 0),
+        "whoever writes it, the Lead says it"
+    );
+    w.by("Builder-1", tell("You can sign in now, Lead.")).unwrap();
+    assert_eq!(w.state.messages.last().unwrap().id, said.id, "the same news is told once");
+    assert_eq!(w.effects.len(), wakes, "and it wakes nobody");
+    assert!(w.you(tell("Hello")).is_err());
+}
+
+#[test]
+fn an_answer_in_ones_own_words_starts_the_next_round() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Drag"));
+    w.state.tasks.get_mut(&id).unwrap().person_judges = vec!["Does it feel right?".into()];
+    w.build(id);
+    assert!(w.answer("own", None).is_err(), "it needs the words");
+    w.answer("own", Some("Heavier, like a real table")).unwrap();
+    assert_eq!(w.is(id), TaskState::Building);
+    assert_eq!(w.state.messages.iter().rev().find(|m| m.author == "You").unwrap().text, "Heavier, like a real table");
 }
 
 /// A small generator, so that a failing sequence can be run again by its seed.

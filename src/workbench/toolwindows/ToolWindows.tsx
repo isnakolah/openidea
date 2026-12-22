@@ -852,7 +852,7 @@ function ToolWindowActionsBar({ tw, className }: { tw: ToolWindowContribution; c
 
   return (
     <>
-      <div className={clsx(styles.headerActions, className)}>
+      <div className={clsx(styles.headerActions, tw.actionsShown && styles.headerActionsShown, className)}>
         {Actions && (
           <div className={styles.headerContributedActions}>
             <Actions id={tw.id} />

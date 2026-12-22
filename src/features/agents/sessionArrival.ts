@@ -1,7 +1,7 @@
 /**
- * What a checkout's window is told when the frame swaps to it for a session: each checkout of a
- * project has a window of its own, and the session opens in that one before it is shown, so the
- * swap lands on the finished picture.
+ * What a checkout's window is told when the frame swaps to it to edit where a session works: each
+ * checkout of a project has a window of its own, and the session opens in that one before it is
+ * shown, so the swap lands on the finished picture.
  */
 import type { AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
@@ -28,14 +28,12 @@ const trimmed = (path: string) => path.replace(/[\\/]+$/, "");
 const within = (path: string, root: string) => path === root || path.startsWith(`${root}/`);
 
 /**
- * Whether session `task` works in a checkout of the project other than the one this window has:
- * a worktree of its own, or the project's own checkout seen from the window of a worktree.
- * Opening the session then goes there, so a chat is always shown where its changes happen. A
- * session that works outside the project (one imported from another folder) opens where it is
- * asked for.
+ * Whether session `task` works on other files than this window has open: in a worktree of its own,
+ * or in the project's own checkout seen from the window of a worktree. A session that works
+ * outside the project (one imported from another folder) does not count.
  */
-export function worksElsewhere(task: Pick<AgentTask, "cwd" | "isolation">): boolean {
-  if (!task.cwd || !checkoutsHaveWindows() || isOpenHere(task.cwd)) return false;
+export function hasOwnFiles(task: Pick<AgentTask, "cwd" | "isolation">): boolean {
+  if (!task.cwd || isOpenHere(task.cwd)) return false;
   if (task.isolation === "worktree") return true;
   const project = useProject.getState().project;
   if (!project) return false;
@@ -45,3 +43,7 @@ export function worksElsewhere(task: Pick<AgentTask, "cwd" | "isolation">): bool
   // From a worktree's window, the project's own checkout is the other place it can be.
   return !!project.repositoryRoot && within(cwd, trimmed(project.repositoryRoot));
 }
+
+/** Whether going to where session `task` works shows another window: that checkout's own. */
+export const worksElsewhere = (task: Pick<AgentTask, "cwd" | "isolation">): boolean =>
+  checkoutsHaveWindows() && hasOwnFiles(task);

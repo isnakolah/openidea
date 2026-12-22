@@ -127,7 +127,7 @@ describe("switchToWorkItem", () => {
     await switchToWorkItem(item("there"), "chat");
     expect(opened).not.toHaveBeenCalled();
     // Open Chat Only keeps the session in this window, away from its checkout.
-    expect(openTask).toHaveBeenCalledWith("there", { here: true });
+    expect(openTask).toHaveBeenCalledWith("there");
     await switchToWorkItem(item("there"), "window");
     expect(opened).toHaveBeenCalledWith({ path: "/project.worktrees/8423", newWindow: true });
     expect(useProject.getState().project?.root).toBe("/project");

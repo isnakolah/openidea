@@ -1,0 +1,156 @@
+.window {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.windowTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 24px;
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  font-weight: 600;
+}
+.windowTitle:hover {
+  background: var(--bg-toolbar-hover);
+}
+.windowTitle:focus-visible,
+.foldedRow:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.search {
+  flex: none;
+  margin: 0 var(--space-2) var(--space-1-5);
+}
+/* The list has what it needs, up to nearly half: the rest is for the conversation. */
+.listArea {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  min-height: 0;
+}
+.noMatch {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-3);
+  color: var(--fg-muted);
+}
+.folded {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 45%;
+  padding: 0 6px var(--space-2);
+  overflow: auto;
+}
+.foldedRow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
+  text-align: start;
+}
+.current {
+  background: var(--bg-tree-selected);
+}
+.asks {
+  background: var(--bg-feedback-warning);
+}
+.position {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.none {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: 6px 8px;
+  color: var(--fg-muted);
+}
+.popup {
+  display: flex;
+  flex-direction: column;
+  max-height: min(480px, 70vh);
+  padding-top: 6px;
+}
+.lower {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.divided {
+  border-top: 1px solid var(--border);
+}
+.conversation {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* Kept as it was, and out of the way of the keyboard and of screen readers. */
+.behind,
+.body.behind {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content-visibility: hidden;
+  visibility: hidden;
+}
+.title {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+}
+.title > [role="radiogroup"] {
+  flex: none;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.name {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tools {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-inline-start: auto;
+}
+.body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}

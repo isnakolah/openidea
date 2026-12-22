@@ -489,6 +489,9 @@ impl Judge<'_> {
                 self.read(path, cwd)?;
             }
         }
+        if opens_godot(&program, &args) {
+            return Err(GODOT_WINDOW.into());
+        }
         if OUTSIDE.contains(&program.as_str()) {
             return refuse(&format!("{program} acts outside the project"));
         }
@@ -685,6 +688,23 @@ fn role_word(role: Role) -> &'static str {
         Role::Reviewer => "Reviewer",
         Role::Specialist => "Specialist",
     }
+}
+
+const GODOT_WINDOW: &str = "This opens Godot in a window of its own over the person's work. Run and play your copy of \
+the game with game_run, game_input and game_screenshot, and its play tests with game_test: they stay out of the way, and \
+the person can watch them in the Game tab. A script or an import that needs no picture may run with --headless.";
+
+/// Whether the command starts Godot with something to see. A script that starts it itself can't be told from here.
+fn opens_godot(program: &str, args: &[&str]) -> bool {
+    // `Godot_v4.8-stable_mono`, `$GODOT_BIN`
+    let is_godot = |word: &str| {
+        let name = word.trim_end_matches('/').rsplit('/').next().unwrap_or(word);
+        let name = name.trim_start_matches(['$', '{']).to_lowercase();
+        name.starts_with("godot") && ![".sh", ".py", ".js", ".ts", ".rb"].iter().any(|end| name.ends_with(end))
+    };
+    let silent = |a: &&str| matches!(*a, "--headless" | "--version" | "--help" | "-h");
+    let starts = is_godot(program) || program == "open" && args.iter().any(|a| is_godot(a) || a.ends_with(".godot"));
+    starts && !args.iter().any(silent)
 }
 
 fn squeeze(text: &str) -> String {
@@ -1339,6 +1359,37 @@ mod tests {
         }
         assert_eq!(s.run("Tester-1", "npm test"), Ok(()));
         assert!(s.run("Tester-1", "git commit -am fix").is_err());
+    }
+
+    #[test]
+    fn godot_opens_no_window_of_its_own() {
+        let s = scene();
+        for line in [
+            "/Applications/Godot_mono.app/Contents/MacOS/Godot --path .",
+            "godot --path . --script res://playtests/run.gd",
+            "GODOT=/opt/godot4; $GODOT --path .",
+            "\"${GODOT_BIN}\" -e",
+            "cd src && timeout 60 Godot_v4.8-stable_mono_linux.x86_64 res://main.tscn",
+            "bash -c 'nohup godot4 . &'",
+            "open -a Godot project.godot",
+            "open -n /Applications/Godot.app --args --path .",
+            "open project.godot",
+        ] {
+            for who in ["Builder-1", "Tester-1"] {
+                let refused = s.run(who, line).unwrap_err();
+                assert!(refused.contains("game_run") && refused.contains("--headless"), "{line}: {refused}");
+            }
+        }
+        for line in [
+            "godot --headless --path . --script res://playtests/run.gd",
+            "/Applications/Godot_mono.app/Contents/MacOS/Godot --version",
+            "GODOT=/opt/godot4; $GODOT --headless --import --path .",
+            "grep -rn godot src",
+            "which godot",
+            "./tools/godot-check.sh",
+        ] {
+            assert_eq!(s.run("Tester-1", line), Ok(()), "{line}");
+        }
     }
 
     #[test]

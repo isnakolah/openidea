@@ -24,7 +24,6 @@ const FILE = { kind: "file", key: "/p/a.ts" };
 beforeEach(() => {
   editor.close.mockReset().mockResolvedValue(true);
   editor.open.mockReset();
-  useAgents.setState({ sessionLocation: "editor" });
 });
 
 describe("Close Agent Task", () => {
@@ -42,18 +41,17 @@ describe("Close Agent Task", () => {
   it("Close and New opens the New Task page, unless closing was cancelled", async () => {
     editor.active = SESSION;
     await closeAndNewTask();
-    expect(editor.open).toHaveBeenCalledWith(expect.objectContaining({ kind: "agent-home" }), { focus: true });
+    expect(useAgents.getState().homeOpen).toBe(true);
 
-    editor.open.mockClear();
+    useAgents.setState({ homeOpen: false });
+    editor.active = SESSION;
+    editor.close.mockReset().mockResolvedValue(false);
+    await closeAndNewTask();
+    expect(useAgents.getState().homeOpen).toBe(false);
+
+    // Nothing to close: the New page opens all the same.
     editor.active = FILE;
     await closeAndNewTask();
-    expect(editor.close).toHaveBeenCalledTimes(1);
-    expect(editor.open).toHaveBeenCalledTimes(1);
-
-    editor.open.mockClear();
-    editor.active = SESSION;
-    editor.close.mockResolvedValue(false);
-    await closeAndNewTask();
-    expect(editor.open).not.toHaveBeenCalled();
+    expect(useAgents.getState().homeOpen).toBe(true);
   });
 });

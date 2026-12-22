@@ -26,6 +26,7 @@ vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<object>()),
   maybeEditorService: () => editor,
   toolWindowService: () => ({ show }),
+  pickAgent: () => {},
 }));
 
 const { keepTabs, openTab, BOARD, PLAN } = await import("./tabs");
@@ -42,10 +43,10 @@ beforeEach(() => {
 });
 afterEach(() => stop());
 
-it("opens Work and Plan for a project with a factory, Work in front", async () => {
+it("opens the one tab on the board for a project with a factory", async () => {
   useFactory.setState({ factory: tableForTwo() });
   await settle();
-  expect(keys()).toEqual([BOARD, PLAN]);
+  expect(keys()).toEqual([BOARD]);
   expect(front()).toBe(BOARD);
 });
 
@@ -60,7 +61,7 @@ it("keeps the file the person was in in front", async () => {
   tabs = [file()];
   useFactory.setState({ factory: tableForTwo() });
   await settle();
-  expect(keys()).toEqual([BOARD, PLAN, "/a.ts"]);
+  expect(keys()).toEqual([BOARD, "/a.ts"]);
   expect(front()).toBe("/a.ts");
 });
 
@@ -72,17 +73,17 @@ it("does not cover a tab asked for meanwhile", async () => {
   expect(front()).toBe(PLAN);
 });
 
-it("opens them once: a tab the person closed stays closed", async () => {
+it("opens it once: a tab the person closed stays closed", async () => {
   const factory = tableForTwo();
   useFactory.setState({ factory });
   await settle();
-  editor.closeInput(PLAN);
+  editor.closeInput(BOARD);
   useFactory.setState({ factory: { ...factory, revision: factory.revision + 1 } });
   await settle();
-  expect(keys()).toEqual([BOARD]);
+  expect(keys()).toEqual([]);
 });
 
-it("takes them away when the project has no factory any more", async () => {
+it("takes it away when the project has no factory any more", async () => {
   useFactory.setState({ factory: tableForTwo() });
   await settle();
   useFactory.setState({ factory: null });

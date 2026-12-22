@@ -22,6 +22,7 @@ vi.mock("@/workbench/contributions", async (original) => ({
     activeInput: () => null,
     activePath: () => null,
   }),
+  toolWindowService: () => ({ show: vi.fn(), isVisible: () => true }),
 }));
 
 const ROOT = "/w";
@@ -38,8 +39,9 @@ function setup(tasks: AgentTask[], lastComposer = tasks[0]?.id ?? HOME) {
     tasks: new Map(tasks.map((t) => [t.id, t])),
     providers: [{ id: "claude", name: "Claude" } as never],
     composers: new Map(),
+    docked: null,
+    homeOpen: false,
     lastComposer,
-    sessionLocation: "editor",
     changes: new Map(),
     turnChanges: new Map(),
     entries: new Map(),
@@ -119,6 +121,9 @@ describe("agents.enqueue", () => {
   it("goes on in the chat it is asked for, unless that was archived", async () => {
     setup([task("t", "ready"), task("w", "ready", 5), task("old", "archived")]);
     await enqueue({ text: "Fix", origin: "askBox", task: "w" });
+    // It shows the chat the message went to; the person goes back to theirs.
+    expect(useAgents.getState().docked).toBe("w");
+    useAgents.setState({ docked: "t" });
     await enqueue({ text: "Fix", origin: "askBox", task: "old" });
     await enqueue({ text: "Fix", origin: "askBox", task: "gone" });
     expect(backend.prompt.mock.calls.map((c) => c[0])).toEqual(["w", "t", "t"]);
@@ -134,6 +139,7 @@ describe("agents.enqueue", () => {
     });
 
     backend.create.mockReset();
+    setup([], HOME);
     updateComposer(HOME, { ...emptyDraft(), text: "Draft in progress" });
     await enqueue({ text: "Why trim?", context, origin: "askBox" });
     expect(backend.create).not.toHaveBeenCalled();

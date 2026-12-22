@@ -21,7 +21,8 @@ import { useFactory } from "../store";
 import { FlowLine } from "./Flow";
 import { CARD_DRAG, Lane } from "./Lane";
 import { useKept } from "./kept";
-import { askLead, cardMenu, orderPlanned } from "./menu";
+import { writeToLead } from "../place/Conversation";
+import { cardMenu, orderPlanned } from "./menu";
 import {
   doneShown,
   FIRST_SHOWN,
@@ -196,16 +197,15 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
     [offline, select],
   );
   const onSelect = useCallback((card: TaskCard) => select(card.id), [select]);
-  const members = factory.members;
   const menu = useCallback(
     (card: TaskCard, at: { x: number; y: number }) => {
       select(card.id);
-      showContextMenu(at, cardMenu(card, { members, planned, offline, fixed }), {
+      showContextMenu(at, cardMenu(card, { planned, offline, fixed }), {
         owner: root.current,
         title: `#${card.id} ${card.title}`,
       });
     },
-    [members, planned, offline, fixed, select],
+    [planned, offline, fixed, select],
   );
 
   const place = async (id: number, next: number[]) => {
@@ -368,7 +368,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
               ? link(tx("Show fewer"), { allPlanned: false })
               : null}
           {!fixed && !bare && more === 0 && (
-            <button type="button" className={styles.ask} onClick={() => askLead("")}>
+            <button type="button" className={styles.ask} onClick={() => writeToLead(null)}>
               <Icon name="plus" size={14} />
               {tx("Ask the Lead")}
             </button>
@@ -471,16 +471,15 @@ function Empty({
         if (first && next && factory.flow.state === "flowing")
           return (
             <>
-              <Spinner size={12} /> <b>{tx("Assigning.")}</b>{" "}
-              {tx`The Lead gives #${next.id} ${next.title} to a Builder.`}
+              <Spinner size={12} /> <b>{tx("Assigning.")}</b> {tx`#${next.id} ${next.title} is about to start.`}
             </>
           );
-        return tx("Cards move here when a Builder starts.");
+        return tx("Cards move here when work on them starts.");
       }
       case "testing":
         return first
-          ? tx("When a Builder finishes a card, a Tester checks it here.")
-          : tx("A Tester checks every card. A Builder cannot pass their own work.");
+          ? tx("What is built is tried out here.")
+          : tx("Every card is tried out here, never by who built it.");
       case "needsYou":
         return bare || first ? tx("Only what you kept for yourself arrives here.") : tx("Nothing is waiting for you.");
       case "done":
@@ -492,7 +491,7 @@ function Empty({
   return state === "planned" && !factory.host.connected ? null : (
     <div className={styles.empty}>
       {state === "planned" && bare ? (
-        <button type="button" onClick={() => askLead("")}>
+        <button type="button" onClick={() => writeToLead(null)}>
           {text()}
         </button>
       ) : (

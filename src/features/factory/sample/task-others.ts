@@ -8,7 +8,7 @@ import { placed, sessionOf } from "./task42";
 
 /** #47, planned and next. */
 export const task47 = (): TaskDetail =>
-  detailOf(card(47, { next: true, line: "Starts when a Builder is free, in about 20 minutes" }), {
+  detailOf(card(47, { next: true, line: "Starts as soon as there is room, in about 20 minutes" }), {
     goal: "A guest who books a table gets an email with everything they need to turn up.",
     includes: [
       "One email, sent when the booking is saved",
@@ -313,22 +313,6 @@ export const task43Handoffs = (): TaskDetail => {
   );
 };
 
-/** #44: three requests for access that did not simply end in yes. */
-/** #44 with a question of the person's: still waiting, or answered while they were on another task. */
-export function task44Asked(answered: boolean): TaskDetail {
-  const detail = task44();
-  const question = say("q1", "You", "10:19", "@Builder-2 Does the message still say how long the table is held?", {
-    task: 44,
-    deliveries: [
-      delivery("Builder-2", "Builder-2", answered ? "answered" : "queued", answered ? "10:23" : "10:19", {
-        answer: answered ? "q2" : null,
-      }),
-    ],
-  });
-  const answer = say("q2", "Builder-2", "10:23", "Yes, ten minutes, in the first line.", { task: 44, replyTo: "q1" });
-  return { ...detail, messages: [...detail.messages, question, ...(answered ? [answer] : [])] };
-}
-
 export const task44 = (): TaskDetail => {
   const branch = "factory/44-payment-copy";
   return detailOf(card(44, { state: "building", people: ["Builder-2"], sinceMs: at("09:32") }), {
@@ -412,8 +396,8 @@ const ASK_50 = `@Lead The message in #44 says the table is held, but the card is
 /** The question of #50 with everything needed to answer it. */
 export const holdDecision = {
   ...paymentRule,
-  question: "Let Builder 2 change this payment rule?",
-  why: "The card would be authorised when the table is held, not when the booking is confirmed",
+  question: "Should I check the card earlier?",
+  why: "It's about money, so I'd like you to decide. Guests would find out about a bad card while there is still time to use another one. I would do it.",
   recommendation:
     "A customer finds out about a bad card while there is still time to use another one. The change is one file and stays inside the $60 limit. The cost to customers: a reserved $20.00 shows on their statement earlier.",
   impact: [
@@ -426,8 +410,8 @@ export const holdDecision = {
   options: [
     {
       id: "allow",
-      label: "Allow for #50 only",
-      detail: "Builder 2 edits this one file. The access ends when the change goes to a Tester.",
+      label: "Yes, check it earlier",
+      detail: "One file changes. Their bank shows $20 as held until they confirm.",
       recommended: true,
     },
     {
@@ -438,8 +422,8 @@ export const holdDecision = {
     },
     {
       id: "decline",
-      label: "Decline",
-      detail: "The rule stays as it is and #50 closes. #44 is not affected.",
+      label: "No, keep it as it is",
+      detail: "Nothing changes, and I drop this task.",
       recommended: false,
     },
   ],

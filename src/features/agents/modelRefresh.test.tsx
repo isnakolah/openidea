@@ -74,6 +74,7 @@ vi.mock("@/workbench/contributions", async (original) => ({
     openTabs: () => [],
     closeInput: () => false,
   }),
+  toolWindowService: () => ({ show: () => {}, isVisible: () => true }),
   notifications: () => ({ notify: backend.notify }),
 }));
 

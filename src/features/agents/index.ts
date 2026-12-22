@@ -21,9 +21,9 @@ import {
   maybeEditorService,
   notifyTabTitlesChanged,
   provideAgentsService,
+  provideTalk,
   registerAgentContextSource,
   registerChatCardRenderer,
-  registerEditorDropHandler,
   registerEditorKind,
   registerMenuGroup,
   registerMenuSlotItem,
@@ -36,13 +36,17 @@ import {
   useWorkbenchSlots,
 } from "@/workbench/contributions";
 import { useAttentionCount } from "./sessions/attention";
-import { sessionSlotActions } from "./sessions/SessionButtons";
 import { SessionWidget } from "./sessions/SessionWidget";
-import { newSession, useSessionsUi } from "./sessions/sessionsState";
+import { useSessionsUi } from "./sessions/sessionsState";
 import { commandsAsks, suggestionAsks } from "./requests/cardAsks";
 import { workflowActions } from "./sessions/workflowActions";
 import { activateSettingsPages } from "./settingsPages";
 import { activateFollow } from "./follow";
+import { activateLive } from "./live";
+import { recentRowActions } from "./place/recentRows";
+import { activateOwnSource } from "./place/ownSource";
+import { activateAgentsTab } from "./place/place";
+import { Talk, writeIn } from "./talk/Talk";
 import { loadHomeDir } from "./home";
 import {
   AUTOMATIONS_KIND,
@@ -56,7 +60,6 @@ import {
   SESSION_KIND,
   SWARM_KIND,
   swarmKey,
-  TASK_DRAG,
   TOOL_WINDOW,
 } from "./model";
 import { collectBatchTasks } from "./compareModel";
@@ -106,6 +109,8 @@ import {
   draftAgentIcon,
   hasUnsentImages,
   loadEntries,
+  dockLateTabs,
+  newMessage,
   openHome,
   openTaskWithPrompt,
   refreshModels,
@@ -117,7 +122,6 @@ import {
   trackPromptHistory,
   trackRemovedElsewhere,
   useAgents,
-  sessionLocation,
 } from "./store";
 import { useSwarms } from "./swarm";
 import { TaskStatusMark } from "./TaskStatusMark";
@@ -217,6 +221,11 @@ export function activate(): () => void {
     installProjectWorkflow(),
     activateTaskWindows(),
     activateFollow(),
+    activateLive(),
+    // A window of its own shows one conversation and has no list to pick from.
+    ...(auxiliaryWindow()
+      ? []
+      : [activateOwnSource(), activateAgentsTab(), provideTalk({ Talk, write: writeIn }), dockLateTabs()]),
     activateWorkItems(),
     trackAutomationPromptDirty(),
     trackUnsentImages(),
@@ -247,7 +256,7 @@ export function activate(): () => void {
       ...retargetActions,
       ...workflowActions,
       ...sessionEnvironmentActions,
-      ...sessionSlotActions,
+      ...recentRowActions,
     ]),
     registerChatCardRenderer(
       "suggestion",
@@ -339,8 +348,9 @@ export function activate(): () => void {
       component: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsView), { prefetch: true }),
       headerMenu: useAgentsHeaderMenu,
       plainTitle: true,
-      headerActions: lazyComponent(() => import("./AgentsView").then((m) => m.AgentsHeaderActions)),
-      // The same count as the title bar's session widget.
+      size: 400,
+      actionsShown: true,
+      headerActions: lazyComponent(() => import("./place/AgentsHeaderActions").then((m) => m.AgentsHeaderActions)),
       useBadge: useAttentionCount,
     }),
     registerOverlay({
@@ -413,7 +423,8 @@ export function activate(): () => void {
       restorable: true,
       canNavigate: (input, open) => {
         if (open) return true;
-        const task = (input.data as { task?: string } | undefined)?.task;
+        // Only a window of its own has conversations in tabs.
+        const task = auxiliaryWindow() ? (input.data as { task?: string } | undefined)?.task : undefined;
         if (!task) return false;
         const s = useAgents.getState();
         return !s.loaded || s.tasks.has(task);
@@ -527,11 +538,6 @@ export function activate(): () => void {
       restorable: true,
       // Mounting it again on every switch rebuilds the composer and refetches the agent, models and branches.
       keepAlive: true,
-    }),
-    // An explicit editor drop sets the placement for subsequent sessions too.
-    registerEditorDropHandler({
-      accepts: (type) => type === TASK_DRAG,
-      drop: ({ payload }) => void executeAction("agents.openTaskInEditor", payload),
     }),
     // The button above the commit message (the Commit tool window and dialog), unless turned off.
     trackAgentButtonSetting(),
@@ -705,12 +711,12 @@ export function activate(): () => void {
         id: "agents.newTask",
         title: "New Agent Task",
         description:
-          "Opens Sessions, where a new session starts and others are found; again while it is open, the full New Task page with the same draft. A string `arg` opens the page pre-filled.",
+          "Starts a message in the Agents window, to the Lead or to an agent of your own. A string `arg` fills it in, for an agent of your own.",
         category: "Agents",
         icon: "plus",
         when: "projectOpen",
         keywords: ["agent", "claude", "codex", "gemini", "ai"],
-        run: ({ arg }) => (typeof arg === "string" ? openHome(arg) : newSession()),
+        run: ({ arg }) => (typeof arg === "string" ? openHome(arg) : newMessage()),
       },
       {
         // `prepare_commit` of a session in the project checkout (a `PrepareCommitArg`).
@@ -739,11 +745,7 @@ export function activate(): () => void {
           if (typeof arg === "string") return refreshTaskModels(arg);
           if (arg === null) return refreshModels(); // Explicitly invoked by the New Task picker.
           const { docked, homeOpen } = useAgents.getState();
-          if (
-            sessionLocation() === "toolWindow" &&
-            (homeOpen || docked) &&
-            toolWindowService().isVisible(TOOL_WINDOW)
-          ) {
+          if ((homeOpen || docked) && toolWindowService().isVisible(TOOL_WINDOW)) {
             return !homeOpen && docked ? refreshTaskModels(docked) : refreshModels();
           }
           const active = maybeEditorService()?.activeInput?.();

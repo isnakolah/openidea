@@ -227,7 +227,9 @@ ipc! {
 }
 ipc! {
     /// What a message in the task conversation is.
-    enum MessageKind { Text, Handoff, Result, Grant, Decision, Change, Round, Landed, ManualEdit, Notice, Question }
+    enum MessageKind { Text, Handoff, Result, Grant, Decision, Change, Round, Landed, ManualEdit, Notice, Question,
+        /// The Lead tells the person something, in plain words.
+        Told }
 }
 ipc! {
     struct Message {
@@ -719,7 +721,7 @@ ipc! {
         plan: Plan,
         /// Set after a restart until the person dismisses it.
         resumed: Option<ResumeReport>,
-        /// The talk with the Lead, newest last.
+        /// The talk with the Lead and what it told about tasks, newest last.
         lead_talk: Vec<Message>,
         sources: Vec<Source>,
         grants: Vec<Grant>,
@@ -1156,6 +1158,12 @@ pub enum FactoryAction {
     BlockDelivery {
         delivery: String,
         reason: String,
+    },
+    /// News for the person, said by the Lead whoever wrote it: they hear one voice.
+    Tell {
+        task: Option<u32>,
+        text: String,
+        proof: Vec<Proof>,
     },
     // Tasks
     AddTask {

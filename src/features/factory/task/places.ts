@@ -1,8 +1,10 @@
 /** Where a task is: the checkout to stand in and the page to show, by its state. */
-import type { Candidate, Decision, FactoryHost, Grant, Member, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
+import type { Candidate, Decision, Grant, Proof, TaskCheck, TaskDetail } from "@/platform/ipc";
+
+export const TASK_KIND = "factory.task";
 
 /** What the task's tab shows. */
-export type TaskView = "place" | "candidate" | "history" | "links" | "changes" | "proof";
+export type TaskView = "place" | "live" | "history" | "links" | "changes" | "proof";
 
 /** Data of a `factory.task` tab: plain JSON, kept with the editor's session. */
 export interface TaskTab {
@@ -17,61 +19,7 @@ export interface TaskTab {
   proof?: Proof;
 }
 
-export type Opening =
-  /** The task has a tab and nothing to stand in. */
-  | { type: "page" }
-  /** The window moves to the task's worktree, where `follow` works on it or tests its candidate. */
-  | { type: "checkout"; path: string; target: string; follow: string | null };
-
 const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
-
-/** The person who has the task in hand now. */
-export function workerOf(detail: TaskDetail): Member | undefined {
-  const role = detail.card.state === "testing" ? "tester" : "builder";
-  const here = detail.people.filter((m) => m.role === role && m.state !== "gone");
-  return here.find((m) => m.task === detail.card.id) ?? here.find((m) => detail.card.people.includes(m.name));
-}
-
-export function openingOf(detail: TaskDetail, host: Pick<FactoryHost, "connected"> | undefined): Opening {
-  const { card, workspace } = detail;
-  const inHand = card.state === "building" || card.state === "testing";
-  if (!inHand || !host?.connected || workspace.state !== "ready" || !workspace.path) return { type: "page" };
-  return {
-    type: "checkout",
-    path: workspace.path,
-    target: workspace.branch ?? card.title,
-    follow: workerOf(detail)?.name ?? null,
-  };
-}
-
-export type PageKind = "brief" | "candidate" | "returned" | "decision" | "done" | "away";
-
-/** Why the task's workspace can't be stood in; `null` when it can, or when it needs none. */
-export function awayBecause(
-  detail: TaskDetail,
-  host: Pick<FactoryHost, "connected"> | undefined,
-): "host" | "unavailable" | "reclaimed" | null {
-  const { state } = detail.card;
-  if (state !== "building" && state !== "testing") return null;
-  if (!host?.connected) return "host";
-  if (detail.workspace.state === "unavailable") return "unavailable";
-  return detail.workspace.state === "reclaimed" ? "reclaimed" : null;
-}
-
-export function pageOf(detail: TaskDetail, host: Pick<FactoryHost, "connected"> | undefined): PageKind {
-  switch (detail.card.state) {
-    case "planned":
-      return "brief";
-    case "needsYou":
-      return "decision";
-    case "done":
-      return "done";
-    default:
-      if (awayBecause(detail, host)) return "away";
-      if (detail.card.state === "testing") return "candidate";
-      return detail.card.returns > 0 && detail.candidates.length ? "returned" : "brief";
-  }
-}
 
 export const currentCandidate = (detail: TaskDetail): Candidate | undefined =>
   detail.candidates.find((c) => c.letter === detail.card.candidate) ?? last(detail.candidates);

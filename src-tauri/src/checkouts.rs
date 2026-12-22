@@ -11,6 +11,7 @@ use crate::windows::{self, CheckoutLaunch, CheckoutThen, Launch, WindowsState};
 use ide_core::IdeResult;
 use parking_lot::Mutex;
 use serde::Serialize;
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
@@ -56,6 +57,24 @@ struct State {
     behind_since: HashMap<String, Instant>,
     /// The windows a frame has shown at least once (not only opened for an agent).
     was_shown: HashSet<String>,
+}
+
+impl State {
+    fn note_shown(&mut self, repository: Option<PathBuf>, label: &str, behind: Vec<String>) {
+        if let Some(repository) = repository {
+            self.shown.insert(repository, label.to_owned());
+        }
+        self.behind_since.remove(label);
+        self.was_shown.insert(label.to_owned());
+        let now = Instant::now();
+        for other in behind {
+            if let Entry::Vacant(entry) = self.behind_since.entry(other) {
+                // It was in front until now: the project's first window is there without a switch.
+                self.was_shown.insert(entry.key().clone());
+                entry.insert(now);
+            }
+        }
+    }
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Mutex::default);
@@ -156,18 +175,8 @@ pub fn with_those_behind(app: &AppHandle, labels: Vec<String>) -> Vec<String> {
 /// of the project's other checkouts work behind it.
 pub fn note_shown(app: &AppHandle, label: &str) {
     let behind = others(app, label);
-    {
-        let mut state = STATE.lock();
-        if let Some(repository) = repository(app, label) {
-            state.shown.insert(repository, label.to_owned());
-        }
-        state.behind_since.remove(label);
-        state.was_shown.insert(label.to_owned());
-        let now = Instant::now();
-        for other in behind {
-            state.behind_since.entry(other).or_insert(now);
-        }
-    }
+    let repository = repository(app, label);
+    STATE.lock().note_shown(repository, label, behind);
     keep_working(app, label);
 }
 
@@ -364,8 +373,8 @@ pub struct Behind {
     /// How long it has been behind its frame: since the frame last showed it, or since it opened.
     pub behind_for: Duration,
     /// Its checkout is in use: a session at work in it or waiting on the user there, a run, a
-    /// terminal running a command, a debug session or an unsaved document. Closing it would end
-    /// or interrupt that.
+    /// terminal running a command, a debug session, an unsaved document or the project's software
+    /// factory. Closing it would end or interrupt that.
     pub in_use: bool,
     /// A frame showed it at least once; false for one opened only for an agent to work in.
     pub was_shown: bool,
@@ -511,6 +520,17 @@ mod tests {
         assert_eq!(trim(&behind, true), ["agent only"]);
         // The window the user just switched away from stays, however short memory is.
         assert!(trim(&[window("just left", 0, false, true)], true).is_empty());
+    }
+
+    #[test]
+    fn the_window_a_project_was_opened_in_counts_as_looked_at() {
+        let mut state = State::default();
+        // An agent's window opened behind; the main one was in front from the start.
+        state.behind_since.insert("agent".into(), Instant::now());
+        state.note_shown(Some("/shop".into()), "worktree", vec!["main".into(), "agent".into()]);
+        assert!(state.was_shown.contains("main") && state.was_shown.contains("worktree"));
+        assert!(!state.was_shown.contains("agent"));
+        assert!(state.behind_since.contains_key("main") && !state.behind_since.contains_key("worktree"));
     }
 
     #[test]

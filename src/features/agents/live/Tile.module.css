@@ -1,0 +1,129 @@
+/* A session at a glance. It takes no clicks: the card it is in does. */
+.tile {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  pointer-events: none;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.body > img {
+  align-self: center;
+  min-height: 0;
+  margin: var(--space-2);
+}
+.foot {
+  flex: none;
+  padding: var(--space-2) var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.code {
+  padding: var(--space-1) 0;
+  color: var(--fg-editor);
+  font-family: var(--openidea-editor-font, var(--font-mono));
+  font-size: var(--fs-tiny);
+  line-height: 18px;
+}
+.row {
+  display: flex;
+  height: 18px;
+  white-space: pre;
+}
+.number {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 32px;
+  padding-inline: var(--space-1) var(--space-2);
+  color: var(--fg-line-number, var(--fg-gutter));
+  text-align: end;
+}
+.line {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: var(--space-2);
+  overflow: hidden;
+  font: inherit;
+  tab-size: 4;
+}
+.added {
+  background: color-mix(in srgb, var(--gutter-added) 22%, transparent);
+}
+.added .number {
+  box-shadow: inset -3px 0 0 var(--gutter-added);
+}
+.removed {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.row.here {
+  background: var(--bg-current-line);
+}
+.caret {
+  display: inline-block;
+  height: 14px;
+  border-inline-start: 2px solid var(--fg-strong);
+  vertical-align: text-bottom;
+}
+.note {
+  padding: var(--space-2);
+  color: var(--fg-secondary);
+}
+.note,
+.note p {
+  margin: 0;
+}
+.found {
+  overflow: hidden;
+  font-size: var(--fs-small);
+}
+.command {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  padding: var(--space-2);
+}
+.commandText {
+  flex: none;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.state {
+  flex: none;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.state[data-state="failed"] {
+  color: var(--danger);
+}
+/* The end of the output stays in sight. */
+.output {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  overflow: hidden;
+}
+.output pre {
+  flex: none;
+  margin: 0;
+  color: var(--fg-editor);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+  line-height: 16px;
+  white-space: pre;
+}

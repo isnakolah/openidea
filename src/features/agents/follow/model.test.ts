@@ -155,5 +155,17 @@ describe("followed task", () => {
     expect(pickFollowedTask(tasks, null, null, "/p.worktrees/x")).toBe("there");
     // A session elsewhere goes on in the background.
     expect(pickFollowedTask(tasks, "there", null, "/p")).toBe("sub");
+    // Its Live view shows it wherever it works.
+    expect(pickFollowedTask(tasks, "here", null, "/p", "there")).toBe("there");
+    expect(pickFollowedTask(tasks, "here", null, "/p", "gone")).toBe("here");
+  });
+
+  it("leaves the tasks of a factory to their own Live view", () => {
+    const tasks = [
+      { ...task("built", "running", 9), factory: "p" } as unknown as AgentTask,
+      task("mine", "running", 1),
+    ];
+    expect(pickFollowedTask(tasks, null, null)).toBe("mine");
+    expect(pickFollowedTask(tasks, null, null, null, "built")).toBe("built");
   });
 });

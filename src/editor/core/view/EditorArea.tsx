@@ -9,6 +9,7 @@ import { useFilePresentations } from "@/ui/filePresentation";
  * keep a preview / maximize the editor, context menu) and the active editor.
  */
 import {
+  createElement,
   Fragment,
   memo,
   useCallback,
@@ -58,6 +59,8 @@ import {
   useTextEditorWrappers,
   type EditorInput,
   type EditorKindContribution,
+  placeOf,
+  useEditorPlaces,
   usePaneShown,
   type TextEditorWrapperContribution,
 } from "@/workbench/contributions";
@@ -100,7 +103,7 @@ import { useDocMeta } from "../model/document";
 import { pinnedModuleInfoTabIcon } from "./moduleInfoTabIcon";
 import { MIN_SPLIT_SIZE, registerSplit } from "../splitSizes";
 import { inputDirty } from "../model/customDocuments";
-import { layoutPaneIds, nodeId, type LayoutNode, type SplitEdge, type Tab } from "../model/tabs";
+import { inputsOf, layoutPaneIds, nodeId, type LayoutNode, type SplitEdge, type Tab } from "../model/tabs";
 import { dropZoneAt } from "@/ui/pointerDrag";
 import { disambiguateTitles } from "../model/tabTitles";
 import { TextEditorHost } from "./TextEditorHost";
@@ -450,6 +453,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
   const kinds = useContributions((s) => s.editorKinds);
   const wrappers = useTextEditorWrappers((s) => s.wrappers);
   const wrapperOverrides = useTextEditorWrappers((s) => s.overrides);
+  const places = useEditorPlaces((s) => s.places);
   const titleRevision = useEditorTabTitles((s) => s.revision);
   const tintRevision = useEditorTabTints((s) => s.revision);
   const tabs = useMemo(() => pane?.tabs ?? [], [pane]);
@@ -522,6 +526,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
     const names = tabs.map((t) => editorTabViewTitle(t.id, t.input) ?? tabName(t.input, kinds));
     return tabs.map((t, i) => {
       const origin = t.input.kind === "file" ? origins[i] : null;
+      const place = places.find((p) => p.takes(t.input));
       const rawName = names[i]!;
       const isLibrary = !!origin || (t.input.kind === "file" && !!t.input.path && isLibraryPath(t.input.path));
       // Match IDEA: attached sources (a `-sources.jar` or the JDK `src.zip`) are genuine `.java`
@@ -580,8 +585,10 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
             : tabIcon(t.input, kinds)
           : undefined,
         italic: t.preview,
-        pinned: t.pinned,
-        pinToggle: kinds.get(t.input.kind)?.pinToggle,
+        pinned: t.pinned && !place,
+        width: place?.width,
+        closable: !place,
+        pinToggle: place ? undefined : kinds.get(t.input.kind)?.pinToggle,
         error: t.input.kind === "file" && errors[i],
         modified: dirty[i],
         // IDEA: hiding the close button is visual only. Keep close gestures
@@ -643,6 +650,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
     editing,
     commitRename,
     cancelRename,
+    places,
   ]);
 
   const pinnedCount = tabs.filter((t) => t.pinned).length;
@@ -822,7 +830,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
               {isTextInput(tab.input) ? (
                 <PaneContent paneId={paneId} tab={tab} tabsVisible={!hidden} />
               ) : (
-                <KindEditor input={tab.input} />
+                <TabContent tab={tab} />
               )}
             </EditorSurface>
           ))}
@@ -947,10 +955,37 @@ const PaneContent = memo(function PaneContent({
   }
   return (
     <EditorSurface key={tab.id} tab={tab} shown>
-      <KindEditor input={tab.input} />
+      <TabContent tab={tab} />
     </EditorSurface>
   );
 });
+
+/** What a tab that is not a text editor shows; a place's tab, with what it showed before kept behind it. */
+function TabContent({ tab }: { tab: Tab }) {
+  const place = useEditorPlaces((s) => s.places.find((p) => p.takes(tab.input)));
+  if (!place) return <KindEditor input={tab.input} />;
+  const Frame = place.frame;
+  // In a steady order: moving a view in the page would lose where it was scrolled to.
+  const views = [...inputsOf(tab)].sort((a, b) => (a.key < b.key ? -1 : 1));
+  return (
+    <Frame input={tab.input}>
+      {views.map((input) => {
+        const shown = input.key === tab.input.key;
+        return (
+          <div
+            key={input.key}
+            className={clsx(styles.placeView, !shown && styles.placeViewHidden)}
+            aria-hidden={shown ? undefined : true}
+          >
+            <EditorShownProvider value={shown}>
+              <KindEditor input={input} />
+            </EditorShownProvider>
+          </div>
+        );
+      })}
+    </Frame>
+  );
+}
 
 /** Tabs of a pane kept mounted while hidden: the most recently used ones of `keepAlive` kinds. */
 const KEPT_TABS = 5;
@@ -966,7 +1001,10 @@ function keptTabs(
     .map((id) => tabs.find((t) => t.id === id))
     .filter(
       (t): t is Tab =>
-        !!t && (!!kinds.get(t.input.kind)?.keepAlive || !!wrapperForInput(wrappers, overrides, t.input)?.keepAlive),
+        !!t &&
+        (!!placeOf(t.input) ||
+          !!kinds.get(t.input.kind)?.keepAlive ||
+          !!wrapperForInput(wrappers, overrides, t.input)?.keepAlive),
     )
     .slice(0, KEPT_TABS);
   // In tab order, so switching tabs doesn't move their DOM (which would lose scroll offsets).
@@ -1040,7 +1078,9 @@ function EditorTabActions({ paneId, tab }: { paneId: string; tab: Tab }) {
   const touch = useFormFactor((s) => s.touch);
   const editing = useTouchEditing((s) => s.editing);
   const text = isTextInput(tab.input);
+  const PlaceActions = useEditorPlaces((s) => s.places.find((p) => p.takes(tab.input))?.actions);
   const items: MenuItem[] = [];
+  if (PlaceActions) return <div className={styles.tabActions}>{createElement(PlaceActions, { input: tab.input })}</div>;
   if (open) {
     if (phone && text) {
       if (editing) {

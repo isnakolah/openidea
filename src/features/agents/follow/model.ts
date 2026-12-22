@@ -148,15 +148,19 @@ export function editTexts(e: ToolEntry, path: string): EditText[] {
 /**
  * The task Follow mode follows: the docked one; otherwise the one followed so far while it
  * still runs or shows its result, else the most recently active running one. Only tasks working
- * in the checkout the window shows count (`root`): the others go on in the background.
+ * in the checkout the window shows count (`root`): the others go on in the background. The one a
+ * Live view shows (`inPlace`) is followed there, wherever it works; a factory's work only there.
  */
 export function pickFollowedTask(
   tasks: Iterable<AgentTask>,
   docked: string | null,
   current: string | null,
   root: string | null = null,
+  inPlace: string | null = null,
 ): string | null {
-  const all = [...tasks].filter((t) => t.status !== "archived" && (root === null || worksIn(t, root)));
+  const known = [...tasks];
+  if (inPlace !== null && known.some((t) => t.id === inPlace)) return inPlace;
+  const all = known.filter((t) => t.status !== "archived" && !t.factory && (root === null || worksIn(t, root)));
   if (docked && all.some((t) => t.id === docked)) return docked;
   const busy = all.filter((t) => isBusy(t.status));
   if (current && busy.some((t) => t.id === current)) return current;

@@ -1,6 +1,7 @@
 /** The window's one game: its phase, output, picture and time, and the runs that replace it. */
 import { create } from "zustand";
 import { isTauri, onIdeEvent } from "@/platform/ipc";
+import type { GameCandidate } from "@/platform/ipc";
 import { isMacHost } from "@/platform/keymap";
 import { isRemoteWindow } from "@/platform/remote";
 import { maybeEditorService, type EditorInput } from "@/workbench/contributions";
@@ -27,12 +28,21 @@ export const gameInputOf = (): EditorInput => ({
   key: "main",
 });
 
+/** A version of a task that has not landed, played by the person. */
+export interface Trial {
+  task: number;
+  letter: string;
+  commit: string;
+}
+
 interface GameStore {
   phase: Phase;
   /** Why the last run failed or the game ended. */
   message: string | null;
   /** The running game; it stays while a new version compiles and starts. */
   game: number | null;
+  /** What runs, ran last or failed is this candidate, not the project's own game. */
+  trial: Trial | null;
   /** The game runs out of sight and is shown as pictures: over SSH, on Windows and Linux. */
   pictures: boolean;
   /** The last of those pictures. */
@@ -57,6 +67,7 @@ export const useGame = create<GameStore>(() => ({
   phase: "idle",
   message: null,
   game: null,
+  trial: null,
   pictures: false,
   picture: null,
   output: [],
@@ -94,7 +105,7 @@ export async function showGame(focus: boolean): Promise<void> {
 export async function stopGame(): Promise<void> {
   const { game, pictures } = useGame.getState();
   current = null;
-  useGame.setState({ ...GONE, phase: "idle", message: null });
+  useGame.setState({ ...GONE, trial: null, phase: "idle", message: null });
   if (game !== null) await end(game, pictures);
 }
 
@@ -136,14 +147,16 @@ async function buildAndStart(by: RunBy): Promise<void> {
   }
   useGame.setState({ phase: "building", message: null });
   try {
-    await gameNative.prepare();
+    const { trial } = useGame.getState();
+    const candidate = trial && { task: trial.task, letter: trial.letter };
+    await gameNative.prepare(candidate);
     if (current !== run) throw stopped();
     useGame.setState({ phase: "starting" });
     const from = useGame.getState().game;
     const { width, height } = size();
-    if (showsLive()) await startLive(run, width, height, from);
+    if (showsLive()) await startLive(run, width, height, from, candidate);
     else {
-      const opened = await gameNative.open(width, height, from);
+      const opened = await gameNative.open(width, height, from, candidate);
       if (current !== run) {
         await gameNative.close(opened.game);
         throw stopped();
@@ -165,11 +178,19 @@ async function buildAndStart(by: RunBy): Promise<void> {
   }
 }
 
-async function startLive(run: object, width: number, height: number, from: number | null): Promise<void> {
+async function startLive(
+  run: object,
+  width: number,
+  height: number,
+  from: number | null,
+  candidate: GameCandidate | null,
+): Promise<void> {
   // Lines of the new version, shown once it is the one on screen.
   const early: GameEvent[] = [];
   let shown = false;
-  const started = await gameNative.start(width, height, from, (e) => (shown ? onGameEvent(e, run) : early.push(e)));
+  const started = await gameNative.start(width, height, from, candidate, (e) =>
+    shown ? onGameEvent(e, run) : early.push(e),
+  );
   if (current !== run) {
     await gameNative.stop(started.game);
     throw stopped();
@@ -197,14 +218,26 @@ export function runGame(by: RunBy): Promise<void> {
   return running;
 }
 
+/**
+ * Plays a candidate of a task, or with `null` the project's own game, in place of what runs: the
+ * tab has one game, and one version's state never goes on in the other.
+ */
+export async function playVersion(trial: Trial | null): Promise<void> {
+  await stopGame();
+  await running?.catch(() => {});
+  useGame.setState({ trial });
+  await runGame("user");
+}
+
 /** Runs saved changes of the game's files, once they settle. */
 export function watchChanges(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settle = () => {
     clearTimeout(timer);
     timer = setTimeout(() => {
-      const { game, auto } = useGame.getState();
-      if (game === null || !auto) return;
+      const { game, auto, trial } = useGame.getState();
+      // A candidate stays as it was handed over.
+      if (game === null || !auto || trial) return;
       // What changed during a run needs one of its own.
       if (running) settle();
       else runGame("change").catch(() => {});
@@ -304,6 +337,11 @@ function keptText(kept: Kept | null): string {
 
 /** One of Claude's game tools; answers text, or JSON with the picture. */
 export async function runAgentTool(tool: string, args: Record<string, unknown>): Promise<unknown> {
+  const { trial } = useGame.getState();
+  if (trial)
+    throw new Error(
+      `The person is playing candidate ${trial.letter} of #${trial.task} in the Game tab. Leave it to them and try again when it is closed.`,
+    );
   useGame.setState({ claude: true });
   try {
     switch (tool) {

@@ -61,7 +61,6 @@ export function ClipView() {
   }, [pinning]);
   if (!detail || !chosen) return null;
 
-  const testerWord = factory?.kind.testerWord ?? tx("Tester");
   const { candidate } = chosen;
   const version = versionOf(detail, factory, candidate);
   const pin = (place: Place) =>
@@ -88,14 +87,14 @@ export function ClipView() {
             />
           )
         }
-        state={pinning ? tx("Paused by you") : tx`Clip from the ${testerWord}`}
+        state={pinning ? tx("Paused by you") : tx("Recorded while it was tried out")}
       >
         <IconButton size="small" icon="comment-pin" action="game.pin" pressed={pinning} />
         {all.length > 1 ? (
           <SegmentedControl
-            aria-label="Which Candidate to Look At"
+            aria-label="Which Try to Look At"
             value={candidate.letter}
-            options={all.map((c) => ({ value: c.candidate.letter, label: tx`Candidate ${c.candidate.letter}` }))}
+            options={all.map((c) => ({ value: c.candidate.letter, label: tx`Try ${c.candidate.letter}` }))}
             onChange={setLetter}
           />
         ) : (
@@ -166,10 +165,10 @@ function ClipWhere({ chosen: { candidate } }: { chosen: CandidateClip }) {
   const version = versionOf(detail, factory, candidate);
   if (candidate.state === "returned")
     return (
-      <Where title={tx`This is the clip that sent candidate ${candidate.letter} back.`}>
+      <Where>
         {landing && landing.candidate !== candidate.letter
-          ? tx`The clip that sent ${candidate.letter} back · ${landing.candidate} is Version ${landing.version}`
-          : tx`The clip that sent ${candidate.letter} back`}
+          ? tx`Not right yet here · Version ${landing.version} is`
+          : tx("Not right yet here")}
       </Where>
     );
   return version === null ? null : <Where>{tx`This is Version ${version}`}</Where>;
@@ -185,7 +184,7 @@ function CandidateChecks({ of: { candidate, proof } }: { of: CandidateClip }) {
   return (
     <section>
       <header>
-        <h2>{tx`Candidate ${candidate.letter}`}</h2>
+        <h2>{tx`Try ${candidate.letter}`}</h2>
         {candidate.state === "returned" ? (
           <Tag tone="bad">
             {tx("Sent back")} · {count}

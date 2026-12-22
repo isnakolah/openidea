@@ -2,10 +2,10 @@
 import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
-import type { Member, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
+import type { TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
 import type { MenuItem } from "@/ui";
-import { personLabel } from "../shared/ui";
-import { act, setDraft, useFactory } from "../store";
+import { writeToLead } from "../place/Conversation";
+import { act } from "../store";
 import { reorder } from "./model";
 
 /** Changes the card by the revision that was read; a card that changed since is refused by the factory. */
@@ -31,21 +31,6 @@ export const editCard = (card: TaskCard, change: Partial<TaskChange>) =>
 
 export const orderPlanned = (tasks: number[]) => act({ type: "orderPlanned", tasks });
 
-/** Starts a message to the Lead with `words`, kept before anything already written. */
-export function askLead(words: string) {
-  const draft = useFactory.getState().drafts.lead ?? "";
-  if (words && !draft.includes(words.trim())) setDraft("lead", draft ? `${words}${draft}` : words);
-  void executeAction("factory.lead.open", { write: true });
-}
-
-/** Who can take the card as it stands: a Builder before it is built, a Tester after. */
-export const takers = (card: TaskCard, members: readonly Member[]) =>
-  card.state === "planned" || card.state === "building"
-    ? members.filter((m) => m.role === "builder" && m.state !== "gone")
-    : card.state === "testing"
-      ? members.filter((m) => m.role === "tester" && m.state !== "gone")
-      : [];
-
 const SIZES: [TaskSize, string][] = [
   ["small", "Small"],
   ["medium", "Medium"],
@@ -58,7 +43,6 @@ const PRIORITIES: [TaskPriority, string][] = [
 ];
 
 export interface CardMenuContext {
-  members: readonly Member[];
   /** The order of Planned as it is now. */
   planned: readonly number[];
   /** The factory's computer is not connected: a card cannot be opened. */
@@ -67,7 +51,7 @@ export interface CardMenuContext {
   fixed: boolean;
 }
 
-export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: CardMenuContext): MenuItem[] {
+export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuContext): MenuItem[] {
   const open: MenuItem = {
     label: "Open",
     disabled: offline,
@@ -77,7 +61,7 @@ export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: C
     label: tx`Ask the Lead About #${card.id}`,
     verbatim: true,
     disabled: fixed,
-    run: () => askLead(`#${card.id} `),
+    run: () => writeToLead(card.id),
   };
   const copy: MenuItem = {
     label: "Copy Name",
@@ -97,27 +81,11 @@ export function cardMenu(card: TaskCard, { members, planned, offline, fixed }: C
           { label: "Move Down", shortcut: "⌥↓", disabled: fixed || at === planned.length - 1, run: move(at + 2) },
           { kind: "separator" },
         ];
-  const people = takers(card, members);
   return [
     open,
     talk,
     { kind: "separator" },
     ...order,
-    ...(people.length
-      ? [
-          {
-            label: "Give To",
-            disabled: fixed,
-            submenu: people.map((m): MenuItem => ({
-              label: personLabel(m.name, m),
-              verbatim: true,
-              checked: card.people.includes(m.name),
-              hint: m.task === null ? undefined : tx`On #${m.task} now`,
-              run: () => void act({ type: "assign", task: card.id, member: m.name }),
-            })),
-          } satisfies MenuItem,
-        ]
-      : []),
     {
       label: "Priority",
       disabled: fixed,

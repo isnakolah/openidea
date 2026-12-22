@@ -90,7 +90,6 @@ export const vscodeWindows: Record<string, string[]> = {
   // Only in a project with a software factory, or on its design canvas (`keyWhen` of the actions).
   "factory.board.open": ["Alt+1"],
   "factory.message": ["Ctrl+L"],
-  "factory.task.window": ["Ctrl+Alt+T"],
   "factory.task.back": ["Ctrl+Alt+Left"],
   "factory.design.actualSize": ["Ctrl+0"],
   "factory.design.zoomIn": ["Ctrl+="],

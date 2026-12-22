@@ -9,6 +9,7 @@ import { commands } from "@/bindings";
 import { activeEditor } from "@/editor/api";
 import { setAgentGuide } from "@/platform/agentReveal";
 import { call } from "@/platform/ipc";
+import { isSameOrInside } from "@/platform/paths";
 import { useProject } from "@/platform/project";
 import { useYours } from "@/platform/yours";
 import { tx } from "@/platform/i18n";
@@ -25,11 +26,12 @@ import { TOOL_WINDOW, isBusy } from "../model";
 import { canPause, isPaused, usePause } from "../pause";
 import { agentIcon, loadEntries, useAgents } from "../store";
 import { markEdit as markInEditor, setTypingWatch } from "./editor";
-import { FOLLOWING, isFollowing } from "./followState";
+import { AWAY, FOLLOWING, isFollowing } from "./followState";
 import {
   atLatest,
   clearTasks,
   holdStep,
+  isInPlace,
   lookAway,
   resetFollow,
   showReadBand,
@@ -59,14 +61,22 @@ import {
 import { currentStep, goToStep, readyForNext, setLeading, stopPacer, tick } from "./pacer";
 import { ReadBatcher } from "./readBatch";
 import { frameStep, isOwnMove, openQuietly, resetShowing, showStep } from "./showStep";
+import { sessionSteps } from "./sessionSteps";
 import { clearSnapshots, keepSnapshot } from "./snapshots";
-import { stepOfCall, stepsOf, type Step, type StepPlace } from "./steps";
+import { stepOfCall, type Step, type StepPlace } from "./steps";
 
 /** Step `id` needs no more time: what comes next shows at once. */
 const wasRead = (id: string | null): Reading | null => (id === null ? null : { id, total: 0, left: 0, since: null });
 
 /** How long the lines just read stay banded. */
 const READ_BAND_MS = 2_000;
+
+/** Where the user stood among a session's steps when its Live view went out of sight. */
+interface Place {
+  at: string;
+  furthest: string | null;
+  held: boolean;
+}
 
 interface Read {
   task: string;
@@ -134,10 +144,13 @@ export async function revealStagedEdit(task: string, path: string, line: number 
   if (revealingTask() === task) await openQuietly(path, line);
 }
 
-/** The task whose edits this window shows as they land: the user is with it and has read what came before. */
+/**
+ * The task whose edits this window shows in its editors as they land: the user is with it and has
+ * read what came before. None for a session in its Live view, which opens no editors.
+ */
 export function revealingTask(): string | null {
   const f = useFollow.getState();
-  return f.task && f.active && readyForNext(f) ? f.task : null;
+  return f.task && f.active && !isInPlace(f) && readyForNext(f) ? f.task : null;
 }
 
 /** Resolves once the user is at the step of `task` at `place`; at once when Follow doesn't show the task. */
@@ -166,6 +179,11 @@ export function activateFollowController(): () => void {
   let turns = 0;
   /** The followed task's conversation has been read in. */
   let loaded = false;
+  /** When the followed task began to be followed. */
+  let since = 0;
+  /** What was followed before a Live view took over. */
+  let before: string | null = null;
+  const left = new Map<string, Place>();
   /** Where the user worked last: "editor" or a tool window. */
   let workingIn = "editor";
   let marks = "";
@@ -223,7 +241,8 @@ export function activateFollowController(): () => void {
       if (e.status !== "completed" || !target || removesFile(e)) continue;
       void markEdit(task, target.path, e);
       const step = stepOfCall(steps, e.id);
-      if (!step) continue;
+      // Done while another task was followed: its file may have moved on since.
+      if (!step || (e.endedMs ?? since) < since) continue;
       void keepSnapshot(task, step).then(() => {
         // Shown while it ran: now with what it changed lit.
         const f = useFollow.getState();
@@ -239,6 +258,8 @@ export function activateFollowController(): () => void {
     unwatchTabs = editors.onActiveInputChange((input, source) => {
       if (!input || source === "restore" || isOwnMove(input)) return;
       const f = useFollow.getState();
+      // Its steps turn in their own view, whatever the other tabs show.
+      if (isInPlace(f)) return;
       const step = currentStep(f);
       // Back on the file of the step they left: they are with it again, at leisure.
       if (!isFollowing(f.follow) && step?.place === "code" && input.kind === "file" && input.path === step.path)
@@ -247,35 +268,47 @@ export function activateFollowController(): () => void {
     });
   };
 
-  /** Another task, or none: what it did so far counts as read. */
-  const follow = (task: string | null, steps: readonly Step[], busy: boolean) => {
-    reads.cancel();
-    pendingEdits.clear();
-    clearSnapshots();
-    stopPacer();
-    resetShowing();
-    const at = steps.at(-1)?.id ?? null;
+  /** Stands at the last step of `task`, or in its Live view where the user was reading there. */
+  const stand = (task: string | null, steps: readonly Step[], busy: boolean) => {
+    const placed = task !== null && useFollow.getState().inPlace === task;
+    const own = placed ? left.get(task) : undefined;
+    const place = own && steps.some((s) => s.id === own.at) ? own : null;
+    const latest = steps.at(-1)?.id ?? null;
+    const at = place?.at ?? latest;
+    if (placed && steps.length) left.delete(task);
     useFollow.setState({
       task,
       steps,
       at,
-      furthest: at,
-      held: false,
-      reading: wasRead(at),
+      furthest: place ? place.furthest : at,
+      held: place?.held ?? false,
+      reading: at === latest ? wasRead(at) : null,
       follow: FOLLOWING,
-      open: busy && !!at,
+      open: !!at && (busy || placed),
       opened: null,
     });
   };
 
-  const sync = () => {
+  /** Another task, or none: what it did so far counts as read. */
+  const follow = (task: string | null, steps: readonly Step[], busy: boolean) => {
+    reads.cancel();
+    pendingEdits.clear();
+    since = Date.now();
+    stopPacer();
+    resetShowing();
+    stand(task, steps, busy);
+  };
+
+  /** `current`: the task to stay with while nothing else is chosen. */
+  const sync = (current = useFollow.getState().task) => {
     watchTabs();
     const s = useAgents.getState();
     const f = useFollow.getState();
     if (f.picked && last && s.docked && last.docked !== s.docked) useFollow.setState({ picked: null });
-    const { picked } = useFollow.getState();
+    const { picked, inPlace } = useFollow.getState();
     const chosen = picked && s.tasks.has(picked) ? picked : s.docked;
-    const task = pickFollowedTask(s.tasks.values(), chosen, f.task, useProject.getState().project?.root ?? null);
+    const root = useProject.getState().project?.root ?? null;
+    const task = pickFollowedTask(s.tasks.values(), chosen, current, root, inPlace);
     const followed = task ? s.tasks.get(task) : undefined;
     const busy = !!followed && isBusy(followed.status);
     const entries = task ? s.entries.get(task) : undefined;
@@ -290,13 +323,13 @@ export function activateFollowController(): () => void {
       last.providers !== s.providers ||
       last.docked !== s.docked;
     const moved = !last || last.entries !== s.entries;
-    const steps = task === f.task && !moved ? f.steps : stepsOf(entries ?? []);
+    const steps = task ? sessionSteps(task, s) : [];
     const patch: Partial<ReturnType<typeof useFollow.getState>> = {};
     if (task !== f.task || (task && entries && !loaded)) {
       loaded = !!entries;
       turns = turnsOf(entries ?? []);
       follow(task, steps, busy);
-    } else if (steps !== f.steps) {
+    } else if (task && (moved || steps !== f.steps)) {
       patch.steps = steps;
       const now = turnsOf(entries ?? []);
       if (now > turns) {
@@ -320,7 +353,10 @@ export function activateFollowController(): () => void {
       if (busy && steps.length > f.steps.length) patch.open = true;
     }
     if (busy !== f.active) patch.active = busy;
-    if (!busy && f.active && task) giveBackAll(task);
+    // The turn is over, of the task followed or of one the user went on from.
+    const over = (id: string) => (id === task ? !busy && f.active : !isBusy(s.tasks.get(id)?.status ?? "ready"));
+    for (const id of new Set(useYours.getState().items.map((i) => i.task)))
+      if (id !== null && over(id)) giveBackAll(id);
 
     if (changed) {
       last = { tasks: s.tasks, entries: s.entries, changes: s.changes, providers: s.providers, docked: s.docked };
@@ -331,9 +367,7 @@ export function activateFollowController(): () => void {
       const styles = new Map<string, TaskStyle>();
       for (const t of live)
         styles.set(t.id, {
-          // A factory's member goes by their own name: "Builder 1".
-          label:
-            t.factory?.member.replace(/-/g, " ") ?? s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
+          label: s.providers.find((p) => p.id === t.provider)?.name ?? t.provider,
           color: agentColor(t.provider),
           icon: agentIcon(t.provider, s.providers),
         });
@@ -377,7 +411,41 @@ export function activateFollowController(): () => void {
     tick();
   };
 
+  /**
+   * A Live view took over, or the last one went: the work in the window stays as it is. Whoever
+   * leaves one went to something of their own, so nothing opens over it until they ask.
+   */
+  const onPlace = (next: ReturnType<typeof useFollow.getState>, prev: ReturnType<typeof useFollow.getState>) => {
+    if (prev.inPlace === null) before = prev.task;
+    if (prev.task && prev.at && (prev.held || prev.pace === "manual"))
+      left.set(prev.task, { at: prev.at, furthest: prev.furthest, held: prev.held });
+    stopPacer();
+    resetShowing();
+    if (next.inPlace === null) {
+      useFollow.setState({ follow: AWAY, held: false, open: false, opened: null });
+      sync(before);
+      leavePlace();
+    } else {
+      sync();
+      const f = useFollow.getState();
+      if (isInPlace(f) && f.task === prev.task) stand(f.task, f.steps, f.active);
+    }
+    frame(useFollow.getState());
+    tick();
+  };
+
+  const leavePlace = () => {
+    const f = useFollow.getState();
+    if (!f.task || !f.active) return useFollow.setState({ follow: FOLLOWING, open: false });
+    const input = maybeEditorService()?.activeInput?.();
+    const step = currentStep(f);
+    if (step?.place === "code" && input?.kind === "file" && input.path === step.path)
+      return useFollow.setState({ follow: FOLLOWING, held: true, open: true });
+    useFollow.setState({ follow: AWAY, open: false, opened: input?.path ? fileName(input.path) : null });
+  };
+
   const onFollow = (next: ReturnType<typeof useFollow.getState>, prev: ReturnType<typeof useFollow.getState>) => {
+    if (next.inPlace !== prev.inPlace) return onPlace(next, prev);
     if (next.picked !== prev.picked) {
       sync();
       return frame(useFollow.getState());
@@ -395,6 +463,7 @@ export function activateFollowController(): () => void {
 
   /** Where someone works now: the agent's step while the user is with it, the user's place while they lead. */
   const frame = (f: ReturnType<typeof useFollow.getState>) => {
+    if (isInPlace(f)) return setStageFrame(null);
     if (f.task && isPaused(f.task) && f.active) return setStageFrame({ panel: workingIn, who: "you" });
     const step = currentStep(f);
     const shown = step && f.open && isFollowing(f.follow) ? step : null;
@@ -422,8 +491,13 @@ export function activateFollowController(): () => void {
 
   /** Typing in a file while the agent works makes it the user's: the agent works around it. */
   setTypingWatch((path) => {
-    const { task, active } = useFollow.getState();
-    if (!task || !active) return;
+    const f = useFollow.getState();
+    const { tasks, docked } = useAgents.getState();
+    const root = useProject.getState().project?.root ?? null;
+    // The one in its Live view may work in another checkout: this file is then of the one working here.
+    const elsewhere = f.task !== null && isInPlace(f) && !isSameOrInside(path, tasks.get(f.task)?.cwd ?? "");
+    const task = elsewhere ? pickFollowedTask(tasks.values(), docked, before, root) : f.task;
+    if (!task || !(elsewhere ? isBusy(tasks.get(task)?.status ?? "ready") : f.active)) return;
     if (isPaused(task)) return noteLedFile(task, path);
     if (canPause(useAgents.getState().tasks.get(task))) claimFile(task, path);
   });
@@ -455,7 +529,7 @@ export function activateFollowController(): () => void {
   document.addEventListener("visibilitychange", onVisibility);
   report();
 
-  const unsubscribeAgents = useAgents.subscribe(sync);
+  const unsubscribeAgents = useAgents.subscribe(() => sync());
   const unsubscribeFollow = useFollow.subscribe(onFollow);
   sync();
   return () => {

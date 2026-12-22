@@ -4,7 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { TaskCard } from "@/platform/ipc";
 import { Icon, IconButton } from "@/ui";
 import { duration, money, whenShort } from "../shared/format";
-import { Avatars, CheckBar, CodeText, PriorityTag, SizeTag, Tag } from "../shared/ui";
+import { CheckBar, CodeText, PriorityTag, SizeTag, Tag } from "../shared/ui";
 import { isHeld } from "./model";
 import styles from "./board.module.css";
 
@@ -33,7 +33,6 @@ export const Card = memo(function Card(props: CardProps) {
   const tx = useTx();
   const done = card.state === "done";
   const asks = card.state === "needsYou";
-  const active = card.state === "building" || card.state === "testing";
   const held = !done && isHeld(card);
   const edge = done
     ? undefined
@@ -46,14 +45,15 @@ export const Card = memo(function Card(props: CardProps) {
           : undefined;
   const age = duration(now - card.sinceMs);
   // A result to look at is not waiting on an answer the way a question is.
-  const since = stale || done ? null : asks && card.costUsd === null ? tx`waiting ${age}` : age;
+  const since =
+    stale || done || card.state === "planned" ? null : asks && card.costUsd === null ? tx`waiting ${age}` : age;
   const cost = done || asks ? money(card.costUsd) : "";
   const { external } = card;
   // The number stands above already when the board takes it from there.
   const outside = external
     ? [external.label === `#${card.id}` ? null : external.label, external.state, external.pending].filter(Boolean)
     : [];
-  const footer = card.people.length > 0 || cost !== "";
+  const footer = since !== null || cost !== "";
   return (
     <div
       className={clsx(styles.card, edge, selected && styles.selected, arrived && styles.arrived)}
@@ -86,7 +86,10 @@ export const Card = memo(function Card(props: CardProps) {
             </Tag>
           )}
           {!done && card.returns > 0 && (
-            <Tag tone="warning" tooltip={tx("Sent back by a Tester")}>{tx`Sent back ${card.returns}×`}</Tag>
+            <Tag
+              tone="warning"
+              tooltip={tx("It did not work yet when it was tried")}
+            >{tx`Sent back ${card.returns}×`}</Tag>
           )}
           {done && card.fresh && <Tag tone="accent">{tx("New")}</Tag>}
           {card.model && !done && (
@@ -123,7 +126,6 @@ export const Card = memo(function Card(props: CardProps) {
         )}
         {footer && (
           <span className={styles.foot}>
-            <Avatars names={card.people} active={active && !stale && !held} />
             {since && <span>{since}</span>}
             <span className={styles.grow} />
             {cost && <span className={styles.cost}>{cost}</span>}

@@ -149,7 +149,6 @@ beforeEach(() => {
     providers: [provider],
     draft: { provider: "codex", config: {}, isolation: "local", base: null },
     composers: new Map(),
-    sessionLocation: "editor",
     lastComposer: HOME,
     history: [],
     focus: null,
@@ -780,10 +779,7 @@ describe("composer UI during submission", () => {
     typeIn(box, "next unsent task");
     await act(async () => response.resolve(ok(task("created"))));
     expect(backend.close).toHaveBeenCalledWith(HOME_KEY);
-    expect(backend.open).toHaveBeenCalledWith(
-      { kind: SESSION_KIND, key: sessionKey("created"), data: { task: "created", title: "created" } },
-      { focus: true },
-    );
+    expect(useAgents.getState().docked).toBe("created");
     home.unmount();
     render(<HomeEditor />);
     expect(textOf(screen.getByRole("textbox"))).toBe("next unsent task");

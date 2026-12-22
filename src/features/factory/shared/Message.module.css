@@ -45,9 +45,12 @@
   color: var(--fg-strong);
   overflow-wrap: anywhere;
   text-wrap: pretty;
-  white-space: pre-wrap;
   -webkit-user-select: text;
   user-select: text;
+}
+
+.text:not(:last-child) {
+  margin-bottom: 3px;
 }
 
 .mine .text {
@@ -57,47 +60,12 @@
   background: var(--bg-selected);
 }
 
-.text b {
-  font-weight: 600;
-}
-
-.text code,
 .delivery code,
 .record code,
 .access code,
-.dock code,
 .event code {
   font-family: var(--font-mono);
   font-size: var(--fs-small);
-}
-
-.text pre,
-.text blockquote {
-  margin: 4px 0;
-  padding: 6px 8px;
-  overflow-x: auto;
-  border-radius: var(--radius-small);
-  background: var(--bg-elev);
-  font-family: var(--font-mono);
-  font-size: var(--fs-small);
-}
-
-.text blockquote {
-  padding: 0 0 0 8px;
-  border-left: 2px solid var(--border-strong);
-  border-radius: 0;
-  background: none;
-  color: var(--fg-secondary);
-  font-family: inherit;
-}
-
-.mention {
-  padding: 0 4px;
-  border-radius: var(--radius-small);
-  background: var(--bg-tab-selected);
-  color: var(--link);
-  font-weight: 600;
-  white-space: nowrap;
 }
 
 .more {
@@ -317,6 +285,56 @@
 }
 
 .attachment:disabled {
+  color: var(--fg-muted);
+}
+
+.proofTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.proofTag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--bg-elev);
+  color: var(--fg);
+  font: inherit;
+  font-size: var(--fs-tiny);
+  --icon-color: var(--fg-secondary);
+}
+
+.proofTag:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.proofTag > svg {
+  flex: none;
+}
+
+.proofTag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proofTag > small {
+  flex: none;
+  color: var(--fg-secondary);
+  font-size: inherit;
+}
+
+.proofTagFailed > small {
+  color: var(--danger);
+}
+
+.proofTag:disabled {
   color: var(--fg-muted);
 }
 
@@ -632,21 +650,18 @@
   text-decoration: line-through;
 }
 
-.record dl,
-.dock dl {
+.record dl {
   display: grid;
   grid-template-columns: max-content 1fr;
   gap: var(--space-0-5) 10px;
   margin: 0;
 }
 
-.record dt,
-.dock dt {
+.record dt {
   color: var(--fg-secondary);
 }
 
-.record dd,
-.dock dd {
+.record dd {
   min-width: 0;
   margin: 0;
 }
@@ -661,34 +676,6 @@
 .record > footer > small {
   color: var(--fg-secondary);
   font-size: var(--fs-tiny);
-}
-
-/* The message box */
-.foot {
-  position: relative;
-  flex: none;
-  padding: 0 8px 8px;
-}
-
-.box {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: 6px 6px 6px 10px;
-  border-radius: 8px;
-  background: var(--bg-elev);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-}
-
-.box:focus-within {
-  background: var(--bg-island);
-  box-shadow:
-    inset 0 0 0 1px var(--focus-ring),
-    0 0 0 1px var(--focus-ring);
-}
-
-.dropping {
-  background: var(--bg-tab-selected);
 }
 
 .to {
@@ -717,24 +704,6 @@
   box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--fg-secondary);
   font: inherit;
-}
-
-.reply {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding-left: 8px;
-  border-left: 2px solid var(--border-strong);
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-.reply > span {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .added {
@@ -768,81 +737,6 @@
   color: var(--danger);
 }
 
-.addedText {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.addedText > b {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.addedText > small {
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-/* The text under the field lights the mentions and gives the field its height. */
-.field {
-  display: grid;
-  max-height: 180px;
-  overflow-y: auto;
-  font-size: var(--fs-ui);
-  line-height: 18px;
-}
-
-.field > * {
-  grid-area: 1 / 1;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-
-.field > div {
-  min-height: 36px;
-  color: transparent;
-  pointer-events: none;
-}
-
-.field mark {
-  border-radius: var(--radius-small);
-  background: var(--bg-tab-selected);
-  box-shadow: 0 0 0 1px var(--bg-tab-selected);
-  color: transparent;
-}
-
-.field > textarea {
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  resize: none;
-  border: 0;
-  outline: none;
-  background: none;
-  color: var(--fg-strong);
-  font: inherit;
-  -webkit-user-select: text;
-  user-select: text;
-}
-
-.field > textarea::placeholder {
-  color: var(--fg-muted);
-  opacity: 1;
-}
-
-.tools {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
 .hint {
   flex: 1;
   min-width: 0;
@@ -851,213 +745,8 @@
   line-height: 15px;
 }
 
-.sendHint {
-  color: var(--fg-muted);
-  font-size: var(--fs-tiny);
-  white-space: nowrap;
-}
-
-.tools > .send {
-  background: var(--border-strong);
-  color: var(--fg-secondary);
-}
-
-.tools > .ready,
-.tools > .ready:hover {
-  background: var(--accent);
-  color: var(--fg-on-accent);
-  --icon-color: currentColor;
-}
-
-.suggestions {
-  position: absolute;
-  right: 8px;
-  bottom: calc(100% - 4px);
-  left: 8px;
-  z-index: 2;
-  max-height: 240px;
-  margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  border-radius: var(--radius-popup);
-  background: var(--bg-popup);
-  box-shadow:
-    var(--shadow-popup),
-    inset 0 0 0 1px var(--border-popup);
-  list-style: none;
-}
-
-.suggestions > li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 26px;
-  padding: 0 8px;
-  border-radius: var(--radius-row);
-  font-size: var(--fs-small);
-}
-
-.suggestions > li[aria-selected="true"] {
-  background: var(--bg-selected);
-}
-
-.suggestions b {
-  flex: none;
-  font-weight: 600;
-}
-
-.suggestions li > span:last-child {
-  min-width: 0;
-  overflow: hidden;
-  color: var(--fg-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.news {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  max-width: calc(100% - 16px);
-  height: 24px;
-  padding: 0 8px;
-  overflow: hidden;
-  border: 0;
-  border-radius: 6px;
-  background: var(--bg-tab-selected);
-  box-shadow: inset 0 0 0 1px var(--border-tab-selected);
-  color: var(--fg-secondary);
-  font: inherit;
-  font-size: var(--fs-small);
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-
-.news > b {
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.off {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 0 6px 6px;
-  color: var(--warning);
-  font-size: var(--fs-small);
-}
-
-/* The decision dock */
-.dock {
-  display: flex;
-  flex: 0 1 auto;
-  flex-direction: column;
-  gap: var(--space-1-5);
-  margin: 0 8px 6px;
-  padding: 8px 10px;
-  overflow-y: auto;
-  border-radius: 8px;
-  background: var(--bg-feedback-warning);
-  box-shadow: inset 0 0 0 1px var(--border-feedback-warning);
-  color: var(--fg);
-  font-size: var(--fs-small);
-  line-height: 17px;
-}
-
-.dock:focus {
-  outline: none;
-}
-
-.dock:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
-}
-
-.dock p {
-  margin: 0;
-}
-
-.dock > header {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  color: var(--fg-secondary);
-  font-size: var(--fs-tiny);
-}
-
-.dock > header > b {
-  color: var(--warning);
-  font-weight: 600;
-}
-
-.dock > header > i {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--warning);
-}
-
-.dock > .question {
-  font-size: var(--fs-ui);
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.dock > .notice {
-  color: var(--warning);
-}
-
-.buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
-}
-
 .words {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
-}
-
-.queue {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-0-5);
-  margin: 0;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--border-feedback-warning);
-  list-style: none;
-}
-
-.queue > li {
-  display: grid;
-  grid-template-columns: 48px 1fr;
-  gap: var(--space-2);
-}
-
-.queue span {
-  color: var(--fg-secondary);
-}
-
-.queue button {
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  background: none;
-  color: var(--link);
-  font: inherit;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.queue button:hover {
-  text-decoration: underline;
-}
-
-.buttons kbd {
-  color: inherit;
-  opacity: 0.75;
 }

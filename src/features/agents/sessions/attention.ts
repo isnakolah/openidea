@@ -1,13 +1,12 @@
 /**
  * Which sessions want a look: one that needs the user (a question, a permission, a commit or
- * push it prepared, or an interrupted turn to resume or dismiss), or one that finished and hasn't been read. The title bar's session widget counts them, the Agents stripe
- * button shows the same count, and their rows in Sessions and the Agents panel carry a dot, so
- * the number always points at the chats it counts. The session the window is in never counts.
+ * push it prepared, or an interrupted turn to resume or dismiss), or one that finished and hasn't been read. The Agents
+ * stripe button counts them and their rows in Sessions carry a dot, so the number always points
+ * at the chats it counts. The session the window is in never counts.
  */
 import { useMemo } from "react";
 import type { AgentEntry, AgentTask } from "@/bindings";
 import { useProject } from "@/platform/project";
-import { useFollow } from "../follow/followStore";
 import { isInterrupted } from "../model";
 import { useAgents } from "../store";
 import { useWorkItems } from "../workItemState";
@@ -93,18 +92,6 @@ export function useCurrentSession(): string | null {
   return (docked && tasks.has(docked) ? docked : currentWorkItem(items, root, docked)?.tasks[0]?.id) ?? null;
 }
 
-/**
- * The session the title bar has open: the window's, or the one Follow shows here. A chat in an
- * editor tab goes behind the files its steps open, and its marks stay at hand.
- */
-export function useOpenSession(): string | null {
-  const current = useCurrentSession();
-  const followed = useFollow((s) => (s.open || s.active ? s.task : null));
-  const known = useAgents((s) => !!followed && s.tasks.has(followed));
-  const docked = useAgents((s) => s.docked);
-  return known && (!docked || docked !== current) ? followed : current;
-}
-
 export function useAttention(): AttentionSet & { current: string | null } {
   const current = useCurrentSession();
   const tasks = useAgents((s) => s.tasks);
@@ -118,7 +105,7 @@ export function useAttention(): AttentionSet & { current: string | null } {
   );
 }
 
-/** What the session widget's badge and the Agents stripe button show: every dotted row; null for none. */
+/** What the Agents stripe button shows: every dotted row; null for none. */
 export function useAttentionCount(): number | null {
   return useAttention().ids.size || null;
 }

@@ -272,7 +272,7 @@ export function tableDesign(over: Partial<DesignBook> = {}): DesignBook {
     comments: [
       comment("c2", "p-email", "f-no-table", 2, [0.935, 0.68], "drawing", [
         ["Builder-2", "13:52", "What does the email show when the booking has no table number?"],
-        ["Designer", "13:55", "“To be confirmed”. @Designer-2 please draw it as its own frame."],
+        ["Designer", "13:55", "“To be confirmed”. It gets a frame of its own."],
         ["Designer-2", "13:57", "On it. The Tester will get this frame as a check too."],
       ]),
       comment("c1", "p-email", "f-narrow", 1, [0.734, 0.33], "changed", [

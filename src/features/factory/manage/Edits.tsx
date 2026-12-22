@@ -8,7 +8,7 @@ import { maybeEditorService } from "@/workbench/contributions";
 import { isOpenHere } from "@/workbench/switchCheckout";
 import { factoryClient } from "../client";
 import { when } from "../shared/format";
-import { personLabel, Tag, TaskRef } from "../shared/ui";
+import { Tag, TaskRef } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
 import { DiffText, filesOf, LinkButton, Problem, Section } from "./parts";
 import { change } from "./state";
@@ -144,7 +144,7 @@ function TaskEdit({ message, id, detail }: { message: Message; id: string; detai
           <b>{files.length === 1 ? tx`${names} is yours` : tx`${names} are yours`}</b>
           <div className={styles.answers}>
             <span className={styles.muted}>
-              {tx`${personLabel(told)} was told of your lines. Give them back when the team may change them.`}
+              {tx`The team was told of your lines. Give them back when the team may change them.`}
             </span>
             <span className={styles.grow} />
             {given ? (

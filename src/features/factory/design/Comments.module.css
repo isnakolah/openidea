@@ -180,39 +180,3 @@
 .grow {
   flex: 1;
 }
-.people {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 4px);
-  left: 0;
-  z-index: 2;
-  margin: 0;
-  padding: 4px;
-  border: 1px solid var(--border-popup);
-  border-radius: 8px;
-  background: var(--bg-popup);
-  box-shadow: var(--shadow-popup);
-  list-style: none;
-}
-/* On the canvas the card would cut the list off: there it takes room of its own. */
-.compact .people {
-  position: static;
-  margin-bottom: 6px;
-  box-shadow: none;
-}
-.people li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  padding: 4px 6px;
-  border-radius: 6px;
-}
-.people li[aria-selected="true"] {
-  background: var(--bg-selected);
-}
-.people li > span:last-child {
-  overflow: hidden;
-  color: var(--fg-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}

@@ -1,6 +1,4 @@
 /** What a message says besides its words: who it asks, which tasks it names, and its code. */
-import type { Member, Role, TaskCard } from "@/platform/ipc";
-
 export type Piece =
   | { type: "text" | "bold" | "code" | "mention" | "task"; text: string }
   /** One message of a task's conversation; `text` as written. */
@@ -66,69 +64,3 @@ export function piecesOf(text: string): Piece[] {
 export const mentionsOf = (text: string): string[] => [
   ...new Set(piecesOf(text).flatMap((p) => (p.type === "mention" ? [p.text] : []))),
 ];
-
-const ROLE_NAMES: readonly { role: Role; name: string }[] = [
-  { role: "lead", name: "Lead" },
-  { role: "builder", name: "Builder" },
-  { role: "tester", name: "Tester" },
-  { role: "designer", name: "Designer" },
-  { role: "architect", name: "Architect" },
-  { role: "reviewer", name: "Reviewer" },
-];
-
-/** The mentions nobody on the team answers to. */
-export function unknownMentions(text: string, members: readonly Member[]): string[] {
-  const known = new Set([...ROLE_NAMES.map((r) => r.name), ...members.map((m) => m.name)].map((n) => n.toLowerCase()));
-  return mentionsOf(text).filter((name) => !known.has(name.toLowerCase()));
-}
-
-export interface Completion {
-  /** What replaces the typed text, with its `@` or `#`. */
-  insert: string;
-  label: string;
-  detail: string;
-  member?: Member;
-}
-
-/** The `@` or `#` word that ends at `caret`, while it is being typed. */
-export function completionAt(text: string, caret: number): { from: number; sign: "@" | "#"; query: string } | null {
-  const before = text.slice(0, caret);
-  const m = /(?:^|[\s([{,;:])([@#])([A-Za-z0-9-]*)$/.exec(before);
-  if (!m) return null;
-  const from = caret - m[2]!.length - 1;
-  // Inside a fenced block it is code.
-  if ((before.match(/^\s*```/gm)?.length ?? 0) % 2) return null;
-  return { from, sign: m[1] as "@" | "#", query: m[2]! };
-}
-
-const LIMIT = 8;
-
-/**
- * People first, then the roles that reach one eligible person. A role with one person is that
- * person, so it is not offered twice.
- */
-export function complete(
-  at: { sign: "@" | "#"; query: string },
-  members: readonly Member[],
-  cards: readonly Pick<TaskCard, "id" | "title">[],
-  anyOf: (role: string) => string,
-): Completion[] {
-  const query = at.query.toLowerCase();
-  if (at.sign === "#")
-    return cards
-      .filter((c) => String(c.id).startsWith(query) || (query !== "" && c.title.toLowerCase().includes(query)))
-      .slice(0, LIMIT)
-      .map((c) => ({ insert: `#${c.id}`, label: `#${c.id}`, detail: c.title }));
-  const here = members.filter((m) => m.state !== "gone");
-  const people = here.map((m) => ({
-    insert: `@${m.name}`,
-    label: `@${m.name}`,
-    detail: m.task === null ? m.responsibility : `#${m.task}${m.activity ? ` · ${m.activity}` : ""}`,
-    member: m,
-  }));
-  const roles = ROLE_NAMES.filter(
-    (r) => here.some((m) => m.role === r.role) && !here.some((m) => m.name.toLowerCase() === r.name.toLowerCase()),
-  ).map((r) => ({ insert: `@${r.name}`, label: `@${r.name}`, detail: anyOf(r.name) }));
-  const matches = (c: Completion) => c.label.slice(1).toLowerCase().replace("-", "").includes(query.replace("-", ""));
-  return [...people, ...roles].filter(matches).slice(0, LIMIT);
-}

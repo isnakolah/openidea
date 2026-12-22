@@ -5,7 +5,7 @@ import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignKind } from "@/platform/ipc";
 import { Button, EmptyState, IconButton, showContextMenu, type MenuItem } from "@/ui";
 import { clock, day } from "../shared/format";
-import { personLabel, Tag } from "../shared/ui";
+import { voiceOf, Tag } from "../shared/ui";
 import { addFiles } from "./addFiles";
 import { earlierVersions, entriesOf, findEntries, KINDS, kindOf, partsOf, usersOf } from "./model";
 import { EntryPicture, fontOf, useEntryValue, VersionPicture } from "./Picture";
@@ -278,7 +278,7 @@ function EntryDetail({ book, entry }: { book: DesignBook; entry: DesignEntry }) 
                 <b>{v.number}</b>
                 <span>{v.note}</span>
                 <span>
-                  {personLabel(v.by)} · {day(v.atMs)}
+                  {tx(voiceOf(v.by))} · {day(v.atMs)}
                 </span>
               </li>
             ))}

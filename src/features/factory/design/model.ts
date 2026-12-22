@@ -8,7 +8,6 @@ import type {
   DesignKind,
   DesignPage,
   DesignVersion,
-  Member,
 } from "@/platform/ipc";
 import { boundsOf, type Point, type Rect } from "./viewport";
 
@@ -103,10 +102,6 @@ export function stepComment(
   const at = open.findIndex((c) => c.id === current);
   return at < 0 ? open.at(by > 0 ? 0 : -1) : open[(at + by + open.length) % open.length];
 }
-
-/** Who draws: the people a design comment may ask. */
-export const designers = (members: readonly Member[]) =>
-  members.filter((m) => m.state !== "gone" && (m.role === "designer" || m.tools.includes("design")));
 
 /** Whether the person may move or change the frame: one hand per frame. */
 export const isHeldByOther = (frame: Pick<DesignFrame, "holder">) => frame.holder !== null && frame.holder !== "You";

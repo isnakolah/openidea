@@ -314,17 +314,16 @@ export async function switchToSession(id: string, options: SwitchOptions = {}): 
   if (!task) return void openTask(id);
   const gen = ++generation;
   const policy = options.policy ?? sessionSwitchPolicy();
-  // A session is always shown where its changes happen. One that works in another checkout
-  // opens in that checkout's own window, which the frame swaps to, whatever the setting says
-  // (it decides what else a switch sets up); this window keeps the chat it shows.
+  // Editing where it works: one in another checkout opens in that checkout's own window, which the
+  // frame swaps to, whatever the setting says (it decides what else a switch sets up); this window
+  // keeps the chat it shows.
   if (worksElsewhere(task)) {
     void adoptDetectedTicket(task);
     const shown = await moveWindowTo({ id }, task.cwd, task.branch ?? undefined, { pull: policy === "switch" });
-    if (!shown && gen === generation) openTask(id, { here: true });
+    if (!shown && gen === generation) openTask(id);
     return;
   }
-  const agents = useAgents.getState();
-  const chatBefore = agents.sessionLocation === "toolWindow" ? agents.docked : null;
+  const chatBefore = useAgents.getState().docked;
   openTask(id);
   void adoptDetectedTicket(task);
   if (policy === "off") return;
@@ -357,8 +356,7 @@ export async function switchToSession(id: string, options: SwitchOptions = {}): 
   const at = await carryOut(id, plan, intended, gen, outcome);
   if (at === "there") {
     // The session moved on with the frame: this window shows its own chat again.
-    if (chatBefore && chatBefore !== id && useAgents.getState().docked === id)
-      openTask(chatBefore, { focus: false, here: true });
+    if (chatBefore && chatBefore !== id && useAgents.getState().docked === id) openTask(chatBefore, { focus: false });
     return;
   }
   if (!at || gen !== generation) return;

@@ -50,6 +50,11 @@ pub fn tools() -> Vec<Tool> {
     ]
 }
 
+/// The game's tools go by the caller's own folder ([`folder`]), whatever project serves the call.
+pub fn works_in_session_folder(tool: &str) -> bool {
+    tool.starts_with("game_")
+}
+
 /// The folder the caller works in: its worktree, else the project.
 fn folder(call: &Call) -> &Path {
     call.caller_session.as_ref().map_or(call.root(), |c| &c.cwd)
@@ -621,7 +626,7 @@ hold, in the task's words\", \"at\" or \"by\": tick, \"node\" with \"property\",
             }
             let how = How { clip: call.flag("clip", false)? || call.args.get("proof").is_some(), update: call.flag("update_pictures", false)? };
             let repeat = call.opt_i64("repeat")?.unwrap_or(1).clamp(1, 20);
-            let cancel = call.cancel.clone();
+            let (cancel, who) = (call.cancel.clone(), owner(&call));
             let (from, runs) = (dir.clone(), files.clone());
             let reports = blocking(&call, move || {
                 let godot = build::godot(&from)?;
@@ -629,10 +634,10 @@ hold, in the task's words\", \"at\" or \"by\": tick, \"node\" with \"property\",
                 let mut out = Vec::new();
                 for file in runs {
                     let test = PlayTest::read(&file)?;
-                    let first = play::run(&godot, &from, &test, how, &cancel)?;
+                    let first = play::run(&godot, &from, &test, how, Some(&who), &cancel)?;
                     let mut alike = true;
                     for _ in 1..repeat {
-                        let next = play::run(&godot, &from, &test, How { clip: false, update: false }, &cancel)?;
+                        let next = play::run(&godot, &from, &test, How { clip: false, update: false }, Some(&who), &cancel)?;
                         alike &= next.end_state == first.end_state && next.checks == first.checks;
                     }
                     out.push((file, first, alike));
@@ -748,22 +753,46 @@ pub mod commands {
         .await
     }
 
-    /// Compiles and imports the window's game; answers whether it has C#. A build that fails is an
-    /// error listing the compiler's errors.
+    /// A candidate of a factory's task, to be played in place of the project's own game.
+    #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+    #[serde(rename_all = "camelCase")]
+    pub struct GameCandidate {
+        pub task: u32,
+        pub letter: String,
+    }
+
+    /// Compiles and imports the window's game, or a candidate's in a copy made for it; answers
+    /// whether it has C#. A build that fails is an error listing the compiler's errors.
     #[command(trust = trusted)]
-    pub async fn game_prepare(host: &Host, window: &str) -> IdeResult<bool> {
-        let root = host.project(window)?.root.clone();
+    pub async fn game_prepare(host: &Host, window: &str, candidate: Option<GameCandidate>) -> IdeResult<bool> {
+        if let Some(c) = &candidate {
+            let plays = |copy: &Path| games().list().iter().any(|g| within(g.dir.as_ref(), copy));
+            host.factory.try_candidate(host, window, c.task, &c.letter, plays).await?;
+        }
+        let dir = game_folder(host, window, candidate.as_ref()).await?;
         host.blocking(move || {
-            let dir = game_of(&root)?;
             build::prepare(&build::godot(&dir)?, &dir)?;
             Ok(build::csharp_project(&dir).is_some())
         })
         .await
     }
 
-    fn game_of(root: &Path) -> IdeResult<PathBuf> {
-        build::find_game(root)
-            .ok_or_else(|| IdeError::not_found("This project has no Godot game (no project.godot in it)."))
+    fn within(dir: &Path, folder: &Path) -> bool {
+        matches!((ide_core::canonicalize(dir), ide_core::canonicalize(folder)), (Ok(d), Ok(f)) if d.starts_with(&f))
+    }
+
+    /// The folder of the game the window plays: its project's, or the copy of a candidate that
+    /// `game_prepare` made.
+    pub async fn game_folder(host: &Host, window: &str, candidate: Option<&GameCandidate>) -> IdeResult<PathBuf> {
+        let root = match candidate {
+            Some(c) => host.factory.trial(host, window, c.task, &c.letter).await?,
+            None => host.project(window)?.root.clone(),
+        };
+        host.blocking(move || {
+            build::find_game(&root)
+                .ok_or_else(|| IdeError::not_found("This project has no Godot game (no project.godot in it)."))
+        })
+        .await
     }
 
     /// Starts the window's game out of sight, to be shown as pictures; `from` is the one it takes
@@ -775,11 +804,11 @@ pub mod commands {
         width: u32,
         height: u32,
         from: Option<u32>,
+        candidate: Option<GameCandidate>,
     ) -> IdeResult<GameOpened> {
-        let root = host.project(window)?.root.clone();
+        let dir = game_folder(host, window, candidate.as_ref()).await?;
         let who = Who::person(window);
         host.blocking(move || {
-            let dir = game_of(&root)?;
             let run = registry::hidden((width.clamp(64, 3840), height.clamp(64, 2160)));
             let opened = registry::open(&dir, &who, &run, from, |_| {})?;
             if let Some(old) = from {

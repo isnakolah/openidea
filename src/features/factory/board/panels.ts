@@ -1,9 +1,9 @@
-import { toolWindowService } from "@/workbench/contributions";
+import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 
-/** Whether the Lead is on screen; not before the workbench has tool windows. */
-export function leadShown(): boolean {
+/** Whether the list that shows what waits for the person is on screen; not before the workbench has tool windows. */
+export function agentsShown(): boolean {
   try {
-    return toolWindowService().isVisible("factory-lead");
+    return toolWindowService().isVisible(AGENTS_WINDOW);
   } catch {
     return false;
   }

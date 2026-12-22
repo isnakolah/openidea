@@ -676,6 +676,15 @@ export function activate() {
         run: ({ arg }) => appStopped(arg),
       },
       {
+        // The Browser view of the agents' tab: the page last looked at, or a new one.
+        id: "browser.show",
+        title: "Show the Browser",
+        category: "Browser",
+        hidden: true,
+        when: "projectOpen",
+        run: () => showBrowser(true),
+      },
+      {
         // The agent trail's Browser rows: Claude's tab of the browser.
         id: "browser.focus",
         title: "Show Browser",

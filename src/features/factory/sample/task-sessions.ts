@@ -14,6 +14,9 @@ export interface SampleStep {
   why?: string;
   file?: string;
   line?: number;
+  /** What the edit replaced, and what it wrote there. */
+  was?: string;
+  wrote?: string;
   command?: string;
   running?: boolean;
 }
@@ -63,7 +66,8 @@ const entriesOf = (s: SampleSession): AgentEntry[] => [
       status: step.running ? "running" : "completed",
       locations: step.file ? [`${ROOT}/${step.file}`] : [],
       output: null,
-      diffs: [],
+      diffs:
+        step.file && step.wrote ? [{ path: `${ROOT}/${step.file}`, oldText: step.was ?? "", newText: step.wrote }] : [],
       startedMs: at(s.since) + i * 60_000,
       endedMs: step.running ? null : at(s.since) + i * 60_000 + 40_000,
       command: step.command ?? null,

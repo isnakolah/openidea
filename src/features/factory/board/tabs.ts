@@ -1,19 +1,27 @@
-/** The Work and Plan tabs: there for every project with a factory, and only for those. */
-import { maybeEditorService, toolWindowService, type EditorInput } from "@/workbench/contributions";
+/** The pages of the whole work, and the one tab they share: there for every project with a factory. */
+import {
+  AGENTS_WINDOW,
+  maybeEditorService,
+  pickAgent,
+  toolWindowService,
+  type EditorInput,
+} from "@/workbench/contributions";
 import { factoryClient } from "../client";
+import { LEAD_ROW } from "../place/rows";
 import { useFactory } from "../store";
 
 export const BOARD = "factory.board";
 export const PLAN = "factory.plan";
 
-/** One tab of each kind per window. */
+/** One page of each kind per window. */
 export const tabInput = (kind: string): EditorInput => ({ kind, key: kind });
 
-/** Below this the Lead would leave too little of the board; it opens over it when asked for. */
-const ROOM_FOR_LEAD = 1100;
+/** Below this the window would leave too little of the board; it opens when asked for. */
+const ROOM_FOR_AGENTS = 1100;
 
 export async function openTab(kind: string, focus = true) {
   asked++;
+  pickAgent(LEAD_ROW, { quiet: true });
   await maybeEditorService()?.openInput(tabInput(kind), { focus });
 }
 
@@ -24,36 +32,34 @@ export function openFor(hasOpened: Set<string>, project: string) {
   const editor = maybeEditorService();
   if (!editor || hasOpened.has(project)) return;
   hasOpened.add(project);
-  const before = asked;
+  const turn = asked;
   void (async () => {
     // Opening waits for the tabs of the last session, so what is open is known only after it.
+    const before = editor.activeInput?.()?.key;
     await editor.openInput(tabInput(BOARD), { focus: false, pinned: true, index: 0 });
+    if (asked !== turn) return;
     const tabs = editor.openTabs?.() ?? [];
     const front = tabs
       .filter((t) => t.input.key !== BOARD && t.lastActive > 0)
       .sort((x, y) => y.lastActive - x.lastActive)[0]?.input;
-    if (!tabs.some((t) => t.input.key === PLAN))
-      await editor.openInput(tabInput(PLAN), { focus: false, pinned: true, index: 1 });
-    if (asked !== before) return;
     // What the person was in stays in front.
-    await editor.openInput(front ?? tabInput(BOARD), { focus: false });
-    if (!front && window.innerWidth >= ROOM_FOR_LEAD) toolWindowService().show("factory-lead", false);
+    if (front && (before === undefined || before === front.key)) await editor.openInput(front, { focus: false });
+    if (!front && window.innerWidth >= ROOM_FOR_AGENTS) toolWindowService().show(AGENTS_WINDOW, false);
   })();
 }
 
-/** Work stays where it is open when the factory was turned off: it offers to turn it on again. */
+/** The board stays open when the factory was turned off: it offers to turn it on again. */
 export async function closeAll() {
   const editor = maybeEditorService();
-  const isOpen = (key: string) => editor?.openTabs?.().some((t) => t.input.key === key);
-  if (isOpen(PLAN)) void editor?.closeInput?.(PLAN);
-  if (!isOpen(BOARD)) return;
+  const isOpen = editor?.openTabs?.().some((t) => t.input.key === BOARD);
+  if (!isOpen) return;
   const kept = await factoryClient()
     .kept()
     .catch(() => false);
   if (!kept && useFactory.getState().factory === null) void editor?.closeInput?.(BOARD);
 }
 
-/** Opens the tabs the first time a project turns out to have a factory; takes them away when it has none. */
+/** Opens the tab the first time a project turns out to have a factory; takes it away when it has none. */
 export function keepTabs(): () => void {
   const opened = new Set<string>();
   const follow = () => {

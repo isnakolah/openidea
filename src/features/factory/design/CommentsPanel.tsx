@@ -1,12 +1,11 @@
-/** The Design comments tool window: threads of the page on the canvas, or of every page. */
+/** The comments on designs: threads of the page on the canvas, or of every page. */
 import { useEffect, useRef } from "react";
 import { useTx } from "@/platform/i18n";
 import type { DesignComment } from "@/platform/ipc";
 import { EmptyState, IconButton, Menu, SegmentedControl, type MenuItem } from "@/ui";
-import { personLabel } from "../shared/ui";
-import { useFactory } from "../store";
+import { voiceOf } from "../shared/ui";
 import { Composer } from "./Composer";
-import { byState, commentsOn, isHeldByOther, isOpen, stepComment, WHOLE_BOOK } from "./model";
+import { byState, commentsOn, isOpen, stepComment, WHOLE_BOOK } from "./model";
 import { Thread, usePlace } from "./Thread";
 import {
   newCommentDraft,
@@ -22,7 +21,6 @@ import {
 import { useState } from "react";
 import styles from "./Comments.module.css";
 
-export const COMMENTS_WINDOW = "factory-design-comments";
 const NONE: DesignComment[] = [];
 
 export function CommentsActions() {
@@ -31,11 +29,11 @@ export function CommentsActions() {
   const filter = useRef<HTMLButtonElement>(null);
   const book = useDesign((s) => s.book);
   const author = useDesign((s) => s.author);
-  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => m.author)))].sort();
+  const authors = [...new Set(book?.comments.flatMap((c) => c.messages.map((m) => voiceOf(m.author))))].sort();
   const items: MenuItem[] = [
     { label: "Everyone", checked: author === null, run: () => useDesign.setState({ author: null }) },
     ...authors.map((a): MenuItem => ({
-      label: a === "You" ? tx("You") : personLabel(a),
+      label: tx(a),
       verbatim: true,
       checked: author === a,
       run: () => useDesign.setState({ author: a }),
@@ -87,7 +85,7 @@ export function CommentsPanel() {
   const resolved = here.filter((c) => !isOpen(c));
   // A resolved comment closes the list of open ones: what was just settled stays in reach.
   const shown = (filter === "all" ? book.comments : filter === "resolved" ? resolved : [...open, ...resolved.slice(-1)])
-    .filter((c) => author === null || c.messages.some((m) => m.author === author))
+    .filter((c) => author === null || c.messages.some((m) => voiceOf(m.author) === author))
     .sort(byState);
   const titles = new Map(book.pages.map((p) => [p.id, p.title]));
   return (
@@ -133,14 +131,6 @@ function Foot({ page }: { page: string }) {
   const frame = useDesign((s) => s.book?.frames.find((f) => f.id === on));
   const target = { page, frame: thread || page === WHOLE_BOOK ? on : (frame?.id ?? null) };
   const place = usePlace(target);
-  const members = useFactory((s) => s.factory?.members);
-  const holder = frame && isHeldByOther(frame) ? frame.holder! : null;
-  const to = holder
-    ? personLabel(
-        holder,
-        members?.find((m) => m.name === holder),
-      )
-    : tx("Designers");
   return (
     <div className={styles.foot}>
       <Composer
@@ -152,10 +142,7 @@ function Foot({ page }: { page: string }) {
         }
         to={
           <div className={styles.to}>
-            {tx("To")}{" "}
-            <span>
-              <b>{to}</b> · {place}
-            </span>
+            {tx("On")} <b>{place}</b>
           </div>
         }
         onSend={(text) => {

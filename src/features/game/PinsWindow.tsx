@@ -24,7 +24,6 @@ export function PinsWindow() {
   const resolved = all.filter((m) => !isOpen(m));
   const count = draftCount({ drafts, replies });
   const round = detail && lastRound(detail);
-  const builder = detail?.people.find((m) => m.role === "builder" && m.state !== "gone");
   return (
     <div
       className={styles.window}
@@ -84,10 +83,8 @@ export function PinsWindow() {
         <footer className={styles.footer}>
           <span>
             {task === null
-              ? tx("Open the game from a task to send comments: they go to who builds it.")
-              : builder
-                ? tx`${builder.label} reads them at the next step.`
-                : tx("Whoever takes the task reads them first.")}
+              ? tx("Open the game from a task to send comments.")
+              : tx("The Lead reads them at the next step.")}
           </span>
           <Button size="small" variant="primary" disabled={task === null || sending} onClick={() => void sendDrafts()}>
             {count === 1 ? tx("Send 1 Draft") : tx`Send ${count} Drafts`}{" "}
@@ -157,8 +154,7 @@ function SentPin({ message, number }: { message: PinnedMessage; number: number }
   const reply = useComments((s) => s.replies.find((r) => r.to === message.id));
   const [writing, setWriting] = useState(false);
   const answers = (detail?.messages ?? []).filter((m) => m.replyTo === message.id);
-  const name = (m: Message) =>
-    m.author === "You" ? tx("You") : (detail?.people.find((p) => p.name === m.author)?.label ?? m.author);
+  const name = (m: Message) => (m.author === "You" ? tx("You") : tx("Lead"));
   const { pin } = message;
   return (
     <Card id={message.id} number={number}>

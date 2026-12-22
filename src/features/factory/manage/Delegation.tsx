@@ -6,7 +6,7 @@ import type { FactorySnapshot, Grant, GrantState } from "@/platform/ipc";
 import { Button, Dialog, Icon, T } from "@/ui";
 import { day, dollars } from "../shared/format";
 import { useStamp } from "../shared/Message";
-import { Avatar, LinkedText, personLabel, Tag, TaskRef, type Tone } from "../shared/ui";
+import { LinkedText, Tag, TaskRef, type Tone } from "../shared/ui";
 import { act } from "../store";
 import { Protected } from "./EditDialog";
 import { Facts, Lines, LinkButton, Section } from "./parts";
@@ -50,7 +50,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
               {paths(d.mayChange)}
               {d.byRequest.length > 0 && (
                 <>
-                  . {paths(d.byRequest)} {tx("when a worker asks the Lead")}
+                  . {paths(d.byRequest)} {tx("when the work needs it and the Lead agrees")}
                 </>
               )}
             </span>,
@@ -83,10 +83,10 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
             items={[
               tx("Assign and reassign tasks, and reorder the backlog"),
               ...(d.leadMayAddTasks ? [tx("Create and approve linked tasks inside the goal")] : []),
-              tx("Give a worker extra access inside the allowed areas, for one attempt"),
-              tx("Replace a stuck worker"),
+              tx("Open one more file inside the allowed areas, for one attempt"),
+              tx("Start again with someone else when work is stuck"),
               ...(d.leadMayAddSpecialists ? [tx("Add a specialist when a task needs one")] : []),
-              ...(d.autoLand ? [tx`Put finished work on ${d.branch} after a Tester passed it`] : []),
+              ...(d.autoLand ? [tx`Put finished work on ${d.branch} once it works`] : []),
             ]}
           />
         </Section>
@@ -98,7 +98,7 @@ export function DelegationView({ factory }: { factory: FactorySnapshot }) {
         <span className={styles.withIcon}>
           <Icon name="lock" size={14} />
           <span>
-            <b>{tx("A Tester's proof is not permission to merge.")}</b>{" "}
+            <b>{tx("Passing its checks is not permission to merge.")}</b>{" "}
             {tx(
               "The factory merges only when the checks also pass on the integrated result. The Lead cannot pass a check.",
             )}
@@ -206,7 +206,7 @@ export function AccessView({ factory }: { factory: FactorySnapshot }) {
         <table className={styles.table}>
           <thead>
             <tr>
-              {["Who", "Task", "What", "Given", "Until", "Used for", "State"].map((h) => (
+              {["Task", "What", "Given", "Until", "Used for", "State"].map((h) => (
                 <th key={h}>{tx(h)}</th>
               ))}
             </tr>
@@ -214,15 +214,6 @@ export function AccessView({ factory }: { factory: FactorySnapshot }) {
           <tbody>
             {grants.map((g) => (
               <tr key={g.id}>
-                <td>
-                  <span className={styles.person}>
-                    <Avatar name={g.by} size="small" member={factory.members.find((m) => m.name === g.by)} />
-                    {personLabel(
-                      g.by,
-                      factory.members.find((m) => m.name === g.by),
-                    )}
-                  </span>
-                </td>
                 <td>
                   <TaskRef id={g.task} />
                 </td>

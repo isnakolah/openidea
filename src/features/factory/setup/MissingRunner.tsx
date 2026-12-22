@@ -64,9 +64,7 @@ export function needsOf(checks: readonly TaskCheck[]): { numbers: string; need: 
 
 function Places({ detail, host }: { detail: TaskDetail; host: FactoryHost }) {
   const tx = useTx();
-  const factory = useFactory((s) => s.factory);
   const away = host.kind === "server";
-  const testers = factory?.members.filter((m) => m.role === "tester") ?? [];
   return (
     <Section title="Who can run what">
       <table className={styles.table}>
@@ -82,7 +80,11 @@ function Places({ detail, host }: { detail: TaskDetail; host: FactoryHost }) {
             <tr key={n.numbers}>
               <td>
                 {n.numbers}
-                {n.need && <span className={`${styles.tiny} ${styles.stack}`}>{n.need}</span>}
+                {n.need && (
+                  <span className={`${styles.tiny} ${styles.stack}`}>
+                    <CodeText>{n.need}</CodeText>
+                  </span>
+                )}
               </td>
               <td className={n.missing ? styles.warn : styles.ok}>{n.missing ? tx("Missing") : tx("Ready")}</td>
               {away && (
@@ -94,11 +96,6 @@ function Places({ detail, host }: { detail: TaskDetail; host: FactoryHost }) {
           ))}
         </tbody>
       </table>
-      {testers.length > 0 && (
-        <p className={styles.muted}>
-          {testers.map((m) => (m.task === null ? tx`${m.label} is free` : tx`${m.label} is on #${m.task}`)).join(" · ")}
-        </p>
-      )}
     </Section>
   );
 }
@@ -153,9 +150,9 @@ function InstallDialog({
           />
           <span className={styles.muted}>
             {known ? (
-              <T>The Tester named it. Read it before you run it.</T>
+              <T>This was named by who tried it. Read it before you run it.</T>
             ) : (
-              <T>The Tester named no command, so nothing is filled in. Type the one that installs what is missing.</T>
+              <T>No command is known, so nothing is filled in. Type the one that installs what is missing.</T>
             )}
           </span>
         </div>
@@ -203,7 +200,11 @@ function Checks({ detail }: { detail: TaskDetail }) {
                     <span>
                       <CodeText>{c.text}</CodeText>
                     </span>
-                    {c.state === "noRunner" && c.note && <span className={styles.tiny}>{c.note}</span>}
+                    {c.state === "noRunner" && c.note && (
+                      <span className={styles.tiny}>
+                        <CodeText>{c.note}</CodeText>
+                      </span>
+                    )}
                   </span>
                   <span className={styles.muted}>{tx(LOOK[c.state].word)}</span>
                 </li>
@@ -224,16 +225,14 @@ function Checks({ detail }: { detail: TaskDetail }) {
               {host?.kind === "server" && (
                 <>
                   <p className={styles.muted}>
-                    {tx`Run them here: the Lead asks a Tester to use this computer, and you keep the IDE open until they end. ${place} records the result.`}
+                    {tx`Run them here: they are tried on this computer, and you keep the IDE open until they end. ${place} records the result.`}
                   </p>
                   <div className={styles.answers}>
                     <Button
                       size="small"
                       variant="primary"
                       disabled={asked}
-                      onClick={() =>
-                        void ask(tx`@Lead Please run checks ${numbers} on my computer. I keep the IDE open.`)
-                      }
+                      onClick={() => void ask(tx`Please run checks ${numbers} on my computer. I keep the IDE open.`)}
                     >
                       {open.length === 1 ? "Run It on This Computer" : tx`Run These ${open.length} on This Computer`}
                     </Button>
@@ -250,9 +249,7 @@ function Checks({ detail }: { detail: TaskDetail }) {
                 <Button
                   size="small"
                   disabled={asked}
-                  onClick={() =>
-                    void ask(tx`@Tester The missing runner is installed. Please run checks ${numbers} again.`)
-                  }
+                  onClick={() => void ask(tx`The missing runner is installed. Please run checks ${numbers} again.`)}
                 >
                   It Is Installed, Run Again
                 </Button>

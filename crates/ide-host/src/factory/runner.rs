@@ -793,10 +793,10 @@ impl Running {
         Some(known)
     }
 
-    /// Whether a session works with the member's model now; one that has another is changed to it
+    /// Whether a session works with the member's model and effort now; one that has another is changed to it
     /// once its turn has ended.
     async fn takes_model(&self, agents: &AgentManager, member: &Member, known: &AgentTask) -> bool {
-        if known.model.is_none() || member.model.is_none() || known.model == member.model {
+        if AgentManager::works_as(known, member.model.as_deref(), member.effort.as_deref()) {
             return true;
         }
         self.end_turns(agents, std::slice::from_ref(&known.id)).await;
@@ -908,9 +908,8 @@ impl Running {
     ) -> IdeResult<()> {
         if agents.message_reached(session, &prompts::marker(mark))?.is_none() {
             let now = agents.task_snapshot(session);
-            if let Some(task) =
-                now.as_ref().filter(|t| t.model.is_some() && member.model.is_some() && t.model != member.model)
-            {
+            let as_is = |t: &&AgentTask| AgentManager::works_as(t, member.model.as_deref(), member.effort.as_deref());
+            if let Some(task) = now.as_ref().filter(|t| !as_is(t)) {
                 for choice in agents.member_choices(&task.provider, member.model.as_deref(), member.effort.as_deref()) {
                     if let Err(e) = agents.set_config(session, &choice.id, choice.value.clone()).await {
                         tracing::warn!("factory: {} keeps its model: {}", member.label, e.message);

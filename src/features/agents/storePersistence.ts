@@ -44,8 +44,6 @@ export interface Draft {
 /** Composer key of the New Task page; sessions use their task id. */
 export const HOME = "home";
 
-export type SessionLocation = "editor" | "toolWindow";
-
 export interface QueuedEditState {
   original: AgentQueued;
   stashed: ComposerDraft | null;
@@ -89,7 +87,6 @@ const MAX_SAVED_DRAFT_CHARS = 120_000;
 export const MAX_STASHES = 50;
 export const HISTORY_KEY = "openidea.agents.history.v1";
 export const HISTORY_SIZE = 50;
-export const SESSION_LOCATION_KEY = "openidea.agents.sessionLocation.v1";
 export const PINNED_MODELS_KEY = "openidea.agents.pinnedModels.v1";
 
 // Phone projects can have identical paths and task ids on different machines.

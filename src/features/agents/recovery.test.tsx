@@ -267,10 +267,9 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
         </>,
       );
 
-      // Listed by when it was last worked on; its dot, not a group, says it wants a look.
       expect(screen.getByText("Migrate OAuth")).toBeInTheDocument();
-      // The dot names why the session wants a look.
-      expect(screen.getByRole("img", { name: "Interrupted" })).toBeInTheDocument();
+      // Its row says why it wants a look, on top of the others.
+      expect(screen.getByText("interrupted")).toBeInTheDocument();
       expect(screen.getByTestId("sidebar-badge")).toHaveTextContent("1");
       expect(screen.getByRole("button", { name: /1 interrupted/i })).toBeInTheDocument();
 
@@ -318,7 +317,7 @@ describe("sidebar, tab dot, and status bar indicators for closed chat tabs", () 
       );
 
       expect(screen.getByText("Build watcher")).toBeInTheDocument();
-      expect(screen.getByRole("img", { name: "Running in the background" })).toBeInTheDocument();
+      expect(screen.getByRole("img", { name: "Waiting" })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /1 in background/i })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /1 running/i })).not.toBeInTheDocument();
     } finally {

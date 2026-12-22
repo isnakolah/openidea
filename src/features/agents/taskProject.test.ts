@@ -8,7 +8,7 @@ import { DRAFT_KEY, savedDraft } from "./storePersistence";
 import { useProject } from "@/platform/project";
 import { reviewRequest, type ReviewTarget } from "./phoneReply";
 import type { Decision } from "./phoneTasks";
-import { HOME_KEY, SESSION_KIND, TOOL_WINDOW, sessionKey } from "./model";
+import { HOME_KEY, TOOL_WINDOW } from "./model";
 import {
   HOME,
   composerDraft,
@@ -129,7 +129,6 @@ beforeEach(() => {
     composers: new Map(),
     lastComposer: HOME,
     focus: null,
-    sessionLocation: "editor",
     docked: null,
     lastTask: null,
     homeOpen: true,
@@ -509,8 +508,7 @@ describe.each(paths)("$name project ownership", (path) => {
     return { ...response, pending: path.run() };
   }
 
-  it.each(["editor", "toolWindow"] as const)("opens a successful task in the current %s", async (location) => {
-    useAgents.setState({ sessionLocation: location });
+  it("shows a successful task in the Agents window", async () => {
     const response = begin();
     expect(path.mock).toHaveBeenCalledTimes(1);
     if (path.create)
@@ -523,20 +521,9 @@ describe.each(paths)("$name project ownership", (path) => {
     response.resolve(ok(task("completed")));
     await response.pending;
     expect(useAgents.getState().tasks.get("completed")).toEqual(task("completed"));
-    if (location === "editor") {
-      expect(backend.open).toHaveBeenCalledWith(
-        {
-          kind: SESSION_KIND,
-          key: sessionKey("completed"),
-          data: { task: "completed", title: "completed" },
-        },
-        { focus: true },
-      );
-    } else {
-      expect(useAgents.getState().docked).toBe("completed");
-      expect(backend.show).toHaveBeenCalledWith(TOOL_WINDOW, true);
-      expect(backend.open).not.toHaveBeenCalled();
-    }
+    expect(useAgents.getState().docked).toBe("completed");
+    expect(backend.show).toHaveBeenCalledWith(TOOL_WINDOW, true);
+    expect(backend.open).not.toHaveBeenCalled();
     expect(composerDraft(HOME).text).toBe(path.create ? "" : "submitted in A");
     expect(useAgents.getState().history).toEqual(path.create ? ["submitted in A"] : []);
   });
@@ -549,6 +536,7 @@ describe.each(paths)("$name project ownership", (path) => {
     await response.pending;
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(backend.close).not.toHaveBeenCalled();
     expect(backend.show).not.toHaveBeenCalled();
   });
@@ -569,6 +557,7 @@ describe.each(paths)("$name project ownership", (path) => {
     await response.pending;
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
   });
 
   it.each([false, true])("preserves state on command failure (switched project=%s)", async (switched) => {
@@ -585,6 +574,7 @@ describe.each(paths)("$name project ownership", (path) => {
     await failure;
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(backend.close).not.toHaveBeenCalled();
   });
 
@@ -599,6 +589,7 @@ describe.each(paths)("$name project ownership", (path) => {
     await failure;
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(backend.close).not.toHaveBeenCalled();
   });
 
@@ -642,10 +633,8 @@ describe.each(paths)("$name project ownership", (path) => {
       }
       expect([...useAgents.getState().tasks.keys()]).toEqual(["current", "new-task"]);
       expect(useAgents.getState().lastTask).toBe("new-task");
-      expect(backend.open).toHaveBeenCalledTimes(1);
-      expect(backend.open).toHaveBeenCalledWith(expect.objectContaining({ key: sessionKey("new-task") }), {
-        focus: true,
-      });
+      expect(backend.show).toHaveBeenCalledTimes(1);
+      expect(useAgents.getState().docked).toBe("new-task");
       expect(useAgents.getState().history).toEqual(
         path.create ? ["current project draft", "current history"] : ["current history"],
       );
@@ -674,7 +663,7 @@ describe.each(paths)("$name project ownership", (path) => {
       }
       expect(useAgents.getState().tasks.has("first")).toBe(true);
       expect(useAgents.getState().tasks.has("second")).toBe(true);
-      expect(backend.open).toHaveBeenCalledTimes(2);
+      expect(backend.show).toHaveBeenCalledTimes(2);
     },
   );
 });
@@ -698,6 +687,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
     expect(backend.show).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(backend.close).toHaveBeenCalledTimes(1);
   });
 
@@ -711,6 +701,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     expect(useAgents.getState()).toBe(current);
     expect(backend.open).not.toHaveBeenCalled();
     expect(backend.show).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
   });
 
   it("still navigates after closing when only settings or another composer changed", async () => {
@@ -719,9 +710,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     updateComposer("other", { text: "another conversation" });
     closing.resolve(true);
     await closing.pending;
-    expect(backend.open).toHaveBeenCalledWith(expect.objectContaining({ key: sessionKey("completed") }), {
-      focus: true,
-    });
+    expect(useAgents.getState().docked).toBe("completed");
     expect(composerDraft("other").text).toBe("another conversation");
   });
 
@@ -730,6 +719,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     closing.resolve(false);
     await closing.pending;
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(useAgents.getState().tasks.has("completed")).toBe(true);
   });
 
@@ -739,6 +729,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     closing.reject(new Error("could not close"));
     await failure;
     expect(backend.open).not.toHaveBeenCalled();
+    expect(backend.show).not.toHaveBeenCalled();
     expect(useAgents.getState().tasks.has("completed")).toBe(true);
   });
 
@@ -746,9 +737,7 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     backend.closeAvailable = false;
     backend.create.mockResolvedValueOnce(ok(task("completed")));
     await path.run();
-    expect(backend.open).toHaveBeenCalledWith(expect.objectContaining({ key: sessionKey("completed") }), {
-      focus: true,
-    });
+    expect(useAgents.getState().docked).toBe("completed");
   });
 
   it("keeps the workspace member selected for the request", async () => {
@@ -758,6 +747,6 @@ describe.each(paths.filter((path) => path.create))("$name after closing Home", (
     await startTask(path.name === "create worktree task" ? "worktree" : "local", root);
     expect(backend.create).toHaveBeenCalledWith(expect.objectContaining({ projectRoot: root }));
     expect(useAgents.getState().tasks.get(result.id)).toEqual(result);
-    expect(backend.open).toHaveBeenCalledWith(expect.objectContaining({ key: sessionKey(result.id) }), { focus: true });
+    expect(useAgents.getState().docked).toBe(result.id);
   });
 });

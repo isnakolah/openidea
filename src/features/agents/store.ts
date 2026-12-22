@@ -34,14 +34,25 @@ import { clearAgentTaskFontZoom, resetAllAgentFontZoom } from "./fontZoom";
 import { clearDismissedAssets } from "./sessionAssetsModel";
 import { useSkillsCatalog, useSkillsCatalogSync } from "./skillsModel";
 import { basename, projectIdentity, useProject } from "@/platform/project";
-import { switchCheckout } from "@/workbench/switchCheckout";
-import { ARRIVE_ACTION, worksElsewhere } from "./sessionArrival";
+import { worksElsewhere } from "./sessionArrival";
+import { compareRow, ownRecipient, sessionRow } from "./place/keys";
+import { useFormFactor } from "@/platform/formFactor";
 import { isRemoteWindow, projectLocation } from "@/platform/remote";
 import { defaultTaskProject } from "./project";
 import { worksIn } from "./follow/model";
 import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
 import { editorContext } from "./composerContext";
-import { editorService, notifications, notifyTabTitlesChanged, toolWindowService } from "@/workbench/contributions";
+import {
+  agentLiveInput,
+  agentSourceOf,
+  editorService,
+  maybeEditorService,
+  notifications,
+  notifyTabTitlesChanged,
+  pickAgent,
+  toolWindowService,
+  writeToAgent,
+} from "@/workbench/contributions";
 import { tx } from "@/platform/i18n";
 import { executeAction } from "@/platform/actions";
 import { confirm, showError } from "@/workbench/messages";
@@ -108,7 +119,6 @@ import {
   HOME,
   MAX_STASHES,
   PINNED_MODELS_KEY,
-  SESSION_LOCATION_KEY,
   draftStorageKey,
   draftWorkspace,
   flushComposerDrafts,
@@ -127,10 +137,9 @@ import {
   setDraftWorkspace,
   type Draft,
   type QueuedEditState,
-  type SessionLocation,
   type StashedPrompt,
 } from "./storePersistence";
-import { limitKey, sessionLocation, useAgents, type AgentsState } from "./storeState";
+import { limitKey, useAgents, type AgentsState } from "./storeState";
 import type { SessionScope } from "./sessionListOptions";
 
 export {
@@ -139,11 +148,9 @@ export {
   loadSavedComposerDrafts,
   loadSavedStashes,
   savedDraft,
-  sessionLocation,
   useAgents,
   type Draft,
   type QueuedEditState,
-  type SessionLocation,
   type StashedPrompt,
 };
 
@@ -893,9 +900,12 @@ export async function connect(resume?: AbortSignal): Promise<void> {
   // Restored tabs of tasks deleted meanwhile close, like editors of deleted files.
   const editors = editorService();
   for (const t of editors.openTabs?.() ?? []) {
-    const task = (t.input.data as { task?: string } | undefined)?.task;
+    const data = t.input.data as { task?: string; session?: string } | undefined;
+    const live = !!data?.session && t.input.key === agentLiveInput(data.session).key;
+    const task = live ? data?.session : data?.task;
     if (
-      (t.input.kind === SESSION_KIND ||
+      (live ||
+        t.input.kind === SESSION_KIND ||
         t.input.kind === CHANGES_KIND ||
         t.input.kind === USAGE_KIND ||
         t.input.kind === SWARM_KIND) &&
@@ -915,6 +925,7 @@ export async function connect(resume?: AbortSignal): Promise<void> {
       // oxlint-disable-next-line no-await-in-loop -- closeInput takes a tabs-state snapshot and may await guarded/busy closes; parallel closes could stack prompts/evictions
       await editors.closeInput?.(t.input.key);
   }
+  if (gen === generation) dockRestoredTabs();
   if (!resume) await providersReady;
 }
 
@@ -1074,14 +1085,31 @@ function closeTaskTabs(taskId: string) {
   if (!close) return;
   const tabs = editors.openTabs?.();
   let pending = Promise.resolve(close(sessionKey(taskId)));
-  for (const key of [changesKey(taskId), usageKey(taskId)]) {
+  for (const key of [changesKey(taskId), usageKey(taskId), agentLiveInput(taskId).key]) {
     if (tabs?.some((t) => t.input.key === key)) pending = pending.then(() => close(key));
   }
 }
 
+/** The sessions whose conversation the Agents window keeps mounted, in front or behind. */
+const held = new Map<string, number>();
+
+/** Keeps what is loaded of `task` while its conversation is mounted; the result lets go of it. */
+export function holdTask(task: string): () => void {
+  held.set(task, (held.get(task) ?? 0) + 1);
+  forgetClosed(task);
+  return () => {
+    const count = held.get(task)! - 1;
+    if (count) held.set(task, count);
+    else {
+      held.delete(task);
+      releaseClosedTaskCache(task);
+    }
+  };
+}
+
 function isTaskOpenInUi(taskId: string): boolean {
   const s = useAgents.getState();
-  if (s.docked === taskId) return true;
+  if (s.docked === taskId || held.has(taskId)) return true;
   const batchId = s.tasks.get(taskId)?.batch?.id ?? null;
   return (editorService().openTabs?.() ?? []).some((t) => {
     if (t.input.kind === SESSION_KIND || t.input.kind === CHANGES_KIND || t.input.kind === USAGE_KIND) {
@@ -1833,7 +1861,6 @@ export function useAgentCommands(
   return extra.length > 0 ? [...filtered, ...extra] : filtered;
 }
 
-/** Opens the task's session; `focus: false` opens it in the editor without taking focus (a click in the task list). */
 const LOAD_TIMEOUT_MS = 20_000;
 
 /** Resolves once this window's agent store lists `task` (after a project switch reconnects it). */
@@ -1854,37 +1881,25 @@ export function whenTaskLoaded(task: string): Promise<boolean> {
   });
 }
 
-/**
- * A session is shown where its changes happen: one that works in another checkout of the
- * project opens in that checkout's own window, which the frame swaps to. True when it went
- * there; it opens here after all if that checkout cannot be shown.
- */
-function routeToCheckout(id: string, focus: boolean | undefined): boolean {
-  const task = useAgents.getState().tasks.get(id);
-  if (!task || auxiliaryWindow() || !worksElsewhere(task)) return false;
-  const here = () => openTask(id, { focus, here: true });
-  switchCheckout(task.cwd, task.branch ?? basename(task.cwd), undefined, { action: ARRIVE_ACTION, arg: { task: id } })
-    .then((shown) => {
-      if (!shown) here();
-    })
-    .catch(here);
-  return true;
-}
+const onPhone = () => useFormFactor.getState().formFactor === "phone";
 
 /**
- * Shows session `task`. One that works in another checkout of the project is shown there (the
- * frame swaps to that checkout); `here` keeps it in this window (Open Chat Only).
+ * Shows session `task` in the Agents window: one of a factory by its task there, any other by its
+ * own row. The window's checkout and the person's tabs stay as they are.
  */
-export function openTask(task: string, options: { focus?: boolean; here?: boolean } = {}) {
+export function openTask(task: string, options: { focus?: boolean } = {}) {
   if (routeToWindow(task)) return;
-  if (!options.here && routeToCheckout(task, options.focus)) return;
-  forgetClosed(task);
-  if (sessionLocation() === "toolWindow") {
-    showDockedTask(task);
-    return;
+  const seat = useAgents.getState().tasks.get(task)?.factory;
+  if (seat && !onPhone() && agentSourceOf("lead")) {
+    if (seat.task != null) return void executeAction("factory.task.open", { task: seat.task });
+    pickAgent("lead");
+    return toolWindowService().show(TOOL_WINDOW, options.focus ?? true);
   }
-  useAgents.setState({ ...shown(task), homeOpen: false, lastComposer: task });
-  openTaskInEditor(task, options.focus ?? true);
+  // The pick docks it; without the window's rows (a phone, a page of its own) it is docked here.
+  if (!onPhone()) pickAgent(sessionRow(task));
+  dockTask(task);
+  toolWindowService().show(TOOL_WINDOW, onPhone() || (options.focus ?? true));
+  void editorService().closeInput?.(sessionKey(task));
 }
 
 /** `task` becomes the shown session; the one shown before it becomes the previous one. */
@@ -1896,69 +1911,44 @@ function shown(task: string): Pick<AgentsState, "lastTask" | "previousTask"> {
   };
 }
 
-function openTaskInEditor(task: string, focus = true) {
-  // The title rides along so a restored tab has it before the tasks load.
-  const title = useAgents.getState().tasks.get(task)?.title;
-  void editorService().openInput({ kind: SESSION_KIND, key: sessionKey(task), data: { task, title } }, { focus });
-}
-
-function showDockedTask(task: string) {
-  const previousDocked = useAgents.getState().docked;
-  useAgents.setState({
-    docked: task,
-    ...shown(task),
-    homeOpen: false,
-    lastComposer: task,
+/** Docks a conversation that comes to a tab later: from Back, or a layout of before. */
+export function dockLateTabs(): () => void {
+  const off = maybeEditorService()?.onActiveInputChange?.((input) => {
+    if ((input?.kind === SESSION_KIND || input?.kind === HOME_KIND) && useAgents.getState().loaded) dockRestoredTabs();
   });
-  if (previousDocked && previousDocked !== task) releaseClosedTaskCache(previousDocked);
-  toolWindowService().show(TOOL_WINDOW, true);
-  void editorService().closeInput?.(sessionKey(task));
+  return () => off?.();
 }
 
-function saveSessionLocation(location: SessionLocation) {
-  useAgents.setState({ sessionLocation: location });
-  save(SESSION_LOCATION_KEY, location);
-  if (location === "toolWindow") {
-    for (const { input } of editorService().openTabs?.() ?? []) {
-      if (input.kind === SESSION_KIND || input.kind === HOME_KIND) void editorService().closeInput?.(input.key);
-    }
-  }
+/** Makes `task` the session the Agents window shows, without showing the window. */
+export function dockTask(task: string) {
+  const { docked, homeOpen, lastTask, lastComposer } = useAgents.getState();
+  forgetClosed(task);
+  if (docked === task && !homeOpen && lastTask === task && lastComposer === task) return;
+  useAgents.setState({ docked: task, ...shown(task), homeOpen: false, lastComposer: task });
+  if (docked && docked !== task) releaseClosedTaskCache(docked);
 }
 
-/** Conversation placement is an Agents-wide preference, shared by every task. */
-export function setSessionLocation(location: SessionLocation) {
-  const s = useAgents.getState();
-  if (s.sessionLocation === location) return;
-  const active = editorService().activeInput?.();
-  const activeTask = active?.kind === SESSION_KIND ? (active.data as { task: string }).task : null;
-  const home = s.homeOpen || active?.kind === HOME_KIND;
-  const lastTask = s.lastTask ? s.tasks.get(s.lastTask) : undefined;
-  const task =
-    s.docked ??
-    activeTask ??
-    (lastTask && lastTask.status !== "archived" ? lastTask.id : null) ??
-    [...s.tasks.values()]
-      .filter((t) => t.status !== "archived")
-      .sort((a, b) => (b.updatedMs ?? b.createdMs ?? 0) - (a.updatedMs ?? a.createdMs ?? 0))[0]?.id;
-  const previousDocked = s.docked;
-  saveSessionLocation(location);
-  useAgents.setState({ docked: null, homeOpen: false });
-  // The docked task itself reopens in the new location unless the New Task page takes its place.
-  if (previousDocked && (home || previousDocked !== task)) releaseClosedTaskCache(previousDocked);
-  if (home) {
-    openHome(undefined, s.homeGroup?.id);
-  } else if (task) {
-    openTask(task);
-  } else if (location === "toolWindow") {
-    openHome();
-  }
-}
-
-/** Leaves the docked conversation (or the docked New Task page) for the tool window's task list; the task keeps running. */
+/** Leaves the docked conversation (or the New page); the session keeps running. */
 export function showTaskList() {
   const previousDocked = useAgents.getState().docked;
   useAgents.setState({ docked: null, homeOpen: false });
   if (previousDocked) releaseClosedTaskCache(previousDocked);
+}
+
+/**
+ * Tabs of conversations and of the New page, restored or gone back to: they close, and the one in
+ * front shows in the Agents window. A window of its own keeps its conversation.
+ */
+export function dockRestoredTabs() {
+  if (auxiliaryWindow() || onPhone()) return;
+  const editors = editorService();
+  const active = editors.activeInput?.();
+  const open = (editors.openTabs?.() ?? []).filter(
+    ({ input }) => input.kind === SESSION_KIND || input.kind === HOME_KIND,
+  );
+  if (active?.kind === SESSION_KIND) openTask((active.data as { task: string }).task, { focus: false });
+  else if (active?.kind === HOME_KIND) openHome();
+  for (const { input } of open) void editors.closeInput?.(input.key);
 }
 
 /**
@@ -1968,25 +1958,6 @@ export function showTaskList() {
 export function releaseRemovedSession(task: string) {
   if (useAgents.getState().lastTask === task) useAgents.setState({ lastTask: null });
   if (useAgents.getState().docked === task) showTaskList();
-}
-
-/** Dragging a session into the tool window selects the same placement for other tasks. */
-export function dockTask(task: string) {
-  saveSessionLocation("toolWindow");
-  showDockedTask(task);
-}
-
-export function undockTask() {
-  setSessionLocation("editor");
-}
-
-/** An explicit editor drop also updates where subsequent sessions open. */
-export function openTaskInEditorLocation(task: string) {
-  const previousDocked = useAgents.getState().docked;
-  saveSessionLocation("editor");
-  useAgents.setState({ docked: null, homeOpen: false });
-  if (previousDocked && previousDocked !== task) releaseClosedTaskCache(previousDocked);
-  openTask(task);
 }
 
 /**
@@ -2005,26 +1976,35 @@ export async function closeAndNewTask() {
   openHome();
 }
 
+/** A new task of your own is written now: which project of a workspace it is for, and in which group it starts. */
+export function prepareHome(group?: string) {
+  const project = useProject.getState().project;
+  useAgents.setState({ lastComposer: HOME, homeGroup: group ? { id: group } : null });
+  if (!project?.workspace) return;
+  const previous = useAgents.getState().draft.projectRoot;
+  const projectRoot = defaultTaskProject(project, editorService().activePath(), previous);
+  if (projectRoot !== previous) updateDraft({ projectRoot });
+}
+
+/** Starts a message in the Agents window, to whoever gets them first: the Lead, or an agent of your own. */
+export function newMessage() {
+  if (onPhone()) return openHome();
+  if (routeToWindow(null)) return;
+  writeToAgent();
+  toolWindowService().show(TOOL_WINDOW, true);
+}
+
 /** Opens the New Task page; `prompt` pre-fills it, and its task starts in the user's `group`. */
 export function openHome(prompt?: string, group?: string) {
   if (routeToWindow(null, prompt, group)) return;
-  const project = useProject.getState().project;
-  useAgents.setState({ lastComposer: HOME, homeGroup: group ? { id: group } : null });
-  if (project?.workspace) {
-    const previous = useAgents.getState().draft.projectRoot;
-    const projectRoot = defaultTaskProject(project, editorService().activePath(), previous);
-    if (projectRoot !== previous) updateDraft({ projectRoot });
-  }
+  prepareHome(group);
   if (prompt !== undefined) updateComposer(HOME, { text: prompt });
-  if (sessionLocation() === "toolWindow") {
-    const previousDocked = useAgents.getState().docked;
-    useAgents.setState({ docked: null, homeOpen: true });
-    if (previousDocked) releaseClosedTaskCache(previousDocked);
-    toolWindowService().show(TOOL_WINDOW, true);
-    void editorService().closeInput?.(HOME_KEY);
-    return;
-  }
-  void editorService().openInput({ kind: HOME_KIND, key: HOME_KEY, data: {} }, { focus: true });
+  const previousDocked = useAgents.getState().docked;
+  useAgents.setState({ docked: null, homeOpen: true });
+  if (previousDocked) releaseClosedTaskCache(previousDocked);
+  if (!onPhone()) writeToAgent(ownRecipient(useAgents.getState().draft.isolation));
+  toolWindowService().show(TOOL_WINDOW, true);
+  void editorService().closeInput?.(HOME_KEY);
 }
 
 /** Shows the New Task page to add to its message: unlike a new task, an open one keeps its group. */
@@ -2122,9 +2102,6 @@ export async function startTask(
     clearSubmittedComposer(HOME, composer, started, task.id);
     const closed = await editorService().closeInput?.(HOME_KEY);
     if (generation === started && closed !== false) openTask(task.id);
-    // It works through the IDE in a worktree: this window moves onto the worktree (`retarget.ts`).
-    if (generation === started && task.toolProfile === "workbench" && task.isolation === "worktree")
-      void executeAction("agents.retargetWindow", task.id);
     if (command !== null && generation === started)
       void execShell(task.id, command).catch((e: unknown) =>
         notifications().notify({
@@ -2144,6 +2121,7 @@ export function openComparison(batchId: string, options: { focus?: boolean; titl
   const { title: batchTitle, attempts } = collectBatchTasks(state.tasks.values(), batchId, true);
   for (const t of attempts) forgetClosed(t.id);
   const title = options.title ?? (batchTitle || undefined);
+  if (!onPhone()) pickAgent(compareRow(batchId), { quiet: true });
   useAgents.setState({ homeOpen: false, lastComposer: compareKey(batchId) });
   void editorService().openInput(
     { kind: COMPARE_KIND, key: compareKey(batchId), data: { batchId, title } },
@@ -3118,11 +3096,9 @@ function activeComposerKey(): string {
     const task = s.tasks.get(id);
     return !!task && task.status !== "archived";
   };
-  // The tool window shows one conversation at a time; its inline New Task page wins.
-  if (s.sessionLocation === "toolWindow") {
-    if (s.homeOpen) return HOME;
-    if (editableTask(s.docked)) return s.docked;
-  }
+  // The tool window shows one conversation at a time; its New page wins.
+  if (s.homeOpen) return HOME;
+  if (editableTask(s.docked)) return s.docked;
   const active = editorService().activeInput?.();
   if (active?.kind === HOME_KIND) return HOME;
   if (active?.kind === SESSION_KIND) {

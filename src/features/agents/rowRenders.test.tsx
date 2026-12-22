@@ -87,7 +87,6 @@ beforeEach(async () => {
     { type: "user", text: `Question ${i}`, attachments: [], sentMs: null },
     { type: "agent", text: `Answer ${i}` },
   ]).flat();
-  useAgents.setState({ sessionLocation: "editor" });
   await connect();
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   render(<SessionEditor input={{ kind: SESSION_KIND, key: sessionKey("one"), data: { task: "one" } }} />);

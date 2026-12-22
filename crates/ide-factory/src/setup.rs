@@ -509,32 +509,43 @@ fn empty_plan() -> Plan {
     }
 }
 
+/// Which edition of [`default_team`] this is; a factory made before it takes over what changed.
+pub(crate) const TEAM_EDITION: u32 = 1;
+
+/// The model each role had in the first edition, all without an effort.
+pub(crate) const FIRST_MODELS: [(Role, &str); 3] =
+    [(Role::Lead, "claude-fable-5-2"), (Role::Builder, "claude-sonnet-5-6"), (Role::Tester, "claude-haiku-5-5")];
+
 /// The team a new factory starts with.
 pub fn default_team() -> Vec<RoleSetup> {
-    let role =
-        |role, count, model: &str, fallback: &[&str], when: &str, responsibility: &str, tools: &[&str]| RoleSetup {
-            role,
-            count,
-            provider: "claude".into(),
-            model: Some(model.into()),
-            effort: None,
-            fallback: fallback.iter().map(|f| (*f).into()).collect(),
-            when: when.into(),
-            responsibility: responsibility.into(),
-            tools: tools.iter().map(|t| (*t).into()).collect(),
-        };
+    let role = |role,
+                count,
+                (model, effort): (&str, Option<&str>),
+                fallback: &[&str],
+                when: &str,
+                responsibility: &str,
+                tools: &[&str]| RoleSetup {
+        role,
+        count,
+        provider: "claude".into(),
+        model: Some(model.into()),
+        effort: effort.map(Into::into),
+        fallback: fallback.iter().map(|f| (*f).into()).collect(),
+        when: when.into(),
+        responsibility: responsibility.into(),
+        tools: tools.iter().map(|t| (*t).into()).collect(),
+    };
     const FABLE: &str = "claude-fable-5-2";
     const OPUS: &str = "claude-opus-5-6";
     const SONNET: &str = "claude-sonnet-5-6";
-    const HAIKU: &str = "claude-haiku-5-5";
     const WORK: &str = "When there is work";
     const ASKED: &str = "When asked";
     vec![
         role(
             Role::Lead,
             1,
-            FABLE,
-            &[OPUS, SONNET],
+            (OPUS, Some("high")),
+            &[FABLE, SONNET],
             "Always on",
             "Owns the plan, the order of work and access. Builds nothing itself.",
             &["Read", "Board"],
@@ -542,8 +553,8 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Builder,
             3,
-            SONNET,
-            &[OPUS],
+            (OPUS, Some("low")),
+            &[SONNET],
             WORK,
             "Builds one task at a time in its own copy and hands it over for testing.",
             &["Read", "Edit", "Run", "Board"],
@@ -551,8 +562,9 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Tester,
             2,
-            HAIKU,
-            &[SONNET],
+            // Raised for a hard test: `team::effort_of`.
+            (SONNET, Some("medium")),
+            &[OPUS],
             WORK,
             "Tests the exact candidate on its own and records the proof. Changes no code.",
             &["Read", "Run", "Board"],
@@ -560,7 +572,7 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Designer,
             1,
-            SONNET,
+            (SONNET, None),
             &[OPUS],
             ASKED,
             "Draws in the design book and answers questions about how it looks and works.",
@@ -569,7 +581,7 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Architect,
             1,
-            OPUS,
+            (OPUS, None),
             &[FABLE, SONNET],
             ASKED,
             "Decides on structure, interfaces and dependencies.",
@@ -578,7 +590,7 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Reviewer,
             1,
-            SONNET,
+            (SONNET, None),
             &[OPUS],
             ASKED,
             "Looks for risks and mistakes in finished work.",
@@ -680,7 +692,7 @@ fn questions(setup: &Setup, e: &Evidence, u: &Understood) -> Vec<SetupQuestion> 
             ask(
                 "tests",
                 "No test command was found. How should finished work be checked?".into(),
-                list(&["A Tester tries it, and tests are added on the way", "A Tester tries it"]),
+                list(&["It is tried out, and tests are added on the way", "It is tried out"]),
                 Some("Without a recorded check nothing counts as verified."),
             );
         }
@@ -693,7 +705,7 @@ fn questions(setup: &Setup, e: &Evidence, u: &Understood) -> Vec<SetupQuestion> 
                     "Should finished work go to {} by itself?",
                     if e.project.branch.is_empty() { "main" } else { &e.project.branch }
                 ),
-                list(&["Yes, after a Tester passes it", "No, ask me each time"]),
+                list(&["Yes, once it works", "No, ask me each time"]),
                 Some("No automatic build was found that would check it there again."),
             );
         }

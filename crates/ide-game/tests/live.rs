@@ -48,7 +48,7 @@ fn a_planted_bug_fails_its_check_and_the_fix_passes_alike_every_time() {
     let test = PlayTest::read(&dir.path().join("playtests/three-coins.play.json")).unwrap();
     let run = |clip| {
         let how = How { clip, update: false };
-        play::run(&godot(), dir.path(), &test, how, &CancellationToken::new()).unwrap()
+        play::run(&godot(), dir.path(), &test, how, None, &CancellationToken::new()).unwrap()
     };
     let good = run(true);
     assert!(good.passed(), "{:#?}\n{:?}", good.checks, good.log);
@@ -71,6 +71,50 @@ fn a_planted_bug_fails_its_check_and_the_fix_passes_alike_every_time() {
     std::fs::write(dir.path().join("ScoreKeeper.cs"), fixed).unwrap();
     build::prepare(&godot(), dir.path()).unwrap();
     assert!(run(false).passed());
+}
+
+#[test]
+#[ignore = "needs Godot with C# support"]
+fn a_watched_play_test_ends_like_one_nobody_sees() {
+    let dir = game();
+    let test = PlayTest::read(&dir.path().join("playtests/three-coins.play.json")).unwrap();
+    let who = Who { owner: "tester".into(), by: "Tester 1".into(), window: None };
+    let run = |shown_as| {
+        let how = How { clip: false, update: false };
+        play::run(&godot(), dir.path(), &test, how, shown_as, &CancellationToken::new()).unwrap()
+    };
+    let unseen = run(None);
+    for _ in 0..3 {
+        let over = std::sync::atomic::AtomicBool::new(false);
+        let (watched, pictures) = std::thread::scope(|threads| {
+            let watching = threads.spawn(|| {
+                let mut pictures = 0;
+                while !over.load(std::sync::atomic::Ordering::Relaxed) {
+                    let theirs = games().list().into_iter().find(|g| g.owner == "tester");
+                    let Some(game) = theirs.and_then(|g| games().get(g.id).ok()) else { continue };
+                    assert_eq!(game.test.as_deref(), Some(test.name.as_str()));
+                    assert!(games().find(dir.path(), "tester").is_none(), "an agent's tools reach the test's run");
+                    for (method, args) in
+                        [("eval", json!({ "code": "scene.Score = 99" })), ("pause", json!({ "on": true }))]
+                    {
+                        assert!(game.drive(method, &args).unwrap_err().message.contains("only be watched"));
+                    }
+                    // It may end while it is asked.
+                    if let Ok(shot) = game.drive("shot", &json!({ "width": 320, "format": "jpg" })) {
+                        keep("watched.jpg", &shot.picture.unwrap());
+                        pictures += 1;
+                    }
+                }
+                pictures
+            });
+            let report = run(Some(&who));
+            over.store(true, std::sync::atomic::Ordering::Relaxed);
+            (report, watching.join().unwrap())
+        });
+        assert!(pictures > 2, "{pictures} pictures");
+        assert_eq!((&watched.end_state, watched.checks == unseen.checks), (&unseen.end_state, true));
+        assert!(games().list().iter().all(|g| g.owner != "tester"), "it stays in the list");
+    }
 }
 
 #[test]

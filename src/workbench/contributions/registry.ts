@@ -41,6 +41,8 @@ export interface ToolWindowContribution {
    * present the header title also gets a "▾" opening just these items.
    */
   headerMenu?: MenuItem[] | ((id: string) => MenuItem[]);
+  /** `headerActions` stay in view, also while the pointer is elsewhere. */
+  actionsShown?: boolean;
   /** `headerMenu` stays in "⋮" only: the title gets no "▾". */
   plainTitle?: boolean;
   /**

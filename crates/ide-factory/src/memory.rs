@@ -262,9 +262,9 @@ fn matches(
 
 fn hit(state: &State, item: Item<'_>, mut why: Vec<String>, query: &Query) -> MemoryHit {
     if let Some(by) = item.who.and_then(|who| state.members.iter().find(|m| m.name == who))
-        && let Some(now) = &by.replaced_by
+        && by.replaced_by.is_some()
     {
-        why.push(format!("{now} took over from {} later", by.name));
+        why.push("Somebody else went on with it later".into());
     }
     MemoryHit {
         text: around(&item.text, query),

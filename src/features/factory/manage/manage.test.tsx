@@ -373,7 +373,7 @@ describe("searching the history", () => {
     await start(hits);
     const rows = screen.getAllByRole("option");
     expect(rows).toHaveLength(5);
-    expect(rows[3]!.textContent).toContain("Builder-1 took over from Builder-2 later");
+    expect(rows[3]!.textContent).toContain("Somebody else went on with it later");
     expect(rows[4]!.textContent).toContain("Partial history");
     const field = screen.getByRole("textbox");
     fireEvent.keyDown(field, { key: "ArrowDown" });

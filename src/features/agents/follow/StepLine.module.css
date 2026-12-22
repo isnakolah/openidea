@@ -15,6 +15,25 @@
   color: var(--fg);
   font-size: var(--fs-ui);
 }
+/* The last row of a Live view: part of its page, not an island of its own. */
+.inside {
+  flex: none;
+  margin-top: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+}
+.inside .reading {
+  inset-inline: 0;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  color: var(--accent);
+}
 .turns {
   display: inline-flex;
   flex: none;

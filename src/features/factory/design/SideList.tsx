@@ -3,8 +3,7 @@ import type { ReactNode } from "react";
 import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry, DesignPage } from "@/platform/ipc";
-import { Icon, IconButton, tooltipAttrs } from "@/ui";
-import { Avatar } from "../shared/ui";
+import { Icon, IconButton, Spinner, tooltipAttrs } from "@/ui";
 import { showKind } from "./CanvasView";
 import {
   commentsOn,
@@ -264,21 +263,8 @@ function PageList({ book, page, options }: { book: DesignBook; page: DesignPage;
               icon={kindOf(entry?.kind ?? "screen").icon}
               name={f.title}
               on={selection.includes(f.id)}
-              end={
-                held ? (
-                  <Avatar name={f.holder!} size="small" active />
-                ) : entry?.state === "inUse" ? (
-                  tx("Book")
-                ) : undefined
-              }
-              said={
-                held
-                  ? tx`Held by ${f.holder!.replace("-", " ")}`
-                  : entry?.state === "inUse"
-                    ? tx("From the design book")
-                    : undefined
-              }
-              dot={held}
+              end={held ? <Spinner size={12} /> : entry?.state === "inUse" ? tx("Book") : undefined}
+              said={held ? tx("Being drawn") : entry?.state === "inUse" ? tx("From the design book") : undefined}
               onClick={() => useDesign.setState({ selection: [f.id] })}
             />
           );
@@ -290,9 +276,7 @@ function PageList({ book, page, options }: { book: DesignBook; page: DesignPage;
         </button>
       )}
       <span className={styles.grow} />
-      <p className={styles.rule}>
-        <b>{tx("One hand per frame.")}</b> {tx("Whoever draws a frame holds it. Everyone else comments on it.")}
-      </p>
+      <p className={styles.rule}>{tx("A frame that is being drawn cannot be moved. You can always comment on it.")}</p>
     </List>
   );
 }

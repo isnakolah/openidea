@@ -8,7 +8,11 @@ const placeAction = (): string | null => {
   return surface && getAction(id) ? id : null;
 };
 
-export const hasPlace = () => placeAction() !== null;
+/** The tab's action that plays a candidate before it lands, when it has one. */
+export function playsCandidates(): string | null {
+  const id = `${useFactory.getState().factory?.kind.surface}.playCandidate`;
+  return getAction(id) ? id : null;
+}
 
 /** Shows the task there, at its recording with `clip`; false when the surface has no such place. */
 export function showInPlace(task: number, clip = false): boolean {

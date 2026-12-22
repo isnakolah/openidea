@@ -16,6 +16,7 @@ vi.mock("@/editor/api", async (original) => ({
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   editorService: () => ({ openInput: vi.fn(), openTabs: () => [], activePath: () => null }),
+  toolWindowService: () => ({ show: vi.fn() }),
   notifications: () => ({ notify: mocks.notify }),
 }));
 
@@ -37,8 +38,9 @@ function setup(opts: { members?: string[]; homeRoot?: string; task?: AgentTask }
   useAgents.setState({
     tasks: new Map(opts.task ? [["t", opts.task]] : []),
     composers: new Map(),
+    docked: null,
+    homeOpen: false,
     lastComposer: opts.task ? "t" : HOME,
-    sessionLocation: "editor",
     draft: { provider: "codex", config: {}, isolation: "local", base: null, projectRoot: opts.homeRoot ?? null },
   });
 }

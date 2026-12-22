@@ -1,27 +1,11 @@
-/** The shared conversation: messages, what became of a request, records, the message box and the decision dock. */
+/** A message as it was written, for the record: its words, what became of a request, and what it carries. */
 import clsx from "clsx";
-import {
-  createContext,
-  memo,
-  useContext,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { create } from "zustand";
+import { memo, useContext, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { choosePaths } from "@/platform/choosePath";
 import { writeClipboardText } from "@/platform/clipboard";
 import { useTx } from "@/platform/i18n";
 import {
   type Decision,
-  type DecisionOption,
   type Delivery,
   type DeliveryState,
   type Grant,
@@ -31,85 +15,28 @@ import {
   type Message,
   type Proof,
   type ProofKind,
-  type TaskCard,
   type TaskDetail,
 } from "@/platform/ipc";
-import { registerKeyClaim } from "@/platform/keymap";
-import {
-  Button,
-  CHANGES_DRAG,
-  FILES_DRAG,
-  Icon,
-  IconButton,
-  Kbd,
-  Menu,
-  registerDropTarget,
-  Spinner,
-  tooltipAttrs,
-  type MenuItem,
-} from "@/ui";
-import { registerFileDropHandler } from "@/workbench/fileDrop";
-import { act, setDraft, useFactory } from "../store";
-import { addDropped, addedTo, addFiles, removeAdded, useAdded } from "./attachments";
-import { answerDecision, declining, dockKey, inOrder, wantsWords } from "./decide";
-import { bytes, clock, duration, useNow, when } from "./format";
-import { complete, completionAt, linkTo, mentionsOf, piecesOf, unknownMentions, type Completion } from "./mentions";
+import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { act, useFactory } from "../store";
+import { clock, duration, useNow, when } from "./format";
+import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
+import { linkTo } from "./mentions";
 import styles from "./Message.module.css";
-import { Avatar, ChangeRows, personLabel, SizeTag, stateWord, Tag, TaskRef, type Tone } from "./ui";
+import { oneLine } from "./message-blocks";
+import { MessageBody, MessageText, People, WrittenAt } from "./MessageText";
+import { ChangeRows, SizeTag, stateWord, Tag, TaskRef, voiceOf, type Tone } from "./ui";
+import { inOneVoice } from "./voice";
+
+export { MessageText } from "./MessageText";
 
 const NO_MEMBERS: readonly Member[] = [];
-const NO_CARDS: readonly TaskCard[] = [];
-
-/** The people of the conversation around a part, for their names. */
-const People = createContext<readonly Member[]>(NO_MEMBERS);
 
 function useLabel(): (name: string) => string {
   const here = useContext(People);
   const all = useFactory((s) => s.factory?.members ?? NO_MEMBERS);
-  return (name) => personLabel(name, here.find((m) => m.name === name) ?? all.find((m) => m.name === name));
-}
-
-// ------------------------------------------------------------------------------------- text
-
-/** Message text: mentions, task links, code and bold. */
-export function MessageText({ text }: { text: string }) {
-  const pieces = useMemo(() => piecesOf(text), [text]);
-  // oxlint-disable-next-line react/no-array-index-key -- pieces repeat; position in the text is the identity
-  return pieces.map((p, i) => <PieceView key={i} piece={p} />);
-}
-
-function PieceView({ piece: p }: { piece: ReturnType<typeof piecesOf>[number] }) {
-  switch (p.type) {
-    case "bold":
-      return <b>{p.text}</b>;
-    case "code":
-      return <code>{p.text}</code>;
-    case "mention":
-      return <span className={styles.mention}>@{p.text}</span>;
-    case "task":
-      return <TaskRef id={Number(p.text)} />;
-    case "message":
-      return <MessageLink task={p.task} message={p.id} />;
-    case "block":
-      return <pre>{p.text}</pre>;
-    case "quote":
-      return <blockquote>{p.text}</blockquote>;
-    default:
-      return <span>{p.text}</span>;
-  }
-}
-
-function MessageLink({ task, message }: { task: number; message: string }) {
   const tx = useTx();
-  return (
-    <button
-      type="button"
-      className={styles.link}
-      onClick={() => void executeAction("factory.task.showMessage", { message, task })}
-    >
-      {tx`a message on #${task}`}
-    </button>
-  );
+  return (name) => tx(voiceOf(name, here.find((m) => m.name === name) ?? all.find((m) => m.name === name)));
 }
 
 /** Today's time alone; an older one with its day. */
@@ -145,7 +72,6 @@ export function DeliveryLine({ delivery }: { delivery: Delivery }) {
   return (
     <div className={clsx(styles.delivery, look)} role="status" data-delivery={delivery.state}>
       <Icon name="arrow-right" size={12} />
-      <Avatar name={who} size="small" />
       <span>{label(who)}</span>
       <Icon name={icon} size={12} className={styles.deliveryIcon} />
       {answer ? (
@@ -191,12 +117,15 @@ export function Attachment({
   icon,
   title,
   detail,
+  full,
   onOpen,
   disabled,
 }: {
   icon: string;
   title: string;
   detail?: string;
+  /** All of a shortened title. */
+  full?: string;
   onOpen: () => void;
   disabled?: string;
 }) {
@@ -206,7 +135,7 @@ export function Attachment({
       className={styles.attachment}
       onClick={onOpen}
       disabled={!!disabled}
-      {...tooltipAttrs(disabled)}
+      {...tooltipAttrs(disabled ?? full)}
     >
       <span className={styles.thumb}>
         <Icon name={icon} size={14} />
@@ -224,17 +153,37 @@ const momentOf = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor
 /** Recorded evidence; opens at the moment that matters. */
 export function ProofChip({ proof }: { proof: Proof }) {
   const tx = useTx();
-  const detail = [proof.detail, proof.momentMs === null ? null : tx`from ${momentOf(proof.momentMs)}`]
+  const detail = [proofResult(proof), proof.momentMs === null ? null : tx`from ${momentOf(proof.momentMs)}`]
     .filter(Boolean)
     .join(" · ");
   return (
     <Attachment
       icon={PROOF_ICON[proof.kind]}
-      title={proof.title}
+      title={proofName(proof)}
+      full={proofInFull(proof)}
       detail={detail}
       disabled={proof.available ? undefined : tx("No longer on this machine")}
       onOpen={() => void executeAction("factory.task.proof", { proof })}
     />
+  );
+}
+
+/** The same in one line of text height, for lists. */
+export function ProofTag({ proof }: { proof: Proof }) {
+  const tx = useTx();
+  const result = proof.kind === "screenshot" ? "" : proofResult(proof);
+  return (
+    <button
+      type="button"
+      className={clsx(styles.proofTag, proofFailed(proof) && styles.proofTagFailed)}
+      disabled={!proof.available}
+      onClick={() => void executeAction("factory.task.proof", { proof })}
+      {...tooltipAttrs(proof.available ? proofInFull(proof) : tx("No longer on this machine"))}
+    >
+      <Icon name={PROOF_ICON[proof.kind]} size={12} />
+      <span>{proofName(proof)}</span>
+      {result && <small>{result}</small>}
+    </button>
   );
 }
 
@@ -511,22 +460,6 @@ function DecisionRecord({ decision }: { decision: Decision }) {
 const EVENTS = new Set<Message["kind"]>(["round", "landed", "manualEdit", "notice"]);
 export const isEvent = (m: Message) => EVENTS.has(m.kind) && m.author === "Factory";
 
-/** What a reply answers, by the conversation it goes to (`lead` or a task's number). */
-const useReplies = create<{ to: Readonly<Record<string, Message | undefined>> }>(() => ({ to: {} }));
-const talkOf = (task: number | null) => (task === null ? "lead" : String(task));
-const setReply = (talk: string, message: Message | undefined) =>
-  useReplies.setState((s) => ({ to: { ...s.to, [talk]: message } }));
-
-/** Puts the caret in the message box on screen, where it was or `atEnd` of what is written there. */
-export function focusMessageBox(atEnd = false): boolean {
-  const box = [...document.querySelectorAll<HTMLTextAreaElement>("textarea[data-factory-message]")].find(
-    (el) => el.offsetParent !== null,
-  );
-  if (atEnd) box?.setSelectionRange(box.value.length, box.value.length);
-  box?.focus();
-  return !!box;
-}
-
 function EventLine({ message }: { message: Message }) {
   const stamp = useStamp();
   // The time follows what happened: "Back to Building · 10:16 · sent back once".
@@ -593,14 +526,6 @@ function MessageMenu({ message, onEdit }: { message: Message; onEdit: () => void
   const anchor = useRef<HTMLButtonElement>(null);
   const { task } = message;
   const items: MenuItem[] = [
-    {
-      label: "Reply",
-      icon: "undo",
-      run: () => {
-        setReply(talkOf(task), message);
-        focusMessageBox();
-      },
-    },
     ...(message.author === "You" ? [{ label: "Edit", icon: "edit", run: onEdit }] : []),
     ...(task === null
       ? []
@@ -682,12 +607,15 @@ function CandidateChip({ message, detail }: { message: Message; detail: TaskDeta
   return (
     <Attachment
       icon="diff"
-      title={tx`Candidate ${letter}`}
+      title={tx`Try ${letter}`}
       detail={`${candidate.commit.slice(0, 7)} · ${files === 1 ? tx("1 file") : tx`${files} files`}, +${added} −${removed}`}
       onOpen={() => void executeAction("factory.task.changes", { task: detail.card.id, letter })}
     />
   );
 }
+
+/** More proof than this is a row of tags: cards would bury the next message. */
+const CARDS = 2;
 
 /** What a message carries under its words. */
 function Carried({
@@ -720,9 +648,15 @@ function Carried({
   return (
     <>
       {message.kind === "handoff" && message.candidate && detail && <CandidateChip message={message} detail={detail} />}
-      {message.proof.map((p) => (
-        <ProofChip key={p.digest} proof={p} />
-      ))}
+      {message.proof.length > CARDS ? (
+        <div className={styles.proofTags}>
+          {message.proof.map((p) => (
+            <ProofTag key={p.digest} proof={p} />
+          ))}
+        </div>
+      ) : (
+        message.proof.map((p) => <ProofChip key={p.digest} proof={p} />)
+      )}
       {grant &&
         (message.author === grant.by ? (
           <AccessRecord grant={grant} compact={grant.state === "revoked"} />
@@ -748,13 +682,11 @@ function Carried({
 export interface MessageViewProps {
   message: Message;
   members: readonly Member[];
-  /** The author works on it now. */
-  live?: boolean;
   /** Under the message, for the view that shows it. */
   children?: ReactNode;
 }
 
-export const MessageView = memo(function MessageView({ message, members, live, children }: MessageViewProps) {
+export const MessageView = memo(function MessageView({ message, members, children }: MessageViewProps) {
   const tx = useTx();
   const stamp = useStamp();
   const [editing, setEditing] = useState(false);
@@ -763,17 +695,17 @@ export const MessageView = memo(function MessageView({ message, members, live, c
   if (isEvent(message)) return <EventLine message={message} />;
   const member = members.find((m) => m.name === message.author);
   const you = message.author === "You";
+  const who = you ? tx("You") : member?.role === "lead" ? tx("Lead") : tx("The team");
   return (
     <People.Provider value={members}>
       <article
         className={clsx(styles.message, you && styles.mine)}
         data-message={message.id}
-        aria-label={tx`${personLabel(message.author, member)}, ${stamp(message.atMs)}`}
+        aria-label={`${who}, ${stamp(message.atMs)}`}
       >
-        {!you && <Avatar name={message.author} member={member} active={live} />}
         <div className={styles.body}>
           <header>
-            <b>{you ? tx("You") : personLabel(message.author, member)}</b>
+            <b>{who}</b>
             <time>
               {stamp(message.atMs)}
               {message.editedMs !== null && ` · ${tx`edited ${stamp(message.editedMs)}`}`}
@@ -786,7 +718,7 @@ export const MessageView = memo(function MessageView({ message, members, live, c
               className={styles.answers}
               onClick={() => void executeAction("factory.task.showMessage", { message: answered.id })}
             >
-              {answered.text}
+              {oneLine(inOneVoice(answered.text))}
             </button>
           )}
           {editing ? (
@@ -794,7 +726,9 @@ export const MessageView = memo(function MessageView({ message, members, live, c
           ) : (
             message.text && (
               <div className={styles.text}>
-                <MessageText text={message.text} />
+                <WrittenAt.Provider value={message.atMs}>
+                  <MessageBody text={message.text} own={you} />
+                </WrittenAt.Provider>
               </div>
             )
           )}
@@ -807,648 +741,3 @@ export const MessageView = memo(function MessageView({ message, members, live, c
     </People.Provider>
   );
 });
-
-// ------------------------------------------------------------------------------------- the message box
-
-export interface MessageExtras {
-  replyTo: string | null;
-  /** The files and pictures added to it; empty unless the box takes them (`attaches`). */
-  proof: Proof[];
-}
-
-export interface MessageBoxProps {
-  /** Where the draft is kept: `lead`, `task:42`, `follow:42:Builder-1`. */
-  place: string;
-  /** Who hears it: "Lead", "Everyone on #42". */
-  to: string;
-  placeholder: string;
-  /** `null` or `false` (also from a promise) keeps the draft: nothing was sent. */
-  onSend: (text: string, extras: MessageExtras) => unknown;
-  /** The people offered first after `@`; everyone when left out. */
-  members?: readonly Member[];
-  /** Others it can go to instead. */
-  toChoices?: MenuItem[];
-  /** Why nothing can be sent now; writing still works. */
-  disabled?: string;
-  /** `onSend` passes `extras.proof` on: the box takes files and pictures. Without it only paths go in the text. */
-  attaches?: boolean;
-  /** Messages that arrived below while the person writes. */
-  news?: { count: number; from: string; show: () => void } | null;
-}
-
-/** Words between the tags light up as they do once sent. */
-function Mirror({ text }: { text: string }) {
-  return piecesOf(text).length === 0 ? null : (
-    <>
-      {text.split(/(@[A-Za-z][A-Za-z0-9-]*)/).map((part, i) =>
-        i % 2 && mentionsOf(text).includes(part.slice(1)) ? (
-          // oxlint-disable-next-line react/no-array-index-key -- parts repeat; position is the identity
-          <mark key={i}>{part}</mark>
-        ) : (
-          // oxlint-disable-next-line react/no-array-index-key -- parts repeat; position is the identity
-          <span key={i}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-/** What will go with the message, each removable, with why one can't go. */
-function AddedFiles({ place }: { place: string }) {
-  const tx = useTx();
-  const added = useAdded((s) => s.by[place]);
-  if (!added?.length) return null;
-  return (
-    <ul className={styles.added} aria-label={tx("Goes with the message")}>
-      {added.map(({ key, name, proof, why }) => (
-        <li key={key} data-added={why ? "refused" : proof ? "ready" : "adding"}>
-          {why || proof ? <Icon name={why ? "warning" : PROOF_ICON[proof!.kind]} size={14} /> : <Spinner size={14} />}
-          <span className={styles.addedText} role={why ? "alert" : undefined}>
-            <b {...tooltipAttrs(name, undefined, true)}>{name}</b>
-            <small>{why ?? (proof ? bytes(proof.bytes) : tx("Adding…"))}</small>
-          </span>
-          <IconButton
-            icon="close"
-            size="small"
-            title={tx`Remove ${name}`}
-            onClick={() => {
-              removeAdded(place, [key]);
-              focusMessageBox();
-            }}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Suggestions({
-  id,
-  items,
-  at,
-  onPick,
-}: {
-  id: string;
-  items: readonly Completion[];
-  at: number;
-  onPick: (c: Completion) => void;
-}) {
-  const tx = useTx();
-  return (
-    <ul id={id} className={styles.suggestions} role="listbox" aria-label={tx("Who or what to name")}>
-      {items.map((c, i) => (
-        <li
-          key={c.insert}
-          id={`${id}-${i}`}
-          role="option"
-          aria-selected={i === at}
-          // The caret stays in the box.
-          onPointerDown={(e) => {
-            e.preventDefault();
-            onPick(c);
-          }}
-        >
-          {c.member ? <Avatar name={c.member.name} member={c.member} size="small" /> : null}
-          <b>{c.label}</b>
-          <span>{c.detail}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function MessageBox({
-  place,
-  to,
-  placeholder,
-  onSend,
-  members,
-  toChoices,
-  disabled,
-  attaches,
-  news,
-}: MessageBoxProps) {
-  const tx = useTx();
-  const id = useId();
-  const text = useFactory((s) => s.drafts[place] ?? "");
-  const everyone = useFactory((s) => s.factory?.members ?? NO_MEMBERS);
-  const cards = useFactory((s) => s.factory?.cards ?? NO_CARDS);
-  const [kind = "", talk = "lead"] = place.split(":");
-  const reply = useReplies((s) => s.to[talk]);
-  const field = useRef<HTMLTextAreaElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const picker = useRef<HTMLInputElement>(null);
-  const added = useAdded((s) => s.by[place]);
-  const newsButton = useRef<HTMLButtonElement>(null);
-  const toButton = useRef<HTMLButtonElement>(null);
-  const [caret, setCaret] = useState(0);
-  const [choice, setChoice] = useState(0);
-  /** The word whose suggestions were closed with Escape. */
-  const [closed, setClosed] = useState<number | null>(null);
-  const [toOpen, setToOpen] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [dropping, setDropping] = useState(false);
-
-  const team = useMemo(() => {
-    const first = members ?? NO_MEMBERS;
-    return [...first, ...everyone.filter((m) => !first.some((f) => f.name === m.name))];
-  }, [members, everyone]);
-  const typing = completionAt(text, caret);
-  const suggestions =
-    typing && typing.from !== closed ? complete(typing, team, cards, (role) => tx`One free ${tx(role)}`) : [];
-  const suggesting = suggestions.length > 0;
-  const at = Math.min(choice, suggestions.length - 1);
-
-  // Escape closes the suggestions before anything else hears it.
-  const suggestingNow = useRef(false);
-  useLayoutEffect(() => {
-    suggestingNow.current = suggesting;
-  });
-  useEffect(
-    () => registerKeyClaim((e, stroke) => e.target === field.current && stroke === "Escape" && suggestingNow.current),
-    [],
-  );
-
-  const write = (next: string, position: number) => {
-    setDraft(place, next);
-    setCaret(position);
-    requestAnimationFrame(() => {
-      field.current?.focus();
-      field.current?.setSelectionRange(position, position);
-    });
-  };
-  const insert = (words: string) => {
-    const el = field.current;
-    const from = el?.selectionStart ?? text.length;
-    const before = text.slice(0, from);
-    const gap = before && !/\s$/.test(before) ? " " : "";
-    write(before + gap + words + text.slice(el?.selectionEnd ?? from), from + gap.length + words.length);
-  };
-  const pick = (c: Completion) => {
-    if (!typing) return;
-    const after = text.slice(caret);
-    const words = c.insert + (after.startsWith(" ") ? "" : " ");
-    write(text.slice(0, typing.from) + words + after, typing.from + words.length + (after.startsWith(" ") ? 1 : 0));
-    setChoice(0);
-  };
-  const addPaths = useRef<(paths: readonly string[]) => void>(() => {});
-  useLayoutEffect(() => {
-    addPaths.current = (paths) => {
-      if (paths.length) insert(`${paths.map((p) => `\`${p}\``).join(" ")} `);
-    };
-  });
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    return registerDropTarget(el, {
-      accepts: (type) => type === FILES_DRAG || type === CHANGES_DRAG,
-      over: () => setDropping(true),
-      leave: () => setDropping(false),
-      drop: (data) => {
-        setDropping(false);
-        addPaths.current(data.payload.split("\n").filter(Boolean));
-      },
-    });
-  }, []);
-
-  // Files from outside the window come from the system, as paths.
-  useEffect(() => {
-    if (!attaches) return;
-    return registerFileDropHandler((paths, x, y) => {
-      if (!box.current?.contains(document.elementFromPoint(x, y))) return false;
-      void addDropped(place, paths);
-      return true;
-    });
-  }, [attaches, place]);
-
-  const adding = added?.some((a) => !a.proof && !a.why) ?? false;
-  const empty = !text.trim() && !added?.some((a) => a.proof);
-  const send = async () => {
-    if (empty || disabled || sending || adding) return;
-    setSending(true);
-    try {
-      const going = addedTo(place);
-      // The same picture twice is one.
-      const proof = [...new Map(going.flatMap((a) => (a.proof ? [[a.proof.digest, a.proof] as const] : []))).values()];
-      const sent = await onSend(text.trim(), { replyTo: reply?.id ?? null, proof });
-      if (sent === null || sent === false) return;
-      removeAdded(
-        place,
-        going.map((a) => a.key),
-      );
-      // What was typed meanwhile stays.
-      if (useFactory.getState().drafts[place] === text) setDraft(place, "");
-      setReply(talk, undefined);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-    const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
-    if (suggesting && plain) {
-      const step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-      if (step) {
-        e.preventDefault();
-        return setChoice((at + step + suggestions.length) % suggestions.length);
-      }
-      if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
-        e.preventDefault();
-        return pick(suggestions[at]!);
-      }
-      if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopPropagation();
-        return setClosed(typing!.from);
-      }
-    }
-    if (e.key === "Enter" && plain && !e.shiftKey) {
-      e.preventDefault();
-      void send();
-    } else if (e.key === "Tab" && e.shiftKey && newsButton.current) {
-      e.preventDefault();
-      newsButton.current.focus();
-    } else if (e.key === "Backspace" && reply && text === "") setReply(talk, undefined);
-  };
-
-  const strangers = unknownMentions(text, team);
-  const hint = disabled
-    ? null
-    : adding
-      ? tx("The file is still being added.")
-      : strangers.length && !typing
-        ? tx`Nobody here is called @${strangers[0]!}.`
-        : kind === "task" && !empty && !typing && !mentionsOf(text).length
-          ? tx("Everyone can read this. It asks nobody: type @ to ask someone.")
-          : null;
-
-  return (
-    <div className={styles.foot}>
-      {news && (
-        <button ref={newsButton} type="button" className={styles.news} onClick={news.show}>
-          <Icon name="chevron-down" size={12} />
-          <b>{news.count === 1 ? tx("1 new message") : tx`${news.count} new messages`}</b>
-          <span>{news.from}</span>
-          <Kbd binding="Shift+Tab" />
-        </button>
-      )}
-      {disabled && (
-        <div className={styles.off} role="status">
-          <Icon name="warning" size={14} />
-          <span>{disabled}</span>
-        </div>
-      )}
-      {suggesting && <Suggestions id={id} items={suggestions} at={at} onPick={pick} />}
-      <div
-        ref={box}
-        className={clsx(styles.box, dropping && styles.dropping)}
-        role="group"
-        aria-label={tx("Message")}
-        onDragOver={(e) => {
-          if (attaches && e.dataTransfer.types.includes("Files")) e.preventDefault();
-        }}
-        onDrop={(e) => {
-          if (!attaches || !e.dataTransfer.files.length) return;
-          e.preventDefault();
-          void addFiles(place, [...e.dataTransfer.files]);
-        }}
-      >
-        <div className={styles.to}>
-          {tx("To")}
-          {toChoices?.length ? (
-            <>
-              <button
-                ref={toButton}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={toOpen}
-                onClick={() => setToOpen(!toOpen)}
-                {...tooltipAttrs("Who receives this message")}
-              >
-                <b>{to}</b>
-                <Icon name="chevron-down" size={12} />
-              </button>
-              <Menu
-                open={toOpen}
-                onClose={() => setToOpen(false)}
-                anchor={toButton}
-                items={toChoices}
-                placement="top-start"
-                aria-label={tx("Who receives this message")}
-              />
-            </>
-          ) : (
-            <b>{to}</b>
-          )}
-        </div>
-        {reply && (
-          <div className={styles.reply}>
-            <span>{tx`Replying to ${personLabel(reply.author)}: ${reply.text}`}</span>
-            <IconButton icon="close" size="small" title="Don't Reply to It" onClick={() => setReply(talk, undefined)} />
-          </div>
-        )}
-        <div className={styles.field}>
-          <div aria-hidden="true">
-            <Mirror text={text} />
-            {"\u200b"}
-          </div>
-          <textarea
-            ref={field}
-            data-factory-message={place}
-            rows={2}
-            value={text}
-            placeholder={placeholder}
-            aria-label={tx`Message to ${to}`}
-            aria-describedby={hint ? `${id}-hint` : undefined}
-            aria-autocomplete="list"
-            aria-controls={suggesting ? id : undefined}
-            aria-activedescendant={suggesting ? `${id}-${at}` : undefined}
-            spellCheck
-            onChange={(e) => {
-              setDraft(place, e.target.value);
-              setCaret(e.target.selectionStart);
-              setChoice(0);
-              setClosed(null);
-            }}
-            onFocus={(e) => setCaret(e.currentTarget.selectionStart)}
-            onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-            onKeyDown={onKeyDown}
-            onPaste={(e) => {
-              const files = [...e.clipboardData.files];
-              // Words copied from a document or a sheet bring a picture of themselves along.
-              if (!attaches || !files.length || e.clipboardData.getData("text/plain").trim()) return;
-              e.preventDefault();
-              void addFiles(place, files);
-            }}
-          />
-        </div>
-        <AddedFiles place={place} />
-        <div className={styles.tools}>
-          <IconButton icon="mention" size="small" title="Mention a Teammate" onClick={() => insert("@")} />
-          <IconButton
-            icon="plus"
-            size="small"
-            title="Add a File or a Picture"
-            onClick={() =>
-              attaches
-                ? picker.current?.click()
-                : void choosePaths({ directory: false }).then((paths) => addPaths.current(paths))
-            }
-          />
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => {
-              void addFiles(place, [...(e.target.files ?? [])]);
-              e.target.value = "";
-            }}
-          />
-          <span id={`${id}-hint`} className={styles.hint}>
-            {hint}
-          </span>
-          {!hint && (
-            <span className={styles.sendHint}>
-              <Kbd binding="Enter" /> {tx("to send")}
-            </span>
-          )}
-          <IconButton
-            icon="arrow-up"
-            size="small"
-            className={clsx(styles.send, !empty && !disabled && !adding && styles.ready)}
-            title={disabled ?? "Send"}
-            disabled={empty || !!disabled || sending || adding}
-            onClick={() => void send()}
-          />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ------------------------------------------------------------------------------------- the decision dock
-
-const TYPING = "input, textarea, select, [contenteditable='true'], .cm-editor";
-/** After an answer, keys are ignored this long: a second press was meant for the question before. */
-const SETTLE_MS = 300;
-
-export interface DecisionDockProps {
-  /** Waiting ones, oldest first. */
-  decisions: readonly Decision[];
-  /** The one shown first: the question of the task on screen. */
-  first?: string;
-}
-
-/** What only the person can settle, one at a time, above the message box. */
-export function DecisionDock({ decisions, first }: DecisionDockProps) {
-  const waiting = useMemo(() => decisions.filter((d) => d.state === "waiting"), [decisions]);
-  const [picked, setPicked] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const shown = waiting.find((d) => d.id === (picked ?? first)) ?? waiting[0];
-  const dock = useRef<HTMLElement>(null);
-  if (!shown) return null;
-  const others = waiting.filter((d) => d !== shown);
-  return (
-    <DockedDecision
-      // A new revision is a new question: what was typed for the old one is not its answer.
-      key={`${shown.id}:${shown.revision}`}
-      dock={dock}
-      decision={shown}
-      place={waiting.indexOf(shown) + 1}
-      total={waiting.length}
-      others={others}
-      notice={notice}
-      onNotice={setNotice}
-      onShow={(id) => {
-        setNotice(null);
-        setPicked(id);
-      }}
-    />
-  );
-}
-
-interface DockedProps {
-  dock: RefObject<HTMLElement | null>;
-  decision: Decision;
-  place: number;
-  total: number;
-  others: readonly Decision[];
-  notice: string | null;
-  onNotice: (text: string | null) => void;
-  onShow: (id: string) => void;
-}
-
-function DockedDecision({ dock, decision, place, total, others, notice, onNotice, onShow }: DockedProps) {
-  const tx = useTx();
-  const options = useMemo(() => inOrder(decision.options), [decision.options]);
-  const no = declining(options);
-  const [words, setWords] = useState<DecisionOption | null>(null);
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const since = useRef(0);
-  useLayoutEffect(() => {
-    since.current = performance.now();
-    // Takes the keyboard only when nothing else has it.
-    if (!document.activeElement || document.activeElement === document.body)
-      dock.current?.focus({ preventScroll: true });
-  }, [dock]);
-
-  const answer = async (option: DecisionOption, text: string | null = null) => {
-    if (busy) return;
-    if (wantsWords(option) && !text) return setWords(option);
-    setBusy(true);
-    onNotice(null);
-    const outcome = await answerDecision(decision, option.id, text);
-    setBusy(false);
-    if (outcome === "stale")
-      onNotice(
-        tx("The question changed before your answer arrived, so nothing was decided. This is how it stands now."),
-      );
-    else if (outcome === "done") focusMessageBox();
-  };
-
-  const onKey = useRef<(e: globalThis.KeyboardEvent) => void>(() => {});
-  useLayoutEffect(() => {
-    onKey.current = (e) => {
-      const el = dock.current;
-      const target = e.target instanceof Element ? e.target : null;
-      if (!el || !target || e.defaultPrevented || e.isComposing) return;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const pane = el.closest("[data-toolwindow]") ?? el;
-      if (!pane.contains(target) || target.closest(TYPING)) return;
-      // Return on a button presses that button.
-      if (e.key === "Enter" && target.closest("button, a")) return;
-      const key = dockKey(e.key, options);
-      if (!key) return;
-      e.preventDefault();
-      if (e.repeat || busy || performance.now() - since.current < SETTLE_MS) return;
-      void answer(key.option);
-    };
-  });
-  useEffect(() => {
-    const listen = (e: globalThis.KeyboardEvent) => onKey.current(e);
-    window.addEventListener("keydown", listen);
-    return () => window.removeEventListener("keydown", listen);
-  }, []);
-  // Escape is this dock's answer while the keyboard is on it, not a way back to the editor.
-  useEffect(
-    () =>
-      registerKeyClaim(
-        (e, stroke) => (stroke === "Escape" || stroke === "Enter") && !!dock.current?.contains(e.target as Node | null),
-      ),
-    [dock],
-  );
-
-  return (
-    <section ref={dock} className={styles.dock} aria-label={tx("Needs you")} tabIndex={-1} data-skip-autofocus="">
-      <header>
-        <i aria-hidden="true" />
-        <b>{tx("Needs you")}</b>
-        <span>{tx`${place} of ${total}`}</span>
-      </header>
-      {notice && (
-        <p className={styles.notice} role="alert">
-          {notice}
-        </p>
-      )}
-      <p className={styles.question}>{decision.question}</p>
-      {decision.why && (
-        <p>
-          <MessageText text={decision.why} />
-        </p>
-      )}
-      {decision.recommendation && (
-        <p>
-          <MessageText text={decision.recommendation} />
-        </p>
-      )}
-      <dl>
-        {options.map((o) => (
-          <OptionDetail key={o.id} option={o} />
-        ))}
-      </dl>
-      {words ? (
-        <form
-          className={styles.words}
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (note.trim()) void answer(words, note.trim());
-          }}
-        >
-          <textarea
-            // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person chose to write it
-            autoFocus
-            rows={2}
-            value={note}
-            aria-label={words.label}
-            placeholder={tx("What should be different?")}
-            onChange={(e) => setNote(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing) return;
-              if (e.key === "Escape") {
-                e.preventDefault();
-                e.stopPropagation();
-                setWords(null);
-                dock.current?.focus();
-              } else if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
-            }}
-          />
-          <div className={styles.buttons}>
-            <Button size="small" variant="primary" type="submit" disabled={busy || !note.trim()}>
-              {words.label}
-            </Button>
-            <Button size="small" variant="ghost" onClick={() => setWords(null)}>
-              Back
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className={styles.buttons}>
-          {options.map((o, i) => (
-            <Button
-              key={o.id}
-              size="small"
-              variant={o.recommended ? "primary" : o === no ? "ghost" : "secondary"}
-              disabled={busy}
-              onClick={() => void answer(o)}
-              {...(options.length > 1 ? tooltipAttrs(o.label, String(i + 1), true) : undefined)}
-            >
-              {o.label}
-              {o.recommended ? <Kbd binding="Enter" /> : o === no ? <Kbd>esc</Kbd> : null}
-            </Button>
-          ))}
-        </div>
-      )}
-      {others.length > 0 && (
-        <ul className={styles.queue}>
-          {others.slice(0, 2).map((d, i) => (
-            <li key={d.id}>
-              <span>{i === 0 ? tx("Next") : others.length > 2 ? tx`+${others.length - 1} more` : tx("Then")}</span>
-              <button type="button" onClick={() => onShow(d.id)}>
-                {d.task !== null && `#${d.task} `}
-                {d.question}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function OptionDetail({ option }: { option: DecisionOption }) {
-  if (!option.detail) return null;
-  return (
-    <>
-      <dt>{option.label}</dt>
-      <dd>
-        <MessageText text={option.detail} />
-      </dd>
-    </>
-  );
-}

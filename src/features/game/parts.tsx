@@ -1,11 +1,11 @@
 /** Pieces the Game tab's views share: the row's tail, checks, tags. */
 import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import type { Candidate } from "@/platform/ipc";
-import { Button, Chip, Icon, IconButton, Kbd, Menu, Toolbar } from "@/ui";
+import { Chip, Icon, IconButton, Menu, Toolbar } from "@/ui";
 import { tooltipAttrs } from "@/ui/Tooltip";
+import { AgentsBar } from "@/workbench/AgentsBar";
 import type { CheckLine } from "./place";
 import { viewOf, viewsOf } from "./place";
 import { usePlace, type View } from "./source";
@@ -19,31 +19,21 @@ const VIEWS: Record<View, string> = {
   versions: "Versions",
 };
 
-/** The tab's one row: controls, what goes on, then where the person is and the way back. */
+/** The page's own row: controls, what goes on, then what is shown. It stands beside the tab's views. */
 export function Bar({ controls, state, children }: { controls?: ReactNode; state: ReactNode; children?: ReactNode }) {
   const tx = useTx();
-  const { task } = usePlace();
   return (
-    <Toolbar className={styles.toolbar} aria-label={tx("Game")}>
-      {controls}
-      <span className={styles.state} role="status">
-        {state}
-      </span>
-      <span className={styles.grow} />
-      {children}
-      <ViewMenu />
-      {task !== null && (
-        <Button
-          size="small"
-          variant="ghost"
-          className={styles.back}
-          onClick={() => void executeAction("factory.task.back")}
-        >
-          {tx("Back to Work")}
-          <Kbd action="factory.task.back" className={styles.kbd} />
-        </Button>
-      )}
-    </Toolbar>
+    <AgentsBar>
+      <Toolbar className={styles.toolbar} aria-label={tx("Game")}>
+        {controls}
+        <span className={styles.state} role="status">
+          {state}
+        </span>
+        <span className={styles.grow} />
+        {children}
+        <ViewMenu />
+      </Toolbar>
+    </AgentsBar>
   );
 }
 
@@ -96,8 +86,8 @@ function ViewMenu() {
 export function CandidateChip({ candidate }: { candidate: Candidate }) {
   const tx = useTx();
   return (
-    <Chip icon="lock" title={tx("This exact commit; later edits do not change it")}>
-      {tx`Candidate ${candidate.letter}`} · {candidate.commit.slice(0, 7)}
+    <Chip icon="lock" title={tx("Exactly this one; later edits do not change it")}>
+      {candidate.commit.slice(0, 7)}
     </Chip>
   );
 }

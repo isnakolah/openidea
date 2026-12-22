@@ -1,6 +1,5 @@
-/** The Lead's own summary: the rolling update, and what happened while the person was away. */
-import clsx from "clsx";
-import { Fragment, useState, type ReactNode } from "react";
+/** What happened while the person was away. */
+import { Fragment, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { BriefLine, FactorySnapshot, Recap } from "@/platform/ipc";
 import { Icon, IconButton, type IconName } from "@/ui";
@@ -9,7 +8,6 @@ import { bytes, clock, dollars, duration, money, useNow, when } from "../shared/
 import { LinkedText, MeterBar } from "../shared/ui";
 import { act } from "../store";
 import { waitingDecisions } from "./model";
-import { briefly } from "./updates";
 import styles from "./lead.module.css";
 
 function Lines({ lines }: { lines: readonly BriefLine[] }) {
@@ -22,79 +20,12 @@ function Lines({ lines }: { lines: readonly BriefLine[] }) {
   ));
 }
 
-function Row({ name, asks, children }: { name: string; asks?: boolean; children: ReactNode }) {
+function Row({ name, children }: { name: string; children: ReactNode }) {
   return (
     <>
-      <dt className={clsx(asks && styles.asks)}>{name}</dt>
+      <dt>{name}</dt>
       <dd>{children}</dd>
     </>
-  );
-}
-
-/** Earlier updates offered under the current one. */
-const EARLIER = 12;
-
-export function Update({ factory, folded, onFold }: { factory: FactorySnapshot; folded: boolean; onFold: () => void }) {
-  const tx = useTx();
-  const { briefing: b, host } = factory;
-  const earlier = factory.earlierBriefings.filter((e) => briefly(e) !== "").slice(0, EARLIER);
-  const [showEarlier, setShowEarlier] = useState(false);
-  const stamp = host.connected ? tx`Updated ${clock(b.atMs)}` : tx`As of ${clock(host.asOfMs)}`;
-  const asks = waitingDecisions(factory).length > 0;
-  return (
-    <section className={styles.update} aria-label={tx("Update")}>
-      <header>
-        <button type="button" className={styles.fold} aria-expanded={!folded} onClick={onFold}>
-          <Icon name={folded ? "chevron-right" : "chevron-down"} size={12} />
-          <b>{tx("Update")}</b>
-          <span>{stamp}</span>
-        </button>
-        {!folded && earlier.length > 0 && (
-          <button type="button" className={styles.link} onClick={() => setShowEarlier(!showEarlier)}>
-            {showEarlier ? tx("Hide earlier") : tx("Earlier")}
-          </button>
-        )}
-      </header>
-      {!folded && (
-        <dl>
-          {b.now.length > 0 && (
-            <Row name={tx("Now")}>
-              <Lines lines={b.now} />
-            </Row>
-          )}
-          {b.since.length > 0 && (
-            <Row name={tx("Since")}>
-              <Lines lines={b.since} />
-            </Row>
-          )}
-          {b.next.length > 0 && (
-            <Row name={tx("Next")}>
-              <Lines lines={b.next} />
-            </Row>
-          )}
-          {b.watch.length > 0 && (
-            <Row name={tx("Watch")}>
-              <Lines lines={b.watch} />
-            </Row>
-          )}
-          <Row name={tx("Needs you")} asks={asks || b.needsYou.length > 0}>
-            {b.needsYou.length ? <Lines lines={b.needsYou} /> : asks ? tx("One question, below.") : tx("Nothing.")}
-          </Row>
-        </dl>
-      )}
-      {!folded && showEarlier && (
-        <ol className={styles.earlier}>
-          {earlier.map((e) => (
-            <li key={e.atMs}>
-              <time title={when(e.atMs)}>{clock(e.atMs)}</time>
-              <span>
-                <LinkedText>{briefly(e)}</LinkedText>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
   );
 }
 
@@ -149,12 +80,7 @@ export function AwayRecap({ factory, recap }: { factory: FactorySnapshot; recap:
         <span>
           {tx`${clock(recap.fromMs)} to ${clock(recap.toMs)}`} · {duration(span)}
         </span>
-        <IconButton
-          icon="close"
-          size="small"
-          title="Show the Current Update"
-          onClick={() => void act({ type: "dismissRecap" })}
-        />
+        <IconButton icon="close" size="small" title="Hide" onClick={() => void act({ type: "dismissRecap" })} />
       </header>
       <ul className={styles.facts}>
         {facts.map((f) => (

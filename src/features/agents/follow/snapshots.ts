@@ -3,6 +3,7 @@
  * it did then and not what the file became since.
  */
 import { commands } from "@/bindings";
+import { create } from "zustand";
 import { call } from "@/platform/ipc";
 import { editTexts } from "./model";
 import type { EditText } from "./ranges";
@@ -19,6 +20,10 @@ const MAX_KEPT = 60;
 const MAX_CHARS = 1_000_000;
 
 const kept = new Map<string, Snapshot>();
+const keyOf = (task: string, step: Step) => `${task}/${step.id}`;
+
+/** How many were taken of each task: who shows a step whose edit just ended reads its text again. */
+export const useSnapshots = create<ReadonlyMap<string, number>>(() => new Map());
 
 export const clearSnapshots = () => kept.clear();
 
@@ -45,24 +50,30 @@ export async function keepSnapshot(task: string, step: Step): Promise<void> {
   const before = await textBefore(task, step, after);
   if (before === undefined) return;
   // Kept from the step's first edit on: its later edits only move the end.
-  const first = kept.get(step.id);
-  kept.delete(step.id);
-  kept.set(step.id, { before: first ? first.before : before, after });
+  const key = keyOf(task, step);
+  const first = kept.get(key);
+  kept.delete(key);
+  kept.set(key, { before: first ? first.before : before, after });
   for (const id of kept.keys()) {
     if (kept.size <= MAX_KEPT) break;
     kept.delete(id);
   }
+  useSnapshots.setState((s) => new Map(s).set(task, (s.get(task) ?? 0) + 1), true);
 }
 
 /** What a step changed: against the file now when it still stands there, else as it was then. */
 export type StepText =
   | { live: true; before: string | null; after: string }
-  | { live: false; before: string | null; after: string };
+  /** `part`: only the lines its edits carry, for a file nobody kept. */
+  | { live: false; before: string | null; after: string; part?: boolean };
 
-export async function stepText(step: Step): Promise<StepText | null> {
-  if (!step.path) return null;
-  const now = await readFile(step.path);
-  const snapshot = kept.get(step.id);
+export async function stepText(task: string, step: Step): Promise<StepText | null> {
+  return step.path ? stepTextIn(task, step, await readFile(step.path)) : null;
+}
+
+/** `stepText` with the file as it is `now`; null when it is gone. */
+export function stepTextIn(task: string, step: Step, now: string | null): StepText | null {
+  const snapshot = kept.get(keyOf(task, step));
   if (snapshot) return { live: snapshot.after === now, ...snapshot };
   // Before this window followed: the edits' own texts, in the file when they are all still there.
   const edits = stepEdits(step);
@@ -70,5 +81,5 @@ export async function stepText(step: Step): Promise<StepText | null> {
   const before = now === null ? null : undoEdits(now, edits);
   if (now !== null && before !== null) return { live: true, before, after: now };
   const join = (pick: (e: EditText) => string) => edits.map(pick).join("\n\n");
-  return { live: false, before: join((e) => e.oldText) || null, after: join((e) => e.newText) };
+  return { live: false, before: join((e) => e.oldText) || null, after: join((e) => e.newText), part: true };
 }

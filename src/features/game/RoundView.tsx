@@ -127,12 +127,10 @@ export function RoundView() {
 
 function Steps({ steps }: { steps: Step[] }) {
   const tx = useTx();
-  const people = usePlace((s) => s.detail?.people);
-  const name = (who: string) => people?.find((m) => m.name === who)?.label ?? who;
   const words = {
     pinned: (s: Step) => tx`You pinned “${s.text}”`,
-    handed: (s: Step) => tx`${name(s.who)} handed over candidate ${s.text}`,
-    tested: (s: Step) => tx`${name(s.who)} played it: ${s.text}`,
+    handed: (s: Step) => tx`Try ${s.text} was ready`,
+    tested: (s: Step) => tx`Played: ${s.text}`,
   };
   return (
     <dl className={styles.steps}>

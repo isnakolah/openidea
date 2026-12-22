@@ -1,0 +1,169 @@
+/* What a session does, in the one agents' tab: its name row, the step, and the line that turns them. */
+.live {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-editor);
+  color: var(--fg);
+  font-size: var(--fs-ui);
+}
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--h-compact-header);
+  padding: 0 var(--space-3);
+  color: var(--fg-secondary);
+}
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.code {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.code[data-part] :global(.cm-gutters) {
+  display: none;
+}
+.note,
+.codeNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-secondary);
+}
+.codeNote {
+  flex: none;
+  padding-top: 0;
+  font-size: var(--fs-small);
+}
+.quiet {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  color: var(--fg-secondary);
+  text-align: center;
+}
+.quiet p {
+  max-width: 60ch;
+  margin: 0;
+}
+.quiet .said {
+  color: var(--fg-muted);
+}
+.found {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-3);
+  background: var(--bg-app);
+}
+.picture {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  object-fit: contain;
+}
+.page {
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow: auto;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.address {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  overflow-wrap: anywhere;
+}
+.done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+.command {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.commandHead {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.commandText {
+  flex: 1;
+  min-width: 0;
+  max-height: calc(4 * var(--lh-code));
+  margin: 0;
+  overflow: auto;
+  color: var(--fg-strong);
+  font-family: var(--font-mono);
+  font-size: var(--fs-code);
+  line-height: var(--lh-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.commandState {
+  flex: none;
+  color: var(--fg-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.commandState[data-state="failed"] {
+  color: var(--danger);
+}
+/* As high as the step line, so nothing moves when the steps turn here again. */
+.foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  box-sizing: border-box;
+  height: 60px;
+  padding: 0 var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.words {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

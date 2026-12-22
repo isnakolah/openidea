@@ -137,7 +137,7 @@ export function Review({ setup }: { setup: Setup }) {
                 [
                   "Finished work",
                   delegation.autoLand
-                    ? tx`Goes to ${delegation.branch} by itself after a Tester passes it`
+                    ? tx`Goes to ${delegation.branch} by itself once it works`
                     : tx`Waits for you before it goes to ${delegation.branch}`,
                 ],
                 ["Review date", limits.reviewMs === null ? tx("None") : day(limits.reviewMs)],

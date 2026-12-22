@@ -4,7 +4,7 @@ import type { FactorySnapshot, ResumeReport } from "@/platform/ipc";
 import { shortcutLabel } from "@/platform/keymap";
 import { Button, Icon, Kbd } from "@/ui";
 import { clock, restartedName } from "../shared/format";
-import { Avatar, FactoryRow, Note, personLabel, TaskRef } from "../shared/ui";
+import { FactoryRow, Note, TaskRef } from "../shared/ui";
 import { setView } from "./view";
 import styles from "./resume.module.css";
 
@@ -66,7 +66,6 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
           <thead>
             <tr>
               <th scope="col">{tx("Task")}</th>
-              <th scope="col">{tx("Who")}</th>
               <th scope="col">{tx("Saved")}</th>
               <th scope="col">{tx("Cut off in the middle")}</th>
               <th scope="col">{tx("Resumed at")}</th>
@@ -79,15 +78,6 @@ export function ResumePage({ factory, report }: { factory: FactorySnapshot; repo
                 <tr key={t.task}>
                   <td>
                     <TaskRef id={t.task} title={t.title} />
-                  </td>
-                  <td>
-                    <span className={styles.who}>
-                      <Avatar name={t.member} size="small" />
-                      {personLabel(
-                        t.member,
-                        factory.members.find((m) => m.name === t.member),
-                      )}
-                    </span>
                   </td>
                   <td>{t.saved}</td>
                   <td>{t.cutOff}</td>

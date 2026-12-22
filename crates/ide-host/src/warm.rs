@@ -256,7 +256,8 @@ impl Host {
 
     /// Whether the checkout the window `window` has open is in use: a session at work in it or
     /// waiting on the user there, a run, a terminal running a command, a debug session or an
-    /// unsaved document. A window that works behind its frame stays while this holds.
+    /// unsaved document; or the project's software factory runs from it. A window that works
+    /// behind its frame stays while this holds.
     pub fn window_in_use(&self, window: &str) -> bool {
         let Ok(project) = self.project(window) else { return false };
         project.agents.has_active_task_in(&project.root)
@@ -265,6 +266,7 @@ impl Host {
             || self.terminals.has_busy_key(project.views.key())
             || !self.debugger.sessions(Some(window)).is_empty()
             || project.documents.has_dirty()
+            || self.factory.runs_from(&project)
     }
 
     /// Takes `window`'s project out of the window before it shows another one: parked on a

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type {
   AgentBatchCreated,
@@ -24,6 +24,8 @@ import {
 import { HomeEditor } from "./HomeEditor";
 import { ParallelComparisonEditor } from "./ParallelComparisonEditor";
 import { AgentsView } from "./AgentsView";
+import { activateOwnSource } from "./place/ownSource";
+import { useAgentPlace } from "@/workbench/contributions";
 import { COMPARE_KIND, compareKey } from "./model";
 import { HOME, clearCompareTargets, disconnect, updateComposer, updateDraft, useAgents } from "./store";
 
@@ -480,7 +482,7 @@ describe("parallel model comparison", () => {
     expect(screen.getByText("Tests: passed")).toBeTruthy();
   });
 
-  it("groups sibling comparison attempts under a collapsible Comparison row in AgentsView", async () => {
+  it("groups sibling comparison attempts under one row in AgentsView", async () => {
     const batchId = "batch-tree";
     const t1 = makeBatchTask("t1", batchId, 0, 2, "Claude Code · opus-4.6 · high");
     const t2 = makeBatchTask("t2", batchId, 1, 2, "Codex · gpt-5.4 · medium");
@@ -494,8 +496,10 @@ describe("parallel model comparison", () => {
       ]),
     });
 
+    useAgentPlace.setState({ finished: true });
+    onTestFinished(activateOwnSource());
     render(<AgentsView />);
-    expect(await screen.findByText("Review ready")).toBeTruthy();
+    expect(await screen.findByText("2 attempts")).toBeTruthy();
     expect(screen.getByText("Claude Code · opus-4.6 · high")).toBeTruthy();
     expect(screen.getByText("Codex · gpt-5.4 · medium")).toBeTruthy();
   });
@@ -573,6 +577,8 @@ describe("parallel model comparison", () => {
     const dispose = registerActions(taskActions);
     try {
       vi.mocked(promptInput).mockResolvedValueOnce("Observability comparison");
+      useAgentPlace.setState({ finished: true });
+      onTestFinished(activateOwnSource());
       render(
         <>
           <AgentsView />

@@ -1,4 +1,4 @@
-/** What a candidate changed, against where it started or against another candidate. */
+/** What was changed, against where it started or against an earlier try. */
 import { useMemo, useState } from "react";
 import { useTx } from "@/platform/i18n";
 import { isTauri, type Grant, type TaskDetail } from "@/platform/ipc";
@@ -7,10 +7,10 @@ import { Button, Icon, SegmentedControl, Spinner } from "@/ui";
 import { editorService } from "@/workbench/contributions";
 import { factoryClient } from "../client";
 import { clock } from "../shared/format";
-import { personLabel } from "../shared/ui";
-import { currentCandidate, inFolder } from "./places";
+import { CodeText } from "../shared/ui";
+import { useFactory } from "../store";
+import { currentCandidate, inFolder, waitingDecision } from "./places";
 import { showTab } from "./open";
-import { BackToWork } from "./parts";
 import { parsePatch, type PatchFile } from "./patch";
 import { PatchView } from "./PatchView";
 import { useRead } from "./proof";
@@ -129,7 +129,6 @@ export function PatchFiles({ detail, letter, against, folded, only }: PatchFiles
 /** Only what was edited under one access the Lead gave. */
 function GrantChanges({ detail, grant, letter, against }: { grant: Grant } & Omit<ChangesPageProps, "grant">) {
   const tx = useTx();
-  const by = detail.people.find((m) => m.name === grant.by);
   const who = grant.answeredBy === "You" ? tx("you") : tx("the Lead");
   const { endedMs, state } = grant;
   const end =
@@ -139,16 +138,31 @@ function GrantChanges({ detail, grant, letter, against }: { grant: Grant } & Omi
       <h1>{grant.target}</h1>
       <div className={styles.tags}>
         <span>{tx`Edited under a grant from ${who} · ${end}`}</span>
-        {letter && <span>{tx`Candidate ${letter}`}</span>}
-        <BackToWork />
+        {letter && <span>{tx`Try ${letter}`}</span>}
       </div>
       {letter ? (
         <PatchFiles detail={detail} letter={letter} against={against} only={grant.target} />
       ) : (
-        <p className={styles.quiet}>
-          {tx`What ${personLabel(grant.by, by)} changed shows here with the next candidate.`}
-        </p>
+        <p className={styles.quiet}>{tx("What was changed there shows here once it is built.")}</p>
       )}
+    </div>
+  );
+}
+
+/** Before anything was handed over: the change a question proposes, if one waits. */
+function SoFar({ detail }: { detail: TaskDetail }) {
+  const tx = useTx();
+  const all = useFactory((s) => s.factory?.decisions);
+  const diff = waitingDecision(detail, all ?? [])?.diff;
+  const files = useMemo(() => (diff ? parsePatch(diff) : []), [diff]);
+  if (!files.length) return <p className={styles.lost}>{tx("What changes shows here once it is built.")}</p>;
+  return (
+    <div className={styles.document}>
+      <h1>{tx("The proposed change")}</h1>
+      <p className={styles.quiet}>{tx("Nothing is changed until you answer.")}</p>
+      {files.map((f) => (
+        <FileChange key={f.path} file={f} from={null} to={{ commit: "", label: tx("Proposed") }} open />
+      ))}
     </div>
   );
 }
@@ -166,12 +180,12 @@ export function ChangesPage({ detail, letter, against, grant: id }: ChangesPageP
   const grant = detail.grants.find((g) => g.id === id);
   if (grant) return <GrantChanges detail={detail} grant={grant} letter={letter} against={against} />;
   const to = detail.candidates.find((c) => c.letter === letter) ?? currentCandidate(detail);
-  if (!to) return <p className={styles.lost}>{tx("No candidate was handed over yet.")}</p>;
+  if (!to) return <SoFar detail={detail} />;
   const earlier = detail.candidates.filter((c) => c.round < to.round);
   const round = detail.rounds.find((r) => r.number === to.round);
   return (
     <div className={styles.document}>
-      <h1>{against ? tx`What changed from ${against} to ${to.letter}` : tx`What candidate ${to.letter} changed`}</h1>
+      <h1>{against ? tx`What changed from try ${against} to ${to.letter}` : tx("What changed")}</h1>
       <div className={styles.tags}>
         <code>{to.commit.slice(0, 7)}</code>
         {earlier.length > 0 && (
@@ -180,20 +194,21 @@ export function ChangesPage({ detail, letter, against, grant: id }: ChangesPageP
             value={against ?? ""}
             options={[
               { value: "", label: tx("Where it started") },
-              ...earlier.map((c) => ({ value: c.letter, label: tx`Candidate ${c.letter}` })),
+              ...earlier.map((c) => ({ value: c.letter, label: tx`Try ${c.letter}` })),
             ]}
             onChange={(v) =>
               void showTab({ task: detail.card.id, view: "changes", letter: to.letter, against: v || null }, true)
             }
           />
         )}
-        <BackToWork />
       </div>
       {against && round && round.changed.length > 0 && (
         <ul className={styles.changedLines}>
           {round.changed.map((c) => (
             <li key={c.what}>
-              <b>{c.what}</b>
+              <span>
+                <CodeText>{c.what}</CodeText>
+              </span>
               {c.before !== null && <del>{c.before}</del>}
               {c.after !== null && <ins>{c.after}</ins>}
             </li>

@@ -12,7 +12,7 @@ import { claimYours, useYours } from "@/platform/yours";
 import { applyPauseState, usePause } from "../pause";
 import { useAgents } from "../store";
 import { lookAway, resetFollow, useFollow } from "./followStore";
-import { StepLine } from "./StepLine";
+import { StageLine, StepLine } from "./StepLine";
 import type { Step } from "./steps";
 
 const step = (id: string, title: string, turn = 1): Step =>
@@ -52,14 +52,30 @@ describe("the step line", () => {
     for (const text of ["1 of 3", "First", "Why a.", "2 steps ahead"]) expect(screen.getByText(text)).toBeTruthy();
   });
 
-  it("shows the badge of a factory's member in place of the agent's logo", () => {
+  it("never says who of a factory works, only that someone does", () => {
     const task = useAgents.getState().tasks.get("t")!;
     const factory = { project: "p", member: "Tester-1", role: "tester", task: 7 };
     useAgents.setState({ tasks: new Map([["t", { ...task, factory } as AgentTask]]) });
-    render(<StepLine />);
-    expect(screen.getByRole("img", { name: "Tester 1 leads, and you are with it" })).toHaveTextContent("T1Y");
+    const { container } = render(<StepLine />);
+    expect(screen.getByRole("region", { name: "Steps" })).toBeTruthy();
+    expect(screen.getByRole("status", { name: "Working…" })).toBeTruthy();
     expect(screen.queryByTestId("lead-marks")).toBeNull();
-    expect(screen.getByRole("region", { name: "Following Tester 1" })).toBeTruthy();
+    expect(container.innerHTML).not.toMatch(/tester|T1/i);
+  });
+
+  it("leaves the place under the work to the Live view that has the steps", () => {
+    const { container } = render(<StageLine />);
+    expect(screen.getByTestId("step-line")).toBeTruthy();
+    act(() => useFollow.setState({ inPlace: "t" }));
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("stays in its Live view once everything is done", () => {
+    useFollow.setState({ open: false, active: false, inPlace: "t", at: "c" });
+    render(<StepLine inside />);
+    expect(screen.getByText("3 of 3")).toBeTruthy();
+    click("How Steps Turn");
+    expect(screen.queryByRole("menuitem", { name: "Hide the Steps" })).toBeNull();
   });
 
   it("holds the step, and goes to the next one on Continue", () => {

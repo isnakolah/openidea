@@ -219,7 +219,8 @@ const EMPTY: Omit<Shown, "marks"> = {
   caret: null,
 };
 
-class AgentCaret extends WidgetType {
+/** An agent's caret with its name on it; without a `label`, only the caret. */
+export class AgentCaret extends WidgetType {
   constructor(
     readonly label: string,
     readonly color: string,
@@ -234,6 +235,7 @@ class AgentCaret extends WidgetType {
     caret.className = "cm-openidea-agentCaret";
     caret.style.setProperty("--agent-color", this.color);
     caret.setAttribute("aria-hidden", "true");
+    if (!this.label) return caret;
     const flag = document.createElement("span");
     flag.className = "cm-openidea-agentFlag";
     flag.textContent = this.label;
@@ -638,35 +640,9 @@ const paths = new WeakMap<StateField<Shown>, string>();
 
 const WASH_BG = "color-mix(in srgb, var(--gutter-added) 10%, transparent)";
 
-const theme = EditorView.baseTheme({
-  "@keyframes cm-openidea-agentFlash": {
-    from: { backgroundColor: "color-mix(in srgb, var(--gutter-added) 32%, transparent)" },
-    to: { backgroundColor: WASH_BG },
-  },
+export const agentCaretTheme = EditorView.baseTheme({
   "@keyframes cm-openidea-agentBlink": {
     "50%": { borderInlineStartColor: "transparent" },
-  },
-  ".cm-openidea-agentFlash": {
-    backgroundColor: WASH_BG,
-    animation: `cm-openidea-agentFlash ${FRESH_MS}ms ease-out both`,
-  },
-  ".cm-openidea-agentWash": { backgroundColor: WASH_BG },
-  ".cm-openidea-agentWriting": { backgroundColor: "color-mix(in srgb, var(--agent-color) 10%, transparent)" },
-  ".cm-openidea-stepAdded": {
-    backgroundColor: "var(--diff-inserted)",
-    boxShadow: "inset 3px 0 0 var(--agent-claude)",
-  },
-  ".cm-openidea-stepRemoved": {
-    padding: "0 var(--space-1)",
-    backgroundColor: "var(--diff-deleted)",
-    color: "var(--fg-muted)",
-    whiteSpace: "pre",
-    overflow: "hidden",
-    userSelect: "text",
-  },
-  ".cm-openidea-agentRead": {
-    backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
-    boxShadow: "inset 3px 0 0 var(--gutter-modified)",
   },
   ".cm-openidea-agentCaret": {
     position: "relative",
@@ -690,8 +666,38 @@ const theme = EditorView.baseTheme({
     font: "600 var(--fs-tiny) / 1.3 var(--font-ui)",
     whiteSpace: "nowrap",
   },
+  "@media (prefers-reduced-motion: reduce)": { ".cm-openidea-agentCaret": { animation: "none" } },
+});
+
+const theme = EditorView.baseTheme({
+  "@keyframes cm-openidea-agentFlash": {
+    from: { backgroundColor: "color-mix(in srgb, var(--gutter-added) 32%, transparent)" },
+    to: { backgroundColor: WASH_BG },
+  },
+  ".cm-openidea-agentFlash": {
+    backgroundColor: WASH_BG,
+    animation: `cm-openidea-agentFlash ${FRESH_MS}ms ease-out both`,
+  },
+  ".cm-openidea-agentWash": { backgroundColor: WASH_BG },
+  ".cm-openidea-agentWriting": { backgroundColor: "color-mix(in srgb, var(--agent-color) 10%, transparent)" },
+  ".cm-openidea-stepAdded": {
+    backgroundColor: "var(--diff-inserted)",
+    boxShadow: "inset 3px 0 0 var(--agent-claude)",
+  },
+  ".cm-openidea-stepRemoved": {
+    padding: "0 var(--space-1)",
+    backgroundColor: "var(--diff-deleted)",
+    color: "var(--fg-muted)",
+    whiteSpace: "pre",
+    overflow: "hidden",
+    userSelect: "text",
+  },
+  ".cm-openidea-agentRead": {
+    backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)",
+    boxShadow: "inset 3px 0 0 var(--gutter-modified)",
+  },
   "@media (prefers-reduced-motion: reduce)": {
-    ".cm-openidea-agentFlash, .cm-openidea-agentCaret": { animation: "none" },
+    ".cm-openidea-agentFlash": { animation: "none" },
   },
 });
 
@@ -704,6 +710,7 @@ export function followEditorExtensions(ctx: EditorDocContext): Extension {
     field,
     spotlightField(ctx.path),
     theme,
+    agentCaretTheme,
     inputWatch(ctx.path),
     ViewPlugin.define((view) => new FollowView(view, field)),
   ];

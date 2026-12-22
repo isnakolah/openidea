@@ -205,6 +205,12 @@ fn store(host: &Host) -> PathBuf {
     host.data_dir.join("factory")
 }
 
+const TRIAL: &str = "try-";
+
+fn trial_folder(task: u32, letter: &str) -> String {
+    format!("{TRIAL}{task}-{letter}")
+}
+
 fn paths_of(host: &Host, root: &Path) -> FactoryPaths {
     FactoryPaths { root: root.to_path_buf(), data: store(host).join(project_key(root)) }
 }
@@ -235,6 +241,60 @@ impl FactoryService {
         }
         let paths = self.paths(host, window)?;
         Ok(self.open(host, paths).await?.map(|r| r.factory.clone()))
+    }
+
+    /// Where a candidate is checked out for the person to try: a copy of its own, so neither the
+    /// Builder's workspace nor the Tester's copy is touched. [`Self::try_candidate`] makes it.
+    pub async fn trial(&self, host: &Host, window: &str, task: u32, letter: &str) -> IdeResult<PathBuf> {
+        let (running, _) = self.candidate(host, window, task, letter).await?;
+        let root = running.places.root.clone();
+        let folder = blocking(move || git::project_folder(&root)).await?;
+        Ok(running.places.worktrees.join(trial_folder(task, letter)).join(folder))
+    }
+
+    /// Checks a candidate's exact commit out to be tried. Copies of others that `in_use` doesn't
+    /// name are removed, so one is left at most.
+    pub async fn try_candidate(
+        &self,
+        host: &Host,
+        window: &str,
+        task: u32,
+        letter: &str,
+        in_use: impl Fn(&Path) -> bool + Send + 'static,
+    ) -> IdeResult<()> {
+        let (running, commit) = self.candidate(host, window, task, letter).await?;
+        let (root, worktrees) = (running.places.root.clone(), running.places.worktrees.clone());
+        let at = worktrees.join(trial_folder(task, letter));
+        blocking(move || {
+            for old in std::fs::read_dir(&worktrees).into_iter().flatten().flatten().map(|e| e.path()) {
+                let name = old.file_name().unwrap_or_default().to_string_lossy();
+                if name.starts_with(TRIAL)
+                    && old != at
+                    && !in_use(&old)
+                    && let Err(e) = git::drop_checkout(&root, &old)
+                {
+                    tracing::warn!("factory: removing a copy to try: {}", e.message);
+                }
+            }
+            git::detached(&root, &at, &commit)
+        })
+        .await
+    }
+
+    async fn candidate(&self, host: &Host, window: &str, task: u32, letter: &str) -> IdeResult<(Arc<Running>, String)> {
+        let paths = self.paths(host, window)?;
+        let running =
+            self.open(host, paths).await?.ok_or_else(|| IdeError::unavailable("This project has no factory"))?;
+        let wanted = letter.to_owned();
+        let commit = running
+            .factory
+            .read(move |s| {
+                let all = s.tasks.get(&task).map(|t| t.candidates.as_slice()).unwrap_or_default();
+                all.iter().find(|c| c.letter == wanted).map(|c| c.commit.clone())
+            })
+            .await?
+            .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}.")))?;
+        Ok((running, commit))
     }
 
     pub async fn required(&self, host: &Host, window: &str) -> IdeResult<Factory> {
@@ -579,6 +639,15 @@ impl FactoryService {
     /// `false` in a host that doesn't run factories.
     pub fn at_work(&self) -> bool {
         self.host().is_some_and(|host| self.listed(&host).iter().any(|l| l.active && trusted(&host, &l.root)))
+    }
+
+    /// Whether `project` is the main checkout of a factory that is on: its window asks what happens
+    /// to the work when it closes, and pauses it, so it is not closed for being out of sight.
+    pub fn runs_from(&self, project: &Project) -> bool {
+        let at = home(project);
+        ide_core::canonicalize(&project.root).is_ok_and(|root| root == at)
+            && self.running(&at).is_some()
+            && self.host().and_then(|host| Listed::read(&paths_of(&host, &at).data)).is_some_and(|l| !l.paused)
     }
 
     pub fn at_work_for(&self, root: &Path) -> bool {

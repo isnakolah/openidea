@@ -257,7 +257,7 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
         />
       </div>
       {area("mayChange", "May change", tx("One folder or pattern on each line."))}
-      {area("byRequest", "By request", tx("A worker asks, and the Lead answers for one attempt."))}
+      {area("byRequest", "By request", tx("Opened by the Lead when the work needs it, for one attempt."))}
       <Checkbox
         checked={draft.leadMayAddTasks}
         onChange={(leadMayAddTasks) => setDraft({ ...draft, leadMayAddTasks })}
@@ -271,7 +271,7 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
       <Checkbox
         checked={draft.autoLand}
         onChange={(autoLand) => setDraft({ ...draft, autoLand })}
-        label={tx`Put finished work on ${draft.branch} after a Tester passed it`}
+        label={tx`Put finished work on ${draft.branch} once it works`}
       />
       <Section title="Always comes to you">
         <Protected delegation={value} />

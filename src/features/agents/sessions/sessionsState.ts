@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import type { AgentWorkStatus } from "@/bindings";
 import { call, commands } from "@/platform/ipc";
-import { openHome, releaseRemovedSession, useAgents } from "../store";
+import { releaseRemovedSession, useAgents } from "../store";
 import { isRemoved } from "./sessionsModel";
 import type { SessionsGrouping, TagFilter } from "./workflowModel";
 
@@ -32,13 +32,6 @@ export const useSessionsUi = create<SessionsUi>(() => ({
 export const openSessions = (select: string | null = null) => useSessionsUi.setState({ open: true, select });
 
 export const closeSessions = () => useSessionsUi.setState({ open: false, select: null });
-
-/** ⇧⌘I: opens Sessions; pressed again while it is open, the full New Task page with the same draft. */
-export function newSession() {
-  if (!useSessionsUi.getState().open) return openSessions();
-  closeSessions();
-  openHome();
-}
 
 /** ⌥⇧N: opens or closes Sessions. */
 export const toggleSessions = () => (useSessionsUi.getState().open ? closeSessions() : openSessions());

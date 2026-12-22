@@ -439,7 +439,7 @@ function SessionsPopup() {
     // Switching sets up the session's environment (its worktree or branch, pulled); Open Chat Only doesn't.
     if (!chatOnly) void switchToSession(task.id);
     else if (item) void switchToWorkItem(item, "chat", task);
-    else void executeAction("agents.openTask", { task: task.id, here: true });
+    else void executeAction("agents.openTask", task.id);
   };
   const rowMenu = (row: SessionRow, at: { clientX: number; clientY: number }) => {
     setPicked(row.id);

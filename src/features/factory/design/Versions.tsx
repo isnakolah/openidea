@@ -4,7 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { DesignBook, DesignEntry } from "@/platform/ipc";
 import { EmptyState, IconButton, SegmentedControl, Select, Slider } from "@/ui";
 import { when } from "../shared/format";
-import { personLabel } from "../shared/ui";
+import { voiceOf } from "../shared/ui";
 import { earlierVersions } from "./model";
 import { EntryPicture, VersionPicture } from "./Picture";
 import { useDesign } from "./state";
@@ -115,14 +115,14 @@ export function Versions({ book, entry, version }: { book: DesignBook; entry: De
           <>
             <Side
               caption={tx`Version ${before.number}`}
-              by={`${personLabel(before.by)} · ${when(before.atMs)}`}
+              by={`${tx(voiceOf(before.by))} · ${when(before.atMs)}`}
               box={box}
             >
               {old}
             </Side>
             <Side
               caption={tx`Version ${entry.version}`}
-              by={now ? `${personLabel(now.by)} · ${when(now.atMs)}` : ""}
+              by={now ? `${tx(voiceOf(now.by))} · ${when(now.atMs)}` : ""}
               box={box}
             >
               {current}

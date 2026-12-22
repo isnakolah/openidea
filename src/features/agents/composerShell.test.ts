@@ -24,6 +24,7 @@ vi.mock("@/platform/ipc", async (original) => ({
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   editorService: () => ({ openInput: vi.fn(), closeInput: async () => true, openTabs: () => [] }),
+  toolWindowService: () => ({ show: vi.fn() }),
 }));
 
 const ok = { status: "ok" as const, data: null };
@@ -88,7 +89,6 @@ describe("a `!` command from the new task composer", () => {
     backend.shell.mockResolvedValue(ok);
     useAgents.setState({
       providers: [],
-      sessionLocation: "editor",
       draft: { provider: "codex", config: {}, isolation: "local", base: null },
     });
     updateComposer(HOME, { text: "!ls -la" });
@@ -103,7 +103,6 @@ describe("a `!` command from the new task composer", () => {
     backend.create.mockResolvedValue({ status: "ok", data: { id: "m", status: "starting" } as AgentTask });
     useAgents.setState({
       providers: [],
-      sessionLocation: "editor",
       draft: { provider: "codex", config: {}, isolation: "local", base: null },
     });
     updateComposer(HOME, { text: "list the files" });

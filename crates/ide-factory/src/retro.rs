@@ -189,7 +189,9 @@ impl Setting {
         match self {
             Self::Limit(..) => Some("Only the person raises a limit"),
             Self::MayChange { .. } => Some("Only the person widens what the team may change"),
-            Self::Testers(n) if *n > state.limits.testers => Some("Only the person allows more Testers than the limit"),
+            Self::Testers(n) if *n > state.limits.testers => {
+                Some("Only the person allows more to be tried out at once")
+            }
             _ => None,
         }
     }
@@ -245,14 +247,14 @@ impl Setting {
                     parts.push(Undo::OwnerLimits { before, after });
                 }
                 setup(state, Role::Tester)?.count = *n;
-                Ok((Undo::All { parts }, format!("{n} Testers instead of {was}")))
+                Ok((Undo::All { parts }, format!("{n} tasks tried out at once instead of {was}")))
             }
             Self::BuilderEffort(effort) => {
                 let setup = setup(state, Role::Builder)?;
                 let before = setup.effort.replace(effort.clone());
                 Ok((
                     Undo::Effort { role: Role::Builder, before, after: effort.clone() },
-                    format!("Builders that start from now on work with {effort} effort"),
+                    format!("What is built from now on is built with {effort} effort"),
                 ))
             }
             Self::Limit(what, to) => {
@@ -370,7 +372,7 @@ pub fn make(state: &State, from_ms: f64, now_ms: f64) -> IdeResult<Retro> {
     let time = [
         ("Building", sum(|s| s.building)),
         ("Testing", sum(|s| s.testing)),
-        ("Waiting for a Tester", sum(|s| s.for_tester)),
+        ("Waiting to be tried out", sum(|s| s.for_tester)),
         ("Fixing returns", sum(|s| s.fixing)),
         ("Waiting for you", sum(|s| s.for_person)),
     ]
@@ -738,7 +740,7 @@ fn proposals(
                 Setting::LookFor { task: id, round: round.number },
                 format!("Look for this before handing over: {}", reason(round)),
                 format!(
-                    "It sent #{id} back. The Builder would look for it before asking for a Tester. Fixing it took {}.",
+                    "It sent #{id} back. It would be looked for before trying it out. Fixing it took {}.",
                     duration(lost)
                 ),
                 vec![id],
@@ -766,14 +768,13 @@ fn proposals(
         && total >= LONG_WAIT
     {
         let from: Vec<u32> = waited.iter().map(|(t, _)| *t).collect();
-        let beyond =
-            if testers + 1 > state.limits.testers { " It raises the number of Testers you allowed." } else { "" };
+        let beyond = if testers + 1 > state.limits.testers { " It is more than you allowed." } else { "" };
         out.push((
             total,
             make(
                 Setting::Testers(testers + 1),
-                format!("Add a Tester: {} instead of {testers}", testers + 1),
-                format!("{} waited {} for a Tester.{beyond}", refs(&from), duration(total)),
+                format!("Try out more at once: {} instead of {testers}", testers + 1),
+                format!("{} waited {} to be tried out.{beyond}", refs(&from), duration(total)),
                 from,
             ),
         ));
@@ -790,7 +791,7 @@ fn proposals(
             fixing,
             make(
                 Setting::BuilderEffort(effort.into()),
-                format!("Let Builders work with {effort} effort"),
+                format!("Build with {effort} effort"),
                 format!(
                     "{} of {} finished tasks were sent back. More effort costs more for each task.",
                     back.len(),

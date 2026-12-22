@@ -4,7 +4,6 @@ import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskCard, TaskPriority, TaskSize } from "@/platform/ipc";
 import { Button, Icon, IconButton, Menu, Popup, type MenuItem } from "@/ui";
 import { executeAction } from "@/platform/actions";
-import { personLabel } from "../shared/ui";
 import { act } from "../store";
 import { filterCount, isFixed, NO_FILTER, type BoardFilter } from "./model";
 import { setFilter, setView, type BoardView } from "./view";
@@ -26,8 +25,6 @@ const toggled = <T,>(list: readonly T[], item: T): T[] =>
 
 function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] {
   const { projectId } = factory;
-  const on = new Set(factory.cards.flatMap((c) => c.people));
-  const people = factory.members.filter((m) => on.has(m.name));
   return [
     {
       label: "Needs a Look",
@@ -51,15 +48,6 @@ function filterItems(factory: FactorySnapshot, filter: BoardFilter): MenuItem[] 
       keepOpen: true,
       run: () => setFilter(projectId, { priorities: toggled(filter.priorities, priority) }),
       runWithModifier: () => setFilter(projectId, { priorities: [priority] }),
-    })),
-    ...(people.length ? [{ kind: "header", label: "Who" } as MenuItem] : []),
-    ...people.map((m): MenuItem => ({
-      label: personLabel(m.name, m),
-      verbatim: true,
-      checked: filter.people.includes(m.name),
-      keepOpen: true,
-      run: () => setFilter(projectId, { people: toggled(filter.people, m.name) }),
-      runWithModifier: () => setFilter(projectId, { people: [m.name] }),
     })),
     { kind: "separator" },
     {

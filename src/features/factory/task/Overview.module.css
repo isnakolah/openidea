@@ -1,0 +1,322 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: 840px;
+  margin: 0 auto;
+  padding: 20px 32px 28px;
+  box-sizing: border-box;
+  container: task-page / inline-size;
+}
+
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-align: start;
+}
+.link:hover {
+  text-decoration: underline;
+}
+
+/* How far it is */
+
+.way {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 18px;
+  list-style: none;
+}
+.way > li {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  white-space: nowrap;
+}
+.way > li + li {
+  flex: 1 1 auto;
+  justify-content: flex-end;
+}
+.way > li + li::before {
+  content: "";
+  flex: 1;
+  height: 1px;
+  min-width: 12px;
+  margin: 0 4px 0 10px;
+  background: var(--border);
+}
+.way > li[data-state="done"] + li:not([data-state="later"])::before,
+.way > li[data-state="done"] + li[data-state="done"]::before {
+  background: var(--success);
+}
+.way i,
+.works i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--fg-muted);
+}
+.way time {
+  font-variant-numeric: tabular-nums;
+}
+.way > li[data-state="done"] > svg {
+  color: var(--success);
+}
+.way > li[data-state="now"] > span {
+  color: var(--fg);
+  font-weight: 600;
+}
+.way > li[data-state="asks"] > svg,
+.way > li[data-state="asks"] > span {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+/* What it is */
+
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) 24px;
+}
+.head h1 {
+  margin: 0;
+  font-size: var(--fs-input-large);
+  font-weight: 600;
+  line-height: 22px;
+  text-wrap: balance;
+}
+.head h1 > span {
+  color: var(--fg-secondary);
+  font-weight: 400;
+}
+.head p {
+  grid-column: 1 / -1;
+  max-width: 640px;
+  margin: 0;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+.head .goal {
+  color: var(--fg-secondary);
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+/* The thing itself */
+
+.stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 344px;
+  margin: 0;
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--bg-elev);
+}
+.stage > button {
+  max-height: 100%;
+}
+.stage img {
+  max-width: 100%;
+  max-height: 304px;
+}
+.stage figcaption {
+  position: absolute;
+  bottom: 10px;
+  inset-inline-start: 14px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.live {
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+.live:hover {
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
+}
+.live:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.tile {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  pointer-events: none;
+}
+.sides {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border-radius: var(--radius-dialog);
+  background: var(--bg-elev);
+}
+.sides > section {
+  padding: 18px 22px 20px;
+}
+.sides > section + section {
+  border-inline-start: 1px solid var(--border);
+}
+.sides b {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-weight: 600;
+}
+.sides h3 {
+  margin: 2px 0 6px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 19px;
+  text-wrap: pretty;
+}
+.sides p {
+  margin: 4px 0 0;
+  color: var(--fg-secondary);
+  line-height: 19px;
+}
+
+/* What will work, and the facts */
+
+.below {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 264px;
+  gap: 24px 40px;
+}
+.below h2 {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 8px;
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  line-height: 18px;
+}
+.below h2 > small {
+  color: var(--fg-secondary);
+  font-size: inherit;
+  font-weight: 400;
+}
+.works,
+.touches {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.works {
+  gap: var(--space-2);
+}
+.works > li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  line-height: 18px;
+}
+.works > li > svg,
+.works > li > i {
+  margin-top: 2px;
+}
+.works > li > i {
+  margin: 5px 3px;
+}
+.works > li[data-check="passed"] > svg {
+  color: var(--success);
+}
+.works > li[data-check="failed"] > svg {
+  color: var(--danger);
+}
+.works > li[data-check="noRunner"] > svg {
+  color: var(--warning);
+}
+.works .link {
+  opacity: 0;
+}
+.works > li:hover .link,
+.works .link:focus-visible {
+  opacity: 1;
+}
+.why {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  line-height: 17px;
+}
+.facts {
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 6px 0;
+}
+.facts > div + div,
+.touches > li + li {
+  border-top: 1px solid var(--border);
+}
+.facts dt {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.facts dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  margin: 0;
+  text-align: end;
+}
+.touches {
+  font-size: var(--fs-small);
+  line-height: 18px;
+}
+.touches > li {
+  padding: 6px 0;
+}
+.touches small {
+  display: block;
+  color: var(--fg-secondary);
+  font-size: inherit;
+}
+
+@container task-page (max-width: 620px) {
+  .below {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .way time {
+    display: none;
+  }
+  .stage {
+    height: 260px;
+  }
+  .stage img {
+    max-height: 220px;
+  }
+}

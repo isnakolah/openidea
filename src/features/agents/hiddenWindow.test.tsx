@@ -102,7 +102,6 @@ beforeEach(() => {
   disconnect();
   useAgents.setState({
     loaded: true,
-    sessionLocation: "editor",
     homeOpen: false,
     tasks: new Map([task("A")].map((t) => [t.id, t])),
     entries: new Map([["A", history(TURNS)]]),
