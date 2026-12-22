@@ -7,6 +7,7 @@
 
 mod checks;
 pub mod cli;
+pub(crate) mod comments;
 mod confine;
 mod craft;
 pub mod design;

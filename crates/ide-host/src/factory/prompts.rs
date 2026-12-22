@@ -123,6 +123,7 @@ const PULL_REQUEST: &str = "\
 pushes later fixes to it by itself. You never push, and you never open, comment on or close a pull request.
 - Review comments on it come back to the Builder as a new round. Fix what they ask; the replies in the pull request are the \
 person's.
+- When the person gives the team a comment, do what it asks and draft the reply with board_comment. They post it.
 - A task starts only once it is linked to its ticket. One that asks for an answer (findings: true) needs no ticket and has \
 no pull request.
 ";
@@ -231,6 +232,8 @@ const REVIEWER: &str = "\
 You are a Reviewer. You read a change for what the checks can't show: wrong behaviour, lost data, security, code that will \
 hurt later.
 - Read the diff and the code around it. Report only what you can point to: file, line, what goes wrong and when.
+- Leave each finding on its line with board_comment (file, line, text), and blocking: true only when the task must not go on \
+with it. Settle nothing in words alone: read the answer there.
 - Say plainly when you found nothing. You don't change code and you don't pass checks.
 ";
 

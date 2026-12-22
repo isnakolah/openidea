@@ -439,6 +439,105 @@ ipc! {
 }
 
 ipc! {
+    /// Where a comment about a task was written.
+    enum TaskCommentSource { Jira, PullRequest, TeamReview }
+}
+ipc! {
+    /// The status of a pull request thread, and of a note the team's Reviewer left on a line.
+    enum TaskThreadStatus { Active, Pending, Resolved, WontFix, Closed }
+}
+ipc! {
+    /// What a comment is to the person now. `Earlier`: older than the task, so nobody has to
+    /// answer it. `ReplyWaits`: a draft under it is not posted yet.
+    enum TaskCommentState { New, WaitsForYou, AtWork, Answered, Earlier, Posted, RepliedToYou, ReplyWaits, Done, Closed }
+}
+ipc! {
+    struct TaskCommentReply {
+        id: String,
+        /// "You", a member's name, or somebody outside the team.
+        author: String,
+        /// Set when a member of the team wrote it.
+        role: Option<Role>,
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+        text: String,
+        /// The person wrote it there, so they can change and delete it.
+        own: bool,
+    }
+}
+ipc! {
+    /// What the team found when it read the person's words before they are posted.
+    struct TaskDraftCheck { by: String, fine: bool, note: String }
+}
+ipc! {
+    /// Words that go to Jira or the pull request only when the person posts them.
+    struct TaskCommentDraft {
+        id: String,
+        /// "You", or the member who drafted it.
+        by: String,
+        role: Option<Role>,
+        text: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// The message that asks the team to check it.
+        request: Option<String>,
+        checked: Option<TaskDraftCheck>,
+        /// It is on its way since then.
+        #[specta(type = Option<Num>)]
+        posting_ms: Option<f64>,
+        /// Why it could not be posted. The words stay.
+        failed: Option<String>,
+    }
+}
+ipc! {
+    /// One comment about a task, wherever it was written: in Jira, on its pull request, or on a
+    /// line by the team's Reviewer.
+    struct TaskComment {
+        id: String,
+        source: TaskCommentSource,
+        /// "You", a member's name, or somebody outside the team.
+        author: String,
+        role: Option<Role>,
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
+        /// Markdown. Empty for a comment of the person's that is only a draft yet.
+        text: String,
+        /// The comment in Jira or Azure DevOps.
+        url: Option<String>,
+        /// The file it is about, relative to the repository.
+        path: Option<String>,
+        /// 0-based.
+        line: Option<u32>,
+        /// A note of the team's Reviewer: whether the task waits for it.
+        blocking: Option<bool>,
+        thread: Option<TaskThreadStatus>,
+        replies: Vec<TaskCommentReply>,
+        /// The person wrote it there, so they can change and delete it.
+        own: bool,
+        liked: bool,
+        /// It mentions the person.
+        names_you: bool,
+        state: TaskCommentState,
+        /// When the person gave it to the team, and what they said with it.
+        #[specta(type = Option<Num>)]
+        sent_ms: Option<f64>,
+        note: Option<String>,
+        /// What the team does about it, in its own words.
+        doing: Option<String>,
+        /// The team says that what it asks is done.
+        done: bool,
+        /// The question to the person it led to.
+        decision: Option<String>,
+        /// Messages to the team about it. They show here, not in the conversation.
+        requests: Vec<String>,
+        draft: Option<TaskCommentDraft>,
+    }
+}
+ipc! {
+    /// What could not be read when a task's comments were read again.
+    struct TaskCommentsRead { jira: Option<String>, pull_request: Option<String> }
+}
+ipc! {
     /// Everything the opened task shows.
     struct TaskDetail {
         card: TaskCard,
@@ -472,6 +571,9 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// What people and the team's Reviewer wrote about it, oldest first.
+        #[serde(default)]
+        comments: Vec<TaskComment>,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
@@ -1355,6 +1457,86 @@ pub enum FactoryAction {
         task: Option<u32>,
         text: String,
         proof: Vec<Proof>,
+    },
+    // Comments of a task: `comment` is a [`TaskComment::id`]
+    /// The person's words under a comment. In Jira and on a pull request they wait as a draft.
+    CommentReply {
+        task: u32,
+        comment: String,
+        text: String,
+    },
+    /// A new comment of the person's in Jira or on the pull request, which waits as a draft.
+    CommentWrite {
+        task: u32,
+        source: TaskCommentSource,
+        text: String,
+    },
+    /// The team does what the comment asks and drafts the reply.
+    CommentSend {
+        task: u32,
+        comment: String,
+        note: Option<String>,
+    },
+    /// Posts the draft that waits, as the person.
+    CommentPost {
+        task: u32,
+        comment: String,
+        resolve: bool,
+    },
+    CommentDiscard {
+        task: u32,
+        comment: String,
+    },
+    CommentThread {
+        task: u32,
+        comment: String,
+        status: TaskThreadStatus,
+    },
+    CommentLike {
+        task: u32,
+        comment: String,
+        liked: bool,
+    },
+    /// Changes a comment of the person's, or their `reply` under one.
+    CommentEdit {
+        task: u32,
+        comment: String,
+        reply: Option<String>,
+        text: String,
+    },
+    CommentDelete {
+        task: u32,
+        comment: String,
+        reply: Option<String>,
+    },
+    /// A member's note on a line of the task's change; `line` is 0-based.
+    CommentOnLine {
+        task: u32,
+        path: String,
+        line: u32,
+        text: String,
+        blocking: bool,
+    },
+    /// A member answers a note of the team, or drafts the person's reply to a comment outside.
+    CommentAnswer {
+        task: u32,
+        comment: String,
+        text: String,
+    },
+    /// The Lead read the person's draft.
+    CommentCheck {
+        task: u32,
+        comment: String,
+        fine: bool,
+        note: String,
+    },
+    /// What the team does about a comment, for the person.
+    CommentReport {
+        task: u32,
+        comment: String,
+        doing: String,
+        done: bool,
+        decision: Option<String>,
     },
     // Tasks
     AddTask {
