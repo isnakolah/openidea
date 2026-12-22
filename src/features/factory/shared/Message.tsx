@@ -713,7 +713,7 @@ function Answered({ message }: { message: Message }) {
       className={styles.answers}
       onClick={() => void executeAction("factory.task.showMessage", { message: message.id })}
     >
-      {oneLine(voice(message.text))}
+      {oneLine(message.author === "You" ? message.text : voice(message.text))}
     </button>
   );
 }
@@ -876,9 +876,6 @@ export interface TeamMessageProps {
   brought?: ReactNode;
 }
 
-/** The words are the person's: the Lead passed them on from its own conversation. */
-type Passed = Message & { through?: { message: string; task: number | null } | null };
-
 /** One message of a task's activity. */
 export const TeamMessage = memo(function TeamMessage({ message, before, brought }: TeamMessageProps) {
   const tx = useTx();
@@ -887,7 +884,8 @@ export const TeamMessage = memo(function TeamMessage({ message, before, brought 
   const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
   const answered = useAnswered(message);
   const { editedMs } = message;
-  const { through } = message as Passed;
+  // The words are the person's: the Lead passed them on from its own conversation.
+  const { through } = message;
   const from = through?.task ?? null;
   const passedOn = through && (from === null ? tx("through the Lead") : tx`through the Lead, from #${from}`);
   return (

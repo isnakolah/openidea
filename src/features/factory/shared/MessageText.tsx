@@ -369,7 +369,8 @@ export function MessageBody({ text, own }: { text: string; own?: boolean }) {
   const tx = useTx();
   const [open, setOpen] = useState(false);
   const voice = useVoice();
-  const said = voice(text);
+  // Whom the person addressed is part of what they wrote.
+  const said = own ? text : voice(text);
   const { all, start } = useMemo(() => {
     const blocks = blocksOf(said);
     const all = own ? blocks : shaped(blocks, text.length);
