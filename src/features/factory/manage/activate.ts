@@ -1,3 +1,4 @@
+import { createElement } from "react";
 import { executeAction, registerActions, type Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import type { MemoryHit } from "@/platform/ipc";
@@ -8,8 +9,11 @@ import {
   registerStatusItem,
   type SearchCategory,
 } from "@/workbench/contributions";
+import { openWorkView, registerWorkView } from "../board/workViews";
 import { factoryClient } from "../client";
 import { useFactory } from "../store";
+import { healthDot } from "./healthNumbers";
+import { HealthView } from "./Health";
 import { ManageTab, SECTION_TITLES } from "./ManageTab";
 import { ManageOverlays } from "./Overlays";
 import { openHit } from "./search";
@@ -132,6 +136,7 @@ export function activateManage(): () => void {
       restorable: true,
     }),
     registerOverlay({ id: MANAGE_TAB, component: ManageOverlays }),
+    registerWorkView({ id: "health", dot: healthDot, render: () => createElement(HealthView) }),
     registerStatusItem({
       id: "factory.spend",
       title: "Factory limits",
@@ -176,6 +181,14 @@ export function activateManage(): () => void {
           },
         }),
       ),
+      factoryAction({
+        id: "factory.health.open",
+        title: "Show the Factory's Health",
+        description: "What keeps going wrong, what the Lead suggests and what earlier changes did.",
+        icon: "shield-check",
+        keywords: ["suggestions", "learned", "lessons", "rules", "failures", "restarts"],
+        run: () => openWorkView("health"),
+      }),
       factoryAction({
         id: "factory.manage.memory",
         title: "Search the Factory's History…",

@@ -16,6 +16,7 @@ pub mod design;
 pub mod engine;
 mod factory;
 pub mod files;
+pub mod health;
 pub mod kinds;
 pub mod limits;
 pub mod line;

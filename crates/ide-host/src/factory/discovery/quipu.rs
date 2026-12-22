@@ -241,6 +241,7 @@ pub(super) fn snapshot(
         lessons: Vec::new(),
         outside: None,
         tickets: Vec::new(),
+        health_waiting: 0,
         project_id: empty.project_id,
         title: empty.title,
         revision: 0,

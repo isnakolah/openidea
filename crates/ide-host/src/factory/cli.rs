@@ -861,6 +861,7 @@ mod tests {
             lessons: Vec::new(),
             outside: None,
             tickets: Vec::new(),
+            health_waiting: 0,
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

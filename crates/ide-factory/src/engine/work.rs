@@ -4,6 +4,7 @@ use super::talk::{self, Mention, Target};
 use super::view::{count, digits, listed, number_word};
 use super::{Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, decide, goal, learn, review, seat, starts_held};
 use crate::change::Change;
+use crate::health::{self, IncidentKind};
 use crate::limits;
 use crate::model::*;
 use crate::policy::{self, Access, denied};
@@ -149,8 +150,8 @@ pub(super) fn turn_to(c: &mut Change<'_>, member: &str, task: u32) {
 }
 
 /// After a crash or a long silence: the same member goes on from the last saved step, three
-/// times at most.
-pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str) {
+/// times at most. `after`: what went wrong, for the record.
+pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str, after: Option<IncidentKind>) {
     let now = c.now_ms;
     let Some(t) = c.state.tasks.get_mut(&task) else { return };
     if t.failed_restarts >= MAX_TRIES {
@@ -160,6 +161,10 @@ pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str) {
     t.failed_restarts += 1;
     if let Some(l) = &mut t.lease {
         l.until_ms = now + LEASE_MS;
+    }
+    if let Some(kind) = after {
+        let step = t.step.as_ref().map_or_else(|| "Before the first step".into(), super::step_words);
+        health::note(c.state, now, kind, task, Some(member), &step);
     }
     c.effect(Some(task), EffectKind::StartWork { member: member.into() });
     c.touch(task);
@@ -1525,6 +1530,7 @@ pub(super) fn stuck(c: &mut Change<'_>, id: u32, reason: &str) -> IdeResult<()> 
     if task.holder() != Some(&author) {
         return Err(denied(format!("You don't work on #{id}. Write in its conversation instead.")));
     }
+    health::note(c.state, now, IncidentKind::Stuck, id, Some(&author), reason);
     let times = c.state.book.stuck.entry(id).or_default();
     *times += 1;
     if *times > HELP {
@@ -2100,6 +2106,11 @@ pub(super) fn report(
 
     let judges = task.finds;
     let now = c.now_ms;
+    // One cause stops many checks at once: it is noted once.
+    let not_run = taken.iter().filter(|(_, r, _)| r.state == CheckState::NoRunner);
+    for cause in not_run.filter_map(|(_, r, _)| r.note.as_deref()).collect::<BTreeSet<_>>() {
+        health::note(c.state, c.now_ms, IncidentKind::Environment, id, Some(&author), cause);
+    }
     let mut elsewhere = Vec::new();
     for d in defects {
         if d.here && !judges {
@@ -2353,7 +2364,7 @@ fn back_without_fault(c: &mut Change<'_>, id: u32, message: &str, note: &str, re
 }
 
 /// Whether a candidate came back for something that was not its product's fault.
-pub(super) fn faultless(note: &str) -> bool {
+pub(crate) fn faultless(note: &str) -> bool {
     note == ASKED || note.starts_with(TEST_ONLY) || note.starts_with(REJOIN)
 }
 
@@ -3078,6 +3089,10 @@ pub(super) fn recreate(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
         return Ok(());
     }
     if !c.pending(Some(id), |k| *k == EffectKind::RecreateWorkspace) {
+        if !c.is_person() {
+            let branch = task.workspace.branch.clone().unwrap_or_default();
+            health::note(c.state, c.now_ms, IncidentKind::Recreated, id, None, &branch);
+        }
         c.effect(Some(id), EffectKind::RecreateWorkspace);
     }
     c.touch(id);

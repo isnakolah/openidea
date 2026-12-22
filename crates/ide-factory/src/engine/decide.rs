@@ -1,7 +1,7 @@
 //! Questions for the person, their answers, and the record of what the Lead decided itself.
 
 use super::view::listed;
-use super::{Undo, access, review, talk, team, work};
+use super::{Undo, access, heal, learn, review, talk, team, work};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -812,7 +812,9 @@ pub(super) fn undo(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
     if let Some(ch) = c.state.changes.iter_mut().find(|ch| ch.id == id) {
         ch.undone = true;
     }
+    c.state.book.health.rules.retain(|r| r.id != id);
     c.state.book.unexplained.remove(id);
+    heal::look(c);
     let message = talk::say(c, change.task, MessageKind::Notice, "You", &format!("Undone: {}", change.what));
     if let Some(lead) = talk::lead_name(c.state) {
         talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
@@ -847,6 +849,10 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
         }
         Undo::Specialist { member } => team::dismiss(c, &member),
         Undo::Ticket { task } => review::unlink(c, task),
+        Undo::Lesson { lesson } => learn::forget(c, &lesson),
+        // Nothing else keeps it.
+        Undo::Standing => Ok(()),
+        Undo::SkillOff { skill } => heal::skill_on(c, &skill),
         Undo::Ask => {
             let text = format!("Please take this back: {}", change.what);
             let message = talk::say(c, change.task, MessageKind::Handoff, "You", &format!("@Lead {text}"));
