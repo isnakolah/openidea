@@ -213,6 +213,7 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
   const tx = useTx();
   const id = useId();
   const [draft, setDraft] = useState(value);
+  const landing = draft.landing ?? { type: "merge" };
   const [areas, setAreas] = useState({ mayChange: value.mayChange.join("\n"), byRequest: value.byRequest.join("\n") });
   const next: Delegation = { ...draft, mayChange: lines(areas.mayChange), byRequest: lines(areas.byRequest) };
   const overlap = next.mayChange.filter((p) => value.protected.includes(p));
@@ -268,11 +269,51 @@ function DelegationForm({ value, save }: Extract<EditRequest, { what: "delegatio
         onChange={(leadMayAddSpecialists) => setDraft({ ...draft, leadMayAddSpecialists })}
         label="Add a specialist when a task needs one"
       />
-      <Checkbox
-        checked={draft.autoLand}
-        onChange={(autoLand) => setDraft({ ...draft, autoLand })}
-        label={tx`Put finished work on ${draft.branch} once it works`}
-      />
+      <div className={styles.wideField}>
+        <label htmlFor={`${id}landing`}>
+          <T>Finished work</T>
+        </label>
+        <Select
+          id={`${id}landing`}
+          value={landing.type}
+          options={[
+            { value: "merge", label: tx`Merge into ${draft.branch} here` },
+            { value: "pullRequest", label: tx("Open a pull request") },
+          ]}
+          onChange={(type) =>
+            setDraft({
+              ...draft,
+              landing: type === "pullRequest" ? { type: "pullRequest", target: null } : { type: "merge" },
+            })
+          }
+        />
+        {landing.type === "pullRequest" && (
+          <span className={styles.muted}>
+            {tx("Each task needs a ticket. You approve each pull request; it lands when the pull request is merged.")}
+          </span>
+        )}
+      </div>
+      {landing.type === "pullRequest" ? (
+        <div className={styles.wideField}>
+          <label htmlFor={`${id}target`}>
+            <T>Into branch</T>
+          </label>
+          <Input
+            id={`${id}target`}
+            value={landing.target ?? ""}
+            placeholder={tx("The repository's default branch")}
+            onChange={(e) =>
+              setDraft({ ...draft, landing: { type: "pullRequest", target: e.target.value.trim() || null } })
+            }
+          />
+        </div>
+      ) : (
+        <Checkbox
+          checked={draft.autoLand}
+          onChange={(autoLand) => setDraft({ ...draft, autoLand })}
+          label={tx`Put finished work on ${draft.branch} once it works`}
+        />
+      )}
       <Section title="Always comes to you">
         <Protected delegation={value} />
       </Section>
@@ -294,6 +335,7 @@ export function Protected({ delegation }: { delegation: Delegation }) {
         )),
         tx("Spending beyond the limit"),
         tx("Changing a locked check"),
+        ...(delegation.landing?.type === "pullRequest" ? [tx("Opening each pull request")] : []),
         ...delegation.alwaysAsk.map((a) => tx(a)),
       ].map((item, i) => (
         // oxlint-disable-next-line react/no-array-index-key -- a fixed list

@@ -151,6 +151,7 @@ function Told({ text, whole }: { text: string; whole?: boolean }) {
 const MARKS: Partial<Record<TaskState, { icon: string; look?: string }>> = {
   building: { icon: "step-active", look: styles.going },
   testing: { icon: "step-active", look: styles.going },
+  review: { icon: "step-active", look: styles.going },
   needsYou: { icon: "warning", look: styles.waits },
   done: { icon: "check", look: styles.good },
 };

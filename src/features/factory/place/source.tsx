@@ -16,7 +16,7 @@ import { isFixed } from "../board/model";
 import { BOARD, PLAN } from "../board/tabs";
 import { DESIGN_KIND } from "../design/kind";
 import { MANAGE_TAB } from "../manage/state";
-import { StageMarker } from "../shared/ui";
+import { Progress } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { TASK_KIND, type TaskTab } from "../task/places";
 import { LeadCompose } from "./Compose";
@@ -158,7 +158,7 @@ export const factorySource: AgentSource = {
   Conversation,
   Tools,
   ViewTools,
-  TabTools: StageMarker,
+  TabTools: Progress,
   menu: (key) => {
     const { factory } = useFactory.getState();
     const card = cardOf(taskOfRow(key));

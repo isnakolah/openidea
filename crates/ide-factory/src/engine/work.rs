@@ -2,7 +2,7 @@
 
 use super::talk::{self, Mention, Target};
 use super::view::{count, digits, listed, number_word};
-use super::{Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, decide, goal, learn, seat, starts_held};
+use super::{Agreement, LEASE_MS, MAX_TRIES, Seat, Undo, access, decide, goal, learn, review, seat, starts_held};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -43,14 +43,14 @@ pub(super) fn is_held(task: &TaskRecord) -> bool {
     }
 }
 
-fn set_hold(task: &mut TaskRecord, now: f64, hold: Option<(HoldReason, String)>) {
+pub(super) fn set_hold(task: &mut TaskRecord, now: f64, hold: Option<(HoldReason, String)>) {
     task.card.hold = hold.map(|(reason, text)| {
         let since = task.card.hold.as_ref().filter(|h| h.reason == reason).map_or(now, |h| h.since_ms);
         TaskHold { reason, text, since_ms: since }
     });
 }
 
-fn enter(task: &mut TaskRecord, state: TaskState, now: f64) {
+pub(super) fn enter(task: &mut TaskRecord, state: TaskState, now: f64) {
     if task.card.state != state {
         task.card.state = state;
         task.card.since_ms = now;
@@ -109,7 +109,7 @@ fn begin(c: &mut Change<'_>, task: u32, member: &str) {
 }
 
 /// Takes the task from whoever holds it. Their extra access ends with it.
-fn release(c: &mut Change<'_>, task: u32) -> Option<String> {
+pub(super) fn release(c: &mut Change<'_>, task: u32) -> Option<String> {
     let member = c.state.tasks.get_mut(&task)?.lease.take()?.member;
     access::end_for(c, task, &member);
     c.drop_pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. }));
@@ -977,6 +977,13 @@ pub(super) fn refill(c: &mut Change<'_>) {
             None => free_member(c.state, Role::Builder, task).0,
         };
         let Some(member) = member else { continue };
+        if review::needs_ticket(c.state, task) {
+            // A ticket it names is looked up first; one question at a time, the others wait in Planned.
+            if !review::find_ticket(c, id) && !c.state.waiting().any(|d| d.kind == DecisionKind::Ticket) {
+                review::ask_ticket(c, id);
+            }
+            continue;
+        }
         if limits::reserve(c, id).is_err() {
             continue;
         }
@@ -1328,6 +1335,9 @@ pub(super) fn assign(c: &mut Change<'_>, id: u32, member: &str) -> IdeResult<()>
             }
             hand_to(c, id, &name)
         }
+        TaskState::Review => {
+            Err(IdeError::unavailable(format!("#{id} waits for its pull request. Comments on it start a new round.")))
+        }
         TaskState::NeedsYou => Err(IdeError::unavailable(format!("#{id} waits for the person's decision."))),
         TaskState::Done => Err(IdeError::invalid(format!("#{id} is done. Say what to change to start a new round."))),
     }
@@ -1494,8 +1504,13 @@ pub(super) fn go_back_to_work(c: &mut Change<'_>, id: u32) {
     let Some(t) = c.state.tasks.get_mut(&id) else { return };
     t.card.hold = None;
     t.failed_restarts = 0;
+    let in_review =
+        t.card.pull_request.as_ref().is_some_and(|p| {
+            p.state == PullRequestState::Open && t.candidate().is_some_and(|k| k.letter == p.candidate)
+        });
     match t.candidate().map(|k| k.state) {
         Some(CandidateState::Testing) => enter(t, TaskState::Testing, now),
+        Some(CandidateState::Passed) if in_review => enter(t, TaskState::Review, now),
         Some(CandidateState::Passed) => {
             enter(t, TaskState::Testing, now);
             conclude(c, id);
@@ -1975,6 +1990,10 @@ fn return_to_builder(c: &mut Change<'_>, id: u32, message: &str, text: String) {
 fn conclude(c: &mut Change<'_>, id: u32) {
     let Some(t) = c.state.tasks.get(&id) else { return };
     let Some(candidate) = t.candidate().cloned() else { return };
+    if review::goes_out(c.state, t) {
+        review::conclude(c, id, &candidate.letter);
+        return;
+    }
     let kept = decide::kept(c.state, id, &candidate.letter);
     if !kept && (!t.person_judges.is_empty() || !c.state.delegation.auto_land) {
         let now = c.now_ms;
@@ -2011,6 +2030,11 @@ fn integrate(c: &mut Change<'_>, id: u32, candidate: &str) {
 pub(super) fn land(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     let task = get(c.state, id)?;
     c.task = Some(id);
+    if review::goes_out(c.state, task) {
+        return Err(denied(format!(
+            "In this project work lands through its pull request. #{id} gets one when the person agrees."
+        )));
+    }
     let passed = task.candidate().filter(|k| k.state == CandidateState::Passed).map(|k| k.letter.clone());
     let Some(candidate) = passed else {
         return Err(IdeError::invalid(format!("#{id} has no candidate that passed every check.")));
@@ -2067,12 +2091,13 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
         return Ok(());
     }
     // The branch has moved, whatever happened to the card meanwhile: the version is recorded.
-    let number = c.state.next_version();
-    landing.version = number;
-    landing.candidate = candidate.into();
     let after = task.card.after.clone();
     let title = task.card.title.clone();
     let people = people_of(c.state, id);
+    let number = version_number(c.state, &landing.commit);
+    let task = get(c.state, id)?;
+    landing.version = number;
+    landing.candidate = candidate.into();
     let newest = task.candidate().is_some_and(|k| k.letter == candidate);
     let needs: Vec<u32> = c
         .state
@@ -2082,22 +2107,24 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
         .map(|v| v.number)
         .collect();
     for v in &mut c.state.versions {
-        v.current = false;
         if needs.contains(&v.number) && !v.needed_by.contains(&number) {
             v.needed_by.push(number);
         }
     }
-    c.state.versions.push(Version {
-        number,
-        task: Some(id),
-        title,
-        commit: landing.commit.clone(),
-        at_ms: landing.at_ms,
-        current: true,
-        playable: landing.recovery_kept,
-        restores: None,
-        needed_by: Vec::new(),
-    });
+    add_version(
+        c.state,
+        Version {
+            number,
+            task: Some(id),
+            title,
+            commit: landing.commit.clone(),
+            at_ms: landing.at_ms,
+            current: true,
+            playable: landing.recovery_kept,
+            restores: None,
+            needed_by: Vec::new(),
+        },
+    );
     let branch = landing.branch.clone();
     let before = c.state.tasks.values().filter_map(|t| t.landing.as_ref()).max_by_key(|l| l.version);
     let before = before.and_then(|l| l.suite_total);
@@ -2108,8 +2135,14 @@ pub(super) fn landed(c: &mut Change<'_>, id: u32, candidate: &str, mut landing: 
     }
     task.landing = Some(landing);
     task.card.version = Some(number);
-    talk::say(c, Some(id), MessageKind::Landed, "Factory", &format!("Integrated on {branch} · Version {number}"));
-    let news = after_landing(before, &landed);
+    let text = match &task.card.pull_request {
+        Some(pr) => format!("Merged into {branch} by pull request {} · Version {number}", pr.id),
+        None => format!("Integrated on {branch} · Version {number}"),
+    };
+    talk::say(c, Some(id), MessageKind::Landed, "Factory", &text);
+    // A pull request is merged elsewhere, where nobody here counts the tests.
+    let elsewhere = get(c.state, id)?.card.pull_request.is_some();
+    let news = if elsewhere { String::new() } else { after_landing(before, &landed) };
     if !news.is_empty() {
         talk::tell_lead(c, Some(id), &news);
     }
@@ -2199,11 +2232,13 @@ pub(super) fn rejected(c: &mut Change<'_>, id: u32, candidate: &str, reason: &st
 
 /// Starts the next round of a task that has something to look at. Returns the message that asks
 /// for it.
-fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: &str) -> IdeResult<String> {
+pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: &str) -> IdeResult<String> {
     let now = c.now_ms;
     // One that is being merged lands as its own version; the round goes on from there.
     let _ = stop_merge(c, id);
-    decide::withdraw(c, id, |d| matches!(d.kind, DecisionKind::Result | DecisionKind::Stuck));
+    decide::withdraw(c, id, |d| {
+        matches!(d.kind, DecisionKind::Result | DecisionKind::Stuck | DecisionKind::PullRequest)
+    });
     let task = get(c.state, id)?;
     let building = task.card.state == TaskState::Building;
     let holder = task.holder().map(str::to_owned);
@@ -2428,6 +2463,41 @@ pub(super) fn recreate(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
     Ok(())
 }
 
+/// The number of a version of `commit`: the host may have claimed it already while it kept the
+/// commit, else the next one. Taken in the change that stores the record, so two never meet.
+pub fn claim_version(c: &mut Change<'_>, commit: &str) -> u32 {
+    if let Some(v) = c.state.versions.iter().find(|v| v.commit == commit) {
+        return v.number;
+    }
+    if let Some((number, _)) = c.state.book.claimed.iter().find(|(_, k)| *k == commit) {
+        return *number;
+    }
+    let number = c.state.next_version();
+    c.state.book.claimed.insert(number, commit.to_owned());
+    number
+}
+
+fn version_number(state: &mut State, commit: &str) -> u32 {
+    let claimed = state.book.claimed.iter().find(|(_, k)| *k == commit).map(|(n, _)| *n);
+    match claimed {
+        Some(number) => {
+            state.book.claimed.remove(&number);
+            number
+        }
+        None => state.next_version(),
+    }
+}
+
+/// Records a version in its place by number; the highest one is the current one.
+fn add_version(state: &mut State, version: Version) {
+    state.versions.push(version);
+    state.versions.sort_by_key(|v| v.number);
+    let last = state.versions.len() - 1;
+    for (i, v) in state.versions.iter_mut().enumerate() {
+        v.current = i == last;
+    }
+}
+
 pub(super) fn restore(c: &mut Change<'_>, version: u32) -> IdeResult<()> {
     let v = c
         .state
@@ -2435,6 +2505,12 @@ pub(super) fn restore(c: &mut Change<'_>, version: u32) -> IdeResult<()> {
         .iter()
         .find(|v| v.number == version)
         .ok_or_else(|| IdeError::not_found(format!("There is no Version {version}")))?;
+    if review::by_pull_request(c.state) {
+        return Err(IdeError::unavailable(format!(
+            "In pull request mode Version {version} comes back through a revert pull request. Revert it in Azure \
+             DevOps; the factory sees the merge like any other."
+        )));
+    }
     if v.current {
         return Err(IdeError::invalid(format!("Version {version} is the current one.")));
     }
@@ -2450,23 +2526,23 @@ pub(super) fn restored(c: &mut Change<'_>, version: u32, commit: String) -> IdeR
     if c.state.versions.iter().any(|v| v.restores == Some(version) && v.commit == commit) {
         return Ok(());
     }
-    let number = c.state.next_version();
+    let number = version_number(c.state, &commit);
     let at_ms = c.now_ms;
     let playable = c.state.versions.iter().find(|v| v.number == version).is_some_and(|v| v.playable);
-    for v in &mut c.state.versions {
-        v.current = false;
-    }
-    c.state.versions.push(Version {
-        number,
-        task: None,
-        title: format!("Back to Version {version}"),
-        commit,
-        at_ms,
-        current: true,
-        playable,
-        restores: Some(version),
-        needed_by: Vec::new(),
-    });
+    add_version(
+        c.state,
+        Version {
+            number,
+            task: None,
+            title: format!("Back to Version {version}"),
+            commit,
+            at_ms,
+            current: true,
+            playable,
+            restores: Some(version),
+            needed_by: Vec::new(),
+        },
+    );
     talk::say(
         c,
         None,

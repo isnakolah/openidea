@@ -6,9 +6,11 @@ import { tx, useTx } from "@/platform/i18n";
 import type { LeadChange, Member, Role, Stage, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
 import { Icon, Popup, tooltipAttrs } from "@/ui";
 import { AgentsBar } from "@/workbench/AgentsBar";
+import { landsByPullRequest } from "../board/model";
 import { useFactory } from "../store";
 import { codeName } from "./proof-name";
 import { inOneVoice } from "./voice";
+import { ticketSummary, type SummaryPart } from "./ticketSummary";
 import styles from "./ui.module.css";
 
 const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
@@ -182,6 +184,7 @@ const STATES: Record<TaskState, [string, Tone]> = {
   planned: ["Planned", "neutral"],
   building: ["Building", "accent"],
   testing: ["Testing", "accent"],
+  review: ["In review", "accent"],
   needsYou: ["Needs you", "warning"],
   done: ["Done", "success"],
 };
@@ -319,10 +322,67 @@ export function FactoryRow({ left, right }: { left: ReactNode; right?: ReactNode
   );
 }
 
+/** Brings a board column into view and focuses its first card; the board may still be opening. */
+export async function showLane(lane: SummaryPart["lane"]) {
+  await executeAction("factory.board.open");
+  for (let frame = 0; frame < 20; frame++) {
+    const column = document.querySelector<HTMLElement>(`[data-lane="${lane}"]`);
+    if (column) {
+      column.scrollIntoView({ block: "nearest", inline: "nearest" });
+      column.querySelector<HTMLElement>("[data-card] > button")?.focus({ preventScroll: true });
+      return;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- waits for the board to draw its columns
+    await new Promise(requestAnimationFrame);
+  }
+}
+
+const PART_TIPS = {
+  building: "Show Building",
+  review: "Show In Review",
+  done: "Show Done",
+} as const;
+
+/** The work of a factory that lands by pull request, by ticket; each part shows its column. */
+function TicketSummary() {
+  const tx = useTx();
+  const factory = useFactory((s) => s.factory);
+  if (!factory) return null;
+  const parts = ticketSummary(factory);
+  if (parts.length === 0) return <span className={styles.summaryQuiet}>{tx("Nothing in progress")}</span>;
+  return (
+    <span className={styles.summary}>
+      {parts.map((p, i) => (
+        <Fragment key={p.lane}>
+          {i > 0 && <span aria-hidden="true">·</span>}
+          <button
+            type="button"
+            className={styles.summaryPart}
+            onClick={() => void showLane(p.lane)}
+            {...tooltipAttrs(PART_TIPS[p.lane])}
+          >
+            {p.lane === "building"
+              ? tx`${p.count} building`
+              : p.lane === "review"
+                ? tx`${p.count} in review`
+                : tx`${p.count} merged this week`}
+          </button>
+        </Fragment>
+      ))}
+    </span>
+  );
+}
+
+/** At the end of the tabs: where the project is, or what its tickets do where work lands by pull request. */
+export function Progress() {
+  const pullRequests = useFactory((s) => !!s.factory && landsByPullRequest(s.factory));
+  return pullRequests ? <TicketSummary /> : <StageMarker />;
+}
+
 const NO_STAGES: readonly Stage[] = [];
 
 /** Where the project is between the idea and the live product. */
-export function StageMarker() {
+function StageMarker() {
   const tx = useTx();
   const stages = useFactory((s) => s.factory?.stages ?? NO_STAGES);
   const [open, setOpen] = useState(false);

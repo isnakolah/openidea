@@ -152,6 +152,7 @@ export const link = (
 
 export const detailOf = (card: TaskCard, over: Partial<TaskDetail> = {}): TaskDetail => ({
   card,
+  ticket: null,
   goal: "",
   includes: [],
   excludes: [],
