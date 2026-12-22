@@ -95,10 +95,10 @@ async function start(page: Page, theme: "light" | "dark") {
         loaded: true,
         providers: [{ id: "claude", name: "Claude Code", installed: true, commands: [], config: [], source: {} }],
         tasks: new Map(tasks.map((t: { id: string }) => [t.id, t])),
-        entries: new Map([[tasks[0].id, [user]]]),
+        entries: new Map([[tasks[0]!.id, [user]]]),
         sessionLocation: "toolWindow",
       });
-      store.openTask(tasks[0].id);
+      store.openTask(tasks[0]!.id);
     },
     {
       theme,

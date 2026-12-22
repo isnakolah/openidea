@@ -66,6 +66,8 @@ export function pageOf(detail: TaskDetail, host: Pick<FactoryHost, "connected"> 
       return "decision";
     case "done":
       return "done";
+    case "review":
+      return "brief";
     default:
       if (awayBecause(detail, host)) return "away";
       if (detail.card.state === "testing") return "candidate";

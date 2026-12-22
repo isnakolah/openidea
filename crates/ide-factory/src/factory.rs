@@ -110,12 +110,13 @@ struct Ask<'a> {
     /// Id and digest of the request it answers.
     request: Option<(String, String)>,
     facts: Option<CandidateFacts>,
+    ticket: Option<Ticket>,
     end: Option<EffectEnd>,
 }
 
 impl<'a> Ask<'a> {
     fn host(what: &'a str) -> Self {
-        Self { actor: &Actor::Host, what, detail: None, request: None, facts: None, end: None }
+        Self { actor: &Actor::Host, what, detail: None, request: None, facts: None, ticket: None, end: None }
     }
 }
 
@@ -205,6 +206,7 @@ impl Core {
         let mut c = Change::new(&mut after, ask.actor, now);
         c.proof = self.proof.clone();
         c.facts = ask.facts;
+        c.ticket = ask.ticket;
         c.open.clone_from(&self.effects);
         let result = f(&mut c)?;
         engine::settle(&mut c);
@@ -579,7 +581,18 @@ impl Factory {
 
     /// Carries out what `actor` asks. A request that already ran gets its first answer again.
     pub async fn act(&self, actor: Actor, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
-        self.run(actor, request, None).await
+        self.run(actor, request, None, None).await
+    }
+
+    /// [`Self::act`] for an answer that links a ticket, with the ticket as the host read it in the
+    /// tracker. An answer that names a ticket nobody read is refused.
+    pub async fn link_ticket(
+        &self,
+        actor: Actor,
+        request: FactoryRequest,
+        ticket: Ticket,
+    ) -> IdeResult<FactoryReceipt> {
+        self.run(actor, request, None, Some(ticket)).await
     }
 
     /// [`Self::act`] for [`FactoryAction::Handover`], with what Git says about the work. The host
@@ -590,7 +603,7 @@ impl Factory {
         request: FactoryRequest,
         facts: CandidateFacts,
     ) -> IdeResult<FactoryReceipt> {
-        self.run(actor, request, Some(facts)).await
+        self.run(actor, request, Some(facts), None).await
     }
 
     async fn run(
@@ -598,6 +611,7 @@ impl Factory {
         actor: Actor,
         request: FactoryRequest,
         facts: Option<CandidateFacts>,
+        ticket: Option<Ticket>,
     ) -> IdeResult<FactoryReceipt> {
         let FactoryRequest { id, action } = request;
         if id.trim().is_empty() || id.len() > 200 {
@@ -627,6 +641,7 @@ impl Factory {
             detail: Some(detail(text)),
             request: Some((id, digest)),
             facts,
+            ticket,
             end: None,
         };
         let ((), receipt, tasks) = core.change(ask, now, |c| engine::apply(c, action)).await?;

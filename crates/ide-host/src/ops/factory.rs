@@ -6,9 +6,9 @@ use base64::Engine as _;
 use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath};
 use ide_factory::{
-    Actor, CleanupReceipt, DesignBook, Factory, FactoryHost, FactoryKind, FactoryReceipt, FactoryRequest,
-    FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart, Skill, State,
-    TaskDetail,
+    Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
+    FactoryRequest, FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart,
+    Skill, State, TaskDetail,
 };
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -83,12 +83,29 @@ pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResul
     host.factory.required(host, window).await?.task(task).await
 }
 
-/// One change asked by the person at this window.
+/// The key an answer links its task to, when it is one.
+fn linked_ticket(action: &FactoryAction) -> Option<String> {
+    match action {
+        FactoryAction::Decide { decision, option, note, .. } if decision.starts_with("ticket-") && option == "link" => {
+            note.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned)
+        }
+        _ => None,
+    }
+}
+
+/// One change asked by the person at this window. A ticket it links is looked up in Jira first.
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
     let drawn = crate::factory::is_design(&request.action);
-    let receipt = factory.act(Actor::Person, request).await?;
+    let receipt = match linked_ticket(&request.action) {
+        Some(key) => {
+            let root = host.factory.paths(host, window)?.root;
+            let ticket = crate::factory::review::find_ticket(host, &root, &key).await?;
+            factory.link_ticket(Actor::Person, request, ticket).await?
+        }
+        None => factory.act(Actor::Person, request).await?,
+    };
     if drawn {
         crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
     }

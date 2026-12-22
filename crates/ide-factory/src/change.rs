@@ -53,6 +53,8 @@ pub struct Change<'a> {
     pub proof: Arc<HashMap<String, KeptProof>>,
     /// The candidate a handover is about.
     pub facts: Option<CandidateFacts>,
+    /// The ticket a linking answer names, as the host read it in the tracker.
+    pub ticket: Option<Ticket>,
     /// Effects that have not ended yet.
     pub open: Vec<Effect>,
     /// Open effects that lost their point and need not run.
@@ -75,6 +77,7 @@ impl<'a> Change<'a> {
             task: None,
             proof: Arc::default(),
             facts: None,
+            ticket: None,
             open: Vec::new(),
             dropped: BTreeSet::new(),
             freed: BTreeSet::new(),
@@ -125,6 +128,14 @@ impl<'a> Change<'a> {
     }
 }
 
+/// Also a push or a pull request: they may have reached the remote.
 fn may_have_landed(effect: &Effect) -> bool {
-    effect.interrupted && matches!(effect.kind, EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. })
+    effect.interrupted
+        && matches!(
+            effect.kind,
+            EffectKind::Integrate { .. }
+                | EffectKind::RestoreVersion { .. }
+                | EffectKind::OpenPullRequest { .. }
+                | EffectKind::PushUpdate { .. }
+        )
 }

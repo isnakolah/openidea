@@ -138,6 +138,8 @@ function useSince(detail: TaskDetail): string {
       return tx`${time} in Building`;
     case "testing":
       return tx`${time} in Testing`;
+    case "review":
+      return tx`${time} in review`;
     case "needsYou":
       return tx`waiting ${time}`;
     case "done":

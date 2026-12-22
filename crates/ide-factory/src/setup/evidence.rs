@@ -29,6 +29,8 @@ facts! {
         areas: Vec<String>,
         /// Paths only the person may change: payments, secrets, deployment.
         protected: Vec<String>,
+        /// Work goes out through pull requests: the workflow file names Azure DevOps, or `origin` is there.
+        pull_requests: bool,
     }
 }
 facts! {
