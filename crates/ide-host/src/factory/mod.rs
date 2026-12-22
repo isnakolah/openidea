@@ -26,6 +26,7 @@ mod runner;
 mod serving;
 pub mod skills;
 mod tools;
+mod usage;
 pub mod versions;
 
 use crate::Host;

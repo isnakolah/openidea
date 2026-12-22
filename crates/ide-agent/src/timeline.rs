@@ -1356,7 +1356,7 @@ mod tests {
             "status": "completed",
             "content": [{ "type": "content", "content": { "type": "text", "text": "clean" } }]
         }));
-        assert_eq!(t.record_turn_tokens(AgentTokens { input: 1000, cached: 200, output: 300 }), Some(0));
+        assert_eq!(t.record_turn_tokens(AgentTokens { input: 1000, cached: 200, output: 300, total: 0 }), Some(0));
 
         let AgentEntry::Tool { attribution: Some(attr), .. } = &t.entries[1] else {
             panic!("expected structured attribution on tool entry");

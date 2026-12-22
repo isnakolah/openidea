@@ -415,6 +415,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         silence: work::silence(state, task),
         // The host knows them: they are files of the project and runs on this computer.
         flows: Vec::new(),
+        usage: crate::usage::of(state, id),
         messages,
     })
 }
