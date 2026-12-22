@@ -1,10 +1,11 @@
 //! The software factory of the window's project (`crate::factory`, `ide-factory`).
 
 use crate::Host;
-use crate::factory::{discovery, versions};
+use crate::factory::{coverage, discovery, versions};
 use base64::Engine as _;
 use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath};
+use ide_coverage::CoverageSuite;
 use ide_factory::{
     Actor, CleanupReceipt, DesignBook, Factory, FactoryAction, FactoryHost, FactoryKind, FactoryReceipt,
     FactoryRequest, FactorySnapshot, HostKind, MemoryHit, MemoryQuery, Proof, Retro, Setup, SetupEdit, SetupStart,
@@ -47,6 +48,31 @@ pub struct FactoryRestorePreview {
     pub files: Vec<String>,
     /// Effects outside the project that a restore can't undo.
     pub cannot_undo: Vec<String>,
+}
+
+/// The lines of a file a candidate adds or changes.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryChangedLines {
+    /// From the top of the repository, as in its diff.
+    pub path: String,
+    /// 0-based.
+    pub lines: Vec<u32>,
+}
+
+/// What the checks of a candidate covered.
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FactoryCoverage {
+    /// Its paths are relative to the top of the repository.
+    pub suite: CoverageSuite,
+    pub changed: Vec<FactoryChangedLines>,
+    /// The folder of the repository the project is in; empty at its top.
+    pub folder: String,
+    /// Who ran it last.
+    pub by: String,
+    #[specta(type = u32)]
+    pub at_ms: f64,
 }
 
 /// What the product's own files need the whole record and Git for.
@@ -253,6 +279,22 @@ pub async fn factory_candidate_diff(
         .await
 }
 
+/// What the runs of candidate `letter` covered; `None` when none of them left a report.
+#[command(trust = always)]
+pub async fn factory_coverage(
+    host: &Arc<Host>,
+    window: &str,
+    task: u32,
+    letter: String,
+) -> IdeResult<Option<FactoryCoverage>> {
+    let factory = host.factory.required(host, window).await?;
+    let data = host.factory.paths(host, window)?.data;
+    from_git(host, window, move |root, state| {
+        coverage::of_candidate(root, &data, state, task, &letter, |digest| factory.proof_path(digest))
+    })
+    .await
+}
+
 #[command(trust = always)]
 pub async fn factory_restore_preview(host: &Arc<Host>, window: &str, version: u32) -> IdeResult<FactoryRestorePreview> {
     from_git(host, window, move |root, state| versions::preview(root, state, version)).await
@@ -363,6 +405,7 @@ ide_command::domain!(
     factory_retro_make,
     factory_proof,
     factory_candidate_diff,
+    factory_coverage,
     factory_restore_preview,
     factory_refresh_sources,
     factory_keep_running,

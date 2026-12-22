@@ -66,6 +66,15 @@ ipc! {
         /// Why no test in the project can prove it.
         #[serde(default)]
         untested: Option<String>,
+        /// Where its failure comes from, when the Tester said so.
+        #[serde(default)]
+        cause: Option<FailureCause>,
+        /// Who reported the state, and when.
+        #[serde(default)]
+        by: Option<String>,
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        at_ms: Option<f64>,
     }
 }
 ipc! { enum ProofKind { Recording, Screenshot, Measurement, Log, Diff, Request, Transcript, File } }
@@ -1374,6 +1383,11 @@ pub enum FactoryAction {
     },
     TakeBack {
         task: u32,
+    },
+    /// A Tester runs these checks of the newest candidate again; all of them when none is named.
+    RunChecks {
+        task: u32,
+        checks: Vec<String>,
     },
     /// A Jira ticket on the board becomes the team's work.
     HandToTeam {

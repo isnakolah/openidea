@@ -1052,7 +1052,7 @@ async fn check(
     let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
     let (stop, places) = (cancel.clone(), running.places.clone());
     let _held = running.stop_with(&cancel);
-    let (ran, steady, left, tree) = super::blocking(move || {
+    let (ran, steady, left, tree, covered) = super::blocking(move || {
         exact(&dir, &wanted)?;
         let at = dir.join(git::project_folder(&places.root)?);
         let run = || checks::run(&at, &line, confine::check(&places, &dir).as_ref(), checks::TIMEOUT, &stop);
@@ -1068,7 +1068,7 @@ async fn check(
         // The run must not have changed what it was testing.
         exact(&dir, &wanted)?;
         let left: Vec<_> = files.iter().map(|f| (f.clone(), checks::left_file(&dir, f, begun))).collect();
-        Ok((ran, steady, left, git::tree(&dir, &wanted)?))
+        Ok((ran, steady, left, git::tree(&dir, &wanted)?, super::coverage::left(&dir, begun)))
     })
     .await?;
 
@@ -1098,6 +1098,7 @@ async fn check(
             duration_ms: ran.duration.as_secs_f64() * 1000.0,
             bytes: bytes as f64,
             tree: tree.clone(),
+            coverage: None,
         };
     let log = ran.log(&command, &commit);
     let bytes = log.len();
@@ -1105,6 +1106,10 @@ async fn check(
     let _ = writeln!(out, "Proof {digest}: the run");
     let mut runs =
         vec![record(digest, ProofKind::Log, command.clone(), Some(command.clone()), Some(ran.passed()), bytes)];
+    if let Some(suite) = covered {
+        runs[0].coverage = Some(running.factory.keep_proof(suite, "application/json").await?);
+        let _ = writeln!(out, "The coverage report it left is kept with it.");
+    }
     for (path, file) in left {
         match file {
             Ok((_, content, mime)) => {
@@ -1183,6 +1188,7 @@ async fn play(
                 duration_ms: begun.elapsed().as_secs_f64() * 1000.0,
                 bytes: p.bytes,
                 tree: tree.clone(),
+                coverage: None,
             });
         }
     }
