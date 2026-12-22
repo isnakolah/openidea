@@ -75,7 +75,9 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
     }
 
     let id = talk::new_id();
-    if policy::is_edit(action) && !c.is_lead() && routine(c.state, task, target) {
+    // The person gave it to every member of the role, once and for all.
+    let agreed = crate::health::allowed(c.state, &author, task, action, target);
+    if agreed || policy::is_edit(action) && !c.is_lead() && routine(c.state, task, target) {
         // Inside what was handed to the team and in nobody's way: no turn of the Lead for this.
         c.state.grants.push(Grant {
             id: id.clone(),
@@ -90,7 +92,7 @@ pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why
             answered_ms: Some(c.now_ms),
             ended_ms: None,
             answered_by: Some("Factory".into()),
-            note: None,
+            note: agreed.then(|| "You agreed to it in Health.".into()),
             used: None,
             revision: 1,
         });

@@ -8,6 +8,7 @@
 mod access;
 mod decide;
 pub mod goal;
+mod heal;
 pub mod learn;
 pub mod mirror;
 mod orders;
@@ -22,6 +23,7 @@ pub mod view;
 mod work;
 
 use crate::change::Change;
+use crate::health::{self, IncidentKind};
 use crate::limits;
 use crate::model::*;
 use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, Step, TaskRecord};
@@ -35,8 +37,8 @@ pub use access::use_access;
 pub use review::{seen as review_seen, text as pull_request_text};
 pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
 pub use team::members_of;
-pub(crate) use work::ASKED;
 pub use work::manual_edit;
+pub(crate) use work::{ASKED, faultless};
 pub use work::{claim_version, comes_again};
 
 const MINUTE: f64 = 60_000.0;
@@ -103,6 +105,8 @@ pub struct Book {
     pub no_fault: BTreeMap<u32, u32>,
     /// What the Lead was only told, by delivery: it reads it with the next thing that needs it.
     pub untold: Vec<String>,
+    /// What keeps going wrong and what was agreed about it ([`crate::health`]).
+    pub health: crate::health::Kept,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -139,6 +143,16 @@ pub enum Undo {
     /// A ticket the factory linked by itself.
     Ticket {
         task: u32,
+    },
+    /// Something Health wrote down for whoever starts work.
+    Lesson {
+        lesson: String,
+    },
+    /// An access Health gave to a role: it is over with its rule.
+    Standing,
+    /// A skill Health turned off.
+    SkillOff {
+        skill: String,
     },
     /// Only the Lead can put it back: it is asked to.
     Ask,
@@ -268,6 +282,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
 
         A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
         A::AnswerProposal { .. } => retro::apply(c, action),
+        A::AnswerSuggestion { suggestion, answer } => heal::answer(c, &suggestion, answer),
         A::SetSkill { .. } | A::UpdateSkill { .. } | A::RollBackSkill { .. } | A::ChooseSkill { .. } => {
             skills::apply(c, action)
         }
@@ -471,6 +486,7 @@ pub fn settle(c: &mut Change<'_>) {
             change.undoable = false;
         }
     }
+    heal::watch(c);
     crate::briefing::keep(c.state, c.now_ms);
 }
 
@@ -486,6 +502,15 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
     }
     if let Some(task) = effect.task {
         let tried = matches!(effect.kind, K::StartWork { .. } | K::Integrate { .. });
+        if let O::Failed { reason } = &outcome
+            && tried
+        {
+            let (kind, member) = match &effect.kind {
+                K::StartWork { member } => (IncidentKind::NotStarted, Some(member.as_str())),
+                _ => (IncidentKind::NotMerged, None),
+            };
+            health::note(c.state, c.now_ms, kind, task, member, reason);
+        }
         match &outcome {
             O::Failed { reason } if tried && !gave_up && effect.attempts >= MAX_TRIES => {
                 let what = if matches!(effect.kind, K::Integrate { .. }) { "Merging" } else { "Starting" };
@@ -711,7 +736,7 @@ pub fn tick(c: &mut Change<'_>) {
         .collect();
     for (task, member) in lost {
         if !c.pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. })) {
-            work::start_again(c, task, &member);
+            work::start_again(c, task, &member, Some(IncidentKind::Silent));
         }
     }
     overdue(c);
@@ -857,7 +882,8 @@ pub fn resume(c: &mut Change<'_>, closed: bool) {
             continue;
         }
         if !c.pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. })) {
-            work::start_again(c, task, &member);
+            // One that was closed on purpose goes on as well, and nothing went wrong.
+            work::start_again(c, task, &member, (!closed).then_some(IncidentKind::Crashed));
         }
         if work::is_held(&c.state.tasks[&task]) {
             report.held.push(task);

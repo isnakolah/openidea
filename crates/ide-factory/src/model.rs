@@ -848,6 +848,9 @@ ipc! {
         /// What the team remembers, newest first.
         #[serde(default)]
         lessons: Vec<Lesson>,
+        /// Suggestions that wait in Health.
+        #[serde(default)]
+        health_waiting: u32,
     }
 }
 ipc! {
@@ -1118,6 +1121,147 @@ ipc! {
         access: Vec<BriefLine>,
     }
 }
+ipc! {
+    /// What keeps going wrong, by the pattern that shows it.
+    enum HealthKind { SameFailure, SentBack, Stopped, Waiting, Asked, Refused, Tool }
+}
+ipc! {
+    /// Which one setting a suggestion changes.
+    enum HealthFixKind { Check, Rule, Member, Access, Skill }
+}
+ipc! {
+    /// `Refuse`: not again for a month. `PutOff`: again in a week, or when it is brought back.
+    enum SuggestionAnswer { Accept, Refuse, PutOff, BringBack }
+}
+ipc! {
+    /// One line of what the record says. `ms`: how long, where the lines are compared.
+    struct HealthEvidence {
+        text: String,
+        task: Option<u32>,
+        #[specta(type = Num)]
+        at_ms: f64,
+        failed: bool,
+        #[specta(type = Option<Num>)]
+        ms: Option<f64>,
+    }
+}
+ipc! {
+    /// Something that keeps happening, and the one change that could end it.
+    struct HealthSuggestion {
+        id: String,
+        kind: HealthKind,
+        fix: HealthFixKind,
+        title: String,
+        /// How often it happened since `since_ms`.
+        times: u32,
+        #[specta(type = Num)]
+        since_ms: f64,
+        /// How long it took on average, where it is about waiting.
+        #[specta(type = Option<Num>)]
+        average_ms: Option<f64>,
+        tasks: Vec<u32>,
+        cause: String,
+        proposal: String,
+        evidence: Vec<HealthEvidence>,
+        /// What the evidence is a part of: "4 of 9 tasks".
+        note: String,
+        /// The exact change a yes makes, and to what.
+        change: String,
+        place: String,
+        /// When the person put it off.
+        #[specta(type = Option<Num>)]
+        put_off_ms: Option<f64>,
+    }
+}
+ipc! {
+    /// `hits` of `of`; with `ms` it is an average over `of`.
+    struct HealthMeasure {
+        hits: u32,
+        of: u32,
+        #[specta(type = Option<Num>)]
+        ms: Option<f64>,
+    }
+}
+ipc! {
+    /// How something in effect is taken back: as a recorded change, a proposal or a lesson.
+    enum HealthSource { Change, Proposal, Lesson }
+}
+ipc! {
+    /// What was agreed because of the record, with what it changed.
+    struct HealthRule {
+        /// The id of the change, the proposal or the lesson.
+        id: String,
+        source: HealthSource,
+        title: String,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        tasks: Vec<u32>,
+        /// What is counted before and since.
+        metric: String,
+        before: HealthMeasure,
+        since: HealthMeasure,
+    }
+}
+ipc! {
+    /// What the factory put right without asking.
+    struct HealthRepair {
+        id: String,
+        title: String,
+        times: u32,
+        #[specta(type = Num)]
+        last_ms: f64,
+        tasks: Vec<u32>,
+        /// What happened and what was done about it.
+        text: String,
+        /// The step, the command or the place, as the record has it.
+        detail: String,
+        note: String,
+        /// The lesson that is told since: it can be forgotten.
+        lesson: Option<String>,
+    }
+}
+ipc! {
+    /// What a stretch of time looked like.
+    struct HealthNumbers {
+        done: u32,
+        /// Of those, never sent back.
+        first_time: u32,
+        /// Tasks a candidate of which was judged.
+        judged: u32,
+        /// Of those, sent back.
+        sent_back: u32,
+        /// The most of them that came back for one and the same reason.
+        same_reason: u32,
+        restarts: u32,
+        /// Tasks that had one.
+        restarted: u32,
+        /// Requests that waited for a Tester; the times are zero without one.
+        waits: u32,
+        #[specta(type = Num)]
+        wait_ms: f64,
+        #[specta(type = Num)]
+        longest_wait_ms: f64,
+        asked: u32,
+        /// The most of them that were for the same permission.
+        same_access: u32,
+    }
+}
+ipc! {
+    struct Health {
+        total: HealthNumbers,
+        /// The same for each part of the time that was asked for, oldest first.
+        parts: Vec<HealthNumbers>,
+        suggestions: Vec<HealthSuggestion>,
+        repairs: Vec<HealthRepair>,
+        rules: Vec<HealthRule>,
+        put_off: Vec<HealthSuggestion>,
+        /// Where what was agreed is written, relative to the project.
+        kept_in: String,
+        /// Whether that file has anything to say yet.
+        kept: bool,
+    }
+}
 ipc! { enum SkillSource { Personal, Project } }
 ipc! {
     struct SkillVersion { digest: String, #[specta(type = Num)] at_ms: f64, note: String, active: bool }
@@ -1304,6 +1448,11 @@ pub enum FactoryAction {
     AnswerProposal {
         proposal: String,
         approve: bool,
+    },
+    /// Answers a suggestion of Health ([`HealthSuggestion::id`]).
+    AnswerSuggestion {
+        suggestion: String,
+        answer: SuggestionAnswer,
     },
     DismissRecap,
     DismissResumed,
