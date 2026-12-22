@@ -1,6 +1,7 @@
 //! The software factory of the window's project (`crate::factory`, `ide-factory`).
 
 use crate::Host;
+use crate::factory::flow_runs::{self, FactoryFlowRun};
 use crate::factory::{discovery, versions};
 use base64::Engine as _;
 use ide_command::command;
@@ -80,7 +81,17 @@ pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Optio
 
 #[command(trust = always)]
 pub async fn factory_task(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<TaskDetail> {
-    host.factory.required(host, window).await?.task(task).await
+    let mut detail = host.factory.required(host, window).await?.task(task).await?;
+    let paths = host.factory.paths(host, window)?;
+    host.blocking(move || {
+        // A task shows without its flows rather than not at all.
+        detail.flows = flow_runs::of_task(&paths.root, &paths.data, &detail).unwrap_or_else(|e| {
+            tracing::warn!("reading the flows of #{task}: {}", e.message);
+            Vec::new()
+        });
+        Ok(detail)
+    })
+    .await
 }
 
 /// The key an answer links its task to, when it is one.
@@ -240,6 +251,16 @@ pub async fn factory_proof(host: &Arc<Host>, window: &str, digest: String) -> Id
     .await
 }
 
+/// Everything a recorded run of a flow kept: `digest` is its proof.
+#[command(trust = always)]
+pub async fn factory_flow_run(host: &Arc<Host>, window: &str, digest: String) -> IdeResult<FactoryFlowRun> {
+    let factory = host.factory.required(host, window).await?;
+    let gone = || IdeError::not_found("This run is no longer on this computer");
+    factory.proof_info(&digest).await?.ok_or_else(gone)?;
+    let path = factory.proof_path(&digest).ok_or_else(gone)?;
+    host.blocking(move || flow_runs::read(&path)).await
+}
+
 /// The unified diff of candidate `letter`, against its base or against another candidate.
 #[command(trust = always)]
 pub async fn factory_candidate_diff(
@@ -362,6 +383,7 @@ ide_command::domain!(
     factory_retros,
     factory_retro_make,
     factory_proof,
+    factory_flow_run,
     factory_candidate_diff,
     factory_restore_preview,
     factory_refresh_sources,

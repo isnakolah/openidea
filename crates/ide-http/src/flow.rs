@@ -287,7 +287,11 @@ pub async fn run(runner: &Runner<'_>, request: HttpRunRequest, cancel: &Cancella
         blocking(move || sign_in::setup(path.as_deref(), &root)).await?
     };
     let mut setup = setup.unwrap_or_default();
-    if setup.address.is_none() {
+    // Another copy of the project answers elsewhere than its files say; it is signed in to there too.
+    let given = request.overrides.iter().rev().find(|(name, _)| name == "host").map(|(_, host)| host);
+    if let Some(host) = given {
+        setup.address = Some(host.clone());
+    } else if setup.address.is_none() {
         setup.address.clone_from(&request.address);
     }
     let env = request.env.clone().or_else(|| setup.environment.clone());
@@ -914,6 +918,25 @@ mod tests {
         assert_eq!((used.value.as_str(), used.from), ("42", Some(0)));
         assert!(result.results[1].trace_id.is_some());
         assert!(matches!(project.events.lock().last(), Some(HttpRunEvent::Finished { passed: true, .. })));
+    }
+
+    #[tokio::test]
+    async fn a_host_given_for_the_run_is_used_before_the_project_s_own() {
+        let (address, seen) = server(|text, _| {
+            (200, if text.contains("/login") { r#"{"accessToken":"t"}"#.into() } else { "{}".into() })
+        })
+        .await;
+        let mine = "# @flow Mine\n# @as Member\n\n### Mine\nGET {{host}}/mine\n";
+        let project = Project::new(&[
+            ("http/mine.http", mine),
+            ("http/auth.http", AUTH),
+            ("http/api.json", &setup_json("http://localhost:1")),
+        ]);
+        let request = HttpRunRequest { overrides: vec![("host".into(), address)], ..Default::default() };
+        let result = project.run("http/mine.http", request).await.unwrap();
+        assert!(result.passed, "{result:?}");
+        assert!(seen.lock().iter().any(|r| r.starts_with("POST /login ")));
+        assert!(seen.lock().iter().any(|r| r.starts_with("GET /mine ")));
     }
 
     #[tokio::test]

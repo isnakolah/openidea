@@ -472,6 +472,67 @@ ipc! {
         /// What a task that changes nothing found out.
         #[serde(default)]
         findings: Option<String>,
+        /// The API flows that prove its checks.
+        #[serde(default)]
+        flows: Vec<TaskFlow>,
+    }
+}
+ipc! {
+    /// An API flow of the project that proves checks of a task.
+    struct TaskFlow {
+        /// From the project's folder.
+        file: String,
+        /// Where it can be opened: in the task's workspace, else in the project.
+        path: Option<IpcPath>,
+        title: String,
+        /// The checks it proves.
+        checks: Vec<String>,
+        /// As they ended on the current candidate; not run when nobody ran it on that.
+        steps: Vec<TaskFlowStep>,
+        run: Option<TaskFlowRun>,
+    }
+}
+ipc! {
+    struct TaskFlowStep {
+        /// 0-based place among the requests of the file.
+        request: u32,
+        /// 0-based line of the request line.
+        line: u32,
+        title: String,
+        method: String,
+        /// As written, variables not substituted.
+        url: String,
+        state: CheckState,
+        status: Option<u16>,
+        #[specta(type = Option<Num>)]
+        ms: Option<f64>,
+    }
+}
+ipc! {
+    /// The last recorded run of a flow.
+    struct TaskFlowRun {
+        /// The proof that holds all of it.
+        digest: String,
+        candidate: String,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        env: Option<String>,
+        passed: bool,
+        #[specta(type = Num)]
+        total_ms: f64,
+        /// Of an earlier candidate: it says nothing about the current one.
+        stale: bool,
+        /// Where the debugger stops to see what went wrong.
+        stop: Option<FlowStop>,
+    }
+}
+ipc! {
+    struct FlowStop {
+        /// From the project's folder.
+        path: String,
+        /// 0-based.
+        line: u32,
     }
 }
 ipc! { enum WorkspaceState { None, Ready, Reclaimed, Unavailable } }
