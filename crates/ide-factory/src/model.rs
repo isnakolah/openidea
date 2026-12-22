@@ -783,7 +783,7 @@ ipc! {
         peak: f64,
         #[specta(type = Option<Num>)]
         limit: Option<f64>,
-        /// The host stops work at the limit; otherwise it is measured and holds new starts.
+        /// At the limit new starts wait in line. What runs is never stopped, so use can go past it.
         enforced: bool,
         /// The number is an estimate or "at least".
         estimate: bool,
@@ -800,6 +800,69 @@ ipc! {
         by_task: Vec<TaskCost>,
         days: Vec<UsageDay>,
         suggestion: Option<String>,
+        /// What waits for room, first in line first.
+        #[serde(default)]
+        queue: Vec<WaitingStart>,
+        /// Who uses the processor, the memory and the disk: the IDE, then every worktree.
+        #[serde(default)]
+        parts: Vec<UsagePart>,
+        /// What the agents' accounts said about their plan.
+        #[serde(default)]
+        plans: Vec<PlanWindow>,
+        /// When the processor and the memory were looked at.
+        #[serde(default)]
+        #[specta(type = Option<Num>)]
+        read_ms: Option<f64>,
+    }
+}
+ipc! {
+    /// What the factory starts. `Task`: a planned task that a limit holds.
+    enum StartKind { Task, Session, Check, Build, Server, Landing }
+}
+ipc! {
+    /// A start that waits in line until the limits have room for it.
+    struct WaitingStart {
+        kind: StartKind,
+        task: Option<u32>,
+        member: Option<String>,
+        /// The command, where it is one.
+        what: Option<String>,
+        reason: HoldReason,
+        text: String,
+        #[specta(type = Num)]
+        since_ms: f64,
+    }
+}
+ipc! { enum UsagePlace { Ide, Main, Worktree } }
+ipc! {
+    /// What the IDE or one checkout of the project uses.
+    struct UsagePart {
+        place: UsagePlace,
+        /// The folder's name.
+        name: String,
+        task: Option<u32>,
+        /// Who works there.
+        member: Option<String>,
+        role: Option<Role>,
+        #[specta(type = Num)]
+        cpu_cores: f64,
+        #[specta(type = Num)]
+        memory_gb: f64,
+        /// Unknown until its folder was measured.
+        #[specta(type = Option<Num>)]
+        disk_gb: Option<f64>,
+    }
+}
+ipc! {
+    /// How much of a subscription's window is used, as the agent reported it.
+    struct PlanWindow {
+        provider: String,
+        /// `five_hour`, `seven_day`…
+        window: String,
+        #[specta(type = Num)]
+        used_percent: f64,
+        #[specta(type = Option<Num>)]
+        resets_ms: Option<f64>,
     }
 }
 ipc! { enum UsageKind { Wait, Cleanup, LimitReached, LimitChanged, Peak, Start } }
@@ -966,6 +1029,8 @@ ipc! {
         /// When this client's copy was read.
         #[specta(type = Num)]
         as_of_ms: f64,
+        /// The system itself caps what runs, so nothing goes past a limit. Everywhere else a limit
+        /// only holds new starts.
         enforces_limits: bool,
         note: Option<String>,
         /// Why members are not held in a sandbox here; `None` when they are.

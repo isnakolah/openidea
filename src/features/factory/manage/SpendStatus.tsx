@@ -1,29 +1,44 @@
+import type { CSSProperties } from "react";
 import { executeAction } from "@/platform/actions";
-import { useTx } from "@/platform/i18n";
-import { Icon, tooltipAttrs } from "@/ui";
+import { useI18n } from "@/platform/i18n";
+import { BarButton } from "@/ui";
+import { useNow } from "../shared/format";
 import { useFactory } from "../store";
-import { meterRows } from "./limits";
-import styles from "./manage.module.css";
+import { limitsRing, ringText, tightest } from "./limits";
+import { showPopup, useManage } from "./state";
+import styles from "./limits.module.css";
 
-/** "$21 of $60" in the status bar; the tooltip names what else is limited. */
+/** A ring in the status bar that fills with the tightest limit; its tooltip names that limit. */
 export function SpendStatus() {
-  const tx = useTx();
+  // Its words come from `tx`: another language draws them again.
+  useI18n((s) => s.texts);
   const factory = useFactory((s) => s.factory);
+  const open = useManage((s) => s.popup === "limits");
+  const now = useNow();
   if (!factory || factory.external !== "none") return null;
-  const rows = meterRows(factory.usage, factory.host);
-  const spend = rows.at(-1)!;
-  const full = rows.some((r) => r.meter.limit !== null && r.meter.used >= r.meter.limit);
+  const { usage } = factory;
+  const top = tightest(usage, now);
+  const text = ringText(usage, now);
   return (
-    <button
-      type="button"
-      className={styles.status}
-      data-full={full || undefined}
-      aria-label={tx`Factory limits: ${spend.use} spent`}
-      onClick={() => void executeAction("factory.limits.open")}
-      {...tooltipAttrs(rows.map((r) => `${tx(r.name)}: ${r.use}`).join("\n"), undefined, true)}
+    <BarButton
+      ref={(el) => {
+        limitsRing.current = el;
+      }}
+      className={styles.ring}
+      data-tone={top?.tone ?? "ok"}
+      aria-label={text}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      tooltip={text}
+      onClick={(e) => {
+        if (open) return showPopup(null);
+        // WebKit doesn't focus a clicked button, and the popup gives the focus back to where it was.
+        e.currentTarget.focus();
+        void executeAction("factory.limits.open");
+      }}
     >
-      <Icon name="toolwindow-profiler" size={14} />
-      {spend.use}
-    </button>
+      <span aria-hidden="true" style={{ "--fill": `${Math.min(100, top?.percent ?? 0)}%` } as CSSProperties} />
+      {(usage.queue?.length ?? 0) > 0 && <i aria-hidden="true" />}
+    </BarButton>
   );
 }

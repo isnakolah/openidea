@@ -14,6 +14,7 @@ pub mod design;
 pub mod discovery;
 pub mod flow_runs;
 pub mod game;
+mod gate;
 mod git;
 mod landing;
 mod mirror;

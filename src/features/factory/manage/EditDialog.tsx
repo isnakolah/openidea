@@ -94,13 +94,13 @@ function LimitsForm({ value, host, save }: Extract<EditRequest, { what: "limits"
       {field("spendUsd", "Spend", "", tx("For the whole project. Only you can raise it."))}
       {field("cpuCores", "Processor", tx("cores"), "")}
       {field("memoryGb", "Memory", "GB", "")}
-      {field("diskGb", "Disk", "GB", tx("Worktrees and build caches."))}
+      {field("diskGb", "Disk", "GB", tx("The project, its worktrees and build caches."))}
       {field("builders", "Builders at once", "", "")}
       {field("testers", "Testers at once", "", "")}
       {field("review", "Review date", "", tx("After that day nothing new starts until you renew this."), "date")}
       {!host.enforcesLimits && (
         <p className={styles.muted}>
-          {tx`${host.name} does not enforce the processor and memory limits. Use is measured, and the factory holds new starts.`}
+          {tx`At a limit, new starts on ${host.name} wait in line. What already runs is never stopped, so it can go past a limit for a while.`}
         </p>
       )}
       {effects.length > 0 && <Lines icon="warning" items={effects} />}

@@ -3,13 +3,14 @@
 //! goes through the same [`ide_factory::Factory::act`] as the person's window.
 
 use super::runner::Running;
-use super::{checks, confine, flow_runs, git, prompts, versions};
+use super::{checks, confine, flow_runs, gate, git, prompts, versions};
 use ide_agent::{AgentTaskFactory, FactoryCall, FactorySeats};
 use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::line::Start;
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
     FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
-    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, State, TaskPriority, TaskSize, TaskState,
+    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, StartKind, State, TaskPriority, TaskSize, TaskState,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -78,7 +79,11 @@ impl FactorySeats for Seats {
 
     fn permit(&self, session: &str, seat: &AgentTaskFactory, call: &FactoryCall) -> Result<(), String> {
         let running = self.0.upgrade().ok_or("The factory is not running")?;
-        running.runtime().block_on(super::erase(running.permit(session, seat, call))).map_err(|e| e.message)
+        let asked = async {
+            running.permit(session, seat, call).await?;
+            gate::shell(&running, seat, call).await
+        };
+        running.runtime().block_on(super::erase(asked)).map_err(|e| e.message)
     }
 
     fn env(&self) -> Vec<(String, String)> {
@@ -1068,11 +1073,12 @@ async fn check(
         ..Default::default()
     };
     running.permit(session, seat, &asked).await?;
+    let _held = running.stop_with(&cancel);
+    let _room = room(running, seat, task, &candidate, Some(command.clone()), &cancel).await?;
 
     let begun = SystemTime::now();
     let (dir, wanted, line, files) = (ground.worktree.clone(), commit.clone(), command.clone(), c.files.clone());
     let (stop, places) = (cancel.clone(), running.places.clone());
-    let _held = running.stop_with(&cancel);
     let (ran, steady, left, tree, covered) = super::blocking(move || {
         exact(&dir, &wanted)?;
         let at = dir.join(git::project_folder(&places.root)?);
@@ -1151,6 +1157,21 @@ async fn check(
     Ok(flows_said + &out)
 }
 
+/// Waits until a check run has room, as long as its candidate is the one to test.
+async fn room(
+    running: &Arc<Running>,
+    seat: &AgentTaskFactory,
+    task: u32,
+    candidate: &str,
+    what: Option<String>,
+    cancel: &CancellationToken,
+) -> IdeResult<gate::Room> {
+    let start = Start { kind: StartKind::Check, task: Some(task), member: Some(seat.member.clone()), what };
+    let current = |s: &State| s.tasks.get(&task).and_then(|t| t.candidate()).is_some_and(|k| k.letter == candidate);
+    let room = super::erase(gate::room(running, start, current, cancel)).await?;
+    room.ok_or_else(|| IdeError::unavailable(format!("Candidate {candidate} was replaced. Stop here.")))
+}
+
 /// Plays the game's play tests for these checks.
 #[allow(clippy::too_many_arguments)]
 async fn play(
@@ -1178,6 +1199,7 @@ async fn play(
     })
     .await?;
     let _held = running.stop_with(&cancel);
+    let _room = room(running, seat, task, candidate, None, &cancel).await?;
     let who = ide_game::registry::Who { owner: session.to_owned(), by: seat.member.replace('-', " "), window: None };
     let begun = std::time::Instant::now();
     let results = super::game::results(&running.factory, dir, task, &asked, Some(who), &cancel).await?;

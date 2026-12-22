@@ -311,19 +311,7 @@ impl Judge<'_> {
                 call.paths.iter().try_for_each(|p| self.write(p, &call.cwd))
             }
             Some("execute") => {
-                let line = call.input.get("command").or_else(|| call.input.get("cmd"));
-                let line = match line {
-                    Some(Value::String(line)) => line.clone(),
-                    Some(Value::Array(words)) => {
-                        // `[shell, -lc, script]`, or the words themselves.
-                        let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
-                        match words.as_slice() {
-                            [_, flag, script] if flag.starts_with('-') && flag.ends_with('c') => (*script).to_owned(),
-                            words => words.join(" "),
-                        }
-                    }
-                    _ => return Err("The request names no command.".into()),
-                };
+                let line = line_of(call).ok_or("The request names no command.")?;
                 self.command(&line, &call.cwd)
             }
             _ => Err("The factory can't tell what this call would do, so it is refused.".into()),
@@ -855,6 +843,28 @@ pub(super) fn real(path: &Path) -> PathBuf {
 
 // ---------------------------------------------------------------------------------------------
 // Reading a shell line
+
+/// The shell line a call would run, however its agent writes it.
+pub(super) fn line_of(call: &FactoryCall) -> Option<String> {
+    match call.input.get("command").or_else(|| call.input.get("cmd"))? {
+        Value::String(line) => Some(line.clone()),
+        Value::Array(words) => {
+            // `[shell, -lc, script]`, or the words themselves.
+            let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
+            Some(match words.as_slice() {
+                [_, flag, script] if flag.starts_with('-') && flag.ends_with('c') => (*script).to_owned(),
+                words => words.join(" "),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// The programs of a line, each with its arguments and without what only runs another one.
+pub(super) fn programs(line: &str) -> Vec<Vec<String>> {
+    let all = split(line, 0).unwrap_or_default();
+    all.iter().map(|s| unwrap_runner(&s.words).to_vec()).filter(|words| !words.is_empty()).collect()
+}
 
 #[derive(Debug, Default, PartialEq)]
 struct Simple {

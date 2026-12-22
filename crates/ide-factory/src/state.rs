@@ -370,7 +370,7 @@ pub struct State {
 impl State {
     /// An empty record: no plan, no team, nothing decided.
     pub fn new(project_id: &str, title: &str, kind: &str) -> Self {
-        let meter = Meter { used: 0.0, reserved: 0.0, peak: 0.0, limit: None, enforced: false, estimate: false };
+        let meter = Meter { used: 0.0, reserved: 0.0, peak: 0.0, limit: None, enforced: true, estimate: false };
         Self {
             project_id: project_id.into(),
             title: title.into(),
@@ -448,6 +448,10 @@ impl State {
                 by_task: Vec::new(),
                 days: Vec::new(),
                 suggestion: None,
+                queue: Vec::new(),
+                parts: Vec::new(),
+                plans: Vec::new(),
+                read_ms: None,
             },
             ledger: Default::default(),
             book: crate::engine::Book { team_edition: crate::setup::TEAM_EDITION, ..Default::default() },

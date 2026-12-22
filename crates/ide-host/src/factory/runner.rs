@@ -6,6 +6,7 @@
 //! by the trailer of its commit. Effects of one member, and everything that moves the branch, run
 //! in the order they were made; the rest runs side by side.
 
+use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
@@ -20,11 +21,13 @@ use ide_agent::{
 };
 use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
-use ide_factory::limits::SpendReport;
+use ide_factory::limits::{self, SpendReport};
+use ide_factory::line::Start;
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
     Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
-    Message, OutsideReading, PullRequest, PullRequestState, Role, State, TaskState, WorkspaceState, engine,
+    Message, OutsideReading, PlanWindow, PullRequest, PullRequestState, Role, StartKind, State, TaskState,
+    WorkspaceState, engine,
 };
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -40,6 +43,8 @@ const SUBSCRIBER: &str = "__factory__";
 const TRY: &str = "try";
 const TICK: Duration = Duration::from_secs(5);
 const MEASURE: Duration = Duration::from_secs(30);
+/// The person hears of a line that nothing moves after this.
+const NOTHING_MOVES_MS: f64 = 60_000.0;
 const READ_SOURCES: Duration = Duration::from_secs(15 * 60);
 /// After a reading that failed, so that a connection that came back is noticed.
 const READ_AGAIN: Duration = Duration::from_secs(2 * 60);
@@ -159,6 +164,8 @@ pub struct Running {
     pub places: Places,
     /// Names the project in the seats of its sessions.
     pub key: String,
+    /// What the factory starts waits here for room.
+    pub gate: Arc<Gate>,
     host: Weak<Host>,
     runtime: tokio::runtime::Handle,
     stop: CancellationToken,
@@ -191,6 +198,8 @@ pub struct Running {
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
     measuring: AtomicBool,
+    /// When the leases of those in line were last renewed.
+    line_renewed: Mutex<BTreeMap<String, Instant>>,
 }
 
 impl Running {
@@ -202,6 +211,7 @@ impl Running {
             factory,
             places,
             key,
+            gate: Arc::default(),
             host: Arc::downgrade(host),
             runtime: host.runtime.clone(),
             stop: CancellationToken::new(),
@@ -224,7 +234,11 @@ impl Running {
             outside: Mutex::default(),
             busy: AtomicBool::new(false),
             measuring: AtomicBool::new(false),
+            line_renewed: Mutex::default(),
         });
+        if works {
+            running.measure();
+        }
         super::spawn(&host.runtime, running.clone().work());
         super::spawn(&host.runtime, running.clone().listen(incoming));
         running
@@ -519,6 +533,8 @@ impl Running {
                             tracing::warn!("factory: closing earlier sessions: {}", e.message);
                         }
                         self.measure();
+                    } else if self.gate.is_waiting() {
+                        self.measure();
                     }
                     self.read_sources();
                     self.read_reviews();
@@ -544,14 +560,59 @@ impl Running {
             if let Ok(host) = running.host() {
                 let pids = running.agent_pids();
                 let known = pids.clone();
+                let look = running.gate.look();
                 let measured = resources::measure(&host, &running.factory, &running.sampler, &running.places, pids);
-                if let Err(e) = erase(measured).await {
-                    tracing::warn!("factory: measuring: {}", e.message);
+                match erase(measured).await {
+                    Ok(()) => running.gate.looked(look),
+                    Err(e) => tracing::warn!("factory: measuring: {}", e.message),
+                }
+                if let Err(e) = erase(running.note_plans()).await {
+                    tracing::warn!("factory: noting what is left of the plan: {}", e.message);
                 }
                 running.look_at_use(&host, known).await;
             }
             running.measuring.store(false, Ordering::Release);
         });
+        // Large folders take minutes, and nobody in line should wait for that.
+        if self.sampler.lock().sizes_due() {
+            let running = self.clone();
+            super::spawn(&self.runtime, async move {
+                let sized = resources::measure_folders(&running.factory, &running.sampler, &running.places);
+                if let Err(e) = erase(sized).await {
+                    tracing::warn!("factory: measuring the folders: {}", e.message);
+                }
+            });
+        }
+    }
+
+    /// What the members' agents last said about the plan they run on. Nothing is asked for it.
+    async fn note_plans(&self) -> IdeResult<()> {
+        let Some(agents) = self.subscribed.lock().upgrade() else { return Ok(()) };
+        let ours = agents.factory_members().into_iter();
+        let ours = ours.filter(|t| t.factory.as_ref().is_some_and(|f| f.project == self.key));
+        let providers: BTreeSet<String> = ours.map(|t| t.provider).collect();
+        let windows: Vec<PlanWindow> = providers
+            .iter()
+            .flat_map(|provider| {
+                agents.usage_limits(provider).into_iter().map(move |w| PlanWindow {
+                    provider: provider.clone(),
+                    window: w.window,
+                    used_percent: w.used_percent,
+                    resets_ms: w.resets_ms,
+                })
+            })
+            .collect();
+        let now = now_ms();
+        let news = self.factory.read(|s| limits::plans_after(s, now, windows.clone()) != s.usage.plans).await?;
+        if news {
+            self.factory
+                .record(|c| {
+                    limits::plans(c, windows);
+                    Ok(())
+                })
+                .await?;
+        }
+        Ok(())
     }
 
     /// What the tasks and the sessions that work on them use now.
@@ -1100,6 +1161,12 @@ impl Running {
 
     async fn start_work(self: &Arc<Self>, effect: &Effect, name: &str) -> IdeResult<EffectOutcome> {
         let task = effect.task.ok_or_else(|| IdeError::internal("work without a task"))?;
+        let start = Start { kind: StartKind::Session, task: Some(task), member: Some(name.to_owned()), what: None };
+        // Paused meanwhile, it starts with everybody else when the factory goes on.
+        let wanted = |s: &State| !s.paused && s.tasks.get(&task).is_some_and(|t| t.holder() == Some(name));
+        let Some(_room) = erase(gate::room(self, start, wanted, &self.stop)).await? else {
+            return Ok(EffectOutcome::Done);
+        };
         let state = self.factory.read(State::clone).await?;
         let (Some(member), Some(record)) = (state.member(name), state.tasks.get(&task)) else {
             return Ok(EffectOutcome::Done);
@@ -1444,6 +1511,18 @@ impl Running {
             }
             None => {
                 fresh = true;
+                // The Lead always answers: without it nobody could give room back or ask for more.
+                let start =
+                    Start { kind: StartKind::Session, task: member.task, member: Some(name.to_owned()), what: None };
+                let there = |s: &State| s.member(name).is_some_and(|m| m.state != MemberState::Gone);
+                let _room = if member.role == Role::Lead {
+                    None
+                } else {
+                    match erase(gate::room(self, start, there, &self.stop)).await? {
+                        Some(room) => Some(room),
+                        None => return Ok(EffectOutcome::Done),
+                    }
+                };
                 let seat = AgentTaskFactory {
                     project: self.key.clone(),
                     member: name.to_owned(),
@@ -2118,7 +2197,79 @@ impl Running {
     // -----------------------------------------------------------------------------------------
     // Time
 
+    /// Moves the line along: who waits is alive, who only waits for room is told when there is
+    /// some, and when nothing is left that could make room the person is asked.
+    async fn tend_line(self: &Arc<Self>) {
+        let agents = self.subscribed.lock().upgrade();
+        let seats = self.seats.lock().clone();
+        let runs = |seat: &Seated| {
+            use AgentStatus::{NeedsInput, Running, Starting};
+            let task = agents.as_ref().and_then(|a| a.task_snapshot(&seat.session));
+            task.is_some_and(|t| matches!(t.status, Running | Starting | NeedsInput))
+        };
+        let busy: BTreeSet<String> =
+            seats.iter().filter(|(_, seat)| runs(seat)).map(|(name, _)| name.clone()).collect();
+        let idle: BTreeSet<String> = seats.keys().filter(|name| !busy.contains(*name)).cloned().collect();
+        let now = now_ms();
+        let called = self.factory.read(|s| {
+            self.gate.with(|line| {
+                line.tidy(&idle, now);
+                let went = line.let_in(s, now);
+                (line.to_call(s, &idle, now), went)
+            })
+        });
+        let called = called.await.unwrap_or_default();
+        for name in &called {
+            let Some(seat) = seats.get(name) else { continue };
+            let why = "There is room now for the command that had to wait. Run it again.";
+            if let Err(e) = erase(self.go_on(name, &seat.session, why)).await {
+                tracing::warn!("factory: {name} goes on after its wait: {}", e.message);
+            }
+        }
+        gate::show(self).await;
+        let waiting = self.gate.with(|line| (line.members(), false));
+        if waiting.is_empty() {
+            return;
+        }
+        let late: Vec<String> = {
+            let mut renewed = self.line_renewed.lock();
+            renewed.retain(|name, _| waiting.contains(name));
+            for (_, seat) in self.seats.lock().iter_mut().filter(|(name, _)| waiting.contains(*name)) {
+                seat.heard = Instant::now();
+            }
+            let late = |name: &&String| renewed.get(*name).is_none_or(|at| at.elapsed() > Duration::from_secs(300));
+            let late: Vec<String> = waiting.iter().filter(late).cloned().collect();
+            renewed.extend(late.iter().map(|name| (name.clone(), Instant::now())));
+            late
+        };
+        // Waiting in line is no silence either.
+        if !late.is_empty() {
+            let renewed = self.factory.record(|c| {
+                late.iter().for_each(|name| engine::renew(c, name, None));
+                Ok(())
+            });
+            let _ = renewed.await;
+        }
+        let works = busy.iter().any(|name| !waiting.contains(name) && name != "Lead");
+        if works || !self.gate.with(|line| (line.is_quiet(), false)) {
+            return;
+        }
+        let stuck = self.factory.read(|s| {
+            limits::is_stuck(s) && s.usage.queue.first().is_some_and(|q| now - q.since_ms >= NOTHING_MOVES_MS)
+        });
+        if stuck.await.unwrap_or(false) {
+            let asked = self.factory.record(|c| {
+                limits::stuck(c);
+                Ok(())
+            });
+            if let Err(e) = asked.await {
+                tracing::warn!("factory: asking for more memory: {}", e.message);
+            }
+        }
+    }
+
     async fn tick(self: &Arc<Self>) {
+        erase(self.tend_line()).await;
         self.let_through.lock().retain(|_, at| at.elapsed() < Duration::from_secs(60));
         // A window may have brought another agent manager.
         if let Ok(host) = self.host()
