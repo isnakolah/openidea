@@ -352,6 +352,39 @@ ipc! {
         pin: Option<Pin>,
         /// The turn of the author's session that produced it: "worked 14 min, ran 6 checks".
         trail: Option<Trail>,
+        /// What the person had in front of them when they wrote to the Lead.
+        #[serde(default)]
+        about: Option<TalkAbout>,
+        /// Where the Lead passed on what the person wrote here.
+        #[serde(default)]
+        passed: Vec<PassedOn>,
+        /// The person's message this one passes on to a team.
+        #[serde(default)]
+        through: Option<PassedFrom>,
+    }
+}
+ipc! {
+    /// What was on the person's screen when they wrote to the Lead.
+    struct TalkAbout {
+        /// "#52 Refuse orders after closing", "CRT-733", "OrderService.cs, in worktree CRT-733".
+        label: String,
+        task: Option<u32>,
+        ticket: Option<String>,
+        /// A file, relative to its worktree.
+        file: Option<String>,
+        quote: Option<TalkQuote>,
+    }
+}
+ipc! {
+    /// What the person asks the Lead about: a comment, a finding, lines of a file.
+    struct TalkQuote { label: String, text: String, task: Option<u32> }
+}
+ipc! { struct PassedOn { task: u32, to: Role, message: String } }
+ipc! {
+    struct PassedFrom {
+        message: String,
+        /// The task the person was at when they wrote it.
+        task: Option<u32>,
     }
 }
 ipc! { struct Trail { session: String, summary: String, #[specta(type = Option<Num>)] duration_ms: Option<f64> } }
@@ -1315,6 +1348,19 @@ pub enum FactoryAction {
         reply_to: Option<String>,
         proof: Vec<Proof>,
         pin: Option<Pin>,
+    },
+    /// The person writes to the Lead, from wherever they are. It stays in the one conversation
+    /// with the Lead, whichever task it is about.
+    AskLead {
+        text: String,
+        about: Option<TalkAbout>,
+        proof: Vec<Proof>,
+    },
+    /// The Lead passes on what the person wrote in `message` to the team of `task`.
+    PassToTeam {
+        task: u32,
+        text: String,
+        message: String,
     },
     EditMessage {
         message: String,

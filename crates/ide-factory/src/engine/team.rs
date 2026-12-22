@@ -352,8 +352,12 @@ pub(super) fn set_model(
     let lead = c.is_lead();
     let usual = c.state.member(&name).and_then(|m| setup(&c.state.team, m.role)).and_then(|s| s.model.clone());
     let Some(m) = c.state.member_mut(&name) else { return Ok(()) };
+    let silent = m.role == Role::Lead && m.state == MemberState::NotAnswering;
     let before = (m.model.replace(model.into()), m.effort.clone());
     if before.0.as_deref() == Some(model) && (effort.is_none() || effort == before.1) {
+        if silent {
+            talk::start_lead_again(c);
+        }
         return Ok(());
     }
     m.effort = effort.or(m.effort.take());
@@ -370,6 +374,9 @@ pub(super) fn set_model(
         // Its session goes on with the new model from the last saved step.
         again(c, task, &name);
         c.touch(task);
+    }
+    if silent {
+        talk::start_lead_again(c);
     }
     if lead {
         let now = c.state.member(&name).and_then(|m| m.effort.clone());
