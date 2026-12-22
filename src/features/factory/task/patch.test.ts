@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ORDER_FLOW, ORDER_SERVICE, ORDER_TESTS, orderFileAt, orderPatch, task52 } from "../sample/changes";
 import { patchAToB } from "../sample/task-files";
 import { parsePatch } from "./patch";
 
@@ -46,5 +47,21 @@ describe("parsePatch", () => {
       "src/checkout/PayFooter.tsx",
       "src/layout/keyboardInset.ts",
     ]);
+  });
+
+  it("counts and numbers what the sample's change of the orders did", () => {
+    const files = parsePatch(orderPatch);
+    expect(files.map((f) => [f.path, f.added, f.removed])).toEqual([
+      [ORDER_SERVICE, 4, 1],
+      [ORDER_TESTS, 15, 0],
+      [ORDER_FLOW, 8, 1],
+    ]);
+    const [handed] = task52().candidates;
+    expect(handed).toMatchObject({ files: 3, added: 27, removed: 2 });
+    // A line's number in the patch is its number in the file, which the threads go by.
+    const after = orderFileAt(ORDER_TESTS, handed!.commit)!.split("\n");
+    const line = files[1]!.hunks[0]!.lines.find((l) => l.after === 101)!;
+    expect(line).toMatchObject({ kind: "added", text: "        clock.Now = new TimeOnly(22, 0);" });
+    expect(after[100]).toBe(line.text);
   });
 });
