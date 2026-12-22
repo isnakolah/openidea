@@ -2,7 +2,9 @@
 import type {
   CleanupReceipt,
   FactorySnapshot,
+  GoalMet,
   Grant,
+  Lesson,
   ManualEdit,
   MemoryHit,
   ResumeReport,
@@ -267,6 +269,46 @@ export const cleaning = (): CleanupReceipt => ({
 
 const DAY3 = 2;
 const HOUR = 3_600_000;
+
+/** What the team remembers: one lesson that helped, one that nobody was told yet. */
+export const lessons = (): Lesson[] => [
+  {
+    id: "l1",
+    text: "At 375 px a fixed footer covers the last button. Leave its height free below the form.",
+    why: "#42 came back once: the footer covered Pay.",
+    paths: ["src/checkout/**"],
+    task: 42,
+    by: "Factory",
+    atMs: at("11:08"),
+    given: [44, 46],
+    cameBack: [],
+    retired: false,
+  },
+  {
+    id: "l2",
+    text: "Photos of the menu load slowly on a phone. Check them on a slow connection.",
+    why: "#45 fixed what #40 was accepted with.",
+    paths: ["src/menu/**"],
+    task: 45,
+    by: "Lead",
+    atMs: at("15:20"),
+    given: [],
+    cameBack: [],
+    retired: false,
+  },
+];
+
+export const met = (): GoalMet => ({
+  atMs: at("16:35", DAY3),
+  by: "Lead",
+  note: "#56 booked a table and paid on a phone, start to end.",
+  version: 14,
+  items: [
+    { text: "Booking", tasks: [41, 44], note: null },
+    { text: "Deposit", tasks: [42, 50], note: "Tried with a declined card, too." },
+    { text: "Confirmation", tasks: [47], note: null },
+  ],
+});
 
 /** The board on 24 December, 09:15. */
 export function later(over: Partial<FactorySnapshot> = {}): FactorySnapshot {

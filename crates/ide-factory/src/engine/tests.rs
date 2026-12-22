@@ -45,6 +45,7 @@ pub(crate) fn new_task(title: &str) -> NewTask {
         after: vec![],
         parent: None,
         from_message: None,
+        findings: false,
     }
 }
 
@@ -80,6 +81,7 @@ pub(crate) fn landing(commit: &str, at_ms: f64) -> Landing {
         rechecked: 2,
         suite_passed: None,
         suite_total: None,
+        unsteady: vec![],
         recovery_kept: true,
     }
 }
@@ -295,7 +297,7 @@ pub(crate) fn check(state: &State) {
             );
         }
         for k in t.checks.iter().filter(|k| k.state == CheckState::Passed) {
-            assert!(!k.proof.is_empty(), "#{id}: “{}” passed without proof", k.text);
+            assert!(!k.proof.is_empty() || t.finds && k.note.is_some(), "#{id}: “{}” passed without proof", k.text);
         }
         if t.started_ms.is_some() {
             assert!(t.checks_locked, "#{id} started with open checks");
@@ -319,6 +321,7 @@ pub(crate) fn check(state: &State) {
         as_of_ms: 0.0,
         enforces_limits: false,
         note: None,
+        uncontained: None,
     };
     let shown = view::snapshot(state, crate::kinds::built_in().remove(0), host, state.alive_ms);
     assert_eq!(shown.cards.len(), state.tasks.values().filter(|t| !t.is_aside()).count());
@@ -1012,10 +1015,14 @@ fn every_candidate_has_its_own_letter_and_agreement_files_are_nobodys() {
     w.start_all();
     let error = w.hand_over(id, &[".openidea/factory/checks.lock"], "").unwrap_err();
     assert_eq!(error.kind, ErrorKind::PermissionDenied);
-    let locked = FactoryAction::AddCriterion { task: id, text: "Easier".into(), message: None };
-    assert!(w.by("Lead", locked.clone()).is_err());
-    w.you(locked).unwrap();
+    // The Lead may ask for more proof at any time, and never for less.
+    let more = FactoryAction::AddCriterion { task: id, text: "It survives a reload".into(), message: None };
+    assert!(w.by("Builder-1", more.clone()).is_err());
+    w.by("Lead", more).unwrap();
     assert_eq!(w.task(id).checks.len(), 3);
+    let change = TaskChange { checks: Some(vec!["It opens".into()]), ..Default::default() };
+    let easier = FactoryAction::EditTask { task: id, revision: w.task(id).card.revision, change };
+    assert_eq!(w.by("Lead", easier).unwrap_err().kind, ErrorKind::PermissionDenied);
 }
 
 #[test]
@@ -1081,6 +1088,7 @@ fn the_plan_shows_what_was_decided_about_cards_that_are_ahead() {
         as_of_ms: 0.0,
         enforces_limits: false,
         note: None,
+        uncontained: None,
     };
     let shown = |w: &World| {
         let s = view::snapshot(&w.state, crate::kinds::built_in().remove(0), host(), w.now);
@@ -1377,4 +1385,358 @@ fn any_sequence_keeps_the_rules() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Going on without the person
+
+/// An approved plan, so that the factory has something to go for.
+fn planned(builders: u32, scope: &[&str]) -> World {
+    let mut w = World::new(builders, 1);
+    w.state.plan.outcome = "People book a table".into();
+    w.state.plan.in_scope = scope.iter().map(|s| (*s).to_owned()).collect();
+    w.state.plan.approved_ms = Some(1.0);
+    w.state.plan.revision = 1;
+    w
+}
+
+fn told_lead(w: &World, what: &str) -> usize {
+    let to_lead = |m: &&Message| m.deliveries.iter().any(|d| d.member.as_deref() == Some("Lead"));
+    w.state.messages.iter().filter(to_lead).filter(|m| m.text.contains(what)).count()
+}
+
+fn round_trip(w: &mut World, id: u32, failed: &[usize]) {
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "Tried it another way").unwrap();
+    w.start_all();
+    w.report(id, failed).unwrap();
+}
+
+#[test]
+fn what_passes_alone_and_fails_merged_counts_as_an_attempt() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    for attempt in 1..=2 {
+        round_trip(&mut w, id, &[]);
+        let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![] });
+        assert_eq!(w.task(id).attempts, attempt);
+    }
+    // Without the count it would go round for ever.
+    assert_eq!(w.task(id).card.hold.as_ref().unwrap().reason, HoldReason::Blocked);
+    assert_eq!(told_lead(&w, "Two attempts"), 1);
+}
+
+#[test]
+fn the_leads_advice_lets_the_work_go_on() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    round_trip(&mut w, id, &[0]);
+    round_trip(&mut w, id, &[0]);
+    assert!(w.task(id).lease.is_none() && w.task(id).card.hold.is_some());
+    // A question to somebody else is no advice.
+    w.by("Lead", text(id, "@Tester what did you see?")).unwrap();
+    assert!(w.task(id).card.hold.is_some());
+    let asked = w.state.messages.iter().rev().find(|m| m.text.contains("Two attempts")).unwrap().id.clone();
+    let advice = FactoryAction::Post {
+        task: Some(id),
+        text: "Use the form library instead".into(),
+        reply_to: Some(asked),
+        proof: vec![],
+        pin: None,
+    };
+    w.by("Lead", advice).unwrap();
+    assert_eq!((w.task(id).holder(), &w.task(id).card.hold), (Some("Builder-1"), &None));
+    let said = w.state.messages.iter().find(|m| m.text.contains("form library")).unwrap();
+    assert_eq!(said.deliveries.iter().filter(|d| d.member.as_deref() == Some("Builder-1")).count(), 1);
+    assert!(w.effects.iter().any(|e| matches!(e.kind, EffectKind::StartWork { .. })));
+}
+
+#[test]
+fn the_lead_can_name_who_goes_on() {
+    let mut w = World::new(2, 1);
+    let id = w.add(new_task("Sign in"));
+    round_trip(&mut w, id, &[0]);
+    round_trip(&mut w, id, &[0]);
+    w.by("Lead", text(id, "@Builder-2 please take this one and start from the failing case")).unwrap();
+    assert_eq!((w.task(id).holder(), &w.task(id).card.hold), (Some("Builder-2"), &None));
+}
+
+#[test]
+fn an_answer_that_came_back_teaches_nothing_about_code() {
+    let mut w = World::new(1, 1);
+    let id = w.add(NewTask { findings: true, ..new_task("Which library?") });
+    for (note, failed) in [("The first one", &[0][..]), ("The second one", &[][..])] {
+        w.start_all();
+        w.hand_over(id, &[], note).unwrap();
+        w.start_all();
+        w.report(id, failed).unwrap();
+    }
+    assert_eq!((w.is(id), w.state.book.lessons.len()), (TaskState::Done, 0));
+}
+
+#[test]
+fn a_first_look_back_begins_with_the_work() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.build(id);
+    let retro = crate::retro::make(&w.state, 0.0, w.now).unwrap();
+    assert_eq!(retro.from_ms, w.task(id).created_ms);
+}
+
+#[test]
+fn help_that_does_not_help_ends_with_the_person() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let stuck = || FactoryAction::Stuck { task: id, reason: "The test hangs.".into() };
+    for _ in 0..3 {
+        w.by("Builder-1", stuck()).unwrap();
+        assert_eq!(w.state.waiting().count(), 0, "the Lead manages the team");
+        w.by("Lead", text(id, "@Builder-1 Try again.")).unwrap();
+        w.start_all();
+    }
+    w.by("Builder-1", stuck()).unwrap();
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::NeedsYou, None));
+    let d = w.decision();
+    assert_eq!(d.kind, DecisionKind::Stuck);
+    assert!(d.why.unwrap().contains("after the Lead helped 3 times: The test hangs"));
+}
+
+#[test]
+fn who_finds_the_way_alone_is_tested_like_any_other() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.by("Builder-1", FactoryAction::Stuck { task: id, reason: "How?".into() }).unwrap();
+    w.hand_over(id, &["src/a.ts"], "Found it").unwrap();
+    w.start_all();
+    assert_eq!((w.task(id).holder(), &w.task(id).card.hold), (Some("Tester-1"), &None));
+}
+
+#[test]
+fn work_that_comes_forward_may_get_stuck_again() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    for _ in 0..3 {
+        w.by("Builder-1", FactoryAction::Stuck { task: id, reason: "How?".into() }).unwrap();
+        w.by("Lead", text(id, "@Builder-1 Like this.")).unwrap();
+        w.start_all();
+    }
+    assert_eq!(w.task(id).card.hold, None, "the Lead's word lets it go on");
+    round_trip(&mut w, id, &[0]);
+    w.start_all();
+    w.by("Builder-1", FactoryAction::Stuck { task: id, reason: "And this?".into() }).unwrap();
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
+}
+
+#[test]
+fn a_held_task_is_not_forgotten() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.by("Builder-1", FactoryAction::Stuck { task: id, reason: "The API is gone".into() }).unwrap();
+    let hour = 60.0 * 60_000.0;
+    w.tick(hour);
+    w.tick(hour);
+    assert_eq!(told_lead(&w, "still waits for you"), 2);
+    assert_eq!(w.state.waiting().count(), 0);
+    w.tick(hour);
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    assert!(w.decision().why.unwrap().contains("The API is gone"));
+    // The Lead can still settle it, and then nobody has to answer.
+    w.state.limits.builders = 2;
+    w.by("Lead", FactoryAction::Assign { task: id, member: "Builder-1".into() }).unwrap();
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
+}
+
+#[test]
+fn the_lead_is_asked_for_more_before_the_board_runs_dry() {
+    let mut w = planned(1, &["Booking", "Paying"]);
+    w.tick(1.0);
+    assert_eq!(told_lead(&w, "Planned is empty"), 1);
+    w.tick(PICKUP_MS / 2.0);
+    assert_eq!(told_lead(&w, "Planned is empty"), 1, "the same board is brought up once");
+    let first = w.add(new_task("Booking"));
+    let second = w.add(new_task("Paying"));
+    w.build(first);
+    // The second has started and nothing is behind it.
+    assert_eq!(w.is(second), TaskState::Building);
+    w.by("Lead", FactoryAction::Post { task: None, text: "Noted".into(), reply_to: None, proof: vec![], pin: None })
+        .unwrap();
+    let hour = 60.0 * 60_000.0;
+    for d in w.state.messages.iter_mut().flat_map(|m| &mut m.deliveries) {
+        d.state = DeliveryState::ForInformation;
+    }
+    w.tick(1.0);
+    assert_eq!(told_lead(&w, "one task is done"), 1);
+    w.build(second);
+    for d in w.state.messages.iter_mut().flat_map(|m| &mut m.deliveries) {
+        d.state = DeliveryState::ForInformation;
+    }
+    for _ in 0..8 {
+        w.tick(hour);
+        for d in w.state.messages.iter_mut().flat_map(|m| &mut m.deliveries) {
+            d.state = DeliveryState::ForInformation;
+        }
+    }
+    // Then the person hears of it, once, instead of silence.
+    assert_eq!(told_lead(&w, "Nothing is planned or being built"), 2);
+    assert_eq!(w.state.messages.iter().filter(|m| m.text.contains("the Lead added nothing")).count(), 1);
+}
+
+#[test]
+fn the_goal_is_met_only_when_the_record_shows_it() {
+    let mut w = planned(1, &["Booking"]);
+    let id = w.add(new_task("Booking"));
+    let finish = |tasks: &[u32]| FactoryAction::FinishGoal {
+        items: vec![GoalItem { text: "booking".into(), tasks: tasks.to_vec(), note: None }],
+        note: "Done".into(),
+    };
+    let refused = |w: &mut World, action, why: &str| {
+        let e = w.by("Lead", action).unwrap_err();
+        assert!(e.message.contains(why), "{}", e.message);
+    };
+    refused(&mut w, finish(&[id]), "still open");
+    w.build(id);
+    refused(&mut w, FactoryAction::FinishGoal { items: vec![], note: String::new() }, "Booking");
+    refused(&mut w, finish(&[]), "names no task");
+    refused(&mut w, finish(&[99]), "no task #99");
+    refused(&mut w, finish(&[id]), "tried the whole product");
+    assert!(w.by("Builder-1", finish(&[id])).is_err());
+
+    // The whole is tried by a task that changes nothing.
+    let whole = w.add(NewTask { findings: true, ..new_task("Try all of it") });
+    w.start_all();
+    assert!(w.hand_over(whole, &["src/a.ts"], "Fixed something").unwrap_err().message.contains("asks for an answer"));
+    assert!(w.hand_over(whole, &[], "").is_err());
+    w.hand_over(whole, &[], "Booked a table from the start page to the mail.").unwrap();
+    w.start_all();
+    w.report(whole, &[]).unwrap();
+    assert_eq!((w.is(whole), w.task(whole).card.version, w.state.versions.len()), (TaskState::Done, None, 1));
+    assert_eq!(w.task(whole).findings.as_deref(), Some("Booked a table from the start page to the mail."));
+    w.by("Lead", finish(&[id])).unwrap();
+    assert_eq!(w.state.plan.met.as_ref().unwrap().version, Some(1));
+    assert!(
+        w.effects.iter().any(|e| matches!(&e.kind, EffectKind::Notify { title, .. } if title == "The goal is met"))
+    );
+    // Nothing more is asked for, until the person wants something else.
+    let before = w.state.messages.len();
+    w.tick(24.0 * 60.0 * 60_000.0);
+    assert_eq!(w.state.messages.len(), before);
+    let change = PlanChange { in_scope: Some(vec!["Booking".into(), "Paying".into()]), ..Default::default() };
+    w.you(FactoryAction::SetPlan { revision: 1, change }).unwrap();
+    assert!(w.state.plan.met.is_none());
+}
+
+#[test]
+fn an_answer_needs_a_reason_where_nothing_can_be_run() {
+    let mut w = World::new(1, 1);
+    let id = w.add(NewTask { findings: true, checks: vec!["It names two sources".into()], ..new_task("Compare") });
+    w.start_all();
+    w.hand_over(id, &[], "Use SQLite: see the two measurements.").unwrap();
+    w.start_all();
+    let report = |note: Option<&str>| FactoryAction::Report {
+        task: id,
+        candidate: "A".into(),
+        results: vec![CheckResult {
+            check: "c1".into(),
+            state: CheckState::Passed,
+            note: note.map(Into::into),
+            expected: None,
+            proof: vec![],
+        }],
+        note: String::new(),
+    };
+    assert!(w.by("Tester-1", report(None)).is_err());
+    // The invariants of the harness ask for proof of every pass; here the judgement stands for it.
+    w.by("Tester-1", report(Some("Both are linked and say it"))).unwrap();
+    assert_eq!(w.is(id), TaskState::Done);
+}
+
+#[test]
+fn what_sent_work_back_is_told_to_the_next_one() {
+    let mut w = World::new(1, 1);
+    let here = |title: &str, at: &str| NewTask { may_touch: vec![at.into()], ..new_task(title) };
+    let first = w.add(here("Form", "src/form/**"));
+    round_trip_in(&mut w, first, &[1]);
+    round_trip_in(&mut w, first, &[]);
+    w.land(first);
+    let lesson = w.state.book.lessons.last().unwrap().clone();
+    assert!(lesson.text.contains("It saves") && lesson.text.contains("Tried it another way"), "{}", lesson.text);
+    let near = w.add(here("Form errors", "src/form/errors/**"));
+    w.start_all();
+    assert_eq!(learn::told(&w.state, near).count(), 1);
+    round_trip_in(&mut w, near, &[]);
+    w.land(near);
+    let far = w.add(here("Mail", "src/mail/**"));
+    w.start_all();
+    assert_eq!(learn::told(&w.state, far).count(), 0);
+
+    let words = |text: &str| FactoryAction::Remember {
+        text: text.into(),
+        why: "It cost an hour".into(),
+        paths: vec![],
+        task: None,
+    };
+    assert!(w.by("Builder-1", words("Seed the database first")).is_err());
+    let made = w.by("Lead", words("Seed the database first")).unwrap().unwrap();
+    assert_eq!(w.by("Lead", words("Seed the database first")).unwrap().unwrap(), made, "kept once");
+    w.you(FactoryAction::ForgetLesson { lesson: made.clone() }).unwrap();
+    assert!(w.state.book.lessons.iter().find(|l| l.id == made).unwrap().retired);
+}
+
+fn round_trip_in(w: &mut World, id: u32, failed: &[usize]) {
+    w.start_all();
+    let at = w.task(id).may_touch[0].replace("**", "a.ts");
+    w.hand_over(id, &[at.as_str()], "Tried it another way").unwrap();
+    w.start_all();
+    w.report(id, failed).unwrap();
+}
+
+#[test]
+fn a_lost_session_gets_its_requests_again_and_read_notices_stay_read() {
+    let mut w = World::new(1, 1);
+    w.you(FactoryAction::Post { task: None, text: "How far?".into(), reply_to: None, proof: vec![], pin: None })
+        .unwrap();
+    let asked = w.state.messages.last().unwrap().deliveries[0].id.clone();
+    w.by("Lead", FactoryAction::PickUp { delivery: asked.clone() }).unwrap();
+    w.effects.clear();
+    // Picked up and then silent: time alone does not bring it back.
+    w.tick(10.0 * PICKUP_MS);
+    assert!(w.effects.is_empty());
+    w.change(&Actor::Host, None, |c| {
+        lost_session(c, "Lead");
+        Ok(())
+    })
+    .unwrap();
+    assert!(
+        w.effects.iter().any(
+            |e| matches!(&e.kind, EffectKind::Wake { deliveries, .. } if deliveries == std::slice::from_ref(&asked))
+        )
+    );
+}
+
+#[test]
+fn a_look_back_reaches_the_lead_and_sees_what_testers_sent_back() {
+    let mut w = World::new(1, 1);
+    for r in w.state.team.iter_mut().filter(|r| r.role == Role::Builder) {
+        r.effort = Some("medium".into());
+    }
+    for i in 0..10 {
+        let id = w.add(new_task(&format!("Task {i}")));
+        round_trip(&mut w, id, if i % 2 == 0 { &[0] } else { &[] });
+        if i % 2 == 0 {
+            round_trip(&mut w, id, &[]);
+        }
+        w.land(id);
+    }
+    let retro = w.state.retros.last().expect("one at the tenth");
+    assert_eq!((retro.asked_by.as_str(), retro.returns.len()), ("Factory", 5));
+    let effort = retro.proposals.iter().find(|p| p.title.contains("effort")).expect("half of them came back").clone();
+    assert_eq!(told_lead(&w, "A look back"), 1);
+    w.by("Lead", FactoryAction::AnswerProposal { proposal: effort.id.clone(), approve: true }).unwrap();
+    assert!(w.state.changes.iter().any(|c| c.id == effort.id && c.undoable));
+    assert!(w.by("Builder-1", FactoryAction::AnswerProposal { proposal: effort.id, approve: true }).is_err());
 }

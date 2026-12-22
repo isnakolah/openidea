@@ -201,7 +201,13 @@ pub fn this_host(host: &Host) -> FactoryHost {
         // Limits hold new starts; no process is capped.
         enforces_limits: false,
         note: None,
+        uncontained: None,
     }
+}
+
+/// [`this_host`] as a project finds it.
+pub fn of_project(host: &Host, root: &Path) -> FactoryHost {
+    FactoryHost { uncontained: super::confine::missing(root), ..this_host(host) }
 }
 
 /// What the project itself says may have changed since a review was left, so it is read again.
@@ -254,7 +260,7 @@ impl Discovery {
         let idea = start.idea.as_deref().map(str::trim).filter(|i| !i.is_empty());
         let goes_on = open.setup().is_some_and(|s| s.idea.is_none() && idea.is_none());
         if !goes_on {
-            let mut review = Review::new(&start, this_host(host), machine, &open.kinds)?;
+            let mut review = Review::new(&start, of_project(host, &paths.root), machine, &open.kinds)?;
             if idea.is_none() && quipu::find(&paths.root).is_some() {
                 review.setup.external = ExternalMode::Inspect;
                 for s in &mut review.setup.sources {

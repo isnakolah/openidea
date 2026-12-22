@@ -129,6 +129,7 @@ export const task41 = (): TaskDetail => {
       atMs: at("08:52"),
       candidate: "A",
       rechecked: 5,
+      unsteady: [],
       suitePassed: 35,
       suiteTotal: 35,
       recoveryKept: true,

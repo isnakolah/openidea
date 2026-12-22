@@ -534,6 +534,9 @@ fn status(s: &FactorySnapshot, service: bool) -> String {
     if let Some(why) = s.paused_reason.as_ref().filter(|_| s.paused) {
         let _ = writeln!(out, "{}", line(why));
     }
+    if let Some(met) = &s.plan.met {
+        let _ = writeln!(out, "The goal is met: {}\n  {}", line(&s.plan.outcome), line(&met.note));
+    }
     let working = |c: &&TaskCard| matches!(c.state, TaskState::Building | TaskState::Testing | TaskState::NeedsYou);
     for c in s.cards.iter().filter(working) {
         let _ = writeln!(out, "  #{:<4} {:<10} {}  {}", c.id, state_word(c.state), line(&c.title), line(&c.line));
@@ -827,6 +830,7 @@ mod tests {
             as_of_ms: 1.0,
             enforces_limits: false,
             note: None,
+            uncontained: None,
         };
         let kind = ide_factory::FactoryKind {
             id: "web".into(),
@@ -844,6 +848,7 @@ mod tests {
         let mut card = ide_factory::state::TaskRecord::new(50, "Hold the card", 0.0).card;
         card.state = TaskState::NeedsYou;
         value(&FactorySnapshot {
+            lessons: Vec::new(),
             project_id: "p".into(),
             title: "Table for Two".into(),
             revision: 9,

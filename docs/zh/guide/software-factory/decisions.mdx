@@ -23,4 +23,16 @@ description: "哪些由 Lead 决定，哪些始终交给你，以及每个 agent
 
 每个任务都列出了可以修改的文件。对支持的 agent，OpenIDEA 会检查每次工具调用，并在交接时和合入前再次读取完整 diff，拒绝超出任务范围的改动。需要更多权限的 agent 会提出申请。在授权范围内，Lead 可以为该任务批准，权限随任务结束。
 
-这不是沙箱。agent 运行的 shell 命令拥有你的用户账号的权限。如果项目需要更强的隔离，请使用单独的账号或服务器。
+## 如何约束 agent
+
+在 macOS 上，以及在安装了 [bubblewrap](https://github.com/containers/bubblewrap) 的 Linux 上，每个成员和每项检查都在系统沙箱中运行，命令启动的其他程序也包括在内。成员只能写入自己的 worktree、临时文件夹和构建工具的缓存。它不能写入你的检出目录、其他成员的 worktree 或工厂的记录，不能移动你的分支，也不能读取你的 SSH、云服务和 GitHub 密钥或浏览器数据。
+
+选择计算机的页面会说明沙箱是否启用；如果没有，也会说明原因。请了解它的局限：
+
+- 它不会关闭网络。程序仍可以把它能读到的内容发送出去。
+- 在 macOS 上，含有 Xcode 项目或 `Package.swift` 的项目不使用它，因为 Swift 自身的构建需要沙箱，而 macOS 不允许嵌套。
+- Codex 使用自己的沙箱。Copilot 在这里没有沙箱。
+- 可以使用 Docker 的成员能够访问 Docker 能访问的内容。
+- Windows 上没有沙箱。
+
+如果项目的某个工具无法在其中工作，请用 `OPENIDEA_FACTORY_SANDBOX=off` 启动 OpenIDEA。如果需要更强的隔离，请使用单独的账号或服务器。

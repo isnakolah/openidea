@@ -379,7 +379,10 @@ impl Judge<'_> {
 
     fn read(&self, path: &str, cwd: &Path) -> Result<(), String> {
         let at = lexical(&cwd.join(self.home(path)));
-        if real(&at).starts_with(real(&self.ground.data)) {
+        // Of the factory's own folder, only what members are pointed to.
+        let data = real(&self.ground.data);
+        let shared = real(&at).starts_with(data.join("skills"));
+        if real(&at).starts_with(&data) && !shared {
             return Err("The factory's private records are read through board_read.".into());
         }
         if !holds_secret(&at, self.ground.home.as_deref()) {

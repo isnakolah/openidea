@@ -150,6 +150,12 @@ pub struct TaskRecord {
     /// The last saved step, for resuming: what it was and whether it had ended.
     pub step: Option<Step>,
     pub spent_usd: Option<f64>,
+    /// Its result is an answer, not a change: nothing is merged.
+    #[serde(default)]
+    pub finds: bool,
+    /// The answer of the last candidate, in full.
+    #[serde(default)]
+    pub findings: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -242,6 +248,7 @@ impl State {
                 text: String::new(),
                 changes: Vec::new(),
                 approved_ms: None,
+                met: None,
             },
             delegation: Delegation {
                 goal: String::new(),
@@ -386,6 +393,8 @@ impl TaskRecord {
             lease: None,
             step: None,
             spent_usd: None,
+            finds: false,
+            findings: None,
         }
     }
 

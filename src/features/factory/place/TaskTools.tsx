@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
 import { IconButton, Menu, type MenuItem } from "@/ui";
-import { act, loadTask, useFactory } from "../store";
+import { act, recreateWorkspace, useFactory } from "../store";
 
 export function TaskTools({ task }: { task: number }) {
   const tx = useTx();
@@ -24,7 +24,7 @@ export function TaskTools({ task }: { task: number }) {
               label: "Bring Its Files Back",
               icon: "restart",
               disabled: !connected,
-              run: () => void act({ type: "recreateWorkspace", task }).then((r) => r && loadTask(task)),
+              run: () => void recreateWorkspace(task).catch(() => undefined),
             },
           ]
         : []),

@@ -69,7 +69,9 @@ const ATTACHED: usize = 25 << 20;
 #[command(trust = always)]
 pub async fn factory_snapshot(host: &Arc<Host>, window: &str) -> IdeResult<Option<FactorySnapshot>> {
     match host.factory.of(host, window).await? {
-        Some(factory) => factory.snapshot(discovery::this_host(host)).await.map(Some),
+        Some(factory) => {
+            factory.snapshot(discovery::of_project(host, &host.factory.paths(host, window)?.root)).await.map(Some)
+        }
         // Another tool may run this project's board: it is shown, not changed.
         None if host.project(window)?.light => Ok(None),
         None => host.factory.discovery().inspect(host, &host.factory.paths(host, window)?, false).await,
@@ -146,6 +148,7 @@ pub async fn factory_hosts(host: &Arc<Host>) -> IdeResult<Vec<FactoryHost>> {
         as_of_ms: 0.0,
         enforces_limits: false,
         note: Some(format!("Open the project on {} to run its factory there", machine.name)),
+        uncontained: None,
     }));
     Ok(hosts)
 }

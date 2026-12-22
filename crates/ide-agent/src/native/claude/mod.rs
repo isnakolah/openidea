@@ -18,6 +18,7 @@ mod tests;
 
 use cli::{Cli, Launch, OnStderr, Start};
 use ide_core::CancellationToken;
+use ide_core::sandbox::{Rule, Sandbox};
 use ide_jsonrpc::{Handler, Peer, RpcError, codes};
 use parking_lot::Mutex;
 use serde_json::{Value, json};
@@ -276,6 +277,8 @@ struct Session {
     /// A member of a software factory. It works with the project's settings and the servers it is
     /// given; the person's plugins, connectors, hooks and output style are for the person.
     member: bool,
+    /// Where a member and everything it runs may write.
+    sandbox: Option<Sandbox>,
     /// Added to the process's environment.
     env: Vec<(String, String)>,
     /// `_meta.openidea.noTools`: it answers from the prompt alone, without a tool or MCP server.
@@ -618,6 +621,12 @@ impl Shim {
                 None
             }
         });
+        let sandbox = params.pointer("/_meta/openidea/sandbox").cloned();
+        let sandbox = sandbox.and_then(|rules| serde_json::from_value::<Sandbox>(rules).ok()).map(|mut sandbox| {
+            // Of the files with credentials, its own.
+            sandbox.0.extend(mcp_config.as_ref().map(|path| Rule::Show(path.to_path_buf())));
+            sandbox
+        });
         let skills = params.pointer("/_meta/openidea/skills");
         let memory = params.pointer("/_meta/openidea/memory");
         let workbench = is_workbench(params);
@@ -647,6 +656,7 @@ impl Shim {
             ide_prompt: builtin_mcp_on(params),
             workbench,
             member,
+            sandbox,
             env,
             no_tools: params.pointer("/_meta/openidea/noTools").and_then(Value::as_bool).unwrap_or(false),
             workflow_file: builtin_mcp_on(params).then(|| cwd.join(WORKFLOW_FILE)),
@@ -1105,7 +1115,12 @@ impl Session {
         }
         let mut env = shim.config.env.clone();
         env.extend(self.env.iter().filter(|(k, _)| !shim.config.env.iter().any(|(set, _)| set == k)).cloned());
-        let launch = Launch { program: shim.config.program.clone(), args, cwd: self.cwd.clone(), env };
+        let program = shim.config.program.clone();
+        let (program, args) = match &self.sandbox {
+            Some(sandbox) => sandbox.wrap(&program, &args).ok_or("This computer's sandbox stopped working")?,
+            None => (program, args),
+        };
+        let launch = Launch { program, args, cwd: self.cwd.clone(), env };
         let output = Arc::new(Mutex::new(VecDeque::new()));
         let on_stderr: OnStderr = {
             let (output, forward) = (output.clone(), shim.on_stderr.clone());
@@ -2281,7 +2296,7 @@ fn start_from_json(v: &Value) -> Option<Start> {
 
 /// Writes `json` to a new file only this user can read (removed when the path is dropped).
 fn write_mcp_config(json: &str) -> std::io::Result<tempfile::TempPath> {
-    let mut file = tempfile::Builder::new().prefix("openidea-mcp-").suffix(".json").tempfile()?;
+    let mut file = tempfile::Builder::new().prefix(crate::factory::MCP_CONFIG_PREFIX).suffix(".json").tempfile()?;
     std::io::Write::write_all(&mut file, json.as_bytes())?;
     Ok(file.into_temp_path())
 }

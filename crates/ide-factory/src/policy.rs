@@ -22,6 +22,81 @@ const PROTECTED_VERBS: &[&str] =
 /// Files that hold secrets, by name.
 const SECRET_FILES: &[&str] =
     &["**/.env", "**/.env.*", "**/*.pem", "**/*.p12", "**/*.key", "**/id_rsa", "**/id_ed25519"];
+/// Folders and files of a home that hold the keys to other places.
+const KEYS: &[&str] = &[
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".kube",
+    ".netrc",
+    ".git-credentials",
+    ".npmrc",
+    ".pypirc",
+    "Keychains",
+    ".password-store",
+    ".docker",
+    ".credentials.json",
+    "credentials.toml",
+];
+/// Words of a command that send, publish or sign in, whatever program they belong to.
+const LEAVES: &[&str] = &[
+    "publish",
+    "push",
+    "deploy",
+    "login",
+    "logout",
+    "unpublish",
+    "yank",
+    "notarytool",
+    "altool",
+    "adduser",
+    "send-email",
+];
+/// Programs that act on other computers, on secrets or on this machine as a whole.
+const ACTS_OUTSIDE: &[&str] = &[
+    "sudo",
+    "doas",
+    "su",
+    "ssh",
+    "scp",
+    "sftp",
+    "ftp",
+    "telnet",
+    "mail",
+    "mailx",
+    "sendmail",
+    "osascript",
+    "launchctl",
+    "systemctl",
+    "crontab",
+    "security",
+    "codesign",
+    "productsign",
+    "gpg",
+    "op",
+    "vercel",
+    "netlify",
+    "fly",
+    "flyctl",
+    "heroku",
+    "aws",
+    "gcloud",
+    "az",
+    "kubectl",
+    "helm",
+    "terraform",
+    "pulumi",
+    "stripe",
+    "twilio",
+    "gh",
+    "glab",
+];
+/// Programs that start the one that is named after them.
+const CARRIES: &[&str] =
+    &["env", "xargs", "time", "nohup", "nice", "exec", "command", "npx", "bunx", "uvx", "caffeinate", "timeout"];
+/// What the agents read before each session: whoever writes there steers them.
+const STEERING: &[&str] = &[".claude", ".codex"];
 
 pub(crate) fn denied(message: impl Into<String>) -> IdeError {
     IdeError::new(ErrorKind::PermissionDenied, message)
@@ -102,7 +177,12 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SetModel { .. }
         | A::CleanUp
         | A::SendPins { .. }
-        | A::ResolvePin { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
+        | A::ResolvePin { .. }
+        | A::FinishGoal { .. }
+        | A::Remember { .. }
+        | A::ForgetLesson { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
+        // What reaches past the delegation is refused where the proposal is carried out.
+        A::AnswerProposal { .. } => only(lead, "Only the Lead or the person answers a proposal."),
         A::AddSpecialist { tools, .. } => {
             only(lead, "Only the Lead brings in someone new. Ask with @Lead.")?;
             only(
@@ -119,8 +199,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         }
         A::AddCriterion { task, .. } => {
             only(lead, "Only the Lead or the person adds a check. Suggest it to @Lead.")?;
-            let locked = state.tasks.get(task).is_some_and(|t| t.checks_locked);
-            only(!locked, "The checks are locked. Only the person can change them: ask with a decision.")
+            let done = state.tasks.get(task).is_some_and(|t| t.card.state == TaskState::Done);
+            only(!done, "The task is done. Add a task for what it still lacks.")
         }
         A::SetSkill { .. } | A::RollBackSkill { .. } => only(lead, "Only the Lead or the person chooses skills."),
 
@@ -147,7 +227,6 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SetTeam { .. }
         | A::SetPlan { .. }
         | A::RestoreVersion { .. }
-        | A::AnswerProposal { .. }
         | A::DismissRecap
         | A::DismissResumed
         | A::UpdateSkill { .. }
@@ -166,6 +245,9 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         }
         A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
         A::RecordChange { .. } | A::Tell { .. } => Err(denied("This record is the Lead's.")),
+        A::FinishGoal { .. } => {
+            Err(denied("The Lead closes the goal with what proves it. Change the plan if you want something else."))
+        }
         _ => Ok(()),
     }
 }
@@ -291,6 +373,9 @@ pub fn protected(state: &State, action: &str, target: &str) -> Option<String> {
     if PROTECTED_VERBS.contains(&verb.as_str()) {
         return Some(format!("“{}” always goes to the person", action.trim()));
     }
+    if let Some(why) = outward(&verb, target) {
+        return Some(why);
+    }
     if matches!(verb.as_str(), "delete" | "remove") && !in_reach(state, target) {
         return Some("deleting for good always goes to the person".into());
     }
@@ -302,6 +387,41 @@ pub fn protected(state: &State, action: &str, target: &str) -> Option<String> {
         .map(|rule| rule.trim().to_lowercase())
         .find(|rule| !rule.is_empty() && (asked.contains(rule.as_str()) || asked.contains(rule.trim_end_matches('s'))))
         .map(|rule| format!("“{rule}” always goes to the person"))
+}
+
+/// What an access really does, whatever the asker called it: reading keys, or a command that leaves
+/// this computer.
+fn outward(verb: &str, target: &str) -> Option<String> {
+    let keys = |text: &str| {
+        let parts: Vec<&str> = text.split(['/', '\\']).collect();
+        parts.iter().any(|part| KEYS.contains(part))
+            || parts.windows(2).any(|w| w[0] == ".config" && matches!(w[1], "gh" | "gcloud" | "op"))
+    };
+    if verb == "read" {
+        let named = target.trim_start_matches(['/', '~']);
+        let secret = SECRET_FILES.iter().any(|s| covers(s, named));
+        return (keys(target) || secret).then(|| "it holds secrets".into());
+    }
+    if verb != "run" {
+        return None;
+    }
+    // What a shell is given in quotes may be a command too.
+    for simple in target.split([';', '|', '&', '(', ')', '\'', '"', '`', '\n']) {
+        let mut begins = true;
+        for word in simple.split(|c: char| c.is_whitespace() || c == '=').filter(|w| !w.is_empty()) {
+            let program = word.rsplit('/').next().unwrap_or(word);
+            if LEAVES.contains(&word) || (begins && ACTS_OUTSIDE.contains(&program)) {
+                return Some(format!("“{word}” acts outside this project"));
+            }
+            if keys(word) {
+                return Some(format!("{word} holds secrets"));
+            }
+            // `env A=1 ssh …`, `xargs -n 1 ssh …`: the program is still to come.
+            begins =
+                begins && (CARRIES.contains(&program) || word.starts_with('-') || !word.contains(char::is_lowercase));
+        }
+    }
+    None
 }
 
 fn in_reach(state: &State, target: &str) -> bool {
@@ -347,6 +467,9 @@ pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
     let Some(record) = state.tasks.get(&task) else { return Access::Refused(format!("There is no task #{task}")) };
     if covers(AGREEMENT, &path) {
         return Access::Refused("The factory's agreement is not part of any task".into());
+    }
+    if let Some(folder) = STEERING.iter().find(|folder| path.split('/').any(|part| part == **folder)) {
+        return Access::Refused(format!("{folder} steers the agents themselves and is not part of any task"));
     }
     let grant = state.grants.iter().find(|g| {
         g.task == task
@@ -398,6 +521,29 @@ pub fn not_independent(state: &State, task: &crate::state::TaskRecord, member: &
 mod tests {
     use super::*;
     use crate::engine::tests::{lead, member, project};
+
+    #[test]
+    fn a_command_is_judged_by_the_programs_it_starts() {
+        for line in [
+            "ssh host",
+            "/usr/bin/ssh host",
+            "npm test && gh pr create",
+            "env TOKEN=1 aws s3 ls",
+            "xargs -n 1 ssh",
+            "sh -c 'sudo rm x'",
+            "npm publish",
+            "git push origin main",
+            "cat ~/.ssh/id_rsa",
+            "cat ~/.config/gh/hosts.yml",
+        ] {
+            assert!(outward("run", line).is_some(), "{line}");
+        }
+        for line in ["npm test", "cargo test -p mail", "grep -r op src", "cat src/gh/client.ts", "node scripts/fly.js"]
+        {
+            assert_eq!(outward("run", line), None, "{line}");
+        }
+        assert!(outward("read", ".env").is_some() && outward("read", "src/gcloud/a.ts").is_none());
+    }
 
     fn state() -> State {
         let mut state = project(2, 2);

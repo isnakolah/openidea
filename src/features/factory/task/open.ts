@@ -97,10 +97,19 @@ export async function goBack(): Promise<void> {
 /** Whether there is anywhere for `goBack` to go. */
 export const canGoBack = () => usePlace.getState().from !== null || useFactory.getState().openTask !== null;
 
-/** Brings a message of the open task into view, opening its task (`of`, when it is known) if needed. */
+function bring(message: string): void {
+  toolWindowService().show(AGENTS_WINDOW, false);
+  usePlace.setState((s) => ({ show: { message, turn: (s.show?.turn ?? 0) + 1 } }));
+}
+
+/** Brings a message to the Lead or of a task into view, opening its task (`of`, when it is known) if needed. */
 export async function showMessage(message: string, of: number | null = null): Promise<void> {
+  const { factory, details, openTask: current } = useFactory.getState();
+  if (of === null && factory?.leadTalk.some((m) => m.id === message && m.task === null)) {
+    if (current !== null) pickAgent(LEAD_ROW, { quiet: true });
+    return bring(message);
+  }
   const holds = (d: TaskDetail) => d.messages.some((m) => m.id === message);
-  const { details, openTask: current } = useFactory.getState();
   const here = current === null ? undefined : details.get(current);
   if (!here || !holds(here)) {
     const task = [...details.values()].find(holds)?.card.id ?? of;
@@ -110,6 +119,5 @@ export async function showMessage(message: string, of: number | null = null): Pr
       if (!useFactory.getState().details.has(task)) await loadTask(task).catch(() => undefined);
     }
   }
-  toolWindowService().show(AGENTS_WINDOW, false);
-  usePlace.setState((s) => ({ show: { message, turn: (s.show?.turn ?? 0) + 1 } }));
+  bring(message);
 }

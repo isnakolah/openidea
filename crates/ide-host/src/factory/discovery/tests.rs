@@ -93,6 +93,7 @@ fn host_info() -> FactoryHost {
         as_of_ms: 1.0,
         enforces_limits: false,
         note: None,
+        uncontained: None,
     }
 }
 

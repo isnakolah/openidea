@@ -42,14 +42,19 @@ const changeable = () => {
 /** Whether the project has a factory, for keys and menus; while another checkout is read, what was known stays. */
 function keepContext(): () => void {
   const follow = () => {
-    const { factory } = useFactory.getState();
+    const { factory, unread } = useFactory.getState();
+    // Work then says why, and offers to try again.
+    setContext("factoryUnread", factory === undefined && unread !== null);
     if (factory !== undefined) setContext("factoryOpen", factory !== null);
   };
   follow();
-  const off = useFactory.subscribe((s, before) => s.factory !== before.factory && follow());
+  const off = useFactory.subscribe(
+    (s, before) => (s.factory !== before.factory || s.unread !== before.unread) && follow(),
+  );
   return () => {
     off();
     setContext("factoryOpen", false);
+    setContext("factoryUnread", false);
   };
 }
 
@@ -115,8 +120,8 @@ export function activateBoard(): () => void {
         category: "Software Factory",
         icon: "board-columns",
         keywords: ["board", "cards", "tasks", "kanban", "software factory"],
-        when: "factoryOpen || factoryKept",
-        keyWhen: "factoryOpen || factoryKept",
+        when: "factoryOpen || factoryKept || factoryUnread",
+        keyWhen: "factoryOpen || factoryKept || factoryUnread",
         run: async () => {
           const project = useFactory.getState().factory?.projectId;
           if (project) setView(project, { resume: false });

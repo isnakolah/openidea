@@ -12,6 +12,7 @@ export const atlas: FactoryHost = {
   asOfMs: at("14:15", FRIDAY),
   enforcesLimits: true,
   note: "Linux, 8 cores, 16 GB memory.",
+  uncontained: null,
 };
 export const thisMac: FactoryHost = {
   kind: "thisComputer",
@@ -20,6 +21,7 @@ export const thisMac: FactoryHost = {
   asOfMs: at("14:15", FRIDAY),
   enforcesLimits: false,
   note: null,
+  uncontained: null,
 };
 
 const source = (id: string, title: string, detail: string, over: Partial<Source> = {}): Source => ({

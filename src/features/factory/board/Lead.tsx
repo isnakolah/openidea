@@ -6,6 +6,7 @@ import type { FactorySnapshot } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
 import { WorkTalk } from "../place/Conversation";
 import { clock } from "../shared/format";
+import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
 import { Inspecting } from "./Inspecting";
 import { isFixed, lead, leadAway } from "./model";
@@ -31,9 +32,11 @@ export function LeadHeader() {
 export function LeadPanel() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
+  const unread = useFactory((s) => s.unread !== null);
   if (!factory)
     return (
       <div className={styles.none}>
+        {factory === undefined && unread && <Unread />}
         {factory === null && (
           <>
             <p>{tx("This project has no software factory.")}</p>

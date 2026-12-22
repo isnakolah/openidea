@@ -4,6 +4,7 @@
 //! asks. The caller is always derived from the credential of its live session.
 
 use crate::{AgentManager, AgentPrompt, AgentTask, McpNonceOwner, McpSessionNonceGuard, NewAgentTask, Task};
+use ide_core::sandbox::Sandbox;
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_jsonrpc::Peer;
 use ide_mcp::{McpServer, SessionTools, Tool, ToolCallError};
@@ -17,6 +18,9 @@ use std::sync::{Arc, OnceLock, Weak};
 
 /// The board's name in the agent's tool list.
 pub const BOARD: &str = "OpenIDEAFactory";
+/// Beginning of the names of the files with a session's MCP servers and their credentials, in the
+/// temporary folder.
+pub const MCP_CONFIG_PREFIX: &str = "openidea-mcp-";
 const GATE: &str = "OpenIDEAFactoryGate";
 
 /// The seat a session holds in a project's factory.
@@ -71,6 +75,10 @@ pub trait FactorySeats: Send + Sync + 'static {
     }
     /// A member's agent runs as this process. Doesn't block.
     fn started(&self, _seat: &AgentTaskFactory, _pid: u32) {}
+    /// Where a member that works in `cwd` may write; `None` where nothing holds it there.
+    fn confine(&self, _seat: &AgentTaskFactory, _cwd: &std::path::Path) -> Option<Sandbox> {
+        None
+    }
 }
 
 #[derive(Default)]
@@ -79,12 +87,17 @@ pub(super) struct FactoryMcp {
     seats: RwLock<Option<Arc<dyn FactorySeats>>>,
     board: Mutex<Weak<McpServer>>,
     gate: Mutex<Weak<McpServer>>,
+    /// Who may use the board, by credential.
     sessions: Arc<Mutex<HashMap<String, McpNonceOwner>>>,
+    /// Who may ask the gate. The hook finds this one in its environment, which every program of
+    /// this user can read, so it opens nothing else.
+    gates: Arc<Mutex<HashMap<String, McpNonceOwner>>>,
 }
 
 impl FactoryMcp {
     pub(super) fn clear(&self) {
         self.sessions.lock().clear();
+        self.gates.lock().clear();
         *self.board.lock() = Weak::new();
         *self.gate.lock() = Weak::new();
     }
@@ -115,7 +128,7 @@ impl Endpoint {
         let manager = self.manager.upgrade()?;
         let mcp = &manager.shared.factory_mcp;
         let id = {
-            let sessions = mcp.sessions.lock();
+            let sessions = if self.gate { mcp.gates.lock() } else { mcp.sessions.lock() };
             let owner = sessions.get(token).filter(|owner| !owner.peer.is_closed())?;
             owner.task_id.clone()
         };
@@ -169,7 +182,7 @@ impl SessionTools for Endpoint {
 
 /// Keeps a member's endpoints and credential while its session lives.
 pub(super) struct FactorySession {
-    _credential: Arc<McpSessionNonceGuard>,
+    _credentials: [Arc<McpSessionNonceGuard>; 2],
     _board: Arc<McpServer>,
     _gate: Arc<McpServer>,
 }
@@ -177,6 +190,7 @@ pub(super) struct FactorySession {
 /// The gate as the agent's process inherits it, made before the process starts.
 pub(super) struct GateSeat {
     nonce: String,
+    pub(super) sandbox: Option<Sandbox>,
     board: Arc<McpServer>,
     gate: Arc<McpServer>,
 }
@@ -185,9 +199,11 @@ impl Task {
     /// Prepares the endpoints of a member's session and tells its process how the hook reaches
     /// the gate. Refuses a member whose factory doesn't run: it would work without any limits.
     pub(super) fn seat_member(&self, env: &mut Vec<(String, String)>) -> IdeResult<Option<GateSeat>> {
-        if self.state.lock().task.factory.is_none() {
-            return Ok(None);
-        }
+        let own = {
+            let s = self.state.lock();
+            s.task.factory.as_deref().cloned().map(|seat| (seat, s.task.cwd.0.clone()))
+        };
+        let Some((seat, cwd)) = own else { return Ok(None) };
         let mcp = &self.shared.factory_mcp;
         let Some(seats) = mcp.seats.read().clone() else {
             return Err(IdeError::unavailable("This session belongs to the project's factory, which is not running"));
@@ -202,7 +218,7 @@ impl Task {
         env.retain(|(key, _)| key != ide_mcp::agent_hook::GATE_PORT_ENV && key != ide_mcp::agent_hook::GATE_TOKEN_ENV);
         env.push((ide_mcp::agent_hook::GATE_PORT_ENV.into(), gate.port().to_string()));
         env.push((ide_mcp::agent_hook::GATE_TOKEN_ENV.into(), nonce.clone()));
-        Ok(Some(GateSeat { nonce, board, gate }))
+        Ok(Some(GateSeat { nonce, sandbox: seats.confine(&seat, &cwd), board, gate }))
     }
 
     /// Ties the seat to the running agent and returns the board as its MCP server.
@@ -218,10 +234,13 @@ impl Task {
         if let (Some(seats), Some(own), Some(pid)) = (seats, own, peer.pid()) {
             seats.started(&own, pid);
         }
-        let sessions = &self.shared.factory_mcp.sessions;
-        let GateSeat { nonce, board, gate } = seat;
-        sessions.lock().insert(nonce.clone(), McpNonceOwner { task_id: self.id.clone(), peer: peer.clone() });
-        let credential = Arc::new(McpSessionNonceGuard { nonces: sessions.clone(), nonce });
+        let mcp = &self.shared.factory_mcp;
+        let GateSeat { nonce: asks, board, gate, .. } = seat;
+        let nonce = ide_mcp::mint_session_nonce().map_err(|e| IdeError::internal(e.to_string()))?;
+        let [credential, asking] = [(&mcp.sessions, nonce), (&mcp.gates, asks)].map(|(nonces, nonce)| {
+            nonces.lock().insert(nonce.clone(), McpNonceOwner { task_id: self.id.clone(), peer: peer.clone() });
+            Arc::new(McpSessionNonceGuard { nonces: nonces.clone(), nonce })
+        });
         let port = board.port();
         let entry = if init.mcp("http") || driver == crate::provider::Driver::Codex {
             json!({
@@ -239,7 +258,7 @@ impl Task {
         } else {
             return Err(IdeError::unavailable("This agent needs MCP support to work in a factory"));
         };
-        Ok((entry, FactorySession { _credential: credential, _board: board, _gate: gate }))
+        Ok((entry, FactorySession { _credentials: [credential, asking], _board: board, _gate: gate }))
     }
 
     /// The gate's answer to a permission request of a member; `None` for every other session.

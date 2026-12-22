@@ -409,7 +409,7 @@ impl BootServiceManager {
             }
             ServicePlatform::Linux => {
                 self.run_checked("systemctl", &["--user", "daemon-reload"])?;
-                self.run_checked("systemctl", &["--user", "enable", SYSTEMD_UNIT_NAME])?;
+                self.run_checked("systemctl", &["--user", "enable", "--now", SYSTEMD_UNIT_NAME])?;
                 Ok(())
             }
             ServicePlatform::Windows | ServicePlatform::Other => Ok(()),
@@ -513,6 +513,11 @@ pub fn render_macos_plist(exe: &Path, base_dir: &Path) -> IdeResult<String> {
   </dict>
   <key>RunAtLoad</key>
   <true/>
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
   <key>StandardErrorPath</key>
   <string>{log_esc}</string>
 </dict>
@@ -692,7 +697,7 @@ mod tests {
                         }
                     }
                     ["--user", "daemon-reload"] => Ok((0, String::new(), String::new())),
-                    ["--user", "enable", u] if *u == SYSTEMD_UNIT_NAME => {
+                    ["--user", "enable", "--now", u] if *u == SYSTEMD_UNIT_NAME => {
                         if fail_en_c.swap(false, Ordering::AcqRel) {
                             Ok((1, String::new(), "dbus unavailable".into()))
                         } else {
