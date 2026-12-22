@@ -16,7 +16,7 @@ describe("what the merge waits for", () => {
     const merge = mergeOf(drafted, tx);
     expect(merge).toMatchObject({ ready: false, headline: "1 approval missing", approvals: { given: 1, needed: 2 } });
     expect(merge.rows.map((r) => [r.id, r.value, r.ok])).toEqual([
-      ["build", "Validation passed", true],
+      ["build", "Validation has passed", true],
       ["workItem", "CRT-752 linked", true],
       ["approvals", "1 of 2", false],
       ["comments", "None open", true],
