@@ -11,6 +11,8 @@ import type {
   FactoryReceipt,
   FactoryRestorePreview,
   FactorySnapshot,
+  JiraDossier,
+  JiraTransitionOutcome,
   MemoryHit,
   MemoryQuery,
   Retro,
@@ -51,6 +53,13 @@ export interface FactoryClient {
   keepRunning(): Promise<FactoryHost>;
   /** Pauses and turns the factory off; its record and files stay. */
   turnOff(): Promise<void>;
+  /** A Jira ticket with all it holds; `offline` says why it is the copy read last. */
+  ticket(key: string): Promise<JiraDossier>;
+  /** Writes to Jira as the person, as the next two do: only from a button they pressed. */
+  ticketComment(key: string, markdown: string): Promise<void>;
+  /** `target` is the id of one of the ticket's transitions. */
+  ticketMove(key: string, target: string): Promise<JiraTransitionOutcome>;
+  ticketWatch(key: string, watch: boolean): Promise<void>;
   /** Whether a factory that was turned off left its record here. */
   kept(): Promise<boolean>;
   /** Goes on with that record; `fresh` sets it aside for a new setup. */
@@ -83,6 +92,10 @@ const hostClient: FactoryClient = {
   editDiff: (edit) => call(commands.factoryEditDiff(edit)),
   keepRunning: () => call(commands.factoryKeepRunning()),
   turnOff: async () => void (await call(commands.factoryTurnOff())),
+  ticket: (key) => call(commands.jiraDossier(null, key)),
+  ticketComment: async (key, markdown) => void (await call(commands.jiraAddComment(null, key, markdown))),
+  ticketMove: (key, target) => call(commands.jiraTransition(null, key, target)),
+  ticketWatch: async (key, watch) => void (await call(commands.jiraWatch(null, key, watch))),
   kept: () => call(commands.factoryKept()),
   turnOn: async (fresh) => void (await call(commands.factoryTurnOn(fresh))),
 };

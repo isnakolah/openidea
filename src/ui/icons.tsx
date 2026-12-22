@@ -755,6 +755,7 @@ const ICONS = {
   "github-issue-closed": "github/issueClosed",
   "issue-open": "openidea/vcs/issueOpen",
   "issue-closed": "openidea/vcs/issueClosed",
+  ticket: "openidea/vcs/ticket",
   "github-local-branch": "github/localBranch",
   "github-warning": "github/githubWarning",
   "add-emoji": "github/addEmoji",
