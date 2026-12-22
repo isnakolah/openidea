@@ -7,7 +7,9 @@ import {
   returnsToWelcome,
   type CloseDeps,
   type CloseInput,
+  type SharedQuit,
 } from "../closeGuard";
+import type { QuitReport } from "@/platform/ipc";
 import type { MessageRequest as PromptRequest, MessageResult as PromptResult } from "@/workbench/messages";
 import type { EditorCloseSession } from "@/workbench/contributions";
 
@@ -496,4 +498,96 @@ it("counts untitled buffers only when leaving for Welcome, and stays when one is
   } finally {
     spy.mockRestore();
   }
+});
+
+describe("a quit with several windows", () => {
+  /** One quit round shared by the windows' guards, as the backend keeps it. */
+  function round(reports: QuitReport[]) {
+    const answers = new Map<string, string>();
+    const asking = new Set<string>();
+    let cancelled = false;
+    const shared: SharedQuit = {
+      report: vi.fn(async () => {}),
+      reports: vi.fn(async () => reports),
+      turn: vi.fn(async (question: string) => {
+        if (cancelled) return { ask: false, answer: null };
+        const answer = answers.get(question);
+        if (answer) return { ask: false, answer };
+        asking.add(question);
+        return { ask: true, answer: null };
+      }),
+      answer: vi.fn(async (question: string, answer: string) => void answers.set(question, answer)),
+    };
+    return { shared, cancel: () => (cancelled = true) };
+  }
+
+  const quitting: CloseInput = { ...base, quitting: true, windows: 3, confirmTerminateAgents: true };
+  const reports: QuitReport[] = [
+    { window: "main", project: "CertMngr", agents: ["Fix login"], processes: [] },
+    { window: "project-1", project: "CRT-799", agents: ["Add tests", "Tidy up"], processes: [] },
+    { window: "project-2", project: "CRT-670", agents: [], processes: [] },
+  ];
+
+  it("asks about every window's agent sessions once, and the others take the answer", async () => {
+    const { shared } = round(reports);
+    const first = deps([{ button: "resumeOnReopen", checked: false }]);
+    first.d.sharedQuit = shared;
+    first.d.armAutoResumeAgents = vi.fn(async () => {});
+    await expect(decideClose({ ...quitting, agentTasks: [{ id: "a1", title: "Fix login" }] }, first.d)).resolves.toBe(
+      true,
+    );
+    expect(first.asked).toHaveLength(1);
+    expect(String(first.asked[0]!.body)).toContain("Add tests · CRT-799");
+    expect(String(first.asked[0]!.body)).toContain("Fix login · CertMngr");
+
+    const second = deps([]);
+    second.d.sharedQuit = shared;
+    second.d.armAutoResumeAgents = vi.fn(async () => {});
+    const tasks = [
+      { id: "b1", title: "Add tests" },
+      { id: "b2", title: "Tidy up" },
+    ];
+    await expect(decideClose({ ...quitting, agentTasks: tasks }, second.d)).resolves.toBe(true);
+    expect(second.asked).toHaveLength(0);
+    expect(second.d.armAutoResumeAgents).toHaveBeenCalledWith(["b1", "b2"], true);
+  });
+
+  it("asks about every window's running processes once", async () => {
+    const { shared } = round([
+      { window: "main", project: "CertMngr", agents: [], processes: ["AppHost"] },
+      { window: "project-1", project: "CRT-799", agents: [], processes: ["npm dev"] },
+    ]);
+    const first = deps([{ button: "terminate", checked: false }]);
+    first.d.sharedQuit = shared;
+    const input = { ...quitting, confirmTerminate: true, processes: ["AppHost"] };
+    await expect(decideClose(input, first.d)).resolves.toBe(true);
+    expect(String(first.asked[0]!.body)).toContain("npm dev · CRT-799");
+
+    const second = deps([]);
+    second.d.sharedQuit = shared;
+    await expect(decideClose({ ...input, processes: ["npm dev"] }, second.d)).resolves.toBe(true);
+    expect(second.asked).toHaveLength(0);
+  });
+
+  it("closes nothing more once the window that asked cancelled the quit", async () => {
+    const { shared, cancel } = round(reports);
+    cancel();
+    const other = deps([]);
+    other.d.sharedQuit = shared;
+    await expect(decideClose({ ...quitting, agentTasks: [{ id: "b1", title: "Add tests" }] }, other.d)).resolves.toBe(
+      false,
+    );
+    expect(other.asked).toHaveLength(0);
+  });
+
+  it("asks only for its own window when it closes alone", async () => {
+    const { shared } = round(reports);
+    const alone = deps([{ button: "pause", checked: false }]);
+    alone.d.sharedQuit = shared;
+    await expect(
+      decideClose({ ...base, confirmTerminateAgents: true, agentTasks: [{ id: "a1", title: "Fix login" }] }, alone.d),
+    ).resolves.toBe(true);
+    expect(shared.turn).not.toHaveBeenCalled();
+    expect(String(alone.asked[0]!.title)).toContain("Fix login");
+  });
 });

@@ -6,7 +6,8 @@
  * `general.confirmExit` is on, then Terminate / Cancel when Run/Debug processes
  * still run and `run.confirmTerminate` is on, then Save All / Don't Save / Cancel
  * when documents have unsaved changes. Quit confirms once, then the backend
- * closes every window, each of which runs its own checks.
+ * closes every window. Each still settles its own unsaved documents, but agents and processes
+ * are asked about once for every window (`SharedQuit`), by the first window that has some.
  *
  * On macOS the last project or LightEdit window returns to the Welcome screen unless
  * `general.closeWithoutWelcome` is on, in which case it closes. On Windows and Linux that close
@@ -25,6 +26,8 @@ import {
   onIdeEvent,
   type BackgroundCheckout,
   type ProjectInfo,
+  type QuitReport,
+  type QuitTurn,
   type Settings,
 } from "@/platform/ipc";
 import { t, tx } from "@/platform/i18n";
@@ -202,6 +205,42 @@ export interface CloseDeps {
   backgroundWork?: () => Promise<readonly BackgroundCheckout[]>;
   /** Saves their unsaved documents. */
   saveBackground?: () => Promise<void>;
+  /** In a quit, asks each question once for every window. */
+  sharedQuit?: SharedQuit;
+}
+
+/** A quit's questions, asked by one window for all of them (`app_quit_*`). */
+export interface SharedQuit {
+  report: (report: QuitReport) => Promise<void>;
+  /** Every window's report, this one's included. */
+  reports: () => Promise<readonly QuitReport[]>;
+  /** Ask, take another window's answer, or neither when the quit was cancelled. */
+  turn: (question: string) => Promise<QuitTurn>;
+  answer: (question: string, answer: string) => Promise<void>;
+}
+
+const liveSharedQuit: SharedQuit = {
+  report: (report) => commands.appQuitReport(report),
+  reports: () => commands.appQuitReports(),
+  turn: (question) => commands.appQuitTurn(question),
+  answer: (question, answer) => commands.appQuitAnswer(question, answer),
+};
+
+/** Every window's `pick`, each named after its project when more than one window has some. */
+function everyWindow(
+  reports: readonly QuitReport[],
+  pick: (r: QuitReport) => readonly string[],
+  own: readonly string[],
+) {
+  const named = reports.filter((r) => pick(r).length > 0);
+  if (named.length <= 1) return [...own];
+  return named.flatMap((r) => pick(r).map((name) => (r.project ? `${name} · ${r.project}` : name)));
+}
+
+/** The shared quit's turn at `question`; `null` when the window asks only for itself. */
+async function quitTurn(input: CloseInput, deps: CloseDeps, question: string): Promise<QuitTurn | null> {
+  if (!input.quitting || !deps.sharedQuit) return null;
+  return deps.sharedQuit.turn(question).catch(() => null);
 }
 
 /**
@@ -210,6 +249,13 @@ export interface CloseDeps {
  */
 const backgroundWorkOf = async (deps: CloseDeps) => (await deps.backgroundWork?.().catch(() => [])) ?? [];
 
+const backgroundNames = (work: readonly BackgroundCheckout[]) =>
+  work.flatMap((w) => {
+    const where = w.branch ?? basename(w.root);
+    const terminals = w.busyTerminals > 0 ? [tx("Terminal")] : [];
+    return [...w.runs, ...w.debugSessions, ...terminals].map((name) => `${name} · ${where}`);
+  });
+
 async function withBackground(
   input: CloseInput,
   deps: CloseDeps,
@@ -217,11 +263,7 @@ async function withBackground(
 ): Promise<[CloseInput, CloseDeps]> {
   const work = known ?? (await backgroundWorkOf(deps));
   if (!work.length) return [input, deps];
-  const names = work.flatMap((w) => {
-    const where = w.branch ?? basename(w.root);
-    const terminals = w.busyTerminals > 0 ? [tx("Terminal")] : [];
-    return [...w.runs, ...w.debugSessions, ...terminals].map((name) => `${name} · ${where}`);
-  });
+  const names = backgroundNames(work);
   const unsaved = work.reduce((n, w) => n + w.unsaved, 0);
   return [
     {
@@ -264,8 +306,15 @@ async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean
     if (r.checked) await deps.disableConfirmExit().catch(() => {});
   }
   let terminateNames: readonly string[] = [];
-  if (input.confirmTerminate && input.processes.length > 0) {
-    const names = input.processes;
+  const processesTurn =
+    input.confirmTerminate && input.processes.length > 0 ? await quitTurn(input, deps, "processes") : null;
+  if (processesTurn && !processesTurn.ask) {
+    if (processesTurn.answer !== "terminate") return false;
+    terminateNames = input.processes;
+  } else if (input.confirmTerminate && input.processes.length > 0) {
+    const names = processesTurn
+      ? everyWindow(await deps.sharedQuit!.reports(), (r) => r.processes, input.processes)
+      : input.processes;
     const r = await deps.ask({
       title:
         names.length === 1
@@ -281,22 +330,32 @@ async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean
     });
     if (r.button !== "terminate") return false;
     if (r.checked) await deps.disableConfirmTerminate().catch(() => {});
+    if (processesTurn) await deps.sharedQuit!.answer("processes", "terminate").catch(() => {});
     // Terminated after the save question below, so cancelling that keeps the processes alive.
-    terminateNames = names;
+    terminateNames = input.processes;
   }
   const activeAgents = input.agentTasks ?? [];
   let armedAgentIds: string[] = [];
-  if (input.confirmTerminateAgents && activeAgents.length > 0) {
-    const names = activeAgents.map((t) => t.title);
+  const asksAgents = input.confirmTerminateAgents && activeAgents.length > 0;
+  const agentsTurn = asksAgents ? await quitTurn(input, deps, "agents") : null;
+  if (agentsTurn && !agentsTurn.ask) {
+    if (agentsTurn.answer !== "pause" && agentsTurn.answer !== "resumeOnReopen") return false;
+    if (agentsTurn.answer === "resumeOnReopen") {
+      armedAgentIds = activeAgents.map((t) => t.id);
+      await deps.armAutoResumeAgents?.(armedAgentIds, true).catch(() => {});
+    }
+  } else if (asksAgents) {
+    const own = activeAgents.map((t) => t.title);
+    const names = agentsTurn ? everyWindow(await deps.sharedQuit!.reports(), (r) => r.agents, own) : own;
     const r = await deps.ask({
       title:
-        activeAgents.length === 1
+        names.length === 1
           ? t("app.terminateAgents.titleOne", { name: names[0]! })
-          : t("app.terminateAgents.titleMany", { count: activeAgents.length }),
+          : t("app.terminateAgents.titleMany", { count: names.length }),
       body:
-        activeAgents.length === 1
+        names.length === 1
           ? t("app.terminateAgents.bodyOne", { name: names[0]! })
-          : t("app.terminateAgents.bodyMany", { count: activeAgents.length, names: names.join(", ") }),
+          : t("app.terminateAgents.bodyMany", { count: names.length, names: names.join(", ") }),
       buttons: [
         { id: "resumeOnReopen", label: t("app.terminateAgents.resumeOnReopen") },
         { id: "pause", label: t("app.terminateAgents.pause"), primary: true },
@@ -306,6 +365,7 @@ async function confirmClose(input: CloseInput, deps: CloseDeps): Promise<boolean
     });
     if (r.button !== "pause" && r.button !== "resumeOnReopen") return false;
     if (r.checked) await deps.disableConfirmTerminateAgents?.().catch(() => {});
+    if (agentsTurn) await deps.sharedQuit!.answer("agents", r.button).catch(() => {});
     if (r.button === "resumeOnReopen") {
       armedAgentIds = activeAgents.map((t) => t.id);
       await deps.armAutoResumeAgents?.(armedAgentIds, true).catch(() => {});
@@ -392,6 +452,7 @@ const defaultDeps: CloseDeps = {
   runningAgentTasks: () => liveAgentTasks(),
   projectShared: () => commands.projectShared(),
   armAutoResumeAgents: (ids, enabled) => setAgentAutoResumeOnce(ids, enabled),
+  sharedQuit: liveSharedQuit,
   terminate: (kill) => stopRunningProcesses(kill),
   waitForProcesses: async () => {
     // oxlint-disable-next-line no-await-in-loop -- polling must finish one interval before checking processes again
@@ -432,6 +493,24 @@ async function isShared(deps: CloseDeps): Promise<boolean | null> {
 
 async function agentTasksForClose(deps: CloseDeps): Promise<readonly RunningAgentTask[]> {
   return (await deps.runningAgentTasks?.().catch(() => [])) ?? [];
+}
+
+/** What closing this window in a quit would stop, for the window that asks for all of them. */
+async function reportForQuit(deps: CloseDeps): Promise<void> {
+  if (!deps.sharedQuit) return;
+  const s = useProject.getState();
+  const [processes, agents, background] = await Promise.all([
+    processNames(deps),
+    agentTasksForClose(deps),
+    backgroundWorkOf(deps),
+  ]);
+  await deps.sharedQuit
+    .report({
+      project: s.project?.displayName || s.project?.name || null,
+      agents: agents.filter((task) => !sessionWorkOf(task.id)).map((task) => task.title),
+      processes: [...processes, ...backgroundNames(background)],
+    })
+    .catch(() => {});
 }
 
 let closing = false;
@@ -535,6 +614,8 @@ async function onCloseRequested(deps: CloseDeps): Promise<boolean | "quit"> {
         },
       };
     }
+    // Before any window asks, so the one that does can name every window's work.
+    if (quitting) await reportForQuit(deps);
     if (ctx.hasDocumentWindows !== false && !(await closeDocumentWindows())) return await cancel();
     if (useRemoteProgress.getState().location) {
       cancelRemoteConnect();

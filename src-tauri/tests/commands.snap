@@ -208,6 +208,10 @@ app_install_update                           always             desktop      bin
 app_log_location                             always             desktop      bindings sync
 app_metrics                                  always             desktop      bindings async
 app_quit                                     always             desktop      bindings sync
+app_quit_answer                              always             desktop      bindings sync
+app_quit_report                              always             desktop      bindings sync
+app_quit_reports                             always             desktop      bindings async
+app_quit_turn                                always             desktop      bindings async
 app_release_notes                            always             desktop      bindings async
 app_restart                                  always             desktop      bindings sync
 app_update_announcement                      always             desktop      bindings sync
