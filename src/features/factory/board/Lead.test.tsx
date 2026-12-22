@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerActions } from "@/platform/actions";
 import type { FactoryAction, FactorySnapshot } from "@/platform/ipc";
 import { provideTalk, type TalkProps } from "@/workbench/contributions";
 import { emptyBox, useBox } from "../place/context";
@@ -115,6 +116,22 @@ describe("the conversation with the Lead", () => {
     });
     const note = screen.getByRole("button", { name: "Your note is on #50, for the Builder" });
     expect(note.closest("article")).toHaveTextContent("I did.");
+  });
+
+  it("leads to Health from what the Lead says about new suggestions", () => {
+    const open = vi.fn();
+    const dispose = registerActions([{ id: "factory.health.open", title: "Health", run: open }]);
+    show({
+      leadTalk: [
+        say("h", "Lead", "15:06", "2 suggestions wait in Health.", { task: null, kind: "told", change: "health" }),
+        say("o", "Lead", "15:07", "The deposit is in.", { task: null, kind: "told" }),
+      ],
+    });
+    const button = screen.getByRole("button", { name: "Open Health" });
+    expect(button.closest("article")).toHaveTextContent("2 suggestions wait in Health.");
+    fireEvent.click(button);
+    expect(open).toHaveBeenCalledOnce();
+    dispose();
   });
 
   it("says that it does not answer, what waits for it, and starts it again", async () => {

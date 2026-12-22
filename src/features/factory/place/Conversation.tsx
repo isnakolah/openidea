@@ -34,6 +34,9 @@ const ROLES: Record<Role, string> = {
   specialist: "Specialist",
 };
 
+/** What the Lead's word about new suggestions carries as its change. */
+const ABOUT_HEALTH = "health";
+
 /** Puts the caret in the Lead's message box, after `words` when they are not there yet; about `task`, if given. */
 export function writeToLead(task: number | null, words = ""): void {
   if (task !== null) chooseTask(task);
@@ -86,6 +89,13 @@ function Under({
         <small className={styles.about}>
           <TaskRef id={task} />
         </small>
+      )}
+      {message.kind === "told" && message.change === ABOUT_HEALTH && (
+        <div className={styles.ready}>
+          <Button size="small" variant="ghost" onClick={() => void executeAction("factory.health.open")}>
+            Open Health
+          </Button>
+        </div>
       )}
       {passed.map((p) => {
         const role = t(ROLES[p.to]);
