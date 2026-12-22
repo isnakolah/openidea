@@ -1,0 +1,49 @@
+---
+title: "Command line"
+description: "Set up, follow and steer a factory from a terminal or a script."
+---
+
+`openidea-server factory` does the same as the window, with the same rules. Run it on the machine that has the project.
+
+```sh
+openidea-server factory init --project /srv/checkout
+openidea-server factory activate --revision 3
+openidea-server factory status
+openidea-server factory task show 42
+openidea-server factory task comment 42 "@Lead Check keyboard access on mobile"
+openidea-server factory decisions list
+openidea-server factory decision show <id>
+openidea-server factory decision approve <id> --revision 4
+openidea-server factory decision decline <id> --revision 4 --note "Not before the release"
+openidea-server factory pause --reason "Release day"
+openidea-server factory resume
+openidea-server factory log --hours 8
+```
+
+Without `--project`, the current folder is used. The project must be trusted: add `--trust` to `init` once.
+
+`init` reads the project and prints the review. It writes nothing into the project. To change the review, open the project
+in OpenIDEA. `activate` accepts exactly the revision you read.
+
+`approve` and `decline` need the revision you read. When a question has several answers, add `--option`:
+`decision show` lists them.
+
+## With and without the service
+
+If the host's service runs, the commands go to it and work continues. Otherwise a command opens the project itself, does
+its one thing and ends. No agent works then. Start the service with `openidea-server --serve`.
+
+## In scripts
+
+- `--json` prints JSON, also for errors: `{"error": {"kind", "message", "exit"}}`.
+- `--request-id <id>` makes a repeat safe. The same id never acts twice.
+
+| Exit code | Meaning                                        |
+| --------- | ---------------------------------------------- |
+| 0         | Done                                           |
+| 1         | Failed                                         |
+| 2         | Wrong usage                                    |
+| 3         | No such factory, task or decision              |
+| 4         | It changed since you read it. Nothing was done |
+| 5         | Not allowed                                    |
+| 6         | Something it needs is not available            |

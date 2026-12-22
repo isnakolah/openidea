@@ -1,0 +1,46 @@
+---
+title: "命令行"
+description: "在终端或脚本中设置、跟踪和指挥工厂。"
+---
+
+`openidea-server factory` 与窗口中的功能和规则相同。请在项目所在的机器上运行。
+
+```sh
+openidea-server factory init --project /srv/checkout
+openidea-server factory activate --revision 3
+openidea-server factory status
+openidea-server factory task show 42
+openidea-server factory task comment 42 "@Lead Check keyboard access on mobile"
+openidea-server factory decisions list
+openidea-server factory decision show <id>
+openidea-server factory decision approve <id> --revision 4
+openidea-server factory decision decline <id> --revision 4 --note "Not before the release"
+openidea-server factory pause --reason "Release day"
+openidea-server factory resume
+openidea-server factory log --hours 8
+```
+
+不带 `--project` 时使用当前文件夹。项目必须受信任：第一次运行 `init` 时加上 `--trust`。
+
+`init` 读取项目并打印审阅内容，不会向项目写入任何内容。要修改审阅内容，请在 OpenIDEA 中打开项目。`activate` 只接受你读过的那个修订。
+
+`approve` 和 `decline` 需要你读过的修订号。如果问题有多个答案，请加上 `--option`：`decision show` 会列出它们。
+
+## 服务是否运行
+
+如果主机上的服务正在运行，命令会交给它，工作会继续。否则命令自行打开项目，完成一件事后结束，这时没有 agent 在工作。用 `openidea-server --serve` 启动服务。
+
+## 在脚本中使用
+
+- `--json` 输出 JSON，错误也是：`{"error": {"kind", "message", "exit"}}`。
+- `--request-id <id>` 让重复执行变得安全：同一个 id 不会生效两次。
+
+| 退出码 | 含义                             |
+| ------ | -------------------------------- |
+| 0      | 完成                             |
+| 1      | 失败                             |
+| 2      | 用法错误                         |
+| 3      | 没有这个工厂、任务或决定         |
+| 4      | 在你阅读之后已改变，未做任何操作 |
+| 5      | 不允许                           |
+| 6      | 所需的东西当前不可用             |

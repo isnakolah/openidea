@@ -1,0 +1,31 @@
+---
+title: "Decisions and access"
+description: "What the Lead decides, what always comes to you, and what each agent may touch."
+---
+
+## Delegation
+
+When you accept the review you hand the Lead a goal and say what the team may change, what it may change on request, and
+what is protected. You can change this later. The Lead decides inside it and does not ask.
+
+These always come to you:
+
+- a change to something protected
+- raising a limit
+- a result only a person can judge
+
+## Answer a decision
+
+A decision shows the question, the Lead's recommendation, the reasons and, for a protected change, the diff. The diff is
+not applied yet. An approval covers that one change to that one task.
+
+Each decision has a revision. If it changed after you read it, your answer is refused and nothing happens.
+
+## What an agent may touch
+
+Each task lists the files it may change. OpenIDEA checks every tool call of the agents that support it, and reads the
+whole diff again at the handover and before landing. A change outside the task is refused there. An agent that needs more
+asks for access. The Lead can grant it for the task when it is inside the delegation, and the access ends with the task.
+
+This is not a sandbox. A shell command an agent runs has the rights of your user account. Use a separate account or a
+server when a project needs a stronger wall.

@@ -97,6 +97,21 @@
                 "pages": ["en/guide/agents", "en/guide/mcp", "en/guide/agent-resources"]
               },
               {
+                "group": "Software factory",
+                "pages": [
+                  "en/guide/software-factory/index",
+                  "en/guide/software-factory/start",
+                  "en/guide/software-factory/board",
+                  "en/guide/software-factory/decisions",
+                  "en/guide/software-factory/limits",
+                  "en/guide/software-factory/design",
+                  "en/guide/software-factory/server",
+                  "en/guide/software-factory/command-line",
+                  "en/guide/software-factory/recovery",
+                  "en/guide/software-factory/known-limits"
+                ]
+              },
+              {
                 "group": "Remote development",
                 "pages": [
                   "en/guide/remote/ssh",
@@ -332,6 +347,21 @@
               {
                 "group": "AI",
                 "pages": ["zh/guide/agents", "zh/guide/mcp", "zh/guide/agent-resources"]
+              },
+              {
+                "group": "软件工厂",
+                "pages": [
+                  "zh/guide/software-factory/index",
+                  "zh/guide/software-factory/start",
+                  "zh/guide/software-factory/board",
+                  "zh/guide/software-factory/decisions",
+                  "zh/guide/software-factory/limits",
+                  "zh/guide/software-factory/design",
+                  "zh/guide/software-factory/server",
+                  "zh/guide/software-factory/command-line",
+                  "zh/guide/software-factory/recovery",
+                  "zh/guide/software-factory/known-limits"
+                ]
               },
               {
                 "group": "远程开发",

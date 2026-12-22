@@ -1,0 +1,50 @@
+---
+title: "Start a factory"
+description: "Set up a factory for a project you have or a new one, and review everything before it is written."
+---
+
+## In a project you have
+
+Open the project, trust it, and choose **Set Up a Software Factory…** on the board. The factory reads what the project
+already says:
+
+- Git history, the README and other documents, TODO notes, and the commands that build and test it
+- issue trackers you are already signed in to
+- earlier agent sessions of this project on this computer
+
+You see what is being read, what was skipped and why. You can cancel at any time.
+
+If Claude Code is installed, it may be asked once to sum up the findings. They are then sent to that agent's provider,
+as in any agent task. Without it the review is built from the files alone and says what is missing. Files that hold
+secrets are never opened, and text that looks like a secret is removed.
+
+## Review it once
+
+The review shows the plan, finished and open work with where each came from, places where two sources disagree, a few
+questions that already have an answer, the limits, and the exact files that will be written to `.openidea/factory/`.
+Change what is wrong, then accept the whole.
+
+- Merge or split cards, say who did the work, attach a commit or ticket, or leave a card out.
+- **Not sure** leaves a question to the Lead, who finds out first.
+- Add a folder or file that should be read as well, also from outside the project. It is only read.
+
+Nothing is written into the project before you accept. A review you leave is still there after a restart. If it changed
+since you last read it, accepting is refused and you see the new version.
+
+After you accept, the factory also keeps its record there up to date, and the
+[design book](/en/guide/software-factory/design) in `.openidea/design/`. Commit both folders like other files.
+
+## A new project
+
+Choose **New Factory Project** on the Welcome screen and say what you want built. You get the same review, and
+the project's folder is made only when you accept it. Accepting also makes the first commit, because every task works in
+its own worktree. For a web app that commit holds a small HTML starter. Other kinds start empty, and the first task sets
+the project up.
+
+## A project another tool runs
+
+If Quipu manages the project, the board shows its tasks read-only. Nothing is changed there,
+and no factory is started beside it.
+
+**Sync Now** reads its board again. **Plan a Move…** lists the Issues that would come across, the ones to finish there
+first, and the steps. It only shows this; you do the move yourself.
