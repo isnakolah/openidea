@@ -77,3 +77,28 @@ button.key:hover {
   margin: 0;
   padding-inline-start: 18px;
 }
+.changed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 26px;
+  margin: 0;
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+  color: var(--link);
+  font-size: var(--fs-small);
+}
+.changed > i {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--info);
+}
+.changed > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

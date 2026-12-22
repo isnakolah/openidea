@@ -19384,6 +19384,8 @@
   "Less": "收起",
   "Reported by {by}": "由 {by} 报告",
   "Reported by {by}, {priority} priority": "由 {by} 报告，优先级 {priority}",
+  "{money}, {tokens} tokens": "{money}，{tokens} 个令牌",
+  "Changed {age} ago: {what}": "{age}前有变更：{what}",
   "Opens the ticket": "打开工单",
   "Now with": "当前负责",
   "You, to answer": "你，等待回答",

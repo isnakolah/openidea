@@ -12753,6 +12753,8 @@
   "Less": "Less",
   "Reported by {by}": "Reported by {by}",
   "Reported by {by}, {priority} priority": "Reported by {by}, {priority} priority",
+  "{money}, {tokens} tokens": "{money}, {tokens} tokens",
+  "Changed {age} ago: {what}": "Changed {age} ago: {what}",
   "Opens the ticket": "Opens the ticket",
   "Now with": "Now with",
   "You, to answer": "You, to answer",

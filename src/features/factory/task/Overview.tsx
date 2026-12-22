@@ -6,6 +6,7 @@ import { MessageText } from "../shared/MessageText";
 import type { Need } from "../shared/needs";
 import { LinkedText, TaskRef } from "../shared/ui";
 import { TaskActivity } from "./Activity";
+import { useLooked } from "../board/updates";
 import { Checks } from "./Checks";
 import { useTicket } from "./jira";
 import { JiraText } from "./JiraText";
@@ -102,6 +103,9 @@ export function Overview({
   const { card, ticket } = detail;
   const decision = waitingDecision(detail, factory.decisions);
   const issue = useTicket(ticket?.key ?? card.ticket ?? null);
+  // Opening the task took the change off its card; the page says it as long as it is open.
+  const looked = useLooked((s) => (s.task === card.id ? s.update : null));
+  const changed = factory.cards.find((c) => c.id === card.id)?.update ?? looked;
   return (
     <div className={styles.overview}>
       <div className={styles.main} data-task-scroll="" tabIndex={-1}>
@@ -111,7 +115,15 @@ export function Overview({
             <MessageText text={detail.goal || card.title} />
           </div>
           <Agreed detail={detail} />
-          {ticket && <JiraText key={ticket.key} ticket={ticket} issue={issue} open={card.state === "planned"} />}
+          {ticket && (
+            <JiraText
+              key={ticket.key}
+              ticket={ticket}
+              issue={issue}
+              open={card.state === "planned"}
+              update={changed?.source === "Jira" ? changed : null}
+            />
+          )}
           {detail.findings && (
             <section className={styles.section}>
               <h2>{tx("What it found")}</h2>
