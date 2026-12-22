@@ -59,6 +59,22 @@ export function parseComparison(output: readonly string[]): Comparison | null {
       expected: lines[exp]!.replace(/^\s*Expected:\s*/, ""),
       actual: lines[rec]!.replace(/^\s*Received:\s*/, ""),
     };
+  // Vitest, a single value: the lines under `- Expected:`, then those under `+ Received:`.
+  const minus = lines.findIndex((l) => /^\s*- Expected:\s*$/.test(l));
+  const plus = minus >= 0 ? lines.findIndex((l, i) => i > minus && /^\s*\+ Received:\s*$/.test(l)) : -1;
+  if (plus > minus) {
+    const end = lines.findIndex((l, i) => i > plus + 1 && !l.trim());
+    return {
+      expected: lines
+        .slice(minus + 1, plus)
+        .join("\n")
+        .trim(),
+      actual: lines
+        .slice(plus + 1, end < 0 ? lines.length : end)
+        .join("\n")
+        .trim(),
+    };
+  }
   // Go testify: `expected: x` then `actual  : y`.
   const gexp = lines.findIndex((l) => /^\s*(?:Error:\s+Not equal:\s*)?expected:\s/.test(l));
   const gact = gexp >= 0 ? lines.findIndex((l, i) => i > gexp && /^\s*actual\s*:\s/.test(l)) : -1;
