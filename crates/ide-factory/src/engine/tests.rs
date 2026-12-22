@@ -616,6 +616,64 @@ fn a_result_only_a_person_can_judge_waits_for_them() {
 }
 
 #[test]
+fn the_person_has_checks_run_again() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Drag"));
+    let again = |checks: &[&str]| FactoryAction::RunChecks {
+        task: id,
+        checks: checks.iter().map(|k| (*k).to_owned()).collect(),
+    };
+    assert!(w.you(again(&[])).is_err(), "nothing is built yet");
+    w.state.tasks.get_mut(&id).unwrap().person_judges = vec!["Does it feel right?".into()];
+    w.build(id);
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    let first = &w.task(id).checks[0];
+    assert_eq!((first.by.as_deref(), first.at_ms.is_some()), (Some("Tester-1"), true));
+    assert!(w.you(again(&["c9"])).is_err());
+    assert!(w.by("Lead", again(&[])).is_err());
+
+    w.you(again(&["c1"])).unwrap();
+    assert_eq!(w.state.waiting().count(), 0, "the question is taken back");
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Testing, Some("Tester-1")));
+    let states: Vec<CheckState> = w.task(id).checks.iter().map(|k| k.state).collect();
+    assert_eq!(states, [CheckState::NotRun, CheckState::Passed]);
+    assert!(w.task(id).checks[0].by.is_none() && w.task(id).checks[0].proof.is_empty());
+    // Whoever tests it is told, and nobody else is brought in.
+    w.start_all();
+    w.you(again(&[])).unwrap();
+    assert_eq!(w.task(id).holder(), Some("Tester-1"));
+    assert!(w.task(id).checks.iter().all(|k| k.state == CheckState::NotRun));
+    w.report(id, &[]).unwrap();
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    assert_eq!(w.state.waiting().count(), 1, "it is asked again");
+}
+
+#[test]
+fn what_is_being_put_right_is_not_run_again() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Drag"));
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    let mut results = w.all(id, CheckState::Failed, Some(FailureCause::Product));
+    results[1].state = CheckState::Passed;
+    w.reports(id, results, vec![]).unwrap();
+    assert_eq!(w.is(id), TaskState::Building);
+    let check = &w.task(id).checks[0];
+    assert_eq!((check.cause, check.by.as_deref()), (Some(FailureCause::Product), Some("Tester-1")));
+    assert_eq!(w.task(id).checks[1].cause, None);
+    let error = w.you(FactoryAction::RunChecks { task: id, checks: vec![] }).unwrap_err();
+    assert!(error.message.contains("put right"), "{}", error.message);
+}
+
+#[test]
+fn a_check_recorded_by_an_earlier_build_is_read() {
+    let old = r#"{"id":"c1","text":"It opens","state":"passed","note":null,"expected":null,"candidate":"A","proof":[],"fromComment":false}"#;
+    let check: TaskCheck = serde_json::from_str(old).unwrap();
+    assert_eq!((check.cause, check.by, check.at_ms), (None, None, None));
+}
+
+#[test]
 fn an_answer_to_an_older_question_is_refused() {
     let mut w = World::new(1, 1);
     let id = w.add(new_task("Drag"));
@@ -1354,7 +1412,10 @@ pub(crate) fn anything(state: &State, dice: &mut Dice) -> (Actor, FactoryAction)
         }
         4 => (lead, A::Assign { task, member: name }),
         5 => (person, A::SetAside { task, reason: "Later".into() }),
-        6 => (lead, A::TakeBack { task }),
+        6 => match dice.roll(2) {
+            0 => (person, A::RunChecks { task, checks: vec![] }),
+            _ => (lead, A::TakeBack { task }),
+        },
         7 => (someone, A::Take { task }),
         8 => (someone, A::Stuck { task, reason: "No idea".into() }),
         9 => (person, A::Pause { reason: None }),
