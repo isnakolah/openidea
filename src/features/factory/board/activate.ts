@@ -20,19 +20,21 @@ import { TEAM_TAB } from "../place/source";
 import { ALL_LIVE } from "../place/views";
 import { act, useFactory } from "../store";
 import { BoardEditor } from "./Board";
-import { isFixed } from "./model";
+import { isFixed, NO_FILTER } from "./model";
 import { startAnnouncing } from "./notify";
 import { PlanEditor } from "./Plan";
 import { askBeforeQuit, resumeAfterQuit } from "./leaving";
 import { QuitDialog } from "./Quit";
 import { sessionWork } from "./sessions";
-import { FactoryActivity, FactoryAttention } from "./Status";
+import { FactoryActivity, FactoryAttention, FactoryCrumbs } from "./Status";
 import { BOARD, keepTabs, openTab, PLAN } from "./tabs";
 import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
 import { usePlanView } from "./planView";
-import { setView } from "./view";
+import { keepSeen, markSeen, readOutside } from "./updates";
+import { setView, viewOf } from "./view";
+import { openWorkView } from "./workViews";
 
 const changeable = () => {
   const { factory } = useFactory.getState();
@@ -99,6 +101,13 @@ export function activateBoard(): () => void {
       singleton: true,
     }),
     registerStatusItem({
+      id: "factory.crumbs",
+      align: "left",
+      priority: 1,
+      component: FactoryCrumbs,
+      title: "Software Factory: Place",
+    }),
+    registerStatusItem({
       id: "factory.attention",
       align: "right",
       priority: 20,
@@ -122,11 +131,67 @@ export function activateBoard(): () => void {
         keywords: ["board", "cards", "tasks", "kanban", "software factory"],
         when: "factoryOpen || factoryKept || factoryUnread",
         keyWhen: "factoryOpen || factoryKept || factoryUnread",
+        run: () => openWorkView("board"),
+      },
+      {
+        id: "factory.board.done",
+        title: "Show or Collapse Done",
+        description: "The board's last column: every finished task, or a strip with their number",
+        category: "Software Factory",
+        keywords: ["finished", "column", "board"],
+        when: "factoryOpen",
+        run: async ({ arg }) => {
+          const project = useFactory.getState().factory?.projectId;
+          if (!project) return;
+          const open = (arg as { open?: boolean } | undefined)?.open ?? !viewOf(project).doneOpen;
+          setView(project, { doneOpen: open });
+          await openWorkView("board");
+        },
+      },
+      {
+        id: "factory.board.newTask",
+        title: "New Factory Task…",
+        description: "Writes a card by hand",
+        category: "Software Factory",
+        icon: "plus",
+        keywords: ["card", "add", "plan"],
+        when: "factoryOpen",
+        enabled: changeable,
+        run: async () => {
+          await openWorkView("board");
+          const project = useFactory.getState().factory?.projectId;
+          if (project) setView(project, { adding: true });
+        },
+      },
+      {
+        id: "factory.updates.show",
+        title: "Show Only Updates",
+        description: "The cards that changed in Jira or Azure DevOps since you last looked",
+        category: "Software Factory",
+        keywords: ["jira", "azure devops", "changes", "filter"],
+        when: "factoryOpen",
         run: async () => {
           const project = useFactory.getState().factory?.projectId;
-          if (project) setView(project, { resume: false });
-          await openTab(BOARD);
+          if (project) setView(project, { filter: { ...NO_FILTER, updates: true }, searching: false });
+          await openWorkView("board");
         },
+      },
+      {
+        id: "factory.updates.seen",
+        title: "Mark Every Update as Seen",
+        category: "Software Factory",
+        when: "factoryOpen",
+        enabled: () => changeable() && useFactory.getState().factory!.cards.some((c) => c.update),
+        run: async () => void (await markSeen([])),
+      },
+      {
+        id: "factory.outside.read",
+        title: "Read Jira and Azure DevOps Now",
+        category: "Software Factory",
+        icon: "refresh",
+        keywords: ["sync", "refresh", "tickets", "pull requests"],
+        when: "factoryOpen",
+        run: readOutside,
       },
       {
         id: "factory.plan.open",
@@ -217,6 +282,7 @@ export function activateBoard(): () => void {
     keepContext(),
     keepTabs(),
     keepKept(),
+    keepSeen(),
     startAnnouncing(),
     useI18n.subscribe(notifyTabTitlesChanged),
   ];

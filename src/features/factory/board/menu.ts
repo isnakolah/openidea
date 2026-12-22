@@ -4,9 +4,11 @@ import { executeAction } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
 import { writeClipboardText } from "@/platform/clipboard";
 import { openExternalUrl } from "@/platform/openUrl";
-import type { TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
+import type { Decision, TaskCard, TaskChange, TaskPriority, TaskSize } from "@/platform/ipc";
 import type { MenuItem } from "@/ui";
+import { notifications } from "@/workbench/contributions";
 import { writeToLead } from "../place/Conversation";
+import { answerDecision, inOrder, wantsWords } from "../shared/decide";
 import { act } from "../store";
 import { reorder } from "./model";
 
@@ -44,6 +46,9 @@ const PRIORITIES: [TaskPriority, string][] = [
   ["low", "Low"],
 ];
 
+/** A row with words of its own. */
+type ItemRow = Extract<MenuItem, { kind?: "item" }>;
+
 export interface CardMenuContext {
   /** The order of Planned as it is now. */
   planned: readonly number[];
@@ -51,11 +56,35 @@ export interface CardMenuContext {
   offline: boolean;
   /** Nothing can be changed. */
   fixed: boolean;
+  /** The question the card waits with. */
+  ask?: Decision;
 }
 
-export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuContext): MenuItem[] {
-  const open: MenuItem = {
+/** The question's answers. The ones that want words are given on the task's page, which asks for them. */
+function answers(ask: Decision, open: ItemRow): MenuItem[] {
+  return [
+    { kind: "header", label: ask.question, verbatim: true },
+    ...inOrder(ask.options)
+      .filter((option) => !wantsWords(option))
+      .map((option): MenuItem => ({
+        label: option.label,
+        hint: option.detail ?? undefined,
+        run: () => void answer(ask, option.id),
+      })),
+    { label: "Answer on Its Page", disabled: open.disabled, run: open.run },
+    { kind: "separator" },
+  ];
+}
+
+async function answer(ask: Decision, option: string): Promise<void> {
+  if ((await answerDecision(ask, option)) === "stale")
+    notifications().notify({ level: "info", title: tx("The question changed in the meantime. Read it again.") });
+}
+
+export function cardMenu(card: TaskCard, { planned, offline, fixed, ask }: CardMenuContext): MenuItem[] {
+  const open: ItemRow = {
     label: "Open",
+    shortcut: formatBinding("Enter"),
     disabled: offline,
     run: () => void executeAction("factory.task.open", { task: card.id }),
   };
@@ -71,10 +100,22 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuCo
   };
   if (card.mirror) return mirrorMenu(card, open, copy, fixed);
   const pr = card.pullRequest?.url;
-  const review: MenuItem[] = pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : [];
+  const { ticket } = card;
+  const elsewhere: MenuItem[] = [
+    ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
+    ...(ticket
+      ? [
+          {
+            label: tx`Open ${ticket} in Jira`,
+            verbatim: true,
+            run: () => void executeAction("jira.ticket.openByKey", ticket),
+          },
+        ]
+      : []),
+  ];
   // Another tool runs the project: what it alone may change is not offered at all.
   if (fixed && !offline) return [open, { kind: "separator" }, copy];
-  if (card.state === "done") return [open, talk, ...review, { kind: "separator" }, copy];
+  if (card.state === "done") return [open, talk, ...elsewhere, { kind: "separator" }, copy];
   const at = planned.indexOf(card.id);
   const move = (index: number) => () => void orderPlanned(reorder(planned, card.id, index));
   const order: MenuItem[] =
@@ -92,9 +133,10 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuCo
           { kind: "separator" },
         ];
   return [
+    ...(ask && !fixed ? answers(ask, open) : []),
     open,
     talk,
-    ...review,
+    ...elsewhere,
     { kind: "separator" },
     ...order,
     {
@@ -132,7 +174,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuCo
 }
 
 /** A Jira ticket the board only shows: it is opened, handed to the team or followed to Jira. */
-function mirrorMenu(card: TaskCard, open: MenuItem, copy: MenuItem, fixed: boolean): MenuItem[] {
+function mirrorMenu(card: TaskCard, open: ItemRow, copy: MenuItem, fixed: boolean): MenuItem[] {
   const jira = card.external?.url;
   const pr = card.mirror?.pullRequests[0]?.url;
   return [
@@ -148,5 +190,15 @@ function mirrorMenu(card: TaskCard, open: MenuItem, copy: MenuItem, fixed: boole
     ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
     { kind: "separator" },
     copy,
+    ...(card.mirror?.kind === "following"
+      ? [
+          {
+            label: "Stop Following",
+            hint: tx("It leaves the board. You find it again under what was set aside."),
+            disabled: fixed,
+            run: () => void act({ type: "setAside", task: card.id, reason: "" }),
+          },
+        ]
+      : []),
   ];
 }

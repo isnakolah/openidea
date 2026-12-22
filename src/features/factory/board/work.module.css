@@ -1,0 +1,165 @@
+/* The row over the Work tab: its views, then what the shown one can do. */
+
+.bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.views {
+  display: flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+
+.view {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg-secondary);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.view:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.view[aria-current="page"] {
+  background: var(--bg-toolbar-pressed);
+  color: var(--fg-strong);
+}
+
+.view:focus-visible,
+.only:focus-visible,
+.sync:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+.info {
+  background: var(--info);
+}
+
+.own {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The board's own controls */
+
+.tools {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-0-5);
+  font-size: var(--fs-ui);
+}
+
+.search {
+  width: 180px;
+  height: 28px;
+  margin-right: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-small);
+  outline: 0;
+  background: var(--bg-input);
+  color: var(--fg);
+  font: inherit;
+}
+
+.search:focus {
+  border-color: var(--accent);
+}
+
+.only,
+.sync {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1-5);
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.only:hover,
+.sync:hover,
+.sync[aria-expanded="true"] {
+  background: var(--bg-toolbar-hover);
+}
+
+.only[aria-pressed="true"] {
+  background: var(--bg-toolbar-selected);
+  color: var(--fg-strong);
+}
+
+.sync {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.sync.late {
+  color: var(--warning);
+}
+
+/* A narrow tab keeps the views and the counts; how fresh Jira is stays in the tooltip. */
+@container work (max-width: 820px) {
+  .sync > span {
+    display: none;
+  }
+
+  .search {
+    width: 120px;
+  }
+}
+
+/* Beside a wide conversation the controls take a line of their own. */
+@container work (max-width: 640px) {
+  .bar {
+    flex-wrap: wrap;
+    height: auto;
+    padding-block: 5px;
+  }
+
+  .views {
+    flex: 1;
+    overflow: hidden;
+  }
+
+  .own {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .own:empty {
+    display: none;
+  }
+}

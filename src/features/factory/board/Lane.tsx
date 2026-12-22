@@ -1,10 +1,11 @@
 import clsx from "clsx";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
-import type { TaskCard } from "@/platform/ipc";
-import { registerDropTarget, tooltipAttrs } from "@/ui";
+import type { Decision, TaskCard } from "@/platform/ipc";
+import { Icon, registerDropTarget, tooltipAttrs } from "@/ui";
+import { StatusGlyph } from "../shared/StatusChip";
 import { Card } from "./Card";
-import { dropIndex, type Lane as LaneModel } from "./model";
+import { dropIndex, isMovable, isNewlyDone, type Holder, type Lane as LaneModel } from "./model";
 import { keepScroll, keptScroll } from "./view";
 import styles from "./board.module.css";
 
@@ -17,15 +18,23 @@ export interface LaneProps {
   project: string;
   lane: LaneModel;
   title: string;
-  /** Beside the name: "3 of 3", "6 versions". */
+  /** Beside the name; not while the cards are still to come. */
+  count: number | null;
+  /** At the right of the head: "in the Lead's order". */
   note?: string | null;
   /** Said in place of cards. */
-  empty: ReactNode;
+  empty?: ReactNode;
+  /** Cards that are still being read, drawn as empty shapes. */
+  ghosts?: number;
   now: number;
   selected: number | null;
   tabbable: number | null;
   stale: boolean;
   unsized: boolean;
+  still: boolean;
+  holders: ReadonlyMap<number, Holder | null>;
+  asks: ReadonlyMap<number, Decision>;
+  stuck: ReadonlySet<number>;
   arrived: ReadonlySet<number>;
   headerAction?: ReactNode;
   footer?: ReactNode;
@@ -33,7 +42,8 @@ export interface LaneProps {
   onSelect: (card: TaskCard) => void;
   onMenu: (card: TaskCard, at: { x: number; y: number }) => void;
   onGrab?: (card: TaskCard, e: PointerEvent<HTMLElement>) => void;
-  /** A card was dropped before the card at `index`. */
+  onHand?: (card: TaskCard) => void;
+  /** A card was dropped before the movable card at `index`. */
   onDrop?: (id: number, index: number) => void;
 }
 
@@ -53,9 +63,8 @@ function anchorOf(el: HTMLElement): Anchor | null {
 }
 
 export function Lane(props: LaneProps) {
-  const { project, lane, title, note, empty, now, selected, tabbable, stale, unsized, arrived, footer, headerAction } =
-    props;
-  const { onOpen, onSelect, onMenu, onGrab, onDrop } = props;
+  const { project, lane, title, count, note, empty, ghosts = 0, now, selected, tabbable, footer, headerAction } = props;
+  const { stale, unsized, still, holders, asks, stuck, arrived, onOpen, onSelect, onMenu, onGrab, onHand, onDrop } = props;
   const tx = useTx();
   const { cards, state, limit } = lane;
   const list = useRef<HTMLDivElement>(null);
@@ -63,6 +72,8 @@ export function Lane(props: LaneProps) {
   const [grown, setGrown] = useState(STEP);
   const drawn = Math.max(grown, cards.findIndex((c) => c.id === selected) + 10);
   const [dropAt, setDropAt] = useState<number | null>(null);
+  /** The cards with a place in the order: a question above them and the Jira tickets below have none. */
+  const movable = cards.slice(0, drawn).filter(isMovable);
 
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = keptScroll(project, state);
@@ -90,7 +101,7 @@ export function Lane(props: LaneProps) {
     if (!takesCards || !el) return;
     const indexAt = (y: number) =>
       dropIndex(
-        [...el.querySelectorAll("[data-card]")].map((c) => c.getBoundingClientRect()),
+        [...el.querySelectorAll("[data-moves] > [data-card]")].map((c) => c.getBoundingClientRect()),
         y,
       );
     return registerDropTarget(el, {
@@ -113,26 +124,18 @@ export function Lane(props: LaneProps) {
   return (
     <section className={styles.lane} aria-labelledby={heading} data-lane={state}>
       <header className={styles.laneHead}>
+        <StatusGlyph state={state} />
         <h2 id={heading}>{title}</h2>
-        {note && (
-          <span className={styles.laneNote} {...tooltipAttrs(note, undefined, true)}>
-            {note}
-          </span>
-        )}
-        <span className={styles.grow} />
-        {headerAction}
-        {limit !== null && (
+        {count !== null && (
           <span
-            className={styles.dots}
-            role="img"
-            aria-label={tx`${lane.total} of ${limit} places used`}
-            {...tooltipAttrs(tx`${lane.total} of ${limit} places used`, undefined, true)}
+            className={styles.count}
+            {...tooltipAttrs(limit === null ? undefined : tx`${lane.total} of ${limit} places used`, undefined, true)}
           >
-            {Array.from({ length: Math.min(limit, 8) }, (_, i) => (
-              <i key={i} className={clsx(i < lane.total && styles.used)} />
-            ))}
+            {count}
           </span>
         )}
+        <span className={styles.laneNote}>{note}</span>
+        {headerAction}
       </header>
       <div
         ref={list}
@@ -144,29 +147,97 @@ export function Lane(props: LaneProps) {
           if (drawn < cards.length && el.scrollHeight - el.scrollTop - el.clientHeight < 800) setGrown(drawn + STEP);
         }}
       >
-        {cards.slice(0, drawn).map((card, i) => (
-          <div key={card.id} data-slot={card.id} className={clsx(styles.slot, dropAt === i && styles.dropBefore)}>
+        {cards.slice(0, drawn).map((card) => (
+          <div
+            key={card.id}
+            data-slot={card.id}
+            data-moves={isMovable(card) ? "" : undefined}
+            className={clsx(
+              styles.slot,
+              dropAt !== null && card.id === movable[dropAt]?.id && styles.dropBefore,
+              dropAt !== null && dropAt >= movable.length && card === movable.at(-1) && styles.dropAfter,
+            )}
+          >
             <Card
               card={card}
               now={now}
+              who={holders.get(card.id)}
+              ask={asks.get(card.id)}
               selected={card.id === selected}
               tabbable={card.id === tabbable}
               stale={stale}
               unsized={unsized}
+              still={still}
+              stuck={stuck.has(card.id)}
               arrived={arrived.has(card.id)}
               onOpen={onOpen}
               onSelect={onSelect}
               onMenu={onMenu}
-              onGrab={onGrab}
+              onGrab={isMovable(card) ? onGrab : undefined}
+              onHand={onHand}
             />
           </div>
         ))}
-        {dropAt !== null && dropAt >= Math.min(drawn, cards.length) && (
-          <i className={styles.dropEnd} aria-hidden="true" />
-        )}
+        {dropAt !== null && movable.length === 0 && <i className={styles.dropEnd} aria-hidden="true" />}
+        {Array.from({ length: ghosts }, (_, i) => (
+          <div key={i} className={styles.ghost} aria-hidden="true">
+            <i />
+            <i />
+          </div>
+        ))}
         {cards.length === 0 && empty}
         {footer}
       </div>
     </section>
+  );
+}
+
+/** Done while it is closed: a strip with its count. */
+export function DoneRail({
+  cards,
+  title,
+  counted,
+  onOpen,
+  onBack,
+}: {
+  cards: readonly TaskCard[];
+  title: string;
+  /** Says how many; not while the cards are still to come. */
+  counted: boolean;
+  onOpen: () => void;
+  /** The left arrow goes back to the cards. */
+  onBack: () => void;
+}) {
+  const tx = useTx();
+  const { length } = cards;
+  const news = cards.some(isNewlyDone);
+  return (
+    <button
+      type="button"
+      className={styles.rail}
+      data-lane="done"
+      aria-expanded="false"
+      aria-label={!counted ? tx("Show Done") : length === 1 ? tx("Show Done, 1 task") : tx`Show Done, ${length} tasks`}
+      aria-description={news ? tx("Something was finished since you last looked") : undefined}
+      onClick={onOpen}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowLeft" || e.metaKey || e.ctrlKey || e.altKey) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onBack();
+      }}
+      {...tooltipAttrs("Show Done")}
+    >
+      <Icon name="chevron-left" size={16} />
+      {counted && <span className={styles.count}>{length}</span>}
+      {news && (
+        <i
+          aria-hidden="true"
+          className={styles.news}
+          {...tooltipAttrs("Something was finished since you last looked")}
+        />
+      )}
+      <span className={styles.railName}>{title}</span>
+    </button>
   );
 }
