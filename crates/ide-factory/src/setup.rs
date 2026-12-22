@@ -693,7 +693,9 @@ fn questions(setup: &Setup, e: &Evidence, u: &Understood) -> Vec<SetupQuestion> 
             "service" => Some(("Who may call it?", &["Programs on this computer", "Whoever has a key", "Anyone"])),
             _ => None,
         };
+        // An agent that read it asked what it needed to know, maybe nothing.
         if u.questions.is_empty()
+            && u.wants.is_empty()
             && let Some((question, options)) = usual
         {
             ask("usual", question.into(), list(options), None);

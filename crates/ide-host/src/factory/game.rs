@@ -111,10 +111,20 @@ pub struct Played {
     pub wrong: Option<String>,
 }
 
-/// Plays every play test of the game at `root`, for a merge. `None` when nothing here can run it.
-pub async fn play_suite(root: &Path, cancel: &CancellationToken) -> IdeResult<Option<Vec<Played>>> {
+/// What [`play_suite`] calls the game itself, when it did not get as far as its tests.
+const WHOLE_GAME: &str = "The game";
+
+/// Plays the play tests of the game at `root`, for a merge: those named in `only`, else all. `None`
+/// when nothing here can run it.
+pub async fn play_suite(
+    root: &Path,
+    only: Option<&[String]>,
+    cancel: &CancellationToken,
+) -> IdeResult<Option<Vec<Played>>> {
     let (from, token) = (root.to_owned(), cancel.clone());
-    let played = tokio::task::spawn_blocking(move || play_all(&from, |_: &PlayTest| true, false, None, &token))
+    let only = only.filter(|names| !names.iter().any(|n| n == WHOLE_GAME)).map(<[String]>::to_vec);
+    let wanted = move |test: &PlayTest| only.as_ref().is_none_or(|names| names.contains(&test.name));
+    let played = tokio::task::spawn_blocking(move || play_all(&from, wanted, false, None, &token))
         .await
         .map_err(|e| IdeError::internal(e.to_string()))?;
     match played {
@@ -128,7 +138,7 @@ pub async fn play_suite(root: &Path, cancel: &CancellationToken) -> IdeResult<Op
                 .collect(),
         )),
         Err(Unplayed::NoRunner(_)) => Ok(None),
-        Err(Unplayed::Broken(why)) => Ok(Some(vec![Played { name: "The game".into(), wrong: Some(why) }])),
+        Err(Unplayed::Broken(why)) => Ok(Some(vec![Played { name: WHOLE_GAME.into(), wrong: Some(why) }])),
         Err(Unplayed::Error(e)) => Err(e),
     }
 }
@@ -178,18 +188,15 @@ pub fn name_of(task: u32, check: &str) -> String {
     format!("#{task} {check}")
 }
 
-/// Whether a play test's `check` means this one: by its name ([`name_of`]) or its words. An id alone
-/// says too little, because every task has its own `c1`.
+/// Whether a play test's `check` means this one: by its name ([`name_of`]), with or without words
+/// about what it looks at, or by the check's own words, whatever the capitals and punctuation. An id
+/// alone says too little, because every task has its own `c1`.
 fn names(check: &TaskCheck, task: u32, said: &str) -> bool {
-    same_words(said, &name_of(task, &check.id)) || same_words(said, &check.text)
-}
-
-/// The same check, whatever its capitals and punctuation.
-fn same_words(a: &str, b: &str) -> bool {
     let words = |s: &str| {
         s.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(str::to_lowercase).collect::<Vec<_>>()
     };
-    words(a) == words(b)
+    let said = words(said);
+    said.starts_with(&words(&name_of(task, &check.id))) || said == words(&check.text)
 }
 
 fn result(check: &TaskCheck, state: CheckState, note: String, proof: Vec<Proof>) -> CheckResult {
@@ -203,11 +210,17 @@ fn result(check: &TaskCheck, state: CheckState, note: String, proof: Vec<Proof>)
     }
 }
 
-/// Failed when any play test failed it, passed when one proved it and none failed.
+/// Failed when any play test failed it, passed when one proved it and none failed. A play test proves
+/// it with everything it expects of it.
 fn judge(check: &TaskCheck, task: u32, played: &[(Report, Vec<Proof>)]) -> CheckResult {
     let mut best: Option<(CheckState, String, Vec<Proof>)> = None;
     for (report, proof) in played {
-        for found in report.checks.iter().filter(|c| names(check, task, &c.check)) {
+        let worst = report.checks.iter().filter(|c| names(check, task, &c.check)).max_by_key(|c| match c.outcome {
+            Outcome::Passed => 0,
+            Outcome::NotRun => 1,
+            Outcome::Failed => 2,
+        });
+        if let Some(found) = worst {
             let state = match found.outcome {
                 Outcome::Passed => CheckState::Passed,
                 Outcome::Failed => CheckState::Failed,
@@ -311,6 +324,26 @@ mod tests {
         assert!(names(&one, 3, "#3 c1") && names(&one, 3, "The jar closes after the last firefly."));
         // The first check of another task.
         assert!(!names(&one, 3, "#4 c1") && !names(&one, 3, "c1"));
+        // What the expectation looks at may follow the name.
+        assert!(names(&one, 3, "#3 c1 the lid is on") && !names(&one, 3, "#3 c12 the lid is on"));
+    }
+
+    #[test]
+    fn a_play_test_proves_a_check_with_everything_it_expects_of_it() {
+        let outcomes = |list: &[(&str, Outcome)]| {
+            let mut one = played(&[Outcome::Passed]);
+            let as_checked = |(said, outcome): &(&str, Outcome)| Checked {
+                check: (*said).into(),
+                outcome: *outcome,
+                note: String::new(),
+                tick: None,
+            };
+            one[0].0.checks = list.iter().map(as_checked).collect();
+            judge(&check("The jar closes"), 3, &one).state
+        };
+        assert_eq!(outcomes(&[("#3 c1 lid", Outcome::Passed), ("#3 c1 glow", Outcome::Failed)]), CheckState::Failed);
+        assert_eq!(outcomes(&[("#3 c1 lid", Outcome::NotRun), ("#3 c1 glow", Outcome::Passed)]), CheckState::NotRun);
+        assert_eq!(outcomes(&[("#3 c1 lid", Outcome::Passed), ("#3 c1 glow", Outcome::Passed)]), CheckState::Passed);
     }
 
     #[test]

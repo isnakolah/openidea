@@ -15,8 +15,10 @@ const BROWSER_KIND = "browser";
 
 const of = (kind: string) => (input: EditorInput) => input.kind === kind;
 
-export function leadViews(): AgentView[] {
-  const browser = getAction("browser.show");
+/** `surface` is where the project's kind runs; the last view shows the product there. */
+export function leadViews(surface: string | undefined): AgentView[] {
+  const game = surface === "game" && getAction("game.place");
+  const browser = surface !== "game" && getAction("browser.show");
   return [
     { id: "board", title: tx("Board"), input: tabInput(BOARD) },
     { id: "all", title: tx("All Live"), input: tabInput(ALL_LIVE) },
@@ -27,6 +29,16 @@ export function leadViews(): AgentView[] {
       open: () => void executeAction("factory.design.open"),
       covers: of(DESIGN_KIND),
     },
+    ...(game
+      ? [
+          {
+            id: "game",
+            title: tx("Game"),
+            open: () => void executeAction("game.place", { task: null }),
+            covers: of("game"),
+          },
+        ]
+      : []),
     ...(browser
       ? [
           {

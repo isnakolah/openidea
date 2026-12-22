@@ -325,12 +325,15 @@ async fn play(
     let failed = |played: &[super::game::Played]| -> Vec<(String, String)> {
         played.iter().filter_map(|p| Some((p.name.clone(), p.wrong.clone()?))).collect()
     };
-    let Some(first) = super::game::play_suite(project, cancel).await? else { return Ok(Plays::NotHere) };
+    let Some(first) = super::game::play_suite(project, None, cancel).await? else { return Ok(Plays::NotHere) };
     let mut wrong = failed(&first);
     if wrong.is_empty() {
         return Ok(Plays::Held);
     }
-    let Some(second) = super::game::play_suite(project, cancel).await? else { return Ok(Plays::NotHere) };
+    let names = |wrong: &[(String, String)]| wrong.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+    let Some(second) = super::game::play_suite(project, Some(&names(&wrong)), cancel).await? else {
+        return Ok(Plays::NotHere);
+    };
     let still = failed(&second);
     let (keep, passed): (Vec<_>, Vec<_>) =
         wrong.into_iter().partition(|(name, _)| still.iter().any(|(n, _)| n == name));
@@ -344,7 +347,7 @@ async fn play(
         super::blocking(move || git::detached(&root, &copy, &commit))
     };
     at(before).await?;
-    let old = super::game::play_suite(project, cancel).await;
+    let old = super::game::play_suite(project, Some(&names(&wrong)), cancel).await;
     at(merged).await?;
     let old = failed(&old?.unwrap_or_default());
     wrong.retain(|(name, _)| !old.iter().any(|(n, _)| n == name));

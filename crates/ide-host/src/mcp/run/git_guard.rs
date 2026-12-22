@@ -818,6 +818,7 @@ mod tests {
                 branch: None,
                 cwd: Path::new("/").into(),
                 workbench,
+                factory: false,
             }
         }
 

@@ -107,3 +107,22 @@ it("says what is being tried, and which one the person plays", async () => {
   });
   expect(screen.getByText("Yours to try, from #3")).toBeTruthy();
 });
+
+it("says that nothing is finished yet, before the project has a game of its own", async () => {
+  const snapshot = (versions: unknown[]) => ({ versions, cards: [{ id: 3, state: "building" }], members: [] });
+  const project = (versions: unknown[]) =>
+    usePlace.setState({
+      task: null,
+      detail: null,
+      factory: snapshot(versions) as never,
+      source: { games: async () => [], snapshot: async () => snapshot(versions) } as unknown as GameSource,
+    });
+  project([]);
+  render(<GameEditor input={{} as EditorInput} />);
+  await act(async () => {});
+  expect(screen.getByText("Nothing is finished to play yet")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "See What Is Being Built" })).toBeTruthy();
+  await act(async () => project([{ number: 1, current: true }]));
+  expect(screen.getByText("The game isn't running")).toBeTruthy();
+  usePlace.setState({ factory: null });
+});

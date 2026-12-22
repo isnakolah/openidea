@@ -1448,6 +1448,8 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
   if (viewing(taskId) || useAgents.getState().quietTasks.has(taskId)) return;
   if (reason === "input") flashTaskbarForRequest();
   const known = useAgents.getState().tasks.get(taskId);
+  // The Lead speaks for a software factory's team; its members' sessions say nothing by themselves.
+  if (known?.factory) return;
   const root = useProject.getState().project?.root;
   // A session in a checkout the window doesn't show works in the background: the user hears of it
   // here too, with a way to switch there.

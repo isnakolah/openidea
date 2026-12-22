@@ -253,6 +253,9 @@ pub struct TaskRecord {
     /// Checks whose failure is the test's and not the product's, by their ids.
     #[serde(default)]
     pub only_test_wrong: BTreeSet<String>,
+    /// The person tried the finished product with it, so what only they can judge is answered.
+    #[serde(default)]
+    pub judged: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -514,6 +517,7 @@ impl TaskRecord {
             visible: false,
             news: None,
             only_test_wrong: BTreeSet::new(),
+            judged: false,
         }
     }
 
