@@ -35,8 +35,23 @@ export async function answerDecision(
   }
 }
 
-/** The option that asks for words first ("Ask for changes"). */
-export const wantsWords = (option: DecisionOption) => option.id === "changes";
+/** The option that asks for words first ("Ask for changes", or the key of the ticket to link). */
+export const wantsWords = (option: DecisionOption) => option.id === "changes" || wantsTicket(option);
+
+/** "Link the ticket": its words are a ticket's key. */
+export const wantsTicket = (option: DecisionOption) => option.id === "link";
+
+const TICKET_KEY = /^[A-Z][A-Z0-9_]*-[1-9][0-9]*$/;
+
+/** The key as Jira writes it, or `null` when it can't be one. Jira itself says whether it exists. */
+export function ticketKey(text: string): string | null {
+  const key = text.trim().toUpperCase();
+  return TICKET_KEY.test(key) ? key : null;
+}
+
+/** The key the factory suggests in its recommendation ("Link CRT-719"). */
+export const suggestedTicket = (decision: Pick<Decision, "recommendation">) =>
+  /\b([A-Z][A-Z0-9_]*-[1-9][0-9]*)\b/.exec(decision.recommendation ?? "")?.[1] ?? "";
 
 const DECLINES = new Set(["decline", "stop", "no", "keepAsItIs"]);
 

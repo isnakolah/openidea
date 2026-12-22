@@ -155,7 +155,7 @@ it("keeps native progress until the frame is ready, then follows the task and pr
     ]),
   );
   fireEvent.click(screen.getByRole("button", { name: "Background tasks: Indexing" }));
-  expect(screen.getByRole("heading", { name: "Background Tasks" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "In the Background" })).toBeTruthy();
   act(() => removeTask(task.id));
   expect(container.querySelector("iframe")).toBeNull();
   expect(screen.queryByRole("progressbar")).toBeNull();

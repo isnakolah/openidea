@@ -1380,6 +1380,7 @@ html[data-os="windows"] {
   --bg-toolbar-pressed: #ffffff38;
   --bg-bar-group: #ffffff1a;
   --bar-group-divider: #ffffff4d;
+  --focus-ring-bar: var(--focus-ring);
   --bg-toolbar-selected: #2a4b8f;
   --bg-toolbar-selected-hover: #3560b0;
   --bg-button-primary-hover: var(--accent-hover);

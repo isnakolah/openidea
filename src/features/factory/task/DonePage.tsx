@@ -12,6 +12,7 @@ import { useCheckCount } from "./BriefPage";
 import { openTask, showMessage, showTab } from "./open";
 import { BackToWork, Card, ChecksCard, Facts, ProofPicture, Ways } from "./parts";
 import { awayBecause, currentCandidate, pictureOf, proofOf, workerOf } from "./places";
+import { PullRequestCards } from "./PullRequestCards";
 import styles from "./task.module.css";
 
 function People({ detail, role }: { detail: TaskDetail; role: "builder" | "tester" }) {
@@ -141,6 +142,7 @@ export function DonePage({ detail }: { detail: TaskDetail }) {
             },
           ]}
         />
+        <PullRequestCards detail={detail} />
         <WorkspaceCard detail={detail} />
       </div>
     </div>

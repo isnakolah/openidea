@@ -109,9 +109,20 @@ const PACKAGES: &[(&str, &str)] = &[
 ];
 const PAGES: &[&str] = &["React", "Next.js", "Vue", "Nuxt", "Svelte", "Angular", "Astro", "Vite", "Electron", "Tauri"];
 
+/// Whether the project's work goes out through pull requests in Azure DevOps.
+fn by_pull_request(root: &Path) -> bool {
+    let workflow = ide_workspace::workflow::Workflow::load(root).ok().flatten();
+    if workflow.is_some_and(|w| w.azure_devops.is_some()) {
+        return true;
+    }
+    crate::factory::git::text(root, &["config", "--get", "remote.origin.url"])
+        .is_ok_and(|url| ide_azure_devops::parse_remote(url.trim()).is_some())
+}
+
 pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
     let mut p = ProjectFacts {
         name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        pull_requests: by_pull_request(root),
         ..Default::default()
     };
     // The nearest to the root speaks for the project; a monorepo's parts add to the stack.
@@ -494,6 +505,27 @@ pub(super) fn areas_from_history(e: &mut Evidence) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn work_goes_out_by_pull_request_where_the_project_uses_azure_devops() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        crate::factory::git::text(root, &["init", "-q"]).unwrap();
+        assert!(!by_pull_request(root));
+        std::fs::create_dir_all(root.join(".openidea")).unwrap();
+        std::fs::write(
+            root.join(".openidea/workflow.toml"),
+            "version = 1\n[azure_devops]\norg = \"RALandingZone\"\nproject = \"P\"\nrepo = \"R\"\n",
+        )
+        .unwrap();
+        assert!(by_pull_request(root));
+        std::fs::remove_file(root.join(".openidea/workflow.toml")).unwrap();
+        let origin = "https://RALandingZone@dev.azure.com/RALandingZone/IntegrationCertmngr/_git/IntegrationCertmngr";
+        crate::factory::git::text(root, &["remote", "add", "origin", origin]).unwrap();
+        assert!(by_pull_request(root));
+        crate::factory::git::text(root, &["remote", "set-url", "origin", "https://github.com/a/b.git"]).unwrap();
+        assert!(!by_pull_request(root));
+    }
 
     #[test]
     fn a_note_is_only_one_in_a_comment() {

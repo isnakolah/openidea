@@ -409,6 +409,8 @@ pub struct WindowsState {
     last_focused: Mutex<Option<String>>,
     /// Set by Quit while windows close in parallel.
     quitting: AtomicBool,
+    /// What the windows closing in this quit would stop, and the answers one of them gave for all.
+    quit_round: Mutex<QuitRound>,
     /// Keep the app alive in the background after the last window closes (`closeWithoutWelcome`
     /// or active local agent automations/runs when `keepAliveInBackground` is enabled).
     pub keep_alive: AtomicBool,
@@ -444,6 +446,36 @@ pub(crate) struct AuxGeometry {
     pub height: f64,
     #[serde(default)]
     pub maximized: bool,
+}
+
+/// What one window closing in a quit would stop.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct QuitReport {
+    /// Filled in from the reporting window.
+    #[serde(default)]
+    pub window: String,
+    pub project: Option<String>,
+    pub agents: Vec<String>,
+    pub processes: Vec<String>,
+}
+
+/// A window's turn at one question of a quit: it asks for every window, takes the answer another
+/// window gave, or learns that the quit was cancelled (neither set).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct QuitTurn {
+    pub ask: bool,
+    pub answer: Option<String>,
+}
+
+/// A quit asks each question once: the first window that needs it asks for all of them.
+#[derive(Default)]
+struct QuitRound {
+    reports: HashMap<String, QuitReport>,
+    /// The window asking each question.
+    asking: HashMap<String, String>,
+    answers: HashMap<String, String>,
 }
 
 #[derive(Default)]
@@ -749,6 +781,7 @@ impl WindowsState {
 
     pub fn set_quitting(&self, on: bool) {
         self.quitting.store(on, Ordering::SeqCst);
+        *self.quit_round.lock() = QuitRound::default();
         if on {
             *self.tab_closes.lock() = None;
         } else {
@@ -766,6 +799,48 @@ impl WindowsState {
 
     pub fn quitting(&self) -> bool {
         self.quitting.load(Ordering::SeqCst)
+    }
+
+    pub fn quit_report(&self, label: &str, report: QuitReport) {
+        if self.quitting() {
+            let report = QuitReport { window: label.to_owned(), ..report };
+            self.quit_round.lock().reports.insert(label.to_owned(), report);
+        }
+    }
+
+    /// The reports so far, and whether every window of `closing` has reported.
+    pub fn quit_reports(&self, closing: &[String]) -> (Vec<QuitReport>, bool) {
+        let round = self.quit_round.lock();
+        let complete = closing.iter().all(|l| round.reports.contains_key(l));
+        let mut reports: Vec<QuitReport> = round.reports.values().cloned().collect();
+        reports.sort_by(|a, b| a.window.cmp(&b.window));
+        (reports, complete)
+    }
+
+    /// `label`'s turn at `question`, or `None` while another window is still asking it. A window
+    /// that left the quit without answering hands the question to the next one.
+    pub fn quit_turn(&self, label: &str, question: &str) -> Option<QuitTurn> {
+        if !self.quitting() {
+            return Some(QuitTurn::default());
+        }
+        let pending = self.pending_closes();
+        let mut round = self.quit_round.lock();
+        if let Some(answer) = round.answers.get(question) {
+            return Some(QuitTurn { ask: false, answer: Some(answer.clone()) });
+        }
+        match round.asking.get(question) {
+            Some(asker) if asker != label && pending.iter().any(|l| l == asker) => None,
+            _ => {
+                round.asking.insert(question.to_owned(), label.to_owned());
+                Some(QuitTurn { ask: true, answer: None })
+            }
+        }
+    }
+
+    pub fn quit_answer(&self, question: &str, answer: String) {
+        if self.quitting() {
+            self.quit_round.lock().answers.insert(question.to_owned(), answer);
+        }
     }
 
     pub fn insert_dormant(&self, tab: DormantTab) -> String {
@@ -5133,6 +5208,46 @@ mod tests {
         assert_eq!(menu_settings_launch("main", false, false, "file.settings", None), None);
         assert_eq!(menu_settings_launch("main", true, true, "file.settings", None), None);
         assert_eq!(menu_settings_launch("main", false, true, "file.openProject", None), None);
+    }
+
+    #[test]
+    fn a_quit_asks_each_question_once_for_every_window() {
+        let st = WindowsState::default();
+        let ask = QuitTurn { ask: true, answer: None };
+        // Outside a quit (or once it is cancelled) the round keeps nothing.
+        assert_eq!(st.quit_turn("main", "agents"), Some(QuitTurn::default()));
+        st.quit_answer("agents", "pause".into());
+
+        st.set_quitting(true);
+        st.close_requested("main");
+        st.close_requested("project-1");
+        st.close_requested("project-2");
+        st.quit_report("main", QuitReport { agents: vec!["Fix login".into()], ..Default::default() });
+        let closing = ["main".to_string(), "project-1".to_string()];
+        assert!(!st.quit_reports(&closing).1);
+        st.quit_report("project-1", QuitReport { agents: vec!["Add tests".into()], ..Default::default() });
+        let (reports, complete) = st.quit_reports(&closing);
+        assert!(complete);
+        assert_eq!(reports.iter().map(|r| r.window.as_str()).collect::<Vec<_>>(), ["main", "project-1"]);
+
+        // The first window asks; the others wait, then take its answer.
+        assert_eq!(st.quit_turn("project-1", "agents"), Some(ask.clone()));
+        assert_eq!(st.quit_turn("main", "agents"), None);
+        st.quit_answer("agents", "resumeOnReopen".into());
+        let answered = QuitTurn { ask: false, answer: Some("resumeOnReopen".into()) };
+        assert_eq!(st.quit_turn("main", "agents"), Some(answered.clone()));
+        assert_eq!(st.quit_turn("project-2", "agents"), Some(answered));
+
+        // A window that left the quit without answering hands the question on.
+        assert_eq!(st.quit_turn("project-2", "factory:1"), Some(ask.clone()));
+        st.close_settled("project-2");
+        assert_eq!(st.quit_turn("main", "factory:1"), Some(ask));
+
+        // A cancelled quit forgets the answers, and waiting windows learn it.
+        st.set_quitting(false);
+        assert_eq!(st.quit_turn("main", "agents"), Some(QuitTurn::default()));
+        st.set_quitting(true);
+        assert_eq!(st.quit_turn("main", "agents"), Some(QuitTurn { ask: true, answer: None }));
     }
 
     #[test]

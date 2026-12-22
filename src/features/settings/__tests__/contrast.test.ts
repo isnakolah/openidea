@@ -126,7 +126,7 @@ describe("theme tokens", () => {
  * current-branch tint (mixed from the theme's own accent and background).
  */
 const INHERITED_FROM_BASE =
-  /^--(project-color-|repo-color-|db-color-|file-color-|caption-close-|fg-caption-close-|tint-strength$|file-tint-strength$|fg-editor-selection$|fg-identifier-under-caret(-write)?$|identifier-under-caret(-write)?-stripe$|bg-log-current-branch$)/;
+  /^--(project-color-|repo-color-|db-color-|file-color-|caption-close-|fg-caption-close-|tint-strength$|file-tint-strength$|bar-group-lift$|fg-editor-selection$|fg-identifier-under-caret(-write)?$|identifier-under-caret(-write)?-stripe$|bg-log-current-branch$)/;
 
 describe("palette themes", () => {
   const ISLANDS = ["light", "dark", "dark-hc"];

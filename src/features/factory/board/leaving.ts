@@ -1,7 +1,7 @@
 /** Quitting while the factory works on this computer: nothing of the night's work stops unsaid. */
 import { create } from "zustand";
 import { tx } from "@/platform/i18n";
-import type { FactorySnapshot } from "@/platform/ipc";
+import { commands, isTauri, type FactorySnapshot, type QuitTurn } from "@/platform/ipc";
 import { factoryClient } from "../client";
 import { setWhenQuitting, whenQuitting } from "../shared/quitChoice";
 import { act, useFactory } from "../store";
@@ -34,10 +34,25 @@ const REMEMBERED = { ask: null, keepRunning: "keep", pause: "pause" } as const;
 /** An answer that could not be saved is only asked for again next time. */
 const remember = (choice: "keepRunning" | "pause") => setWhenQuitting(choice).catch(() => undefined);
 
+/** A quit asks once for every window of the factory's project (its worktrees share it). */
+const quitTurn = (question: string): Promise<QuitTurn> =>
+  commands.appQuitTurn(question).catch(() => ({ ask: true, answer: null }));
+
 /** Asks once what happens to the work and sees to it; `false` keeps the window open. */
 export async function askBeforeQuit(): Promise<boolean> {
   const { factory } = useFactory.getState();
   if (!factory || !stopsOnQuit(factory)) return true;
+  const question = `factory:${factory.projectId}`;
+  const turn = isTauri() ? await quitTurn(question) : null;
+  // Another window already saw to it, or the quit was cancelled there.
+  if (turn && !turn.ask) return turn.answer !== null;
+  const answered = await askAndSeeTo(factory);
+  if (answered && turn) await commands.appQuitAnswer(question, answered).catch(() => undefined);
+  return answered !== null;
+}
+
+/** The answer carried out (`keep` or `pause`), or `null` when the window stays open. */
+async function askAndSeeTo(factory: FactorySnapshot): Promise<"keep" | "pause" | null> {
   useQuit.getState().answer?.("stay");
   let known: QuitAnswer | null = REMEMBERED[whenQuitting()];
   for (let error: string | null = null; ;) {
@@ -48,7 +63,7 @@ export async function askBeforeQuit(): Promise<boolean> {
     known = null;
     if (answer !== "keep") {
       useQuit.setState({ answer: null, error: null });
-      if (answer === "stay") return false;
+      if (answer === "stay") return null;
       break;
     }
     useQuit.setState({ busy: true, error: null });
@@ -58,15 +73,15 @@ export async function askBeforeQuit(): Promise<boolean> {
       // oxlint-disable-next-line no-await-in-loop -- as above
       await remember("keepRunning");
       useQuit.setState({ answer: null, busy: false });
-      return true;
+      return "keep";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
   }
-  if (!(await act({ type: "pause", reason: tx("OpenIDEA was closed.") }))) return false;
+  if (!(await act({ type: "pause", reason: tx("OpenIDEA was closed.") }))) return null;
   await remember("pause");
   localStorage.setItem(STORE, factory.projectId);
-  return true;
+  return "pause";
 }
 
 /** A factory paused only by quitting goes on when its project is open again. */

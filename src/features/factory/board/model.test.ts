@@ -22,6 +22,28 @@ const lanes = shownLanes(lanesOf(factory, NO_FILTER), FOLDED);
 const ids = (state: string) => lanes.find((l) => l.state === state)!.cards.map((c) => c.id);
 
 describe("columns", () => {
+  it("show In review only where work lands by pull request, or a card still waits in one", () => {
+    const states = (l: ReturnType<typeof lanesOf>) => l.map((x) => x.state);
+    expect(states(lanesOf(factory, NO_FILTER))).not.toContain("review");
+    expect(states(lanesOf(factory, NO_FILTER, true))).toEqual([
+      "planned",
+      "building",
+      "testing",
+      "review",
+      "needsYou",
+      "done",
+    ]);
+    const waiting = {
+      ...factory,
+      cards: [...factory.cards, { ...factory.cards[0]!, id: 99, state: "review" as const }],
+    };
+    expect(
+      lanesOf(waiting, NO_FILTER)
+        .find((l) => l.state === "review")!
+        .cards.map((c) => c.id),
+    ).toEqual([99]);
+  });
+
   it("keep the Lead's order, and put the newest version first", () => {
     expect(ids("planned")).toEqual([47, 52, 53]);
     expect(ids("building")).toEqual([44, 43, 46]);

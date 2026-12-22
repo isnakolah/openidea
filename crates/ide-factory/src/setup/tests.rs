@@ -395,3 +395,17 @@ fn a_refresh_says_what_changed() {
     assert_eq!((changes[0].task, changes[0].text.as_str()), (Some(47), "GitHub #29 went from Open to Closed"));
     assert!(changes[1].text.contains("is new"));
 }
+
+#[test]
+fn a_project_on_azure_devops_suggests_landing_by_pull_request() {
+    let plain = review(Evidence::default());
+    assert_eq!(plain.setup.delegation.landing, LandingMode::Merge);
+    let project = ProjectFacts { pull_requests: true, ..Default::default() };
+    let mut r = review(Evidence { project, ..Default::default() });
+    assert_eq!(r.setup.delegation.landing, LandingMode::PullRequest { target: None });
+    // Only a suggestion: the person changes it like the rest of the delegation.
+    let mut delegation = r.setup.delegation.clone();
+    delegation.landing = LandingMode::Merge;
+    edit(&mut r, SetupEdit::SetDelegation { delegation });
+    assert_eq!(r.setup.delegation.landing, LandingMode::Merge);
+}

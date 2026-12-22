@@ -1,7 +1,7 @@
 //! Questions for the person, their answers, and the record of what the Lead decided itself.
 
 use super::view::listed;
-use super::{Undo, access, talk, team, work};
+use super::{Undo, access, review, talk, team, work};
 use crate::change::Change;
 use crate::limits;
 use crate::model::*;
@@ -17,6 +17,8 @@ const STOP: &str = "stop";
 const ALLOW: &str = "allow";
 const DECLINE: &str = "decline";
 const RETRY: &str = "retry";
+const LINK: &str = "link";
+pub(super) const OPEN: &str = "open";
 /// Choosing it moves the project to its next stage.
 const NEXT_STAGE: &str = "next-stage";
 
@@ -81,6 +83,18 @@ fn result_id(task: u32, candidate: &str) -> String {
     format!("result-{task}-{candidate}")
 }
 
+pub(super) fn ticket_id(task: u32) -> String {
+    format!("ticket-{task}")
+}
+
+pub(super) fn pull_request_id(task: u32, candidate: &str) -> String {
+    format!("pr-{task}-{candidate}")
+}
+
+fn abandoned_id(task: u32, pull_request: u32) -> String {
+    format!("abandoned-{task}-{pull_request}")
+}
+
 pub(super) fn grant_decision(grant: &str) -> String {
     format!("grant-{grant}")
 }
@@ -134,6 +148,128 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
+    d.id = id;
+    put(c, d);
+}
+
+/// Asks again a question that was asked before and withdrawn; whether there was one.
+fn ask_again(c: &mut Change<'_>, id: &str) -> bool {
+    let now = c.now_ms;
+    let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == id) else { return false };
+    if d.state != DecisionState::Waiting {
+        d.state = DecisionState::Waiting;
+        d.answer = None;
+        d.answered_ms = None;
+        d.asked_ms = now;
+        d.revision += 1;
+    }
+    true
+}
+
+/// Which existing ticket a task is for, before it starts. The host checks the answer in Jira.
+pub(super) fn ticket(c: &mut Change<'_>, task: u32) {
+    let id = ticket_id(task);
+    if ask_again(c, &id) {
+        return;
+    }
+    let Some(t) = c.state.tasks.get(&task) else { return };
+    let mut d = blank(DecisionKind::Ticket, Some(task), format!("Which ticket is “{}” for?", t.card.title));
+    d.why = Some(review::ticket_why(t));
+    d.recommendation = review::recommended_ticket(t).map(|key| format!("Link {key}"));
+    d.options = vec![
+        option(LINK, "Link the ticket", "Write its key, such as CRT-719.", true),
+        option(STOP, "Set it aside", "It does not start.", false),
+    ];
+    d.blocks = vec![task];
+    d.id = id;
+    put(c, d);
+}
+
+/// "Open its pull request?" for a candidate that passed every check.
+pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
+    let id = pull_request_id(task, candidate);
+    if ask_again(c, &id) {
+        return;
+    }
+    let Some(t) = c.state.tasks.get(&task) else { return };
+    let (title, _) = review::text(c.state, t);
+    let branch = t.workspace.branch.clone().unwrap_or_else(|| "its branch".into());
+    let target = review::target(c.state).unwrap_or_else(|| "the default branch".into());
+    let passed = match t.checks.len() {
+        1 => "Its check passed.".to_owned(),
+        n => format!("All {n} checks passed."),
+    };
+    let mut d =
+        blank(DecisionKind::PullRequest, Some(task), format!("{} is ready. Open its pull request?", t.card.title));
+    d.why = Some(match t.person_judges.as_slice() {
+        [] => format!("{passed} {branch} is pushed and a pull request opened into {target}."),
+        judged => format!("{passed} No check can say: {} {branch} is pushed into {target}.", judged.join(" ")),
+    });
+    d.impact = vec![
+        format!("Title: {title}"),
+        match &t.ticket {
+            Some(ticket) => format!("{} moves to review in Jira.", ticket.key),
+            None => "No ticket is moved.".into(),
+        },
+        "Fixes for review comments are pushed to it without asking again.".into(),
+        "It lands when the pull request is merged.".into(),
+    ];
+    d.recommendation = Some("Open the pull request".into());
+    d.proof = t.checks.iter().flat_map(|k| k.proof.clone()).fold(Vec::new(), |mut out: Vec<Proof>, p| {
+        if !out.iter().any(|o| o.digest == p.digest) {
+            out.push(p);
+        }
+        out
+    });
+    d.options = vec![
+        option(OPEN, "Open the pull request", "The branch is pushed and the pull request opened.", true),
+        option(CHANGES, "Ask for changes", "Your words start a new round.", false),
+        option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
+    ];
+    d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
+    d.id = id;
+    put(c, d);
+}
+
+/// Whether the person agreed to open the pull request of this candidate.
+pub(super) fn opened(state: &State, task: u32, candidate: &str) -> bool {
+    let id = pull_request_id(task, candidate);
+    state
+        .decisions
+        .iter()
+        .any(|d| d.id == id && d.state == DecisionState::Answered && d.answer.as_deref() == Some(OPEN))
+}
+
+/// The diff the host read for a waiting pull request question. Its revision grows: an answer
+/// given before it came was given without it.
+pub(super) fn described(c: &mut Change<'_>, task: u32, candidate: &str, diff: String) {
+    let id = pull_request_id(task, candidate);
+    if let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == id && d.state == DecisionState::Waiting)
+        && d.diff.as_deref() != Some(diff.as_str())
+    {
+        d.diff = Some(diff);
+        d.revision += 1;
+        c.touch(task);
+    }
+}
+
+/// The pull request was closed without merging.
+pub(super) fn abandoned(c: &mut Change<'_>, task: u32, pull_request: u32) {
+    let id = abandoned_id(task, pull_request);
+    if c.state.decisions.iter().any(|d| d.id == id) {
+        return;
+    }
+    let Some(t) = c.state.tasks.get(&task) else { return };
+    let mut d = blank(
+        DecisionKind::PullRequest,
+        Some(task),
+        format!("The pull request of “{}” was abandoned. What now?", t.card.title),
+    );
+    d.why = Some(format!("Pull request {pull_request} was closed without merging. The branch and its work are kept."));
+    d.options = vec![
+        option(OPEN, "Open it again", "A new pull request from the same branch.", false),
+        option(STOP, "Set it aside", "The rest goes on. Nothing is lost.", false),
+    ];
     d.id = id;
     put(c, d);
 }
@@ -200,8 +336,11 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
                  Only protected actions, limits, locked checks and results a person has to judge go to the person.",
             ));
         }
-        DecisionKind::Result => {
+        DecisionKind::Result | DecisionKind::PullRequest => {
             return Err(denied("The factory asks this by itself once every check of the result has passed."));
+        }
+        DecisionKind::Ticket => {
+            return Err(denied("The factory asks for a ticket by itself before a task starts."));
         }
         _ => {}
     }
@@ -285,6 +424,13 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     if chosen == CHANGES && note.is_none() {
         return Err(IdeError::invalid("Say what to change"));
     }
+    if chosen == LINK && note.is_none() {
+        return Err(IdeError::invalid("Write the ticket's key, such as CRT-719"));
+    }
+    if chosen == LINK {
+        // Checked before anything is recorded: a key Jira does not know changes nothing.
+        review::check_link(c, note.as_deref().unwrap_or_default())?;
+    }
     let now = c.now_ms;
     let record = &mut c.state.decisions[at];
     record.state = DecisionState::Answered;
@@ -313,6 +459,23 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
             let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
             match chosen {
                 KEEP => work::keep(c, task, &candidate)?,
+                CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
+                _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
+            }
+            return Ok(());
+        }
+        (DecisionKind::Ticket, Some(task)) => {
+            match chosen {
+                LINK => review::link(c, task, note.as_deref().unwrap_or_default())?,
+                _ => work::set_aside(c, task, "You set it aside: it has no ticket.")?,
+            }
+            return Ok(());
+        }
+        (DecisionKind::PullRequest, Some(task)) => {
+            let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
+            match chosen {
+                OPEN if d.id.starts_with("abandoned-") => review::open_again(c, task)?,
+                OPEN => review::open(c, task, &candidate)?,
                 CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
                 _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
             }
@@ -551,6 +714,7 @@ fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<(
             Ok(())
         }
         Undo::Specialist { member } => team::dismiss(c, &member),
+        Undo::Ticket { task } => review::unlink(c, task),
         Undo::Ask => {
             let text = format!("Please take this back: {}", change.what);
             let message = talk::say(c, change.task, MessageKind::Handoff, "You", &format!("@Lead {text}"));

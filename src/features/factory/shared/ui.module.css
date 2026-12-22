@@ -318,6 +318,34 @@
   padding: 6px;
 }
 
+.summary {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--fg-secondary);
+}
+
+.summaryPart {
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+}
+
+.summaryPart:hover {
+  background: var(--bg-toolbar-hover);
+}
+
+.summaryQuiet {
+  flex: none;
+  padding: 0 8px;
+  color: var(--fg-secondary);
+}
+
 .stages ol {
   display: flex;
   flex-direction: column;
