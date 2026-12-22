@@ -10,8 +10,8 @@ use super::gate::{self, Gate};
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
-    FactoryService, Listed, design, erase, git, landing, mirror, now_ms, prompts, review, serving, skills, tools,
-    usage, versions,
+    FactoryService, Listed, design, erase, git, landing, mirror, now_ms, prompts, review, reviewing, serving, skills,
+    tools, usage, versions,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -686,9 +686,13 @@ impl Running {
         super::spawn(&self.runtime, async move {
             tokio::select! {
                 _ = running.stop.cancelled() => {}
-                read = erase(running.watch_reviews()) => if let Err(e) = read {
-                    tracing::info!("factory: reading the pull requests: {}", e.message);
-                },
+                () = erase(async {
+                    for read in [running.watch_reviews().await, running.watch_requests().await] {
+                        if let Err(e) = read {
+                            tracing::info!("factory: reading the pull requests: {}", e.message);
+                        }
+                    }
+                }) => {}
             }
         });
     }
@@ -804,6 +808,22 @@ impl Running {
         Ok(())
     }
 
+    /// Puts the pull requests that ask for the person's review on the board, and follows the
+    /// reviews that are there. Only where the team's own work goes out by pull request.
+    async fn watch_requests(&self) -> IdeResult<()> {
+        let host = self.host()?;
+        let (looks, open) =
+            self.factory.read(|s| (review::by_pull_request(s), engine::reviewing::followed(s))).await?;
+        for id in open {
+            reviewing::refresh(&host, &self.factory, &self.places.root, id).await;
+        }
+        if looks {
+            let requests = reviewing::requests(&host, &self.places.root, &self.stop).await?;
+            self.factory.record(move |c| engine::reviewing::asked(c, requests)).await?;
+        }
+        Ok(())
+    }
+
     /// Without a window nothing is read: its sign-ins and connections are the window's.
     async fn refresh_sources(&self) -> IdeResult<()> {
         let host = self.host()?;
@@ -886,12 +906,16 @@ impl Running {
             | EffectKind::Release { member } => format!("member {member}"),
             // The branch moves for one at a time.
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
-            EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "review".into(),
+            EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } | EffectKind::SendReview => {
+                "review".into()
+            }
             EffectKind::DescribePullRequest { .. } => "describe".into(),
             EffectKind::FindTicket { .. } => "tickets".into(),
-            EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } | EffectKind::PrepareTry { .. } => {
-                "folders".into()
-            }
+            EffectKind::RecreateWorkspace
+            | EffectKind::CleanUp { .. }
+            | EffectKind::PrepareTry { .. }
+            | EffectKind::PrepareReview { .. }
+            | EffectKind::DropReview => "folders".into(),
             EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
             EffectKind::Notify { .. } => "notify".into(),
             EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
@@ -993,6 +1017,18 @@ impl Running {
                 let (root, cancel, pushed) = (self.places.root.clone(), self.stop.clone(), commit.clone());
                 super::blocking(move || review::push(&root, &branch, &pushed, &cancel)).await?;
                 Ok(EffectOutcome::Pushed { commit })
+            }
+            EffectKind::PrepareReview { .. } => {
+                let host = self.host()?;
+                erase(reviewing::prepare(&host, &self.factory, &self.places, effect.task, &self.stop)).await
+            }
+            EffectKind::SendReview => {
+                let host = self.host()?;
+                erase(reviewing::send(&host, &self.factory, &self.places, effect.task, &self.stop)).await
+            }
+            EffectKind::DropReview => {
+                let host = self.host()?;
+                erase(reviewing::drop_checkout(&host, &self.factory, &self.places, effect.task)).await
             }
             EffectKind::RecreateWorkspace => {
                 let record = self.record_of(effect.task).await?;
@@ -2015,7 +2051,8 @@ impl Running {
             return self.act(actor, FactoryAction::Stuck { task: id, reason }).await;
         }
         let asked = |m: &Message| {
-            m.author != "Factory"
+            // The factory itself asks only for a review of somebody else's pull request.
+            (m.author != "Factory" || m.task.and_then(|t| state.tasks.get(&t)).is_some_and(TaskRecord::is_review))
                 && m.deliveries.iter().any(|d| d.member.as_deref() == Some(name) && d.state == DeliveryState::PickedUp)
         };
         let open: Vec<&Message> = state.messages.iter().filter(|m| asked(m)).collect();

@@ -23,6 +23,7 @@ mod permit;
 mod prompts;
 pub mod resources;
 pub(crate) mod review;
+pub(crate) mod reviewing;
 mod runner;
 mod serving;
 pub mod skills;

@@ -181,6 +181,9 @@ pub struct AdoPolicyCheck {
     /// A build policy whose build ran for an older commit or expired.
     pub expired: bool,
     pub build_id: Option<u64>,
+    /// How many people have to approve, for a policy that counts them.
+    #[serde(default)]
+    pub approvals: Option<u32>,
 }
 
 /// A status another service posted on the pull request (a quality gate, a scan).
@@ -772,6 +775,7 @@ impl AdoPolicyCheck {
             blocking: w.configuration.is_blocking,
             expired: flag("isExpired") || flag("buildIsNotCurrent"),
             build_id: context.get("buildId").and_then(|v| v.as_u64()),
+            approvals: settings.get("minimumApproverCount").and_then(|v| v.as_u64()).and_then(|n| n.try_into().ok()),
             kind,
         }
     }

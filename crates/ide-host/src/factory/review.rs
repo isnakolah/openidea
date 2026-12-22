@@ -131,7 +131,7 @@ pub fn pull_request(pr: &AdoPrSummary, candidate: &str, commit: &str, opened_ms:
     }
 }
 
-fn state_of(status: AdoPrStatus) -> PullRequestState {
+pub(super) fn state_of(status: AdoPrStatus) -> PullRequestState {
     match status {
         AdoPrStatus::Completed => PullRequestState::Merged,
         AdoPrStatus::Abandoned => PullRequestState::Abandoned,
@@ -457,6 +457,7 @@ mod tests {
             blocking,
             expired: false,
             build_id: None,
+            approvals: None,
         };
         let checks = |policies| AdoPrChecks { policies, statuses: vec![] };
         assert_eq!(checks_line(&checks(vec![])), None);

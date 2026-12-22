@@ -60,6 +60,11 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
     if let Some(mirror) = &card.mirror {
         return mirror_line(mirror);
     }
+    if let Some(review) = &card.review
+        && !task.is_aside()
+    {
+        return super::reviewing::line(review);
+    }
     if let Some(hold) = &card.hold {
         return hold.text.clone();
     }
@@ -424,6 +429,7 @@ pub fn task(state: &State, id: u32) -> IdeResult<TaskDetail> {
         // The host knows them: they are files of the project and runs on this computer.
         flows: Vec::new(),
         usage: crate::usage::of(state, id),
+        review: task.review.clone(),
         messages,
     })
 }

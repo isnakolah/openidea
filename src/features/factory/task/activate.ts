@@ -30,6 +30,7 @@ import { PlaceStatus } from "./PlaceStatus";
 import { usePickedProof } from "./proof";
 import { openTaskSubView, registerTaskSubView } from "./taskViews";
 import { handOver, openTicket, TICKET_KIND, type TicketTab } from "./ticket";
+import { reviewActions } from "./reviewActions";
 
 const numberIn = (arg: unknown, key = "task"): number | null => {
   const value = typeof arg === "object" && arg !== null ? (arg as Record<string, unknown>)[key] : arg;
@@ -49,7 +50,9 @@ function titleOf(input: EditorInput): string {
   const { task, proof } = input.data as TaskTab;
   if (!task) return proof ? proofName(proof) : tx("Proof");
   const { details, factory } = useFactory.getState();
-  const title = details.get(task)?.card.title ?? factory?.cards.find((c) => c.id === task)?.title;
+  const card = details.get(task)?.card ?? factory?.cards.find((c) => c.id === task);
+  const title = card?.title;
+  if (card?.review) return `${tx`PR ${card.review.pullRequest}`} ${title}`;
   return title ? `#${task} ${title}` : `#${task}`;
 }
 
@@ -319,6 +322,7 @@ export function activateTask(): () => void {
         enabled: () => useFactory.getState().openTask !== null,
         run: () => writeToLead(useFactory.getState().openTask),
       },
+      ...reviewActions(),
     ]),
     // Inside a task the usual keys mean the task: go to the box, and back to where one was.
     registerKeyClaim((e, stroke) => {
