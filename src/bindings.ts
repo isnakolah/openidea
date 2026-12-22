@@ -1426,7 +1426,10 @@ export const commands = {
 	 *  (and the project's `remoteEnv` on a remote host); running ones keep theirs.
 	 */
 	envReload: () => typedError<EnvReloaded, IdeError>(__TAURI_INVOKE("env_reload")),
-	/**  One change asked by the person at this window. A ticket it links is looked up in Jira first. */
+	/**
+	 *  One change asked by the person at this window. A ticket it links is looked up in Jira first, and
+	 *  what they write on somebody else's pull request is there before the record says so.
+	 */
 	factoryAct: (request: FactoryRequest) => typedError<FactoryReceipt, IdeError>(__TAURI_INVOKE("factory_act", { request })),
 	/**  Accepts the review as read at `revision`: writes the agreement and starts the factory. */
 	factoryActivate: (revision: number) => typedError<null, IdeError>(__TAURI_INVOKE("factory_activate", { revision })),
@@ -1436,11 +1439,29 @@ export const commands = {
 	factoryCandidateDiff: (task: number, letter: string, against: string | null) => typedError<string, IdeError>(__TAURI_INVOKE("factory_candidate_diff", { task, letter, against })),
 	/**  What cleaning up would remove and leave. Changes nothing. */
 	factoryCleanupPreview: () => typedError<CleanupReceipt, IdeError>(__TAURI_INVOKE("factory_cleanup_preview")),
+	/**  What the runs of candidate `letter` covered; `None` when none of them left a report. */
+	factoryCoverage: (task: number, letter: string) => typedError<{
+	/**  Its paths are relative to the top of the repository. */
+	suite: CoverageSuite,
+	changed: FactoryChangedLines[],
+	/**  The folder of the repository the project is in; empty at its top. */
+	folder: string,
+	/**  Who ran it last. */
+	by: string,
+	atMs: number,
+} | null, IdeError>(__TAURI_INVOKE("factory_coverage", { task, letter })),
 	factoryDesign: () => typedError<DesignBook, IdeError>(__TAURI_INVOKE("factory_design")),
 	/**  An earlier content of a drawing or entry of the design book; `None` when it was not kept. */
 	factoryDesignVersion: (digest: string) => typedError<string | null, IdeError>(__TAURI_INVOKE("factory_design_version", { digest })),
 	/**  The unified diff of an edit made by hand. */
 	factoryEditDiff: (edit: string) => typedError<string, IdeError>(__TAURI_INVOKE("factory_edit_diff", { edit })),
+	/**  Everything a recorded run of a flow kept: `digest` is its proof. */
+	factoryFlowRun: (digest: string) => typedError<FactoryFlowRun_Serialize, IdeError>(__TAURI_INVOKE("factory_flow_run", { digest })),
+	/**
+	 *  What keeps going wrong in the project and what is done about it. `edges`: the borders of the
+	 *  parts the numbers are wanted for, oldest first, as the person's calendar has them.
+	 */
+	factoryHealth: (edges: (number | null)[]) => typedError<Health, IdeError>(__TAURI_INVOKE("factory_health", { edges })),
 	/**  Machines a factory can live on: this computer and the SSH hosts. */
 	factoryHosts: () => typedError<FactoryHost[], IdeError>(__TAURI_INVOKE("factory_hosts")),
 	/**
@@ -1453,6 +1474,11 @@ export const commands = {
 	factoryKinds: () => typedError<FactoryKind[], IdeError>(__TAURI_INVOKE("factory_kinds")),
 	factoryProjects: () => typedError<FactoryProject[], IdeError>(__TAURI_INVOKE("factory_projects")),
 	factoryProof: (digest: string) => typedError<FactoryProofData, IdeError>(__TAURI_INVOKE("factory_proof", { digest })),
+	/**
+	 *  Reads the comments of a task in Jira and on its pull request again, for the person who opened
+	 *  it. What can't be read is told; the comments known so far stay.
+	 */
+	factoryReadComments: (request: RequestId, task: number) => typedError<TaskCommentsRead, IdeError>(__TAURI_INVOKE("factory_read_comments", { request, task })),
 	/**  Reads the connected sources again, or only `source`; nothing is written to them. */
 	factoryRefreshSources: (source: string | null) => typedError<null, IdeError>(__TAURI_INVOKE("factory_refresh_sources", { source })),
 	factoryRestorePreview: (version: number) => typedError<FactoryRestorePreview, IdeError>(__TAURI_INVOKE("factory_restore_preview", { version })),
@@ -1531,8 +1557,20 @@ export const commands = {
 	unassigned: ManualEdit[],
 	/**  What the team remembers, newest first. */
 	lessons?: Lesson[],
+	/**  Set when the project's Jira tickets stand on the board. */
+	outside?: OutsideReading | null,
+	/**  What the Lead wrote down about Jira tickets. */
+	tickets?: TicketNotes[],
+	/**  Suggestions that wait in Health. */
+	healthWaiting?: number,
+	/**  Designs with options that wait for the person. */
+	designsWaiting?: number,
 } | null, IdeError>(__TAURI_INVOKE("factory_snapshot")),
+	/**  The standup of today, or of an earlier day (`2026-12-22`) as it last was. */
+	factoryStandup: (range: StandupRange, day: string | null) => typedError<Standup, IdeError>(__TAURI_INVOKE("factory_standup", { range, day })),
 	factoryTask: (task: number) => typedError<TaskDetail, IdeError>(__TAURI_INVOKE("factory_task", { task })),
+	/**  The sessions of a task as an OpenTelemetry trace (the JSON of OTLP). */
+	factoryTaskTrace: (task: number) => typedError<string, IdeError>(__TAURI_INVOKE("factory_task_trace", { task })),
 	/**  Stops the members at a saved step and turns the factory off. Its files and record stay. */
 	factoryTurnOff: () => typedError<null, IdeError>(__TAURI_INVOKE("factory_turn_off")),
 	/**  Turns the factory on again with its record; `fresh` sets that aside for a new setup. */
@@ -1982,7 +2020,8 @@ export const commands = {
 	jiraConvert: (text: string, to: JiraWikiTarget) => typedError<JiraConversion, IdeError>(__TAURI_INVOKE("jira_convert", { text, to })),
 	/**
 	 *  An issue with its whole conversation, linked issues, sub-tasks, attachments and web pages
-	 *  (Confluence and others). Read-only.
+	 *  (Confluence and others). Changes nothing in Jira. When Jira can't be read, what was read last
+	 *  comes back with `offline` set.
 	 */
 	jiraDossier: (baseUrl: string | null, key: string) => typedError<JiraDossier, IdeError>(__TAURI_INVOKE("jira_dossier", { baseUrl, key })),
 	/**
@@ -2020,6 +2059,11 @@ export const commands = {
 	 *  a button the user clicked, after showing the change.
 	 */
 	jiraUpdateFields: (baseUrl: string | null, key: string, fields: JiraFieldsUpdate) => typedError<null, IdeError>(__TAURI_INVOKE("jira_update_fields", { baseUrl, key, fields })),
+	/**
+	 *  Follows the issue (its watchers in Jira) or stops following it. Writes to Jira: only from a
+	 *  button the user clicked.
+	 */
+	jiraWatch: (baseUrl: string | null, key: string, watch: boolean) => typedError<null, IdeError>(__TAURI_INVOKE("jira_watch", { baseUrl, key, watch })),
 	/**
 	 *  Checks `url` and `token` against the server and saves them. A `?token=` in the URL
 	 *  (as JupyterLab prints it) is used when `token` is empty.
@@ -4794,6 +4838,7 @@ export type AdoComment = {
 	kind: AdoCommentKind,
 	publishedAt: string,
 	updatedAt: string,
+	likedBy?: AdoIdentity[],
 };
 
 export type AdoCommentKind = "text" | "system" | "codeChange";
@@ -4877,6 +4922,8 @@ export type AdoPolicyCheck = {
 	/**  A build policy whose build ran for an older commit or expired. */
 	expired: boolean,
 	buildId: number | null,
+	/**  How many people have to approve, for a policy that counts them. */
+	approvals?: number | null,
 };
 
 /**  A file the pull request changes, up to an iteration. */
@@ -7803,6 +7850,11 @@ export type AgentTokens = {
 	input: number,
 	cached: number,
 	output: number,
+	/**
+	 *  All tokens of the turn as the agent counts them; 0 when it doesn't say. Agents disagree
+	 *  whether `input` includes the cached tokens, and what they wrote to the cache is only in here.
+	 */
+	total?: number,
 };
 
 /**
@@ -9494,6 +9546,16 @@ export type CallHierarchy = {
 	incomplete: ReferencesIncomplete | null,
 };
 
+export type CallUse = {
+	name: string,
+	server: string | null,
+	atMs: number,
+	ms: number,
+	/**  The part of `ms` it waited for a permission. */
+	waitMs: number,
+	failed: boolean,
+};
+
 export type Candidate = {
 	/**  "A", "B"… */
 	letter: string,
@@ -9653,6 +9715,20 @@ export type CardSeverity = CardSeverity_Serialize | CardSeverity_Deserialize;
 export type CardSeverity_Deserialize = "blocker" | "high" | "critical" | "major" | "medium" | "minor" | "low" | "info" | "note";
 
 export type CardSeverity_Serialize = "blocker" | "major" | "minor" | "info";
+
+/**  The newest change outside that the person has not seen. */
+export type CardUpdate = {
+	/**  `Jira` or `Azure DevOps`. */
+	source: string,
+	kind: CardUpdateKind,
+	/**  Who did it, where the source says so. */
+	who: string | null,
+	/**  "Moved from ToDo to Testing", or the first line of a comment. */
+	text: string,
+	atMs: number,
+};
+
+export type CardUpdateKind = "comment" | "edited" | "moved" | "merged";
 
 /**
  *  The caret moved in the focused editor. Positions are 0-based; `col` counts
@@ -10819,6 +10895,23 @@ export type ContentTabReply = {
 	status: string | null,
 	error: string | null,
 	diff: ContentDiff | null,
+};
+
+export type ContextPart = "system" | "servers" | "memory" | "conversation";
+
+export type ContextShare = {
+	part: ContextPart,
+	tokens: number,
+};
+
+/**  What is in the context window of a session. */
+export type ContextUse = {
+	used: number,
+	size: number,
+	/**  Empty when the agent doesn't say what fills it. */
+	parts: ContextShare[],
+	/**  The conversation is shortened at this many tokens. */
+	compactAt: number | null,
 };
 
 /**  Number of declarations of one extension point. */
@@ -12468,6 +12561,21 @@ export type DesignBook = {
 	savedMs: number | null,
 };
 
+export type DesignBuilt = {
+	/**  The candidate that was compared. */
+	candidate: string,
+	/**  The digest of its picture, a recorded proof. */
+	picture: string | null,
+	/**  How it was looked at: widths, text sizes. */
+	checked: string | null,
+	/**  What is not as designed; empty when it matches. */
+	differences: string[],
+	by: string,
+	atMs: number,
+	/**  The person said it looks right. */
+	accepted: boolean,
+};
+
 export type DesignChoice = {
 	question: string,
 	options: DesignOption[],
@@ -12547,6 +12655,8 @@ export type DesignPage = {
 	task: number | null,
 	inUse: boolean,
 	choice: DesignChoice | null,
+	/**  How the running product looked beside the design, as last compared. */
+	built?: DesignBuilt | null,
 };
 
 export type DesignPresence = {
@@ -14048,15 +14158,80 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  Answers a waiting decision; `revision` is the one that was read. */
 { type: "decide"; decision: string; revision: number; option: string; note: string | null } | { type: "undoChange"; change: string } | { type: "setLimits"; limits: Limits } | { type: "setDelegation"; delegation: Delegation } | { type: "setTeam"; team: RoleSetup[] } | 
 /**  `revision` is the plan's own ([`Plan::revision`]). */
-{ type: "setPlan"; revision: number; change: PlanChange } | { type: "restoreVersion"; version: number } | { type: "answerProposal"; proposal: string; approve: boolean } | { type: "dismissRecap" } | { type: "dismissResumed" } | { type: "cleanUp" } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | { type: "editMessage"; message: string; text: string } | 
+{ type: "setPlan"; revision: number; change: PlanChange } | { type: "restoreVersion"; version: number } | { type: "answerProposal"; proposal: string; approve: boolean } | 
+/**  Answers a suggestion of Health ([`HealthSuggestion::id`]). */
+{ type: "answerSuggestion"; suggestion: string; answer: SuggestionAnswer } | { type: "dismissRecap" } | { type: "dismissResumed" } | 
+/**
+ *  A question about the standup or a wish how it should read, for the Lead. `task` or `section`
+ *  is what it is about; the whole standup without either.
+ */
+{ type: "standupAsk"; range: StandupRange; task: number | null; section: StandupSectionId | null; text: string } | 
+/**  The Lead writes the standup again. */
+{ type: "standupRefresh"; range: StandupRange } | 
+/**  Remembered for the next standups; every section without `section`. */
+{ type: "standupForm"; section: StandupSectionId | null; short: boolean | null; people: boolean | null } | { type: "standupForget"; wish: string } | { type: "standupRemoveNote"; note: string } | { type: "cleanUp" } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | 
+/**
+ *  The person writes to the Lead, from wherever they are. It stays in the one conversation
+ *  with the Lead, whichever task it is about.
+ */
+{ type: "askLead"; text: string; about: TalkAbout | null; proof: Proof[] } | 
+/**  The Lead passes on what the person wrote in `message` to the team of `task`. */
+{ type: "passToTeam"; task: number; text: string; message: string } | { type: "editMessage"; message: string; text: string } | 
 /**  Sends the drafted pins of a task as one request: the next round. */
 { type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | 
 /**  The person lets a defect be: it no longer keeps the goal open. */
 { type: "waiveDefect"; defect: string; note: string | null } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | 
 /**  News for the person, said by the Lead whoever wrote it: they hear one voice. */
-{ type: "tell"; task: number | null; text: string; proof: Proof[] } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
+{ type: "tell"; task: number | null; text: string; proof: Proof[] } | 
+/**  The person's words under a comment. In Jira and on a pull request they wait as a draft. */
+{ type: "commentReply"; task: number; comment: string; text: string } | 
+/**  A new comment of the person's in Jira or on the pull request, which waits as a draft. */
+{ type: "commentWrite"; task: number; source: TaskCommentSource; text: string } | 
+/**  The team does what the comment asks and drafts the reply. */
+{ type: "commentSend"; task: number; comment: string; note: string | null } | 
+/**  Posts the draft that waits, as the person. */
+{ type: "commentPost"; task: number; comment: string; resolve: boolean } | { type: "commentDiscard"; task: number; comment: string } | { type: "commentThread"; task: number; comment: string; status: TaskThreadStatus } | { type: "commentLike"; task: number; comment: string; liked: boolean } | 
+/**  Changes a comment of the person's, or their `reply` under one. */
+{ type: "commentEdit"; task: number; comment: string; reply: string | null; text: string } | { type: "commentDelete"; task: number; comment: string; reply: string | null } | 
+/**  A member's note on a line of the task's change; `line` is 0-based. */
+{ type: "commentOnLine"; task: number; path: string; line: number; text: string; blocking: boolean } | 
+/**  A member answers a note of the team, or drafts the person's reply to a comment outside. */
+{ type: "commentAnswer"; task: number; comment: string; text: string } | 
+/**  The Lead read the person's draft. */
+{ type: "commentCheck"; task: number; comment: string; fine: boolean; note: string } | 
+/**  What the team does about a comment, for the person. */
+{ type: "commentReport"; task: number; comment: string; doing: string; done: boolean; decision: string | null } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | 
+/**  Whoever has the task doesn't answer: its turn ends and it starts again from the last saved step. */
+{ type: "restart"; task: number } | 
+/**  The person brings the task together with what landed, in place of the Builder. */
+{ type: "takeMerge"; task: number } | 
+/**  A Tester runs these checks of the newest candidate again; all of them when none is named. */
+{ type: "runChecks"; task: number; checks: string[] } | 
 /**  A Jira ticket on the board becomes the team's work. */
-{ type: "handToTeam"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
+{ type: "handToTeam"; task: number } | 
+/**  The person saw what changed outside on these cards; on every card when none is named. */
+{ type: "markSeen"; tasks: number[] } | 
+/**  The person asks the Lead for a comment to post on a Jira ticket, or where it is in the code. */
+{ type: "askAboutTicket"; ticket: string; ask: TicketAsk; note: string } | 
+/**  The Lead's comment for the person to post. */
+{ type: "draftComment"; ticket: string; text: string } | 
+/**  The draft was posted, or is not wanted. */
+{ type: "dropDraft"; ticket: string } | { type: "noteTouches"; ticket: string; endpoints: TouchedEndpoint[]; files: string[] } | 
+/**  Puts a pull request on the board as a review; the Reviewer reads it first. */
+{ type: "startReview"; pullRequest: number } | 
+/**  Has the Reviewer read it again. What the person kept, changed or wrote stays. */
+{ type: "readReviewAgain"; task: number } | { type: "stopReview"; task: number } | 
+/**  The Reviewer's drafts, all at once; they take the place of its earlier ones. */
+{ type: "draftReview"; task: number; summary: string; findings: NewFinding[] } | { type: "editFinding"; task: number; finding: string; change: FindingChange } | { type: "addFinding"; task: number; finding: NewFinding } | { type: "setReviewVote"; task: number; vote: ReviewVote } | 
+/**  Posts the kept comments and the vote on the pull request, as the person. */
+{ type: "sendReview"; task: number } | 
+/**  Writes on the pull request itself. */
+{ type: "reviewComment"; task: number; text: string } | { type: "reviewThreadReply"; task: number; thread: number; text: string } | { type: "setReviewThread"; task: number; thread: number; state: ReviewThreadState } | 
+/**
+ *  The person takes the running product from a member that drives it (`hold`), or hands it back.
+ *  The member keeps its task: it stops at its next step and goes on from there.
+ */
+{ type: "holdMember"; member: string; hold: boolean } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
 /**  A Builder hands over its work for testing. */
 { type: "handover"; task: number; note: string; 
 /**  The committed test of each check. */
@@ -14068,11 +14243,66 @@ person?: string | null } |
 /**  What else somebody using the product would run into. */
 defects?: NewDefect[] } | 
 /**  A Lead or the scheduler asks the host to integrate a proven candidate. */
-{ type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
+{ type: "land"; task: number } | { type: "assignEdit"; edit: string; task: number | null } | { type: "recreateWorkspace"; task: number } | 
+/**  The MCP servers the agents of this task work without, from their next turn on. */
+{ type: "setTaskServers"; task: number; off: string[] } | { type: "askAccess"; task: number; action: string; target: string; why: string } | { type: "answerAccess"; grant: string; revision: number; answer: GrantAnswer; note: string | null } | { type: "revokeAccess"; grant: string } | { type: "askPerson"; decision: NewDecision } | { type: "recordChange"; task: number | null; what: string; why: string; wouldAsk: string | null } | { type: "addSpecialist"; name: string; responsibility: string; tools: string[] } | { type: "replaceMember"; member: string; reason: string } | { type: "setModel"; member: string; model: string; effort: string | null; reason: string } | 
 /**  Everything the plan puts in scope is delivered: each line with the tasks that prove it. */
 { type: "finishGoal"; items: GoalItem[]; note: string } | 
 /**  Keeps something for whoever does similar work. */
-{ type: "remember"; text: string; why: string; paths: string[]; task: number | null } | { type: "forgetLesson"; lesson: string } | { type: "setSkill"; skill: string; enabled: boolean; byNameOnly: boolean; roles: Role[] } | { type: "updateSkill"; skill: string } | { type: "rollBackSkill"; skill: string; digest: string } | { type: "chooseSkill"; name: string; skill: string } | { type: "designFrameSave"; frame: DesignFrame } | { type: "designFrameMove"; frame: string; x: number; y: number } | { type: "designFrameRemove"; frame: string } | { type: "designHold"; frame: string; hold: boolean } | { type: "designPageAdd"; title: string; task: number | null } | { type: "designComment"; page: string; frame: string | null; x: number; y: number; text: string } | { type: "designReply"; comment: string; text: string } | { type: "designResolve"; comment: string } | { type: "designChoose"; page: string; option: string } | { type: "designMix"; page: string; text: string } | { type: "designOffer"; page: string; question: string; options: DesignOption[] } | { type: "designEntrySave"; entry: DesignEntry; note: string } | { type: "designAdd"; paths: string[] };
+{ type: "remember"; text: string; why: string; paths: string[]; task: number | null } | { type: "forgetLesson"; lesson: string } | 
+/**  The Lead's sentences for the standup. A task or place the record does not have is refused. */
+{ type: "standupWrite"; text: StandupText } | { type: "setSkill"; skill: string; enabled: boolean; byNameOnly: boolean; roles: Role[] } | { type: "updateSkill"; skill: string } | { type: "rollBackSkill"; skill: string; digest: string } | { type: "chooseSkill"; name: string; skill: string } | { type: "designFrameSave"; frame: DesignFrame } | { type: "designFrameMove"; frame: string; x: number; y: number } | { type: "designFrameRemove"; frame: string } | { type: "designHold"; frame: string; hold: boolean } | { type: "designPageAdd"; title: string; task: number | null } | { type: "designComment"; page: string; frame: string | null; x: number; y: number; text: string } | { type: "designReply"; comment: string; text: string } | { type: "designResolve"; comment: string } | { type: "designChoose"; page: string; option: string; 
+/**  What to change in it, for the Designer and the task. */
+note?: string | null } | { type: "designMix"; page: string; text: string } | { type: "designOffer"; page: string; question: string; options: DesignOption[] } | 
+/**  What was built, held beside its design. */
+{ type: "designCompare"; page: string; picture: string | null; checked: string | null; differences: string[] } | 
+/**  The person: this candidate looks right. */
+{ type: "designAccept"; page: string; candidate: string } | { type: "designEntrySave"; entry: DesignEntry; note: string } | { type: "designAdd"; paths: string[] };
+
+/**  The lines of a file a candidate adds or changes. */
+export type FactoryChangedLines = {
+	/**  From the top of the repository, as in its diff. */
+	path: string,
+	/**  0-based. */
+	lines: number[],
+};
+
+/**  What the checks of a candidate covered. */
+export type FactoryCoverage = {
+	/**  Its paths are relative to the top of the repository. */
+	suite: CoverageSuite,
+	changed: FactoryChangedLines[],
+	/**  The folder of the repository the project is in; empty at its top. */
+	folder: string,
+	/**  Who ran it last. */
+	by: string,
+	atMs: number,
+};
+
+/**  A flow's recorded run, step by step. */
+export type FactoryFlowRun = FactoryFlowRun_Serialize | FactoryFlowRun_Deserialize;
+
+/**  A flow's recorded run, step by step. */
+export type FactoryFlowRun_Deserialize = {
+	/**  The flow's file as it was run. */
+	text: string,
+	result: HttpRunResult,
+	/**  By step: what was sent and answered. Secrets are hidden and long bodies cut. */
+	exchanges: (HttpExchange_Deserialize | null)[],
+	/**  By step: the SQL and log of the API, where it told. */
+	traces: (HttpTrace | null)[],
+};
+
+/**  A flow's recorded run, step by step. */
+export type FactoryFlowRun_Serialize = {
+	/**  The flow's file as it was run. */
+	text: string,
+	result: HttpRunResult,
+	/**  By step: what was sent and answered. Secrets are hidden and long bodies cut. */
+	exchanges: (HttpExchange_Serialize | null)[],
+	/**  By step: the SQL and log of the API, where it told. */
+	traces: (HttpTrace | null)[],
+};
 
 export type FactoryHost = {
 	kind: HostKind,
@@ -14081,6 +14311,10 @@ export type FactoryHost = {
 	connected: boolean,
 	/**  When this client's copy was read. */
 	asOfMs: number,
+	/**
+	 *  The system itself caps what runs, so nothing goes past a limit. Everywhere else a limit
+	 *  only holds new starts.
+	 */
 	enforcesLimits: boolean,
 	note: string | null,
 	/**  Why members are not held in a sandbox here; `None` when they are. */
@@ -14208,6 +14442,14 @@ export type FactorySnapshot = {
 	unassigned: ManualEdit[],
 	/**  What the team remembers, newest first. */
 	lessons?: Lesson[],
+	/**  Set when the project's Jira tickets stand on the board. */
+	outside?: OutsideReading | null,
+	/**  What the Lead wrote down about Jira tickets. */
+	tickets?: TicketNotes[],
+	/**  Suggestions that wait in Health. */
+	healthWaiting?: number,
+	/**  Designs with options that wait for the person. */
+	designsWaiting?: number,
 };
 
 /**
@@ -14519,6 +14761,13 @@ export type FilesChanged = {
 	removed: string[],
 };
 
+/**  What the person changes of a comment before it is sent; `None` leaves it. */
+export type FindingChange = {
+	keep: boolean | null,
+	text: string | null,
+	tag: ReviewTag | null,
+};
+
 /**  How the board is doing, in one line. */
 export type Flow = {
 	/**  `flowing`, `held`, `paused`, `idle` or `overnight`. */
@@ -14531,6 +14780,13 @@ export type Flow = {
 };
 
 export type FlowState = "flowing" | "held" | "paused" | "idle";
+
+export type FlowStop = {
+	/**  From the project's folder. */
+	path: string,
+	/**  0-based. */
+	line: number,
+};
 
 /**  See [`FlutterDeviceList`]. */
 export type FlutterDaemonStatus = { kind: "stopped" } | 
@@ -15420,6 +15676,123 @@ export type GutterAction = {
 export type HeadChange = {
 	before: string,
 	after: string,
+};
+
+export type Health = {
+	total: HealthNumbers,
+	/**  The same for each part of the time that was asked for, oldest first. */
+	parts: HealthNumbers[],
+	suggestions: HealthSuggestion[],
+	repairs: HealthRepair[],
+	rules: HealthRule[],
+	putOff: HealthSuggestion[],
+	/**  Where what was agreed is written, relative to the project. */
+	keptIn: string,
+	/**  Whether that file has anything to say yet. */
+	kept: boolean,
+};
+
+/**  One line of what the record says. `ms`: how long, where the lines are compared. */
+export type HealthEvidence = {
+	text: string,
+	task: number | null,
+	atMs: number,
+	failed: boolean,
+	ms: number | null,
+};
+
+/**  Which one setting a suggestion changes. */
+export type HealthFixKind = "check" | "rule" | "member" | "access" | "skill";
+
+/**  What keeps going wrong, by the pattern that shows it. */
+export type HealthKind = "sameFailure" | "sentBack" | "stopped" | "waiting" | "asked" | "refused" | "tool";
+
+/**  `hits` of `of`; with `ms` it is an average over `of`. */
+export type HealthMeasure = {
+	hits: number,
+	of: number,
+	ms: number | null,
+};
+
+/**  What a stretch of time looked like. */
+export type HealthNumbers = {
+	done: number,
+	/**  Of those, never sent back. */
+	firstTime: number,
+	/**  Tasks a candidate of which was judged. */
+	judged: number,
+	/**  Of those, sent back. */
+	sentBack: number,
+	/**  The most of them that came back for one and the same reason. */
+	sameReason: number,
+	restarts: number,
+	/**  Tasks that had one. */
+	restarted: number,
+	/**  Requests that waited for a Tester; the times are zero without one. */
+	waits: number,
+	waitMs: number,
+	longestWaitMs: number,
+	asked: number,
+	/**  The most of them that were for the same permission. */
+	sameAccess: number,
+};
+
+/**  What the factory put right without asking. */
+export type HealthRepair = {
+	id: string,
+	title: string,
+	times: number,
+	lastMs: number,
+	tasks: number[],
+	/**  What happened and what was done about it. */
+	text: string,
+	/**  The step, the command or the place, as the record has it. */
+	detail: string,
+	note: string,
+	/**  The lesson that is told since: it can be forgotten. */
+	lesson: string | null,
+};
+
+/**  What was agreed because of the record, with what it changed. */
+export type HealthRule = {
+	/**  The id of the change, the proposal or the lesson. */
+	id: string,
+	source: HealthSource,
+	title: string,
+	by: string,
+	atMs: number,
+	tasks: number[],
+	/**  What is counted before and since. */
+	metric: string,
+	before: HealthMeasure,
+	since: HealthMeasure,
+};
+
+/**  How something in effect is taken back: as a recorded change, a proposal or a lesson. */
+export type HealthSource = "change" | "proposal" | "lesson";
+
+/**  Something that keeps happening, and the one change that could end it. */
+export type HealthSuggestion = {
+	id: string,
+	kind: HealthKind,
+	fix: HealthFixKind,
+	title: string,
+	/**  How often it happened since `since_ms`. */
+	times: number,
+	sinceMs: number,
+	/**  How long it took on average, where it is about waiting. */
+	averageMs: number | null,
+	tasks: number[],
+	cause: string,
+	proposal: string,
+	evidence: HealthEvidence[],
+	/**  What the evidence is a part of: "4 of 9 tasks". */
+	note: string,
+	/**  The exact change a yes makes, and to what. */
+	change: string,
+	place: string,
+	/**  When the person put it off. */
+	putOffMs: number | null,
 };
 
 export type HeapCaptureResult = { status: "ready"; snapshot: HeapSnapshotInfo } | { status: "unavailable"; reason: JvmHeapUnavailable } | { status: "cancelled" };
@@ -17455,6 +17828,10 @@ export type JiraDossier = {
 	attachments: JiraAttachment[],
 	/**  The signed-in user's name, to tell which comments mention them. */
 	me: string | null,
+	/**  When Jira was read (Unix time in milliseconds). */
+	readMs: number,
+	/**  Why Jira could not be read just now; everything else is what was read last. */
+	offline: string | null,
 };
 
 /**  Fields `jira_update_fields` changes; the ones left out stay as they are. */
@@ -17501,6 +17878,8 @@ export type JiraIssue = {
 	/**  The description's sections, in order. */
 	sections: JiraSection[],
 	transitions: JiraTransition[],
+	/**  The sprint it is in: the active one, else the next, else the last it was in. */
+	sprint?: string | null,
 	created: string | null,
 	updated: string | null,
 };
@@ -18538,6 +18917,18 @@ export type LoadState =
 { kind: "stopped"; byUser: boolean } | { kind: "failed"; message: string } | 
 /**  Stopped: Claude may not open `site` yet. */
 { kind: "blocked"; site: string };
+
+export type LoadedKind = "server" | "skill" | "memory" | "plugin";
+
+/**  Something a session started with. `tokens` is what it adds to every turn, estimated. */
+export type LoadedUse = {
+	kind: LoadedKind,
+	name: string,
+	used: boolean,
+	tokens: number,
+	/**  The IDE's own server: it carries the board's tools and stays on. */
+	builtin: boolean,
+};
 
 /**  Settings › System Settings › Caches: where the local data lives. */
 export type LocalDataInfo = {
@@ -19964,6 +20355,27 @@ current?: boolean | null; children: MenuNode_Serialize[] }) & { arg?: never; che
 /**  A disabled placeholder such as "No Recent Projects". */
 ({ kind: "placeholder"; id: string; label: string }) & { arg?: never; checked?: never; children?: never; current?: never; hint?: never } | ({ kind: "separator" }) & { arg?: never; checked?: never; children?: never; current?: never; hint?: never; id?: never; label?: never };
 
+/**  One thing that has to hold before the merge: a build by its name, a ticket by its key. */
+export type MergeCheck = {
+	name: string,
+	state: MergeCheckState,
+};
+
+export type MergeCheckState = "passed" | "running" | "failed";
+
+/**  What landed meanwhile changed the same lines as the task. */
+export type MergeConflict = {
+	/**  The branch both have to be brought together with. */
+	branch: string,
+	/**  Empty when only the pull request says that it conflicts. */
+	files: string[],
+	atMs: number,
+	/**  The lines both changed. */
+	proof?: Proof | null,
+	/**  The person was asked, or took it over; else the Builder brings them together. */
+	withPerson?: boolean,
+};
+
 /**  Merge dialog › Modify options (shared by the Pull dialog). */
 export type MergeOptions = {
 	noFf?: boolean,
@@ -20046,6 +20458,12 @@ export type Message = {
 	pin: Pin | null,
 	/**  The turn of the author's session that produced it: "worked 14 min, ran 6 checks". */
 	trail: Trail | null,
+	/**  What the person had in front of them when they wrote to the Lead. */
+	about?: TalkAbout | null,
+	/**  Where the Lead passed on what the person wrote here. */
+	passed?: PassedOn[],
+	/**  The person's message this one passes on to a team. */
+	through?: PassedFrom | null,
 };
 
 /**  What a message in the task conversation is. */
@@ -20059,7 +20477,7 @@ export type Meter = {
 	reserved: number,
 	peak: number,
 	limit: number | null,
-	/**  The host stops work at the limit; otherwise it is measured and holds new starts. */
+	/**  At the limit new starts wait in line. What runs is never stopped, so use can go past it. */
 	enforced: boolean,
 	/**  The number is an estimate or "at least". */
 	estimate: boolean,
@@ -20482,6 +20900,15 @@ export type NewDefect = {
 	here: boolean,
 };
 
+export type NewFinding = {
+	path: string | null,
+	/**  0-based. */
+	line: number | null,
+	text: string,
+	tag: ReviewTag,
+	why?: string | null,
+};
+
 /**  Where a link that leaves its tab opens. */
 export type NewTabPlace = 
 /**  A tab that is shown. */
@@ -20767,6 +21194,15 @@ export type OutputChunk = { kind: "stdout"; text: string } | { kind: "stderr"; t
 /**  System message from the IDE (command line echo, exit code). */
 { kind: "system"; text: string };
 
+/**  The host's regular look at Jira and the pull requests. It is not part of the record. */
+export type OutsideReading = {
+	reading: boolean,
+	/**  When it last worked; `None` before the first time. */
+	lastMs: number | null,
+	/**  Why the last look did not work. */
+	problem: string | null,
+};
+
 /**  What `p4_integrate` does: `source` into `target` (depot or local file arguments). */
 export type P4Integration = {
 	kind: IntegrateKind,
@@ -20838,6 +21274,18 @@ export type PartialCommitHunk = {
 	/**  Included deletions and additions, 0-based offsets within their respective sides. */
 	deletions: number[],
 	additions: number[],
+};
+
+export type PassedFrom = {
+	message: string,
+	/**  The task the person was at when they wrote it. */
+	task: number | null,
+};
+
+export type PassedOn = {
+	task: number,
+	to: Role,
+	message: string,
 };
 
 export type PatchDiffContent = { kind: "text"; before: string | null; after: string | null } | { kind: "conflict"; local: string | null; base: string | null; patched: string | null } | { kind: "raw"; local: string | null; patch: string; applies: boolean } | { kind: "binary" };
@@ -21147,6 +21595,15 @@ export type PlanChange = {
 	later?: string[] | null,
 	outOfScope?: string[] | null,
 	text?: string | null,
+};
+
+/**  How much of a subscription's window is used, as the agent reported it. */
+export type PlanWindow = {
+	provider: string,
+	/**  `five_hour`, `seven_day`… */
+	window: string,
+	usedPercent: number,
+	resetsMs: number | null,
 };
 
 /**  Per-command argv prefix and optional replacement working-directory arguments. */
@@ -22516,6 +22973,62 @@ export type PullRequest = {
 	checkedMs: number | null,
 };
 
+export type PullRequestComment = {
+	id: number,
+	author: string,
+	/**  The person wrote it. */
+	me: boolean,
+	text: string,
+	atMs: number | null,
+};
+
+/**  The person's review of somebody else's pull request. */
+export type PullRequestReview = {
+	/**  `azureDevOps`. */
+	provider: string,
+	id: number,
+	url: string,
+	title: string,
+	author: string,
+	description: string,
+	source: string,
+	target: string,
+	/**  The newest commit that was read, and the one the change is measured from. */
+	commit: string | null,
+	base: string | null,
+	state: PullRequestState,
+	stage: ReviewStage,
+	ticket: Ticket | null,
+	/**  The ticket's status in Jira's own word. */
+	ticketStatus: string | null,
+	files: number,
+	added: number,
+	removed: number,
+	/**  The Reviewer in a sentence or two: what the change does and whether it holds. */
+	summary: string | null,
+	findings: ReviewFinding[],
+	/**  The vote that goes along when it is sent. */
+	vote: ReviewVote,
+	sentMs: number | null,
+	sentVote: ReviewVote | null,
+	reviewers: PullRequestReviewer[],
+	/**  Approvals the merge needs; 0 when none are asked for. */
+	approvalsNeeded: number,
+	build: MergeCheck | null,
+	workItem: MergeCheck | null,
+	threads: PullRequestThread[],
+	/**  Why it could not be read or sent. */
+	problem: string | null,
+};
+
+export type PullRequestReviewer = {
+	name: string,
+	/**  The person themself. */
+	me: boolean,
+	required: boolean,
+	vote: ReviewVote | null,
+};
+
 export type PullRequestState = "open" | "merged" | "abandoned";
 
 export type PullRequestSummary = {
@@ -22534,6 +23047,18 @@ export type PullRequestSummary = {
 	url: string,
 	additions: number,
 	deletions: number,
+};
+
+/**  A thread of comments on the pull request, as the service has it. */
+export type PullRequestThread = {
+	id: number,
+	state: ReviewThreadState,
+	path: string | null,
+	/**  0-based. */
+	line: number | null,
+	url: string,
+	/**  Oldest first, never empty. */
+	comments: PullRequestComment[],
 };
 
 /**
@@ -23599,6 +24124,25 @@ export type RetroTime = {
 	ms: number,
 };
 
+/**  A review as its card on the board shows it. */
+export type ReviewCard = {
+	pullRequest: number,
+	author: string,
+	url: string,
+	stage: ReviewStage,
+	/**  Comments that are written and not on the pull request. */
+	drafted: number,
+	/**  Those of them that are sent next. */
+	kept: number,
+	sent: number,
+	/**  The person's threads that are not resolved, and those of them somebody answered last. */
+	open: number,
+	replied: number,
+	/**  The vote that was cast. */
+	vote: ReviewVote | null,
+	state: PullRequestState,
+};
+
 export type ReviewComment = {
 	author: string,
 	body: string,
@@ -23609,6 +24153,27 @@ export type ReviewFile = {
 	name: string,
 	comparisonKey: string,
 	status: ReviewStatus,
+};
+
+/**  A comment for the pull request: a draft until it is sent. */
+export type ReviewFinding = {
+	id: string,
+	/**  Relative to the repository; `None` for the pull request as a whole. */
+	path: string | null,
+	/**  0-based, in the new version of the file. */
+	line: number | null,
+	text: string,
+	tag: ReviewTag,
+	/**  Why it matters: for the person, never posted. */
+	why: string | null,
+	/**  It goes along when the review is sent. */
+	keep: boolean,
+	/**  The person wrote it. */
+	own: boolean,
+	/**  The person changed the words of the Reviewer. */
+	edited: boolean,
+	/**  Its thread on the pull request, once it is there. */
+	thread: number | null,
 };
 
 export type ReviewModel = {
@@ -23638,7 +24203,12 @@ export type ReviewRow = {
 
 export type ReviewSide = "left" | "right";
 
+/**  Where the person's review of a pull request is. Nothing is on the pull request before `Sending`. */
+export type ReviewStage = "reading" | "drafted" | "sending" | "sent";
+
 export type ReviewStatus = "added" | "modified" | "deleted" | "renamed" | "copied" | "untracked" | "conflicted" | "typeChanged";
+
+export type ReviewTag = "mustFix" | "suggestion" | "question";
 
 export type ReviewTarget = {
 	rowKey: string,
@@ -23656,6 +24226,10 @@ export type ReviewThread = {
 	canResolve: boolean,
 	comments: ReviewComment[],
 };
+
+export type ReviewThreadState = "active" | "pending" | "resolved" | "wontFix" | "closed";
+
+export type ReviewVote = "approve" | "approveWithSuggestions" | "waitForAuthor" | "reject";
 
 /**  A file changed across several commits: its content at `before` ↔ at `after`. */
 export type RevisionChange = {
@@ -24612,6 +25186,18 @@ export type SessionSwitchPolicy =
 /**  What kind of work a session is. */
 export type SessionTag = "task" | "review" | "research";
 
+/**  One session of a member on the task. */
+export type SessionUse = {
+	session: string,
+	member: string,
+	role: Role,
+	provider: string,
+	model: string | null,
+	turns: TurnUse[],
+	context: ContextUse | null,
+	loaded: LoadedUse[],
+};
+
 export type Settings = Settings_Serialize | Settings_Deserialize;
 
 export type SettingsImport = SettingsImport_Serialize | SettingsImport_Deserialize;
@@ -25041,6 +25627,13 @@ export type SignatureParameter = {
 	name: string,
 	defaultValue: string,
 	originalIndex: number,
+};
+
+export type Silence = {
+	member: string,
+	sinceMs: number,
+	/**  Times it was started again since. */
+	restarts: number,
 };
 
 export type SiteDataKind = "cookies" | "localStorage" | "sessionStorage" | "indexedDb" | "cache" | "serviceWorkers" | "other";
@@ -25539,6 +26132,158 @@ export type StagingPatchEntry = {
 
 export type StagingPatchSide = "staged" | "unstaged" | "both";
 
+export type Standup = {
+	/**  `2026-12-22`. */
+	day: string,
+	/**  False for an earlier day, kept as it last was. */
+	today: boolean,
+	range: StandupRange,
+	sinceMs: number,
+	atMs: number,
+	summary: string,
+	/**  When the Lead wrote the sentences in it; `None` when all of them come from the record. */
+	writtenMs: number | null,
+	/**  Something moved since then. */
+	outdated: boolean,
+	/**  The Lead was asked to write it and has not yet. */
+	writing: boolean,
+	sections: StandupSection[],
+	notes: StandupNote[],
+	pending: StandupPending[],
+	form: StandupForm,
+	/**  Earlier days that are kept, newest first. */
+	days: string[],
+};
+
+export type StandupDiff = {
+	files: number,
+	added: number,
+	removed: number,
+};
+
+/**  How the person wants every standup to read. */
+export type StandupForm = {
+	/**  Sections without the detail. */
+	short: StandupSectionId[],
+	/**  Sections that name who worked on each task. */
+	people: StandupSectionId[],
+	/**  What they asked for in words. */
+	wishes: string[],
+};
+
+/**  One task of the standup: what the record holds, with the Lead's sentences where they still fit. */
+export type StandupItem = {
+	task: number,
+	state: TaskState,
+	/**  `CRT-719`. */
+	ticket: string | null,
+	ticketUrl: string | null,
+	/**  What it does for a user, in one sentence; the task's title without the Lead's. */
+	title: string,
+	/**  What happened, and why it is where it is. */
+	detail: string | null,
+	place: StandupPlace,
+	placeMs: number,
+	version: number | null,
+	/**  Times it was sent back. */
+	returns: number,
+	after: number[],
+	checksTotal: number,
+	checksPassed: number,
+	checksFailed: number,
+	pullRequest: PullRequest | null,
+	diff: StandupDiff | null,
+	/**  The folder of its workspace. */
+	worktree: string | null,
+	people: StandupPerson[],
+	/**  The question that waits for the person. */
+	decision: string | null,
+	ask: StandupQuestion | null,
+};
+
+export type StandupLine = {
+	task: number,
+	/**  Where the Lead takes it to be; refused when the record has it elsewhere. */
+	section: StandupSectionId,
+	title: string,
+	text?: string | null,
+	ask?: StandupQuestion | null,
+};
+
+/**  What the Lead answered to a question about the standup. */
+export type StandupNote = {
+	id: string,
+	task: number | null,
+	section: StandupSectionId | null,
+	question: string,
+	text: string,
+	by: string,
+	atMs: number,
+};
+
+/**  A question the Lead has not answered yet. */
+export type StandupPending = {
+	message: string,
+	task: number | null,
+	section: StandupSectionId | null,
+	question: string,
+	atMs: number,
+	/**  Why there will be no answer. */
+	blocked: string | null,
+};
+
+export type StandupPerson = {
+	name: string,
+	label: string,
+	role: Role,
+};
+
+/**  Where a task of the standup is. */
+export type StandupPlace = "released" | 
+/**  Its result is an answer, not a change. */
+"answered" | "finished" | "review" | 
+/**  Its pull request goes round again. */
+"changesAsked" | "testing" | "building" | 
+/**  It waits for the person. */
+"question" | "sentBack" | "stopped" | "noBuilder" | 
+/**  It comes after other tasks. */
+"after" | 
+/**  Held for a reason its detail gives. */
+"waits" | "ready" | "planned";
+
+/**  Something to ask a person outside the team. */
+export type StandupQuestion = {
+	who: string,
+	text: string,
+};
+
+/**  From when a standup tells: the last workday (Friday on a Monday), today, Monday, or two weeks ago. */
+export type StandupRange = "lastWorkday" | "today" | "monday" | "twoWeeks";
+
+export type StandupSection = {
+	id: StandupSectionId,
+	/**  All of them; `items` may list only the first. */
+	total: number,
+	items: StandupItem[],
+};
+
+export type StandupSectionId = "done" | "moving" | "held" | "next";
+
+export type StandupText = {
+	summary: string | null,
+	items: StandupLine[],
+	/**  The person's message it carries out. */
+	replyTo: string | null,
+	/**  A wish to follow from now on. */
+	remember: string | null,
+	/**  Switches the detail off or on, and who worked on it. */
+	short: boolean | null,
+	people: boolean | null,
+};
+
+/**  What the factory starts. `Task`: a planned task that a limit holds. */
+export type StartKind = "task" | "session" | "check" | "build" | "server" | "landing";
+
 export type StartupMetrics = {
 	/**
 	 *  Process start → `main`: exec, code-signature scan (seconds for a freshly
@@ -25792,6 +26537,9 @@ export type SubagentUsageSummary = {
 };
 
 export type SubmoduleRollbackSource = "head" | "index";
+
+/**  `Refuse`: not again for a month. `PutOff`: again in a week, or when it is brought back. */
+export type SuggestionAnswer = "accept" | "refuse" | "putOff" | "bringBack";
 
 /**  One entry returned by `svn_compare_with_url`. */
 export type SvnBranchCompareEntry = {
@@ -26427,6 +27175,24 @@ export type TableSort = {
 	descending: boolean,
 };
 
+/**  What was on the person's screen when they wrote to the Lead. */
+export type TalkAbout = {
+	/**  "#52 Refuse orders after closing", "CRT-733", "OrderService.cs, in worktree CRT-733". */
+	label: string,
+	task: number | null,
+	ticket: string | null,
+	/**  A file, relative to its worktree. */
+	file: string | null,
+	quote: TalkQuote | null,
+};
+
+/**  What the person asks the Lead about: a comment, a finding, lines of a file. */
+export type TalkQuote = {
+	label: string,
+	text: string,
+	task: number | null,
+};
+
 /**  A card as the board draws it. */
 export type TaskCard = {
 	id: number,
@@ -26468,6 +27234,12 @@ export type TaskCard = {
 	pullRequest?: PullRequest | null,
 	/**  A Jira ticket shown as Jira has it: the team leaves it until the person hands it over. */
 	mirror?: Mirror | null,
+	/**  Changed in Jira or on its pull request since the person last opened it. */
+	update?: CardUpdate | null,
+	/**  Where a card that needs the person stands on the board: as far as its work has come. */
+	waitsIn?: TaskState | null,
+	/**  Somebody else's pull request the person was asked to review. */
+	review?: ReviewCard | null,
 };
 
 export type TaskChange = {
@@ -26503,6 +27275,98 @@ export type TaskCheck = {
 	test?: string | null,
 	/**  Why no test in the project can prove it. */
 	untested?: string | null,
+	/**  Where its failure comes from, when the Tester said so. */
+	cause?: FailureCause | null,
+	/**  Who reported the state, and when. */
+	by?: string | null,
+	atMs?: number | null,
+};
+
+/**
+ *  One comment about a task, wherever it was written: in Jira, on its pull request, or on a
+ *  line by the team's Reviewer.
+ */
+export type TaskComment = {
+	id: string,
+	source: TaskCommentSource,
+	/**  "You", a member's name, or somebody outside the team. */
+	author: string,
+	role: Role | null,
+	atMs: number | null,
+	/**  Markdown. Empty for a comment of the person's that is only a draft yet. */
+	text: string,
+	/**  The comment in Jira or Azure DevOps. */
+	url: string | null,
+	/**  The file it is about, relative to the repository. */
+	path: string | null,
+	/**  0-based. */
+	line: number | null,
+	/**  A note of the team's Reviewer: whether the task waits for it. */
+	blocking: boolean | null,
+	thread: TaskThreadStatus | null,
+	replies: TaskCommentReply[],
+	/**  The person wrote it there, so they can change and delete it. */
+	own: boolean,
+	liked: boolean,
+	/**  It mentions the person. */
+	namesYou: boolean,
+	state: TaskCommentState,
+	/**  When the person gave it to the team, and what they said with it. */
+	sentMs: number | null,
+	note: string | null,
+	/**  What the team does about it, in its own words. */
+	doing: string | null,
+	/**  The team says that what it asks is done. */
+	done: boolean,
+	/**  The question to the person it led to. */
+	decision: string | null,
+	/**  Messages to the team about it. They show here, not in the conversation. */
+	requests: string[],
+	draft: TaskCommentDraft | null,
+};
+
+/**  Words that go to Jira or the pull request only when the person posts them. */
+export type TaskCommentDraft = {
+	id: string,
+	/**  "You", or the member who drafted it. */
+	by: string,
+	role: Role | null,
+	text: string,
+	atMs: number,
+	/**  The message that asks the team to check it. */
+	request: string | null,
+	checked: TaskDraftCheck | null,
+	/**  It is on its way since then. */
+	postingMs: number | null,
+	/**  Why it could not be posted. The words stay. */
+	failed: string | null,
+};
+
+export type TaskCommentReply = {
+	id: string,
+	/**  "You", a member's name, or somebody outside the team. */
+	author: string,
+	/**  Set when a member of the team wrote it. */
+	role: Role | null,
+	atMs: number | null,
+	text: string,
+	/**  The person wrote it there, so they can change and delete it. */
+	own: boolean,
+};
+
+/**  Where a comment about a task was written. */
+export type TaskCommentSource = "jira" | "pullRequest" | "teamReview";
+
+/**
+ *  What a comment is to the person now. `Earlier`: older than the task, so nobody has to
+ *  answer it. `ReplyWaits`: a draft under it is not posted yet.
+ */
+export type TaskCommentState = "new" | "waitsForYou" | "atWork" | "answered" | "earlier" | "posted" | "repliedToYou" | "replyWaits" | "done" | "closed";
+
+/**  What could not be read when a task's comments were read again. */
+export type TaskCommentsRead = {
+	jira: string | null,
+	pullRequest: string | null,
 };
 
 export type TaskCost = {
@@ -26544,6 +27408,73 @@ export type TaskDetail = {
 	timeMs: number | null,
 	/**  What a task that changes nothing found out. */
 	findings?: string | null,
+	/**  It can't be merged by itself. */
+	conflict?: MergeConflict | null,
+	/**  Whoever has it does not answer. */
+	silence?: Silence | null,
+	/**  The API flows that prove its checks. */
+	flows?: TaskFlow[],
+	/**  What the work on it used; `None` before anything of it was recorded. */
+	usage?: TaskUse | null,
+	/**  The person's review of somebody else's pull request; such a card is no work of the team. */
+	review?: PullRequestReview | null,
+	/**  The last steps of whoever has it, or had it last, oldest first. */
+	steps?: TaskStep[],
+	/**  What people and the team's Reviewer wrote about it, oldest first. */
+	comments?: TaskComment[],
+	/**  The states it came through, oldest first; empty for a task older than this record. */
+	moves?: TaskMove[],
+};
+
+/**  What the team found when it read the person's words before they are posted. */
+export type TaskDraftCheck = {
+	by: string,
+	fine: boolean,
+	note: string,
+};
+
+/**  An API flow of the project that proves checks of a task. */
+export type TaskFlow = {
+	/**  From the project's folder. */
+	file: string,
+	/**  Where it can be opened: in the task's workspace, else in the project. */
+	path: IpcPath | null,
+	title: string,
+	/**  The checks it proves. */
+	checks: string[],
+	/**  As they ended on the current candidate; not run when nobody ran it on that. */
+	steps: TaskFlowStep[],
+	run: TaskFlowRun | null,
+};
+
+/**  The last recorded run of a flow. */
+export type TaskFlowRun = {
+	/**  The proof that holds all of it. */
+	digest: string,
+	candidate: string,
+	by: string,
+	atMs: number,
+	env: string | null,
+	passed: boolean,
+	totalMs: number,
+	/**  Of an earlier candidate: it says nothing about the current one. */
+	stale: boolean,
+	/**  Where the debugger stops to see what went wrong. */
+	stop: FlowStop | null,
+};
+
+export type TaskFlowStep = {
+	/**  0-based place among the requests of the file. */
+	request: number,
+	/**  0-based line of the request line. */
+	line: number,
+	title: string,
+	method: string,
+	/**  As written, variables not substituted. */
+	url: string,
+	state: CheckState,
+	status: number | null,
+	ms: number | null,
 };
 
 export type TaskHold = {
@@ -26569,6 +27500,21 @@ export type TaskLink = {
 	removed: boolean,
 };
 
+/**  What the processes and the worktree of the task take on this computer, now and at most. */
+export type TaskMachine = {
+	cores: number,
+	coresPeak: number,
+	memoryGb: number,
+	memoryPeakGb: number,
+	diskGb: number,
+	diskPeakGb: number,
+};
+
+export type TaskMove = {
+	state: TaskState,
+	atMs: number,
+};
+
 export type TaskPriority = "low" | "normal" | "high";
 
 /**  Where a task's agent runs on another machine. */
@@ -26585,6 +27531,31 @@ export type TaskSize = "small" | "medium" | "large";
 
 /**  The board's columns, in order. `Review`: its pull request waits to be merged. */
 export type TaskState = "planned" | "building" | "testing" | "review" | "needsYou" | "done";
+
+/**  One thing a member did for a task, and what the host recorded meanwhile. */
+export type TaskStep = {
+	text: string,
+	startedMs: number,
+	endedMs: number | null,
+	/**  How the recorded runs in it ended; absent while there are none. */
+	passed: boolean | null,
+	proof: Proof[],
+};
+
+/**  The status of a pull request thread, and of a note the team's Reviewer left on a line. */
+export type TaskThreadStatus = "active" | "pending" | "resolved" | "wontFix" | "closed";
+
+export type TaskUse = {
+	sessions: SessionUse[],
+	machine: TaskMachine | null,
+	/**  MCP servers its agents work without, by name. */
+	serversOff: string[],
+	startedMs: number | null,
+	doneMs: number | null,
+	costUsd: number | null,
+	/**  Some of the work reported no cost. */
+	atLeast: boolean,
+};
 
 /**  [`crate::AgentTask::workflow`]: the session's ticket, tag, stage and pull request. */
 export type TaskWorkflow = {
@@ -26900,6 +27871,33 @@ export type Ticket = {
 	url: string | null,
 };
 
+export type TicketAsk = "draft" | "touches";
+
+export type TicketDraft = {
+	text: string,
+	atMs: number,
+};
+
+/**  What the Lead wrote down about a Jira ticket for the person. None of it is in Jira. */
+export type TicketNotes = {
+	key: string,
+	/**  A comment for the person to change and post. */
+	draft: TicketDraft | null,
+	/**  The person asked for a draft that is not there yet. */
+	draftingMs: number | null,
+	touches: TicketTouches | null,
+	/**  The person asked where the ticket is in the code and does not know yet. */
+	lookingMs: number | null,
+};
+
+/**  Where a ticket is in the code, as the Lead found it. */
+export type TicketTouches = {
+	endpoints: TouchedEndpoint[],
+	/**  Paths from the project's root. */
+	files: string[],
+	atMs: number,
+};
+
 /**  What moving a session into a ticket's worktree did ([`crate::AgentManager::move_to_ticket_worktree`]). */
 export type TicketWorktreeMove = {
 	/**  The worktree's folder. */
@@ -26922,6 +27920,13 @@ export type TicketWorktreeNames = {
 	folder: string,
 	branch: string,
 	base: string,
+};
+
+/**  `fresh`: read or written for the first time, so not from the cache. */
+export type TokenUse = {
+	fresh: number,
+	cached: number,
+	output: number,
 };
 
 export type TomcatDeploymentInfo = {
@@ -27187,6 +28192,17 @@ export type ToolUsageRow_Serialize = {
 	lastError?: string | null,
 };
 
+/**  The calls of one tool in one turn. `tokens` is estimated from what they returned. */
+export type ToolUse = {
+	name: string,
+	/**  The MCP server it belongs to; `None` for the agent's own tools. */
+	server: string | null,
+	calls: number,
+	failed: number,
+	ms: number,
+	tokens: number,
+};
+
 /**
  *  Build, Execution, Deployment › Toolchains (IDE-wide, as in CLion). Empty fields are
  *  detected from the toolchain installation when it has them, else from `PATH`.
@@ -27224,6 +28240,13 @@ export type ToolchainKind =
  *  `vcvarsall.bat` sets up (Windows only).
  */
 "visualStudio";
+
+export type TouchedEndpoint = {
+	method: string,
+	path: string,
+	/**  How many API flows call it; `None` when nobody looked. */
+	flows?: number | null,
+};
 
 /**  Something the user must know to read the trace correctly. */
 export type TraceBanner = { kind: "truncated"; dropped: number } | 
@@ -27399,6 +28422,29 @@ export type TurnUsageSummary_Serialize = {
 	subagentCount: number,
 	addedLines: number,
 	removedLines: number,
+};
+
+export type TurnUse = {
+	number: number,
+	startedMs: number,
+	/**  `None` while it runs. */
+	endedMs: number | null,
+	/**  Where the task was then. */
+	state: TaskState,
+	/**  The task had been sent back before. */
+	again: boolean,
+	/**  `None` while it runs, and when the agent doesn't report them. */
+	tokens: TokenUse | null,
+	/**  `None` when no cost was reported for it. */
+	costUsd: number | null,
+	modelMs: number,
+	toolMs: number,
+	waitMs: number,
+	tools: ToolUse[],
+	/**  The calls one by one, for the trace. */
+	calls: CallUse[],
+	/**  Calls that are only in `tools` now, to keep the record small. */
+	leftOut: number,
 };
 
 /**  What sets a `Class` symbol apart for its icon; the kind stays `Class`, so nothing that treats classes alike changes. */
@@ -27796,6 +28842,14 @@ export type Usage = {
 	byTask: TaskCost[],
 	days: UsageDay[],
 	suggestion: string | null,
+	/**  What waits for room, first in line first. */
+	queue?: WaitingStart[],
+	/**  Who uses the processor, the memory and the disk: the IDE, then every worktree. */
+	parts?: UsagePart[],
+	/**  What the agents' accounts said about their plan. */
+	plans?: PlanWindow[],
+	/**  When the processor and the memory were looked at. */
+	readMs?: number | null,
 };
 
 export type UsageDay = {
@@ -27807,6 +28861,23 @@ export type UsageDay = {
 };
 
 export type UsageKind = "wait" | "cleanup" | "limitReached" | "limitChanged" | "peak" | "start";
+
+/**  What the IDE or one checkout of the project uses. */
+export type UsagePart = {
+	place: UsagePlace,
+	/**  The folder's name. */
+	name: string,
+	task: number | null,
+	/**  Who works there. */
+	member: string | null,
+	role: Role | null,
+	cpuCores: number,
+	memoryGb: number,
+	/**  Unknown until its folder was measured. */
+	diskGb: number | null,
+};
+
+export type UsagePlace = "ide" | "main" | "worktree";
 
 export type UsageRecord = {
 	atMs: number,
@@ -28083,6 +29154,18 @@ export type VirtualThreadsNote =
 export type Visibility = "public" | "protected" | 
 /**  Package / module / assembly scope (Java default, `internal`, `pub(crate)`, Go unexported). */
 "package" | "private";
+
+/**  A start that waits in line until the limits have room for it. */
+export type WaitingStart = {
+	kind: StartKind,
+	task: number | null,
+	member: string | null,
+	/**  The command, where it is one. */
+	what: string | null,
+	reason: HoldReason,
+	text: string,
+	sinceMs: number,
+};
 
 export type WebArtifact = {
 	id: string,
