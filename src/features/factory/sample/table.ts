@@ -560,7 +560,7 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
       connected: true,
       asOfMs: at("14:17"),
       enforcesLimits: false,
-      note: "Limits on this Mac are measured",
+      note: "At a limit new starts on this Mac wait",
       uncontained: null,
     },
     stages: stages(gameKind, 2),
@@ -634,9 +634,9 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
     usage: {
       ...base.usage,
       spendUsd: meter(2, 15),
-      cpuCores: meter(3, 10, { enforced: false }),
-      memoryGb: meter(6, 16, { enforced: false }),
-      diskGb: meter(2, null, { enforced: false }),
+      cpuCores: meter(3, 10),
+      memoryGb: meter(6, 16),
+      diskGb: meter(2, null),
     },
     versions: [
       {

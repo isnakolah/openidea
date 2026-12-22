@@ -6,15 +6,31 @@ description: "Set how much the factory may spend and use, and what happens when 
 You can limit spending, processor cores, memory, disk, the number of Builders and Testers, and a review date after which
 work stops until you renew it.
 
-Near a limit the factory starts less. At a limit nothing new starts, and it asks you whether to raise it. The Lead can't
-raise a limit.
+The ring in the status bar fills with the limit that is used the most. Click it to see all of them: what is in use and
+what is reserved, which worktree uses what, what is left of your agents' plan, and what was spent. Click a number to
+change its limit in place.
+
+At a limit new starts wait in one line, and the popup shows the line and why it waits. They go on by themselves, in
+their order, when there is room again. Nothing that already runs is stopped. If only a higher limit can help, the
+factory asks you. The Lead can't raise a limit.
 
 ## What the numbers mean
 
 - **Spend** comes from what the agents report. Some agents, and most subscriptions, report nothing. That use is shown as
   unknown, not as zero, and the total then says "at least".
-- **Processor, memory and disk** are measured. OpenIDEA holds back new work and tells builds how many cores to use. It
-  doesn't cap a running program, so use can pass the limit for a while.
+- **Processor, memory and disk** count everything the project needs: OpenIDEA with its language servers, your checkout,
+  and in every worktree the agents, runs, tests, builds and terminals. OpenIDEA doesn't cap a running program, so use can
+  pass the limit for a while.
+- **Plan** is what your agents last reported about their subscription. It is measured only: nothing waits for it.
+
+## What waits at a limit
+
+- The next task, and the next session of a Builder, a Tester or a specialist. The Lead never waits.
+- Check runs, play tests, and the tests that run before a version is made.
+- Builds, tests and dev servers that an agent starts in its shell. A command that OpenIDEA does not recognise as one of
+  these is measured, and does not wait.
+
+What you start yourself is counted, and never waits.
 
 ## Cleaning up
 
