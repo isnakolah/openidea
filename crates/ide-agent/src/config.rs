@@ -519,10 +519,12 @@ pub(crate) fn options_of(result: &Value) -> Vec<AgentConfigOption> {
 }
 
 /// Only a live session's exact model and explicit read-only mode can receive a draft.
-/// In particular, "ask" may allow workspace writes without a permission request.
+/// In particular, "ask" may allow workspace writes without a permission request. An agent that
+/// was started without any tools (`toolless`) has "plan" as its read-only mode.
 pub(crate) fn verify_optimization(
     selection: &[crate::AgentConfigChoice],
     options: &[AgentConfigOption],
+    toolless: bool,
 ) -> Result<(), String> {
     for category in ["model", "mode"] {
         let mut matching = options.iter().filter(|o| o.category.as_deref() == Some(category));
@@ -534,7 +536,8 @@ pub(crate) fn verify_optimization(
             && selection.iter().any(|c| c.id == option.id && c.value == value)
             && (category == "model"
                 || value.eq_ignore_ascii_case("read-only")
-                || value.eq_ignore_ascii_case("readonly"))
+                || value.eq_ignore_ascii_case("readonly")
+                || (toolless && value == "plan"))
         {
             continue;
         }
@@ -1359,5 +1362,19 @@ mod tests {
         let u = usage_of(&json!({"used": 1200, "size": 200000, "cost": {"amount": 0.42, "currency": "USD"}})).unwrap();
         assert_eq!((u.used, u.size), (1200, 200000));
         assert!(usage_of(&json!({"used": 1, "size": 0})).is_none());
+    }
+
+    #[test]
+    fn plan_counts_as_read_only_only_for_an_agent_without_tools() {
+        let options = parse_options(&json!([
+            {"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": "sonnet",
+             "options": [{"value": "sonnet"}]},
+            {"id": "mode", "name": "Mode", "category": "mode", "type": "select", "currentValue": "plan",
+             "options": [{"value": "plan"}, {"value": "default"}]},
+        ]));
+        let choice = |id: &str, value: &str| crate::AgentConfigChoice { id: id.into(), value: value.into() };
+        let asked = [choice("model", "sonnet"), choice("mode", "plan")];
+        assert!(verify_optimization(&asked, &options, true).is_ok());
+        assert!(verify_optimization(&asked, &options, false).is_err());
     }
 }

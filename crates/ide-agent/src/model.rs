@@ -298,6 +298,10 @@ pub struct AgentTask {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub swarm: Option<Box<crate::swarm::AgentTaskSwarm>>,
+    /// The seat this session holds in the project's software factory.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub factory: Option<Box<crate::factory::AgentTaskFactory>>,
     /// The machine the agent runs on when it isn't this computer. `cwd` stays this computer's
     /// copy, which follows the remote one's commits.
     #[serde(default, skip_serializing_if = "Option::is_none")]

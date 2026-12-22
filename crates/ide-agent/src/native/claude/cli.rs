@@ -28,6 +28,11 @@ pub(super) const BASE_ARGS: &[&str] = &[
 pub(super) const WORKBENCH_TOOLS: &str = "Read,Grep,Glob,WebSearch,WebFetch,TodoWrite,TaskCreate,TaskUpdate,TaskList,\
 TaskGet,Agent,AskUserQuestion,EnterPlanMode,ExitPlanMode,Skill,ToolSearch";
 
+/// What a member of a software factory works with. No helpers, schedules or workflows of its own:
+/// the board says who works on what.
+pub(super) const MEMBER_TOOLS: &str = "Read,Grep,Glob,Edit,Write,NotebookEdit,Bash,BashOutput,KillShell,Monitor,\
+TaskOutput,TaskStop,WebSearch,WebFetch,TodoWrite,Skill,ToolSearch";
+
 /// Built-in tools that change files or run processes. A session that works through the IDE
 /// denies them too (`--disallowedTools`), and fails when `system/init` still lists one.
 pub(super) const WORKBENCH_FORBIDDEN: &[&str] = &[

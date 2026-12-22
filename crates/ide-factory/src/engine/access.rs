@@ -1,0 +1,397 @@
+//! Extra access: asked in the task, answered by the Lead inside its delegation, bound to one
+//! member and one piece of work, and over when that is handed on.
+
+use super::{decide, talk, work};
+use crate::change::{Change, FileChange};
+use crate::model::*;
+use crate::policy::{self, Access, denied};
+use ide_core::error::ErrorKind;
+use ide_core::{IdeError, IdeResult};
+
+const ONCE: &str = "for this attempt";
+const HANDOFF: &str = "until handoff";
+const THIS_TASK: &str = "for this task only";
+
+fn find<'a>(c: &'a mut Change<'_>, grant: &str) -> IdeResult<&'a mut Grant> {
+    c.state.grants.iter_mut().find(|g| g.id == grant).ok_or_else(|| IdeError::not_found("There is no such request"))
+}
+
+pub(super) fn ask(c: &mut Change<'_>, task: u32, action: &str, target: &str, why: &str) -> IdeResult<()> {
+    let (action, mut target, why) = (action.trim(), target.trim(), why.trim());
+    let mut remark = "";
+    if policy::is_edit(action) {
+        (target, remark) = without_remark(target);
+    }
+    let why = &spaced_remark(remark, why);
+    if action.is_empty() || target.is_empty() {
+        return Err(IdeError::invalid("Say what you want to do and with what"));
+    }
+    if why.is_empty() {
+        return Err(IdeError::invalid("Say why the task needs it"));
+    }
+    let record = work::get(c.state, task)?;
+    c.task = Some(task);
+    let author = c.author();
+    let on_it = record.holder() == Some(&author)
+        || c.state
+            .messages
+            .iter()
+            .filter(|m| m.task == Some(task))
+            .flat_map(|m| &m.deliveries)
+            .any(|d| d.member.as_deref() == Some(&author) && talk::is_open(d.state));
+    if !on_it && !c.is_lead() {
+        return Err(denied(format!("You don't work on #{task}, so it can't give you access.")));
+    }
+    if policy::is_edit(action) {
+        let path = policy::plain_path(target)
+            .ok_or_else(|| denied(format!("{target} is outside the project. Nobody here can allow that.")))?;
+        if policy::overlap(policy::AGREEMENT, &path) {
+            return Err(denied("Nobody edits the factory's own agreement. Suggest the change to @Lead."));
+        }
+        if !matches!(policy::may_write(c.state, &author, task, &path), Access::Refused(_)) {
+            c.next = Some("You may already do this. Go on.".into());
+            return Ok(());
+        }
+    }
+    let same = c.state.grants.iter().rev().find(|g| {
+        g.task == task
+            && g.by == author
+            && g.action.eq_ignore_ascii_case(action)
+            && g.target == target
+            && matches!(g.state, GrantState::Waiting | GrantState::Escalated | GrantState::Active | GrantState::Denied)
+    });
+    if let Some(same) = same {
+        c.made = Some(same.id.clone());
+        c.next = Some(match same.state {
+            GrantState::Active => "You already have this access.".into(),
+            GrantState::Denied => format!(
+                "This was declined{}. Asking again changes nothing; take another way.",
+                same.note.as_ref().map(|n| format!(": {n}")).unwrap_or_default()
+            ),
+            _ => "This is already asked. The answer comes in the conversation.".into(),
+        });
+        return Ok(());
+    }
+
+    let id = talk::new_id();
+    c.state.grants.push(Grant {
+        id: id.clone(),
+        task,
+        by: author.clone(),
+        action: action.into(),
+        target: target.into(),
+        why: why.into(),
+        until: HANDOFF.into(),
+        state: GrantState::Waiting,
+        asked_ms: c.now_ms,
+        answered_ms: None,
+        ended_ms: None,
+        answered_by: None,
+        note: None,
+        used: None,
+        revision: 1,
+    });
+    let text = format!("@Lead I need to {} {target}. {why}", lower_first(action));
+    let message = talk::say(c, Some(task), MessageKind::Grant, &author, &text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.grant = Some(id.clone());
+    }
+    c.message = Some(message.clone());
+    c.made = Some(id.clone());
+    // Nobody approves their own request, and nobody but the person a protected one.
+    let to_person = policy::protected(c.state, action, target)
+        .or_else(|| c.is_lead().then(|| "the Lead can't approve its own request".into()));
+    match (to_person, talk::lead_name(c.state)) {
+        (Some(why), _) => {
+            escalate(c, &id, &why)?;
+            c.next = Some("Only the person can allow this. They have been asked; go on with what you can do.".into());
+        }
+        (None, None) => escalate(c, &id, "there is no Lead to answer it")?,
+        (None, Some(lead)) => {
+            talk::send(c, &message, "Lead", Some(&lead), DeliveryState::Queued, None);
+            c.next = Some("The Lead has been asked. The answer comes in this conversation.".into());
+        }
+    }
+    Ok(())
+}
+
+/// A path an agent explained, `test/tmp/ (deleted after the run)`: with the remark in it the
+/// access would cover nothing.
+fn without_remark(target: &str) -> (&str, &str) {
+    match target.split_once(" (") {
+        Some((path, remark)) if remark.ends_with(')') && remark.contains(' ') && !path.trim().is_empty() => {
+            (path.trim_end(), remark.trim_end_matches(')'))
+        }
+        _ => (target, ""),
+    }
+}
+
+fn spaced_remark(remark: &str, why: &str) -> String {
+    if remark.is_empty() || why.is_empty() { why.to_owned() } else { format!("{why} ({remark})") }
+}
+
+fn lower_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map(|f| f.to_lowercase().chain(chars).collect()).unwrap_or_default()
+}
+
+fn escalate(c: &mut Change<'_>, grant: &str, why: &str) -> IdeResult<()> {
+    let g = find(c, grant)?;
+    g.state = GrantState::Escalated;
+    g.revision += 1;
+    let g = g.clone();
+    decide::about_grant(c, &g, why);
+    Ok(())
+}
+
+pub(super) fn answer(
+    c: &mut Change<'_>,
+    grant: &str,
+    revision: u32,
+    answer: GrantAnswer,
+    note: Option<String>,
+) -> IdeResult<()> {
+    let author = c.author();
+    let person = c.is_person();
+    let g = find(c, grant)?.clone();
+    c.task = Some(g.task);
+    if g.revision != revision {
+        return Err(IdeError::new(
+            ErrorKind::OutOfSync,
+            format!("This request has changed since you read it (revision {}, you have {revision}).", g.revision),
+        ));
+    }
+    let open = g.state == GrantState::Waiting || person && g.state == GrantState::Escalated;
+    if !open {
+        return Err(IdeError::invalid("This request already has its answer."));
+    }
+    if g.by == author {
+        return Err(denied("Nobody approves their own request. Send it to the person."));
+    }
+    let note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
+    let allow = |c: &Change<'_>, target: &str| {
+        if person { Ok(()) } else { policy::lead_may_grant(c.state, &g.action, target) }
+    };
+    let (state, target, until, words, note) = match answer {
+        GrantAnswer::ApproveOnce => {
+            allow(c, &g.target)?;
+            (GrantState::Active, g.target.clone(), ONCE, "Approved for this attempt.", note)
+        }
+        GrantAnswer::ApproveUntilHandoff => {
+            allow(c, &g.target)?;
+            (GrantState::Active, g.target.clone(), HANDOFF, "Approved until handoff.", note)
+        }
+        GrantAnswer::Narrow => {
+            // The note begins with the smaller target; words may follow.
+            let note = note.ok_or_else(|| IdeError::invalid("Begin the note with the smaller target"))?;
+            let (target, rest) = note.split_once(char::is_whitespace).unwrap_or((&note, ""));
+            let target = target.trim_end_matches([':', ',']).to_owned();
+            if target == g.target || !policy::within(&target, &g.target) {
+                return Err(IdeError::invalid(format!(
+                    "{target} is not a part of {}. Begin the note with the smaller target.",
+                    g.target
+                )));
+            }
+            allow(c, &target)?;
+            let rest = rest.trim().to_owned();
+            (GrantState::Active, target, ONCE, "Approved for less than was asked:", (!rest.is_empty()).then_some(rest))
+        }
+        GrantAnswer::Deny => {
+            let note = note.ok_or_else(|| IdeError::invalid("Say why, and what to do instead"))?;
+            (GrantState::Denied, g.target.clone(), HANDOFF, "Declined.", Some(note))
+        }
+        GrantAnswer::Escalate => {
+            if person {
+                return Err(IdeError::invalid("It is already yours to answer."));
+            }
+            escalate(c, grant, note.as_deref().unwrap_or("the Lead asks you to decide"))?;
+            let reply = format!("I have asked the person. Until then, go on without it.{}", spaced(note.as_deref()));
+            finish(c, &g, &author, &reply);
+            return Ok(());
+        }
+    };
+    let now = c.now_ms;
+    let narrowed = target != g.target;
+    let record = find(c, grant)?;
+    record.state = state;
+    record.target = target.clone();
+    record.until = until.into();
+    record.answered_ms = Some(now);
+    record.answered_by = Some(author.clone());
+    record.note = note.clone();
+    record.revision += 1;
+    decide::withdraw(c, g.task, |d| d.id == decide::grant_decision(&g.id));
+    let what = if narrowed { format!("{words} {target}.") } else { words.to_owned() };
+    finish(c, &g, &author, &format!("{what}{}", spaced(note.as_deref())));
+    Ok(())
+}
+
+fn spaced(note: Option<&str>) -> String {
+    note.map(|n| format!(" {n}")).unwrap_or_default()
+}
+
+/// Puts the answer under the request and lets the member know.
+fn finish(c: &mut Change<'_>, g: &Grant, author: &str, text: &str) {
+    let asked = c.state.messages.iter().rev().find(|m| m.grant.as_deref() == Some(&g.id)).map(|m| m.id.clone());
+    let reply = talk::say(c, Some(g.task), MessageKind::Grant, author, text);
+    if let Some(m) = c.state.message_mut(&reply) {
+        m.grant = Some(g.id.clone());
+        m.reply_to = asked.clone();
+    }
+    c.message = Some(reply.clone());
+    let now = c.now_ms;
+    if let Some(m) = asked.and_then(|id| c.state.message_mut(&id)) {
+        for d in m.deliveries.iter_mut().filter(|d| talk::is_open(d.state)) {
+            d.state = DeliveryState::Answered;
+            d.answer = Some(reply.clone());
+            d.at_ms = now;
+            d.reason = None;
+        }
+    }
+    if c.state.member(&g.by).is_some_and(|m| m.state != MemberState::Gone) {
+        talk::send(c, &reply, &g.by, Some(&g.by), DeliveryState::ForInformation, None);
+    }
+}
+
+/// The person's answer to a request that reached them.
+pub(super) fn person_answered(c: &mut Change<'_>, grant: &str, allow: bool, note: Option<&str>) -> IdeResult<()> {
+    let now = c.now_ms;
+    let g = find(c, grant)?;
+    if !matches!(g.state, GrantState::Escalated | GrantState::Waiting) {
+        return Ok(());
+    }
+    g.state = if allow { GrantState::Active } else { GrantState::Denied };
+    g.until = THIS_TASK.into();
+    g.answered_ms = Some(now);
+    g.answered_by = Some("You".into());
+    g.note = note.map(Into::into);
+    g.revision += 1;
+    let g = g.clone();
+    let text = if allow { "Allowed, for this task only." } else { "Declined." };
+    finish(c, &g, "You", &format!("{text}{}", spaced(note)));
+    Ok(())
+}
+
+/// Access the person gave with a decision about a proposed change: exactly its files.
+pub(super) fn give(c: &mut Change<'_>, task: u32, by: &str, files: Vec<String>, why: &str) {
+    for target in files {
+        c.state.grants.push(Grant {
+            id: talk::new_id(),
+            task,
+            by: by.into(),
+            action: "Edit".into(),
+            target,
+            why: why.into(),
+            until: THIS_TASK.into(),
+            state: GrantState::Active,
+            asked_ms: c.now_ms,
+            answered_ms: Some(c.now_ms),
+            ended_ms: None,
+            answered_by: Some("You".into()),
+            note: None,
+            used: None,
+            revision: 1,
+        });
+    }
+}
+
+pub(super) fn revoke(c: &mut Change<'_>, grant: &str) -> IdeResult<()> {
+    let now = c.now_ms;
+    let author = c.author();
+    let g = find(c, grant)?;
+    if g.state != GrantState::Active {
+        return Err(IdeError::invalid("This access is not open."));
+    }
+    if author != "You" && g.answered_by.as_deref() == Some("You") {
+        return Err(denied("The person gave this access. Only they take it back."));
+    }
+    g.state = GrantState::Revoked;
+    g.ended_ms = Some(now);
+    g.revision += 1;
+    let g = g.clone();
+    c.task = Some(g.task);
+    let text = format!("Access to {} taken back.", g.target);
+    let message = talk::say(c, Some(g.task), MessageKind::Grant, &author, &text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.grant = Some(g.id.clone());
+    }
+    if c.state.member(&g.by).is_some_and(|m| m.state != MemberState::Gone) {
+        talk::send(c, &message, &g.by, Some(&g.by), DeliveryState::ForInformation, None);
+    }
+    c.message = Some(message);
+    Ok(())
+}
+
+/// The host used an access for `member`. One given for one attempt at something other than
+/// editing is over with that; the change refuses a second use.
+pub fn use_access(c: &mut Change<'_>, grant: &str, used: &str) -> IdeResult<()> {
+    let now = c.now_ms;
+    let g = find(c, grant)?;
+    if g.state != GrantState::Active {
+        return Err(denied("This access is over. Ask again."));
+    }
+    g.used = Some(used.into());
+    if g.until == ONCE && !policy::is_edit(&g.action) {
+        g.state = GrantState::Used;
+        g.ended_ms = Some(now);
+    }
+    g.revision += 1;
+    let task = g.task;
+    c.touch(task);
+    Ok(())
+}
+
+/// Notes on each access what the candidate used it for.
+pub(super) fn record_use(c: &mut Change<'_>, task: u32, member: &str, files: &[FileChange]) {
+    for g in &mut c.state.grants {
+        if g.task != task || g.state != GrantState::Active || !policy::is_edit(&g.action) {
+            continue;
+        }
+        if g.by != member && g.answered_by.as_deref() != Some("You") {
+            continue;
+        }
+        let under: Vec<&FileChange> = files.iter().filter(|f| policy::covers(&g.target, &f.path)).collect();
+        if !under.is_empty() {
+            let (added, removed) = under.iter().fold((0, 0), |(a, r), f| (a + f.added, r + f.removed));
+            g.used = Some(format!("{}, +{added} −{removed}", super::view::digits(under.len(), "file", "files")));
+        }
+    }
+}
+
+/// The member no longer works on the task: what the Lead gave it is over, whoever comes next.
+pub(super) fn end_for(c: &mut Change<'_>, task: u32, member: &str) {
+    let now = c.now_ms;
+    let mut unanswered = Vec::new();
+    for g in c.state.grants.iter_mut().filter(|g| g.task == task && g.by == member) {
+        let by_person = g.answered_by.as_deref() == Some("You");
+        match g.state {
+            GrantState::Active if !by_person => {
+                g.state = if g.until == ONCE && g.used.is_some() { GrantState::Used } else { GrantState::Ended };
+            }
+            GrantState::Waiting => {
+                g.state = GrantState::Ended;
+                g.note = Some("The work was handed on before an answer.".into());
+                unanswered.push(g.id.clone());
+            }
+            _ => continue,
+        }
+        g.ended_ms = Some(now);
+        g.revision += 1;
+    }
+    for m in c.state.messages.iter_mut().filter(|m| m.grant.as_ref().is_some_and(|g| unanswered.contains(g))) {
+        for d in m.deliveries.iter_mut().filter(|d| talk::is_open(d.state)) {
+            d.state = DeliveryState::ForInformation;
+            d.reason = Some("The work was handed on before an answer.".into());
+        }
+    }
+}
+
+/// The task is over: nothing given for it stays open.
+pub(super) fn end_task(c: &mut Change<'_>, task: u32) {
+    let now = c.now_ms;
+    for g in c.state.grants.iter_mut().filter(|g| g.task == task && g.state == GrantState::Active) {
+        g.state = GrantState::Ended;
+        g.ended_ms = Some(now);
+        g.revision += 1;
+    }
+}

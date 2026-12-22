@@ -149,6 +149,25 @@ impl BootServiceManager {
         self.executable_override.read().clone().or_else(|| std::env::current_exe().ok())
     }
 
+    /// Starts the scheduler now, as a program of its own that outlives this one. Nothing is
+    /// registered: it is not started again after a restart of the computer.
+    pub fn run_detached(&self, base_dir: &Path) -> IdeResult<std::process::Child> {
+        let exe = self
+            .scheduler_executable()
+            .ok_or_else(|| IdeError::unavailable("The OpenIDEA program can't be found to run in the background"))?;
+        let mut cmd = std::process::Command::new(&exe);
+        cmd.arg("--scheduler")
+            .env("OPENIDEA_SERVER_HOME", base_dir)
+            .current_dir(base_dir)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+        ide_core::process::prepare(&mut cmd);
+        ide_core::process::own_session(&mut cmd);
+        cmd.spawn()
+            .map_err(|e| IdeError::unavailable(format!("OpenIDEA can't run in the background: {}: {e}", exe.display())))
+    }
+
     pub fn service_kind_for(platform: ServicePlatform, remote: bool) -> &'static str {
         if remote && platform == ServicePlatform::Linux {
             "systemdUser"

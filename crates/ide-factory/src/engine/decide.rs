@@ -1,0 +1,573 @@
+//! Questions for the person, their answers, and the record of what the Lead decided itself.
+
+use super::view::listed;
+use super::{Undo, access, talk, team, work};
+use crate::change::Change;
+use crate::limits;
+use crate::model::*;
+use crate::policy::{self, denied};
+use crate::state::{EffectKind, State};
+use ide_core::error::ErrorKind;
+use ide_core::{IdeError, IdeResult};
+use std::collections::BTreeSet;
+
+const KEEP: &str = "keep";
+const CHANGES: &str = "changes";
+const STOP: &str = "stop";
+const ALLOW: &str = "allow";
+const DECLINE: &str = "decline";
+const RETRY: &str = "retry";
+/// Choosing it moves the project to its next stage.
+const NEXT_STAGE: &str = "next-stage";
+
+/// How long after a change the Lead's own words still belong to it.
+const EXPLAIN_MS: f64 = 5.0 * 60_000.0;
+
+fn option(id: &str, label: &str, detail: &str, recommended: bool) -> DecisionOption {
+    DecisionOption {
+        id: id.into(),
+        label: label.into(),
+        detail: (!detail.is_empty()).then(|| detail.into()),
+        recommended,
+    }
+}
+
+fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> Decision {
+    Decision {
+        id: talk::new_id(),
+        kind,
+        task,
+        question,
+        recommendation: None,
+        why: None,
+        impact: Vec::new(),
+        options: Vec::new(),
+        proof: Vec::new(),
+        diff: None,
+        blocks: Vec::new(),
+        by: "Factory".into(),
+        asked_ms: 0.0,
+        state: DecisionState::Waiting,
+        answer: None,
+        answered_ms: None,
+        revision: 1,
+    }
+}
+
+/// Puts a question to the person: once in its conversation, once as a notification.
+fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
+    let id = decision.id.clone();
+    decision.asked_ms = c.now_ms;
+    c.effect(
+        decision.task,
+        EffectKind::Notify { title: "Needs you".into(), text: decision.question.clone(), decision: Some(id.clone()) },
+    );
+    let message = talk::say(c, decision.task, MessageKind::Decision, &decision.by.clone(), &decision.question);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.decision = Some(id.clone());
+    }
+    c.state.decisions.push(decision);
+    c.made = Some(id.clone());
+    id
+}
+
+/// Something the person should know and nobody can ask them to decide.
+pub(super) fn tell_person(c: &mut Change<'_>, title: &str, text: &str) {
+    talk::say(c, None, MessageKind::Notice, "Factory", text);
+    c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None });
+}
+
+fn result_id(task: u32, candidate: &str) -> String {
+    format!("result-{task}-{candidate}")
+}
+
+pub(super) fn grant_decision(grant: &str) -> String {
+    format!("grant-{grant}")
+}
+
+/// Whether the person chose to keep this candidate.
+pub(super) fn kept(state: &State, task: u32, candidate: &str) -> bool {
+    let id = result_id(task, candidate);
+    state
+        .decisions
+        .iter()
+        .any(|d| d.id == id && d.state == DecisionState::Answered && d.answer.as_deref() == Some(KEEP))
+}
+
+/// "Keep it?" for a candidate that passed every check.
+pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
+    let id = result_id(task, candidate);
+    if let Some(d) = c.state.decisions.iter_mut().find(|d| d.id == id) {
+        // Asked before and withdrawn, for instance while the task was set aside.
+        if d.state != DecisionState::Waiting {
+            d.state = DecisionState::Waiting;
+            d.answer = None;
+            d.answered_ms = None;
+            d.asked_ms = c.now_ms;
+            d.revision += 1;
+        }
+        return;
+    }
+    let Some(t) = c.state.tasks.get(&task) else { return };
+    let judges = t.person_judges.clone();
+    let checks = t.checks.len();
+    let mut d = blank(DecisionKind::Result, Some(task), format!("{} is ready. Keep it?", t.card.title));
+    let passed = match checks {
+        1 => "Its check passed.".to_owned(),
+        n => format!("All {n} checks passed."),
+    };
+    d.why = Some(if judges.is_empty() {
+        format!("{passed} You chose to see finished work before it lands.")
+    } else {
+        format!("{passed} No check can say: {}", judges.join(" "))
+    });
+    d.recommendation = Some("Keep".into());
+    d.proof = t.checks.iter().flat_map(|k| k.proof.clone()).fold(Vec::new(), |mut out: Vec<Proof>, p| {
+        if !out.iter().any(|o| o.digest == p.digest) {
+            out.push(p);
+        }
+        out
+    });
+    d.options = vec![
+        option(KEEP, "Keep", "It lands as the next version.", true),
+        option(CHANGES, "Ask for changes", "Your words start a new round.", false),
+        option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
+    ];
+    d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
+    d.id = id;
+    put(c, d);
+}
+
+/// Something could not be settled by the team: try again or leave it.
+pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
+    if c.state.waiting().any(|d| d.kind == DecisionKind::Stuck && d.task == task) {
+        return;
+    }
+    let name = task.map_or_else(|| "The work".into(), |t| format!("#{t}"));
+    let mut d = blank(DecisionKind::Stuck, task, format!("{name} can't go on by itself. What now?"));
+    d.why = Some(why.into());
+    d.options = vec![
+        option(RETRY, "Try again", "From the last saved step.", false),
+        option(STOP, "Set it aside", "The rest goes on. Nothing is lost.", false),
+    ];
+    if let Some(task) = task {
+        d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
+    }
+    put(c, d);
+}
+
+/// A request for access that only the person may answer. The member goes on meanwhile.
+pub(super) fn about_grant(c: &mut Change<'_>, g: &Grant, why: &str) {
+    let label = c.state.label(&g.by);
+    let mut d = blank(
+        DecisionKind::Protected,
+        Some(g.task),
+        format!("Allow {label} to {} {}?", g.action.to_lowercase(), g.target),
+    );
+    d.id = grant_decision(&g.id);
+    d.why = Some(format!("{} It reaches you because {why}.", g.why.trim()));
+    d.impact = vec!["Only for this task.".into(), "Other work goes on while this waits.".into()];
+    d.options = vec![
+        option(ALLOW, "Allow for this task", "", false),
+        option(DECLINE, "Decline", "The task goes on without it.", false),
+    ];
+    d.by = g.by.clone();
+    put(c, d);
+}
+
+/// Questions about a task that lost their point.
+pub(super) fn withdraw(c: &mut Change<'_>, task: u32, which: impl Fn(&Decision) -> bool) {
+    let now = c.now_ms;
+    for d in &mut c.state.decisions {
+        if d.task == Some(task) && d.state == DecisionState::Waiting && which(d) {
+            d.state = DecisionState::Withdrawn;
+            d.answered_ms = Some(now);
+            d.revision += 1;
+        }
+    }
+}
+
+/// The Lead asks what only the person can settle.
+pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
+    let question = new.question.trim().to_owned();
+    if question.is_empty() {
+        return Err(IdeError::invalid("The question is empty"));
+    }
+    match new.kind {
+        DecisionKind::Choice => {
+            return Err(denied(
+                "This is yours to decide: inside the delegation the Lead chooses, records it and leaves an Undo. \
+                 Only protected actions, limits, locked checks and results a person has to judge go to the person.",
+            ));
+        }
+        DecisionKind::Result => {
+            return Err(denied("The factory asks this by itself once every check of the result has passed."));
+        }
+        _ => {}
+    }
+    for id in new.blocks.iter().chain(&new.task) {
+        work::get(c.state, *id)?;
+    }
+    if let Some(same) = c.state.waiting().find(|d| d.question == question && d.task == new.task) {
+        c.made = Some(same.id.clone());
+        c.next = Some("This question already waits for the person.".into());
+        return Ok(());
+    }
+    let mut ids = BTreeSet::new();
+    if new.options.iter().any(|o| o.id.trim().is_empty() || o.label.trim().is_empty() || !ids.insert(&o.id)) {
+        return Err(IdeError::invalid("Every option needs its own id and a label"));
+    }
+    let by = c.author();
+    let mut d = blank(new.kind, new.task, question);
+    d.by = by;
+    d.recommendation = new.recommendation;
+    d.why = new.why;
+    d.impact = new.impact;
+    d.diff = new.diff;
+    d.blocks = new.blocks;
+    d.options = if !new.options.is_empty() {
+        new.options
+    } else if new.kind == DecisionKind::Stuck {
+        vec![option(RETRY, "Try again", "", false), option(STOP, "Set it aside", "", false)]
+    } else {
+        vec![
+            option(ALLOW, "Allow", "", false),
+            option(CHANGES, "Ask for changes", "Your words go to the Lead.", false),
+            option(DECLINE, "Decline", "", false),
+        ]
+    };
+    if d.options.len() < 2 {
+        return Err(IdeError::invalid("A question needs at least two options"));
+    }
+    if let Some(id) = new.task {
+        let task = work::get(c.state, id)?;
+        let at_work = matches!(task.card.state, TaskState::Building | TaskState::Testing);
+        // Work that does not need the answer goes on.
+        if task.card.state == TaskState::Planned || at_work && d.blocks.contains(&id) || new.kind == DecisionKind::Stuck
+        {
+            work::wait_for_person(c, id);
+        }
+        c.task = Some(id);
+    }
+    put(c, d);
+    c.next = Some("The person has been asked. Go on with everything that does not need the answer.".into());
+    Ok(())
+}
+
+pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, note: Option<String>) -> IdeResult<()> {
+    let at = c
+        .state
+        .decisions
+        .iter()
+        .position(|d| d.id == id)
+        .ok_or_else(|| IdeError::not_found("There is no such question"))?;
+    let d = c.state.decisions[at].clone();
+    c.task = d.task;
+    if d.revision != revision {
+        return Err(IdeError::new(
+            ErrorKind::OutOfSync,
+            format!(
+                "This question has changed since you read it (revision {}, you have {revision}). Read it again.",
+                d.revision
+            ),
+        ));
+    }
+    match d.state {
+        DecisionState::Waiting => {}
+        DecisionState::Answered => return Err(IdeError::invalid("This question already has its answer.")),
+        DecisionState::Withdrawn => return Err(IdeError::invalid("This question no longer needs an answer.")),
+    }
+    let option = d.options.iter().find(|o| o.id == chosen).cloned().ok_or_else(|| {
+        let ids: Vec<&String> = d.options.iter().map(|o| &o.id).collect();
+        IdeError::invalid(format!("“{chosen}” is not one of the answers: {}", listed(&ids)))
+    })?;
+    let note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
+    if chosen == CHANGES && note.is_none() {
+        return Err(IdeError::invalid("Say what to change"));
+    }
+    let now = c.now_ms;
+    let record = &mut c.state.decisions[at];
+    record.state = DecisionState::Answered;
+    record.answer = Some(chosen.into());
+    record.answered_ms = Some(now);
+    record.revision += 1;
+
+    let text = match &note {
+        Some(note) => format!("{}: {note}", option.label),
+        None => format!("{}.", option.label.trim_end_matches('.')),
+    };
+    let message = talk::say(c, d.task, MessageKind::Decision, "You", &text);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.decision = Some(d.id.clone());
+    }
+    c.message = Some(message.clone());
+
+    if limits::answered(c, &d, chosen)? {
+        return Ok(());
+    }
+    if let Some(grant) = d.id.strip_prefix("grant-") {
+        return access::person_answered(c, grant, chosen == ALLOW, note.as_deref());
+    }
+    match (d.kind, d.task) {
+        (DecisionKind::Result, Some(task)) if d.id.starts_with("result-") => {
+            let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
+            match chosen {
+                KEEP => work::keep(c, task, &candidate)?,
+                CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
+                _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
+            }
+            return Ok(());
+        }
+        (DecisionKind::Stuck, Some(task)) => match chosen {
+            STOP => {
+                work::set_aside(c, task, note.as_deref().unwrap_or("You set it aside."))?;
+                return Ok(());
+            }
+            _ => {
+                if let Some(t) = c.state.tasks.get_mut(&task) {
+                    t.attempts = 0;
+                }
+                work::go_back_to_work(c, task);
+            }
+        },
+        (_, Some(task)) => after_answer(c, &d, task, chosen),
+        (_, None) => {}
+    }
+    if chosen == NEXT_STAGE {
+        c.state.stage += 1;
+    }
+    // Whoever asked goes on with the answer.
+    let asker = if c.state.member(&d.by).is_some() { Some(d.by.clone()) } else { talk::lead_name(c.state) };
+    if let Some(asker) = asker {
+        talk::send(c, &message, &asker, Some(&asker), DeliveryState::Queued, None);
+    }
+    Ok(())
+}
+
+/// What a task does once the Lead's question about it is answered.
+fn after_answer(c: &mut Change<'_>, d: &Decision, task: u32, chosen: &str) {
+    let now = c.now_ms;
+    if chosen == ALLOW && d.kind == DecisionKind::Protected {
+        let files = d.diff.as_deref().map(diff_files).unwrap_or_default();
+        access::give(c, task, &d.by, files, &d.question);
+    }
+    let Some(t) = c.state.tasks.get_mut(&task) else { return };
+    if t.card.state != TaskState::NeedsYou {
+        return;
+    }
+    if chosen == DECLINE {
+        let _ = work::set_aside(c, task, "You declined it.");
+        return;
+    }
+    if d.kind == DecisionKind::Publish {
+        // The factory has no way to publish and never claims it did.
+        t.card.hold = Some(TaskHold {
+            reason: HoldReason::Blocked,
+            text: "You said yes. Publishing itself is done by you, not by the factory.".into(),
+            since_ms: now,
+        });
+        return;
+    }
+    work::go_back_to_work(c, task);
+}
+
+/// Files a unified diff changes.
+fn diff_files(diff: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for line in diff.lines() {
+        let Some(path) = line.strip_prefix("+++ ").or_else(|| line.strip_prefix("--- ")) else { continue };
+        let path = path.split('\t').next().unwrap_or(path).trim();
+        let path = path.strip_prefix("a/").or_else(|| path.strip_prefix("b/")).unwrap_or(path);
+        if path != "/dev/null"
+            && let Some(path) = policy::plain_path(path)
+            && !policy::overlap(policy::AGREEMENT, &path)
+            && !out.contains(&path)
+        {
+            out.push(path);
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
+// The Lead's record
+
+/// Records something the Lead decided, with its Undo where the engine knows one.
+pub(super) fn did(
+    c: &mut Change<'_>,
+    task: Option<u32>,
+    what: &str,
+    why: &str,
+    would_ask: Option<String>,
+    undo: Option<Undo>,
+) -> String {
+    did_in(c, task, task, what, why, would_ask, undo)
+}
+
+/// [`did`], said in the conversation of `said_in` (`None`: the talk with the Lead).
+pub(super) fn did_in(
+    c: &mut Change<'_>,
+    said_in: Option<u32>,
+    task: Option<u32>,
+    what: &str,
+    why: &str,
+    would_ask: Option<String>,
+    undo: Option<Undo>,
+) -> String {
+    let id = talk::new_id();
+    c.state.changes.push(LeadChange {
+        id: id.clone(),
+        task,
+        what: what.into(),
+        why: why.into(),
+        would_ask,
+        before: None,
+        after: None,
+        at_ms: c.now_ms,
+        undoable: undo.is_some(),
+        undone: false,
+    });
+    if let Some(undo) = undo {
+        c.state.book.undo.insert(id.clone(), undo);
+    }
+    c.state.book.unexplained.insert(id.clone());
+    let author = c.author();
+    let message = talk::say(c, said_in, MessageKind::Change, &author, what);
+    if let Some(m) = c.state.message_mut(&message) {
+        m.change = Some(id.clone());
+    }
+    id
+}
+
+/// What the Lead's change `id` replaced, and by what, as the person reads it.
+pub(super) fn shows(c: &mut Change<'_>, id: &str, before: Option<String>, after: Option<String>) {
+    if let Some(ch) = c.state.changes.iter_mut().find(|ch| ch.id == id) {
+        ch.before = before;
+        ch.after = after;
+    }
+}
+
+/// The Lead's own words about a decision. Right after a change they explain that one, so the
+/// record has one entry with a working Undo.
+pub(super) fn record(
+    c: &mut Change<'_>,
+    task: Option<u32>,
+    what: &str,
+    why: &str,
+    would_ask: Option<String>,
+) -> IdeResult<()> {
+    let (what, why) = (what.trim(), why.trim());
+    if what.is_empty() || why.is_empty() {
+        return Err(IdeError::invalid("Say what you decided and why"));
+    }
+    if let Some(task) = task {
+        work::get(c.state, task)?;
+    }
+    c.task = task;
+    let now = c.now_ms;
+    let open = &c.state.book.unexplained;
+    let recent = c
+        .state
+        .changes
+        .iter_mut()
+        .rev()
+        .take_while(|ch| now - ch.at_ms <= EXPLAIN_MS)
+        .find(|ch| ch.task == task && !ch.undone && open.contains(&ch.id));
+    let id = match recent {
+        Some(ch) => {
+            ch.what = what.into();
+            ch.why = why.into();
+            ch.would_ask = would_ask.or(ch.would_ask.take());
+            let id = ch.id.clone();
+            if let Some(m) = c.state.messages.iter_mut().rev().find(|m| m.change.as_deref() == Some(&id)) {
+                m.text = what.into();
+            }
+            id
+        }
+        None => did(c, task, what, why, would_ask, Some(Undo::Ask)),
+    };
+    c.state.book.unexplained.remove(&id);
+    c.made = Some(id);
+    if let Some(task) = task {
+        c.touch(task);
+    }
+    Ok(())
+}
+
+pub(super) fn undo(c: &mut Change<'_>, id: &str) -> IdeResult<()> {
+    let change = c
+        .state
+        .changes
+        .iter()
+        .find(|ch| ch.id == id)
+        .cloned()
+        .ok_or_else(|| IdeError::not_found("There is no such record"))?;
+    c.task = change.task;
+    if change.undone {
+        return Ok(());
+    }
+    if !change.undoable {
+        return Err(IdeError::unavailable("This can't be undone by itself. Tell the Lead what you want instead."));
+    }
+    if !limits::undo(c, id)? {
+        let undo = c.state.book.undo.remove(id).unwrap_or(Undo::Ask);
+        take_back(c, &change, undo)?;
+    }
+    if let Some(ch) = c.state.changes.iter_mut().find(|ch| ch.id == id) {
+        ch.undone = true;
+    }
+    c.state.book.unexplained.remove(id);
+    let message = talk::say(c, change.task, MessageKind::Notice, "You", &format!("Undone: {}", change.what));
+    if let Some(lead) = talk::lead_name(c.state) {
+        talk::send(c, &message, "Lead", Some(&lead), DeliveryState::ForInformation, None);
+    }
+    c.message = Some(message);
+    if let Some(task) = change.task {
+        c.touch(task);
+    }
+    Ok(())
+}
+
+fn take_back(c: &mut Change<'_>, change: &LeadChange, undo: Undo) -> IdeResult<()> {
+    match undo {
+        Undo::Added { task } => {
+            // Kept off the board rather than erased: its conversation may hold something.
+            let t = work::get(c.state, task)?;
+            if t.card.state == TaskState::Done {
+                return Err(IdeError::unavailable(format!("#{task} is done. Go back to an earlier version instead.")));
+            }
+            work::set_aside(c, task, "You took it back.")
+        }
+        Undo::Edited { task, before, after } => work::undo_edit(c, task, &before, &after),
+        Undo::Ordered { before } => {
+            work::reorder(c, &before);
+            Ok(())
+        }
+        Undo::Aside { task } => work::take_back(c, task),
+        Undo::TakenBack { task, reason } => work::set_aside(c, task, &reason),
+        Undo::Model { member, before, effort, after } => {
+            team::undo_model(c, &member, before, effort, &after);
+            Ok(())
+        }
+        Undo::Specialist { member } => team::dismiss(c, &member),
+        Undo::Ask => {
+            let text = format!("Please take this back: {}", change.what);
+            let message = talk::say(c, change.task, MessageKind::Handoff, "You", &format!("@Lead {text}"));
+            let lead =
+                talk::lead_name(c.state).ok_or_else(|| IdeError::unavailable("There is no Lead to take it back"))?;
+            talk::send(c, &message, "Lead", Some(&lead), DeliveryState::Queued, None);
+            Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_proposed_diff_names_its_files() {
+        let diff = "--- a/src/pay/hold.ts\n+++ b/src/pay/hold.ts\n@@ -1 +1 @@\n--- not a path\n+++ /dev/null\n+++ b/.openidea/factory/plan.md\n";
+        assert_eq!(diff_files(diff), ["src/pay/hold.ts", "not a path"]);
+    }
+}

@@ -261,6 +261,11 @@ pub enum AgentGitChange {
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 #[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum IdeEvent {
+    /// The project's software factory changed: `tasks` are the cards it was about.
+    FactoryChanged {
+        revision: u32,
+        tasks: Vec<u32>,
+    },
     /// Project data source settings changed; reload the Database tree.
     DbSourcesChanged,
     /// HTTP requests of the project being sent, by the user or an agent: see [`crate::http_run`].

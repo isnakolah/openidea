@@ -1,0 +1,539 @@
+//! What the project's own files say: its stack, checks, documents and notes in the code.
+
+use ide_core::{CancellationToken, IdeError, IdeResult};
+use ide_factory::setup::{Command, DocFact, Evidence, NoteFact, ProjectFacts, is_secret_file, scrub, short};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::path::Path;
+
+const MOST_FILES: usize = 40_000;
+const MOST_BYTES: u64 = 512 * 1024;
+const MOST_NOTES: usize = 300;
+const MOST_DOCS: usize = 60;
+
+/// Every file worth reading, with `/`, and whether some were left out.
+#[derive(Default)]
+pub(in crate::factory) struct Listing {
+    pub paths: Vec<String>,
+    pub cut: bool,
+    /// Files that hold secrets: named, never opened.
+    pub secrets: usize,
+}
+
+pub(in crate::factory) fn list(root: &Path, cancel: &CancellationToken) -> IdeResult<Listing> {
+    let mut out = Listing::default();
+    let walk = ignore::WalkBuilder::new(root)
+        .hidden(false)
+        .require_git(false)
+        .filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            !matches!(
+                name.as_ref(),
+                ".git"
+                    | "node_modules"
+                    | "target"
+                    | "dist"
+                    | "build"
+                    | ".venv"
+                    | "venv"
+                    | "vendor"
+                    | ".openidea"
+                    | ".idea"
+            )
+        })
+        .build();
+    for entry in walk.flatten() {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        if !entry.file_type().is_some_and(|t| t.is_file()) {
+            continue;
+        }
+        let Ok(rest) = entry.path().strip_prefix(root) else { continue };
+        let path = rest.to_string_lossy().replace('\\', "/");
+        if is_secret_file(&path) {
+            out.secrets += 1;
+            continue;
+        }
+        if out.paths.len() == MOST_FILES {
+            out.cut = true;
+            break;
+        }
+        out.paths.push(path);
+    }
+    out.paths.sort();
+    Ok(out)
+}
+
+/// A text file of reasonable size; never one that holds secrets.
+pub(in crate::factory) fn text(root: &Path, path: &str) -> Option<String> {
+    if is_secret_file(path) {
+        return None;
+    }
+    let full = root.join(path);
+    if std::fs::metadata(&full).ok()?.len() > MOST_BYTES {
+        return None;
+    }
+    let bytes = std::fs::read(full).ok()?;
+    (!bytes.iter().take(8000).any(|b| *b == 0)).then(|| String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The stack and its checks
+
+const PACKAGES: &[(&str, &str)] = &[
+    ("typescript", "TypeScript"),
+    ("react", "React"),
+    ("next", "Next.js"),
+    ("vue", "Vue"),
+    ("nuxt", "Nuxt"),
+    ("svelte", "Svelte"),
+    ("@angular/core", "Angular"),
+    ("astro", "Astro"),
+    ("vite", "Vite"),
+    ("express", "Express"),
+    ("fastify", "Fastify"),
+    ("@nestjs/core", "NestJS"),
+    ("hono", "Hono"),
+    ("electron", "Electron"),
+    ("@tauri-apps/api", "Tauri"),
+    ("react-native", "React Native"),
+    ("prisma", "Prisma"),
+    ("vitest", "Vitest"),
+    ("jest", "Jest"),
+    ("@playwright/test", "Playwright"),
+];
+const PAGES: &[&str] = &["React", "Next.js", "Vue", "Nuxt", "Svelte", "Angular", "Astro", "Vite", "Electron", "Tauri"];
+
+pub(super) fn facts(root: &Path, listing: &Listing) -> ProjectFacts {
+    let mut p = ProjectFacts {
+        name: root.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+        ..Default::default()
+    };
+    // The nearest to the root speaks for the project; a monorepo's parts add to the stack.
+    let mut manifests: Vec<&String> = listing.paths.iter().filter(|p| p.matches('/').count() <= 3).collect();
+    manifests.sort_by_key(|p| p.matches('/').count());
+    let has = |file: &str| listing.paths.binary_search_by(|p| p.as_str().cmp(file)).is_ok();
+    let mut game = false;
+    let mut pages = false;
+    for path in manifests {
+        let at_root = !path.contains('/');
+        let file = name(path);
+        let mut stack = |what: &str| {
+            if !p.stack.iter().any(|s| s == what) {
+                p.stack.push(what.to_owned());
+            }
+        };
+        let mut test = None;
+        match file {
+            "package.json" => {
+                let Some(json) = text(root, path).and_then(|t| serde_json::from_str::<Value>(&t).ok()) else {
+                    continue;
+                };
+                if at_root && let Some(name) = json["name"].as_str().filter(|n| !n.is_empty()) {
+                    p.name = name.rsplit('/').next().unwrap_or(name).to_owned();
+                }
+                for (package, title) in PACKAGES {
+                    if json["dependencies"].get(package).is_some() || json["devDependencies"].get(package).is_some() {
+                        stack(title);
+                        pages |= PAGES.contains(title);
+                    }
+                }
+                if at_root {
+                    let run = ["pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock"].iter().find(|l| has(l));
+                    let run = match run {
+                        Some(&"pnpm-lock.yaml") => "pnpm",
+                        Some(&"yarn.lock") => "yarn",
+                        Some(_) => "bun run",
+                        None => "npm run",
+                    };
+                    for script in json["scripts"].as_object().into_iter().flat_map(|s| s.keys()) {
+                        let word = script.split(':').next().unwrap_or(script);
+                        if matches!(word, "test" | "e2e" | "lint" | "typecheck" | "check") && !script.contains("watch")
+                        {
+                            p.tests.push(Command { command: format!("{run} {script}"), from: path.clone() });
+                        }
+                    }
+                }
+            }
+            "Cargo.toml" => {
+                stack("Rust");
+                test = Some("cargo test");
+            }
+            "go.mod" => {
+                stack("Go");
+                test = Some("go test ./...");
+            }
+            "pyproject.toml" | "requirements.txt" => {
+                stack("Python");
+                let read = text(root, path).unwrap_or_default().to_lowercase();
+                for (word, title) in [("django", "Django"), ("fastapi", "FastAPI"), ("flask", "Flask")] {
+                    if read.contains(word) {
+                        stack(title);
+                    }
+                }
+                test = read.contains("pytest").then_some("pytest");
+            }
+            "pom.xml" => {
+                stack("Java");
+                test = Some(if has("mvnw") { "./mvnw test" } else { "mvn test" });
+            }
+            "build.gradle" | "build.gradle.kts" => {
+                stack(if file.ends_with("kts") { "Kotlin" } else { "Java" });
+                test = Some(if has("gradlew") { "./gradlew test" } else { "gradle test" });
+            }
+            "Gemfile" => stack("Ruby"),
+            "composer.json" => stack("PHP"),
+            "pubspec.yaml" => {
+                stack("Flutter");
+                test = Some("flutter test");
+            }
+            "Package.swift" => {
+                stack("Swift");
+                test = Some("swift test");
+            }
+            "project.godot" => {
+                stack("Godot");
+                game = true;
+            }
+            "Dockerfile" => stack("Docker"),
+            "index.html" => pages = true,
+            _ if file.ends_with(".csproj") => {
+                stack("C#");
+                test = Some("dotnet test");
+            }
+            "Makefile" | "justfile" if at_root => {
+                let run = if file == "justfile" { "just" } else { "make" };
+                for line in text(root, path).unwrap_or_default().lines() {
+                    let target = line.split(':').next().unwrap_or_default().trim();
+                    if line.contains(':') && matches!(target, "test" | "check" | "lint") {
+                        p.tests.push(Command { command: format!("{run} {target}"), from: path.clone() });
+                    }
+                }
+            }
+            _ => {}
+        }
+        if let Some(command) = test.filter(|c| at_root && !p.tests.iter().any(|t| t.command == **c)) {
+            p.tests.push(Command { command: command.into(), from: path.clone() });
+        }
+    }
+    p.kind = if game {
+        "game"
+    } else if pages {
+        "web"
+    } else if p.stack.is_empty() {
+        ""
+    } else {
+        "service"
+    }
+    .into();
+    p.ci = listing
+        .paths
+        .iter()
+        .filter(|f| {
+            (f.starts_with(".github/workflows/") && (f.ends_with(".yml") || f.ends_with(".yaml")))
+                || matches!(
+                    f.as_str(),
+                    ".gitlab-ci.yml"
+                        | "azure-pipelines.yml"
+                        | "Jenkinsfile"
+                        | ".circleci/config.yml"
+                        | "bitbucket-pipelines.yml"
+                        | ".travis.yml"
+                )
+        })
+        .cloned()
+        .collect();
+    p.areas = areas(listing.paths.iter().map(String::as_str));
+    p.protected = protected(&listing.paths);
+    p
+}
+
+/// Folders that hold the code, most files (or changes) first.
+pub(super) fn areas<'a>(paths: impl Iterator<Item = &'a str>) -> Vec<String> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    for path in paths {
+        let mut parts = path.split('/');
+        let (Some(first), Some(second)) = (parts.next(), parts.next()) else { continue };
+        if first.starts_with('.') || matches!(first, "docs" | "doc") {
+            continue;
+        }
+        let deeper = parts.next().is_some();
+        let nested =
+            matches!(first, "src" | "packages" | "apps" | "crates" | "lib" | "internal" | "services") && deeper;
+        *counts.entry(if nested { format!("{first}/{second}") } else { first.to_owned() }).or_default() += 1;
+    }
+    let mut all: Vec<(String, usize)> = counts.into_iter().collect();
+    all.sort_by_key(|area| std::cmp::Reverse(area.1));
+    all.into_iter().take(12).map(|(folder, _)| folder).collect()
+}
+
+/// Paths only the person should change, as folders and files.
+fn protected(paths: &[String]) -> Vec<String> {
+    const WORDS: &[&str] = &[
+        "payment",
+        "payments",
+        "billing",
+        "checkout",
+        "stripe",
+        "deploy",
+        "deployment",
+        "infra",
+        "terraform",
+        "secrets",
+        "auth",
+    ];
+    let mut out: Vec<String> = Vec::new();
+    for path in paths {
+        let mut at = 0;
+        for part in path.split('/') {
+            at += part.len() + 1;
+            let stem = part.split('.').next().unwrap_or(part).to_lowercase();
+            if !WORDS.contains(&stem.as_str()) || part.contains(".test.") {
+                continue;
+            }
+            let found = if at > path.len() { path.clone() } else { format!("{}**", &path[..at]) };
+            if !out.iter().any(|o| *o == found || o.strip_suffix("**").is_some_and(|dir| found.starts_with(dir))) {
+                out.push(found);
+            }
+            break;
+        }
+    }
+    if paths.iter().any(|p| p.starts_with(".github/workflows/")) {
+        out.push(".github/workflows/**".into());
+    }
+    out.truncate(12);
+    out
+}
+
+// ---------------------------------------------------------------------------------------------
+// Documents and notes
+
+pub(super) fn docs(root: &Path, listing: &Listing, cancel: &CancellationToken) -> IdeResult<(Vec<DocFact>, usize)> {
+    let mut paths: Vec<&String> = listing
+        .paths
+        .iter()
+        .filter(|p| {
+            let lower = p.to_lowercase();
+            let file = name(&lower);
+            (file.ends_with(".md") || file.ends_with(".mdx") || file == "readme" || file == "todo.txt")
+                && !lower.starts_with(".agents/")
+                && !lower.starts_with(".claude/")
+                && !matches!(file, "license.md" | "code_of_conduct.md" | "changelog.md" | "security.md")
+        })
+        .collect();
+    // The README, then plans, then the rest near the root.
+    paths.sort_by_key(|p| {
+        let lower = p.to_lowercase();
+        let plan = ["readme", "todo", "roadmap", "plan"].iter().position(|w| name(&lower).starts_with(w));
+        (p.matches('/').count().min(2), plan.unwrap_or(9), p.len())
+    });
+    let left = paths.len().saturating_sub(MOST_DOCS);
+    let mut out = Vec::new();
+    for path in paths.into_iter().take(MOST_DOCS) {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        if let Some(text) = text(root, path) {
+            out.push(doc(path, &text));
+        }
+    }
+    Ok((out, left))
+}
+
+fn doc(path: &str, text: &str) -> DocFact {
+    let mut d = DocFact { path: path.into(), ..Default::default() };
+    let mut code = false;
+    let mut paragraph = String::new();
+    // Under a heading such as "TODO" a plain list is open work as well.
+    let mut listed = says_open(name(path).split('.').next().unwrap_or_default());
+    for line in scrub(text).lines() {
+        let nested = line.starts_with([' ', '\t']);
+        let line = line.trim();
+        if line.starts_with("```") {
+            code = !code;
+            continue;
+        }
+        if code {
+            continue;
+        }
+        let item = line.trim_start_matches(['-', '*', '+']).trim_start();
+        if item.len() < line.len() {
+            if let Some(open) = item.strip_prefix("[ ] ") {
+                d.open.push(short(open, 160));
+                continue;
+            }
+            if let Some(done) = item.strip_prefix("[x] ").or_else(|| item.strip_prefix("[X] ")) {
+                d.done.push(short(done, 160));
+                continue;
+            }
+            // A struck-out item is done or given up, and a nested one explains its parent.
+            let plain = ["- ", "* ", "+ "].iter().any(|mark| line.starts_with(mark)) && !item.starts_with("~~");
+            if listed && plain && !nested {
+                d.open.push(short(item, 160));
+                continue;
+            }
+        }
+        if let Some(heading) = line.strip_prefix('#') {
+            listed = says_open(heading.trim_start_matches('#'));
+            if d.title.is_empty() {
+                d.title = short(heading.trim_start_matches('#'), 120);
+            }
+            if !paragraph.is_empty() && d.text.is_empty() {
+                d.text = short(&paragraph, 400);
+            }
+        } else if line.is_empty() {
+            if !paragraph.is_empty() && d.text.is_empty() {
+                d.text = short(&paragraph, 400);
+            }
+        } else if d.text.is_empty() && !line.starts_with(['<', '!', '|', '[', '>', '-', '*']) {
+            paragraph.push(' ');
+            paragraph.push_str(line);
+        }
+    }
+    if d.text.is_empty() {
+        d.text = short(&paragraph, 400);
+    }
+    if d.title.is_empty() {
+        d.title = name(path).to_owned();
+    }
+    d.open.truncate(60);
+    d.done.truncate(60);
+    d
+}
+
+/// Whether a heading or file name announces work that is not done.
+fn says_open(title: &str) -> bool {
+    let title = title.trim().trim_end_matches(':').to_lowercase();
+    matches!(
+        title.as_str(),
+        "todo" | "todos" | "to do" | "to-do" | "backlog" | "next" | "next steps" | "what's next" | "remaining work"
+    )
+}
+
+/// Notes left in the code, and how many files were not read because of their size.
+pub(super) fn notes(
+    root: &Path,
+    listing: &Listing,
+    mut progress: impl FnMut(u32, u32),
+    cancel: &CancellationToken,
+) -> IdeResult<(Vec<NoteFact>, usize)> {
+    let code: Vec<&String> = listing.paths.iter().filter(|p| is_code(p)).collect();
+    let mut out = Vec::new();
+    let mut unread = 0;
+    for (i, path) in code.iter().enumerate() {
+        if cancel.is_cancelled() {
+            return Err(IdeError::cancelled());
+        }
+        if i % 500 == 0 {
+            progress(i as u32, code.len() as u32);
+        }
+        let Some(text) = text(root, path) else {
+            unread += 1;
+            continue;
+        };
+        for (n, line) in text.lines().enumerate() {
+            if let Some(note) = note(line) {
+                out.push(NoteFact { path: (*path).clone(), line: n as u32, text: note, from: String::new() });
+                if out.len() == MOST_NOTES {
+                    return Ok((out, unread + code.len() - i - 1));
+                }
+            }
+        }
+    }
+    Ok((out, unread))
+}
+
+fn is_code(path: &str) -> bool {
+    const EXT: &[&str] = &[
+        "rs", "ts", "tsx", "js", "jsx", "mjs", "cjs", "vue", "svelte", "py", "go", "java", "kt", "kts", "cs", "rb",
+        "php", "swift", "c", "h", "cc", "cpp", "hpp", "m", "dart", "gd", "scala", "sh", "sql", "css", "scss", "html",
+        "ex", "exs", "lua", "zig",
+    ];
+    path.rsplit_once('.').is_some_and(|(_, e)| EXT.contains(&e)) && !path.contains(".min.")
+}
+
+/// "Retry once" of `// TODO(sam): Retry once`; only inside a comment.
+fn note(line: &str) -> Option<String> {
+    let at = ["TODO", "FIXME", "HACK"].iter().filter_map(|w| line.find(w).map(|at| (at, w.len()))).min()?;
+    let before = line[..at.0].trim();
+    let comment = ["//", "#", "--", "/*", "*", "<!--", ";", "%", "\"\"\""]
+        .iter()
+        .any(|c| before.ends_with(c) || before.starts_with(c));
+    let rest = &line[at.0 + at.1..];
+    // A word of its own, not TODOS or a string.
+    if !comment || rest.starts_with(|c: char| c.is_alphanumeric() || c == '_') {
+        return None;
+    }
+    let rest = match rest.strip_prefix('(') {
+        Some(named) => named.split_once(')').map_or("", |(_, r)| r),
+        None => rest,
+    };
+    let rest = rest.trim_start_matches([':', '-', ' ']).trim_end_matches("*/").trim_end_matches("-->");
+    let text = short(rest, 160);
+    (text.chars().count() >= 4).then_some(text)
+}
+
+/// The areas people really work in come from the history when there is one.
+pub(super) fn areas_from_history(e: &mut Evidence) {
+    let changed: Vec<&str> = e.commits.iter().take(500).flat_map(|c| &c.files).map(String::as_str).collect();
+    if changed.len() >= 20 {
+        let used = areas(changed.into_iter());
+        // A folder that is gone holds no code now.
+        let now = std::mem::take(&mut e.project.areas);
+        let mut kept: Vec<String> = used.into_iter().filter(|a| now.contains(a)).collect();
+        kept.extend(now.into_iter().filter(|a| !kept.contains(a)).collect::<Vec<_>>());
+        e.project.areas = kept;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_note_is_only_one_in_a_comment() {
+        assert_eq!(note("  // TODO(sam): retry once"), Some("retry once".into()));
+        assert_eq!(note("# FIXME - wrong for leap years"), Some("wrong for leap years".into()));
+        assert_eq!(note("let s = \"TODO: nope\";"), None);
+        assert_eq!(note("// TODOS are listed below"), None);
+        assert_eq!(note("/* HACK: password=hunter2hunter2 */"), Some("password=(removed)".into()));
+    }
+
+    #[test]
+    fn a_document_gives_its_boxes_and_first_words() {
+        let d = doc(
+            "README.md",
+            "# Table for Two\n\n![logo](x)\nBook a table\nwithout calling.\n\n## Next\n- [ ] Waiting list\n- [x] Booking form\n",
+        );
+        assert_eq!((d.title.as_str(), d.text.as_str()), ("Table for Two", "Book a table without calling."));
+        assert_eq!((d.open, d.done), (vec!["Waiting list".to_owned()], vec!["Booking form".to_owned()]));
+    }
+
+    #[test]
+    fn payments_and_deployment_are_protected() {
+        let paths = [
+            "src/payments/card.ts",
+            "src/payments/hold.ts",
+            "deploy/run.sh",
+            "src/table.ts",
+            ".github/workflows/ci.yml",
+        ];
+        assert_eq!(protected(&paths.map(String::from)), ["src/payments/**", "deploy/**", ".github/workflows/**"]);
+    }
+
+    #[test]
+    fn a_plain_list_under_todo_is_open_work() {
+        let read = doc(
+            "README.md",
+            "# Shop\n\nSells things.\n\n- fast\n\n## TODO\n\n- Add a `median` function\n  - with a test\n- ~~Dark mode~~\n- [x] Prices\n\n**Later** we see.\n\n---\n\n## Use\n\n- Run it\n",
+        );
+        assert_eq!(read.open, ["Add a `median` function"]);
+        assert_eq!(read.done, ["Prices"]);
+        assert_eq!(doc("TODO.md", "* First\n* Second\n").open, ["First", "Second"]);
+    }
+}

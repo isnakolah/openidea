@@ -1,0 +1,759 @@
+//! Applies one action to the state.
+//!
+//! [`apply`] carries out what was asked. [`settle`] then lets the board flow: it seats Testers,
+//! continues returned work, fills free places from Planned and works out what the cards show.
+//! [`outcome`], [`tick`] and [`resume`] take in what the host found out. All of them are plain
+//! functions over a [`Change`]; storing and undoing on error is the caller's.
+
+mod access;
+mod decide;
+mod plan;
+mod start;
+mod talk;
+mod team;
+#[cfg(test)]
+pub(crate) mod tests;
+pub mod view;
+mod work;
+
+use crate::change::Change;
+use crate::limits;
+use crate::model::*;
+use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, Step, TaskRecord};
+use crate::{design, policy, retro, skills};
+use ide_core::{IdeError, IdeResult};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub use access::use_access;
+pub(crate) use start::{activated, adopt, begin, edited_by_hand, say_once};
+pub use team::members_of;
+pub use work::manual_edit;
+
+const MINUTE: f64 = 60_000.0;
+/// A member that shows no sign of life for this long lost its task. Any act of the member, a
+/// saved step or [`renew`] starts the time again.
+pub const LEASE_MS: f64 = 30.0 * MINUTE;
+/// A woken member that has not picked up by then is woken again, then reported.
+pub const PICKUP_MS: f64 = 5.0 * MINUTE;
+/// Tries of one step before the task is held.
+pub const MAX_TRIES: u32 = 3;
+/// An idle member's session is let go after this.
+const IDLE_MS: f64 = 10.0 * MINUTE;
+/// Undo steps that are kept.
+const UNDO_STEPS: usize = 300;
+
+/// The engine's own notes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Book {
+    /// How to take back what the Lead did, by the id of its [`LeadChange`].
+    pub undo: BTreeMap<String, Undo>,
+    /// The last lease generation of each task.
+    pub generations: BTreeMap<u32, u32>,
+    /// When the host was last asked to wake somebody for a delivery.
+    pub woken: BTreeMap<String, f64>,
+    /// Members with a live session, as far as the host said.
+    pub running: BTreeSet<String>,
+    /// A stronger model was given for this task only.
+    pub model_for: BTreeMap<String, u32>,
+    /// Paused because a limit was reached: goes on by itself when there is room again.
+    pub limit_pause: bool,
+    /// Records the engine made for the Lead that still lack the Lead's own words.
+    pub unexplained: BTreeSet<String>,
+    /// What had been spent when the person last looked.
+    pub seen_spend_usd: Option<f64>,
+    /// What was said once: a hand edit by its path with the digest of the content.
+    pub said: BTreeMap<String, String>,
+    /// The rolling updates worth looking back at, oldest first; the last one is the current one.
+    pub briefings: Vec<Briefing>,
+    /// Where every card was in the last of them.
+    pub briefed: BTreeMap<u32, TaskState>,
+}
+
+/// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum Undo {
+    Added {
+        task: u32,
+    },
+    Edited {
+        task: u32,
+        before: Box<Agreement>,
+        after: Box<Agreement>,
+    },
+    Ordered {
+        before: Vec<u32>,
+    },
+    Aside {
+        task: u32,
+    },
+    TakenBack {
+        task: u32,
+        reason: String,
+    },
+    Model {
+        member: String,
+        before: Option<String>,
+        effort: Option<String>,
+        after: String,
+    },
+    Specialist {
+        member: String,
+    },
+    /// Only the Lead can put it back: it is asked to.
+    Ask,
+}
+
+/// What a task agreed on, as far as it can be edited.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Agreement {
+    pub title: String,
+    pub goal: String,
+    pub line: String,
+    pub size: TaskSize,
+    pub priority: TaskPriority,
+    pub includes: Vec<String>,
+    pub excludes: Vec<String>,
+    pub may_touch: Vec<String>,
+    pub after: Vec<u32>,
+    pub checks: Vec<TaskCheck>,
+}
+
+/// Whether a member can take something on.
+pub(crate) enum Seat {
+    Free,
+    /// Why not, as a part of a sentence.
+    Taken(String),
+}
+
+/// The task a member works on or still holds.
+fn busy_with(state: &State, member: &Member) -> Option<u32> {
+    member.task.or_else(|| state.tasks.values().find(|t| t.holder() == Some(&member.name)).map(|t| t.card.id))
+}
+
+fn seat(state: &State, member: &Member, task: Option<&TaskRecord>) -> Seat {
+    if member.role == Role::Tester
+        && let Some(why) = task.and_then(|t| policy::not_independent(state, t, &member.name))
+    {
+        return Seat::Taken(why);
+    }
+    match member.state {
+        MemberState::Gone => Seat::Taken(format!("{} left the team", member.label)),
+        MemberState::NotAnswering => Seat::Taken(format!("{} is not answering", member.label)),
+        _ if busy_with(state, member).is_some() => Seat::Taken(talk::busy_reason(state, member)),
+        _ => Seat::Free,
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Actions
+
+/// Carries out one action. The caller has checked [`policy::check`] and calls [`settle`] after.
+pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    if let Actor::Member { name, .. } = c.actor {
+        sign_of_life(c, &name.clone());
+    }
+    // A recap that waits stays until it is dismissed.
+    if c.is_person() && crate::briefing::recap(c.state, c.now_ms).is_none() {
+        looked(c);
+    }
+    match action {
+        A::Pause { reason } => pause(c, reason, false),
+        A::Resume => go_on(c),
+        A::Decide { decision, revision, option, note } => decide::decide(c, &decision, revision, &option, note),
+        A::UndoChange { change } => decide::undo(c, &change),
+        A::SetDelegation { delegation } => {
+            c.state.delegation = delegation;
+            Ok(())
+        }
+        A::SetTeam { team } => team::set(c, team),
+        A::SetPlan { revision, change } => plan::edit(c, revision, change),
+        A::RestoreVersion { version } => work::restore(c, version),
+        A::DismissRecap => {
+            looked(c);
+            Ok(())
+        }
+        A::DismissResumed => {
+            c.state.resumed = None;
+            Ok(())
+        }
+
+        A::Post { task, text, reply_to, proof, pin } => talk::post(c, task, &text, reply_to, proof, pin),
+        A::EditMessage { message, text } => talk::edit(c, &message, &text),
+        A::SendPins { task, pins } => work::send_pins(c, task, pins),
+        A::ResolvePin { message } => work::resolve_pin(c, &message),
+        A::AddCriterion { task, text, message } => work::add_criterion(c, task, &text, message),
+        A::PickUp { delivery } => talk::pick_up(c, &delivery),
+        A::PassOn { delivery, to, reason } => talk::pass_on(c, &delivery, &to, &reason),
+        A::BlockDelivery { delivery, reason } => talk::block(c, &delivery, &reason),
+
+        A::AddTask { task } => work::add(c, task),
+        A::EditTask { task, revision, change } => work::edit(c, task, revision, change),
+        A::OrderPlanned { tasks } => work::order(c, &tasks),
+        A::SetAside { task, reason } => work::set_aside(c, task, &reason),
+        A::TakeBack { task } => work::take_back(c, task),
+        A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
+        A::Unlink { task, link } => work::unlink(c, task, &link),
+        A::Assign { task, member } => work::assign(c, task, &member),
+        A::Take { task } => work::take(c, task),
+        A::Stuck { task, reason } => work::stuck(c, task, &reason),
+        A::Handover { task, note } => work::handover(c, task, &note),
+        A::Report { task, candidate, results, note } => work::report(c, task, &candidate, results, &note),
+        A::Land { task } => work::land(c, task),
+        A::AssignEdit { edit, task } => work::assign_edit(c, &edit, task),
+        A::RecreateWorkspace { task } => work::recreate(c, task),
+
+        A::AskAccess { task, action, target, why } => access::ask(c, task, &action, &target, &why),
+        A::AnswerAccess { grant, revision, answer, note } => access::answer(c, &grant, revision, answer, note),
+        A::RevokeAccess { grant } => access::revoke(c, &grant),
+
+        A::AskPerson { decision } => decide::ask(c, decision),
+        A::RecordChange { task, what, why, would_ask } => decide::record(c, task, &what, &why, would_ask),
+        A::AddSpecialist { name, responsibility, tools } => team::add_specialist(c, &name, &responsibility, tools),
+        A::ReplaceMember { member, reason } => team::replace(c, &member, &reason),
+        A::SetModel { member, model, effort, reason } => team::set_model(c, &member, &model, effort, &reason),
+
+        A::SetLimits { .. } | A::CleanUp => limits::apply(c, action),
+        A::AnswerProposal { .. } => retro::apply(c, action),
+        A::SetSkill { .. } | A::UpdateSkill { .. } | A::RollBackSkill { .. } | A::ChooseSkill { .. } => {
+            skills::apply(c, action)
+        }
+        A::DesignFrameSave { .. }
+        | A::DesignFrameMove { .. }
+        | A::DesignFrameRemove { .. }
+        | A::DesignHold { .. }
+        | A::DesignPageAdd { .. }
+        | A::DesignComment { .. }
+        | A::DesignReply { .. }
+        | A::DesignResolve { .. }
+        | A::DesignChoose { .. }
+        | A::DesignMix { .. }
+        | A::DesignOffer { .. }
+        | A::DesignEntrySave { .. }
+        | A::DesignAdd { .. } => design::apply(c, action),
+    }
+}
+
+/// The person is here: what happened up to now is no news any more.
+fn looked(c: &mut Change<'_>) {
+    c.state.seen_ms = c.now_ms;
+    c.state.book.seen_spend_usd = Some(c.state.usage.spend_usd.used);
+}
+
+fn pause(c: &mut Change<'_>, reason: Option<String>, by_limit: bool) -> IdeResult<()> {
+    if c.state.paused {
+        // The person's pause outlasts the limit's.
+        c.state.book.limit_pause &= by_limit;
+        c.state.paused_reason = reason.or(c.state.paused_reason.take());
+        return Ok(());
+    }
+    c.state.paused = true;
+    c.state.paused_reason = reason;
+    c.state.book.limit_pause = by_limit;
+    c.drop_pending(None, |k| *k == EffectKind::ResumeAll);
+    c.effect(None, EffectKind::PauseAll);
+    c.next = Some("Members stop at the end of their step. What they have done is saved.".into());
+    Ok(())
+}
+
+fn go_on(c: &mut Change<'_>) -> IdeResult<()> {
+    if !c.state.paused {
+        return Ok(());
+    }
+    if let Some((_, why)) = limits::stop(c.state) {
+        return Err(IdeError::unavailable(format!("The work can't go on yet. {why}")));
+    }
+    c.state.paused = false;
+    c.state.paused_reason = None;
+    c.state.book.limit_pause = false;
+    // The time spent paused is nobody's silence.
+    let until = c.now_ms + LEASE_MS;
+    for task in c.state.tasks.values_mut() {
+        if let Some(lease) = &mut task.lease {
+            lease.until_ms = until;
+        }
+    }
+    c.drop_pending(None, |k| *k == EffectKind::PauseAll);
+    c.effect(None, EffectKind::ResumeAll);
+    let waiting: Vec<(String, String)> = c
+        .state
+        .messages
+        .iter()
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| d.state == DeliveryState::Queued)
+        .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
+        .collect();
+    for (member, delivery) in waiting {
+        talk::wake(c, &member, &delivery);
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// Signs of life and saved steps
+
+/// A member acted: its leases run on and its failures are over.
+fn sign_of_life(c: &mut Change<'_>, name: &str) {
+    let (now, paused) = (c.now_ms, c.state.paused);
+    let Some(m) = c.state.member_mut(name) else { return };
+    if m.state == MemberState::NotAnswering {
+        m.state = if paused { MemberState::Paused } else { MemberState::Idle };
+        m.since_ms = Some(now);
+    }
+    c.state.book.running.insert(name.to_owned());
+    for task in c.state.tasks.values_mut() {
+        if let Some(lease) = task.lease.as_mut().filter(|l| l.member == name) {
+            lease.until_ms = now + LEASE_MS;
+            task.failed_restarts = 0;
+        }
+    }
+}
+
+/// The host saw `member` at work (a tool call, an answer of its session).
+pub fn renew(c: &mut Change<'_>, member: &str, activity: Option<String>) {
+    sign_of_life(c, member);
+    if let Some(m) = c.state.member_mut(member)
+        && activity.is_some()
+    {
+        m.activity = activity;
+        if let Some(task) = m.task {
+            c.touch(task);
+        }
+    }
+}
+
+/// Refuses a result of an earlier holder of the task.
+pub fn check_lease(state: &State, task: u32, member: &str, generation: u32) -> IdeResult<()> {
+    let lease = work::get(state, task)?.lease.as_ref();
+    match lease {
+        Some(l) if l.member == member && l.generation == generation => Ok(()),
+        Some(l) => Err(IdeError::new(
+            ide_core::error::ErrorKind::OutOfSync,
+            format!("{} holds #{task} now, so this result is not taken.", state.label(&l.member)),
+        )),
+        None => Err(IdeError::new(ide_core::error::ErrorKind::OutOfSync, format!("Nobody works on #{task} now."))),
+    }
+}
+
+/// Saves that a step begins, before it does: after a crash this one is done again.
+pub fn begin_step(c: &mut Change<'_>, task: u32, text: &str, total: Option<u32>) -> IdeResult<()> {
+    let now = c.now_ms;
+    let record = work::get_mut(c.state, task)?;
+    let number = record.step.as_ref().map_or(0, |s| s.number) + 1;
+    record.step = Some(Step { number, total, text: text.into(), started_ms: now, ended_ms: None });
+    if let Some(holder) = record.holder().map(str::to_owned) {
+        renew(c, &holder, Some(text.into()));
+    }
+    c.touch(task);
+    Ok(())
+}
+
+/// Saves that the running step ended.
+pub fn end_step(c: &mut Change<'_>, task: u32) -> IdeResult<()> {
+    let now = c.now_ms;
+    let record = work::get_mut(c.state, task)?;
+    if let Some(step) = &mut record.step {
+        step.ended_ms.get_or_insert(now);
+    }
+    if let Some(holder) = record.holder().map(str::to_owned) {
+        sign_of_life(c, &holder);
+    }
+    c.touch(task);
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------------------------
+// The flow
+
+/// Why no new task may start, whichever it is.
+pub fn starts_held(state: &State) -> Option<(HoldReason, String)> {
+    if state.paused {
+        return Some((HoldReason::Paused, "The factory is paused.".into()));
+    }
+    if policy::starts_wait(state) {
+        return Some((HoldReason::Decision, "Waits until you answer one decision.".into()));
+    }
+    if state.members.iter().any(|m| m.role == Role::Lead && m.state == MemberState::NotAnswering) {
+        return Some((HoldReason::Blocked, "Ready. Starts when the Lead is back.".into()));
+    }
+    let waiting = state.tasks.values().filter(|t| work::wants_tester(t)).count();
+    if waiting >= state.limits.testers.max(1) as usize {
+        return Some((HoldReason::Capacity, "Waits until Testing has room for what is already built.".into()));
+    }
+    limits::held(state)
+}
+
+/// Lets the board flow after a change. Running it again changes nothing.
+pub fn settle(c: &mut Change<'_>) {
+    if c.state.external == ExternalMode::Inspect {
+        return;
+    }
+    team::sync(c);
+    if c.state.paused && c.state.book.limit_pause && limits::stop(c.state).is_none() {
+        let _ = go_on(c);
+    }
+    talk::route_waiting(c);
+    if !c.state.paused {
+        work::seat_testers(c);
+        work::continue_returned(c);
+        work::refill(c);
+    }
+    work::show_holds(c);
+    team::release_idle(c);
+    team::states(c);
+    work::show_numbers(c);
+    let undo = &mut c.state.book.undo;
+    while undo.len() > UNDO_STEPS {
+        // The oldest records lose their button, not their entry.
+        let Some(oldest) = c.state.changes.iter().find(|ch| undo.contains_key(&ch.id)).map(|ch| ch.id.clone()) else {
+            break;
+        };
+        undo.remove(&oldest);
+        if let Some(change) = c.state.changes.iter_mut().find(|ch| ch.id == oldest) {
+            change.undoable = false;
+        }
+    }
+    crate::briefing::keep(c.state, c.now_ms);
+}
+
+// ---------------------------------------------------------------------------------------------
+// What the host found out
+
+/// Takes in how an effect ended. `gave_up`: it failed for the last time.
+pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave_up: bool) -> IdeResult<()> {
+    use EffectKind as K;
+    use EffectOutcome as O;
+    if let Some(task) = effect.task {
+        c.touch(task);
+    }
+    match (&effect.kind, outcome) {
+        (K::StartWork { member }, O::Started { session, worktree, branch, .. }) => {
+            work::started(c, effect.task, member, Some(session), worktree, branch);
+        }
+        (K::StartWork { member }, O::Done) => work::started(c, effect.task, member, None, None, None),
+        (K::StartWork { member }, O::Failed { reason }) => {
+            if gave_up && let Some(task) = effect.task {
+                let label = c.state.label(member);
+                work::hold_and_ask(c, task, &format!("{label} could not be started three times: {reason}"));
+            }
+        }
+        (K::Wake { member, deliveries }, O::Done | O::Started { .. }) => {
+            let now = c.now_ms;
+            c.state.book.running.insert(member.clone());
+            for id in deliveries {
+                c.state.book.woken.insert(id.clone(), now);
+            }
+        }
+        (K::Wake { member, deliveries }, O::Failed { reason }) => {
+            for id in deliveries {
+                if let Some((m, d)) = talk::find(c.state, id) {
+                    c.state.messages[m].deliveries[d].attempts += 1;
+                }
+            }
+            if gave_up {
+                not_answering(c, member, &reason);
+            }
+        }
+        (K::Release { member }, O::Done) => {
+            c.state.book.running.remove(member);
+            if let Some(m) = c.state.member_mut(member) {
+                m.activity = None;
+            }
+        }
+        (K::Integrate { candidate }, O::Integrated { landing }) => {
+            work::landed(c, required(effect)?, candidate, landing)?;
+        }
+        (K::Integrate { candidate }, O::Rejected { reason, proof }) => {
+            work::rejected(c, required(effect)?, candidate, &reason, proof)?;
+        }
+        (K::Integrate { .. }, O::Failed { reason }) => {
+            if gave_up {
+                work::hold_and_ask(c, required(effect)?, &format!("Merging it failed three times: {reason}"));
+            }
+        }
+        (K::RestoreVersion { version }, O::Restored { commit }) => work::restored(c, *version, commit)?,
+        (K::RestoreVersion { version }, O::Failed { reason }) => {
+            if gave_up {
+                decide::tell_person(
+                    c,
+                    "Going back failed",
+                    &format!("Version {version} could not be restored: {reason}"),
+                );
+            }
+        }
+        (K::RecreateWorkspace, O::Workspace { workspace }) => {
+            work::get_mut(c.state, required(effect)?)?.workspace = workspace;
+        }
+        (K::RecreateWorkspace, O::Failed { reason }) => {
+            if gave_up {
+                let record = work::get_mut(c.state, required(effect)?)?;
+                record.workspace.state = WorkspaceState::Unavailable;
+                record.workspace.note = Some(reason);
+            }
+        }
+        (K::CleanUp { task }, O::Cleaned { receipt }) => limits::cleaned(c, *task, receipt),
+        (kind, O::Unclear { reason }) => {
+            let what = match kind {
+                K::Integrate { candidate } => format!("merging candidate {candidate}"),
+                K::RestoreVersion { version } => format!("going back to Version {version}"),
+                K::StartWork { member } => format!("the last step of {}", c.state.label(member)),
+                _ => "a step".into(),
+            };
+            let text =
+                format!("It is not clear whether {what} happened: {reason}. Nothing is repeated until you say so.");
+            match effect.task {
+                Some(task) => work::hold_and_ask(c, task, &text),
+                None => decide::tell_person(c, "Please check", &text),
+            }
+        }
+        // Pausing, notifying, reading sources and the like need nothing recorded here.
+        _ => {}
+    }
+    Ok(())
+}
+
+fn required(effect: &Effect) -> IdeResult<u32> {
+    effect.task.ok_or_else(|| IdeError::internal("the effect names no task"))
+}
+
+/// A member could not be woken. Its requests are marked, and whoever can help is told.
+fn not_answering(c: &mut Change<'_>, name: &str, why: &str) {
+    let now = c.now_ms;
+    let Some(m) = c.state.member_mut(name) else { return };
+    if matches!(m.state, MemberState::NotAnswering | MemberState::Gone) {
+        return;
+    }
+    m.state = MemberState::NotAnswering;
+    m.since_ms = Some(now);
+    m.activity = None;
+    let (label, role) = (m.label.clone(), m.role);
+    if role == Role::Lead {
+        // Its requests stay queued in their order; nobody decides in its place.
+        c.effect(
+            None,
+            EffectKind::Notify {
+                title: "The Lead is not answering".into(),
+                text: format!("{why}. Work that needs no decision goes on; nothing new starts."),
+                decision: None,
+            },
+        );
+        return;
+    }
+    let mut tasks = BTreeSet::new();
+    let mut again: Vec<(String, String)> = Vec::new();
+    for message in &mut c.state.messages {
+        for d in &mut message.deliveries {
+            if d.member.as_deref() == Some(name) && d.state == DeliveryState::Queued {
+                d.state = DeliveryState::NotDelivered;
+                d.at_ms = now;
+                d.reason = Some(format!("{label} did not start"));
+                tasks.extend(message.task);
+                again.push((message.id.clone(), d.to.clone()));
+            }
+        }
+    }
+    c.tasks.extend(&tasks);
+    // A request to a role goes to the next one of it.
+    for (message, to) in again {
+        if let Some(talk::Target::Role(_)) = talk::resolve(c.state, &to) {
+            talk::deliver(c, &message, &to, None, DeliveryState::Queued, None);
+        }
+    }
+    talk::tell_lead(
+        c,
+        tasks.into_iter().next(),
+        &format!("{label} is not answering: {why}. Its requests wait for you."),
+    );
+}
+
+/// What time brings: lost leases, requests nobody picked up, idle sessions, reached limits.
+pub fn tick(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    c.state.alive_ms = c.state.alive_ms.max(now);
+    if c.state.external == ExternalMode::Inspect {
+        return;
+    }
+    if !c.state.paused
+        && let Some((_, why)) = limits::stop(c.state)
+    {
+        let _ = pause(c, Some(why), true);
+    }
+    if c.state.paused {
+        return;
+    }
+    let lost: Vec<(u32, String)> = c
+        .state
+        .tasks
+        .values()
+        .filter_map(|t| Some((t, t.lease.as_ref()?)))
+        .filter(|(t, l)| l.until_ms <= now && !work::is_held(t))
+        // Only the one being worked on can fall silent; the member's others wait for it.
+        .filter(|(t, l)| c.state.member(&l.member).is_some_and(|m| m.task == Some(t.card.id)))
+        .map(|(t, l)| (t.card.id, l.member.clone()))
+        .collect();
+    for (task, member) in lost {
+        if !c.pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. })) {
+            work::start_again(c, task, &member);
+        }
+    }
+    overdue(c);
+    team::let_go(c, IDLE_MS);
+}
+
+fn overdue(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let mut late: Vec<(usize, usize, String, String)> = Vec::new();
+    for (m, message) in c.state.messages.iter().enumerate() {
+        for (d, delivery) in message.deliveries.iter().enumerate() {
+            let (DeliveryState::Queued, Some(member)) = (delivery.state, &delivery.member) else { continue };
+            let since = c.state.book.woken.get(&delivery.id).copied().unwrap_or(delivery.at_ms).max(delivery.at_ms);
+            // A busy member finishes its step first; that is no silence.
+            let busy = c.state.member(member).is_some_and(|m| m.task.is_some() && m.task != message.task);
+            if now - since >= PICKUP_MS && !busy {
+                late.push((m, d, member.clone(), delivery.id.clone()));
+            }
+        }
+    }
+    for (m, d, member, id) in late {
+        if c.pending(c.state.messages[m].task, |k| matches!(k, EffectKind::Wake { member: w, .. } if *w == member)) {
+            continue;
+        }
+        let gone = c.state.member(&member).is_none_or(|m| m.state == MemberState::Gone);
+        let silent = c.state.member(&member).is_some_and(|m| m.state == MemberState::NotAnswering);
+        let delivery = &mut c.state.messages[m].deliveries[d];
+        delivery.attempts += 1;
+        let tries = delivery.attempts;
+        if gone {
+            delivery.member = None;
+        } else if tries >= MAX_TRIES && !silent {
+            not_answering(c, &member, "it was asked three times and did not pick up");
+        } else {
+            talk::wake(c, &member, &id);
+        }
+    }
+    let queued: BTreeSet<&String> = c
+        .state
+        .messages
+        .iter()
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| d.state == DeliveryState::Queued)
+        .map(|d| &d.id)
+        .collect();
+    c.state.book.woken.retain(|id, _| queued.contains(id));
+}
+
+/// Runs once when the writer opens the factory: nobody's session survived, so everyone who was
+/// at work goes on from the last saved step. `closed`: the factory had been closed on purpose.
+pub fn resume(c: &mut Change<'_>, closed: bool) {
+    let now = c.now_ms;
+    let down = c.state.alive_ms;
+    c.state.alive_ms = down.max(now);
+    c.state.book.running.clear();
+    if c.state.external == ExternalMode::Inspect {
+        return;
+    }
+    let holding: Vec<(u32, String)> = c
+        .state
+        .tasks
+        .values()
+        .filter(|t| !work::is_held(t))
+        .filter_map(|t| Some((t.card.id, t.holder()?.to_owned())))
+        .filter(|(id, m)| c.state.member(m).is_some_and(|m| m.task == Some(*id)))
+        .collect();
+    let mut report = ResumeReport {
+        down_ms: down,
+        up_ms: now,
+        reason: if closed { "It was closed" } else { "It stopped without warning" }.into(),
+        tasks: Vec::new(),
+        kept: Vec::new(),
+        redone: Vec::new(),
+        held: Vec::new(),
+    };
+    for (task, member) in holding {
+        let record = &c.state.tasks[&task];
+        let (saved, cut_off, resumed_at, redone) = match &record.step {
+            None => ("Nothing yet".to_owned(), "The start".to_owned(), "The start".to_owned(), None),
+            Some(s) if s.ended_ms.is_some() => {
+                (step_words(s), "Between two steps".to_owned(), format!("After {}", step_words(s).to_lowercase()), None)
+            }
+            Some(s) => {
+                let before = if s.number > 1 { format!("Step {}", s.number - 1) } else { "Nothing yet".into() };
+                (
+                    before,
+                    step_words(s),
+                    format!("Step {}, from its start", s.number),
+                    Some(format!("#{task}: {}", s.text)),
+                )
+            }
+        };
+        let line =
+            ResumeLine { task, title: record.card.title.clone(), member: member.clone(), saved, cut_off, resumed_at };
+        if c.state.paused {
+            // It goes on with the rest when the person resumes.
+            report.tasks.push(line);
+            continue;
+        }
+        if !c.pending(Some(task), |k| matches!(k, EffectKind::StartWork { .. })) {
+            work::start_again(c, task, &member);
+        }
+        if work::is_held(&c.state.tasks[&task]) {
+            report.held.push(task);
+        } else {
+            report.redone.extend(redone);
+            report.tasks.push(line);
+        }
+    }
+    // A woken member may have died before it picked up.
+    let waiting: Vec<(String, String)> = c
+        .state
+        .messages
+        .iter()
+        .flat_map(|m| &m.deliveries)
+        .filter(|d| matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp))
+        .filter_map(|d| Some((d.member.clone()?, d.id.clone())))
+        // Work on a task brings its own requests along.
+        .filter(|(m, _)| c.state.member(m).is_some_and(|m| m.task.is_none()))
+        .collect();
+    for (member, delivery) in waiting {
+        let woken = c
+            .open
+            .iter()
+            .any(|e| matches!(&e.kind, EffectKind::Wake { deliveries, .. } if deliveries.contains(&delivery)));
+        if !woken {
+            talk::wake(c, &member, &delivery);
+        }
+    }
+    if report.tasks.is_empty() && report.held.is_empty() {
+        return;
+    }
+    report.kept = vec![
+        "Every message, decision and access that was given".into(),
+        "The files in every workspace".into(),
+        "Results of checks that had finished".into(),
+    ];
+    if !closed {
+        let n = report.tasks.len();
+        let going = match (c.state.paused, n) {
+            (true, 1) => "waits until you resume",
+            (true, _) => "wait until you resume",
+            (false, 1) => "goes on from its last saved step",
+            (false, _) => "go on from their last saved step",
+        };
+        let mut text = format!("The factory was down and is back. {} {going}.", view::count(n, "task", "tasks"));
+        if !report.held.is_empty() {
+            let held: Vec<String> = report.held.iter().map(|t| format!("#{t}")).collect();
+            text.push_str(&format!(" Held after three restarts: {}.", held.join(", ")));
+        }
+        talk::say(c, None, MessageKind::Notice, "Factory", &text);
+    }
+    c.state.resumed = Some(report);
+}
+
+fn step_words(step: &Step) -> String {
+    let of = step.total.map(|t| format!(" of {t}")).unwrap_or_default();
+    format!("Step {}{of}: {}", step.number, step.text)
+}

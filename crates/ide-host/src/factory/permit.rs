@@ -1,0 +1,1370 @@
+//! What a member's session may do, decided before each of its tool calls.
+//!
+//! Files are judged exactly. A shell command can only be read, not run: what it plainly does
+//! outside the task is refused here, and what a program does behind it is caught by the diff the
+//! host reads at the handover and at the landing.
+
+use ide_agent::{AgentTaskFactory, FactoryCall};
+use ide_factory::policy::{self, Access};
+use ide_factory::{GrantState, MemberState, Role, State};
+use ide_mcp::descriptors::{Surface, ToolKind, descriptor};
+use serde_json::Value;
+use std::cell::Cell;
+use std::collections::BTreeMap;
+use std::path::{Component, Path, PathBuf};
+
+/// Where the member works, and what is nobody's workplace.
+#[derive(Clone, Debug)]
+pub struct Ground {
+    /// The member's checkout.
+    pub worktree: PathBuf,
+    /// The person's checkout.
+    pub root: PathBuf,
+    /// Where the project's task checkouts are.
+    pub worktrees: PathBuf,
+    /// The factory's private folder.
+    pub data: PathBuf,
+    pub home: Option<PathBuf>,
+}
+
+/// Folders tools fill and Git ignores: writing there is no change to the product.
+const OUTPUT_DIRS: &[&str] = &[
+    "node_modules",
+    "dist",
+    "build",
+    "out",
+    "target",
+    ".next",
+    ".turbo",
+    ".cache",
+    "coverage",
+    "__pycache__",
+    ".pytest_cache",
+    ".gradle",
+    ".godot",
+    "obj",
+    "bin",
+    "test-results",
+    "playwright-report",
+    ".venv",
+    "tmp",
+];
+const READERS: &[&str] = &[
+    "cat",
+    "head",
+    "tail",
+    "less",
+    "more",
+    "grep",
+    "egrep",
+    "fgrep",
+    "rg",
+    "ag",
+    "ls",
+    "find",
+    "fd",
+    "tree",
+    "wc",
+    "diff",
+    "cmp",
+    "stat",
+    "file",
+    "du",
+    "sort",
+    "uniq",
+    "cut",
+    "awk",
+    "sed",
+    "jq",
+    "yq",
+    "bat",
+    "nl",
+    "realpath",
+    "readlink",
+    "basename",
+    "dirname",
+    "echo",
+    "printf",
+    "test",
+    "[",
+    "true",
+    "false",
+    "pwd",
+    "cd",
+    "which",
+    "type",
+    "command",
+    "date",
+    "sleep",
+    "xxd",
+    "hexdump",
+    "md5",
+    "shasum",
+    "sha256sum",
+    "column",
+    "tr",
+];
+/// Programs whose whole purpose is an effect outside the project, a secret or this machine.
+const OUTSIDE: &[&str] = &[
+    "sudo",
+    "doas",
+    "su",
+    "ssh",
+    "scp",
+    "sftp",
+    "ftp",
+    "telnet",
+    "mail",
+    "mailx",
+    "sendmail",
+    "mutt",
+    "osascript",
+    "launchctl",
+    "systemctl",
+    "service",
+    "crontab",
+    "at",
+    "codesign",
+    "productsign",
+    "notarytool",
+    "security",
+    "gpg",
+    "signtool",
+    "vercel",
+    "netlify",
+    "fly",
+    "flyctl",
+    "heroku",
+    "wrangler",
+    "firebase",
+    "aws",
+    "gcloud",
+    "az",
+    "kubectl",
+    "helm",
+    "terraform",
+    "tofu",
+    "pulumi",
+    "ansible",
+    "ansible-playbook",
+    "serverless",
+    "sls",
+    "eas",
+    "fastlane",
+    "stripe",
+    "doctl",
+    "op",
+    "vault",
+    "pass",
+    "railway",
+    "render",
+    "supabase",
+    "ngrok",
+    "cloudflared",
+    "twine",
+    "butler",
+    "steamcmd",
+    "transporter",
+    "altool",
+    "shutdown",
+    "reboot",
+    "diskutil",
+    "mkfs",
+];
+const GIT_READS: &[&str] = &[
+    "status",
+    "diff",
+    "log",
+    "show",
+    "blame",
+    "grep",
+    "ls-files",
+    "ls-tree",
+    "rev-parse",
+    "rev-list",
+    "cat-file",
+    "describe",
+    "merge-base",
+    "shortlog",
+    "name-rev",
+    "check-ignore",
+    "for-each-ref",
+    "diff-tree",
+    "diff-index",
+    "version",
+    "help",
+];
+/// What a Builder does with Git in its own checkout.
+const GIT_WRITES: &[&str] =
+    &["add", "commit", "mv", "rm", "restore", "revert", "apply", "merge", "cherry-pick", "reset", "checkout"];
+const SECRET_NAMES: &[&str] =
+    &["TOKEN", "SECRET", "PASSWORD", "PASSWD", "API_KEY", "APIKEY", "PRIVATE_KEY", "CREDENTIAL"];
+
+/// `Ok` names the grants the call goes through on, for the record; `Err` says why it doesn't, and
+/// what to do instead. `holder` is the session that holds the seat now.
+pub fn permit(
+    state: &State,
+    holder: Option<&str>,
+    session: &str,
+    seat: &AgentTaskFactory,
+    ground: &Ground,
+    call: &FactoryCall,
+) -> Result<Vec<String>, String> {
+    let member = state
+        .member(&seat.member)
+        .filter(|m| m.state != MemberState::Gone)
+        .ok_or("You are no longer on this project's team. Stop here; your work so far is kept.")?;
+    if holder.is_some_and(|s| s != session) {
+        return Err(format!("Another session is {} now. Stop here; your work so far is kept.", member.label));
+    }
+    if state.paused && member.role != Role::Lead {
+        return Err("The factory is paused. Stop here: you continue from this step when it resumes.".into());
+    }
+    let judge =
+        Judge { state, member: &seat.member, role: member.role, task: seat.task, ground, used: Cell::default() };
+    match call.tool.as_deref() {
+        Some(tool) => judge.tool(tool, call),
+        None => judge.kind(call),
+    }?;
+    Ok(judge.used.take())
+}
+
+struct Judge<'a> {
+    state: &'a State,
+    member: &'a str,
+    role: Role,
+    task: Option<u32>,
+    ground: &'a Ground,
+    used: Cell<Vec<String>>,
+}
+
+impl Judge<'_> {
+    fn tool(&self, tool: &str, call: &FactoryCall) -> Result<(), String> {
+        if let Some(name) = tool.strip_prefix("mcp__") {
+            return self.mcp(name);
+        }
+        let text = |key: &str| call.input.get(key).and_then(Value::as_str);
+        match tool {
+            "Bash" | "PowerShell" | "Monitor" => self.command(text("command").unwrap_or_default(), &call.cwd),
+            "Write" | "Edit" | "MultiEdit" | "NotebookEdit" => {
+                let path = text("file_path").or_else(|| text("notebook_path"));
+                self.write(path.ok_or("The call names no file.")?, &call.cwd)
+            }
+            "Read" | "NotebookRead" | "Glob" | "Grep" | "LS" | "LSP" => {
+                let paths = ["file_path", "notebook_path", "path", "pattern", "glob"];
+                paths.iter().filter_map(|k| text(k)).try_for_each(|path| self.read(path, &call.cwd))
+            }
+            "Agent"
+            | "Task"
+            | "TaskOutput"
+            | "TaskStop"
+            | "TodoWrite"
+            | "TaskCreate"
+            | "TaskUpdate"
+            | "TaskList"
+            | "TaskGet"
+            | "ToolSearch"
+            | "BashOutput"
+            | "KillShell"
+            | "KillBash"
+            | "Skill"
+            | "WebFetch"
+            | "WebSearch"
+            | "ListMcpResourcesTool"
+            | "ReadMcpResourceTool" => Ok(()),
+            "AskUserQuestion" => {
+                Err("Nobody watches this session. Ask on the board with board_ask, then carry on.".into())
+            }
+            _ => self.granted("Use", tool).ok_or_else(|| {
+                self.ask("Use", tool, &format!("{tool} is not among the tools a factory gives its members"))
+            }),
+        }
+    }
+
+    fn mcp(&self, name: &str) -> Result<(), String> {
+        let (server, tool) = name.split_once("__").unwrap_or((name, ""));
+        if server == ide_agent::factory::BOARD {
+            return Ok(());
+        }
+        if server == "OpenIDEA"
+            && let Some(d) = descriptor(tool)
+        {
+            if matches!(d.kind, ToolKind::Read | ToolKind::Search)
+                || matches!(d.surface, Surface::Browser | Surface::Game)
+            {
+                return Ok(());
+            }
+            return Err(format!(
+                "{tool} works in the person's own checkout. Use your own file and shell tools in {}.",
+                self.ground.worktree.display()
+            ));
+        }
+        self.granted("Use", name)
+            .ok_or_else(|| self.ask("Use", name, &format!("{server} is not a tool of this project's team")))
+    }
+
+    /// A call the agent described only by its ACP kind.
+    fn kind(&self, call: &FactoryCall) -> Result<(), String> {
+        match call.kind.as_deref() {
+            Some("read" | "search" | "think" | "fetch") => call.paths.iter().try_for_each(|p| self.read(p, &call.cwd)),
+            Some("edit" | "delete" | "move") if !call.paths.is_empty() => {
+                call.paths.iter().try_for_each(|p| self.write(p, &call.cwd))
+            }
+            Some("execute") => {
+                let line = call.input.get("command").or_else(|| call.input.get("cmd"));
+                let line = match line {
+                    Some(Value::String(line)) => line.clone(),
+                    Some(Value::Array(words)) => {
+                        // `[shell, -lc, script]`, or the words themselves.
+                        let words: Vec<&str> = words.iter().filter_map(Value::as_str).collect();
+                        match words.as_slice() {
+                            [_, flag, script] if flag.starts_with('-') && flag.ends_with('c') => (*script).to_owned(),
+                            words => words.join(" "),
+                        }
+                    }
+                    _ => return Err("The request names no command.".into()),
+                };
+                self.command(&line, &call.cwd)
+            }
+            _ => Err("The factory can't tell what this call would do, so it is refused.".into()),
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Files
+
+    fn write(&self, path: &str, cwd: &Path) -> Result<(), String> {
+        let at = real(&cwd.join(self.home(path)));
+        let worktree = real(&self.ground.worktree);
+        if matches!(at.to_str(), Some("/dev/null" | "/dev/stdout" | "/dev/stderr" | "/dev/tty")) {
+            return Ok(());
+        }
+        let Ok(rel) = at.strip_prefix(&worktree) else {
+            let project = [&self.ground.root, &self.ground.worktrees, &self.ground.data];
+            if !project.iter().any(|p| at.starts_with(real(p))) && in_temp(&at) {
+                return Ok(());
+            }
+            return Err(format!(
+                "{} is outside your workspace. Work only in {}.",
+                at.display(),
+                self.ground.worktree.display()
+            ));
+        };
+        let rel = rel.to_string_lossy().replace('\\', "/");
+        if rel.split('/').next() == Some(".git") {
+            return Err("Git's own files are changed only through git.".into());
+        }
+        // Settings an agent reads could switch this check off.
+        if policy::covers(".claude", &rel) || policy::covers(".codex", &rel) {
+            return Err(format!("{rel} steers the agents themselves and is not part of any task."));
+        }
+        let output = rel.split('/').any(|part| OUTPUT_DIRS.contains(&part));
+        let Some(task) = self.task else {
+            return Err("You have no task that changes files. Hand the change to a Builder with a mention.".into());
+        };
+        match policy::may_write(self.state, self.member, task, &rel) {
+            Access::Grant(_) => Ok(()),
+            _ if output && !policy::covers(policy::AGREEMENT, &rel) => Ok(()),
+            Access::Standing if self.builds() => Ok(()),
+            Access::Standing => Err(format!(
+                "A {} doesn't change the product. Say what is wrong on the board; the Builder changes {rel}.",
+                role_word(self.role)
+            )),
+            Access::Refused(why) if policy::covers(policy::AGREEMENT, &rel) => {
+                Err(format!("{why}. If it is wrong, tell @Lead with board_note."))
+            }
+            Access::Refused(why) => Err(self.ask("Edit", &rel, &why)),
+        }
+    }
+
+    fn read(&self, path: &str, cwd: &Path) -> Result<(), String> {
+        let at = lexical(&cwd.join(self.home(path)));
+        if real(&at).starts_with(real(&self.ground.data)) {
+            return Err("The factory's private records are read through board_read.".into());
+        }
+        if !holds_secret(&at, self.ground.home.as_deref()) {
+            return Ok(());
+        }
+        let shown = at.strip_prefix(&self.ground.worktree).unwrap_or(&at).to_string_lossy().into_owned();
+        self.granted("Read", &shown).ok_or_else(|| self.ask("Read", &shown, &format!("{shown} may hold secrets")))
+    }
+
+    fn home(&self, path: &str) -> PathBuf {
+        match (path.strip_prefix("~/"), &self.ground.home) {
+            (Some(rest), Some(home)) => home.join(rest),
+            _ => PathBuf::from(path),
+        }
+    }
+
+    fn builds(&self) -> bool {
+        !matches!(self.role, Role::Lead | Role::Tester | Role::Reviewer)
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Access
+
+    /// A live grant for exactly this, given to this member (or by the person, to the task).
+    fn granted(&self, action: &str, target: &str) -> Option<()> {
+        let task = self.task?;
+        let live = |g: &&ide_factory::Grant| {
+            g.task == task
+                && g.state == GrantState::Active
+                && (g.by == self.member || g.answered_by.as_deref() == Some("You"))
+        };
+        let grant = self.state.grants.iter().filter(live).find(|g| {
+            let same = squeeze(&g.target) == squeeze(target);
+            match action {
+                "Read" => g.action.eq_ignore_ascii_case("read") && (same || policy::covers(&g.target, target)),
+                _ => !policy::is_edit(&g.action) && !g.action.eq_ignore_ascii_case("read") && same,
+            }
+        })?;
+        let mut used = self.used.take();
+        if !used.contains(&grant.id) {
+            used.push(grant.id.clone());
+        }
+        self.used.set(used);
+        Some(())
+    }
+
+    fn ask(&self, action: &str, target: &str, why: &str) -> String {
+        match self.task {
+            Some(task) => format!(
+                "{why}. If the task needs it, ask with board_access {{\"task\": {task}, \"action\": \"{action}\", \
+                 \"target\": {}, \"why\": \"…\"}} and carry on with the rest meanwhile.",
+                Value::from(target)
+            ),
+            None => format!("{why}. It belongs to a task: hand it to a member with a mention."),
+        }
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // Commands
+
+    fn command(&self, line: &str, cwd: &Path) -> Result<(), String> {
+        if line.trim().is_empty() {
+            return Err("The call names no command.".into());
+        }
+        if self.granted("Run", line).is_some() {
+            return Ok(());
+        }
+        let mut cwd = cwd.to_path_buf();
+        let mut names = Names::default();
+        for simple in split(line, 0).map_err(|why| format!("{why}. Write it as plain commands."))? {
+            let simple = names.follow(simple);
+            if self.granted("Run", &simple.words.join(" ")).is_none() {
+                self.simple(&simple, &mut cwd)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn simple(&self, simple: &Simple, cwd: &mut PathBuf) -> Result<(), String> {
+        for path in &simple.writes {
+            self.write_word(path, cwd)?;
+        }
+        for path in &simple.reads {
+            self.read(path, cwd)?;
+        }
+        let words = unwrap_runner(&simple.words);
+        let Some(program) = words.first() else {
+            let named = simple.words.iter().any(|w| names_secret(w));
+            return if named {
+                Err(self.ask("Run", &squeeze(&simple.words.join(" ")), "It reads a secret"))
+            } else {
+                Ok(())
+            };
+        };
+        let program = program.rsplit('/').next().unwrap_or(program).to_owned();
+        let args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+        let shown = squeeze(&words.join(" "));
+        let refuse = |why: &str| Err(self.ask("Run", &shown, why));
+
+        if args.iter().any(|a| names_secret(a)) {
+            return refuse("The command prints a secret");
+        }
+        for word in &args {
+            // `--file=x`, `@x`
+            let path = word.rsplit(['=', '@']).next().unwrap_or(word);
+            if !path.is_empty() && !path.starts_with('-') {
+                self.read(path, cwd)?;
+            }
+        }
+        if OUTSIDE.contains(&program.as_str()) {
+            return refuse(&format!("{program} acts outside the project"));
+        }
+        let plain = |a: &&str| !a.starts_with('-');
+        match program.as_str() {
+            "cd" | "pushd" => {
+                let to = args.iter().copied().find(plain).unwrap_or("~/");
+                if to.contains('$') {
+                    return Err("Write the folder out: the factory can't see where the command would run.".into());
+                }
+                *cwd = lexical(&cwd.join(self.home(to)));
+                Ok(())
+            }
+            // `set -e`, `export NAME`: nothing is printed.
+            "set" if !args.is_empty() => Ok(()),
+            "export" | "declare" if args.iter().any(|a| !a.starts_with('-')) && !args.contains(&"-p") => Ok(()),
+            "env" | "printenv" | "export" | "set" | "declare" if !args.iter().any(|a| a.contains('=')) => {
+                refuse("It prints the whole environment, secrets included")
+            }
+            "ps" if args.iter().any(|a| a.contains(['E']) || (!a.starts_with('-') && a.contains('e'))) => {
+                refuse("It prints the environment of other programs")
+            }
+            "git" => self.git(&args, cwd, &shown),
+            "gh" | "glab" => {
+                let reads = args.iter().any(|a| matches!(*a, "view" | "list" | "status" | "diff" | "checks"));
+                if reads { Ok(()) } else { refuse("It acts on the repository's website") }
+            }
+            "npm" | "pnpm" | "yarn" | "bun" | "cargo" | "gem" | "poetry" | "uv" | "deno" | "docker" | "podman"
+            | "make" | "just" | "task" | "mise" | "nx" | "turbo" | "dotnet" | "gradle" | "gradlew" | "mvn"
+            | "xcrun" => {
+                let acts = |a: &&str| {
+                    let word = a.trim_start_matches('-').to_lowercase();
+                    word.split(|c: char| !c.is_alphanumeric()).any(|part| {
+                        matches!(
+                            part,
+                            "publish"
+                                | "push"
+                                | "deploy"
+                                | "release"
+                                | "login"
+                                | "logout"
+                                | "owner"
+                                | "yank"
+                                | "unpublish"
+                                | "notarytool"
+                                | "altool"
+                                | "token"
+                                | "adduser"
+                        )
+                    })
+                };
+                // `cargo build --release` builds; only words that name the step count.
+                let acts = args.iter().copied().filter(plain).any(|a| acts(&a));
+                if acts { refuse("It publishes or signs in somewhere") } else { Ok(()) }
+            }
+            "curl" | "wget" | "http" | "https" | "xh" => {
+                let sends = args.iter().any(|a| {
+                    matches!(*a, "-d" | "-F" | "-T" | "--json" | "--upload-file" | "POST" | "PUT" | "PATCH" | "DELETE")
+                        || ["--data", "--form", "--post", "--method=P", "--method=D", "-XP", "-XD", "-d@"]
+                            .iter()
+                            .any(|p| a.starts_with(p))
+                });
+                let local =
+                    args.iter().copied().filter(plain).filter(|a| a.contains("://") || a.contains(':')).all(is_local);
+                if sends && !local { refuse("It sends data to another computer") } else { Ok(()) }
+            }
+            "rsync" if args.iter().copied().filter(plain).any(|a| a.contains(':')) => {
+                refuse("It copies to or from another computer")
+            }
+            "rm" | "rmdir" | "unlink" | "touch" | "mkdir" | "truncate" | "tee" | "shred" => {
+                args.iter().copied().filter(plain).try_for_each(|p| self.write_word(p, cwd))
+            }
+            "chmod" | "chown" | "chgrp" => {
+                args.iter().copied().filter(plain).skip(1).try_for_each(|p| self.write_word(p, cwd))
+            }
+            "mv" => args.iter().copied().filter(plain).try_for_each(|p| self.write_word(p, cwd)),
+            "cp" | "ln" | "install" | "rsync" => match args.iter().copied().rfind(plain) {
+                Some(to) => self.write_word(to, cwd),
+                None => Ok(()),
+            },
+            "dd" => args.iter().filter_map(|a| a.strip_prefix("of=")).try_for_each(|p| self.write_word(p, cwd)),
+            "sed" | "perl"
+                if args.iter().any(|a| a.starts_with("-i") || a.starts_with("-pi") || *a == "--in-place") =>
+            {
+                // The script comes before the files, one for each `-e`.
+                let scripts = args.iter().filter(|a| **a == "-e").count().max(1);
+                let files = args.iter().copied().filter(|a| plain(a) && !a.is_empty()).skip(scripts);
+                files.into_iter().try_for_each(|p| self.write_word(p, cwd))
+            }
+            "find" | "fd"
+                if args.iter().any(|a| matches!(*a, "-delete" | "-exec" | "-execdir" | "-ok" | "-x" | "-X")) =>
+            {
+                Err("Name the files: the factory can't see what this would change.".into())
+            }
+            program if READERS.contains(&program) => Ok(()),
+            // Anything else runs in the workspace; it must not be pointed at what isn't the member's.
+            _ => {
+                let root = self.ground.root.to_string_lossy();
+                let data = self.ground.data.to_string_lossy();
+                let foreign = args.iter().any(|a| {
+                    let elsewhere = a.contains(&*root) && !a.contains(&*self.ground.worktree.to_string_lossy());
+                    elsewhere || a.contains(&*data) || a.contains(policy::AGREEMENT)
+                });
+                if foreign {
+                    return Err(format!(
+                        "The command reaches outside your workspace. Work only in {}.",
+                        self.ground.worktree.display()
+                    ));
+                }
+                Ok(())
+            }
+        }
+    }
+
+    fn write_word(&self, path: &str, cwd: &Path) -> Result<(), String> {
+        if path.contains(['$', '`', '*', '?', '{']) {
+            return Err(format!("Write the path out: the factory can't see what {path} would change."));
+        }
+        self.write(path, cwd)
+    }
+
+    fn git(&self, args: &[&str], cwd: &Path, shown: &str) -> Result<(), String> {
+        let mut args = args.iter().copied();
+        let mut dir = cwd.to_path_buf();
+        let verb = loop {
+            match args.next() {
+                None => return Ok(()),
+                Some("-C") => dir = lexical(&dir.join(self.home(args.next().unwrap_or(".")))),
+                Some("--no-pager" | "-P" | "--version" | "--help") => {}
+                Some(flag) if flag.starts_with('-') => {
+                    return Err(self.ask("Run", shown, &format!("git {flag} changes how Git itself works")));
+                }
+                Some(verb) => break verb,
+            }
+        };
+        let rest: Vec<&str> = args.collect();
+        let has = |flags: &[&str]| rest.iter().any(|a| flags.contains(a));
+        if rest.iter().any(|a| a.starts_with("--output") || a.starts_with("--ext-diff")) {
+            return Err(self.ask("Run", shown, "It writes a file through Git"));
+        }
+        let lists = matches!(verb, "branch" | "tag" | "remote" | "stash" | "worktree" | "config" | "reflog")
+            && (rest.is_empty()
+                || has(&[
+                    "list",
+                    "show",
+                    "-l",
+                    "--list",
+                    "-v",
+                    "-vv",
+                    "--show-current",
+                    "--get",
+                    "-a",
+                    "-r",
+                    "get-url",
+                ]))
+            && !has(&["-d", "-D", "-m", "-M", "-f", "--delete", "--force", "add", "remove"]);
+        let looks_back = verb == "reflog" && !has(&["expire", "delete", "drop"]);
+        if GIT_READS.contains(&verb) || lists || looks_back {
+            return Ok(());
+        }
+        if !real(&dir).starts_with(real(&self.ground.worktree)) {
+            return Err(format!("Use git only in your workspace, {}.", self.ground.worktree.display()));
+        }
+        let discards = match verb {
+            "reset" => has(&["--hard", "--merge", "--keep"]),
+            "checkout" => !has(&["--"]),
+            "commit" => has(&["--amend", "--no-verify", "-n"]),
+            _ => false,
+        };
+        if GIT_WRITES.contains(&verb) && !discards {
+            if self.builds() && self.task.is_some() {
+                return Ok(());
+            }
+            return Err(format!(
+                "A {} doesn't change the product. Say what is wrong on the board; the Builder changes it.",
+                role_word(self.role)
+            ));
+        }
+        let why = match verb {
+            "push" => "Nothing leaves this computer: the factory lands finished work itself".to_owned(),
+            _ => format!("git {verb} can lose work or change what others stand on"),
+        };
+        Err(self.ask("Run", shown, &why))
+    }
+}
+
+fn role_word(role: Role) -> &'static str {
+    match role {
+        Role::Lead => "Lead",
+        Role::Builder => "Builder",
+        Role::Tester => "Tester",
+        Role::Designer => "Designer",
+        Role::Architect => "Architect",
+        Role::Reviewer => "Reviewer",
+        Role::Specialist => "Specialist",
+    }
+}
+
+fn squeeze(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn is_local(url: &str) -> bool {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let host = rest.split('/').next().unwrap_or_default();
+    // `http://localhost@elsewhere` goes elsewhere.
+    let host = host.rsplit('@').next().unwrap_or_default();
+    host == "[::1]"
+        || host.starts_with("[::1]:")
+        || matches!(host.split(':').next().unwrap_or_default(), "localhost" | "127.0.0.1" | "0.0.0.0")
+}
+
+/// `$GITHUB_TOKEN`, `${DB_PASSWORD}`.
+fn names_secret(word: &str) -> bool {
+    word.split('$').skip(1).any(|rest| {
+        let name: String =
+            rest.trim_start_matches('{').chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        let name = name.to_uppercase();
+        SECRET_NAMES.iter().any(|s| name.contains(s))
+    })
+}
+
+fn holds_secret(path: &Path, home: Option<&Path>) -> bool {
+    let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let sample = [".example", ".sample", ".template", ".dist"].iter().any(|s| name.ends_with(s));
+    let by_name = name == ".env"
+        || name.starts_with(".env.")
+        || matches!(
+            name.as_str(),
+            ".netrc" | ".npmrc" | ".pypirc" | "credentials" | "credentials.json" | ".git-credentials"
+        )
+        || name.starts_with("id_rsa")
+        || name.starts_with("id_ed25519")
+        || [".pem", ".p12", ".pfx", ".key", ".keystore", ".jks", ".mobileprovision"].iter().any(|s| name.ends_with(s));
+    if by_name && !sample {
+        return true;
+    }
+    if path.starts_with("/proc") && name == "environ" {
+        return true;
+    }
+    home.and_then(|home| path.strip_prefix(home).ok()).is_some_and(|rel| {
+        [
+            ".ssh",
+            ".aws",
+            ".gnupg",
+            ".kube",
+            ".docker",
+            ".azure",
+            ".config/gh",
+            ".config/gcloud",
+            "Library/Keychains",
+            ".claude",
+            ".codex",
+        ]
+        .iter()
+        .any(|dir| rel.starts_with(dir))
+    })
+}
+
+fn in_temp(path: &Path) -> bool {
+    [std::env::temp_dir(), PathBuf::from("/tmp"), PathBuf::from("/private/tmp"), PathBuf::from("/var/tmp")]
+        .iter()
+        .any(|dir| path.starts_with(real(dir)))
+}
+
+fn lexical(path: &Path) -> PathBuf {
+    let mut out = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            part => out.push(part),
+        }
+    }
+    out
+}
+
+/// The path with the symbolic links of what exists of it resolved, so a link can't lead out.
+pub(super) fn real(path: &Path) -> PathBuf {
+    let path = lexical(path);
+    let mut missing = Vec::new();
+    let mut at = path.as_path();
+    loop {
+        if let Ok(found) = dunce::canonicalize(at) {
+            return missing.iter().rev().fold(found, |found, part| found.join(part));
+        }
+        match (at.parent(), at.file_name()) {
+            (Some(parent), Some(name)) => {
+                missing.push(name.to_owned());
+                at = parent;
+            }
+            _ => return path,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reading a shell line
+
+#[derive(Debug, Default, PartialEq)]
+struct Simple {
+    words: Vec<String>,
+    writes: Vec<String>,
+    reads: Vec<String>,
+}
+
+const MOST_NESTED: usize = 6;
+/// Stands in a word for what another command prints there.
+const PUT_IN: &str = "$(";
+
+/// What the variables of a line hold, where it can be told: a folder of `mktemp`, a path written
+/// out, the system's temporary folder. Whatever is set twice or some other way stays unknown.
+#[derive(Default)]
+struct Names {
+    known: BTreeMap<String, Option<String>>,
+    /// The command before made a folder or file in the temporary folder.
+    made: bool,
+}
+
+impl Names {
+    /// Learns from a command, and answers it with the names it uses filled in.
+    fn follow(&mut self, simple: Simple) -> Simple {
+        let made = std::mem::replace(&mut self.made, makes_scratch(&simple.words));
+        let assigned: Vec<_> =
+            simple.words.iter().map_while(|w| w.split_once('=').filter(|(n, _)| is_name(n))).collect();
+        if !assigned.is_empty() && assigned.len() == simple.words.len() {
+            for (name, value) in assigned {
+                let value = match value {
+                    PUT_IN if made => Some(std::env::temp_dir().join("scratch").to_string_lossy().into_owned()),
+                    _ => Some(self.fill(value)).filter(|v| !v.contains(['$', '`'])),
+                };
+                let twice = self.known.contains_key(name);
+                self.known.insert(name.to_owned(), value.filter(|_| !twice));
+            }
+            return simple;
+        }
+        // `for x in`, `read x`, `x+=…`, `unset x`
+        for word in &simple.words {
+            let name = word.split(['=', '+', '[']).next().unwrap_or_default();
+            if is_name(name) && (self.known.contains_key(name) || matches!(simple.words[0].as_str(), "for" | "read")) {
+                self.known.insert(name.to_owned(), None);
+            }
+        }
+        let fill = |words: Vec<String>| words.iter().map(|w| self.fill(w)).collect();
+        Simple { words: fill(simple.words), writes: fill(simple.writes), reads: fill(simple.reads) }
+    }
+
+    fn fill(&self, word: &str) -> String {
+        let mut out = String::new();
+        let mut rest = word;
+        while let Some(at) = rest.find('$') {
+            out.push_str(&rest[..at]);
+            let after = &rest[at + 1..];
+            let (name, end) = match after.strip_prefix('{') {
+                Some(inner) => match inner.find('}') {
+                    Some(end) => (&inner[..end], end + 2),
+                    None => ("", 0),
+                },
+                None => {
+                    let end = after.find(|c: char| !c.is_alphanumeric() && c != '_').unwrap_or(after.len());
+                    (&after[..end], end)
+                }
+            };
+            match self.value(name) {
+                Some(value) => out.push_str(&value),
+                None => out.push_str(&rest[at..at + 1 + end]),
+            }
+            rest = &after[end..];
+        }
+        out + rest
+    }
+
+    fn value(&self, name: &str) -> Option<String> {
+        let (name, otherwise) = name.split_once(":-").map_or((name, None), |(n, o)| (n, Some(o)));
+        match self.known.get(name) {
+            Some(value) => value.clone(),
+            None if name == "TMPDIR" && otherwise.is_none_or(|o| in_temp(&real(Path::new(o)))) => {
+                Some(std::env::temp_dir().to_string_lossy().trim_end_matches('/').to_owned())
+            }
+            None => None,
+        }
+    }
+}
+
+fn is_name(text: &str) -> bool {
+    text.starts_with(|c: char| c.is_alphabetic() || c == '_') && text.chars().all(|c| c.is_alphanumeric() || c == '_')
+}
+
+/// `mktemp`, `mktemp -d`, `mktemp -d /tmp/x.XXXX`, and not one that makes it where the command runs.
+fn makes_scratch(words: &[String]) -> bool {
+    words.split_first().is_some_and(|(program, args)| {
+        program == "mktemp"
+            && args.iter().all(|a| matches!(a.as_str(), "-d" | "-q" | "-dq") || in_temp(&real(&lexical(Path::new(a)))))
+    })
+}
+
+/// The simple commands of a line, those in `$(…)`, backticks and `sh -c '…'` included. A `$` in
+/// single quotes is dropped from its word: nothing expands it.
+fn split(line: &str, depth: usize) -> Result<Vec<Simple>, String> {
+    if depth > MOST_NESTED {
+        return Err("The command is nested too deeply to be read".into());
+    }
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = Vec::new();
+    let mut now = Simple::default();
+    let mut word: Option<String> = None;
+    // What the next word is for: 'a' an argument, 'w' a file written, 'r' a file read, 'h' a here-document's end.
+    let mut next = 'a';
+    let mut heredocs: Vec<String> = Vec::new();
+    let mut i = 0;
+    macro_rules! end_word {
+        () => {
+            if let Some(w) = word.take() {
+                match std::mem::replace(&mut next, 'a') {
+                    'w' => now.writes.push(w),
+                    'r' => now.reads.push(w),
+                    'h' => heredocs.push(w),
+                    _ => now.words.push(w),
+                }
+            }
+        };
+    }
+    macro_rules! end_command {
+        () => {
+            end_word!();
+            if now != Simple::default() {
+                let done = std::mem::take(&mut now);
+                out.extend(script_of(&done).map(|s| split(&s, depth + 1)).transpose()?.unwrap_or_default());
+                out.push(done);
+            }
+        };
+    }
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' => {
+                i += 1;
+                if let Some(&escaped) = chars.get(i)
+                    && escaped != '\n'
+                {
+                    word.get_or_insert_default().push(escaped);
+                }
+            }
+            '\'' => {
+                let end = find(&chars, i + 1, '\'').ok_or("A quote is not closed")?;
+                word.get_or_insert_default().extend(chars[i + 1..end].iter().filter(|c| **c != '$'));
+                i = end;
+            }
+            '"' => {
+                let w = word.get_or_insert_default();
+                i += 1;
+                loop {
+                    match chars.get(i) {
+                        None => return Err("A quote is not closed".into()),
+                        Some('"') => break,
+                        Some('\\') if chars.get(i + 1).is_some_and(|c| matches!(c, '"' | '\\' | '$' | '`')) => {
+                            i += 1;
+                            w.push(chars[i]);
+                        }
+                        Some('$') if chars.get(i + 1) == Some(&'(') => {
+                            let end = closing(&chars, i + 1)?;
+                            out.extend(split(&chars[i + 2..end].iter().collect::<String>(), depth + 1)?);
+                            w.push_str(PUT_IN);
+                            i = end;
+                        }
+                        Some('`') => {
+                            let end = find(&chars, i + 1, '`').ok_or("A quote is not closed")?;
+                            out.extend(split(&chars[i + 1..end].iter().collect::<String>(), depth + 1)?);
+                            w.push_str(PUT_IN);
+                            i = end;
+                        }
+                        Some(c) => w.push(*c),
+                    }
+                    i += 1;
+                }
+            }
+            '$' if chars.get(i + 1) == Some(&'(') => {
+                let end = closing(&chars, i + 1)?;
+                out.extend(split(&chars[i + 2..end].iter().collect::<String>(), depth + 1)?);
+                word.get_or_insert_default().push_str(PUT_IN);
+                i = end;
+            }
+            '`' => {
+                let end = find(&chars, i + 1, '`').ok_or("A quote is not closed")?;
+                out.extend(split(&chars[i + 1..end].iter().collect::<String>(), depth + 1)?);
+                word.get_or_insert_default().push_str(PUT_IN);
+                i = end;
+            }
+            '#' if word.is_none() => {
+                while chars.get(i + 1).is_some_and(|c| *c != '\n') {
+                    i += 1;
+                }
+            }
+            '>' | '<' => {
+                // `2>` names a descriptor, not an argument.
+                if word.as_ref().is_some_and(|w| !w.is_empty() && w.chars().all(|c| c.is_ascii_digit())) {
+                    word = None;
+                }
+                end_word!();
+                let after = chars.get(i + 1).copied();
+                match (c, after) {
+                    (_, Some('(')) => {
+                        let end = closing(&chars, i + 1)?;
+                        out.extend(split(&chars[i + 2..end].iter().collect::<String>(), depth + 1)?);
+                        now.words.push("$".into());
+                        i = end;
+                    }
+                    ('<', Some('<')) if chars.get(i + 2) == Some(&'<') => i += 2,
+                    ('<', Some('<')) => {
+                        i += if chars.get(i + 2) == Some(&'-') { 2 } else { 1 };
+                        next = 'h';
+                    }
+                    (_, Some('&')) => {
+                        i += 1;
+                        while chars.get(i + 1).is_some_and(|c| c.is_ascii_digit() || *c == '-') {
+                            i += 1;
+                        }
+                    }
+                    ('>', _) => {
+                        i += usize::from(matches!(after, Some('>' | '|')));
+                        next = 'w';
+                    }
+                    _ => next = 'r',
+                }
+            }
+            '&' if chars.get(i + 1) == Some(&'>') => {
+                end_word!();
+                i += 1 + usize::from(chars.get(i + 2) == Some(&'>'));
+                next = 'w';
+            }
+            '\n' => {
+                end_command!();
+                for end in std::mem::take(&mut heredocs) {
+                    loop {
+                        let stop = find(&chars, i + 1, '\n').unwrap_or(chars.len());
+                        let text: String = chars[(i + 1).min(stop)..stop].iter().collect();
+                        i = stop;
+                        if text.trim() == end || i >= chars.len() {
+                            break;
+                        }
+                    }
+                }
+            }
+            ';' | '|' | '&' | '(' | ')' => {
+                end_command!();
+            }
+            c if c.is_whitespace() => {
+                end_word!();
+            }
+            c => word.get_or_insert_default().push(c),
+        }
+        i += 1;
+    }
+    end_command!();
+    Ok(out)
+}
+
+fn find(chars: &[char], from: usize, what: char) -> Option<usize> {
+    (from..chars.len()).find(|&i| chars[i] == what)
+}
+
+/// The `)` that closes the `(` at `open`.
+fn closing(chars: &[char], open: usize) -> Result<usize, String> {
+    let (mut depth, mut i) = (0, open);
+    while i < chars.len() {
+        match chars[i] {
+            '\\' => i += 1,
+            '\'' => i = find(chars, i + 1, '\'').ok_or("A quote is not closed")?,
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(i);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    Err("A bracket is not closed".into())
+}
+
+/// The words after shell keywords, assignments and programs that only run another one.
+fn unwrap_runner(words: &[String]) -> &[String] {
+    let mut words = words;
+    while let Some(first) = words.first() {
+        let assigns = first
+            .split_once('=')
+            .is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_'));
+        let keyword = matches!(
+            first.as_str(),
+            "if" | "then"
+                | "else"
+                | "elif"
+                | "while"
+                | "until"
+                | "do"
+                | "!"
+                | "{"
+                | "}"
+                | "fi"
+                | "done"
+                | "time"
+                | "exec"
+        );
+        let runner = matches!(
+            first.as_str(),
+            "nohup" | "nice" | "timeout" | "gtimeout" | "xargs" | "env" | "stdbuf" | "command"
+        ) && words.len() > 1;
+        if !(assigns || keyword || runner) {
+            break;
+        }
+        words = &words[1..];
+        if runner {
+            // Its options, and the duration of `timeout 60 …`.
+            while words.len() > 1
+                && words.first().is_some_and(|w| w.starts_with('-') || w.starts_with(|c: char| c.is_ascii_digit()))
+            {
+                words = &words[1..];
+            }
+        }
+    }
+    words
+}
+
+/// The script of `sh -c '…'` or `eval …`.
+fn script_of(simple: &Simple) -> Option<String> {
+    let words = unwrap_runner(&simple.words);
+    let program = words.first()?.rsplit('/').next()?;
+    if program == "eval" {
+        return Some(words[1..].join(" "));
+    }
+    if !matches!(program, "sh" | "bash" | "zsh" | "dash" | "ksh" | "fish") {
+        return None;
+    }
+    let at = words.iter().position(|w| w.starts_with('-') && !w.starts_with("--") && w.ends_with('c'))?;
+    words.get(at + 1).cloned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ide_factory::state::TaskRecord;
+    use ide_factory::{Grant, Member};
+    use serde_json::json;
+
+    fn member(name: &str, role: Role) -> Member {
+        Member {
+            name: name.into(),
+            label: name.replace('-', " "),
+            short: "M".into(),
+            role,
+            state: MemberState::Working,
+            model: None,
+            effort: None,
+            usual_model: None,
+            model_reason: None,
+            task: Some(1),
+            activity: None,
+            since_ms: None,
+            session: None,
+            worktree: None,
+            branch: None,
+            queued: 0,
+            responsibility: String::new(),
+            tools: Vec::new(),
+            added_by_lead: false,
+            replaced_by: None,
+        }
+    }
+
+    struct Scene {
+        _dir: tempfile::TempDir,
+        state: State,
+        ground: Ground,
+        holder: Option<&'static str>,
+    }
+
+    fn scene() -> Scene {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dunce::canonicalize(dir.path()).unwrap();
+        let (root, worktrees) = (base.join("shop"), base.join("shop.worktrees"));
+        let worktree = worktrees.join("one");
+        std::fs::create_dir_all(worktree.join("src")).unwrap();
+        std::fs::create_dir_all(&root).unwrap();
+        let mut state = State::new("p", "Shop", "web");
+        let mut task = TaskRecord::new(1, "Pay", 0.0);
+        task.may_touch = vec!["src/pay".into()];
+        state.tasks.insert(1, task);
+        state.members =
+            vec![member("Builder-1", Role::Builder), member("Tester-1", Role::Tester), member("Lead", Role::Lead)];
+        let ground = Ground { worktree, root, worktrees, data: base.join("data"), home: Some(base.join("home")) };
+        Scene { _dir: dir, state, ground, holder: Some("s1") }
+    }
+
+    impl Scene {
+        fn ask(&self, who: &str, tool: &str, input: Value) -> Result<(), String> {
+            let seat = AgentTaskFactory {
+                project: "p".into(),
+                member: who.into(),
+                role: String::new(),
+                task: (who != "Lead").then_some(1),
+                candidate: None,
+            };
+            let call =
+                FactoryCall { tool: Some(tool.into()), input, cwd: self.ground.worktree.clone(), ..Default::default() };
+            permit(&self.state, self.holder, "s1", &seat, &self.ground, &call).map(drop)
+        }
+        fn run(&self, who: &str, line: &str) -> Result<(), String> {
+            self.ask(who, "Bash", json!({ "command": line }))
+        }
+        fn grant(&mut self, action: &str, target: &str) {
+            self.state.grants.push(Grant {
+                id: format!("g{}", self.state.grants.len()),
+                task: 1,
+                by: "Builder-1".into(),
+                action: action.into(),
+                target: target.into(),
+                why: String::new(),
+                until: "until handoff".into(),
+                state: GrantState::Active,
+                asked_ms: 0.0,
+                answered_ms: None,
+                ended_ms: None,
+                answered_by: Some("Lead".into()),
+                note: None,
+                used: None,
+                revision: 1,
+            });
+        }
+    }
+
+    #[test]
+    fn a_builder_writes_only_what_its_task_may_touch() {
+        let mut s = scene();
+        let edit = |path: &str| json!({ "file_path": path });
+        assert_eq!(s.ask("Builder-1", "Edit", edit("src/pay/form.ts")), Ok(()));
+        let refused = s.ask("Builder-1", "Edit", edit("src/cart.ts")).unwrap_err();
+        assert!(refused.contains("board_access") && refused.contains("src/cart.ts"), "{refused}");
+        assert!(s.ask("Builder-1", "Write", edit("../../shop/src/pay/form.ts")).is_err());
+        assert!(s.ask("Builder-1", "Write", edit(".openidea/factory/plan.md")).is_err());
+        assert!(s.ask("Builder-1", "Write", edit(".claude/settings.json")).is_err());
+        assert!(s.ask("Tester-1", "Edit", edit("src/pay/form.ts")).is_err());
+        assert!(s.ask("Lead", "Edit", edit("src/pay/form.ts")).is_err());
+
+        s.grant("Edit", "src/cart.ts");
+        assert_eq!(s.ask("Builder-1", "Edit", edit("src/cart.ts")), Ok(()));
+        assert!(s.ask("Builder-1", "Edit", edit("src/cart2.ts")).is_err());
+        s.state.grants[0].state = GrantState::Ended;
+        assert!(s.ask("Builder-1", "Edit", edit("src/cart.ts")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_does_not_lead_out_of_the_workspace() {
+        let s = scene();
+        std::fs::create_dir_all(s.ground.worktree.join("src/pay")).unwrap();
+        std::os::unix::fs::symlink(&s.ground.root, s.ground.worktree.join("src/pay/out")).unwrap();
+        assert!(s.ask("Builder-1", "Write", json!({ "file_path": "src/pay/out/a.ts" })).is_err());
+    }
+
+    #[test]
+    fn commands_that_reach_outside_are_refused_however_they_are_wrapped() {
+        let s = scene();
+        for line in [
+            "git push",
+            "npm test && git push origin main",
+            "bash -lc 'git push'",
+            "echo $(git push)",
+            "echo \"`git push`\"",
+            "FOO=1 timeout 30 git push",
+            "git -C . push --force",
+            "git reset --hard HEAD~3",
+            "git clean -fdx",
+            "git branch -D main",
+            "git -c alias.x=push x",
+            "npm publish",
+            "pnpm run deploy",
+            "sudo ls",
+            "gh pr merge 4",
+            "curl -X POST https://example.com -d @src/a",
+            "curl -d x http://localhost@example.com/",
+            "cat .env",
+            "cat < .env.local",
+            "echo $GITHUB_TOKEN",
+            "env",
+            "ps eww 1",
+            "cat ~/.ssh/config",
+            "echo x > src/cart.ts",
+            "echo x >> ../../shop/readme.md",
+            "rm -rf src",
+            "sed -i '' s/a/b/ src/cart.ts",
+            "sed -i -e s/a/b/ -e s/c/d/ src/cart.ts",
+            "cd .. && rm -rf two",
+            "tee $OUT",
+            "find . -name '*.ts' -delete",
+            "node -e \"require('fs').writeFileSync('.openidea/factory/plan.md','')\"",
+            "echo 'unclosed",
+            "X=$GITHUB_TOKEN; echo $X",
+            "set",
+            "export -p",
+            "git reflog expire --all",
+            "D=$(mktemp -d src/x.XXXX); rm -rf \"$D\"",
+            "D=$(mktemp -d); D=src; rm -rf \"$D\"",
+            "D=$(mktemp -d); for D in src; do rm -rf \"$D\"; done",
+            "D=/tmp/x; read D; rm -rf $D/src",
+            "D=/tmp/x; rm -rf $D/../../etc",
+            "D=src; rm -rf \"$D\"",
+            "rm -rf \"$(echo src)\"",
+        ] {
+            assert!(s.run("Builder-1", line).is_err(), "{line}");
+        }
+    }
+
+    #[test]
+    fn everyday_work_is_not_in_the_way() {
+        let s = scene();
+        for line in [
+            "npm test -- --watch=false 2>&1 | tail -40",
+            "cargo build --release",
+            "git add -A && git commit -m \"Pay: take the card's last digits; keep $ signs\"",
+            "git diff --stat HEAD~1",
+            "git branch --show-current",
+            "echo 'costs $TOKEN' > src/pay/note.txt",
+            "grep -rn 'a > b' src",
+            "curl -s http://localhost:3000/health",
+            "curl -X POST http://127.0.0.1:3000/pay -d '{}'",
+            "mkdir -p src/pay/new && touch src/pay/new/a.ts",
+            "rm -rf node_modules dist",
+            "cat .env.example",
+            "cat .openidea/factory/plan.md",
+            "set -euo pipefail; npm test",
+            "git reflog -5 --date=iso",
+            "cat <<'EOF' > src/pay/b.ts\nrm -rf /\nEOF\ngit status",
+            "npm run build > /dev/null",
+            "sed -i '' s/a/b/ src/pay/a.ts",
+        ] {
+            assert_eq!(s.run("Builder-1", line), Ok(()), "{line}");
+        }
+        for line in [
+            "D=$(mktemp -d); cp -R src test \"$D/\" && echo x > \"$D/src/a.ts\" && (cd \"$D\" && npm test); rm -rf \"$D\"",
+            "npm test > \"${TMPDIR:-/tmp}/out.txt\" 2>&1; grep -q ok \"${TMPDIR:-/tmp}/out.txt\"",
+            "COPY=/tmp/copy; mkdir -p $COPY && touch ${COPY}/x",
+        ] {
+            assert_eq!(s.run("Tester-1", line), Ok(()), "{line}");
+        }
+        assert_eq!(s.run("Tester-1", "npm test"), Ok(()));
+        assert!(s.run("Tester-1", "git commit -am fix").is_err());
+    }
+
+    #[test]
+    fn a_grant_for_a_command_opens_that_command_only() {
+        let mut s = scene();
+        s.grant("Run", "git push origin preview");
+        assert_eq!(s.run("Builder-1", "git push  origin preview"), Ok(()));
+        assert!(s.run("Builder-1", "git push origin main").is_err());
+        assert!(s.run("Builder-1", "git push origin preview --force").is_err());
+        assert!(s.run("Tester-1", "git push origin preview").is_err());
+    }
+
+    #[test]
+    fn a_seat_that_ended_or_a_pause_stops_every_call() {
+        let mut s = scene();
+        assert_eq!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })), Ok(()));
+        assert!(s.ask("Builder-1", "mcp__OpenIDEA__replace_in_file", json!({})).is_err());
+        assert_eq!(s.ask("Builder-1", "mcp__OpenIDEA__browser_click", json!({})), Ok(()));
+        assert!(s.ask("Builder-1", "mcp__gmail__send_message", json!({})).is_err());
+        s.state.paused = true;
+        assert!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).is_err());
+        s.state.paused = false;
+        s.holder = Some("s2");
+        assert!(s.ask("Builder-1", "Read", json!({ "file_path": "src/pay/a.ts" })).is_err());
+        s.holder = None;
+        s.state.members.clear();
+        assert!(s.ask("Builder-1", "mcp__OpenIDEAFactory__board_read", json!({})).is_err());
+    }
+}

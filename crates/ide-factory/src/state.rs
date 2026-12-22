@@ -1,0 +1,405 @@
+//! The factory's record in memory. The store persists it item by item; the other modules are
+//! functions over it.
+
+use crate::model::*;
+use ide_core::IpcPath;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+/// Who asks. The host derives it from the connection: the window and the command line are the
+/// person, a board tool call is the member whose session made it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "who", rename_all = "camelCase")]
+pub enum Actor {
+    Person,
+    Member {
+        name: String,
+        role: Role,
+    },
+    /// The factory itself: scheduler, landing, cleaning.
+    Host,
+}
+
+/// Work the host has to do because of a change. Stored with the change and kept until its
+/// outcome is recorded; after a restart the open ones are looked up before they are repeated.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Effect {
+    pub id: String,
+    pub kind: EffectKind,
+    pub task: Option<u32>,
+    pub at_ms: f64,
+    pub attempts: u32,
+    /// Set when it was handed to the host and has not come back.
+    pub started_ms: Option<f64>,
+    /// An earlier hand-out was cut off (a crash, a failure): look up whether it happened before
+    /// doing it again.
+    #[serde(default)]
+    pub interrupted: bool,
+    /// Not before this time, after a failure.
+    #[serde(default)]
+    pub due_ms: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum EffectKind {
+    /// Start `member` on its task: worktree, session, first message.
+    StartWork {
+        member: String,
+    },
+    /// Wake a member with the messages that address it (delivery ids).
+    Wake {
+        member: String,
+        deliveries: Vec<String>,
+    },
+    /// Take a member off: stop its session, end its access, keep its worktree.
+    Release {
+        member: String,
+    },
+    PauseAll,
+    ResumeAll,
+    /// Merge the proven candidate into a staging copy, run its checks and the suite, then move
+    /// the branch forward.
+    Integrate {
+        candidate: String,
+    },
+    RestoreVersion {
+        version: u32,
+    },
+    RecreateWorkspace,
+    CleanUp {
+        task: Option<u32>,
+    },
+    /// Tell the person something waits, wherever they are.
+    Notify {
+        title: String,
+        text: String,
+        decision: Option<String>,
+    },
+    RefreshSources,
+    ResolveSkills,
+}
+
+/// How an effect ended.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum EffectOutcome {
+    Done,
+    Started {
+        member: String,
+        session: String,
+        worktree: Option<IpcPath>,
+        branch: Option<String>,
+    },
+    Integrated {
+        landing: Landing,
+    },
+    /// The merged result failed: back to the Builder.
+    Rejected {
+        reason: String,
+        proof: Vec<Proof>,
+    },
+    Restored {
+        commit: String,
+    },
+    Workspace {
+        workspace: Workspace,
+    },
+    Cleaned {
+        receipt: CleanupReceipt,
+    },
+    /// Tried and failed; repeated up to three times, then held.
+    Failed {
+        reason: String,
+    },
+    /// It may or may not have happened outside: the task goes to the person.
+    Unclear {
+        reason: String,
+    },
+}
+
+/// One task with everything only the factory keeps about it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskRecord {
+    pub card: TaskCard,
+    pub goal: String,
+    pub includes: Vec<String>,
+    pub excludes: Vec<String>,
+    pub person_judges: Vec<String>,
+    pub may_touch: Vec<String>,
+    pub must_not_touch: Vec<String>,
+    pub checks: Vec<TaskCheck>,
+    pub checks_locked: bool,
+    pub candidates: Vec<Candidate>,
+    pub rounds: Vec<Round>,
+    pub links: Vec<TaskLink>,
+    pub workspace: Workspace,
+    pub landing: Option<Landing>,
+    pub cleanup: Option<CleanupReceipt>,
+    pub created_ms: f64,
+    pub started_ms: Option<f64>,
+    pub done_ms: Option<f64>,
+    /// Failed attempts at the same problem in a row; two bring in the Lead.
+    pub attempts: u32,
+    /// Restarts in a row that did not get going again; three hold the task.
+    pub failed_restarts: u32,
+    /// The member who holds the write lease, and until when.
+    pub lease: Option<Lease>,
+    /// The last saved step, for resuming: what it was and whether it had ended.
+    pub step: Option<Step>,
+    pub spent_usd: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lease {
+    pub member: String,
+    /// Grows with every new holder; a report from an older one is refused.
+    pub generation: u32,
+    pub until_ms: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Step {
+    pub number: u32,
+    pub total: Option<u32>,
+    pub text: String,
+    pub started_ms: f64,
+    pub ended_ms: Option<f64>,
+}
+
+/// The project's record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct State {
+    pub project_id: String,
+    pub title: String,
+    /// [`FactoryKind::id`].
+    pub kind: String,
+    /// Grows with every change.
+    pub revision: u32,
+    pub external: ExternalMode,
+    pub paused: bool,
+    pub paused_reason: Option<String>,
+    /// Index into the kind's stages.
+    pub stage: u32,
+    pub next_task: u32,
+    pub plan: Plan,
+    pub delegation: Delegation,
+    pub team: Vec<RoleSetup>,
+    pub limits: Limits,
+    pub tasks: BTreeMap<u32, TaskRecord>,
+    pub members: Vec<Member>,
+    pub messages: Vec<Message>,
+    pub decisions: Vec<Decision>,
+    pub grants: Vec<Grant>,
+    pub changes: Vec<LeadChange>,
+    pub versions: Vec<Version>,
+    pub edits: Vec<ManualEdit>,
+    pub sources: Vec<Source>,
+    pub skills: Vec<Skill>,
+    pub design: DesignBook,
+    pub retros: Vec<Retro>,
+    pub usage: Usage,
+    /// What spending, reservations and undoable settings are counted from ([`crate::limits`]).
+    #[serde(default)]
+    pub ledger: crate::limits::Ledger,
+    /// The engine's own notes: undo steps, lease generations, wake-ups ([`crate::engine`]).
+    #[serde(default)]
+    pub book: crate::engine::Book,
+    pub resumed: Option<ResumeReport>,
+    /// The person last looked.
+    pub seen_ms: f64,
+    pub alive_ms: f64,
+}
+
+impl State {
+    /// An empty record: no plan, no team, nothing decided.
+    pub fn new(project_id: &str, title: &str, kind: &str) -> Self {
+        let meter = Meter { used: 0.0, reserved: 0.0, peak: 0.0, limit: None, enforced: false, estimate: false };
+        Self {
+            project_id: project_id.into(),
+            title: title.into(),
+            kind: kind.into(),
+            revision: 0,
+            external: ExternalMode::None,
+            paused: false,
+            paused_reason: None,
+            stage: 0,
+            next_task: 1,
+            plan: Plan {
+                revision: 0,
+                outcome: String::new(),
+                summary: String::new(),
+                first_working: String::new(),
+                riskiest: String::new(),
+                in_scope: Vec::new(),
+                later: Vec::new(),
+                out_of_scope: Vec::new(),
+                text: String::new(),
+                changes: Vec::new(),
+                approved_ms: None,
+            },
+            delegation: Delegation {
+                goal: String::new(),
+                may_change: Vec::new(),
+                by_request: Vec::new(),
+                protected: Vec::new(),
+                always_ask: Vec::new(),
+                auto_land: true,
+                branch: "main".into(),
+                lead_may_add_tasks: true,
+                lead_may_add_specialists: true,
+            },
+            team: Vec::new(),
+            limits: Limits {
+                spend_usd: None,
+                cpu_cores: None,
+                memory_gb: None,
+                disk_gb: None,
+                builders: 1,
+                testers: 1,
+                review_ms: None,
+            },
+            tasks: BTreeMap::new(),
+            members: Vec::new(),
+            messages: Vec::new(),
+            decisions: Vec::new(),
+            grants: Vec::new(),
+            changes: Vec::new(),
+            versions: Vec::new(),
+            edits: Vec::new(),
+            sources: Vec::new(),
+            skills: Vec::new(),
+            design: DesignBook {
+                revision: 0,
+                entries: Vec::new(),
+                pages: Vec::new(),
+                frames: Vec::new(),
+                comments: Vec::new(),
+                present: Vec::new(),
+                history: Vec::new(),
+                saved_ms: None,
+            },
+            retros: Vec::new(),
+            usage: Usage {
+                spend_usd: meter.clone(),
+                cpu_cores: meter.clone(),
+                memory_gb: meter.clone(),
+                disk_gb: meter,
+                record: Vec::new(),
+                by_task: Vec::new(),
+                days: Vec::new(),
+                suggestion: None,
+            },
+            ledger: Default::default(),
+            book: Default::default(),
+            resumed: None,
+            seen_ms: 0.0,
+            alive_ms: 0.0,
+        }
+    }
+
+    pub fn member(&self, name: &str) -> Option<&Member> {
+        self.members.iter().find(|m| m.name == name)
+    }
+
+    pub fn member_mut(&mut self, name: &str) -> Option<&mut Member> {
+        self.members.iter_mut().find(|m| m.name == name)
+    }
+
+    pub fn message(&self, id: &str) -> Option<&Message> {
+        self.messages.iter().find(|m| m.id == id)
+    }
+
+    pub fn message_mut(&mut self, id: &str) -> Option<&mut Message> {
+        self.messages.iter_mut().find(|m| m.id == id)
+    }
+
+    /// How a member is called in a sentence ("Builder 1").
+    pub fn label(&self, name: &str) -> String {
+        self.member(name).map_or_else(|| name.to_owned(), |m| m.label.clone())
+    }
+
+    /// The number the next landing gets.
+    pub fn next_version(&self) -> u32 {
+        self.versions.iter().map(|v| v.number).max().unwrap_or(0) + 1
+    }
+
+    /// Decisions that wait for the person.
+    pub fn waiting(&self) -> impl Iterator<Item = &Decision> {
+        self.decisions.iter().filter(|d| d.state == DecisionState::Waiting)
+    }
+}
+
+impl TaskRecord {
+    /// A planned task with nothing but its title.
+    pub fn new(id: u32, title: &str, now_ms: f64) -> Self {
+        Self {
+            card: TaskCard {
+                id,
+                title: title.into(),
+                line: String::new(),
+                state: TaskState::Planned,
+                size: TaskSize::Medium,
+                priority: TaskPriority::Normal,
+                order: id,
+                next: false,
+                people: Vec::new(),
+                checks_total: 0,
+                checks_passed: 0,
+                checks_failed: 0,
+                candidate: None,
+                returns: 0,
+                since_ms: now_ms,
+                cost_usd: None,
+                version: None,
+                hold: None,
+                after: Vec::new(),
+                model: None,
+                fresh: false,
+                external: None,
+                revision: 1,
+            },
+            goal: String::new(),
+            includes: Vec::new(),
+            excludes: Vec::new(),
+            person_judges: Vec::new(),
+            may_touch: Vec::new(),
+            must_not_touch: Vec::new(),
+            checks: Vec::new(),
+            checks_locked: false,
+            candidates: Vec::new(),
+            rounds: Vec::new(),
+            links: Vec::new(),
+            workspace: Workspace { state: WorkspaceState::None, path: None, branch: None, note: None, running: None },
+            landing: None,
+            cleanup: None,
+            created_ms: now_ms,
+            started_ms: None,
+            done_ms: None,
+            attempts: 0,
+            failed_restarts: 0,
+            lease: None,
+            step: None,
+            spent_usd: None,
+        }
+    }
+
+    /// The newest candidate.
+    pub fn candidate(&self) -> Option<&Candidate> {
+        self.candidates.last()
+    }
+
+    pub fn holder(&self) -> Option<&str> {
+        self.lease.as_ref().map(|l| l.member.as_str())
+    }
+
+    /// Set aside: off the board until it is taken back.
+    pub fn is_aside(&self) -> bool {
+        self.card.hold.as_ref().is_some_and(|h| h.reason == HoldReason::SetAside)
+    }
+}

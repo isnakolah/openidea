@@ -2,17 +2,30 @@ using Godot;
 
 namespace CoinRun;
 
-/// <summary>Lays out the coins and keeps the score.</summary>
+/// <summary>Lays out the coins and shows the score. R starts again.</summary>
 public partial class Main : Node3D
 {
     private const int CoinCount = 8;
 
-    private Label _score = null!;
+    private readonly ScoreKeeper _keeper = new();
+    private Label _label = null!;
     private int _collected;
+
+    /// <summary>The score, for the HUD and for play tests.</summary>
+    public int Score
+    {
+        get => _keeper.Score;
+        set
+        {
+            _keeper.GoOnFrom(value);
+            ShowScore();
+        }
+    }
 
     public override void _Ready()
     {
-        _score = GetNode<Label>("Hud/Score");
+        _label = GetNode<Label>("Hud/Score");
+        GetNode<Label>("Hud/PerCoin").Text = $"{ScoreKeeper.PerCoin} per coin";
         for (int i = 0; i < CoinCount; i++)
         {
             float angle = Mathf.Tau * i / CoinCount;
@@ -22,9 +35,17 @@ public partial class Main : Node3D
         GD.Print("Coin Run started");
     }
 
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.R }) return;
+        _keeper.Reset();
+        GetTree().ReloadCurrentScene();
+    }
+
     private void AddCoin(Vector3 position)
     {
         var coin = new Area3D { Position = position };
+        coin.AddToGroup("coins");
         coin.AddChild(new CollisionShape3D { Shape = new SphereShape3D { Radius = 0.6f } });
         coin.AddChild(new MeshInstance3D
         {
@@ -36,13 +57,13 @@ public partial class Main : Node3D
         {
             if (body is not Player) return;
             _collected++;
+            _keeper.Collect();
             coin.QueueFree();
             ShowScore();
-            GD.Print($"Coin collected: {_collected}/{CoinCount}");
+            GD.Print($"Coin collected: {_collected}/{CoinCount}, score {Score}");
         };
         AddChild(coin);
     }
 
-    private void ShowScore() =>
-        _score.Text = _collected == CoinCount ? "You got them all!" : $"Coins {_collected} / {CoinCount}";
+    private void ShowScore() => _label.Text = $"Score {Score}";
 }

@@ -55,6 +55,27 @@ pub fn run_swarm() -> i32 {
     run_with(Target::Private(endpoint), PathBuf::new())
 }
 
+/// One request to a private endpoint of this computer, and its answer.
+pub(crate) async fn ask_private(port: u16, token: String, message: &Value) -> Result<Value, String> {
+    let endpoint =
+        Discovery { address: std::net::Ipv4Addr::LOCALHOST.into(), port, token, pid: 0, version: String::new() };
+    let (sent, mut messages) = tokio::sync::mpsc::unbounded_channel();
+    match post_one(&endpoint, Path::new(""), message, "gate", &sent).await? {
+        Answer::Body(status, body) => {
+            serde_json::from_slice(&body).map_err(|_| format!("it answered with status {status}"))
+        }
+        Answer::Streamed { .. } => {
+            drop(sent);
+            while let Some(message) = messages.recv().await {
+                if message.get("method").is_none() {
+                    return Ok(message);
+                }
+            }
+            Err("no answer".into())
+        }
+    }
+}
+
 fn run_with(target: Target, project: PathBuf) -> i32 {
     let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
         Ok(rt) => rt,

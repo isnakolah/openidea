@@ -1,0 +1,938 @@
+//! Cards from evidence: which commits, conversations and tickets are the same piece of work, how
+//! far it got, and where the sources disagree. The same evidence always gives the same cards with
+//! the same ids, so a correction survives a second reading.
+
+use super::evidence::*;
+use crate::model::*;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+const MINUTE: f64 = 60_000.0;
+const DAY: f64 = 24.0 * 60.0 * MINUTE;
+/// Delivered cards made from commits alone; older work becomes one card.
+const MOST_DELIVERED: usize = 40;
+const MOST_MERGES: usize = 5;
+const MOST_REQUIRED: usize = 3;
+
+/// The cards with the sources' disagreements as questions.
+#[derive(Clone, Debug, Default)]
+pub struct Cards {
+    pub found: Vec<FoundTask>,
+    pub corrections: Vec<Correction>,
+}
+
+#[derive(Default)]
+struct Draft {
+    id: String,
+    title: String,
+    commits: Vec<usize>,
+    sessions: Vec<usize>,
+    tickets: Vec<usize>,
+    worktrees: Vec<usize>,
+    /// Made from a document or notes in the code.
+    said: Option<String>,
+    /// Only an idea until the person says otherwise.
+    idea: bool,
+}
+
+impl Draft {
+    fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self { id: id.into(), title: title.into(), ..Default::default() }
+    }
+}
+
+pub fn work_out(e: &Evidence) -> Cards {
+    let mut drafts = tickets(e);
+    let mut used = vec![false; e.commits.len()];
+    let mut corrections = Vec::new();
+
+    // A commit that names a ticket belongs to it.
+    let by_ref: HashMap<String, usize> = drafts
+        .iter()
+        .enumerate()
+        .flat_map(|(i, d)| d.tickets.iter().map(move |t| (i, *t)))
+        .map(|(i, t)| (e.tickets[t].label.clone(), i))
+        .collect();
+    for (n, commit) in e.commits.iter().enumerate() {
+        if let Some(&at) = commit.closes.iter().chain(&commit.refs).find_map(|r| by_ref.get(r)) {
+            drafts[at].commits.push(n);
+            used[n] = true;
+        }
+    }
+
+    for (n, session) in e.sessions.iter().enumerate() {
+        let named: Vec<usize> = {
+            let mut seen = BTreeSet::new();
+            session.refs.iter().filter_map(|r| by_ref.get(r).copied()).filter(|i| seen.insert(*i)).collect()
+        };
+        let mine: Vec<usize> = commits_of(e, session).into_iter().filter(|c| !used[*c]).collect();
+        for c in &mine {
+            used[*c] = true;
+        }
+        let at = match named.first() {
+            Some(&at) => at,
+            None => {
+                let mut draft = Draft::new(format!("session:{}", session.id), title_of(&session.title));
+                draft.idea = mine.is_empty() && session.files.is_empty();
+                drafts.push(draft);
+                drafts.len() - 1
+            }
+        };
+        drafts[at].sessions.push(n);
+        drafts[at].commits.extend(mine);
+        if named.len() > 1 {
+            let labels: Vec<&str> = named.iter().map(|i| drafts[*i].title.as_str()).collect();
+            corrections.push(Correction {
+                id: format!("split:{}", drafts[at].id),
+                kind: CorrectionKind::Split,
+                tasks: named.iter().map(|i| drafts[*i].id.clone()).collect(),
+                question: format!("One conversation, two pieces of work: {}.", labels.join(" and ")),
+                evidence: vec![session_line(session)],
+                required: false,
+                answer: None,
+                unsure: false,
+            });
+        }
+    }
+
+    branches(e, &mut drafts, &mut used);
+    let attach = uncertain(e, &drafts, &mut used);
+    delivered(e, &mut drafts, &mut used);
+    said(e, &mut drafts);
+
+    let dirty: BTreeMap<&str, usize> =
+        e.worktrees.iter().enumerate().filter_map(|(i, w)| Some((w.branch.as_deref()?, i))).collect();
+    for draft in &mut drafts {
+        draft.commits.sort_by(|a, b| e.commits[*a].at_ms.total_cmp(&e.commits[*b].at_ms));
+        let branches = draft
+            .commits
+            .iter()
+            .filter_map(|c| e.commits[*c].branch.as_deref())
+            .chain(draft.sessions.iter().filter_map(|s| e.sessions[*s].branch.as_deref()));
+        let mut trees: Vec<usize> =
+            branches.filter_map(|b| dirty.get(b).copied()).filter(|w| !e.worktrees[*w].main).collect();
+        trees.sort_unstable();
+        trees.dedup();
+        draft.worktrees = trees;
+    }
+
+    let found: Vec<FoundTask> = drafts.iter().map(|d| card(e, d)).collect();
+    corrections.extend(attach);
+    corrections.extend(disagreements(e, &drafts, &found));
+    corrections.extend(merges(e, &drafts, &found));
+    corrections.extend(who(e, &drafts, &found));
+    let known: BTreeSet<&str> = found.iter().map(|f| f.id.as_str()).collect();
+    corrections.retain(|c| c.tasks.iter().all(|t| known.contains(t.as_str())));
+    let mut required = 0;
+    for c in &mut corrections {
+        c.required &= required < MOST_REQUIRED;
+        required += usize::from(c.required);
+    }
+    corrections.sort_by_key(|c| !c.required);
+    Cards { found, corrections }
+}
+
+/// Issues become cards; a pull request joins the issue it names.
+fn tickets(e: &Evidence) -> Vec<Draft> {
+    let mut drafts: Vec<Draft> = Vec::new();
+    let mut at: HashMap<&str, usize> = HashMap::new();
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_none()) {
+        // Closed without being done: nothing to show, unless a commit names it (then it is asked).
+        let worked = e.commits.iter().any(|c| c.refs.contains(&t.label));
+        if !t.open && !t.done && !worked {
+            continue;
+        }
+        let mut draft = Draft::new(format!("ticket:{}:{}", t.provider, t.label), title_of(&t.title));
+        draft.tickets.push(n);
+        at.insert(&t.label, drafts.len());
+        drafts.push(draft);
+    }
+    for (n, t) in e.tickets.iter().enumerate().filter(|(_, t)| t.merged.is_some()) {
+        if let Some(&i) = t.refs.iter().find_map(|r| at.get(r.as_str())) {
+            drafts[i].tickets.push(n);
+        } else if t.open || t.merged == Some(true) {
+            let mut draft = Draft::new(format!("ticket:{}:{}", t.provider, t.label), title_of(&t.title));
+            draft.tickets.push(n);
+            drafts.push(draft);
+        }
+    }
+    drafts
+}
+
+/// Commits made in a conversation: those its transcript names, else those made while it ran that
+/// touch its files.
+fn commits_of(e: &Evidence, s: &SessionFact) -> Vec<usize> {
+    let named: Vec<usize> = e
+        .commits
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| s.commits.iter().any(|id| id.len() >= 7 && c.id.starts_with(id.as_str())))
+        .map(|(n, _)| n)
+        .collect();
+    if !named.is_empty() {
+        return named;
+    }
+    e.commits
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| !c.merge && c.at_ms >= s.from_ms - 5.0 * MINUTE && c.at_ms <= s.to_ms + 30.0 * MINUTE)
+        .filter(|(_, c)| s.files.is_empty() || c.files.iter().any(|f| s.files.contains(f)))
+        .map(|(n, _)| n)
+        .collect()
+}
+
+/// Work on branches that never reached the main one, and worktrees with uncommitted work.
+fn branches(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
+    let mut by_branch: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (n, c) in e.commits.iter().enumerate() {
+        if !used[n]
+            && !c.landed
+            && let Some(branch) = &c.branch
+        {
+            by_branch.entry(branch).or_default().push(n);
+            used[n] = true;
+        }
+    }
+    for w in e.worktrees.iter().filter(|w| !w.main && !w.dirty.is_empty()) {
+        if let Some(branch) = &w.branch {
+            by_branch.entry(branch).or_default();
+        }
+    }
+    for (branch, commits) in by_branch {
+        // The branch of a card that is already there.
+        let same = drafts.iter().position(|d| {
+            d.sessions.iter().any(|s| e.sessions[*s].branch.as_deref() == Some(branch))
+                || d.tickets.iter().any(|t| {
+                    e.tickets[*t].branch.as_deref() == Some(branch) || names_ticket(branch, &e.tickets[*t].label)
+                })
+                || d.commits.iter().any(|c| e.commits[*c].branch.as_deref() == Some(branch))
+        });
+        match same {
+            Some(i) => drafts[i].commits.extend(commits),
+            None => {
+                let mut draft = Draft::new(format!("branch:{branch}"), title_of(&branch_title(branch)));
+                draft.commits = commits;
+                draft.said = Some(match e.worktrees.iter().find(|w| w.branch.as_deref() == Some(branch)) {
+                    Some(w) => format!("Worktree {}", w.name),
+                    None => format!("Branch {branch}"),
+                });
+                drafts.push(draft);
+            }
+        }
+    }
+}
+
+fn names_ticket(branch: &str, label: &str) -> bool {
+    let digits = label.trim_start_matches('#');
+    branch
+        .split(|c: char| !(c.is_ascii_alphanumeric() || (c == '-' && !label.starts_with('#'))))
+        .any(|part| part.eq_ignore_ascii_case(digits) || part.to_ascii_uppercase().starts_with(&format!("{digits}-")))
+}
+
+/// A landed commit near a card in place and time that nothing ties to it: the person decides.
+fn uncertain(e: &Evidence, drafts: &[Draft], used: &mut [bool]) -> Vec<Correction> {
+    let mut out = Vec::new();
+    for (n, commit) in e.commits.iter().enumerate() {
+        if used[n] || commit.merge || commit.files.is_empty() || commit.files.len() > 8 {
+            continue;
+        }
+        let near = drafts.iter().filter(|d| !d.sessions.is_empty()).find_map(|d| {
+            let last = d.sessions.iter().map(|s| e.sessions[*s].to_ms).fold(0.0, f64::max);
+            let areas: BTreeSet<&str> = d
+                .commits
+                .iter()
+                .flat_map(|c| &e.commits[*c].files)
+                .chain(d.sessions.iter().flat_map(|s| &e.sessions[*s].files))
+                .map(|f| folder(f))
+                .collect();
+            let (inside, outside): (Vec<&String>, Vec<&String>) =
+                commit.files.iter().partition(|f| areas.contains(folder(f)));
+            (!inside.is_empty() && commit.at_ms > last && commit.at_ms - last < 4.0 * DAY)
+                .then_some((d, last, inside, outside))
+        });
+        let Some((draft, last, inside, outside)) = near else { continue };
+        used[n] = true;
+        let mut evidence = vec![
+            format!("Commit “{}”, by {}", short(&commit.subject, 90), commit.author),
+            format!("Changes {}", commit.files.iter().take(4).cloned().collect::<Vec<_>>().join(", ")),
+            format!(
+                "For: it changes {}, {} after the conversation.",
+                folder(inside[0]),
+                days((commit.at_ms - last) / DAY)
+            ),
+        ];
+        evidence.push(match outside.first() {
+            Some(file) => format!("Against: it also changes {file}, and no conversation mentions it."),
+            None => "Against: no conversation mentions it.".into(),
+        });
+        out.push(Correction {
+            id: format!("attach:{}:{}", draft.id, short_id(&commit.id)),
+            kind: CorrectionKind::Attach,
+            tasks: vec![draft.id.clone()],
+            question: format!("Is commit {} part of {}?", short_id(&commit.id), draft.title),
+            evidence,
+            // Only unfinished work can be planned wrongly because of it.
+            required: draft.tickets.iter().any(|t| e.tickets[*t].open)
+                || draft.commits.iter().any(|c| !e.commits[*c].landed),
+            answer: None,
+            unsure: false,
+        });
+    }
+    out
+}
+
+fn days(n: f64) -> String {
+    match n.round() as u32 {
+        0 => "the same day".into(),
+        1 => "one day".into(),
+        n => format!("{n} days"),
+    }
+}
+
+/// What remains of the main branch, grouped by place and week.
+fn delivered(e: &Evidence, drafts: &mut Vec<Draft>, used: &mut [bool]) {
+    let mut groups: Vec<(String, f64, Vec<usize>)> = Vec::new();
+    let mut order: Vec<usize> = (0..e.commits.len()).filter(|n| !used[*n] && e.commits[*n].landed).collect();
+    order.sort_by(|a, b| e.commits[*a].at_ms.total_cmp(&e.commits[*b].at_ms));
+    for n in order {
+        let c = &e.commits[n];
+        used[n] = true;
+        if c.merge || is_upkeep(&c.subject) {
+            continue;
+        }
+        let place = scope(&c.subject).unwrap_or_else(|| main_area(&c.files));
+        match groups.iter_mut().rev().find(|(p, last, _)| *p == place && c.at_ms - last < 7.0 * DAY) {
+            Some((_, last, commits)) => {
+                *last = c.at_ms;
+                commits.push(n);
+            }
+            None => groups.push((place, c.at_ms, vec![n])),
+        }
+    }
+    let old = groups.len().saturating_sub(MOST_DELIVERED);
+    let earlier: Vec<usize> = groups.drain(..old).flat_map(|(_, _, commits)| commits).collect();
+    if let Some(first) = earlier.first() {
+        let mut draft = Draft::new(format!("commit:{}", short_id(&e.commits[*first].id)), "Earlier work");
+        draft.said = Some(format!("{} older commits, not read one by one", earlier.len()));
+        draft.commits = earlier;
+        drafts.push(draft);
+    }
+    for (_, _, commits) in groups {
+        // The commit that says most names the group: a feature first, then the largest change.
+        let name = commits
+            .iter()
+            .max_by_key(|n| {
+                let c = &e.commits[**n];
+                (c.subject.starts_with("feat"), c.files.len(), std::cmp::Reverse(**n))
+            })
+            .map(|n| title_of(&e.commits[*n].subject))
+            .unwrap_or_default();
+        let mut draft = Draft::new(format!("commit:{}", short_id(&e.commits[commits[0]].id)), name);
+        draft.commits = commits;
+        drafts.push(draft);
+    }
+}
+
+/// Open boxes in the documents and notes in the code.
+fn said(e: &Evidence, drafts: &mut Vec<Draft>) {
+    for doc in &e.docs {
+        for text in doc.open.iter().take(20) {
+            let words = words(text);
+            if drafts.iter().any(|d| alike(&words, &self::words(&d.title)) >= 0.6 && !d.tickets.is_empty()) {
+                continue;
+            }
+            let id = blake3::hash(format!("{}\0{text}", doc.path).as_bytes()).to_hex()[..10].to_owned();
+            let mut draft = Draft::new(format!("doc:{id}"), title_of(text));
+            draft.said = Some(format!("An open item in {}", doc.path));
+            drafts.push(draft);
+        }
+    }
+    let mut notes: BTreeMap<String, Vec<&NoteFact>> = BTreeMap::new();
+    for note in &e.notes {
+        notes.entry(area(&note.path)).or_default().push(note);
+    }
+    let mut notes: Vec<_> = notes.into_iter().collect();
+    notes.sort_by_key(|(_, n)| std::cmp::Reverse(n.len()));
+    for (place, notes) in notes.into_iter().take(5) {
+        let mut draft = Draft::new(format!("notes:{place}"), format!("Notes left in {place}"));
+        draft.idea = true;
+        draft.said = Some(format!(
+            "{} in the code, first {}:{} “{}”",
+            count(notes.len(), "note", "notes"),
+            notes[0].path,
+            notes[0].line,
+            short(&notes[0].text, 60)
+        ));
+        drafts.push(draft);
+    }
+}
+
+fn card(e: &Evidence, d: &Draft) -> FoundTask {
+    let tickets: Vec<&TicketFact> = d.tickets.iter().map(|t| &e.tickets[*t]).collect();
+    let commits: Vec<&CommitFact> = d.commits.iter().map(|c| &e.commits[*c]).collect();
+    let sessions: Vec<&SessionFact> = d.sessions.iter().map(|s| &e.sessions[*s]).collect();
+    let landed = commits.iter().any(|c| c.landed);
+    let unlanded = commits.iter().any(|c| !c.landed) || !d.worktrees.is_empty() || d.id.starts_with("branch:");
+    let issue_open = tickets.iter().any(|t| t.open);
+    let closed = !tickets.is_empty() && tickets.iter().all(|t| !t.open);
+    let merged = tickets.iter().any(|t| t.merged == Some(true));
+    let started = !commits.is_empty() || sessions.iter().any(|s| !s.files.is_empty()) || unlanded;
+    let tests = proven(&commits, &sessions);
+    let state = if unlanded || issue_open {
+        if started || merged { FoundState::Started } else { FoundState::ToDo }
+    } else if landed || merged || (closed && tickets.iter().any(|t| t.done)) {
+        // Only a recorded run that came after the last change proves anything.
+        if tests.is_some() { FoundState::Verified } else { FoundState::Delivered }
+    } else if started {
+        FoundState::Started
+    } else {
+        FoundState::ToDo
+    };
+
+    let files: BTreeSet<&str> = commits.iter().flat_map(|c| c.files.iter().map(String::as_str)).collect();
+    let asks: Vec<String> = tickets.iter().flat_map(|t| t.asks.iter().cloned()).take(8).collect();
+    let size = if d.commits.is_empty() && d.sessions.is_empty() {
+        match asks.len() {
+            _ if d.id.starts_with("notes:") => TaskSize::Small,
+            0..=5 => TaskSize::Medium,
+            _ => TaskSize::Large,
+        }
+    } else if files.len() <= 3 && commits.len() <= 2 {
+        TaskSize::Small
+    } else if files.len() > 15 || commits.len() > 10 {
+        TaskSize::Large
+    } else {
+        TaskSize::Medium
+    };
+    let label = |names: &[&str]| {
+        tickets.iter().flat_map(|t| &t.labels).any(|l| {
+            let l = l.to_ascii_lowercase();
+            names.iter().any(|n| l.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == *n))
+        })
+    };
+    let priority = if label(&["p0", "p1", "high", "highest", "critical", "urgent", "blocker"]) {
+        TaskPriority::High
+    } else if d.idea || label(&["p3", "p4", "low", "lowest", "minor", "trivial"]) {
+        TaskPriority::Low
+    } else {
+        TaskPriority::Normal
+    };
+
+    let mut origin: Vec<String> = Vec::new();
+    origin.extend(d.said.clone());
+    if let Some(s) = sessions.last() {
+        origin.push(session_line(s));
+    }
+    origin.extend(tickets.iter().take(2).map(|t| {
+        let what = if t.merged.is_some() { "pull request" } else { "issue" };
+        if t.provider == "Jira" { format!("Jira {}", t.label) } else { format!("{} {what} {}", t.provider, t.label) }
+    }));
+    if !commits.is_empty() && !d.said.as_deref().is_some_and(|s| s.contains("commits")) {
+        origin.push(count(commits.len(), "commit", "commits"));
+    }
+    if let Some(n) = tests {
+        origin.push(format!("{} recorded", count(n as usize, "passing test", "passing tests")));
+    }
+    let no_transcript = sessions.iter().any(|s| !s.transcript);
+    if no_transcript {
+        origin.push("no transcript".into());
+    }
+    FoundTask {
+        id: d.id.clone(),
+        title: d.title.clone(),
+        size,
+        priority,
+        state,
+        origin: origin.join(", "),
+        who: author(&commits).or_else(|| sessions.last().map(|s| s.provider.clone())).unwrap_or_default(),
+        sources: tickets.iter().map(|t| reference(t)).collect(),
+        commits: commits.iter().map(|c| c.id.clone()).collect(),
+        checks: asks,
+        partial: no_transcript || d.title == "Earlier work",
+        accepted: !d.idea,
+    }
+}
+
+fn reference(t: &TicketFact) -> ExternalRef {
+    ExternalRef {
+        provider: t.provider.clone(),
+        label: t.label.clone(),
+        url: t.url.clone(),
+        state: Some(t.state.clone()),
+        pending: None,
+    }
+}
+
+/// Tests that passed in a recorded run after the last change to the work.
+fn proven(commits: &[&CommitFact], sessions: &[&SessionFact]) -> Option<u32> {
+    let last = commits.iter().map(|c| c.at_ms).fold(0.0, f64::max);
+    sessions.iter().filter(|s| s.to_ms + 30.0 * MINUTE >= last).filter_map(|s| s.tests).max().filter(|n| *n > 0)
+}
+
+fn author(commits: &[&CommitFact]) -> Option<String> {
+    let mut by: BTreeMap<&str, usize> = BTreeMap::new();
+    for c in commits {
+        *by.entry(&c.author).or_default() += 1;
+    }
+    by.into_iter().max_by_key(|(_, n)| *n).map(|(who, _)| who.to_owned())
+}
+
+/// One source says finished, another says open.
+fn disagreements(e: &Evidence, drafts: &[Draft], found: &[FoundTask]) -> Vec<Correction> {
+    let mut out = Vec::new();
+    for (d, f) in drafts.iter().zip(found) {
+        for t in d.tickets.iter().map(|t| &e.tickets[*t]).filter(|t| t.merged.is_none()) {
+            let closing = d.commits.iter().map(|c| &e.commits[*c]).find(|c| c.landed && c.closes.contains(&t.label));
+            if t.open
+                && let Some(c) = closing
+            {
+                out.push(Correction {
+                    id: format!("finished:{}", d.id),
+                    kind: CorrectionKind::Drop,
+                    tasks: vec![d.id.clone()],
+                    question: format!("Is {} finished? The sources disagree.", d.title),
+                    evidence: vec![
+                        format!("{} {} is still {}.", t.provider, t.label, t.state.to_lowercase()),
+                        format!("Commit {} on the main branch says it closes it.", short_id(&c.id)),
+                    ],
+                    required: false,
+                    answer: None,
+                    unsure: false,
+                });
+            }
+            if !t.open && matches!(f.state, FoundState::Started) {
+                let where_ = d
+                    .worktrees
+                    .first()
+                    .map(|w| format!("Worktree {} has {}.", e.worktrees[*w].name, uncommitted(&e.worktrees[*w])))
+                    .or_else(|| {
+                        let c = d.commits.iter().map(|c| &e.commits[*c]).find(|c| !c.landed)?;
+                        Some(format!("Branch {} has work that was never merged.", c.branch.as_deref()?))
+                    });
+                if let Some(line) = where_ {
+                    out.push(Correction {
+                        id: format!("closed:{}", d.id),
+                        kind: CorrectionKind::Drop,
+                        tasks: vec![d.id.clone()],
+                        question: format!("Leave out {}? Its ticket is closed, but work is open.", d.title),
+                        evidence: vec![format!("{} {} is {}.", t.provider, t.label, t.state.to_lowercase()), line],
+                        required: false,
+                        answer: None,
+                        unsure: false,
+                    });
+                }
+            }
+        }
+        // A document still lists what a commit delivered.
+        if d.id.starts_with("doc:") {
+            let wanted = words(&d.title);
+            let done = e.commits.iter().filter(|c| c.landed).find(|c| alike(&wanted, &words(&c.subject)) >= 0.6);
+            if let Some(c) = done {
+                out.push(Correction {
+                    id: format!("finished:{}", d.id),
+                    kind: CorrectionKind::Drop,
+                    tasks: vec![d.id.clone()],
+                    question: format!("Is {} finished? The sources disagree.", d.title),
+                    evidence: vec![
+                        format!("{}.", d.said.clone().unwrap_or_default()),
+                        format!("Commit {} says “{}”.", short_id(&c.id), short(&c.subject, 80)),
+                    ],
+                    required: false,
+                    answer: None,
+                    unsure: false,
+                });
+            }
+        }
+    }
+    out
+}
+
+fn uncommitted(w: &WorktreeFact) -> String {
+    format!("uncommitted work in {}", count(w.dirty.len(), "file", "files"))
+}
+
+/// Two cards that look like the same work: the same words, or the same files in the same week.
+fn merges(e: &Evidence, drafts: &[Draft], found: &[FoundTask]) -> Vec<Correction> {
+    let shapes: Vec<_> = drafts
+        .iter()
+        .map(|d| {
+            let files: BTreeSet<&str> =
+                d.commits.iter().flat_map(|c| e.commits[*c].files.iter().map(String::as_str)).collect();
+            let last = d.commits.iter().map(|c| e.commits[*c].at_ms).fold(0.0, f64::max);
+            (words(&d.title), files, last)
+        })
+        .collect();
+    let mut out = Vec::new();
+    let mut taken = BTreeSet::new();
+    for a in 0..drafts.len() {
+        for b in a + 1..drafts.len() {
+            if out.len() == MOST_MERGES {
+                return out;
+            }
+            if taken.contains(&a) || taken.contains(&b) || [a, b].iter().any(|i| drafts[*i].id.starts_with("notes:")) {
+                continue;
+            }
+            let ((wa, fa, ta), (wb, fb, tb)) = (&shapes[a], &shapes[b]);
+            let same_words = alike(wa, wb) >= 0.6;
+            let shared = fa.intersection(fb).count();
+            let same_files = shared >= 2 && shared * 10 >= fa.len().min(fb.len()) * 7 && (ta - tb).abs() < 7.0 * DAY;
+            if !same_words && !same_files {
+                continue;
+            }
+            taken.extend([a, b]);
+            let mut why = Vec::new();
+            if same_words {
+                why.push("almost the same name".to_owned());
+            }
+            if same_files {
+                why.push("same files, same week".to_owned());
+            }
+            out.push(Correction {
+                id: format!("merge:{}:{}", drafts[a].id, drafts[b].id),
+                kind: CorrectionKind::Merge,
+                tasks: vec![drafts[a].id.clone(), drafts[b].id.clone()],
+                question: format!("Two cards for the same work: {}.", why.join(", ")),
+                evidence: vec![
+                    format!("{}: {}", found[a].title, found[a].origin),
+                    format!("{}: {}", found[b].title, found[b].origin),
+                ],
+                required: false,
+                answer: None,
+                unsure: false,
+            });
+        }
+    }
+    out
+}
+
+/// Work under the person's name that the commits say an agent wrote.
+fn who(e: &Evidence, drafts: &[Draft], found: &[FoundTask]) -> Vec<Correction> {
+    drafts
+        .iter()
+        .zip(found)
+        .filter_map(|(d, f)| {
+            let helpers: Vec<&str> = d.commits.iter().filter_map(|c| e.commits[*c].helper.as_deref()).collect();
+            let helper = *helpers.first()?;
+            (helpers.len() * 2 > d.commits.len() && f.who != helper && d.title != "Earlier work").then(|| Correction {
+                id: format!("who:{}", d.id),
+                kind: CorrectionKind::Who,
+                tasks: vec![d.id.clone()],
+                question: if f.who == "You" {
+                    format!("Shown as your work. The commits say {helper} wrote it.")
+                } else {
+                    format!("Shown as the work of {}. The commits say {helper} wrote it.", f.who)
+                },
+                evidence: vec![format!("{} of {} commits name {helper}.", helpers.len(), d.commits.len())],
+                required: false,
+                answer: None,
+                unsure: false,
+            })
+        })
+        .take(8)
+        .collect()
+}
+
+/// Carries out one answered correction on the cards.
+pub fn correct(e: &Evidence, found: &mut Vec<FoundTask>, c: &Correction, apply: bool) {
+    let at = |found: &[FoundTask], id: &str| found.iter().position(|f| f.id == id);
+    match c.kind {
+        CorrectionKind::Merge if apply => {
+            for id in c.tasks.iter().skip(1) {
+                let (Some(into), Some(from)) = (c.tasks.first().and_then(|t| at(found, t)), at(found, id)) else {
+                    continue;
+                };
+                if into == from {
+                    continue;
+                }
+                let gone = found.remove(from);
+                let into = if from < into { into - 1 } else { into };
+                let card = &mut found[into];
+                card.origin = format!("{}; {}, two cards merged", card.origin, gone.origin);
+                card.size = card.size.max(gone.size);
+                card.priority = card.priority.max(gone.priority);
+                card.state = match (card.state.min(gone.state), card.state.max(gone.state)) {
+                    (a, b) if a == b => a,
+                    (FoundState::Delivered, FoundState::Verified) => FoundState::Delivered,
+                    _ => FoundState::Started,
+                };
+                card.partial |= gone.partial;
+                card.accepted |= gone.accepted;
+                card.commits.extend(gone.commits);
+                card.sources.extend(gone.sources);
+                card.checks.extend(gone.checks);
+            }
+        }
+        CorrectionKind::Split if apply => {
+            // Both pieces exist already; the conversation counts for each of them.
+            for id in &c.tasks {
+                if let Some(i) = at(found, id)
+                    && !found[i].origin.contains("part of a conversation")
+                {
+                    found[i].origin.push_str(", part of a conversation about more than one thing");
+                }
+            }
+        }
+        CorrectionKind::Who if apply => {
+            for id in &c.tasks {
+                let Some(i) = at(found, id) else { continue };
+                let helper = found[i]
+                    .commits
+                    .iter()
+                    .find_map(|id| e.commits.iter().find(|c| c.id == *id).and_then(|c| c.helper.clone()));
+                if let Some(helper) = helper {
+                    found[i].who = helper;
+                }
+            }
+        }
+        CorrectionKind::Attach => {
+            let short = c.id.rsplit(':').next().unwrap_or_default();
+            let Some(commit) = e.commits.iter().find(|c| short_id(&c.id) == short) else { return };
+            if apply && let Some(i) = c.tasks.first().and_then(|t| at(found, t)) {
+                found[i].commits.push(commit.id.clone());
+            }
+        }
+        CorrectionKind::Drop if apply => {
+            for id in &c.tasks {
+                let Some(i) = at(found, id) else { continue };
+                if c.id.starts_with("finished:") {
+                    // Delivered, but only a recorded check verifies.
+                    found[i].state = FoundState::Delivered;
+                } else {
+                    found[i].accepted = false;
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The id of a correction the person makes on their own; the same one again replaces it.
+pub fn own_id(kind: CorrectionKind, tasks: &[String], note: &str) -> String {
+    let word = match kind {
+        CorrectionKind::Merge => "merge",
+        CorrectionKind::Split => "split",
+        CorrectionKind::Who => "who",
+        CorrectionKind::Attach => "attach",
+        CorrectionKind::Drop => "drop",
+    };
+    let id = format!("own:{word}:{}", tasks.join(":"));
+    // A card can get more than one commit and be split more than once.
+    match kind {
+        CorrectionKind::Attach | CorrectionKind::Split => {
+            format!("{id}:{}", &blake3::hash(note.as_bytes()).to_hex()[..8])
+        }
+        _ => id,
+    }
+}
+
+/// Commits and tickets that `note` names, by the start of a commit's id or a ticket's label.
+fn named<'a>(e: &'a Evidence, note: &str) -> (Vec<&'a CommitFact>, Vec<&'a TicketFact>) {
+    let words: Vec<&str> = note.split(|c: char| c.is_whitespace() || c == ',').filter(|w| !w.is_empty()).collect();
+    let commits = e.commits.iter().filter(|c| words.iter().any(|w| w.len() >= 7 && c.id.starts_with(*w))).collect();
+    let tickets = e.tickets.iter().filter(|t| words.iter().any(|w| t.label.eq_ignore_ascii_case(w))).collect();
+    (commits, tickets)
+}
+
+/// Why the person's own correction can't be made, if it can't.
+pub fn refuse(e: &Evidence, found: &[FoundTask], kind: CorrectionKind, tasks: &[String], note: &str) -> Option<String> {
+    if let Some(gone) = tasks.iter().find(|t| !found.iter().any(|f| f.id == **t)) {
+        return Some(format!("There is no card {gone} in this review"));
+    }
+    let different: BTreeSet<&String> = tasks.iter().collect();
+    let empty = note.trim().is_empty();
+    let why = match kind {
+        CorrectionKind::Merge if different.len() < 2 => "Pick at least two cards to merge",
+        CorrectionKind::Split if tasks.len() != 1 => "Pick one card to split",
+        CorrectionKind::Split if empty => "Name each new piece on its own line",
+        CorrectionKind::Attach if tasks.len() != 1 => "Pick the one card it belongs to",
+        CorrectionKind::Attach
+            if {
+                let (c, t) = named(e, note);
+                c.is_empty() && t.is_empty()
+            } =>
+        {
+            "Name a commit or a ticket that was read"
+        }
+        CorrectionKind::Who if empty => "Say who did it",
+        _ if tasks.is_empty() => "Pick a card",
+        _ => return None,
+    };
+    Some(why.into())
+}
+
+/// Carries out the person's own correction. `None` when its cards are no longer there.
+pub fn propose(
+    e: &Evidence,
+    found: &mut Vec<FoundTask>,
+    kind: CorrectionKind,
+    tasks: &[String],
+    note: &str,
+) -> Option<Correction> {
+    if refuse(e, found, kind, tasks, note).is_some() {
+        return None;
+    }
+    let titles: Vec<String> =
+        tasks.iter().filter_map(|t| found.iter().find(|f| f.id == *t)).map(|f| f.title.clone()).collect();
+    let (of, note) = (titles.join(" and "), note.trim());
+    let one_line = short(&note.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", "), 160);
+    let question = match kind {
+        CorrectionKind::Merge => format!("{of} are the same work."),
+        CorrectionKind::Split => format!("{of} is more than one piece of work."),
+        CorrectionKind::Who => format!("{of} was done by {one_line}."),
+        CorrectionKind::Attach => format!("{one_line} belongs to {of}."),
+        CorrectionKind::Drop => format!("{of} is left out."),
+    };
+    let mut evidence = vec!["You said so.".to_owned()];
+    if !one_line.is_empty() && !matches!(kind, CorrectionKind::Who | CorrectionKind::Attach) {
+        evidence.push(one_line.clone());
+    }
+    let correction = Correction {
+        id: own_id(kind, tasks, note),
+        kind,
+        tasks: tasks.to_vec(),
+        question,
+        evidence,
+        required: false,
+        answer: Some(true),
+        unsure: false,
+    };
+    let at = |found: &[FoundTask], id: &str| found.iter().position(|f| f.id == id);
+    match kind {
+        CorrectionKind::Merge => correct(e, found, &correction, true),
+        CorrectionKind::Drop => found.iter_mut().filter(|f| tasks.contains(&f.id)).for_each(|f| f.accepted = false),
+        CorrectionKind::Who => {
+            found.iter_mut().filter(|f| tasks.contains(&f.id)).for_each(|f| f.who = one_line.clone());
+        }
+        CorrectionKind::Attach => {
+            let (commits, tickets) = named(e, note);
+            for f in found.iter_mut() {
+                f.commits.retain(|c| !commits.iter().any(|n| n.id == *c));
+                f.sources.retain(|s| !tickets.iter().any(|t| t.provider == s.provider && t.label == s.label));
+            }
+            let i = at(found, &tasks[0])?;
+            let card = &mut found[i];
+            card.commits.extend(commits.iter().map(|c| c.id.clone()));
+            card.sources.extend(tickets.into_iter().map(reference));
+        }
+        CorrectionKind::Split => {
+            let i = at(found, &tasks[0])?;
+            for (n, title) in note.lines().map(str::trim).filter(|l| !l.is_empty()).enumerate() {
+                // What proves the whole doesn't say which piece it proves.
+                let state = found[i].state.min(FoundState::Delivered);
+                let piece = FoundTask {
+                    id: format!("{}:{n}", correction.id),
+                    title: short(title, 70),
+                    state,
+                    origin: format!("split from {} by you", found[i].title),
+                    commits: Vec::new(),
+                    checks: Vec::new(),
+                    partial: true,
+                    ..found[i].clone()
+                };
+                found.push(piece);
+            }
+        }
+    }
+    Some(correction)
+}
+
+fn session_line(s: &SessionFact) -> String {
+    format!("{} session “{}”", s.provider, short(&s.title, 60))
+}
+
+pub(super) fn short_id(id: &str) -> &str {
+    id.get(..7).unwrap_or(id)
+}
+
+pub(super) fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+/// A card's name from a subject, a ticket or a request: no type, no ticket number, one sentence.
+fn title_of(text: &str) -> String {
+    let mut text = text.lines().next().unwrap_or_default().trim();
+    if let Some((head, rest)) = text.split_once(": ")
+        && head.len() < 40
+        && !head.contains(' ')
+        && head.chars().next().is_some_and(|c| c.is_ascii_lowercase())
+    {
+        text = rest;
+    }
+    if let Some(at) = text.rfind(" (#") {
+        text = &text[..at];
+    }
+    let text = short(text.trim_end_matches('.'), 70);
+    let mut chars = text.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().chain(chars).collect(),
+        None => "Untitled work".into(),
+    }
+}
+
+fn branch_title(branch: &str) -> String {
+    let name = branch.rsplit('/').next().unwrap_or(branch);
+    let name = name.trim_start_matches(|c: char| c.is_ascii_digit() || c == '-' || c == '_');
+    let name = if name.is_empty() { branch } else { name };
+    name.replace(['-', '_'], " ")
+}
+
+/// The scope of a conventional commit: `feat(menu): …`.
+fn scope(subject: &str) -> Option<String> {
+    let head = subject.split_once(':')?.0;
+    let inner = head.split_once('(')?.1.strip_suffix(')')?;
+    (!inner.is_empty() && !inner.contains(' ')).then(|| inner.to_owned())
+}
+
+/// Work on the tools rather than the product.
+fn is_upkeep(subject: &str) -> bool {
+    let kind = subject.split([':', '(', '!']).next().unwrap_or_default().to_ascii_lowercase();
+    ["chore", "ci", "build", "style"].contains(&kind.as_str()) && subject.contains(':')
+        || subject.starts_with("Bump ")
+        || subject.starts_with("Merge ")
+}
+
+fn folder(path: &str) -> &str {
+    path.rsplit_once('/').map_or("", |(dir, _)| dir)
+}
+
+/// The part of the project a file belongs to: `src/menu`, `docs`.
+pub(super) fn area(path: &str) -> String {
+    let dirs: Vec<&str> = folder(path).split('/').filter(|d| !d.is_empty()).collect();
+    match dirs.as_slice() {
+        [] => "the project folder".into(),
+        [one] => (*one).into(),
+        [first, second, third, ..] if ["packages", "apps", "crates", "libs", "services"].contains(first) => {
+            format!("{first}/{second}/{third}")
+        }
+        [first, second, ..] => format!("{first}/{second}"),
+    }
+}
+
+fn main_area(files: &[String]) -> String {
+    let mut by: BTreeMap<String, usize> = BTreeMap::new();
+    for f in files {
+        *by.entry(area(f)).or_default() += 1;
+    }
+    by.into_iter().max_by_key(|(_, n)| *n).map(|(a, _)| a).unwrap_or_default()
+}
+
+fn words(text: &str) -> BTreeSet<String> {
+    const EMPTY: &[&str] = &[
+        "the", "and", "for", "with", "add", "added", "fix", "make", "from", "into", "that", "this", "new", "use",
+        "update", "feat", "page", "can", "not", "when", "are",
+    ];
+    text.to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| w.chars().count() > 2 && !EMPTY.contains(w))
+        // "photos" and "photo" are the same word here.
+        .map(|w| w.strip_suffix('s').filter(|s| s.len() > 2).unwrap_or(w).to_owned())
+        .collect()
+}
+
+/// Shared part of two sets of words, 0–1; one word alone never counts as alike.
+fn alike(a: &BTreeSet<String>, b: &BTreeSet<String>) -> f64 {
+    let shared = a.intersection(b).count();
+    if shared < 2 {
+        return 0.0;
+    }
+    shared as f64 / a.union(b).count() as f64
+}

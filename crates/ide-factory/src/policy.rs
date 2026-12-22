@@ -1,0 +1,548 @@
+//! Who may do what.
+//!
+//! Every change passes [`check`] with the actor the host derived from the connection. What
+//! depends on the state of one task (who holds it, which candidate) is decided where the action is
+//! applied; the rules about paths and access are here too, so that the host's guards and the
+//! engine never disagree.
+
+use crate::model::*;
+use crate::state::{Actor, State};
+use globset::GlobBuilder;
+use ide_core::error::ErrorKind;
+use ide_core::{IdeError, IdeResult};
+
+/// At this many waiting decisions nothing new starts.
+pub const MAX_WAITING: usize = 3;
+/// The agreement itself: no candidate may change it and no access to it can be given.
+pub const AGREEMENT: &str = ".openidea/factory";
+
+/// Verbs that act outside the project or can't be taken back.
+const PROTECTED_VERBS: &[&str] =
+    &["publish", "release", "deploy", "sign", "send", "email", "pay", "buy", "purchase", "spend", "subscribe"];
+/// Files that hold secrets, by name.
+const SECRET_FILES: &[&str] =
+    &["**/.env", "**/.env.*", "**/*.pem", "**/*.p12", "**/*.key", "**/id_rsa", "**/id_ed25519"];
+
+pub(crate) fn denied(message: impl Into<String>) -> IdeError {
+    IdeError::new(ErrorKind::PermissionDenied, message)
+}
+
+/// Whether `actor` may ask for `action` at all.
+pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    if state.external == ExternalMode::Inspect && !matches!(action, A::DismissRecap | A::DismissResumed) {
+        return Err(denied("Another tool runs this project. The board only shows it, so nothing can be changed here."));
+    }
+    let role = match actor {
+        Actor::Person => return check_person(action),
+        Actor::Host => return check_host(action),
+        Actor::Member { name, role } => {
+            let member = state.member(name).filter(|m| m.state != MemberState::Gone);
+            let Some(member) = member else {
+                return Err(denied(format!("{name} is no longer on the team, so its result is not taken.")));
+            };
+            if member.role != *role {
+                return Err(denied(format!("{name} is not a {}.", word(*role))));
+            }
+            *role
+        }
+    };
+    let lead = role == Role::Lead;
+    match action {
+        // Everyone on the team talks, picks up and reports what blocks them.
+        A::Post { .. }
+        | A::EditMessage { .. }
+        | A::PickUp { .. }
+        | A::PassOn { .. }
+        | A::BlockDelivery { .. }
+        | A::Stuck { .. }
+        | A::AskAccess { .. }
+        | A::DesignComment { .. }
+        | A::DesignReply { .. } => Ok(()),
+        // Links that only describe; what changes the order of work is the Lead's.
+        A::Link { kind, .. } => match kind {
+            LinkKind::Related | LinkKind::Duplicate | LinkKind::DiscoveredDuring | LinkKind::RegressionOf => Ok(()),
+            _ => only(lead, "Only the Lead decides what waits for what."),
+        },
+        A::Take { .. } => only(
+            !matches!(role, Role::Lead | Role::Reviewer),
+            "The Lead and Reviewers don't take tasks. Hand it to someone with a mention.",
+        ),
+        A::Handover { .. } => only(
+            !matches!(role, Role::Lead | Role::Tester | Role::Reviewer),
+            "Only the member who built it hands a task over for testing.",
+        ),
+        A::Report { .. } => {
+            only(role == Role::Tester, "Only a Tester can report checks. Nobody checks their own work.")
+        }
+
+        A::AddTask { .. } => only(
+            lead && state.delegation.lead_may_add_tasks,
+            if lead {
+                "The person adds tasks in this project. Describe it and ask them."
+            } else {
+                "Only the Lead adds tasks. Tell @Lead what you found."
+            },
+        ),
+        A::EditTask { .. }
+        | A::OrderPlanned { .. }
+        | A::SetAside { .. }
+        | A::TakeBack { .. }
+        | A::Unlink { .. }
+        | A::Assign { .. }
+        | A::Land { .. }
+        | A::AssignEdit { .. }
+        | A::RecreateWorkspace { .. }
+        | A::AnswerAccess { .. }
+        | A::RevokeAccess { .. }
+        | A::AskPerson { .. }
+        | A::RecordChange { .. }
+        | A::ReplaceMember { .. }
+        | A::SetModel { .. }
+        | A::CleanUp
+        | A::SendPins { .. }
+        | A::ResolvePin { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
+        A::AddSpecialist { tools, .. } => {
+            only(lead, "Only the Lead brings in someone new. Ask with @Lead.")?;
+            only(
+                state.delegation.lead_may_add_specialists,
+                "The person decides about new members in this project. Ask with a decision.",
+            )?;
+            let known: Vec<&String> = state.team.iter().flat_map(|r| &r.tools).collect();
+            let new: Vec<&str> =
+                tools.iter().filter(|t| !known.is_empty() && !known.contains(t)).map(String::as_str).collect();
+            only(
+                new.is_empty(),
+                &format!("Nobody on the team has these tools yet, so the person decides: {}.", new.join(", ")),
+            )
+        }
+        A::AddCriterion { task, .. } => {
+            only(lead, "Only the Lead or the person adds a check. Suggest it to @Lead.")?;
+            let locked = state.tasks.get(task).is_some_and(|t| t.checks_locked);
+            only(!locked, "The checks are locked. Only the person can change them: ask with a decision.")
+        }
+        A::SetSkill { .. } | A::RollBackSkill { .. } => only(lead, "Only the Lead or the person chooses skills."),
+
+        A::DesignFrameSave { .. }
+        | A::DesignFrameMove { .. }
+        | A::DesignFrameRemove { .. }
+        | A::DesignHold { .. }
+        | A::DesignPageAdd { .. }
+        | A::DesignOffer { .. }
+        | A::DesignEntrySave { .. }
+        | A::DesignAdd { .. }
+        | A::DesignResolve { .. } => only(
+            lead || role == Role::Designer,
+            "Only a Designer or the Lead draws. Leave a comment on the design instead.",
+        ),
+        A::DesignChoose { .. } | A::DesignMix { .. } => only(lead, "The Lead or the person chooses between designs."),
+
+        A::Pause { .. }
+        | A::Resume
+        | A::Decide { .. }
+        | A::UndoChange { .. }
+        | A::SetLimits { .. }
+        | A::SetDelegation { .. }
+        | A::SetTeam { .. }
+        | A::SetPlan { .. }
+        | A::RestoreVersion { .. }
+        | A::AnswerProposal { .. }
+        | A::DismissRecap
+        | A::DismissResumed
+        | A::UpdateSkill { .. }
+        | A::ChooseSkill { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+    }
+}
+
+fn check_person(action: &FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    match action {
+        A::Report { .. } => {
+            Err(denied("Only an independent Tester can pass a check, with a recorded run. Ask with @Tester."))
+        }
+        A::Take { .. } | A::Handover { .. } => {
+            Err(denied("Members take and hand over tasks. Assign the task, or say what to change in its conversation."))
+        }
+        A::PickUp { .. } | A::BlockDelivery { .. } => Err(denied("Only the member it is addressed to can do that.")),
+        A::RecordChange { .. } => Err(denied("This record is the Lead's.")),
+        _ => Ok(()),
+    }
+}
+
+fn check_host(action: &FactoryAction) -> IdeResult<()> {
+    use FactoryAction as A;
+    match action {
+        A::Pause { .. }
+        | A::Resume
+        | A::Land { .. }
+        | A::CleanUp
+        | A::AskPerson { .. }
+        | A::Post { .. }
+        | A::RevokeAccess { .. }
+        | A::RecreateWorkspace { .. }
+        | A::SetAside { .. }
+        | A::Stuck { .. } => Ok(()),
+        _ => Err(denied("The factory does not decide this by itself.")),
+    }
+}
+
+fn only(allowed: bool, message: &str) -> IdeResult<()> {
+    if allowed { Ok(()) } else { Err(denied(message)) }
+}
+
+pub(crate) fn word(role: Role) -> &'static str {
+    match role {
+        Role::Lead => "Lead",
+        Role::Builder => "Builder",
+        Role::Tester => "Tester",
+        Role::Designer => "Designer",
+        Role::Architect => "Architect",
+        Role::Reviewer => "Reviewer",
+        Role::Specialist => "Specialist",
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Paths
+
+/// A project path with `/`, or `None` when it leaves the project.
+pub fn plain_path(path: &str) -> Option<String> {
+    let path = path.trim().replace('\\', "/");
+    let path = path.strip_prefix("./").unwrap_or(&path);
+    let outside = path.is_empty()
+        || path.starts_with('/')
+        || path.starts_with('~')
+        || path.as_bytes().get(1) == Some(&b':')
+        || path.split('/').any(|part| part == "..");
+    (!outside).then(|| path.trim_end_matches('/').to_owned())
+}
+
+fn is_glob(pattern: &str) -> bool {
+    pattern.contains(['*', '?', '[', '{'])
+}
+
+fn below(dir: &str, path: &str) -> bool {
+    dir.is_empty() || path == dir || path.strip_prefix(dir).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// Whether `pattern` (a file, a folder or a glob) covers the file `path`.
+pub fn covers(pattern: &str, path: &str) -> bool {
+    let (Some(pattern), Some(path)) = (plain_path(pattern), plain_path(path)) else { return false };
+    if !is_glob(&pattern) {
+        return below(&pattern, &path);
+    }
+    GlobBuilder::new(&pattern).literal_separator(true).build().is_ok_and(|g| g.compile_matcher().is_match(&path))
+}
+
+/// The folder every match of a glob is in; the path itself when it is no glob.
+fn stem(pattern: &str) -> String {
+    match pattern.find(['*', '?', '[', '{']) {
+        None => pattern.to_owned(),
+        Some(at) => pattern[..at].rfind('/').map_or_else(String::new, |slash| pattern[..slash].to_owned()),
+    }
+}
+
+/// Whether two patterns can name the same file. Errs towards yes.
+pub fn overlap(a: &str, b: &str) -> bool {
+    let (Some(a), Some(b)) = (plain_path(a), plain_path(b)) else { return false };
+    match (is_glob(&a), is_glob(&b)) {
+        (false, true) => covers(&b, &a) || below(&a, &stem(&b)) && !stem(&b).is_empty(),
+        (true, false) => covers(&a, &b) || below(&b, &stem(&a)) && !stem(&a).is_empty(),
+        _ => below(&stem(&a), &stem(&b)) || below(&stem(&b), &stem(&a)),
+    }
+}
+
+/// Whether everything `inner` names is inside `outer`. Errs towards no.
+pub fn within(inner: &str, outer: &str) -> bool {
+    let (Some(inner), Some(outer)) = (plain_path(inner), plain_path(outer)) else { return false };
+    if inner == outer || outer == "**" || !is_glob(&inner) && covers(&outer, &inner) {
+        return true;
+    }
+    let whole = if is_glob(&outer) { outer.strip_suffix("/**").filter(|o| !is_glob(o)) } else { Some(outer.as_str()) };
+    whole.is_some_and(|dir| below(dir, &stem(&inner)))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Access
+
+/// Whether an action changes files.
+pub fn is_edit(action: &str) -> bool {
+    let first = first_word(action);
+    matches!(first.as_str(), "edit" | "write" | "change" | "create" | "add" | "move" | "rename" | "delete" | "remove")
+}
+
+fn first_word(text: &str) -> String {
+    text.trim().split(|c: char| !c.is_alphanumeric()).next().unwrap_or_default().to_lowercase()
+}
+
+/// Why an access always comes to the person; `None` when the Lead may answer it.
+pub fn protected(state: &State, action: &str, target: &str) -> Option<String> {
+    let path = plain_path(target);
+    if let Some(path) = &path {
+        if let Some(rule) = state.delegation.protected.iter().find(|p| overlap(p, path)) {
+            return Some(format!("{rule} is protected"));
+        }
+        if SECRET_FILES.iter().any(|s| covers(s, path)) {
+            return Some("it holds secrets".into());
+        }
+    }
+    let verb = first_word(action);
+    if PROTECTED_VERBS.contains(&verb.as_str()) {
+        return Some(format!("“{}” always goes to the person", action.trim()));
+    }
+    if matches!(verb.as_str(), "delete" | "remove") && !in_reach(state, target) {
+        return Some("deleting for good always goes to the person".into());
+    }
+    let asked = format!("{action} {target}").to_lowercase();
+    state
+        .delegation
+        .always_ask
+        .iter()
+        .map(|rule| rule.trim().to_lowercase())
+        .find(|rule| !rule.is_empty() && (asked.contains(rule.as_str()) || asked.contains(rule.trim_end_matches('s'))))
+        .map(|rule| format!("“{rule}” always goes to the person"))
+}
+
+fn in_reach(state: &State, target: &str) -> bool {
+    state.delegation.may_change.iter().chain(&state.delegation.by_request).any(|p| within(target, p))
+}
+
+/// Whether the Lead may give this access: inside the delegation and nothing protected.
+pub fn lead_may_grant(state: &State, action: &str, target: &str) -> IdeResult<()> {
+    if let Some(why) = protected(state, action, target) {
+        return Err(denied(format!("Only the person can allow this: {why}. Send it to them.")));
+    }
+    if is_edit(action) {
+        let Some(path) = plain_path(target) else {
+            return Err(denied(format!("{target} is outside the project.")));
+        };
+        if overlap(AGREEMENT, &path) {
+            return Err(denied("Nobody edits the factory's own agreement."));
+        }
+        if !in_reach(state, &path) {
+            return Err(denied(format!(
+                "{path} is outside what the person handed to the Lead. Decline it, or send it to the person."
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// What a member may do with one file of a task.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Access {
+    /// Part of the task.
+    Standing,
+    /// Through this grant.
+    Grant(String),
+    /// Not without asking; why.
+    Refused(String),
+}
+
+/// Whether `member` may write `path` for `task` now. The host's guards ask this before every
+/// write; the engine asks it again for every file of a candidate.
+pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
+    let Some(path) = plain_path(path) else { return Access::Refused(format!("{path} is outside the project")) };
+    let Some(record) = state.tasks.get(&task) else { return Access::Refused(format!("There is no task #{task}")) };
+    if covers(AGREEMENT, &path) {
+        return Access::Refused("The factory's agreement is not part of any task".into());
+    }
+    let grant = state.grants.iter().find(|g| {
+        g.task == task
+            && g.state == GrantState::Active
+            && is_edit(&g.action)
+            && covers(&g.target, &path)
+            // What the person allowed belongs to the task; what the Lead gave, to one member.
+            && (g.by == member || g.answered_by.as_deref() == Some("You"))
+    });
+    if let Some(grant) = grant {
+        return Access::Grant(grant.id.clone());
+    }
+    if let Some(why) = protected(state, "edit", &path) {
+        return Access::Refused(format!("{path}: {why}"));
+    }
+    if let Some(rule) = record.must_not_touch.iter().find(|p| covers(p, &path)) {
+        return Access::Refused(format!("#{task} must not touch {rule}"));
+    }
+    let own = &record.may_touch;
+    let project = &state.delegation.may_change;
+    let allowed = if own.is_empty() {
+        // Nothing agreed for the task: the delegation decides, and what is given only on request
+        // stays closed.
+        (project.is_empty() || project.iter().any(|p| covers(p, &path)))
+            && !state.delegation.by_request.iter().any(|p| covers(p, &path))
+    } else {
+        own.iter().any(|p| covers(p, &path))
+    };
+    if allowed { Access::Standing } else { Access::Refused(format!("{path} is not part of #{task}")) }
+}
+
+/// Whether the person already has as many decisions as they should.
+pub fn starts_wait(state: &State) -> bool {
+    state.waiting().count() >= MAX_WAITING
+}
+
+/// Why `member` can't check the newest candidate of a task; `None` when it is independent.
+pub fn not_independent(state: &State, task: &crate::state::TaskRecord, member: &str) -> Option<String> {
+    let label = state.label(member);
+    if task.candidates.iter().any(|c| c.by == member) {
+        return Some(format!("{label} built it"));
+    }
+    let edited =
+        state.grants.iter().any(|g| g.task == task.card.id && g.by == member && g.used.is_some() && is_edit(&g.action));
+    edited.then(|| format!("{label} changed files for it"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::tests::{lead, member, project};
+
+    fn state() -> State {
+        let mut state = project(2, 2);
+        state.delegation.may_change = vec!["src/checkout/**".into(), "tests/**".into()];
+        state.delegation.by_request = vec!["src/layout/**".into()];
+        state.delegation.protected = vec!["src/payments/rules/**".into()];
+        state.delegation.always_ask = vec!["Publishing".into(), "Outside messages".into()];
+        state
+    }
+
+    #[test]
+    fn who_may_do_what() {
+        let state = state();
+        let tester = member(&state, "Tester-1");
+        let builder = member(&state, "Builder-1");
+        let lead = lead();
+        let report = FactoryAction::Report { task: 1, candidate: "A".into(), results: vec![], note: String::new() };
+        let handover = FactoryAction::Handover { task: 1, note: String::new() };
+        let limits = FactoryAction::SetLimits { limits: state.limits.clone() };
+        let answer = FactoryAction::AnswerAccess {
+            grant: "g".into(),
+            revision: 1,
+            answer: GrantAnswer::ApproveOnce,
+            note: None,
+        };
+        let undo = FactoryAction::UndoChange { change: "c".into() };
+        let post = FactoryAction::Post { task: None, text: "x".into(), reply_to: None, proof: vec![], pin: None };
+        let decide = FactoryAction::Decide { decision: "d".into(), revision: 1, option: "keep".into(), note: None };
+        // action, person, lead, builder, tester, host
+        let table = [
+            (&report, [false, false, false, true, false]),
+            (&handover, [false, false, true, false, false]),
+            (&limits, [true, false, false, false, false]),
+            (&answer, [true, true, false, false, false]),
+            (&undo, [true, false, false, false, false]),
+            (&post, [true, true, true, true, true]),
+            (&decide, [true, false, false, false, false]),
+        ];
+        for (action, allowed) in table {
+            for (actor, allowed) in [&Actor::Person, &lead, &builder, &tester, &Actor::Host].into_iter().zip(allowed) {
+                assert_eq!(check(&state, actor, action).is_ok(), allowed, "{actor:?} {action:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_role_comes_from_the_roster_not_from_the_caller() {
+        let mut state = state();
+        let hat = Actor::Member { name: "Builder-1".into(), role: Role::Tester };
+        let report = FactoryAction::Report { task: 1, candidate: "A".into(), results: vec![], note: String::new() };
+        assert!(check(&state, &hat, &report).is_err());
+        let gone = member(&state, "Tester-1");
+        state.member_mut("Tester-1").unwrap().state = MemberState::Gone;
+        assert!(check(&state, &gone, &report).is_err());
+    }
+
+    #[test]
+    fn a_board_that_only_shows_another_tool_changes_nothing() {
+        let mut state = state();
+        state.external = ExternalMode::Inspect;
+        assert!(check(&state, &Actor::Person, &FactoryAction::Resume).is_err());
+        assert!(check(&state, &Actor::Person, &FactoryAction::DismissRecap).is_ok());
+    }
+
+    #[test]
+    fn a_specialist_with_new_tools_is_the_persons_decision() {
+        let mut state = state();
+        state.team[0].tools = vec!["Read".into(), "Browser".into()];
+        let add = |tool: &str| FactoryAction::AddSpecialist {
+            name: "Accessibility".into(),
+            responsibility: "Keyboard use".into(),
+            tools: vec![tool.into()],
+        };
+        assert!(check(&state, &lead(), &add("Browser")).is_ok());
+        assert!(check(&state, &lead(), &add("Payments")).is_err());
+        assert!(check(&state, &Actor::Person, &add("Payments")).is_ok());
+    }
+
+    #[test]
+    fn paths() {
+        assert!(covers("src/checkout/**", "src/checkout/a/b.ts"));
+        assert!(covers("src/checkout", "src/checkout/a.ts"));
+        assert!(!covers("src/check", "src/checkout/a.ts"));
+        assert!(!covers("src/*.ts", "src/a/b.ts"));
+        assert!(!covers("**", "../outside"));
+        assert!(!covers("**", "/etc/passwd"));
+        assert!(overlap("src/**", "src/checkout/a.ts"));
+        assert!(overlap("src/checkout/**", "src"));
+        assert!(!overlap("src/checkout/**", "src/layout/**"));
+        assert!(within("src/layout/a.ts", "src/layout/**"));
+        assert!(within("src/layout/x/**", "src/layout/**"));
+        assert!(!within("src/**", "src/layout/**"));
+    }
+
+    #[test]
+    fn what_the_lead_may_grant() {
+        let state = state();
+        for (action, target, allowed) in [
+            ("Edit", "src/layout/inset.ts", true),
+            ("Edit", "src/checkout/a.ts", true),
+            ("Edit", "src/payments/charge.ts", false),
+            ("Edit", "src/payments/rules/hold.ts", false),
+            ("Edit", "src/**", false),
+            ("Edit", "../other/a.ts", false),
+            ("Edit", ".openidea/factory/checks.lock", false),
+            ("Read", "src/payments/charge.ts", true),
+            ("Read", "config/.env", false),
+            ("Start a browser", "slow-connection runs", true),
+            ("Publish", "the site", false),
+            ("Send", "an email to a guest", false),
+            ("Delete", "the staging database", false),
+            ("Delete", "src/checkout/old.ts", true),
+        ] {
+            assert_eq!(lead_may_grant(&state, action, target).is_ok(), allowed, "{action} {target}");
+        }
+    }
+
+    #[test]
+    fn what_a_builder_may_write() {
+        let mut state = state();
+        let mut task = crate::state::TaskRecord::new(1, "Checkout", 0.0);
+        task.may_touch = vec!["src/checkout/**".into()];
+        state.tasks.insert(1, task);
+        assert_eq!(may_write(&state, "Builder-1", 1, "src/checkout/a.ts"), Access::Standing);
+        assert!(matches!(may_write(&state, "Builder-1", 1, "src/layout/a.ts"), Access::Refused(_)));
+        assert!(matches!(may_write(&state, "Builder-1", 1, ".openidea/factory/plan.md"), Access::Refused(_)));
+        state.grants.push(Grant {
+            id: "g".into(),
+            task: 1,
+            by: "Builder-1".into(),
+            action: "Edit".into(),
+            target: "src/layout/a.ts".into(),
+            why: String::new(),
+            until: String::new(),
+            state: GrantState::Active,
+            asked_ms: 0.0,
+            answered_ms: None,
+            ended_ms: None,
+            answered_by: Some("Lead".into()),
+            note: None,
+            used: None,
+            revision: 1,
+        });
+        assert_eq!(may_write(&state, "Builder-1", 1, "src/layout/a.ts"), Access::Grant("g".into()));
+        assert!(matches!(may_write(&state, "Builder-2", 1, "src/layout/a.ts"), Access::Refused(_)));
+        state.grants[0].state = GrantState::Ended;
+        assert!(matches!(may_write(&state, "Builder-1", 1, "src/layout/a.ts"), Access::Refused(_)));
+    }
+}

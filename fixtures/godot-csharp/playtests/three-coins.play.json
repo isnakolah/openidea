@@ -1,0 +1,20 @@
+{
+  "name": "Three coins",
+  "seed": 7,
+  "size": [640, 360],
+  "ticks": 220,
+  "input": [
+    { "at": 10, "key": "KeyD", "for": 43 },
+    { "at": 60, "key": "KeyS", "for": 30 },
+    { "at": 92, "key": "KeyA", "for": 12 },
+    { "at": 106, "key": "KeyS", "for": 13 },
+    { "at": 121, "key": "KeyA", "for": 31 },
+    { "at": 190, "key": "KeyR", "for": 3 }
+  ],
+  "expect": [
+    { "check": "The first coin gives 10", "at": 60, "node": ".", "property": "Score", "equals": 10 },
+    { "check": "Collect 3 coins: score should be 30", "by": 180, "node": ".", "property": "Score", "equals": 30 },
+    { "check": "Collect 3 coins: score should be 30", "at": 185, "node": "Hud/Score", "property": "text", "equals": "Score 30" },
+    { "check": "A restart sets the score back to 0", "at": 215, "node": ".", "property": "Score", "equals": 0 }
+  ]
+}

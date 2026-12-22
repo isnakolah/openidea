@@ -1,0 +1,1609 @@
+//! One project's running factory: does what its changes ask of the host and tells it what came of
+//! it.
+//!
+//! An effect may have happened already when it is handed out again, so every one is looked for
+//! first: a session by its seat, a message by the mark in it, a workspace by its folder, a landing
+//! by the trailer of its commit. Effects of one member, and everything that moves the branch, run
+//! in the order they were made; the rest runs side by side.
+
+use super::permit::{self, Ground};
+use super::resources::{self, Places, Sampler};
+use super::{FactoryService, Listed, design, erase, git, landing, now_ms, prompts, serving, skills, tools, versions};
+use crate::Host;
+use ide_agent::{
+    AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentStatus, AgentTask, AgentTaskFactory, FactoryCall,
+    Isolation, NewAgentTask,
+};
+use ide_core::event::{IdeEvent, NotifyLevel};
+use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
+use ide_factory::limits::{self, SpendReport};
+use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
+use ide_factory::{
+    Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, Member, MemberState, Message, Role,
+    State, TaskState, engine,
+};
+use parking_lot::Mutex;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Weak};
+use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
+
+const SUBSCRIBER: &str = "__factory__";
+const TICK: Duration = Duration::from_secs(5);
+const MEASURE: Duration = Duration::from_secs(30);
+const READ_SOURCES: Duration = Duration::from_secs(15 * 60);
+/// After a reading that failed, so that a connection that came back is noticed.
+const READ_AGAIN: Duration = Duration::from_secs(2 * 60);
+const LOOK_FOR_EDITS: Duration = Duration::from_secs(60);
+/// A session has this long to begin its turn.
+const TO_BEGIN: Duration = Duration::from_secs(180);
+/// A turn that ends when its member is taken off or paused has this long to end by itself.
+const TO_END: Duration = Duration::from_secs(20);
+/// How soon an agent that was told to stop answers.
+const CANCELLED: Duration = Duration::from_secs(5);
+/// Turns that may end with the work still open before the member counts as stuck.
+const REMINDERS: u32 = 2;
+/// Times a session that failed in the middle of its work goes on by itself.
+const RECOVERIES: u32 = 3;
+/// A provider that doesn't say when its limit ends is asked again after this.
+const LIMIT_UNKNOWN_MS: f64 = 15.0 * 60_000.0;
+
+/// What the host keeps about the session behind a member.
+#[derive(Clone, Debug)]
+struct Seated {
+    session: String,
+    status: AgentStatus,
+    reminders: u32,
+    recoveries: u32,
+    /// The step the record has now.
+    step: Option<String>,
+    renewed: Option<Instant>,
+    /// Goes on then: the usage limit of its provider was reached.
+    limited_until: Option<f64>,
+    /// Told on purpose to stop, so its end is nobody's failure.
+    stopping: bool,
+}
+
+impl Seated {
+    fn new(session: String) -> Self {
+        Self {
+            session,
+            status: AgentStatus::Ready,
+            reminders: 0,
+            recoveries: 0,
+            step: None,
+            renewed: None,
+            limited_until: None,
+            stopping: false,
+        }
+    }
+}
+
+pub struct Running {
+    pub factory: Factory,
+    pub places: Places,
+    /// Names the project in the seats of its sessions.
+    pub key: String,
+    host: Weak<Host>,
+    runtime: tokio::runtime::Handle,
+    stop: CancellationToken,
+    /// Names this run of the host in cost reports.
+    run: String,
+    seats: Mutex<BTreeMap<String, Seated>>,
+    lanes: Mutex<HashMap<String, mpsc::UnboundedSender<Effect>>>,
+    sampler: Arc<Mutex<Sampler>>,
+    /// Calls the hook let through on a grant, for the permission request of the same call.
+    let_through: Mutex<HashMap<(String, String), Instant>>,
+    events: mpsc::UnboundedSender<AgentEvent>,
+    subscribed: Mutex<Weak<AgentManager>>,
+    listed: Mutex<Option<Listed>>,
+    works: bool,
+    /// The share of the allowed cores a member's builds take, for agents that start from now on.
+    env: Mutex<Vec<(String, String)>>,
+    /// The process of each member's agent, where the agent tells.
+    pids: Mutex<BTreeMap<String, u32>>,
+    /// What was in no commit when a turn ended in a workspace: work of agents, not of the person.
+    left: Mutex<HashMap<PathBuf, BTreeSet<String>>>,
+    /// When the connected sources are read again.
+    read_at: Mutex<Instant>,
+    /// This process has the record and its factory something to do.
+    busy: AtomicBool,
+}
+
+impl Running {
+    /// Begins the work of an open factory. It goes on until [`Self::shut`]. Without `works` it only
+    /// answers and records.
+    pub fn start(host: &Arc<Host>, factory: Factory, places: Places, key: String, works: bool) -> Arc<Self> {
+        let (events, incoming) = mpsc::unbounded_channel();
+        let running = Arc::new(Self {
+            factory,
+            places,
+            key,
+            host: Arc::downgrade(host),
+            runtime: host.runtime.clone(),
+            stop: CancellationToken::new(),
+            run: uuid::Uuid::new_v4().simple().to_string(),
+            seats: Mutex::default(),
+            lanes: Mutex::default(),
+            sampler: Arc::default(),
+            let_through: Mutex::default(),
+            events,
+            subscribed: Mutex::default(),
+            listed: Mutex::default(),
+            works,
+            env: Mutex::default(),
+            pids: Mutex::default(),
+            left: Mutex::default(),
+            read_at: Mutex::new(Instant::now() + READ_AGAIN),
+            busy: AtomicBool::new(false),
+        });
+        super::spawn(&host.runtime, running.clone().work());
+        super::spawn(&host.runtime, running.clone().listen(incoming));
+        running
+    }
+
+    /// Ends the work at once; the agents end with the host.
+    pub fn halt(&self) {
+        self.stop.cancel();
+    }
+
+    /// Agents may run here now.
+    fn may_work(&self) -> bool {
+        self.works && self.host().is_ok_and(|host| super::trusted(&host, &self.places.root))
+    }
+
+    /// Stops the work here and lets the members end their turn. Everything is on record: the next
+    /// host goes on from there.
+    pub async fn shut(self: &Arc<Self>) {
+        self.stop.cancel();
+        let sessions: Vec<String> = self.seats.lock().values().map(|s| s.session.clone()).collect();
+        let agents = self.subscribed.lock().upgrade();
+        if let Some(agents) = agents {
+            agents.unsubscribe(SUBSCRIBER);
+            self.end_turns(&agents, &sessions).await;
+            agents.detach_factory();
+        }
+        if let Err(e) = self.factory.close().await {
+            tracing::warn!("factory: closing: {}", e.message);
+        }
+    }
+
+    pub fn build_env(&self) -> Vec<(String, String)> {
+        self.env.lock().clone()
+    }
+
+    pub fn agent_started(&self, member: &str, pid: u32) {
+        self.pids.lock().insert(member.to_owned(), pid);
+        self.runtime.spawn_blocking(move || resources::step_back(pid));
+    }
+
+    /// The agents that still run, for measuring.
+    fn agent_pids(&self) -> Vec<(Option<String>, u32)> {
+        let mut pids = self.pids.lock();
+        pids.retain(|_, pid| ide_core::process::process_alive(*pid));
+        pids.iter().map(|(member, pid)| (Some(member.clone()), *pid)).collect()
+    }
+
+    pub fn is_busy(&self) -> bool {
+        self.busy.load(Ordering::Acquire)
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.stop.is_cancelled()
+    }
+
+    pub fn runtime(&self) -> &tokio::runtime::Handle {
+        &self.runtime
+    }
+
+    fn host(&self) -> IdeResult<Arc<Host>> {
+        self.host.upgrade().ok_or_else(|| IdeError::unavailable("The host is closing"))
+    }
+
+    pub fn paths(&self) -> FactoryPaths {
+        FactoryPaths { root: self.places.root.clone(), data: self.places.data.clone() }
+    }
+
+    fn agents_now(&self) -> IdeResult<Arc<AgentManager>> {
+        let host = self.host()?;
+        host.automations.factory_agents(&host, &self.places.root)
+    }
+
+    /// The project's agents: those of its window, else ones without a window. A window that opened
+    /// or closed may have brought others.
+    fn agents(self: &Arc<Self>) -> IdeResult<Arc<AgentManager>> {
+        if self.is_stopped() {
+            return Err(IdeError::unavailable("The factory is stopping"));
+        }
+        let agents = self.agents_now()?;
+        self.attach(&agents);
+        Ok(agents)
+    }
+
+    fn attach(self: &Arc<Self>, agents: &Arc<AgentManager>) {
+        let mut subscribed = self.subscribed.lock();
+        if !subscribed.upgrade().is_some_and(|known| Arc::ptr_eq(&known, agents)) {
+            agents.attach_factory(Arc::new(tools::Seats(Arc::downgrade(self))));
+            let events = self.events.clone();
+            agents.subscribe_as(
+                SUBSCRIBER,
+                Arc::new(move |event| {
+                    let _ = events.send(event);
+                }),
+            );
+            *subscribed = Arc::downgrade(agents);
+        }
+    }
+
+    /// The session that is `member` now.
+    pub fn holder(&self, member: &str) -> Option<String> {
+        self.seats.lock().get(member).map(|s| s.session.clone())
+    }
+
+    fn sit(&self, member: &str, session: &str) {
+        let mut seats = self.seats.lock();
+        if seats.get(member).is_none_or(|s| s.session != session) {
+            seats.insert(member.to_owned(), Seated::new(session.to_owned()));
+        }
+    }
+
+    /// The member did something on the board: it is neither stuck nor failing.
+    pub fn acted(&self, member: &str) {
+        if let Some(seat) = self.seats.lock().get_mut(member) {
+            seat.reminders = 0;
+            seat.recoveries = 0;
+        }
+    }
+
+    pub fn ground(&self, session: &str) -> IdeResult<Ground> {
+        let agents = self.agents_now()?;
+        let task = agents.task_snapshot(session).ok_or_else(|| IdeError::not_found("This session has ended"))?;
+        Ok(Ground {
+            worktree: task.cwd.0,
+            root: self.places.root.clone(),
+            worktrees: self.places.worktrees.clone(),
+            data: self.places.data.clone(),
+            home: dirs::home_dir(),
+        })
+    }
+
+    /// Whether a call of a member may run. What it uses an access for goes on record.
+    pub async fn permit(&self, session: &str, seat: &AgentTaskFactory, call: &FactoryCall) -> IdeResult<()> {
+        let ground = self.ground(session)?;
+        let holder = self.holder(&seat.member);
+        // The agent asks for permission for a call its hook has just let through.
+        let line = call.input.get("command").and_then(|c| c.as_str()).unwrap_or_default().to_owned();
+        let same = (session.to_owned(), format!("{} {line}", call.tool.as_deref().unwrap_or_default()));
+        let hook = call.kind.is_none();
+        if !hook && self.let_through.lock().remove(&same).is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
+            return Ok(());
+        }
+        let used = self
+            .factory
+            .read(|state| permit::permit(state, holder.as_deref(), session, seat, &ground, call))
+            .await?
+            .map_err(IdeError::invalid)?;
+        if used.is_empty() {
+            return Ok(());
+        }
+        let what = if line.is_empty() { call.tool.clone().unwrap_or_default() } else { line };
+        self.factory.record(|c| used.iter().try_for_each(|grant| engine::use_access(c, grant, &what))).await?;
+        if hook {
+            self.let_through.lock().insert(same, Instant::now());
+        }
+        Ok(())
+    }
+
+    /// Ends `cancel` with the factory; until the guard is dropped.
+    pub fn stop_with(&self, cancel: &CancellationToken) -> impl Drop + use<> {
+        struct Guard(tokio::task::JoinHandle<()>);
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                self.0.abort();
+            }
+        }
+        let (stop, cancel) = (self.stop.clone(), cancel.clone());
+        Guard(super::spawn(&self.runtime, async move {
+            stop.cancelled().await;
+            cancel.cancel();
+        }))
+    }
+
+    /// The windows on the project or one of its worktrees.
+    fn tell(&self, event: &IdeEvent) {
+        let Ok(host) = self.host() else { return };
+        for project in host.projects() {
+            if !project.light && versions::same(&super::home(&project), &self.places.root) {
+                project.sink.emit(event.clone());
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // The loop
+
+    async fn work(self: Arc<Self>) {
+        let mut changed = self.factory.changed();
+        let mut tick = tokio::time::interval(TICK);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let (mut measured, mut looked) = (Instant::now(), Instant::now());
+        let mut writes = false;
+        loop {
+            if self.may_work() {
+                match self.factory.take_effects().await {
+                    Ok(effects) => effects.into_iter().for_each(|effect| self.queue(effect)),
+                    Err(e) => tracing::warn!("factory: reading what to do: {}", e.message),
+                }
+            }
+            erase(self.list()).await;
+            tokio::select! {
+                _ = self.stop.cancelled() => return,
+                event = changed.recv() => {
+                    use tokio::sync::broadcast::error::RecvError;
+                    match event {
+                        Ok((revision, tasks)) => self.tell(&IdeEvent::FactoryChanged { revision, tasks }),
+                        // The window reads everything again.
+                        Err(RecvError::Lagged(_)) => {
+                            let revision = self.factory.read(|s| s.revision).await.unwrap_or_default();
+                            self.tell(&IdeEvent::FactoryChanged { revision, tasks: Vec::new() });
+                        }
+                        Err(RecvError::Closed) => return,
+                    }
+                }
+                _ = tick.tick() => {
+                    if self.host().is_ok_and(|host| FactoryService::is_wanted(&host, &self.places.data)) {
+                        erase(self.shut()).await;
+                        if let Ok(host) = self.host() {
+                            host.factory.forget(&self.places.root);
+                        }
+                        return;
+                    }
+                    if !self.may_work() {
+                        continue;
+                    }
+                    // Also takes over when the process that had the record is gone.
+                    if let Err(e) = self.factory.tick().await {
+                        tracing::warn!("factory: {}", e.message);
+                    }
+                    if !self.factory.is_writer().await {
+                        if let Ok(host) = self.host() {
+                            FactoryService::ask_for(&host, &self.places.data);
+                            FactoryService::stand_by(&host, &self.places.data);
+                        }
+                        writes = false;
+                        continue;
+                    }
+                    if !std::mem::replace(&mut writes, true)
+                        && let Ok(host) = self.host()
+                    {
+                        FactoryService::has_it(&host, &self.places.data);
+                        let running = self.clone();
+                        super::spawn(&self.runtime, async move {
+                            let stop = running.stop.clone();
+                            if let Err(e) = erase(design::start(&running.factory, &running.paths(), stop)).await {
+                                tracing::warn!("factory: starting the design book: {}", e.message);
+                            }
+                        });
+                    }
+                    erase(self.tick()).await;
+                    if measured.elapsed() >= MEASURE {
+                        measured = Instant::now();
+                        erase(self.note_addresses()).await;
+                        if let Err(e) = erase(self.close_leftovers()).await {
+                            tracing::warn!("factory: closing earlier sessions: {}", e.message);
+                        }
+                        if let Ok(host) = self.host()
+                            && let Err(e) =
+                                erase(resources::measure(&host, &self.factory, &self.sampler, &self.places, self.agent_pids())).await
+                        {
+                            tracing::warn!("factory: measuring: {}", e.message);
+                        }
+                    }
+                    self.read_sources();
+                    if looked.elapsed() >= LOOK_FOR_EDITS {
+                        looked = Instant::now();
+                        if let Err(e) = erase(self.look_for_edits()).await {
+                            tracing::warn!("factory: looking for edits: {}", e.message);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Keeps what is known of the factory without opening it.
+    async fn list(&self) {
+        let Ok(now) = self.factory.read(|s| Listed::of(&self.places.root, s)).await else { return };
+        let writes = self.factory.is_writer().await;
+        self.busy.store(writes && now.active, Ordering::Release);
+        if !writes {
+            return;
+        }
+        let before = self.listed.lock().replace(now.clone());
+        if before.as_ref() == Some(&now) {
+            return;
+        }
+        if let Err(e) = now.write(&self.places.data) {
+            tracing::warn!("factory: listing {}: {}", self.places.root.display(), e.message);
+        }
+        // Whether this computer has something to start after a restart.
+        if self.works
+            && before.is_none_or(|b| b.active != now.active)
+            && let Ok(host) = self.host()
+        {
+            let synced = self.runtime.spawn_blocking(move || host.automations.sync_boot_service(&host));
+            let _ = synced.await;
+        }
+    }
+
+    /// Reads the connected sources now and then while a window shows the project. A reading that
+    /// fails is tried again; the sources themselves show from when they are.
+    fn read_sources(self: &Arc<Self>) {
+        {
+            let mut at = self.read_at.lock();
+            if Instant::now() < *at {
+                return;
+            }
+            *at = Instant::now() + READ_SOURCES;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            tokio::select! {
+                _ = running.stop.cancelled() => {}
+                read = erase(running.refresh_sources()) => if let Err(e) = read {
+                    tracing::info!("factory: reading the connected sources: {}", e.message);
+                    *running.read_at.lock() = Instant::now() + READ_AGAIN;
+                },
+            }
+        });
+    }
+
+    /// Without a window nothing is read: its sign-ins and connections are the window's.
+    async fn refresh_sources(&self) -> IdeResult<()> {
+        let host = self.host()?;
+        let Some((window, _)) = host.window_project(&self.places.root) else { return Ok(()) };
+        host.factory.discovery().refresh(&host, &window, &self.paths(), &self.factory).await
+    }
+
+    /// Ends sessions a start left behind when its task went on without it: the member has another
+    /// one, or none, by now.
+    async fn close_leftovers(self: &Arc<Self>) -> IdeResult<()> {
+        let agents = self.agents()?;
+        let ours: Vec<AgentTask> = agents
+            .factory_members()
+            .into_iter()
+            .filter(|t| t.status != AgentStatus::Archived && t.factory.as_ref().is_some_and(|f| f.project == self.key))
+            .collect();
+        let known: BTreeMap<String, (Option<u32>, Option<String>)> = self
+            .factory
+            .read(|s| {
+                let there = s.members.iter().filter(|m| m.state != MemberState::Gone);
+                there.map(|m| (m.name.clone(), (m.task, m.session.clone()))).collect()
+            })
+            .await?;
+        for task in ours {
+            let Some(seat) = task.factory.as_deref() else { continue };
+            let current = self.holder(&seat.member).as_deref() == Some(&task.id)
+                || known
+                    .get(&seat.member)
+                    .is_some_and(|(at, session)| *at == seat.task || session.as_deref() == Some(&task.id));
+            if current {
+                continue;
+            }
+            let _ = agents.cancel(&task.id, None);
+            agents.archive(&task.id)?;
+        }
+        Ok(())
+    }
+
+    /// Where the result of a task runs now, from its workspace.
+    async fn note_addresses(&self) {
+        let read = self.factory.read(|s| {
+            let of =
+                |t: &TaskRecord| Some((t.card.id, t.workspace.path.as_ref()?.0.clone(), t.workspace.running.clone()));
+            s.tasks.values().filter_map(of).filter(|(_, path, _)| *path != self.places.root).collect::<Vec<_>>()
+        });
+        let Ok(known) = read.await else { return };
+        if known.is_empty() {
+            return;
+        }
+        let folders = known.iter().map(|(id, path, _)| (*id, path.clone())).collect();
+        let Ok(now) = super::blocking(move || Ok(serving::addresses(folders))).await else { return };
+        let changed: Vec<(u32, Option<String>)> = known
+            .into_iter()
+            .map(|(id, _, before)| (id, before, now.get(&id).cloned()))
+            .filter(|(_, before, now)| before != now)
+            .map(|(id, _, now)| (id, now))
+            .collect();
+        if changed.is_empty() {
+            return;
+        }
+        let noted = self.factory.record(|c| {
+            for (id, address) in changed {
+                if let Some(t) = c.state.tasks.get_mut(&id) {
+                    t.workspace.running = address;
+                    c.touch(id);
+                }
+            }
+            Ok(())
+        });
+        if let Err(e) = noted.await {
+            tracing::warn!("factory: noting what runs: {}", e.message);
+        }
+    }
+
+    fn queue(self: &Arc<Self>, effect: Effect) {
+        let lane = match &effect.kind {
+            EffectKind::StartWork { member } | EffectKind::Wake { member, .. } | EffectKind::Release { member } => {
+                format!("member {member}")
+            }
+            // The branch moves for one at a time.
+            EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
+            EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } => "folders".into(),
+            EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
+            EffectKind::Notify { .. } => "notify".into(),
+            EffectKind::RefreshSources | EffectKind::ResolveSkills => "read".into(),
+        };
+        let mut lanes = self.lanes.lock();
+        let sender = lanes.entry(lane).or_insert_with(|| {
+            let (sender, mut effects) = mpsc::unbounded_channel::<Effect>();
+            let running = self.clone();
+            super::spawn(&self.runtime, async move {
+                loop {
+                    let effect = tokio::select! {
+                        _ = running.stop.cancelled() => return,
+                        effect = effects.recv() => effect,
+                    };
+                    let Some(effect) = effect else { return };
+                    // A stopped one stays open and is looked up by the next host.
+                    let outcome = tokio::select! {
+                        _ = running.stop.cancelled() => return,
+                        outcome = erase(running.perform(&effect)) => outcome,
+                    };
+                    let outcome = outcome.unwrap_or_else(|e| EffectOutcome::Failed { reason: e.message });
+                    if let EffectOutcome::Failed { reason } = &outcome {
+                        tracing::warn!("factory: {:?} failed: {reason}", effect.kind);
+                    }
+                    if let Err(e) = running.factory.finish_effect(&effect.id, outcome).await {
+                        tracing::error!("factory: recording the end of an effect: {}", e.message);
+                    }
+                }
+            });
+            sender
+        });
+        let _ = sender.send(effect);
+    }
+
+    async fn perform(self: &Arc<Self>, effect: &Effect) -> IdeResult<EffectOutcome> {
+        match &effect.kind {
+            EffectKind::StartWork { member } => erase(self.start_work(effect, member)).await,
+            EffectKind::Wake { member, deliveries } => erase(self.wake(effect, member, deliveries)).await,
+            EffectKind::Release { member } => erase(self.release(member)).await,
+            EffectKind::PauseAll => erase(self.pause()).await,
+            EffectKind::ResumeAll => erase(self.resume(&effect.id)).await,
+            EffectKind::Integrate { candidate } => {
+                let task = effect.task.ok_or_else(|| IdeError::internal("a landing without a task"))?;
+                let outcome = erase(landing::integrate(self, task, candidate, &self.stop)).await?;
+                if let EffectOutcome::Integrated { landing } = &outcome {
+                    erase(self.keep_version(Some(task), &landing.commit, None)).await?;
+                    self.sampler.lock().disk_changed();
+                } else if matches!(outcome, EffectOutcome::Rejected { .. }) {
+                    landing::forget(self, task).await;
+                }
+                Ok(outcome)
+            }
+            EffectKind::RestoreVersion { version } => {
+                let (root, state) = (self.places.root.clone(), self.factory.read(State::clone).await?);
+                let (version, id) = (*version, effect.id.clone());
+                let commit = super::blocking(move || versions::restore(&root, &state, version, &id)).await?;
+                erase(self.keep_version(None, &commit, Some(version))).await?;
+                Ok(EffectOutcome::Restored { commit })
+            }
+            EffectKind::RecreateWorkspace => {
+                let record = self.record_of(effect.task).await?;
+                let places = self.places.clone();
+                let made = super::blocking(move || versions::recreate(&places.root, &places.worktrees, &record));
+                Ok(EffectOutcome::Workspace { workspace: made.await? })
+            }
+            EffectKind::CleanUp { task } => {
+                let host = self.host()?;
+                let receipt = erase(resources::clean_up(&host, &self.factory, &self.places, *task, &effect.id)).await?;
+                self.sampler.lock().disk_changed();
+                Ok(EffectOutcome::Cleaned { receipt })
+            }
+            EffectKind::Notify { title, text, .. } => {
+                self.tell(&IdeEvent::Notify {
+                    level: NotifyLevel::Info,
+                    title: title.clone(),
+                    body: (!text.is_empty()).then(|| text.clone()),
+                });
+                Ok(EffectOutcome::Done)
+            }
+            EffectKind::RefreshSources => {
+                // Nothing the person has to decide: it is read again later.
+                if let Err(e) = erase(self.refresh_sources()).await {
+                    tracing::info!("factory: reading the connected sources: {}", e.message);
+                    *self.read_at.lock() = Instant::now() + READ_AGAIN;
+                }
+                Ok(EffectOutcome::Done)
+            }
+            EffectKind::ResolveSkills => {
+                erase(skills::refresh(&self.factory, &self.paths(), dirs::home_dir())).await?;
+                Ok(EffectOutcome::Done)
+            }
+        }
+    }
+
+    async fn record_of(&self, task: Option<u32>) -> IdeResult<TaskRecord> {
+        let task = task.ok_or_else(|| IdeError::internal("the effect names no task"))?;
+        let record = self.factory.read(|s| s.tasks.get(&task).cloned()).await?;
+        record.ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))
+    }
+
+    /// Keeps the commit of the version that is about to be recorded. Only this lane makes
+    /// versions, so the next number is its own.
+    async fn keep_version(&self, task: Option<u32>, commit: &str, restores: Option<u32>) -> IdeResult<()> {
+        let known = self
+            .factory
+            .read(|s| {
+                let proof: BTreeSet<String> = task
+                    .and_then(|t| s.tasks.get(&t))
+                    .map(|t| t.checks.iter().flat_map(|k| k.proof.iter().map(|p| p.digest.clone())).collect())
+                    .unwrap_or_default();
+                if s.versions.iter().any(|v| v.commit == commit) {
+                    return None;
+                }
+                let title = match (task.and_then(|t| s.tasks.get(&t)), restores) {
+                    (Some(t), _) => t.card.title.clone(),
+                    (None, Some(version)) => format!("Back to Version {version}"),
+                    (None, None) => String::new(),
+                };
+                Some(versions::Manifest {
+                    version: s.next_version(),
+                    task,
+                    title,
+                    at_ms: now_ms(),
+                    restores,
+                    proof: proof.into_iter().collect(),
+                })
+            })
+            .await?;
+        let Some(manifest) = known else { return Ok(()) };
+        let (root, commit) = (self.places.root.clone(), commit.to_owned());
+        super::blocking(move || versions::make(&root, &commit, &manifest)).await.map(drop)
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Members at work
+
+    async fn start_work(self: &Arc<Self>, effect: &Effect, name: &str) -> IdeResult<EffectOutcome> {
+        let task = effect.task.ok_or_else(|| IdeError::internal("work without a task"))?;
+        let state = self.factory.read(State::clone).await?;
+        let (Some(member), Some(record)) = (state.member(name), state.tasks.get(&task)) else {
+            return Ok(EffectOutcome::Done);
+        };
+        // It was taken back in the meantime.
+        if record.holder() != Some(name) || member.state == MemberState::Gone {
+            return Ok(EffectOutcome::Done);
+        }
+        let agents = self.agents()?;
+        let candidate = (member.role == Role::Tester).then(|| record.candidate().map(|c| c.letter.clone())).flatten();
+        let workspace = self.workspace(&state, member, record).await?;
+        let seat = AgentTaskFactory {
+            project: self.key.clone(),
+            member: name.to_owned(),
+            role: role_id(member.role).into(),
+            task: Some(task),
+            candidate,
+        };
+        let at_work = state.members.iter().filter(|m| m.task.is_some()).count().max(1) as u32;
+        *self.env.lock() = resources::build_env(&state.limits, at_work);
+        let known = match self.seated(&agents, &seat, &workspace) {
+            Some(known) if self.takes_model(&agents, member, &known).await => Some(known),
+            Some(other) => {
+                agents.archive(&other.id)?;
+                None
+            }
+            None => None,
+        };
+        let session = match known {
+            Some(known) => known,
+            None => {
+                self.open_session(
+                    &agents,
+                    &state,
+                    member,
+                    seat,
+                    Some(&workspace),
+                    format!("#{task} {}", record.card.title),
+                )
+                .await?
+            }
+        };
+        self.leave_others(&agents, name, &session.id);
+        self.sit(name, &session.id);
+        let cut = effect.interrupted && self.was_cut(&agents, &session.id, &effect.id)?;
+        let mark = if cut { format!("{}-{}", effect.id, effect.attempts) } else { effect.id.clone() };
+        let text = prompts::work(&state, member, record, cut, &mark);
+        self.say(&agents, member, &session.id, &mark, text).await?;
+        Ok(EffectOutcome::Started {
+            member: name.to_owned(),
+            session: session.id,
+            worktree: Some(IpcPath(workspace)),
+            branch: session.branch,
+        })
+    }
+
+    /// The folder a member works in on `record`: the task's own workspace, or for a Tester a copy
+    /// of exactly the candidate.
+    async fn workspace(&self, state: &State, member: &Member, record: &TaskRecord) -> IdeResult<PathBuf> {
+        let id = record.card.id;
+        let (root, worktrees) = (self.places.root.clone(), self.places.worktrees.clone());
+        if member.role == Role::Tester {
+            let candidate = record.candidate().ok_or_else(|| IdeError::invalid(format!("#{id} has no candidate")))?;
+            let (at, commit) = (worktrees.join(check_folder(id, &candidate.letter)), candidate.commit.clone());
+            return super::blocking(move || {
+                git::detached(&root, &at, &commit)?;
+                Ok(at.join(git::project_folder(&root)?))
+            })
+            .await;
+        }
+        let (known, branch) = (record.workspace.path.clone(), record.workspace.branch.clone());
+        let base = git::branch_ref(&state.delegation.branch);
+        super::blocking(move || {
+            let folder = git::project_folder(&root)?;
+            if let Some(known) = known.map(|p| p.0).filter(|p| p.is_dir()) {
+                return Ok(known);
+            }
+            let branch = branch.unwrap_or_else(|| format!("factory/{id}"));
+            // A workspace that was begun, or whose folder is gone while its branch is there.
+            if let Some(there) = git::checkout_of(&root, &branch)? {
+                return Ok(there.join(folder));
+            }
+            let path = worktrees.join(format!("factory-{id}"));
+            std::fs::create_dir_all(&worktrees)?;
+            let repo = ide_vcs::Repo::discover(&root)?
+                .ok_or_else(|| IdeError::unavailable("The project is not in a Git repository"))?;
+            git::run(&root, &["worktree", "prune"])?;
+            if git::commit_of(&root, &git::branch_ref(&branch))?.is_some() {
+                repo.add_worktree(&path, &branch, None)?;
+            } else {
+                repo.add_worktree(&path, &base, Some(&branch))?;
+            }
+            if let Err(e) = repo.copy_worktree_config(&path, ide_vcs::copy_worktree_dependencies_enabled()) {
+                tracing::warn!("preparing {}: {}", path.display(), e.message);
+            }
+            Ok(path.join(folder))
+        })
+        .await
+    }
+
+    /// A session that already has this seat and folder.
+    fn seated(&self, agents: &AgentManager, seat: &AgentTaskFactory, workspace: &Path) -> Option<AgentTask> {
+        let mut all = agents.factory_members();
+        // An archived one may have been put away for its model.
+        all.sort_by_key(|t| t.status == AgentStatus::Archived);
+        let mut all = all.into_iter();
+        let known = all.find(|t| t.factory.as_deref() == Some(seat) && versions::same(&t.cwd.0, workspace))?;
+        if known.status == AgentStatus::Archived {
+            agents.unarchive(&known.id).ok()?;
+        }
+        Some(known)
+    }
+
+    /// Whether a session works with the member's model now; one that has another is changed to it
+    /// once its turn has ended.
+    async fn takes_model(&self, agents: &AgentManager, member: &Member, known: &AgentTask) -> bool {
+        if known.model.is_none() || member.model.is_none() || known.model == member.model {
+            return true;
+        }
+        self.end_turns(agents, std::slice::from_ref(&known.id)).await;
+        for choice in agents.member_choices(&known.provider, member.model.as_deref(), member.effort.as_deref()) {
+            if let Err(e) = agents.set_config(&known.id, &choice.id, choice.value.clone()).await {
+                tracing::info!("factory: {} starts again for its model: {}", member.label, e.message);
+                return false;
+            }
+        }
+        true
+    }
+
+    async fn open_session(
+        self: &Arc<Self>,
+        agents: &Arc<AgentManager>,
+        state: &State,
+        member: &Member,
+        seat: AgentTaskFactory,
+        workspace: Option<&Path>,
+        title: String,
+    ) -> IdeResult<AgentTask> {
+        let setup = state.team.iter().find(|r| r.role == member.role);
+        let provider = match setup.map(|r| r.provider.trim()).filter(|p| !p.is_empty()) {
+            Some(provider) => provider.to_owned(),
+            None => {
+                let known = agents.clone();
+                let first = super::blocking(move || Ok(known.providers().first().map(|p| p.id.clone()))).await?;
+                first.ok_or_else(|| IdeError::unavailable("No agent is installed on this computer"))?
+            }
+        };
+        let place = workspace.unwrap_or(&self.places.root).to_path_buf();
+        let (paths, at, library, role) = (self.paths(), place.clone(), state.skills.clone(), member.role);
+        let skilled =
+            super::blocking(move || skills::for_session(&paths, &at, dirs::home_dir().as_deref(), &library, role))
+                .await?;
+        let mut preface = prompts::role(state, member, &place);
+        if let Some(briefing) = &skilled.briefing {
+            preface.push('\n');
+            preface.push_str(briefing);
+        }
+        // The usual model first, then what the person set for when it is not available.
+        let mut models = vec![member.model.clone()];
+        models.extend(setup.map(|r| r.fallback.clone()).unwrap_or_default().into_iter().map(Some));
+        let mut why = IdeError::unavailable("The agent could not be started");
+        for (tried, model) in models.into_iter().enumerate() {
+            let request = NewAgentTask {
+                project_root: None,
+                prompt: AgentPrompt { text: title.clone(), ..Default::default() },
+                provider: provider.clone(),
+                config: agents.member_choices(&provider, model.as_deref(), member.effort.as_deref()),
+                isolation: if workspace.is_some() { Isolation::Worktree } else { Isolation::Local },
+                base: None,
+                worktree_path: workspace.map(|w| IpcPath(w.to_path_buf())),
+                mcp_overrides: BTreeMap::new(),
+                tool_profile: None,
+                skill_overrides: skilled.overrides.clone(),
+                memory_overrides: None,
+                idle: true,
+                ephemeral: false,
+                prompt_optimization: false,
+                swarm: false,
+            };
+            // The Lead's session is about everything, so its name says it all.
+            let title = if title == member.label { title.clone() } else { format!("{} · {title}", member.label) };
+            match agents.create_member(request, title, seat.clone(), preface.clone()).await {
+                Ok(made) => {
+                    let (name, pins, task) = (member.name.clone(), skilled.pins, seat.task);
+                    let other = (tried > 0).then(|| (model.clone(), why.message.clone()));
+                    self.factory
+                        .record(move |c| {
+                            if let Some(task) = task {
+                                ide_factory::skills::used(&mut c.state.skills, &pins, task, &name, c.now_ms);
+                            }
+                            if let (Some((model, why)), Some(m)) = (other, c.state.member_mut(&name)) {
+                                m.usual_model = m.usual_model.take().or(m.model.take());
+                                m.model = model;
+                                m.model_reason = Some(format!("The usual model was not available: {why}"));
+                            }
+                            Ok(())
+                        })
+                        .await?;
+                    return Ok(made);
+                }
+                Err(e) => why = e,
+            }
+        }
+        Err(why)
+    }
+
+    /// Whether the message `mark` names arrived and its turn ended with the host that sent it.
+    fn was_cut(&self, agents: &AgentManager, session: &str, mark: &str) -> IdeResult<bool> {
+        let works = |t: AgentTask| {
+            use AgentStatus as A;
+            matches!(t.status, A::Running | A::Starting | A::NeedsInput | A::Limited) || !t.queue.is_empty()
+        };
+        let reached = agents.message_reached(session, &prompts::marker(mark))? == Some(true);
+        Ok(reached && !agents.task_snapshot(session).is_some_and(works))
+    }
+
+    /// Sends `text` once: a message whose mark is already in the conversation is not repeated.
+    /// Returns when the agent has begun on it, or says why it didn't.
+    async fn say(
+        &self,
+        agents: &AgentManager,
+        member: &Member,
+        session: &str,
+        mark: &str,
+        text: String,
+    ) -> IdeResult<()> {
+        if agents.message_reached(session, &prompts::marker(mark))?.is_none() {
+            let now = agents.task_snapshot(session);
+            if let Some(task) =
+                now.as_ref().filter(|t| t.model.is_some() && member.model.is_some() && t.model != member.model)
+            {
+                for choice in agents.member_choices(&task.provider, member.model.as_deref(), member.effort.as_deref()) {
+                    if let Err(e) = agents.set_config(session, &choice.id, choice.value.clone()).await {
+                        tracing::warn!("factory: {} keeps its model: {}", member.label, e.message);
+                    }
+                }
+            }
+            if let Some(seat) = self.seats.lock().get_mut(&member.name) {
+                seat.stopping = false;
+                seat.reminders = 0;
+            }
+            agents.prompt(session, AgentPrompt { text, ..Default::default() }, false).await?;
+        }
+        let until = Instant::now() + TO_BEGIN;
+        loop {
+            let task = agents.task_snapshot(session).ok_or_else(|| IdeError::not_found("The session is gone"))?;
+            match task.status {
+                AgentStatus::Failed => {
+                    let why = task.error.unwrap_or_else(|| "it gave no reason".into());
+                    return Err(IdeError::unavailable(format!("The agent stopped: {why}")));
+                }
+                // It goes on by itself when the limit ends.
+                AgentStatus::Limited => return Ok(()),
+                AgentStatus::Archived => return Err(IdeError::unavailable("The session was archived")),
+                // Queued behind the turn that runs, or begun.
+                AgentStatus::Running | AgentStatus::NeedsInput => return Ok(()),
+                // A short turn may have ended already.
+                AgentStatus::Ready if agents.message_reached(session, &prompts::marker(mark))? == Some(true) => {
+                    return Ok(());
+                }
+                // The turn it waited behind was cancelled, and then nothing sends the queue.
+                AgentStatus::Ready => {
+                    let marker = prompts::marker(mark);
+                    if let Some(queued) = task.queue.iter().find(|q| q.prompt.text.contains(&marker)) {
+                        agents.send_queued_now(session, &queued.id).await?;
+                    }
+                }
+                AgentStatus::Starting => {}
+            }
+            if Instant::now() >= until {
+                return Err(IdeError::unavailable("The agent did not begin within three minutes"));
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// Earlier sessions of a member stop: one session is one member.
+    fn leave_others(&self, agents: &AgentManager, member: &str, session: &str) {
+        for task in agents.factory_members() {
+            let ours = task.factory.as_ref().is_some_and(|f| f.member == member && f.project == self.key);
+            if ours && task.id != session && task.status != AgentStatus::Archived {
+                let _ = agents.cancel(&task.id, None);
+                if let Err(e) = agents.archive(&task.id) {
+                    tracing::warn!("factory: closing an earlier session of {member}: {}", e.message);
+                }
+            }
+        }
+    }
+
+    async fn wake(self: &Arc<Self>, effect: &Effect, name: &str, deliveries: &[String]) -> IdeResult<EffectOutcome> {
+        let state = self.factory.read(State::clone).await?;
+        let Some(member) = state.member(name).filter(|m| m.state != MemberState::Gone) else {
+            return Ok(EffectOutcome::Done);
+        };
+        let agents = self.agents()?;
+        // What is still to be said; the rest was settled in the meantime.
+        let open: Vec<String> = deliveries
+            .iter()
+            .filter(|id| {
+                state.messages.iter().flat_map(|m| &m.deliveries).any(|d| {
+                    d.id == **id
+                        && matches!(
+                            d.state,
+                            DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::ForInformation
+                        )
+                })
+            })
+            .cloned()
+            .collect();
+        if open.is_empty() {
+            return Ok(EffectOutcome::Done);
+        }
+        let session = match self.session_to_wake(&agents, &state, member).await? {
+            Some(session) => session,
+            None => {
+                let seat = AgentTaskFactory {
+                    project: self.key.clone(),
+                    member: name.to_owned(),
+                    role: role_id(member.role).into(),
+                    task: None,
+                    candidate: None,
+                };
+                self.open_session(&agents, &state, member, seat, None, member.label.clone()).await?.id
+            }
+        };
+        self.sit(name, &session);
+        let mut left = Vec::new();
+        for id in &open {
+            if agents.message_reached(&session, &prompts::marker(id))?.is_none() {
+                left.push(id.clone());
+            }
+        }
+        // An edited message is said again to whoever works on it.
+        let edited = |id: &String| {
+            let mut all = state.messages.iter().filter(|m| m.edited_ms.is_some()).flat_map(|m| &m.deliveries);
+            all.any(|d| d.id == *id && d.state == DeliveryState::PickedUp)
+        };
+        let again: Vec<String> = open.iter().filter(|id| !left.contains(id) && edited(id)).cloned().collect();
+        if let Some(first) = left.first().cloned() {
+            left.extend(again);
+            self.say(&agents, member, &session, &first, prompts::wake(&state, member, &left)).await?;
+        } else if !again.is_empty() {
+            let text = prompts::wake(&state, member, &again);
+            agents.prompt(&session, AgentPrompt { text, ..Default::default() }, false).await?;
+        } else if effect.interrupted && self.was_cut(&agents, &session, &open[0])? {
+            let mark = format!("{}-{}", effect.id, effect.attempts);
+            let text = format!(
+                "{}\n\n{}",
+                prompts::wake(&state, member, &open),
+                prompts::go_on("You were cut off while you answered this.", &mark)
+            );
+            self.say(&agents, member, &session, &mark, text).await?;
+        }
+        let actor = Actor::Member { name: name.to_owned(), role: member.role };
+        for delivery in open {
+            let request =
+                FactoryRequest { id: format!("pickup-{delivery}"), action: FactoryAction::PickUp { delivery } };
+            // Someone may have settled it while the session began.
+            if let Err(e) = self.factory.act(actor.clone(), request).await {
+                tracing::debug!("factory: picking up for {name}: {}", e.message);
+            }
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    /// The session a member is talked to in: the one of its task, else the last one it had.
+    async fn session_to_wake(
+        &self,
+        agents: &AgentManager,
+        state: &State,
+        member: &Member,
+    ) -> IdeResult<Option<String>> {
+        let holder = self.holder(&member.name);
+        let ours: Vec<AgentTask> = agents
+            .factory_members()
+            .into_iter()
+            .filter(|t| t.factory.as_ref().is_some_and(|f| f.member == member.name && f.project == self.key))
+            .collect();
+        let known = holder.or_else(|| member.session.clone());
+        let last = ours.iter().find(|t| known.as_deref() == Some(&t.id));
+        let last = last.or_else(|| ours.iter().find(|t| t.factory.as_ref().is_some_and(|f| f.task == member.task)));
+        let Some(last) = last else { return Ok(None) };
+        // The workspace of a finished task may be cleaned away.
+        if !last.cwd.0.is_dir() {
+            return Ok(None);
+        }
+        // A Tester's copy is of one candidate; a question later is answered from the project.
+        let seat = last.factory.as_deref();
+        let over = seat
+            .and_then(|f| f.task)
+            .and_then(|t| state.tasks.get(&t))
+            .is_some_and(|t| t.card.state == TaskState::Done);
+        if over && member.task.is_none() {
+            return Ok(None);
+        }
+        if last.status == AgentStatus::Archived {
+            agents.unarchive(&last.id)?;
+        }
+        Ok(Some(last.id.clone()))
+    }
+
+    /// Asks the sessions to stop and waits a moment for their turns to end.
+    async fn end_turns(&self, agents: &AgentManager, sessions: &[String]) {
+        for seat in self.seats.lock().values_mut().filter(|s| sessions.contains(&s.session)) {
+            seat.stopping = true;
+        }
+        let busy = |id: &String| {
+            agents.task_snapshot(id).is_some_and(|t| {
+                matches!(t.status, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput)
+            })
+        };
+        // Every call is refused by now, so a turn normally ends by itself.
+        let until = Instant::now() + TO_END;
+        while Instant::now() < until && sessions.iter().any(busy) {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let cancelled: Vec<&String> = sessions.iter().filter(|id| busy(id)).collect();
+        for id in &cancelled {
+            let _ = agents.cancel(id, None);
+        }
+        // A message sent before the turn is over would wait behind it.
+        let until = Instant::now() + CANCELLED;
+        while Instant::now() < until && cancelled.iter().any(|id| busy(id)) {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }
+
+    async fn release(self: &Arc<Self>, name: &str) -> IdeResult<EffectOutcome> {
+        let agents = self.agents()?;
+        // It may have been given something new since.
+        let at_work = self.factory.read(|s| s.member(name).is_some_and(|m| m.task.is_some())).await?;
+        let Some(session) = self.holder(name).filter(|_| !at_work) else { return Ok(EffectOutcome::Done) };
+        self.end_turns(&agents, std::slice::from_ref(&session)).await;
+        let task = agents.task_snapshot(&session);
+        agents.archive(&session)?;
+        self.off_the_canvas(&[name.to_owned()]).await?;
+        {
+            let mut seats = self.seats.lock();
+            if seats.get(name).is_some_and(|s| s.session == session) {
+                seats.remove(name);
+            }
+        }
+        // A Tester's copy was only for its checks; what they proved is kept elsewhere.
+        if let Some(seat) = task.and_then(|t| t.factory).filter(|f| f.candidate.is_some())
+            && let (Some(task), Some(letter)) = (seat.task, seat.candidate)
+        {
+            let (root, at) = (self.places.root.clone(), self.places.worktrees.join(check_folder(task, &letter)));
+            if let Err(e) = super::blocking(move || git::drop_checkout(&root, &at)).await {
+                tracing::warn!("factory: removing a Tester's copy: {}", e.message);
+            }
+        }
+        Ok(EffectOutcome::Done)
+    }
+
+    /// The members stop; the Lead still answers. Their steps stay on record as begun.
+    async fn pause(self: &Arc<Self>) -> IdeResult<EffectOutcome> {
+        let agents = self.agents()?;
+        let leads: Vec<String> = self
+            .factory
+            .read(|s| s.members.iter().filter(|m| m.role == Role::Lead).map(|m| m.name.clone()).collect())
+            .await?;
+        let seats = self.seats.lock().clone();
+        let (names, sessions): (Vec<String>, Vec<String>) =
+            seats.into_iter().filter(|(name, _)| !leads.contains(name)).map(|(name, s)| (name, s.session)).unzip();
+        self.end_turns(&agents, &sessions).await;
+        self.off_the_canvas(&names).await?;
+        Ok(EffectOutcome::Done)
+    }
+
+    /// Members whose session ended hold no frame of the design book any more.
+    async fn off_the_canvas(&self, names: &[String]) -> IdeResult<()> {
+        let on = |s: &State| -> Vec<String> {
+            let there = |n: &&String| {
+                s.design.present.iter().any(|p| p.member == **n)
+                    || s.design.frames.iter().any(|f| f.holder.as_ref() == Some(*n))
+            };
+            names.iter().filter(there).cloned().collect()
+        };
+        let on = self.factory.read(on).await?;
+        if on.is_empty() {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                on.iter().for_each(|name| ide_factory::design::leave(c.state, name));
+                Ok(())
+            })
+            .await
+    }
+
+    /// Everyone who holds a task goes on from its last step.
+    async fn resume(self: &Arc<Self>, mark: &str) -> IdeResult<EffectOutcome> {
+        let state = self.factory.read(State::clone).await?;
+        let agents = self.agents()?;
+        let mut failed = None;
+        for member in state.members.iter().filter(|m| m.state != MemberState::Gone && m.role != Role::Lead) {
+            let Some(record) = member.task.and_then(|t| state.tasks.get(&t)) else { continue };
+            if record.holder() != Some(&member.name) {
+                continue;
+            }
+            let seat = self.holder(&member.name);
+            let session = seat.filter(|id| {
+                let known = agents.task_snapshot(id);
+                known.and_then(|t| t.factory).is_some_and(|f| f.task == member.task)
+            });
+            let outcome = match session {
+                Some(session) => {
+                    let text = prompts::go_on("The factory was paused and goes on now.", mark);
+                    self.say(&agents, member, &session, mark, text).await
+                }
+                // Its session ended with the host: it starts like after a crash.
+                None => {
+                    let effect = Effect {
+                        id: format!("{mark}-{}", member.name),
+                        kind: EffectKind::StartWork { member: member.name.clone() },
+                        task: member.task,
+                        at_ms: now_ms(),
+                        attempts: 0,
+                        started_ms: None,
+                        interrupted: true,
+                        due_ms: 0.0,
+                    };
+                    erase(self.start_work(&effect, &member.name)).await.map(drop)
+                }
+            };
+            if let Err(e) = outcome {
+                failed = Some(format!("{} did not go on: {}", member.label, e.message));
+            }
+        }
+        Ok(failed.map_or(EffectOutcome::Done, |reason| EffectOutcome::Failed { reason }))
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // What the sessions report
+
+    async fn listen(self: Arc<Self>, mut events: mpsc::UnboundedReceiver<AgentEvent>) {
+        loop {
+            let event = tokio::select! {
+                _ = self.stop.cancelled() => return,
+                event = events.recv() => event,
+            };
+            let done = match event {
+                None => return,
+                Some(AgentEvent::Task { task }) => erase(self.session_changed(*task)).await,
+                Some(AgentEvent::Entry { task, subagent: None, entry, .. }) => {
+                    erase(self.session_did(&task, entry)).await
+                }
+                Some(_) => Ok(()),
+            };
+            if let Err(e) = done {
+                tracing::warn!("factory: following a session: {}", e.message);
+            }
+        }
+    }
+
+    fn name_of(&self, session: &str) -> Option<String> {
+        self.seats.lock().iter().find(|(_, s)| s.session == session).map(|(name, _)| name.clone())
+    }
+
+    async fn session_changed(self: &Arc<Self>, task: AgentTask) -> IdeResult<()> {
+        let Some(name) = self.name_of(&task.id) else { return Ok(()) };
+        let (before, stopping) = {
+            let mut seats = self.seats.lock();
+            let Some(seat) = seats.get_mut(&name) else { return Ok(()) };
+            let before = std::mem::replace(&mut seat.status, task.status);
+            if task.status == AgentStatus::Limited {
+                let until = task.resets_ms.filter(|at| *at > now_ms()).unwrap_or(now_ms() + LIMIT_UNKNOWN_MS);
+                seat.limited_until.get_or_insert(until);
+            } else if task.status == AgentStatus::Running {
+                seat.limited_until = None;
+            }
+            (before, seat.stopping)
+        };
+        if before == task.status {
+            return Ok(());
+        }
+        let worked = matches!(before, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput);
+        let ended = matches!(task.status, AgentStatus::Ready | AgentStatus::Failed | AgentStatus::Limited);
+        if !(worked && ended) {
+            return Ok(());
+        }
+        erase(self.settle_cost(&name, &task)).await?;
+        if let Err(e) = erase(self.note_left(&task.cwd.0)).await {
+            tracing::debug!("factory: what {name} left: {}", e.message);
+        }
+        if stopping {
+            return Ok(());
+        }
+        match task.status {
+            AgentStatus::Ready if task.queue.is_empty() => erase(self.turn_ended(&name, &task)).await,
+            AgentStatus::Limited => {
+                let provider = task.provider.clone();
+                self.factory
+                    .record(|c| {
+                        engine::renew(c, &name, Some(format!("Waits for the usage limit of {provider} to end")));
+                        Ok(())
+                    })
+                    .await
+            }
+            AgentStatus::Failed => erase(self.session_failed(&name, &task)).await,
+            _ => Ok(()),
+        }
+    }
+
+    async fn note_left(&self, at: &Path) -> IdeResult<()> {
+        if versions::same(at, &self.places.root) {
+            return Ok(());
+        }
+        let known = self
+            .factory
+            .read(|s| {
+                let here = s.edits.iter().filter(|e| versions::same(&e.worktree.0, at));
+                here.flat_map(|e| e.files.iter().cloned()).collect::<BTreeSet<_>>()
+            })
+            .await?;
+        let dir = at.to_path_buf();
+        let files = super::blocking(move || git::uncommitted(&dir, &git::project_folder(&dir)?)).await?;
+        self.left.lock().insert(at.to_path_buf(), files.into_iter().filter(|f| !known.contains(f)).collect());
+        Ok(())
+    }
+
+    async fn settle_cost(&self, name: &str, task: &AgentTask) -> IdeResult<()> {
+        let dollars = task.usage.as_ref().and_then(|u| u.cost.as_deref()).filter(|c| c.currency == "USD");
+        let report = SpendReport {
+            session: task.id.clone(),
+            run: self.run.clone(),
+            member: name.to_owned(),
+            task: task.factory.as_ref().and_then(|f| f.task),
+            model: task.model.clone(),
+            total_usd: dollars.map(|c| c.amount),
+        };
+        self.factory
+            .record(|c| {
+                limits::spent(c, report);
+                Ok(())
+            })
+            .await
+    }
+
+    /// Follows the plan and the calls of a session: its steps, and that it is alive.
+    async fn session_did(self: &Arc<Self>, session: &str, entry: AgentEntry) -> IdeResult<()> {
+        let Some(name) = self.name_of(session) else { return Ok(()) };
+        match entry {
+            AgentEntry::Plan { items, .. } => {
+                let Some(now) = items.iter().find(|i| i.status == "in_progress").map(|i| i.content.clone()) else {
+                    return Ok(());
+                };
+                {
+                    let mut seats = self.seats.lock();
+                    let Some(seat) = seats.get_mut(&name) else { return Ok(()) };
+                    if seat.step.as_deref() == Some(&now) {
+                        return Ok(());
+                    }
+                    seat.step = Some(now.clone());
+                }
+                let total = items.len() as u32;
+                self.factory
+                    .record(|c| {
+                        let task = c.state.member(&name).and_then(|m| m.task);
+                        let Some(task) =
+                            task.filter(|t| c.state.tasks.get(t).is_some_and(|t| t.holder() == Some(&name)))
+                        else {
+                            engine::renew(c, &name, Some(now));
+                            return Ok(());
+                        };
+                        engine::end_step(c, task)?;
+                        engine::begin_step(c, task, &now, Some(total))
+                    })
+                    .await
+            }
+            AgentEntry::Tool { title, .. } => {
+                {
+                    let mut seats = self.seats.lock();
+                    let Some(seat) = seats.get_mut(&name) else { return Ok(()) };
+                    if seat.renewed.is_some_and(|at| at.elapsed() < Duration::from_secs(20)) {
+                        return Ok(());
+                    }
+                    seat.renewed = Some(Instant::now());
+                }
+                let title: String = title.lines().next().unwrap_or_default().chars().take(80).collect();
+                self.factory
+                    .record(|c| {
+                        engine::renew(c, &name, (!title.is_empty()).then_some(title));
+                        Ok(())
+                    })
+                    .await
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// A turn ended. Work or an answer that is still open is asked for, twice at most.
+    async fn turn_ended(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
+        let state = self.factory.read(State::clone).await?;
+        let Some(member) = state.member(name).filter(|_| !state.paused) else { return Ok(()) };
+        let agents = self.agents()?;
+        let actor = Actor::Member { name: name.to_owned(), role: member.role };
+        let mine = member.task.and_then(|t| state.tasks.get(&t)).filter(|t| {
+            let wanted = if member.role == Role::Tester { TaskState::Testing } else { TaskState::Building };
+            let held = t.card.hold.is_some();
+            // It waits for an answer to go on, the Lead's or the person's: then it is woken by it.
+            use ide_factory::GrantState::{Escalated, Waiting};
+            let waits = state
+                .grants
+                .iter()
+                .any(|g| g.task == t.card.id && g.by == name && matches!(g.state, Waiting | Escalated))
+                || state.messages.iter().any(|m| {
+                    m.task == Some(t.card.id)
+                        && m.author == name
+                        && m.at_ms >= t.lease.as_ref().map_or(0.0, |_| t.card.since_ms)
+                        && m.deliveries
+                            .iter()
+                            .any(|d| matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp))
+                });
+            t.holder() == Some(name) && t.card.state == wanted && !held && !waits
+        });
+        if let Some(record) = mine {
+            let id = record.card.id;
+            self.factory.record(|c| engine::end_step(c, id)).await?;
+            if self.remind(name) {
+                let text = prompts::unfinished(record, member.role);
+                return agents.prompt(&task.id, AgentPrompt { text, ..Default::default() }, false).await;
+            }
+            let reason = "Its turn ended three times with the task still open, and it gave no reason.".to_owned();
+            return self.act(actor, FactoryAction::Stuck { task: id, reason }).await;
+        }
+        let asked = |m: &Message| {
+            m.author != "Factory"
+                && m.deliveries.iter().any(|d| d.member.as_deref() == Some(name) && d.state == DeliveryState::PickedUp)
+        };
+        let open: Vec<&Message> = state.messages.iter().filter(|m| asked(m)).collect();
+        if open.is_empty() {
+            return Ok(());
+        }
+        if self.remind(name) {
+            let text = prompts::unanswered(&open);
+            return agents.prompt(&task.id, AgentPrompt { text, ..Default::default() }, false).await;
+        }
+        for d in open.iter().flat_map(|m| &m.deliveries) {
+            if d.member.as_deref() == Some(name) && d.state == DeliveryState::PickedUp {
+                let reason = format!("{} ended its turn three times without an answer", member.label);
+                self.act(actor.clone(), FactoryAction::BlockDelivery { delivery: d.id.clone(), reason }).await?;
+            }
+        }
+        Ok(())
+    }
+
+    fn remind(&self, name: &str) -> bool {
+        let mut seats = self.seats.lock();
+        let Some(seat) = seats.get_mut(name) else { return false };
+        seat.reminders += 1;
+        seat.reminders <= REMINDERS
+    }
+
+    async fn act(&self, actor: Actor, action: FactoryAction) -> IdeResult<()> {
+        let id = uuid::Uuid::new_v4().simple().to_string();
+        self.factory.act(actor, FactoryRequest { id, action }).await.map(drop)
+    }
+
+    /// The agent itself failed in the middle of its work: it goes on, three times at most.
+    async fn session_failed(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
+        let tries = {
+            let mut seats = self.seats.lock();
+            let Some(seat) = seats.get_mut(name) else { return Ok(()) };
+            seat.recoveries += 1;
+            seat.recoveries
+        };
+        let why = task.error.clone().unwrap_or_else(|| "it gave no reason".into());
+        if tries <= RECOVERIES {
+            let (running, name, session) = (self.clone(), name.to_owned(), task.id.clone());
+            super::spawn(&self.runtime, async move {
+                let wait = Duration::from_secs(10 * 3u64.pow(tries - 1));
+                tokio::select! {
+                    _ = running.stop.cancelled() => return,
+                    _ = tokio::time::sleep(wait) => {}
+                }
+                if let Err(e) = erase(running.go_on(&name, &session, "Your agent stopped with an error.")).await {
+                    tracing::warn!("factory: {name} goes on: {}", e.message);
+                }
+            });
+            return Ok(());
+        }
+        self.off_the_canvas(&[name.to_owned()]).await?;
+        let known = self.factory.read(|s| s.member(name).map(|m| (m.role, m.task))).await?;
+        if let Some((role, Some(id))) = known {
+            let actor = Actor::Member { name: name.to_owned(), role };
+            let reason = format!("Its agent failed {tries} times in a row: {why}");
+            return self.act(actor, FactoryAction::Stuck { task: id, reason }).await;
+        }
+        Ok(())
+    }
+
+    /// Continues a session that is not working, if it still is this member's.
+    async fn go_on(self: &Arc<Self>, name: &str, session: &str, why: &str) -> IdeResult<()> {
+        let (member, paused) = self.factory.read(|s| (s.member(name).cloned(), s.paused)).await?;
+        let Some(member) = member.filter(|m| !paused || m.role == Role::Lead) else { return Ok(()) };
+        if self.holder(name).as_deref() != Some(session) {
+            return Ok(());
+        }
+        let agents = self.agents()?;
+        let idle = agents
+            .task_snapshot(session)
+            .is_some_and(|t| matches!(t.status, AgentStatus::Failed | AgentStatus::Limited | AgentStatus::Ready));
+        if !idle {
+            return Ok(());
+        }
+        let mark = uuid::Uuid::new_v4().simple().to_string();
+        let text = prompts::go_on(why, &mark);
+        tracing::debug!("factory: {} goes on", member.label);
+        agents.prompt(session, AgentPrompt { text, ..Default::default() }, false).await
+    }
+
+    // -----------------------------------------------------------------------------------------
+    // Time
+
+    async fn tick(self: &Arc<Self>) {
+        self.let_through.lock().retain(|_, at| at.elapsed() < Duration::from_secs(60));
+        // A window may have brought another agent manager.
+        if let Ok(host) = self.host()
+            && let Some(agents) = host.automations.factory_agents_there(&host, &self.places.root)
+        {
+            self.attach(&agents);
+        }
+        let now = now_ms();
+        let seats = self.seats.lock().clone();
+        let waiting: Vec<(String, Seated)> = seats.into_iter().filter(|(_, s)| s.limited_until.is_some()).collect();
+        for (name, seat) in waiting {
+            if seat.limited_until.is_some_and(|until| now >= until) {
+                if let Some(seat) = self.seats.lock().get_mut(&name) {
+                    seat.limited_until = None;
+                }
+                if let Err(e) = self.go_on(&name, &seat.session, "The usage limit has ended.").await {
+                    tracing::warn!("factory: {name} goes on after its limit: {}", e.message);
+                }
+            } else if seat.renewed.is_none_or(|at| at.elapsed() > Duration::from_secs(300)) {
+                if let Some(seat) = self.seats.lock().get_mut(&name) {
+                    seat.renewed = Some(Instant::now());
+                }
+                // Waiting for a limit is no silence.
+                let renewed = self.factory.record(|c| {
+                    engine::renew(c, &name, None);
+                    Ok(())
+                });
+                let _ = renewed.await;
+            }
+        }
+        // A long command says nothing for a while and is still work.
+        let agents = self.subscribed.lock().upgrade();
+        if let Some(agents) = agents {
+            let busy: Vec<String> = {
+                let mut seats = self.seats.lock();
+                let mut busy = Vec::new();
+                for (name, seat) in seats.iter_mut() {
+                    let works = agents.task_snapshot(&seat.session).is_some_and(|t| t.status == AgentStatus::Running);
+                    if works && seat.renewed.is_none_or(|at| at.elapsed() > Duration::from_secs(300)) {
+                        seat.renewed = Some(Instant::now());
+                        busy.push(name.clone());
+                    }
+                }
+                busy
+            };
+            if !busy.is_empty() {
+                let renewed = self.factory.record(|c| {
+                    busy.iter().for_each(|name| engine::renew(c, name, None));
+                    Ok(())
+                });
+                let _ = renewed.await;
+            }
+        }
+    }
+
+    /// What the person changed by hand in the project's own checkout, and in the workspaces where
+    /// no agent is writing now. Where no turn has ended since this host started, nobody can tell
+    /// whose a change is, and nothing is said.
+    async fn look_for_edits(&self) -> IdeResult<()> {
+        let state = self.factory.read(State::clone).await?;
+        let root = self.places.root.clone();
+        let before = state.edits.clone();
+        let mut checkouts = vec![versions::Checkout { path: root, task: None, by_agents: BTreeSet::new() }];
+        for record in state.tasks.values().filter(|t| !matches!(t.card.state, TaskState::Done)) {
+            let Some(path) = record.workspace.path.as_ref().map(|p| p.0.clone()).filter(|p| p.is_dir()) else {
+                continue;
+            };
+            let writes = record
+                .holder()
+                .and_then(|h| self.seats.lock().get(h).map(|s| s.status))
+                .is_some_and(|s| matches!(s, AgentStatus::Running | AgentStatus::Starting | AgentStatus::NeedsInput));
+            let left =
+                self.left.lock().iter().find(|(at, _)| versions::same(at, &path)).map(|(_, files)| files.clone());
+            if let Some(by_agents) = left.filter(|_| !writes) {
+                checkouts.push(versions::Checkout { path, task: Some(record.card.id), by_agents });
+            }
+        }
+        let found = super::blocking(move || versions::find_edits(&state, &checkouts)).await?;
+        let known = |f: &ide_factory::ManualEdit| {
+            before.iter().any(|e| {
+                e.id == f.id && (&e.files, e.added, e.removed, e.at_ms) == (&f.files, f.added, f.removed, f.at_ms)
+            })
+        };
+        let gone = before.iter().any(|e| e.task.is_none() && !found.iter().any(|f| f.id == e.id));
+        if !gone && found.iter().all(known) {
+            return Ok(());
+        }
+        self.factory
+            .record(|c| {
+                versions::record_edits(c, found);
+                Ok(())
+            })
+            .await
+    }
+}
+
+fn role_id(role: Role) -> &'static str {
+    match role {
+        Role::Lead => "lead",
+        Role::Builder => "builder",
+        Role::Tester => "tester",
+        Role::Designer => "designer",
+        Role::Architect => "architect",
+        Role::Reviewer => "reviewer",
+        Role::Specialist => "specialist",
+    }
+}
+
+fn check_folder(task: u32, letter: &str) -> String {
+    format!("check-{task}-{letter}")
+}

@@ -13,7 +13,7 @@ mod devcontainer;
 mod edit;
 mod editors;
 mod file_ops;
-mod game;
+pub mod game;
 mod requests;
 pub(crate) mod run;
 mod vcs;

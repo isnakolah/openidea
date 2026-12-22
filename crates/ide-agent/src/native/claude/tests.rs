@@ -623,6 +623,33 @@ async fn a_compaction_without_its_token_count_reads_the_context_usage() {
     assert_eq!(usage.last().map(|u| (u["used"].clone(), u["size"].clone())), Some((json!(4200), json!(200000))));
 }
 
+/// A factory judges a call by its tool, so the request of a member names it.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_request_of_a_factory_member_names_its_tool() {
+    let mut processes = load_fixture("simple");
+    let result = processes[0].iter().position(|f| matches!(f, Frame::Cli(m) if m["type"] == "result")).unwrap();
+    processes[0].splice(
+        result..result,
+        [
+            Frame::Cli(json!({"type": "control_request", "request_id": "ask_1", "request": {
+                "subtype": "can_use_tool", "tool_name": "mcp__OpenIDEAFactory__board_read", "input": {},
+                "tool_use_id": "toolu_1"}})),
+            Frame::Shim(json!({"type": "control_response", "response": {"subtype": "success", "request_id": "ask_1",
+                "response": {"behavior": "allow", "updatedInput": {}, "toolUseID": "toolu_1"}}})),
+        ],
+    );
+    let cli = replay_cli(processes);
+    let (config, cwd) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let cwd = std::fs::canonicalize(cwd.path()).unwrap();
+    let h = Harness::connect(cli.clone(), config.path().into(), config.path().join("pending"), cwd, Vec::new()).await;
+    let params = json!({ "cwd": h.cwd, "mcpServers": [], "_meta": { "openidea": { "factoryGate": "/opt/openidea" } } });
+    let session = h.request("session/new", params).await.unwrap()["sessionId"].as_str().unwrap().to_owned();
+    h.answer(&[Some("allow")]);
+    h.prompt(&session, "Reply with exactly: hello there").await.unwrap();
+    let asked = h.seen.lock().asked.clone();
+    assert_eq!(asked[0]["toolCall"]["_meta"]["claudeCode"]["toolName"], "mcp__OpenIDEAFactory__board_read");
+}
+
 /// A side question is answered while the turn still runs, and neither joins the conversation.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_side_question_is_answered_beside_the_running_turn() {
@@ -2260,6 +2287,36 @@ async fn a_workbench_session_without_the_ides_program_refuses_to_start() {
     let s = shim.add_session("h", dir.path().into(), Start::New { id: "s".into() }, false, &params);
     let why = s.st.lock().refused.clone().expect("refused");
     assert!(why.starts_with("Session not started") && why.contains("subagents"), "{why}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_question_without_tools_starts_without_any() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let params = json!({ "cwd": dir.path(), "_meta": { "openidea": { "noTools": true } } });
+    let s = shim.add_session("q", dir.path().into(), Start::New { id: "q".into() }, false, &params);
+    let args = s.flags(&[]);
+    assert_eq!(flag(&args, "--tools"), Some(""));
+    assert!(args.iter().any(|a| a == "--strict-mcp-config"), "{args:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_factory_member_starts_without_the_persons_own_setup() {
+    let dir = tempfile::tempdir().unwrap();
+    let shim = idle_shim(dir.path());
+    let params = json!({ "cwd": dir.path(), "_meta": { "openidea": { "factoryGate": "/opt/openidea" } } });
+    let s = shim.add_session("m", dir.path().into(), Start::New { id: "m".into() }, false, &params);
+    let args = s.flags(&[]);
+    assert_eq!(flag(&args, "--setting-sources"), Some("project"));
+    let tools: Vec<&str> = flag(&args, "--tools").unwrap().split(',').collect();
+    assert!(tools.contains(&"Bash") && !tools.contains(&"Agent") && !tools.contains(&"Workflow"), "{tools:?}");
+    assert!(args.iter().any(|a| a == "--strict-mcp-config"), "{args:?}");
+    assert!(flag(&args, "--settings").unwrap().contains("factory-tool-use"));
+
+    let own = r#"{"outputStyle":"Learning","enabledPlugins":{"x@y":true},"apiKeyHelper":"/bin/key","env":{"CLAUDE_CODE_USE_BEDROCK":"1"}}"#;
+    let (settings, env) = with_sign_in(None, own);
+    assert_eq!(settings.as_deref(), Some(r#"{"apiKeyHelper":"/bin/key"}"#));
+    assert_eq!(env, [("CLAUDE_CODE_USE_BEDROCK".to_owned(), "1".to_owned())]);
 }
 
 #[tokio::test(flavor = "multi_thread")]

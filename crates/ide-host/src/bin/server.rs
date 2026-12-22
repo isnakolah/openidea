@@ -6,6 +6,7 @@
 //! * `--web`: HTTP + WebSocket server exposing the full OpenIDEA web interface on a configurable port.
 //! * `--mcp-stdio`: MCP stdio bridge.
 //! * `--agent-exec <tool> [args…]`: runs an agent's build, test or run command in the IDE.
+//! * `factory <command>`: the software factory of a project (see `ide_host::factory::cli`).
 //! * `--connect <host> <port>`: TCP relay over stdin/stdout.
 
 use ide_host::catalogue::TrustClass;
@@ -32,6 +33,7 @@ usage:
   openidea-server --serve [--replace]
   openidea-server pair [--timeout <sec>] [--no-qr]
   openidea-server devices [list | revoke <device-id>]
+  openidea-server factory <command>   (openidea-server factory help)
   openidea-server --web [options] [<project>]
   openidea-server --stdio
   openidea-server --mobile-stdio
@@ -198,6 +200,12 @@ fn main() {
         std::process::exit(ide_mcp::stdio::run(&ide_mcp::discovery_path(&base.join("data")), project));
     }
     let args: Vec<String> = raw_args.into_iter().skip(1).collect();
+    // First: a comment on a task may hold any word.
+    if args.first().is_some_and(|a| a == "factory") {
+        let runtime = tokio::runtime::Builder::new_multi_thread().enable_all().build().expect("tokio runtime");
+        let code = runtime.block_on(Box::pin(run_factory_cli(&server_home(), &args[1..])));
+        std::process::exit(code);
+    }
     if args.iter().any(|a| a == "--version") {
         println!("openidea-server {} (protocol {})", env!("CARGO_PKG_VERSION"), rpc::PROTOCOL_VERSION);
         return;
@@ -773,6 +781,99 @@ fn add_daemon_commands(
             Ok(c.host.languages.all().iter().map(ide_language::LanguageInfo::from).collect::<Vec<_>>())
         });
     }
+}
+
+/// `openidea-server factory …`: through the running service, or in this process without one.
+async fn run_factory_cli(base: &std::path::Path, args: &[String]) -> i32 {
+    use ide_host::factory::cli;
+    let parsed = match cli::parse(args) {
+        Ok(parsed) => parsed,
+        Err(e) => {
+            eprintln!("{e}\nSee: openidea-server factory help");
+            return cli::code::USAGE;
+        }
+    };
+    if parsed.command == cli::Command::Help {
+        println!("{}", cli::USAGE);
+        return cli::code::OK;
+    }
+    let project = match cli::project_folder(&parsed) {
+        Ok(project) => project,
+        Err(e) => {
+            eprintln!("{}", e.message);
+            return cli::code::NOT_FOUND;
+        }
+    };
+    let progress = |line: &str| eprintln!("{line}");
+    let window = format!("factory-cli-{}", std::process::id());
+
+    #[cfg(unix)]
+    match ide_host::daemon::connect_existing_host(base) {
+        Ok(Some(stream)) => {
+            let peer = match connect_daemon_rpc(stream, "factory").await {
+                Ok(peer) => peer,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return cli::code::UNAVAILABLE;
+                }
+            };
+            let call = |cmd: &'static str, args: serde_json::Value| -> futures::future::BoxFuture<'_, _> {
+                let request = serde_json::json!({ "window": window, "cmd": cmd, "args": args });
+                let peer = &peer;
+                Box::pin(async move {
+                    peer.request::<_, serde_json::Value>("invoke", request, None).await.map_err(rpc::error_from_reply)
+                })
+            };
+            let outcome = cli::open_and_run(&parsed, &project, &call, true, &progress).await;
+            let _ = call("close_project", serde_json::json!({})).await;
+            print!("{}", outcome.out);
+            eprint!("{}", outcome.err);
+            return outcome.code;
+        }
+        Ok(None) => {}
+        // Never a second writer beside a service that can't be asked.
+        Err(e) => {
+            eprintln!("The host's service can't be reached: {e}");
+            return cli::code::UNAVAILABLE;
+        }
+    }
+
+    init_process_env(base);
+    let (config_dir, data_dir) = (base.join("config"), base.join("data"));
+    if let Err(e) = std::fs::create_dir_all(&config_dir).and_then(|()| std::fs::create_dir_all(&data_dir)) {
+        eprintln!("cannot create {}: {e}", base.display());
+        return cli::code::FAILED;
+    }
+    let languages = match LanguageRegistry::load(Some(&config_dir.join("languages"))) {
+        Ok(languages) => Arc::new(languages),
+        Err(e) => {
+            eprintln!("language definitions: {e}");
+            return cli::code::FAILED;
+        }
+    };
+    let host = Host::new(HostConfig {
+        config_dir,
+        local_data_dir: data_dir.clone(),
+        data_dir,
+        languages,
+        syntax: Arc::default(),
+        sink_for: Box::new(|_| Arc::new(ide_core::NullSink)),
+        owner: |w| w,
+        runtime: tokio::runtime::Handle::current(),
+        project_environment: true,
+    })
+    .shared();
+    inherit_trust(&host);
+    let dispatcher = Dispatcher::standard();
+    let call = |cmd: &'static str, args: serde_json::Value| -> futures::future::BoxFuture<'_, _> {
+        // None of these commands streams.
+        Box::pin(dispatcher.invoke(host.clone(), window.clone(), cmd, args, Arc::new(|_| {})))
+    };
+    let outcome = cli::open_and_run(&parsed, &project, &call, false, &progress).await;
+    print!("{}", outcome.out);
+    eprint!("{}", outcome.err);
+    host.shutdown().await;
+    outcome.code
 }
 
 #[cfg(unix)]

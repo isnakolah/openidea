@@ -1,0 +1,436 @@
+//! What was read about a project, before anything is concluded from it. Everything here came from
+//! this machine or from a source the person already connected.
+
+use crate::model::*;
+use serde::{Deserialize, Serialize};
+
+macro_rules! facts {
+    ($(#[$m:meta])* struct $name:ident { $($(#[$f:meta])* $field:ident: $ty:ty),* $(,)? }) => {
+        $(#[$m])*
+        #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
+        pub struct $name { $($(#[$f])* pub $field: $ty),* }
+    };
+}
+
+facts! {
+    struct ProjectFacts {
+        name: String,
+        /// The branch finished work goes to.
+        branch: String,
+        /// [`FactoryKind::id`] the files point to.
+        kind: String,
+        /// "TypeScript, React, Vite".
+        stack: Vec<String>,
+        tests: Vec<Command>,
+        /// Files that describe the automatic build.
+        ci: Vec<String>,
+        /// Folders that hold the code, most used first.
+        areas: Vec<String>,
+        /// Paths only the person may change: payments, secrets, deployment.
+        protected: Vec<String>,
+    }
+}
+facts! {
+    struct Command {
+        command: String,
+        /// The file that declares it.
+        from: String,
+    }
+}
+facts! {
+    struct CommitFact {
+        id: String,
+        subject: String,
+        /// `You` for the person whose Git identity this is.
+        author: String,
+        /// The agent its trailers name.
+        helper: Option<String>,
+        at_ms: f64,
+        files: Vec<String>,
+        /// The branch it is on when it is not part of the main one.
+        branch: Option<String>,
+        landed: bool,
+        merge: bool,
+        /// Tickets it names: `#12`, `TFT-3`.
+        refs: Vec<String>,
+        /// Tickets it says it closes.
+        closes: Vec<String>,
+    }
+}
+facts! {
+    /// A past conversation with an agent.
+    struct SessionFact {
+        id: String,
+        /// "Claude Code".
+        provider: String,
+        title: String,
+        from_ms: f64,
+        to_ms: f64,
+        branch: Option<String>,
+        files: Vec<String>,
+        refs: Vec<String>,
+        /// Commits its transcript names.
+        commits: Vec<String>,
+        /// Tests its last recorded run passed; `None` without a recorded passing run.
+        tests: Option<u32>,
+        /// False when only its dates are known.
+        transcript: bool,
+        /// Its first request, shortened.
+        opening: String,
+    }
+}
+facts! {
+    struct TicketFact {
+        /// "GitHub", "Jira", "Azure DevOps".
+        provider: String,
+        label: String,
+        title: String,
+        /// The provider's own word.
+        state: String,
+        open: bool,
+        /// Closed as finished, not as abandoned.
+        done: bool,
+        url: Option<String>,
+        created_ms: f64,
+        updated_ms: f64,
+        /// Its unticked boxes.
+        asks: Vec<String>,
+        labels: Vec<String>,
+        /// Set for a pull request: whether it was merged.
+        merged: Option<bool>,
+        branch: Option<String>,
+        /// Tickets a pull request belongs to.
+        refs: Vec<String>,
+    }
+}
+facts! {
+    struct WorktreeFact {
+        name: String,
+        path: String,
+        branch: Option<String>,
+        main: bool,
+        /// Files with uncommitted changes.
+        dirty: Vec<String>,
+    }
+}
+facts! {
+    /// A note left in the code.
+    struct NoteFact {
+        path: String,
+        line: u32,
+        text: String,
+        /// The added source it came from; empty for the project's own.
+        from: String,
+    }
+}
+facts! {
+    struct DocFact {
+        path: String,
+        title: String,
+        /// Its first paragraph.
+        text: String,
+        open: Vec<String>,
+        done: Vec<String>,
+        /// The added source it came from; empty for the project's own.
+        from: String,
+    }
+}
+facts! {
+    struct Evidence {
+        project: ProjectFacts,
+        commits: Vec<CommitFact>,
+        sessions: Vec<SessionFact>,
+        tickets: Vec<TicketFact>,
+        worktrees: Vec<WorktreeFact>,
+        notes: Vec<NoteFact>,
+        docs: Vec<DocFact>,
+    }
+}
+
+impl Evidence {
+    /// Forgets what came from `source`, because the person left it out.
+    pub fn forget(&mut self, source: &str) {
+        match source {
+            source::COMMITS => self.commits.clear(),
+            source::WORKTREES => self.worktrees.clear(),
+            source::SESSIONS => self.sessions.clear(),
+            source::DOCS => self.docs.retain(|d| !d.from.is_empty()),
+            source::NOTES => self.notes.retain(|n| !n.from.is_empty()),
+            source::CHECKS => {
+                self.project.tests.clear();
+                self.project.ci.clear();
+            }
+            source::GITHUB => self.tickets.retain(|t| t.provider != "GitHub"),
+            source::JIRA => self.tickets.retain(|t| t.provider != "Jira"),
+            source::AZURE => self.tickets.retain(|t| t.provider != "Azure DevOps"),
+            added => {
+                self.docs.retain(|d| d.from != added);
+                self.notes.retain(|n| n.from != added);
+            }
+        }
+    }
+}
+
+/// Ids of the sources, in reading order.
+pub mod source {
+    pub const COMMITS: &str = "commits";
+    pub const WORKTREES: &str = "worktrees";
+    pub const DOCS: &str = "docs";
+    pub const CHECKS: &str = "checks";
+    pub const NOTES: &str = "notes";
+    pub const SESSIONS: &str = "sessions";
+    pub const GITHUB: &str = "github";
+    pub const JIRA: &str = "jira";
+    pub const AZURE: &str = "azure";
+    /// The agent that reads the result for understanding; optional.
+    pub const AGENT: &str = "agent";
+    pub const ALL: &[(&str, &str)] = &[
+        (COMMITS, "Commits"),
+        (WORKTREES, "Worktrees"),
+        (DOCS, "README and docs"),
+        (CHECKS, "Tests and automatic builds"),
+        (NOTES, "Notes in the code"),
+        (SESSIONS, "Past agent sessions"),
+        (GITHUB, "GitHub issues"),
+        (JIRA, "Jira"),
+        (AZURE, "Azure DevOps"),
+        (AGENT, "Understanding"),
+    ];
+}
+
+/// Prefix of the id of a folder or file the person added.
+pub const ADDED: &str = "added:";
+/// The detail of a source the person left out.
+pub const LEFT_OUT: &str = "You left it out";
+
+/// The added folder or file a source stands for.
+pub fn added_path(source: &str) -> Option<&str> {
+    source.strip_prefix(ADDED)
+}
+
+/// A source that was not read yet.
+pub fn waiting(id: &str) -> Source {
+    Source {
+        id: id.into(),
+        title: source::ALL.iter().find(|(i, _)| *i == id).map_or(added_path(id).unwrap_or(id), |(_, t)| t).into(),
+        detail: String::new(),
+        state: SourceState::Waiting,
+        read: 0,
+        total: None,
+        last_ms: None,
+        changes: Vec::new(),
+    }
+}
+
+/// Files that are never opened while reading a project.
+pub fn is_secret_file(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_ascii_lowercase();
+    let example = ["example", "sample", "template", "dist"].iter().any(|e| name.ends_with(e));
+    (name.starts_with(".env") && !example)
+        || ["id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", ".npmrc", ".netrc", ".pypirc", ".htpasswd", "credentials"]
+            .contains(&name.as_str())
+        || [".pem", ".key", ".p12", ".pfx", ".keystore", ".jks", ".ppk", ".kdbx", ".mobileprovision"]
+            .iter()
+            .any(|e| name.ends_with(e))
+        || name.starts_with("credentials.")
+        || name.starts_with("secrets.")
+}
+
+const REDACTED: &str = "(removed)";
+
+/// `text` without anything that looks like a secret. Applied to every line that is kept.
+pub fn scrub(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut private_key = false;
+    for (i, line) in text.split('\n').enumerate() {
+        if i > 0 {
+            out.push('\n');
+        }
+        if line.contains("-----BEGIN") && line.contains("PRIVATE KEY") {
+            private_key = !line.contains("-----END");
+            out.push_str(REDACTED);
+            continue;
+        }
+        if private_key {
+            private_key = !line.contains("-----END");
+            continue;
+        }
+        let mut named = false;
+        for (n, word) in line.split(' ').enumerate() {
+            if n > 0 {
+                out.push(' ');
+            }
+            out.push_str(&scrub_word(word, &mut named));
+        }
+    }
+    out
+}
+
+/// `named`: the word before announced a secret (`token:`, `Bearer`).
+fn scrub_word(word: &str, named: &mut bool) -> String {
+    let was_named = std::mem::take(named);
+    if word.is_empty() {
+        *named = was_named;
+        return String::new();
+    }
+    // user:password@host
+    if let Some((scheme, rest)) = word.split_once("://")
+        && let Some((login, host)) = rest.split_once('@')
+        && login.contains(':')
+        && !login.contains('/')
+    {
+        return format!("{scheme}://{REDACTED}@{host}");
+    }
+    let bare = word.trim_matches(|c: char| "\"'`,;()[]{}<>".contains(c));
+    if let Some(at) = bare.find(['=', ':']) {
+        let (name, value) = (&bare[..at], bare[at + 1..].trim_matches(['"', '\'']));
+        if is_secret_name(name) {
+            if value.is_empty() {
+                *named = true;
+                return word.to_owned();
+            }
+            if !value.starts_with(['$', '{', '<', '/']) {
+                return format!("{name}{}{REDACTED}", &bare[at..=at]);
+            }
+        }
+        if looks_secret(value) {
+            return format!("{name}{}{REDACTED}", &bare[at..=at]);
+        }
+    }
+    if looks_secret(bare) || (was_named && bare.len() >= 6 && !bare.starts_with(['$', '{', '<'])) {
+        return REDACTED.into();
+    }
+    *named = bare.eq_ignore_ascii_case("bearer") || (was_named && matches!(bare, "=" | ":" | "is"));
+    word.to_owned()
+}
+
+fn is_secret_name(name: &str) -> bool {
+    let name = name.to_ascii_lowercase().replace(['-', '_', '.'], "");
+    ["password", "passwd", "secret", "token", "apikey", "accesskey", "privatekey", "clientsecret", "credential"]
+        .iter()
+        .any(|s| name.ends_with(s))
+}
+
+fn looks_secret(word: &str) -> bool {
+    const PREFIXES: &[&str] = &[
+        "sk-",
+        "sk_live_",
+        "sk_test_",
+        "rk_live_",
+        "pk_live_",
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "github_pat_",
+        "glpat-",
+        "xoxb-",
+        "xoxp-",
+        "xoxa-",
+        "xapp-",
+        "AKIA",
+        "ASIA",
+        "AIza",
+        "ya29.",
+        "npm_",
+        "whsec_",
+        "eyJhbGciOi",
+    ];
+    word.len() >= 16 && PREFIXES.iter().any(|p| word.starts_with(p))
+}
+
+/// One line, at most `max` characters, without secrets.
+pub fn short(text: &str, max: usize) -> String {
+    let flat = scrub(text).split_whitespace().collect::<Vec<_>>().join(" ");
+    match flat.char_indices().nth(max) {
+        Some((at, _)) => format!("{}…", flat[..at].trim_end()),
+        None => flat,
+    }
+}
+
+/// Tickets named in `text`: `#12` and `TFT-12`, in order, once each.
+pub fn refs(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for word in text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '#' || c == '-')) {
+        let word = word.trim_matches('-');
+        let ticket = if let Some(at) = word.rfind('#') {
+            let digits: String = word[at + 1..].chars().take_while(char::is_ascii_digit).collect();
+            (!digits.is_empty() && digits.len() < 8 && digits.len() == word.len() - at - 1)
+                .then(|| format!("#{digits}"))
+        } else {
+            word.split_once('-').and_then(|(key, number)| {
+                let digits: String = number.chars().take_while(char::is_ascii_digit).collect();
+                let key_ok = (2..=10).contains(&key.len())
+                    && key.starts_with(|c: char| c.is_ascii_uppercase())
+                    && key.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                    // Names of standards look like tickets.
+                    && !["UTF", "ISO", "SHA", "RFC", "CVE", "GPT", "ES", "MD", "AES", "HTTP", "COVID"].contains(&key);
+                (key_ok && !digits.is_empty() && digits.len() < 7 && digits.len() == number.len())
+                    .then(|| format!("{key}-{digits}"))
+            })
+        };
+        if let Some(ticket) = ticket
+            && !out.contains(&ticket)
+        {
+            out.push(ticket);
+        }
+    }
+    out
+}
+
+/// Tickets `text` says it closes ("Closes #12").
+pub fn closes(text: &str) -> Vec<String> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let mut out = Vec::new();
+    for pair in words.windows(2) {
+        let verb = pair[0].trim_end_matches(':').to_ascii_lowercase();
+        if ["close", "closes", "closed", "fix", "fixes", "fixed", "resolve", "resolves", "resolved"]
+            .contains(&verb.as_str())
+        {
+            out.extend(refs(pair[1]));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn secrets_never_survive() {
+        for (text, gone) in [
+            ("API_TOKEN=abcd1234efgh in the env", "abcd1234efgh"),
+            ("password: hunter2hunter2", "hunter2hunter2"),
+            ("Authorization: Bearer abcdefghijkl", "abcdefghijkl"),
+            ("use ghp_0123456789abcdefghij please", "ghp_"),
+            ("postgres://me:pw123@db/app", "pw123"),
+            ("-----BEGIN RSA PRIVATE KEY-----\nMIIEabc\n-----END RSA PRIVATE KEY-----\nafter", "MIIE"),
+        ] {
+            let clean = scrub(text);
+            assert!(!clean.contains(gone), "{clean}");
+        }
+        assert_eq!(scrub("Fix the token refresh: retry once"), "Fix the token refresh: retry once");
+        assert_eq!(scrub("password: ${DB_PASSWORD}"), "password: ${DB_PASSWORD}");
+        assert!(scrub("a\n-----BEGIN PRIVATE KEY-----\nx\n-----END PRIVATE KEY-----\nb").ends_with("\nb"));
+    }
+
+    #[test]
+    fn secret_files_are_not_read() {
+        for path in [".env", "app/.env.production", "deploy/server.pem", "credentials.json", "home/id_rsa"] {
+            assert!(is_secret_file(path), "{path}");
+        }
+        for path in [".env.example", "src/token.ts", "docs/keys.md"] {
+            assert!(!is_secret_file(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn tickets_are_found_in_text() {
+        assert_eq!(refs("Merge pull request #27 (TFT-12), UTF-8, #27"), ["#27", "TFT-12"]);
+        assert_eq!(refs("owner/repo#9 and colour #0a7f"), ["#9"]);
+        assert_eq!(closes("Table plan. Fixes #27, see #30"), ["#27"]);
+    }
+}
