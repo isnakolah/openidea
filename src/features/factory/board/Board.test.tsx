@@ -266,7 +266,7 @@ it("draws a colleague's pull request as what it is, not as a task in review", as
   expect(run).toHaveBeenCalledWith("factory.task.open", { task: asked.id });
 
   const done = card(62).parentElement!;
-  expect(done).toHaveTextContent("1 of your comments was answered");
+  expect(done).toHaveTextContent("1 comment answered");
   expect(done).toHaveTextContent("Reviewed");
   expect(within(done).queryByRole("button", { name: "Review" })).toBeNull();
 });

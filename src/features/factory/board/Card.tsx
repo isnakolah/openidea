@@ -120,8 +120,6 @@ export const Card = memo(function Card(props: CardProps) {
           <NeedsBadge decision={ask} variant="card" />
         ) : mirror ? (
           <Ticket card={card} />
-        ) : review ? (
-          <span className={clsx(styles.line, update && styles.one)}>{reviewLine(review, tx)}</span>
         ) : (
           <>
             {asks && (
@@ -163,11 +161,11 @@ export const Card = memo(function Card(props: CardProps) {
               Review
             </Button>
           )}
-          {who && !review && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
+          {who && <RoleFace role={who.role} size={18} title={faceTitle(who, card)} />}
           <CardTag card={card} unsized={unsized} stuck={stuck} />
           <span className={styles.grow} />
           {running && !stale && <span className={styles.age}>{duration(now - card.sinceMs)}</span>}
-          {!mirror && !review && <CheckRing card={card} />}
+          {!mirror && <CheckRing card={card} />}
         </div>
       )}
     </div>
@@ -176,34 +174,6 @@ export const Card = memo(function Card(props: CardProps) {
 
 /** The person has not sent their review of it yet. */
 const waitsForReview = (r: ReviewCard) => r.state === "open" && (r.stage === "reading" || r.stage === "drafted");
-
-/** Where the review of a colleague's pull request stands, in a line. */
-export function reviewLine(r: ReviewCard, tx: ReturnType<typeof useTx>): string {
-  if (r.state === "merged") return tx("The pull request was merged");
-  if (r.state === "abandoned") return tx("The pull request was abandoned");
-  const { author, drafted, sent, replied } = r;
-  switch (r.stage) {
-    case "reading":
-      return author ? tx`${author} asks for your review. The Reviewer reads it` : tx("The Reviewer reads it");
-    case "drafted": {
-      const asks = author ? tx`${author} asks for your review.` : tx("Your review is asked for.");
-      const has =
-        drafted === 0
-          ? tx("No comment is drafted")
-          : drafted === 1
-            ? tx("1 comment is drafted")
-            : tx`${drafted} comments are drafted`;
-      return `${asks} ${has}`;
-    }
-    case "sending":
-      return tx("Sending…");
-    default:
-      if (replied > 0)
-        return replied === 1 ? tx("1 of your comments was answered") : tx`${replied} of your comments were answered`;
-      if (sent === 0) return tx("You sent your vote");
-      return sent === 1 ? tx("You sent 1 comment") : tx`You sent ${sent} comments`;
-  }
-}
 
 /** What its member says to be doing on it now, which is newer than the card's own line. */
 const doing = (card: TaskCard, who: Holder | null | undefined) =>
