@@ -65,40 +65,43 @@ function show(mode: DiffMode = "split") {
   );
 }
 
+/** A card of the diff. The viewer is loaded when it is first shown, which takes longer than a query waits by itself. */
+const thread = (name: string) => screen.findByRole("article", { name }, { timeout: 5_000 });
+
 /** The line of code above a card. */
 const lineAbove = (card: HTMLElement) => card.closest(".cm-lineInlay")!.previousElementSibling!.textContent;
 
 describe("the Changes view", () => {
   it.each(["split", "unified"] as const)("shows a thread under its line, %s", async (mode) => {
     show(mode);
-    const note = await screen.findByRole("article", { name: "Reviewer" });
+    const note = await thread("Reviewer");
     expect(lineAbove(note)).toBe("        var now = clock.Now;");
     expect(screen.getByText("What the agents told each other, 3 lines")).toBeInTheDocument();
   });
 
   it("hides and shows the comments", async () => {
     show();
-    await screen.findByRole("article", { name: "Reviewer" });
+    await thread("Reviewer");
     const toggle = screen.getByRole("button", { name: "Show Comments" });
     expect(toggle).toHaveTextContent("2");
     fireEvent.click(toggle);
     await waitFor(() => expect(screen.queryByRole("article")).toBeNull());
     expect(toggle).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(toggle);
-    expect(await screen.findByRole("article", { name: "Reviewer" })).toBeInTheDocument();
+    expect(await thread("Reviewer")).toBeInTheDocument();
   });
 
   it("opens at the line a link asked for, with the caret on it", async () => {
     world.at = { path: ORDER_TESTS, line: 101 };
     show();
-    const comment = await screen.findByRole("article", { name: "Noor Bakr" });
+    const comment = await thread("Noor Bakr");
     const view = EditorView.findFromDOM(comment.closest<HTMLElement>(".cm-editor")!)!;
     await waitFor(() => expect(view.state.doc.lineAt(view.state.selection.main.head).number).toBe(101));
   });
 
   it("names both sides, the worktree and the pull request", async () => {
     show();
-    await screen.findByRole("article", { name: "Reviewer" });
+    await thread("Reviewer");
     expect(screen.getByText("main")).toBeInTheDocument();
     expect(screen.getByText("fix/CRT-733-refuse-late-orders")).toBeInTheDocument();
     expect(screen.getByText("worktree")).toBeInTheDocument();
@@ -108,7 +111,7 @@ describe("the Changes view", () => {
 
   it("asks the team about the line that was clicked", async () => {
     show();
-    const note = await screen.findByRole("article", { name: "Reviewer" });
+    const note = await thread("Reviewer");
     const line = [...note.closest(".cm-content")!.querySelectorAll(".cm-line")].find(
       (l) => l.textContent === "        var now = clock.Now;",
     )!;
@@ -120,7 +123,7 @@ describe("the Changes view", () => {
   it("marks coverage on the changed lines only", async () => {
     useLineCoverage.setState({ of: orderCoverage });
     show();
-    await screen.findByRole("article", { name: "Reviewer" });
+    await thread("Reviewer");
     expect(document.querySelectorAll(".cm-factoryCoverageBar")).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Show Coverage" }));
     // Six lines were measured, four of them are part of the change.
