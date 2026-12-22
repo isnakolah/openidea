@@ -2633,3 +2633,109 @@ fn nothing_new_starts_before_the_lead_has_read_the_person() {
     w.tick(HEARD_MS);
     assert_ne!(w.is(other), TaskState::Planned, "a Lead that is gone holds nothing up for good");
 }
+
+fn to_lead(text: &str, task: Option<u32>, quote: Option<TalkQuote>) -> FactoryAction {
+    let about = TalkAbout {
+        label: task.map_or("OrderService.cs".into(), |t| format!("#{t} Sign in")),
+        task,
+        ticket: None,
+        file: None,
+        quote,
+    };
+    FactoryAction::AskLead { text: text.into(), about: Some(about), proof: vec![] }
+}
+
+#[test]
+fn what_the_person_was_looking_at_goes_with_their_message() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    w.effects.clear();
+    let quote = TalkQuote { label: "Comment by Eva".into(), text: "é".repeat(5000), task: Some(id) };
+    w.you(to_lead("Is this right, @Builder?", Some(id), Some(quote))).unwrap();
+    let said = w.state.messages.last().unwrap();
+    // One conversation, whichever task it is about, and only the Lead is asked.
+    assert_eq!(said.task, None);
+    assert_eq!(said.deliveries.iter().map(|d| d.member.as_deref()).collect::<Vec<_>>(), [Some("Lead")]);
+    let about = said.about.as_ref().unwrap();
+    assert_eq!(about.task, Some(id));
+    assert_eq!(about.quote.as_ref().unwrap().text.chars().count(), 4001);
+    let delivery = said.deliveries[0].id.clone();
+    let wakes = |e: &Effect| match &e.kind {
+        EffectKind::Wake { member, deliveries } => member == "Lead" && deliveries.contains(&delivery),
+        _ => false,
+    };
+    assert!(w.effects.iter().any(wakes));
+
+    assert!(w.you(to_lead("And this?", Some(99), None)).is_err(), "there is no such task");
+    assert!(w.you(to_lead("  ", Some(id), None)).is_err());
+}
+
+#[test]
+fn what_the_lead_passes_on_is_in_the_other_task() {
+    let mut w = World::new(2, 1);
+    let here = w.add(new_task("Sign in"));
+    let there = w.add(new_task("Reset"));
+    w.start_all();
+    w.you(to_lead(&format!("Tell #{there} that cash stays as it is"), Some(here), None)).unwrap();
+    let said = w.state.messages.last().unwrap().id.clone();
+    let pass = |text: &str, message: &str| FactoryAction::PassToTeam {
+        task: there,
+        text: text.into(),
+        message: message.into(),
+    };
+    assert!(w.by("Lead", pass("Cash stays as it is.", &said)).is_err(), "nobody would act on it");
+    assert!(w.by("Builder-1", pass("@Builder Cash stays as it is.", &said)).is_err());
+    w.by("Lead", pass("@Builder Cash stays as it is.", &said)).unwrap();
+
+    let detail = view::task(&w.state, there).unwrap();
+    let passed = detail.messages.iter().find(|m| m.through.is_some()).unwrap();
+    assert_eq!(passed.through, Some(PassedFrom { message: said.clone(), task: Some(here) }));
+    assert_eq!(passed.author, "Lead");
+    assert_eq!(passed.deliveries[0].member.as_deref(), w.task(there).holder());
+    assert_eq!(
+        w.state.message(&said).unwrap().passed,
+        [PassedOn { task: there, to: Role::Builder, message: passed.id.clone() }]
+    );
+    assert!(view::task(&w.state, here).unwrap().messages.iter().all(|m| m.through.is_none()));
+
+    let own = passed.id.clone();
+    assert!(w.by("Lead", pass("@Builder Again.", &own)).is_err(), "the Lead's own words are no message of the person");
+}
+
+#[test]
+fn a_silent_lead_is_started_again_at_once() {
+    let mut w = World::new(1, 1);
+    w.you(to_lead("How far?", None, None)).unwrap();
+    for _ in 0..4 {
+        w.effects.clear();
+        w.tick(PICKUP_MS + 1.0);
+    }
+    assert_eq!(w.state.member("Lead").unwrap().state, MemberState::NotAnswering);
+    w.effects.clear();
+    let restart = |model: &str| FactoryAction::SetModel {
+        member: "Lead".into(),
+        model: model.into(),
+        effort: None,
+        reason: "The Lead was not answering".into(),
+    };
+    let wakes = |e: &Effect| matches!(&e.kind, EffectKind::Wake { member, .. } if member == "Lead");
+    let woken = |w: &World| w.effects.iter().any(wakes);
+    w.you(restart("opus")).unwrap();
+    assert!(woken(&w));
+    w.effects.clear();
+    w.you(restart("opus")).unwrap();
+    assert!(woken(&w), "on the same model too");
+}
+
+#[test]
+fn a_message_from_an_earlier_version_still_opens() {
+    let mut w = World::new(1, 1);
+    w.you(to_lead("How far?", None, None)).unwrap();
+    let mut json = serde_json::to_value(w.state.messages.last().unwrap()).unwrap();
+    for field in ["about", "passed", "through"] {
+        assert!(json.as_object_mut().unwrap().remove(field).is_some());
+    }
+    let old: Message = serde_json::from_value(json).unwrap();
+    assert!(old.about.is_none() && old.passed.is_empty() && old.through.is_none());
+}
