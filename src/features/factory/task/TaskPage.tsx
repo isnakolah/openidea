@@ -19,6 +19,7 @@ import { openTaskSubView, useTaskSubViews } from "./taskViews";
 import styles from "./task.module.css";
 
 const LinksPage = lazy(() => import("./LinksPage").then((m) => ({ default: m.LinksPage })));
+const ReviewPage = lazy(() => import("./ReviewPage").then((m) => ({ default: m.ReviewPage })));
 const TicketPage = lazy(() => import("./TicketPage").then((m) => ({ default: m.TicketPage })));
 const ProofPage = lazy(() => import("./ProofPage").then((m) => ({ default: m.ProofPage })));
 
@@ -162,6 +163,13 @@ function OfTask({ tab }: { tab: TaskTab }) {
         <Scroll>
           <TicketPage detail={detail} />
         </Scroll>
+      </Frame>
+    );
+  // Somebody else's pull request to review: its page draws its own header and scrolls by itself.
+  if (detail.review)
+    return (
+      <Frame tab={tab}>
+        <ReviewPage detail={detail} />
       </Frame>
     );
   const trouble = troubleOf(detail, factory);

@@ -2,7 +2,7 @@
 
 use crate::Host;
 use crate::factory::flow_runs::{self, FactoryFlowRun};
-use crate::factory::{coverage, discovery, versions};
+use crate::factory::{coverage, discovery, reviewing, versions};
 use base64::Engine as _;
 use ide_command::command;
 use ide_core::{IdeError, IdeResult, IpcPath};
@@ -145,11 +145,20 @@ fn linked_ticket(action: &FactoryAction) -> Option<String> {
     }
 }
 
-/// One change asked by the person at this window. A ticket it links is looked up in Jira first.
+/// One change asked by the person at this window. A ticket it links is looked up in Jira first, and
+/// what they write on somebody else's pull request is there before the record says so.
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
     let drawn = crate::factory::is_design(&request.action);
+    let writes = reviewing::writes(&request.action);
+    if writes || matches!(request.action, FactoryAction::StartReview { .. }) {
+        let root = host.factory.paths(host, window)?.root;
+        match &request.action {
+            FactoryAction::StartReview { pull_request } => reviewing::reviewable(host, &root, *pull_request).await?,
+            action => reviewing::write(host, &factory, &root, action).await?,
+        }
+    }
     let receipt = match linked_ticket(&request.action) {
         Some(key) => {
             let root = host.factory.paths(host, window)?.root;
@@ -160,6 +169,9 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
     };
     if drawn {
         crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
+    }
+    if let Some(task) = receipt.task.filter(|_| writes) {
+        reviewing::refresh(host, &factory, &host.factory.paths(host, window)?.root, task).await;
     }
     Ok(receipt)
 }

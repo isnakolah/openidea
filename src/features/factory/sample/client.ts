@@ -14,6 +14,7 @@ import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
 import { applyHealth, noHealth } from "./health";
+import { reviewed } from "./review";
 import { currentScene, type Scene } from "./scene";
 import { applyStandup, standupOf } from "./standup";
 
@@ -249,7 +250,13 @@ export const sampleClient: FactoryClient = {
     let made: string | null = null;
     let next = { ...factory, revision };
     const healed = scene.health && applyHealth(scene.health, action);
-    if (action.type === "post" || action.type === "askLead") {
+    const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
+    const review = open && reviewed(open, action);
+    if (review) {
+      task = review.card.id;
+      scene.tasks![task] = review;
+      next = withCard(next, task, review.card);
+    } else if (action.type === "post" || action.type === "askLead") {
       const ask = action.type === "askLead" ? action : null;
       const post = action.type === "post" ? action : null;
       const to = factory.members.find((m) => m.role === "lead");

@@ -10,8 +10,8 @@ use ide_factory::line::Start;
 use ide_factory::{
     Actor, CheckResult, CheckState, CheckTest, ChoiceOption, DecisionKind, DecisionOption, DeliveryState, DesignFrame,
     FactoryAction, FactoryReceipt, FactoryRequest, FailureCause, GrantState, HoldReason, MemberState, MemoryQuery,
-    NewDecision, NewDefect, NewTask, Proof, ProofKind, Role, StandupLine, StandupText, StartKind, State, TaskPriority,
-    TaskSize, TaskState,
+    NewDecision, NewDefect, NewFinding, NewTask, Proof, ProofKind, ReviewTag, Role, StandupLine, StandupText, StartKind,
+    State, TaskPriority, TaskSize, TaskState,
 };
 use ide_mcp::Tool;
 use serde::Deserialize;
@@ -200,6 +200,33 @@ fn list() -> Vec<Tool> {
                 "person": person("What they can do now that they could not do before. They read it once it is part of the product.")
             }),
             &["note", "person"],
+        ),
+        tool(
+            "board_review",
+            "Records your review of somebody else's pull request: the Reviewer's answer when the board asks for one. Every \
+             finding is a draft of a comment; nothing is posted. The person picks what they send and may change your words. \
+             Send all of them in one call: they take the place of your earlier drafts.",
+            true,
+            json!({
+                "task": task(),
+                "summary": text("One or two sentences for the person: what the change does and whether it holds"),
+                "findings": {
+                    "type": "array",
+                    "description": "What you would comment, the most serious first. Empty when there is nothing",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "path": text("The file, from the top of the repository. Left out for the change as a whole"),
+                            "line": number("The line in the new version of the file, from 1"),
+                            "text": text("The comment as its author will read it: what goes wrong and when, and what would fix it. One to three sentences, code in backticks"),
+                            "tag": one_of(&["mustFix", "suggestion", "question"], "mustFix: wrong or unsafe as it is. suggestion: better, not blocking. question: you can't tell from the code"),
+                            "why": text("For the person only, never posted: what shows that you are right")
+                        },
+                        "required": ["text", "tag"], "additionalProperties": false
+                    }
+                }
+            }),
+            &["task", "summary", "findings"],
         ),
         tool(
             "board_check",
@@ -505,6 +532,21 @@ struct Built {
     person: Option<String>,
 }
 #[derive(Deserialize)]
+struct Reviewed {
+    task: u32,
+    summary: String,
+    findings: Vec<Found>,
+}
+#[derive(Deserialize)]
+struct Found {
+    path: Option<String>,
+    /// From 1, as an editor and `git diff` count.
+    line: Option<u32>,
+    text: String,
+    tag: ReviewTag,
+    why: Option<String>,
+}
+#[derive(Deserialize)]
 struct Check {
     checks: Vec<String>,
     command: Option<String>,
@@ -711,6 +753,10 @@ async fn call(
             }
             return Ok(said(&receipt));
         }
+        "board_review" => {
+            let Reviewed { task, summary, findings } = args(arguments)?;
+            FactoryAction::DraftReview { task, summary, findings: findings.into_iter().map(drafted).collect() }
+        }
         "board_result" => {
             let Outcomes { results, note, defects, person } = args(arguments)?;
             let task = own()?;
@@ -882,6 +928,10 @@ fn picture(results: &[CheckResult]) -> Vec<Proof> {
     let failed = results.iter().filter(|r| r.state == CheckState::Failed);
     let mut proof = failed.chain(results).flat_map(|r| &r.proof);
     proof.find(|p| p.kind == ProofKind::Screenshot).cloned().into_iter().collect()
+}
+
+fn drafted(f: Found) -> NewFinding {
+    NewFinding { path: f.path, line: f.line.map(|l| l.saturating_sub(1)), text: f.text, tag: f.tag, why: f.why }
 }
 
 fn request(action: FactoryAction) -> FactoryRequest {
@@ -1850,6 +1900,21 @@ mod tests {
         assert!(shown.contains("lines left out") && shown.lines().count() < 220);
         let wide = format!("Command: x\nCommit: c\nResult: 1\nTime: 1 s\n\n{}é", "é".repeat(PROOF_BYTES));
         assert!(ending(&wide).len() < PROOF_BYTES + 200);
+    }
+
+    #[test]
+    fn a_finding_is_recorded_with_lines_from_zero() {
+        let found = json!({
+            "task": 4, "summary": "It holds.",
+            "findings": [
+                { "path": "src/Menu.cs", "line": 41, "text": "This returns null.", "tag": "mustFix" },
+                { "text": "Is the list sorted?", "tag": "question", "why": "The page expects it." }
+            ]
+        });
+        let Reviewed { task, findings, .. } = args(found).unwrap();
+        let findings: Vec<NewFinding> = findings.into_iter().map(drafted).collect();
+        assert_eq!((task, findings[0].line, findings[0].tag), (4, Some(40), ReviewTag::MustFix));
+        assert_eq!((findings[1].path.as_deref(), findings[1].line), (None, None));
     }
 
     #[test]

@@ -1,0 +1,86 @@
+/** The review of a colleague's pull request: picked, changed and sent, then followed until it can be merged. */
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
+
+async function open(page: Page, screen: string) {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(`${screen}: ${e.stack ?? e.message}`));
+  await page.goto(`/?factory=${screen}`);
+  await expect(page.locator("html[data-factory-scene=open]")).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator("[data-review='8790']")).toBeVisible();
+  return () => expect(errors, "uncaught page errors").toEqual([]);
+}
+
+const merge = (page: Page) => page.getByRole("region", { name: "To merge" }).getByRole("status");
+
+test("drafts are kept, dropped and changed, then sent with a vote", async ({ page }) => {
+  const done = await open(page, "Review");
+  await expect(page.getByRole("button", { name: "Send 3 Comments" })).toBeVisible();
+  await expect(merge(page)).toHaveText("1 approval missing");
+
+  // Drop a suggestion, and ask the question after all.
+  const box = (id: string) => page.locator(`[data-finding=${id}]`).getByRole("checkbox");
+  await box("f2").press("Space");
+  await expect(page.getByRole("button", { name: "Send 2 Comments" })).toBeVisible();
+  await box("f4").press("Space");
+  await expect(page.getByRole("button", { name: "Send 3 Comments" })).toBeVisible();
+
+  const first = page.locator("[data-finding=f1]");
+  await first.getByRole("button", { name: "Change", exact: true }).click();
+  await first.getByRole("textbox", { name: "Comment" }).fill("Return an empty list here.");
+  await first.getByRole("button", { name: "Save" }).click();
+  await expect(first).toContainText("Return an empty list here.");
+  await expect(first.getByRole("button", { name: "Change", exact: true })).toBeFocused();
+
+  await page.getByRole("button", { name: /^Your vote/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Approve", exact: true }).click();
+  await expect(page.getByText("A must fix is among them. Approve anyway?")).toBeVisible();
+  await page.getByRole("button", { name: /^Your vote/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Approve with Suggestions" }).click();
+
+  await page.getByRole("button", { name: "Send 3 Comments" }).click();
+  await expect(page.getByText("You voted Approve with Suggestions.")).toBeVisible();
+  await expect(page.locator("[data-finding]")).toHaveCount(1);
+  await expect(page.locator("[data-thread]")).toHaveCount(4);
+  await expect(page.locator("[data-thread]", { hasText: "Return an empty list here." })).toBeVisible();
+  await expect(merge(page)).toHaveText("3 comments open");
+  done();
+});
+
+test("the threads are resolved until it can be merged", async ({ page }) => {
+  const done = await open(page, "ReviewSent");
+  await expect(page.getByText("Replied to you")).toBeVisible();
+  const active = page.locator("[data-thread][data-state=active]");
+  for (const left of [2, 1, 0]) {
+    await active.first().getByRole("button", { name: "Resolve", exact: true }).click();
+    await expect(active).toHaveCount(left);
+  }
+  await expect(merge(page)).toHaveText("Ready");
+  done();
+});
+
+test("the box says where a comment goes, and Enter sends it", async ({ page }) => {
+  const done = await open(page, "ReviewSent");
+  await page.getByRole("textbox", { name: "Ask the Reviewer about this pull request" }).fill("Is it worth an enum?");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("region", { name: "Activity" })).toContainText("Is it worth an enum?");
+  await expect(page.locator("[data-thread]")).toHaveCount(4);
+  await page.getByRole("button", { name: "Where this comment goes" }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitemcheckbox", { name: /Pull Request 8790/ }).press("Enter");
+  const box = page.getByRole("textbox", { name: "Comment on pull request 8790" });
+  await expect(box).toBeFocused();
+  await box.fill("Looks good to me.");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-thread]")).toHaveCount(5);
+  done();
+});
+
+test("a small window keeps the vote and Send in reach", async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  const done = await open(page, "ReviewDark");
+  const send = page.getByRole("button", { name: "Send 3 Comments" });
+  await send.scrollIntoViewIfNeeded();
+  await expect(send).toBeInViewport({ ratio: 1 });
+  done();
+});

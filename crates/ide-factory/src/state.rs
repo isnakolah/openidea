@@ -87,6 +87,15 @@ pub enum EffectKind {
     FindTicket {
         keys: Vec<String>,
     },
+    /// Read somebody else's pull request and check it out beside the project; then the Reviewer
+    /// reads it when `ask`.
+    PrepareReview {
+        ask: bool,
+    },
+    /// Post the kept comments and the vote on that pull request.
+    SendReview,
+    /// Remove the checkout of a review that is over.
+    DropReview,
     RecreateWorkspace,
     /// A copy of a version the person can start, for the question whether the goal is met.
     PrepareTry {
@@ -155,6 +164,13 @@ pub enum EffectOutcome {
     Workspace {
         workspace: Workspace,
     },
+    ReviewPrepared {
+        reading: Box<PullRequestReading>,
+        checkout: ReviewCheckout,
+    },
+    ReviewSent {
+        reading: Box<PullRequestReading>,
+    },
     Prepared {
         folder: IpcPath,
     },
@@ -201,6 +217,40 @@ pub struct ReviewComment {
     pub text: String,
     /// `src/a.ts:12`.
     pub place: Option<String>,
+}
+
+/// What the host read of somebody else's pull request.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PullRequestReading {
+    pub url: String,
+    pub title: String,
+    pub author: String,
+    pub description: String,
+    pub source: String,
+    pub target: String,
+    pub commit: Option<String>,
+    pub state: PullRequestState,
+    /// `None` when it was not looked for: what is known stays.
+    pub ticket: Option<Ticket>,
+    pub ticket_status: Option<String>,
+    pub reviewers: Vec<PullRequestReviewer>,
+    pub approvals_needed: u32,
+    pub build: Option<MergeCheck>,
+    pub work_item: Option<MergeCheck>,
+    pub threads: Vec<PullRequestThread>,
+}
+
+/// That pull request on this computer: its files, and how large the change is.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewCheckout {
+    pub workspace: Workspace,
+    /// The commit the change is measured from.
+    pub base: Option<String>,
+    pub files: u32,
+    pub added: u32,
+    pub removed: u32,
 }
 
 /// One task with everything only the factory keeps about it.
@@ -283,6 +333,9 @@ pub struct TaskRecord {
     /// MCP servers its agents work without.
     #[serde(default)]
     pub servers_off: BTreeSet<String>,
+    /// The person's review of somebody else's pull request, in place of work for the team.
+    #[serde(default)]
+    pub review: Option<PullRequestReview>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -527,6 +580,7 @@ impl TaskRecord {
                 mirror: None,
                 update: None,
                 waits_in: None,
+                review: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -567,6 +621,7 @@ impl TaskRecord {
             uses: Vec::new(),
             machine: None,
             servers_off: BTreeSet::new(),
+            review: None,
         }
     }
 
@@ -579,9 +634,14 @@ impl TaskRecord {
         self.lease.as_ref().map(|l| l.member.as_str())
     }
 
-    /// A Jira ticket the board only shows; nobody on the team works on it.
+    /// A card outside the team's flow, which nobody on the team takes: a Jira ticket the board only
+    /// shows, or the person's review of somebody else's pull request.
     pub fn is_mirror(&self) -> bool {
-        self.card.mirror.is_some()
+        self.card.mirror.is_some() || self.is_review()
+    }
+
+    pub fn is_review(&self) -> bool {
+        self.review.is_some()
     }
 
     /// Set aside: off the board until it is taken back.

@@ -32,6 +32,7 @@ import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
 import { leadScenes } from "./scenes/lead";
 import { manageScenes } from "./scenes/manage";
+import { reviewScenes } from "./scenes/review";
 import { setupScenes } from "./scenes/setup";
 import { standupScenes } from "./scenes/standup";
 import { taskScenes } from "./scenes/task";
@@ -88,6 +89,7 @@ const scenes: Scenes = {
   ...ticketScenes,
   ...leadScenes,
   ...standupScenes,
+  ...reviewScenes,
   ...setupScenes,
   ...manageScenes,
   ...healthScenes,
