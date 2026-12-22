@@ -1,159 +1,777 @@
 /**
- * The page of a Jira ticket the board only shows: the ticket as Jira has it, its conversation,
- * what it links to, and the pull requests that name it with their threads. Replies go to Jira
- * or Azure DevOps only when the person sends them; handing it to the team makes it a task.
+ * The page of a Jira ticket: how it stands with the team, the ticket as Jira has it, its comments
+ * and where it is in the code. Nothing is written in Jira but what the person sends from here.
  */
-import { useCallback, useEffect, useState } from "react";
-import type { AdoThread, JiraComment, JiraDossier } from "@/bindings";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useMarkupHtml } from "@/editor/lsp/markdown";
+import { writeClipboardText } from "@/platform/clipboard";
 import { useTx } from "@/platform/i18n";
-import { call, commands, isTauri, type MirrorPullRequest, type TaskDetail } from "@/platform/ipc";
+import type {
+  FactorySnapshot,
+  JiraDossier,
+  JiraIssue,
+  JiraUser,
+  Mirror,
+  TaskCard,
+  TaskDetail,
+  TicketNotes,
+} from "@/platform/ipc";
 import { openExternalUrl } from "@/platform/openUrl";
-import { Button, Icon, Spinner } from "@/ui";
-import { day } from "../shared/format";
+import { Button, Icon, IconButton, Menu, Spinner, tooltipAttrs, type IconName, type MenuItem } from "@/ui";
+import { notifications, type EditorInput } from "@/workbench/contributions";
+import { askLeadAbout } from "../board/leadAsk";
+import { isFixed } from "../board/model";
+import { factoryClient } from "../client";
+import { CommentCard } from "../shared/CommentCard";
+import { clock, day, duration, useNow, when } from "../shared/format";
 import { MessageText } from "../shared/MessageText";
-import { Tag } from "../shared/ui";
-import { act } from "../store";
-import overview from "./Overview.module.css";
+import { needsOf } from "../shared/needs";
+import { NeedsYou } from "../shared/NeedsYou";
+import { PersonFace, RoleFace } from "../shared/RoleFace";
+import { StatusGlyph } from "../shared/StatusChip";
+import { cardOfTicket, taskOfTicket } from "../shared/ticketSummary";
+import { LinkedText, stateWord, Tag } from "../shared/ui";
+import { act, loadTask, refused, useFactory } from "../store";
+import { openTask } from "./open";
+import {
+  handOver,
+  openEndpoint,
+  openProjectFile,
+  openTicket,
+  signInToJira,
+  stopFollowing,
+  type TicketTab,
+} from "./ticket";
+import { TicketBox, useTicketBox } from "./TicketBox";
+import {
+  ago,
+  columnOf,
+  commentCards,
+  criteriaOf,
+  descriptionOf,
+  forTheTeam,
+  jiraTime,
+  mentionOf,
+} from "./ticketModel";
+import { TicketPullRequests } from "./TicketPullRequests";
 import styles from "./TicketPage.module.css";
 
 /** A product's name; not text to translate. */
 const CONFLUENCE = "Confluence";
 
-/** The ticket read again this often while its page is open. */
+/** The ticket is read again this often while its page is open. */
 const READ_AGAIN_MS = 3 * 60_000;
+const MINUTE = 60_000;
 
-type Read<T> = { state: "reading" } | { state: "read"; value: T } | { state: "failed"; why: string };
+interface Read {
+  /** The ticket as read now or, when Jira can't be read, last. */
+  dossier: JiraDossier | null;
+  /** Why it can't be read. */
+  failed: string | null;
+  reading: boolean;
+}
 
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/** The ticket's dossier, read when the page opens, now and then, and after a reply. */
-function useDossier(key: string): [Read<JiraDossier>, () => void] {
-  const [read, setRead] = useState<Read<JiraDossier>>({ state: "reading" });
+function useDossier(key: string): Read & { readAgain: () => void } {
+  const [read, setRead] = useState<Read>({ dossier: null, failed: null, reading: true });
   const [round, setRound] = useState(0);
   useEffect(() => {
-    if (!isTauri()) return;
     let live = true;
-    call(commands.jiraDossier(null, key))
-      .then((value) => live && setRead({ state: "read", value }))
-      .catch((e: unknown) => live && setRead((r) => (r.state === "read" ? r : { state: "failed", why: why(e) })));
+    factoryClient()
+      .ticket(key)
+      .then((dossier) => live && setRead({ dossier, failed: dossier.offline, reading: false }))
+      .catch((e: unknown) => {
+        const failed = e instanceof Error ? e.message : String(e);
+        if (live) setRead((r) => ({ dossier: r.dossier, failed, reading: false }));
+      });
     const again = window.setTimeout(() => setRound((n) => n + 1), READ_AGAIN_MS);
     return () => {
       live = false;
       window.clearTimeout(again);
     };
   }, [key, round]);
-  return [read, useCallback(() => setRound((n) => n + 1), [])];
+  const readAgain = useCallback(() => {
+    setRead((r) => ({ ...r, reading: true }));
+    setRound((n) => n + 1);
+  }, []);
+  return { ...read, readAgain };
 }
 
-const when = (iso: string | null) => (iso ? day(Date.parse(iso)) : "");
+const openUrl = (url: string) => void openExternalUrl(url);
 
+/** The page of the card that shows the ticket on the board. */
 export function TicketPage({ detail }: { detail: TaskDetail }) {
+  const { key } = detail.card.mirror!;
+  return <Ticket key={key} ticket={key} card={detail.card} />;
+}
+
+/** The page of a ticket by its key, whether it has a card or not. */
+export function TicketTabPage({ input }: { input: EditorInput }) {
+  const { key } = input.data as TicketTab;
+  const card = useFactory((s) => s.factory && cardOfTicket(s.factory, key));
+  return <Ticket key={key} ticket={key} card={card ?? null} />;
+}
+
+function Ticket({ ticket, card }: { ticket: string; card: TaskCard | null }) {
   const tx = useTx();
-  const { card } = detail;
-  const mirror = card.mirror!;
-  const [read, readAgain] = useDossier(mirror.key);
-  const [handing, setHanding] = useState(false);
-  const jira = card.external?.url ?? null;
-  const dossier = read.state === "read" ? read.value : null;
-  const issue = dossier?.issue;
+  const factory = useFactory((s) => s.factory ?? null);
+  const { dossier, failed, reading, readAgain } = useDossier(ticket);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const notes = factory?.tickets?.find((t) => t.key === ticket);
+  const box = useTicketBox(ticket, notes);
+  const linked = factory && taskOfTicket(factory, ticket);
+  const task = useFactory((s) => (linked ? (s.details.get(linked.id) ?? null) : null));
+  const linkedId = linked?.id;
+  useEffect(() => {
+    // Its checks say which criteria hold, and its questions what waits for the person.
+    if (linkedId !== undefined && !useFactory.getState().details.has(linkedId))
+      loadTask(linkedId).catch(() => undefined);
+  }, [linkedId]);
+
+  const mirror = card?.mirror ?? null;
+  const issue = dossier?.issue ?? null;
+  const title = issue?.summary ?? card?.title ?? ticket;
+  const url = issue?.url ?? card?.external?.url ?? null;
+  const fixed = !factory || isFixed(factory);
+  const needs = factory && linked ? needsOf(factory, linked.id, task) : [];
+  const answerable = !!dossier && !failed;
+
+  const cards =
+    dossier &&
+    commentCards(dossier, {
+      ticket,
+      task,
+      openJira: openUrl,
+      copy: (text) => void writeClipboardText(text),
+      reply: answerable
+        ? (c) => {
+            box.write(`${mentionOf(c)}${box.value}`);
+            field.current?.focus();
+          }
+        : undefined,
+      sendToTeam:
+        linked && !fixed
+          ? (c) =>
+              void act({
+                type: "post",
+                task: linked.id,
+                text: forTheTeam(c, ticket),
+                replyTo: null,
+                proof: [],
+                pin: null,
+              })
+          : undefined,
+      askLead: fixed
+        ? undefined
+        : (c) => {
+            const author = c.author?.displayName ?? tx("Someone");
+            askLeadAbout({ label: tx`Comment by ${author} on ${ticket}`, text: c.markdown, task: linked?.id ?? null });
+          },
+    });
+
   return (
-    <article className={overview.page} data-ticket={mirror.key}>
-      <header className={overview.head}>
-        <h1>
-          {card.title} <span>{mirror.key}</span>
-        </h1>
-        <div className={overview.actions}>
-          {jira && (
-            <Button size="small" onClick={() => void openExternalUrl(jira)}>
-              {tx("Open in Jira")}
-            </Button>
-          )}
-          <Button
-            size="small"
-            variant="primary"
-            disabled={handing}
-            onClick={() => {
-              setHanding(true);
-              void act({ type: "handToTeam", task: card.id }).finally(() => setHanding(false));
-            }}
-          >
-            {tx("Hand to Team")}
+    <article className={styles.page} data-ticket={ticket}>
+      {failed && !reading && <Trouble why={failed} readMs={dossier?.readMs ?? null} onAgain={readAgain} />}
+      <header className={styles.head}>
+        <IconButton icon="chevron-left" size="large" action={card ? "factory.task.back" : "factory.board.open"} />
+        <span className={styles.status}>
+          <Icon name="ticket" size={14} />
+          {issue?.status?.name ?? mirror?.status ?? "Jira"}
+        </span>
+        <h1 className={styles.title}>{title}</h1>
+        <span className={styles.key}>{ticket}</span>
+        {mirror?.gone && <Tag tone="warning">{tx("No longer yours in Jira")}</Tag>}
+        <span className={styles.grow} />
+        <WhenRead dossier={dossier} offline={!!failed} reading={reading} onAgain={readAgain} />
+        {url && (
+          <Button size="small" variant="ghost" icon="external-link" onClick={() => openUrl(url)}>
+            {tx("Open in Jira")}
           </Button>
-        </div>
-        <p className={styles.facts}>
-          <Tag tone={mirror.category === "done" ? "quiet" : "accent"}>{mirror.status}</Tag>
-          {mirror.issueType && <span>{mirror.issueType}</span>}
-          {mirror.assignee && <span>{mirror.assignee}</span>}
-          {mirror.kind === "following" && <Tag tone="quiet">{tx("Following")}</Tag>}
-          {mirror.gone && <Tag tone="warning">{tx("No longer yours in Jira")}</Tag>}
-          {mirror.updated && <span>{tx`Changed ${when(mirror.updated)}`}</span>}
-        </p>
+        )}
+        <More ticket={ticket} title={title} url={url} readAgain={readAgain}>
+          {mirror?.kind === "following" && !linked
+            ? [{ label: "Hand to Team", disabled: fixed, run: () => void handOver(card!.id) }]
+            : []}
+        </More>
       </header>
-      {read.state === "reading" && (
-        <div className={styles.reading}>
-          <Spinner size={16} />
-        </div>
-      )}
-      {read.state === "failed" && (
-        <div className={styles.failed} role="alert">
-          <p>{tx("Jira can't be read right now.")}</p>
-          <small>{read.why}</small>
-          <Button size="small" onClick={readAgain}>
-            {tx("Try Again")}
-          </Button>
-        </div>
-      )}
-      <div className={overview.below}>
+      <div className={styles.columns}>
         <div className={styles.main}>
-          {issue?.description && (
-            <section>
-              <h2>{tx("Description")}</h2>
-              <MessageText text={issue.description} />
-            </section>
+          {factory && (linked || mirror) && (
+            <Banner
+              ticket={ticket}
+              factory={factory}
+              card={card}
+              linked={linked}
+              criteria={issue?.acceptance.length ?? 0}
+              owner={issue?.assignee?.displayName ?? mirror?.assignee ?? null}
+              fixed={fixed}
+            />
           )}
+          {!dossier && reading && (
+            <div className={styles.reading}>
+              <Spinner size={16} />
+            </div>
+          )}
+          {dossier && <Description dossier={dossier} />}
           {issue && issue.acceptance.length > 0 && (
-            <section>
-              <h2>{tx("Acceptance criteria")}</h2>
-              <ul className={styles.list}>
-                {issue.acceptance.map((a) => (
-                  <li key={a}>
-                    <MessageText text={a} />
+            <Criteria issue={issue} task={task} linked={linked} mine={mirror?.kind === "assigned"} />
+          )}
+          {!linked && mirror && <TicketPullRequests prs={mirror.pullRequests} />}
+          {cards && (
+            <section aria-label={tx("Comments")}>
+              <Heading title={tx("Comments")}>
+                {cards.length > 0 &&
+                  (linked ? tx`from Jira. Pull request comments are in #${linked.id}` : tx("from Jira"))}
+              </Heading>
+              {cards.length === 0 && (
+                <p className={styles.nothing}>{tx("Nobody has commented in Jira yet.")}</p>
+              )}
+              <ul className={styles.comments}>
+                {cards.map((view) => (
+                  <li key={view.id}>
+                    <CommentCard view={view} />
                   </li>
                 ))}
               </ul>
+              {answerable && <TicketBox ticket={ticket} box={box} field={field} lead={!fixed} onPosted={readAgain} />}
             </section>
           )}
-          <PullRequests prs={mirror.pullRequests} />
-          {dossier && <Conversation ticket={mirror.key} dossier={dossier} onSent={readAgain} />}
+          {factory && <Touches ticket={ticket} notes={notes} fixed={fixed} />}
         </div>
-        <div className={overview.beside}>{dossier && <Around dossier={dossier} />}</div>
+        <aside className={styles.aside} aria-label={tx("Details")}>
+          {needs.length > 0 && <NeedsYou needs={needs} />}
+          <Facts
+            ticket={ticket}
+            issue={issue}
+            me={dossier?.me ?? null}
+            mirror={mirror}
+            movable={answerable}
+            onMoved={readAgain}
+          />
+          {dossier && <Around dossier={dossier} />}
+        </aside>
       </div>
     </article>
   );
 }
 
-/** Linked tickets, sub-tasks, Confluence and other pages, attachments. */
+function Heading({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <div className={styles.heading}>
+      <h2>{title}</h2>
+      {children && <span>{children}</span>}
+    </div>
+  );
+}
+
+/** "14:40", with its day once that is over. */
+const readAt = (ms: number, now: number) => (day(ms) === day(now) ? clock(ms) : when(ms));
+
+function WhenRead({
+  dossier,
+  offline,
+  reading,
+  onAgain,
+}: {
+  dossier: JiraDossier | null;
+  offline: boolean;
+  reading: boolean;
+  onAgain: () => void;
+}) {
+  const tx = useTx();
+  const now = useNow();
+  if (!dossier) return null;
+  const { readMs } = dossier;
+  const at = readAt(readMs, now);
+  const age = duration(now - readMs);
+  const text = offline ? tx`as read at ${at}` : now - readMs < MINUTE ? tx("read just now") : tx`read ${age} ago`;
+  return (
+    <button
+      type="button"
+      className={styles.read}
+      aria-busy={reading || undefined}
+      onClick={onAgain}
+      {...tooltipAttrs("Read Again from Jira")}
+    >
+      {reading ? tx("reading…") : text}
+    </button>
+  );
+}
+
+function More({
+  ticket,
+  title,
+  url,
+  readAgain,
+  children,
+}: {
+  ticket: string;
+  title: string;
+  url: string | null;
+  readAgain: () => void;
+  children: MenuItem[];
+}) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const items: MenuItem[] = [
+    ...children,
+    ...(children.length > 0 ? [{ kind: "separator" } as const] : []),
+    ...(url ? [{ label: "Open in Jira", run: () => openUrl(url) }] : []),
+    { label: "Copy Key", run: () => void writeClipboardText(ticket) },
+    { label: "Copy Name", run: () => void writeClipboardText(title) },
+    { kind: "separator" },
+    { label: "Read Again from Jira", run: readAgain },
+  ];
+  return (
+    <>
+      <IconButton
+        ref={button}
+        icon="more-horizontal"
+        size="large"
+        title="More About This Ticket"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+      />
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        placement="bottom-end"
+        items={items}
+        aria-label={tx("More About This Ticket")}
+      />
+    </>
+  );
+}
+
+/** Jira is out of reach: what is shown is what was read last. */
+function Trouble({ why, readMs, onAgain }: { why: string; readMs: number | null; onAgain: () => void }) {
+  const tx = useTx();
+  const now = useNow();
+  const at = readMs === null ? null : readAt(readMs, now);
+  return (
+    <div className={styles.trouble} role="alert">
+      <Icon name="warning" size={16} />
+      <p>
+        <b>{tx("Jira can't be read right now.")}</b> {at && tx`This page shows what was read at ${at}.`}
+        <small>{why}</small>
+      </p>
+      <Button size="small" onClick={() => void signInToJira()}>
+        {tx("Sign In to Jira")}
+      </Button>
+      <Button size="small" onClick={onAgain}>
+        {tx("Try Again")}
+      </Button>
+    </div>
+  );
+}
+
+/** How the ticket stands with the team, and what the person can do about it. */
+function Banner({
+  ticket,
+  factory,
+  card,
+  linked,
+  criteria,
+  owner,
+  fixed,
+}: {
+  ticket: string;
+  factory: FactorySnapshot;
+  card: TaskCard | null;
+  linked: TaskCard | null;
+  criteria: number;
+  owner: string | null;
+  fixed: boolean;
+}) {
+  const tx = useTx();
+  const [busy, setBusy] = useState(false);
+  const during = (work: Promise<void>) => {
+    setBusy(true);
+    void work.finally(() => setBusy(false));
+  };
+  if (linked) {
+    const { id } = linked;
+    const ask = factory.decisions.find((d) => d.task === id && d.state === "waiting");
+    return (
+      <section className={styles.banner} data-waits={ask ? true : undefined}>
+        <div>
+          <h2>{tx`The team works on it as #${id}`}</h2>
+          {ask ? (
+            <p>{tx`It waits for you: ${ask.question}`}</p>
+          ) : (
+            <p>
+              {tx(stateWord(linked.state))}
+              {linked.line && ". "}
+              {linked.line && <LinkedText>{linked.line}</LinkedText>}
+            </p>
+          )}
+        </div>
+        <Button onClick={() => void openTask(id)}>{tx`Open #${id}`}</Button>
+      </section>
+    );
+  }
+  if (!card) return null;
+  if (card.mirror?.kind === "following")
+    return (
+      <section className={styles.banner}>
+        <div>
+          <h2>{owner ? tx`${owner} works on it. You follow it` : tx("Nobody has it yet. You follow it")}</h2>
+          <p>{tx("The team does not touch it. New comments show here and on its card.")}</p>
+        </div>
+        <Button disabled={busy || fixed} onClick={() => during(stopFollowing(ticket, card.id))}>
+          {tx("Stop Following")}
+        </Button>
+      </section>
+    );
+  return (
+    <section className={styles.banner}>
+      <div>
+        <h2>{card.state === "planned" ? tx("Yours in Jira, not started") : tx("Yours in Jira")}</h2>
+        <p>
+          {tx("The team leaves it alone until you hand it over.")}{" "}
+          {criteria === 0
+            ? tx("The Lead then writes the task's checks from it.")
+            : criteria === 1
+              ? tx("Its criterion becomes the task's check.")
+              : tx`Its ${criteria} criteria become the task's checks.`}
+        </p>
+      </div>
+      <Button variant="primary" disabled={busy || fixed} onClick={() => during(handOver(card.id))}>
+        {tx("Hand to Team")}
+      </Button>
+    </section>
+  );
+}
+
+const BROWSE_KEY = /\/browse\/([A-Z][A-Z0-9_]+-\d+)\/?$/;
+
+/** Another ticket opens here, everything else in the browser. */
+function onTextClick(e: MouseEvent<HTMLElement>) {
+  const href = (e.target as HTMLElement).closest("a")?.getAttribute("href");
+  if (!href) return;
+  e.preventDefault();
+  const key = BROWSE_KEY.exec(href)?.[1];
+  if (key) void openTicket(key);
+  else openUrl(href);
+}
+
+function Description({ dossier }: { dossier: JiraDossier }) {
+  const tx = useTx();
+  const text = descriptionOf(dossier);
+  const html = useMarkupHtml({ kind: "markdown", value: text });
+  if (!text) return <p className={styles.quiet}>{tx("It has no description in Jira.")}</p>;
+  return (
+    <div
+      className={styles.description}
+      data-ticket-text=""
+      onClick={onTextClick}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
+
+function Criteria({
+  issue,
+  task,
+  linked,
+  mine,
+}: {
+  issue: JiraIssue;
+  task: TaskDetail | null;
+  linked: TaskCard | null;
+  mine: boolean;
+}) {
+  const tx = useTx();
+  const { list, matched } = criteriaOf(issue, task);
+  const note = !linked
+    ? mine && tx("become the task's checks")
+    : matched > 0
+      ? tx`checked by #${linked.id}`
+      : linked.checksTotal > 0 &&
+        tx`#${linked.id} has its own checks: ${linked.checksPassed} of ${linked.checksTotal} passed`;
+  return (
+    <section>
+      <Heading title={tx("Acceptance criteria")}>{note}</Heading>
+      <ul className={styles.rows}>
+        {list.map((c, i) => (
+          // oxlint-disable-next-line react/no-array-index-key -- two criteria can say the same
+          <li key={i} className={styles.criterion} data-passed={c.passed || undefined}>
+            <Icon name={c.passed ? "check" : "step-pending"} size={16} />
+            {c.passed && <span className={styles.hidden}>{tx("Passed")}</span>}
+            <MessageText text={c.text} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Where the Lead found the ticket in the code. */
+function Touches({ ticket, notes, fixed }: { ticket: string; notes: TicketNotes | undefined; fixed: boolean }) {
+  const tx = useTx();
+  const touches = notes?.touches;
+  const looking = notes?.lookingMs != null;
+  const look = () => void act({ type: "askAboutTicket", ticket, ask: "touches", note: "" });
+  const flowsOf = (flows: number | null | undefined) =>
+    flows == null
+      ? null
+      : flows === 0
+        ? tx("no flow covers it")
+        : flows === 1
+          ? tx("in 1 flow")
+          : tx`in ${flows} flows`;
+  return (
+    <section aria-label={tx("What it touches")}>
+      <Heading title={tx("What it touches")}>{touches && tx("found in the code by the Lead")}</Heading>
+      {!touches && (
+        <div className={styles.nothing}>
+          <span>{looking ? tx("The Lead is looking for it in the code.") : tx("Nobody has looked in the code yet.")}</span>
+          {!looking && (
+            <Button size="small" variant="ghost" disabled={fixed} onClick={look}>
+              {tx("Ask the Lead")}
+            </Button>
+          )}
+        </div>
+      )}
+      {touches && touches.endpoints.length + touches.files.length === 0 && (
+        <p className={styles.nothing}>{tx("Nothing that is there today.")}</p>
+      )}
+      {touches && (
+        <ul className={styles.rows}>
+          {touches.endpoints.map((e) => (
+            <li key={`${e.method} ${e.path}`}>
+              <button type="button" className={styles.place} onClick={() => void openEndpoint(e.method, e.path)}>
+                <span className={styles.method} data-method={e.method}>
+                  {e.method}
+                </span>
+                <span className={styles.path}>{e.path}</span>
+                <span className={styles.flows} data-none={e.flows === 0 || undefined}>
+                  {flowsOf(e.flows)}
+                </span>
+              </button>
+            </li>
+          ))}
+          {touches.files.map((path) => (
+            <li key={path}>
+              <button
+                type="button"
+                className={styles.place}
+                onClick={() => void openProjectFile(path)}
+                {...tooltipAttrs(path, undefined, true)}
+              >
+                <span className={styles.method}>
+                  <Icon name="document" size={14} />
+                </span>
+                <span className={styles.path}>{path.split("/").pop()}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+type Look = "bad" | "ok" | "info" | "warn" | "muted";
+
+function typeMark(type: string): [IconName, Look] {
+  if (/bug|defect|incident/i.test(type)) return ["debug", "bad"];
+  if (/story|epic|feature/i.test(type)) return ["bookmark", "ok"];
+  return ["check", "info"];
+}
+
+function priorityMark(priority: string): [IconName, Look] {
+  if (/high|major|critical|blocker|urgent/i.test(priority)) return ["arrow-up", "warn"];
+  if (/low|minor|trivial/i.test(priority)) return ["arrow-down", "info"];
+  return ["minus", "muted"];
+}
+
+/** The ticket's fields in Jira. Its status moves the way Jira's workflow allows. */
+function Facts({
+  ticket,
+  issue,
+  me,
+  mirror,
+  movable,
+  onMoved,
+}: {
+  ticket: string;
+  issue: JiraIssue | null;
+  me: string | null;
+  mirror: Mirror | null;
+  movable: boolean;
+  onMoved: () => void;
+}) {
+  const tx = useTx();
+  const now = useNow();
+  const mark = ([icon, look]: [IconName, Look]) => (
+    <span className={styles.mark} data-look={look}>
+      <Icon name={icon} size={14} />
+    </span>
+  );
+  const person = (user: JiraUser | null, name?: string | null) => {
+    const shown = user?.displayName ?? name;
+    if (!shown) return <span className={styles.none}>{tx("Nobody")}</span>;
+    const you = !!user?.name && user.name === me;
+    return (
+      <>
+        {you ? <RoleFace role="person" size={16} /> : <PersonFace name={shown} size={16} />}
+        <span>{you ? tx("You") : shown}</span>
+      </>
+    );
+  };
+  const status = issue?.status ?? (mirror && { name: mirror.status, category: mirror.category });
+  const type = issue ? issue.type : mirror?.issueType;
+  const updated = jiraTime(issue?.updated ?? mirror?.updated);
+  if (!status && !issue) return null;
+  return (
+    <section>
+      <Heading title={tx("In Jira")} />
+      <dl className={styles.facts}>
+        {status && (
+          <Fact name={tx("Status")}>
+            <Status
+              ticket={ticket}
+              name={status.name}
+              glyph={<StatusGlyph state={columnOf(status)} size={14} />}
+              moves={movable ? (issue?.transitions ?? []) : []}
+              onMoved={onMoved}
+            />
+          </Fact>
+        )}
+        {type && (
+          <Fact name={tx("Type")}>
+            {mark(typeMark(type))}
+            <span>{type}</span>
+          </Fact>
+        )}
+        {issue?.priority && (
+          <Fact name={tx("Priority")}>
+            {mark(priorityMark(issue.priority))}
+            <span>{issue.priority}</span>
+          </Fact>
+        )}
+        <Fact name={tx("Assignee")}>{person(issue?.assignee ?? null, issue ? null : mirror?.assignee)}</Fact>
+        {issue?.reporter && <Fact name={tx("Reporter")}>{person(issue.reporter)}</Fact>}
+        {issue?.sprint && (
+          <Fact name={tx("Sprint")}>
+            {mark(["rerun", "muted"])}
+            <span>{issue.sprint}</span>
+          </Fact>
+        )}
+        {updated !== null && (
+          <Fact name={tx("Updated")}>
+            {mark(["clock", "muted"])}
+            <span>{ago(updated, now)}</span>
+          </Fact>
+        )}
+      </dl>
+    </section>
+  );
+}
+
+const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
+  <>
+    <dt>{name}</dt>
+    <dd>{children}</dd>
+  </>
+);
+
+function Status({
+  ticket,
+  name,
+  glyph,
+  moves,
+  onMoved,
+}: {
+  ticket: string;
+  name: string;
+  glyph: ReactNode;
+  moves: JiraIssue["transitions"];
+  onMoved: () => void;
+}) {
+  const tx = useTx();
+  const [open, setOpen] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  if (moves.length === 0)
+    return (
+      <>
+        {glyph}
+        <span>{name}</span>
+      </>
+    );
+  const move = async (id: string) => {
+    setMoving(true);
+    try {
+      const { status } = await factoryClient().ticketMove(ticket, id);
+      notifications().notify({
+        level: "info",
+        title: tx`${ticket} is in ${status} now.`,
+        userInitiated: true,
+        system: false,
+      });
+      onMoved();
+    } catch (e) {
+      refused(tx`${ticket} did not move in Jira`, e);
+    } finally {
+      setMoving(false);
+    }
+  };
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={styles.move}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={tx`Status: ${name}`}
+        disabled={moving}
+        onClick={() => setOpen(true)}
+        {...tooltipAttrs("Move It in Jira")}
+      >
+        {glyph}
+        <span>{name}</span>
+        <Icon name="chevron-down" size={12} />
+      </button>
+      <Menu
+        open={open}
+        onClose={() => setOpen(false)}
+        anchor={button}
+        aria-label={tx("Move It in Jira")}
+        items={moves.map((m) => ({
+          id: m.id,
+          label: m.to?.name ?? m.name,
+          verbatim: true,
+          run: () => void move(m.id),
+        }))}
+      />
+    </>
+  );
+}
+
+/** Other tickets, its Confluence and other pages, its attachments. */
 function Around({ dossier }: { dossier: JiraDossier }) {
   const tx = useTx();
   const { issue, links, webLinks, attachments } = dossier;
   const parent = issue.parent ?? issue.epic;
+  const above = parent && { relation: issue.parent ? tx("parent") : tx("epic"), status: null, ...parent };
+  const tickets = [...(above ? [above] : []), ...links];
   return (
     <>
-      {(parent || links.length > 0) && (
+      {tickets.length > 0 && (
         <section>
-          <h2>{tx("Linked tickets")}</h2>
+          <Heading title={tx("Linked")} />
           <ul className={styles.links}>
-            {parent && (
-              <li>
-                <small>{issue.parent ? tx("parent") : tx("epic")}</small>
-                <Outside url={parent.url}>{parent.summary ? `${parent.key} ${parent.summary}` : parent.key}</Outside>
-              </li>
-            )}
-            {links.map((l) => (
+            {tickets.map((l) => (
               <li key={`${l.relation}-${l.key}`}>
-                <small>{l.relation}</small>
-                <Outside url={l.url}>{l.summary ? `${l.key} ${l.summary}` : l.key}</Outside>
-                {l.status && <Tag tone="quiet">{l.status.name}</Tag>}
+                <small>{l.status ? `${l.relation} · ${l.status.name}` : l.relation}</small>
+                <button type="button" className={styles.link} onClick={() => void openTicket(l.key)}>
+                  {l.summary ? `${l.key} ${l.summary}` : l.key}
+                </button>
               </li>
             ))}
           </ul>
@@ -161,12 +779,14 @@ function Around({ dossier }: { dossier: JiraDossier }) {
       )}
       {webLinks.length > 0 && (
         <section>
-          <h2>{tx("Pages")}</h2>
+          <Heading title={tx("Pages")} />
           <ul className={styles.links}>
             {webLinks.map((l) => (
               <li key={l.url}>
                 <small>{l.kind === "confluence" ? CONFLUENCE : (l.relation ?? tx("Web page"))}</small>
-                <Outside url={l.url}>{l.title}</Outside>
+                <button type="button" className={styles.link} onClick={() => openUrl(l.url)}>
+                  {l.title}
+                </button>
               </li>
             ))}
           </ul>
@@ -174,231 +794,22 @@ function Around({ dossier }: { dossier: JiraDossier }) {
       )}
       {attachments.length > 0 && (
         <section>
-          <h2>{tx("Attachments")}</h2>
+          <Heading title={tx("Attachments")} />
           <ul className={styles.links}>
-            {attachments.map((a) => (
-              <li key={a.id}>
-                <small>{[a.author, when(a.created)].filter(Boolean).join(" · ")}</small>
-                <Outside url={a.url}>{a.filename}</Outside>
-              </li>
-            ))}
+            {attachments.map((a) => {
+              const added = jiraTime(a.created);
+              return (
+                <li key={a.id}>
+                  <small>{[a.author, added === null ? null : day(added)].filter(Boolean).join(" · ")}</small>
+                  <button type="button" className={styles.link} onClick={() => openUrl(a.url)}>
+                    {a.filename}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
     </>
-  );
-}
-
-function Outside({ url, children }: { url: string; children: string }) {
-  return (
-    <button type="button" className={styles.outside} onClick={() => void openExternalUrl(url)}>
-      {children}
-    </button>
-  );
-}
-
-/** The ticket's comments, those naming the person marked, and a box to answer in Jira. */
-function Conversation({ ticket, dossier, onSent }: { ticket: string; dossier: JiraDossier; onSent: () => void }) {
-  const tx = useTx();
-  const { comments, me } = dossier;
-  return (
-    <section>
-      <h2>
-        {tx("Conversation in Jira")} <small>{comments.length}</small>
-      </h2>
-      {comments.length === 0 && <p className={styles.quiet}>{tx("Nobody has commented yet.")}</p>}
-      <ol className={styles.comments}>
-        {comments.map((c) => (
-          <Comment key={c.id} comment={c} mentionsMe={!!me && c.mentions.includes(me)} />
-        ))}
-      </ol>
-      <Reply
-        label={tx`Comment on ${ticket}`}
-        send={async (text) => {
-          await call(commands.jiraAddComment(null, ticket, text));
-          onSent();
-        }}
-      />
-    </section>
-  );
-}
-
-function Comment({ comment, mentionsMe }: { comment: JiraComment; mentionsMe: boolean }) {
-  const tx = useTx();
-  return (
-    <li className={styles.comment} data-mentions-me={mentionsMe || undefined}>
-      <div className={styles.who}>
-        <b>{comment.author?.displayName ?? tx("Someone")}</b>
-        <time>{when(comment.created)}</time>
-        {mentionsMe && <Tag tone="accent">{tx("Mentions you")}</Tag>}
-        <span className={styles.grow} />
-        <button
-          type="button"
-          className={styles.icon}
-          aria-label={tx("Open in Jira")}
-          title={tx("Open in Jira")}
-          onClick={() => void openExternalUrl(comment.url)}
-        >
-          <Icon name="external-link" size={12} />
-        </button>
-      </div>
-      <MessageText text={comment.markdown} />
-    </li>
-  );
-}
-
-/** A box that sends its text with the person's own sign-in; nothing is sent without the button. */
-function Reply({ label, send }: { label: string; send: (text: string) => Promise<void> }) {
-  const tx = useTx();
-  const [text, setText] = useState("");
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submit = () => {
-    if (!text.trim() || sending) return;
-    setSending(true);
-    setError(null);
-    send(text.trim())
-      .then(() => setText(""))
-      .catch((e: unknown) => setError(why(e)))
-      .finally(() => setSending(false));
-  };
-  return (
-    <div className={styles.reply}>
-      <textarea
-        rows={3}
-        value={text}
-        aria-label={label}
-        placeholder={label}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-      />
-      <div>
-        {error && (
-          <small className={styles.error} role="alert">
-            {error}
-          </small>
-        )}
-        <span className={styles.grow} />
-        <Button size="small" disabled={!text.trim() || sending} onClick={submit}>
-          {sending ? tx("Sending…") : tx("Send")}
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-const PR_STATE: Record<string, string> = { active: "Open", completed: "Merged", abandoned: "Abandoned" };
-
-/** The pull requests whose branch or title names the ticket, newest first. */
-function PullRequests({ prs }: { prs: MirrorPullRequest[] }) {
-  const tx = useTx();
-  if (prs.length === 0) return null;
-  return (
-    <section>
-      <h2>
-        {tx("Pull requests")} <small>{prs.length}</small>
-      </h2>
-      <ul className={styles.prs}>
-        {prs.map((pr) => (
-          <PullRequestRow key={pr.id} pr={pr} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function PullRequestRow({ pr }: { pr: MirrorPullRequest }) {
-  const tx = useTx();
-  const [open, setOpen] = useState(pr.status === "active");
-  const state = pr.draft && pr.status === "active" ? "Draft" : (PR_STATE[pr.status] ?? pr.status);
-  return (
-    <li className={styles.pr}>
-      <div className={styles.who}>
-        <button
-          type="button"
-          className={styles.icon}
-          aria-expanded={open}
-          aria-label={open ? tx("Hide the threads") : tx("Show the threads")}
-          onClick={() => setOpen(!open)}
-        >
-          <Icon name={open ? "chevron-down" : "chevron-right"} size={12} />
-        </button>
-        <Outside url={pr.url}>{`${pr.id} ${pr.title}`}</Outside>
-        <span className={styles.grow} />
-        <Tag tone={pr.status === "active" ? "accent" : "quiet"}>{tx(state)}</Tag>
-        {pr.approvals > 0 && <small>{pr.approvals === 1 ? tx("1 approval") : tx`${pr.approvals} approvals`}</small>}
-      </div>
-      <small className={styles.quiet}>{`${pr.source} → ${pr.target}`}</small>
-      {open && <Threads pr={pr.id} />}
-    </li>
-  );
-}
-
-/** The pull request's comment threads made by people, open ones first, each with a reply box. */
-function Threads({ pr }: { pr: number }) {
-  const tx = useTx();
-  const [read, setRead] = useState<Read<AdoThread[]>>({ state: "reading" });
-  const [round, setRound] = useState(0);
-  useEffect(() => {
-    if (!isTauri()) return;
-    let live = true;
-    call(commands.adoPrThreads(null, pr, null))
-      .then((all) => {
-        const people = all.filter((t) => !t.system && t.comments.some((c) => c.kind === "text"));
-        const open = (t: AdoThread) => (t.status === "active" || t.status === "pending" ? 0 : 1);
-        if (live) setRead({ state: "read", value: people.sort((a, b) => open(a) - open(b)) });
-      })
-      .catch((e: unknown) => live && setRead({ state: "failed", why: why(e) }));
-    return () => {
-      live = false;
-    };
-  }, [pr, round]);
-  if (read.state === "reading") return <Spinner size={12} />;
-  if (read.state === "failed") return <small className={styles.error}>{read.why}</small>;
-  if (read.value.length === 0) return <p className={styles.quiet}>{tx("No comments on it.")}</p>;
-  return (
-    <ol className={styles.threads}>
-      {read.value.map((t) => (
-        <li key={t.id} className={styles.thread} data-open={t.status === "active" || t.status === "pending"}>
-          <div className={styles.who}>
-            {t.anchor && <code>{t.anchor.path}</code>}
-            <span className={styles.grow} />
-            <Tag tone={t.status === "active" ? "warning" : "quiet"}>{t.status}</Tag>
-            <button
-              type="button"
-              className={styles.icon}
-              aria-label={tx("Open in Azure DevOps")}
-              title={tx("Open in Azure DevOps")}
-              onClick={() => void openExternalUrl(t.webUrl)}
-            >
-              <Icon name="external-link" size={12} />
-            </button>
-          </div>
-          {t.comments
-            .filter((c) => c.kind === "text")
-            .map((c) => (
-              <div key={c.id} className={styles.comment}>
-                <div className={styles.who}>
-                  <b>{c.author.displayName}</b>
-                  <time>{when(c.publishedAt)}</time>
-                </div>
-                <MessageText text={c.content} />
-              </div>
-            ))}
-          <Reply
-            label={tx("Reply in the thread")}
-            send={async (text) => {
-              await call(commands.adoThreadReply(null, pr, t.id, text));
-              setRound((n) => n + 1);
-            }}
-          />
-        </li>
-      ))}
-    </ol>
   );
 }

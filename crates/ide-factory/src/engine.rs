@@ -19,6 +19,7 @@ mod talk;
 mod team;
 #[cfg(test)]
 pub(crate) mod tests;
+mod ticket;
 pub mod view;
 mod work;
 
@@ -87,6 +88,8 @@ pub struct Book {
     pub fed: Option<goal::Fed>,
     /// What the team learned ([`learn`]), oldest first.
     pub lessons: Vec<Lesson>,
+    /// What the Lead wrote down about Jira tickets ([`ticket`]), the newest last.
+    pub tickets: Vec<TicketNotes>,
     /// Tasks whose start or merge keeps failing and is tried again, and why.
     pub trouble: BTreeMap<u32, String>,
     /// How often work on a task got stuck since it last came forward.
@@ -243,6 +246,10 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::RunChecks { task, checks } => work::run_checks(c, task, &checks),
         A::HandToTeam { task } => mirror::hand_to_team(c, task),
         A::MarkSeen { tasks } => outside::seen(c, &tasks),
+        A::AskAboutTicket { ticket, ask, note } => ticket::ask(c, &ticket, ask, &note),
+        A::DraftComment { ticket, text } => ticket::draft(c, &ticket, &text),
+        A::DropDraft { ticket } => ticket::drop_draft(c, &ticket),
+        A::NoteTouches { ticket, endpoints, files } => ticket::touches(c, &ticket, endpoints, files),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),
         A::Assign { task, member } => work::assign(c, task, &member),

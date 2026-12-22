@@ -365,6 +365,7 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
         lessons: state.book.lessons.iter().rev().filter(|l| !l.retired).cloned().collect(),
         // The host knows this one.
         outside: None,
+        tickets: state.book.tickets.clone(),
     }
 }
 

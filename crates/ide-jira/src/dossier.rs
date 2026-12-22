@@ -72,6 +72,10 @@ pub struct JiraDossier {
     pub attachments: Vec<JiraAttachment>,
     /// The signed-in user's name, to tell which comments mention them.
     pub me: Option<String>,
+    /// When Jira was read (Unix time in milliseconds).
+    pub read_ms: u64,
+    /// Why Jira could not be read just now; everything else is what was read last.
+    pub offline: Option<String>,
 }
 
 fn text(v: &Value, path: &str) -> Option<String> {

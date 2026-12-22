@@ -13,7 +13,7 @@ import type {
   FactoryReceipt,
   FactoryRestorePreview,
   FactorySnapshot,
-  JiraIssue,
+  JiraDossier,
   JiraTransitionOutcome,
   MemoryHit,
   MemoryQuery,
@@ -59,14 +59,17 @@ export interface FactoryClient {
   cleanupPreview(): Promise<CleanupReceipt>;
   /** The unified diff of the person's own edit. */
   editDiff(edit: string): Promise<string>;
-  /** A task's ticket as Jira has it now. */
-  ticket(key: string): Promise<JiraIssue>;
-  /** Moves a ticket to status `to`; only from the person's click. */
-  moveTicket(key: string, to: string): Promise<JiraTransitionOutcome>;
   /** Hands the factory to this computer's background host, so it goes on without a window. */
   keepRunning(): Promise<FactoryHost>;
   /** Pauses and turns the factory off; its record and files stay. */
   turnOff(): Promise<void>;
+  /** A Jira ticket with all it holds; `offline` says why it is the copy read last. */
+  ticket(key: string): Promise<JiraDossier>;
+  /** Writes to Jira as the person, as the next two do: only from a button they pressed. */
+  ticketComment(key: string, markdown: string): Promise<void>;
+  /** `target` is a transition's id or name, or a status name; only from the person's click. */
+  ticketMove(key: string, target: string): Promise<JiraTransitionOutcome>;
+  ticketWatch(key: string, watch: boolean): Promise<void>;
   /** Whether a factory that was turned off left its record here. */
   kept(): Promise<boolean>;
   /** Goes on with that record; `fresh` sets it aside for a new setup. */
@@ -101,10 +104,12 @@ const hostClient: FactoryClient = {
   refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),
   cleanupPreview: () => call(commands.factoryCleanupPreview()),
   editDiff: (edit) => call(commands.factoryEditDiff(edit)),
-  ticket: (key) => call(commands.jiraIssue(null, key)),
-  moveTicket: (key, to) => call(commands.jiraTransition(null, key, to)),
   keepRunning: () => call(commands.factoryKeepRunning()),
   turnOff: async () => void (await call(commands.factoryTurnOff())),
+  ticket: (key) => call(commands.jiraDossier(null, key)),
+  ticketComment: async (key, markdown) => void (await call(commands.jiraAddComment(null, key, markdown))),
+  ticketMove: (key, target) => call(commands.jiraTransition(null, key, target)),
+  ticketWatch: async (key, watch) => void (await call(commands.jiraWatch(null, key, watch))),
   kept: () => call(commands.factoryKept()),
   turnOn: async (fresh) => void (await call(commands.factoryTurnOn(fresh))),
 };
