@@ -21,6 +21,9 @@ mod dictation;
 #[cfg(target_os = "macos")]
 mod dock_menu;
 mod events;
+mod game;
+#[cfg(target_os = "macos")]
+mod game_macos;
 mod jump_list;
 #[cfg(any(target_os = "linux", test))]
 mod linux_webkit;
@@ -295,6 +298,7 @@ pub fn run() {
         }
         app.manage(application_focus::ApplicationFocus::default());
         app.manage(browser::BrowserState::default());
+        app.manage(game::GameState::default());
         system_notifications::init(app.handle());
         #[cfg(target_os = "macos")]
         macos::intercept_system_quit(app.handle());
@@ -325,6 +329,11 @@ pub fn run() {
             && let Some(browser) = webview.try_state::<browser::BrowserState>()
         {
             browser::native::close_window(webview.app_handle(), browser.remove_window(webview.label()));
+        }
+        if payload.event() == tauri::webview::PageLoadEvent::Started
+            && let Some(games) = webview.try_state::<game::GameState>()
+        {
+            game::close_window(webview.app_handle(), &games, webview.label());
         }
     })
     .on_window_event(|window, event| match event {
@@ -377,6 +386,9 @@ pub fn run() {
             window_zoom::forget(window.label());
             if let Some(browser) = window.try_state::<browser::BrowserState>() {
                 browser::native::close_window(window.app_handle(), browser.remove_window(window.label()));
+            }
+            if let Some(games) = window.try_state::<game::GameState>() {
+                game::close_window(window.app_handle(), &games, window.label());
             }
             if let Some(menu_state) = window.try_state::<menu::MenuState>() {
                 menu_state.disabled_by_window.lock().remove(window.label());
@@ -467,6 +479,9 @@ pub fn run() {
             windows::flush_auxiliary_geometry(app);
             let restart = app.try_state::<WindowsState>().is_some_and(|w| w.restart_requested());
             tracing::info!(restart, "exiting");
+            if let Some(games) = app.try_state::<game::GameState>() {
+                games.stop_all();
+            }
             if let Some(state) = app.try_state::<AppState>() {
                 let reason = if restart {
                     ide_agent::AgentShutdownReason::Restart

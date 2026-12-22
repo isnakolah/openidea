@@ -14,6 +14,9 @@ pub const COMMAND: &str = "godot";
 pub const NOT_FOUND: &str = "Godot was not found. Install Godot 4 (https://godotengine.org/download), or set \
     the Godot executable in Settings › Languages & Frameworks › Language Servers › godot.";
 
+pub const DOTNET_NOT_FOUND: &str = "This game is written in C#, which needs the .NET version of Godot 4 \
+    (https://godotengine.org/download). The standard version can't run it.";
+
 /// Names Godot is installed under on the search path.
 const PATH_NAMES: &[&str] = &["godot", "godot4", "godot-4", "Godot", "godot-mono", "godot4-mono"];
 
@@ -24,6 +27,27 @@ pub fn find(custom: Option<PathBuf>) -> Option<PathBuf> {
         return Some(p);
     }
     find_in(&crate::exec::search_path(), &install_locations(crate::home_dir().as_deref()))
+}
+
+/// The Godot that can run a game: with `csharp`, one of the .NET version, which carries its C#
+/// assemblies (`GodotSharp`) beside the executable or in the app bundle's resources.
+pub fn find_for(csharp: bool) -> Option<PathBuf> {
+    if !csharp {
+        return find(None);
+    }
+    let search = crate::exec::search_path();
+    PATH_NAMES
+        .iter()
+        .filter_map(|n| ide_core::process::find_executable(n, &search))
+        .chain(install_locations(crate::home_dir().as_deref()))
+        .find(|p| p.is_file() && has_csharp(p))
+}
+
+fn has_csharp(godot: &Path) -> bool {
+    // A command on the search path is often a link into the bundle.
+    let real = std::fs::canonicalize(godot).unwrap_or_else(|_| godot.to_owned());
+    let Some(dir) = real.parent() else { return false };
+    dir.join("GodotSharp").is_dir() || dir.join("../Resources/GodotSharp").is_dir()
 }
 
 pub(crate) fn find_in(search: &OsStr, locations: &[PathBuf]) -> Option<PathBuf> {
@@ -74,6 +98,18 @@ pub fn is_project(dir: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_dotnet_version_is_told_by_its_assemblies() {
+        let tmp = tempfile::tempdir().unwrap();
+        let contents = tmp.path().join("Godot_mono.app/Contents");
+        let godot = contents.join("MacOS/Godot");
+        std::fs::create_dir_all(contents.join("MacOS")).unwrap();
+        std::fs::write(&godot, "").unwrap();
+        assert!(!has_csharp(&godot));
+        std::fs::create_dir_all(contents.join("Resources/GodotSharp")).unwrap();
+        assert!(has_csharp(&godot));
+    }
 
     #[test]
     fn search_path_wins_over_install_locations() {

@@ -52,6 +52,8 @@ pub enum Surface {
     Terminal,
     /// The built-in browser's editor tab.
     Browser,
+    /// The live game's editor tab.
+    Game,
     /// The agent's own conversation: workflow cards and the session's stage. The conversation
     /// shows the card, not the call.
     Workflow,
@@ -76,6 +78,7 @@ impl Surface {
             Self::Preview => "preview",
             Self::Terminal => "terminal",
             Self::Browser => "browser",
+            Self::Game => "game",
             Self::Workflow => "workflow",
             Self::None => "none",
         }
@@ -235,6 +238,12 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     core(d("browser_tab_select", K::Other, None, None, "Switched to tab {tab}", S::Browser)),
     core(d("browser_tab_close", K::Other, None, None, "Closed a tab", S::Browser)),
     core(d("browser_tab_request", K::Other, None, None, "Asked to use your tab", S::Browser)),
+    // The live game view.
+    core(d("game_run", K::Execute, None, None, "Ran the game", S::Game)),
+    core(d("game_stop", K::Execute, None, None, "Stopped the game", S::Game)),
+    core(d("game_press", K::Other, None, None, "Played the game", S::Game)),
+    core(d("game_screenshot", K::Read, None, None, "Game screenshot", S::Game)),
+    core(d("game_output", K::Read, None, None, "Game output", S::Game)),
     // Dev containers.
     d("devcontainer_status", K::Read, None, None, "Dev container status", S::None),
     d("devcontainer_logs", K::Read, None, None, "Dev container logs", S::None),

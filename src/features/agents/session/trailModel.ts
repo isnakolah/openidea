@@ -31,7 +31,7 @@ export const PHASE_LABEL: Record<Phase, string> = {
 };
 
 /** The windows where the agent builds, runs and tests: anything it does there is Dev QA. */
-const QA_SURFACES = new Set(["build", "run", "terminal", "debug", "http", "browser"]);
+const QA_SURFACES = new Set(["build", "run", "terminal", "debug", "http", "browser", "game"]);
 
 /**
  * The phase a call belongs to, worked out from the tool (not from what the agent says):
@@ -177,6 +177,8 @@ export function trailTarget(e: ToolEntry): TrailTarget | null {
       return { kind: "action", id: "db.showToolWindow" };
     case "browser":
       return { kind: "action", id: "browser.focus" };
+    case "game":
+      return { kind: "action", id: "game.focus" };
     case "editor":
     case "preview":
     case "http":

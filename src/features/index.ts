@@ -48,6 +48,7 @@ import { activate as jinja } from "./jinja";
 import { activate as pythonPackages } from "./python-packages";
 import { activate as web } from "./web";
 import { activate as browser } from "./browser";
+import { activate as game } from "./game";
 import { activate as analysis } from "./analysis";
 import { activate as services } from "./services";
 import { activate as github } from "./github";
@@ -121,6 +122,7 @@ const features: Array<[string, Activate]> = [
   ["viewers", viewers],
   ["web", web],
   ["browser", browser],
+  ["game", game],
   ["analysis", analysis],
   ["services", services],
   ["github", github],
