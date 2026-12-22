@@ -677,6 +677,120 @@ fn a_silent_member_is_started_again_three_times_and_then_the_person_is_asked() {
 }
 
 #[test]
+fn a_silent_member_is_seen_and_starts_again_when_the_person_says_so() {
+    let mut w = World::new(2, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    let silence = |w: &World| view::task(&w.state, id).unwrap().silence;
+    assert_eq!(silence(&w), None);
+    let heard = w.task(id).lease.as_ref().unwrap().until_ms - LEASE_MS;
+    w.tick(LEASE_MS + 1.0);
+    let found = silence(&w).unwrap();
+    assert_eq!((found.member.as_str(), found.since_ms, found.restarts), ("Builder-1", heard, 1));
+    w.start_all();
+
+    w.you(FactoryAction::Restart { task: id }).unwrap();
+    assert_eq!(silence(&w), None);
+    let kinds: Vec<&EffectKind> = w.effects.iter().filter(|e| e.task == Some(id)).map(|e| &e.kind).collect();
+    let member = || "Builder-1".to_owned();
+    // The turn that hangs ends before the new one begins.
+    assert_eq!(kinds, [&EffectKind::EndTurn { member: member() }, &EffectKind::StartWork { member: member() }]);
+    w.you(FactoryAction::Restart { task: id }).unwrap();
+    assert_eq!(w.effects.iter().filter(|e| e.task == Some(id)).count(), 2, "once is enough");
+    assert_eq!(w.task(id).failed_restarts, 0);
+
+    // Somebody else takes it over instead.
+    w.start_all();
+    w.tick(LEASE_MS + 1.0);
+    w.you(FactoryAction::Assign { task: id, member: "Builder".into() }).unwrap();
+    assert_eq!((w.task(id).holder(), silence(&w)), (Some("Builder-2"), None));
+}
+
+#[test]
+fn starting_a_held_task_again_takes_the_question_back() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    for _ in 0..4 {
+        w.tick(LEASE_MS + 1.0);
+        w.start_all();
+    }
+    assert_eq!((w.is(id), w.decision().kind), (TaskState::NeedsYou, DecisionKind::Stuck));
+    w.you(FactoryAction::Restart { task: id }).unwrap();
+    assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
+    w.you(FactoryAction::SetAside { task: id, reason: "Later".into() }).unwrap();
+    assert_eq!(w.you(FactoryAction::Restart { task: id }).unwrap_err().kind, ErrorKind::InvalidInput);
+}
+
+impl World {
+    /// Built and passed, and what landed meanwhile changed the same lines.
+    fn conflicts(&mut self, id: u32) {
+        self.start_all();
+        self.hand_over(id, &["src/a.ts"], "").unwrap();
+        self.start_all();
+        self.report(id, &[]).unwrap();
+        let e = self.take(|k| matches!(k, EffectKind::Integrate { .. })).expect("nothing to integrate");
+        let (reason, proof, files) = ("it conflicts".to_owned(), vec![proof("diff")], vec!["src/a.ts".to_owned()]);
+        self.end(&e, EffectOutcome::Rejected { reason, proof, conflict: true, files });
+    }
+}
+
+#[test]
+fn a_merge_nobody_can_make_alone_is_the_persons_question_after_the_builder_tried() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    for _ in 0..2 {
+        w.conflicts(id);
+        assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0), "the Builder joins it first");
+        let conflict = view::task(&w.state, id).unwrap().conflict.unwrap();
+        assert_eq!((conflict.branch.as_str(), conflict.files.len(), conflict.with_person), ("main", 1, false));
+        assert_eq!(conflict.proof.unwrap().digest, "diff");
+    }
+    w.conflicts(id);
+    let d = w.decision();
+    assert!(d.id.starts_with("merge-") && d.kind == DecisionKind::Stuck, "{d:?}");
+    assert_eq!((w.is(id), w.task(id).holder(), w.task(id).attempts), (TaskState::NeedsYou, None, 0));
+    assert!(w.task(id).conflict.as_ref().unwrap().with_person);
+
+    w.answer("merged", None).unwrap();
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+    assert!(w.state.messages.iter().any(|m| m.text.contains("The person brought main and #1 together")));
+    w.build(id);
+    assert_eq!((w.is(id), w.task(id).conflict.is_none()), (TaskState::Done, true));
+}
+
+#[test]
+fn the_person_can_take_a_merge_over_and_give_it_back() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    w.start_all();
+    assert_eq!(w.you(FactoryAction::TakeMerge { task: id }).unwrap_err().kind, ErrorKind::InvalidInput);
+    w.conflicts(id);
+    w.start_all();
+    assert!(w.by("Lead", FactoryAction::TakeMerge { task: id }).is_err(), "it is the person's to take");
+    for _ in 0..2 {
+        w.you(FactoryAction::TakeMerge { task: id }).unwrap();
+        assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::NeedsYou, 1));
+        w.answer("builder", Some("Keep what is on main")).unwrap();
+        assert_eq!((w.is(id), w.state.waiting().count()), (TaskState::Building, 0));
+        assert!(w.state.messages.iter().any(|m| m.text.contains("The person says: Keep what is on main")));
+        w.start_all();
+    }
+}
+
+#[test]
+fn a_task_stored_before_merges_and_silence_were_kept_still_loads() {
+    let mut w = World::new(1, 1);
+    let id = w.add(new_task("Sign in"));
+    let mut stored = serde_json::to_value(w.task(id)).unwrap();
+    for field in ["conflict", "silentMs"] {
+        assert!(stored.as_object_mut().unwrap().remove(field).is_some(), "{field}");
+    }
+    let back: TaskRecord = serde_json::from_value(stored).unwrap();
+    assert_eq!(&back, w.task(id));
+}
+
+#[test]
 fn a_late_result_of_a_replaced_member_is_refused() {
     let mut w = World::new(1, 1);
     let id = w.add(new_task("Sign in"));
@@ -1045,7 +1159,7 @@ fn a_merged_result_that_fails_goes_back() {
     w.start_all();
     w.report(id, &[]).unwrap();
     let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-    w.end(&e, EffectOutcome::Rejected { reason: "The suite fails: login".into(), proof: vec![], conflict: false });
+    w.end(&e, EffectOutcome::Rejected { reason: "The suite fails: login".into(), proof: vec![], conflict: false, files: vec![] });
     assert_eq!((w.is(id), w.state.versions.len()), (TaskState::Building, 0));
     assert!(w.task(id).card.line.contains("The suite fails"));
 }
@@ -1467,7 +1581,7 @@ fn any_sequence_keeps_the_rules() {
                                 branch: None,
                             },
                             (EffectKind::Integrate { .. }, 1) => {
-                                EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![], conflict: false }
+                                EffectOutcome::Rejected { reason: "Suite".into(), proof: vec![], conflict: false, files: vec![] }
                             }
                             (EffectKind::Integrate { .. }, _) => {
                                 EffectOutcome::Integrated { landing: landing(&format!("l{}", w.count), w.now) }
@@ -1518,7 +1632,7 @@ fn what_passes_alone_and_fails_merged_counts_as_an_attempt() {
     for attempt in 1..=2 {
         round_trip(&mut w, id, &[]);
         let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
-        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![], conflict: false });
+        w.end(&e, EffectOutcome::Rejected { reason: "the tests fail with it".into(), proof: vec![], conflict: false, files: vec![] });
         assert_eq!(w.task(id).attempts, attempt);
     }
     // Without the count it would go round for ever.
@@ -1907,6 +2021,7 @@ fn update(state: PullRequestState, comments: Vec<ReviewComment>) -> ReviewUpdate
         comments,
         merge_commit: (state == PullRequestState::Merged).then(|| "merged1".into()),
         note: None,
+        conflict: None,
     }
 }
 
@@ -1932,6 +2047,31 @@ impl World {
         self.end(&e, EffectOutcome::PullRequestOpened { pull_request: pull_request(7, "A"), note: None });
         self.effects.retain(|e| !matches!(e.kind, EffectKind::DescribePullRequest { .. }));
     }
+}
+
+#[test]
+fn a_pull_request_that_conflicts_goes_to_the_builder_and_then_to_the_person() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.open_for_review(id);
+    let conflicts = |of: &str| ReviewUpdate { conflict: Some(of.into()), ..update(PullRequestState::Open, vec![]) };
+    w.seen(id, conflicts("an earlier commit"));
+    assert_eq!(w.is(id), TaskState::Review, "what it said of an earlier push is no news");
+    w.seen(id, conflicts("commit"));
+    assert_eq!(w.is(id), TaskState::Building);
+    assert_eq!(w.task(id).conflict.as_ref().map(|k| k.branch.clone()).as_deref(), Some("main"));
+
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    assert!(w.task(id).conflict.is_none());
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    let e = w.take(|k| matches!(k, EffectKind::PushUpdate { .. })).expect("nothing to push");
+    w.end(&e, EffectOutcome::Pushed { commit: "again".into() });
+    w.seen(id, conflicts("again"));
+    assert_eq!(w.is(id), TaskState::NeedsYou, "the Builder tried it once");
+    assert!(w.decision().id.starts_with("merge-"));
 }
 
 #[test]
@@ -2566,7 +2706,7 @@ fn the_same_files_need_no_second_test() {
     // It conflicts with what landed meanwhile; merging the branch changes no file of the task.
     let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
     let reason = "it conflicts".to_owned();
-    w.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true });
+    w.end(&e, EffectOutcome::Rejected { reason, proof: vec![], conflict: true, files: vec![] });
     w.start_all();
     assert_eq!(w.is(id), TaskState::Building);
     hand_over(&mut w, "two", "t1");

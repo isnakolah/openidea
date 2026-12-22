@@ -119,7 +119,7 @@ pub async fn integrate(
                 "it conflicts with what landed on {branch} meanwhile, in {}. Merge {branch} into your branch and solve it there",
                 files.join(", ")
             );
-            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: true });
+            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: true, files });
         }
     };
 
@@ -133,7 +133,7 @@ pub async fn integrate(
             Plays::Held => again = true,
             Plays::NotHere => {}
             Plays::Broke { reason, proof } => {
-                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false });
+                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
             }
         }
     }
@@ -179,7 +179,7 @@ pub async fn integrate(
                 let proof = log(running, &line, &commit, &ran).await?;
                 let count = now.counts.map(|(p, all)| format!(", {} of {all} failed", all - p)).unwrap_or_default();
                 let reason = format!("the project's tests (`{line}`) fail with it{count}");
-                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false });
+                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false, files: vec![] });
             }
         }
         suite = now.counts;

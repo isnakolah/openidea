@@ -93,6 +93,7 @@ fn lease(c: &mut Change<'_>, task: u32, member: &str) {
         t.lease = Some(Lease { member: member.into(), generation, until_ms: now + LEASE_MS });
         t.step = None;
         t.failed_restarts = 0;
+        t.silent_ms = None;
     }
     c.touch(task);
 }
@@ -162,6 +163,44 @@ pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str) {
     }
     c.effect(Some(task), EffectKind::StartWork { member: member.into() });
     c.touch(task);
+}
+
+/// Whoever has the task and has given no sign of life, or was given up on.
+pub(super) fn silence(state: &State, task: &TaskRecord) -> Option<Silence> {
+    let member = state.member(task.holder()?)?;
+    let away = member.since_ms.filter(|_| member.state == MemberState::NotAnswering);
+    let since_ms = task.silent_ms.or(away)?;
+    Some(Silence { member: member.name.clone(), since_ms, restarts: task.failed_restarts })
+}
+
+/// Nobody waits for a silent member's time to run out: its turn ends and it goes on from the last
+/// saved step. A held task is tried again.
+pub(super) fn restart(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    if task.is_aside() {
+        return Err(IdeError::invalid(format!("#{id} is set aside. Take it back first.")));
+    }
+    if is_held(task) {
+        return take_back(c, id);
+    }
+    if c.state.paused {
+        return Err(IdeError::unavailable("The factory is paused. Resume it first."));
+    }
+    let Some(holder) = task.holder().map(str::to_owned) else {
+        return Err(IdeError::invalid(format!("Nobody works on #{id} now.")));
+    };
+    if c.state.member(&holder).and_then(|m| m.task).is_some_and(|t| t != id) {
+        return Err(IdeError::unavailable(format!("{} works on something else first.", c.state.label(&holder))));
+    }
+    if c.pending(Some(id), |k| matches!(k, EffectKind::StartWork { .. })) {
+        return Ok(());
+    }
+    super::sign_of_life(c, &holder);
+    c.effect(Some(id), EffectKind::EndTurn { member: holder.clone() });
+    begin(c, id, &holder);
+    talk::say(c, Some(id), MessageKind::Notice, "Factory", "Started again from the last saved step");
+    Ok(())
 }
 
 /// Stops a task and asks the person how to go on. The rest of the board goes on.
@@ -1790,6 +1829,7 @@ pub(super) fn handover(
     if finds {
         task.findings = Some(note.trim().into());
     }
+    task.conflict = None;
     enter(task, TaskState::Testing, now);
     c.state.book.stuck.remove(&id);
 
@@ -2549,6 +2589,7 @@ fn finished(c: &mut Change<'_>, id: u32, people: Vec<String>) {
     task.card.hold = None;
     task.card.people = people;
     task.card.line = String::new();
+    task.conflict = None;
     let before: f64 = task.rounds.iter().rev().skip(1).filter_map(|r| r.cost_usd).sum();
     let spent = task.card.cost_usd;
     if let Some(round) = task.rounds.last_mut() {
@@ -2572,41 +2613,140 @@ fn testers_of(state: &State, id: u32) -> Vec<String> {
         .collect()
 }
 
-/// The merged result failed its checks: nothing landed.
+/// The merged result failed its checks, or could not be made: nothing landed. `conflict`: the files
+/// that something else changed meanwhile.
 pub(super) fn rejected(
     c: &mut Change<'_>,
     id: u32,
     candidate: &str,
     reason: &str,
     proof: Vec<Proof>,
-    conflict: bool,
+    conflict: Option<Vec<String>>,
 ) -> IdeResult<()> {
     let task = get(c.state, id)?;
     let current = task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed);
     if !current || task.is_aside() {
         return Ok(());
     }
-    let text = if conflict {
+    let text = if conflict.is_some() {
         format!("It works, and something that landed meanwhile has to be joined with it: {reason}")
     } else {
         format!("It worked alone and failed together with the rest of the product: {reason}")
     };
     let message = talk::say(c, Some(id), MessageKind::Result, "Factory", &text);
+    let lines = proof.first().cloned();
     if let Some(m) = c.state.message_mut(&message) {
         m.proof = proof;
     }
     let reason = reason.trim().trim_end_matches('.').to_owned();
-    if conflict && no_fault(c, id) {
-        back_without_fault(
-            c,
-            id,
-            &message,
-            &format!("{REJOIN}{reason}"),
-            "Bringing it together with what landed.".into(),
-        );
+    let Some(files) = conflict else {
+        send_back(c, id, &message, &[reason]);
+        return Ok(());
+    };
+    let (branch, at_ms) = (c.state.delegation.branch.clone(), c.now_ms);
+    get_mut(c.state, id)?.conflict = Some(MergeConflict { branch, files, at_ms, proof: lines, with_person: false });
+    let note = format!("{REJOIN}{reason}");
+    if no_fault(c, id) {
+        back_without_fault(c, id, &message, &note, JOINING.into());
         return Ok(());
     }
-    send_back(c, id, &message, &[reason]);
+    // The Builder brought them together before and the branch moved on again.
+    give_back(c, id, note);
+    ask_to_merge(c, id);
+    Ok(())
+}
+
+fn give_back(c: &mut Change<'_>, id: u32, note: String) {
+    if let Some(k) = c.state.tasks.get_mut(&id).and_then(|t| t.candidates.last_mut()) {
+        k.state = CandidateState::Returned;
+        k.note = Some(note);
+    }
+}
+
+/// The task's line while its Builder joins it with the branch.
+const JOINING: &str = "Bringing it together with what landed.";
+
+fn ask_to_merge(c: &mut Change<'_>, id: u32) {
+    wait_for_person(c, id);
+    if let Some(conflict) = c.state.tasks.get_mut(&id).and_then(|t| t.conflict.as_mut()) {
+        conflict.with_person = true;
+        let conflict = conflict.clone();
+        decide::merge(c, id, &conflict);
+    }
+}
+
+/// The person brings the task together with its branch: the Builder stops and waits for them.
+pub(super) fn take_merge(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = get(c.state, id)?;
+    c.task = Some(id);
+    let Some(conflict) = &task.conflict else {
+        return Err(IdeError::invalid(format!("#{id} has nothing to merge by hand.")));
+    };
+    if conflict.with_person {
+        return Ok(());
+    }
+    if task.is_aside() || task.card.state != TaskState::Building {
+        return Err(IdeError::invalid(format!("#{id} is not being built now.")));
+    }
+    ask_to_merge(c, id);
+    Ok(())
+}
+
+/// The person answered who merges. Either way the Builder has it next: what comes out of a merge is
+/// checked again like any other work.
+pub(super) fn merge_answered(c: &mut Change<'_>, id: u32, merged: bool, note: Option<&str>) -> IdeResult<()> {
+    let now = c.now_ms;
+    c.state.book.no_fault.remove(&id);
+    let task = get_mut(c.state, id)?;
+    let Some(conflict) = task.conflict.as_mut() else {
+        go_back_to_work(c, id);
+        return Ok(());
+    };
+    conflict.with_person = false;
+    let (branch, files) = (conflict.branch.clone(), listed(&conflict.files));
+    task.card.hold = None;
+    task.card.line = if merged { "Checking what you merged.".into() } else { JOINING.into() };
+    enter(task, TaskState::Building, now);
+    let place = if files.is_empty() { String::new() } else { format!(" The lines are in {files}.") };
+    let mut text = if merged {
+        format!(
+            "@Builder The person brought {branch} and #{id} together in its worktree. Commit what is not committed yet, see \
+             that both still do what they should, and hand it over again.{place}"
+        )
+    } else {
+        format!(
+            "@Builder {branch} changed the same lines as #{id}. Merge {branch} into your branch, solve it there and hand \
+             it over again.{place}"
+        )
+    };
+    if let Some(note) = note {
+        text.push_str(&format!("\nThe person says: {note}"));
+    }
+    let message = talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
+    return_to_builder(c, id, &message, if merged { "Merged by the person.".into() } else { JOINING.into() });
+    c.touch(id);
+    Ok(())
+}
+
+/// The pull request can't be merged as it is: the Builder joins it with the target, in a round of
+/// its own. When that was the last round already, the person is asked.
+pub(super) fn review_conflicts(c: &mut Change<'_>, id: u32, target: &str, number: u32) -> IdeResult<()> {
+    let asked = format!("Bring it together with {target}");
+    let at_ms = c.now_ms;
+    let conflict =
+        MergeConflict { branch: target.into(), files: Vec::new(), at_ms, proof: None, with_person: false };
+    if get(c.state, id)?.rounds.last().is_some_and(|r| r.asked == [asked.as_str()]) {
+        get_mut(c.state, id)?.conflict = Some(conflict);
+        give_back(c, id, format!("{REJOIN}{target} changed the same lines"));
+        ask_to_merge(c, id);
+        return Ok(());
+    }
+    let text = format!(
+        "{target} changed the same lines as pull request {number}. Merge {target} into your branch, solve it there and hand \
+         it over again."
+    );
+    next_round(c, id, vec![asked], &text)?;
+    get_mut(c.state, id)?.conflict = Some(conflict);
     Ok(())
 }
 
@@ -2642,6 +2782,7 @@ pub(super) fn next_round(c: &mut Change<'_>, id: u32, asked: Vec<String>, text: 
     task.attempts = 0;
     task.card.cost_usd = None;
     task.card.hold = None;
+    task.conflict = None;
     task.card.line = talk::first_line(text);
     enter(task, TaskState::Building, now);
     c.state.book.stuck.remove(&id);
