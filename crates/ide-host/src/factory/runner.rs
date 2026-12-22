@@ -10,7 +10,7 @@ use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
 use super::{
     FactoryService, Listed, design, erase, git, landing, mirror, now_ms, prompts, review, serving, skills, tools,
-    versions,
+    usage, versions,
 };
 use crate::Host;
 use futures::FutureExt as _;
@@ -20,7 +20,7 @@ use ide_agent::{
 };
 use ide_core::event::{IdeEvent, NotifyLevel};
 use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
-use ide_factory::limits::{self, SpendReport};
+use ide_factory::limits::SpendReport;
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
     Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
@@ -167,6 +167,8 @@ pub struct Running {
     seats: Mutex<BTreeMap<String, Seated>>,
     lanes: Mutex<HashMap<String, mpsc::UnboundedSender<Effect>>>,
     sampler: Arc<Mutex<Sampler>>,
+    /// What each session uses, by task.
+    watch: usage::Watch,
     /// Calls the hook let through on a grant, for the permission request of the same call.
     let_through: Mutex<HashMap<(String, String), Instant>>,
     events: mpsc::UnboundedSender<AgentEvent>,
@@ -205,6 +207,7 @@ impl Running {
             seats: Mutex::default(),
             lanes: Mutex::default(),
             sampler: Arc::default(),
+            watch: Default::default(),
             let_through: Mutex::default(),
             events,
             subscribed: Mutex::default(),
@@ -537,13 +540,25 @@ impl Running {
         super::spawn(&self.runtime, async move {
             if let Ok(host) = running.host() {
                 let pids = running.agent_pids();
+                let known = pids.clone();
                 let measured = resources::measure(&host, &running.factory, &running.sampler, &running.places, pids);
                 if let Err(e) = erase(measured).await {
                     tracing::warn!("factory: measuring: {}", e.message);
                 }
+                running.look_at_use(&host, known).await;
             }
             running.measuring.store(false, Ordering::Release);
         });
+    }
+
+    /// What the tasks and the sessions that work on them use now.
+    async fn look_at_use(&self, host: &Arc<Host>, pids: Vec<(Option<String>, u32)>) {
+        let Ok(agents) = self.agents_now() else { return };
+        let sessions = self.seats.lock().iter().map(|(name, seat)| (name.clone(), seat.session.clone())).collect();
+        let look = usage::Look { host, agents: &agents, factory: &self.factory, places: &self.places, sessions };
+        if let Err(e) = erase(look.again(&self.watch, pids)).await {
+            tracing::debug!("factory: what the tasks use: {}", e.message);
+        }
     }
 
     /// Keeps what is known of the factory without opening it.
@@ -1224,7 +1239,7 @@ impl Running {
                 isolation: if workspace.is_some() { Isolation::Worktree } else { Isolation::Local },
                 base: None,
                 worktree_path: workspace.map(|w| IpcPath(w.to_path_buf())),
-                mcp_overrides: BTreeMap::new(),
+                mcp_overrides: usage::servers_off(state, seat.task),
                 tool_profile: None,
                 skill_overrides: skilled.overrides.clone(),
                 memory_overrides: None,
@@ -1732,7 +1747,7 @@ impl Running {
         Ok(())
     }
 
-    async fn settle_cost(&self, name: &str, task: &AgentTask) -> IdeResult<()> {
+    async fn settle_cost(self: &Arc<Self>, name: &str, task: &AgentTask) -> IdeResult<()> {
         let dollars = task.usage.as_ref().and_then(|u| u.cost.as_deref()).filter(|c| c.currency == "USD");
         let report = SpendReport {
             session: task.id.clone(),
@@ -1742,12 +1757,18 @@ impl Running {
             model: task.model.clone(),
             total_usd: dollars.map(|c| c.amount),
         };
-        self.factory
-            .record(|c| {
-                limits::spent(c, report);
-                Ok(())
-            })
-            .await
+        let paid = self.factory.record(|c| Ok(ide_factory::usage::settled(c, report))).await?;
+        // Beside the loop: the agent is asked what fills its context, and may take a while to say.
+        let (running, name, session) = (self.clone(), name.to_owned(), task.id.clone());
+        super::spawn(&self.runtime, async move {
+            let (Ok(host), Ok(agents)) = (running.host(), running.agents_now()) else { return };
+            let (factory, places) = (&running.factory, &running.places);
+            let look = usage::Look { host: &host, agents: &agents, factory, places, sessions: Vec::new() };
+            if let Err(e) = erase(look.note(&name, &session, paid, true)).await {
+                tracing::debug!("factory: what {name} used: {}", e.message);
+            }
+        });
+        Ok(())
     }
 
     /// Follows the plan and the calls of a session: its steps, and that it is alive.

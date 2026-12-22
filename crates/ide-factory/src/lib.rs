@@ -26,6 +26,7 @@ pub mod setup;
 pub mod skills;
 pub mod state;
 pub mod store;
+pub mod usage;
 
 pub use change::{CandidateFacts, Change, FileChange, KeptProof};
 pub use factory::{Factory, FactoryPaths, KeptRecord};

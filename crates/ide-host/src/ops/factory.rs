@@ -325,6 +325,19 @@ pub async fn factory_attach(host: &Arc<Host>, window: &str, name: String, base64
     crate::factory::attach(&factory, title, bytes).await
 }
 
+/// The sessions of a task as an OpenTelemetry trace (the JSON of OTLP).
+#[command(trust = always)]
+pub async fn factory_task_trace(host: &Arc<Host>, window: &str, task: u32) -> IdeResult<String> {
+    let factory = host.factory.required(host, window).await?;
+    let now = crate::factory::now_ms();
+    factory
+        .read(|s| match s.tasks.get(&task) {
+            Some(task) => ide_factory::usage::trace(task, now),
+            None => Err(IdeError::not_found(format!("There is no task #{task}"))),
+        })
+        .await?
+}
+
 /// What cleaning up would remove and leave. Changes nothing.
 #[command(trust = always)]
 pub async fn factory_cleanup_preview(host: &Arc<Host>, window: &str) -> IdeResult<CleanupReceipt> {
@@ -347,6 +360,7 @@ pub async fn factory_edit_diff(host: &Arc<Host>, window: &str, edit: String) -> 
 ide_command::domain!(
     factory: factory_snapshot,
     factory_task,
+    factory_task_trace,
     factory_act,
     factory_setup_start,
     factory_setup,

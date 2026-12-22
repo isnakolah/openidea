@@ -25,7 +25,7 @@ use crate::change::Change;
 use crate::limits;
 use crate::model::*;
 use crate::state::{Actor, Effect, EffectKind, EffectOutcome, State, Step, TaskRecord};
-use crate::{design, policy, retro, skills};
+use crate::{design, policy, retro, skills, usage};
 use ide_core::{IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -251,6 +251,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::Land { task } => work::land(c, task),
         A::AssignEdit { edit, task } => work::assign_edit(c, &edit, task),
         A::RecreateWorkspace { task } => work::recreate(c, task),
+        A::SetTaskServers { task, off } => usage::set_servers(c, task, off),
 
         A::AskAccess { task, action, target, why } => access::ask(c, task, &action, &target, &why),
         A::AnswerAccess { grant, revision, answer, note } => access::answer(c, &grant, revision, answer, note),

@@ -3159,7 +3159,7 @@ mod tests {
                     recovery: None,
                     retry_attempt: None,
                     turn_summary: None,
-                    turn_tokens: Some(AgentTokens { input: 2000, cached: 500, output: 800 }),
+                    turn_tokens: Some(AgentTokens { input: 2000, cached: 500, output: 800, total: 0 }),
                     turn_diffs: Vec::new(),
                 },
                 AgentEntry::Tool {
