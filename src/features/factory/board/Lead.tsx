@@ -8,6 +8,7 @@ import { Button, Icon, IconButton } from "@/ui";
 import { DecisionDock, isEvent, MessageBox, MessageView, type MessageExtras } from "../shared/Message";
 import { clock } from "../shared/format";
 import { LinkedText, TaskRef } from "../shared/ui";
+import { Unread } from "../shared/Unread";
 import { act, useFactory } from "../store";
 import { useActiveTab } from "./activeTab";
 import { Inspecting } from "./Inspecting";
@@ -40,9 +41,11 @@ export function LeadHeader() {
 export function LeadPanel() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
+  const unread = useFactory((s) => s.unread !== null);
   if (!factory)
     return (
       <div className={styles.none}>
+        {factory === undefined && unread && <Unread />}
         {factory === null && (
           <>
             <p>{tx("This project has no software factory.")}</p>
@@ -72,19 +75,31 @@ function Conversation({ factory }: { factory: FactorySnapshot }) {
   const following = useRef(!recap);
   const top = useRef(0);
   const height = useRef(0);
-  const [read, setRead] = useState(leadTalk.length);
-  const count = leadTalk.length;
+  // By name, not by number: only the latest messages are sent along, so their count stands still.
+  const end = leadTalk.at(-1)?.id ?? null;
+  const [read, setRead] = useState(end);
   const toEnd = () => {
     const el = list.current;
     if (el) el.scrollTop = el.scrollHeight;
     following.current = true;
-    setRead(count);
+    setRead(end);
   };
   useLayoutEffect(() => {
     const mine = leadTalk.at(-1)?.author === "You";
     if (following.current || mine) toEnd();
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- only when messages come
-  }, [count]);
+  }, [end]);
+  const show = useFactory((s) => s.leadShow);
+  useEffect(() => {
+    if (!show) return;
+    following.current = false;
+    const frame = requestAnimationFrame(() => {
+      const el = list.current?.querySelector(`[data-message="${CSS.escape(show.message)}"]`);
+      el?.scrollIntoView?.({ block: "center" });
+      top.current = list.current?.scrollTop ?? 0;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [show]);
   // A decision that opens, or a taller box, must not hide the end that was being read.
   useEffect(() => {
     const el = list.current;
@@ -99,7 +114,8 @@ function Conversation({ factory }: { factory: FactorySnapshot }) {
 
   const waiting = useMemo(() => waitingDecisions(factory), [factory]);
   useEffect(() => questionsSeen(waiting), [waiting]);
-  const news = leadTalk.slice(read).filter((m) => m.author !== "You");
+  // The last one read may be too old to be sent along: then all of these are new.
+  const news = leadTalk.slice(leadTalk.findIndex((m) => m.id === read) + 1).filter((m) => m.author !== "You");
   const send = async (text: string, { replyTo, proof }: MessageExtras) =>
     act({ type: "post", task: null, text, replyTo, proof, pin: null });
   const bare = factory.cards.length === 0 && leadTalk.length < 2;
@@ -124,7 +140,7 @@ function Conversation({ factory }: { factory: FactorySnapshot }) {
           if (el.clientHeight !== height.current) return;
           top.current = el.scrollTop;
           following.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END;
-          if (following.current) setRead(count);
+          if (following.current) setRead(end);
         }}
       >
         <div className={styles.top}>
@@ -137,7 +153,7 @@ function Conversation({ factory }: { factory: FactorySnapshot }) {
             <Update factory={factory} folded={folded} onFold={() => setFold({ on: tab ?? "", folded: !folded })} />
           )}
         </div>
-        <Talk messages={leadTalk} members={members} low={planning} />
+        <Talk messages={leadTalk} members={members} low={planning} show={show?.message ?? null} />
         {planning && !isFixed(factory) && (
           <p className={styles.hint}>
             {tx("The Lead changes the plan when you ask. The team keeps going while you talk.")}
@@ -186,15 +202,20 @@ function Talk({
   messages,
   members,
   low,
+  show,
 }: {
   messages: readonly Message[];
   members: readonly Member[];
   /** A short talk stands next to the message box. */
   low: boolean;
+  /** A message that was asked for, however old. */
+  show: string | null;
 }) {
   const tx = useTx();
   const [all, setAll] = useState(false);
-  const hidden = all ? 0 : Math.max(0, messages.length - SHOWN);
+  const first = Math.max(0, messages.length - SHOWN);
+  const older = show !== null && messages.slice(0, first).some((m) => m.id === show);
+  const hidden = all || older ? 0 : first;
   const pieces = useMemo(() => piecesOf(messages.slice(hidden)), [messages, hidden]);
   return (
     <div className={clsx(styles.talk, low && styles.low)} role="log" aria-label={tx("Conversation with the Lead")}>

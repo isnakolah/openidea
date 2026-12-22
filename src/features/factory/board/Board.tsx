@@ -17,6 +17,7 @@ import { Button, Icon, IconButton, showContextMenu, Spinner, startPointerDrag } 
 import { usePaneShown } from "@/workbench/contributions";
 import { useNow } from "../shared/format";
 import { FactoryRow, stateWord } from "../shared/ui";
+import { Unread } from "../shared/Unread";
 import { useFactory } from "../store";
 import { FlowLine } from "./Flow";
 import { CARD_DRAG, Lane } from "./Lane";
@@ -54,6 +55,13 @@ export function BoardEditor() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const kept = useKept((s) => s.kept);
+  const unread = useFactory((s) => s.unread !== null);
+  if (factory === undefined && unread)
+    return (
+      <div className={styles.none}>
+        <Unread />
+      </div>
+    );
   if (factory === undefined)
     return (
       <div className={styles.none}>

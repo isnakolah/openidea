@@ -108,6 +108,26 @@ describe("protected files", () => {
     expect(inFolder("src/payments/rules.ts", "src/payments/rules/**")).toBe(false);
     expect(inFolder("a.ts", "a.ts")).toBe(true);
   });
+
+  it("reads a pattern as the factory does", () => {
+    const covered: [string, string][] = [
+      ["src/pay/card.ts", "src/pay"],
+      ["src/pay/card.ts", "./src/pay/"],
+      ["src/pay/card.ts", "src/*/card.ts"],
+      ["src/pay/deep/card.test.ts", "**/*.test.ts"],
+      ["card.test.ts", "**/*.test.ts"],
+      ["db/001.sql", "db/00?.{sql,txt}"],
+      ["src/a.ts", "src/[ab].ts"],
+    ];
+    for (const [file, pattern] of covered) expect(inFolder(file, pattern), pattern).toBe(true);
+    const open: [string, string][] = [
+      ["src/payments.ts", "src/pay"],
+      ["src/pay/deep/card.ts", "src/*/card.ts"],
+      ["src/c.ts", "src/[ab].ts"],
+      ["srcXa.ts", "src.a.ts"],
+    ];
+    for (const [file, pattern] of open) expect(inFolder(file, pattern), pattern).toBe(false);
+  });
 });
 
 describe("a long conversation", () => {

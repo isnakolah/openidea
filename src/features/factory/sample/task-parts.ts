@@ -156,6 +156,7 @@ export const detailOf = (card: TaskCard, over: Partial<TaskDetail> = {}): TaskDe
   includes: [],
   excludes: [],
   personJudges: [],
+  findings: null,
   mayTouch: [],
   mustNotTouch: [],
   checks: [],

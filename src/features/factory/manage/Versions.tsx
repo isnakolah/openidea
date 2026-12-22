@@ -7,7 +7,7 @@ import { Button, Checkbox, Dialog, EmptyState, Icon, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { bytes, clock, restartedName, when } from "../shared/format";
 import { LinkedText, Tag, TaskRef } from "../shared/ui";
-import { loadTask, useFactory } from "../store";
+import { loadTask, recreateWorkspace, useFactory } from "../store";
 import { Lines, Problem, Section } from "./parts";
 import { change, useManage } from "./state";
 import { Receipt } from "./Usage";
@@ -25,7 +25,7 @@ function Workspace({ task }: { task: number }) {
   const { workspace: w, cleanup, card } = detail;
   const recreate = async () => {
     setState("busy");
-    const done = await change({ type: "recreateWorkspace", task }).catch(() => false);
+    const done = await recreateWorkspace(task).catch(() => false);
     setState(done ? "idle" : "failed");
   };
   return (

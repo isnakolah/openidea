@@ -29,6 +29,10 @@ interface FactoryState {
   started: number | null;
   /** The revision last seen before the connection was lost; `null` once that was said. */
   lostAt: number | null;
+  /** Why the last reading failed. */
+  unread: string | null;
+  /** A message to bring into view in the talk with the Lead; `turn` makes asking twice count. */
+  leadShow: { message: string; turn: number } | null;
 }
 
 export const useFactory = create<FactoryState>(() => ({
@@ -40,28 +44,42 @@ export const useFactory = create<FactoryState>(() => ({
   drafts: {},
   started: null,
   lostAt: null,
+  unread: null,
+  leadShow: null,
 }));
 
 export const setDraft = (place: string, text: string) =>
   useFactory.setState((s) => ({ drafts: { ...s.drafts, [place]: text } }));
 
-let reading = 0;
 /** The project of the copy shown last: a task's own worktree is the same project. */
 let project: string | null = null;
 
 const elsewhere = { details: new Map(), selected: null, openTask: null, following: null, started: null, lostAt: null };
 
-export async function refreshFactory(): Promise<void> {
-  const turn = ++reading;
+let reading: Promise<void> | null = null;
+let after: Promise<void> | null = null;
+
+/** Reads the factory again. A call during a read gets the one read that follows it. */
+export function refreshFactory(): Promise<void> {
+  if (reading) return (after ??= reading.then(() => ((after = null), refreshFactory())));
+  reading = read().finally(() => (reading = null));
+  return reading;
+}
+
+async function read(): Promise<void> {
+  const root = useProject.getState().project?.root;
+  const moved = () => useProject.getState().project?.root !== root;
   try {
     const factory = await factoryClient().snapshot();
-    if (turn !== reading) return;
+    if (moved()) return;
     const same = project === null || project === (factory?.projectId ?? null);
     project = factory?.projectId ?? null;
-    useFactory.setState({ ...(same ? {} : elsewhere), factory });
-  } catch {
-    // The last copy stays; its `host.asOfMs` says how old it is.
-    if (turn === reading) useFactory.setState((s) => ({ factory: s.factory ?? null }));
+    useFactory.setState({ ...(same ? {} : elsewhere), factory, unread: null });
+  } catch (e) {
+    if (moved()) return;
+    // The last copy stays; its `host.asOfMs` says how old it is. Without one it is not known
+    // whether the project has a factory.
+    useFactory.setState({ unread: e instanceof Error ? e.message : String(e) });
     if (useRemote.getState().lost) markLost();
   }
 }
@@ -76,11 +94,39 @@ function markLost() {
   });
 }
 
+const asked = new Map<number, number>();
+
 export async function loadTask(id: number): Promise<TaskDetail> {
+  const turn = (asked.get(id) ?? 0) + 1;
+  asked.set(id, turn);
   const detail = await factoryClient().task(id);
-  useFactory.setState((s) => ({ details: new Map(s.details).set(id, detail) }));
+  // An answer that was overtaken shows an older task.
+  if (asked.get(id) === turn) useFactory.setState((s) => ({ details: new Map(s.details).set(id, detail) }));
   return detail;
 }
+
+const reloadTasks = (ids: Iterable<number>) => {
+  const { details } = useFactory.getState();
+  for (const id of ids) if (details.has(id)) loadTask(id).catch(() => undefined);
+};
+
+/** How long making a workspace again may take before it is said that it didn't work. */
+const RECREATED_MS = 120_000;
+
+async function untilThere(task: number, until: number): Promise<boolean> {
+  const { workspace } = await loadTask(task);
+  if (workspace.state === "ready") return true;
+  if (Date.now() > until) {
+    refused("The workspace is not there yet", workspace.note ?? "It is still being made. Look again in a while.");
+    return false;
+  }
+  await new Promise((done) => setTimeout(done, 500));
+  return untilThere(task, until);
+}
+
+/** Makes a task's workspace again and waits until it is there. */
+export const recreateWorkspace = async (task: number): Promise<boolean> =>
+  (await act({ type: "recreateWorkspace", task })) !== null && untilThere(task, Date.now() + RECREATED_MS);
 
 /** Says that something the person asked for did not happen, and why. */
 export const refused = (title: string, e: unknown) =>
@@ -104,17 +150,20 @@ export function startFactoryStore(): () => void {
   void refreshFactory();
   const offProject = useProject.subscribe((s, before) => {
     if (s.project?.root === before.project?.root) return;
-    useFactory.setState({ factory: undefined });
+    useFactory.setState({ factory: undefined, unread: null });
     void refreshFactory();
   });
   const offRemote = useRemote.subscribe((s, before) => {
     if (s.lost && !before.lost) markLost();
-    else if (before.lost && !s.lost && s.session) void refreshFactory();
+    else if (before.lost && !s.lost && s.session) {
+      void refreshFactory();
+      reloadTasks(useFactory.getState().details.keys());
+    }
   });
   const offChanged = onIdeEvent("factoryChanged", ({ tasks }) => {
     void refreshFactory();
-    const { details } = useFactory.getState();
-    for (const id of tasks) if (details.has(id)) void loadTask(id);
+    // Without numbers nobody knows what changed: everything that is open is read again.
+    reloadTasks(tasks.length ? tasks : [...useFactory.getState().details.keys()]);
   });
   return () => {
     offProject();

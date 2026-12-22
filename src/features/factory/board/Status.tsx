@@ -12,9 +12,7 @@ import styles from "./status.module.css";
 export function FactoryAttention() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
-  if (!factory) return null;
-  const { host } = factory;
-  const waiting = waitingDecisions(factory).length;
+  const unread = useFactory((s) => s.unread);
   const say = (title: string, detail: string, tooltip: string, action: string, tone = styles.warn) => (
     <BarButton className={clsx(styles.attention, tone)} tooltip={tooltip} onClick={() => void executeAction(action)}>
       <Icon name={tone === styles.lost ? "error" : "warning"} size={14} />
@@ -22,6 +20,11 @@ export function FactoryAttention() {
       <span>{detail}</span>
     </BarButton>
   );
+  if (factory === undefined && unread !== null)
+    return say(tx("Factory"), tx("could not be read"), unread, "factory.board.open");
+  if (!factory) return null;
+  const { host } = factory;
+  const waiting = waitingDecisions(factory).length;
   if (!host.connected)
     return say(
       tx`Lost ${host.name}`,

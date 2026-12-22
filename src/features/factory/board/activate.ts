@@ -50,7 +50,9 @@ const changeable = () => {
 function keepWindows(): () => void {
   let remove: (() => void) | null = null;
   const follow = () => {
-    const { factory } = useFactory.getState();
+    const { factory, unread } = useFactory.getState();
+    // Work then says why, and offers to try again.
+    setContext("factoryUnread", factory === undefined && unread !== null);
     // While another checkout is read, what is there stays.
     if (factory === undefined) return;
     setContext("factoryOpen", factory !== null);
@@ -86,12 +88,13 @@ function keepWindows(): () => void {
   };
   follow();
   const off = useFactory.subscribe((s, before) => {
-    if (!!s.factory !== !!before.factory || s.factory === null) follow();
+    if (!!s.factory !== !!before.factory || s.factory === null || s.unread !== before.unread) follow();
   });
   return () => {
     off();
     remove?.();
     setContext("factoryOpen", false);
+    setContext("factoryUnread", false);
   };
 }
 
@@ -141,8 +144,8 @@ export function activateBoard(): () => void {
         category: "Software Factory",
         icon: "board-columns",
         keywords: ["board", "cards", "tasks", "kanban", "software factory"],
-        when: "factoryOpen || factoryKept",
-        keyWhen: "factoryOpen || factoryKept",
+        when: "factoryOpen || factoryKept || factoryUnread",
+        keyWhen: "factoryOpen || factoryKept || factoryUnread",
         run: async () => {
           const project = useFactory.getState().factory?.projectId;
           if (project) setView(project, { resume: false });
