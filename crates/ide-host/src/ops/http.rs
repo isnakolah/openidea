@@ -28,6 +28,10 @@ fn env_context(host: &Host, window: &str, file: Option<&Path>) -> EnvContext {
     if project_root.as_deref().is_some_and(|root| ide_http::env::contains_file(root, file)) {
         return EnvContext { project_root, mount_root: None };
     }
+    let checkout = project_root.as_deref().map(|root| root_for(root, Some(file)));
+    if checkout != project_root {
+        return EnvContext { project_root: checkout, mount_root: None };
+    }
     let mount_root = project
         .as_ref()
         .filter(|p| p.is_trusted())
@@ -36,6 +40,22 @@ fn env_context(host: &Host, window: &str, file: Option<&Path>) -> EnvContext {
         .filter(|root| ide_http::env::contains_file(root, file))
         .max_by_key(|root| root.components().count());
     EnvContext { project_root, mount_root }
+}
+
+/// The project's folder in the checkout `file` is in: a flow of another worktree of the same
+/// repository runs with the setup, the environments and the requests of that worktree.
+fn root_for(project: &Path, file: Option<&Path>) -> PathBuf {
+    let elsewhere = || {
+        let file = file.filter(|f| !ide_http::env::contains_file(project, f))?;
+        let project = ide_core::canonicalize(project).ok()?;
+        let top_of = |path: &Path| path.ancestors().find(|dir| dir.join(".git").exists()).map(Path::to_path_buf);
+        let main_of =
+            |top: &Path| ide_vcs::ref_state::linked_worktree_main(top).or_else(|| ide_core::canonicalize(top).ok());
+        let (own, other) = (top_of(&project)?, top_of(file)?);
+        let inside = project.strip_prefix(&own).ok()?;
+        (own != other && main_of(&own)? == main_of(&other)?).then(|| other.join(inside))
+    };
+    elsewhere().unwrap_or_else(|| project.to_path_buf())
 }
 
 /// Environment sources discovered for `path` (from its folder up to the containing scratch mount
@@ -507,6 +527,25 @@ mod tests {
         assert!(step_exchange.request.url.contains("shared.invalid"), "{}", step_exchange.request.url);
     }
 
+    #[test]
+    fn a_flow_of_another_worktree_runs_with_the_files_of_that_worktree() {
+        let tmp = tempfile::tempdir().unwrap();
+        let top = ide_core::canonicalize(tmp.path()).unwrap();
+        let (main, worktree, stranger) = (top.join("main"), top.join("task-52"), top.join("other"));
+        let link = main.join(".git/worktrees/task-52");
+        for dir in [&link, &main.join("api"), &worktree.join("api/http"), &stranger.join(".git")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(link.join("commondir"), "../..\n").unwrap();
+        std::fs::write(worktree.join(".git"), format!("gitdir: {}\n", link.display())).unwrap();
+        let project = main.join("api");
+        assert_eq!(root_for(&project, Some(&worktree.join("api/http/order.http"))), worktree.join("api"));
+        // Its own files, no file and another repository's keep the project's.
+        assert_eq!(root_for(&project, Some(&project.join("http/order.http"))), project);
+        assert_eq!(root_for(&project, Some(&stranger.join("order.http"))), project);
+        assert_eq!(root_for(&project, None), project);
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn attached_content_root_mount_bounds_environment_sources() {
         let tmp = tempfile::tempdir().unwrap();
@@ -606,8 +645,9 @@ pub async fn http_run(
     let project = host.project(window)?;
     let cancel = host.begin_request(request);
     let sink = project.sink.clone();
+    let root = root_for(&project.root, run.path.as_deref());
     let runner = ide_http::flow::Runner {
-        root: &project.root,
+        root: &root,
         sessions: &project.http_sessions,
         history: project.http_history.clone(),
         globals: &project.http_globals,

@@ -11,6 +11,7 @@ mod confine;
 mod craft;
 pub mod design;
 pub mod discovery;
+pub mod flow_runs;
 pub mod game;
 mod git;
 mod landing;
