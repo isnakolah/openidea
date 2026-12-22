@@ -26,6 +26,7 @@ import { workScenes } from "./board";
 import { checksScenes } from "./checks";
 import { flowScenes } from "./flows";
 import { healthScenes } from "./health";
+import { activityScenes } from "./scenes/activity";
 import { boardScenes } from "./scenes/board";
 import { changesScenes } from "./scenes/changes";
 import { browserScenes } from "./scenes/browser";
@@ -92,6 +93,7 @@ const scenes: Scenes = {
   ...leadScenes,
   ...standupScenes,
   ...reviewScenes,
+  ...activityScenes,
   ...setupScenes,
   ...manageScenes,
   ...healthScenes,

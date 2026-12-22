@@ -1,4 +1,8 @@
-/** A message as it was written, for the record: its words, what became of a request, and what it carries. */
+/**
+ * A message as it was written: its words, what became of a request, and what it carries.
+ * `MessageView` tells it in one voice; `TeamMessage` is the same message in a task's activity, where
+ * everybody speaks under their own face.
+ */
 import clsx from "clsx";
 import { memo, useContext, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
@@ -21,12 +25,13 @@ import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/u
 import { act, useFactory } from "../store";
 import { clock, duration, useNow, when } from "./format";
 import { proofFailed, proofInFull, proofName, proofResult } from "./proof-name";
-import { linkTo } from "./mentions";
+import { calledIn, linkTo } from "./mentions";
 import styles from "./Message.module.css";
 import { oneLine } from "./message-blocks";
-import { MessageBody, MessageText, People, WrittenAt } from "./MessageText";
-import { ChangeRows, SizeTag, stateWord, Tag, TaskRef, voiceOf, type Tone } from "./ui";
-import { inOneVoice } from "./voice";
+import { MessageBody, MessageText, Named, People, useMembers, useVoice, WrittenAt } from "./MessageText";
+import { RoleFace } from "./RoleFace";
+import { useSendKey } from "./sendKey";
+import { ChangeRows, roleOf, SizeTag, stateWord, Tag, TaskRef, voiceOf, type Tone } from "./ui";
 
 export { MessageText } from "./MessageText";
 
@@ -35,7 +40,9 @@ const NO_MEMBERS: readonly Member[] = [];
 function useLabel(): (name: string) => string {
   const here = useContext(People);
   const all = useFactory((s) => s.factory?.members ?? NO_MEMBERS);
+  const named = useContext(Named);
   const tx = useTx();
+  if (named) return (name) => tx(calledIn(name, all.length ? all : here));
   return (name) => tx(voiceOf(name, here.find((m) => m.name === name) ?? all.find((m) => m.name === name)));
 }
 
@@ -483,6 +490,7 @@ function EventLine({ message }: { message: Message }) {
 function EditMessage({ message, onDone }: { message: Message; onDone: () => void }) {
   const tx = useTx();
   const [text, setText] = useState(message.text);
+  const sends = useSendKey();
   const save = async () => {
     const next = text.trim();
     if (!next || next === message.text) return onDone();
@@ -502,7 +510,7 @@ function EditMessage({ message, onDone }: { message: Message; onDone: () => void
           if (e.key === "Escape") {
             e.preventDefault();
             onDone();
-          } else if (e.key === "Enter" && !e.shiftKey) {
+          } else if (sends(e)) {
             e.preventDefault();
             void save();
           }
@@ -617,6 +625,43 @@ function CandidateChip({ message, detail }: { message: Message; detail: TaskDeta
 /** More proof than this is a row of tags: cards would bury the next message. */
 const CARDS = 2;
 
+function Proofs({ proof }: { proof: readonly Proof[] }) {
+  if (proof.length <= CARDS) return proof.map((p) => <ProofChip key={p.digest} proof={p} />);
+  return (
+    <div className={styles.proofTags}>
+      {proof.map((p) => (
+        <ProofTag key={p.digest} proof={p} />
+      ))}
+    </div>
+  );
+}
+
+/** The access it is about and what the Lead decided with it. */
+function Records({ message, detail }: { message: Message; detail: TaskDetail | undefined }) {
+  const grant = useFactory((s) =>
+    message.grant === null
+      ? undefined
+      : (detail?.grants.find((g) => g.id === message.grant) ?? s.factory?.grants.find((g) => g.id === message.grant)),
+  );
+  const change = useFactory((s) =>
+    message.change === null
+      ? undefined
+      : (detail?.changes.find((c) => c.id === message.change) ??
+        s.factory?.plan.changes.find((c) => c.id === message.change)),
+  );
+  return (
+    <>
+      {grant &&
+        (message.author === grant.by ? (
+          <AccessRecord grant={grant} compact={grant.state === "revoked"} />
+        ) : (
+          <AccessLine grant={grant} />
+        ))}
+      {change && <LeadRecord change={change} about={message.links[0]} />}
+    </>
+  );
+}
+
 /** What a message carries under its words. */
 function Carried({
   message,
@@ -628,43 +673,18 @@ function Carried({
   children: ReactNode;
 }) {
   const tx = useTx();
-  const grant = useFactory((s) =>
-    message.grant === null
-      ? undefined
-      : (detail?.grants.find((g) => g.id === message.grant) ?? s.factory?.grants.find((g) => g.id === message.grant)),
-  );
   const decision = useFactory((s) =>
     message.decision === null
       ? undefined
       : (s.factory?.decisions.find((d) => d.id === message.decision) ??
         detail?.decisions.find((d) => d.id === message.decision)),
   );
-  const change = useFactory((s) =>
-    message.change === null
-      ? undefined
-      : (detail?.changes.find((c) => c.id === message.change) ??
-        s.factory?.plan.changes.find((c) => c.id === message.change)),
-  );
   return (
     <>
       {message.kind === "handoff" && message.candidate && detail && <CandidateChip message={message} detail={detail} />}
-      {message.proof.length > CARDS ? (
-        <div className={styles.proofTags}>
-          {message.proof.map((p) => (
-            <ProofTag key={p.digest} proof={p} />
-          ))}
-        </div>
-      ) : (
-        message.proof.map((p) => <ProofChip key={p.digest} proof={p} />)
-      )}
-      {grant &&
-        (message.author === grant.by ? (
-          <AccessRecord grant={grant} compact={grant.state === "revoked"} />
-        ) : (
-          <AccessLine grant={grant} />
-        ))}
+      <Proofs proof={message.proof} />
+      <Records message={message} detail={detail} />
       {decision && <DecisionRecord decision={decision} />}
-      {change && <LeadRecord change={change} about={message.links[0]} />}
       {children}
       {message.deliveries.map((d) => (
         <DeliveryLine key={d.id} delivery={d} />
@@ -686,17 +706,47 @@ export interface MessageViewProps {
   children?: ReactNode;
 }
 
+/** The message this one answers; in the talk with the Lead it is something said there. */
+function useAnswered(message: Message): Message | undefined {
+  return useFactory((s) => {
+    if (message.replyTo === null) return undefined;
+    const said = message.task === null ? s.factory?.leadTalk : s.details.get(message.task)?.messages;
+    return said?.find((m) => m.id === message.replyTo);
+  });
+}
+
+function Answered({ message }: { message: Message }) {
+  const voice = useVoice();
+  return (
+    <button
+      type="button"
+      className={styles.answers}
+      onClick={() => void executeAction("factory.task.showMessage", { message: message.id })}
+    >
+      {oneLine(voice(message.text))}
+    </button>
+  );
+}
+
+/** The words themselves, or the box that changes them. */
+function Words({ message, editing, onDone }: { message: Message; editing: boolean; onDone: () => void }) {
+  if (editing) return <EditMessage message={message} onDone={onDone} />;
+  if (!message.text) return null;
+  return (
+    <div className={styles.text}>
+      <WrittenAt.Provider value={message.atMs}>
+        <MessageBody text={message.text} own={message.author === "You"} />
+      </WrittenAt.Provider>
+    </div>
+  );
+}
+
 export const MessageView = memo(function MessageView({ message, members, children }: MessageViewProps) {
   const tx = useTx();
   const stamp = useStamp();
   const [editing, setEditing] = useState(false);
   const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
-  // An answer in the talk with the Lead is to something said there.
-  const answered = useFactory((s) => {
-    if (message.replyTo === null) return undefined;
-    const said = message.task === null ? s.factory?.leadTalk : s.details.get(message.task)?.messages;
-    return said?.find((m) => m.id === message.replyTo);
-  });
+  const answered = useAnswered(message);
   if (isEvent(message)) return <EventLine message={message} />;
   const member = members.find((m) => m.name === message.author);
   const you = message.author === "You";
@@ -717,26 +767,8 @@ export const MessageView = memo(function MessageView({ message, members, childre
             </time>
             <MessageMenu message={message} onEdit={() => setEditing(true)} />
           </header>
-          {answered && (
-            <button
-              type="button"
-              className={styles.answers}
-              onClick={() => void executeAction("factory.task.showMessage", { message: answered.id })}
-            >
-              {oneLine(inOneVoice(answered.text))}
-            </button>
-          )}
-          {editing ? (
-            <EditMessage message={message} onDone={() => setEditing(false)} />
-          ) : (
-            message.text && (
-              <div className={styles.text}>
-                <WrittenAt.Provider value={message.atMs}>
-                  <MessageBody text={message.text} own={you} />
-                </WrittenAt.Provider>
-              </div>
-            )
-          )}
+          {answered && <Answered message={answered} />}
+          <Words message={message} editing={editing} onDone={() => setEditing(false)} />
           <Earlier message={message} />
           <Carried message={message} detail={detail}>
             {children}
@@ -744,5 +776,147 @@ export const MessageView = memo(function MessageView({ message, members, childre
         </div>
       </article>
     </People.Provider>
+  );
+});
+
+// ------------------------------------------------------------------------------------- in a task's activity
+
+/** One line under a message: a check once somebody has it, a beating dot while nobody does. */
+export function TeamLine({ waits, onOpen, children }: { waits?: boolean; onOpen?: () => void; children: ReactNode }) {
+  return (
+    <div className={clsx(styles.line, waits && styles.lineWaits)} data-waits={waits || undefined}>
+      {waits ? <i aria-hidden="true" /> : <Icon name="check" size={12} />}
+      {onOpen ? (
+        <button type="button" className={styles.word} onClick={onOpen} {...tooltipAttrs("Show the answer")}>
+          {children}
+        </button>
+      ) : (
+        <span>{children}</span>
+      )}
+    </div>
+  );
+}
+
+/** "Tester picked up, 14:45". */
+function TeamDelivery({ delivery }: { delivery: Delivery }) {
+  const tx = useTx();
+  const stamp = useStamp();
+  const label = useLabel();
+  const { answer, state } = delivery;
+  const who = label(delivery.member ?? delivery.to);
+  const at = stamp(delivery.atMs);
+  const said: Record<DeliveryState, string> = {
+    queued: delivery.member ? tx`Queued for ${who}` : tx("Queued"),
+    pickedUp: tx`${who} picked up, ${at}`,
+    answered: tx`${who} answered, ${at}`,
+    blocked: tx`${who} is blocked, ${at}`,
+    passedOn: tx`${who} passed it on, ${at}`,
+    forInformation: tx`${who} was told, ${at}`,
+    notDelivered: tx`Not delivered to ${who}`,
+  };
+  return (
+    <TeamLine
+      waits={state === "queued" || state === "blocked" || state === "notDelivered"}
+      onOpen={answer ? () => void executeAction("factory.task.showMessage", { message: answer }) : undefined}
+    >
+      {said[state]}
+      {delivery.reason && (
+        <>
+          {". "}
+          <MessageText text={delivery.reason} />
+        </>
+      )}
+    </TeamLine>
+  );
+}
+
+export interface SayProps {
+  /** Member name, or "You". */
+  author: string;
+  atMs: number | null;
+  /** After the time: "edited 14:31", "through the Lead, from #52". */
+  side?: ReactNode;
+  /** At the end of the line with the name. */
+  menu?: ReactNode;
+  /** `waiting`: it waits for the person. `soft`: an offer nobody has to take. */
+  tone?: "waiting" | "soft";
+  message?: string;
+  children: ReactNode;
+}
+
+/** Somebody speaks in the activity: their face and name, and under the name what they say. */
+export function Say({ author, atMs, side, menu, tone, message, children }: SayProps) {
+  const tx = useTx();
+  const stamp = useStamp();
+  const members = useMembers();
+  const who = tx(calledIn(author, members));
+  const role = author === "You" ? "person" : (members.find((m) => m.name === author)?.role ?? roleOf(author));
+  const at = atMs === null ? null : stamp(atMs);
+  return (
+    <Named.Provider value>
+      <article
+        className={clsx(
+          styles.message,
+          styles.say,
+          tone === "waiting" && styles.sayWaiting,
+          tone === "soft" && styles.saySoft,
+        )}
+        data-message={message}
+        data-tone={tone}
+        aria-label={at === null ? who : `${who}, ${at}`}
+      >
+        <header>
+          <RoleFace role={role} />
+          <b>{who}</b>
+          {at !== null && <time>{at}</time>}
+          {side && <small>{side}</small>}
+          {menu}
+        </header>
+        <div className={styles.said}>{children}</div>
+      </article>
+    </Named.Provider>
+  );
+}
+
+export interface TeamMessageProps {
+  message: Message;
+  /** Under the words, what the activity draws of the work that brought it. */
+  before?: ReactNode;
+  /** What it brought, drawn by the activity in place of its proof. */
+  brought?: ReactNode;
+}
+
+/** The words are the person's: the Lead passed them on from its own conversation. */
+type Passed = Message & { through?: { message: string; task: number | null } | null };
+
+/** One message of a task's activity. */
+export const TeamMessage = memo(function TeamMessage({ message, before, brought }: TeamMessageProps) {
+  const tx = useTx();
+  const stamp = useStamp();
+  const [editing, setEditing] = useState(false);
+  const detail = useFactory((s) => (message.task === null ? undefined : s.details.get(message.task)));
+  const answered = useAnswered(message);
+  const { editedMs } = message;
+  const { through } = message as Passed;
+  const from = through?.task ?? null;
+  const passedOn = through && (from === null ? tx("through the Lead") : tx`through the Lead, from #${from}`);
+  return (
+    <Say
+      author={through ? "You" : message.author}
+      atMs={message.atMs}
+      message={message.id}
+      side={passedOn ?? (editedMs !== null && tx`edited ${stamp(editedMs)}`)}
+      menu={<MessageMenu message={message} onEdit={() => setEditing(true)} />}
+    >
+      {answered && <Answered message={answered} />}
+      <Words message={message} editing={editing} onDone={() => setEditing(false)} />
+      <Earlier message={message} />
+      {before}
+      {brought ?? <Proofs proof={message.proof} />}
+      <Records message={message} detail={detail} />
+      {message.deliveries.map((d) => (
+        <TeamDelivery key={d.id} delivery={d} />
+      ))}
+    </Say>
   );
 });

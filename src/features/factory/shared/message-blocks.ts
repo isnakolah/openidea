@@ -11,6 +11,8 @@ export type Span =
   /** Looks like a member's name. */
   | { type: "person"; text: string }
   | { type: "link"; href: string; text: string }
+  /** Attached where it was written; `href` when the text has its address. */
+  | { type: "file"; text: string; href?: string }
   | { type: "bold" | "em" | "strike"; spans: Span[] };
 
 export type Outcome = "good" | "bad";
@@ -41,9 +43,9 @@ export interface Item {
 
 // ------------------------------------------------------------------------------------- inside a line
 
-/** Code, links and emphasis. Marks count only against a word, so `2 * 3` and `snake_case` stay as they are. */
+/** Code, links, emphasis and attachments. Marks count only against a word, so `2 * 3` and `snake_case` stay as they are. */
 const MARKS =
-  /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+)|\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*|~~([^\s~](?:[^~\n]*[^\s~])?)~~|(^|[\s([{"'])(?:\*([\p{L}\p{N}"'(`@#](?:[^*\n]*[^\s*])?)\*|_([\p{L}\p{N}"'(`@#](?:[^_\n]*[^\s_])?)_)(?![\p{L}\p{N}_*])/gu;
+  /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>"'`]+)|\*\*([^\s*](?:[^*\n]*[^\s*])?)\*\*|~~([^\s~](?:[^~\n]*[^\s~])?)~~|(^|[\s([{"'])(?:\*([\p{L}\p{N}"'(`@#](?:[^*\n]*[^\s*])?)\*|_([\p{L}\p{N}"'(`@#](?:[^_\n]*[^\s_])?)_)(?![\p{L}\p{N}_*])|\[\^([^\]\n]+)\]|!\[([^\]\n]*)\]\(([^\s)]+)\)/gu;
 
 const FILE =
   "tsx?|jsx?|mjs|cjs|json|md|gd|tscn|tres|godot|uid|cs|csproj|sln|rs|py|go|java|kt|swift|rb|php|sh|toml|ya?ml|xml|html|css|scss|sql|txt|log|png|jpe?g|gif|svg|webp|wav|ogg|mp3|lock|cpp|hpp|vue|zip|csv|pdf|ini|cfg";
@@ -138,7 +140,13 @@ export function spansOf(text: string): Span[] {
     text,
     MARKS,
     (m) => {
-      const [all, code, label, href, url, bold, strike, lead = "", star, under] = m;
+      const [all, code, label, href, url, bold, strike, lead = "", star, under, attached, name, source] = m;
+      if (attached !== undefined) return [0, { type: "file", text: attached }, all.length];
+      if (source !== undefined) {
+        const href = /^https?:/.test(source) ? source : undefined;
+        const file = name || source.slice(source.lastIndexOf("/") + 1);
+        return [0, { type: "file", text: file, ...(href ? { href } : {}) }, all.length];
+      }
       if (code !== undefined) return [0, { type: "code", text: code }, all.length];
       if (label !== undefined) return [0, { type: "link", href: href!, text: label }, all.length];
       if (url !== undefined) {
@@ -459,4 +467,40 @@ export function folded(blocks: readonly Block[]): Block[] | null {
   if (all <= FOLDS_FROM) return null;
   const kept = take(blocks, FOLDED);
   return all - heightOf(kept) >= 6 ? kept : null;
+}
+
+/** What a comment holds, in numbers. */
+export interface Holds {
+  tables: number;
+  steps: number;
+  points: number;
+  quotes: number;
+  code: number;
+  files: number;
+}
+
+const filesIn = (text: string): number => spansOf(text).filter((s) => s.type === "file").length;
+
+export function holdsOf(blocks: readonly Block[]): Holds {
+  const out: Holds = { tables: 0, steps: 0, points: 0, quotes: 0, code: 0, files: 0 };
+  for (const b of blocks) {
+    if (b.type === "table") out.tables++;
+    else if (b.type === "code") out.code++;
+    else if (b.type === "quote") out.quotes++;
+    else if (b.type === "list") out[b.ordered ? "steps" : "points"] += b.items.length;
+    else if (b.type === "line") out.files += filesIn(`${b.label} ${b.text}`);
+  }
+  return out;
+}
+
+/** A comment taller than this shows its first words until it is opened. */
+const COMMENT_FOLDS_FROM = 9;
+
+/** The first words of a long comment and what is left out; null when all of it can stand. */
+export function opening(blocks: readonly Block[]): { start: Block[]; rest: Block[] } | null {
+  if (blocks.length < 2 || heightOf(blocks) <= COMMENT_FOLDS_FROM) return null;
+  const at = blocks.findIndex((b) => b.type !== "heading") + 1;
+  const start = blocks.slice(0, at);
+  const rest = blocks.slice(at);
+  return rest.length ? { start, rest } : null;
 }

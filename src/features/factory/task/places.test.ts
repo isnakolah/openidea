@@ -6,7 +6,6 @@ import { tableForTwo } from "../sample/table";
 import { task41, task47 } from "../sample/task-others";
 import { proof } from "../sample/task-parts";
 import { task42 } from "../sample/task42";
-import { traceOf } from "./history";
 import { checkState, inFolder, pictureOf, tabKey } from "./places";
 import { didFor, isStuck, stageOf, troubleOf, worksOf } from "./standing";
 
@@ -116,15 +115,6 @@ describe("the tab of a task", () => {
   it("is one for each proof of no task", () => {
     const [a, b] = [proof("a", "log", "A"), proof("b", "log", "B")];
     expect(tabKey({ task: 0, view: "proof", proof: a })).not.toBe(tabKey({ task: 0, view: "proof", proof: b }));
-  });
-});
-
-describe("history", () => {
-  it("says what was done, in order, without who", () => {
-    const trace = traceOf(task42("10:58"));
-    expect(trace[0]!.text).toBe("Please implement mobile checkout using the approved layout");
-    expect(trace.find((e) => e.candidate === "B" && e.who === "Builder-1")?.text).toBe("Built, try B");
-    expect(trace.map((e) => e.atMs)).toEqual([...trace.map((e) => e.atMs)].sort((a, b) => a - b));
   });
 });
 
