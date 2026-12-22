@@ -5,7 +5,7 @@ use crate::change::Change;
 use crate::design;
 use crate::model::*;
 use crate::policy::{denied, word};
-use crate::setup::{FIRST_MODELS, TEAM_EDITION, default_team};
+use crate::setup::{FIRST_MODELS, SECOND_MODELS, TEAM_EDITION, default_team};
 use crate::state::{EffectKind, State, TaskRecord};
 use ide_core::error::ErrorKind;
 use ide_core::{IdeError, IdeResult};
@@ -84,15 +84,17 @@ fn next_number(state: &State, role: Role) -> u32 {
     highest.unwrap_or(u32::from(!of_role.is_empty())) + 1
 }
 
-/// A team that is still as the first edition made it gets today's models. Happens once, so that
-/// what the person picks later stays.
+/// A role that is still as an earlier edition made it gets today's model. Happens once for each
+/// edition, so that what the person picks later stays.
 pub(super) fn take_over_defaults(state: &mut State) {
-    if state.book.team_edition >= TEAM_EDITION {
+    let from = state.book.team_edition;
+    if from >= TEAM_EDITION {
         return;
     }
     state.book.team_edition = TEAM_EDITION;
     let today = default_team();
-    for (role, model) in FIRST_MODELS {
+    let earlier = FIRST_MODELS.into_iter().filter(|_| from < 1).chain(SECOND_MODELS.into_iter().filter(|_| from < 2));
+    for (role, model) in earlier {
         let mine = state.team.iter_mut().find(|r| r.role == role && r.provider == "claude");
         if let (Some(mine), Some(new)) = (mine, setup(&today, role))
             && mine.model.as_deref() == Some(model)

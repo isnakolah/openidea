@@ -531,11 +531,14 @@ fn empty_plan() -> Plan {
 }
 
 /// Which edition of [`default_team`] this is; a factory made before it takes over what changed.
-pub(crate) const TEAM_EDITION: u32 = 1;
+pub(crate) const TEAM_EDITION: u32 = 2;
 
 /// The model each role had in the first edition, all without an effort.
 pub(crate) const FIRST_MODELS: [(Role, &str); 3] =
     [(Role::Lead, "claude-fable-5-2"), (Role::Builder, "claude-sonnet-5-6"), (Role::Tester, "claude-haiku-5-5")];
+
+/// What changed with the second edition: the Reviewer got the strongest model.
+pub(crate) const SECOND_MODELS: [(Role, &str); 1] = [(Role::Reviewer, "claude-sonnet-5-6")];
 
 /// The team a new factory starts with.
 pub fn default_team() -> Vec<RoleSetup> {
@@ -611,10 +614,11 @@ pub fn default_team() -> Vec<RoleSetup> {
         role(
             Role::Reviewer,
             1,
-            (SONNET, None),
-            &[OPUS],
+            // The last one to read a change before it goes out: the strongest model, thinking hard.
+            (FABLE, Some("high")),
+            &[OPUS, SONNET],
             ASKED,
-            "Looks for risks and mistakes in finished work.",
+            "Looks for mistakes, risks and what the change does not need. Wants the simplest code that does the job.",
             &["Read", "Board"],
         ),
     ]
