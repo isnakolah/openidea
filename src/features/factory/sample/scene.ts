@@ -21,6 +21,7 @@ import { boardScenes } from "./scenes/board";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
 import { manageScenes } from "./scenes/manage";
+import { reviewScenes } from "./scenes/review";
 import { setupScenes } from "./scenes/setup";
 import { taskScenes } from "./scenes/task";
 
@@ -51,6 +52,7 @@ export type Scenes = Record<string, () => Scene>;
 const scenes: Scenes = {
   ...boardScenes,
   ...taskScenes,
+  ...reviewScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

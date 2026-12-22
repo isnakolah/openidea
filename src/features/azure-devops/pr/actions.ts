@@ -3,7 +3,7 @@
  * a pull request URL, or nothing to ask for the number) opens the tab; a pull request of another
  * repository opens in the browser. `azureDevOps.pullRequest.openFile` opens a file of a pull
  * request at a line with its threads, at the pull request's revision when another branch is
- * checked out.
+ * checked out; `azureDevOps.pullRequest.openDiff` ({pr, path, line?}) opens that file's diff.
  */
 import type { Action } from "@/platform/actions";
 import { tx } from "@/platform/i18n";
@@ -11,7 +11,7 @@ import { openExternalUrl } from "@/platform/openUrl";
 import { promptInput } from "@/workbench/inputDialogs";
 import { useAdoConnection } from "../data/connection";
 import { OPEN_PR_ACTION, isPrOfRepo, parseOpenPrArgs, parsePrUrl, positiveInt, type OpenPrArgs } from "./model";
-import { openPrLocation, openPrTab } from "./open";
+import { openPrFileDiff, openPrLocation, openPrTab } from "./open";
 
 /** Opens the pull request's tab, or its page when it is not in the project's repository. */
 export async function openPr(args: OpenPrArgs): Promise<void> {
@@ -74,6 +74,18 @@ export function prActions(): Action[] {
       run: ({ arg }) => {
         const a = parseOpenFileArgs(arg);
         if (a) return openPrLocation(a.pr, a.path, a.line === null ? null : a.line - 1, a.thread);
+      },
+    },
+    {
+      id: "azureDevOps.pullRequest.openDiff",
+      title: "Open Pull Request File Diff",
+      category: "Azure DevOps",
+      hidden: true,
+      when: "projectOpen && azureDevOpsRemote",
+      enabled: ({ arg }) => parseOpenFileArgs(arg) !== null,
+      run: ({ arg }) => {
+        const a = parseOpenFileArgs(arg);
+        if (a) return openPrFileDiff(a.pr, a.path, a.line === null ? undefined : { line: a.line - 1, side: "right" });
       },
     },
   ];
