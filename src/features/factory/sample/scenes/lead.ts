@@ -203,7 +203,7 @@ const handover = () =>
         ),
       ],
     }),
-    task52,
+    () => executeAction("factory.task.open", { task: 50 }),
     { tasks: { 50: detail50(true), 52: detail52() } },
   );
 

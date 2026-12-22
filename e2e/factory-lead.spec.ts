@@ -93,6 +93,12 @@ test("a message from a task says where it was written, and may be about another 
 
 test("what was handed to another task is said here, and opens there", async ({ page }) => {
   const done = await open(page, "LeadHandover");
+  await page.evaluate(async () => {
+    const path = "/src/platform/actions.ts";
+    const { executeAction } = await import(path);
+    await executeAction("factory.task.open", { task: 52 });
+  });
+  await expect(context(page)).toContainText("#52 Refuse orders after closing");
   await side(page).getByRole("button", { name: "Your note is on #50, for the Builder" }).click();
   await expect(page.getByRole("heading", { name: /Deposits for large bookings/ })).toBeVisible();
   await expect(side(page).getByRole("log")).toContainText("tell its Builder that cash stays as it is");
@@ -102,6 +108,7 @@ test("what was handed to another task is said here, and opens there", async ({ p
 test("a file in a task's worktree is named with the worktree", async ({ page }) => {
   const done = await open(page, "LeadWorktree");
   await expect(context(page)).toContainText("OrderService.cs, in worktree CRT-733");
+  await expect(side(page)).toContainText("Message the Lead");
   done();
 });
 
