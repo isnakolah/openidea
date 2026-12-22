@@ -9,7 +9,17 @@ import type {
   SaveAutomationInput_Deserialize,
   SessionSchedule_Serialize as SessionSchedule,
 } from "../src/bindings";
-import { agentList, expect, ipcCalls, openFromTree, stubDesktop, stubSettingsWrites, test } from "./fixtures";
+import {
+  agentList,
+  chooseMarkdownView,
+  expect,
+  ipcCalls,
+  markdownViewButton,
+  openFromTree,
+  stubDesktop,
+  stubSettingsWrites,
+  test,
+} from "./fixtures";
 
 const claudeProvider: AgentProvider = {
   id: "claude",
@@ -482,7 +492,7 @@ test("creates, validates cron, runs, inspects provenance, exports/imports .autom
   const header = page.locator('[data-toolwindow="agents"] header');
   await expect(header.getByRole("button", { name: "Agent Automations", exact: true })).toHaveCount(0);
   await header.getByRole("button", { name: "Options", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "Agent Settings", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /^Agent Settings/ })).toBeVisible();
   await page.getByRole("menuitem", { name: "Automations…", exact: true }).click();
 
   const editor = page.getByTestId("automations-editor");
@@ -515,12 +525,11 @@ test("creates, validates cron, runs, inspects provenance, exports/imports .autom
   await dialog.getByRole("button", { name: "Create Automation" }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Verify dashboard row, default-off login service, inline toggle registration, and status bar item
+  // Verify dashboard row, default-off login service, and inline toggle registration
   await expect(page.getByTestId("scheduler-host-pill")).toContainText("1 active schedule");
   await expect(page.getByTestId("scheduler-host-pill")).not.toContainText("Auto-starts on login");
   await editor.getByRole("checkbox", { name: "Keep automations running when OpenIDEA is closed" }).click();
   await expect(page.getByTestId("scheduler-host-pill")).toContainText("Auto-starts on login");
-  await expect(page.getByTestId("status-scheduler-button")).toContainText("1 scheduled");
 
   // Trigger Run Now -> switches to Run History and opens SessionEditor with Provenance Banner
   await editor.getByRole("button", { name: "Run Now" }).click();
@@ -598,7 +607,7 @@ test("edits a shared Markdown prompt without publishing the automation until the
   await heading.click();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "End");
   await page.keyboard.type(" draft");
-  await page.getByRole("button", { name: "Editor and Preview", exact: true }).click();
+  await chooseMarkdownView(page, "Editor and Preview");
   await expect(page.getByRole("document", { name: "Markdown preview" })).toContainText("Release notes draft");
   await page.keyboard.press("Meta+s");
   await page.getByRole("button", { name: "Back to Automation" }).click();
@@ -610,10 +619,7 @@ test("edits a shared Markdown prompt without publishing the automation until the
   await expect(dialog.getByLabel("Prompt Instructions")).toHaveValue(edited);
 
   await open.click();
-  await expect(page.getByRole("button", { name: "Editor and Preview", exact: true })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Editor and Preview");
   const source = page.getByRole("textbox", { name: "Prompt Instructions" });
   await expect(source).toBeFocused();
   await source.press("Meta+a");
@@ -650,8 +656,7 @@ test("keeps a prompt draft on a second request and remembers its layout separate
   browserName,
 }) => {
   await openFromTree(page, "README.md");
-  const editorOnly = page.getByRole("button", { name: "Editor Only", exact: true });
-  await editorOnly.click();
+  await chooseMarkdownView(page, "Editor Only");
   const create = () =>
     page.evaluate(async () => {
       const actions = "/src/platform/actions.ts";
@@ -659,7 +664,6 @@ test("keeps a prompt draft on a second request and remembers its layout separate
     });
   const dialog = page.getByRole("dialog", { name: "New Automation" });
   const open = dialog.getByRole("button", { name: "Open in Editor" });
-  const previewOnly = page.getByRole("button", { name: "Preview Only", exact: true });
   await create();
   await expect(dialog.getByLabel("Name", { exact: true })).toBeFocused();
   for (let i = 0; i < 8 && !(await open.evaluate((el) => el === document.activeElement)); i++) {
@@ -675,17 +679,17 @@ test("keeps a prompt draft on a second request and remembers its layout separate
   await expect(dialog.getByLabel("Prompt Instructions")).toHaveValue("/release_notes");
   await page.keyboard.press("Enter");
   await expect(page.getByLabel("Rich Markdown editor")).toBeFocused();
-  await previewOnly.click();
+  await chooseMarkdownView(page, "Preview Only");
   await expect(page.getByRole("document", { name: "Markdown preview" })).toHaveText("/release_notes");
   await create();
   await expect(dialog.getByLabel("Prompt Instructions")).toHaveValue("/release_notes");
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await page.getByRole("button", { name: "Discard Changes" }).click();
-  await expect(editorOnly).toHaveAttribute("aria-pressed", "true");
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Editor Only");
   await create();
   await expect(dialog.getByLabel("Prompt Instructions")).toHaveValue("");
   await open.click();
-  await expect(previewOnly).toHaveAttribute("aria-pressed", "true");
+  await expect(markdownViewButton(page)).toHaveAccessibleName("Markdown view · Preview Only");
 });
 
 test("supports SameTask rolling continuity, NeedsInput approval flow, and sidebar automated-run visibility filters", async ({
@@ -749,12 +753,16 @@ test("supports SameTask rolling continuity, NeedsInput approval flow, and sideba
 
   // Check the session list under the default filter ("Latest & Active"):
   // - The automated run waiting on approval (`Rolling PR Labeler`) asks, before everything else
-  // - The manual task stays, asking nothing
+  // - The manual task is finished: it is one click away, asking nothing
   // - Only the latest completed run of `Quiet Clean Sweep` is listed, hiding the older one
   const taskTree = agentList(page);
   const asking = taskTree.getByRole("treeitem").first();
   await expect(asking).toContainText("Rolling PR Labeler");
   await expect(asking.locator("[data-mark]")).toHaveAttribute("data-mark", "asks");
+  await page
+    .getByRole("region", { name: "Agents", exact: true })
+    .getByRole("button", { name: "Show", exact: true })
+    .click();
   const manual = taskTree.getByRole("treeitem", { name: /Refactor auth middleware/ });
   await expect(manual).toBeVisible();
   await expect(manual.locator("[data-mark=asks]")).toHaveCount(0);
@@ -768,14 +776,14 @@ test("supports SameTask rolling continuity, NeedsInput approval flow, and sideba
   });
   await expect(taskTree.locator('[role="treeitem"]', { hasText: "Quiet Clean Sweep" })).toHaveCount(2);
 
-  // Switch filter to Hide All -> all automated tasks hide, manual task stays!
+  // Switch filter to Hide All -> automated runs hide, but for the one that asks; the manual task stays
   await page.evaluate(async () => {
     const actionsModule = "/src/platform/actions.ts";
     const { executeAction } = await import(/* @vite-ignore */ actionsModule);
     await executeAction("agents.automatedRunsHidden");
   });
   await expect(taskTree).toContainText("Refactor auth middleware");
-  await expect(taskTree).not.toContainText("Rolling PR Labeler");
+  await expect(taskTree).toContainText("Rolling PR Labeler");
   await expect(taskTree).not.toContainText("Quiet Clean Sweep");
 });
 
@@ -900,9 +908,7 @@ test("schedules in-session Send Later, /loop recurring prompts, and /automate fr
   await dialog.getByRole("button", { name: "Cancel" }).click();
 });
 
-test("manages status-bar scheduler popover, Settings › Agents › Automations persistence, and untrusted banner", async ({
-  workbench: page,
-}) => {
+test("manages Settings › Agents › Automations persistence, and untrusted banner", async ({ workbench: page }) => {
   await page.setViewportSize({ width: 1280, height: 840 });
   await installAutomationDesktopHarness(page);
 
@@ -916,18 +922,6 @@ test("manages status-bar scheduler popover, Settings › Agents › Automations 
   await dialog.getByLabel("Name").fill("Hourly Health Ping");
   await dialog.getByLabel("Prompt Instructions").fill("Ping health endpoint.");
   await dialog.getByRole("button", { name: "Create Automation" }).click();
-
-  // Click status bar scheduler pill -> inspect popover -> Pause All
-  const statusBtn = page.getByTestId("status-scheduler-button");
-  await expect(statusBtn).toContainText("1 scheduled");
-  await statusBtn.click();
-
-  const popover = page.getByTestId("status-scheduler-popover");
-  await expect(popover).toBeVisible();
-  await expect(popover).toContainText("Local Host Scheduler");
-  await expect(popover).toContainText("Idle");
-  await popover.getByRole("button", { name: "Pause All" }).click();
-  await expect(statusBtn).toHaveCount(0);
 
   // Open Settings › Agents › Automations and verify settings write through IPC
   await page.evaluate(async () => {

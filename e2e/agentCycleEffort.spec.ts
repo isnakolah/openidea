@@ -602,6 +602,8 @@ test("conversations kept behind the shown one stay isolated", async ({ workbench
     const storePath = "/src/features/agents/store.ts";
     (await import(storePath)).openTask(id);
   }, secondTask.id);
+  // It is drawn a moment later: until then the box is the first conversation's.
+  await expect(box(page)).not.toContainText("first draft");
   await box(page).fill("second draft");
   await page.keyboard.press("Alt+t");
   await expectEffort(page, "Balanced");
