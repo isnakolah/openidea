@@ -69,7 +69,7 @@ export function Meters({ factory }: { factory: FactorySnapshot }) {
 }
 
 /** What waits for room, in the factory's own words. */
-export function Held({ factory }: { factory: FactorySnapshot }) {
+function Held({ factory }: { factory: FactorySnapshot }) {
   const held = factory.columns.flatMap((c) => (c.held ? [c.held] : []));
   if (held.length === 0) return null;
   return (
@@ -87,7 +87,7 @@ export function Held({ factory }: { factory: FactorySnapshot }) {
   );
 }
 
-export function Costs({ factory, most = Infinity }: { factory: FactorySnapshot; most?: number }) {
+function Costs({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();
   const { byTask, suggestion } = factory.usage;
   const done = byTask.filter((t) => t.done);
@@ -105,7 +105,7 @@ export function Costs({ factory, most = Infinity }: { factory: FactorySnapshot; 
             </tr>
           </thead>
           <tbody>
-            {done.slice(0, most).map((t) => (
+            {done.map((t) => (
               <tr key={t.task}>
                 <td>
                   <button
