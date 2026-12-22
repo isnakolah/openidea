@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comment states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7aa5fb}a:hover{color:#a3c1fd}
+button{font:inherit;color:inherit}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:860px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;padding:40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px">
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">1 · All comments in one list</h2><p style="margin:0;color:#9fa2a8">A Comments tool window, grouped by file. Drafts can go to Claude together, in one message.</p></div>
+<div style="height:296px;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:38px;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid #26282c" role="tablist" aria-label="Filter">
+<button role="tab" aria-selected="true" style="height:26px;padding:0 10px;border:0;border-radius:6px;background:#2e4d89">Open 3</button>
+<button role="tab" style="height:26px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#9fa2a8">Resolved 5</button>
+<span style="flex:1"></span>
+<button style="height:26px;padding:0 10px;border:0;border-radius:6px;background:#3871e1;color:#fff">Send 2 drafts to Claude</button>
+</div>
+<div style="padding:8px;display:flex;flex-direction:column;gap:2px">
+<span style="padding:4px 8px;font-size:12px;color:#8c8f95">0007-transactional-outbox.md · 2</span>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:6px;background:#233558"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="color:#dfe1e5">Explain why READPAST is safe here</span><span style="font-size:12px;color:#8c8f95">4. The dispatcher · “READPAST lets servers claim different rows”</span></span><span style="font-size:11.5px;padding:2px 6px;border-radius:4px;background:#33353b;color:#9fa2a8">Draft</span></div>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:6px"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span>Should the open questions have owners?</span><span style="font-size:12px;color:#8c8f95">Open questions</span></span><span style="font-size:11.5px;padding:2px 6px;border-radius:4px;background:#2b2522;color:#d97757">Claude replied</span></div>
+<span style="padding:8px 8px 4px;font-size:12px;color:#8c8f95">ApplicationUser.cs · 1</span>
+<div style="display:flex;align-items:flex-start;gap:10px;padding:7px 8px;border-radius:6px"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span>Rename to NormalizedEmailAddress?</span><span style="font-size:12px;color:#8c8f95">line 40 · <code>NormalizedEmail</code></span></span><span style="font-size:11.5px;padding:2px 6px;border-radius:4px;background:#33353b;color:#9fa2a8">Draft</span></div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">2 · Reviewing a change Claude made</h2><p style="margin:0;color:#9fa2a8"><b style="color:#c8cad0;font-weight:500">When:</b> Claude has edited a file and you look over its diff. Instead of describing the spot in chat, select the line (or click the gutter) and comment right there, as in a pull request.</p></div>
+<div style="height:296px;background:#191a1c;border-radius:10px;overflow:hidden;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px;line-height:22px">
+<div style="height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #26282c;font-family:Inter,system-ui,sans-serif;font-size:12px;color:#9fa2a8"><span style="color:#6db083;font-weight:600;font-size:10.5px">C#</span><span style="color:#d1d3d9">ApplicationUser.cs</span><span>· Claude's changes</span><span style="flex:1"></span><span style="color:#6db083">+1</span><span style="color:#f57e84">−1</span></div><div style="height:6px"></div>
+<div style="display:flex"><span style="width:44px;text-align:right;color:#4b5059;padding-right:14px">39</span><span style="color:#5f826b">/// &lt;/summary&gt;</span></div>
+<div style="display:flex;background:rgba(109,176,131,.10);box-shadow:inset 3px 0 0 #6db083"><span style="width:44px;display:flex;justify-content:flex-end;align-items:center;gap:4px;padding-right:14px;color:#a1a3ab"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#f2c55c" stroke-width="1.6" aria-hidden="true"><path d="M2.5 3h11v8H7l-3 2.5V11H2.5z"/></svg>40</span><span><span style="color:#cf8e6d">public string</span> <span style="background:rgba(242,197,92,.18);border-bottom:2px solid #f2c55c">NormalizedEmail</span> { <span style="color:#cf8e6d">get</span>; <span style="color:#cf8e6d">private set</span>; }</span></div>
+<div style="margin:6px 16px 6px 58px;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1.45;background:#212326;border:1px solid #33353b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:flex-end;gap:8px"><span style="flex:1;min-width:0;color:#dfe1e5"><span style="color:#e8a184;font-weight:500">@Claude</span> rename this to NormalizedEmailAddress, it reads as a verb next to <code style="font-size:12px">Email</code>.</span><button aria-label="Send to Claude" title="Send to Claude (↩)" style="width:24px;height:24px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#7aa5fb;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14L14 8L2 2V6.5L11 8L2 9.5V14Z"/></svg></button></div><span style="font-size:11.5px;color:#73767c">Claude uses the IDE's Rename, so every usage changes too, and answers here in a line.</span>
+</div>
+<div style="display:flex"><span style="width:44px;text-align:right;color:#4b5059;padding-right:14px">41</span><span><span style="color:#cf8e6d">public bool</span> IsEmailVerified { <span style="color:#cf8e6d">get</span>; <span style="color:#cf8e6d">private set</span>; }</span></div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">3 · The text under a comment changed</h2><p style="margin:0;color:#9fa2a8">Threads follow edits. When the words are gone, the thread says so and offers the nearest match instead of jumping somewhere wrong.</p></div>
+<div style="height:296px;background:#191a1c;border-radius:10px;padding:20px;box-sizing:border-box;display:flex;justify-content:center;align-items:flex-start">
+<div style="width:320px;box-sizing:border-box;background:#212326;border:1px solid #33353b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#f2c55c"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2 1.5 13.5h13zM8 6.5v3.5M8 12v.01"/></svg>The text this was on changed</div>
+<span style="font-size:12px;color:#73767c;text-decoration:line-through">“claims up to Outbox:BatchSize (default 20) due rows”</span>
+<span style="font-size:12px;color:#9fa2a8">Nearest now: <i>“claims up to Outbox:BatchSize (default 50) due rows”</i></span>
+<span style="line-height:1.45">Is 20 enough at peak sign-up traffic?</span>
+<div style="display:flex;gap:8px"><button style="height:28px;padding:0 10px;border:0;border-radius:6px;background:#3871e1;color:#fff">Move to new text</button><button style="height:28px;padding:0 10px;border:1px solid #40434a;border-radius:6px;background:transparent">Resolve</button></div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">4 · Claude asks back</h2><p style="margin:0;color:#9fa2a8">When a comment needs your call, Claude answers in the thread with choices, using the same number keys as permission prompts.</p></div>
+<div style="height:296px;background:#191a1c;border-radius:10px;padding:20px;box-sizing:border-box;display:flex;justify-content:center;align-items:flex-start">
+<div style="width:320px;box-sizing:border-box;background:#212326;border:1px solid #33353b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:500;color:#dfe1e5">Claude</b><span style="font-size:12px;color:#73767c">on “about 2½ hours of trying”</span></div>
+<span style="line-height:1.45">Ten attempts with these delays take about 43 minutes. Which should change?</span>
+<div style="display:flex;flex-direction:column;gap:4px">
+<button style="display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border:0;border-radius:6px;background:#2e4d89;color:#dfe1e5;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#3871e1;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">1</kbd>The text: say “about 45 minutes”</button>
+<button style="display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#33353b;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">2</kbd>The default: raise MaxAttempts to last 2½ hours</button>
+<button style="display:flex;align-items:center;gap:10px;height:30px;padding:0 10px;border:0;border-radius:6px;background:transparent;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#33353b;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">3</kbd>Something else…</button>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

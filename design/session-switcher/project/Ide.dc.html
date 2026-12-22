@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OpenIDEA window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0}
+.ib{all:unset;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:4px;color:#8c8f95;cursor:pointer}
+.ib:hover{background:#2e2f30}
+.w{all:unset;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 8px;border-radius:4px;cursor:pointer;color:#dfe1e5;white-space:nowrap}
+.w:hover{background:#2e2f30}
+.ib:focus-visible,.w:focus-visible,.row:focus-visible{outline:2px solid #3871e1}
+.mono{font-family:"JetBrains Mono",monospace}
+.k{color:#8c8f95}
+.mk{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:9px;background:#e8754a;color:#fff;font-size:11px;font-weight:600;flex:none}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:8px;row-gap:1px;width:100%;padding:5px 8px;border-radius:4px;cursor:pointer}
+.row:hover{background:#2e2f30}
+.sel,.sel:hover{background:#2a4371}
+.chip{padding:0 4px;border-radius:3px;background:rgba(209,211,217,.09);color:#d1d3d9}
+.opt{display:grid;grid-template-columns:22px minmax(0,1fr) 16px;column-gap:8px;line-height:1.45}
+</style>
+</helmet>
+<div style="position:relative;width:1440px;height:900px;display:flex;flex-direction:column;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;overflow:hidden">
+
+<div style="display:flex;align-items:center;gap:4px;height:40px;padding:0 8px 0 12px;flex:none">
+<span style="display:flex;gap:8px;margin-right:14px"><span style="width:12px;height:12px;border-radius:6px;background:#ff5f57"></span><span style="width:12px;height:12px;border-radius:6px;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:6px;background:#28c840"></span></span>
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}">
+<button class="w"><span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#3871e1;color:#fff;font-size:10px;font-weight:600">LC</span>lets-explore-how-to-improve-cach<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button><span class="mk">1</span>
+<button class="w"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.4" aria-hidden="true"><circle cx="5" cy="4" r="1.6"></circle><circle cx="5" cy="12" r="1.6"></circle><circle cx="11" cy="6" r="1.6"></circle><path d="M5 5.6v4.8M11 7.6c0 2-2 2.4-6 2.8"></path></svg>agent/lets-explore-how-to-improve-c…<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button><span class="mk">2</span>
+</sc-if>
+<sc-if value="{{fresh}}" hint-placeholder-val="{{true}}">
+<button class="w"><span style="display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:4px;background:#3871e1;color:#fff;font-size:10px;font-weight:600">VS</span>VerticalSlice<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<button class="w"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.4" aria-hidden="true"><circle cx="5" cy="4" r="1.6"></circle><circle cx="5" cy="12" r="1.6"></circle><circle cx="11" cy="6" r="1.6"></circle><path d="M5 5.6v4.8M11 7.6c0 2-2 2.4-6 2.8"></path></svg><span style="max-width:220px;overflow:hidden;text-overflow:ellipsis">{{s.branch}}</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+</sc-if>
+<span style="flex:1"></span>
+<button class="w"><span class="mono" style="color:#6db083;font-size:11px">C#</span>VerticalSlice.Api: http<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<button class="ib" aria-label="Run"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.6" aria-hidden="true"><path d="M4 3l9 5-9 5z"></path></svg></button>
+<button class="ib" aria-label="Debug"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.4" aria-hidden="true"><ellipse cx="8" cy="9" rx="3.5" ry="4.5"></ellipse><path d="M8 4.5V3M2.5 9h2M11.5 9h2M3.5 5l2 1.5M12.5 5l-2 1.5"></path></svg></button>
+<span style="width:10px"></span>
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}">
+<button class="w" style="background:rgba(213,150,55,.16)"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z" fill="#d59637"></path><path d="M8 6.5v3.2M8 11.4v.6" stroke="#26282c" stroke-width="1.5"></path></svg>Ans…<span style="color:#dfe1e5">Caching roadma…</span></button><span class="mk">3</span>
+</sc-if>
+<sc-if value="{{fresh}}" hint-placeholder-val="{{true}}">
+<button class="w" aria-label="{{widgetLabel}}" style="position:relative;box-shadow:{{widgetRing}};background:{{widgetBg}};max-width:360px">
+<sc-if value="{{s.waiting}}" hint-placeholder-val="{{true}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#d59637" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2" fill="#d59637"></circle></svg></sc-if>
+<sc-if value="{{s.ready}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="#6db083" stroke-width="1.6"></path></svg></sc-if>
+<span style="overflow:hidden;text-overflow:ellipsis">{{s.title}}</span>
+<sc-if value="{{badge}}" hint-placeholder-val="{{true}}"><span style="position:absolute;top:-5px;right:-5px;display:inline-flex;align-items:center;justify-content:center;min-width:15px;height:15px;padding:0 4px;box-sizing:border-box;border-radius:8px;box-shadow:0 0 0 2px #26282c;background:{{badgeBg}};color:#191a1c;font-size:10.5px;font-weight:600">1</span></sc-if>
+<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg>
+</button>
+</sc-if>
+<button class="ib" aria-label="New Session"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button>
+<button class="ib" aria-label="Search Everywhere"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg></button>
+<button class="ib" aria-label="Settings"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="2.2"></circle><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4 5 11M11 5l1.4-1.4"></path></svg></button>
+</div>
+
+<div style="display:flex;flex:1;min-height:0;gap:6px;padding:0 6px">
+<div style="flex:0 0 32px;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:6px;color:#8c8f95">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M2 4h4l1.5 1.5H14V13H2z"></path></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="4" cy="8" r="1.8"></circle><circle cx="12" cy="8" r="1.8"></circle><path d="M5.8 8h4.4"></path></svg>
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M3 3h10v3H3zM3 9h10v4H3z"></path></svg>
+</div>
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;background:#191a1c;border-radius:8px;overflow:hidden">
+<div style="display:flex;align-items:center;gap:4px;height:36px;padding:0 8px;border-bottom:1px solid #26282c;flex:none;opacity:{{dim}}">
+<span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;color:#8c8f95;white-space:nowrap">Changes: {{tabTitle}}</span>
+<span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:4px;box-shadow:inset 0 0 0 1px #3871e1;color:#dfe1e5"><span class="mono" style="color:#6db083;font-size:10.5px">C#</span>{{fileName}}</span>
+</div>
+<div class="mono" style="flex:1;min-height:0;overflow:hidden;padding-top:6px;font-size:13px;line-height:21px;opacity:{{dim}}">
+<sc-for list="{{lines}}" as="ln" hint-placeholder-count="30">
+<div style="display:flex;white-space:pre"><span style="flex:0 0 52px;text-align:right;padding-right:28px;color:#5f6269">{{ln.n}}</span><span><sc-for list="{{ln.toks}}" as="t" hint-placeholder-count="4"><span style="{{t.s}}">{{t.t}}</span></sc-for></span></div>
+</sc-for>
+</div>
+</div>
+
+<div style="flex:0 0 440px;display:flex;flex-direction:column;background:#191a1c;border-radius:8px;overflow:hidden">
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}"><div style="display:flex;align-items:center;height:34px;padding:0 12px;flex:none"><span style="color:#dfe1e5">Agents</span></div></sc-if>
+<div style="display:flex;align-items:center;gap:4px;height:34px;padding:0 8px;flex:none">
+<button class="ib" aria-label="Back to Agents"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3 5 8l5 5"></path></svg></button>
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}">
+<button class="w" style="min-width:0;flex:1;font-weight:600"><span class="k" style="font-weight:400">#125602</span><span style="overflow:hidden;text-overflow:ellipsis">Caching roadmap steps and HybridCa…</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button><span class="mk">4</span>
+</sc-if>
+<sc-if value="{{fresh}}" hint-placeholder-val="{{true}}">
+<button class="w" aria-label="Session actions" aria-haspopup="menu" style="min-width:0;flex:1;font-weight:600;background:{{headerBg}}"><span style="overflow:hidden;text-overflow:ellipsis">{{s.title}}</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+</sc-if>
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}"><button class="ib" aria-label="History"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"></circle><path d="M8 5v3l2 1.5"></path></svg></button>
+<button class="ib" aria-label="New Session"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button></sc-if>
+</div>
+<div style="display:flex;align-items:center;gap:12px;height:30px;padding:0 12px;font-size:12px;color:#8c8f95;flex:none;border-bottom:1px solid #26282c">
+<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#d97757" stroke-width="1.6"></path></svg>
+<sc-if value="{{today}}" hint-placeholder-val="{{false}}"><span style="padding:1px 6px;border-radius:4px;background:#26282c;color:#d1d3d9">Worktree</span></sc-if>
+<sc-if value="{{fresh}}" hint-placeholder-val="{{true}}"><span style="padding:1px 6px;border-radius:4px;background:#26282c;color:{{s.workColour}}">{{s.work}}</span></sc-if>
+<span>◔ 20%</span><span style="color:#71a1fe">◕ 5h 74%</span><span>◔ 7d 30%</span><span style="flex:1"></span><span>Resources 6</span>
+</div>
+<div style="flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 14px;overflow:hidden;line-height:1.5">
+<sc-if value="{{chatCache}}" hint-placeholder-val="{{true}}">
+<div style="align-self:flex-end;max-width:82%;padding:8px 12px;border-radius:8px;background:#26282c">looks alright, collect the work back to main branch and dispose of worktree</div>
+<span class="k" style="font-size:12px">Claude Code · Worked 32s · Ran 3 commands</span>
+<div style="display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:8px;background:#1f2023;box-shadow:inset 0 0 0 1px #33353b">
+<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#8c8f95"><span style="width:6px;height:6px;border-radius:3px;background:#d59637"></span>Question 1 of 2<span style="flex:1"></span>Target</div>
+<span style="font-size:14px;font-weight:600;line-height:1.35;color:#dfe1e5">Where should the commit land?</span>
+<span style="font-size:12.5px;line-height:1.55;color:#b4b8bf">It's committed as <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(209,211,217,.08);color:#d1d3d9">2458f0a</span> on <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(113,161,254,.12);color:#9cbcff">agent/lets-explore-how-to-improve-cach</span>, which forks from <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(113,161,254,.12);color:#9cbcff">restructure/monorepo</span>, and that branch isn't merged yet.</span>
+<div role="radiogroup" aria-label="Where should the commit land?" style="display:flex;flex-direction:column;gap:6px">
+<button role="radio" aria-checked="true" style="all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:9px 10px;border-radius:6px;cursor:pointer;background:rgba(56,113,225,.1);box-shadow:inset 0 0 0 1px rgba(56,113,225,.5)">
+<span style="width:14px;height:14px;border-radius:7px;margin-top:2px;box-sizing:border-box;box-shadow:inset 0 0 0 4px #3871e1;background:#dfe1e5"></span>
+<span style="display:flex;align-items:center;gap:8px;min-width:0;color:#dfe1e5;font-weight:500"><span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(113,161,254,.12);color:#9cbcff">restructure/monorepo</span><span style="padding:0 6px;border-radius:3px;background:rgba(109,176,131,.15);color:#7cc493;font-size:11px;font-weight:500">Recommended</span></span>
+<kbd style="font:inherit;font-size:11px;color:#8c8f95;padding:0 5px;border-radius:3px;box-shadow:inset 0 0 0 1px #3c3f45">1</kbd>
+<span style="grid-column:2 / span 2;color:#8c8f95;font-size:12.5px;line-height:1.45">Fast-forward it to include this commit. main stays untouched.</span>
+</button>
+<button role="radio" aria-checked="false" style="all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:9px 10px;border-radius:6px;cursor:pointer;box-shadow:inset 0 0 0 1px #2e3034">
+<span style="width:14px;height:14px;border-radius:7px;margin-top:2px;box-sizing:border-box;box-shadow:inset 0 0 0 1.5px #6f737a"></span>
+<span style="display:flex;align-items:center;gap:8px;min-width:0;color:#dfe1e5;font-weight:500"><span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(113,161,254,.12);color:#9cbcff">main</span>, with the restructure</span>
+<kbd style="font:inherit;font-size:11px;color:#8c8f95;padding:0 5px;border-radius:3px;box-shadow:inset 0 0 0 1px #3c3f45">2</kbd>
+<span style="grid-column:2 / span 2;color:#8c8f95;font-size:12.5px;line-height:1.45">Also brings in the 33 unmerged restructure commits.</span>
+</button>
+<button role="radio" aria-checked="false" style="all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;row-gap:2px;padding:9px 10px;border-radius:6px;cursor:pointer;box-shadow:inset 0 0 0 1px #2e3034">
+<span style="width:14px;height:14px;border-radius:7px;margin-top:2px;box-sizing:border-box;box-shadow:inset 0 0 0 1.5px #6f737a"></span>
+<span style="display:flex;align-items:center;gap:8px;min-width:0;color:#dfe1e5;font-weight:500">Keep it on its branch</span>
+<kbd style="font:inherit;font-size:11px;color:#8c8f95;padding:0 5px;border-radius:3px;box-shadow:inset 0 0 0 1px #3c3f45">3</kbd>
+<span style="grid-column:2 / span 2;color:#8c8f95;font-size:12.5px;line-height:1.45">Remove only the worktree; you merge later.</span>
+</button>
+</div>
+<div style="display:flex;align-items:center;justify-content:flex-end;gap:6px"><button style="all:unset;cursor:pointer;height:24px;padding:0 10px;color:#8c8f95;font-size:12.5px">Skip</button><button style="all:unset;cursor:pointer;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:4px;background:#3871e1;color:#fff;font-size:12.5px">Next</button></div>
+</div>
+</sc-if>
+<sc-if value="{{chatAuth}}" hint-placeholder-val="{{false}}">
+<div style="align-self:flex-end;max-width:82%;padding:8px 12px;border-radius:8px;background:#26282c">how do we make the login for an individual account harder to brute force?</div>
+<span class="k" style="font-size:12px">Claude Code · Worked 4m 12s · Edited 3 files</span>
+<div>Three changes, smallest first:</div>
+<div style="padding-left:14px">1. Lock an account for 15 minutes after 5 failed sign-ins in 10 minutes.<br>2. Add a per-IP limiter on <span class="mono chip" style="font-size:12px">/auth/login</span>, 20 a minute.<br>3. Rehash on sign-in when the stored iteration count is below today's.</div>
+<div>All three are committed on the branch. Want me to open a pull request?</div>
+</sc-if>
+<sc-if value="{{chatOther}}" hint-placeholder-val="{{false}}">
+<div style="align-self:flex-end;max-width:82%;padding:8px 12px;border-radius:8px;background:#26282c">{{s.title}}</div>
+<span class="k" style="font-size:12px">Claude Code · {{s.status}}</span>
+<div>{{s.last}}</div>
+</sc-if>
+</div>
+<sc-if value="{{finish}}" hint-placeholder-val="{{false}}">
+<section aria-label="Merge back" style="display:flex;flex-direction:column;gap:10px;margin:0 10px 8px;padding:12px;border-radius:8px;background:#1f2023;box-shadow:inset 0 0 0 1px #2f4a80;flex:none;font-size:12.5px">
+<div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:#dfe1e5">Merge back</span><span class="k" style="font-size:12px">3 commits</span><span style="flex:1"></span><button class="ib" aria-label="Close" style="width:20px;height:20px"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"></path></svg></button></div>
+<div style="display:grid;grid-template-columns:36px minmax(0,1fr);row-gap:4px;align-items:center">
+<span class="k" style="font-size:11.5px">From</span>
+<span class="mono" title="agent/how-do-make-the-login-for-an-ind" style="min-width:0;font-size:12px;color:#b4b8bf;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">agent/how-do-make-the-login-for-an-ind</span>
+<span style="grid-column:2;color:#5f6269;line-height:1">↓</span>
+<span class="k" style="font-size:11.5px">Into</span>
+<button style="all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;min-width:0;padding:6px 10px;border-radius:6px;background:#191a1c;box-shadow:inset 0 0 0 1px #3871e1;cursor:pointer" aria-label="Branch to merge into: restructure/monorepo">
+<span style="display:flex;align-items:center;gap:6px;min-width:0"><span class="mono" style="flex:1;min-width:0;font-size:12.5px;color:#dfe1e5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">restructure/monorepo</span><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.6" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></span>
+<span class="k" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Checked out in your main worktree, ~/dev/VerticalSlice</span>
+</button>
+</div>
+<div class="mono" style="display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:#b4b8bf">
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#5f6269">a41c9e2</span>  Lock accounts after 5 failed sign-ins</span>
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#5f6269">7d03b18</span>  Rate limit /auth/login per IP</span>
+<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:#5f6269">e92f4c0</span>  Rehash weak stored passwords on sign-in</span>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px;font-size:11.5px">
+<span style="padding:1px 7px;border-radius:10px;background:rgba(109,176,131,.14);color:#7cc493">✓ No conflicts</span>
+<span style="padding:1px 7px;border-radius:10px;background:rgba(109,176,131,.14);color:#7cc493">✓ Your 4 changed files there stay</span>
+<span style="padding:1px 7px;border-radius:10px;background:rgba(109,176,131,.14);color:#7cc493">✓ Chat kept</span>
+</div>
+<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+<label style="display:flex;align-items:center;gap:6px;flex:1 1 200px;min-width:0;font-size:12px"><input type="checkbox" checked style="accent-color:#3871e1;margin:0"><span>Then remove the worktree and branch</span></label>
+<span style="display:inline-flex;border-radius:4px;box-shadow:inset 0 0 0 1px #33353b;font-size:11.5px;overflow:hidden"><span style="padding:3px 8px;background:#2a4371;color:#dfe1e5">Fast-forward</span><span style="padding:3px 8px;color:#8c8f95">Squash</span><span style="padding:3px 8px;color:#8c8f95">Merge</span></span>
+</div>
+<div style="display:flex;justify-content:flex-end;gap:6px"><button style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:4px;box-shadow:inset 0 0 0 1px #33353b;color:#d1d3d9;cursor:pointer;font-size:12.5px">Cancel</button><button style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;height:24px;max-width:100%;padding:0 10px;border-radius:4px;background:#3871e1;color:#fff;cursor:pointer;font-size:12.5px"><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Merge</span></button></div>
+</section>
+</sc-if>
+<div style="display:flex;align-items:center;gap:8px;height:34px;margin:0 10px;padding:0 10px;border-radius:6px;background:#1f2023;font-size:12px;flex:none"><span class="k">›</span><span>{{s.files}}</span><span style="flex:1"></span><span style="color:#71a1fe">Review</span></div>
+<div style="margin:8px 10px 10px;padding:10px 12px;border:1px solid #33353b;border-radius:8px;display:flex;flex-direction:column;gap:10px;flex:none">
+<span style="color:#5f6269">Message the agent</span>
+<div style="display:flex;align-items:center;gap:12px;font-size:12px;color:#8c8f95"><span>+</span><span>/</span><span>Opus 5.5 · High</span><span style="flex:1"></span><span style="padding:2px 8px;border-radius:4px;background:#2a4371;color:#dfe1e5">Queue</span><span>Send now</span></div>
+</div>
+</div>
+<div style="flex:0 0 32px;display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:6px;color:#8c8f95">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z"></path></svg>
+<span style="position:relative;display:inline-flex"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#71a1fe" stroke-width="1.3" aria-hidden="true"><path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z"></path></svg><sc-if value="{{announce}}" hint-placeholder-val="{{false}}"><span style="position:absolute;top:-4px;right:-6px;min-width:13px;height:13px;padding:0 3px;box-sizing:border-box;border-radius:7px;background:#6db083;color:#191a1c;font-size:9px;font-weight:700;text-align:center;line-height:13px">1</span></sc-if></span>
+</div>
+</div>
+
+<div style="display:flex;align-items:center;gap:14px;height:28px;padding:0 14px;font-size:12px;color:#8c8f95;flex:none;white-space:nowrap">
+<sc-if value="{{switching}}" hint-placeholder-val="{{false}}"><span style="display:flex;align-items:center;gap:8px;color:#d1d3d9"><span style="width:80px;height:3px;border-radius:2px;background:linear-gradient(90deg,#3871e1 60%,#33353b 60%)"></span>Switching to agent/how-do-make-the-login-for-an-ind…</span></sc-if>
+<sc-if value="{{notSwitching}}" hint-placeholder-val="{{true}}"><span>Services › {{fileName}} › VerticalSlice.Api › PasswordHasher › VerifyPassword(string, string)</span></sc-if>
+<span style="flex:1"></span>
+<span style="display:flex;align-items:center;gap:6px;color:#d59637">▲ 1 needs input</span><sc-if value="{{today}}" hint-placeholder-val="{{false}}"><span class="mk">5</span></sc-if>
+<span>40:58</span><span>LF</span><span>UTF-8</span><span>Vim</span><span>4 spaces</span>
+</div>
+
+<sc-if value="{{toast}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;right:470px;bottom:44px;width:330px;display:flex;flex-direction:column;gap:6px;padding:12px 14px;background:#26282c;border:1px solid #33353b;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.45)">
+<span style="display:flex;gap:8px;align-items:center;font-weight:600;color:#dfe1e5"><span style="width:14px;height:14px;border-radius:7px;background:#3871e1"></span>{{toastTitle}}<sc-if value="{{today}}" hint-placeholder-val="{{false}}"><span class="mk">6</span></sc-if></span>
+<span class="k" style="padding-left:22px">{{toastSub}}</span>
+<span style="display:flex;gap:16px;padding-left:22px;color:#71a1fe"><span>{{toastAction}}</span><span>Don't Show Again</span></span>
+</div>
+</sc-if>
+
+<sc-if value="{{headerMenu}}" hint-placeholder-val="{{false}}">
+<div role="menu" aria-label="Session actions" style="position:absolute;top:76px;left:1000px;width:280px;display:flex;flex-direction:column;padding:4px;background:#2b2d30;border:1px solid #3c3f45;border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.55);font-size:12.5px">
+<span class="k" style="padding:4px 10px 4px;font-size:11.5px">This session</span>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Rename…</span><span class="k" style="font-size:11.5px">⇧F6</span></button>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Session Info</span><span class="k" style="font-size:11.5px"></span></button>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Copy Session Link</span><span class="k" style="font-size:11.5px"></span></button>
+<span style="height:1px;margin:4px 6px;background:#3c3f45"></span>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Fork into New Session</span><span class="k" style="font-size:11.5px"></span></button>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Merge Back…</span><span class="k" style="font-size:11.5px"></span></button>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#d1d3d9"><span style="flex:1">Remove Worktree…</span><span class="k" style="font-size:11.5px"></span></button>
+<span style="height:1px;margin:4px 6px;background:#3c3f45"></span>
+<button role="menuitem" style="all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:4px;cursor:pointer;color:#f57e84"><span style="flex:1">Stop</span><span class="k" style="font-size:11.5px">⌘F2</span></button>
+</div>
+</sc-if>
+<sc-if value="{{popup}}" hint-placeholder-val="{{false}}">
+<div role="dialog" aria-label="Sessions" style="position:absolute;top:81px;left:50%;transform:translateX(-50%);width:880px;height:640px;display:flex;flex-direction:column;background:#26282c;border:1px solid #33353b;border-radius:8px;box-shadow:0 14px 36px rgba(0,0,0,.55);overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-bottom:1px solid #33353b">
+<div style="display:flex;align-items:center;gap:8px"><span style="font-weight:600;color:#dfe1e5">Sessions</span><span class="k" style="font-size:12px">New task, or find one</span><span style="flex:1"></span><span class="k" style="font-size:11.5px">⇧⌘I · ⌥⇧N</span></div>
+<div style="display:flex;flex-direction:column;gap:8px;padding:8px 10px 6px;border-radius:8px;background:#191a1c;box-shadow:inset 0 0 0 1px #3871e1">
+<span style="display:flex;gap:6px"><span class="mono chip" style="font-size:11px;display:inline-flex;align-items:center;gap:4px"><span style="color:#6db083">C#</span>PasswordHasher.cs:40</span></span>
+<sc-if value="{{typed}}" hint-placeholder-val="{{false}}"><span style="color:#dfe1e5">{{query}}<span style="display:inline-block;width:1px;height:15px;margin-left:1px;vertical-align:-2px;background:#dfe1e5"></span></span></sc-if>
+<sc-if value="{{notTyped}}" hint-placeholder-val="{{true}}"><input aria-label="Describe a new task, or type to find a session" placeholder="Describe a new task, or type to find a session" style="all:unset;font-size:13px;color:#d1d3d9"></sc-if>
+<div style="display:flex;align-items:center;gap:2px">
+<button class="ib" aria-label="Add context" style="width:24px;height:24px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></button>
+<button class="ib" aria-label="Commands" style="width:24px;height:24px;font-size:13px">/</button>
+<span style="width:1px;height:14px;margin:0 4px;background:#33353b"></span>
+<button aria-label="Agent: Claude" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;cursor:pointer;font-size:12px;color:#b4b8bf;white-space:nowrap"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#d97757" stroke-width="1.6"></path></svg><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<button aria-label="Model and effort" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;cursor:pointer;font-size:12px;color:#b4b8bf;white-space:nowrap">Opus 5.5 · High<svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<span style="flex:1"></span>
+<button style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:4px;background:#3871e1;color:#fff;font-size:12px;cursor:pointer">Start <span style="opacity:.75">⌘↩</span></button>
+</div>
+</div>
+<div style="display:flex;align-items:center;gap:4px;margin-top:-2px">
+<button aria-label="Where it runs" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;cursor:pointer;font-size:12px;color:#b4b8bf;white-space:nowrap"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.4" aria-hidden="true"><circle cx="5" cy="4" r="1.6"></circle><circle cx="5" cy="12" r="1.6"></circle><circle cx="11" cy="6" r="1.6"></circle><path d="M5 5.6v4.8M11 7.6c0 2-2 2.4-6 2.8"></path></svg>New worktree<svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+<span class="k" style="font-size:12px">from</span>
+<button aria-label="Base branch" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 6px;border-radius:4px;cursor:pointer;font-size:12px;color:#b4b8bf;white-space:nowrap"><span class="mono" style="font-size:11.5px">restructure/monorepo</span><svg width="9" height="9" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button>
+</div>
+</div>
+<div style="display:flex;flex:1;min-height:0">
+<div style="flex:0 0 390px;padding:4px 6px;border-right:1px solid #33353b;overflow:hidden">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<div style="padding:7px 8px 3px;font-size:11.5px;font-weight:500;color:#8c8f95">{{g.name}}</div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+<button class="{{it.cls}}" onClick="{{it.pick}}" onDoubleClick="{{it.open}}" aria-label="{{it.title}}">
+<span style="grid-row:span 2;padding-top:2px">
+<sc-if value="{{it.isNew}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#71a1fe" stroke-width="1.6" aria-hidden="true"><path d="M8 3v10M3 8h10"></path></svg></sc-if>
+<sc-if value="{{it.isSuggest}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#d59637" stroke-width="1.4" aria-hidden="true"><path d="M6 12h4M6.5 14h3M8 2a4 4 0 0 0-2.5 7.1V11h5V9.1A4 4 0 0 0 8 2z"></path></svg></sc-if>
+<sc-if value="{{it.waiting}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#d59637" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2" fill="#d59637"></circle></svg></sc-if>
+<sc-if value="{{it.running}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#33353b" stroke-width="1.6"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#71a1fe" stroke-width="1.6"></path></svg></sc-if>
+<sc-if value="{{it.ready}}" hint-placeholder-val="{{true}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="#6db083" stroke-width="1.6"></path></svg></sc-if>
+<sc-if value="{{it.closed}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#8c8f95" stroke-width="1.4" stroke-dasharray="2 2"></circle></svg></sc-if>
+</span>
+<span style="display:flex;gap:8px;align-items:baseline;min-width:0"><span style="color:{{it.nameColour}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{it.title}}</span><span class="k" style="font-size:12px;flex:none">{{it.tag}}</span></span>
+<span class="k" style="font-size:12px;text-align:right">{{it.when}}</span>
+<span style="display:flex;gap:6px;align-items:center;min-width:0;grid-column:2 / span 2;font-size:11.5px">
+<span style="display:inline-flex;align-items:center;gap:4px;flex:none;padding:0 5px;border-radius:3px;font-size:11px;color:{{it.wtFg}};background:{{it.wtBg}};box-shadow:{{it.wtLine}}"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h4l1.5 1.5H14V13H2z"></path></svg>{{it.wt}}</span>
+<sc-if value="{{it.issue}}" hint-placeholder-val="{{false}}"><span class="mono chip" style="flex:none">{{it.issue}}</span></sc-if>
+<span class="mono k" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{it.place}}</span><span style="flex:1"></span>
+<span class="mono" style="flex:none;white-space:nowrap;color:{{it.workColour}}">{{it.work}}</span>
+</span>
+</button>
+</sc-for>
+</sc-for>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px;padding:12px 14px">
+<div style="display:flex;flex-direction:column;gap:6px;min-width:0">
+<span title="{{p.title}}" style="font-weight:600;color:#dfe1e5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35">{{p.title}}</span>
+<span title="{{p.status}}" style="align-self:flex-start;max-width:100%;box-sizing:border-box;padding:1px 8px;border-radius:10px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{p.statusFg}};background:{{p.statusBg}}">{{p.status}}</span>
+</div>
+<sc-if value="{{showRun}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;align-items:center;gap:8px;min-width:0;font-size:12.5px;color:#dfe1e5"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="flex:none"><circle cx="8" cy="8" r="6" fill="none" stroke="#33353b" stroke-width="1.6"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#71a1fe" stroke-width="1.6"></path></svg><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="{{p.now}}">{{p.now}}</span></div>
+<div style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:6px;background:#191a1c;font-size:12px">
+<sc-for list="{{p.steps}}" as="st" hint-placeholder-count="4">
+<div style="display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px;align-items:center"><span style="color:{{st.c}};font-size:11px">{{st.mark}}</span><span title="{{st.t}}" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{st.fg}}">{{st.t}}</span></div>
+</sc-for>
+</div>
+<div style="display:grid;grid-template-columns:96px minmax(0,1fr);gap:7px 10px;font-size:12px;align-items:center">
+<span class="k">Not committed</span><span style="color:#e6a94a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.dirty}}</span>
+<span class="k">Usage</span><span style="color:#b4b8bf">Context 38% · 5h 74%</span>
+</div>
+<label style="display:flex;align-items:center;gap:8px;height:30px;padding:0 6px 0 10px;border-radius:6px;box-shadow:inset 0 0 0 1px #33353b"><input aria-label="Reply to Claude while it works" placeholder="Reply to Claude while it works…" style="all:unset;flex:1;min-width:0;font-size:12.5px;color:#d1d3d9"><span style="flex:none;padding:1px 8px;border-radius:4px;background:#2a4371;color:#dfe1e5;font-size:12px">Queue</span><span style="flex:none;padding:1px 6px;color:#8c8f95;font-size:12px">Send now</span></label>
+<span style="flex:1"></span>
+<div style="display:flex;justify-content:flex-end;gap:6px">
+<button style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:4px;box-shadow:inset 0 0 0 1px #33353b;color:#f57e84;cursor:pointer;font-size:12.5px"><svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1.5" fill="#f57e84"></rect></svg>Stop</button>
+<button title="Opens the session at its live output and keeps following it" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 10px;border-radius:4px;background:#3871e1;color:#fff;cursor:pointer;font-size:12.5px">Open Session</button>
+</div>
+</sc-if>
+<sc-if value="{{showNew}}" hint-placeholder-val="{{false}}">
+<div style="display:grid;grid-template-columns:78px minmax(0,1fr);gap:7px 10px;font-size:12px;align-items:center">
+<span class="k">Agent</span><span>Claude · Opus 5.5 · High</span>
+<span class="k">Runs in</span><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">New worktree from <span class="mono" style="font-size:11.5px">restructure/monorepo</span></span>
+<span class="k">Context</span><span class="mono" style="font-size:11.5px">PasswordHasher.cs:40</span>
+</div>
+<sc-if value="{{similar}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:6px;padding:9px 11px;border-radius:6px;background:rgba(56,113,225,.12);font-size:12px;line-height:1.45">
+<span><span style="color:#dfe1e5">Auth endpoint hardening recommendations</span> <span class="k">already changed the login endpoint: 3 commits not on main.</span></span>
+<span style="color:#71a1fe">Continue There Instead</span>
+</div>
+</sc-if>
+<span style="flex:1"></span>
+<div style="display:flex;gap:8px;align-items:center"><span style="flex:1"></span><span style="display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:4px;background:#3871e1;color:#fff;white-space:nowrap">Start Session <span style="opacity:.75">⌘↩</span></span></div>
+</sc-if>
+<sc-if value="{{notAsk}}" hint-placeholder-val="{{true}}">
+<div style="display:grid;grid-template-columns:78px minmax(0,1fr);gap:7px 10px;font-size:12px;align-items:center">
+<span class="k">Issue</span><span title="{{p.issueLine}}" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{p.issueColour}}">{{p.issueLine}}</span>
+<span class="k">Branch</span><span title="{{p.branch}}" class="mono" style="min-width:0;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d1d3d9">{{p.branchShort}}</span>
+<span class="k">Folder</span><span title="{{p.folder}}" class="mono" style="min-width:0;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#8c8f95">{{p.folderShort}}</span>
+<span class="k">To merge</span><span title="{{p.ahead}}" style="min-width:0;justify-self:start;max-width:100%;box-sizing:border-box;padding:1px 7px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{p.workColour}};background:{{p.aheadBg}}">{{p.ahead}}</span>
+<span class="k">Not committed</span><span title="{{p.dirty}}" style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{p.dirtyColour}}">{{p.dirty}}</span>
+</div>
+<div title="{{p.last}}" style="padding:8px 10px;border-radius:6px;background:#191a1c;font-size:12px;line-height:1.5;color:#b4b8bf;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">{{p.last}}</div>
+<span style="flex:1"></span>
+<div style="position:relative">
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{false}}">
+<div role="menu" aria-label="Resume in" style="position:absolute;right:0;bottom:30px;width:340px;display:flex;flex-direction:column;gap:2px;padding:4px;background:#2b2d30;border:1px solid #3c3f45;border-radius:6px;box-shadow:0 10px 28px rgba(0,0,0,.55);z-index:2">
+<span class="k" style="padding:4px 8px 2px;font-size:11.5px">Resume in</span>
+<sc-for list="{{ropts}}" as="o" hint-placeholder-count="4">
+<button role="menuitemradio" aria-checked="{{o.on}}" aria-disabled="{{o.off}}" onClick="{{o.pick}}" style="all:unset;box-sizing:border-box;display:grid;grid-template-columns:14px minmax(0,1fr);column-gap:8px;row-gap:1px;padding:6px 8px;border-radius:4px;cursor:pointer;background:{{o.bg}};opacity:{{o.op}}">
+<span style="color:#71a1fe;font-size:11px;grid-row:span 2;padding-top:1px">{{o.mark}}</span>
+<span style="display:flex;align-items:center;gap:6px;min-width:0;font-size:12.5px;color:#dfe1e5"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{o.label}}</span><sc-if value="{{o.rec}}" hint-placeholder-val="{{false}}"><span style="flex:none;padding:0 5px;border-radius:3px;background:rgba(109,176,131,.16);color:#7cc493;font-size:10.5px">Recommended</span></sc-if></span>
+<span style="font-size:11.5px;line-height:1.4;color:#8c8f95">{{o.detail}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<div style="display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;gap:6px;min-width:0">
+<span style="display:inline-flex;max-width:100%;order:2">
+<button title="{{primaryLabel}}" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;height:24px;min-width:0;padding:0 10px;border-radius:{{primaryRadius}};background:#3871e1;color:#fff;cursor:pointer;font-size:12.5px"><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{primaryLabel}}</span></button>
+<sc-if value="{{p.closed}}" hint-placeholder-val="{{false}}"><button aria-label="Choose where to resume" aria-haspopup="menu" aria-expanded="{{menuOpen}}" onClick="{{toggleMenu}}" style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;margin-left:1px;border-radius:0 4px 4px 0;background:#3871e1;color:#fff;cursor:pointer"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6l4 4 4-4"></path></svg></button></sc-if>
+</span>
+<button style="all:unset;box-sizing:border-box;display:inline-flex;align-items:center;height:24px;max-width:100%;padding:0 10px;border-radius:4px;box-shadow:inset 0 0 0 1px #33353b;color:#d1d3d9;cursor:pointer;font-size:12.5px;order:1"><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.secondary}}</span></button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ask}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;flex-direction:column;gap:9px;padding:12px;border-radius:8px;background:#1f2023;box-shadow:inset 0 0 0 1px #33353b;min-height:0">
+<div style="display:flex;align-items:center;gap:8px;font-size:11.5px;color:#8c8f95"><span style="width:6px;height:6px;border-radius:3px;background:#d59637"></span>Question {{q.n}} of {{q.of}}<span style="flex:1"></span>{{q.header}}</div>
+<span style="font-size:14px;font-weight:600;line-height:1.35;color:#dfe1e5">{{q.title}}</span>
+<span style="font-size:12.5px;line-height:1.55;color:#b4b8bf"><sc-for list="{{q.ctx}}" as="c" hint-placeholder-count="3"><span style="{{c.s}}">{{c.t}}</span></sc-for></span>
+<div role="radiogroup" aria-label="{{q.title}}" style="display:flex;flex-direction:column;gap:5px">
+<sc-for list="{{q.options}}" as="o" hint-placeholder-count="3">
+<button role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="all:unset;box-sizing:border-box;display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;row-gap:1px;padding:7px 10px;border-radius:6px;cursor:pointer;background:{{o.bg}};box-shadow:{{o.line}}">
+<span style="width:14px;height:14px;border-radius:7px;margin-top:2px;box-sizing:border-box;box-shadow:{{o.ring}};background:{{o.dot}}"></span>
+<span style="display:flex;align-items:center;gap:8px;min-width:0;color:#dfe1e5;font-weight:500;font-size:13px"><span style="min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><sc-for list="{{o.label}}" as="c" hint-placeholder-count="1"><span style="{{c.s}}">{{c.t}}</span></sc-for></span><sc-if value="{{o.rec}}" hint-placeholder-val="{{false}}"><span style="flex:none;padding:0 6px;border-radius:3px;background:rgba(109,176,131,.15);color:#7cc493;font-size:11px;font-weight:500">Recommended</span></sc-if></span>
+<kbd style="font:inherit;font-size:11px;color:#8c8f95;padding:0 5px;border-radius:3px;box-shadow:inset 0 0 0 1px #3c3f45;align-self:start">{{o.key}}</kbd>
+<span style="grid-column:2 / span 2;color:#8c8f95;font-size:12px;line-height:1.45">{{o.detail}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+<span style="flex:1"></span>
+<div style="display:flex;gap:8px;align-items:center;min-width:0">
+<span style="color:#71a1fe;padding:0 4px;white-space:nowrap">Switch to Session</span>
+<span style="flex:1"></span>
+<button onClick="{{skip}}" style="all:unset;cursor:pointer;height:26px;padding:0 8px;color:#8c8f95">Skip</button>
+<button onClick="{{next}}" style="all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 12px;border-radius:4px;background:{{nextBg}};color:#fff;white-space:nowrap">{{nextLabel}} <span style="opacity:.75">↩</span></button>
+</div>
+</sc-if>
+<sc-if value="{{sent}}" hint-placeholder-val="{{false}}">
+<div style="display:flex;gap:8px;align-items:center;padding:10px 12px;border-radius:6px;background:rgba(109,176,131,.12);color:#7cc493;font-size:12.5px">Answers sent. Claude is continuing in the background.</div>
+</sc-if>
+</div>
+</div>
+<div style="display:flex;gap:16px;padding:6px 10px;border-top:1px solid #33353b;font-size:11.5px;color:#8c8f95;white-space:nowrap"><span>⌘↩ Start new</span><span>Click selects · double-click or ↩ opens</span><span>⌥↩ Chat only</span><span>⌘⌫ Remove Worktree…</span><span style="flex:1"></span><span>⇧⌘I Full page</span></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"variant":{"editor":"enum","options":["today","proposed","header","switcher","typing","running","removed","switching","finish"],"default":"proposed"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { picked: null, opened: null }; }
+  renderVals() {
+    const v = this.props.variant ?? 'proposed';
+    const ORANGE = '#d59637', GREEN = '#6db083', GREY = '#8c8f95';
+    const S = [
+      { id: 'cache', group: 'Needs you', kind: 'waiting', title: 'Caching roadmap steps and HybridCache', tag: 'current', when: 'now', issue: '#125602', place: 'agent/lets-explore-how-to-improve-cach', work: 'Not merged', workColour: ORANGE,
+        status: 'Waiting for you · asked where the work should land', issueLine: '#125602 · dotnet/runtime · open', branch: 'agent/lets-explore-how-to-improve-cach', folder: '~/dev/VerticalSlice-wt/lets-explore-how-to-improve-cach', ahead: '1 commit not yet merged into restructure/monorepo', dirty: '4 changed files, not committed yet', last: 'Where should it land? restructure/monorepo (recommended), main with the restructure, or its own branch.', primary: 'Switch to Session', secondary: 'Open Chat Only', files: '83 changed files  +3329 −2454' },
+      { id: 'auth', group: 'Ready', kind: 'ready', title: 'Auth endpoint hardening recommendations', tag: 'previous', when: '2h', issue: '', place: 'agent/how-do-make-the-login-for-an-ind', work: 'Not merged', workColour: ORANGE,
+        status: 'Ready · finished 2h ago', issueLine: 'None', branch: 'agent/how-do-make-the-login-for-an-ind', folder: '~/dev/VerticalSlice-wt/how-do-make-the-login-for-an-ind', ahead: '3 commits not yet merged into main', dirty: 'None', last: 'All three are committed on the branch. Want me to open a pull request?', primary: 'Switch to Session', secondary: 'Open Chat Only', files: '3 changed files  +142 −18' },
+      { id: 'tmpl', group: 'Ready', kind: 'ready', title: 'Template API review feedback', tag: '', when: 'Dec 6', issue: '', place: 'main checkout', work: 'Nothing to merge', workColour: GREY,
+        status: 'Ready · finished Dec 6', issueLine: 'None', branch: 'restructure/monorepo (main checkout)', folder: '~/dev/VerticalSlice', ahead: 'Nothing: it works on your main checkout', dirty: '4 changed files, not committed yet', last: 'Grouped the 14 review comments into three changes to the template API.', primary: 'Switch to Session', secondary: 'Open Chat Only', files: 'No changes' },
+      { id: 'flags', group: 'Worktree removed', kind: 'closed', title: 'Feature flags for Todos', tag: '', when: 'Dec 5', issue: '', place: 'merged into main', work: 'Merged', workColour: GREEN,
+        status: 'Worktree removed Dec 5 · merged into main', issueLine: 'None', branch: 'deleted after merge', folder: 'removed (was ~/dev/VerticalSlice-wt/feature-flags)', ahead: 'Nothing: all of it is on main', dirty: 'None', last: 'Todos carry flags now; tests switch them per class instead of globally.', primary: 'Resume in Main Checkout', secondary: 'Read Transcript', files: '' },
+      { id: 'tokens', group: 'Worktree removed', kind: 'closed', title: 'Optimistic concurrency tokens', tag: '', when: 'Dec 3', issue: '#88', place: 'agent/optimistic-concurrency', work: 'Not merged', workColour: ORANGE,
+        status: 'Worktree removed Dec 3 · branch kept', issueLine: '#88 · lost updates on Todo save · open', branch: 'agent/optimistic-concurrency', folder: 'removed (was ~/dev/VerticalSlice-wt/optimistic-concurrency)', ahead: '2 commits on its branch, not yet merged into main', dirty: 'None were left', last: 'A random token per save avoids lost updates where a counter would not.', primary: 'Restore Worktree and Resume', secondary: 'Read Transcript', files: '' },
+    ];
+    const mid = (t, n) => (t.length <= n ? t : t.slice(0, Math.ceil((n - 1) * 0.45)) + '…' + t.slice(t.length - Math.floor((n - 1) * 0.55)));
+    const TONE = { running: ['#71a1fe', 'rgba(56,113,225,.15)'], new: ['#71a1fe', 'rgba(56,113,225,.14)'], suggest: ['#e6a94a', 'rgba(213,150,55,.12)'], waiting: ['#e6a94a', 'rgba(213,150,55,.16)'], ready: ['#7cc493', 'rgba(109,176,131,.15)'], closed: ['#a3a7ae', 'rgba(140,143,149,.16)'] };
+    const look = (x) => ({
+      statusFg: TONE[x.kind][0], statusBg: TONE[x.kind][1],
+      issueColour: x.issue ? '#71a1fe' : '#5f6269', steps: x.steps ?? [],
+      branchShort: mid(x.branch, 34), folderShort: mid(x.folder, 36),
+      aheadBg: x.workColour === GREY ? 'transparent' : x.workColour === GREEN ? 'rgba(109,176,131,.14)' : 'rgba(213,150,55,.14)',
+      dirtyColour: /^\d/.test(x.dirty) ? '#e6a94a' : '#8c8f95', isNew: x.kind === 'new', isSuggest: x.kind === 'suggest',
+    });
+    const WT = { worktree: ['Worktree', '#d1d3d9', '#2e3034', 'none'], local: ['Local', '#d1d3d9', '#2e3034', 'none'], removed: ['Removed', '#8c8f95', 'transparent', 'inset 0 0 0 1px #45474d'] };
+    WT.new = ['New', '#71a1fe', 'rgba(56,113,225,.14)', 'none']; WT.suggest = ['Suggestion', '#e6a94a', 'rgba(213,150,55,.12)', 'none'];
+    const wtOf = (x) => WT[x.kind === 'new' ? 'new' : x.kind === 'suggest' ? 'suggest' : x.kind === 'closed' ? 'removed' : x.id === 'tmpl' ? 'local' : 'worktree'];
+    const def = v === 'removed' ? 'flags' : v === 'typing' ? 'new' : v === 'running' ? 'todo' : 'cache';
+    const pickId = this.state.picked ?? def;
+    const EXTRA = [
+      { id: 'new', group: 'New', kind: 'new', title: 'Start: rate limit the login endpoint', tag: '', when: '⌘↩', issue: '', place: 'new worktree from restructure/monorepo', work: '', workColour: GREY, status: 'New session', branch: '', folder: '', ahead: '', dirty: '', last: '', primary: 'Start Session', secondary: '' },
+      { id: 'sg1', group: 'Start from what the IDE sees', kind: 'suggest', title: 'Fix 2 problems in PasswordHasher.cs', tag: '', when: '', issue: '', place: 'Problems tool window', work: '', workColour: GREY, status: 'Suggested from the Problems tool window', branch: '', folder: '', ahead: '', dirty: '', last: '', primary: 'Start Session', secondary: '' },
+      { id: 'sg2', group: 'Start from what the IDE sees', kind: 'suggest', title: 'TODO: rehash provider accounts on sign-in', tag: '', when: '', issue: '', place: 'PasswordHasher.cs:31', work: '', workColour: GREY, status: 'Suggested from a TODO', branch: '', folder: '', ahead: '', dirty: '', last: '', primary: 'Start Session', secondary: '' },
+    ];
+    const RUN = { id: 'todo', group: 'Running', kind: 'running', title: 'Move Todo reads to HybridCache', tag: '', when: '6m', issue: '#125602', place: 'agent/todo-hybridcache', work: 'Not merged', workColour: ORANGE,
+      status: 'Running · 6m 12s', issueLine: '#125602 · dotnet/runtime · open', branch: 'agent/todo-hybridcache', folder: '~/dev/VerticalSlice-wt/todo-hybridcache', ahead: 'Nothing committed yet', dirty: '3 changed files, not committed yet',
+      last: 'Swapping IDistributedCache for HybridCache in the Todo read path; the build passes so far.', primary: 'Open Session', secondary: 'Open Chat Only', files: '3 changed files  +86 −41', now: 'Editing src/Todos/TodoCache.cs',
+      steps: [['Read 12 files in src/Todos and src/Caching', 1], ['Added the Microsoft.Extensions.Caching.Hybrid package', 1], ['Ran dotnet build: passed', 1], ['Editing src/Todos/TodoCache.cs', 0]].map(([t, done]) => ({ t, mark: done ? '✓' : '●', c: done ? '#6db083' : '#71a1fe', fg: done ? '#b4b8bf' : '#dfe1e5' })) };
+    const typing = v === 'typing';
+    const pool = typing ? [EXTRA[0], S[1]] : [S[0], RUN, S[1], S[2], EXTRA[1], ...S.slice(3)];
+    const items = pool.map((x) => ({ ...x, waiting: x.kind === 'waiting', running: x.kind === 'running', ready: x.kind === 'ready', open: () => this.setState({ opened: x.id, picked: x.id }), closed: x.kind === 'closed',
+      ...look(x), wt: wtOf(x)[0], wtFg: wtOf(x)[1], wtBg: wtOf(x)[2], wtLine: wtOf(x)[3], nameColour: x.kind === 'closed' ? '#b4b8bf' : '#dfe1e5', cls: x.id === pickId ? 'row sel' : 'row', pick: () => this.setState({ picked: x.id }) }));
+    const authNow = v === 'switching' || v === 'finish';
+    const opened = this.state.opened;
+    const cur = items.find((i) => i.id === (opened ?? (authNow ? 'auth' : 'cache'))) ?? items.find((i) => i.id === 'auth');
+    const groups = (typing ? ['New', 'Matching sessions'] : ['Needs you', 'Running', 'Ready', 'Start from what the IDE sees', 'Worktree removed']).map((name) => ({ name, items: items.filter((i) => i.group === name || (typing && name === 'Matching sessions' && i.kind !== 'new')) }));
+    const code = [
+      [19, '    /// <inheritdoc />'], [20, '    public string HashPassword(string password)'], [21, '    {'],
+      [22, '        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);'], [23, '        byte[] key = Derive(password, salt, Iterations, KeySize);'], [24, ''],
+      [25, '        return $"{Iterations}.{Convert.ToBase64String(salt)}.{Convert.ToBase64String(key)}";'], [26, '    }'], [27, ''],
+      [28, '    /// <inheritdoc />'], [29, '    public PasswordVerification VerifyPassword(string hashedPassword, string password)'], [30, '    {'],
+      [31, '        // A stored hash that isn\'t in this format, such as the empty one of an account created'], [32, '        // through a provider, matches no password but still costs a derivation.'],
+      [33, '        if (!TryParse(hashedPassword, out int iterations, out byte[] salt, out byte[] expectedKey))'], [34, '        {'],
+      [35, '            SimulateVerification(password);'], [36, '            return PasswordVerification.Failed;'], [37, '        }'], [38, ''],
+      [39, '        byte[] actualKey = Derive(password, salt, iterations, expectedKey.Length);'], [40, ''],
+      [41, '        if (!CryptographicOperations.FixedTimeEquals(actualKey, expectedKey))'], [42, '            return PasswordVerification.Failed;'], [43, ''],
+      [44, '        return NeedsRehash(iterations, expectedKey.Length)'], [45, '            ? PasswordVerification.SucceededRehashNeeded'], [46, '            : PasswordVerification.Succeeded;'], [47, '    }'], [48, ''],
+      [49, '    /// <inheritdoc />'], [50, '    public void SimulateVerification(string password) => Derive(password, SimulationSalt, Iterations, KeySize);'], [51, ''],
+      [52, '    /// <summary>Whether a hash that just matched should be replaced by a new one.</summary>'], [53, '    private bool NeedsRehash(int storedIterations, int storedKeySize) =>'],
+      [54, '        storedIterations < Iterations || storedKeySize != KeySize;'], [55, ''],
+      [56, '    private static byte[] Derive(string password, byte[] salt, int iterations, int keySize) =>'],
+    ];
+    const KW = new Set(['public', 'string', 'byte', 'return', 'if', 'out', 'int', 'private', 'static', 'bool', 'void', 'sealed', 'class']);
+    const tok = (line) => {
+      const t = line.trim();
+      if (t.startsWith('///')) return [{ t: line, s: 'color:#5f826b;font-style:italic' }];
+      if (t.startsWith('//')) return [{ t: line, s: 'color:#7a7e85;font-style:italic' }];
+      return line.split(/(\$?"[^"]*"|\b\w+\b)/).filter((x) => x !== '').map((x, i, a) => {
+        if (KW.has(x)) return { t: x, s: 'color:#cf8e6d' };
+        if (x.startsWith('"') || x.startsWith('$"')) return { t: x, s: 'color:#6aab73' };
+        if (/^\w+$/.test(x) && (a[i + 1] || '').startsWith('(')) return { t: x, s: 'color:#56a8f5' };
+        return { t: x, s: 'color:#bcbec4' };
+      });
+    };
+    const lines = code.map(([n, l]) => ({ n, toks: tok(l) }));
+    const fresh = v !== 'today';
+    const BR = "font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(113,161,254,.12);color:#9cbcff";
+    const SHA = "font-family:'JetBrains Mono',monospace;font-size:11.5px;padding:0 4px;border-radius:3px;background:rgba(209,211,217,.08);color:#d1d3d9";
+    const seg = (parts) => parts.map((x) => (typeof x === 'string' ? { t: x, s: '' } : { t: x[0], s: x[1] === 'sha' ? SHA : BR }));
+    const QS = [
+      { header: 'Target', title: 'Where should the commit land?', ctx: seg(["It's committed as ", ['2458f0a', 'sha'], ' on ', ['agent/lets-explore-how-to-improve-cach'], ', which forks from ', ['restructure/monorepo'], ", and that branch isn't merged yet."]),
+        options: [{ label: seg([['restructure/monorepo']]), detail: 'Fast-forward it to include this commit. main stays untouched.', rec: true }, { label: seg([['main'], ', with the restructure']), detail: 'Also brings in the 33 unmerged restructure commits.' }, { label: seg(['Keep it on its branch']), detail: 'Remove only the worktree; you merge later.' }] },
+      { header: 'Clean up', title: 'Remove the worktree afterwards?', ctx: seg(['Once the commit has landed, nothing in ', ['~/dev/VerticalSlice-wt/lets-explore-how-to-improve-cach', 'sha'], ' is needed any more.']),
+        options: [{ label: seg(['Remove worktree and branch']), detail: 'The chat stays and resumes in your main checkout.', rec: true }, { label: seg(['Keep the worktree']), detail: 'Leave the folder and branch as they are.' }] },
+    ];
+    const st = this.state.step ?? 0, ans = this.state.answers ?? [];
+    const sel = items.find((i) => i.id === pickId);
+    const asking = sel.kind === 'waiting' && st < QS.length;
+    const qd = QS[Math.min(st, QS.length - 1)];
+    const chosen = ans[st] ?? 0;
+    const q = { n: st + 1, of: QS.length, header: qd.header, title: qd.title, ctx: qd.ctx, options: qd.options.map((o, k) => ({ label: o.label, detail: o.detail, rec: !!o.rec, key: k + 1, on: k === chosen,
+      bg: k === chosen ? 'rgba(56,113,225,.1)' : 'transparent', line: k === chosen ? 'inset 0 0 0 1px rgba(56,113,225,.5)' : 'inset 0 0 0 1px #2e3034',
+      ring: k === chosen ? 'inset 0 0 0 4px #3871e1' : 'inset 0 0 0 1.5px #6f737a', dot: k === chosen ? '#dfe1e5' : 'transparent',
+      pick: () => { const a = [...ans]; a[st] = k; this.setState({ answers: a }); } })) };
+    const advance = () => this.setState({ step: st + 1 });
+    const OPTS = {
+      flags: [['main', 'Main checkout', 'Continue on restructure/monorepo, where this work was merged.', true], ['wt', 'New worktree', 'From restructure/monorepo, away from the 4 changed files in your main checkout.'], ['branch', 'New branch', 'agent/feature-flags-for-todos-2 in your main checkout. Shelves your 4 changed files first.'], ['restore', 'Its old worktree', 'Not available: its branch was deleted after merging.', false, true]],
+      tokens: [['restore', 'Its old worktree', 'Recreates ~/dev/VerticalSlice-wt/optimistic-concurrency from its branch, so the 2 unmerged commits are there.', true], ['wt', 'New worktree', 'From agent/optimistic-concurrency, in a new folder.'], ['main', 'Main checkout', 'Checks out agent/optimistic-concurrency there. Shelves your 4 changed files first.'], ['branch', 'New branch', 'From restructure/monorepo. The 2 commits stay behind on their branch.']],
+    };
+    const LABEL = { main: 'Resume in Main Checkout', wt: 'Resume in New Worktree', branch: 'Resume on New Branch', restore: 'Restore Worktree and Resume' };
+    const raw = OPTS[sel.id] ?? [];
+    const choice = (this.state.resume ?? {})[sel.id] ?? (raw.find((o) => o[3]) ?? [])[0];
+    const ropts = raw.map(([id, label, detail, rec, off]) => ({ label, detail, rec: !!rec, off: !!off, on: id === choice, mark: id === choice ? '✓' : '', bg: id === choice ? 'rgba(56,113,225,.16)' : 'transparent', op: off ? '0.5' : '1',
+      pick: () => { if (!off) this.setState({ resume: { ...(this.state.resume ?? {}), [sel.id]: id }, menu: false }); } }));
+    const menuOpen = raw.length > 0 && (this.state.menu ?? v === 'removed');
+    return {
+      ropts, menuOpen, toggleMenu: () => this.setState({ menu: !menuOpen }), primaryLabel: raw.length ? LABEL[choice] : sel.primary, primaryRadius: raw.length ? '4px 0 0 4px' : '4px',
+      headerMenu: v === 'header', headerBg: v === 'header' ? '#2e2f30' : 'transparent',
+      q, ask: asking, notAsk: sel.kind === 'ready' || sel.kind === 'closed', showNew: sel.kind === 'new' || sel.kind === 'suggest', similar: sel.kind === 'new', typed: typing, notTyped: !typing, query: 'rate limit the login endpoint', sent: sel.kind === 'waiting' && st >= QS.length,
+      next: advance, skip: advance, nextLabel: st === QS.length - 1 ? 'Submit' : 'Next', nextBg: '#3871e1',
+      today: !fresh, fresh, s: cur, lines, groups, p: items.find((i) => i.id === pickId),
+      popup: (v === 'switcher' || v === 'removed' || v === 'running' || typing) && !opened, showRun: sel.kind === 'running', switching: v === 'switching', notSwitching: v !== 'switching',
+      dim: v === 'switching' ? '0.45' : '1', othersWaiting: v === 'switching',
+      widgetRing: v === 'proposed' ? 'inset 0 0 0 1px rgba(109,176,131,.55)' : 'none',
+      widgetBg: v === 'proposed' ? 'rgba(109,176,131,.16)' : v === 'switching' ? 'rgba(213,150,55,.14)' : 'transparent',
+      badge: v === 'proposed' || v === 'switching', badgeBg: v === 'proposed' ? '#6db083' : '#d59637',
+      widgetLabel: v === 'proposed' ? 'Switch Session. 1 session finished' : v === 'switching' ? 'Switch Session. 1 session needs you' : 'Switch Session',
+      chatCache: cur.id === 'cache', chatAuth: cur.id === 'auth', chatOther: cur.id !== 'cache' && cur.id !== 'auth', finish: v === 'finish',
+      toast: v === 'today', announce: v === 'proposed',
+      toastTitle: fresh ? 'Auth endpoint hardening recommendations' : 'Caching roadmap steps and HybridCache',
+      toastSub: fresh ? 'Finished · 3 commits not on main' : 'Waiting for your answer',
+      toastAction: fresh ? 'Switch to Session' : 'Open',
+      tabTitle: authNow ? 'Auth endpoint hardening recomm…' : 'Caching roadmap steps and Hybr…',
+      fileName: 'PasswordHasher.cs',
+    };
+  }
+}
+</script>
+</body>
+</html>

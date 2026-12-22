@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rich symbol hover</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#1e1e1e}
+a{color:inherit;text-decoration:none;border-radius:3px}
+a:hover{text-decoration:underline;text-decoration-color:#6b6f76;text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:2px solid #6c95eb;outline-offset:1px}
+button{font:inherit;cursor:pointer}
+.k{color:#6c95eb}.t{color:#c191ff}.m{color:#39cc9b}.p{color:#d0d0d0}.f{color:#66c3cc}.s{color:#c9a26d}.c{color:#85c46c;font-style:italic}.d{color:#8b8f96}
+</style>
+</helmet>
+<div style="width:1200px;height:760px;box-sizing:border-box;background:#262626;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px;line-height:28px;color:#bdbdbd;position:relative;overflow:hidden">
+  <div style="display:flex;height:100%">
+    <div style="width:56px;flex-shrink:0;background:#282828;color:#6e6e6e;text-align:right;padding:20px 12px 0 0;box-sizing:border-box;display:flex;flex-direction:column">
+      <span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span><span>21</span><span>22</span><span>23</span>
+    </div>
+    <div style="padding:20px 0 0 20px;display:flex;flex-direction:column;white-space:pre">
+      <span><span class="k">internal sealed record</span> <span style="background:#3a3350;border-radius:3px;padding:0 2px" class="t">CreateUser</span>(<span class="k">string</span>? <span class="p">Email</span>, <span class="k">string</span>? <span class="p">FirstName</span>, <span class="k">string</span>? <span class="p">LastName</span>);  <span style="color:#6e6e6e;font-family:Inter,sans-serif;font-size:13px">6 usages</span></span>
+      <span> </span>
+      <span class="c">// Everything CreateUser can return is declared on its handler,</span>
+      <span class="c">// and the generator writes the endpoint from it.</span>
+      <span><span class="k">internal sealed class</span> <span class="t">CreateUserHandler</span>(<span class="t">UserStore</span> users)</span>
+      <span>    : <span class="t">IRequestHandler</span>&lt;<span class="t">CreateUser</span>, <span class="t">Outcome</span>&lt;<span class="t">UserResponse</span>, <span class="t">UserErrors</span>.<span class="t">NameRequired</span>, …&gt;&gt;</span>
+    </div>
+  </div>
+
+  <!-- the hover card -->
+  <div role="dialog" aria-label="CreateUser symbol info" style="position:absolute;left:300px;top:62px;width:640px;background:#2b2d30;border:1px solid #43454a;border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:20px;color:#c9ccd1;overflow:hidden">
+
+    <!-- header: kind + breadcrumb + actions -->
+    <div style="display:flex;align-items:center;gap:10px;padding:10px 10px 0 16px">
+      <span style="font-size:11px;font-weight:600;letter-spacing:.04em;color:#c191ff;background:#3a3350;padding:1px 7px;border-radius:4px">RECORD</span>
+      <nav aria-label="Namespace" style="display:flex;align-items:center;gap:4px;color:#9a9ea6;font-size:12px;flex:1;min-width:0">
+        <a href="#ns-root">ErrorTupleSetup</a><span aria-hidden="true" style="color:#5d6066">›</span>
+        <a href="#ns-features">Features</a><span aria-hidden="true" style="color:#5d6066">›</span>
+        <a href="#ns-users">Users</a>
+      </nav>
+      <div style="display:flex;gap:2px">
+        <button aria-label="Pin this card" style="width:28px;height:28px;border:0;background:transparent;border-radius:6px;color:#9a9ea6;display:flex;align-items:center;justify-content:center">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 3h6l-1 6 4 4H6l4-4z"/></svg>
+        </button>
+        <button aria-label="Open definition to the side" style="width:28px;height:28px;border:0;background:transparent;border-radius:6px;color:#9a9ea6;display:flex;align-items:center;justify-content:center">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+        </button>
+        <button aria-label="More actions" style="width:28px;height:28px;border:0;background:transparent;border-radius:6px;color:#9a9ea6;display:flex;align-items:center;justify-content:center">
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- signature: every type is a link -->
+    <sc-if value="{{sigMulti}}" hint-placeholder-val="{{ true }}">
+    <div style="padding:8px 16px 12px;font-family:'JetBrains Mono',monospace;font-size:13.5px;line-height:22px;color:#bdbdbd">
+      <span class="k">internal sealed record</span> <a href="#def" class="t" style="font-weight:500">CreateUser</a>(<br>
+      &nbsp;&nbsp;<a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-email" class="p">Email</a>,<br>
+      &nbsp;&nbsp;<a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-first" class="p">FirstName</a>,<br>
+      &nbsp;&nbsp;<a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-last" class="p">LastName</a>)
+    </div>
+    </sc-if>
+    <sc-if value="{{sigSingle}}" hint-placeholder-val="{{ false }}">
+    <div style="padding:6px 16px 12px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:20px;color:#bdbdbd">
+      <a href="#def" class="t" style="font-weight:500">CreateUser</a>(<a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-email" class="p">Email</a>, <a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-first" class="p">FirstName</a>, <a href="#string" class="k">string</a><span class="d">?</span> <a href="#p-last" class="p">LastName</a>)
+    </div>
+    </sc-if>
+
+    <!-- tabs -->
+    <sc-if value="{{tabbed}}" hint-placeholder-val="{{ true }}">
+    <div role="tablist" aria-label="Card sections" style="display:flex;gap:2px;padding:0 12px;border-bottom:1px solid #393b40">
+      <sc-for list="{{tabs}}" as="tab" hint-placeholder-count="3">
+        <button role="tab" aria-selected="{{tab.selected}}" onClick="{{tab.pick}}" style="{{tab.style}}">{{tab.label}}</button>
+      </sc-for>
+    </div>
+    </sc-if>
+    <sc-if value="{{divider}}" hint-placeholder-val="{{ false }}">
+      <div style="border-top:1px solid #393b40"></div>
+    </sc-if>
+
+    <sc-if value="{{showDocs}}" hint-placeholder-val="{{ true }}">
+      <div style="padding:12px 16px 4px;display:flex;flex-direction:column;gap:10px">
+        <p style="margin:0;color:#c9ccd1">Everything <a href="#def" style="color:#c191ff;font-family:'JetBrains Mono',monospace;font-size:12.5px">CreateUser</a> can return is declared on its handler; the generator writes the endpoint from it.</p>
+        <div style="display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:6px;column-gap:12px;font-size:12.5px">
+          <span style="color:#8b8f96">Handled by</span>
+          <span><a href="#handler" style="color:#c191ff;font-family:'JetBrains Mono',monospace">CreateUserHandler</a> <span style="color:#6e7279">· Users/CreateUser.cs:18</span></span>
+          <span style="color:#8b8f96">Endpoint</span>
+          <span><a href="#endpoint" style="font-family:'JetBrains Mono',monospace"><span style="color:#39cc9b;font-weight:500">POST</span> <span style="color:#c9a26d">[ROUTE]</span></a> <span style="color:#6e7279">· generated</span></span>
+          <span style="color:#8b8f96">Returns</span>
+          <span><a href="#t-userresponse" style="color:#c191ff;font-family:'JetBrains Mono',monospace">UserResponse</a></span>
+          <span style="color:#8b8f96">Can fail with</span>
+          <span style="display:flex;flex-wrap:wrap;gap:6px">
+            <a href="#err-required" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#e8b3b0;background:#3b2c2c;padding:0 7px;border-radius:4px">NameRequired</a>
+            <a href="#err-toolong" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#e8b3b0;background:#3b2c2c;padding:0 7px;border-radius:4px">NameTooLong</a>
+            <a href="#err-email" style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#e8b3b0;background:#3b2c2c;padding:0 7px;border-radius:4px">EmailInvalid</a>
+          </span>
+        </div>
+        <sc-if value="{{full}}" hint-placeholder-val="{{ false }}">
+        <div style="display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:6px;column-gap:12px;font-size:12.5px;padding-top:8px;border-top:1px dashed #393b40">
+            <span style="color:#8b8f96">Tests</span>
+            <span><a href="#tests" style="color:#c9ccd1"><span style="color:#5fa88a">●</span> [n] passing</a> <span style="color:#6e7279">· last run [time]</span></span>
+            <span style="color:#8b8f96">Last change</span>
+            <a href="#blame" style="color:#a9adb4">Sam Reyes · 12/06/26 · [commit message]</a>
+            <span style="color:#8b8f96">Used in</span>
+            <span style="display:flex;flex-direction:column;gap:2px;font-family:'JetBrains Mono',monospace;font-size:12px">
+              <a href="#r1">CreateUserHandler.cs <span style="color:#6e7279">:21</span></a>
+              <a href="#r2">UsersEndpoints.cs <span style="color:#6e7279">:[n]</span></a>
+              <a href="#refs" style="font-family:Inter,sans-serif;color:#8fb2f0">4 more</a>
+            </span>
+        </div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showParams}}" hint-placeholder-val="{{ false }}">
+      <div style="padding:12px 16px 4px;display:grid;grid-template-columns:96px 80px minmax(0,1fr);row-gap:6px;column-gap:12px;font-size:12.5px">
+        <a href="#p-email" style="color:#d0d0d0;font-family:'JetBrains Mono',monospace">Email</a><span style="color:#6c95eb;font-family:'JetBrains Mono',monospace">string?</span><span style="color:#8b8f96">Checked by <a href="#err-email" style="color:#e8b3b0">EmailInvalid</a></span>
+        <a href="#p-first" style="color:#d0d0d0;font-family:'JetBrains Mono',monospace">FirstName</a><span style="color:#6c95eb;font-family:'JetBrains Mono',monospace">string?</span><span style="color:#8b8f96">Checked by <a href="#err-required" style="color:#e8b3b0">NameRequired</a>, <a href="#err-toolong" style="color:#e8b3b0">NameTooLong</a></span>
+        <a href="#p-last" style="color:#d0d0d0;font-family:'JetBrains Mono',monospace">LastName</a><span style="color:#6c95eb;font-family:'JetBrains Mono',monospace">string?</span><span style="color:#8b8f96">No checks found</span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{showHistory}}" hint-placeholder-val="{{ false }}">
+      <div style="padding:12px 16px 4px;display:flex;flex-direction:column;gap:8px;font-size:12.5px">
+        <a href="#commit-1" style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;color:#6e7279">[sha]</span><span style="color:#c9ccd1;flex:1">[Last commit message touching CreateUser]</span><span style="color:#6e7279">Sam Reyes · 12/06/26</span></a>
+        <a href="#commit-2" style="display:flex;gap:10px;align-items:baseline"><span style="font-family:'JetBrains Mono',monospace;color:#6e7279">[sha]</span><span style="color:#c9ccd1;flex:1">[Earlier commit message]</span><span style="color:#6e7279">[author · date]</span></a>
+        <a href="#history" style="color:#8fb2f0">Show file history for this symbol</a>
+      </div>
+    </sc-if>
+
+    <!-- footer: counts as deeplinks + key hints -->
+    <div style="display:flex;align-items:center;gap:16px;padding:10px 16px;margin-top:10px;border-top:1px solid #393b40;background:#27292c;font-size:12px;color:#8b8f96">
+      <a href="#refs" style="color:#c9ccd1"><span style="font-weight:600">6</span> references</a>
+      <a href="#impl" style="color:#c9ccd1"><span style="font-weight:600">1</span> handler</a>
+      <a href="#tests" style="color:#c9ccd1"><span style="font-weight:600">[n]</span> tests</a>
+      <span style="flex:1"></span>
+      <sc-if value="{{minimal}}" hint-placeholder-val="{{ false }}">
+        <span>hold <kbd style="font-family:Inter,sans-serif;font-size:11px;color:#c9ccd1;background:#393b40;border-radius:4px;padding:0 5px">⌥</kbd> for more</span>
+      </sc-if>
+      <sc-if value="{{showKeys}}" hint-placeholder-val="{{ true }}">
+      <span style="display:flex;gap:16px">
+      <span style="display:flex;align-items:center;gap:6px"><kbd style="font-family:Inter,sans-serif;font-size:11px;color:#c9ccd1;background:#393b40;border-radius:4px;padding:0 5px">⌘B</kbd>definition</span>
+      <span style="display:flex;align-items:center;gap:6px"><kbd style="font-family:Inter,sans-serif;font-size:11px;color:#c9ccd1;background:#393b40;border-radius:4px;padding:0 5px">⌥F7</kbd>usages</span>
+      <span style="display:flex;align-items:center;gap:6px"><kbd style="font-family:Inter,sans-serif;font-size:11px;color:#c9ccd1;background:#393b40;border-radius:4px;padding:0 5px">⇧F6</kbd>rename</span>
+      </span>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"density":{"editor":"enum","options":["minimal","compact","standard","full"],"default":"standard"},"$preview":{"width":1200,"height":760}}'>
+class Component extends DCLogic {
+  constructor(p){ super(p); this.state = { tab: 'docs' }; }
+  renderVals() {
+    const d = this.props.density ?? 'standard';
+    const minimal = d === 'minimal', tabbed = d === 'standard' || d === 'full';
+    const t = tabbed ? this.state.tab : 'docs';
+    const base = 'border:0;background:transparent;padding:8px 10px;margin-bottom:-1px;font-size:12.5px;';
+    const tabs = [['docs','Overview'],['params','Parameters'],['history','History']].map(([id,label]) => ({
+      label, selected: t === id ? 'true' : 'false',
+      style: base + (t === id ? 'color:#e6e8eb;border-bottom:2px solid #6c95eb;' : 'color:#8b8f96;border-bottom:2px solid transparent;'),
+      pick: () => this.setState({ tab: id })
+    }));
+    return {
+      tabs, tabbed, minimal, full: d === 'full',
+      sigMulti: !minimal, sigSingle: minimal, divider: d === 'compact',
+      showKeys: tabbed,
+      showDocs: !minimal && t === 'docs', showParams: t === 'params', showHistory: t === 'history'
+    };
+  }
+}
+</script>
+</body>
+</html>

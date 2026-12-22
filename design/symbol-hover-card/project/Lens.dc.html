@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inline lens, no popup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{color:#c9ccd1;text-decoration:underline;text-underline-offset:3px}
+.k{color:#6c95eb}.t{color:#c191ff}.p{color:#d0d0d0}.m{color:#39cc9b}
+.lens{font-family:Inter,system-ui,sans-serif;font-size:12px;color:#7a7e85;white-space:normal;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+</style>
+</helmet>
+<div style="width:880px;height:700px;box-sizing:border-box;background:#262626;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px;line-height:26px;color:#bdbdbd;display:flex">
+  <div style="width:48px;flex-shrink:0;background:#282828;color:#6e6e6e;text-align:right;padding:28px 10px 0 0;box-sizing:border-box;display:flex;flex-direction:column">
+    <span style="height:22px"></span><span>12</span><span>13</span><span>14</span><span>15</span><span style="height:22px"></span><span>16</span><span>17</span><span>18</span>
+  </div>
+  <div style="flex:1;min-width:0;padding:28px 0 0 18px;display:flex;flex-direction:column;white-space:pre">
+    <div class="lens" style="height:22px">
+      <a href="#refs">6 references</a><span aria-hidden="true">·</span>
+      <a href="#handler">handled by CreateUserHandler</a><span aria-hidden="true">·</span>
+      <a href="#endpoint"><span style="color:#5fa88a">POST</span> [ROUTE]</a><span aria-hidden="true">·</span>
+      <a href="#errors"><span style="color:#b98a87">3 errors</span></a><span aria-hidden="true">·</span>
+      <a href="#blame">Sam Reyes, 12/06/26</a>
+    </div>
+    <span><span class="k">internal sealed record</span> <span class="t">CreateUser</span>(</span>
+    <span>    <span class="k">string</span>? <span class="p">Email</span>,      <span style="font-family:Inter,sans-serif;font-size:12px;color:#7a7e85">← <a href="#e3">EmailInvalid</a></span></span>
+    <span>    <span class="k">string</span>? <span class="p">FirstName</span>,  <span style="font-family:Inter,sans-serif;font-size:12px;color:#7a7e85">← <a href="#e1">NameRequired</a>, <a href="#e2">NameTooLong</a></span></span>
+    <span>    <span class="k">string</span>? <span class="p">LastName</span>);</span>
+    <div class="lens" style="height:22px">
+      <a href="#refs2">2 references</a><span aria-hidden="true">·</span>
+      <a href="#tests">[n] tests</a><span aria-hidden="true">·</span>
+      <a href="#run" style="color:#5fa88a">Run tests</a>
+    </div>
+    <span><span class="k">internal sealed class</span> <span class="t">CreateUserHandler</span>(<span class="t">UserStore</span> users)</span>
+    <span>    : <span class="t">IRequestHandler</span>&lt;<span class="t">CreateUser</span>, <span class="t">Outcome</span>&lt;…&gt;&gt;</span>
+    <span>{</span>
+
+    <div style="margin-top:48px;white-space:normal;font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:21px;color:#8b8f96;max-width:620px;display:flex;flex-direction:column;gap:6px">
+      <span style="font-size:12px;font-weight:600;letter-spacing:.06em">HOW IT WORKS</span>
+      <span>The facts live above the line, always visible and dim, the way CodeLens and git-blame lines work in VS Code and Zed. Every item is a link. Hovering a symbol only shows its type; there is no card to wait for.</span>
+      <span>Arrows after a parameter point to the errors that check it, so the validation rules can be read straight off the declaration.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

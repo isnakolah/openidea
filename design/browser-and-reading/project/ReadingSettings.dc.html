@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reading settings and agent replies</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#2f5eb9}a:hover{color:#1f4594}
+button,select{font:inherit;color:inherit;cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;border-radius:4px;padding:.08em .35em}
+</style>
+</helmet>
+<div style="width:1440px;height:860px;box-sizing:border-box;padding:40px 48px;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;display:flex;gap:32px">
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">Settings › Editor › Reading · Islands Light</h2><p style="margin:0;color:#9fa2a8">One place for how rendered Markdown reads. The source editor keeps its own font.</p></div>
+<div style="flex:1;min-height:0;background:#e9eaee;border-radius:12px;display:flex;overflow:hidden;color:#1f2023">
+<nav aria-label="Settings" style="width:210px;flex-shrink:0;padding:14px 8px;box-sizing:border-box;display:flex;flex-direction:column;gap:1px;font-size:13px;color:#494b51">
+<span style="padding:5px 10px">Appearance &amp; Behavior</span><span style="padding:5px 10px">Keymap</span><span style="padding:5px 10px;font-weight:500;color:#1f2023">Editor</span>
+<span style="padding:5px 10px 5px 24px">General</span><span style="padding:5px 10px 5px 24px">Font</span><span style="padding:5px 10px 5px 24px">Color Scheme</span>
+<span style="padding:5px 10px 5px 24px;border-radius:5px;background:#d0dffe;color:#1f2023;font-weight:500">Reading</span>
+<span style="padding:5px 10px 5px 24px">Code Style</span><span style="padding:5px 10px">Languages &amp; Frameworks</span><span style="padding:5px 10px">Tools</span><span style="padding:5px 10px">Agents</span>
+</nav>
+<div style="flex:1;min-width:0;background:#fff;border-radius:10px;margin:4px 4px 4px 0;padding:22px 26px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:14px">
+<h3 style="margin:0;font-size:16px;font-weight:600">Reading</h3>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;color:#6c707e">Typeface</span>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
+<sc-for list="{{fonts}}" as="f" hint-placeholder-count="4"><button onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="{{f.style}}"><span style="font-family:{{f.css}};font-size:17px">Ag</span><span style="font-size:12px">{{f.label}}</span></button></sc-for>
+</div></div>
+<div style="display:grid;grid-template-columns:110px 1fr;row-gap:10px;column-gap:12px;align-items:center">
+<label for="rs-size" style="color:#494b51">Text size</label><span style="display:flex;align-items:center;gap:8px"><input id="rs-size" value="17" style="width:44px;height:26px;box-sizing:border-box;border:1px solid #c9ccd6;border-radius:4px;padding:0 6px;font:inherit"><span style="color:#6c707e">px</span></span>
+<label for="rs-lh" style="color:#494b51">Line spacing</label><span style="display:flex;align-items:center;gap:8px"><input id="rs-lh" value="1.7" style="width:44px;height:26px;box-sizing:border-box;border:1px solid #c9ccd6;border-radius:4px;padding:0 6px;font:inherit"><span style="color:#6c707e">× text size</span></span>
+<label for="rs-w" style="color:#494b51">Page width</label><span style="display:flex;align-items:center;gap:8px"><input id="rs-w" value="72" style="width:44px;height:26px;box-sizing:border-box;border:1px solid #c9ccd6;border-radius:4px;padding:0 6px;font:inherit"><span style="color:#6c707e">characters</span></span>
+<label for="rs-toc" style="color:#494b51">Contents</label><select id="rs-toc" style="height:26px;border:1px solid #c9ccd6;border-radius:4px;background:#fff;padding:0 6px"><option>Show with 3+ headings</option><option>Always</option><option>Never</option></select>
+<label for="rs-tbl" style="color:#494b51">Wide tables</label><select id="rs-tbl" style="height:26px;border:1px solid #c9ccd6;border-radius:4px;background:#fff;padding:0 6px"><option>Scroll inside a box</option><option>Break out of the page width</option></select>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px"><span style="font-size:12px;font-weight:600;color:#6c707e">Use for</span>
+<sc-for list="{{targets}}" as="t" hint-placeholder-count="3"><label style="display:flex;align-items:center;gap:8px;cursor:pointer"><button onClick="{{t.pick}}" role="checkbox" aria-checked="{{t.on}}" aria-label="{{t.label}}" style="{{t.style}}"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2.4" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5"/></svg></button>{{t.label}}</label></sc-for>
+</div>
+</div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px">
+<span style="font-size:12px;font-weight:600;color:#6c707e">Preview</span>
+<div style="flex:1;border:1px solid #ebecf0;border-radius:8px;padding:22px 24px;overflow:hidden;font-family:{{family}};font-size:16px;line-height:1.7;color:#2b2d30;display:flex;flex-direction:column;gap:12px">
+<h4 style="margin:0;font-size:22px;line-height:1.25;color:#141517">4. The dispatcher</h4>
+<p style="margin:0"><code style="background:#f0f1f4">OutboxDispatcher</code> is a <code style="background:#f0f1f4">BackgroundService</code> on every server. It wakes on the local signal or every <code style="background:#f0f1f4">Outbox:PollInterval</code>, and claims up to 20 due rows in one statement.</p>
+<p style="margin:0">A server that dies mid-batch loses its lease after five minutes, and another server claims those rows.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+<div style="width:470px;flex-shrink:0;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">Agent replies · Islands Dark</h2><p style="margin:0;color:#9fa2a8">Same settings, fitted to the panel. A long reply opens as a document.</p></div>
+<div style="flex:1;min-height:0;background:#191a1c;border-radius:12px;display:flex;flex-direction:column;overflow:hidden;color:#d1d3d9">
+<div style="height:42px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #26282c"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:600;color:#dfe1e5">Event system ADR</b></div>
+<div style="flex:1;min-height:0;padding:18px 20px;display:flex;flex-direction:column;gap:12px;overflow:hidden;font-family:{{family}};font-size:15px;line-height:1.65;color:#cfd1d6">
+<p style="margin:0">I wrote the outbox design as <a href="#" style="color:#7aa5fb">docs/adr/0007-transactional-outbox.md</a> (status: proposed). No code changed.</p>
+<p style="margin:0;font-weight:600;color:#eceef2">What it decides</p>
+<ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:8px">
+<li><b style="color:#eceef2">Same transaction.</b> Each domain event is saved to an outbox table with the change it belongs to. A dispatcher on every server retries with backoff and gives up after 10 tries.</li>
+<li><b style="color:#eceef2">Events hold IDs, not entities.</b> Each event gets a fixed key, so renaming the class doesn't break saved events.</li>
+<li><b style="color:#eceef2">Client-visible change.</b> <code style="background:#26282c">password/forgot</code> now writes to the database, so it can return a 500.</li>
+</ul>
+<p style="margin:0">The open questions need your decision before it's split into issues: whether to add a message broker now (my default is later), the retry and polling numbers, and whether handlers run as the user who raised the event.</p>
+</div>
+<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid #26282c;font-size:12.5px;color:#9fa2a8">
+<span>06:48 PM · 3m 53s · 420 words</span><span style="flex:1"></span>
+<button style="height:28px;padding:0 10px;border:1px solid #40434a;border-radius:6px;background:#212326;color:#dfe1e5;display:flex;align-items:center;gap:6px"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 2.5h7l3 3v8H3zM5.5 7h5M5.5 9.5h5M5.5 12h3"/></svg>Open as document</button>
+</div>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { font: 'serif', md: true, agent: true, hover: false }; }
+  renderVals() {
+    const s = this.state;
+    const F = [['serif', 'Source Serif', "'Source Serif 4', Georgia, serif"], ['inter', 'Inter', 'Inter, system-ui, sans-serif'], ['system', 'System', '-apple-system, BlinkMacSystemFont, system-ui, sans-serif'], ['mono', 'JetBrains Mono', "'JetBrains Mono', ui-monospace, monospace"]];
+    const T = [['md', 'Markdown reading view'], ['agent', 'Agent replies'], ['hover', 'Documentation in hovers']];
+    return {
+      family: F.find((f) => f[0] === s.font)[2],
+      fonts: F.map((f) => ({ label: f[1], css: f[2], on: s.font === f[0], pick: () => this.setState({ font: f[0] }), style: 'height:40px;display:flex;align-items:center;gap:10px;padding:0 10px;border-radius:6px;text-align:left;border:1px solid ' + (s.font === f[0] ? '#3871e1' : '#dfe1e5') + ';background:' + (s.font === f[0] ? '#e3ebfe' : '#fff') })),
+      targets: T.map((t) => ({ label: t[1], on: !!s[t[0]], pick: () => this.setState({ [t[0]]: !s[t[0]] }), style: 'width:16px;height:16px;border-radius:4px;padding:0;display:flex;align-items:center;justify-content:center;border:1px solid ' + (s[t[0]] ? '#3871e1' : '#a8adbd') + ';background:' + (s[t[0]] ? '#3871e1' : '#fff') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Playtester at work</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=JetBrains+Mono:wght@400&amp;display=swap">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}a:hover{color:inherit}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:default;text-align:left}
+input,textarea{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0;font-size:inherit;font-weight:inherit}
+:focus-visible{outline:2px solid #3871e1;outline-offset:1px}
+.app{--fr:#e9eaee;--is:#fff;--el:#f7f8f9;--hv:#00000012;--sel:#d0dffe;--bd:#e9eaee;--ce:#d1d3d9;--fg:#000;--f2:#5f6269;--ac:#3871e1;--lk:#2f5eb9;--dg:#b8434d;--wn:#8f5a04;--ok:#2c784b;--tb:#e3ebfe;--tbb:#a7c5ff;--bwn:#fff6e9;--bdwn:#f4cd9a;--wash:#a8792c38;--sh:0 6px 20px rgba(0,0,0,.12);display:flex;flex-direction:column;background:radial-gradient(600px 300px at 0 0,var(--wash),transparent),var(--fr);color:var(--fg);font:400 13px/1.4 Inter,system-ui,-apple-system,sans-serif;overflow:hidden}
+.app.dark{--fr:#26282c;--is:#191a1c;--el:#212326;--hv:#ffffff17;--sel:#2a4371;--bd:#2b2d31;--ce:#40434a;--fg:#dfe1e5;--f2:#9fa2a8;--lk:#71a1fe;--dg:#f57e84;--wn:#d59637;--ok:#6db083;--tb:#233558;--tbb:#2e4d89;--bwn:#44321d;--bdwn:#694820;--sh:0 6px 20px rgba(0,0,0,.45)}
+.app{position:relative}
+.app,.app *{box-sizing:border-box}
+.mt{height:4px;border-radius:2px;background:var(--ce);overflow:hidden}.mt i{display:block;height:100%;background:var(--f2)}
+.bw{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,1fr);gap:10px;padding:6px 12px 12px;overflow:hidden}
+.bc{min-width:0;display:flex;flex-direction:column;gap:8px}
+.bh{display:flex;align-items:baseline;gap:6px;height:24px;font-weight:600;white-space:nowrap}
+.bh span{font-weight:400;font-size:11px;color:var(--f2)}
+.kc{border-radius:8px;background:var(--el);overflow:hidden;display:flex;flex-direction:column;color:var(--fg)}
+.kc img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.kx{padding:8px 10px;display:flex;flex-direction:column;gap:3px;font-size:12px;line-height:17px}
+.kx b{font-size:13px;font-weight:600}
+.kw{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--f2)}
+.kc.you{background:var(--is);outline:1px solid var(--ac);outline-offset:-1px}
+.kc.sel{outline:2px solid var(--ac);outline-offset:-2px}
+a.kc:hover{color:var(--fg);background:var(--hv)}
+.av{width:18px;height:18px;border-radius:4px;background:var(--ce);color:var(--fg);font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.hl{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:17px}.hl b{font-weight:600}
+.grow{flex:1}.row{display:flex;align-items:center;gap:8px}.col{display:flex;flex-direction:column}
+.m{color:var(--f2)}.s{font-size:12px}.t{font-size:11px}.b{font-weight:600}.nw{white-space:nowrap}
+.lk{color:var(--lk)}.lk:hover{color:var(--lk);text-decoration:underline}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12px}
+.tb{height:40px;flex:none;display:flex;align-items:center;gap:8px;padding:0 8px 0 14px}
+.tl{display:flex;gap:8px;margin-right:8px}.tl i{width:12px;height:12px;border-radius:50%}
+.w{display:flex;align-items:center;gap:6px;height:30px;padding:0 8px;border-radius:6px}
+.w:hover,.ib:hover,.tab:hover,.gh:hover,.sb:hover,.chip.c:hover{background:var(--hv)}
+.pj{width:20px;height:20px;border-radius:4px;background:#8a5f1c;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center}
+.ib{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;color:var(--f2);flex:none}
+.rail{display:flex;align-items:center;gap:2px}
+.st{display:flex;align-items:center;gap:5px;height:26px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--f2);white-space:nowrap}
+a.st:hover{background:var(--hv);color:var(--fg)}
+.st.cur{background:var(--tb);box-shadow:inset 0 0 0 1px var(--tbb);color:var(--fg);font-weight:600}
+.st i{width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--f2)}
+.gate{width:1px;height:16px;background:var(--ce);margin:0 6px}
+.cnt,.mini{display:none}
+.sg{margin-left:auto;display:flex;align-items:center;gap:8px;height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:var(--f2);white-space:nowrap}
+.sg:hover{background:var(--hv)}.sg b{color:var(--fg);font-weight:600}
+.sg .ds{display:flex;align-items:center;gap:4px}
+.sg .d{width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--f2)}
+.sg .d.dn{background:var(--f2);box-shadow:none}.sg .d.cu{background:var(--ac);box-shadow:none}
+.sg .gt{width:1px;height:12px;background:var(--ce);margin:0 2px}
+.pp{display:flex;align-items:center;gap:3px;font-size:11px;color:var(--f2)}
+.pp i{width:10px;height:4px;border-radius:2px;box-shadow:inset 0 0 0 1px var(--f2);flex:none}
+.pp i.p{background:var(--ok);box-shadow:none}.pp i.w{background:var(--wn);box-shadow:none}.pp span{margin-left:3px}
+.kf{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--f2);margin-top:2px}
+.kt{align-self:flex-start;font-size:11px;font-weight:600;line-height:16px;padding:0 5px;border-radius:4px;background:var(--ce);color:var(--fg)}
+.wl{display:flex;gap:3px;margin-left:auto;align-self:center}
+.wl i{width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--f2)}.wl i.f{background:var(--f2);box-shadow:none}
+.gs{border-radius:8px;border:1px dashed var(--ce);padding:7px 10px;font-size:12px;line-height:17px;color:var(--f2)}
+.gs b{color:var(--fg);font-weight:600}
+.fl{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px 2px;font-size:12px;color:var(--f2);white-space:nowrap}
+.fl b{color:var(--fg);font-weight:600}.fl .dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.kn{color:var(--f2);font-weight:400;margin-right:5px}
+.rc{display:flex;gap:8px;font-size:12px;line-height:17px}.rc span:first-child{color:var(--f2);width:36px;flex:none}
+.bd{flex:1;min-height:0;display:flex;gap:6px}
+.sp{width:52px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 4px}
+.sb{width:44px;padding:5px 0 4px;border-radius:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:var(--f2)}
+.sb.on,.sb.on:hover{background:var(--ac);color:#fff}
+.isl{background:var(--is);border-radius:10px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.gm{flex:1}.cp{width:340px;flex:none}
+.tabs{height:38px;flex:none;display:flex;align-items:center;gap:4px;padding:0 6px;border-bottom:1px solid var(--bd)}
+.tab{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border-radius:6px;color:var(--f2);white-space:nowrap}
+.tab.on{background:var(--tb);box-shadow:inset 0 0 0 1px var(--tbb);color:var(--fg)}
+.gtb{height:36px;flex:none;display:flex;align-items:center;gap:6px;padding:0 8px;font-size:12px;white-space:nowrap}
+.stage{position:relative;flex:1;min-height:0;overflow:hidden;background:#101114}
+.fill{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.pill{position:absolute;display:flex;align-items:center;gap:6px;background:#191a1ce6;color:#fff;border-radius:6px;padding:4px 10px;font-size:12px;white-space:nowrap}
+a.pill:hover,button.pill:hover{background:#000;color:#fff}
+.pin{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:6px;background:var(--ac);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px #fff}
+.mk{position:absolute;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:4px;background:#191a1ce6;color:#fff;display:flex;align-items:center;justify-content:center}
+.bar{flex:none;display:flex;align-items:center;gap:16px;padding:12px 14px;border-top:1px solid var(--bd);min-height:104px}
+.bar.stop{background:var(--bwn);border-top-color:var(--bdwn)}
+.need{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;color:var(--lk)}
+.bar.stop .need{color:var(--wn)}.bar.none .need{color:var(--f2)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ac);flex:none}
+.q{margin:2px 0 4px;font-size:15px;font-weight:600}
+.rec{font-size:12px;line-height:17px;color:var(--f2);max-width:620px;text-wrap:pretty}
+.rec b{color:var(--fg);font-weight:600}.bar.stop .rec{color:var(--fg)}
+.acts{display:flex;flex-direction:column;align-items:flex-end;gap:10px;flex:none}
+.chips{display:flex;gap:8px;justify-content:flex-end}
+.chip{display:inline-flex;align-items:center;gap:5px;height:22px;border-radius:6px;font-size:12px;color:var(--f2);white-space:nowrap}
+.chip.c{padding:0 6px}.bar.stop .chip{color:var(--fg)}
+.btns{display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;min-width:72px;padding:0 16px;border-radius:4px;white-space:nowrap;font-size:13px}
+.p,a.p:hover{background:var(--ac);color:#fff}a.p:hover,button.p:hover{filter:brightness(.92)}
+.sc{background:var(--is);color:var(--fg);box-shadow:inset 0 0 0 1px var(--ce)}a.sc:hover,button.sc:hover{background:var(--el);color:var(--fg)}
+.gh{color:var(--f2);padding:0 8px;min-width:0}.sm{height:24px;padding:0 8px;font-size:12px;min-width:0}
+.line{flex:none;height:104px;display:flex;gap:12px;padding:8px 12px;border-top:1px solid var(--bd)}
+.lg{display:flex;flex-direction:column;gap:4px;min-width:0}.lg:first-child{flex:none;min-width:236px}
+.ll{display:flex;gap:8px;font-size:11px;line-height:15px;color:var(--f2);white-space:nowrap}
+.lt{display:flex;gap:8px;min-width:0}
+.vt{width:92px;flex:none;display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--f2);border-radius:4px}
+.vt img{width:92px;height:52px;object-fit:cover;border-radius:4px;display:block}
+.vt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:15px}
+.vt.on img{outline:2px solid var(--ac);outline-offset:1px}.vt.on span{color:var(--fg);font-weight:600}
+.vt.off img{opacity:.35}
+.wt{flex:1 1 0;min-width:0;height:69px;border-radius:6px;background:var(--el);padding:7px 9px;display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.wt b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wt span{font-size:11px;line-height:15px;color:var(--f2)}
+.wt.you{background:var(--is);box-shadow:inset 0 0 0 1px var(--ac)}
+.wt.stuck{background:var(--bwn);box-shadow:inset 0 0 0 1px var(--bdwn)}.wt.stuck span{color:var(--fg)}
+a.wt:hover{color:var(--fg);box-shadow:inset 0 0 0 1px var(--ce)}a.wt.you:hover{box-shadow:inset 0 0 0 2px var(--ac)}
+.lgate{width:1px;background:var(--bd);margin:2px 0}
+.wr{display:flex;align-items:center;gap:6px;min-width:0}.wr b{flex:1;min-width:0;color:var(--fg)}
+.trk{display:flex;gap:3px;flex:none}.trk i{width:6px;height:6px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--f2)}
+.trk i.f{background:var(--f2);box-shadow:none}.wt.you .trk i.f{background:var(--ac)}.wt.stuck .trk i.f{background:var(--wn)}
+.lg.now{flex:none}
+.nt{width:216px;height:69px;border-radius:6px;background:var(--is);box-shadow:inset 0 0 0 1px var(--ac);padding:6px 9px;display:flex;flex-direction:column;gap:2px}
+.nt b{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt>span{font-size:11px;line-height:15px;color:var(--f2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt .rd{font-size:11px;color:var(--f2);flex:none}
+.nt .tg{height:20px;align-self:flex-start;margin-top:1px;overflow:hidden}.nt .tg>*{font-size:11px;padding:0 8px}
+.vn{font-style:normal;font-weight:600;color:var(--fg);margin-right:4px}
+.pin.done{background:var(--ok)}
+.ch{height:40px;flex:none;display:flex;align-items:center;gap:6px;padding:0 6px 0 12px}
+.cb{flex:1;min-height:0;overflow:hidden;padding:4px 14px 10px;display:flex;flex-direction:column;gap:10px;line-height:1.45}
+.me{align-self:flex-end;max-width:88%;background:var(--sel);border-radius:8px;padding:6px 10px}
+.res{display:flex;gap:8px;align-items:center;font-size:12px;line-height:16px}
+.res img{width:64px;height:36px;object-fit:cover;border-radius:4px;flex:none}
+.hd{font-size:11px;font-weight:600;color:var(--f2);margin-top:2px}
+.lock{display:flex;gap:6px;font-size:11px;line-height:15px;color:var(--f2);padding:0 14px 8px}
+.cmp{margin:0 10px 10px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--ce);padding:8px 6px 6px 10px;display:flex;flex-direction:column;gap:4px}
+.cmp textarea{border:0;background:none;resize:none;height:36px;padding:0;width:100%;outline-offset:4px;display:block}
+textarea::placeholder,input::placeholder{color:var(--f2);opacity:1}
+.sbz{height:32px;flex:none;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:var(--f2);white-space:nowrap}
+.tg{display:inline-flex;height:24px;border-radius:6px;box-shadow:inset 0 0 0 1px var(--ce);overflow:hidden}
+.tg>*{display:flex;align-items:center;padding:0 10px;font-size:12px;color:var(--f2)}.tg>.on{background:var(--tb);color:var(--fg);box-shadow:inset 0 0 0 1px var(--tbb);border-radius:6px}
+.tbl{width:100%;border-collapse:separate;border-spacing:0;overflow:clip}
+.tbl th,.tbl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--bd);font-weight:400;vertical-align:top}
+.tbl thead th{color:var(--f2);font-size:12px}.tbl tbody tr:last-child>*{border-bottom:0}
+.note{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;background:var(--bwn);border-bottom:1px solid var(--bdwn)}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+.spin{animation:spin 1.1s linear infinite}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+@media (max-width:1180px){.sg .ds,.sg .so{display:none}.cp{width:300px}}
+.stage :focus-visible{outline-color:#fff}
+.pane{flex:1;min-height:0;overflow:hidden;padding:20px 24px;display:flex;gap:32px}
+.lab{font-size:11px;font-weight:600;color:var(--f2);margin-bottom:4px}
+.sec{margin-bottom:16px}
+.opt{flex:1;border-radius:8px;box-shadow:inset 0 0 0 1px var(--ce);padding:10px 12px;display:flex;flex-direction:column;gap:4px;font-size:12px;line-height:17px}
+.opt.pick{box-shadow:inset 0 0 0 1px var(--ac)}
+.tag{font-size:11px;color:var(--lk);font-weight:600}
+.pop{position:absolute;width:264px;background:var(--el);color:var(--fg);border-radius:8px;box-shadow:var(--sh),inset 0 0 0 1px var(--ce);padding:10px;display:flex;flex-direction:column;gap:8px}
+.fld{border-radius:4px;box-shadow:inset 0 0 0 1px var(--ce);background:var(--is);padding:6px 8px;border:0;width:100%;display:block;resize:none}
+.thr{border-radius:8px;background:var(--el);padding:10px;display:flex;flex-direction:column;gap:6px;font-size:12px;line-height:17px}
+.pinb{width:18px;height:18px;border-radius:4px;background:var(--ac);color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center;flex:none}
+.on2{background:var(--tb);box-shadow:inset 0 0 0 1px var(--tbb);color:var(--fg)}
+input[type=checkbox]{accent-color:#3871e1;margin:0}
+.app.sheet{padding:24px;overflow:visible}.app.sheet>.isl{flex:1}
+@media (max-width:1000px){.app .sp{width:40px}.app .sb{width:32px;padding:7px 0}.app .sb span{display:none}.app .cp{display:none}.app .line{height:auto;padding:7px 12px}.app .line .lg{display:none}.app .line .lgate{display:none}.app .line .mini{display:flex;align-items:center;gap:12px;font-size:12px;width:100%}.app .bar{min-height:0;padding:10px 12px}.app .rec{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.app .chips{display:none}.app .xl{display:none}.app .sbz .xs{display:none}.app .sg .ds{display:none}.app .sg .so{display:none}.app .sg{padding:0 4px}}
+.app.sm .sp{width:40px}.app.sm .sb{width:32px;padding:7px 0}.app.sm .sb span{display:none}.app.sm .cp{display:none}.app.sm .line{height:auto;padding:7px 12px}.app.sm .line .lg{display:none}.app.sm .line .lgate{display:none}.app.sm .line .mini{display:flex;align-items:center;gap:12px;font-size:12px;width:100%}.app.sm .bar{min-height:0;padding:10px 12px}.app.sm .rec{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.app.sm .chips{display:none}.app.sm .xl{display:none}.app.sm .sbz .xs{display:none}.app.sm .sg .ds{display:none}.app.sm .sg .so{display:none}.app.sm .sg{padding:0 4px}
+</style>
+</helmet>
+<div class="app" style="height:100vh;min-height:560px">
+<header class="tb"><span class="tl" aria-hidden="true"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span><button class="w"><span class="pj" style="background:#8a5f1c">LT</span>Lantern Tide<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--f2)"><path d="M4.5 6.5 8 10l3.5-3.5"></path></svg></button><span class="grow"></span><button class="ib" aria-label="Search everywhere" title="Search everywhere"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM11 11l3.5 3.5"></path></svg></button><button class="ib" aria-label="Settings" title="Settings"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 10.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"></path></svg></button></header>
+<div class="bd">
+<div class="sp"><button class="sb" aria-label="Project"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M1.5 4a1 1 0 0 1 1-1h3.2l1.5 1.7h6.3a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1Z"></path></svg><span>Project</span></button><button class="sb" aria-label="Commit"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M1 8h4M11 8h4M11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"></path></svg><span>Commit</span></button><span class="grow"></span><button class="sb" aria-label="Terminal"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2 3h12v10H2ZM4.5 6l2 2-2 2M8.5 10h3"></path></svg><span>Terminal</span></button><button class="sb" aria-label="Problems"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 1.8 15 14H1ZM8 6v4M8 12h.01"></path></svg><span>Problems</span></button></div>
+<main class="isl gm"><div class="tabs"><a class="tab" href="Work.dc.html"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2 2.5h3.5v11H2ZM6.25 2.5h3.5v7h-3.5ZM10.5 2.5H14v9h-3.5Z"></path></svg>Work</a><a class="tab" href="Plan.dc.html"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3.5 1.5h6l3 3v10h-9ZM5.5 7h5M5.5 9.5h5M5.5 12h3"></path></svg>Plan</a><span class="tab on"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--lk)"><path d="M3.5 5h9a2.5 2.5 0 0 1 2.4 3l-.7 3.2a1.6 1.6 0 0 1-2.8.6L10.2 10H5.8l-1.2 1.8a1.6 1.6 0 0 1-2.8-.6L1.1 8a2.5 2.5 0 0 1 2.4-3ZM5 7v2M4 8h2M11 7.5h.01M12 8.8h.01"></path></svg>Game</span><button class="sg" aria-label="Stage 5 of 9: Production. Show all stages" title="Show all stages"><span class="ds" aria-hidden="true"><span class="d dn"></span><span class="d dn"></span><span class="d dn"></span><span class="d dn"></span><span class="gt"></span><span class="d cu"></span><span class="d "></span><span class="d "></span><span class="d "></span><span class="d "></span></span><span><b>Production</b><span class="so"> · stage 5 of 9</span></span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4.5 6.5 8 10l3.5-3.5"></path></svg></button></div><div class="gtb" role="toolbar" aria-label="Game"><button class="ib" aria-label="Restart the game" title="Restart the game"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"></path></svg></button><button class="ib" aria-label="Stop the game" title="Stop the game"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M4 4h8v8H4Z"></path></svg></button><svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;color:var(--f2)"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg><span class="b" role="status">The Playtester is playing</span><span class="m xl">Gull Steps, run 7 of 12, at 4 times speed</span><span class="grow"></span><button class="btn sm on2"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3.5 5h9a2.5 2.5 0 0 1 2.4 3l-.7 3.2a1.6 1.6 0 0 1-2.8.6L10.2 10H5.8l-1.2 1.8a1.6 1.6 0 0 1-2.8-.6L1.1 8a2.5 2.5 0 0 1 2.4-3ZM5 7v2M4 8h2M11 7.5h.01M12 8.8h.01"></path></svg>Take over</button><button class="ib xl" aria-label="Fill the window with the game" title="Fill the window with the game"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"></path></svg></button></div><div class="stage"><img class="fill" src="/_blob/a6ab01b8a29a2275a5ce717fd5e5bd83" alt="The game running fast while the Playtester plays Gull Steps"><span class="pill" style="left:12px;top:12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.5-4"></path></svg>Reading the game itself, not only the picture</span><span class="pill" style="left:calc(56% + 16px);top:calc(55% - 13px)">Keeper: step 3, lantern lit, 1.4 m above water</span><span class="pill" style="left:calc(69% + 16px);top:calc(36% - 13px)">Door: 11 m ahead</span><span class="pill" style="left:12px;bottom:12px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8.500 6.500 12 13 4.500"></path></svg>58 frames a second</span></div><section class="bar none" aria-label="What is needed from you"><div class="col grow" style="min-width:0"><div class="need"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M3 8.500 6.500 12 13 4.500"></path></svg>Nothing needs you</div><h1 class="q">Nothing needs you. The Playtester is testing Gull Steps.</h1><p class="rec">You can watch, take over, or leave. It plays 12 runs, 3 at a time out of sight, and comes back with a clip of the exact moment if one fails.</p></div><div class="acts"><div class="chips"><span class="chip"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 3.5h11v9h-11ZM6.5 6v4l3.5-2Z"></path></svg>6 runs passed so far</span><span class="chip"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 11.5a5.5 5.5 0 1 1 11 0M8 11.5l2.5-4"></path></svg>Smooth so far</span></div><div class="btns"><a class="btn sc" href="Work.dc.html">Open the board</a></div></div></section><div class="line" aria-label="The line: versions and work being made"><div class="lg"><div class="ll">In the game <span>click a version to play it</span></div><div class="lt"><button class="vt"><img src="/_blob/95977ba71186021f21a5f1533fc184b2" alt="Version 11"><span><i class="vn">11</i>Home Rock</span></button><button class="vt"><img src="/_blob/32a48e8d50c618fe8873bee817093b46" alt="Version 12"><span><i class="vn">12</i>Night falls</span></button><button class="vt on"><img src="/_blob/6e29efde56d7f0f2e63168179ffdc6e6" alt="Version 13"><span><i class="vn">13</i>The Narrows</span></button></div></div><div class="lgate"></div><div class="lg grow"><div class="ll">Being made<span class="grow"></span><span>2 builders and the Playtester</span></div><div class="lt"><div class="wt"><div class="wr"><b>Gull Steps</b><span class="trk" role="img" aria-label="Step 2 of 4: Being checked" title="Being checked"><i class="f"></i><i class="f"></i><i class=""></i><i class=""></i></span></div><span><span style="display:inline-flex;vertical-align:-1px;margin-right:4px"><svg class="spin" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg></span>Being played, run 7 of 12</span></div><div class="wt"><div class="wr"><b>Old Chapel</b><span class="trk" role="img" aria-label="Step 1 of 4: Being built" title="Being built"><i class="f"></i><i class=""></i><i class=""></i><i class=""></i></span></div><span><span style="display:inline-flex;vertical-align:-1px;margin-right:4px"><svg class="spin" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg></span>Building the bell tower</span></div><div class="wt"><div class="wr"><b>Lantern oil</b><span class="trk" role="img" aria-label="Step 0 of 4: Not started" title="Not started"><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></div><span><span style="display:inline-flex;vertical-align:-1px;margin-right:4px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.5V8l2.5 1.5"></path></svg></span>Starts when a builder is free</span></div></div></div><div class="mini"><span class="grow"></span><a class="btn gh sm" href="Work.dc.html">Open the board</a></div></div></main>
+<aside class="isl cp" aria-label="Claude"><div class="ch"><h2 class="b grow">Claude</h2><button class="btn gh sm"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M5.5 3.5v9M10.5 3.5v9"></path></svg>Pause work</button><button class="ib" aria-label="Earlier conversations" title="Earlier conversations"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.5V8l2.5 1.5"></path></svg></button></div><div class="cb"><p>The Playtester tests like a player and like an engineer. It has the same access to the game that the game's own code has.</p><p class="hd">How each check is being tested</p><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M3 8.500 6.500 12 13 4.500"></path></svg><span>Reach the lighthouse: played start to finish.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M3 8.500 6.500 12 13 4.500"></path></svg><span>Lantern out in water: walked in, read its state.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg><span>No step skipped: trying every jump, 240 tries.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg><span>About 3 minutes: timed on the game's own clock.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M8 2.5a5.5 5.5 0 0 1 5.5 5.5"></path></svg><span>Smooth: every frame measured.</span></div><p class="hd">What it can do in the game</p><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M3.5 5h9a2.5 2.5 0 0 1 2.4 3l-.7 3.2a1.6 1.6 0 0 1-2.8.6L10.2 10H5.8l-1.2 1.8a1.6 1.6 0 0 1-2.8-.6L1.1 8a2.5 2.5 0 0 1 2.4-3ZM5 7v2M4 8h2M11 7.5h.01M12 8.8h.01"></path></svg><span>Play it: keys, mouse and controller.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M7 12A5 5 0 1 0 7 2a5 5 0 0 0 0 10ZM11 11l3.5 3.5"></path></svg><span>Read anything in the game, not only the picture.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.5V8l2.5 1.5"></path></svg><span>Pause, step a frame, speed up, repeat a moment.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M3 7h6.5a3.5 3.5 0 0 1 0 7H6M3 7l3-3M3 7l3 3"></path></svg><span>Jump to any spot and come back to it.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M8 1.8 15 14H1ZM8 6v4M8 12h.01"></path></svg><span>Break it on purpose with odd inputs.</span></div><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M2.5 3.5h11v9h-11ZM6.5 6v4l3.5-2Z"></path></svg><span>Record a clip and the numbers for every run.</span></div><p class="hd">What it cannot do</p><div class="row s" style="align-items:flex-start;gap:6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;color:var(--f2)"><path d="M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"></path></svg><span>Change the game or its checks. A failure goes back to the builder with the clip.</span></div></div><div class="lock"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M4 7.5h8v6H4ZM5.5 7.5V5a2.5 2.5 0 0 1 5 0v2.5"></path></svg><span>Always asks you first: spending money, publishing, signing, deleting, messaging players.</span></div><div class="cmp"><label class="t m" for="msg" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Message Claude</label><textarea id="msg" placeholder="Say what to change"></textarea><div class="row"><button class="btn gh sm" style="margin-left:-6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 3h11v8h-6l-3 2.5V11h-2ZM5 6h6M5 8.5h4"></path></svg>Comment on the game</button><span class="grow"></span><button class="ib" aria-label="Send" title="Send"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M8 13V3M4 7l4-4 4 4"></path></svg></button></div></div></aside>
+<div class="sp"><button class="sb on" aria-label="Claude" aria-pressed="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 3h11v8h-6l-3 2.5V11h-2Z"></path></svg><span>Claude</span></button><button class="sb" aria-label="Comments"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none"><path d="M2.5 3h11v8h-6l-3 2.5V11h-2ZM5 6h6M5 8.5h4"></path></svg><span>Comments</span></button></div>
+</div>
+<footer class="sbz"><span>Sample project</span><span class="xs">Design idea. Today agents can press keys, take pictures and read output; nothing more.</span><span class="grow"></span><span class="xs">CPU 5 of 8 · Memory 13 of 16 GB · Storage 18 of 40 GB</span><span class="xs">Spent $38 of $120</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
