@@ -32,6 +32,7 @@ import { useAgentFontZoomSurface } from "./fontZoom";
 import { AgentFontZoomIndicator } from "./AgentFontZoomIndicator";
 import { HOME_KEY, isBusy, providerLogo } from "./model";
 import { ProviderPicker } from "./ProviderPicker";
+import { RecipientChoice } from "./place/RecipientChoice";
 import { ADD_AGENT, providerOptions as agentOptions } from "./providerOptions";
 import {
   HOME,
@@ -496,6 +497,7 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
           ]}
           toolbar={
             <>
+              {docked && !phone && <RecipientChoice />}
               {!compareActive && (
                 <ComposerConfigPickers
                   agentName={provider?.name ?? tx("Agent")}

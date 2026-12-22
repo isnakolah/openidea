@@ -1,15 +1,14 @@
-import { act as reactAct, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeliveryState } from "@/platform/ipc";
 import { at, builder1, lead } from "../sample/people";
 import { setScene } from "../sample/scene";
-import { sampleClient } from "../sample/client";
-import { decision, tableForTwo } from "../sample/table";
+import { tableForTwo } from "../sample/table";
 import { delivery, grant, say } from "../sample/task-parts";
 import { useFactory } from "../store";
 import { declining, dockKey, inOrder } from "./decide";
 import { setNow } from "./format";
-import { AccessRecord, DecisionDock, DeliveryLine, MessageBox, MessageView } from "./Message";
+import { AccessRecord, DeliveryLine, MessageView } from "./Message";
 
 const fresh = useFactory.getInitialState();
 beforeEach(() => {
@@ -39,7 +38,7 @@ describe("delivery", () => {
     ["notDelivered", "Not delivered"],
   ])("says %s in words, with its reason", (state, word) => {
     render(<DeliveryLine delivery={delivery("Builder-1", "Builder-1", state, "09:59", { reason: "behind #46" })} />);
-    expect(screen.getByRole("status")).toHaveTextContent(`Builder 1${word}09:59 · behind #46`);
+    expect(screen.getByRole("status")).toHaveTextContent(`The team${word}09:59 · behind #46`);
   });
 
   it("keeps one line while its state changes", () => {
@@ -48,7 +47,7 @@ describe("delivery", () => {
     const line = screen.getByRole("status");
     rerender(<DeliveryLine delivery={{ ...d, member: "Tester-1", state: "pickedUp" }} />);
     expect(screen.getByRole("status")).toBe(line);
-    expect(line).toHaveTextContent("Tester 1");
+    expect(line).toHaveTextContent("The teamPicked up");
   });
 });
 
@@ -62,12 +61,42 @@ describe("a message", () => {
     expect(screen.getByText("Try 125 %")).toBeInTheDocument();
   });
 
+  it("reads as an opening line, a list and a labelled aside", () => {
+    const text =
+      "Two of three tasks are on main; the last is not.\n- #1 jar: landed (7aafd0e).\n- #2 moths: failed, back to Builder-1.\nWorth knowing: game_test has never run.";
+    render(<MessageView message={say("s", "Lead", "10:00", text)} members={[lead, builder1]} />);
+    const items = screen.getAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toEqual([
+      "#1 jar: landed (7aafd0e).",
+      "#2 moths: failed, back to the team.",
+    ]);
+    expect(screen.getByText("Worth knowing:").closest("li")).toBeNull();
+    expect(screen.getByText("game_test").tagName).toBe("CODE");
+  });
+
+  it("marks a task with its state only when it was in it by then", () => {
+    const [card] = tableForTwo().cards.filter((c) => c.state === "done");
+    const m = (id: string, atMs: number) => ({ ...say(id, "Lead", "10:00", `- #${card!.id} it`), atMs });
+    const { rerender } = render(<MessageView message={m("a", card!.sinceMs + 1)} members={[]} />);
+    expect(screen.getByRole("img", { name: "Done" })).toBeInTheDocument();
+    rerender(<MessageView message={m("b", card!.sinceMs - 1)} members={[]} />);
+    expect(screen.queryByRole("img", { name: "Done" })).toBeNull();
+  });
+
+  it("folds a very long one and opens it again", () => {
+    const text = Array.from({ length: 60 }, (_, i) => `- item ${i}`).join("\n");
+    render(<MessageView message={say("l", "Lead", "10:00", text)} members={[]} />);
+    expect(screen.queryByText("item 59")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getByText("item 59")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("has a menu whose link leads back to it", () => {
     const m = say("m-1", "Builder-1", "10:35", "The Terms link is broken.", { task: 42 });
     render(<MessageView message={m} members={[builder1]} />);
     fireEvent.click(screen.getByRole("button", { name: "More for This Message" }));
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent)).toEqual([
-      "Reply",
       "Make This a Linked Task",
       "Add as Criterion",
       "Copy Text",
@@ -89,67 +118,6 @@ describe("a message", () => {
   });
 });
 
-const box = () => screen.getByRole<HTMLTextAreaElement>("textbox");
-const type = (text: string) => fireEvent.change(box(), { target: { value: text, selectionStart: text.length } });
-
-describe("the message box", () => {
-  const show = (place: string, onSend = vi.fn<(text: string) => unknown>(async () => ({}))) => {
-    const view = render(
-      <MessageBox place={place} to="Everyone" placeholder="Write" onSend={onSend} members={[lead, builder1]} />,
-    );
-    return { ...view, onSend };
-  };
-
-  it("keeps a draft for each place", () => {
-    const first = show("task:42");
-    type("for 42");
-    first.unmount();
-    const second = show("task:44");
-    expect(box().value).toBe("");
-    second.unmount();
-    show("task:42");
-    expect(box().value).toBe("for 42");
-  });
-
-  it("sends with Return and starts a line with Shift+Return", async () => {
-    const { onSend } = show("task:42");
-    type("hello ");
-    fireEvent.keyDown(box(), { key: "Enter", shiftKey: true });
-    expect(onSend).not.toHaveBeenCalled();
-    fireEvent.keyDown(box(), { key: "Enter" });
-    expect(onSend).toHaveBeenCalledWith("hello", { replyTo: null, proof: [] });
-    await waitFor(() => expect(box().value).toBe(""));
-  });
-
-  it("keeps what was written when it was not sent", async () => {
-    const { onSend } = show(
-      "task:42",
-      vi.fn(async () => null),
-    );
-    type("hello");
-    await reactAct(async () => void fireEvent.keyDown(box(), { key: "Enter" }));
-    expect(onSend).toHaveBeenCalledTimes(1);
-    expect(box().value).toBe("hello");
-  });
-
-  it("says quietly that a message without a mention asks nobody", () => {
-    show("task:42");
-    type("nice work");
-    expect(screen.getByText(/It asks nobody/)).toBeInTheDocument();
-    type("nice work @Lead ");
-    expect(screen.queryByText(/It asks nobody/)).toBeNull();
-  });
-
-  it("completes a person with Return instead of sending", () => {
-    const { onSend } = show("task:42");
-    type("ask @Builder-1");
-    fireEvent.select(box(), { target: { selectionStart: 14, selectionEnd: 14 } });
-    fireEvent.keyDown(box(), { key: "Enter" });
-    expect(onSend).not.toHaveBeenCalled();
-    expect(box().value).toBe("ask @Builder-1 ");
-  });
-});
-
 describe("the dock's keys", () => {
   it("puts the recommendation first and declining last", () => {
     expect(inOrder(options).map((o) => o.id)).toEqual(["allow", "changes", "decline"]);
@@ -168,47 +136,5 @@ describe("the dock's keys", () => {
       undefined,
     ]);
     expect(dockKey("Escape", [options[2]!])).toBeNull();
-  });
-});
-
-describe("the dock", () => {
-  const ask = decision("d1", "Allow it?", at("10:00"), { options, revision: 3, why: "It moves a rule." });
-  const other = decision("d2", "Which one?", at("10:05"), { options });
-  const show = () => {
-    useFactory.setState({ factory: tableForTwo({ decisions: [ask, other] }) });
-    setScene({ factory: tableForTwo({ decisions: [ask, other] }) });
-    // Keys count once the question has been on screen for a moment.
-    const start = performance.now();
-    render(<DecisionDock decisions={[ask, other]} />);
-    vi.spyOn(performance, "now").mockReturnValue(start + 5_000);
-    return screen.getByRole("region", { name: "Needs you" });
-  };
-
-  it("shows one at a time and answers by the revision that was read", async () => {
-    const send = vi.spyOn(sampleClient, "act");
-    const dock = show();
-    expect(dock).toHaveTextContent("1 of 2");
-    expect(dock).toHaveTextContent("Allow it?");
-    expect(dock).toHaveTextContent("It moves a rule.");
-    await reactAct(async () => void fireEvent.keyDown(dock, { key: "Enter" }));
-    expect(send).toHaveBeenCalledWith({ type: "decide", decision: "d1", revision: 3, option: "allow", note: null });
-  });
-
-  it("asks for words before asking for changes", async () => {
-    const send = vi.spyOn(sampleClient, "act");
-    const dock = show();
-    await reactAct(async () => void fireEvent.keyDown(dock, { key: "2" }));
-    expect(send).not.toHaveBeenCalled();
-    expect(screen.getByRole("textbox")).toBeInTheDocument();
-  });
-
-  it("says kindly that a changed question was not answered", async () => {
-    const dock = show();
-    vi.spyOn(sampleClient, "act").mockImplementation(async () => {
-      setScene({ factory: tableForTwo({ decisions: [{ ...ask, revision: 4 }, other] }) });
-      throw new Error("stale");
-    });
-    await reactAct(async () => void fireEvent.keyDown(dock, { key: "Enter" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("nothing was decided");
   });
 });

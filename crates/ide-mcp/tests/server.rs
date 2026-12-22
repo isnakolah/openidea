@@ -1106,6 +1106,9 @@ impl ToolRegistry for SessionsRegistry {
     fn accepts_session_nonce(&self, session_nonce: &str) -> bool {
         session_nonce == "live"
     }
+    fn works_in_session_folder(&self, session_nonce: &str, name: &str, path: &Path) -> bool {
+        session_nonce == "live" && name == "echo" && path.ends_with("factory-1")
+    }
     fn call(
         &self,
         project: &Path,
@@ -1142,4 +1145,29 @@ async fn a_sessions_only_server_serves_live_agent_sessions_and_nothing_else() {
     assert_eq!(status, 200, "{body}");
     assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["result"]["tools"][0]["name"], "echo");
     assert_eq!(post(&s, "/mcp", &[&project, "X-OpenIDEA-MCP-Nonce: live"], &list).await.0, 401);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_may_name_its_own_folder_for_a_tool_that_works_there() {
+    let mut s = setup();
+    s.server.take().unwrap().stop();
+    let sessions = ide_mcp::sessions_discovery_path(s.discovery.parent().unwrap().parent().unwrap());
+    let registry = Arc::new(SessionsRegistry(Registry { project: s.project.clone() }));
+    let options = ServerOptions { sessions_only: true, ..Default::default() };
+    s.server =
+        Some(McpServer::start_with(registry, Some(sessions), &tokio::runtime::Handle::current(), options).unwrap());
+    let project = format!("X-OpenIDEA-Project: {}", s.project.display());
+    let bearer = bearer(&s);
+    let ask = async |name: &str, path: &str| {
+        let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+            "params": { "name": name, "arguments": { "projectPath": path } } });
+        let (_, body) = post(&s, "/mcp", &[&bearer, &project, "X-OpenIDEA-MCP-Nonce: live"], &call).await;
+        serde_json::from_str::<Value>(&body).unwrap()
+    };
+    // No window shows the member's worktree: the session's project answers.
+    let own = ask("echo", "/elsewhere/factory-1").await;
+    assert!(own["error"].is_null() && own["result"]["isError"] != true, "{own}");
+    // Another member's folder, and a tool that would work on the project instead, stay refused.
+    assert_eq!(ask("echo", "/elsewhere/factory-2").await["error"]["code"], -32001);
+    assert_eq!(ask("where", "/elsewhere/factory-1").await["error"]["code"], -32001);
 }

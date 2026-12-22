@@ -1,9 +1,10 @@
 /** The Design tab: the design book, its canvas and its history. Only designs, whatever is built. */
 import { useEffect, useRef, useState } from "react";
 import { executeAction } from "@/platform/actions";
+import clsx from "clsx";
 import { useTx } from "@/platform/i18n";
+import { AgentsBar, useInAgentsTab } from "@/workbench/AgentsBar";
 import type { DesignBook } from "@/platform/ipc";
-import { toolWindowService } from "@/workbench/contributions";
 import {
   Button,
   EmptyState,
@@ -16,12 +17,11 @@ import {
   Spinner,
 } from "@/ui";
 import { clock } from "../shared/format";
-import { Avatar } from "../shared/ui";
 import { useFactory } from "../store";
 import { addFiles, addPaths, isDesignFile } from "./addFiles";
 import { BookView, EmptyBook } from "./BookView";
 import { BookCanvas, ChoiceCanvas, COMPARE_MODES, PageCanvas } from "./CanvasView";
-import { COMMENTS_WINDOW } from "./CommentsPanel";
+import { toggleComments } from "./kind";
 import { HistoryView } from "./HistoryView";
 import { commentsOn, entriesOf, isOpen, stepComment, WHOLE_BOOK } from "./model";
 import { BookList, CanvasList, NarrowButton } from "./SideList";
@@ -100,24 +100,25 @@ function Bar({
 }) {
   const tx = useTx();
   const view = useDesign((s) => s.view);
+  const inTab = useInAgentsTab();
   return (
-    <div className={styles.bar} role="toolbar" aria-label={tx("Design book")}>
-      {!isEmpty(book) && view !== "history" && <NarrowButton />}
-      <Icon name="toolwindow-documentation" size={14} />
-      <b className={styles.barTitle}>{tx("Design book")}</b>
-      <SegmentedControl
-        aria-label="View"
-        value={view}
-        options={VIEWS}
-        onChange={(view) => useDesign.setState({ view, compare: null })}
-      />
-      <span className={styles.grow} />
-      {view === "book" && !isEmpty(book) ? (
-        <BookTools book={book} query={query} onQuery={onQuery} />
-      ) : view === "canvas" ? (
-        <CanvasFacts book={book} />
-      ) : null}
-    </div>
+    <AgentsBar>
+      <div className={clsx(styles.bar, inTab && styles.inTab)} role="toolbar" aria-label={tx("Design book")}>
+        {!isEmpty(book) && view !== "history" && <NarrowButton />}
+        <SegmentedControl
+          aria-label="View"
+          value={view}
+          options={VIEWS}
+          onChange={(view) => useDesign.setState({ view, compare: null })}
+        />
+        <span className={styles.grow} />
+        {view === "book" && !isEmpty(book) ? (
+          <BookTools book={book} query={query} onQuery={onQuery} />
+        ) : view === "canvas" ? (
+          <CanvasFacts book={book} />
+        ) : null}
+      </div>
+    </AgentsBar>
   );
 }
 
@@ -160,20 +161,8 @@ function CanvasFacts({ book }: { book: DesignBook }) {
   const options = useDesign(showsOptions);
   const mode = useDesign((s) => s.compareMode);
   const commentsShown = useDesign((s) => s.commentsShown);
-  const task = book.pages.find((p) => p.id === page)?.task ?? null;
   const open = commentsOn(book, page).filter(isOpen);
   const asked = open.filter((c) => c.messages[0]?.author !== "You").length;
-  const here = [...new Set(book.present.filter((p) => p.page === page && p.member !== "You").map((p) => p.member))];
-  const drawing = (name: string) =>
-    book.frames.some((f) => f.page === page && f.holder === name) || page === WHOLE_BOOK || options;
-  const people = (
-    <span className={styles.people} aria-label={tx("On the canvas now")} role="group">
-      {here.map((name) => (
-        <Avatar key={name} name={name} size="small" active={drawing(name)} />
-      ))}
-      <Avatar name="You" size="small" />
-    </span>
-  );
   if (options)
     return (
       <>
@@ -183,12 +172,10 @@ function CanvasFacts({ book }: { book: DesignBook }) {
           options={COMPARE_MODES}
           onChange={(compareMode) => useDesign.setState({ compareMode })}
         />
-        {people}
       </>
     );
   return (
     <>
-      {people}
       {!commentsShown && open.length > 0 && (
         <button
           type="button"
@@ -218,18 +205,13 @@ function CanvasFacts({ book }: { book: DesignBook }) {
             icon="toolwindow-comments"
             title="Design Comments"
             pressed={commentsShown}
-            onClick={() => toolWindowService().toggle(COMMENTS_WINDOW)}
+            onClick={toggleComments}
           />
           {book.savedMs !== null && (
             <span className={styles.fact}>
               <Icon name="check" size={14} />
               {tx`Saved ${clock(book.savedMs)}`}
             </span>
-          )}
-          {task !== null && (
-            <Button size="small" variant="ghost" onClick={() => void executeAction("factory.board.open")}>
-              Back to Work
-            </Button>
           )}
         </>
       )}

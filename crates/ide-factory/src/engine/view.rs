@@ -61,22 +61,19 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
         return hold.text.clone();
     }
     match card.state {
-        TaskState::Planned => match card.people.first() {
-            Some(name) => format!("Starts when {} is free.", state.label(name)),
-            None => stored("Starts when a Builder is free.".into()),
-        },
+        TaskState::Planned if !card.people.is_empty() => "Starts as soon as there is room.".into(),
+        TaskState::Planned => stored("Starts as soon as there is room.".into()),
         TaskState::Building => {
             if let Some(step) = task.step.as_ref().filter(|s| s.ended_ms.is_none()) {
                 return step.text.clone();
             }
             let round = task.rounds.last().map_or(1, |r| r.number);
-            stored(if round > 1 { format!("Round {round}.") } else { talk_line(&task.goal) })
+            stored(if round > 1 { format!("Going over it again, try {round}.") } else { talk_line(&task.goal) })
         }
         TaskState::Testing => {
             let Some(candidate) = task.candidate() else { return stored(String::new()) };
-            let name = format!("Candidate {}", candidate.letter);
             if candidate.state == CandidateState::Passed {
-                return format!("{name} passed. The factory is merging it.");
+                return "Everything passed. Adding it to the product.".into();
             }
             let sum = |state: CheckState| task.checks.iter().filter(|k| k.state == state).count();
             let mut parts = Vec::new();
@@ -90,7 +87,7 @@ pub(crate) fn line(state: &State, task: &TaskRecord) -> String {
                     parts.push(format!("{}{what} {word}", number_word(n, parts.is_empty())));
                 }
             }
-            if parts.is_empty() { format!("{name}.") } else { format!("{name}. {}.", parts.join(", ")) }
+            if parts.is_empty() { "Being tried out.".into() } else { format!("{}.", parts.join(", ")) }
         }
         TaskState::NeedsYou => match state.waiting().find(|d| d.task == Some(card.id)) {
             Some(_)
@@ -251,7 +248,8 @@ pub fn snapshot(state: &State, kind: FactoryKind, host: FactoryHost, now: f64) -
     let mut decisions: Vec<Decision> = state.waiting().cloned().collect();
     decisions
         .extend(state.decisions.iter().rev().filter(|d| d.state == DecisionState::Answered).take(ANSWERED).cloned());
-    let talk: Vec<&Message> = state.messages.iter().filter(|m| m.task.is_none()).collect();
+    let talk: Vec<&Message> =
+        state.messages.iter().filter(|m| m.task.is_none() || m.kind == MessageKind::Told).collect();
     FactorySnapshot {
         project_id: state.project_id.clone(),
         title: state.title.clone(),

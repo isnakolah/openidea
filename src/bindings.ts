@@ -1483,7 +1483,7 @@ export const commands = {
 	plan: Plan,
 	/**  Set after a restart until the person dismisses it. */
 	resumed: ResumeReport | null,
-	/**  The talk with the Lead, newest last. */
+	/**  The talk with the Lead and what it told about tasks, newest last. */
 	leadTalk: Message[],
 	sources: Source[],
 	grants: Grant[],
@@ -1653,12 +1653,12 @@ export const commands = {
 	 *  Starts the window's game out of sight, to be shown as pictures; `from` is the one it takes
 	 *  over from, which ends.
 	 */
-	gameOpen: (width: number, height: number, from: number | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from })),
+	gameOpen: (width: number, height: number, from: number | null, candidate: GameCandidate | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from, candidate })),
 	/**
 	 *  Compiles and imports the window's game; answers whether it has C#. A build that fails is an
 	 *  error listing the compiler's errors.
 	 */
-	gamePrepare: () => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare")),
+	gamePrepare: (candidate: GameCandidate | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare", { candidate })),
 	/**  The game's current frame, as a base64 PNG. */
 	gameScreenshot: (game: number) => typedError<string, IdeError>(__TAURI_INVOKE("game_screenshot", { game })),
 	/**  Lays the game over its placeholder (CSS pixels of the IDE's page), or hides it. */
@@ -1668,7 +1668,7 @@ export const commands = {
 	 *  until `game_set_frame` places it. `from` is the game it takes over from: its state comes along
 	 *  and it goes on showing until `game_stop`; the window's other games end.
 	 */
-	gameStart: (width: number, height: number, from: number | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, events })),
+	gameStart: (width: number, height: number, from: number | null, candidate: GameCandidate | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
 	/**
 	 *  Keeps the game's current picture for a comment pinned on it; answers its digest, or `None`
 	 *  in a project without a factory.
@@ -13704,7 +13704,9 @@ export type FactoryAction = { type: "pause"; reason: string | null } | { type: "
 /**  `revision` is the plan's own ([`Plan::revision`]). */
 { type: "setPlan"; revision: number; change: PlanChange } | { type: "restoreVersion"; version: number } | { type: "answerProposal"; proposal: string; approve: boolean } | { type: "dismissRecap" } | { type: "dismissResumed" } | { type: "cleanUp" } | { type: "post"; task: number | null; text: string; replyTo: string | null; proof: Proof[]; pin: Pin | null } | { type: "editMessage"; message: string; text: string } | 
 /**  Sends the drafted pins of a task as one request: the next round. */
-{ type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
+{ type: "sendPins"; task: number; pins: PinDraft[] } | { type: "resolvePin"; message: string } | { type: "addCriterion"; task: number; text: string; message: string | null } | { type: "pickUp"; delivery: string } | { type: "passOn"; delivery: string; to: string; reason: string } | { type: "blockDelivery"; delivery: string; reason: string } | 
+/**  News for the person, said by the Lead whoever wrote it: they hear one voice. */
+{ type: "tell"; task: number | null; text: string; proof: Proof[] } | { type: "addTask"; task: NewTask } | { type: "editTask"; task: number; revision: number; change: TaskChange } | { type: "orderPlanned"; tasks: number[] } | { type: "setAside"; task: number; reason: string } | { type: "takeBack"; task: number } | { type: "link"; task: number; kind: LinkKind; to: number; message: string | null; note: string | null } | { type: "unlink"; task: number; link: string } | { type: "assign"; task: number; member: string } | { type: "take"; task: number } | { type: "stuck"; task: number; reason: string } | 
 /**  A Builder hands over its work for testing. */
 { type: "handover"; task: number; note: string } | 
 /**  A Tester reports the checks of one candidate; the host refuses one without recorded proof. */
@@ -13836,7 +13838,7 @@ export type FactorySnapshot = {
 	plan: Plan,
 	/**  Set after a restart until the person dismisses it. */
 	resumed: ResumeReport | null,
-	/**  The talk with the Lead, newest last. */
+	/**  The talk with the Lead and what it told about tasks, newest last. */
 	leadTalk: Message[],
 	sources: Source[],
 	grants: Grant[],
@@ -14385,6 +14387,12 @@ export type GameAnswer = {
 /**  What a method of the bridge takes. */
 export type GameArgs = unknown;
 
+/**  A candidate of a factory's task, to be played in place of the project's own game. */
+export type GameCandidate = {
+	task: number,
+	letter: string,
+};
+
 export type GameEvent = 
 /**  Lines the game printed or errors it raised. */
 { type: "output"; text: string; error: boolean } | 
@@ -14400,6 +14408,8 @@ export type GameInfo = {
 	by: string,
 	/**  It is the game of a window's Game tab. */
 	inTab: boolean,
+	/**  The play test that runs in it. */
+	test: string | null,
 	paused: boolean,
 	startedMs: number | null,
 };
@@ -19466,7 +19476,9 @@ export type Message = {
 };
 
 /**  What a message in the task conversation is. */
-export type MessageKind = "text" | "handoff" | "result" | "grant" | "decision" | "change" | "round" | "landed" | "manualEdit" | "notice" | "question";
+export type MessageKind = "text" | "handoff" | "result" | "grant" | "decision" | "change" | "round" | "landed" | "manualEdit" | "notice" | "question" | 
+/**  The Lead tells the person something, in plain words. */
+"told";
 
 export type Meter = {
 	used: number,

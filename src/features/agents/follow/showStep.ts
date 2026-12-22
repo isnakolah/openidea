@@ -17,7 +17,7 @@ import { anchorOf } from "@/workbench/toolwindows/store";
 import { STEP_KIND } from "../model";
 import { useAgents } from "../store";
 import { spotlight } from "./editor";
-import { atLatest, useFollow } from "./followStore";
+import { atLatest, isInPlace, useFollow } from "./followStore";
 import { fileName, toolTarget } from "./model";
 import { canOpen } from "./navigate";
 import { firstChangedLine } from "./ranges";
@@ -102,7 +102,8 @@ export async function openQuietly(path: string, line: number | null): Promise<bo
 async function showCode(step: Step) {
   const path = step.path!;
   const ticket = showing;
-  const text = step.running ? null : await stepText(step);
+  const { task } = useFollow.getState();
+  const text = step.running || !task ? null : await stepText(task, step);
   if (ticket !== showing) return;
   if (!text || text.live) {
     const line = text
@@ -185,6 +186,8 @@ async function show(step: Step) {
 
 export async function showStep(step: Step) {
   showing++;
+  // Its Live view turns the steps itself.
+  if (isInPlace()) return;
   if (step.place !== "code") spotlight(null);
   await show(step).catch((e: unknown) => console.warn("follow: could not show step", step.title, e));
   const s = useFollow.getState();

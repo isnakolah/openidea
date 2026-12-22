@@ -33,6 +33,7 @@ import {
   notifications,
   openFileExternally,
   opensExternally,
+  placeOf,
   pruneClosedOptionWrapperOverrides,
   registerEditorKind,
   resolveFileEditor,
@@ -99,6 +100,11 @@ import {
   splitPane,
   replaceTab,
   swapPane,
+  foldPlaces,
+  findPlace,
+  inputsOf,
+  placeOptions,
+  showInPlace,
   tabOptions,
   togglePin,
   unsplitAll,
@@ -314,6 +320,7 @@ export function tabTitle(input: EditorInput, kinds: EditorKinds): string {
 
 /** The muted second part of a kind's tab label; `undefined` when it has none. */
 export function tabDetail(input: EditorInput, kinds: EditorKinds): string | undefined {
+  if (placeOf(input)) return undefined;
   const kind = kinds.get(input.kind);
   try {
     return kind?.detail?.(input) || undefined;
@@ -324,6 +331,8 @@ export function tabDetail(input: EditorInput, kinds: EditorKinds): string | unde
 
 /** Name on the tab of an editor input: the file name, or what its editor kind calls it. */
 export function tabName(input: EditorInput, kinds: EditorKinds): string {
+  const place = placeOf(input);
+  if (place) return place.title(input);
   if (input.kind === "file") return basename(input.path ?? input.key);
   if (input.kind === "untitled") return untitledTitle(input.path ?? input.key);
   if (input.kind === "virtual")
@@ -337,6 +346,8 @@ export function tabName(input: EditorInput, kinds: EditorKinds): string {
 }
 
 export function tabIcon(input: EditorInput, kinds: EditorKinds): string {
+  const place = placeOf(input);
+  if (place) return place.icon(input);
   if (input.kind === "file") return fileIconName(basename(input.path ?? ""), input.path ?? null);
   if (input.kind === "untitled") return fileIconName(untitledTitle(input.path ?? ""));
   if (input.kind === "virtual") return fileIconName(tabTitle(input, kinds));
@@ -350,6 +361,8 @@ export function tabIcon(input: EditorInput, kinds: EditorKinds): string {
 
 /** A kind's trailing marker (status dot …); `null` when it has none. */
 export function tabTrailing(input: EditorInput, kinds: EditorKinds): ReactNode {
+  const place = placeOf(input);
+  if (place) return place.trailing?.(input) ?? null;
   const kind = kinds.get(input.kind);
   try {
     return kind?.trailing?.(input) ?? null;
@@ -478,7 +491,7 @@ export class EditorController implements SlotHost {
         for (const pane of Object.values(previous.panes))
           for (const tab of pane.tabs) {
             if (!live.has(tab.id)) closedTabs.push(tab);
-            if (!open.has(tab.input.key)) closed.set(tab.input.key, tab.input);
+            for (const input of inputsOf(tab)) if (!open.has(input.key)) closed.set(input.key, input);
           }
         if (!this.replacingProject) {
           const kinds = useContributions.getState().editorKinds;
@@ -515,6 +528,8 @@ export class EditorController implements SlotHost {
       }),
     );
     tabOptions.activateOnClose = editorPrefs().tabs.activateOnClose as typeof tabOptions.activateOnClose;
+    placeOptions.of = (input) => placeOf(input)?.id;
+    placeOptions.holds = (input) => inputDirty(input, useContributions.getState().editorKinds) === true;
     let prevSettings = useProject.getState().settings;
     let prevScope = projectLocation(useProject.getState().project?.root);
     let prevLight = useProject.getState().lightEdit;
@@ -903,7 +918,7 @@ export class EditorController implements SlotHost {
     if (!session) return;
     // Before the documents open: a library source opens read-only.
     for (const path of sessionLibraryFiles(session)) markLibraryFile(path);
-    const state = restoreTabsState(session, fileKey);
+    const state = foldPlaces(restoreTabsState(session, fileKey));
     const kinds = useContributions.getState().editorKinds;
     for (const pane of Object.values(state.panes))
       pane.tabs = pane.tabs.map((tab) => {
@@ -1764,14 +1779,21 @@ export class EditorController implements SlotHost {
       const kinds = useContributions.getState().editorKinds;
       const lifecycle = documentLifecycle(input, kinds);
       const canPreview = !lifecycle || (lifecycle.allowPreview && !documentDirty({ input, lifecycle }));
-      const preview = !!o.preview && previewTabsFor(input, kinds) && canPreview;
+      const place = placeOf(input);
+      const preview = !!o.preview && !place && previewTabsFor(input, kinds) && canPreview;
       if (!activate && preview) return;
       const kind = kinds.get(input.kind);
       let paneId = s.panes[generation.pane] ? generation.pane : activate ? s.activePane : null;
       if (!paneId) return;
       const existingSingleton = o.singleton || kind?.singleton ? findTab(s, input.key, paneId) : null;
+      const held = place && findPlace(s, place.id);
       let tabId: string;
-      if (existingSingleton) {
+      if (held) {
+        paneId = held.paneId;
+        tabId = held.tab.id;
+        s = showInPlace(s, paneId, tabId, input);
+        if (activate) s = activateTab(setActivePane(s, paneId), paneId, tabId);
+      } else if (existingSingleton) {
         tabId = existingSingleton.tab.id;
         if (o.edge) {
           const moved = moveTabToNewSplit(s, existingSingleton.paneId, tabId, paneId, o.edge);
@@ -1902,12 +1924,12 @@ export class EditorController implements SlotHost {
           const tabs = editorPrefs().tabs;
           const r = openTab(s, paneId, input, {
             preview,
-            pinned: o.pinned ?? kind?.pinnedByDefault,
+            pinned: o.pinned ?? (!!place || kind?.pinnedByDefault),
             activate,
             preservePreview: !activate,
             keepPreview: (t) => !isTextInput(t.input),
-            ...(o.index !== undefined
-              ? { index: o.index }
+            ...(place || o.index !== undefined
+              ? { index: o.index ?? 0 }
               : tabs.openAtEnd
                 ? { index: s.panes[paneId]?.tabs.length ?? 0 }
                 : {}),
@@ -1930,7 +1952,7 @@ export class EditorController implements SlotHost {
       if (activate && this.reselectListeners.size && this.activeTabOf(before)?.input.key === input.key) {
         for (const listener of this.reselectListeners) listener(input);
       }
-      const replaced = preview && closedDocuments(before, s, kinds);
+      const replaced = (preview || held) && closedDocuments(before, s, kinds);
       if (replaced && replaced.length) await this.releaseDocuments(replaced).catch((e) => this.documentError(e));
       const canFocus = () => this.isCurrentOpening(generation) && this.activeTabOf()?.id === tabId;
       await this.enforcePaneTabLimit(paneId, activate ? tabId : (useTabs.getState().panes[paneId]?.active ?? tabId));
@@ -2145,7 +2167,8 @@ export class EditorController implements SlotHost {
     const closing = new Map<string, EditorInput>();
     for (const pane of Object.values(current.panes))
       for (const tab of pane.tabs)
-        if (!remaining.has(tab.input.key) && kinds.get(tab.input.kind)?.isBusy) closing.set(tab.input.key, tab.input);
+        for (const input of inputsOf(tab))
+          if (!remaining.has(input.key) && kinds.get(input.kind)?.isBusy) closing.set(input.key, input);
     // Tabs whose ending was confirmed earlier in this close aren't asked about again.
     const busy: EditorInput[] = [];
     for (const input of closing.values()) {
@@ -2543,8 +2566,9 @@ export class EditorController implements SlotHost {
     const srcPane = s.panes[paneId];
     const active = srcPane?.tabs.find((t) => t.id === srcPane.active);
     const kind = active ? useContributions.getState().editorKinds.get(active.input.kind) : undefined;
-    if (active && kind?.singleton) {
-      if (kind.splitInput) {
+    // A place has one tab: splitting takes it along.
+    if (active && (kind?.singleton || placeOf(active.input))) {
+      if (kind?.splitInput) {
         void Promise.resolve(kind.splitInput(active.input)).then((fresh) => {
           if (!fresh || !useTabs.getState().panes[paneId]) return;
           void this.openInput(fresh, { pane: paneId, edge: dir === "row" ? "right" : "bottom", focus: true });
@@ -2724,8 +2748,8 @@ export class EditorController implements SlotHost {
       return this.split(paneId, "row");
     }
     const kind = useContributions.getState().editorKinds.get(tab.input.kind);
-    if (kind?.singleton) {
-      if (kind.splitInput) {
+    if (kind?.singleton || placeOf(tab.input)) {
+      if (kind?.splitInput) {
         void Promise.resolve(kind.splitInput(tab.input)).then((fresh) => {
           if (fresh && useTabs.getState().panes[target]) void this.openInput(fresh, { pane: target, focus: true });
         });

@@ -7,6 +7,7 @@
 
 use crate::clip::Clip;
 use crate::input::key_code;
+use crate::registry::{Who, games};
 use crate::session::{GameEvent, LogLine, Mode, Run, Sent, Session};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use serde::{Deserialize, Serialize};
@@ -497,12 +498,19 @@ struct Seen {
 }
 
 /// Plays `test` in a run of its own and judges it. The C# must be built and the assets imported
-/// (`build::prepare`). Blocks.
-pub fn run(godot: &Path, game: &Path, test: &PlayTest, how: How, cancel: &CancellationToken) -> IdeResult<Report> {
+/// (`build::prepare`). With `shown_as` it draws and is in the list of games meanwhile, to be watched. Blocks.
+pub fn run(
+    godot: &Path,
+    game: &Path,
+    test: &PlayTest,
+    how: How,
+    shown_as: Option<&Who>,
+    cancel: &CancellationToken,
+) -> IdeResult<Report> {
     test.check()?;
     let fps = crate::build::ticks_per_second(game);
     let shots: Vec<u32> = test.expect.iter().filter(|e| e.picture.is_some()).filter_map(|e| e.at).collect();
-    let pictures = draws() && (how.clip || !shots.is_empty());
+    let pictures = draws() && (how.clip || !shots.is_empty() || shown_as.is_some());
     let watch: Vec<(usize, &Expect)> = test.expect.iter().enumerate().filter(|(_, e)| e.picture.is_none()).collect();
     // Watched from the start: the clip marks when a value changed.
     let watched: Vec<Json> = watch
@@ -542,6 +550,7 @@ pub fn run(godot: &Path, game: &Path, test: &PlayTest, how: How, cancel: &Cancel
         }
     })?;
     let from_game = session.listen();
+    let _shown = shown_as.filter(|_| pictures).map(|who| games().show_test(game, session.clone(), who, &test.name));
     // Ten times slower than real time is a game that hangs.
     let deadline = Instant::now()
         + Duration::from_secs(60)

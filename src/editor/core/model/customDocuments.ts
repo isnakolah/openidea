@@ -5,7 +5,7 @@
  * them after the last one goes.
  */
 import type { EditorDocumentLifecycle, EditorInput, EditorKindContribution } from "@/workbench/contributions";
-import { openKeys, paneIds, type TabsState } from "./tabs";
+import { inputsOf, openKeys, paneIds, type TabsState } from "./tabs";
 
 export interface CustomDocument {
   input: EditorInput;
@@ -23,10 +23,10 @@ export function documentLifecycle(input: EditorInput, kinds: Kinds): EditorDocum
 export function customDocuments(s: TabsState, kinds: Kinds): Map<string, CustomDocument> {
   const out = new Map<string, CustomDocument>();
   for (const id of paneIds(s))
-    for (const t of s.panes[id]?.tabs ?? []) {
-      if (out.has(t.input.key)) continue;
-      const lifecycle = documentLifecycle(t.input, kinds);
-      if (lifecycle) out.set(t.input.key, { input: t.input, lifecycle });
+    for (const input of (s.panes[id]?.tabs ?? []).flatMap(inputsOf)) {
+      if (out.has(input.key)) continue;
+      const lifecycle = documentLifecycle(input, kinds);
+      if (lifecycle) out.set(input.key, { input, lifecycle });
     }
   return out;
 }

@@ -24,9 +24,8 @@ import { setContext } from "@/platform/context";
 import { tx as translate, useTx } from "@/platform/i18n";
 import type { DesignComment, DesignPresence } from "@/platform/ipc";
 import { showStatusInfo } from "@/workbench/contributions";
-import { Icon, tooltipAttrs } from "@/ui";
-import { Avatar, personLabel } from "../shared/ui";
-import { useFactory } from "../store";
+import { Icon, Spinner, tooltipAttrs } from "@/ui";
+import { voiceOf } from "../shared/ui";
 import { anchorAt, pinOnScreen, type Anchor } from "./anchor";
 import { Composer } from "./Composer";
 import { stepComment } from "./model";
@@ -233,8 +232,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
       (n) => n.opacity !== 0 && c.x >= n.x && c.x <= n.x + n.width && c.y >= n.y && c.y <= n.y + n.height,
     );
   };
-  const held = (n: CanvasNode) =>
-    showStatusInfo(translate`${personLabel(n.holder!)} holds this frame. Comment on it instead.`);
+  const held = () => showStatusInfo(translate("This frame is being drawn. Comment on it instead."));
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     const target = e.target as Element;
@@ -286,7 +284,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
       if (!g.moved && Math.hypot(dx, dy) < CLICK) return;
       if (!g.moved && !g.ids.length) {
         const node = nodes.find((n) => n.id === g.clicked);
-        if (node?.holder && !node.movable) held(node);
+        if (node?.holder && !node.movable) held();
         gesture.current = null;
         return;
       }
@@ -370,7 +368,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
           ax * by,
           ay * by,
         );
-      } else if (chosen.some((n) => n.holder)) held(chosen.find((n) => n.holder)!);
+      } else if (chosen.some((n) => n.holder)) held();
       else look(panBy(view, -ax * 60, -ay * 60));
       done();
     } else if (e.key.toLowerCase() === "n") {
@@ -497,9 +495,7 @@ export function Canvas({ page, label, nodes, comments, present, backdrop, childr
       })}
       {present.map((p, i) => {
         const at = p.member === "You" ? null : pinOnScreen({ frame: p.frame, x: p.x, y: p.y }, places, view);
-        return (
-          at && <Cursor key={p.member} name={p.member} at={at} color={CURSOR_COLOURS[i % CURSOR_COLOURS.length]!} />
-        );
+        return at && <Cursor key={p.member} at={at} color={CURSOR_COLOURS[i % CURSOR_COLOURS.length]!} />;
       })}
       {thread && !commentsShown && !writing && (
         <Card
@@ -565,8 +561,8 @@ function NodeTitle({
   width: number;
 }) {
   const tx = useTx();
-  const holder = node.holder && node.holder !== "You" ? personLabel(node.holder) : null;
-  const said = [node.title, node.note, holder && tx`Held by ${holder}`].filter(Boolean).join(", ");
+  const held = !!node.holder && node.holder !== "You";
+  const said = [node.title, node.note, held && tx("Being drawn")].filter(Boolean).join(", ");
   return (
     <button
       type="button"
@@ -580,8 +576,8 @@ function NodeTitle({
       {...tooltipAttrs(said, undefined, true)}
     >
       <b>{node.title}</b>
-      {(node.note || holder) && <span>{node.note ?? tx`Held by ${holder}`}</span>}
-      {holder && width > 180 && <Avatar name={node.holder!} size="small" active />}
+      {(node.note || held) && <span>{node.note ?? tx("Being drawn")}</span>}
+      {held && width > 120 && <Spinner size={12} />}
     </button>
   );
 }
@@ -600,7 +596,7 @@ function Pin({ comment, at, open }: { comment: DesignComment; at: Point; open: b
   const tx = useTx();
   const place = usePlace(comment);
   const first = comment.messages[0];
-  const by = personLabel(first?.author ?? "");
+  const by = tx(voiceOf(first?.author ?? ""));
   return (
     <button
       type="button"
@@ -619,13 +615,7 @@ function Pin({ comment, at, open }: { comment: DesignComment; at: Point; open: b
 
 const CURSOR_COLOURS = ["var(--accent)", "var(--success)", "var(--warning)", "var(--danger)"];
 
-function Cursor({ name, at, color }: { name: string; at: Point; color: string }) {
-  const label = useFactory((s) =>
-    personLabel(
-      name,
-      s.factory?.members.find((m) => m.name === name),
-    ),
-  );
+function Cursor({ at, color }: { at: Point; color: string }) {
   return (
     <span
       className={styles.cursor}
@@ -635,7 +625,6 @@ function Cursor({ name, at, color }: { name: string; at: Point; color: string })
       <svg width="14" height="16" viewBox="0 0 14 16">
         <path d="M1 1l12 6-5.5 1.5L5 14z" />
       </svg>
-      <span>{label}</span>
     </span>
   );
 }

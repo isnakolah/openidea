@@ -15,7 +15,9 @@ import {
   isBusy,
   isInterrupted,
   isWaitingForNetwork,
+  REGISTRY_PAGE,
   SESSION_KIND,
+  SWARM_PAGE,
 } from "./model";
 import {
   archiveTask,
@@ -25,18 +27,14 @@ import {
   resumeTask,
   unarchiveTask,
   deleteTask,
-  dockTask,
   forkTask,
   loadEntries,
   openComparison,
   openTask,
-  openTaskInEditorLocation,
   renameTask,
-  setSessionLocation,
   setTasksUnread,
   showImportSessions,
   stopTask,
-  undockTask,
   useAgents,
   updateComposer,
   focusComposer,
@@ -47,41 +45,34 @@ import { focusedSession, inputSession, onSessionFocusChange, taskInFocus } from 
 import { confirmDeleteTasks } from "./deleteTasksDialog";
 import { focusedTaskListSelection, onTaskListSelectionChange } from "./taskListFocus";
 import { clearContext, setContext } from "@/platform/context";
-import { maybeEditorService, notifications } from "@/workbench/contributions";
+import { maybeEditorService, notifications, useAgentPlace, useAgentRevision } from "@/workbench/contributions";
 import { collectBatchTasks, comparisonBatchIdFromKey } from "./compareModel";
 import { defaultAutomationsBackend, openAutomations, refreshAutomations, useAutomations } from "./automationsModel";
 
-/** The Agents tool window's options menu: where conversations open, automated runs, importing sessions. */
+/**
+ * The Agents window's More menu: what the sources of its rows add, then what looks after the
+ * sessions of the project (automations, usage, observability, limits, importing, settings).
+ */
 export function useAgentsHeaderMenu(): MenuItem[] {
-  const location = useAgents((s) => s.sessionLocation);
   const runFilter = useAutomations((s) => s.automatedRunFilter);
-  // A phone shows conversations on its Agents page only (`sessionLocation()`).
   const phone = useFormFactor((s) => s.formFactor === "phone");
+  const docked = useAgents((s) => s.docked);
+  const sources = useAgentPlace((s) => s.sources);
+  useAgentRevision();
+  const theirs = phone ? [] : sources.map((s) => s.more?.() ?? []).filter((items) => items.length > 0);
   return [
-    // A radio pair: check marks only, no action icons beside them.
-    ...(phone
-      ? []
-      : ([
-          {
-            kind: "action",
-            action: "agents.useToolWindow",
-            icon: "",
-            checked: location === "toolWindow",
-          },
-          {
-            kind: "action",
-            action: "agents.useEditor",
-            icon: "",
-            checked: location === "editor",
-          },
-          { kind: "separator" },
-        ] satisfies MenuItem[])),
+    ...theirs.flatMap((items): MenuItem[] => [...items, { kind: "separator" }]),
     {
       kind: "action",
       action: "agents.automations",
       label: "Automations…",
       icon: "clock",
     },
+    ...(docked && !phone
+      ? ([
+          { kind: "action", action: "agents.showUsage", arg: docked, icon: "toolwindow-profiler" },
+        ] satisfies MenuItem[])
+      : []),
     {
       kind: "action",
       action: "agents.openObservability",
@@ -118,6 +109,13 @@ export function useAgentsHeaderMenu(): MenuItem[] {
     },
     { kind: "separator" },
     { kind: "action", action: "agents.importSessions", icon: "download" },
+    ...(phone
+      ? []
+      : ([
+          { kind: "separator" },
+          { kind: "action", action: "file.settings", arg: SWARM_PAGE, label: "Swarm Settings", icon: "swarm" },
+          { kind: "action", action: "file.settings", arg: REGISTRY_PAGE, label: "Agent Settings", icon: "settings" },
+        ] satisfies MenuItem[])),
   ];
 }
 
@@ -266,61 +264,29 @@ export const taskActions: Action[] = [
     },
   },
   {
-    id: "agents.useToolWindow",
-    when: "formFactor != 'phone'",
-    title: "Chat in Tool Window",
-    category: "Agents",
-    icon: "open-in-tool-window",
-    run: () => setSessionLocation("toolWindow"),
-  },
-  {
-    id: "agents.useEditor",
-    when: "formFactor != 'phone'",
-    title: "Chat in Editor",
-    category: "Agents",
-    icon: "editor-only",
-    run: () => setSessionLocation("editor"),
-  },
-  {
-    id: "agents.openTaskInEditor",
-    title: "Open Agent Task in Editor",
-    category: "Agents",
-    hidden: true,
-    run: ({ arg }) => {
-      if (typeof arg === "string") openTaskInEditorLocation(arg);
-    },
-  },
-  {
     id: "agents.openTask",
     title: "Open Agent Task",
     category: "Agents",
     hidden: true,
     run: ({ arg }) => {
       if (typeof arg === "string") openTask(arg);
-      // `{ task, focus: false }`: a click in the task list opens the session and keeps focus there.
-      // `here`: Open Chat Only, which keeps a session of another checkout in this window.
+      // `{ task, focus: false }` shows the session without taking the keyboard from where it is.
       else if (arg && typeof arg === "object" && typeof (arg as { task?: unknown }).task === "string") {
-        const { task, focus, here } = arg as { task: string; focus?: unknown; here?: unknown };
-        openTask(task, here === true ? { focus: focus !== false, here } : { focus: focus !== false });
+        const { task, focus } = arg as { task: string; focus?: unknown };
+        openTask(task, { focus: focus !== false });
       }
     },
   },
-  {
-    id: "agents.dockTask",
-    title: "Open Agent Task in Tool Window",
+  // Where a session shows is no longer a choice: these ids stay for what already calls them.
+  ...["agents.openTaskInEditor", "agents.dockTask"].map((id): Action => ({
+    id,
+    title: "Open Agent Task",
     category: "Agents",
     hidden: true,
     run: ({ arg }) => {
-      if (typeof arg === "string") dockTask(arg);
+      if (typeof arg === "string") openTask(arg);
     },
-  },
-  {
-    id: "agents.undockTask",
-    title: "Open Agent Task in Editor",
-    category: "Agents",
-    hidden: true,
-    run: () => undockTask(),
-  },
+  })),
   {
     id: "agents.copySessionId",
     title: "Copy Agent Session ID",

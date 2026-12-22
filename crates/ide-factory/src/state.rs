@@ -296,7 +296,7 @@ impl State {
                 suggestion: None,
             },
             ledger: Default::default(),
-            book: Default::default(),
+            book: crate::engine::Book { team_edition: crate::setup::TEAM_EDITION, ..Default::default() },
             resumed: None,
             seen_ms: 0.0,
             alive_ms: 0.0,

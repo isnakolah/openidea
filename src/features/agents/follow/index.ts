@@ -9,13 +9,14 @@ import { auxiliaryWindow } from "@/platform/auxWindow";
 import { lazyComponent } from "@/ui";
 import { registerEditorKind, registerStageLine } from "@/workbench/contributions";
 import type { McpUiRequest } from "@/bindings";
+import { activateLive } from "../live";
 import { STEP_KIND } from "../model";
 import { activateFollowController, revealStagedEdit } from "./controller";
 import { followEditorExtensions } from "./editor";
 import { FOLLOWING, isFollowing } from "./followState";
 import { lookAway, useFollow } from "./followStore";
 import { goBack, turnStep } from "./pacer";
-import { StepLine } from "./StepLine";
+import { StageLine } from "./StepLine";
 import type { StepPageData } from "./StepPage";
 
 export function activateFollow(): () => void {
@@ -24,7 +25,8 @@ export function activateFollow(): () => void {
   const disposers = [
     activateFollowController(),
     registerEditorContribution({ id: "agents.follow", extensions: followEditorExtensions }),
-    registerStageLine(StepLine),
+    registerStageLine(StageLine),
+    activateLive(),
     registerEditorKind({
       kind: STEP_KIND,
       component: lazyComponent(() => import("./StepPage").then((m) => m.StepPage)),

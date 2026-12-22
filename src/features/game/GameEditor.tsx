@@ -8,11 +8,12 @@ import { ClipView } from "./ClipView";
 import { clipsOf, viewOf } from "./place";
 import { PlayView } from "./PlayView";
 import { RoundView } from "./RoundView";
-import { readClips, usePlace } from "./source";
+import { readClips, refresh, usePlace } from "./source";
 import styles from "./Game.module.css";
 
 export function GameEditor(_props: { input: EditorInput }) {
   const { detail, factory, chosen, error } = usePlace();
+  useEffect(() => void refresh(), []);
   useEffect(() => {
     if (detail) void readClips(clipsOf(detail).map((c) => c.proof));
   }, [detail]);

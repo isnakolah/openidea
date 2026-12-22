@@ -148,7 +148,7 @@ pub async fn integrate(
         })
         .await?;
     if kind == super::game::kind().id && !left.is_empty() {
-        for result in super::game::results(&running.factory, &project, &left, cancel).await? {
+        for result in super::game::results(&running.factory, &project, &left, None, cancel).await? {
             match result.state {
                 CheckState::Passed => {
                     rechecked.insert(result.check);

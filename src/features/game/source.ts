@@ -64,7 +64,8 @@ export async function refresh(): Promise<void> {
     const [factory, detail] = await Promise.all([source.snapshot(), task === null ? null : source.task(task)]);
     if (mine === turn) usePlace.setState({ factory, detail, error: null });
   } catch (e) {
-    if (mine === turn) usePlace.setState({ error: errorText(e) });
+    // Without a task the tab shows the project's own game, which needs no factory.
+    if (mine === turn) usePlace.setState({ error: task === null ? null : errorText(e) });
   }
 }
 
@@ -77,7 +78,7 @@ export async function goTo(task: number | null, chosen: View | null = null, sour
     ...(source && { source }),
     ...(task !== before.task && { detail: null, clips: new Map() }),
   });
-  if (task !== null) await refresh();
+  await refresh();
 }
 
 /** Reads the clips of `proofs` that were not read yet. */
@@ -97,5 +98,6 @@ export const act = (action: FactoryAction) => usePlace.getState().source.act(act
 
 export const watchFactory = () =>
   onIdeEvent("factoryChanged", () => {
-    if (usePlace.getState().task !== null) void refresh();
+    const { task, factory } = usePlace.getState();
+    if (task !== null || factory !== null) void refresh();
   });

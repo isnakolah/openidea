@@ -30,6 +30,8 @@ pub struct Game {
     pub by: String,
     /// The window whose Game tab shows it.
     pub window: Option<String>,
+    /// The play test that runs in it: it can be watched, and nobody drives or stops it.
+    pub test: Option<String>,
     started_ms: f64,
     used: Mutex<Instant>,
     recording: Mutex<Option<(u32, mpsc::Receiver<Sent>)>>,
@@ -46,6 +48,8 @@ pub struct GameInfo {
     pub by: String,
     /// It is the game of a window's Game tab.
     pub in_tab: bool,
+    /// The play test that runs in it.
+    pub test: Option<String>,
     pub paused: bool,
     pub started_ms: f64,
 }
@@ -131,6 +135,31 @@ pub fn games() -> &'static Registry {
 
 impl Registry {
     pub fn add(&'static self, dir: &Path, session: Arc<Session>, who: &Who) -> Arc<Game> {
+        let game = self.insert(dir, session, who, None);
+        if who.window.is_none() {
+            self.end_when_idle(game.id);
+        }
+        game
+    }
+
+    /// Shows a play test's run to whoever wants to watch, for as long as the answer is kept.
+    pub(crate) fn show_test(
+        &'static self,
+        dir: &Path,
+        session: Arc<Session>,
+        who: &Who,
+        test: &str,
+    ) -> impl Drop + use<> {
+        struct Shown(&'static Registry, u32);
+        impl Drop for Shown {
+            fn drop(&mut self) {
+                self.0.stop(self.1);
+            }
+        }
+        Shown(self, self.insert(dir, session, who, Some(test.to_owned())).id)
+    }
+
+    fn insert(&self, dir: &Path, session: Arc<Session>, who: &Who, test: Option<String>) -> Arc<Game> {
         let started_ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64);
         let game = Arc::new(Game {
             id: self.next.fetch_add(1, Ordering::Relaxed) + 1,
@@ -139,16 +168,12 @@ impl Registry {
             owner: who.owner.clone(),
             by: who.by.clone(),
             window: who.window.clone(),
+            test,
             started_ms,
             used: Mutex::new(Instant::now()),
             recording: Mutex::default(),
         });
-        let mut games = lock(&self.games);
-        games.push(game.clone());
-        drop(games);
-        if who.window.is_none() {
-            self.end_when_idle(game.id);
-        }
+        lock(&self.games).push(game.clone());
         game
     }
 
@@ -174,9 +199,11 @@ impl Registry {
             .ok_or_else(|| IdeError::not_found("The game isn't running."))
     }
 
-    /// The game of `dir` that `owner` runs, else the one in a tab; the newest of each.
+    /// The game of `dir` that `owner` runs, else the one in a tab; the newest of each. Never a
+    /// play test's: its input is the test's own.
     pub fn find(&self, dir: &Path, owner: &str) -> Option<Arc<Game>> {
-        let games: Vec<_> = lock(&self.games).iter().filter(|g| same_dir(&g.dir, dir)).cloned().collect();
+        let games: Vec<_> =
+            lock(&self.games).iter().filter(|g| g.test.is_none() && same_dir(&g.dir, dir)).cloned().collect();
         let game =
             games.iter().rev().find(|g| g.owner == owner).or_else(|| games.iter().rev().find(|g| g.window.is_some()));
         if let Some(game) = game {
@@ -194,6 +221,7 @@ impl Registry {
                 owner: g.owner.clone(),
                 by: g.by.clone(),
                 in_tab: g.window.is_some(),
+                test: g.test.clone(),
                 paused: g.session.paused(),
                 started_ms: g.started_ms,
             })
@@ -279,6 +307,14 @@ impl Game {
     /// Everything a tool or the Game tab asks of a running game: time, input and recordings here,
     /// the rest inside the game (`bridge.gd`). Blocks.
     pub fn drive(&self, method: &str, args: &Json) -> IdeResult<Answer> {
+        // A look from another camera adds nodes; the picture and the log leave the run as it is.
+        let looks =
+            matches!(method, "about" | "log") || method == "shot" && args["camera"].is_null() && args["from"].is_null();
+        if let Some(test) = self.test.as_ref().filter(|_| !looks) {
+            return Err(IdeError::invalid(format!(
+                "The play test \"{test}\" runs in this game: it can only be watched."
+            )));
+        }
         *lock(&self.used) = Instant::now();
         let plain = |value: Json| Ok(Answer { value, picture: None });
         let count = |key: &str, default: u64| args.get(key).and_then(Json::as_u64).unwrap_or(default);

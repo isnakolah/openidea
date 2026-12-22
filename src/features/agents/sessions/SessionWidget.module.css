@@ -1,4 +1,4 @@
-/* One width in every state: the open session's name takes what the places and + leave. */
+/* One width in every state: the name takes what the buttons leave. */
 .control {
   --session-chevron-room: calc(12px + var(--space-2));
   --toolbar-name-width: calc(
@@ -28,18 +28,7 @@
 .plus {
   width: var(--bar-group-button);
 }
-/* The sessions by place; the open one takes the room of its name wherever it stands. */
-.places,
-.open {
-  display: flex;
-  align-self: stretch;
-  align-items: stretch;
-  min-width: 0;
-}
-.places {
-  flex: 1 1 auto;
-}
-/* A recent session: one small state button; its news is its colour and dot. */
+/* What needs you, and what works: one small button each. */
 .slot {
   position: relative;
   display: inline-flex;
@@ -60,50 +49,56 @@
   outline: 2px solid var(--focus-ring-bar);
   outline-offset: -2px;
 }
-.slot[aria-expanded="true"] {
-  background: var(--bg-toolbar-pressed);
-}
 /* Needs you: the one tinted button. */
-.slot_needs,
-.slot_needs:hover,
-.slot_needs[aria-expanded="true"] {
+.needs,
+.needs:hover {
   background: var(--bg-feedback-warning);
   color: var(--warning);
   --icon-color: currentColor;
 }
-.slot_failed {
-  color: var(--danger);
+.popup {
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 2 * var(--space-3)));
+  max-height: min(560px, 80vh);
+  padding-top: 6px;
 }
-.seen {
-  opacity: 0.55;
-  filter: grayscale(1);
+.none {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
 }
-.removed {
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border: 1.5px dashed var(--fg-muted);
-  border-radius: 50%;
+.foot {
+  flex: none;
+  padding: var(--space-1) 6px;
+  border-top: 1px solid var(--border);
 }
-/* Finished and not read yet: a dot on the corner, so the width never changes. */
-.unread {
-  position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--info);
-  box-shadow: 0 0 0 1.5px var(--bg-island);
-  pointer-events: none;
+.all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--radius-selection);
+  background: none;
+  color: var(--fg-strong);
+  font: inherit;
 }
-@media (prefers-reduced-motion: reduce) {
-  .slot {
-    transition: none;
-  }
+.all:hover {
+  background: var(--bg-toolbar-hover);
+}
+.all:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.key {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
 }
 @media (forced-colors: active) {
-  .slot_needs {
+  .needs {
     outline: 1px solid Highlight;
   }
 }

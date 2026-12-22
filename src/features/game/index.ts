@@ -10,15 +10,16 @@ import { Badge, lazyComponent } from "@/ui";
 import {
   notifications,
   notifyTabTitlesChanged,
+  registerAgentSide,
   registerEditorKind,
-  registerToolWindow,
-  toolWindowService,
+  showAgentSide,
 } from "@/workbench/contributions";
 import { draftCount, keepDraft, useComments, type DraftReply } from "./comments";
 import { errorText, goTo, usePlace, watchFactory, type GameSource, type View } from "./source";
 import {
   GAME_KIND,
   runAgentTool,
+  playVersion,
   runGame,
   setPaused,
   showGame,
@@ -28,7 +29,8 @@ import {
   watchChanges,
 } from "./store";
 
-const PINS_WINDOW = "game-comments";
+/** The comments beside the game, in place of the conversation. */
+const PINS_SIDE = "game-comments";
 
 /** `game.place`: `{ task, view?, source? }`; `source` answers for the host (the design's samples). */
 interface PlaceArg {
@@ -49,15 +51,23 @@ async function place(arg: PlaceArg): Promise<void> {
   if (arg.running !== undefined) useGame.setState({ game: arg.running, phase: "running", pictures: true });
   useComments.setState({ pinning: arg.pinning ?? false });
   if (arg.replies) useComments.setState({ replies: arg.replies });
-  if (arg.pinning) toolWindowService().show(PINS_WINDOW, false);
+  if (arg.pinning) showAgentSide(PINS_SIDE);
   await showGame(false);
+}
+
+async function playCandidate({ task, letter }: { task: number; letter: string }): Promise<void> {
+  await goTo(task, "play");
+  const candidate = usePlace.getState().detail?.candidates.find((c) => c.letter === letter);
+  if (!candidate) return;
+  // The tab says why a run failed.
+  await playVersion({ task, letter, commit: candidate.commit }).catch(() => {});
 }
 
 function togglePinning(): void {
   const { pinning } = useComments.getState();
   if (pinning) keepDraft();
   useComments.setState({ pinning: !pinning });
-  if (!pinning) toolWindowService().show(PINS_WINDOW, false);
+  if (!pinning) showAgentSide(PINS_SIDE);
 }
 
 export function activate() {
@@ -80,16 +90,12 @@ export function activate() {
       singleton: true,
       onClose: () => void stopGame().catch(() => {}),
     }),
-    registerToolWindow({
-      id: PINS_WINDOW,
-      title: "Game Comments",
-      icon: "pin",
-      anchor: "right",
-      order: 61,
-      stripe: "onUse",
-      sessionContent: true,
+    registerAgentSide({
+      id: PINS_SIDE,
+      title: "Comments",
+      covers: (input) => input.kind === GAME_KIND,
       component: lazyComponent(() => import("./PinsWindow").then((m) => m.PinsWindow)),
-      useBadge: () => useComments(draftCount) || null,
+      useCount: () => useComments(draftCount),
     }),
     registerActions([
       {
@@ -151,10 +157,18 @@ export function activate() {
         run: ({ arg }) => place((arg ?? {}) as PlaceArg),
       },
       {
+        // A candidate of a factory task, before it lands: `{ task, letter }`.
+        id: "game.playCandidate",
+        title: "Play What Was Built",
+        category: "Game",
+        hidden: true,
+        when: "projectOpen",
+        run: ({ arg }) => playCandidate(arg as { task: number; letter: string }),
+      },
+      {
         id: "game.focus",
         title: "Show Game",
         category: "Game",
-        hidden: true,
         when: "projectOpen",
         run: () => showGame(true),
       },

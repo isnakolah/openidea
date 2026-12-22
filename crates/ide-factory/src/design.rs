@@ -118,6 +118,15 @@ pub fn leave(state: &mut State, member: &str) {
     }
 }
 
+/// Whose doing it was, as the person hears it.
+fn voice(name: &str) -> &'static str {
+    match name {
+        "You" => "You",
+        "Lead" => "The Lead",
+        _ => "The team",
+    }
+}
+
 /// Whoever holds a frame now; a member that left holds nothing.
 fn holder<'a>(state: &'a State, frame: &'a DesignFrame) -> Option<&'a str> {
     frame
@@ -207,7 +216,7 @@ fn save_frame(change: &mut Change<'_>, mut frame: DesignFrame) -> IdeResult<()> 
                     c.state = CommentState::Changed;
                 }
             }
-            note(change, format!("{} changed {}", change.state.label(&author), frame.title), task);
+            note(change, format!("{} changed {}", voice(&author), frame.title), task);
         }
     } else {
         if frame.id.is_empty() {
@@ -216,7 +225,7 @@ fn save_frame(change: &mut Change<'_>, mut frame: DesignFrame) -> IdeResult<()> 
         frame.revision = 1;
         frame.holder = Some(author.clone());
         change.state.design.frames.push(frame.clone());
-        note(change, format!("{} drew {}", change.state.label(&author), frame.title), task);
+        note(change, format!("{} drew {}", voice(&author), frame.title), task);
     }
     present(change, &frame.page, Some(&frame.id), frame.x, frame.y);
     change.tasks.extend(task);
@@ -241,7 +250,7 @@ fn remove_frame(change: &mut Change<'_>, id: &str) -> IdeResult<()> {
     for p in change.state.design.present.iter_mut().filter(|p| p.frame.as_deref() == Some(id)) {
         p.frame = None;
     }
-    note(change, format!("{} removed {}", change.state.label(&change.author()), frame.title), None);
+    note(change, format!("{} removed {}", voice(&change.author()), frame.title), None);
     Ok(())
 }
 
@@ -390,7 +399,7 @@ fn offer(change: &mut Change<'_>, page: &str, question: &str, options: Vec<Choic
         return Err(IdeError::invalid("Recommend one design at most"));
     }
     let task = change.state.design.pages[at].task;
-    note(change, format!("{} asked: {question}", change.state.label(&change.author())), task);
+    note(change, format!("{} asked: {question}", voice(&change.author())), task);
     change.state.design.pages[at].choice = Some(DesignChoice {
         question,
         options,
@@ -454,7 +463,7 @@ fn choose(change: &mut Change<'_>, page: &str, option: &str) -> IdeResult<()> {
     }
     // The task it feeds builds the chosen one.
     let who = change.author();
-    let mut line = format!("{} chose {option}, {}, for {title}", change.state.label(&who), chosen.title);
+    let mut line = format!("{} chose {option}, {}, for {title}", voice(&who), chosen.title);
     if let Some(before) = before.filter(|b| b != option) {
         line.push_str(&format!(" instead of {before}"));
     }
@@ -485,7 +494,7 @@ fn mix(change: &mut Change<'_>, page: &str, text: &str) -> IdeResult<()> {
     // Asked on the canvas, where the Designer works.
     let id = comment(change, page, None, (0.0, 0.0), &text)?;
     let task = change.state.design.pages[at].task;
-    note(change, format!("{} asked for a mix: {text}", change.state.label(&change.author())), task);
+    note(change, format!("{} asked for a mix: {text}", voice(&change.author())), task);
     change.made = Some(id);
     Ok(())
 }
@@ -550,11 +559,7 @@ fn save_entry(change: &mut Change<'_>, mut entry: DesignEntry, why: &str) -> Ide
         f.entry = Some(entry.id.clone());
     }
     if changed {
-        note(
-            change,
-            format!("{} saved version {} of {}", change.state.label(&author), entry.version, entry.name),
-            task,
-        );
+        note(change, format!("{} saved version {} of {}", voice(&author), entry.version, entry.name), task);
     }
     change.made = Some(entry.id.clone());
     match known {
@@ -595,7 +600,7 @@ fn add(change: &mut Change<'_>, paths: Vec<String>) -> IdeResult<()> {
     }
     if added > 0 {
         let files = if added == 1 { "1 file".to_owned() } else { format!("{added} files") };
-        note(change, format!("{} added {files}", change.state.label(&change.author())), None);
+        note(change, format!("{} added {files}", voice(&change.author())), None);
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
 /**
  * The running game. On macOS its picture is a native view over the placeholder that takes no
  * mouse, so the placeholder gets clicks and keys and hands them on; elsewhere, and for a
- * teammate's game, pictures of it show. A game that stands still shows as a picture too, so its
+ * team's game, pictures of it show. A game that stands still shows as a picture too, so its
  * last minute can be looked through and comments pinned on it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -19,40 +19,47 @@ import { gameNative } from "./native";
 import { Bar, CandidateChip, Checks, Where } from "./parts";
 import { Picture } from "./Picture";
 import { middleOf, type Place } from "./pins";
-import { checksOn, current, testerOf } from "./place";
+import { checksOn, current, playerOf, watchedOf, type Watched } from "./place";
 import { ask, errorText, usePlace } from "./source";
-import { rewind, setSizeSource, setSpeed, shot, useGame } from "./store";
+import { playVersion, rewind, setSizeSource, setSpeed, shot, useGame } from "./store";
 import { Track } from "./Track";
 import { usePins } from "./usePins";
 import { VersionsTable, RestoredNote } from "./Versions";
 import styles from "./Game.module.css";
 
-const LIST_MS = 3000;
+/** A play test is over in seconds. */
+const LIST_MS = 1000;
+/** The end of a play test stays in view this long, or until the next one starts. */
+const LINGER_MS = 5000;
 
-/** The game a teammate plays for this task right now. */
-function useWatched(enabled: boolean): GameInfo | null {
-  const { source, detail } = usePlace();
-  const session = detail ? testerOf(detail)?.session : undefined;
-  const [found, setFound] = useState<GameInfo | null>(null);
+/** The game that is played right now: for the tab's task, or anywhere in the project without one. */
+function useWatched(enabled: boolean): (Watched & { over?: boolean }) | null {
+  const { source, detail, factory, task } = usePlace();
+  const [games, setGames] = useState<GameInfo[]>([]);
+  const [last, setLast] = useState<{ task: number | null; watched: Watched; atMs: number } | null>(null);
   useEffect(() => {
-    if (!enabled || !session) return;
+    if (!enabled) return;
     let live = true;
-    const look = () =>
-      source.games().then(
-        (all) => {
-          const game = all.findLast((g) => g.owner === session) ?? null;
-          if (live) setFound((was) => (was?.id === game?.id ? was : game));
-        },
-        () => live && setFound(null),
-      );
+    const seen = (all: GameInfo[]) => {
+      if (!live) return;
+      setGames(all);
+      const watched = watchedOf(all, detail, factory);
+      const atMs = Date.now();
+      setLast((l) => (watched ? { task, watched, atMs } : l && atMs - l.atMs < LINGER_MS ? l : null));
+    };
+    const look = () => source.games().then(seen, () => seen([]));
     void look();
     const timer = setInterval(() => void look(), LIST_MS);
     return () => {
       live = false;
       clearInterval(timer);
     };
-  }, [enabled, session, source]);
-  return enabled && found?.owner === session ? found : null;
+  }, [enabled, source, detail, factory, task]);
+  return useMemo(() => {
+    const now = enabled ? watchedOf(games, detail, factory) : null;
+    if (now || !enabled) return now;
+    return last?.watched.test && last.task === task ? { ...last.watched, over: true } : null;
+  }, [enabled, games, detail, factory, last, task]);
 }
 
 /** What the host-run game printed, and whether it ended. */
@@ -70,18 +77,17 @@ const complain = (title: string) => (e: unknown) =>
 
 export function PlayView({ versions }: { versions?: boolean }) {
   const tx = useTx();
-  const { phase, message, game, pictures, output, claude, takeFocus, paused, speed, stale, kept } = useGame();
+  const { phase, message, game, trial, pictures, output, claude, takeFocus, paused, speed, stale, kept } = useGame();
   const { detail, factory, task } = usePlace();
   const pinning = useComments((s) => s.pinning);
   const shown = usePaneShown();
   const testing = detail?.card.state === "testing";
-  const watched = useWatched(testing && game === null && shown);
   const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const surface = useRef<HTMLDivElement>(null);
   const [steps, setSteps] = useState(0);
   const busy = phase === "building" || phase === "starting";
-  const tester = detail && testerOf(detail);
-  const testerWord = factory?.kind.testerWord ?? tx("Tester");
+  const player = detail && playerOf(detail);
+  const watched = useWatched((task === null || !!player) && game === null && !busy && shown);
 
   // The picture of a game that stands still, taken again after every step.
   const [taken, setTaken] = useState<{ game: number; png: string } | null>(null);
@@ -103,7 +109,7 @@ export function PlayView({ versions }: { versions?: boolean }) {
   const flight = useFlight(game, paused, steps);
   const cover = useGameFrame(pictures ? null : game, stage, shown && !(paused && still));
   const own = usePictures(pictures ? game : null, shown && !paused, hearLog);
-  const theirs = usePictures(watched?.id ?? null, shown);
+  const theirs = usePictures(watched?.game ?? null, shown);
   const input = useInput(game, stage);
 
   useEffect(() => {
@@ -134,7 +140,15 @@ export function PlayView({ versions }: { versions?: boolean }) {
   const pin = useCallback(
     (place: Place) => {
       if (game === null) return;
-      const id = addDraft({ place, target: null, momentMs: gameMs, version, surface: "game", still: null });
+      // A candidate is no version yet.
+      const id = addDraft({
+        place,
+        target: null,
+        momentMs: gameMs,
+        version: trial ? null : version,
+        surface: "game",
+        still: null,
+      });
       const { x, y } = middleOf(place);
       // Only the present can be asked what is where; an earlier picture is only a picture.
       if (looking !== null) return;
@@ -151,7 +165,7 @@ export function PlayView({ versions }: { versions?: boolean }) {
           () => {},
         );
     },
-    [game, gameMs, version, looking, task],
+    [game, gameMs, version, looking, task, trial],
   );
   const pins = usePins();
 
@@ -167,6 +181,17 @@ export function PlayView({ versions }: { versions?: boolean }) {
   const watching = watched !== null && game === null;
   const picture = paused ? (flight?.picture ?? still) : own;
   const overlay = game !== null && (pictures || paused);
+  const playCandidate = candidate && detail && (
+    <Button
+      size="small"
+      variant={watching ? "secondary" : "primary"}
+      icon="run"
+      disabled={busy}
+      onClick={() => void executeAction("game.playCandidate", { task: detail.card.id, letter: candidate.letter })}
+    >
+      Play It Yourself
+    </Button>
+  );
   const pill =
     paused && still
       ? [
@@ -179,7 +204,9 @@ export function PlayView({ versions }: { versions?: boolean }) {
     <>
       <Bar
         controls={
-          watching ? null : (
+          watching && task !== null ? (
+            playCandidate
+          ) : (
             <>
               <IconButton size="small" icon={game === null ? "run" : "restart"} action="game.run" disabled={busy} />
               {game !== null && (
@@ -205,7 +232,13 @@ export function PlayView({ versions }: { versions?: boolean }) {
         state={
           <>
             {busy && <Spinner size={12} />}
-            {watching ? tx`${testerWord} is playing` : words}
+            {!watching
+              ? words
+              : !watched.test
+                ? tx("Playing it now")
+                : watched.over
+                  ? tx`Tried: ${watched.test}`
+                  : tx`Playing it now: ${watched.test}`}
           </>
         }
       >
@@ -222,18 +255,16 @@ export function PlayView({ versions }: { versions?: boolean }) {
             <IconButton size="small" icon="comment-pin" action="game.pin" pressed={pinning} />
           </>
         )}
-        {testing && candidate ? (
+        {trial ? (
+          <Chip selected title={tx("A copy only for you: nobody works in it.")}>
+            {tx`Yours to try, from #${trial.task}`}
+          </Chip>
+        ) : watching && testing && candidate ? (
           <CandidateChip candidate={candidate} />
         ) : (
           version !== null && <Chip>{tx`Version ${version}`}</Chip>
         )}
-        {watching && tester && (
-          <Where
-            title={tx`You are looking at exactly what ${tester.label} is testing. Later edits do not change this.`}
-          >
-            {tx`Exactly what ${tester.label} is testing`}
-          </Where>
-        )}
+        {watching && watched.test !== null && <Where>{tx("Faster than real time")}</Where>}
       </Bar>
       {versions && <RestoredNote />}
       {game !== null && message && (
@@ -250,7 +281,7 @@ export function PlayView({ versions }: { versions?: boolean }) {
       <div ref={setStage} className={styles.stage}>
         <div ref={surface} className={styles.surface}>
           {watching ? (
-            <Picture src={theirs} alt={tx`The game as ${tester?.label ?? testerWord} plays it`} />
+            <Picture src={theirs} alt={tx("The game as it is played now")} />
           ) : overlay ? (
             <Picture
               src={picture}
@@ -269,12 +300,34 @@ export function PlayView({ versions }: { versions?: boolean }) {
               <EmptyState
                 title={phase === "failed" ? tx("The game didn't start") : tx("The game isn't running")}
                 actions={
-                  <Button size="small" variant="primary" onClick={() => void executeAction("game.run")}>
-                    {tx("Run Game")}
-                  </Button>
+                  trial ? (
+                    <>
+                      <Button size="small" variant="primary" onClick={() => void executeAction("game.run")}>
+                        Play It Yourself
+                      </Button>
+                      <Button size="small" onClick={() => void playVersion(null).catch(() => {})}>
+                        {tx("Run the Project’s Game")}
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {playCandidate}
+                      <Button
+                        size="small"
+                        variant={playCandidate ? "secondary" : "primary"}
+                        onClick={() => void executeAction("game.run")}
+                      >
+                        {playCandidate ? tx("Run the Project’s Game") : tx("Run Game")}
+                      </Button>
+                    </>
+                  )
                 }
               >
-                {message && <pre className={styles.problem}>{message}</pre>}
+                {message ? (
+                  <pre className={styles.problem}>{message}</pre>
+                ) : (
+                  player && tx("When the game is played to try it out, you see it here.")
+                )}
               </EmptyState>
             )
           )}
@@ -311,7 +364,9 @@ export function PlayView({ versions }: { versions?: boolean }) {
           <section>
             <h2>{tx("How this is tested")}</h2>
             <p>
-              {tx`The ${testerWord} presses the same keys a player would. Every run is recorded, so the proof is a clip you can play and pause.`}
+              {tx(
+                "It is tried with the same keys a player would press. Every run is recorded, so you can play and pause it.",
+              )}
             </p>
           </section>
         </div>

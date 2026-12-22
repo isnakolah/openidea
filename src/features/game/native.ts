@@ -4,6 +4,7 @@
  */
 import { Channel } from "@tauri-apps/api/core";
 import { call, callDesktop, commands } from "@/platform/ipc";
+import type { GameCandidate } from "@/platform/ipc";
 import type { GameInput, Kept } from "./model";
 
 export type GameEvent = { type: "output"; text: string; error: boolean } | { type: "exited"; message: string };
@@ -24,18 +25,25 @@ export interface GameAnswer {
 }
 
 export const gameNative = {
-  /** Compiles and imports the game; false when it has no C#. */
-  prepare: () => call(commands.gamePrepare()),
-  start: (width: number, height: number, from: number | null, onEvent: (e: GameEvent) => void) =>
+  /** Compiles and imports the game, or a candidate's in a copy of its own; false when it has no C#. */
+  prepare: (candidate: GameCandidate | null) => call(commands.gamePrepare(candidate)),
+  start: (
+    width: number,
+    height: number,
+    from: number | null,
+    candidate: GameCandidate | null,
+    onEvent: (e: GameEvent) => void,
+  ) =>
     callDesktop<{ game: number; kept: Kept | null }>("game_start", {
       width: Math.round(width),
       height: Math.round(height),
       from,
+      candidate,
       events: new Channel<GameEvent>(onEvent),
     }),
   /** Runs it out of sight, to be shown as pictures. */
-  open: (width: number, height: number, from: number | null) =>
-    call(commands.gameOpen(Math.round(width), Math.round(height), from)),
+  open: (width: number, height: number, from: number | null, candidate: GameCandidate | null) =>
+    call(commands.gameOpen(Math.round(width), Math.round(height), from, candidate)),
   stop: (game: number) => callDesktop<void>("game_stop", { game }),
   close: async (game: number) => void (await call(commands.gameClose(game))),
   /** Every running game of the project, the agents' too. */

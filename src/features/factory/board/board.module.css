@@ -582,3 +582,8 @@
 .startOver > .problem {
   color: var(--danger);
 }
+
+/* All is well: beside the tools, out of the way. What is held stays at the start of the row. */
+.flow-good {
+  margin-inline-start: auto;
+}

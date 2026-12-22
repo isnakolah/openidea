@@ -69,6 +69,8 @@ pub struct Book {
     pub briefings: Vec<Briefing>,
     /// Where every card was in the last of them.
     pub briefed: BTreeMap<u32, TaskState>,
+    /// The edition of the default team it has taken over.
+    pub team_edition: u32,
 }
 
 /// The inverse of one change by the Lead. It takes back only what still is as the Lead left it.
@@ -190,6 +192,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         A::PickUp { delivery } => talk::pick_up(c, &delivery),
         A::PassOn { delivery, to, reason } => talk::pass_on(c, &delivery, &to, &reason),
         A::BlockDelivery { delivery, reason } => talk::block(c, &delivery, &reason),
+        A::Tell { task, text, proof } => talk::tell(c, task, &text, proof),
 
         A::AddTask { task } => work::add(c, task),
         A::EditTask { task, revision, change } => work::edit(c, task, revision, change),
@@ -392,6 +395,7 @@ pub fn settle(c: &mut Change<'_>) {
     if c.state.external == ExternalMode::Inspect {
         return;
     }
+    team::take_over_defaults(c.state);
     team::sync(c);
     if c.state.paused && c.state.book.limit_pause && limits::stop(c.state).is_none() {
         let _ = go_on(c);
@@ -437,8 +441,8 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
         (K::StartWork { member }, O::Done) => work::started(c, effect.task, member, None, None, None),
         (K::StartWork { member }, O::Failed { reason }) => {
             if gave_up && let Some(task) = effect.task {
-                let label = c.state.label(member);
-                work::hold_and_ask(c, task, &format!("{label} could not be started three times: {reason}"));
+                tracing::warn!(member, reason, "a member could not be started");
+                work::hold_and_ask(c, task, &format!("The work could not be started, three times in a row: {reason}"));
             }
         }
         (K::Wake { member, deliveries }, O::Done | O::Started { .. }) => {
@@ -500,7 +504,7 @@ pub fn outcome(c: &mut Change<'_>, effect: &Effect, outcome: EffectOutcome, gave
             let what = match kind {
                 K::Integrate { candidate } => format!("merging candidate {candidate}"),
                 K::RestoreVersion { version } => format!("going back to Version {version}"),
-                K::StartWork { member } => format!("the last step of {}", c.state.label(member)),
+                K::StartWork { .. } => "the last step".into(),
                 _ => "a step".into(),
             };
             let text =

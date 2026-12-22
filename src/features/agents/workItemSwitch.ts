@@ -91,9 +91,8 @@ export async function moveWindowTo(
     const then: CheckoutArrival = { action: ARRIVE_ACTION, arg: { ...arrival, task: session.id } };
     return switchCheckout(place, label, undefined, then);
   }
-  const s = useAgents.getState();
-  const previousChat = s.sessionLocation === "toolWindow" ? s.docked : null;
-  if (s.sessionLocation === "toolWindow") openTask(session.id, { focus: false });
+  const previousChat = useAgents.getState().docked;
+  openTask(session.id, { focus: false });
   const switched = await switchCheckout(place, label, () => whenTaskLoaded(session.id));
   if (!switched && previousChat && previousChat !== session.id) openTask(previousChat, { focus: false });
   return switched;
@@ -106,8 +105,7 @@ export async function switchToWorkItem(item: WorkItem, mode: SwitchMode = "works
   const session = task ?? leadTask(item);
   if (!session) return;
   if (mode === "chat") {
-    // Open Chat Only: the one way a chat is shown away from its checkout, when asked for by name.
-    openTask(session.id, { here: true });
+    openTask(session.id);
     return;
   }
   const place = session.cwd;

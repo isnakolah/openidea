@@ -6,9 +6,8 @@ import type { LinkKind, TaskDetail, TaskLink } from "@/platform/ipc";
 import { Button, Icon, Input, Menu, Select, type MenuItem } from "@/ui";
 import { MessageText } from "../shared/Message";
 import { clock } from "../shared/format";
-import { Avatar, SizeTag, StateTag, Tag, TaskRef } from "../shared/ui";
+import { SizeTag, StateTag, Tag, TaskRef } from "../shared/ui";
 import { act, useFactory } from "../store";
-import { showMessage } from "./open";
 import styles from "./task.module.css";
 
 const WORD: Record<LinkKind, string> = {
@@ -107,8 +106,8 @@ function Middle({ detail, merged }: { detail: TaskDetail; merged: TaskLink[] }) 
                 <Tag tone={r === detail.rounds.at(-1) ? "accent" : "quiet"}>{tx`Round ${r.number}`}</Tag>{" "}
                 {candidate
                   ? candidate.state === "returned" || candidate.state === "replaced"
-                    ? tx`Candidate ${candidate.letter}, sent back`
-                    : tx`Candidate ${candidate.letter}`
+                    ? tx`Try ${candidate.letter}, not right yet`
+                    : tx`Try ${candidate.letter}`
                   : tx`Being built since ${clock(r.askedMs)}`}
               </p>
               {r.asked.map((text) => (
@@ -251,20 +250,13 @@ function Log({ detail }: { detail: TaskDetail }): ReactNode {
       </header>
       <ul>
         {lines.map((l) => {
-          const member = detail.people.find((m) => m.name === l.by);
           return (
             <li key={l.id} className={l.removed ? styles.removed : undefined}>
               <time>{clock(l.atMs)}</time>
-              <Avatar name={l.by} member={member} size="small" />
               <span>
                 <b>{tx(WORD[l.kind])}</b> {l.task === null ? l.title : <TaskRef id={l.task} title={l.title} />}
                 {l.note && ` · ${l.note}`}
               </span>
-              {l.message && (
-                <button type="button" className={styles.link} onClick={() => void showMessage(l.message!)}>
-                  {tx("Show the message")}
-                </button>
-              )}
               {l.removed ? <em>{tx("removed")}</em> : <Change detail={detail} link={l} />}
             </li>
           );

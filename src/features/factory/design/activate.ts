@@ -2,13 +2,16 @@ import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
 import { useProject } from "@/platform/project";
 import { lazyComponent } from "@/ui";
-import { editorService, registerEditorKind, registerToolWindow, toolWindowService } from "@/workbench/contributions";
+import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
 import { useFactory } from "../store";
+import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
+import { commentsOn, isOpen } from "./model";
 import {
   loadBook,
   openComment,
   openOnCanvas,
   openPage,
+  pageOf,
   setNarrow,
   startDesign,
   useDesign,
@@ -16,12 +19,9 @@ import {
   wantBook,
 } from "./state";
 
-const DESIGN_KIND = "factory.design";
-const COMMENTS_WINDOW = "factory-design-comments";
-
 const DesignEditor = lazyComponent(() => import("./DesignEditor").then((m) => m.DesignEditor));
-const CommentsPanel = lazyComponent<{ id: string }>(() => import("./CommentsPanel").then((m) => m.CommentsPanel));
-const CommentsActions = lazyComponent<{ id: string }>(() => import("./CommentsPanel").then((m) => m.CommentsActions));
+const CommentsPanel = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsPanel));
+const CommentsActions = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsActions));
 
 /** What to show in the tab: a page, an entry on its canvas, or a comment. */
 interface OpenDesignArg {
@@ -48,16 +48,13 @@ export function activateDesign(): () => void {
       restorable: true,
       keepAlive: true,
     }),
-    registerToolWindow({
-      id: COMMENTS_WINDOW,
-      title: "Design comments",
-      icon: "comment-pin",
-      anchor: "right",
-      order: 64,
-      stripe: "onUse",
+    registerAgentSide({
+      id: COMMENTS_SIDE,
+      title: "Comments",
+      covers: (input) => input.kind === DESIGN_KIND,
       component: CommentsPanel,
-      headerActions: CommentsActions,
-      appliesToProject: async () => useFactory.getState().factory != null,
+      Tools: CommentsActions,
+      useCount: () => useDesign((s) => (s.book ? commentsOn(s.book, pageOf(s)).filter(isOpen).length : 0)),
     }),
     registerActions([
       {
@@ -83,7 +80,7 @@ export function activateDesign(): () => void {
         category: "Software Factory",
         icon: "toolwindow-comments",
         when: hasFactory,
-        run: () => toolWindowService().toggle(COMMENTS_WINDOW),
+        run: toggleComments,
       },
       {
         id: "factory.design.toggleList",

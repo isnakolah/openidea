@@ -17,6 +17,8 @@ const STOP: &str = "stop";
 const ALLOW: &str = "allow";
 const DECLINE: &str = "decline";
 const RETRY: &str = "retry";
+/// The person says it in their own words, whatever was offered. It never allows anything by itself.
+const OWN: &str = "own";
 /// Choosing it moves the project to its next stage.
 const NEXT_STAGE: &str = "next-stage";
 
@@ -130,7 +132,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
     });
     d.options = vec![
         option(KEEP, "Keep", "It lands as the next version.", true),
-        option(CHANGES, "Ask for changes", "Your words start a new round.", false),
+        option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
         option(STOP, "Stop", "Work ends. What was built is kept aside.", false),
     ];
     d.blocks = c.state.tasks.values().filter(|o| o.card.after.contains(&task)).map(|o| o.card.id).collect();
@@ -143,8 +145,8 @@ pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
     if c.state.waiting().any(|d| d.kind == DecisionKind::Stuck && d.task == task) {
         return;
     }
-    let name = task.map_or_else(|| "The work".into(), |t| format!("#{t}"));
-    let mut d = blank(DecisionKind::Stuck, task, format!("{name} can't go on by itself. What now?"));
+    let name = task.map_or_else(|| "any further".into(), |t| format!("any further with #{t}"));
+    let mut d = blank(DecisionKind::Stuck, task, format!("I can't get {name} on my own. What should I do?"));
     d.why = Some(why.into());
     d.options = vec![
         option(RETRY, "Try again", "From the last saved step.", false),
@@ -158,12 +160,8 @@ pub(super) fn stuck(c: &mut Change<'_>, task: Option<u32>, why: &str) {
 
 /// A request for access that only the person may answer. The member goes on meanwhile.
 pub(super) fn about_grant(c: &mut Change<'_>, g: &Grant, why: &str) {
-    let label = c.state.label(&g.by);
-    let mut d = blank(
-        DecisionKind::Protected,
-        Some(g.task),
-        format!("Allow {label} to {} {}?", g.action.to_lowercase(), g.target),
-    );
+    let mut d =
+        blank(DecisionKind::Protected, Some(g.task), format!("May I {} {}?", g.action.to_lowercase(), g.target));
     d.id = grant_decision(&g.id);
     d.why = Some(format!("{} It reaches you because {why}.", g.why.trim()));
     d.impact = vec!["Only for this task.".into(), "Other work goes on while this waits.".into()];
@@ -232,7 +230,7 @@ pub(super) fn ask(c: &mut Change<'_>, new: NewDecision) -> IdeResult<()> {
     } else {
         vec![
             option(ALLOW, "Allow", "", false),
-            option(CHANGES, "Ask for changes", "Your words go to the Lead.", false),
+            option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
             option(DECLINE, "Decline", "", false),
         ]
     };
@@ -277,13 +275,15 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
         DecisionState::Answered => return Err(IdeError::invalid("This question already has its answer.")),
         DecisionState::Withdrawn => return Err(IdeError::invalid("This question no longer needs an answer.")),
     }
-    let option = d.options.iter().find(|o| o.id == chosen).cloned().ok_or_else(|| {
+    let own = chosen == OWN && c.is_person();
+    let option = d.options.iter().find(|o| o.id == chosen).cloned();
+    if option.is_none() && !own {
         let ids: Vec<&String> = d.options.iter().map(|o| &o.id).collect();
-        IdeError::invalid(format!("“{chosen}” is not one of the answers: {}", listed(&ids)))
-    })?;
+        return Err(IdeError::invalid(format!("“{chosen}” is not one of the answers: {}", listed(&ids))));
+    }
     let note = note.map(|n| n.trim().to_owned()).filter(|n| !n.is_empty());
-    if chosen == CHANGES && note.is_none() {
-        return Err(IdeError::invalid("Say what to change"));
+    if (chosen == CHANGES || own) && note.is_none() {
+        return Err(IdeError::invalid(if own { "Say what you want instead" } else { "Say what to change" }));
     }
     let now = c.now_ms;
     let record = &mut c.state.decisions[at];
@@ -292,9 +292,10 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     record.answered_ms = Some(now);
     record.revision += 1;
 
-    let text = match &note {
-        Some(note) => format!("{}: {note}", option.label),
-        None => format!("{}.", option.label.trim_end_matches('.')),
+    let text = match (&option, &note) {
+        (Some(option), Some(note)) => format!("{}: {note}", option.label),
+        (Some(option), None) => format!("{}.", option.label.trim_end_matches('.')),
+        (None, note) => note.clone().unwrap_or_default(),
     };
     let message = talk::say(c, d.task, MessageKind::Decision, "You", &text);
     if let Some(m) = c.state.message_mut(&message) {
@@ -313,7 +314,7 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
             let candidate = d.id.rsplit('-').next().unwrap_or_default().to_owned();
             match chosen {
                 KEEP => work::keep(c, task, &candidate)?,
-                CHANGES => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
+                CHANGES | OWN => work::ask_changes(c, task, note.as_deref().unwrap_or_default())?,
                 _ => work::set_aside(c, task, "You stopped it. What was built is kept.")?,
             }
             return Ok(());

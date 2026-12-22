@@ -1,17 +1,18 @@
 import { gzipSync } from "node:zlib";
 import * as phoneRoute from "@/phone/route";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { registerActions } from "@/platform/actions";
 import { commands, emitLocalIdeEvent } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { setContext } from "@/platform/context";
 import { deferred } from "@/test/deferred";
-import { EditorShownProvider } from "@/workbench/contributions";
+import { EditorShownProvider, pickAgent, useAgentPlace } from "@/workbench/contributions";
 import { useFormFactor } from "@/platform/formFactor";
 import { hideContextMenu, useContextMenuStore } from "@/ui";
 import type { AgentProvider, AgentChange, AgentCommit, AgentEntry, AgentTask } from "@/bindings";
 import { AgentsView } from "./AgentsView";
+import { activateOwnSource } from "./place/ownSource";
 import { SessionEditor } from "./SessionEditor";
 import { conversationRows } from "./session/conversationRows";
 import { CHANGES_KIND, changesKey, entriesKey, SESSION_KIND, sessionKey, type SubagentEntry } from "./model";
@@ -351,7 +352,6 @@ beforeEach(() => {
   ]);
   useAgents.setState({
     loaded: true,
-    sessionLocation: "editor",
     homeOpen: false,
     tasks: new Map([task("A"), task("B")].map((t) => [t.id, t])),
     entries: new Map(backend.entries),
@@ -2842,19 +2842,22 @@ describe("session state across tasks and hosts", () => {
   it("returns to the task conversation when the docked task changes after opening a subagent", async () => {
     const dispose = registerActions(taskActions);
     try {
-      useAgents.setState({ docked: "A", sessionLocation: "toolWindow" });
+      onTestFinished(activateOwnSource());
+      pickAgent("session:A");
       render(<AgentsView />);
-      fireEvent.click(screen.getByRole("button", { name: /Explore task A/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Explore task A/ }));
       expect(await screen.findByText("Child answer")).toBeInTheDocument();
       expect(screen.queryByRole("textbox", { name: "Message" })).not.toBeInTheDocument();
-      act(() => useAgents.setState({ docked: "B" }));
+      act(() => pickAgent("session:B"));
       expect(await screen.findByText("Answer B")).toBeInTheDocument();
       expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
-      expect(screen.queryByText("Child answer")).not.toBeInTheDocument();
+      // The other one stays as it was left, behind the one shown.
+      const shown = document.querySelector<HTMLElement>("[data-agents-conversation]:not([aria-hidden])")!;
+      expect(within(shown).queryByText("Child answer")).not.toBeInTheDocument();
       expect(
-        screen.queryByText("Subagents take their instructions from the agent that started them."),
+        within(shown).queryByText("Subagents take their instructions from the agent that started them."),
       ).not.toBeInTheDocument();
-      expect(document.querySelector(`.${styles.subagentBar}`)).toBeNull();
+      expect(shown.querySelector(`.${styles.subagentBar}`)).toBeNull();
     } finally {
       dispose();
     }
@@ -2872,7 +2875,8 @@ describe("session state across tasks and hosts", () => {
         repo: null,
       },
     ];
-    useAgents.setState({ docked: "A", sessionLocation: "toolWindow" });
+    onTestFinished(activateOwnSource());
+    pickAgent("session:A");
     render(<AgentsView />);
     await screen.findByText("Answer A");
     const message = screen.getByRole("textbox", { name: "Message" });
@@ -2918,7 +2922,8 @@ describe("session state across tasks and hosts", () => {
     });
     view.unmount();
     viewport = 150;
-    useAgents.setState({ docked: "A", sessionLocation: "toolWindow" });
+    const leave = activateOwnSource();
+    pickAgent("session:A");
     const dock = render(<AgentsView />);
     await screen.findByText("Answer A");
     expect(stream().scrollTop).toBe(stick ? height - viewport : 230);
@@ -2934,7 +2939,8 @@ describe("session state across tasks and hosts", () => {
     expect(stream().scrollTop).toBe(stick ? height - viewport : 230);
     dock.unmount();
     viewport = 400;
-    useAgents.setState({ docked: null });
+    useAgentPlace.setState({ picked: null });
+    leave();
     render(<SessionEditor input={input("A")} />);
     await screen.findByText("Answer A");
     expect(stream().scrollTop).toBe(stick ? height - viewport : 230);
@@ -3686,7 +3692,7 @@ describe("batch import", () => {
   const b = session("b", "Second");
   beforeEach(() => {
     backend.external = [a, b];
-    useAgents.setState({ sessionLocation: "toolWindow", docked: null });
+    useAgents.setState({ docked: null });
   });
 
   it("opens the task when importing one session", async () => {
@@ -3793,7 +3799,7 @@ describe("fork external session", () => {
         updatedMs: 0,
       },
     ];
-    useAgents.setState({ sessionLocation: "toolWindow", docked: null });
+    useAgents.setState({ docked: null });
     await act(() => forkExternalSession("claude", "a", "/work/app"));
     expect(backend.forked).toEqual([["claude", "a", "/work/app"]]);
     expect(useAgents.getState().docked).toBe("forked-a");
@@ -3871,7 +3877,6 @@ describe("import sessions dialog", () => {
 
   it("imports the selected session and opens it", async () => {
     backend.external = sessions;
-    useAgents.setState({ sessionLocation: "toolWindow" });
     open();
     await listed("Login fix");
     fireEvent.click(row(/Login fix/));
@@ -3885,7 +3890,6 @@ describe("import sessions dialog", () => {
 
   it("imports several with ⌘-click and opens none", async () => {
     backend.external = sessions;
-    useAgents.setState({ sessionLocation: "toolWindow" });
     open();
     await listed("Login fix");
     fireEvent.click(row(/Login fix/));

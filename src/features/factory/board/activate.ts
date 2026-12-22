@@ -8,14 +8,19 @@ import {
   registerEditorKind,
   registerOverlay,
   registerStatusItem,
-  registerToolWindow,
+  AGENTS_WINDOW,
+  editorService,
+  pickAgent,
   toolWindowService,
 } from "@/workbench/contributions";
-import { focusMessageBox } from "../shared/Message";
+import { AllLive } from "../place/AllLive";
+import { writeToLead } from "../place/Conversation";
+import { LEAD_ROW } from "../place/rows";
+import { TEAM_TAB } from "../place/source";
+import { ALL_LIVE } from "../place/views";
 import { act, useFactory } from "../store";
 import { BoardEditor } from "./Board";
-import { LeadHeader, LeadPanel } from "./Lead";
-import { isFixed, waitingDecisions } from "./model";
+import { isFixed } from "./model";
 import { startAnnouncing } from "./notify";
 import { PlanEditor } from "./Plan";
 import { askBeforeQuit, resumeAfterQuit } from "./leaving";
@@ -23,74 +28,27 @@ import { QuitDialog } from "./Quit";
 import { sessionWork } from "./sessions";
 import { FactoryActivity, FactoryAttention } from "./Status";
 import { BOARD, keepTabs, openTab, PLAN } from "./tabs";
-import { TeamHeader, TeamPanel } from "./Team";
+import { TeamEditor } from "./Team";
 import { keepKept } from "./kept";
 import { useTeamView } from "./teamView";
 import { usePlanView } from "./planView";
 import { setView } from "./view";
-
-const LEAD = "factory-lead";
-const TEAM = "factory-team";
-
-/** How many questions wait; the stripe says so also while the window is hidden. */
-const useWaiting = () => useFactory((s) => (s.factory ? waitingDecisions(s.factory).length || null : null));
-
-/** The caret goes to the box once the panel is drawn. */
-function write(tries = 20) {
-  if (focusMessageBox() || tries === 0) return;
-  requestAnimationFrame(() => write(tries - 1));
-}
 
 const changeable = () => {
   const { factory } = useFactory.getState();
   return !!factory && !isFixed(factory);
 };
 
-/** Tool windows of the factory: registered while the project has one. */
-function keepWindows(): () => void {
-  let remove: (() => void) | null = null;
+/** Whether the project has a factory, for keys and menus; while another checkout is read, what was known stays. */
+function keepContext(): () => void {
   const follow = () => {
     const { factory } = useFactory.getState();
-    // While another checkout is read, what is there stays.
-    if (factory === undefined) return;
-    setContext("factoryOpen", factory !== null);
-    if (factory && !remove) {
-      const off = [
-        registerToolWindow({
-          id: LEAD,
-          title: "Lead",
-          icon: "toolwindow-comments",
-          anchor: "right",
-          order: 1,
-          size: 360,
-          component: LeadPanel,
-          headerActions: LeadHeader,
-          useBadge: useWaiting,
-        }),
-        registerToolWindow({
-          id: TEAM,
-          title: "Team",
-          icon: "people",
-          anchor: "right",
-          order: 3,
-          size: 360,
-          component: TeamPanel,
-          headerActions: TeamHeader,
-        }),
-      ];
-      remove = () => off.forEach((d) => d());
-    } else if (!factory && remove) {
-      remove();
-      remove = null;
-    }
+    if (factory !== undefined) setContext("factoryOpen", factory !== null);
   };
   follow();
-  const off = useFactory.subscribe((s, before) => {
-    if (!!s.factory !== !!before.factory || s.factory === null) follow();
-  });
+  const off = useFactory.subscribe((s, before) => s.factory !== before.factory && follow());
   return () => {
     off();
-    remove?.();
     setContext("factoryOpen", false);
   };
 }
@@ -118,6 +76,22 @@ export function activateBoard(): () => void {
       singleton: true,
       keepAlive: true,
       pinnedByDefault: true,
+    }),
+    registerEditorKind({
+      kind: ALL_LIVE,
+      component: AllLive,
+      title: () => tx("All Live"),
+      icon: () => "people",
+      restorable: true,
+      singleton: true,
+    }),
+    registerEditorKind({
+      kind: TEAM_TAB,
+      component: TeamEditor,
+      title: () => tx("Team"),
+      icon: () => "people",
+      restorable: true,
+      singleton: true,
     }),
     registerStatusItem({
       id: "factory.attention",
@@ -177,15 +151,15 @@ export function activateBoard(): () => void {
       {
         id: "factory.lead.open",
         title: "Lead",
-        description: "The Lead's update, your conversation with it and what waits for you",
+        description: "Your conversation with the Lead and what waits for you",
         category: "Software Factory",
         icon: "toolwindow-comments",
         keywords: ["ask", "update", "decision", "question"],
         when: "factoryOpen",
         run: ({ arg }) => {
-          const writing = (arg as { write?: boolean } | undefined)?.write === true;
-          toolWindowService().show(LEAD, !writing);
-          if (writing) write();
+          if ((arg as { write?: boolean } | undefined)?.write) return writeToLead(null);
+          pickAgent(LEAD_ROW, { quiet: true });
+          toolWindowService().show(AGENTS_WINDOW, true);
         },
       },
       {
@@ -199,23 +173,19 @@ export function activateBoard(): () => void {
         run: ({ arg }) => {
           const member = (arg as { member?: string } | undefined)?.member;
           if (member !== undefined) useTeamView.setState({ member });
-          toolWindowService().show(TEAM, true);
+          return editorService().openInput({ kind: TEAM_TAB, key: TEAM_TAB }, { focus: true });
         },
       },
       {
         id: "factory.message",
-        title: "Write to the Team",
-        description: "Puts the caret in the message box on screen, or in the Lead's",
+        title: "Write to the Lead",
+        description: "Puts the caret in the message box: about the open task, or about the whole work",
         category: "Software Factory",
         keywords: ["message", "ask", "chat"],
         when: "factoryOpen",
         // The same key goes to a line in the editor and to the prompt of an ordinary session.
         keyWhen: "factoryOpen && !editorFocus && !agentSessionFocus",
-        run: () => {
-          if (focusMessageBox()) return;
-          toolWindowService().show(LEAD, false);
-          write();
-        },
+        run: () => writeToLead(useFactory.getState().openTask),
       },
       {
         id: "factory.pause",
@@ -239,7 +209,7 @@ export function activateBoard(): () => void {
     ]),
     registerOverlay({ id: "factory.quit", component: QuitDialog }),
     resumeAfterQuit(),
-    keepWindows(),
+    keepContext(),
     keepTabs(),
     keepKept(),
     startAnnouncing(),

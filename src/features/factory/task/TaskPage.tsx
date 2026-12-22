@@ -1,18 +1,15 @@
-/** The tab of a task: its brief, its candidate, its decision, its result, or why its place can't be shown. */
-import { lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
+/** What the agents' tab shows of a task: its page, its live work, its changes, its history or a proof. */
+import { createElement, lazy, Suspense, useEffect, useRef, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { TaskDetail } from "@/platform/ipc";
 import { Button, Spinner } from "@/ui";
-import type { EditorInput } from "@/workbench/contributions";
-import { Note } from "../shared/ui";
+import { showAgentView, useAgentPlace, type EditorInput } from "@/workbench/contributions";
+import { taskRow } from "../place/rows";
+import { liveOf } from "../place/views";
 import { loadTask, useFactory } from "../store";
-import { BriefPage } from "./BriefPage";
-import { CandidatePage, ReturnedPage } from "./CandidatePage";
-import { BackToWork } from "./parts";
-import { DecisionPage } from "./DecisionPage";
-import { AwayPage, DonePage } from "./DonePage";
 import { landOn, usePlace } from "./open";
-import { pageOf, tabKey, type TaskTab } from "./places";
+import { Overview } from "./Overview";
+import { tabKey, type TaskTab } from "./places";
 import { useRead } from "./proof";
 import styles from "./task.module.css";
 
@@ -27,10 +24,28 @@ const Waiting = () => (
   </div>
 );
 
-function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode {
+/** What is done on the task at this moment; the session changes with the step, the view stays. */
+function LivePage({ task }: { task: number }) {
   const tx = useTx();
+  const Live = useAgentPlace((s) => s.live?.Live);
+  const session = useFactory((s) => {
+    const card = s.factory?.cards.find((c) => c.id === task);
+    return s.factory && card ? liveOf(s.factory, card)?.session : undefined;
+  });
+  if (!session || !Live)
+    return (
+      <div className={styles.lost}>
+        <p>{tx("Nothing is being done on this right now")}</p>
+        <Button size="small" onClick={() => showAgentView(taskRow(task), "overview")}>
+          Show How It Stands
+        </Button>
+      </div>
+    );
+  return createElement(Live, { session });
+}
+
+function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode {
   const factory = useFactory((s) => s.factory);
-  const { id } = detail.card;
   switch (tab.view) {
     case "history":
       return <HistoryPage detail={detail} />;
@@ -38,41 +53,8 @@ function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode
       return <LinksPage detail={detail} />;
     case "changes":
       return <ChangesPage detail={detail} letter={tab.letter} against={tab.against ?? null} grant={tab.grant} />;
-    case "candidate":
-      return <CandidatePage detail={detail} />;
     default:
-      break;
-  }
-  const branch = factory?.delegation.branch ?? "main";
-  switch (pageOf(detail, factory?.host)) {
-    case "brief":
-      return (
-        <>
-          <Note tone="info" action={<BackToWork />}>
-            {detail.card.state === "planned"
-              ? tx`#${id} has not started, so it has no worktree yet. You are still on ${branch}.`
-              : tx`#${id} is being built. This is what was agreed.`}
-          </Note>
-          <BriefPage detail={detail} />
-        </>
-      );
-    case "candidate":
-      return <CandidatePage detail={detail} />;
-    case "returned":
-      return <ReturnedPage detail={detail} />;
-    case "decision":
-      return <DecisionPage detail={detail} />;
-    case "done":
-      return (
-        <>
-          <Note tone="info" action={<BackToWork />}>
-            {tx`#${id} is done. This is the version that was accepted. You are still on ${branch}.`}
-          </Note>
-          <DonePage detail={detail} />
-        </>
-      );
-    case "away":
-      return <AwayPage detail={detail} />;
+      return factory ? <Overview detail={detail} factory={factory} /> : <Waiting />;
   }
 }
 
@@ -103,10 +85,11 @@ function Page({ tab, children }: { tab: TaskTab; children: ReactNode }) {
 
 export function TaskPage({ input }: { input: EditorInput }) {
   const tab = input.data as TaskTab;
+  if (tab.view === "live") return <LivePage task={tab.task} />;
   if (tab.view === "proof" && tab.proof)
     return (
       <Page tab={tab}>
-        <ProofPage proof={tab.proof} />
+        <ProofPage proof={tab.proof} task={tab.task} />
       </Page>
     );
   return <OfTask tab={tab} />;
@@ -117,11 +100,6 @@ function OfTask({ tab }: { tab: TaskTab }) {
   const detail = useFactory((s) => s.details.get(tab.task));
   // A restored tab reads its task again; one opened from the board has it.
   const read = useRead(detail ? null : `${tab.task}`, () => loadTask(tab.task));
-  useEffect(() => {
-    if (tab.view !== "place") return;
-    // The panel follows the tab: its conversation is this task's.
-    useFactory.setState((s) => (s.openTask === tab.task ? s : { openTask: tab.task, following: null }));
-  }, [tab.task, tab.view]);
   if (!detail)
     return read.state === "failed" ? (
       <div className={styles.lost} role="alert">

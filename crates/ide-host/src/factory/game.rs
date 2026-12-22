@@ -5,6 +5,7 @@ use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::{CheckResult, CheckState, Factory, FactoryKind, Proof, ProofKind, TaskCheck};
 use ide_game::build;
 use ide_game::play::{self, How, Outcome, PlayTest, Report};
+use ide_game::registry::Who;
 use std::path::{Path, PathBuf};
 
 /// What a game supplies to the factory.
@@ -70,7 +71,7 @@ pub async fn prove(
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<Proof>> {
     let mut proof: Vec<Proof> = Vec::new();
-    for result in results(factory, root, checks, cancel).await? {
+    for result in results(factory, root, checks, None, cancel).await? {
         for p in result.proof {
             if !proof.iter().any(|known| known.digest == p.digest) {
                 proof.push(p);
@@ -82,15 +83,17 @@ pub async fn prove(
 
 /// Plays the candidate checked out at `root` (its exact commit, nothing uncommitted) and answers
 /// for every check whether a play test proved it. A check no play test names stays not run.
+/// `shown_as` is who plays, for the Game tab.
 pub async fn results(
     factory: &Factory,
     root: &Path,
     checks: &[TaskCheck],
+    shown_as: Option<Who>,
     cancel: &CancellationToken,
 ) -> IdeResult<Vec<CheckResult>> {
     let (from, token) = (root.to_owned(), cancel.clone());
     let texts: Vec<String> = checks.iter().map(|c| c.text.clone()).collect();
-    let played = tokio::task::spawn_blocking(move || play_all(&from, &texts, &token))
+    let played = tokio::task::spawn_blocking(move || play_all(&from, &texts, shown_as.as_ref(), &token))
         .await
         .map_err(|e| IdeError::internal(e.to_string()))?;
     let reports = match played {
@@ -135,7 +138,12 @@ enum Unplayed {
     Error(IdeError),
 }
 
-fn play_all(root: &Path, checks: &[String], cancel: &CancellationToken) -> Result<Vec<Report>, Unplayed> {
+fn play_all(
+    root: &Path,
+    checks: &[String],
+    shown_as: Option<&Who>,
+    cancel: &CancellationToken,
+) -> Result<Vec<Report>, Unplayed> {
     if let Some(why) = missing_runner(root) {
         return Err(Unplayed::NoRunner(why));
     }
@@ -149,7 +157,7 @@ fn play_all(root: &Path, checks: &[String], cancel: &CancellationToken) -> Resul
             continue;
         }
         let how = How { clip: true, update: false };
-        out.push(play::run(&godot, &game, &test, how, cancel).map_err(|e| match e.kind {
+        out.push(play::run(&godot, &game, &test, how, shown_as, cancel).map_err(|e| match e.kind {
             ide_core::error::ErrorKind::Cancelled => Unplayed::Error(e),
             _ => Unplayed::Broken(e.message),
         })?);

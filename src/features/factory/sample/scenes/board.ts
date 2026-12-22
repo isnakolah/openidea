@@ -1,7 +1,7 @@
 /** The board, the Lead, the team and the plan, as the design's screens show them. */
 import { executeAction } from "@/platform/actions";
 import type { FactorySnapshot, Member, Message } from "@/platform/ipc";
-import { toolWindowService } from "@/workbench/contributions";
+import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { useFactory } from "../../store";
 import { at, busy, member, team } from "../people";
@@ -33,7 +33,7 @@ function scene(now: string, factory: FactorySnapshot, over: Partial<Scene> & { s
     open: async () => {
       await executeAction("factory.board.open");
       if (side) await executeAction(side);
-      else toolWindowService().hide("factory-lead");
+      else toolWindowService().hide(AGENTS_WINDOW);
       await open?.();
     },
   };
@@ -84,7 +84,7 @@ function Briefing(): Scene {
     leadTalk: [
       handled("h1", "09:20", "Provider did not answer. Approved fallback took over."),
       handled("h2", "09:40", "#43 failed twice. New approach, moved to Builder 3."),
-      handled("h3", "10:08", "Memory was filling up. A fourth Builder is held."),
+      handled("h3", "10:08", "Memory was filling up. The next one is held."),
       said("q1", "You", "10:11", "Why is #43 taking so long?"),
       said(
         "a1",
@@ -197,10 +197,11 @@ function Morning(): Scene {
   });
   return scene("08:30", {
     ...f,
+    leadTalk: [],
     setAside: [],
     columns: columns({ building: 3, testing: 2, needsYou: 3 }),
     cards: [
-      card(53, { line: "Next, when a Builder is free." }),
+      card(53, { line: "Next, as soon as there is room." }),
       card(46, { order: 1, line: "After #52, which touches the same layout files." }),
       card(51, { order: 2, line: "After the release, where the Lead planned it." }),
       card(52, {
@@ -756,7 +757,7 @@ function Resume(): Scene {
       decisions: [],
       usage: { ...f.usage, spendUsd: meter(28, 60) },
       cards: [
-        card(52, { line: "When a Builder is free." }),
+        card(52, { line: "As soon as there is room." }),
         card(47, {
           state: "building",
           checksTotal: 0,
@@ -878,7 +879,7 @@ function Reconnect(): Scene {
       setAside: [],
       cards: f.cards.map((c) =>
         c.id === 42
-          ? { ...c, line: "Candidate A. Tester 1 picked it up at 09:59.", checksPassed: 1, checksFailed: 0 }
+          ? { ...c, line: "Being tried out since 09:59.", checksPassed: 1, checksFailed: 0 }
           : c.id === 45
             ? { ...c, checksPassed: 0 }
             : c.id === 50
@@ -909,7 +910,7 @@ function Closed(): Scene {
     {
       ...f,
       cards: [
-        coinCard(9, { next: true, line: "Starts when Builder 1 is free." }),
+        coinCard(9, { next: true, line: "Starts as soon as there is room." }),
         coinCard(8, { order: 1, line: "After #9.", after: [9] }),
         coinCard(10, { order: 2, line: "After #7, so each coin makes one sound.", after: [7] }),
         coinCard(7, {

@@ -9,7 +9,8 @@ use base64::Engine as _;
 use ide_command::desktop_command;
 use ide_core::{IdeError, IdeResult};
 use ide_game::registry::{self, Kept, Who, games};
-use ide_game::{GameEvent, GameInput, Mode, Run, build};
+use ide_game::{GameEvent, GameInput, Mode, Run};
+use ide_host::mcp::game::commands::{GameCandidate, game_folder};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State, WebviewWindow};
 
@@ -38,14 +39,13 @@ pub async fn game_start(
     width: u32,
     height: u32,
     from: Option<u32>,
+    candidate: Option<GameCandidate>,
     events: Channel<GameEvent>,
 ) -> IdeResult<GameStarted> {
     if !cfg!(target_os = "macos") {
         return Err(IdeError::unavailable("A game's live picture shows on macOS only."));
     }
-    let root = state.host.project(window.label())?.root.clone();
-    let game = build::find_game(&root)
-        .ok_or_else(|| IdeError::not_found("This project has no Godot game (no project.godot in it)."))?;
+    let game = game_folder(&state.host, window.label(), candidate.as_ref()).await?;
     let label = window.label().to_owned();
     let app = tauri::Manager::app_handle(&window).clone();
     for old in games().remove_window_but(&label, from) {

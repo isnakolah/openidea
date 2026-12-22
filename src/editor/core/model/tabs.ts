@@ -8,7 +8,9 @@
  *  - new tabs open right of the active tab; closing activates the left
  *    neighbour (or the right one / the most recently used, per settings);
  *  - splits form a tree of rows / columns; an emptied pane collapses away
- *    unless it is the last one.
+ *    unless it is the last one;
+ *  - a tab of a place (`contributions/place.ts`) changes what it shows and keeps
+ *    what it showed before behind it.
  */
 import type { EditorInput } from "@/workbench/contributions";
 
@@ -17,6 +19,8 @@ export interface Tab {
   input: EditorInput;
   preview: boolean;
   pinned: boolean;
+  /** What a place's tab showed before, most recent first: still mounted. */
+  behind?: readonly EditorInput[];
 }
 
 export interface Pane {
@@ -50,6 +54,18 @@ const MAX_CLOSED = 50;
 
 /** Editor Tabs › "When the current tab is closed, activate": set from settings by the controller. */
 export const tabOptions: { activateOnClose: "mru" | "left" | "right" } = { activateOnClose: "left" };
+/** Which place shows an input, and whether it has unsaved changes: set by the controller. */
+export const placeOptions: {
+  of: (input: EditorInput) => string | undefined;
+  holds: (input: EditorInput) => boolean;
+} = { of: () => undefined, holds: () => false };
+
+/** Views a place keeps mounted behind the one it shows, besides those with unsaved changes. */
+const KEPT_BEHIND = 5;
+
+/** Everything a tab holds: what it shows, then what is behind it. */
+export const inputsOf = (tab: Tab): readonly EditorInput[] => (tab.behind ? [tab.input, ...tab.behind] : [tab.input]);
+
 let seq = 0;
 const nextId = (p: string) => `${p}${++seq}`;
 
@@ -94,8 +110,62 @@ export function paneIds(s: TabsState): string[] {
 /** Every distinct input key open in any pane. */
 export function openKeys(s: TabsState): Set<string> {
   const keys = new Set<string>();
-  for (const p of Object.values(s.panes)) for (const t of p.tabs) keys.add(t.input.key);
+  for (const p of Object.values(s.panes)) for (const t of p.tabs) for (const i of inputsOf(t)) keys.add(i.key);
   return keys;
+}
+
+/** The tab of place `place`. */
+export function findPlace(s: TabsState, place: string): { paneId: string; tab: Tab } | null {
+  for (const id of paneIds(s)) {
+    const tab = s.panes[id]?.tabs.find((t) => placeOptions.of(t.input) === place);
+    if (tab) return { paneId: id, tab };
+  }
+  return null;
+}
+
+/** Shows `input` in tab `tabId`, over what it showed. A tab of its own that `input` had goes. */
+export function showInPlace(s: TabsState, paneId: string, tabId: string, input: EditorInput): TabsState {
+  let next = s;
+  for (const id of paneIds(s)) {
+    const pane = next.panes[id];
+    const own = pane?.tabs.filter((t) => t.id !== tabId && t.input.key === input.key) ?? [];
+    if (own.length) next = removeTabs(next, id, new Set(own.map((t) => t.id)), false);
+  }
+  const pane = paneOf(next, paneId);
+  return withPane(next, {
+    ...pane,
+    tabs: pane.tabs.map((t) => {
+      if (t.id !== tabId) return t;
+      if (t.input.key === input.key) return t.input === input ? t : { ...t, input: { ...t.input, ...input } };
+      const behind = [t.input, ...(t.behind ?? [])]
+        .filter((i) => i.key !== input.key)
+        .filter((i, n) => n < KEPT_BEHIND || placeOptions.holds(i));
+      return { ...t, input, behind };
+    }),
+  });
+}
+
+/** One tab per place: a session saved before the place existed has one for each of its views. */
+export function foldPlaces(s: TabsState): TabsState {
+  let next = s;
+  const kept = new Map<string, string>();
+  const active = s.panes[s.activePane]?.active;
+  const order = paneIds(s).flatMap((id) => s.panes[id]!.tabs);
+  // The one in front is the one that stays.
+  for (const tab of [...order.filter((t) => t.id === active), ...order]) {
+    const place = placeOptions.of(tab.input);
+    if (place && !kept.has(place)) kept.set(place, tab.id);
+  }
+  for (const id of paneIds(s)) {
+    const pane = next.panes[id];
+    if (!pane) continue;
+    const extra = pane.tabs.filter((t) => {
+      const place = placeOptions.of(t.input);
+      return !!place && kept.get(place) !== t.id;
+    });
+    next = removeTabs(next, id, new Set(extra.map((t) => t.id)), false);
+  }
+  return next;
 }
 
 /** Replays live tabs into the saved layout, retaining their slots and the launch target. */
@@ -109,7 +179,8 @@ export function mergeSessionTabs(current: TabsState, restored: TabsState): TabsS
   if (active) live.set(active.input.key, active);
   let next = restored;
   for (const tab of live.values()) {
-    let found = findTab(next, tab.input.key, restored.activePane);
+    const place = placeOptions.of(tab.input);
+    let found = findTab(next, tab.input.key, restored.activePane) ?? (place ? findPlace(next, place) : null);
     let opening = tab;
     // Put the launch target in the saved active pane without collapsing its saved source pane.
     if (tab === active && found && found.paneId !== restored.activePane) {
@@ -141,7 +212,9 @@ export function mergeSessionTabs(current: TabsState, restored: TabsState): TabsS
     const savedId = found.tab.id;
     next = withPane(next, {
       ...pane,
-      tabs: pane.tabs.map((t) => (t.id === savedId ? { ...t, id: tab.id, input: tab.input } : t)),
+      tabs: pane.tabs.map((t) =>
+        t.id === savedId ? { ...t, id: tab.id, input: tab.input, behind: tab.behind ?? t.behind } : t,
+      ),
       active: pane.active === savedId ? tab.id : pane.active,
       mru: pane.mru.map((id) => (id === savedId ? tab.id : id)),
     });
@@ -276,12 +349,14 @@ export function togglePin(s: TabsState, paneId: string, tabId: string, unpinToEn
   return withPane(s, { ...pane, tabs: rest });
 }
 
-function removeTabs(s: TabsState, paneId: string, ids: Set<string>): TabsState {
+/** `reopens`: whether the tabs can be opened again with Reopen Closed Tab. */
+function removeTabs(s: TabsState, paneId: string, ids: Set<string>, reopens = true): TabsState {
   if (!ids.size) return s;
   let pane = paneOf(s, paneId);
   const closed: ClosedTab[] = [];
   pane.tabs.forEach((t, index) => {
-    if (ids.has(t.id) && !t.input.skipReopen) closed.push({ input: t.input, paneId, index, pinned: t.pinned });
+    if (reopens && ids.has(t.id) && !t.input.skipReopen)
+      closed.push({ input: t.input, paneId, index, pinned: t.pinned });
   });
   const tabs = pane.tabs.filter((t) => !ids.has(t.id));
   const mru = pane.mru.filter((id) => !ids.has(id));
@@ -375,7 +450,13 @@ export function closeKey(s: TabsState, key: string): TabsState {
   for (const id of paneIds(s)) {
     const pane = next.panes[id];
     if (!pane) continue;
-    next = removeTabs(next, id, new Set(pane.tabs.filter((t) => t.input.key === key).map((t) => t.id)));
+    // A place goes back to what it showed before.
+    const uncovered = pane.tabs.map((t) => {
+      const [input, ...behind] = inputsOf(t).filter((i) => i.key !== key);
+      return !t.behind || !input || behind.length === t.behind.length ? t : { ...t, input, behind };
+    });
+    if (uncovered.some((t, i) => t !== pane.tabs[i])) next = withPane(next, { ...pane, tabs: uncovered });
+    next = removeTabs(next, id, new Set(uncovered.filter((t) => t.input.key === key).map((t) => t.id)));
   }
   return next;
 }

@@ -7,7 +7,7 @@ import { SessionEditor } from "./SessionEditor";
 import { SESSION_KIND, sessionKey } from "./model";
 import { extractSessionAssets } from "./sessionAssetsModel";
 import { caretOf, textOf, typeIn } from "./composerTesting";
-import { connect, disconnect, useAgents } from "./store";
+import { connect, disconnect } from "./store";
 
 const backend = vi.hoisted(() => ({
   channel: null as { onmessage: (event: AgentEvent) => void } | null,
@@ -117,7 +117,6 @@ beforeEach(async () => {
   streamed = "Answer 29";
   commits = 0;
   vi.mocked(extractSessionAssets).mockClear();
-  useAgents.setState({ sessionLocation: "editor" });
   await connect();
 });
 afterEach(() => {

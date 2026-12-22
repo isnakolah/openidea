@@ -1,50 +1,31 @@
 import { describe, expect, it } from "vitest";
+import type { TaskDetail } from "@/platform/ipc";
 import { setNow } from "../shared/format";
 import { at } from "../sample/people";
-import { ROOT } from "../sample/task-files";
-import { task41, task43Away, task47, task50 } from "../sample/task-others";
-import { BRANCH, task42 } from "../sample/task42";
-import { phases } from "./Conversation";
+import { task41, task47, task50 } from "../sample/task-others";
+import { task42 } from "../sample/task42";
 import { traceOf } from "./history";
-import { offerFor } from "./offer";
-import { awayBecause, checkState, inFolder, openingOf, pageOf, pictureOf, tabKey } from "./places";
-import { CHUNK, earlier, including, newest, sticks } from "./window";
+import { checkState, inFolder, pictureOf, tabKey } from "./places";
+import { wayOf } from "./standing";
 
-const on = { connected: true };
-const off = { connected: false };
 setNow(at("11:00"));
 
-describe("where a task opens", () => {
-  it("follows the Builder in the worktree while it is built", () => {
-    expect(openingOf(task42("09:30"), on)).toEqual({
-      type: "checkout",
-      path: ROOT,
-      target: BRANCH,
-      follow: "Builder-1",
-    });
+describe("how far a task is", () => {
+  const way = (detail: TaskDetail) => wayOf(detail).map((s) => s.state);
+
+  it("goes from planned to done, one step at a time", () => {
+    expect(way(task47())).toEqual(["now", "later", "later", "later"]);
+    expect(way(task42("09:30"))).toEqual(["done", "now", "later", "later"]);
+    expect(way(task42("10:10"))).toEqual(["done", "done", "now", "later"]);
+    expect(way(task41())).toEqual(["done", "done", "done", "done"]);
   });
 
-  it("goes to the candidate and its Tester while it is tested", () => {
-    const detail = task42("10:10");
-    expect(openingOf(detail, on)).toMatchObject({ type: "checkout", follow: "Tester-1" });
-    expect(pageOf(detail, on)).toBe("candidate");
+  it("is being built again after it came back", () => {
+    expect(way(task42("10:24"))).toEqual(["done", "now", "later", "later"]);
   });
 
-  it("opens a page without leaving this checkout for the others", () => {
-    for (const detail of [task47(), task41(), task50()]) expect(openingOf(detail, on)).toEqual({ type: "page" });
-    expect([task47(), task41(), task50()].map((d) => pageOf(d, on))).toEqual(["brief", "done", "decision"]);
-  });
-
-  it("shows what the Tester saw when it came back", () => {
-    expect(pageOf(task42("10:24"), on)).toBe("returned");
-  });
-
-  it("stays here and says why when the place can't be reached", () => {
-    const away = task43Away();
-    expect(openingOf(away, off)).toEqual({ type: "page" });
-    expect([awayBecause(away, off), pageOf(away, off)]).toEqual(["host", "away"]);
-    const gone = { ...away, workspace: { ...away.workspace, state: "reclaimed" as const, path: null } };
-    expect([awayBecause(gone, on), pageOf(gone, on)]).toEqual(["reclaimed", "away"]);
+  it("waits where it stood when it asks", () => {
+    expect(way(task50())).toContain("asks");
   });
 });
 
@@ -65,40 +46,12 @@ describe("candidates", () => {
   });
 });
 
-describe("the offer to go along", () => {
-  it("comes when the task moves on, not when it is opened", () => {
-    const testing = task42("09:59");
-    expect(offerFor(undefined, testing)).toBeNull();
-    expect(offerFor(testing, testing)).toBeNull();
-    expect(offerFor(task42("09:30"), testing)).toEqual({
-      task: 42,
-      state: "testing",
-      member: "Tester-1",
-      candidate: "A",
-    });
-    expect(offerFor(task42("10:55"), task42("10:58"))).toBeNull();
-  });
-});
-
 describe("history", () => {
-  it("says who did what, with what it left behind", () => {
+  it("says what was done, in order, without who", () => {
     const trace = traceOf(task42("10:58"));
-    expect(trace[0]!.text).toBe("Lead asked Builder 1: Please implement mobile checkout using the approved layout");
-    expect(trace.find((e) => e.candidate === "B" && e.who === "Builder-1")?.text).toBe(
-      "Builder 1 handed over candidate B",
-    );
+    expect(trace[0]!.text).toBe("Please implement mobile checkout using the approved layout");
+    expect(trace.find((e) => e.candidate === "B" && e.who === "Builder-1")?.text).toBe("Built, try B");
     expect(trace.map((e) => e.atMs)).toEqual([...trace.map((e) => e.atMs)].sort((a, b) => a - b));
-  });
-
-  it("adds up building, testing and merging to the whole time", () => {
-    const parts = phases(task42("10:58"));
-    expect(parts.map((p) => [p.phase, p.ms / 60_000])).toEqual([
-      ["building", 46],
-      ["testing", 18],
-      ["building", 25],
-      ["testing", 14],
-      ["merging", 3],
-    ]);
   });
 });
 
@@ -107,19 +60,5 @@ describe("protected files", () => {
     expect(inFolder("src/payments/rules/hold.ts", "src/payments/rules/**")).toBe(true);
     expect(inFolder("src/payments/rules.ts", "src/payments/rules/**")).toBe(false);
     expect(inFolder("a.ts", "a.ts")).toBe(true);
-  });
-});
-
-describe("a long conversation", () => {
-  it("opens on the newest and brings the ones before on demand", () => {
-    const shown = newest(1_000);
-    expect(shown.from).toBe(1_000 - CHUNK);
-    expect(earlier(shown).from).toBe(1_000 - 2 * CHUNK);
-    expect(including(shown, 100).from).toBe(90);
-    expect(including(shown, 990)).toBe(shown);
-  });
-
-  it("goes along only at the end and while nothing is written", () => {
-    expect([sticks(true, false), sticks(true, true), sticks(false, false)]).toEqual([true, false, false]);
   });
 });

@@ -212,7 +212,7 @@ export const paymentRule = decision("d50", "Allow the change to the payment rule
   why: "This changes a payment rule, so it is yours to decide.",
   impact: ["Changes hold.ts: 8 lines added, 7 removed. Proposed, not applied."],
   options: [
-    { id: "allow", label: "Allow for #50 only", detail: "It starts when a Builder is free.", recommended: true },
+    { id: "allow", label: "Allow for #50 only", detail: "It starts as soon as there is room.", recommended: true },
     { id: "changes", label: "Ask for changes", detail: null, recommended: false },
     { id: "decline", label: "Decline", detail: "The rule stays as it is.", recommended: false },
   ],
@@ -241,10 +241,10 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
     flow: { state: "flowing", doneToday: 1, sentBack: 1, typicalMs: 90 * 60_000, stuck: [] },
     columns: columns(
       { building: 3, testing: 2, needsYou: 3 },
-      { building: "A fourth Builder waits for memory: 11 of 16 GB is in use." },
+      { building: "The next one waits for memory: 11 of 16 GB is in use." },
     ),
     cards: [
-      card(47, { order: 0, next: true, line: "Starts when a Builder is free." }),
+      card(47, { order: 0, next: true, line: "Starts as soon as there is room." }),
       card(52, { order: 1, line: "After #47. Needs the booking list from #41.", after: [47, 41] }),
       card(53, { order: 2, line: "Later, before polish." }),
       card(44, {
@@ -351,9 +351,7 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
           atMs: null,
         },
       ],
-      watch: [
-        { text: "Memory is at 11 of 16 GB, so a fourth Builder is held.", task: null, message: null, atMs: null },
-      ],
+      watch: [{ text: "Memory is at 11 of 16 GB, so the next one is held.", task: null, message: null, atMs: null }],
       needsYou: [
         { text: "#50 would change a payment rule. That is yours to decide.", task: 50, message: null, atMs: null },
       ],
@@ -499,7 +497,23 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
       approvedMs: at("09:00", -5),
     },
     resumed: null,
-    leadTalk: [],
+    leadTalk: [
+      message(
+        "lt1",
+        "Lead",
+        at("10:02"),
+        "Morning. Checkout is nearly done. On a small phone the footer sat on top of the Pay button, so I'm moving it up.\n\nThe table plan, the card messages, the menu photos and the phone layout are all moving too. After that I'll start on the confirmation email.",
+        { kind: "told" },
+      ),
+      message("lt2", "You", at("10:09"), "Is anything waiting for me?"),
+      message(
+        "lt3",
+        "Lead",
+        at("10:10"),
+        "One thing, and it's about money: whether I should check the card earlier. Take your time, everything else goes on.",
+        { kind: "told", replyTo: "lt2" },
+      ),
+    ],
     sources: [],
     grants: [],
     unassigned: [],
@@ -524,6 +538,7 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
   const base = tableForTwo();
   return {
     ...base,
+    leadTalk: [],
     projectId: "coin-run",
     title: "Coin Run",
     revision: 31,
@@ -540,7 +555,7 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
     flow: { state: "flowing", doneToday: 1, sentBack: 0, typicalMs: null, stuck: [] },
     columns: columns({ building: 1, testing: 1, needsYou: 3 }),
     cards: [
-      coinCard(8, { next: true, line: "Starts when Builder 1 is free." }),
+      coinCard(8, { next: true, line: "Starts as soon as there is room." }),
       coinCard(10, { order: 1, line: "After #7, so each coin makes one sound.", after: [7] }),
       coinCard(11, { order: 2, line: "Later. Needs #8 and #9.", after: [8, 9] }),
       coinCard(9, {

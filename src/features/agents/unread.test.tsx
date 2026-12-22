@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import type { AgentEntry, AgentEvent, AgentProvider_Serialize, AgentTask } from "@/bindings";
 import {
-  dropOnEditor,
   menuGroupItems,
+  useAgentPlace,
   useContributions,
   useEditorTabTitles,
   type EditorInput,
@@ -11,29 +11,29 @@ import {
 } from "@/workbench/contributions";
 import { AgentsView } from "./AgentsView";
 import { AgentsStatus } from "./AgentsStatus";
+import { activateOwnSource } from "./place/ownSource";
+import { taskActions } from "./taskActions";
 import { activate } from "./index";
 import { chainNeighbour, loadSide } from "@/features/vcs/diffInput";
 import { openChangeDiff } from "./session/ChangesTab";
-import * as actions from "@/platform/actions";
 import { getContext } from "@/platform/context";
 import { commands } from "@/platform/ipc";
 import { deferred } from "@/test/deferred";
 import agentsStyles from "./Agents.module.css";
-import { CHANGES_KIND, changesKey, compareKey, SESSION_KIND, sessionKey, TASK_DRAG, taskAttentionTone } from "./model";
+import { CHANGES_KIND, changesKey, compareKey, SESSION_KIND, sessionKey, taskAttentionTone } from "./model";
 import {
   HOME,
   connect,
   disconnect,
-  loadEntries,
+  dockRestoredTabs,
   dockTask,
+  loadEntries,
   markVisible,
   openHome,
   openTask,
   refreshChanges,
   refreshProviders,
   runQuietly,
-  setSessionLocation,
-  undockTask,
   updateComposer,
   useAgents,
 } from "./store";
@@ -134,7 +134,6 @@ beforeEach(async () => {
   disconnect();
   backend.active = null;
   backend.tabs = [];
-  useAgents.setState({ sessionLocation: "editor" });
   localStorage.clear();
   backend.tasks = [task("one"), task("two", "ready")];
   await connect();
@@ -149,6 +148,8 @@ it("keeps a prompt rewrite off the task list and status bar while awaiting the r
   const release = runQuietly("one");
   try {
     emit({ type: "task", task: { ...task("one"), title: "Rewrite the prompt" } });
+    onTestFinished(activateOwnSource());
+    act(() => useAgentPlace.setState({ finished: true }));
     render(
       <>
         <AgentsView />
@@ -659,7 +660,6 @@ describe("agent unread activity", () => {
   it.each([false, true])(
     "releases the previously docked task when another task or New Task replaces it (via New Task: %s)",
     (viaHome) => {
-      setSessionLocation("toolWindow");
       const tasks = new Map<string, AgentTask>();
       const entries = new Map<string, AgentEntry[]>();
       for (let i = 1; i <= 7; i++) {
@@ -708,13 +708,14 @@ describe("agent unread indicators", () => {
   it("shows a success dot on the task and a clickable blue status count even when all tasks are idle", () => {
     emit({ type: "task", task: task("one", "ready") });
     emit({ type: "attention", task: "one", eventId: "one:finished:1", reason: "finished" });
+    onTestFinished(activateOwnSource());
     render(
       <>
         <AgentsView />
         <AgentsStatus />
       </>,
     );
-    expect(screen.getByRole("img", { name: "Unread" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Finished, unread" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "1 unread" }).querySelector(`.${agentsStyles.unreadDot}`)).toHaveClass(
       agentsStyles.unreadDot!,
     );
@@ -728,24 +729,16 @@ describe("agent unread indicators", () => {
   });
 
   it.each<[string, Partial<AgentTask>, string]>([
-    ["needs input", { status: "needsInput" }, "Needs input"],
+    ["needs input", { status: "needsInput" }, "asks you"],
     ["failed", { status: "failed" }, "Failed"],
     ["limited", { status: "limited" }, "Usage limit"],
-    ["interrupted", { status: "ready", interrupted: { reason: "quit", atMs: 1 } }, "Interrupted"],
-  ])("names the %s outcome on the row's dot in the Agents list", (_name, overrides, label) => {
+    ["interrupted", { status: "ready", interrupted: { reason: "quit", atMs: 1 } }, "interrupted"],
+  ])("names the %s outcome on the row in the Agents list", (_name, overrides, label) => {
     emit({ type: "task", task: { ...task("one"), ...overrides } });
     act(() => useAgents.setState((s) => ({ unread: new Set(s.unread).add("one") })));
+    onTestFinished(activateOwnSource());
     render(<AgentsView />);
-    console.log(
-      "ROW",
-      label,
-      screen
-        .getByRole("tree")
-        .querySelector('[aria-level="2"]')
-        ?.outerHTML.replace(/<svg.*?<\/svg>/g, "")
-        .replace(/ class="[^"]*"/g, ""),
-    );
-    expect(screen.getByRole("img", { name: label })).toBeInTheDocument();
+    expect(within(screen.getByRole("tree")).getByText(label)).toBeInTheDocument();
   });
 
   it("counts unread and needs-input tasks once each in the sidebar badge", () => {
@@ -774,17 +767,12 @@ describe("agent unread indicators", () => {
 });
 
 describe("docking a conversation in the tool window", () => {
-  it("shows the task in the tool window, closing its editor tab, and undocks back to one", async () => {
-    act(() => dockTask("one"));
+  it("shows the task in the tool window, closing its editor tab", () => {
+    act(() => openTask("one"));
     expect(useAgents.getState().docked).toBe("one");
     expect(backend.showToolWindow).toHaveBeenCalledWith("agents", true);
     expect(backend.closeInput).toHaveBeenCalledWith("agent:one");
-    act(() => undockTask());
-    expect(useAgents.getState().docked).toBeNull();
-    expect(backend.openInput).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "agent-session", key: "agent:one" }),
-      { focus: true },
-    );
+    expect(backend.openInput).not.toHaveBeenCalled();
   });
 
   it("undocks a removed task", async () => {
@@ -812,29 +800,7 @@ describe("docking a conversation in the tool window", () => {
     expect(useAgents.getState().entries.has("one")).toBe(false);
   });
 
-  it("drops a dragged task into the editor: undocking when docked, opening a tab otherwise", () => {
-    const dispose = activate();
-    const execute = vi.spyOn(actions, "executeAction");
-    act(() => dropOnEditor({ type: TASK_DRAG, payload: "two" }));
-    expect(execute).toHaveBeenCalledWith("agents.openTaskInEditor", "two");
-    expect(useAgents.getState().docked).toBeNull();
-    expect(backend.openInput).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "agent-session", key: "agent:two" }),
-      { focus: true },
-    );
-    backend.openInput.mockClear();
-    act(() => dockTask("one"));
-    act(() => dropOnEditor({ type: TASK_DRAG, payload: "one" }));
-    expect(execute).toHaveBeenCalledWith("agents.openTaskInEditor", "one");
-    expect(useAgents.getState().docked).toBeNull();
-    expect(backend.openInput).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: "agent-session", key: "agent:one" }),
-      { focus: true },
-    );
-    dispose();
-  });
-
-  it("moves the active session and applies the header choice to every subsequent session", () => {
+  it("takes conversations out of the tabs of before, and shows the one that was in front", () => {
     backend.active = { kind: "agent-session", key: "agent:two", data: { task: "two" } };
     backend.tabs = ["one", "two"].map((id) => ({
       input: { kind: "agent-session", key: `agent:${id}`, data: { task: id } },
@@ -842,32 +808,27 @@ describe("docking a conversation in the tool window", () => {
       icon: "toolwindow-agents",
       lastActive: 0,
     }));
-    act(() => setSessionLocation("toolWindow"));
+    act(() => dockRestoredTabs());
     expect(backend.closeInput).toHaveBeenCalledWith("agent:one");
     expect(backend.closeInput).toHaveBeenCalledWith("agent:two");
     expect(useAgents.getState().docked).toBe("two");
+    expect(backend.showToolWindow).toHaveBeenCalledWith("agents", false);
     expect(backend.openInput).not.toHaveBeenCalled();
-    act(() => openTask("one"));
-    expect(useAgents.getState().docked).toBe("one");
-    expect(backend.openInput).not.toHaveBeenCalled();
-    expect(JSON.parse(localStorage.getItem("openidea.agents.sessionLocation.v1")!)).toBe("toolWindow");
-    act(() => setSessionLocation("editor"));
-    expect(useAgents.getState().docked).toBeNull();
-    expect(backend.openInput).toHaveBeenLastCalledWith(expect.objectContaining({ key: "agent:one" }), { focus: true });
-    act(() => openTask("two"));
-    expect(backend.openInput).toHaveBeenLastCalledWith(expect.objectContaining({ key: "agent:two" }), { focus: true });
   });
 
-  it("opens new tasks in the selected location and moves an unfinished draft with the layout", () => {
-    act(() => setSessionLocation("toolWindow"));
-    backend.openInput.mockClear();
+  it.each(["agents.openTask", "agents.openTaskInEditor", "agents.dockTask"])(
+    "keeps %s for what already opens sessions with it, leading to the one place",
+    (id) => {
+      act(() => void taskActions.find((a) => a.id === id)!.run({ ctx: {}, arg: "one" }));
+      expect(useAgents.getState().docked).toBe("one");
+      expect(backend.openInput).not.toHaveBeenCalled();
+    },
+  );
+
+  it("writes a new task of your own in the tool window", () => {
     act(() => openHome("Keep this draft"));
-    expect(useAgents.getState().homeOpen).toBe(true);
-    expect(useAgents.getState().docked).toBeNull();
+    expect(useAgents.getState()).toMatchObject({ homeOpen: true, docked: null });
     expect(backend.openInput).not.toHaveBeenCalled();
-    act(() => setSessionLocation("editor"));
-    expect(useAgents.getState().homeOpen).toBe(false);
-    expect(backend.openInput).toHaveBeenCalledWith(expect.objectContaining({ kind: "agent-home" }), { focus: true });
     expect(useAgents.getState().composers.get("home")?.text).toBe("Keep this draft");
   });
 
@@ -875,7 +836,6 @@ describe("docking a conversation in the tool window", () => {
     act(() => dockTask("one"));
     disconnect();
     expect(useAgents.getState().docked).toBeNull();
-    expect(useAgents.getState().sessionLocation).toBe("toolWindow");
   });
 });
 

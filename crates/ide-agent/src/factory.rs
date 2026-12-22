@@ -336,6 +336,18 @@ impl AgentManager {
         choices
     }
 
+    /// Whether a session already works with a member's model and effort. An effort its model does
+    /// not offer is no difference.
+    pub fn works_as(task: &AgentTask, model: Option<&str>, effort: Option<&str>) -> bool {
+        let same_model = task.model.is_none() || model.is_none() || task.model.as_deref() == model;
+        let differs = |o: &crate::AgentConfigOption, effort: &str| {
+            crate::swarm::is_effort_option(o)
+                && o.current.as_deref() != Some(effort)
+                && o.values.iter().any(|v| v.value == effort)
+        };
+        same_model && !effort.is_some_and(|e| task.config.iter().any(|o| differs(o, e)))
+    }
+
     /// Sessions that hold a seat, newest first.
     pub fn factory_members(&self) -> Vec<AgentTask> {
         let mut out: Vec<AgentTask> = self

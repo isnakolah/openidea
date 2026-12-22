@@ -82,7 +82,7 @@ export function pruneQueuedAsks(tasks: ReadonlyMap<string, AgentTask>) {
   if (changed) useQueuedAsks.setState({ byTask: next });
 }
 
-/** Tasks shown in an editor tab or docked in the Agent panel. */
+/** Tasks shown in a window's tab or in the Agents window. */
 function openTasks(): Set<string> {
   const s = useAgents.getState();
   const open = new Set<string>();
@@ -91,7 +91,7 @@ function openTasks(): Set<string> {
     const task = (tab.input.data as { task?: unknown } | undefined)?.task;
     if (typeof task === "string") open.add(task);
   }
-  if (s.sessionLocation === "toolWindow" && s.docked) open.add(s.docked);
+  if (s.docked) open.add(s.docked);
   return open;
 }
 

@@ -1,5 +1,15 @@
 /** What the Game tab shows of a task, worked out from the factory's record. */
-import type { Candidate, FactorySnapshot, Member, Message, Proof, Round, TaskCheck, TaskDetail } from "@/platform/ipc";
+import type {
+  Candidate,
+  FactorySnapshot,
+  GameInfo,
+  Member,
+  Message,
+  Proof,
+  Round,
+  TaskCheck,
+  TaskDetail,
+} from "@/platform/ipc";
 import type { Clip, ClipCheck } from "./clip";
 import type { View } from "./source";
 
@@ -92,10 +102,43 @@ export function checksOn(detail: TaskDetail, candidate: Candidate, clip: Clip | 
 
 export const passedOf = (lines: readonly CheckLine[]) => lines.filter((l) => l.state === "passed").length;
 
-export const testerOf = (detail: TaskDetail): Member | undefined => {
-  const testers = detail.people.filter((m) => m.role === "tester" && m.state !== "gone");
-  return testers.find((m) => m.task === detail.card.id) ?? testers.find((m) => detail.card.people.includes(m.name));
+const memberOf = (detail: TaskDetail, role: string): Member | undefined => {
+  const all = detail.people.filter((m) => m.role === role && m.state !== "gone");
+  return all.find((m) => m.task === detail.card.id) ?? all.find((m) => detail.card.people.includes(m.name));
 };
+export const testerOf = (detail: TaskDetail): Member | undefined => memberOf(detail, "tester");
+
+/** Whose game shows the task as it is now: its Builder's while it is built, then its Tester's. */
+export const playerOf = (detail: TaskDetail): Member | undefined => {
+  const { state } = detail.card;
+  return state === "building" ? memberOf(detail, "builder") : state === "testing" ? testerOf(detail) : undefined;
+};
+
+export interface Watched {
+  game: number;
+  /** Who plays it. */
+  who: string;
+  /** The play test that plays it, in their name. */
+  test: string | null;
+}
+
+/** The teammate's game to watch: the one of the task's player, or without a task the newest there is. */
+export function watchedOf(
+  games: readonly GameInfo[],
+  detail: TaskDetail | null,
+  factory: FactorySnapshot | null,
+): Watched | null {
+  const theirs = games.filter((g) => g.owner !== "" && !g.inTab);
+  if (detail) {
+    const player = playerOf(detail);
+    const game = player?.session ? theirs.findLast((g) => g.owner === player.session) : undefined;
+    return player && game ? { game: game.id, who: player.label, test: game.test } : null;
+  }
+  const game = theirs.at(-1);
+  if (!game) return null;
+  const who = factory?.members.find((m) => m.session === game.owner)?.label ?? game.by;
+  return { game: game.id, who, test: game.test };
+}
 
 export const lastRound = (detail: TaskDetail): Round | undefined => detail.rounds.at(-1);
 

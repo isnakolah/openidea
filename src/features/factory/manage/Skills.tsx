@@ -7,7 +7,7 @@ import type { FactoryAction, FactorySnapshot, Role, Skill } from "@/platform/ipc
 import { Button, Checkbox, CheckboxGroup, EmptyState, Icon, Popup, SearchField, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { when } from "../shared/format";
-import { personLabel, Tag, TaskRef } from "../shared/ui";
+import { Tag, TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
 import { DiffText, LinkButton, Problem, Section } from "./parts";
 import { change } from "./state";
@@ -324,7 +324,6 @@ function Detail({ skill }: { skill: Skill }) {
             <thead>
               <tr>
                 <th>{tx("When")}</th>
-                <th>{tx("Who")}</th>
                 <th>{tx("Task")}</th>
                 <th>{tx("Version it used")}</th>
               </tr>
@@ -336,7 +335,6 @@ function Detail({ skill }: { skill: Skill }) {
                 .map((u) => (
                   <tr key={`${u.atMs} ${u.member}`}>
                     <td>{when(u.atMs)}</td>
-                    <td>{personLabel(u.member)}</td>
                     <td>
                       <TaskRef id={u.task} />
                     </td>

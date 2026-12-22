@@ -67,6 +67,11 @@ interface FollowStore {
   task: string | null;
   /** The task the user chose to follow (`agents.followSession`), over the docked one until they dock another. */
   picked: string | null;
+  /**
+   * The session a Live view on screen shows. It is the one followed, whatever checkout it works in,
+   * and its steps turn in that view: nothing else in the window opens or moves for them.
+   */
+  inPlace: string | null;
   /** The followed task works now: input pauses following only then. */
   active: boolean;
   /** The steps of the followed task, oldest first. */
@@ -99,6 +104,7 @@ export const useFollow = create<FollowStore>(() => ({
   follow: FOLLOWING,
   task: null,
   picked: null,
+  inPlace: null,
   active: false,
   steps: [],
   at: null,
@@ -115,6 +121,48 @@ export const useFollow = create<FollowStore>(() => ({
   caretPath: null,
   caretLine: null,
 }));
+
+/** Whether the followed session's steps turn in its Live view. */
+export const isInPlace = (s: Pick<FollowStore, "inPlace" | "task"> = useFollow.getState()) =>
+  s.inPlace !== null && s.inPlace === s.task;
+
+/** The Live views on screen, the one shown last at the end. */
+let places: { session: string }[] = [];
+let settling = false;
+
+function settlePlaces() {
+  settling = false;
+  const inPlace = places.at(-1)?.session ?? null;
+  if (useFollow.getState().inPlace !== inPlace) useFollow.setState({ inPlace });
+}
+
+export interface HeldPlace {
+  /** Its session is the one followed, over the other Live views on screen. */
+  raise(): void;
+  /** The view is gone or hidden: the one shown before it is followed again, or none. */
+  leave(): void;
+}
+
+/** A Live view of `session` is on screen: the session is followed in it. */
+export function holdPlace(session: string): HeldPlace {
+  const own = { session };
+  places.push(own);
+  settlePlaces();
+  return {
+    raise() {
+      if (!places.includes(own) || places.at(-1) === own) return;
+      places = [...places.filter((p) => p !== own), own];
+      settlePlaces();
+    },
+    leave() {
+      places = places.filter((p) => p !== own);
+      // One view often takes the place of another: what is followed goes straight to that one.
+      if (settling) return;
+      settling = true;
+      queueMicrotask(settlePlaces);
+    },
+  };
+}
 
 /** The user scrolled, selected or clicked in the step shown: it stays until they go on. */
 export function holdStep() {
@@ -184,10 +232,12 @@ export function clearTasks(tasks: Iterable<string>) {
 /** Tests and project switches. */
 export function resetFollow() {
   saved.clear();
+  places = [];
   useFollow.setState({
     follow: FOLLOWING,
     task: null,
     picked: null,
+    inPlace: null,
     active: false,
     steps: [],
     at: null,

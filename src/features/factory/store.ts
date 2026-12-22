@@ -21,9 +21,7 @@ interface FactoryState {
   selected: number | null;
   /** The task whose place this window shows; `null` on the board. */
   openTask: number | null;
-  /** The person followed in the open task; `null` shows everyone's conversation. */
-  following: string | null;
-  /** Unsent text by place: `lead`, `task:42`, `follow:42:Builder-1`, `design:<comment>`. */
+  /** Unsent text by place: `design:<comment>`, a note of setup. */
   drafts: Readonly<Record<string, string>>;
   /** Files setup just added to the project, said once over the first board. */
   started: number | null;
@@ -36,7 +34,6 @@ export const useFactory = create<FactoryState>(() => ({
   details: new Map(),
   selected: null,
   openTask: null,
-  following: null,
   drafts: {},
   started: null,
   lostAt: null,
@@ -49,7 +46,7 @@ let reading = 0;
 /** The project of the copy shown last: a task's own worktree is the same project. */
 let project: string | null = null;
 
-const elsewhere = { details: new Map(), selected: null, openTask: null, following: null, started: null, lostAt: null };
+const elsewhere = { details: new Map(), selected: null, openTask: null, started: null, lostAt: null };
 
 export async function refreshFactory(): Promise<void> {
   const turn = ++reading;

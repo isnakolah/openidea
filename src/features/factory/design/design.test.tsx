@@ -231,7 +231,7 @@ describe("choosing", () => {
   it("marks the choice, keeps the other and lets the person change their mind", async () => {
     await show();
     act(() => openPage("p-staff"));
-    expect(screen.getByText("Designer’s pick")).toBeTruthy();
+    expect(screen.getByText("Recommended")).toBeTruthy();
     await press("Choose B");
     expect(sent()).toEqual([{ type: "designChoose", page: "p-staff", option: "B" }]);
     expect(showsOptions(useDesign.getState())).toBe(true);

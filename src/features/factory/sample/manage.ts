@@ -50,7 +50,7 @@ export const usage = (): Usage => ({
     {
       atMs: at("10:01"),
       kind: "wait",
-      text: "A fourth Builder waits for memory. It needs about 4 GB",
+      text: "The next one waits for memory. It needs about 4 GB",
       task: null,
       bytes: null,
     },
@@ -452,7 +452,7 @@ export function footerHits(): MemoryHit[] {
       38,
       at("15:20", -3),
       {
-        why: ["In the text", "Builder-1 took over from Builder-2 later"],
+        why: ["In the text", "Somebody else went on with it later"],
       },
     ),
     hit("version:old", "version", "Add site footer with phone number", null, null, at("12:00", -19), { partial: true }),
@@ -469,7 +469,7 @@ export const buildRetro = (): Retro => ({
   time: [
     { what: "Building", ms: 7 * HOUR + 40 * 60_000 },
     { what: "Testing", ms: 2 * HOUR + 10 * 60_000 },
-    { what: "Waiting for a Tester", ms: 52 * 60_000 },
+    { what: "Waiting to be tried out", ms: 52 * 60_000 },
     { what: "Fixing returns", ms: 41 * 60_000 },
   ],
   returns: [

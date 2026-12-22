@@ -1,9 +1,9 @@
 /**
  * "Retarget this window": a session that works through the IDE in a git worktree acts in the
  * window that shows its worktree. While the user follows it there, the editor, Run, changelists
- * and the Commit window are the worktree's, and the IDE's tools act on it. Starting such a task
- * moves the window onto its worktree; Show Here in the session header (or Switch to Session in
- * Sessions) moves it back after the user went elsewhere. Moving uses the warm checkout switch,
+ * and the Commit window are the worktree's, and the IDE's tools act on it. Only the user moves the
+ * window there: Edit There in the Agents window, Show Here in the session header, or Switch to
+ * Session in Sessions. Moving uses the warm checkout switch,
  * so the window stays and the checkout it leaves keeps running.
  */
 import type { AgentTask, ProjectInfo } from "@/bindings";

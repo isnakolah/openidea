@@ -1,5 +1,5 @@
 import { executeAction } from "@/platform/actions";
-import { toolWindowService } from "@/workbench/contributions";
+import { AGENTS_WINDOW, toolWindowService } from "@/workbench/contributions";
 import { setNow } from "../../shared/format";
 import { setNarrow } from "../../design/state";
 import type { Scene, Scenes } from "../scene";
@@ -20,7 +20,7 @@ function scene(time: string, open: () => unknown, over: Partial<Scene> = {}): Sc
     texts: designTexts,
     open: async () => {
       setNow(at(time));
-      for (const id of ["project", "factory-lead"]) toolWindowService().hide(id);
+      for (const id of ["project", AGENTS_WINDOW]) toolWindowService().hide(id);
       await open();
     },
     ...over,

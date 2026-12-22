@@ -16,6 +16,7 @@ vi.mock("@/editor/api", async (original) => ({
 vi.mock("@/workbench/contributions", async (original) => ({
   ...(await original<typeof import("@/workbench/contributions")>()),
   editorService: () => ({ openInput: vi.fn(), openTabs: () => [], activePath: () => null }),
+  toolWindowService: () => ({ show: vi.fn() }),
   notifications: () => ({ notify: mocks.notify }),
 }));
 
@@ -33,7 +34,6 @@ function setup(sessions: TerminalAgentSession[] | null, tasks: Partial<AgentTask
     composers: new Map(),
     lastComposer: tasks[0]?.id ?? HOME,
     homeOpen: false,
-    sessionLocation: "editor",
   });
 }
 

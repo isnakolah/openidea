@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskDetail } from "@/platform/ipc";
+import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
 import { tableForTwo } from "../sample/table";
 import { patchAToB, INSET, PAY_FOOTER, ROOT } from "../sample/task-files";
+import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
 import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
-import { CandidatePage } from "./CandidatePage";
+import { Overview } from "./Overview";
 import { landOn, usePlace } from "./open";
 import { beforeIt, candidateOf, tabKey } from "./places";
 import { TaskPage } from "./TaskPage";
@@ -45,10 +46,17 @@ beforeEach(() => {
   world.place = false;
   world.diff.mockResolvedValue(patchAToB);
   useFactory.setState(useFactory.getInitialState(), true);
-  usePlace.setState({ left: null, opened: [], show: null, land: null });
+  usePlace.setState({ from: null, show: null, land: null });
 });
 
 describe("what changed", () => {
+  it("shows the change a question proposes before anything is built", () => {
+    show(task50());
+    useFactory.setState({ factory: tableForTwo({ decisions: [holdDecision] }) });
+    render(<ChangesPage detail={task50()} against={null} />);
+    expect(screen.getByText("Nothing is changed until you answer.")).toBeInTheDocument();
+  });
+
   it("opens the real files against the commit the work started from", async () => {
     render(<ChangesPage detail={task42("10:55")} letter="B" against={null} />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Open in the Diff Editor" }))[0]!);
@@ -78,56 +86,59 @@ describe("what changed", () => {
     expect(tabKey({ ...tab, grant: grant.id })).not.toBe(tabKey(tab));
   });
 
-  it("says so when the access has no candidate yet", () => {
+  it("says so when nothing was built under the access yet", () => {
     const detail = task42("10:33");
     render(<ChangesPage detail={detail} against={null} grant={detail.grants[0]!.id} />);
-    expect(screen.getByText("What Builder 1 changed shows here with the next candidate.")).toBeInTheDocument();
+    expect(screen.getByText("What was changed there shows here once it is built.")).toBeInTheDocument();
   });
 });
 
-describe("a candidate", () => {
-  it("says what was expected of a failed check, and in short where there is no room", () => {
-    const detail = task42("10:10");
+describe("the page of a task", () => {
+  const open = (detail: TaskDetail, over: Partial<FactorySnapshot> = {}) => {
     show(detail);
-    let width = 900;
-    const seen: (() => void)[] = [];
-    vi.stubGlobal(
-      "ResizeObserver",
-      class {
-        constructor(cb: (e: { contentRect: { width: number } }[]) => void) {
-          seen.push(() => cb([{ contentRect: { width } }]));
-        }
-        observe() {}
-        disconnect() {}
-      },
+    const factory = tableForTwo(over);
+    useFactory.setState({ factory });
+    return render(<Overview detail={detail} factory={factory} />);
+  };
+  const names = /Builder|Tester|Designer/;
+
+  it("says how far it is and what works, and why something does not", () => {
+    const { container } = open(task42("10:24"));
+    expect(screen.getByRole("list", { name: "How far it is" })).toHaveTextContent(
+      /Planned.*Building.*Trying it out.*Done/,
     );
-    render(<CandidatePage detail={detail} />);
-    expect(screen.getByText("Expected").nextSibling).toHaveTextContent(
-      "The Pay button is fully visible and can be pressed.",
-    );
-    width = 500;
-    act(() => seen.forEach((resize) => resize()));
-    expect(screen.getByText("A fixed footer, 54 px tall, sits on top of Pay.")).toBeInTheDocument();
-    expect(screen.queryByText("Expected")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Details" }));
-    expect(screen.getByText("Expected")).toBeInTheDocument();
-    vi.unstubAllGlobals();
+    expect(container.querySelector("[aria-current=step]")).toHaveTextContent("Building");
+    expect(container.querySelectorAll("[data-check]")).toHaveLength(task42("10:24").checks.length);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Finish mobile checkout #42");
   });
 
-  it("opens where the result runs: the browser, or the kind's own place", () => {
-    const detail = task42("10:10");
-    show(detail);
-    const factory = tableForTwo();
-    const press = () => fireEvent.click(screen.getByRole("button", { name: /^Open .* in/ }));
-    const view = render(<CandidatePage detail={detail} />);
-    press();
-    expect(world.run).toHaveBeenLastCalledWith("browser.openUrl", expect.anything());
-    view.unmount();
-    world.place = true;
-    useFactory.setState({ factory: { ...factory, kind: { ...factory.kind, surface: "game" } } });
-    render(<CandidatePage detail={detail} />);
-    press();
-    expect(world.run).toHaveBeenLastCalledWith("game.place", { task: 42 });
+  it("names nobody of the team", () => {
+    for (const detail of [task41(), task42("09:30"), task42("10:10"), task42("10:24"), task47()]) {
+      const { container, unmount } = open(detail);
+      expect(container.querySelector("ol, header")?.parentElement?.textContent).not.toMatch(names);
+      unmount();
+    }
+  });
+
+  it("shows both sides of a question and what else it touches", () => {
+    open(task50(), { decisions: [holdDecision] });
+    expect(screen.getByRole("list", { name: "How far it is" })).toHaveTextContent("Waits for you");
+    expect(screen.getByRole("heading", { name: "What else it touches" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "About it" })).toBeNull();
+  });
+
+  it("tells what a finished task cost and which version it is in", () => {
+    open(task41());
+    const about = screen.getByRole("heading", { name: "About it" }).parentElement!;
+    expect(about).toHaveTextContent("Version");
+    expect(about).toHaveTextContent("Cost");
+    expect(about).not.toHaveTextContent("Size");
+  });
+
+  it("offers to put a planned task off or to change it", () => {
+    open(task47());
+    expect(screen.getByRole("button", { name: "Not Now" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Change It" })).toBeInTheDocument();
   });
 });
 

@@ -101,6 +101,11 @@ fn list() -> Vec<Tool> {
     let texts = |d: &str| json!({ "type": "array", "items": { "type": "string" }, "description": d });
     let one_of = |values: &[&str], d: &str| json!({ "type": "string", "enum": values, "description": d });
     let task = || number("The task's number");
+    let person = |d: &str| {
+        let how = "One or two plain sentences for the person, as if you were the one doing all of it (“I”). No names of \
+                   the team, no check or candidate, no ids, paths, numbers of pixels or code.";
+        text(&format!("{d} {how}"))
+    };
     vec![
         tool(
             "board_read",
@@ -116,10 +121,12 @@ fn list() -> Vec<Tool> {
         tool(
             "board_note",
             "Writes in a task's conversation, or to the whole team without `task`. Name someone with @ to ask them; without \
-             a name nobody acts. With `reply_to` it answers that message.",
+             a name nobody acts. With `reply_to` it answers that message. Lead: with `to_person` it tells the person \
+             something, and an answer to the person's message always reaches them.",
             true,
             json!({
                 "text": text("Short: what, where, what next"), "task": task(), "reply_to": text("The message it answers"),
+                "to_person": { "type": "boolean", "description": "Lead only: news for the person" },
                 "proof": texts("Proof ids from board_check")
             }),
             &["text"],
@@ -147,8 +154,11 @@ fn list() -> Vec<Tool> {
             "Hands your task over for testing. The factory reads your latest commit itself, so commit first. Uncommitted or \
              forbidden changes are refused with their names.",
             true,
-            json!({ "note": text("What changed and what to look at") }),
-            &["note"],
+            json!({
+                "note": text("What changed and what to look at"),
+                "person": person("What is there now that was not there before.")
+            }),
+            &["note", "person"],
         ),
         tool(
             "board_check",
@@ -182,9 +192,10 @@ fn list() -> Vec<Tool> {
                         "required": ["check", "state"], "additionalProperties": false
                     }
                 },
-                "note": text("The result in one or two sentences")
+                "note": text("The result in one or two sentences"),
+                "person": person("What works now, or what went wrong for someone who uses it and that you are fixing it.")
             }),
-            &["results", "note"],
+            &["results", "note", "person"],
         ),
         tool(
             "board_ask",
@@ -227,8 +238,11 @@ fn list() -> Vec<Tool> {
             "board_stuck",
             "Says that you can't go on with your task, what you tried and what would help. The Lead is asked.",
             true,
-            json!({ "task": task(), "reason": text("What stops you, what you tried, what would help") }),
-            &["reason"],
+            json!({
+                "task": task(), "reason": text("What stops you, what you tried, what would help"),
+                "person": person("What is in the way, and that you are looking for a way round it.")
+            }),
+            &["reason", "person"],
         ),
         tool(
             "board_propose",
@@ -344,6 +358,8 @@ struct Read {
 #[derive(Deserialize)]
 struct Note {
     text: String,
+    #[serde(default)]
+    to_person: bool,
     task: Option<u32>,
     reply_to: Option<String>,
     #[serde(default)]
@@ -363,6 +379,7 @@ struct OfTask {
 #[derive(Deserialize)]
 struct Built {
     note: String,
+    person: Option<String>,
 }
 #[derive(Deserialize)]
 struct Check {
@@ -384,6 +401,7 @@ struct Outcome {
 struct Outcomes {
     results: Vec<Outcome>,
     note: String,
+    person: Option<String>,
 }
 #[derive(Deserialize)]
 struct Choice {
@@ -420,6 +438,7 @@ struct AccessTo {
 struct StuckOn {
     task: Option<u32>,
     reason: String,
+    person: Option<String>,
 }
 #[derive(Deserialize)]
 struct Propose {
@@ -509,17 +528,20 @@ async fn call(
     }
     let actor = Actor::Member { name: seat.member.clone(), role };
     let own = || seat.task.ok_or_else(|| IdeError::invalid("You have no task now. Name one, or ask @Lead."));
+    // What the person hears once it is done.
+    let mut news: Option<(u32, Option<String>, Vec<Proof>)> = None;
     let action = match name {
         "board_read" => return super::erase(read(running, seat, role, args(arguments)?)).await,
         "design_read" => return super::erase(design(running, args(arguments)?)).await,
         "board_check" => return super::erase(check(running, session, seat, role, args(arguments)?, cancel)).await,
         "board_built" => {
-            let Built { note } = args(arguments)?;
+            let Built { note, person } = args(arguments)?;
             let task = own()?;
             let facts = super::erase(facts(running, session, seat, task)).await?;
             let (commit, action) = (facts.commit.clone(), FactoryAction::Handover { task, note });
-            let receipt = super::erase(running.factory.hand_over(actor, request(action), facts)).await?;
+            let receipt = super::erase(running.factory.hand_over(actor.clone(), request(action), facts)).await?;
             running.acted(&seat.member);
+            tell(running, actor, task, person, Vec::new()).await;
             // The commit outlives its branch and workspace.
             if let Some(letter) = receipt.made.clone() {
                 let root = running.places.root.clone();
@@ -531,22 +553,27 @@ async fn call(
             return Ok(said(&receipt));
         }
         "board_result" => {
-            let Outcomes { results, note } = args(arguments)?;
+            let Outcomes { results, note, person } = args(arguments)?;
             let task = own()?;
             let candidate =
                 seat.candidate.clone().ok_or_else(|| IdeError::invalid("You have no candidate to report on."))?;
             let results = super::erase(proven(running, seat, task, &candidate, results)).await?;
+            news = Some((task, person, picture(&results)));
             FactoryAction::Report { task, candidate, results, note }
         }
         "board_note" => {
-            let Note { text, task, reply_to, proof } = args(arguments)?;
+            let Note { text, to_person, task, reply_to, proof } = args(arguments)?;
             // An answer belongs where the question is.
             let task = match &reply_to {
                 Some(id) => running.factory.read(|s| s.message(id).map(|m| m.task)).await?.unwrap_or(task),
                 None => task.or(seat.task),
             };
             let proof = proofs(running, seat, &proof).await?;
-            FactoryAction::Post { task, text, reply_to, proof, pin: None }
+            if to_person && role == Role::Lead && reply_to.is_none() {
+                FactoryAction::Tell { task, text, proof }
+            } else {
+                FactoryAction::Post { task, text, reply_to, proof, pin: None }
+            }
         }
         "board_pickup" => {
             let Pickup { message, pass_to, blocked, reason } = args(arguments)?;
@@ -577,8 +604,10 @@ async fn call(
             FactoryAction::AskAccess { task: task.map_or_else(own, Ok)?, action, target, why }
         }
         "board_stuck" => {
-            let StuckOn { task, reason } = args(arguments)?;
-            FactoryAction::Stuck { task: task.map_or_else(own, Ok)?, reason }
+            let StuckOn { task, reason, person } = args(arguments)?;
+            let task = task.map_or_else(own, Ok)?;
+            news = Some((task, person, Vec::new()));
+            FactoryAction::Stuck { task, reason }
         }
         "board_propose" => {
             let p: Propose = args(arguments)?;
@@ -631,7 +660,10 @@ async fn call(
     };
     let taken = matches!(action, FactoryAction::Take { .. });
     let drawn = super::is_design(&action);
-    let receipt = super::erase(running.factory.act(actor, request(action))).await?;
+    let receipt = super::erase(running.factory.act(actor.clone(), request(action))).await?;
+    if let Some((task, person, proof)) = news {
+        tell(running, actor, task, person, proof).await;
+    }
     if drawn {
         super::design_changed(&running.factory, &running.paths()).await;
     }
@@ -640,6 +672,23 @@ async fn call(
         return Ok("It is yours. A new session starts in its workspace and does it: stop here.".into());
     }
     Ok(said(&receipt))
+}
+
+/// Says `person` to the person in the Lead's name. The work it is about is done and recorded, so
+/// a refusal here is only logged.
+async fn tell(running: &Running, actor: Actor, task: u32, person: Option<String>, proof: Vec<Proof>) {
+    let Some(text) = person.filter(|text| !text.trim().is_empty()) else { return };
+    let action = FactoryAction::Tell { task: Some(task), text, proof };
+    if let Err(e) = super::erase(running.factory.act(actor, request(action))).await {
+        tracing::warn!("telling the person about #{task}: {}", e.message);
+    }
+}
+
+/// One picture of what was tried, of what failed first.
+fn picture(results: &[CheckResult]) -> Vec<Proof> {
+    let failed = results.iter().filter(|r| r.state == CheckState::Failed);
+    let mut proof = failed.chain(results).flat_map(|r| &r.proof);
+    proof.find(|p| p.kind == ProofKind::Screenshot).cloned().into_iter().collect()
 }
 
 fn request(action: FactoryAction) -> FactoryRequest {
@@ -772,7 +821,7 @@ async fn check(
     }
     let ground = running.ground(session)?;
     let Some(command) = c.command.filter(|line| !line.trim().is_empty()) else {
-        return play(running, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel).await;
+        return play(running, session, seat, task, &candidate, &commit, c.checks, &ground.worktree, cancel).await;
     };
     // The same rules as the member's own shell.
     let asked = FactoryCall {
@@ -849,6 +898,7 @@ async fn check(
 #[allow(clippy::too_many_arguments)]
 async fn play(
     running: &Arc<Running>,
+    session: &str,
     seat: &AgentTaskFactory,
     task: u32,
     candidate: &str,
@@ -872,8 +922,9 @@ async fn play(
     let (at, want) = (dir.to_path_buf(), commit.to_owned());
     super::blocking(move || exact(&at, &want)).await?;
     let _held = running.stop_with(&cancel);
+    let who = ide_game::registry::Who { owner: session.to_owned(), by: seat.member.replace('-', " "), window: None };
     let begun = std::time::Instant::now();
-    let results = super::game::results(&running.factory, dir, &asked, &cancel).await?;
+    let results = super::game::results(&running.factory, dir, &asked, Some(who), &cancel).await?;
     let (at, want) = (dir.to_path_buf(), commit.to_owned());
     super::blocking(move || exact(&at, &want)).await?;
     let mut runs = Vec::new();

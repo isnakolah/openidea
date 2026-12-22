@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { Fragment, type ReactNode } from "react";
 import { useTx } from "@/platform/i18n";
 import type { FactorySnapshot, TaskState } from "@/platform/ipc";
-import { Icon } from "@/ui";
+import { Icon, tooltipAttrs } from "@/ui";
 import { clock, duration } from "../shared/format";
 import { TaskRef } from "../shared/ui";
 import { isFirstBoard, leadAway, waitingDecisions } from "./model";
@@ -113,9 +113,7 @@ export function FlowLine({ factory }: { factory: FactorySnapshot }) {
   }
   const done = flow.doneToday;
   const building = count("building");
-  return say(
-    "good",
-    tx("Flowing."),
+  const more = [
     done === 0
       ? building
         ? tx`${building} building`
@@ -125,6 +123,11 @@ export function FlowLine({ factory }: { factory: FactorySnapshot }) {
         : tx`${done} cards done today`,
     sentBack ?? (done ? tx("nothing sent back") : null),
     flow.typicalMs === null ? null : tx`a card takes about ${duration(flow.typicalMs)}`,
-    stuck,
+  ].filter(Boolean);
+  return (
+    <p className={clsx(styles.flow, styles["flow-good"])} {...tooltipAttrs(more.join(" · "), undefined, true)}>
+      <i aria-hidden="true" />
+      <span>{flow.stuck.length === 0 ? tx("Nothing is stuck") : stuck}</span>
+    </p>
   );
 }

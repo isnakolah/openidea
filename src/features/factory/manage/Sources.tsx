@@ -6,7 +6,7 @@ import type { BriefLine, FactorySnapshot, Message, Source, SourceState } from "@
 import { Button, Icon, IconButton, Select, Spinner, T } from "@/ui";
 import { factoryClient } from "../client";
 import { clock, when } from "../shared/format";
-import { Avatar, stateWord } from "../shared/ui";
+import { stateWord } from "../shared/ui";
 import { act, refreshFactory, useFactory } from "../store";
 import { Facts, Problem, Section } from "./parts";
 import styles from "./manage.module.css";
@@ -134,7 +134,6 @@ export function Difference({ line, source, factory }: { line: BriefLine; source:
           {record.map((r) => (
             <li key={`${r.at}:${r.who}:${r.text}`}>
               <time>{r.at === null ? "" : clock(r.at)}</time>
-              <Avatar name={r.who} />
               <span>{r.text}</span>
             </li>
           ))}

@@ -590,6 +590,7 @@
 .headerContributedActions::-webkit-scrollbar {
   display: none;
 }
+.headerActionsShown,
 .window:hover .headerActions,
 .window:focus-within .headerActions,
 .headerActions:has([aria-expanded="true"]) {

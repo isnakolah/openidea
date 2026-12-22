@@ -1,14 +1,17 @@
 /**
- * The line under the work: who leads (the two marks), which step this is, what it does and why,
+ * The line under the work: who leads (the two marks; for a factory's task only that it is worked
+ * on, never by whom), which step this is, what it does and why,
  * how far ahead the agent is, and the one button that goes on. One height in every state, and the
  * button never changes width.
  */
 import { useRef, useState, type CSSProperties } from "react";
+import clsx from "clsx";
 import type { AgentTask } from "@/bindings";
 import { useTx } from "@/platform/i18n";
 import { shortcutLabel } from "@/platform/keymap";
 import { useYours, type YoursItem } from "@/platform/yours";
-import { Button, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Button, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
+import { Spinner } from "@/ui/Spinner";
 import { editorService } from "@/workbench/contributions";
 import { handBack, takeLead } from "../lead";
 import { CHANGES_KIND, changesKey } from "../model";
@@ -16,9 +19,9 @@ import { canPause, stepTask, usePause } from "../pause";
 import { LeadMarks } from "../sessions/LeadMarks";
 import { useAgents } from "../store";
 import { isFollowing } from "./followState";
-import { atLatest, readingLeft, setFollowPace, useFollow, type FollowPace } from "./followStore";
-import { MemberMarks, seatName } from "./MemberMarks";
+import { atLatest, isInPlace, readingLeft, setFollowPace, useFollow, type FollowPace } from "./followStore";
 import { askForStep, continueSteps, goBack, goToStep, skipToNow, stepsAhead, turnStep } from "./pacer";
+import { fileName, toolTarget } from "./model";
 import { PLACE_LABEL, placeInTurn, type Step } from "./steps";
 import styles from "./StepLine.module.css";
 
@@ -34,7 +37,9 @@ interface Line {
 
 const NO_YOURS: readonly YoursItem[] = [];
 
-function useLine(): Line | null {
+/** `inside`: the last row of the session's Live view, there for as long as it has done something or works. */
+function useLine(inside: boolean): Line | null {
+  const any = useFollow((s) => s.steps.length > 0);
   const open = useFollow((s) => s.open);
   const id = useFollow((s) => s.task);
   const following = useFollow((s) => isFollowing(s.follow));
@@ -43,7 +48,7 @@ function useLine(): Line | null {
   const paused = usePause((s) => !!id && !!s.states.get(id)?.paused);
   const active = useFollow((s) => s.active);
   const items = useYours((s) => (s.items.length ? s.items : NO_YOURS));
-  if (!task || (!open && !(paused && active))) return null;
+  if (!task || (inside ? !any && !active : !open && !(paused && active))) return null;
   const yours = items.findLast((i) => i.task === id || i.task === null);
   const state = paused && active ? "lead" : yours && active ? "yours" : following ? "step" : "away";
   return { state, task, step, yours };
@@ -60,7 +65,7 @@ function reviewChanges(task: AgentTask) {
     { kind: CHANGES_KIND, key: changesKey(task.id), data: { task: task.id } },
     { focus: true },
   );
-  useFollow.setState({ open: false });
+  if (!isInPlace()) useFollow.setState({ open: false });
 }
 
 /** How far the agent is, in words. */
@@ -78,6 +83,23 @@ function useProgress(): string {
   if (!active) return ahead === 0 ? "" : ahead === 1 ? tx("Finished, 1 step left") : tx`Finished, ${ahead} steps left`;
   if (ahead === 0) return running ? tx("Working on this step") : tx("Working on the next step");
   return ahead === 1 ? tx("1 step ahead") : tx`${ahead} steps ahead`;
+}
+
+/** Whether a factory's task is worked on now. */
+function WorkMark({ state }: { state: LineState }) {
+  const tx = useTx();
+  const active = useFollow((s) => s.active);
+  return (
+    <span className={styles.mark}>
+      {!active ? (
+        <Icon name="check" size={16} label={tx("Finished")} />
+      ) : state === "lead" ? (
+        <Icon name="pause" size={16} label={tx("Paused")} />
+      ) : (
+        <Spinner size={14} label={tx("Working…")} />
+      )}
+    </span>
+  );
 }
 
 /** What is left of the reading time, as a hairline that runs down; nothing while the step holds. */
@@ -140,7 +162,7 @@ function StepCount({ step }: { step: Step | undefined }) {
   );
 }
 
-function LineMenu({ task }: { task: AgentTask }) {
+function LineMenu({ task, inside }: { task: AgentTask; inside: boolean }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const pace = useFollow((s) => s.pace);
@@ -160,7 +182,7 @@ function LineMenu({ task }: { task: AgentTask }) {
         ]
       : []),
     { label: "Review Changes", run: () => reviewChanges(task) },
-    { label: "Hide the Steps", run: () => useFollow.setState({ open: false }) },
+    ...(inside ? [] : [{ label: "Hide the Steps", run: () => useFollow.setState({ open: false }) }]),
   ];
   return (
     <>
@@ -189,6 +211,7 @@ function Caption({ line }: { line: Line }) {
   const tx = useTx();
   const opened = useFollow((s) => s.opened);
   const { state, step, yours } = line;
+  const working = useFollow((s) => s.active && atLatest(s));
   const held = usePause((s) => s.states.get(line.task.id)?.held);
   let title = step?.title ?? tx("Started working");
   let why = step?.why ?? "";
@@ -203,6 +226,11 @@ function Caption({ line }: { line: Line }) {
   } else if (state === "away") {
     title = opened ? tx`You opened ${opened}` : tx("You are looking around");
     why = step ? tx`Your place is kept: ${step.title}` : tx("Your place is kept.");
+  } else if (!why && step?.place === "code" && step.path) {
+    const file = fileName(step.path);
+    const at = toolTarget(step.calls.at(-1)!)?.line ?? null;
+    if (!working) why = tx`Changed ${file}`;
+    else why = at === null ? tx`Editing ${file}` : tx`Editing ${file}, line ${at + 1}`;
   }
   return (
     <div className={styles.caption} aria-live="polite">
@@ -284,22 +312,26 @@ function Controls({ line }: { line: Line }) {
   );
 }
 
-export function StepLine() {
+/** The line under the work area: gone while a Live view has the steps, which carries its own. */
+export function StageLine() {
+  return useFollow((s) => isInPlace(s)) ? null : <StepLine />;
+}
+
+export function StepLine({ inside = false }: { inside?: boolean }) {
   const tx = useTx();
-  const line = useLine();
+  const line = useLine(inside);
   const first = useFollow((s) => !s.steps.length || s.at === null || s.steps[0]!.id === s.at);
   const latest = useFollow((s) => atLatest(s));
   if (!line) return null;
-  const seat = line.task.factory;
   return (
     <section
-      className={styles.line}
-      aria-label={seat ? tx`Following ${seatName(seat)}` : "Claude's steps"}
+      className={clsx(styles.line, inside && styles.inside)}
+      aria-label={line.task.factory ? tx("Steps") : "Claude's steps"}
       data-testid="step-line"
       data-state={line.state}
     >
       <ReadingTime />
-      {seat ? <MemberMarks task={line.task} seat={seat} /> : <LeadMarks task={line.task} />}
+      {line.task.factory ? <WorkMark state={line.state} /> : <LeadMarks task={line.task} />}
       <span className={styles.turns}>
         <IconButton
           icon="chevron-left"
@@ -316,10 +348,10 @@ export function StepLine() {
           onClick={() => turnStep(1)}
         />
       </span>
-      <StepCount step={line.step} />
+      {(line.step || !inside) && <StepCount step={line.step} />}
       <Caption line={line} />
       <Controls line={line} />
-      <LineMenu task={line.task} />
+      <LineMenu task={line.task} inside={inside} />
     </section>
   );
 }

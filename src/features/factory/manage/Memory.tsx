@@ -8,7 +8,7 @@ import type { FactorySnapshot, MemoryHit, MemoryKind, Message, TaskDetail } from
 import { Button, Dialog, EmptyState, Icon, Kbd, SearchField, Select, Spinner, T } from "@/ui";
 import { when } from "../shared/format";
 import { MessageView } from "../shared/Message";
-import { Avatar, personLabel, StateTag, Tag } from "../shared/ui";
+import { StateTag, Tag, voiceOf } from "../shared/ui";
 import { loadTask, useFactory } from "../store";
 import { marked, openHit, search, startSearch, useSearch, wordsOf, type Period } from "./search";
 import { change, showPopup, useManage } from "./state";
@@ -46,7 +46,7 @@ function Hit({
     if (on) row.current?.scrollIntoView({ block: "nearest" });
   }, [on]);
   const where = [
-    hit.who ? personLabel(hit.who) : tx(KINDS[hit.kind].word),
+    hit.who ? tx(voiceOf(hit.who)) : tx(KINDS[hit.kind].word),
     ...(hit.task === null ? [] : [`#${hit.task}${hit.taskTitle ? ` ${hit.taskTitle}` : ""}`]),
     when(hit.atMs),
   ].join(" · ");
@@ -61,7 +61,7 @@ function Hit({
       onClick={onShow}
       onDoubleClick={() => void openHit(hit)}
     >
-      {hit.who ? <Avatar name={hit.who} size="small" /> : <Icon name={KINDS[hit.kind].icon} size={16} />}
+      <Icon name={KINDS[hit.kind].icon} size={16} />
       <span>
         <span>
           <Marked text={hit.text} words={words} />
@@ -166,7 +166,7 @@ export function exchangeOf(detail: TaskDetail, message: Message | undefined): Ex
     out.push({
       icon: "list",
       title: tx("Transcript"),
-      detail: `${personLabel(message.author)} · ${message.trail.summary}`,
+      detail: `${tx(voiceOf(message.author))} · ${message.trail.summary}`,
       open: ["agents.openTaskInEditor", message.trail.session],
     });
   if (candidate) {
@@ -285,7 +285,7 @@ export function MemoryPopup({ factory }: { factory: FactorySnapshot }) {
           options={[
             { value: "", label: "Anyone" },
             { value: "You", label: "You" },
-            ...factory.members.map((m) => ({ value: m.name, label: m.label, verbatim: true })),
+            ...factory.members.filter((m) => m.role === "lead").map((m) => ({ value: m.name, label: "Lead" })),
           ]}
           onChange={(v) => void search({ person: v || null })}
         />

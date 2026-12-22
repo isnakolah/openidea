@@ -357,6 +357,28 @@ async fn work_becomes_a_version_without_the_person() {
     let letters: Vec<_> = state.tasks[&second].candidates.iter().map(|c| c.letter.as_str()).collect();
     assert_eq!((letters, state.tasks[&second].card.returns), (vec!["A", "B"], 1));
 
+    // The person tries either version in a copy of its own; the next one takes the place of one nobody uses.
+    let copy = async |letter: &str, in_use: bool| {
+        host.factory.try_candidate(&host, "main", second, letter, move |_| in_use).await.unwrap();
+        host.factory.trial(&host, "main", second, letter).await.unwrap()
+    };
+    let main = git(&shop.root, &["rev-parse", "main"]);
+    let a = copy("A", false).await;
+    std::fs::write(a.join("src/shared.txt"), "played with\n").unwrap();
+    assert_eq!(copy("A", false).await, a);
+    assert_eq!(std::fs::read_to_string(a.join("src/shared.txt")).unwrap(), "one\n");
+    let b = copy("B", true).await;
+    for (at, candidate) in [&a, &b].into_iter().zip(&state.tasks[&second].candidates) {
+        assert_eq!(git(at, &["rev-parse", "HEAD"]), candidate.commit);
+        assert!(!at.starts_with(&shop.root) && git(at, &["branch", "--show-current"]).is_empty());
+    }
+    let twice = |at: &Path| std::fs::read_to_string(at.join("src/twice.txt")).unwrap();
+    assert_ne!(twice(&a), twice(&b));
+    copy("B", false).await;
+    assert!(!a.exists() && b.exists());
+    assert_eq!(git(&shop.root, &["rev-parse", "main"]), main);
+    assert!(host.factory.trial(&host, "main", second, "../x").await.is_err());
+
     // Access is asked for, given by the Lead, and over with the task.
     let third = add(&factory, "write config.txt good").await;
     let state = until(&shop, &factory, "the config", done(third)).await;

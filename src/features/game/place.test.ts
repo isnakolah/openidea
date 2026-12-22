@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Candidate, FactorySnapshot, Message, TaskDetail } from "@/platform/ipc";
-import { checksOn, clipsOf, firstClip, pairOf, versionOf, viewOf } from "./place";
+import type { Candidate, FactorySnapshot, GameInfo, Member, Message, TaskDetail } from "@/platform/ipc";
+import { checksOn, clipsOf, firstClip, pairOf, versionOf, viewOf, watchedOf } from "./place";
 
 const candidate = (letter: string, round: number, state: Candidate["state"]) =>
   ({ letter, round, state, commit: `c${letter}` }) as Candidate;
@@ -63,5 +63,30 @@ describe("what the Game tab shows of a task", () => {
     ];
     const lines = checksOn(detail({ checks }), candidate("B", 1, "integrated"), null);
     expect(lines.map((l) => l.state)).toEqual(["passed", "notRun"]);
+  });
+
+  it("watches the Builder while it builds, then the Tester, and anybody without a task", () => {
+    const member = (name: string, role: string, session: string) =>
+      ({ name, label: name.replace("-", " "), role, session, state: "working", task: 7 }) as unknown as Member;
+    const people = [member("Builder-1", "builder", "b"), member("Tester-1", "tester", "t")];
+    const game = (id: number, owner: string, inTab = false) =>
+      ({ id, owner, by: `by ${owner}`, inTab, test: null }) as GameInfo;
+    const games = [game(1, "t"), game(2, "b"), game(3, "other"), game(4, "", true)];
+    const at = (state: string) => watchedOf(games, detail({ people }, { state, people: [] }), null);
+    expect(at("building")).toEqual({ game: 2, who: "Builder 1", test: null });
+    expect(at("testing")).toEqual({ game: 1, who: "Tester 1", test: null });
+    expect(at("done")).toBeNull();
+    expect(watchedOf(games, null, null)).toEqual({ game: 3, who: "by other", test: null });
+    expect(watchedOf(games.slice(0, 2), null, { members: people } as unknown as FactorySnapshot)?.who).toBe(
+      "Builder 1",
+    );
+    expect(watchedOf([game(4, "", true)], null, null)).toBeNull();
+    // A play test is the newest thing its Tester plays while it runs.
+    const test = { ...game(5, "t"), test: "Catch a firefly" };
+    expect(watchedOf([...games, test], detail({ people }, { state: "testing", people: [] }), null)).toEqual({
+      game: 5,
+      who: "Tester 1",
+      test: "Catch a firefly",
+    });
   });
 });

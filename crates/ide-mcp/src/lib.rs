@@ -144,6 +144,12 @@ pub trait ToolRegistry: Send + Sync + 'static {
     fn accepts_session_nonce(&self, _session_nonce: &str) -> bool {
         false
     }
+    /// Whether tool `name` works in the own folder of the session `session_nonce` names, and `path`
+    /// is in that folder: the session's project serves the call then, although no window shows the
+    /// folder (a member's worktree).
+    fn works_in_session_folder(&self, _session_nonce: &str, _name: &str, _path: &Path) -> bool {
+        false
+    }
     /// Handles a standalone tool call for `session_nonce` before project resolution when the tool
     /// does not require an open project window (`None` falls back to normal project routing).
     fn call_for_session_nonce(

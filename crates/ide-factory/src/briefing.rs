@@ -124,7 +124,7 @@ fn coming(state: &State) -> Vec<BriefLine> {
         .take(3)
         .map(|t| {
             let text = match &t.card.hold {
-                None => format!("{} starts when a Builder is free.", name(t)),
+                None => format!("{} starts as soon as there is room.", name(t)),
                 Some(hold) => format!("{}: {}", name(t), sentence(&hold.text)),
             };
             about(t, text, None)

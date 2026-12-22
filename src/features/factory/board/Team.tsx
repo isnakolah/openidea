@@ -1,4 +1,4 @@
-/** The Team tool window: who is here, on what, and with which model; one page per person. */
+/** The Team page: who is here, on what, and with which model; one page per person. */
 import clsx from "clsx";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { executeAction, useActions } from "@/platform/actions";
@@ -7,14 +7,14 @@ import type { FactorySnapshot, LeadChange, Member, Message } from "@/platform/ip
 import { Button, Icon, IconButton, Popup, showContextMenu, type MenuItem } from "@/ui";
 import { LeadRecord } from "../shared/Message";
 import { clock, duration, useNow, when } from "../shared/format";
-import { Avatar, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
+import { Avatar, FactoryRow, LinkedText, personLabel, TaskRef, Tag } from "../shared/ui";
 import { act, loadTask, useFactory } from "../store";
-import { askLead } from "./menu";
+import { writeToLead } from "../place/Conversation";
 import { isFixed } from "./model";
 import { useTeamView } from "./teamView";
 import styles from "./team.module.css";
 
-export function TeamHeader() {
+function AddButton() {
   const factory = useFactory((s) => s.factory);
   const member = useTeamView((s) => s.member);
   const [adding, setAdding] = useState(false);
@@ -94,7 +94,20 @@ function AddSpecialist({ anchor, onClose }: { anchor: React.RefObject<HTMLElemen
   );
 }
 
-export function TeamPanel() {
+export function TeamEditor() {
+  const tx = useTx();
+  return (
+    <div className={styles.page}>
+      <FactoryRow
+        left={<span className={styles.summary}>{tx("Who does the work, and with which model")}</span>}
+        right={<AddButton />}
+      />
+      <TeamPanel />
+    </div>
+  );
+}
+
+function TeamPanel() {
   const tx = useTx();
   const factory = useFactory((s) => s.factory);
   const { member } = useTeamView();
@@ -211,7 +224,7 @@ function memberMenu(m: Member, tx: ReturnType<typeof useTx>, factory: FactorySna
       label: tx`Ask the Lead About ${personLabel(m.name, m)}`,
       verbatim: true,
       disabled: fixed,
-      run: () => askLead(`${personLabel(m.name, m)}: `),
+      run: () => writeToLead(null, `${personLabel(m.name, m)}: `),
     },
     ...(m.role === "lead" || m.state === "gone"
       ? []
@@ -449,7 +462,7 @@ function MemberPage({ member: m, factory }: { member: Member; factory: FactorySn
                     <time title={when(e.atMs)}>{clock(e.atMs)}</time>
                     <Avatar name={e.who} size="small" />
                     <span>
-                      <LinkedText>{e.text}</LinkedText>
+                      <LinkedText names>{e.text}</LinkedText>
                     </span>
                   </li>
                 ))}

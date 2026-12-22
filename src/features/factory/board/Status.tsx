@@ -55,9 +55,18 @@ export function FactoryActivity() {
   // Another tool runs the project: nobody of this factory is at work.
   if (factory.external === "inspect") return null;
   const count = (state: string) => factory.cards.filter((c) => c.state === state).length;
+  const running = count("building") + count("testing");
   const busy = atWork(factory);
   const known = factory.host.connected;
-  const text = factory.paused ? tx("Factory paused") : busy === 0 ? tx("Team idle") : tx`${busy} working`;
+  const text = factory.paused
+    ? tx("Factory paused")
+    : busy === 0
+      ? tx("Team idle")
+      : running === 1
+        ? tx("1 task")
+        : running
+          ? tx`${running} tasks`
+          : tx("Working");
   return (
     <BarButton
       tooltip={

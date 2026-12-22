@@ -432,7 +432,13 @@ pub(super) fn post(
     let author = c.author();
     let names = mentions(text);
     let asks = names.iter().any(|n| !n.informs && resolve(c.state, &n.name).is_some());
-    let kind = if asks { MessageKind::Handoff } else { MessageKind::Text };
+    // What the Lead answers the person is said to them, whatever else it sets going.
+    let told = c.is_lead() && parent.as_ref().is_some_and(|p| p.author == "You");
+    let kind = match (told, asks) {
+        (true, _) => MessageKind::Told,
+        (false, true) => MessageKind::Handoff,
+        (false, false) => MessageKind::Text,
+    };
     let id = say(c, task, kind, &author, text);
     if let Some(m) = c.state.message_mut(&id) {
         m.reply_to = reply_to;
@@ -451,12 +457,12 @@ pub(super) fn post(
         }
     }
     asked |= dispatch(c, &id, task, &names);
-    if task.is_none()
-        && c.is_person()
+    // The person talks to the Lead, on a task too.
+    if c.is_person()
         && !asked
         && let Some(lead) = lead_name(c.state)
     {
-        let reason = delay(c.state, &lead, None);
+        let reason = delay(c.state, &lead, task);
         send(c, &id, "Lead", Some(&lead), DeliveryState::Queued, reason);
         asked = true;
     }
@@ -479,6 +485,33 @@ pub(super) fn post(
         }
         (false, _) => "Noted. Nobody was asked to act; name someone with @ to ask them.".into(),
     });
+    c.message = Some(id);
+    Ok(())
+}
+
+/// Tells the person something, as the Lead: see [`FactoryAction::Tell`]. It asks nobody.
+pub(super) fn tell(c: &mut Change<'_>, task: Option<u32>, text: &str, proof: Vec<Proof>) -> IdeResult<()> {
+    // A name would mean nothing to the person.
+    let text = text.trim().replace('@', "");
+    if text.is_empty() {
+        return Err(IdeError::invalid("The message is empty"));
+    }
+    if let Some(task) = task {
+        work::get(c.state, task)?;
+        c.task = Some(task);
+    }
+    let proof = known_proof(c, proof)?;
+    let last = c.state.messages.iter().rev().find(|m| m.task == task && m.kind == MessageKind::Told);
+    if let Some(last) = last.filter(|m| m.text == text) {
+        c.message = Some(last.id.clone());
+        return Ok(());
+    }
+    let lead = lead_name(c.state).unwrap_or_else(|| "Lead".into());
+    let id = say(c, task, MessageKind::Told, &lead, &text);
+    if let Some(m) = c.state.message_mut(&id) {
+        m.proof = proof;
+    }
+    c.next = Some("The person can read it.".into());
     c.message = Some(id);
     Ok(())
 }

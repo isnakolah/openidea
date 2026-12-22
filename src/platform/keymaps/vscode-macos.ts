@@ -619,7 +619,6 @@ export const vscodeMacos: Record<string, string[]> = {
   // Only in a project with a software factory, or on its design canvas (`keyWhen` of the actions).
   "factory.board.open": ["Meta+1"],
   "factory.message": ["Meta+L"],
-  "factory.task.window": ["Meta+Alt+T"],
   "factory.task.back": ["Meta+["],
   "factory.design.actualSize": ["Meta+0"],
   "factory.design.zoomIn": ["Meta+="],

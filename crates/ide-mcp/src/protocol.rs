@@ -276,12 +276,20 @@ impl ProjectSession<'_> {
         {
             handled
         } else {
-            let project = self.resolve_project(requested.and_then(Value::as_str).or(self.project))?;
+            let requested = requested.and_then(Value::as_str).filter(|path| !self.is_session_folder(name, path));
+            let project = self.resolve_project(requested.or(self.project))?;
             let tool_use_id = params.pointer("/_meta/claudecode~1toolUseId").and_then(Value::as_str);
             let origin = crate::CallOrigin { session_nonce: self.session_nonce, tool_use_id };
             self.registry.call_from(&project, name, &arguments, cancel, &client, origin)
         };
         tool_result(outcome)
+    }
+
+    /// `path` is the calling session's own folder, which no project serves, and the tool works there.
+    fn is_session_folder(&self, name: &str, path: &str) -> bool {
+        let path = Path::new(path);
+        self.session_nonce.is_some_and(|nonce| self.registry.works_in_session_folder(nonce, name, path))
+            && self.serving_root(&self.registry.projects(), path).is_none()
     }
 
     /// The project the request names.

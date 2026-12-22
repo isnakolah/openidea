@@ -86,7 +86,12 @@ fn lease(c: &mut Change<'_>, task: u32, member: &str) {
 /// Makes the task the one its holder works on and has the host start it.
 fn begin(c: &mut Change<'_>, task: u32, member: &str) {
     let now = c.now_ms;
+    let tests = c.state.member(member).is_some_and(|m| m.role == Role::Tester && m.model_reason.is_none());
+    let effort = tests.then(|| super::team::effort_of(c.state, Role::Tester, Some(task)));
     if let Some(m) = c.state.member_mut(member) {
+        if let Some(effort) = effort {
+            m.effort = effort;
+        }
         m.task = Some(task);
         m.since_ms = Some(now);
         m.activity = None;
@@ -131,8 +136,7 @@ pub(super) fn start_again(c: &mut Change<'_>, task: u32, member: &str) {
     let now = c.now_ms;
     let Some(t) = c.state.tasks.get_mut(&task) else { return };
     if t.failed_restarts >= MAX_TRIES {
-        let label = c.state.label(member);
-        hold_and_ask(c, task, &format!("{label} was restarted three times and did not get going"));
+        hold_and_ask(c, task, "The work was started again three times and did not get going");
         return;
     }
     t.failed_restarts += 1;
@@ -380,7 +384,7 @@ pub(super) fn add(c: &mut Change<'_>, new: NewTask) -> IdeResult<()> {
     c.next = Some(if c.state.tasks[&id].checks.is_empty() {
         format!("Write the checks of #{id}: it can't start without them.")
     } else {
-        format!("#{id} starts when its turn comes and a Builder is free.")
+        format!("#{id} starts when its turn comes and there is room.")
     });
     Ok(())
 }
@@ -1052,10 +1056,8 @@ pub(super) fn show_holds(c: &mut Change<'_>) {
         next.or_else(|| holds.iter().find(|(id, _)| waits(c.state, &c.state.tasks[id]).is_none()).map(|(id, _)| *id));
     for t in c.state.tasks.values() {
         if t.card.state != TaskState::Planned && !is_held(t) {
-            let hold = wants_tester(t).then(|| {
-                let letter = t.card.candidate.clone().or_else(|| t.candidate().map(|k| k.letter.clone()));
-                (HoldReason::Capacity, format!("Candidate {} waits for a Tester.", letter.unwrap_or_default()))
-            });
+            let hold =
+                wants_tester(t).then(|| (HoldReason::Capacity, "Built. Waits its turn to be tried out.".to_owned()));
             holds.push((t.card.id, hold));
         }
     }
@@ -1742,13 +1744,13 @@ fn send_back(c: &mut Change<'_>, id: u32, message: &str, failed: &[String]) {
         k.state = CandidateState::Returned;
         k.note = Some(what.clone());
     }
-    t.card.line = format!("Sent back: {what}");
+    t.card.line = format!("Putting right what went wrong: {what}");
     enter(t, TaskState::Building, now);
     c.touch(id);
     let again = MAX_TRIES + 1;
     if attempts >= again {
         // The Lead changed the approach once and it failed again.
-        let why = format!("{} attempts failed. The last one on: {what}", number_word(attempts as usize, true));
+        let why = format!("I tried it {} times and it still goes wrong: {what}", number_word(attempts as usize, false));
         let Some(t) = c.state.tasks.get_mut(&id) else { return };
         enter(t, TaskState::NeedsYou, now);
         set_hold(t, now, Some((HoldReason::Blocked, why.clone())));
@@ -1756,7 +1758,7 @@ fn send_back(c: &mut Change<'_>, id: u32, message: &str, failed: &[String]) {
         return;
     }
     if attempts == 2 {
-        let why = "Two attempts failed. The Lead decides how to go on.";
+        let why = "Two tries did not work. Looking for another way.";
         if let Some(lead) = talk::lead_name(c.state) {
             if let Some(t) = c.state.tasks.get_mut(&id) {
                 set_hold(t, now, Some((HoldReason::Blocked, why.into())));
@@ -1961,7 +1963,7 @@ pub(super) fn rejected(c: &mut Change<'_>, id: u32, candidate: &str, reason: &st
     if !current || task.is_aside() {
         return Ok(());
     }
-    let text = format!("Candidate {candidate} passed alone and failed together with the product: {reason}");
+    let text = format!("It worked alone and failed together with the rest of the product: {reason}");
     let message = talk::say(c, Some(id), MessageKind::Result, "Factory", &text);
     if let Some(m) = c.state.message_mut(&message) {
         m.proof = proof;

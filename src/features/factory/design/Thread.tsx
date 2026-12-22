@@ -6,7 +6,8 @@ import type { DesignComment } from "@/platform/ipc";
 import { Button, Icon } from "@/ui";
 import { clock, day } from "../shared/format";
 import { piecesOf } from "../shared/mentions";
-import { Avatar, personLabel, Tag, TaskRef } from "../shared/ui";
+import { inOneVoice } from "../shared/voice";
+import { voiceOf, Tag, TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
 import { Composer } from "./Composer";
 import { versionBefore, WHOLE_BOOK } from "./model";
@@ -15,7 +16,7 @@ import styles from "./Comments.module.css";
 
 /** A message's words with its mentions and task numbers marked. */
 function Words({ children }: { children: string }) {
-  return piecesOf(children).map((p, i) => {
+  return piecesOf(inOneVoice(children)).map((p, i) => {
     // oxlint-disable react/no-array-index-key -- the pieces of a sent message keep their places
     if (p.type === "mention")
       return (
@@ -64,16 +65,18 @@ function StateWord({ comment }: { comment: DesignComment }) {
 const isToday = (ms: number, now: number) => new Date(ms).toDateString() === new Date(now).toDateString();
 
 export function ThreadMessages({ comment }: { comment: DesignComment }) {
+  const tx = useTx();
   const latest = comment.messages.at(-1)?.atMs ?? 0;
   const members = useFactory((s) => s.factory?.members);
   return comment.messages.map((m) => (
     <div key={m.id} className={styles.message}>
-      <Avatar name={m.author} size="small" />
       <div>
         <b>
-          {personLabel(
-            m.author,
-            members?.find((x) => x.name === m.author),
+          {tx(
+            voiceOf(
+              m.author,
+              members?.find((x) => x.name === m.author),
+            ),
           )}
         </b>{" "}
         <time dateTime={new Date(m.atMs).toISOString()}>

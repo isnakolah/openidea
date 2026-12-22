@@ -22,8 +22,6 @@ export const AUTOMATIONS_KEY = "agent:automations";
 export const OBSERVABILITY_KIND = "agent-observability";
 export const OBSERVABILITY_KEY = "agent:observability";
 export const TOOL_WINDOW = "agents";
-/** MIME of a dragged agent task (a tree row or the docked conversation bar): the payload is the task id. */
-export const TASK_DRAG = "application/x-openidea-agent-task";
 /** MIME of a dragged custom agent task group header: the payload is the group id. */
 /** Settings › Agents › Agent Setup. */
 export const REGISTRY_PAGE = "agents.list";

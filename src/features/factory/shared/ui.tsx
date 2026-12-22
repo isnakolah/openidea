@@ -5,7 +5,10 @@ import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import type { LeadChange, Member, Role, Stage, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
 import { Icon, Popup, tooltipAttrs } from "@/ui";
+import { AgentsBar } from "@/workbench/AgentsBar";
 import { useFactory } from "../store";
+import { codeName } from "./proof-name";
+import { inOneVoice } from "./voice";
 import styles from "./ui.module.css";
 
 const ROLES: readonly Role[] = ["lead", "builder", "tester", "designer", "architect", "reviewer", "specialist"];
@@ -18,6 +21,10 @@ function roleOf(name: string): Role {
 
 /** "Builder-1" → "Builder 1". */
 export const personLabel = (name: string, member?: Member) => member?.label ?? name.replace(/-/g, " ");
+
+/** Who speaks, as the person hears it: themself, the Lead or the team. A text to translate. */
+export const voiceOf = (name: string, member?: Member) =>
+  name === "You" || name === "Factory" ? name : (member?.role ?? roleOf(name)) === "lead" ? "Lead" : "The team";
 
 /** "Builder-1" → "B1". */
 const personShort = (name: string) => {
@@ -60,17 +67,6 @@ export function Avatar({ name, member, size = "normal", active }: AvatarProps) {
       {...tooltipAttrs(text, undefined, true)}
     >
       {name === "Factory" ? <Icon name="hot-reload" size={11} /> : (known?.short ?? personShort(name))}
-    </span>
-  );
-}
-
-/** Avatars that overlap a little. */
-export function Avatars({ names, active }: { names: readonly string[]; active?: boolean }) {
-  return (
-    <span className={styles.avatars}>
-      {names.map((name) => (
-        <Avatar key={name} name={name} size="small" active={active} />
-      ))}
     </span>
   );
 }
@@ -261,6 +257,9 @@ export function TaskRef({ id, title }: { id: number; title?: string }) {
   );
 }
 
+/** The tooltip of code that is shown by its name. */
+export const codeInFull = (code: string) => (codeName(code) === code ? {} : tooltipAttrs(code, undefined, true));
+
 /** Text with its `code` set as code: the agents write that way. */
 export function CodeText({ children }: { children: string }) {
   if (!children.includes("`")) return children;
@@ -269,15 +268,16 @@ export function CodeText({ children }: { children: string }) {
       part
     ) : (
       // oxlint-disable-next-line react/no-array-index-key -- the same code can come twice in one text
-      <code key={i} className={styles.code}>
-        {part}
+      <code key={i} className={styles.code} {...codeInFull(part)}>
+        {codeName(part)}
       </code>
     ),
   );
 }
 
-/** Text with its `code` set as code and its #42 turned into links. */
-export function LinkedText({ children }: { children: string }) {
+/** Text with its `code` set as code and its #42 turned into links. `names`: it is about the team's members. */
+export function LinkedText({ children: text, names }: { children: string; names?: boolean }) {
+  const children = names ? text : inOneVoice(text);
   if (!children.includes("`")) return <Links>{children}</Links>;
   return children.split(/(`[^`\n]+`)/).map((part, i) => {
     const Part = i % 2 === 0 ? Links : CodeText;
@@ -307,14 +307,15 @@ function Links({ children }: { children: string }) {
   });
 }
 
-/** The row under the editor tabs of a factory tab; the project's stage closes it. */
+/** A factory page's own row: beside the views of the agents' tab, or over the page where there are none. */
 export function FactoryRow({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
-    <div className={styles.row}>
-      <div className={styles.rowLeft}>{left}</div>
-      {right}
-      <StageMarker />
-    </div>
+    <AgentsBar>
+      <div className={styles.row}>
+        <div className={styles.rowLeft}>{left}</div>
+        {right}
+      </div>
+    </AgentsBar>
   );
 }
 

@@ -370,6 +370,13 @@ impl ToolRegistry for Registry {
     fn accepts_session_nonce(&self, session_nonce: &str) -> bool {
         self.0.automations.resolve_mcp_caller(&self.0, session_nonce).is_some()
     }
+    fn works_in_session_folder(&self, session_nonce: &str, name: &str, path: &Path) -> bool {
+        game::works_in_session_folder(name)
+            && self.0.automations.resolve_mcp_caller(&self.0, session_nonce).is_some_and(|caller| {
+                let own = ide_core::canonicalize(&caller.cwd).unwrap_or_else(|_| caller.cwd.to_path_buf());
+                ide_core::canonicalize(path).is_ok_and(|path| path.starts_with(own))
+            })
+    }
     fn call_for_session_nonce(
         &self,
         session_nonce: &str,

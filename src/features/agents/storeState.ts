@@ -1,7 +1,6 @@
 /** Zustand state container for the Agents feature. */
 import { useMemo } from "react";
 import { create } from "zustand";
-import { useFormFactor } from "@/platform/formFactor";
 import type {
   AgentChange,
   AgentChanges,
@@ -19,24 +18,17 @@ import {
   HISTORY_KEY,
   HOME,
   PINNED_MODELS_KEY,
-  SESSION_LOCATION_KEY,
   load,
   loadSavedComposerDrafts,
   loadSavedStashes,
   lastDraft,
   type Draft,
   type QueuedEditState,
-  type SessionLocation,
   type StashedPrompt,
 } from "./storePersistence";
 
-export type { Draft, QueuedEditState, SessionLocation, StashedPrompt };
+export type { Draft, QueuedEditState, StashedPrompt };
 export { HOME };
-
-/** Where sessions open now: on a phone always its Agents page, never an editor tab. */
-export function sessionLocation(): SessionLocation {
-  return useFormFactor.getState().formFactor === "phone" ? "toolWindow" : useAgents.getState().sessionLocation;
-}
 
 /** Native account reports span sessions. A CLI may switch accounts with its model. */
 export function limitKey(provider: string, task?: string | null, model?: string | null) {
@@ -109,9 +101,8 @@ export interface AgentsState {
   importing: ReadonlySet<string>;
   /** The composer asked to take focus (`seq` tells repeated requests apart). */
   focus: { key: string; seq: number } | null;
-  /** Task shown inside the Agents tool window instead of an editor tab. */
+  /** The session whose conversation the Agents window shows. */
   docked: string | null;
-  sessionLocation: SessionLocation;
   lastTask: string | null;
   /** The session shown before `lastTask`, where Sessions starts so one key goes back to it. */
   previousTask: string | null;
@@ -158,8 +149,6 @@ export const useAgents = create<AgentsState>(() => ({
   importing: new Set(),
   focus: null,
   docked: null,
-  // Conversations dock beside the editor unless the user chose editor tabs.
-  sessionLocation: load<unknown>(SESSION_LOCATION_KEY, null) === "editor" ? "editor" : "toolWindow",
   lastTask: null,
   previousTask: null,
   homeOpen: false,

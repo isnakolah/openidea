@@ -17,7 +17,7 @@ import {
   type MenuItem,
 } from "@/ui";
 import { when } from "../shared/format";
-import { personLabel, Tag, TaskRef } from "../shared/ui";
+import { voiceOf, Tag, TaskRef } from "../shared/ui";
 import { setDraft, useFactory } from "../store";
 import { addFiles } from "./addFiles";
 import { Canvas, canvasControls, type CanvasNode } from "./Canvas";
@@ -423,7 +423,7 @@ export function ChoiceCanvas({ book, page, choice }: { book: DesignBook; page: D
             )}
             {choice.state === "chosen" && (
               <span>
-                {tx`${personLabel(choice.by ?? "You")} chose ${choice.chosen ?? ""}`}
+                {tx`${tx(voiceOf(choice.by ?? "You"))} chose ${choice.chosen ?? ""}`}
                 {choice.atMs !== null && ` · ${when(choice.atMs)}`}
               </span>
             )}
@@ -508,7 +508,7 @@ function OptionChrome({
       <div className={styles.optionHead} style={{ left: at.x, top: at.y - 34, width }}>
         <span className={clsx(styles.letter, strong && styles.letterOn)}>{option.letter}</span>
         <b>{option.title}</b>
-        {option.pick && <Tag tone="accent">{tx("Designer’s pick")}</Tag>}
+        {option.pick && <Tag tone="accent">{tx("Recommended")}</Tag>}
         {decided && (chosen ? <Tag tone="success">{tx("Chosen")}</Tag> : <Tag>{tx("Kept in history")}</Tag>)}
       </div>
       <div className={styles.optionFoot} style={{ left: at.x, top: bottom + 14, width }} data-canvas-ui="">
@@ -567,7 +567,7 @@ function MixBar({ page, choice, groups }: { page: DesignPage; choice: DesignChoi
       {choice.mix && (
         <p className={styles.asked} role="status">
           <Icon name="check" size={14} />
-          {tx`You asked for a mix: “${choice.mix}”. The Designer draws it as another option.`}
+          {tx`You asked for a mix: “${choice.mix}”. It is being drawn as another option.`}
         </p>
       )}
       {parts && (
@@ -615,7 +615,7 @@ function MixBar({ page, choice, groups }: { page: DesignPage; choice: DesignChoi
             writeAt(
               page.id,
               { frame: null, x: last ? last.x + last.width + 40 : 32, y: last?.y ?? 98 },
-              tx("@Designer please draw another option: "),
+              tx("Please draw another option: "),
             );
           }}
         >

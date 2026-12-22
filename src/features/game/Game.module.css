@@ -12,6 +12,7 @@
 
 /* One row: controls, what goes on, then where the person is. */
 .toolbar {
+  width: 100%;
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -43,10 +44,6 @@
   flex: none;
   white-space: nowrap;
 }
-.kbd {
-  margin-left: var(--space-1);
-  color: var(--fg-muted);
-}
 .where {
   display: inline-flex;
   align-items: center;
@@ -67,8 +64,7 @@
   text-overflow: ellipsis;
 }
 @container game-row (max-width: 760px) {
-  .where,
-  .kbd {
+  .where {
     display: none;
   }
 }
