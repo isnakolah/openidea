@@ -1261,6 +1261,36 @@ mod tests {
         (p, places, path)
     }
 
+    /// The limits and a task's Usage page read one look: what a task takes is the sum of the
+    /// worktree rows the popup shows for it.
+    #[test]
+    fn a_task_takes_what_its_worktrees_take_in_the_same_look() {
+        let part = |place, task, cpu_cores, memory_gb| UsagePart {
+            place,
+            name: String::new(),
+            task,
+            member: None,
+            role: None,
+            cpu_cores,
+            memory_gb,
+            disk_gb: None,
+        };
+        let sample = Sample {
+            parts: vec![
+                part(UsagePlace::Ide, None, 0.4, 0.7),
+                part(UsagePlace::Main, None, 0.2, 0.3),
+                part(UsagePlace::Worktree, Some(7), 1.0, 0.5),
+                part(UsagePlace::Worktree, Some(7), 0.5, 0.25),
+                part(UsagePlace::Worktree, Some(9), 0.0, 0.0),
+                // A worktree the factory did not make for a task.
+                part(UsagePlace::Worktree, None, 2.0, 2.0),
+            ],
+            ..Sample::default()
+        };
+        assert_eq!(by_task(&sample), TaskLooks::from([(7, (1.5, 0.75)), (9, (0.0, 0.0))]));
+        assert!(by_task(&Sample::default()).is_empty());
+    }
+
     fn why(receipt: &CleanupReceipt) -> &str {
         receipt.left_alone.first().map_or("", |l| l.why.as_str())
     }
