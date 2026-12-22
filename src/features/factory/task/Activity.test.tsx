@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 import { registerActions } from "@/platform/actions";
 import type { TaskDetail } from "@/platform/ipc";
 import {
@@ -36,7 +36,7 @@ vi.mock("@/workbench/contributions", async (load) => ({
 }));
 
 const fresh = useFactory.getInitialState();
-let send: ReturnType<typeof vi.spyOn>;
+let send: MockInstance<typeof sampleClient.act>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -79,7 +79,7 @@ const settle = (what: () => void) =>
     await new Promise((done) => setTimeout(done));
   });
 const click = (el: HTMLElement) => settle(() => void fireEvent.click(el));
-const sent = () => send.mock.calls.map((c: unknown[]) => (c[0] as { type: string }).type);
+const sent = () => send.mock.calls.map(([action]) => action.type);
 
 describe("reading a task", () => {
   it("starts at the last change of state, and shows what came before when asked", async () => {
