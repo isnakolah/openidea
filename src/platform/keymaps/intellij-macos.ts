@@ -657,6 +657,8 @@ export const intellijMacos: Record<string, string[]> = {
   "browser.nextTab": ["Ctrl+Tab"],
   "browser.previousTab": ["Ctrl+Shift+Tab"],
   "browser.reload": ["Meta+R"],
+  // The Work tab's Browser view, while it has the keyboard (keyWhen factoryBrowserFocus).
+  "factory.browser.reload": ["Meta+R"],
   // Network tool window: only while its request list or details have the keyboard (keyWhen browserNetworkFocus).
   "browser.network.openHandler": ["Meta+B"],
   "browser.network.replay": ["Meta+R"],

@@ -264,7 +264,8 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::TakeMerge { .. }
         | A::HandToTeam { .. }
         | A::AskAboutTicket { .. }
-        | A::DropDraft { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+        | A::DropDraft { .. }
+        | A::HoldMember { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
         // What stands on somebody else's pull request is the person's own word.
         A::StartReview { .. }
         | A::ReadReviewAgain { .. }

@@ -16,6 +16,7 @@ import { usePaneShown, useWebRunConfigs, type EditorInput } from "@/workbench/co
 import { displayUrl, hostLabel, pageRect, PAGE_SIZES } from "./model";
 import { browserNative, type Frame } from "./native";
 import { JsonDocument, jsonDocumentOf } from "./json/JsonDocument";
+import { useNativeFrame, useStill } from "./pageFrame";
 import { useCovered } from "./stillFrame";
 import { ensureView, openTab, updateTab, useBrowser, type BrowserTab } from "./store";
 import { TabRow } from "./TabRow";
@@ -28,54 +29,12 @@ export function sizeLabel(size: (typeof PAGE_SIZES)[number], pane: { width: numb
   return s ? `${Math.round(s.width)} × ${Math.round(s.height)}` : "";
 }
 
-/** Keeps the native view over `placeholder`: position, size, zoom and whether it shows. */
-function useNativeFrame(view: number | null, placeholder: HTMLElement | null, visible: boolean) {
-  const zoom = useProject((s) => clampZoom(s.settings?.appearance?.zoom) / 100);
-  useLayoutEffect(() => {
-    if (view === null || !placeholder) return;
-    let frame = 0;
-    let last = "";
-    const sync = () => {
-      frame = 0;
-      const r = placeholder.getBoundingClientRect();
-      const shown = visible && r.width > 0 && r.height > 0 && placeholder.isConnected;
-      const key = `${r.left},${r.top},${r.width},${r.height},${zoom},${shown}`;
-      if (key === last) return;
-      last = key;
-      void browserNative
-        .setFrame(view, { x: r.left, y: r.top, width: r.width, height: r.height, zoom }, shown)
-        .catch(() => {});
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(sync);
-    };
-    sync();
-    const resize = new ResizeObserver(schedule);
-    resize.observe(placeholder);
-    resize.observe(document.documentElement);
-    window.addEventListener("resize", schedule);
-    // Splitters and tool windows move the pane without resizing it.
-    const moves = setInterval(schedule, 250);
-    return () => {
-      if (frame) cancelAnimationFrame(frame);
-      resize.disconnect();
-      window.removeEventListener("resize", schedule);
-      clearInterval(moves);
-      // Hidden where it was: a tab behind the selected one keeps its size, so Claude can go on in it.
-      const r = placeholder.getBoundingClientRect();
-      void browserNative
-        .setFrame(view, { x: r.left, y: r.top, width: r.width, height: r.height, zoom }, false)
-        .catch(() => {});
-    };
-  }, [view, placeholder, visible, zoom]);
-}
-
 /** Gives the views of tabs never shown the page's size: Claude reads and clicks in them behind the selected tab. */
 function useBackgroundSize(placeholder: HTMLElement | null, selected: string | null) {
   const zoom = useProject((s) => clampZoom(s.settings?.appearance?.zoom) / 100);
   const views = useBrowser((s) =>
     s.order
-      .filter((key) => key !== selected && s.tabs[key]?.view != null)
+      .filter((key) => key !== selected && key !== s.embedded && s.tabs[key]?.view != null)
       .map((key) => s.tabs[key]!.view)
       .join(","),
   );
@@ -91,23 +50,6 @@ function useBackgroundSize(placeholder: HTMLElement | null, selected: string | n
       void browserNative.setFrame(view, frame, false).catch(() => {});
     }
   }, [placeholder, views, zoom]);
-}
-
-/** The page as a picture while it is hidden for an overlay. */
-function useStill(view: number | null, covered: boolean) {
-  const [still, setStill] = useState<{ view: number; src: string } | null>(null);
-  useEffect(() => {
-    if (!covered || view === null) return;
-    let live = true;
-    void browserNative
-      .snapshot(view, false)
-      .then((data) => live && setStill({ view, src: `data:image/jpeg;base64,${data}` }))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [covered, view]);
-  return covered && still?.view === view ? still.src : null;
 }
 
 function PaneAskBar({ tab }: { tab: BrowserTab }) {
@@ -215,13 +157,16 @@ export function BrowserEditor(_props: { input: EditorInput }) {
   const stage = useRef<HTMLDivElement>(null);
   const covered = useCovered(pane);
   const view = tab?.view ?? null;
+  // Another view shows this page now; there is one of it.
+  const elsewhere = useBrowser((s) => s.selected !== null && s.embedded === s.selected);
+  const framed = elsewhere ? null : view;
   const hasPage = !!tab?.url && tab.url !== "about:blank";
   const overlay = !!tab?.stopped || !!tab?.crashed || (!!tab?.error && !tab.loading);
   // A JSON document shows in the JSON viewer, with the native page hidden behind it.
   const jsonDoc = overlay ? null : jsonDocumentOf(tab);
-  useNativeFrame(view, placeholder, shown && !covered && hasPage && !overlay && !tab?.unavailable && !jsonDoc);
+  useNativeFrame(framed, placeholder, shown && !covered && hasPage && !overlay && !tab?.unavailable && !jsonDoc);
   useBackgroundSize(placeholder, key);
-  const still = useStill(view, covered && hasPage && !jsonDoc);
+  const still = useStill(framed, covered && hasPage && !jsonDoc);
 
   // The Browser tab came back with the project before any browser tab did: it starts with one.
   useEffect(() => {
@@ -293,7 +238,9 @@ export function BrowserEditor(_props: { input: EditorInput }) {
           </figure>
         )}
         {jsonDoc && <JsonDocument tab={tab} entry={jsonDoc} />}
-        {tab.unavailable ? (
+        {elsewhere ? (
+          <EmptyState title={tx("This page is open in another view")}>{displayUrl(tab.url)}</EmptyState>
+        ) : tab.unavailable ? (
           <EmptyState title={tx("The built-in browser isn't available on this platform")}>{tab.unavailable}</EmptyState>
         ) : !hasPage && !tab.loading ? (
           <StartPage tab={tab.key} />

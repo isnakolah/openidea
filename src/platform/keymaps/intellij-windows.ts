@@ -380,6 +380,8 @@ export const intellijWindows: Record<string, string[]> = {
   "browser.nextTab": [],
   "browser.previousTab": [],
   "browser.reload": [],
+  // The Work tab's Browser view, while it has the keyboard (keyWhen factoryBrowserFocus).
+  "factory.browser.reload": [],
   // Network tool window: only while its request list or details have the keyboard (keyWhen browserNetworkFocus).
   "browser.network.openHandler": ["Ctrl+B"],
   "browser.network.replay": ["Ctrl+R"],

@@ -28,14 +28,16 @@ import {
   registerToolWindow,
   useWebRunConfigs,
   type EditorInput,
+  provideBrowserPages,
   provideBrowserTraffic,
 } from "@/workbench/contributions";
 import { givenBack, release, releaseAll, runAgentTool, runOpened, type AgentRef } from "./agentTools";
-import { addressToUrl, chatActivity, configFor, projectPorts, samePage, tabToClose } from "./model";
+import { addressToUrl, chatActivity, configFor, projectPorts, sameOrigin, samePage, tabToClose } from "./model";
 import { CONSOLE_TOOL_WINDOW, NETWORK_TOOL_WINDOW, networkActions } from "./network/actions";
 import { NetworkTraceStatus } from "./network/TraceStatus";
 import { traffic } from "./network/traffic";
 import { browserNative } from "./native";
+import { createPages } from "./pages";
 import { clearAllSiteData, SiteDataDialog, useSiteDataDialog } from "./SiteDataDialog";
 import {
   BrowserAccessStatus,
@@ -98,14 +100,6 @@ function focusAddress() {
     field?.select();
   });
 }
-
-const sameOrigin = (a: string, b: string) => {
-  try {
-    return new URL(a).origin === new URL(b).origin;
-  } catch {
-    return false;
-  }
-};
 
 /**
  * The tab of the user's that a run configuration or Open URL… loads in: one already at
@@ -379,6 +373,10 @@ export function activate() {
   const disposers: Array<() => void> = [];
   provideBrowserTraffic(traffic);
   disposers.push(() => provideBrowserTraffic(undefined));
+  if (isTauri()) {
+    provideBrowserPages(createPages({ takeOver, handBack, openInspector }));
+    disposers.push(() => provideBrowserPages(null));
+  }
   disposers.push(
     registerEditorKind({
       kind: BROWSER_KIND,
