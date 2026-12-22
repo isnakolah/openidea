@@ -643,6 +643,32 @@ async fn show_preview_shows_a_projects_html_file_in_the_window() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn game_tools_run_in_the_window_and_running_asks_first() {
+    let h = Harness::new();
+    h.trust().await;
+    assert!(h.error("game_output", json!({})).await.contains("no project window"));
+    h.host.mcp_requests.set_ready("main", true);
+    let pressed = h.call("game_press", json!({"steps": [{"keys": ["KeyD"], "ms": 5}]}));
+    let answer = async {
+        let (id, request) = h.request_in("main").await;
+        let McpUiRequest::Game { tool, args } = request else { panic!("{request:?}") };
+        assert_eq!((tool.as_str(), &args["steps"][0]["keys"][0]), ("game_press", &json!("KeyD")));
+        h.host.mcp_requests.answer_with("main", id, true, None, Some("Done.".into())).unwrap();
+    };
+    let (out, ()) = tokio::join!(pressed, answer);
+    assert_eq!(out, "Done.");
+    h.events.lock().unwrap().clear();
+    let denied = h.error("game_run", json!({}));
+    let deny = async {
+        let (id, request) = h.request_in("main").await;
+        assert!(matches!(request, McpUiRequest::Confirm { .. }), "{request:?}");
+        h.host.mcp_requests.answer("main", id, false, None).unwrap();
+    };
+    let (error, ()) = tokio::join!(denied, deny);
+    assert!(error.contains("denied by the user"), "{error}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn comment_reply_posts_in_the_windows_thread() {
     let h = Harness::new();
     h.host.mcp_requests.set_ready("main", true);

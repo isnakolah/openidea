@@ -17,6 +17,7 @@ pub mod doc;
 pub mod file_dialog;
 pub mod fonts;
 pub mod fs;
+pub mod game;
 pub mod hotkeys;
 pub mod http;
 pub mod input_method;
@@ -198,6 +199,7 @@ fn catalogue() -> (tauri_specta::Commands<tauri::Wry>, Vec<Command>) {
         desktop db;
         desktop file_dialog;
         desktop fonts;
+        desktop game;
         desktop fs;
         desktop hotkeys;
         desktop http;

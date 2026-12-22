@@ -1,0 +1,16 @@
+[package]
+name = "ide-game"
+description = "The live game view's domain: builds a Godot project's C#, runs the game as a child process that shares its picture, and speaks its debugger protocol (input, size, screenshots, output)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+ide-core.workspace = true
+serde.workspace = true
+specta.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

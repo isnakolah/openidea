@@ -166,7 +166,7 @@ fn data_store(mtm: MainThreadMarker, project_key: &str) -> Retained<WKWebsiteDat
 }
 
 /// The IDE's own web view in `content` (the window's content view).
-fn main_web_view(content: &NSView) -> Option<Retained<NSView>> {
+pub(crate) fn main_web_view(content: &NSView) -> Option<Retained<NSView>> {
     let class = AnyClass::get(c"WKWebView")?;
     content.subviews().iter().find(|view| view.isKindOfClass(class))
 }

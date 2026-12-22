@@ -2447,6 +2447,18 @@ fn modes_answer_the_ides_edit_tools_like_claude_codes_own() {
 }
 
 #[test]
+fn looking_at_the_game_never_asks_but_running_its_code_does() {
+    for mode in ["default", "acceptEdits", "plan"] {
+        assert_eq!(browser_mode_answer("mcp__OpenIDEA__game_run", mode), None);
+        assert_eq!(browser_mode_answer("mcp__OpenIDEA__game_screenshot", mode), Some(EditModeAnswer::Allow));
+        assert_eq!(browser_mode_answer("mcp__OpenIDEA__game_output", mode), Some(EditModeAnswer::Allow));
+    }
+    assert_eq!(browser_mode_answer("mcp__OpenIDEA__game_press", "default"), Some(EditModeAnswer::Allow));
+    assert!(matches!(browser_mode_answer("mcp__OpenIDEA__game_press", "plan"), Some(EditModeAnswer::Deny(_))));
+    assert_eq!(browser_mode_answer("mcp__other__game_press", "default"), None);
+}
+
+#[test]
 fn browser_tools_run_without_asking_and_only_read_in_plan_mode() {
     let click = "mcp__OpenIDEA__browser_click";
     assert_eq!(browser_mode_answer(click, "default"), Some(EditModeAnswer::Allow));

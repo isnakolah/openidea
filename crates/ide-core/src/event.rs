@@ -121,6 +121,13 @@ pub enum McpUiRequest {
         #[specta(optional)]
         agent: Option<McpRunAgent>,
     },
+    /// One of the live game view's tools (`game_run`, `game_press`…), run in the window's Game tab:
+    /// `args` are the tool's arguments. Answered with the tool's text or JSON result.
+    Game {
+        tool: String,
+        #[specta(type = specta_typescript::Unknown)]
+        args: serde_json::Value,
+    },
     /// One of the API testing tools (`send_request`, `run_flow`, `propose_flow`…), run by the
     /// Endpoints window: `args` are the tool's arguments. Answered with the tool's text result.
     Api {

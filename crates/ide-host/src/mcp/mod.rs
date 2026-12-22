@@ -13,6 +13,7 @@ mod devcontainer;
 mod edit;
 mod editors;
 mod file_ops;
+mod game;
 mod requests;
 pub(crate) mod run;
 mod vcs;
@@ -84,6 +85,7 @@ fn tool_groups(local_desktop: bool) -> Vec<(&'static str, Vec<tool::Tool>)> {
         ("HTTP Client", join([http::tools(), api::tools()])),
         ("Database", database::tools()),
         ("Browser", browser::tools()),
+        ("Game", game::tools()),
     ];
     if local_desktop {
         groups.push(("Dev Containers", devcontainer::tools()));

@@ -1901,6 +1901,14 @@ fn browser_mode_answer(name: &str, mode: &str) -> Option<EditModeAnswer> {
             },
         );
     }
+    // The running game: Claude may look and steer. `game_run` executes the project's code, so it asks.
+    if matches!(tool.name, "game_press" | "game_screenshot" | "game_output" | "game_stop") {
+        return Some(if mode == "plan" && matches!(tool.name, "game_press" | "game_stop") {
+            EditModeAnswer::Deny("Plan mode: only look at the game. Present the plan before steering or stopping it.")
+        } else {
+            EditModeAnswer::Allow
+        });
+    }
     if tool.surface != ide_mcp::descriptors::Surface::Browser {
         return None;
     }
@@ -2410,6 +2418,8 @@ the user to. If a result says the user took over, stop using the browser until t
 The browser has tabs: you work in tabs you opened (browser_tab_new, or your first browser_navigate), and \
 browser_tabs lists them all. You may read the user's tabs but click and type there only after browser_tab_request \
 is approved; never ask for a pinned tab. \
+To build a Godot game, use game_run after each change: it compiles the C# and restarts the game in the IDE's Game \
+tab, where the user watches it. Then check your change yourself with game_press, game_screenshot and game_output. \
 To test the project's API, use list_endpoints, send_request, run_flow and get_request_details: the user follows \
 each request in the Endpoints window. Never call the API another way (curl, wget, a script). When you add or change \
 an endpoint, finish with a flow that covers it (propose_flow) and, when the project has a test suite, that flow as a \

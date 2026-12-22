@@ -192,6 +192,22 @@ export async function handleMcpRequest(
     }
     return;
   }
+  if (request.type === "game") {
+    const game = request;
+    // Claude's live game tools: run in the window's Game tab, answered with the tool's result.
+    try {
+      let result: unknown = null;
+      await executeActionOrThrow("game.mcpTool", {
+        tool: game.tool,
+        args: game.args,
+        onResult: (value: unknown) => (result = value),
+      });
+      await respondValue(id, true, null, typeof result === "string" ? result : JSON.stringify(result));
+    } catch (error) {
+      await respondValue(id, false, error instanceof Error ? error.message : String(error), null).catch(() => {});
+    }
+    return;
+  }
   if (request.type === "api") {
     // The API testing tools: run by the Endpoints window, where the user follows them.
     try {

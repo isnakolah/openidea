@@ -43,6 +43,7 @@ something to show.
 | `dprint-app/`    | Node 22+, `dprint` (`npm install`)                              | `npm start`                         | —                    | —                                     | unformatted `src/index.ts` / `src/data.json` (dprint); `README.md` keeps Prettier |
 | `stylelint-app/` | Node 22+, `stylelint` (`npm install`)                           | —                                   | —                    | —                                     | long hex colour, unknown property, empty block, duplicate selector (Stylelint) |
 | `polyglot/`      | Go, TS, Python, C, shell, SQL, TOML/YAML/JSON, proto, Terraform | `make`                              | `make test`          | —                                     | unused variable in `native/hash.c`                       |
+| `godot-csharp/` | Godot 4.8 (.NET version), .NET 10 SDK | **Run Game** in the IDE (macOS), or `dotnet build` then `godot --path .` | — | — | — |
 
 `python-app/notebooks/summary.ipynb` is a Jupyter notebook for the notebook editor (running it needs
 `ipykernel` in the selected interpreter).
