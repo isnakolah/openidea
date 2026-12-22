@@ -3,7 +3,7 @@ import clsx from "clsx";
 import { useMemo, useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { useTx } from "@/platform/i18n";
-import type { FactorySnapshot, LeadChange, TaskCard, TaskPriority, TaskSize } from "@/platform/ipc";
+import type { FactorySnapshot, LeadChange, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
 import { Button, Icon, IconButton, Select } from "@/ui";
 import { RetroPane } from "../manage/Retro";
 import { day, when } from "../shared/format";
@@ -29,7 +29,7 @@ export function PlanEditor() {
 }
 
 /** What is being worked on first, then what is planned, in the agreed order. */
-const RANK = { needsYou: 0, testing: 1, building: 2, planned: 3, done: 4 } as const;
+const RANK: Record<TaskState, number> = { needsYou: 0, review: 1, testing: 2, building: 3, planned: 4, done: 5 };
 
 function Plan({ factory }: { factory: FactorySnapshot }) {
   const tx = useTx();

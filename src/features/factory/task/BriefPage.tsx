@@ -8,6 +8,7 @@ import { act, setDraft, useFactory } from "../store";
 import { focusMessageBox } from "../shared/Message";
 import { openTask } from "./open";
 import { Card, ChecksCard, ProofPicture } from "./parts";
+import { PullRequestCards } from "./PullRequestCards";
 import styles from "./task.module.css";
 
 function Lines({ title, icon, items }: { title: string; icon: string; items: readonly string[] }) {
@@ -140,6 +141,7 @@ export function BriefPage({ detail }: { detail: TaskDetail }) {
         )}
       </div>
       <div>
+        <PullRequestCards detail={detail} />
         {card.state === "planned" && <Starts detail={detail} />}
         {card.state !== "planned" && detail.workspace.path && (
           <Card title={detail.workspace.branch ?? tx("Worktree")}>

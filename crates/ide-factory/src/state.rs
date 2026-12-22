@@ -67,6 +67,18 @@ pub enum EffectKind {
     RestoreVersion {
         version: u32,
     },
+    /// The diff of a candidate, for the question whether to open its pull request.
+    DescribePullRequest {
+        candidate: String,
+    },
+    /// Push the task's branch at the candidate, open its pull request and move its ticket on.
+    OpenPullRequest {
+        candidate: String,
+    },
+    /// Push a later candidate to the open pull request.
+    PushUpdate {
+        candidate: String,
+    },
     RecreateWorkspace,
     CleanUp {
         task: Option<u32>,
@@ -103,6 +115,17 @@ pub enum EffectOutcome {
     Restored {
         commit: String,
     },
+    Described {
+        diff: String,
+    },
+    /// `note`: what did not work besides, such as moving the ticket.
+    PullRequestOpened {
+        pull_request: PullRequest,
+        note: Option<String>,
+    },
+    Pushed {
+        commit: String,
+    },
     Workspace {
         workspace: Workspace,
     },
@@ -117,6 +140,35 @@ pub enum EffectOutcome {
     Unclear {
         reason: String,
     },
+}
+
+/// What the host read of a task's pull request.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewUpdate {
+    pub state: PullRequestState,
+    pub approvals: u32,
+    pub rejections: u32,
+    pub checks: Option<String>,
+    /// Threads that are not resolved.
+    pub threads: u32,
+    /// Every active comment thread, oldest first.
+    pub comments: Vec<ReviewComment>,
+    /// The commit the target branch has the work in, once merged.
+    pub merge_commit: Option<String>,
+    /// What did not work besides, such as moving the ticket.
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewComment {
+    pub thread: u32,
+    pub author: String,
+    pub text: String,
+    /// `src/a.ts:12`.
+    pub place: Option<String>,
 }
 
 /// One task with everything only the factory keeps about it.
@@ -137,6 +189,11 @@ pub struct TaskRecord {
     pub links: Vec<TaskLink>,
     pub workspace: Workspace,
     pub landing: Option<Landing>,
+    #[serde(default)]
+    pub ticket: Option<Ticket>,
+    /// Review threads of its pull request that were passed on already.
+    #[serde(default)]
+    pub seen_threads: Vec<u32>,
     pub cleanup: Option<CleanupReceipt>,
     pub created_ms: f64,
     pub started_ms: Option<f64>,
@@ -253,6 +310,7 @@ impl State {
                 branch: "main".into(),
                 lead_may_add_tasks: true,
                 lead_may_add_specialists: true,
+                landing: LandingMode::Merge,
             },
             team: Vec::new(),
             limits: Limits {
@@ -324,9 +382,10 @@ impl State {
         self.member(name).map_or_else(|| name.to_owned(), |m| m.label.clone())
     }
 
-    /// The number the next landing gets.
+    /// The number the next landing gets: after every version and every number already claimed.
     pub fn next_version(&self) -> u32 {
-        self.versions.iter().map(|v| v.number).max().unwrap_or(0) + 1
+        let recorded = self.versions.iter().map(|v| v.number);
+        recorded.chain(self.book.claimed.keys().copied()).max().unwrap_or(0) + 1
     }
 
     /// Decisions that wait for the person.
@@ -363,6 +422,8 @@ impl TaskRecord {
                 fresh: false,
                 external: None,
                 revision: 1,
+                ticket: None,
+                pull_request: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -377,6 +438,8 @@ impl TaskRecord {
             links: Vec::new(),
             workspace: Workspace { state: WorkspaceState::None, path: None, branch: None, note: None, running: None },
             landing: None,
+            ticket: None,
+            seen_threads: Vec::new(),
             cleanup: None,
             created_ms: now_ms,
             started_ms: None,

@@ -8,7 +8,9 @@
 
 use super::permit::{self, Ground};
 use super::resources::{self, Places, Sampler};
-use super::{FactoryService, Listed, design, erase, git, landing, now_ms, prompts, serving, skills, tools, versions};
+use super::{
+    FactoryService, Listed, design, erase, git, landing, now_ms, prompts, review, serving, skills, tools, versions,
+};
 use crate::Host;
 use ide_agent::{
     AgentEntry, AgentEvent, AgentManager, AgentPrompt, AgentStatus, AgentTask, AgentTaskFactory, FactoryCall,
@@ -19,8 +21,8 @@ use ide_core::{CancellationToken, IdeError, IdeResult, IpcPath};
 use ide_factory::limits::{self, SpendReport};
 use ide_factory::state::{Effect, EffectKind, EffectOutcome, TaskRecord};
 use ide_factory::{
-    Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, Member, MemberState, Message, Role,
-    State, TaskState, engine,
+    Actor, DeliveryState, Factory, FactoryAction, FactoryPaths, FactoryRequest, LandingMode, Member, MemberState,
+    Message, PullRequest, PullRequestState, Role, State, TaskState, WorkspaceState, engine,
 };
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -37,6 +39,8 @@ const READ_SOURCES: Duration = Duration::from_secs(15 * 60);
 /// After a reading that failed, so that a connection that came back is noticed.
 const READ_AGAIN: Duration = Duration::from_secs(2 * 60);
 const LOOK_FOR_EDITS: Duration = Duration::from_secs(60);
+/// Open pull requests are read this often.
+const READ_REVIEWS: Duration = Duration::from_secs(2 * 60);
 /// A session has this long to begin its turn.
 const TO_BEGIN: Duration = Duration::from_secs(180);
 /// A turn that ends when its member is taken off or paused has this long to end by itself.
@@ -108,6 +112,8 @@ pub struct Running {
     left: Mutex<HashMap<PathBuf, BTreeSet<String>>>,
     /// When the connected sources are read again.
     read_at: Mutex<Instant>,
+    /// When the open pull requests are read again.
+    reviewed_at: Mutex<Instant>,
     /// This process has the record and its factory something to do.
     busy: AtomicBool,
 }
@@ -137,6 +143,7 @@ impl Running {
             pids: Mutex::default(),
             left: Mutex::default(),
             read_at: Mutex::new(Instant::now() + READ_AGAIN),
+            reviewed_at: Mutex::new(Instant::now()),
             busy: AtomicBool::new(false),
         });
         super::spawn(&host.runtime, running.clone().work());
@@ -402,6 +409,7 @@ impl Running {
                         }
                     }
                     self.read_sources();
+                    self.read_reviews();
                     if looked.elapsed() >= LOOK_FOR_EDITS {
                         looked = Instant::now();
                         if let Err(e) = erase(self.look_for_edits()).await {
@@ -458,6 +466,61 @@ impl Running {
                 },
             }
         });
+    }
+
+    /// Reads the open pull requests now and then. Unlike the sources this needs no window: the
+    /// host's own sign-ins are used.
+    fn read_reviews(self: &Arc<Self>) {
+        {
+            let mut at = self.reviewed_at.lock();
+            if Instant::now() < *at {
+                return;
+            }
+            *at = Instant::now() + READ_REVIEWS;
+        }
+        let running = self.clone();
+        super::spawn(&self.runtime, async move {
+            tokio::select! {
+                _ = running.stop.cancelled() => {}
+                read = erase(running.watch_reviews()) => if let Err(e) = read {
+                    tracing::info!("factory: reading the pull requests: {}", e.message);
+                },
+            }
+        });
+    }
+
+    async fn watch_reviews(&self) -> IdeResult<()> {
+        let open: Vec<(u32, PullRequest, TaskRecord)> = self
+            .factory
+            .read(|s| {
+                let open = |t: &TaskRecord| {
+                    let pr = t.card.pull_request.clone().filter(|p| p.state == PullRequestState::Open)?;
+                    Some((t.card.id, pr, t.clone()))
+                };
+                s.tasks.values().filter_map(open).collect()
+            })
+            .await?;
+        if open.is_empty() {
+            return Ok(());
+        }
+        let host = self.host()?;
+        let root = self.places.root.clone();
+        let (client, repo) = {
+            let (host, root) = (host.clone(), root.clone());
+            super::blocking(move || review::ado(&host, &root)).await?
+        };
+        for (id, pr, record) in open {
+            let (mut update, merge) = review::read(&client, &repo, pr.id, &self.stop).await?;
+            if update.state == PullRequestState::Merged {
+                let (at, target) = (root.clone(), pr.target.clone());
+                let commit = super::blocking(move || review::merged_commit(&at, &target, merge.as_deref())).await?;
+                erase(self.keep_version(Some(id), &commit, None)).await?;
+                update.merge_commit = Some(commit);
+                update.note = review::move_ticket(&host, &root, &record, "merged").await;
+            }
+            self.factory.record(move |c| engine::review_seen(c, id, update)).await?;
+        }
+        Ok(())
     }
 
     /// Without a window nothing is read: its sign-ins and connections are the window's.
@@ -541,6 +604,8 @@ impl Running {
             }
             // The branch moves for one at a time.
             EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. } => "branch".into(),
+            EffectKind::OpenPullRequest { .. } | EffectKind::PushUpdate { .. } => "review".into(),
+            EffectKind::DescribePullRequest { .. } => "describe".into(),
             EffectKind::RecreateWorkspace | EffectKind::CleanUp { .. } => "folders".into(),
             EffectKind::PauseAll | EffectKind::ResumeAll => "pause".into(),
             EffectKind::Notify { .. } => "notify".into(),
@@ -601,6 +666,25 @@ impl Running {
                 erase(self.keep_version(None, &commit, Some(version))).await?;
                 Ok(EffectOutcome::Restored { commit })
             }
+            EffectKind::DescribePullRequest { candidate } => {
+                let record = self.record_of(effect.task).await?;
+                let k = record
+                    .candidates
+                    .iter()
+                    .find(|k| &k.letter == candidate)
+                    .cloned()
+                    .ok_or_else(|| IdeError::not_found(format!("There is no candidate {candidate}")))?;
+                let root = self.places.root.clone();
+                let diff = super::blocking(move || review::describe(&root, &k.base, &k.commit)).await?;
+                Ok(EffectOutcome::Described { diff })
+            }
+            EffectKind::OpenPullRequest { candidate } => erase(self.open_pull_request(effect, candidate)).await,
+            EffectKind::PushUpdate { candidate } => {
+                let (branch, commit) = self.branch_at(effect, candidate).await?;
+                let (root, cancel, pushed) = (self.places.root.clone(), self.stop.clone(), commit.clone());
+                super::blocking(move || review::push(&root, &branch, &pushed, &cancel)).await?;
+                Ok(EffectOutcome::Pushed { commit })
+            }
             EffectKind::RecreateWorkspace => {
                 let record = self.record_of(effect.task).await?;
                 let places = self.places.clone();
@@ -611,6 +695,9 @@ impl Running {
                 let host = self.host()?;
                 let receipt = erase(resources::clean_up(&host, &self.factory, &self.places, *task, &effect.id)).await?;
                 self.sampler.lock().disk_changed();
+                if let Some(id) = task {
+                    erase(self.forget_branch(*id)).await;
+                }
                 Ok(EffectOutcome::Cleaned { receipt })
             }
             EffectKind::Notify { title, text, .. } => {
@@ -636,15 +723,93 @@ impl Running {
         }
     }
 
+    /// The task's branch and the commit of `candidate` on it.
+    async fn branch_at(&self, effect: &Effect, candidate: &str) -> IdeResult<(String, String)> {
+        let record = self.record_of(effect.task).await?;
+        let k = record
+            .candidates
+            .iter()
+            .find(|k| k.letter == candidate)
+            .ok_or_else(|| IdeError::not_found(format!("There is no candidate {candidate}")))?;
+        let branch = record.workspace.branch.clone().unwrap_or_else(|| k.branch.clone());
+        Ok((branch, k.commit.clone()))
+    }
+
+    /// Pushes the task's branch and opens its pull request, or finds the one a cut-off attempt
+    /// opened; then moves its ticket to review.
+    async fn open_pull_request(&self, effect: &Effect, candidate: &str) -> IdeResult<EffectOutcome> {
+        let task = effect.task.ok_or_else(|| IdeError::internal("a pull request without a task"))?;
+        let (branch, commit) = self.branch_at(effect, candidate).await?;
+        let (record, text, target) = self
+            .factory
+            .read(|s| {
+                let record = s.tasks.get(&task).cloned();
+                let text = record.as_ref().map(|r| engine::pull_request_text(s, r));
+                let target = match &s.delegation.landing {
+                    LandingMode::PullRequest { target } => target.clone().unwrap_or_default(),
+                    LandingMode::Merge => String::new(),
+                };
+                (record, text, target)
+            })
+            .await?;
+        let (Some(record), Some((title, description))) = (record, text) else {
+            return Err(IdeError::not_found(format!("There is no task #{task}")));
+        };
+        let host = self.host()?;
+        let root = self.places.root.clone();
+        let (client, repo) = {
+            let (host, root, branch, commit, cancel) =
+                (host.clone(), root.clone(), branch.clone(), commit.clone(), self.stop.clone());
+            super::blocking(move || {
+                let found = review::ado(&host, &root)?;
+                review::push(&root, &branch, &commit, &cancel)?;
+                Ok(found)
+            })
+            .await?
+        };
+        let opened = review::open(&client, &repo, &branch, &target, (&title, &description), &self.stop).await;
+        let pr = match opened {
+            Ok(pr) => pr,
+            // A cut-off attempt may have opened it, and it can't be looked up now.
+            Err(e) if effect.interrupted => return Ok(EffectOutcome::Unclear { reason: e.message }),
+            Err(e) => return Err(e),
+        };
+        let note = review::move_ticket(&host, &root, &record, "review").await;
+        Ok(EffectOutcome::PullRequestOpened {
+            pull_request: review::pull_request(&pr, candidate, &commit, now_ms()),
+            note,
+        })
+    }
+
+    /// The local branch of a task whose pull request was merged goes once its workspace has.
+    async fn forget_branch(&self, task: u32) {
+        let gone = self.factory.read(|s| {
+            let t = s.tasks.get(&task)?;
+            let merged = t.card.pull_request.as_ref().is_some_and(|p| p.state == PullRequestState::Merged);
+            let reclaimed = t.workspace.state == WorkspaceState::Reclaimed;
+            if merged && reclaimed { t.workspace.branch.clone() } else { None }
+        });
+        let Ok(Some(branch)) = gone.await else { return };
+        let root = self.places.root.clone();
+        if let Err(e) = super::blocking(move || review::forget_branch(&root, &branch)).await {
+            tracing::warn!("factory: deleting the branch of #{task}: {}", e.message);
+        }
+    }
+
     async fn record_of(&self, task: Option<u32>) -> IdeResult<TaskRecord> {
         let task = task.ok_or_else(|| IdeError::internal("the effect names no task"))?;
         let record = self.factory.read(|s| s.tasks.get(&task).cloned()).await?;
         record.ok_or_else(|| IdeError::not_found(format!("There is no task #{task}")))
     }
 
-    /// Keeps the commit of the version that is about to be recorded. Only this lane makes
-    /// versions, so the next number is its own.
+    /// Keeps the commit of the version that is about to be recorded, under the number the record
+    /// claims for it: a merge read from a pull request and a landing here never share one.
     async fn keep_version(&self, task: Option<u32>, commit: &str, restores: Option<u32>) -> IdeResult<()> {
+        if self.factory.read(|s| s.versions.iter().any(|v| v.commit == commit)).await? {
+            return Ok(());
+        }
+        let claimed = commit.to_owned();
+        let number = self.factory.record(move |c| Ok(engine::claim_version(c, &claimed))).await?;
         let known = self
             .factory
             .read(|s| {
@@ -661,7 +826,7 @@ impl Running {
                     (None, None) => String::new(),
                 };
                 Some(versions::Manifest {
-                    version: s.next_version(),
+                    version: number,
                     task,
                     title,
                     at_ms: now_ms(),
@@ -751,18 +916,30 @@ impl Running {
             .await;
         }
         let (known, branch) = (record.workspace.path.clone(), record.workspace.branch.clone());
-        let base = git::branch_ref(&state.delegation.branch);
+        let pull_request = review::by_pull_request(state);
+        let ticket = record.ticket.clone().filter(|_| pull_request);
+        let own = state.delegation.branch.clone();
         super::blocking(move || {
             let folder = git::project_folder(&root)?;
             if let Some(known) = known.map(|p| p.0).filter(|p| p.is_dir()) {
                 return Ok(known);
             }
-            let branch = branch.unwrap_or_else(|| format!("factory/{id}"));
+            // A task for a ticket is named like any branch of that ticket.
+            let named = ticket.as_ref().map(|t| review::names(&root, t)).transpose()?;
+            let branch =
+                branch.or_else(|| named.as_ref().map(|n| n.0.clone())).unwrap_or_else(|| format!("factory/{id}"));
             // A workspace that was begun, or whose folder is gone while its branch is there.
             if let Some(there) = git::checkout_of(&root, &branch)? {
+                if named.is_some() && !there.starts_with(&worktrees) {
+                    return Err(IdeError::unavailable(format!(
+                        "{branch} is checked out in {}. Finish or remove that worktree first.",
+                        there.display()
+                    )));
+                }
                 return Ok(there.join(folder));
             }
-            let path = worktrees.join(format!("factory-{id}"));
+            let base = review::base_ref(&root, pull_request, &own, true);
+            let path = worktrees.join(named.map_or_else(|| format!("factory-{id}"), |n| n.1));
             std::fs::create_dir_all(&worktrees)?;
             let repo = ide_vcs::Repo::discover(&root)?
                 .ok_or_else(|| IdeError::unavailable("The project is not in a Git repository"))?;

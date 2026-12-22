@@ -21,6 +21,9 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
         workspace.display()
     );
     out.push_str(ALL);
+    if super::review::by_pull_request(state) {
+        out.push_str(PULL_REQUEST);
+    }
     out.push('\n');
     out.push_str(match member.role {
         Role::Lead => LEAD,
@@ -71,6 +74,14 @@ you; board_read lists them.
 that was given.
 - Say what is true. A check that did not run did not pass. If something can't be done, say why with board_stuck.
 - Keep messages short: what, where, what next.
+";
+
+const PULL_REQUEST: &str = "\
+- Finished work goes out as a pull request. The factory pushes the task's branch and opens it once the person agrees, and \
+pushes later fixes to it by itself. You never push, and you never open, comment on or close a pull request.
+- Review comments on it come back to the Builder as a new round. Fix what they ask; the replies in the pull request are the \
+person's.
+- A task starts only once the person has linked it to its ticket.
 ";
 
 const LEAD: &str = "\
@@ -166,6 +177,9 @@ fn list(out: &mut String, title: &str, items: &[String]) {
 /// The task as its worker needs it.
 pub fn task(state: &State, record: &TaskRecord) -> String {
     let mut out = format!("#{} {}\n", record.card.id, record.card.title);
+    if let Some(ticket) = &record.ticket {
+        let _ = writeln!(out, "Ticket: {} · {}", ticket.key, ticket.title);
+    }
     if !record.goal.is_empty() {
         let _ = writeln!(out, "Goal:\n{}", quoted(&record.goal));
     }
@@ -332,4 +346,31 @@ pub fn unanswered(messages: &[&Message]) -> String {
 /// Finds a message again in the conversation of a session.
 pub fn marker(id: &str) -> String {
     format!("[board {id}]")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ide_factory::{LandingMode, Ticket};
+
+    #[test]
+    fn work_that_goes_out_by_pull_request_says_so_and_nothing_else_changes() {
+        let mut state = State::new("p", "Shop", "web");
+        state.team = ide_factory::setup::default_team();
+        state.members = ide_factory::engine::members_of(&state.team, &state.limits);
+        let builder = state.members.iter().find(|m| m.role == Role::Builder).unwrap().clone();
+        let merged = role(&state, &builder, Path::new("/w"));
+        assert!(merged.contains("Nothing leaves this computer: no push"), "{merged}");
+        assert!(!merged.contains("pull request"), "{merged}");
+
+        state.delegation.landing = LandingMode::PullRequest { target: None };
+        let by_pr = role(&state, &builder, Path::new("/w"));
+        assert!(by_pr.contains("opens it once the person agrees") && by_pr.contains("You never push"), "{by_pr}");
+        assert_eq!(by_pr.replace(PULL_REQUEST, ""), merged);
+
+        let mut record = TaskRecord::new(1, "Store the round table", 0.0);
+        assert!(!task(&state, &record).contains("Ticket"));
+        record.ticket = Some(Ticket { key: "CRT-719".into(), title: "Round table".into(), kind: None, url: None });
+        assert!(task(&state, &record).contains("Ticket: CRT-719 · Round table"));
+    }
 }

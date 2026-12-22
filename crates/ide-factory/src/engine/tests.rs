@@ -1,6 +1,7 @@
 use super::*;
 use crate::change::{CandidateFacts, FileChange, KeptProof};
 use crate::setup::default_team;
+use crate::state::{ReviewComment, ReviewUpdate};
 use ide_core::error::ErrorKind;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -91,11 +92,20 @@ struct World {
     effects: Vec<Effect>,
     proof: HashMap<String, KeptProof>,
     count: u32,
+    /// The ticket the host read for the next change.
+    ticket: Option<Ticket>,
 }
 
 impl World {
     fn new(builders: u32, testers: u32) -> Self {
-        Self { state: project(builders, testers), now: 1e12, effects: vec![], proof: HashMap::new(), count: 0 }
+        Self {
+            state: project(builders, testers),
+            now: 1e12,
+            effects: vec![],
+            proof: HashMap::new(),
+            count: 0,
+            ticket: None,
+        }
     }
 
     fn change<R>(
@@ -110,6 +120,7 @@ impl World {
         c.proof = Arc::new(self.proof.clone());
         c.open.clone_from(&self.effects);
         c.facts = facts;
+        c.ticket = self.ticket.take();
         let result = f(&mut c)?;
         settle(&mut c);
         let (effects, dropped) = (std::mem::take(&mut c.effects), std::mem::take(&mut c.dropped));
@@ -186,7 +197,17 @@ impl World {
             let session = format!("s-{member}");
             self.end(&e, EffectOutcome::Started { member, session, worktree: None, branch: None });
         }
-        self.effects.retain(|e| matches!(e.kind, EffectKind::Integrate { .. } | EffectKind::RestoreVersion { .. }));
+        self.effects.retain(|e| {
+            matches!(
+                e.kind,
+                EffectKind::Integrate { .. }
+                    | EffectKind::RestoreVersion { .. }
+                    | EffectKind::DescribePullRequest { .. }
+                    | EffectKind::OpenPullRequest { .. }
+                    | EffectKind::PushUpdate { .. }
+                    | EffectKind::CleanUp { .. }
+            )
+        });
     }
 
     fn hand_over(&mut self, id: u32, files: &[&str], note: &str) -> IdeResult<()> {
@@ -306,7 +327,11 @@ pub(crate) fn check(state: &State) {
         }
     }
     let numbers: Vec<u32> = state.versions.iter().map(|v| v.number).collect();
-    assert_eq!(numbers, (1..=numbers.len() as u32).collect::<Vec<_>>());
+    assert!(numbers.windows(2).all(|w| w[0] < w[1]), "versions out of order: {numbers:?}");
+    // A number claimed for a commit that is not recorded yet is the only gap there may be.
+    let mut taken: Vec<u32> = numbers.iter().copied().chain(state.book.claimed.keys().copied()).collect();
+    taken.sort_unstable();
+    assert_eq!(taken, (1..=taken.len() as u32).collect::<Vec<_>>());
     assert_eq!(state.versions.iter().filter(|v| v.current).count(), usize::from(!numbers.is_empty()));
     for d in state.decisions.iter().filter(|d| d.state == DecisionState::Waiting) {
         assert!(d.options.len() >= 2, "{} can't be answered", d.question);
@@ -1272,4 +1297,271 @@ fn any_sequence_keeps_the_rules() {
             }
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Landing by pull request
+
+fn by_pull_request() -> World {
+    let mut w = World::new(1, 1);
+    w.state.delegation.landing = LandingMode::PullRequest { target: None };
+    w
+}
+
+fn ticket(key: &str) -> Ticket {
+    Ticket { key: key.into(), title: "Store the round table".into(), kind: Some("Story".into()), url: None }
+}
+
+fn pull_request(id: u32, candidate: &str) -> PullRequest {
+    PullRequest {
+        provider: "azureDevOps".into(),
+        id,
+        url: Some(format!("https://dev.azure.com/o/p/_git/r/pullrequest/{id}")),
+        title: "[CRT-719] Store the round table".into(),
+        source: "feature/CRT-719-store-round-table".into(),
+        target: "main".into(),
+        state: PullRequestState::Open,
+        approvals: 0,
+        rejections: 0,
+        checks: None,
+        threads: 0,
+        candidate: candidate.into(),
+        pushed: "commit".into(),
+        merge_commit: None,
+        opened_ms: 0.0,
+        checked_ms: None,
+    }
+}
+
+fn update(state: PullRequestState, comments: Vec<ReviewComment>) -> ReviewUpdate {
+    ReviewUpdate {
+        state,
+        approvals: 1,
+        rejections: 0,
+        checks: Some("build running".into()),
+        threads: comments.len() as u32,
+        comments,
+        merge_commit: (state == PullRequestState::Merged).then(|| "merged1".into()),
+        note: None,
+    }
+}
+
+impl World {
+    /// Answers the ticket question with `key`, as the host read it.
+    fn link(&mut self, key: &str, found: bool) -> IdeResult<Option<String>> {
+        self.ticket = found.then(|| ticket(key));
+        self.answer("link", Some(key))
+    }
+
+    fn seen(&mut self, id: u32, update: ReviewUpdate) {
+        self.change(&Actor::Host, None, |c| super::review_seen(c, id, update)).unwrap();
+    }
+
+    /// Built, tested and agreed: the pull request is open.
+    fn open_for_review(&mut self, id: u32) {
+        self.start_all();
+        self.hand_over(id, &["src/a.ts"], "").unwrap();
+        self.start_all();
+        self.report(id, &[]).unwrap();
+        self.answer("open", None).unwrap();
+        let e = self.take(|k| matches!(k, EffectKind::OpenPullRequest { .. })).expect("no pull request to open");
+        self.end(&e, EffectOutcome::PullRequestOpened { pull_request: pull_request(7, "A"), note: None });
+        self.effects.retain(|e| !matches!(e.kind, EffectKind::DescribePullRequest { .. }));
+    }
+}
+
+#[test]
+fn a_task_for_no_ticket_waits_for_one_before_it_starts() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    assert!(w.task(id).holder().is_none());
+    assert!(!w.effects.iter().any(|e| matches!(e.kind, EffectKind::StartWork { .. })));
+    let d = w.decision();
+    assert_eq!((d.kind, d.id.as_str()), (DecisionKind::Ticket, "ticket-1"));
+    // Only one ticket question at a time.
+    let other = w.add(new_task("Show the round table"));
+    assert_eq!(w.is(other), TaskState::Planned);
+    assert_eq!(w.state.waiting().count(), 1);
+
+    let error = w.link("CRT-1", false).unwrap_err();
+    assert!(error.message.contains("could not be found"), "{}", error.message);
+    assert_eq!(w.decision().kind, DecisionKind::Ticket, "a key nobody found changes nothing");
+    assert!(w.answer("link", None).is_err(), "a link needs its key");
+
+    w.link("CRT-719", true).unwrap();
+    assert_eq!(w.task(id).ticket.as_ref().map(|t| t.key.as_str()), Some("CRT-719"));
+    assert_eq!(w.task(id).card.ticket.as_deref(), Some("CRT-719"));
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+    // The next one is asked about when it could start: the only Builder is busy.
+    assert_eq!((w.is(other), w.state.waiting().count()), (TaskState::Planned, 0));
+}
+
+#[test]
+fn a_task_lands_when_its_pull_request_is_merged() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+
+    // Proven work is not merged here: the person is asked to open its pull request.
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    assert!(!w.effects.iter().any(|e| matches!(e.kind, EffectKind::Integrate { .. })));
+    let d = w.decision();
+    assert_eq!((d.kind, d.id.as_str()), (DecisionKind::PullRequest, "pr-1-A"));
+    assert!(d.impact.iter().any(|i| i == "Title: [CRT-719] Store the round table"), "{:?}", d.impact);
+    assert!(w.by("Lead", FactoryAction::Land { task: id }).is_err(), "the Lead can't merge it here");
+
+    let e = w.take(|k| matches!(k, EffectKind::DescribePullRequest { .. })).unwrap();
+    w.end(&e, EffectOutcome::Described { diff: "+++ b/src/a.ts".into() });
+    let d = w.decision();
+    assert_eq!((d.diff.as_deref(), d.revision), (Some("+++ b/src/a.ts"), 2));
+
+    w.answer("open", None).unwrap();
+    assert_eq!(w.is(id), TaskState::Testing);
+    let e = w.take(|k| matches!(k, EffectKind::OpenPullRequest { .. })).unwrap();
+    assert_eq!(e.kind, EffectKind::OpenPullRequest { candidate: "A".into() });
+    w.end(&e, EffectOutcome::PullRequestOpened { pull_request: pull_request(7, "A"), note: None });
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Review, None));
+    assert!(w.state.members.iter().all(|m| m.task.is_none()), "nobody works on a task in review");
+    assert_eq!(view::line(&w.state, w.task(id)), "PR 7 · waiting for review");
+
+    w.seen(id, update(PullRequestState::Open, vec![]));
+    assert_eq!(view::line(&w.state, w.task(id)), "PR 7 · 1 approval · build running");
+
+    w.seen(id, update(PullRequestState::Merged, vec![]));
+    assert_eq!((w.is(id), w.task(id).card.version), (TaskState::Done, Some(1)));
+    assert_eq!(w.state.versions[0].commit, "merged1");
+    assert_eq!(w.task(id).landing.as_ref().map(|l| l.branch.as_str()), Some("main"));
+    assert!(w.effects.iter().any(|e| e.kind == EffectKind::CleanUp { task: Some(id) }));
+    // Read again, the merge makes no second version.
+    w.seen(id, update(PullRequestState::Merged, vec![]));
+    assert_eq!(w.state.versions.len(), 1);
+}
+
+#[test]
+fn review_comments_start_a_round_and_the_fix_is_pushed_without_asking() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.open_for_review(id);
+
+    let comment = |thread: u32, text: &str| ReviewComment {
+        thread,
+        author: "Pawel L.".into(),
+        text: text.into(),
+        place: Some("src/a.ts:12".into()),
+    };
+    w.seen(id, update(PullRequestState::Open, vec![comment(3, "Use the existing helper")]));
+    assert_eq!((w.is(id), w.task(id).holder()), (TaskState::Building, Some("Builder-1")));
+    let round = w.state.messages.iter().rev().find(|m| m.kind == MessageKind::Round).unwrap();
+    assert!(round.text.contains("Pawel L. on src/a.ts:12: Use the existing helper"), "{}", round.text);
+    assert_eq!(w.task(id).rounds.last().map(|r| r.number), Some(2));
+
+    // The same thread is passed on once, also while the fix is being made.
+    w.seen(id, update(PullRequestState::Open, vec![comment(3, "Use the existing helper")]));
+    assert_eq!(w.task(id).rounds.len(), 2);
+
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "Used the helper").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    assert_eq!(w.state.waiting().count(), 0, "a fix to an open pull request needs no new answer");
+    let e = w.take(|k| matches!(k, EffectKind::PushUpdate { .. })).unwrap();
+    assert_eq!(e.kind, EffectKind::PushUpdate { candidate: "B".into() });
+    w.end(&e, EffectOutcome::Pushed { commit: "commitB".into() });
+    assert_eq!(w.is(id), TaskState::Review);
+    let pr = w.task(id).card.pull_request.clone().unwrap();
+    assert_eq!((pr.candidate.as_str(), pr.pushed.as_str()), ("B", "commitB"));
+
+    w.seen(id, update(PullRequestState::Merged, vec![comment(3, "Use the existing helper")]));
+    assert_eq!(w.is(id), TaskState::Done);
+    assert_eq!(w.task(id).candidates.last().map(|k| k.state), Some(CandidateState::Integrated));
+}
+
+#[test]
+fn an_abandoned_pull_request_comes_to_the_person() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.open_for_review(id);
+    w.seen(id, update(PullRequestState::Abandoned, vec![]));
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    let d = w.decision();
+    assert_eq!((d.kind, d.id.as_str()), (DecisionKind::PullRequest, "abandoned-1-7"));
+    w.answer("open", None).unwrap();
+    assert_eq!(w.is(id), TaskState::Testing);
+    assert!(w.effects.iter().any(|e| e.kind == EffectKind::OpenPullRequest { candidate: "A".into() }));
+}
+
+#[test]
+fn a_pull_request_that_may_have_been_opened_is_not_opened_again_unasked() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.start_all();
+    w.hand_over(id, &["src/a.ts"], "").unwrap();
+    w.start_all();
+    w.report(id, &[]).unwrap();
+    w.answer("open", None).unwrap();
+    let at = w.effects.iter().position(|e| matches!(e.kind, EffectKind::OpenPullRequest { .. })).unwrap();
+    w.effects[at].interrupted = true;
+    // Asking for changes now does not take back what may have reached the remote.
+    w.you(FactoryAction::SetAside { task: id, reason: "Later".into() }).unwrap();
+    assert!(w.effects.iter().any(|e| matches!(e.kind, EffectKind::OpenPullRequest { .. })));
+    w.you(FactoryAction::TakeBack { task: id }).unwrap();
+    let e = w.take(|k| matches!(k, EffectKind::OpenPullRequest { .. })).unwrap();
+    w.end(&e, EffectOutcome::Unclear { reason: "the remote did not answer".into() });
+    assert_eq!(w.is(id), TaskState::NeedsYou);
+    let d = w.decision();
+    assert_eq!(d.kind, DecisionKind::Stuck);
+    assert!(d.why.as_deref().is_some_and(|w| w.contains("opening the pull request of candidate A")), "{:?}", d.why);
+}
+
+#[test]
+fn a_version_is_not_restored_here_when_work_lands_by_pull_request() {
+    let mut w = by_pull_request();
+    let id = w.add(new_task("Store the round table"));
+    w.link("CRT-719", true).unwrap();
+    w.open_for_review(id);
+    w.seen(id, update(PullRequestState::Merged, vec![]));
+    let other = w.add(new_task("Show the round table"));
+    w.link("CRT-720", true).unwrap();
+    w.open_for_review(other);
+    w.seen(other, update(PullRequestState::Merged, vec![]));
+    let error = w.you(FactoryAction::RestoreVersion { version: 1 }).unwrap_err();
+    assert!(error.message.contains("revert pull request"), "{}", error.message);
+    assert!(!w.effects.iter().any(|e| matches!(e.kind, EffectKind::RestoreVersion { .. })));
+}
+
+#[test]
+fn numbers_claimed_side_by_side_never_meet() {
+    let mut w = World::new(1, 1);
+    let a = w.add(new_task("Sign in"));
+    w.build(a);
+    let b = w.add(new_task("Sign out"));
+    w.start_all();
+    w.hand_over(b, &["src/b.ts"], "").unwrap();
+    w.start_all();
+    w.report(b, &[]).unwrap();
+    // A restore and a landing keep their commits at once: each claims its own number first.
+    let (restored, landed) = w
+        .change(&Actor::Host, None, |c| Ok((super::claim_version(c, "back1"), super::claim_version(c, "landed-b"))))
+        .unwrap();
+    assert_eq!((restored, landed), (2, 3));
+    let again = w.change(&Actor::Host, None, |c| Ok(super::claim_version(c, "back1"))).unwrap();
+    assert_eq!(again, 2, "a commit keeps the number it claimed");
+    // The later number is recorded first.
+    let e = w.take(|k| matches!(k, EffectKind::Integrate { .. })).unwrap();
+    w.end(&e, EffectOutcome::Integrated { landing: landing("landed-b", w.now) });
+    w.change(&Actor::Host, None, |c| super::work::restored(c, 1, "back1".into())).unwrap();
+    let numbers: Vec<(u32, &str, bool)> =
+        w.state.versions.iter().map(|v| (v.number, v.commit.as_str(), v.current)).collect();
+    assert_eq!(numbers[1..], [(2, "back1", false), (3, "landed-b", true)]);
+    assert_eq!((numbers[0].0, numbers[0].2), (1, false));
+    assert!(w.state.book.claimed.is_empty());
+    assert_eq!(w.task(b).card.version, Some(3));
 }

@@ -305,6 +305,11 @@ struct DelegationPart {
     by_request: Vec<String>,
     protected: Vec<String>,
     always_ask: Vec<String>,
+    /// `merge`, or `pull-request` into `pull_request_target` (the default branch when unset).
+    #[serde(default)]
+    landing: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pull_request_target: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -348,6 +353,15 @@ fn config(state: &State) -> String {
             by_request: d.by_request.clone(),
             protected: d.protected.clone(),
             always_ask: d.always_ask.clone(),
+            landing: match d.landing {
+                LandingMode::Merge => "merge",
+                LandingMode::PullRequest { .. } => "pull-request",
+            }
+            .into(),
+            pull_request_target: match &d.landing {
+                LandingMode::PullRequest { target } => target.clone(),
+                LandingMode::Merge => None,
+            },
         },
         limits: LimitsPart {
             builders: l.builders,

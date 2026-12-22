@@ -165,3 +165,52 @@ describe("the keyboard", () => {
     page.remove();
   });
 });
+
+describe("a task in review", () => {
+  const tab = { task: 42, view: "place" as const };
+  const input = { kind: "factory.task", key: tabKey(tab), data: tab } as EditorInput;
+
+  it("shows its ticket and its pull request, each with a way to open it", () => {
+    const base = task42("10:10");
+    const detail: TaskDetail = {
+      ...base,
+      card: {
+        ...base.card,
+        state: "review",
+        ticket: "CRT-722",
+        pullRequest: {
+          provider: "azureDevOps",
+          id: 8768,
+          url: "https://dev.azure.com/example/project/_git/repo/pullrequest/8768",
+          title: "[CRT-722] Clearer declined-card message",
+          source: "fix/CRT-722-declined-card-message",
+          target: "main",
+          state: "open",
+          approvals: 1,
+          rejections: 0,
+          checks: "build running",
+          threads: 2,
+          candidate: "A",
+          pushed: "4f1c2ab",
+          mergeCommit: null,
+          openedMs: 0,
+          checkedMs: null,
+        },
+      },
+      ticket: {
+        key: "CRT-722",
+        title: "Clearer declined-card message",
+        kind: "Bug",
+        url: "https://jira.example/CRT-722",
+      },
+    };
+    show(detail);
+    render(<TaskPage input={input} />);
+    expect(screen.getByText(/waits in its pull request/)).toBeInTheDocument();
+    expect(screen.getByText("Pull request 8768")).toBeInTheDocument();
+    expect(screen.getByText("build running")).toBeInTheDocument();
+    expect(screen.getByText("Replies in the pull request are yours.", { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open the Pull Request" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open the Ticket" })).toBeInTheDocument();
+  });
+});

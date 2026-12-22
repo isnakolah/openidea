@@ -668,6 +668,11 @@ impl Judge<'_> {
             ));
         }
         let why = match verb {
+            "push" if super::review::by_pull_request(self.state) => {
+                "Nothing leaves this computer from an agent: the factory \
+                pushes finished work and opens its pull request once the person agrees"
+                    .to_owned()
+            }
             "push" => "Nothing leaves this computer: the factory lands finished work itself".to_owned(),
             _ => format!("git {verb} can lose work or change what others stand on"),
         };
@@ -1250,6 +1255,17 @@ mod tests {
         std::fs::create_dir_all(s.ground.worktree.join("src/pay")).unwrap();
         std::os::unix::fs::symlink(&s.ground.root, s.ground.worktree.join("src/pay/out")).unwrap();
         assert!(s.ask("Builder-1", "Write", json!({ "file_path": "src/pay/out/a.ts" })).is_err());
+    }
+
+    #[test]
+    fn a_push_is_the_factorys_also_when_work_goes_out_by_pull_request() {
+        let mut s = scene();
+        let merged = s.run("Builder-1", "git push").unwrap_err();
+        assert!(merged.contains("the factory lands finished work itself"), "{merged}");
+        s.state.delegation.landing = ide_factory::LandingMode::PullRequest { target: None };
+        let refused = s.run("Builder-1", "git push origin feature/CRT-1-x").unwrap_err();
+        assert!(refused.contains("opens its pull request once the person agrees"), "{refused}");
+        assert!(s.run("Builder-1", "gh pr create").is_err());
     }
 
     #[test]

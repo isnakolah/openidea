@@ -41,6 +41,7 @@ import {
   FILES_DRAG,
   Icon,
   IconButton,
+  Input,
   Kbd,
   Menu,
   registerDropTarget,
@@ -51,7 +52,16 @@ import {
 import { registerFileDropHandler } from "@/workbench/fileDrop";
 import { act, setDraft, useFactory } from "../store";
 import { addDropped, addedTo, addFiles, removeAdded, useAdded } from "./attachments";
-import { answerDecision, declining, dockKey, inOrder, wantsWords } from "./decide";
+import {
+  answerDecision,
+  declining,
+  dockKey,
+  inOrder,
+  suggestedTicket,
+  ticketKey,
+  wantsTicket,
+  wantsWords,
+} from "./decide";
 import { bytes, clock, duration, useNow, when } from "./format";
 import { complete, completionAt, linkTo, mentionsOf, piecesOf, unknownMentions, type Completion } from "./mentions";
 import styles from "./Message.module.css";
@@ -1233,6 +1243,8 @@ export function MessageBox({
 const TYPING = "input, textarea, select, [contenteditable='true'], .cm-editor";
 /** After an answer, keys are ignored this long: a second press was meant for the question before. */
 const SETTLE_MS = 300;
+/** A ticket key, shown as the example in an empty key field; not text to translate. */
+const TICKET_KEY_EXAMPLE = "CRT-719";
 
 export interface DecisionDockProps {
   /** Waiting ones, oldest first. */
@@ -1269,6 +1281,61 @@ export function DecisionDock({ decisions, first }: DecisionDockProps) {
   );
 }
 
+/** The key of the ticket a task is for: checked for its shape here, for its existence by Jira. */
+function TicketForm(props: {
+  option: DecisionOption;
+  value: string;
+  busy: boolean;
+  onChange: (value: string) => void;
+  onSubmit: (key: string) => void;
+  onBack: () => void;
+}) {
+  const { option, value, busy, onChange, onSubmit, onBack } = props;
+  const tx = useTx();
+  const key = ticketKey(value);
+  const wrong = value.trim() !== "" && !key;
+  return (
+    <form
+      className={styles.words}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (key) onSubmit(key);
+      }}
+    >
+      <Input
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the person chose to write it
+        autoFocus
+        autoSelect
+        mono
+        value={value}
+        invalid={wrong}
+        aria-label={option.label}
+        placeholder={TICKET_KEY_EXAMPLE}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing || e.key !== "Escape") return;
+          e.preventDefault();
+          e.stopPropagation();
+          onBack();
+        }}
+      />
+      {wrong && (
+        <p className={styles.notice} role="alert">
+          {tx("A ticket key has letters, a dash and a number, such as CRT-719.")}
+        </p>
+      )}
+      <div className={styles.buttons}>
+        <Button size="small" variant="primary" type="submit" disabled={busy || !key}>
+          {option.label}
+        </Button>
+        <Button size="small" variant="ghost" onClick={onBack}>
+          Back
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 interface DockedProps {
   dock: RefObject<HTMLElement | null>;
   decision: Decision;
@@ -1297,7 +1364,10 @@ function DockedDecision({ dock, decision, place, total, others, notice, onNotice
 
   const answer = async (option: DecisionOption, text: string | null = null) => {
     if (busy) return;
-    if (wantsWords(option) && !text) return setWords(option);
+    if (wantsWords(option) && !text) {
+      if (wantsTicket(option)) setNote(suggestedTicket(decision));
+      return setWords(option);
+    }
     setBusy(true);
     onNotice(null);
     const outcome = await answerDecision(decision, option.id, text);
@@ -1369,7 +1439,19 @@ function DockedDecision({ dock, decision, place, total, others, notice, onNotice
           <OptionDetail key={o.id} option={o} />
         ))}
       </dl>
-      {words ? (
+      {words && wantsTicket(words) ? (
+        <TicketForm
+          option={words}
+          value={note}
+          busy={busy}
+          onChange={setNote}
+          onSubmit={(key) => void answer(words, key)}
+          onBack={() => {
+            setWords(null);
+            dock.current?.focus();
+          }}
+        />
+      ) : words ? (
         <form
           className={styles.words}
           onSubmit={(e) => {

@@ -5,7 +5,7 @@ import type { TaskDetail } from "@/platform/ipc";
 import { MessageText, ProofChip } from "../shared/Message";
 import { Avatar, CodeText, Note, personLabel, TaskRef } from "../shared/ui";
 import { useFactory } from "../store";
-import { BackToWork, Card, ProofPicture } from "./parts";
+import { BackToWork, Card, ChecksCard, ProofPicture } from "./parts";
 import { parsePatch } from "./patch";
 import { PatchView } from "./PatchView";
 import { waitingDecision } from "./places";
@@ -29,6 +29,23 @@ function Proposed({ diff }: { diff: string }) {
       <PatchView file={f} />
     </section>
   ));
+}
+
+/** What the pull request's description will say: the outcome, the ticket and the checks that proved it. */
+function Described({ detail }: { detail: TaskDetail }) {
+  const tx = useTx();
+  return (
+    <section className={styles.lines}>
+      <h2>{tx("Description")}</h2>
+      {detail.goal && (
+        <p>
+          <CodeText>{detail.goal}</CodeText>
+        </p>
+      )}
+      {detail.ticket && <p className={styles.quiet}>{tx`Ticket: ${detail.ticket.key}`}</p>}
+      <ChecksCard detail={detail} title={tx("Checks")} />
+    </section>
+  );
 }
 
 export function DecisionPage({ detail }: { detail: TaskDetail }) {
@@ -83,6 +100,7 @@ export function DecisionPage({ detail }: { detail: TaskDetail }) {
             })}
           </div>
         )}
+        {decision.kind === "pullRequest" && <Described detail={detail} />}
         {picture && <ProofPicture proof={picture} />}
         {decision.recommendation && (
           <section className={styles.lines}>

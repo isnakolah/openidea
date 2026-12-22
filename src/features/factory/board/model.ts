@@ -1,7 +1,11 @@
 /** What the board shows and how the keyboard walks it, without any drawing. */
 import type { FactorySnapshot, TaskCard, TaskPriority, TaskSize, TaskState } from "@/platform/ipc";
 
-export const LANES: readonly TaskState[] = ["planned", "building", "testing", "needsYou", "done"];
+export const LANES: readonly TaskState[] = ["planned", "building", "testing", "review", "needsYou", "done"];
+
+/** Finished work lands by pull request. */
+export const landsByPullRequest = (factory: Pick<FactorySnapshot, "delegation">) =>
+  factory.delegation.landing?.type === "pullRequest";
 
 export interface BoardFilter {
   text: string;
@@ -54,9 +58,15 @@ export interface Lane {
 }
 
 /** Newest version first in Done, the agreed order everywhere else. */
-export function lanesOf(factory: Pick<FactorySnapshot, "cards" | "columns">, filter: BoardFilter): Lane[] {
+export function lanesOf(
+  factory: Pick<FactorySnapshot, "cards" | "columns">,
+  filter: BoardFilter,
+  pullRequests = false,
+): Lane[] {
   const filtered = isFiltered(filter);
-  return LANES.map((state) => {
+  // In review only where work lands by pull request, or a card still waits in one.
+  const review = pullRequests || factory.cards.some((c) => c.state === "review");
+  return LANES.filter((state) => state !== "review" || review).map((state) => {
     const all = factory.cards.filter((c) => c.state === state);
     const shown = filtered ? all.filter((c) => matches(c, filter)) : all;
     const column = factory.columns.find((c) => c.state === state);

@@ -212,3 +212,47 @@ describe("the dock", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("nothing was decided");
   });
 });
+
+describe("the ticket question", () => {
+  const ask = decision("d7", "Which ticket is it for?", at("10:00"), {
+    kind: "ticket",
+    task: 47,
+    revision: 2,
+    recommendation: "Link CRT-731",
+    options: [
+      { id: "link", label: "Link the ticket", detail: null, recommended: true },
+      { id: "stop", label: "Set it aside", detail: null, recommended: false },
+    ],
+  });
+  const show = () => {
+    useFactory.setState({ factory: tableForTwo({ decisions: [ask] }) });
+    setScene({ factory: tableForTwo({ decisions: [ask] }) });
+    const start = performance.now();
+    render(<DecisionDock decisions={[ask]} />);
+    vi.spyOn(performance, "now").mockReturnValue(start + 5_000);
+    return screen.getByRole("region", { name: "Needs you" });
+  };
+
+  it("offers the suggested key and sends it as the note", async () => {
+    const send = vi.spyOn(sampleClient, "act");
+    const dock = show();
+    await reactAct(async () => void fireEvent.keyDown(dock, { key: "Enter" }));
+    const field = screen.getByRole("textbox", { name: "Link the ticket" });
+    expect(field).toHaveValue("CRT-731");
+    fireEvent.change(field, { target: { value: " crt-719 " } });
+    await reactAct(async () => void fireEvent.submit(field.closest("form")!));
+    expect(send).toHaveBeenCalledWith({ type: "decide", decision: "d7", revision: 2, option: "link", note: "CRT-719" });
+  });
+
+  it("refuses what can't be a key before asking Jira", async () => {
+    const send = vi.spyOn(sampleClient, "act");
+    const dock = show();
+    await reactAct(async () => void fireEvent.keyDown(dock, { key: "Enter" }));
+    const field = screen.getByRole("textbox", { name: "Link the ticket" });
+    fireEvent.change(field, { target: { value: "table plan" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("such as CRT-719");
+    expect(screen.getByRole("button", { name: "Link the ticket" })).toBeDisabled();
+    await reactAct(async () => void fireEvent.submit(field.closest("form")!));
+    expect(send).not.toHaveBeenCalled();
+  });
+});

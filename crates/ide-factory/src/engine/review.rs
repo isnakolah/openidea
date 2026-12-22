@@ -1,0 +1,314 @@
+//! Landing by pull request ([`LandingMode::PullRequest`]): a task is for an existing ticket, its
+//! proven work is pushed and a pull request opened once the person agrees, review comments start
+//! new rounds, and it is done when the pull request is merged.
+
+use super::{decide, talk, work};
+use crate::change::Change;
+use crate::limits;
+use crate::model::*;
+use crate::state::{EffectKind, ReviewUpdate, State, TaskRecord};
+use ide_core::{IdeError, IdeResult};
+
+pub(super) fn by_pull_request(state: &State) -> bool {
+    matches!(state.delegation.landing, LandingMode::PullRequest { .. })
+}
+
+/// The branch pull requests go into; `None` for the repository's default.
+pub(super) fn target(state: &State) -> Option<String> {
+    match &state.delegation.landing {
+        LandingMode::PullRequest { target } => target.clone().filter(|t| !t.trim().is_empty()),
+        LandingMode::Merge => None,
+    }
+}
+
+pub(super) fn needs_ticket(state: &State, task: &TaskRecord) -> bool {
+    by_pull_request(state) && task.ticket.is_none()
+}
+
+/// A key the card already names: the tracker it came from, else its title.
+pub(super) fn suggested_ticket(task: &TaskRecord) -> Option<String> {
+    if let Some(external) = task.card.external.as_ref().filter(|e| e.provider.eq_ignore_ascii_case("jira")) {
+        return Some(external.label.clone());
+    }
+    task.card.title.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).find(|w| is_key(w)).map(str::to_owned)
+}
+
+/// `CRT-719`: capital letters (and digits after the first), a hyphen, a number.
+fn is_key(word: &str) -> bool {
+    let Some((project, number)) = word.split_once('-') else { return false };
+    project.chars().next().is_some_and(|c| c.is_ascii_uppercase())
+        && project.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+        && !number.is_empty()
+        && number.chars().all(|c| c.is_ascii_digit())
+}
+
+pub(super) fn ask_ticket(c: &mut Change<'_>, id: u32) {
+    decide::ticket(c, id);
+    work::wait_for_person(c, id);
+}
+
+/// The ticket of a linking answer must be the one the host found.
+pub(super) fn check_link(c: &Change<'_>, key: &str) -> IdeResult<()> {
+    let key = key.trim();
+    match &c.ticket {
+        Some(t) if t.key.eq_ignore_ascii_case(key) => Ok(()),
+        _ => Err(IdeError::unavailable(format!("{key} could not be found in Jira. Check the key and try again."))),
+    }
+}
+
+pub(super) fn link(c: &mut Change<'_>, id: u32, key: &str) -> IdeResult<()> {
+    check_link(c, key)?;
+    let ticket = c.ticket.clone().ok_or_else(|| IdeError::internal("no ticket was read"))?;
+    let task = work::get_mut(c.state, id)?;
+    task.card.ticket = Some(ticket.key.clone());
+    let text = format!("For {} · {}", ticket.key, ticket.title);
+    task.ticket = Some(ticket);
+    talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
+    work::go_back_to_work(c, id);
+    Ok(())
+}
+
+/// The pull request's title and description: the ticket, the goal and what proved it.
+pub fn text(state: &State, task: &TaskRecord) -> (String, String) {
+    let title = match &task.ticket {
+        Some(t) => format!("[{}] {}", t.key, task.card.title),
+        None => task.card.title.clone(),
+    };
+    let mut body = String::new();
+    if !task.goal.trim().is_empty() {
+        body.push_str(task.goal.trim());
+        body.push_str("\n\n");
+    }
+    if let Some(t) = &task.ticket {
+        let at = t.url.as_deref().map(|u| format!(" ({u})")).unwrap_or_default();
+        body.push_str(&format!("Ticket: {}{at}\n\n", t.key));
+    }
+    if !task.checks.is_empty() {
+        body.push_str("## Checks\n\n");
+        for k in &task.checks {
+            let proof: Vec<&str> = k.proof.iter().map(|p| p.title.as_str()).collect();
+            let how = if proof.is_empty() { String::new() } else { format!(" ({})", proof.join(", ")) };
+            let state = if k.state == CheckState::Passed { "passed" } else { "not passed" };
+            body.push_str(&format!("- {}: {state}{how}\n", k.text));
+        }
+        body.push('\n');
+    }
+    let candidate = task.candidate().map(|k| format!(", candidate {}", k.letter)).unwrap_or_default();
+    body.push_str(&format!(
+        "Built and tested by the {} software factory (task #{}{candidate}).",
+        state.title, task.card.id
+    ));
+    (title, body)
+}
+
+/// Every check of `candidate` passed: push it to the open pull request, or ask to open one.
+pub(super) fn conclude(c: &mut Change<'_>, id: u32, candidate: &str) {
+    let Some(t) = c.state.tasks.get(&id) else { return };
+    if t.card.pull_request.as_ref().is_some_and(|p| p.state == PullRequestState::Open) {
+        push(c, id, candidate);
+        return;
+    }
+    if decide::opened(c.state, id, candidate) {
+        let _ = open(c, id, candidate);
+        return;
+    }
+    let now = c.now_ms;
+    if let Some(t) = c.state.tasks.get_mut(&id) {
+        work::enter(t, TaskState::NeedsYou, now);
+    }
+    decide::pull_request(c, id, candidate);
+    let described =
+        c.state.decisions.iter().any(|d| d.id == decide::pull_request_id(id, candidate) && d.diff.is_some());
+    let asked = |k: &EffectKind| matches!(k, EffectKind::DescribePullRequest { candidate: o } if o == candidate);
+    if !described && !c.pending(Some(id), asked) {
+        c.effect(Some(id), EffectKind::DescribePullRequest { candidate: candidate.into() });
+    }
+    c.touch(id);
+}
+
+fn newest_passed(c: &Change<'_>, id: u32, candidate: &str) -> IdeResult<()> {
+    let task = work::get(c.state, id)?;
+    if task.candidate().is_none_or(|k| k.letter != candidate || k.state != CandidateState::Passed) {
+        return Err(work::stale(format!("Candidate {candidate} of #{id} is not the newest one any more.")));
+    }
+    Ok(())
+}
+
+pub(super) fn open(c: &mut Change<'_>, id: u32, candidate: &str) -> IdeResult<()> {
+    newest_passed(c, id, candidate)?;
+    c.task = Some(id);
+    let now = c.now_ms;
+    let task = work::get_mut(c.state, id)?;
+    task.card.hold = None;
+    work::enter(task, TaskState::Testing, now);
+    let like = |k: &EffectKind| matches!(k, EffectKind::OpenPullRequest { .. });
+    if !c.pending(Some(id), like) {
+        c.effect(Some(id), EffectKind::OpenPullRequest { candidate: candidate.into() });
+    }
+    c.touch(id);
+    Ok(())
+}
+
+/// Opens a new pull request after the last one was abandoned.
+pub(super) fn open_again(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let task = work::get(c.state, id)?;
+    let candidate = task
+        .candidate()
+        .filter(|k| k.state == CandidateState::Passed)
+        .map(|k| k.letter.clone())
+        .ok_or_else(|| IdeError::invalid(format!("#{id} has no candidate that passed every check.")))?;
+    open(c, id, &candidate)
+}
+
+/// A later candidate goes to the pull request that is open: agreed once, it needs no new answer.
+fn push(c: &mut Change<'_>, id: u32, candidate: &str) {
+    let now = c.now_ms;
+    let Some(task) = c.state.tasks.get_mut(&id) else { return };
+    work::enter(task, TaskState::Testing, now);
+    let like = |k: &EffectKind| matches!(k, EffectKind::PushUpdate { candidate: o } if o == candidate);
+    if !c.pending(Some(id), like) {
+        c.effect(Some(id), EffectKind::PushUpdate { candidate: candidate.into() });
+    }
+    c.touch(id);
+}
+
+/// Waiting for review needs nobody: the task is let go and its card shows the pull request.
+fn to_review(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    work::release(c, id);
+    limits::settle(c, id, false);
+    let now = c.now_ms;
+    let task = work::get_mut(c.state, id)?;
+    task.card.hold = None;
+    work::enter(task, TaskState::Review, now);
+    c.touch(id);
+    Ok(())
+}
+
+pub(super) fn opened(c: &mut Change<'_>, id: u32, pull_request: PullRequest, note: Option<String>) -> IdeResult<()> {
+    let task = work::get_mut(c.state, id)?;
+    let known = task.card.pull_request.as_ref().is_some_and(|p| p.id == pull_request.id);
+    let (number, url) = (pull_request.id, pull_request.url.clone());
+    task.card.pull_request = Some(pull_request);
+    let newest = task.candidate().is_some_and(|k| k.state == CandidateState::Passed);
+    if !known {
+        let at = url.map(|u| format!(": {u}")).unwrap_or_default();
+        let mut text = format!("Pull request {number} is open{at}");
+        if let Some(note) = note {
+            text.push_str(&format!("\n{note}"));
+        }
+        talk::say(c, Some(id), MessageKind::Notice, "Factory", &text);
+    }
+    if newest { to_review(c, id) } else { Ok(()) }
+}
+
+pub(super) fn pushed(c: &mut Change<'_>, id: u32, candidate: &str, commit: String) -> IdeResult<()> {
+    let task = work::get_mut(c.state, id)?;
+    let Some(pr) = task.card.pull_request.as_mut() else { return Ok(()) };
+    if pr.pushed == commit {
+        return Ok(());
+    }
+    pr.pushed = commit;
+    pr.candidate = candidate.into();
+    let number = pr.id;
+    let newest = task.candidate().is_some_and(|k| k.letter == candidate && k.state == CandidateState::Passed);
+    talk::say(
+        c,
+        Some(id),
+        MessageKind::Notice,
+        "Factory",
+        &format!("Candidate {candidate} is pushed to pull request {number}."),
+    );
+    if newest { to_review(c, id) } else { Ok(()) }
+}
+
+/// What the host read of the pull request: its numbers, new comments, a merge or an abandon.
+pub fn seen(c: &mut Change<'_>, id: u32, update: ReviewUpdate) -> IdeResult<()> {
+    let now = c.now_ms;
+    let task = work::get_mut(c.state, id)?;
+    let state = task.card.state;
+    let Some(pr) = task.card.pull_request.as_mut() else { return Ok(()) };
+    let before = pr.clone();
+    pr.approvals = update.approvals;
+    pr.rejections = update.rejections;
+    pr.checks = update.checks;
+    pr.threads = update.threads;
+    pr.checked_ms = Some(now);
+    let (number, target, candidate) = (pr.id, pr.target.clone(), pr.candidate.clone());
+    match update.state {
+        PullRequestState::Merged if before.state != PullRequestState::Merged => {
+            pr.state = PullRequestState::Merged;
+            pr.merge_commit.clone_from(&update.merge_commit);
+            let commit = update.merge_commit.unwrap_or_else(|| pr.pushed.clone());
+            let landing = Landing {
+                // The record gives the number.
+                version: 0,
+                commit,
+                branch: target,
+                at_ms: now,
+                candidate: candidate.clone(),
+                rechecked: 0,
+                suite_passed: None,
+                suite_total: None,
+                recovery_kept: false,
+            };
+            work::landed(c, id, &candidate, landing)?;
+            if let Some(note) = &update.note {
+                talk::say(c, Some(id), MessageKind::Notice, "Factory", note);
+            }
+            c.effect(Some(id), EffectKind::CleanUp { task: Some(id) });
+        }
+        PullRequestState::Abandoned if before.state == PullRequestState::Open => {
+            pr.state = PullRequestState::Abandoned;
+            if state == TaskState::Review {
+                decide::abandoned(c, id, number);
+                work::wait_for_person(c, id);
+            }
+        }
+        PullRequestState::Open if state == TaskState::Review => {
+            let task = work::get_mut(c.state, id)?;
+            let new: Vec<_> = update.comments.into_iter().filter(|k| !task.seen_threads.contains(&k.thread)).collect();
+            if new.is_empty() {
+                c.touch(id);
+                return Ok(());
+            }
+            task.seen_threads.extend(new.iter().map(|k| k.thread));
+            let asked: Vec<String> = new
+                .iter()
+                .map(|k| match &k.place {
+                    Some(place) => format!("{} on {place}: {}", k.author, k.text.trim()),
+                    None => format!("{}: {}", k.author, k.text.trim()),
+                })
+                .collect();
+            let lines: Vec<String> = asked.iter().map(|a| format!("- {a}")).collect();
+            let text = format!(
+                "Review comments on pull request {number}:\n{}\nFix what they ask. Replies in the pull request are the person's.",
+                lines.join("\n")
+            );
+            work::next_round(c, id, asked, &text)?;
+        }
+        _ => {}
+    }
+    c.touch(id);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_ticket_key_is_found_in_a_title() {
+        assert!(is_key("CRT-719") && is_key("AB2-1"));
+        assert!(!is_key("crt-719") && !is_key("CRT-") && !is_key("CRT-7a") && !is_key("-719") && !is_key("2AB-1"));
+        let mut task = TaskRecord::new(1, "Store the round table (CRT-719)", 0.0);
+        assert_eq!(suggested_ticket(&task).as_deref(), Some("CRT-719"));
+        task.card.external = Some(ExternalRef {
+            provider: "Jira".into(),
+            label: "CRT-12".into(),
+            url: None,
+            state: None,
+            pending: None,
+        });
+        assert_eq!(suggested_ticket(&task).as_deref(), Some("CRT-12"));
+    }
+}
