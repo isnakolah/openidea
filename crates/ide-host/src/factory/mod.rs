@@ -747,6 +747,8 @@ pub fn is_design(action: &FactoryAction) -> bool {
             | A::DesignChoose { .. }
             | A::DesignMix { .. }
             | A::DesignOffer { .. }
+            | A::DesignCompare { .. }
+            | A::DesignAccept { .. }
             | A::DesignEntrySave { .. }
             | A::DesignAdd { .. }
     )

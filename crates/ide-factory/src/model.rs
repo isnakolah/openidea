@@ -1551,6 +1551,9 @@ ipc! {
         /// Suggestions that wait in Health.
         #[serde(default)]
         health_waiting: u32,
+        /// Designs with options that wait for the person.
+        #[serde(default)]
+        designs_waiting: u32,
     }
 }
 ipc! {
@@ -2081,6 +2084,26 @@ ipc! {
         task: Option<u32>,
         in_use: bool,
         choice: Option<DesignChoice>,
+        /// How the running product looked beside the design, as last compared.
+        #[serde(default)]
+        built: Option<DesignBuilt>,
+    }
+}
+ipc! {
+    struct DesignBuilt {
+        /// The candidate that was compared.
+        candidate: String,
+        /// The digest of its picture, a recorded proof.
+        picture: Option<String>,
+        /// How it was looked at: widths, text sizes.
+        checked: Option<String>,
+        /// What is not as designed; empty when it matches.
+        differences: Vec<String>,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// The person said it looks right.
+        accepted: bool,
     }
 }
 ipc! {
@@ -2542,6 +2565,9 @@ pub enum FactoryAction {
     DesignChoose {
         page: String,
         option: String,
+        /// What to change in it, for the Designer and the task.
+        #[serde(default)]
+        note: Option<String>,
     },
     DesignMix {
         page: String,
@@ -2551,6 +2577,18 @@ pub enum FactoryAction {
         page: String,
         question: String,
         options: Vec<ChoiceOption>,
+    },
+    /// What was built, held beside its design.
+    DesignCompare {
+        page: String,
+        picture: Option<String>,
+        checked: Option<String>,
+        differences: Vec<String>,
+    },
+    /// The person: this candidate looks right.
+    DesignAccept {
+        page: String,
+        candidate: String,
     },
     DesignEntrySave {
         entry: DesignEntry,

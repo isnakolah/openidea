@@ -12,6 +12,7 @@ import type {
 } from "@/platform/ipc";
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
+import { waits } from "../design/work";
 import { applyDesign } from "./design";
 import { applyHealth, noHealth } from "./health";
 import { reviewed } from "./review";
@@ -168,6 +169,11 @@ function changed(factory: FactorySnapshot, action: FactoryAction): { next: Facto
       return { next: factory, task: action.task };
     case "assign":
       return { next: withCard(factory, action.task, { people: [action.member] }), task: action.task };
+    case "sendPins":
+      return {
+        next: withCard(factory, action.task, { state: "building", line: action.pins[0]?.text ?? "" }),
+        task: action.task,
+      };
     case "undoChange":
       return {
         next: {
@@ -347,6 +353,7 @@ export const sampleClient: FactoryClient = {
     } else if (action.type.startsWith("design") && scene.design) {
       const applied = applyDesign(scene.design, action);
       scene.design = applied.book;
+      next = { ...next, designsWaiting: applied.book.pages.filter(waits).length };
       made = applied.made;
     } else if (healed) {
       scene.health = healed.health;

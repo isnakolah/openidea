@@ -242,6 +242,7 @@ pub(super) fn snapshot(
         outside: None,
         tickets: Vec::new(),
         health_waiting: 0,
+        designs_waiting: 0,
         project_id: empty.project_id,
         title: empty.title,
         revision: 0,

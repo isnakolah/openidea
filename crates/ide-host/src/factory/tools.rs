@@ -423,7 +423,7 @@ fn list() -> Vec<Tool> {
              approveOnce | approveUntilHandoff | narrow | deny | escalate, note}; revokeAccess {grant}; recordChange {task, what, why, \
              wouldAsk}; setModel {member, model, effort, reason}; replaceMember {member, reason}; addSpecialist {name, \
              responsibility, tools}; addCriterion {task, text}; assignEdit {edit, task}; recreateWorkspace {task}; cleanUp; \
-             setSkill {skill, enabled, roles}; designChoose {page, option}; designMix {page, text}; \
+             setSkill {skill, enabled, roles}; designChoose {page, option, note}; designMix {page, text}; \
              finishGoal {items: [{text, tasks, note}], note} with each line of the goal, the done tasks that prove it, and in note how \
              the person starts it (the factory then has the whole product tried by itself); remember {text, why, paths} for what the next one should know; forgetLesson {lesson}; \
              draftComment {ticket, text} for a comment the person posts on a Jira ticket; noteTouches {ticket, endpoints: [{method, path, \
@@ -487,6 +487,19 @@ fn list() -> Vec<Tool> {
                 }
             }),
             &["page", "question", "options"],
+        ),
+        tool(
+            "design_compare",
+            "Tester, for a task that has a design: holds the candidate beside its design (design_read shows the page and its \
+             frames), says what differs and shows the person both.",
+            true,
+            json!({
+                "page": text("The page's id"),
+                "picture": text("The proof id of a screenshot of the same screen, from board_check"),
+                "checked": text("How you looked, in one short sentence: at which widths, with which text size"),
+                "differences": texts("What is not as designed, one short plain sentence each. Empty when it matches")
+            }),
+            &["page", "differences"],
         ),
     ]
 }
@@ -702,6 +715,13 @@ struct Offer {
     question: String,
     options: Vec<Offered>,
 }
+#[derive(Deserialize)]
+struct Compared {
+    page: String,
+    picture: Option<String>,
+    checked: Option<String>,
+    differences: Vec<String>,
+}
 
 async fn call(
     running: &Arc<Running>,
@@ -894,6 +914,10 @@ async fn call(
                 .map(|o| ChoiceOption { letter: o.letter, title: o.title, tradeoff: o.tradeoff, pick: o.pick })
                 .collect();
             FactoryAction::DesignOffer { page, question, options }
+        }
+        "design_compare" => {
+            let Compared { page, picture, checked, differences } = args(arguments)?;
+            FactoryAction::DesignCompare { page, picture, checked, differences }
         }
         _ => return Err(IdeError::not_found(format!("The board has no tool {name}"))),
     };
@@ -1745,10 +1769,13 @@ async fn design(running: &Arc<Running>, OfFrame { frame }: OfFrame) -> IdeResult
             }
             for p in &book.pages {
                 let task = p.task.map(|t| format!(", #{t}")).unwrap_or_default();
-                let _ = writeln!(out, "\nPage {} {}{task}", p.id, p.title);
+                let chosen = p.choice.as_ref().and_then(|c| c.chosen.as_deref());
+                let chosen = chosen.map(|c| format!(", {c} is chosen")).unwrap_or_default();
+                let _ = writeln!(out, "\nPage {} {}{task}{chosen}", p.id, p.title);
                 for f in book.frames.iter().filter(|f| f.page == p.id) {
                     let holder = f.holder.as_deref().map(|h| format!(", {} draws it", s.label(h))).unwrap_or_default();
-                    let _ = writeln!(out, "- frame {} {}{holder}", f.id, f.title);
+                    let option = f.option.as_deref().map(|o| format!(", option {o}")).unwrap_or_default();
+                    let _ = writeln!(out, "- frame {} {}{option}{holder}", f.id, f.title);
                 }
                 for c in
                     book.comments.iter().filter(|c| c.page == p.id && c.state != ide_factory::CommentState::Resolved)

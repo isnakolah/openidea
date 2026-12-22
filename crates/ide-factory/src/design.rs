@@ -14,6 +14,8 @@ pub const MOST_HTML: usize = 2 << 20;
 /// The canvas that shows every entry. A comment there names an entry where others name a frame.
 pub const WHOLE_BOOK: &str = "book";
 const MOST_HISTORY: usize = 500;
+/// Where a note given with a choice sits on the chosen frame.
+const NOTE_AT: (f64, f64) = (0.92, 0.08);
 
 /// The digest a version of `content` (a frame's HTML or an entry's value) is kept under.
 pub fn digest(content: &str) -> String {
@@ -43,7 +45,8 @@ pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
             }
             let id = new_id("page");
             note(change, format!("{} started the page {title}", change.author()), task);
-            change.state.design.pages.push(DesignPage { id: id.clone(), title, task, in_use: false, choice: None });
+            let page = DesignPage { id: id.clone(), title, task, in_use: false, choice: None, built: None };
+            change.state.design.pages.push(page);
             change.made = Some(id);
         }
         FactoryAction::DesignComment { page, frame, x, y, text } => {
@@ -53,8 +56,12 @@ pub fn apply(change: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         FactoryAction::DesignReply { comment, text } => reply(change, &comment, &text)?,
         FactoryAction::DesignResolve { comment } => resolve(change, &comment)?,
         FactoryAction::DesignOffer { page, question, options } => offer(change, &page, &question, options)?,
-        FactoryAction::DesignChoose { page, option } => choose(change, &page, &option)?,
+        FactoryAction::DesignChoose { page, option, note } => choose(change, &page, &option, note.as_deref())?,
         FactoryAction::DesignMix { page, text } => mix(change, &page, &text)?,
+        FactoryAction::DesignCompare { page, picture, checked, differences } => {
+            compare(change, &page, picture, checked, differences)?;
+        }
+        FactoryAction::DesignAccept { page, candidate } => accept(change, &page, candidate)?,
         FactoryAction::DesignEntrySave { entry, note } => save_entry(change, entry, &note)?,
         FactoryAction::DesignAdd { paths } => add(change, paths)?,
         _ => return Err(IdeError::internal("not a design action")),
@@ -425,7 +432,13 @@ fn open_choice(change: &Change<'_>, page: &str) -> IdeResult<(usize, DesignChoic
     Ok((at, choice))
 }
 
-fn choose(change: &mut Change<'_>, page: &str, option: &str) -> IdeResult<()> {
+/// Whether the page has options the person has not answered. A mix is with the Designer.
+pub fn waits(page: &DesignPage) -> bool {
+    page.choice.as_ref().is_some_and(|c| c.state == ChoiceState::Open && c.mix.is_none())
+}
+
+fn choose(change: &mut Change<'_>, page: &str, option: &str, asked: Option<&str>) -> IdeResult<()> {
+    let asked = asked.map(str::trim).filter(|t| !t.is_empty());
     let (at, mut choice) = open_choice(change, page)?;
     let chosen = choice
         .options
@@ -475,12 +488,103 @@ fn choose(change: &mut Change<'_>, page: &str, option: &str) -> IdeResult<()> {
     {
         let mark = format!("Design of {title}: ");
         record.includes.retain(|i| !i.starts_with(&mark));
-        record.includes.push(format!("{mark}{option}, {}", chosen.title));
+        let mut include = format!("{mark}{option}, {}", chosen.title);
+        if let Some(asked) = asked {
+            include.push_str(&format!(". Change in it: {asked}"));
+        }
+        record.includes.push(include);
         record.card.revision += 1;
         line.push_str(&format!(". It goes into #{id}"));
         change.touch(id);
     }
     note(change, line, task);
+    // What to change is asked on the chosen drawing, where the Designer answers.
+    if let Some(asked) = asked {
+        let shown = |f: &&DesignFrame| f.page == page && f.option.as_deref() == Some(option);
+        let frame = change.state.design.frames.iter().find(shown).map(|f| f.id.clone());
+        let at = if frame.is_some() { NOTE_AT } else { (0.0, 0.0) };
+        comment(change, page, frame, at, asked)?;
+    }
+    change.made = Some(page.to_owned());
+    Ok(())
+}
+
+/// The candidate of the page's task that can be looked at now.
+fn built_now(change: &Change<'_>, page: usize) -> IdeResult<(u32, String)> {
+    let design = &change.state.design.pages[page];
+    let task = design.task.ok_or_else(|| IdeError::invalid(format!("No task builds {}", design.title)))?;
+    let letter = change.state.tasks.get(&task).and_then(|t| t.card.candidate.clone());
+    let letter = letter.ok_or_else(|| IdeError::invalid(format!("#{task} has nothing built yet")))?;
+    Ok((task, letter))
+}
+
+fn compare(
+    change: &mut Change<'_>,
+    page: &str,
+    picture: Option<String>,
+    checked: Option<String>,
+    differences: Vec<String>,
+) -> IdeResult<()> {
+    let at = page_at(&change.state.design, page)?;
+    let (task, candidate) = built_now(change, at)?;
+    if let Some(digest) = &picture
+        && !change.proof.get(digest).is_some_and(|p| p.mime.starts_with("image/"))
+    {
+        return Err(IdeError::invalid(format!("{digest} is not a picture the factory recorded")));
+    }
+    let before = change.state.design.pages[at].built.as_ref();
+    if before.is_some_and(|b| b.accepted && b.candidate == candidate) && !change.is_person() {
+        return Err(IdeError::new(ErrorKind::PermissionDenied, "The person already said this one looks right."));
+    }
+    let trimmed = |text: String| Some(text.trim().to_owned()).filter(|t| !t.is_empty());
+    let differences: Vec<String> = differences.into_iter().filter_map(trimmed).collect();
+    let title = change.state.design.pages[at].title.clone();
+    let found = match differences.len() {
+        0 => "It matches".to_owned(),
+        1 => "One thing differs".to_owned(),
+        n => format!("{n} things differ"),
+    };
+    note(change, format!("{} held {title} beside its design. {found}", voice(&change.author())), Some(task));
+    change.state.design.pages[at].built = Some(DesignBuilt {
+        candidate,
+        picture,
+        checked: checked.and_then(trimmed),
+        differences,
+        by: change.author(),
+        at_ms: change.now_ms,
+        accepted: false,
+    });
+    change.touch(task);
+    change.made = Some(page.to_owned());
+    Ok(())
+}
+
+fn accept(change: &mut Change<'_>, page: &str, candidate: String) -> IdeResult<()> {
+    let at = page_at(&change.state.design, page)?;
+    let (task, now) = built_now(change, at)?;
+    if now != candidate {
+        return Err(IdeError::new(
+            ErrorKind::OutOfSync,
+            format!("You looked at {candidate}. {now} is built now, so look at that one."),
+        ));
+    }
+    let kept = change.state.design.pages[at].built.take().filter(|b| b.candidate == candidate);
+    let (by, at_ms) = (change.author(), change.now_ms);
+    change.state.design.pages[at].built = Some(match kept {
+        Some(built) => DesignBuilt { accepted: true, ..built },
+        None => DesignBuilt {
+            candidate,
+            picture: None,
+            checked: None,
+            differences: Vec::new(),
+            by,
+            at_ms,
+            accepted: true,
+        },
+    });
+    let title = change.state.design.pages[at].title.clone();
+    note(change, format!("{} said {title} looks right", voice(&change.author())), Some(task));
+    change.touch(task);
     change.made = Some(page.to_owned());
     Ok(())
 }
@@ -688,6 +792,7 @@ pub fn take_in(change: &mut Change<'_>, gathered: Gathered) -> IdeResult<()> {
             task: None,
             in_use: true,
             choice: None,
+            built: None,
         });
     }
     for g in gathered.entries {

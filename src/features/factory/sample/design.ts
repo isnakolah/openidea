@@ -44,7 +44,7 @@ const entry = (id: string, kind: DesignKind, name: string, over: Partial<DesignE
   ...over,
 });
 
-const frame = (
+export const frame = (
   id: string,
   page: string,
   title: string,
@@ -68,7 +68,7 @@ const frame = (
   ...over,
 });
 
-const page = (id: string, title: string, over: Partial<DesignPage> = {}): DesignPage => ({
+export const page = (id: string, title: string, over: Partial<DesignPage> = {}): DesignPage => ({
   id,
   title,
   task: null,
@@ -312,7 +312,7 @@ export function tableDesign(over: Partial<DesignBook> = {}): DesignBook {
   };
 }
 
-function comment(
+export function comment(
   id: string,
   pageId: string,
   frameId: string | null,
@@ -386,6 +386,14 @@ export function applyDesign(book: DesignBook, action: FactoryAction): { book: De
     next({ frames: book.frames.map((f) => (f.id === id ? change(f) : f)) }, id);
   const comments = (id: string, change: (c: DesignComment) => DesignComment) =>
     next({ comments: book.comments.map((c) => (c.id === id ? change(c) : c)) }, id);
+  const added = (on: string, frameId: string | null, place: [number, number], text: string): DesignComment => {
+    const id = `new-${++made}`;
+    const number = Math.max(0, ...book.comments.filter((c) => c.page === on).map((c) => c.number)) + 1;
+    return {
+      ...comment(id, on, frameId, number, place, "open", []),
+      messages: [message(`${id}-0`, "You", now, text)],
+    };
+  };
   switch (action.type) {
     case "designFrameSave": {
       const others = book.frames.filter((f) => f.id !== action.frame.id);
@@ -401,14 +409,8 @@ export function applyDesign(book: DesignBook, action: FactoryAction): { book: De
     case "designHold":
       return frames(action.frame, (f) => ({ ...f, holder: action.hold ? "You" : null }));
     case "designComment": {
-      const id = `new-${++made}`;
-      const number = Math.max(0, ...book.comments.filter((c) => c.page === action.page).map((c) => c.number)) + 1;
-      const { page: on, frame: frameId, x, y, text } = action;
-      const added: DesignComment = {
-        ...comment(id, on, frameId, number, [x, y], "open", []),
-        messages: [message(`${id}-0`, "You", now, text)],
-      };
-      return next({ comments: [...book.comments, added] }, id);
+      const written = added(action.page, action.frame, [action.x, action.y], action.text);
+      return next({ comments: [...book.comments, written] }, written.id);
     }
     case "designReply":
       return comments(action.comment, (c) => ({
@@ -418,9 +420,30 @@ export function applyDesign(book: DesignBook, action: FactoryAction): { book: De
       }));
     case "designResolve":
       return comments(action.comment, (c) => ({ ...c, state: "resolved" }));
-    case "designChoose":
-    case "designMix":
+    case "designAccept":
       return next({
+        pages: book.pages.map((p) =>
+          p.id !== action.page
+            ? p
+            : {
+                ...p,
+                built: {
+                  ...(p.built ?? { picture: null, checked: null, differences: [], by: "You", atMs: now }),
+                  candidate: action.candidate,
+                  accepted: true,
+                },
+              },
+        ),
+      });
+    case "designChoose":
+    case "designMix": {
+      const words = action.type === "designChoose" ? action.note : null;
+      const chosen = book.frames.find(
+        (f) => action.type === "designChoose" && f.page === action.page && f.option === action.option,
+      );
+      const noted = words ? added(action.page, chosen?.id ?? null, [0.92, 0.08], words) : null;
+      return next({
+        ...(noted && { comments: [...book.comments, noted] }),
         pages: book.pages.map((p) =>
           p.id !== action.page || !p.choice
             ? p
@@ -433,6 +456,7 @@ export function applyDesign(book: DesignBook, action: FactoryAction): { book: De
               },
         ),
       });
+    }
     case "designEntrySave":
       return next({ entries: book.entries.map((e) => (e.id === action.entry.id ? action.entry : e)) }, action.entry.id);
     default:
