@@ -124,8 +124,8 @@ export async function goBack(): Promise<void> {
 /** Whether there is anywhere for `goBack` to go. */
 export const canGoBack = () => usePlace.getState().from !== null || useFactory.getState().openTask !== null;
 
+/** Asks whoever shows `message` to bring it into view: the Lead's conversation, or its task's activity. */
 function bring(message: string): void {
-  toolWindowService().show(AGENTS_WINDOW, false);
   usePlace.setState((s) => ({ show: { message, turn: (s.show?.turn ?? 0) + 1 } }));
 }
 
@@ -134,17 +134,21 @@ export async function showMessage(message: string, of: number | null = null): Pr
   const { factory, details, openTask: current } = useFactory.getState();
   if (of === null && factory?.leadTalk.some((m) => m.id === message && m.task === null)) {
     if (current !== null) pickAgent(LEAD_ROW, { quiet: true });
+    toolWindowService().show(AGENTS_WINDOW, false);
     return bring(message);
   }
   const holds = (d: TaskDetail) => d.messages.some((m) => m.id === message);
   const here = current === null ? undefined : details.get(current);
+  let task = current;
   if (!here || !holds(here)) {
-    const task = [...details.values()].find(holds)?.card.id ?? of;
+    task = [...details.values()].find(holds)?.card.id ?? of;
     if (task === null) return;
     if (task !== current) {
       await openTask(task);
       if (!useFactory.getState().details.has(task)) await loadTask(task).catch(() => undefined);
     }
   }
+  // What is said on a task stands in its activity, on the task's own page.
+  if (task !== null) await showTab({ task, view: "place" });
   bring(message);
 }
