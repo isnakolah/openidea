@@ -178,7 +178,7 @@ describe("the keyboard", () => {
 });
 
 describe("a task in review", () => {
-  const tab = { task: 42, view: "overview" as const };
+  const tab = { task: 42, view: "place" as const };
   const input = { kind: "factory.task", key: tabKey(tab), data: tab } as EditorInput;
 
   it("shows its ticket and its pull request, each with a way to open it", () => {
