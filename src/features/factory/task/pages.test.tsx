@@ -3,17 +3,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DiffData } from "@/features/vcs/diffInput";
 import type { FactorySnapshot, TaskDetail } from "@/platform/ipc";
 import type { EditorInput } from "@/workbench/contributions";
+import { keepSeen, useLooked } from "../board/updates";
 import { at } from "../sample/people";
 import { decision, tableForTwo } from "../sample/table";
 import { patchAToB, INSET, PAY_FOOTER, ROOT } from "../sample/task-files";
 import { holdDecision, task41, task47, task50 } from "../sample/task-others";
 import { task42 } from "../sample/task42";
+import { usageDetail } from "../sample/usage";
 import { useFactory } from "../store";
 import { ChangesPage } from "./ChangesPage";
 import { landOn, usePlace } from "./open";
 import { beforeIt, candidateOf, tabKey, type TaskView } from "./places";
 import { TaskPage } from "./TaskPage";
 import { registerTaskSubView } from "./taskViews";
+import { short, tokensOf, turnsOf } from "./usage";
 
 const world = vi.hoisted(() => ({
   opened: vi.fn(),
@@ -171,6 +174,37 @@ describe("the page of a task", () => {
     expect(properties()).toHaveTextContent(/Version.*6/);
     expect(properties()).toHaveTextContent("Spent$3.20");
     expect(properties()).toHaveTextContent("Nobody, it is done");
+  });
+
+  it("says how many tokens the money bought, once its agents have used any", () => {
+    const detail = usageDetail();
+    const tokens = tokensOf(turnsOf(detail.usage!.sessions)).all;
+    open(detail);
+    expect(tokens).toBeGreaterThan(0);
+    expect(properties()).toHaveTextContent(new RegExp(`Spent\\$\\d+\\.\\d\\d, ${short(tokens)} tokens`));
+  });
+
+  it("keeps what changed in Jira on the page of the task that was opened for it", async () => {
+    const stop = keepSeen();
+    const base = task42("10:10");
+    const update = { source: "Jira", kind: "moved" as const, who: "Ida Holm", text: "Moved to Testing", atMs: 0 };
+    const ticket = { key: "CRT-722", title: "Clearer declined-card message", kind: "Bug", url: null };
+    const detail: TaskDetail = { ...base, card: { ...base.card, ticket: ticket.key, update }, ticket };
+    useFactory.setState({ openTask: null });
+    open(detail);
+    expect(useLooked.getState()).toEqual({ task: 42, update });
+    // The record took the change off the card, as it does once it was looked at.
+    act(() =>
+      useFactory.setState((s) => ({
+        factory: { ...s.factory!, cards: s.factory!.cards.map((c) => ({ ...c, update: null })) },
+      })),
+    );
+    expect(screen.getByRole("region", { name: "Jira ticket" })).toHaveTextContent(
+      /Changed .* ago: Ida Holm: Moved to Testing/,
+    );
+    act(() => useFactory.setState({ openTask: null }));
+    expect(useLooked.getState().update).toBeNull();
+    stop();
   });
 
   it("leaves out what a planned task does not have yet", () => {

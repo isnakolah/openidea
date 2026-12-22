@@ -18,6 +18,7 @@ import { stateWord, TaskRef } from "../shared/ui";
 import { useNextStatus } from "./jira";
 import { copyMenu, tryIt } from "./menu";
 import { showTab } from "./open";
+import { short, tokensOf, turnsOf } from "./usage";
 import { currentCandidate } from "./places";
 import { ROLE_WORDS, stageOf, worksOf } from "./standing";
 import { openTaskSubView, useTaskSubViews, type TaskSubView } from "./taskViews";
@@ -162,6 +163,7 @@ export function Properties({
   const branch = pr?.source ?? workspace.branch;
   const started = detail.rounds[0]?.askedMs ?? null;
   const spent = card.costUsd ?? factory.usage.byTask.find((t) => t.task === id)?.usd ?? null;
+  const tokens = detail.usage ? tokensOf(turnsOf(detail.usage.sessions)).all : 0;
   const key = ticket?.key ?? card.ticket ?? null;
   const ticketUrl = issue?.url ?? ticket?.url ?? null;
   const version = landing?.version ?? card.version;
@@ -293,7 +295,9 @@ export function Properties({
         </Row>
         {detail.timeMs !== null && <Row label={tx("Took")}>{duration(detail.timeMs)}</Row>}
         <Row label={tx("Spent")}>
-          <span className={styles.quiet}>{money(spent ?? 0)}</span>
+          <span className={styles.quiet}>
+            {tokens > 0 ? tx`${money(spent ?? 0)}, ${short(tokens)} tokens` : money(spent ?? 0)}
+          </span>
         </Row>
       </dl>
       {(version !== null || before.length > 0 || after.length > 0 || linked > 0) && (
