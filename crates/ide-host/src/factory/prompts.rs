@@ -1,6 +1,7 @@
 //! What members are told: who they are once, then what there is to do. Everything else they read
 //! from the board, which is the only record.
 
+use super::craft;
 use ide_factory::engine::learn;
 use ide_factory::state::TaskRecord;
 use ide_factory::{CandidateState, CheckState, Member, MemberState, Message, Role, Skill, State, skills};
@@ -28,7 +29,7 @@ fn duties(role: Role) -> &'static str {
 /// OpenIDEA or for the Lead with the next part of the work, a new session begins.
 pub fn rules(state: &State, member: &Member) -> String {
     let mut hash = blake3::Hasher::new();
-    for text in [ALL, GAME, PULL_REQUEST, duties(member.role)] {
+    for text in [ALL, craft::EVERYONE, GAME, PULL_REQUEST, duties(member.role), craft::of(member.role)] {
         hash.update(text.as_bytes());
     }
     if super::review::by_pull_request(state) {
@@ -48,6 +49,7 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
         workspace.display()
     );
     out.push_str(ALL);
+    out.push_str(craft::EVERYONE);
     if state.kind == super::game::kind().id {
         out.push_str(GAME);
     }
@@ -56,6 +58,7 @@ pub fn role(state: &State, member: &Member, workspace: &Path) -> String {
     }
     out.push('\n');
     out.push_str(duties(member.role));
+    out.push_str(craft::of(member.role));
     if !member.responsibility.trim().is_empty() {
         let _ = write!(out, "\nYour responsibility here: {}\n", member.responsibility.trim());
     }
@@ -572,6 +575,8 @@ mod tests {
         let by_pr = role(&state, &builder, Path::new("/w"));
         assert!(by_pr.contains("opens it once the person agrees") && by_pr.contains("You never push"), "{by_pr}");
         assert_eq!(by_pr.replace(PULL_REQUEST, ""), merged);
+        // Each role reads how to work right after what it does.
+        assert!(merged.contains(&format!("{BUILDER}{}", craft::of(Role::Builder))), "{merged}");
 
         let mut record = TaskRecord::new(1, "Store the round table", 0.0);
         assert!(!task(&state, &record).contains("Ticket"));
