@@ -11,6 +11,7 @@ import { pickItems, promptInput } from "@/workbench/inputDialogs";
 import {
   canForkTask,
   CHANGES_KIND,
+  changesKey,
   COMPARE_KIND,
   isBusy,
   isInterrupted,
@@ -700,6 +701,21 @@ export function taskMenu(tasks: AgentTask[], below: AgentTask[] = [], extras: Ta
             icon: "branch",
             arg: task.id,
             disabled: !canForkTask(task),
+          },
+        ] satisfies MenuItem[])
+      : []),
+    ...(!multiple && !extras.phoneActions
+      ? ([
+          {
+            kind: "item",
+            id: "changes:open",
+            label: "Show Changes",
+            icon: "diff",
+            run: () =>
+              void maybeEditorService()?.openInput(
+                { kind: CHANGES_KIND, key: changesKey(task.id), data: { task: task.id } },
+                { focus: true },
+              ),
           },
         ] satisfies MenuItem[])
       : []),

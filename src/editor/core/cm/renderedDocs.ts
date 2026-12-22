@@ -418,7 +418,10 @@ class DocWidget extends WidgetType {
           }
         : null;
     const cached = query ? peekRenderedDoc(query) : undefined;
+    // Not `dom.innerHTML`: highlighting changes the code blocks after the content is in.
+    let shown: string | null = null;
     const fill = (inner: string) => {
+      shown = inner;
       dom.innerHTML = inner;
       for (const code of dom.querySelectorAll<HTMLElement>('pre > code[class*="language-"]')) {
         const language = /\blanguage-(\S+)/.exec(code.className)![1]!;
@@ -442,7 +445,11 @@ class DocWidget extends WidgetType {
         dom,
         watchRenderedDoc(query, (next) => {
           menu.translated = next !== null;
-          fill(next ?? html);
+          const show = next ?? html;
+          if (show === shown) return;
+          fill(show);
+          // The exchanged content can be taller or shorter: let the editor measure it.
+          view.requestMeasure();
         }),
       );
     }
