@@ -15,6 +15,7 @@ import { now } from "../shared/format";
 import { applyDesign } from "./design";
 import { applyHealth, noHealth } from "./health";
 import { currentScene, type Scene } from "./scene";
+import { applyStandup, standupOf } from "./standup";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
 let posted = 0;
@@ -238,6 +239,7 @@ export const sampleClient: FactoryClient = {
   snapshot: async () => currentScene()?.factory ?? null,
   task: async (id) => currentScene()?.tasks?.[id] ?? missing(`task ${id}`),
   taskTrace: async (id) => currentScene()?.texts?.[`${id}:trace`] ?? missing(`trace of ${id}`),
+  standup: async (range, day) => standupOf(currentScene()?.standups, range, day) ?? missing("standup"),
   act: async (action): Promise<FactoryReceipt> => {
     const scene = currentScene();
     const factory = scene?.factory;
@@ -343,7 +345,7 @@ export const sampleClient: FactoryClient = {
       scene.health = healed.health;
       made = healed.made;
       next = { ...next, healthWaiting: healed.health.suggestions.length };
-    } else {
+    } else if (!action.type.startsWith("standup")) {
       ({ next, task } = onTicket(scene, next, action) ?? changed(next, action));
       const detail = task === null ? undefined : scene.tasks?.[task];
       if (detail && (action.type === "restart" || action.type === "assign"))
@@ -357,6 +359,7 @@ export const sampleClient: FactoryClient = {
         scene.tasks![card.id] = { ...detail, card: { ...card, state: "building" }, conflict: { ...conflict, withPerson: false } };
       }
     }
+    if (scene.standups) scene.standups = applyStandup(scene.standups, action);
     scene.factory = next;
     return { revision, task, message: null, made, next: null, repeated: false };
   },

@@ -106,6 +106,10 @@ pub(super) fn unheard(state: &State) -> bool {
     let now = state.alive_ms;
     // An option that was pressed is carried out by then; words are for the Lead to act on.
     let said = |m: &Message| {
+        // A question about the standup changes no work.
+        if state.book.standups.asked(&m.id).is_some() {
+            return false;
+        }
         let asked = m.decision.as_deref().and_then(|id| state.decisions.iter().find(|d| d.id == id));
         asked.is_none_or(|d| d.answer.as_deref().is_some_and(super::decide::in_words))
     };
@@ -510,6 +514,9 @@ pub(super) fn post(
     }
     if let Some(parent) = parent {
         asked |= answer(c, &parent.id, &author, &id);
+        if told {
+            super::standup::answered(c, &parent.id, &id);
+        }
         let person = c.is_person();
         if let Some(pin) = c.state.message_mut(&parent.id).and_then(|m| m.pin.as_mut())
             && pin.state == PinState::Open

@@ -822,6 +822,149 @@ ipc! {
     }
 }
 
+ipc! {
+    /// From when a standup tells: the last workday (Friday on a Monday), today, Monday, or two weeks ago.
+    #[derive(Default)]
+    enum StandupRange { #[default] LastWorkday, Today, Monday, TwoWeeks }
+}
+ipc! { enum StandupSectionId { Done, Moving, Held, Next } }
+ipc! {
+    /// Where a task of the standup is.
+    enum StandupPlace {
+        Released,
+        /// Its result is an answer, not a change.
+        Answered,
+        Finished,
+        Review,
+        /// Its pull request goes round again.
+        ChangesAsked,
+        Testing,
+        Building,
+        /// It waits for the person.
+        Question,
+        SentBack,
+        Stopped,
+        NoBuilder,
+        /// It comes after other tasks.
+        After,
+        /// Held for a reason its detail gives.
+        Waits,
+        Ready,
+        Planned,
+    }
+}
+ipc! { struct StandupPerson { name: String, label: String, role: Role } }
+ipc! {
+    /// Something to ask a person outside the team.
+    struct StandupQuestion { who: String, text: String }
+}
+ipc! { struct StandupDiff { files: u32, added: u32, removed: u32 } }
+ipc! {
+    /// One task of the standup: what the record holds, with the Lead's sentences where they still fit.
+    struct StandupItem {
+        task: u32,
+        state: TaskState,
+        /// `CRT-719`.
+        ticket: Option<String>,
+        ticket_url: Option<String>,
+        /// What it does for a user, in one sentence; the task's title without the Lead's.
+        title: String,
+        /// What happened, and why it is where it is.
+        detail: Option<String>,
+        place: StandupPlace,
+        #[specta(type = Num)]
+        place_ms: f64,
+        version: Option<u32>,
+        /// Times it was sent back.
+        returns: u32,
+        after: Vec<u32>,
+        checks_total: u32,
+        checks_passed: u32,
+        checks_failed: u32,
+        pull_request: Option<PullRequest>,
+        diff: Option<StandupDiff>,
+        /// The folder of its workspace.
+        worktree: Option<String>,
+        people: Vec<StandupPerson>,
+        /// The question that waits for the person.
+        decision: Option<String>,
+        ask: Option<StandupQuestion>,
+    }
+}
+ipc! {
+    struct StandupSection {
+        id: StandupSectionId,
+        /// All of them; `items` may list only the first.
+        total: u32,
+        items: Vec<StandupItem>,
+    }
+}
+ipc! {
+    /// What the Lead answered to a question about the standup.
+    struct StandupNote {
+        id: String,
+        task: Option<u32>,
+        section: Option<StandupSectionId>,
+        question: String,
+        text: String,
+        by: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+    }
+}
+ipc! {
+    /// A question the Lead has not answered yet.
+    struct StandupPending {
+        message: String,
+        task: Option<u32>,
+        section: Option<StandupSectionId>,
+        question: String,
+        #[specta(type = Num)]
+        at_ms: f64,
+        /// Why there will be no answer.
+        blocked: Option<String>,
+    }
+}
+ipc! {
+    /// How the person wants every standup to read.
+    #[derive(Default)]
+    struct StandupForm {
+        /// Sections without the detail.
+        short: Vec<StandupSectionId>,
+        /// Sections that name who worked on each task.
+        people: Vec<StandupSectionId>,
+        /// What they asked for in words.
+        wishes: Vec<String>,
+    }
+}
+ipc! {
+    struct Standup {
+        /// `2026-12-22`.
+        day: String,
+        /// False for an earlier day, kept as it last was.
+        today: bool,
+        range: StandupRange,
+        #[specta(type = Num)]
+        since_ms: f64,
+        #[specta(type = Num)]
+        at_ms: f64,
+        summary: String,
+        /// When the Lead wrote the sentences in it; `None` when all of them come from the record.
+        #[specta(type = Option<Num>)]
+        written_ms: Option<f64>,
+        /// Something moved since then.
+        outdated: bool,
+        /// The Lead was asked to write it and has not yet.
+        writing: bool,
+        sections: Vec<StandupSection>,
+        notes: Vec<StandupNote>,
+        pending: Vec<StandupPending>,
+        form: StandupForm,
+        /// Earlier days that are kept, newest first.
+        days: Vec<String>,
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Limits
 
@@ -1867,6 +2010,30 @@ pub enum FactoryAction {
     },
     DismissRecap,
     DismissResumed,
+    /// A question about the standup or a wish how it should read, for the Lead. `task` or `section`
+    /// is what it is about; the whole standup without either.
+    StandupAsk {
+        range: StandupRange,
+        task: Option<u32>,
+        section: Option<StandupSectionId>,
+        text: String,
+    },
+    /// The Lead writes the standup again.
+    StandupRefresh {
+        range: StandupRange,
+    },
+    /// Remembered for the next standups; every section without `section`.
+    StandupForm {
+        section: Option<StandupSectionId>,
+        short: Option<bool>,
+        people: Option<bool>,
+    },
+    StandupForget {
+        wish: String,
+    },
+    StandupRemoveNote {
+        note: String,
+    },
     CleanUp,
     // The conversation: `task` is `None` for the talk with the Lead
     Post {
@@ -2104,6 +2271,10 @@ pub enum FactoryAction {
     ForgetLesson {
         lesson: String,
     },
+    /// The Lead's sentences for the standup. A task or place the record does not have is refused.
+    StandupWrite {
+        text: StandupText,
+    },
     // Skills
     SetSkill {
         skill: String,
@@ -2183,6 +2354,31 @@ pub enum FactoryAction {
 }
 
 ipc! { struct PinDraft { text: String, pin: Pin } }
+ipc! {
+    struct StandupLine {
+        task: u32,
+        /// Where the Lead takes it to be; refused when the record has it elsewhere.
+        section: StandupSectionId,
+        title: String,
+        #[serde(default)]
+        text: Option<String>,
+        #[serde(default)]
+        ask: Option<StandupQuestion>,
+    }
+}
+ipc! {
+    struct StandupText {
+        summary: Option<String>,
+        items: Vec<StandupLine>,
+        /// The person's message it carries out.
+        reply_to: Option<String>,
+        /// A wish to follow from now on.
+        remember: Option<String>,
+        /// Switches the detail off or on, and who worked on it.
+        short: Option<bool>,
+        people: Option<bool>,
+    }
+}
 ipc! {
     /// `note` is what happened, `expected` what should have.
     struct CheckResult {

@@ -188,6 +188,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::ResolvePin { .. }
         | A::FinishGoal { .. }
         | A::Remember { .. }
+        | A::StandupWrite { .. }
         | A::ForgetLesson { .. }
         | A::DraftComment { .. }
         | A::NoteTouches { .. } => only(lead, "Only the Lead decides this. Ask with @Lead."),
@@ -245,6 +246,11 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DismissRecap
         | A::DismissResumed
         | A::MarkSeen { .. }
+        | A::StandupAsk { .. }
+        | A::StandupRefresh { .. }
+        | A::StandupForm { .. }
+        | A::StandupForget { .. }
+        | A::StandupRemoveNote { .. }
         | A::UpdateSkill { .. }
         | A::ChooseSkill { .. }
         | A::TakeMerge { .. }
@@ -288,6 +294,7 @@ fn check_person(action: &FactoryAction) -> IdeResult<()> {
         A::RecordChange { .. }
         | A::Tell { .. }
         | A::PassToTeam { .. }
+        | A::StandupWrite { .. }
         | A::DraftComment { .. }
         | A::NoteTouches { .. } => Err(denied("This record is the Lead's.")),
         A::FinishGoal { .. } => {
