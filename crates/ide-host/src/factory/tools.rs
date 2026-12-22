@@ -1218,7 +1218,8 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
         (TaskState::Building, "Building"),
         (TaskState::Planned, "Planned"),
     ] {
-        let mut cards: Vec<_> = s.tasks.values().filter(|t| t.card.state == state && !t.is_aside()).collect();
+        let mut cards: Vec<_> =
+            s.tasks.values().filter(|t| t.card.state == state && !t.is_aside() && !t.is_mirror()).collect();
         cards.sort_by_key(|t| t.card.order);
         if cards.is_empty() {
             continue;
@@ -1244,10 +1245,21 @@ fn overview(s: &State, seat: &AgentTaskFactory, role: Role) -> String {
     let done: Vec<String> = s
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Done)
+        .filter(|t| t.card.state == TaskState::Done && !t.is_mirror())
         .map(|t| format!("#{} {}", t.card.id, t.card.title))
         .collect();
     list(&mut out, "\nDone", &done[done.len().saturating_sub(15)..]);
+    // Jira's own tickets: shown on the board, nobody's work until the person hands one over.
+    let jira: Vec<String> = s
+        .tasks
+        .values()
+        .filter_map(|t| {
+            let m = t.card.mirror.as_ref()?;
+            let kind = if m.kind == ide_factory::MirrorKind::Following { ", followed" } else { "" };
+            Some(format!("#{} {} {} ({}{kind})", t.card.id, m.key, t.card.title, m.status))
+        })
+        .collect();
+    list(&mut out, "\nThe person's Jira tickets (theirs until they hand one to the team)", &jira);
     out.push_str("\nTeam:\n");
     for m in s.members.iter().filter(|m| m.state != MemberState::Gone) {
         let doing = match m.task {

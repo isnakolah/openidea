@@ -69,6 +69,7 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuCo
     label: "Copy Name",
     run: () => void writeClipboardText(`#${card.id} ${card.title}`),
   };
+  if (card.mirror) return mirrorMenu(card, open, copy, fixed);
   const pr = card.pullRequest?.url;
   const review: MenuItem[] = pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : [];
   // Another tool runs the project: what it alone may change is not offered at all.
@@ -127,5 +128,25 @@ export function cardMenu(card: TaskCard, { planned, offline, fixed }: CardMenuCo
       disabled: fixed,
       run: () => void act({ type: "setAside", task: card.id, reason: "" }),
     },
+  ];
+}
+
+/** A Jira ticket the board only shows: it is opened, handed to the team or followed to Jira. */
+function mirrorMenu(card: TaskCard, open: MenuItem, copy: MenuItem, fixed: boolean): MenuItem[] {
+  const jira = card.external?.url;
+  const pr = card.mirror?.pullRequests[0]?.url;
+  return [
+    open,
+    {
+      label: "Hand to Team",
+      hint: tx("The team plans and builds it like any task, starting with its checks."),
+      disabled: fixed,
+      run: () => void act({ type: "handToTeam", task: card.id }),
+    },
+    { kind: "separator" },
+    ...(jira ? [{ label: "Open in Jira", run: () => void openExternalUrl(jira) }] : []),
+    ...(pr ? [{ label: "Open Pull Request", run: () => void openExternalUrl(pr) }] : []),
+    { kind: "separator" },
+    copy,
   ];
 }

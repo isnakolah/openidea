@@ -36,11 +36,13 @@ fn done(state: &State) -> usize {
 }
 
 fn ahead(state: &State) -> usize {
-    state.tasks.values().filter(|t| t.card.state == TaskState::Planned && !t.is_aside()).count()
+    state.tasks.values().filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror()).count()
 }
 
 fn at_work(state: &State) -> bool {
-    let open = |t: &TaskRecord| !matches!(t.card.state, TaskState::Planned | TaskState::Done) && !t.is_aside();
+    let open = |t: &TaskRecord| {
+        !matches!(t.card.state, TaskState::Planned | TaskState::Done) && !t.is_aside() && !t.is_mirror()
+    };
     state.tasks.values().any(open)
 }
 
@@ -168,7 +170,7 @@ pub(super) fn finish(c: &mut Change<'_>, items: Vec<GoalItem>, note: &str) -> Id
         .state
         .tasks
         .values()
-        .filter(|t| t.card.state != TaskState::Done && !t.is_aside())
+        .filter(|t| t.card.state != TaskState::Done && !t.is_aside() && !t.is_mirror())
         .map(|t| format!("#{}", t.card.id))
         .collect();
     if !open.is_empty() {

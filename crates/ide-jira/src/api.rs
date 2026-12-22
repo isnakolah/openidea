@@ -1,7 +1,9 @@
-//! One async function per Jira endpoint the IDE uses. `transition` and `update_fields` write:
+//! One async function per Jira endpoint the IDE uses. `transition`, `update_fields` and
+//! `add_comment` write:
 //! callers run them only from a user's click.
 
 use crate::client::JiraClient;
+use crate::dossier::{self, JiraComment, JiraDossier};
 use crate::model::{
     JiraFieldsUpdate, JiraIssue, JiraSearchResult, JiraTransition, JiraTransitionOutcome, JiraUser, transitions,
 };
@@ -72,6 +74,69 @@ pub async fn search(
     ];
     let v: Value = client.get(&["search"], &query, cancel).await?;
     Ok(JiraSearchResult::from_json(client.site(), &v))
+}
+
+/// Every issue `jql` finds, page after page, up to `limit`.
+pub async fn search_all(
+    client: &JiraClient,
+    jql: &str,
+    limit: u32,
+    cancel: &CancellationToken,
+) -> IdeResult<Vec<crate::model::JiraIssueSummary>> {
+    let mut out = Vec::new();
+    loop {
+        let start = u32::try_from(out.len()).unwrap_or(u32::MAX);
+        let page = search(client, jql, start, MAX_RESULTS.min(limit - start), cancel).await?;
+        let last = page.issues.is_empty();
+        out.extend(page.issues);
+        if last || out.len() as u32 >= page.total.min(limit) {
+            return Ok(out);
+        }
+    }
+}
+
+/// The whole conversation of an issue, oldest first.
+pub async fn comments(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<Vec<JiraComment>> {
+    let key = normalize_issue_key(key)?;
+    let mut out = Vec::new();
+    loop {
+        let query = [("startAt", out.len().to_string()), ("maxResults", "100".to_owned())];
+        let v: Value = client.get(&["issue", &key, "comment"], &query, cancel).await?;
+        let page = dossier::comments_from_json(client.site(), &key, &v);
+        let total = v.get("total").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let last = page.is_empty();
+        out.extend(page);
+        if last || out.len() >= total {
+            return Ok(out);
+        }
+    }
+}
+
+/// An issue with its conversation, links, sub-tasks, attachments and web pages.
+pub async fn dossier(client: &JiraClient, key: &str, cancel: &CancellationToken) -> IdeResult<JiraDossier> {
+    let key = normalize_issue_key(key)?;
+    let v: Value =
+        client.get(&["issue", &key], &[("expand", "renderedFields,names,transitions".to_owned())], cancel).await?;
+    let issue = JiraIssue::from_json(client.site(), &v)?;
+    let links = dossier::links_from_json(client.site(), &v);
+    let attachments = dossier::attachments_from_json(&v);
+    let comments = comments(client, &key, cancel).await?;
+    // Pages are an extra; a site that refuses them still shows the rest.
+    let web_links = match client.get::<Value>(&["issue", &key, "remotelink"], &[], cancel).await {
+        Ok(v) => dossier::web_links_from_json(&v),
+        Err(_) => Vec::new(),
+    };
+    let me = myself(client, cancel).await.ok().and_then(|u| u.name);
+    Ok(JiraDossier { issue, comments, links, web_links, attachments, me })
+}
+
+/// Adds a comment in Jira wiki markup. Writes to Jira: only from a user's click.
+pub async fn add_comment(client: &JiraClient, key: &str, wiki: &str, cancel: &CancellationToken) -> IdeResult<()> {
+    let key = normalize_issue_key(key)?;
+    if wiki.trim().is_empty() {
+        return Err(IdeError::invalid("Write the comment first"));
+    }
+    client.write(Method::POST, &["issue", &key, "comment"], &json!({ "body": wiki }), cancel).await
 }
 
 /// The moves the issue's workflow allows from its current status.

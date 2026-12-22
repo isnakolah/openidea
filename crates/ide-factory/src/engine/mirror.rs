@@ -1,0 +1,126 @@
+//! Jira tickets on the board as Jira has them. The host reads the person's tickets every few
+//! minutes and [`sync`] keeps one card per ticket in the column its status maps to; nobody on
+//! the team works on such a card until the person hands it over ([`hand_to_team`]).
+
+use super::Change;
+use super::work::{self, enter};
+use crate::model::*;
+use crate::state::TaskRecord;
+use ide_core::{IdeError, IdeResult};
+
+/// One ticket as the host read it, with the column its status maps to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MirroredTicket {
+    pub title: String,
+    pub url: String,
+    pub state: TaskState,
+    pub mirror: Mirror,
+}
+
+/// The tickets read now: their cards are added or brought up to date; a card whose ticket is no
+/// longer in the search stays, marked gone, until the person clears it.
+pub fn sync(c: &mut Change<'_>, tickets: Vec<MirroredTicket>) -> IdeResult<()> {
+    let now = c.now_ms;
+    // A ticket the team already works on keeps its own card.
+    let owned = |t: &TaskRecord, key: &str| {
+        !t.is_mirror()
+            && (t.card.ticket.as_deref() == Some(key)
+                || t.card.external.as_ref().is_some_and(|e| e.provider.eq_ignore_ascii_case("jira") && e.label == key))
+    };
+    for ticket in &tickets {
+        let key = ticket.mirror.key.as_str();
+        if c.state.tasks.values().any(|t| owned(t, key)) {
+            continue;
+        }
+        let found = c.state.tasks.values().find(|t| t.card.mirror.as_ref().is_some_and(|m| m.key == key));
+        let id = match found {
+            Some(t) => t.card.id,
+            None => {
+                let id = c.state.next_task.max(c.state.tasks.keys().max().map_or(1, |m| m + 1));
+                c.state.next_task = id + 1;
+                let mut task = TaskRecord::new(id, &ticket.title, now);
+                task.card.order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+                c.state.tasks.insert(id, task);
+                id
+            }
+        };
+        let task = work::get_mut(c.state, id)?;
+        let external = ExternalRef {
+            provider: "Jira".into(),
+            label: key.to_owned(),
+            url: Some(ticket.url.clone()),
+            state: Some(ticket.mirror.status.clone()),
+            pending: None,
+        };
+        let before = (task.card.title.clone(), task.card.state, task.card.mirror.clone(), task.card.external.clone());
+        task.card.title = ticket.title.clone();
+        enter(task, ticket.state, now);
+        task.card.mirror = Some(ticket.mirror.clone());
+        task.card.external = Some(external);
+        if (task.card.title.clone(), task.card.state, task.card.mirror.clone(), task.card.external.clone()) != before {
+            task.card.revision += 1;
+            c.touch(id);
+        }
+    }
+    let gone: Vec<u32> = c
+        .state
+        .tasks
+        .values()
+        .filter(|t| t.card.mirror.as_ref().is_some_and(|m| !m.gone && !tickets.iter().any(|k| k.mirror.key == m.key)))
+        .map(|t| t.card.id)
+        .collect();
+    for id in gone {
+        let task = work::get_mut(c.state, id)?;
+        if let Some(m) = task.card.mirror.as_mut() {
+            m.gone = true;
+        }
+        task.card.revision += 1;
+        c.touch(id);
+    }
+    Ok(())
+}
+
+/// Whether [`sync`] would change nothing, so the host need not write a journal entry.
+pub fn unchanged(state: &crate::state::State, tickets: &[MirroredTicket]) -> bool {
+    let shown = |k: &MirroredTicket| {
+        state.tasks.values().any(|t| {
+            let ours = !t.is_mirror()
+                && (t.card.ticket.as_deref() == Some(k.mirror.key.as_str())
+                    || t.card
+                        .external
+                        .as_ref()
+                        .is_some_and(|e| e.provider.eq_ignore_ascii_case("jira") && e.label == k.mirror.key));
+            ours || (t.card.mirror.as_ref() == Some(&k.mirror) && t.card.title == k.title && t.card.state == k.state)
+        })
+    };
+    let still = |m: &Mirror| m.gone || tickets.iter().any(|k| k.mirror.key == m.key);
+    tickets.iter().all(shown) && state.tasks.values().filter_map(|t| t.card.mirror.as_ref()).all(still)
+}
+
+/// The person gives the ticket to the team: it becomes planned work for that ticket. Its checks
+/// are written before it starts, as for any task.
+pub(super) fn hand_to_team(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let now = c.now_ms;
+    let order = c.state.tasks.values().map(|t| t.card.order).max().unwrap_or(0) + 1;
+    let task = work::get_mut(c.state, id)?;
+    let mirror = task.card.mirror.take().ok_or_else(|| IdeError::invalid(format!("#{id} is the team's already.")))?;
+    let url = task.card.external.as_ref().and_then(|e| e.url.clone());
+    task.ticket =
+        Some(Ticket { key: mirror.key.clone(), title: task.card.title.clone(), kind: mirror.issue_type.clone(), url });
+    task.card.ticket = Some(mirror.key.clone());
+    task.ticket_lookup = None;
+    if task.goal.is_empty() {
+        task.goal = format!(
+            "Jira ticket {}: {}. Read it with jira_read_issue; it is the source of what to build.",
+            mirror.key, task.card.title
+        );
+    }
+    task.card.order = order;
+    task.card.line.clear();
+    enter(task, TaskState::Planned, now);
+    task.card.revision += 1;
+    c.touch(id);
+    c.task = Some(id);
+    c.next = Some(format!("Write the checks of #{id} from {}: it can't start without them.", mirror.key));
+    Ok(())
+}

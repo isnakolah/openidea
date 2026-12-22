@@ -10,11 +10,11 @@ use ide_workspace::workflow::Workflow;
 use serde_json::json;
 
 pub fn tools() -> Vec<Tool> {
-    vec![workflow_card(), workflow_stage(), jira_read_issue()]
+    vec![workflow_card(), workflow_stage(), jira_read_issue(), jira_search()]
 }
 
 /// The tools of this module: listed only for a project that has a workflow file.
-pub const NAMES: [&str; 3] = ["workflow_card", "workflow_stage", "jira_read_issue"];
+pub const NAMES: [&str; 4] = ["workflow_card", "workflow_stage", "jira_read_issue", "jira_search"];
 
 const KINDS: [&str; 16] = [
     "ticket",
@@ -177,6 +177,56 @@ ticks that).",
         },
     )
     .param(Param::required("key", ParamType::String, "The issue key, such as ABC-123"))
+}
+
+/// The most issues one `jira_search` lists.
+const SEARCH_LIMIT: u32 = 200;
+
+fn jira_search() -> Tool {
+    Tool::new(
+        "jira_search",
+        "Finds Jira issues of the project's Jira site with a JQL query, with the user's token: one line per issue with \
+its key, type, status, assignee, priority, last update and summary. For the user's own issues use currentUser(), \
+such as `assignee = currentUser() ORDER BY updated DESC`; never guess a user name. Read-only. Read one issue in full \
+with jira_read_issue.",
+        |call| async move {
+            let jql = call.str("jql")?;
+            let limit = call
+                .opt_i64("limit")?
+                .map_or(50, |n| u32::try_from(n.max(1)).unwrap_or(SEARCH_LIMIT))
+                .min(SEARCH_LIMIT);
+            let client = crate::ops::jira::client_for(&call.host, Some(call.window()), None).await?;
+            let issues = ide_jira::api::search_all(&client, &jql, limit, &call.cancel).await?;
+            Ok(Output::text(search_lines(&issues)))
+        },
+    )
+    .param(Param::required("jql", ParamType::String, "The JQL query"))
+    .param(Param::optional(
+        "limit",
+        ParamType::Integer,
+        "At most this many issues (50 when left out, 200 at most)",
+    ))
+}
+
+fn search_lines(issues: &[ide_jira::JiraIssueSummary]) -> String {
+    if issues.is_empty() {
+        return "No issue matches.".into();
+    }
+    let mut out = format!("{} issues:\n", issues.len());
+    for i in issues {
+        let or = |v: &Option<String>| v.clone().unwrap_or_else(|| "-".into());
+        let status = i.status.as_ref().map_or_else(|| "-".into(), |s| s.name.clone());
+        out.push_str(&format!(
+            "- {} · {} · {status} · {} · {} · {} · {}\n",
+            i.key,
+            or(&i.issue_type),
+            or(&i.assignee),
+            or(&i.priority),
+            or(&i.updated),
+            i.summary
+        ));
+    }
+    out
 }
 
 /// The issue as the agent reads it.

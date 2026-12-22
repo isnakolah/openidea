@@ -333,6 +333,16 @@
   border-color: var(--accent);
 }
 
+/* A Jira ticket the board only shows: quieter, with a dashed edge, until it is handed over. */
+.mirror {
+  border-style: dashed;
+  background: var(--bg-app);
+}
+
+.mirror .title {
+  color: var(--fg-muted);
+}
+
 .arrived {
   animation: arrive 1.2s var(--ease);
 }

@@ -583,7 +583,8 @@ pub(crate) fn render(state: &State, written: &HashMap<String, Vec<String>>) -> F
     out.insert(CONFIG.into(), config(state));
     out.insert(PLAN.into(), plan(state));
     out.insert(LOCK.into(), lock(state));
-    for task in state.tasks.values() {
+    // A Jira ticket the person keeps is Jira's to record.
+    for task in state.tasks.values().filter(|t| !t.is_mirror()) {
         out.insert(card_path(task, written), card(state, task));
     }
     for (i, d) in state.decisions.iter().enumerate().filter(|(_, d)| d.state == DecisionState::Answered) {

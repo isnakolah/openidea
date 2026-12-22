@@ -76,7 +76,8 @@ export function lanesOf(
       cards: shown.sort(
         state === "done"
           ? (a, b) => (b.version ?? 0) - (a.version ?? 0) || b.sinceMs - a.sinceMs
-          : (a, b) => a.order - b.order || a.id - b.id,
+          : // The team's own work before the Jira tickets it only shows.
+            (a, b) => Number(!!a.mirror) - Number(!!b.mirror) || a.order - b.order || a.id - b.id,
       ),
       limit: column?.limit ?? null,
       held: column?.held ?? null,

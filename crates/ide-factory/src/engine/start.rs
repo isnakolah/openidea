@@ -146,7 +146,7 @@ fn unsure_line(state: &State, setup: &Setup, k: &Correction) -> String {
 /// in the app only. Returns whether the file now says what the record says.
 pub(crate) fn adopt(c: &mut Change<'_>, card: &Card) -> bool {
     let Some(task) = c.state.tasks.get_mut(&card.id) else { return false };
-    if task.card.state != TaskState::Planned || task.started_ms.is_some() || task.is_aside() {
+    if task.card.state != TaskState::Planned || task.started_ms.is_some() || task.is_aside() || task.is_mirror() {
         return false;
     }
     let now = Card::of(task);

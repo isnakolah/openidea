@@ -13,6 +13,7 @@ pub mod discovery;
 pub mod game;
 mod git;
 mod landing;
+mod mirror;
 mod notify;
 mod permit;
 mod prompts;

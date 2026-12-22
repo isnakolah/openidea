@@ -161,7 +161,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   const planned = useMemo(
     () =>
       cards
-        .filter((c) => c.state === "planned")
+        .filter((c) => c.state === "planned" && !c.mirror)
         .sort((a, b) => a.order - b.order || a.id - b.id)
         .map((c) => c.id),
     [cards],

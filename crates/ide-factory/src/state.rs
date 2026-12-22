@@ -455,6 +455,7 @@ impl TaskRecord {
                 revision: 1,
                 ticket: None,
                 pull_request: None,
+                mirror: None,
             },
             goal: String::new(),
             includes: Vec::new(),
@@ -493,6 +494,11 @@ impl TaskRecord {
 
     pub fn holder(&self) -> Option<&str> {
         self.lease.as_ref().map(|l| l.member.as_str())
+    }
+
+    /// A Jira ticket the board only shows; nobody on the team works on it.
+    pub fn is_mirror(&self) -> bool {
+        self.card.mirror.is_some()
     }
 
     /// Set aside: off the board until it is taken back.

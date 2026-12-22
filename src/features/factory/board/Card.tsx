@@ -33,35 +33,45 @@ export const Card = memo(function Card(props: CardProps) {
   const { card, now, selected, tabbable, stale, unsized, arrived, onOpen, onSelect, onMenu, onGrab } = props;
   const tx = useTx();
   const done = card.state === "done";
-  const asks = card.state === "needsYou";
+  const { mirror } = card;
+  const asks = card.state === "needsYou" && !mirror;
   const held = !done && isHeld(card);
-  const edge = done
-    ? undefined
-    : asks
-      ? styles.asks
-      : card.checksFailed > 0
-        ? styles.failing
-        : card.returns > 0
-          ? styles.returned
-          : undefined;
+  const edge = mirror
+    ? styles.mirror
+    : done
+      ? undefined
+      : asks
+        ? styles.asks
+        : card.checksFailed > 0
+          ? styles.failing
+          : card.returns > 0
+            ? styles.returned
+            : undefined;
   const age = duration(now - card.sinceMs);
   // A result to look at is not waiting on an answer the way a question is.
   const since =
-    stale || done || card.state === "planned" ? null : asks && card.costUsd === null ? tx`waiting ${age}` : age;
+    stale || done || mirror || card.state === "planned"
+      ? null
+      : asks && card.costUsd === null
+        ? tx`waiting ${age}`
+        : age;
   const cost = done || asks ? money(card.costUsd) : "";
   const { external } = card;
   // The number stands above already when the board takes it from there.
-  const outside = card.pullRequest
-    ? [pullRequestLine(card.pullRequest, tx)]
-    : external
-      ? [external.label === `#${card.id}` ? null : external.label, external.state, external.pending].filter(Boolean)
-      : [];
+  const outside = mirror
+    ? []
+    : card.pullRequest
+      ? [pullRequestLine(card.pullRequest, tx)]
+      : external
+        ? [external.label === `#${card.id}` ? null : external.label, external.state, external.pending].filter(Boolean)
+        : [];
   const footer = since !== null || cost !== "";
   return (
     <div
       className={clsx(styles.card, edge, selected && styles.selected, arrived && styles.arrived)}
       data-card={card.id}
-      onPointerDown={onGrab ? (e) => onGrab(card, e) : undefined}
+      data-mirror={mirror ? mirror.kind : undefined}
+      onPointerDown={onGrab && !mirror ? (e) => onGrab(card, e) : undefined}
       onContextMenu={
         onMenu
           ? (e: MouseEvent) => {
@@ -81,8 +91,17 @@ export const Card = memo(function Card(props: CardProps) {
       >
         <span className={styles.top}>
           <span className={styles.number}>#{card.id}</span>
-          {card.ticket && <Tag tone="quiet">{card.ticket}</Tag>}
-          {!unsized && <SizeTag size={card.size} />}
+          {mirror ? (
+            <>
+              <Tag tone="quiet" tooltip={tx("A Jira ticket. The team leaves it until you hand it over.")}>
+                {mirror.key}
+              </Tag>
+              {mirror.kind === "following" && <Tag tone="quiet">{tx("Following")}</Tag>}
+            </>
+          ) : (
+            card.ticket && <Tag tone="quiet">{card.ticket}</Tag>
+          )}
+          {!unsized && !mirror && <SizeTag size={card.size} />}
           {card.next && !held && <Tag>{tx("Next")}</Tag>}
           {held && (
             <Tag tone="warning" tooltip={card.hold!.text}>
@@ -102,7 +121,7 @@ export const Card = memo(function Card(props: CardProps) {
             </Tag>
           )}
           <span className={styles.grow} />
-          {!done && <PriorityTag priority={card.priority} />}
+          {!done && !mirror && <PriorityTag priority={card.priority} />}
         </span>
         <span className={styles.title}>{card.title}</span>
         <span className={styles.line}>
@@ -112,7 +131,7 @@ export const Card = memo(function Card(props: CardProps) {
             <CodeText>{card.line}</CodeText>
           )}
         </span>
-        {!done && (
+        {!done && !mirror && (
           <CheckBar
             total={card.checksTotal}
             passed={card.checksPassed}

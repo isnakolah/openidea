@@ -192,7 +192,10 @@ pub(super) fn keeps_failing(c: &mut Change<'_>, task: u32, what: &str, reason: &
 /// Tasks that wait for the Lead's word and don't get it. Nothing else would ever move them.
 pub(super) fn forgotten(c: &mut Change<'_>) {
     let held = |t: &TaskRecord| {
-        is_held(t) && !t.is_aside() && matches!(t.card.state, TaskState::Building | TaskState::Testing)
+        is_held(t)
+            && !t.is_aside()
+            && !t.is_mirror()
+            && matches!(t.card.state, TaskState::Building | TaskState::Testing)
     };
     let tasks = &c.state.tasks;
     c.state.book.reminded.retain(|id, _| tasks.get(id).is_some_and(held));
@@ -694,7 +697,7 @@ fn planned(state: &State) -> Vec<u32> {
     let mut out: Vec<(u32, u32)> = state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside())
+        .filter(|t| t.card.state == TaskState::Planned && !t.is_aside() && !t.is_mirror())
         .map(|t| (t.card.order, t.card.id))
         .collect();
     out.sort_unstable();
@@ -917,7 +920,10 @@ pub(super) fn waits(state: &State, task: &TaskRecord) -> Option<(HoldReason, Str
         return Some((HoldReason::Blocked, "Its checks are not written yet.".into()));
     }
     let at_work = |t: &&TaskRecord| {
-        matches!(t.card.state, TaskState::Building | TaskState::Testing) && t.card.id != task.card.id && !t.is_aside()
+        matches!(t.card.state, TaskState::Building | TaskState::Testing)
+            && t.card.id != task.card.id
+            && !t.is_aside()
+            && !t.is_mirror()
     };
     // A pattern that starts with a wildcard names a kind of file, not a place.
     let place = |p: &&String| !p.trim_start_matches("./").starts_with('*');
@@ -951,8 +957,11 @@ fn reserved_for(state: &State, member: &str) -> Option<u32> {
 }
 
 fn places_left(state: &State) -> bool {
-    let building =
-        state.tasks.values().filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside()).count();
+    let building = state
+        .tasks
+        .values()
+        .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_aside() && !t.is_mirror())
+        .count();
     building < state.limits.builders as usize
 }
 
@@ -1040,7 +1049,7 @@ pub(super) fn continue_returned(c: &mut Change<'_>) {
         .state
         .tasks
         .values()
-        .filter(|t| t.card.state == TaskState::Building && !is_held(t))
+        .filter(|t| t.card.state == TaskState::Building && !is_held(t) && !t.is_mirror())
         .filter(|t| t.holder().is_none_or(|h| c.state.member(h).is_none_or(|m| m.task != Some(t.card.id))))
         .map(|t| (t.card.priority != TaskPriority::High, t.card.since_ms, t.card.id))
         .collect();
@@ -1072,6 +1081,7 @@ pub(super) fn continue_returned(c: &mut Change<'_>) {
 /// A candidate nobody tests yet.
 pub(super) fn wants_tester(t: &TaskRecord) -> bool {
     t.card.state == TaskState::Testing
+        && !t.is_mirror()
         && t.lease.is_none()
         && !is_held(t)
         && t.candidate().is_some_and(|k| k.state == CandidateState::Testing)

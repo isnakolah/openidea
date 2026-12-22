@@ -123,6 +123,12 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         }
     };
     let lead = role == Role::Lead;
+    if let Some(task) = team_task(action).and_then(|id| state.tasks.get(&id)).filter(|t| t.is_mirror()) {
+        return Err(denied(format!(
+            "#{} is a Jira ticket the person keeps. Only they hand it to the team.",
+            task.card.id
+        )));
+    }
     match action {
         // Everyone on the team talks, picks up and reports what blocks them.
         A::Post { .. }
@@ -230,7 +236,27 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::DismissRecap
         | A::DismissResumed
         | A::UpdateSkill { .. }
-        | A::ChooseSkill { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+        | A::ChooseSkill { .. }
+        | A::HandToTeam { .. } => Err(denied("Only the person decides this. The Lead can ask them with a decision.")),
+    }
+}
+
+/// The task a member's action works on, where a Jira ticket the person keeps must be left alone.
+fn team_task(action: &FactoryAction) -> Option<u32> {
+    use FactoryAction as A;
+    match action {
+        A::Take { task }
+        | A::Assign { task, .. }
+        | A::EditTask { task, .. }
+        | A::SetAside { task, .. }
+        | A::TakeBack { task }
+        | A::Land { task }
+        | A::AddCriterion { task, .. }
+        | A::Handover { task, .. }
+        | A::Report { task, .. }
+        | A::Stuck { task, .. }
+        | A::RecreateWorkspace { task } => Some(*task),
+        _ => None,
     }
 }
 

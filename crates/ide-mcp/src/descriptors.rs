@@ -139,6 +139,7 @@ pub const DESCRIPTORS: &[ToolDescriptor] = &[
     core(d("workflow_card", K::Other, None, None, "Workflow card", S::Workflow)),
     core(d("workflow_stage", K::Other, None, None, "Stage {stage}", S::Workflow)),
     core(d("jira_read_issue", K::Read, None, None, "Read {key}", S::None)),
+    core(d("jira_search", K::Search, None, None, "Search Jira for {jql}", S::None)),
     d("reformat_file", K::Edit, Some("files"), None, "Reformat {files}", S::Editor),
     d("optimize_imports", K::Edit, Some("files"), None, "Optimize imports in {files}", S::Editor),
     d("rename_refactoring", K::Edit, Some("pathInProject"), None, "Rename {symbolName} to {newName}", S::Editor),
