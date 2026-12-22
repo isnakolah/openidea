@@ -9,7 +9,7 @@ import type {
   SaveAutomationInput_Deserialize,
   SessionSchedule_Serialize as SessionSchedule,
 } from "../src/bindings";
-import { expect, ipcCalls, openFromTree, stubDesktop, stubSettingsWrites, test } from "./fixtures";
+import { agentList, expect, ipcCalls, openFromTree, stubDesktop, stubSettingsWrites, test } from "./fixtures";
 
 const claudeProvider: AgentProvider = {
   id: "claude",
@@ -73,8 +73,6 @@ async function installAutomationDesktopHarness(page: import("@playwright/test").
       const autoModule = "/src/features/agents/automationsModel.ts";
       const store = await import(/* @vite-ignore */ storeModule);
       const autoMod = await import(/* @vite-ignore */ autoModule);
-      // Conversations open as editor tabs here, so the task tree stays in the tool window.
-      store.useAgents.setState({ sessionLocation: "editor" });
 
       let seq = 1;
       let autoStartService = false;
@@ -483,8 +481,8 @@ test("creates, validates cron, runs, inspects provenance, exports/imports .autom
   });
   const header = page.locator('[data-toolwindow="agents"] header');
   await expect(header.getByRole("button", { name: "Agent Automations", exact: true })).toHaveCount(0);
-  await expect(header.getByRole("button", { name: "Agent Settings", exact: true })).toBeVisible();
   await header.getByRole("button", { name: "Options", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Agent Settings", exact: true })).toBeVisible();
   await page.getByRole("menuitem", { name: "Automations…", exact: true }).click();
 
   const editor = page.getByTestId("automations-editor");
@@ -750,15 +748,16 @@ test("supports SameTask rolling continuity, NeedsInput approval flow, and sideba
   await expect(visibleBanner).toContainText("#2");
 
   // Check the session list under the default filter ("Latest & Active"):
-  // - The automated run waiting on approval (`Rolling PR Labeler`) is under Needs you
-  // - The manual task stays under Ready
+  // - The automated run waiting on approval (`Rolling PR Labeler`) asks, before everything else
+  // - The manual task stays, asking nothing
   // - Only the latest completed run of `Quiet Clean Sweep` is listed, hiding the older one
-  const taskTree = page.getByRole("tree", { name: "Agent tasks" });
-  await expect(taskTree).toContainText("Needs you");
-  await expect(taskTree).toContainText("Ready");
-  await expect(taskTree).toContainText("Refactor auth middleware");
-  await expect(taskTree).toContainText("Rolling PR Labeler");
-  await expect(taskTree).toContainText("Quiet Clean Sweep");
+  const taskTree = agentList(page);
+  const asking = taskTree.getByRole("treeitem").first();
+  await expect(asking).toContainText("Rolling PR Labeler");
+  await expect(asking.locator("[data-mark]")).toHaveAttribute("data-mark", "asks");
+  const manual = taskTree.getByRole("treeitem", { name: /Refactor auth middleware/ });
+  await expect(manual).toBeVisible();
+  await expect(manual.locator("[data-mark=asks]")).toHaveCount(0);
   await expect(taskTree.locator('[role="treeitem"]', { hasText: "Quiet Clean Sweep" })).toHaveCount(1);
 
   // Switch filter to Show All -> the older Quiet Clean Sweep run is listed too
@@ -797,12 +796,13 @@ test("running composer keeps Stop dedicated alongside Queue and keeps the Agents
     }));
     store.openTask(task.id);
   });
-  await expect(page.getByRole("button", { name: "Agent Settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Agent Automations", exact: true })).toHaveCount(0);
+  const header = page.locator('[data-toolwindow="agents"] header');
+  await expect(header.getByRole("button", { name: "Agent Settings", exact: true })).toHaveCount(0);
+  await expect(header.getByRole("button", { name: "Agent Automations", exact: true })).toHaveCount(0);
   const stop = page.locator("[data-agent-task]").getByRole("button", { name: "Stop", exact: true });
   await expect(stop).toBeEnabled();
   await expect(page.getByRole("button", { name: "Queue", exact: true })).toHaveCount(0);
-  await page.locator('[data-toolwindow="agents"] header').hover();
+  await header.hover();
   await page.screenshot({ path: testInfo.outputPath("running-composer.png"), animations: "disabled" });
   const before = (await stop.boundingBox())!;
   await page.getByRole("textbox", { name: "Message" }).fill("Follow up");

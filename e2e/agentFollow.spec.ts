@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import type { AgentEntry, AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { agentList, expect, test } from "./fixtures";
 
 const ROOT = "/dev/acme-api";
 const HANDLER = `${ROOT}/src/todo-handler.ts`;
@@ -72,7 +72,7 @@ const second = [
   edit("e2", STORE, STORE_TEXT, STORE_NEW, 2),
 ];
 
-/** The workbench with a chat that follows, and two others beside it in the title bar. */
+/** The workbench with a chat that follows, and two others beside it in the list. */
 async function start(page: Page, theme: "light" | "dark") {
   await page.evaluate(
     async ({ theme, tasks, files, user }) => {
@@ -96,7 +96,6 @@ async function start(page: Page, theme: "light" | "dark") {
         providers: [{ id: "claude", name: "Claude Code", installed: true, commands: [], config: [], source: {} }],
         tasks: new Map(tasks.map((t: { id: string }) => [t.id, t])),
         entries: new Map([[tasks[0]!.id, [user]]]),
-        sessionLocation: "toolWindow",
       });
       store.openTask(tasks[0]!.id);
     },
@@ -104,9 +103,9 @@ async function start(page: Page, theme: "light" | "dark") {
       theme,
       user,
       tasks: [
-        session("t", "Refuse duplicate titles", { status: "running", updatedMs: 9 }),
-        session("b", "Todo due dates spec", { updatedMs: 8 }),
-        session("c", "Fix the login redirect", { updatedMs: 7 }),
+        session("t", "Refuse duplicate titles", { status: "running", updatedMs: Date.now() }),
+        session("b", "Todo due dates spec", { updatedMs: Date.now() - 1 }),
+        session("c", "Fix the login redirect", { updatedMs: Date.now() - 2 }),
       ],
       files: [
         [HANDLER, START],
@@ -168,7 +167,7 @@ for (const theme of ["light", "dark"] as const) {
     await expect(line).toContainText("Adds the lookup the handler asks for");
   });
 
-  test(`${theme}: the two marks give and take the lead, and sessions keep their places`, async ({
+  test(`${theme}: the two marks give and take the lead, and rows keep their places`, async ({
     workbench: page,
   }, testInfo) => {
     const shot = (name: string) =>
@@ -186,16 +185,21 @@ for (const theme of ["light", "dark"] as const) {
     });
     await expect(line).toContainText("You have the lead");
     await shot("4-lead");
-    await line.getByRole("button", { name: "Hand Back" }).click();
+    await line.getByRole("button", { name: "Hand Back", exact: true }).click();
     await expect.poll(() => calls(page)).toContainEqual(["paused", "t", false, null]);
 
-    const places = () =>
-      page
-        .locator("[data-session-open], [data-testid=session-slot]")
-        .evaluateAll((els) => els.map((el) => (el.matches("[data-session-open]") ? "open" : "closed")));
-    expect(await places()).toEqual(["open", "closed", "closed"]);
-    await page.getByRole("button", { name: /^Fix the login redirect/ }).click();
-    await expect.poll(places).toEqual(["closed", "closed", "open"]);
+    const row = (title: string) => agentList(page).getByRole("treeitem", { name: new RegExp(title) });
+    const order = () =>
+      agentList(page)
+        .getByRole("treeitem")
+        .evaluateAll((rows) => rows.map((el) => el.getAttribute("data-tree-key")));
+    const before = await order();
+    expect(before).toHaveLength(3);
+    await expect(row("Refuse duplicate titles")).toHaveAttribute("aria-selected", "true");
+    await row("Fix the login redirect").click();
+    await expect(row("Fix the login redirect")).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("region", { name: "Fix the login redirect", exact: true })).toBeVisible();
+    expect(await order()).toEqual(before);
     await shot("5-sessions");
   });
 }

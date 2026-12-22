@@ -74,7 +74,6 @@ async function seedAgents(page: Page) {
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "editor",
     });
   }, AGENT_TASKS);
 }
@@ -93,7 +92,7 @@ async function activeEditorState(page: Page) {
   });
 }
 
-test("navigates back and forward across text files, agent chat tabs, and terminal editor tabs, skipping closed terminal tabs", async ({
+test("navigates back and forward across text files, the agents' tab, and terminal editor tabs, skipping closed terminal tabs", async ({
   workbench: page,
 }) => {
   await seedAgents(page);
@@ -104,14 +103,17 @@ test("navigates back and forward across text files, agent chat tabs, and termina
   await expect(page.getByRole("textbox", { name: "Editor for /dev/acme-api/App.tsx" })).toBeFocused();
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "file:/dev/acme-api/App.tsx" });
 
-  // 2. Open an Agent chat tab (no file path).
+  // 2. Open what a session changed, in the agents' tab (no file path).
   await page.evaluate(async () => {
-    const agentsStorePath = "/src/features/agents/store.ts";
-    const { openTask } = await import(/* @vite-ignore */ agentsStorePath);
-    openTask("task-k8s");
+    const ctrlPath = "/src/editor/core/controller.ts";
+    const { editorController } = await import(/* @vite-ignore */ ctrlPath);
+    await editorController().openInput(
+      { kind: "agent-changes", key: "agent-changes:task-k8s", data: { task: "task-k8s" } },
+      { focus: true },
+    );
   });
-  await expect(page.getByRole("tab", { name: "Inspect rollout logs" })).toBeVisible();
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-k8s" });
+  await expect(page.getByRole("tab", { name: /Inspect rollout logs/ })).toBeVisible();
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent-changes:task-k8s" });
 
   // 3. Open a Terminal editor tab (no file path).
   await page.evaluate(async () => {
@@ -135,16 +137,16 @@ test("navigates back and forward across text files, agent chat tabs, and termina
   await page.keyboard.press("Meta+[");
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: cliKey, toolWindow: null });
 
-  // 6. Walk Back from Terminal editor tab → Agent chat tab → App.tsx.
+  // 6. Walk Back from Terminal editor tab → agents' tab → App.tsx.
   await page.keyboard.press("Meta+Alt+ArrowLeft");
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-k8s" });
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent-changes:task-k8s" });
 
   await page.keyboard.press("Meta+[");
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "file:/dev/acme-api/App.tsx" });
 
   // 7. Walk Forward all the way back to README.md.
   await page.keyboard.press("Meta+]");
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-k8s" });
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent-changes:task-k8s" });
 
   await page.keyboard.press("Meta+Alt+ArrowRight");
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: cliKey });
@@ -152,14 +154,14 @@ test("navigates back and forward across text files, agent chat tabs, and termina
   await page.keyboard.press("Meta+]");
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "file:/dev/acme-api/README.md" });
 
-  // 8. Close the ephemeral CLI terminal tab: Back from README.md skips it and lands directly on the Agent chat tab.
+  // 8. Close the ephemeral CLI terminal tab: Back from README.md skips it and lands directly on the agents' tab.
   await page.evaluate(async (key) => {
     const ctrlPath = "/src/editor/core/controller.ts";
     const { editorController } = await import(/* @vite-ignore */ ctrlPath);
     await editorController().closeInput(key);
   }, cliKey);
   await page.keyboard.press("Meta+[");
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-k8s" });
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent-changes:task-k8s" });
 });
 
 test("tracks split panes across same-file splits, non-text split tabs, and moved tabs", async ({ workbench: page }) => {
@@ -180,30 +182,30 @@ test("tracks split panes across same-file splits, non-text split tabs, and moved
   expect(rightPane).not.toBe(leftPane);
   await expect(page.locator(`[data-pane-id="${rightPane}"] .cm-content`)).toBeFocused();
 
-  // Open an Agent chat tab in the right split pane.
+  // Open a terminal tab in the right split pane (a chat no longer takes an editor tab).
   await page.evaluate(async () => {
-    const ctrlPath = "/src/editor/core/controller.ts";
-    const { editorController } = await import(/* @vite-ignore */ ctrlPath);
-    await editorController().openInput(
-      { kind: "agent-session", key: "agent:task-api", data: { task: "task-api", title: "Refactor health check" } },
-      { focus: true },
-    );
+    const actionsPath = "/src/platform/actions.ts";
+    const { executeAction } = await import(/* @vite-ignore */ actionsPath);
+    await executeAction("terminal.newInEditor");
   });
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-api", pane: rightPane });
+  await expect
+    .poll(() => activeEditorState(page))
+    .toMatchObject({ key: expect.stringMatching(/^cli:/), pane: rightPane });
+  const cliKey = (await activeEditorState(page)).key!;
 
-  // Click into the left split pane's editor, then click back into the right split pane's Agent chat composer.
+  // Click into the left split pane's editor, then click back into the right split pane's terminal.
   await page.locator(`[data-pane-id="${leftPane}"] .cm-content`).click();
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "file:/dev/acme-api/App.tsx", pane: leftPane });
 
-  await page.locator(`[data-pane-id="${rightPane}"]`).getByRole("textbox", { name: "Message" }).click();
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-api", pane: rightPane });
+  await page.locator(`[data-pane-id="${rightPane}"]`).locator(".xterm").click();
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: cliKey, pane: rightPane });
 
-  // Walk Back through the split-pane history: Agent Chat (right) → App.tsx (left) → Agent Chat (right) → App.tsx (right) → App.tsx (left).
+  // Walk Back through the split-pane history: Terminal (right) → App.tsx (left) → Terminal (right) → App.tsx (right) → App.tsx (left).
   await page.keyboard.press("Meta+[");
   await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "file:/dev/acme-api/App.tsx", pane: leftPane });
 
   await page.keyboard.press("Meta+[");
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-api", pane: rightPane });
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: cliKey, pane: rightPane });
 
   await page.keyboard.press("Meta+[");
   await expect
@@ -220,5 +222,5 @@ test("tracks split panes across same-file splits, non-text split tabs, and moved
     .toMatchObject({ key: "file:/dev/acme-api/App.tsx", pane: rightPane });
 
   await page.keyboard.press("Meta+]");
-  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: "agent:task-api", pane: rightPane });
+  await expect.poll(() => activeEditorState(page)).toMatchObject({ key: cliKey, pane: rightPane });
 });

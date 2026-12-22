@@ -2446,9 +2446,10 @@
   overflow-y: auto;
 }
 /* In a panel shorter than the window the conversation keeps a share of it, and the request
-   scrolls in what is left (#7359). */
+   scrolls in what is left (#7359). In a very short one the share gives way first: the request must
+   keep room for its choices. */
 .conversation:has([data-requests]) .streamArea {
-  min-height: min(35%, 200px);
+  min-height: clamp(0px, 100% - 300px, min(35%, 200px));
 }
 .questionHead {
   display: flex;

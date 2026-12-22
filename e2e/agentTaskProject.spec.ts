@@ -121,7 +121,6 @@ async function prepare(page: Page, kind: "create" | "fork", failure: boolean, ho
         history: [],
         entries: new Map([[task.id, [{ type: "user", text: "Existing prompt in A", attachments: [] }]]]),
         draft: { provider: "codex", config: {}, isolation: "local", base: null },
-        sessionLocation: "editor",
       });
       if (kind === "create") store.openHome("Submitted task in A");
       else store.openTask(task.id);
@@ -164,8 +163,8 @@ async function changeProject(page: Page, change: "A to B" | "A to B to A" | "reo
 
 async function expectCurrentProject(page: Page) {
   await expect(page.getByRole("textbox", { name: "Message", exact: true })).toHaveText("Current project draft");
-  await expect(page.getByRole("tab", { name: "New Agent Task" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Task from project A" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "New", exact: true })).toBeVisible();
+  await expect(page.locator("[data-toolwindow=agents]")).not.toContainText("Task from project A");
   await expect(page.getByText(/Local (operation|close) failed/)).toHaveCount(0);
   expect(
     await page.evaluate(async () => {
@@ -192,7 +191,7 @@ for (const kind of ["create", "fork"] as const) {
       await page.evaluate(() => document.dispatchEvent(new Event("test:task-complete")));
       await expect(page.locator("html")).toHaveAttribute("data-task-request", "settled");
       if (failure) await expect(page.getByText(/Local operation failed/).first()).toBeVisible();
-      else await expect(page.getByRole("tab", { name: "Task from project A" })).toBeVisible();
+      else await expect(page.getByRole("region", { name: "Task from project A", exact: true })).toBeVisible();
     });
   }
 }

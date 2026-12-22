@@ -10,7 +10,7 @@ import { basename, useProject } from "@/platform/project";
 import { useRemote } from "@/platform/remote";
 import { Button, Icon, IconButton, Select, Spinner, T, tooltipAttrs, type SelectOption } from "@/ui";
 import { defaultTaskProject } from "./project";
-import { maybeEditorService, usePaneShown, type EditorInput } from "@/workbench/contributions";
+import { maybeEditorService, useAgentPlace, usePaneShown, type EditorInput } from "@/workbench/contributions";
 import { AgentBranchPicker } from "./AgentBranchPicker";
 import { CompareModelsPopup } from "./CompareModelsPopup";
 import { Composer } from "./Composer";
@@ -128,6 +128,9 @@ export function selectReusableWorktrees(
   }
   return out;
 }
+
+/** Back to the conversation; what was typed waits for the next new message. */
+const closeNewMessage = () => useAgentPlace.setState({ writing: null });
 
 export function HomeEditor({ docked = false, input }: { docked?: boolean; input?: EditorInput }) {
   const tx = useTx();
@@ -445,6 +448,7 @@ export function HomeEditor({ docked = false, input }: { docked?: boolean; input?
           config={config}
           onConfig={setDraftOption}
           onSubmit={start}
+          onEscape={docked && !phone ? closeNewMessage : undefined}
           addContextRef={addContextRef}
           onOpenMcp={openMcp}
           onOpenSkills={openSkills}

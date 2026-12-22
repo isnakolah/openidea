@@ -352,6 +352,12 @@ export function AgentsWindow() {
     wantsFocus.current = false;
     focusConversation(ref.current);
   });
+  // The box of a new message is gone with its keyboard: the conversation behind it goes on.
+  const wasWriting = useRef(writing);
+  useEffect(() => {
+    if (wasWriting.current && !writing && document.activeElement === document.body) focusConversation(ref.current);
+    wasWriting.current = writing;
+  }, [writing]);
   const open = (key: string) => {
     if (isExternalRow(key)) {
       const row = externalNow().find((r) => r.id === key);
