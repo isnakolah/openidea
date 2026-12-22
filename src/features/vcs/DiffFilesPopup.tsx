@@ -107,6 +107,15 @@ export function chainTree(
 const nodeLabel = (n: ChangeNode) =>
   n.type === "group" && (n.changelist === undefined || n.label === DEFAULT_LIST_NAME) ? tx(n.label) : n.label;
 
+function FileStat({ stat }: { stat: DiffData["stat"] }) {
+  if (!stat) return null;
+  return (
+    <>
+      <span className={styles.added}>+{stat.added}</span> <span className={styles.removed}>−{stat.removed}</span>
+    </>
+  );
+}
+
 export function DiffFilesPopup({
   chain,
   current,
@@ -154,6 +163,10 @@ export function DiffFilesPopup({
     walk(roots);
     return key;
   }, [roots, indexOf, current]);
+  const statOf = (n: ChangeNode) => {
+    const index = n.files[0] ? indexOf.get(n.files[0]) : undefined;
+    return index === undefined ? undefined : chain[index]?.stat;
+  };
   const tree = useRef<TreeHandle>(null);
   const pick = (node: ChangeNode) => {
     const index = node.type === "file" && node.files[0] ? indexOf.get(node.files[0]) : undefined;
@@ -219,11 +232,15 @@ export function DiffFilesPopup({
         getColor={(n) => (n.type === "file" && n.kind ? KIND_COLOR[n.kind] : undefined)}
         getDetail={(n) => (
           <span className={styles.filesPopupDetail}>
-            {n.type === "file"
-              ? n.detail
-              : n.module && n.detail
-                ? `${fileCount(n.files.length)} ${n.detail}`
-                : fileCount(n.files.length)}
+            {n.type === "file" ? (
+              <>
+                {n.detail} <FileStat stat={statOf(n)} />
+              </>
+            ) : n.module && n.detail ? (
+              `${fileCount(n.files.length)} ${n.detail}`
+            ) : (
+              fileCount(n.files.length)
+            )}
           </span>
         )}
         getTooltip={(n) => {

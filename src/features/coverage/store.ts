@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { setContext } from "@/platform/context";
 import type { CoverageSuite, FileCoverage } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
-import { setFileDecorations, type FileDecoration } from "@/workbench/contributions";
+import { setFileDecorations, useLineCoverage, type FileDecoration } from "@/workbench/contributions";
 import { coverageBadges, coverageTree } from "./model";
 
 /** Suites kept (IDEA keeps a list of recent suites to choose from). */
@@ -119,6 +119,8 @@ export function syncCoverageViews(): () => void {
   const apply = (s: CoverageState) => {
     setContext("coverageVisible", s.visible);
     setContext("coverageSuites", s.suites.length > 0);
+    const chosen = activeSuite(s);
+    useLineCoverage.setState({ of: chosen && ((path) => chosen.byPath.get(path) ?? null) });
     const suite = s.visible ? activeSuite(s) : null;
     const root = useProject.getState().project?.root;
     const decorations = new Map<string, FileDecoration>();
@@ -134,6 +136,7 @@ export function syncCoverageViews(): () => void {
   });
   return () => {
     unsub();
+    useLineCoverage.setState({ of: null });
     setFileDecorations("coverage", new Map());
   };
 }

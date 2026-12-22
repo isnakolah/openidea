@@ -25,7 +25,15 @@ import type { StagingRange } from "./stagingRange";
 
 type GitDiffSide =
   /** File content at a git revision (`HEAD`, `:0` = index, a commit id, `<id>^`). */
-  | { type: "rev"; rev: string; path?: string; label?: string; svn?: { repo: string; path: string } }
+  | {
+      type: "rev";
+      rev: string;
+      path?: string;
+      label?: string;
+      /** Marks the side in its title ("worktree"); the unified title then names the file too. */
+      badge?: string;
+      svn?: { repo: string; path: string };
+    }
   /** The working file (unsaved editor buffer included). */
   | { type: "worktree"; label?: string; labelDetail?: string };
 
@@ -88,6 +96,8 @@ export interface DiffData {
   chain?: DiffData[];
   /** The change-tree group the file was listed under, which the chain's files popup groups by. */
   tag?: ChainTag;
+  /** Lines added and removed, shown beside the file in the chain's files popup. */
+  stat?: { added: number; removed: number };
   /** Select the first or last difference once shown (moving along the chain). */
   reveal?: "first" | "last";
   /**
