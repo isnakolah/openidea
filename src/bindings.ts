@@ -702,6 +702,18 @@ export const commands = {
 	appMetrics: () => typedError<AppMetrics, IdeError>(__TAURI_INVOKE("app_metrics")),
 	/**  Quits: closes every window in parallel, each of which runs its own unsaved-changes check. */
 	appQuit: () => __TAURI_INVOKE<void>("app_quit"),
+	/**  The answer to a question of the quit, which the other windows take without asking. */
+	appQuitAnswer: (question: string, answer: string) => __TAURI_INVOKE<void>("app_quit_answer", { question, answer }),
+	/**  Tells the quit what closing this window would stop, so one prompt can name every window's. */
+	appQuitReport: (report: QuitReport) => __TAURI_INVOKE<void>("app_quit_report", { report }),
+	/**  What every window closing in this quit would stop; waits briefly for windows still reporting. */
+	appQuitReports: () => __TAURI_INVOKE<QuitReport[]>("app_quit_reports"),
+	/**
+	 *  This window's turn at one question of the quit (`agents`, `processes`, `factory:<id>`, …):
+	 *  ask it for every window, take the answer another window gave, or learn the quit was cancelled.
+	 *  Outside a quit it always asks.
+	 */
+	appQuitTurn: (question: string) => __TAURI_INVOKE<QuitTurn>("app_quit_turn", { question }),
 	/**
 	 *  Release notes of `version` from the update manifest (`latest.json`), read
 	 *  through the configured source: the `notes` text under `"en"` plus any
@@ -22032,6 +22044,24 @@ export type PythonStubLinks = {
 export type PythonSuppression = {
 	ids: string[],
 	range: Range,
+};
+
+/**  What one window closing in a quit would stop. */
+export type QuitReport = {
+	/**  Filled in from the reporting window. */
+	window?: string,
+	project: string | null,
+	agents: string[],
+	processes: string[],
+};
+
+/**
+ *  A window's turn at one question of a quit: it asks for every window, takes the answer another
+ *  window gave, or learns that the quit was cancelled (neither set).
+ */
+export type QuitTurn = {
+	ask: boolean,
+	answer: string | null,
 };
 
 /**  Color Scheme › Language Defaults › Rainbow brackets: which delimiters are coloured. */

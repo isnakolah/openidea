@@ -10,7 +10,7 @@ use specta::Type;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Emitter, State, WebviewWindow, Window};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, Window};
 
 /// Opens `path` in a new window (`new_window`) or tells the caller to open it
 /// itself (`current`). A project already open in some window is focused instead.
@@ -528,6 +528,62 @@ pub fn app_quit(app: AppHandle, windows: State<'_, WindowsState>) {
     windows.set_quitting(true);
     windows::start_quit(&app);
 }
+
+/// Tells the quit what closing this window would stop, so one prompt can name every window's.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn app_quit_report(window: Window, windows: State<'_, WindowsState>, report: windows::QuitReport) {
+    windows.quit_report(window.label(), report);
+}
+
+/// What every window closing in this quit would stop; waits briefly for windows still reporting.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn app_quit_reports(app: AppHandle) -> Vec<windows::QuitReport> {
+    let deadline = std::time::Instant::now() + QUIT_REPORT_WAIT;
+    loop {
+        let windows = app.state::<WindowsState>();
+        let all = windows::project_window_labels(&app);
+        let closing: Vec<String> = windows.pending_closes().into_iter().filter(|l| all.contains(l)).collect();
+        let (reports, complete) = windows.quit_reports(&closing);
+        if complete || std::time::Instant::now() >= deadline {
+            return reports;
+        }
+        tokio::time::sleep(QUIT_POLL).await;
+    }
+}
+
+/// This window's turn at one question of the quit (`agents`, `processes`, `factory:<id>`, …):
+/// ask it for every window, take the answer another window gave, or learn the quit was cancelled.
+/// Outside a quit it always asks.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub async fn app_quit_turn(app: AppHandle, window: Window, question: String) -> windows::QuitTurn {
+    // Outside a quit every window asks its own.
+    if !app.state::<WindowsState>().quitting() {
+        return windows::QuitTurn { ask: true, answer: None };
+    }
+    loop {
+        if let Some(turn) = app.state::<WindowsState>().quit_turn(window.label(), &question) {
+            return turn;
+        }
+        tokio::time::sleep(QUIT_POLL).await;
+    }
+}
+
+/// The answer to a question of the quit, which the other windows take without asking.
+#[desktop_command(trust = always)]
+#[tauri::command]
+#[specta::specta]
+pub fn app_quit_answer(windows: State<'_, WindowsState>, question: String, answer: String) {
+    windows.quit_answer(&question, answer);
+}
+
+const QUIT_REPORT_WAIT: std::time::Duration = std::time::Duration::from_millis(1500);
+const QUIT_POLL: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// A window vetoed the quit (user cancelled its unsaved-changes prompt).
 #[desktop_command(trust = always)]
@@ -1228,6 +1284,10 @@ ide_command::desktop_domain!(
     app_install_update,
     app_log_location,
     app_quit,
+    app_quit_answer,
+    app_quit_report,
+    app_quit_reports,
+    app_quit_turn,
     app_release_notes,
     app_update_announcement,
     app_update_status,
