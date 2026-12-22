@@ -29,7 +29,7 @@
   bottom: -1px;
   left: -5px;
   width: 1px;
-  background: var(--border-control);
+  background: var(--border);
   pointer-events: none;
 }
 /* Waits for you: the one tinted row, picked or not. */
