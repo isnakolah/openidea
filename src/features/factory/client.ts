@@ -4,6 +4,7 @@ import type {
   CleanupReceipt,
   DesignBook,
   FactoryAction,
+  FactoryFlowRun,
   FactoryHost,
   FactoryKind,
   FactoryProject,
@@ -39,6 +40,8 @@ export interface FactoryClient {
   retros(): Promise<Retro[]>;
   retroMake(fromMs: number | null): Promise<Retro>;
   proof(digest: string): Promise<FactoryProofData>;
+  /** A recorded run of an API flow, with everything its steps sent and got. */
+  flowRun(digest: string): Promise<FactoryFlowRun>;
   candidateDiff(task: number, letter: string, against: string | null): Promise<string>;
   restorePreview(version: number): Promise<FactoryRestorePreview>;
   /** One source, or all when `null`. */
@@ -76,6 +79,7 @@ const hostClient: FactoryClient = {
   retros: () => call(commands.factoryRetros()),
   retroMake: (fromMs) => call(commands.factoryRetroMake(fromMs)),
   proof: (digest) => call(commands.factoryProof(digest)),
+  flowRun: (digest) => call(commands.factoryFlowRun(digest)),
   candidateDiff: (task, letter, against) => call(commands.factoryCandidateDiff(task, letter, against)),
   restorePreview: (version) => call(commands.factoryRestorePreview(version)),
   refreshSources: async (source) => void (await call(commands.factoryRefreshSources(source))),

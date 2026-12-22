@@ -124,16 +124,25 @@ async function throughOf(method: string, url: string): Promise<Passed[]> {
     : [];
 }
 
+/** The code that answers a request, as far as the project says. */
+export const handlerOf = async (method: string, url: string): Promise<Passed | null> =>
+  (await throughOf(method, url)).findLast((p) => !p.filter) ?? null;
+
 /**
- * A stop in the handler, set by `arm` right before the request goes out: a step before it may use
- * the same handler. A breakpoint of the user's on that line is put back as it was.
+ * A stop in the handler, or on the line `at` names, set by `arm` right before the request goes
+ * out: a step before it may use the same handler. A breakpoint of the user's on that line is put
+ * back as it was.
  */
-async function stopIn(through: Passed[]): Promise<{ arm: () => Promise<void>; restore: () => void }> {
+async function stopIn(
+  through: Passed[],
+  at?: { path: string; line: number } | null,
+): Promise<{ arm: () => Promise<void>; restore: () => void }> {
+  if (at) through.push({ ...at, role: tx("stop"), label: "" });
   const target = through.at(-1);
   let undo: (() => void) | null = null;
   if (!target) return { arm: () => Promise.resolve(), restore: () => {} };
   const { path } = target;
-  const text = await readText(path);
+  const text = at ? null : await readText(path);
   const line = text ? firstStatement(text, target.line) : target.line;
   through[through.length - 1] = { ...target, line, label: `${fileName(path)}:${line + 1}` };
   const onPlaced = (back: () => void) => void (undo = back);
@@ -153,14 +162,18 @@ export async function debugAndSend(route: string): Promise<void> {
   await sendDraft(route, { before: stop.arm }).finally(stop.restore);
 }
 
-export async function debugFlowStep(path: string, at: number): Promise<void> {
+export async function debugFlowStep(
+  path: string,
+  at: number,
+  place?: { path: string; line: number } | null,
+): Promise<void> {
   const file =
     useApi.getState().flows.find((f) => f.path === path) ?? useApi.getState().files.find((f) => f.path === path);
   const step = file?.flow.steps[at];
   if (!file || !step) return;
   const through = await throughOf(step.method, step.url);
   await startApi(true);
-  const stop = await stopIn(through);
+  const stop = await stopIn(through, place);
   useDebugging.setState({ now: { path, title: file.title, step: at, through } });
   try {
     // The whole flow: the steps before give it its values, and the ones after wait.

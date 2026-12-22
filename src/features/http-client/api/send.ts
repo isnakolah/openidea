@@ -455,6 +455,9 @@ export interface FlowRun {
   prove?: boolean;
   text?: string;
   title?: string;
+  env?: string;
+  /** Where another copy of the API answers, over what the project's files say. */
+  address?: string;
   agent?: string | null;
   /** Called right before step `at` is sent. */
   before?: { at: number; call: () => Promise<unknown> };
@@ -474,7 +477,9 @@ export function runFlow(path: string, options: FlowRun = {}): Promise<HttpRunRes
       prove: options.prove ?? false,
       profile: profileFor(path),
       title: options.title ?? file?.title ?? null,
-      address,
+      env: options.env ?? null,
+      address: options.address ?? address,
+      overrides: options.address ? [["host", options.address]] : [],
       holdAt: options.before?.at ?? null,
     },
     options.agent ?? null,
