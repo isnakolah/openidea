@@ -187,40 +187,6 @@ export function StateTag({ state }: { state: TaskState }) {
   return <Tag tone={tone}>{tx(word)}</Tag>;
 }
 
-export interface CheckBarProps {
-  total: number;
-  passed: number;
-  failed: number;
-  /** Checks a Tester runs now. */
-  running?: number;
-}
-
-/** One segment per check and "4 of 6 so far"; nothing while no checks are written. */
-export function CheckBar({ total, passed, failed, running = 0 }: CheckBarProps) {
-  const tx = useTx();
-  if (total === 0) return null;
-  const answered = passed + failed;
-  const label =
-    answered + running === 0
-      ? total === 1
-        ? tx("1 check")
-        : tx`${total} checks`
-      : answered < total
-        ? tx`${passed} of ${total} so far`
-        : tx`${passed} of ${total}`;
-  const look = (i: number) =>
-    i < passed ? styles.passed : i < answered ? styles.failed : i < answered + running ? styles.running : undefined;
-  return (
-    <span className={styles.checks} role="img" aria-label={tx`${passed} of ${total} checks passed, ${failed} failed`}>
-      {Array.from({ length: Math.min(total, 12) }, (_, i) => (
-        // Past twelve checks a segment stands for more than one.
-        <i key={i} className={look(total > 12 ? Math.floor((i * total) / 12) : i)} />
-      ))}
-      <span>{label}</span>
-    </span>
-  );
-}
-
 /** A thin bar of how much of a limit is used, 0–1. */
 export function MeterBar({ value, label }: { value: number; label: string }) {
   const tone = value >= 1 ? styles.meterFull : value >= 0.8 ? styles.meterHigh : undefined;
