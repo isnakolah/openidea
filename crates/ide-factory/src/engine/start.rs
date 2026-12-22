@@ -12,7 +12,7 @@ use crate::state::{EffectKind, State, TaskRecord};
 pub(crate) fn begin(title: &str, setup: &Setup, now: f64) -> State {
     let mut state = State::new(&setup.id, title, &setup.kind.id);
     state.external = setup.external;
-    state.plan = Plan { revision: 1, approved_ms: Some(now), changes: Vec::new(), ..setup.plan.clone() };
+    state.plan = Plan { revision: 1, approved_ms: Some(now), changes: Vec::new(), met: None, ..setup.plan.clone() };
     state.delegation = setup.delegation.clone();
     state.team = setup.team.clone();
     state.limits = setup.limits.clone();
@@ -118,6 +118,7 @@ pub(crate) fn activated(c: &mut Change<'_>, setup: &Setup) {
         ));
     }
     talk::tell_lead(c, None, &text);
+    super::goal::told(c);
 }
 
 fn unsure_line(state: &State, setup: &Setup, k: &Correction) -> String {

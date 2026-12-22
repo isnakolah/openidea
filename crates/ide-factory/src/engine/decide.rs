@@ -327,6 +327,7 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
                 if let Some(t) = c.state.tasks.get_mut(&task) {
                     t.attempts = 0;
                 }
+                c.state.book.stuck.remove(&task);
                 work::go_back_to_work(c, task);
             }
         },

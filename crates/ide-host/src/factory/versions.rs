@@ -150,6 +150,31 @@ pub fn read(root: &Path, number: u32) -> IdeResult<Manifest> {
     serde_json::from_str(json).map_err(|e| IdeError::internal(format!("Version {number} can't be read: {e}")))
 }
 
+/// Puts what an earlier factory left in the repository under another name: its versions, its
+/// branches with their checkouts, and the copies it checked in. Nothing is lost.
+pub fn set_aside(root: &Path, stamp: u64) -> IdeResult<()> {
+    let list = |under: &str| git::text(root, &["for-each-ref", "--format=%(refname)", under]);
+    for branch in list("refs/heads/factory/")?.lines() {
+        let Some(name) = branch.strip_prefix("refs/heads/") else { continue };
+        if let Some(at) = git::checkout_of(root, name)?
+            && let (Some(dir), Some(folder)) = (at.parent(), at.file_name())
+            && folder.to_string_lossy().starts_with("factory-")
+        {
+            let to = dir.join(format!("before-{stamp}-{}", folder.to_string_lossy()));
+            git::text(root, &["worktree", "move", &at.to_string_lossy(), &to.to_string_lossy()])?;
+        }
+        let rest = name.trim_start_matches("factory/");
+        git::text(root, &["branch", "-m", name, &format!("factory-before-{stamp}/{rest}")])?;
+    }
+    for name in list(&format!("{REFS}/"))?.lines() {
+        let rest = name.strip_prefix(REFS).unwrap_or(name);
+        let object = git::text(root, &["rev-parse", name])?;
+        git::text(root, &["update-ref", &format!("{REFS}-before/{stamp}{rest}"), &object])?;
+        git::text(root, &["update-ref", "-d", name, &object])?;
+    }
+    Ok(())
+}
+
 /// Keeps a candidate's commit reachable, whatever happens to its branch.
 pub fn keep_candidate(root: &Path, task: u32, letter: &str, commit: &str) -> IdeResult<()> {
     let commit = needed(root, commit, "The candidate")?;
@@ -798,6 +823,7 @@ pub(super) mod tests {
             rechecked: 1,
             suite_passed: None,
             suite_total: None,
+            unsteady: vec![],
             recovery_kept: true,
         });
         commit

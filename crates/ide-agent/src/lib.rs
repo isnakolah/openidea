@@ -10635,6 +10635,13 @@ impl Task {
             }
         }
         let gate = self.seat_member(&mut spec.env).map_err(|e| SessionOpenError::no_fallback(e.message))?;
+        let sandbox = gate.as_ref().and_then(|gate| gate.sandbox.clone());
+        // Claude Code starts one process for each session, and Codex has a sandbox of its own.
+        if let Some(sandbox) = sandbox.as_ref().filter(|_| remote.is_none() && spec.driver == provider::Driver::Acp)
+            && let Some((program, args)) = sandbox.wrap(spec.executable(), &spec.args)
+        {
+            (spec.managed_cli, spec.command, spec.args) = (None, program, args);
+        }
         let handler = acp::Dialect::wrap(client.clone());
         let started = match &remote {
             Some(remote) => self.connect_remote(&spec, remote, handler.clone(), on_stderr),
@@ -10754,6 +10761,9 @@ impl Task {
         if factory_session.is_some() && spec.driver == provider::Driver::Claude {
             let exe = self.shared.own_executable().map_err(|e| SessionOpenError::no_fallback(e.message))?;
             set_openidea_meta(&mut opening_params, "factoryGate", json!(exe));
+            if let Some(sandbox) = &sandbox {
+                set_openidea_meta(&mut opening_params, "sandbox", json!(sandbox));
+            }
         }
         if optimizing && spec.driver == provider::Driver::Claude {
             set_openidea_meta(&mut opening_params, "noTools", json!(true));

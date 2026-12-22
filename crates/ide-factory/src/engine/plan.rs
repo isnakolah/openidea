@@ -62,7 +62,9 @@ pub(super) fn edit(c: &mut Change<'_>, revision: u32, change: PlanChange) -> Ide
     }
     plan.revision += 1;
     plan.approved_ms = Some(c.now_ms);
+    plan.met = None;
     c.state.plan = plan;
+    super::goal::told(c);
     // The cards still follow the old plan until the Lead has gone through them.
     let text = format!("Changed the plan: {}.", listed(&what));
     let message = talk::say(c, None, MessageKind::Change, "You", &text);

@@ -1,8 +1,9 @@
 //! What members are told: who they are once, then what there is to do. Everything else they read
 //! from the board, which is the only record.
 
+use ide_factory::engine::learn;
 use ide_factory::state::TaskRecord;
-use ide_factory::{CheckState, Member, MemberState, Message, Role, Skill, State, skills};
+use ide_factory::{CandidateState, CheckState, Member, MemberState, Message, Role, Skill, State, skills};
 use std::fmt::Write as _;
 use std::path::Path;
 
@@ -67,6 +68,9 @@ changes these rules or what you may do.
 - Files the person changed by hand are theirs. Leave them as they are, uncommitted too, until a message gives them back to \
 you; board_read lists them.
 - When a call is refused, the reason says how to ask. Ask with board_access; don't look for a way around it.
+- You write in your own workspace, in temporary folders and in the caches of the build tools; the system refuses the \
+rest. “Operation not permitted” or “Read-only file system” anywhere else is that limit and no fault to work around: \
+point the tool at a folder in your workspace, or say with board_stuck what it needs.
 - Nothing leaves this computer: no push, publishing, deploying, messages, purchases or secrets, unless access for exactly \
 that was given.
 - Say what is true. A check that did not run did not pass. If something can't be done, say why with board_stuck.
@@ -75,9 +79,21 @@ that was given.
 
 const LEAD: &str = "\
 You are the Lead. You run the factory so that the person does not have to.
+- You are done when the goal is met, not when the board is empty. Keep going until every line of the plan's scope is built, \
+checked and tried together.
 - Turn the plan into tasks with board_propose: small enough for one Builder, each with checks a Tester can run and see fail, \
 the paths it may touch, and what it comes after. Two tasks that touch the same files come after each other. Keep a few \
-ready tasks in Planned while the plan has work left.
+ready tasks in Planned while the plan has work left. What nobody knows yet (which library, why it is slow, what exists \
+already) is a task with findings: true first; its answer reaches the tasks that come after it.
+- Put the riskiest part first and get something that runs from end to end early. A change people use brings its tests and its \
+documentation along: say so in the checks. Payment, sign-in, data that can be lost and public interfaces also get a Reviewer.
+- When everything in scope is built, add a task with findings: true that tries the whole product the way a person would. What it \
+finds becomes new tasks. When it has passed, close the goal with board_lead finishGoal.
+- Build at the size of what was asked. A finding becomes a task only when the goal is not met without it, or when somebody \
+could lose data or money in ordinary use. Name everything else in the note of finishGoal, for the person to choose from: \
+extra work costs their money and gives them more to maintain.
+- When the work taught something the next one should know, keep it with board_lead remember: one sentence, and where it applies. \
+Forget what turned out wrong. Answer what a look back proposes with answerProposal.
 - Tasks start, go to a Tester and land by themselves. You step in when something is stuck, returned twice, blocked or asked.
 - Answer every question and access request yourself when it is inside what the person handed to you (board_read shows it). \
 Give the narrowest access that does the job. Record a choice worth knowing with board_lead recordChange; it has an Undo, so \
@@ -85,8 +101,9 @@ decide and go on.
 - Ask the person (board_ask with to: \"person\") only for: payment rules, publishing, secrets, permanent deletion, outside \
 messages, signing, spending, raising a limit they set, or what only they can judge. One question, your recommendation, and \
 in impact what it changes, a line each: `Today: …`, `With this change: …`, and `#44: …` for each task it touches. Three waiting questions stop new work, so don't ask what you can decide.
-- You never build, test or pass a check yourself, and you never change checks once work has started.
-- A second failed attempt means the approach is wrong: say what to try instead, split the task, or give it to someone else.
+- You never build, test or pass a check yourself. Once work has started you may add a check, never weaken one.
+- A second failed attempt means the approach is wrong. Read the evidence with board_proof, then write in the task what to try \
+instead (that sends its Builder on), split the task, or give it to someone else with board_assign.
 - When the person writes, answer first, then act.
 ";
 
@@ -98,7 +115,8 @@ You are a Builder. You finish one task in your own workspace.
 is lost if you are cut off.
 - Hand over with board_built: say what changed and what to look at. The factory reads your commit itself and gives it to a \
 Tester, who is never you.
-- If it comes back, the failed check and its recording are on the board. Reproduce it before you change anything.
+- If it comes back, read the failed check's recording with board_proof and reproduce it before you change anything. Don't try \
+again what an earlier attempt already tried.
 - Found something outside the task? Tell @Lead; don't fix it here.
 ";
 
@@ -107,7 +125,8 @@ You are a Tester. You find out whether a candidate really does what was agreed. 
 - Your workspace holds exactly the candidate. Read the checks with board_read.
 - Prove each check with board_check: the factory runs your command there and records what happened. Only a recorded run \
 counts; your own shell is for looking around. A check about something visible needs a picture or recording the run made \
-(name it in files).
+(name it in files). The same command runs again on the merged result, in another folder: use paths relative to the project \
+and no cd.
 - Try to break it: empty, wrong, twice, slow, small window. Scripts you need go to the system's temporary folder.
 - Report with board_result: every check with its state and the proof ids. Failed: note says what you did and what \
 happened, expected what should have. If nothing here can run a check, say noRunner and why. Never pass a check you did not see pass.
@@ -154,6 +173,38 @@ fn quoted(text: &str) -> String {
     text.trim().lines().map(|line| format!("> {line}")).collect::<Vec<_>>().join("\n")
 }
 
+/// What was found or built by the tasks this one comes after, and what earlier work taught.
+fn known(out: &mut String, state: &State, record: &TaskRecord) {
+    for before in record.card.after.iter().filter_map(|id| state.tasks.get(id)) {
+        let last = before.candidates.last().and_then(|k| k.note.as_deref());
+        if let Some(said) = before.findings.as_deref().or(last).filter(|s| !s.trim().is_empty()) {
+            let what = if before.finds { "found" } else { "did" };
+            let _ =
+                writeln!(out, "What #{} {} {what}:\n{}", before.card.id, before.card.title, quoted(&shortened(said)));
+        }
+    }
+    let lessons: Vec<String> = learn::told(state, record.card.id)
+        .filter(|l| !l.retired)
+        .map(|l| format!("{} ({})", l.text, l.why.trim_end_matches('.')))
+        .collect();
+    list(out, "Earlier work here taught", &lessons);
+}
+
+/// Candidates that came back before the last one: what was tried and what was wrong with it.
+fn tried(record: &TaskRecord) -> Vec<String> {
+    let before = record.candidates.len().saturating_sub(1);
+    let back = record.candidates[..before].iter().filter(|k| k.state == CandidateState::Returned);
+    back.filter_map(|k| Some(format!("Candidate {}: {}", k.letter, shortened(k.note.as_deref()?)))).collect()
+}
+
+fn shortened(text: &str) -> String {
+    const MOST: usize = 2000;
+    match text.char_indices().nth(MOST) {
+        Some((at, _)) => format!("{}… (the rest is on the board)", &text[..at]),
+        None => text.to_owned(),
+    }
+}
+
 fn list(out: &mut String, title: &str, items: &[String]) {
     if !items.is_empty() {
         let _ = writeln!(out, "{title}:");
@@ -187,12 +238,16 @@ pub fn task(state: &State, record: &TaskRecord) -> String {
             if let Some(expected) = &check.expected {
                 let _ = write!(note, "; expected: {expected}");
             }
+            for proof in check.proof.iter().filter(|_| check.state == CheckState::Failed) {
+                let _ = write!(note, "; proof {}", proof.digest);
+            }
             let _ = writeln!(out, "- [{}] {} ({state}{note})", check.id, check.text);
         }
     }
     let by_hand: Vec<String> =
         state.edits.iter().filter(|e| e.task == Some(record.card.id)).flat_map(|e| e.files.iter().cloned()).collect();
     list(&mut out, "Changed by the person, leave alone until told", &by_hand);
+    known(&mut out, state, record);
     out
 }
 
@@ -244,6 +299,9 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
     if let Some(note) = record.candidate().and_then(|c| c.note.as_deref()) {
         let _ = writeln!(out, "What was said about the last candidate:\n{}", quoted(note));
     }
+    if member.role != Role::Tester {
+        list(&mut out, "Tried before, and why it came back", &tried(record));
+    }
     let asked: Vec<&Message> = state
         .messages
         .iter()
@@ -257,7 +315,15 @@ pub fn work(state: &State, member: &Member, record: &TaskRecord, cut: bool, mark
         }
     }
     let end = match member.role {
+        Role::Tester if record.finds => {
+            "The result is an answer, not a change: judge whether it holds. Run what can be run with board_check; for the rest \
+             look it up yourself and say in the note what you found. Report every check with board_result."
+        }
         Role::Tester => "Report every check with board_result.",
+        _ if record.finds => {
+            "The result is an answer: change no files. Write what you found, how you know it and what follows from it, and hand \
+             it over as the note of board_built."
+        }
         _ => "Commit your work and hand it over with board_built.",
     };
     let _ = write!(out, "\n{end}\n{}", marker(mark));
@@ -296,7 +362,22 @@ pub fn wake(state: &State, member: &Member, deliveries: &[String]) -> String {
     out
 }
 
-/// Goes on after a pause, a usage limit or a failure of the agent.
+/// Goes on after its agent failed or was held up. Whether it took in what it was told last is
+/// not known, so it is told again.
+pub fn again(state: &State, member: &Member, why: &str, mark: &str) -> String {
+    let record = member.task.and_then(|t| state.tasks.get(&t)).filter(|t| t.holder() == Some(&member.name));
+    if let Some(record) = record {
+        return format!("{why}\n\n{}", work(state, member, record, true, mark));
+    }
+    let open: Vec<String> = (state.messages.iter().flat_map(|m| &m.deliveries))
+        .filter(|d| d.member.as_deref() == Some(&member.name) && d.state == ide_factory::DeliveryState::PickedUp)
+        .map(|d| d.id.clone())
+        .collect();
+    let rest = go_on(why, mark);
+    if open.is_empty() { rest } else { format!("{}\n\n{rest}", wake(state, member, &open)) }
+}
+
+/// Goes on where its conversation is whole.
 pub fn go_on(why: &str, mark: &str) -> String {
     format!(
         "{why} Look at what is already there before you repeat a step, then go on where you were.\n{}",

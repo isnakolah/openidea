@@ -36,6 +36,7 @@ pub mod proxy_settings;
 pub mod pty;
 pub mod real_path;
 pub mod remote_settings;
+pub mod sandbox;
 pub mod settings;
 pub mod task;
 pub mod text;

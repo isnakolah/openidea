@@ -781,6 +781,22 @@ pub fn measured(change: &mut Change<'_>, sample: Sample) {
     for (resource, was) in was {
         crossed(change, resource, was);
     }
+    clean_again(change);
+}
+
+/// What could not go while it was in use may go by now: as long as the disk is nearly full, each
+/// finished task is a reason to look again. Otherwise a full disk would hold the board for ever.
+fn clean_again(change: &mut Change<'_>) {
+    let state = &*change.state;
+    if level(state.usage.disk_gb.used, state.limits.disk_gb) == Level::Fine {
+        return;
+    }
+    let cleaned = state.usage.record.iter().filter(|r| r.kind == UsageKind::Cleanup).map(|r| r.at_ms);
+    let last = cleaned.fold(0.0, f64::max);
+    let since = state.tasks.values().any(|t| t.done_ms.is_some_and(|d| d > last));
+    if since && !change.pending(None, |k| matches!(k, EffectKind::CleanUp { .. })) {
+        change.effect(None, EffectKind::CleanUp { task: None });
+    }
 }
 
 /// Records that a level was passed, once, and does what follows from it.
