@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Context menu before and by place</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+kbd{font-family:Inter,system-ui,sans-serif;font-size:11px;color:#8c8f95}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:12.5px;color:#d1d3d9;padding:40px 48px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px 32px">
+
+<sc-for list="{{panels}}" as="p" hint-placeholder-count="5">
+<section style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:3px;height:52px"><h2 style="margin:0;font-size:14px;font-weight:600;color:#dfe1e5">{{p.title}}</h2><p style="margin:0;color:#9fa2a8;line-height:1.4">{{p.desc}}</p></div>
+<div style="height:332px;background:#191a1c;border-radius:10px;padding:14px;box-sizing:border-box;overflow:hidden">
+<div style="background:#26282c;border:1px solid #33353b;border-radius:9px;box-shadow:0 10px 26px rgba(0,0,0,.4);padding:5px;display:flex;flex-direction:column;gap:1px">
+<sc-if value="{{p.ask}}" hint-placeholder-val="{{ true }}"><div style="display:flex;align-items:center;gap:8px;height:30px;padding:0 9px;margin-bottom:3px;border-radius:6px;background:#191a1c;border:1px solid #3871e1;color:#73767c"><svg width="12" height="12" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><span style="flex:1">{{p.askText}}</span><span style="color:#7aa5fb;display:flex"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14L14 8L2 2V6.5L11 8L2 9.5V14Z"/></svg></span></div></sc-if>
+<sc-for list="{{p.rows}}" as="r" hint-placeholder-count="10">
+<sc-if value="{{r.sep}}" hint-placeholder-val="{{ false }}"><div style="height:1px;background:#33353b;margin:3px 6px"></div></sc-if>
+<sc-if value="{{r.row}}" hint-placeholder-val="{{ true }}"><div style="display:flex;align-items:center;gap:8px;height:24px;padding:0 9px;border-radius:5px;color:{{r.color}}"><span style="width:12px;color:#d97757;font-size:11px">{{r.mark}}</span><span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.label}}</span><kbd>{{r.key}}</kbd></div></sc-if>
+</sc-for>
+</div>
+</div>
+</section>
+</sc-for>
+
+<section style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:3px;height:52px"><h2 style="margin:0;font-size:14px;font-weight:600;color:#dfe1e5">Rules for the ask box</h2><p style="margin:0;color:#9fa2a8;line-height:1.4">Small, predictable, and out of the way of muscle memory.</p></div>
+<div style="height:332px;background:#191a1c;border-radius:10px;padding:18px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;line-height:1.5;color:#c8cad0">
+<span><b style="color:#dfe1e5;font-weight:600">1. One box, at the top.</b> Start typing as soon as the menu opens; Esc closes it.</span>
+<span><b style="color:#dfe1e5;font-weight:600">2. It goes to the chat you're in.</b> No destination picker; what's under the cursor is attached.</span>
+<span><b style="color:#dfe1e5;font-weight:600">3. It queues.</b> If Claude is busy, the question waits in that chat and sends when the current step ends. You can remove it.</span>
+<span><b style="color:#dfe1e5;font-weight:600">4. The rest of the menu is unchanged.</b> Same items, order and shortcuts as today.</span>
+<span><b style="color:#dfe1e5;font-weight:600">5. One switch turns it off:</b> Settings › Agents.</span>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const row = (label, key, ai) => ({ row: true, sep: false, label, key: key || '', mark: ai ? '✦' : '', color: ai ? '#dfe1e5' : '#b4b7bd' });
+    const sep = { row: false, sep: true, label: '', key: '', mark: '', color: '' };
+    return {
+      panels: [
+        { title: 'Before: today\'s editor menu', desc: 'For comparison. Everything below the box stays exactly like this.', ask: false, askText: '',
+          rows: [row('Show Context Actions', '⌥↩'), sep, row('Cut', '⌘X'), row('Copy', '⌘C'), row('Paste', '⌘V'), row('Copy / Paste Special', '›'), row('Column Selection Mode', '⇧⌘8'), sep, row('Find Usages', '⌥F7'), row('Go To', '›')] },
+        { title: 'After: a selection in code', desc: 'One box on top. The selected lines go with the question.', ask: true, askText: 'Ask Claude about these 4 lines…',
+          rows: [row('Show Context Actions', '⌥↩'), sep, row('Cut', '⌘X'), row('Copy', '⌘C'), row('Paste', '⌘V'), row('Copy / Paste Special', '›'), row('Column Selection Mode', '⇧⌘8'), sep, row('Find Usages', '⌥F7')] },
+        { title: 'After: no selection', desc: 'The line under the caret goes with the question.', ask: true, askText: 'Ask Claude about line 39…',
+          rows: [row('Show Context Actions', '⌥↩'), sep, row('Cut', '⌘X'), row('Copy', '⌘C'), row('Paste', '⌘V'), row('Copy / Paste Special', '›'), row('Column Selection Mode', '⇧⌘8'), sep, row('Find Usages', '⌥F7')] },
+        { title: 'After: a file in the Project tree', desc: 'The file goes with the question; the tree\'s own menu follows.', ask: true, askText: 'Ask Claude about ApplicationUser.cs…',
+          rows: [row('New', '›'), sep, row('Cut', '⌘X'), row('Copy', '⌘C'), row('Copy Path/Reference…', ''), row('Paste', '⌘V'), sep, row('Find Usages', '⌥F7'), row('Rename…', '⇧F6')] },
+        { title: 'After: a failed test', desc: 'The failure and its output go with the question.', ask: true, askText: 'Ask Claude why this failed…',
+          rows: [row('Rerun', '⌃R'), row('Debug', '⌃D'), sep, row('Jump to Source', '⌘↓'), row('Copy Test Name', ''), row('Show Diff', '⌘D'), sep, row('Diagnose with Agent', '')] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

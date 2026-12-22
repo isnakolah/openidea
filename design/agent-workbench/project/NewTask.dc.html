@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>New Task launcher</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe;text-decoration:none}a:hover{color:#92b7ff;text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.k{color:#cf8e6d}.f{color:#56a8f5}.s{color:#6aab73}
+.ln{width:44px;text-align:right;padding-right:16px;color:#4b5059;flex:none}
+.row{display:flex;height:22px;align-items:center;white-space:pre;overflow:hidden}
+.sug:hover{background:#ffffff10}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column; position: relative">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><span style="width: 18px; height: 18px; border-radius: 4px; background: #3871e1; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<span style="color: #dfe1e5; margin-left: 12px">restructure/monorepo</span>
+<div style="flex: 1"></div>
+<span style="color: #dfe1e5">infra/pulumi: go run .</span>
+<span style="width: 30px; display: flex; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.5" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"></path></svg></span>
+<div style="display: flex; margin-left: 12px; border-radius: 6px; background: #44321d; box-shadow: inset 0 0 0 1px #694820">
+<button aria-expanded="true" aria-haspopup="dialog" style="height: 30px; padding: 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>New Task</button>
+<span aria-hidden="true" style="width: 1px; background: #40434a; margin: 6px 0"></span>
+<button aria-label="Agent status: 1 needs you, 3 running" title="1 needs you · 3 running" style="height: 30px; padding: 0 8px; border: 0; border-radius: 0 6px 6px 0; background: transparent; display: flex; align-items: center; gap: 6px; font-size: 12px"><span style="color: #d59637">▲ 1</span><span style="display: flex; align-items: center; gap: 4px; color: #9fa2a8"><span style="width: 9px; height: 9px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box"></span>3</span></button>
+</div>
+<span style="width: 30px; display: flex; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg></span>
+</header>
+
+<div style="flex: 1; display: flex; padding: 0 6px 0 40px; min-height: 0">
+<main style="flex: 1; background: #191a1c; border-radius: 10px; opacity: 0.55">
+<div style="height: 38px; border-bottom: 1px solid #26282c; display: flex; align-items: center; padding: 0 6px"><span style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #233558; box-shadow: inset 0 0 0 1px #2e4d89; color: #dfe1e5"><span class="m" style="font-size: 10px; color: #6db083">C#</span>ExhaustivenessTests.cs</span></div>
+<div class="m" style="padding-top: 8px; font-size: 13px; color: #bcbec4">
+<div class="row"><span class="ln">17</span>    <span class="k">public async </span>Task <span class="f">Switch_without_Pending_arm_reports_CS8509</span>()</div>
+<div class="row" style="background: #214283"><span class="ln">18</span>    {</div>
+<div class="row" style="background: #214283"><span class="ln">19</span>        <span class="k">var </span>d = <span class="k">await </span>ConsumerCompilation.<span class="f">Analyze</span>(<span class="s">"""…"""</span>);</div>
+<div class="row" style="background: #214283"><span class="ln">20</span>        d.<span class="f">ShouldContain</span>(x ⇒ x.Id == <span class="s">"CS8509"</span>);</div>
+<div class="row"><span class="ln">21</span>    }</div>
+</div>
+</main>
+</div>
+<div style="height: 30px; flex: none"></div>
+
+<div role="dialog" aria-label="New Task" style="position: absolute; top: 44px; right: 46px; width: 600px; background: #26282c; border: 1px solid #33353b; border-radius: 10px; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.6), 0 10px 24px rgba(0,0,0,0.35), 0 24px 72px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden">
+
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<label for="nt" style="position: absolute; left: -9999px">What should the agent do?</label>
+<div style="border-radius: 10px; background: #191a1c; box-shadow: 0 0 0 2px #3871e1; display: flex; flex-direction: column">
+<input id="nt" placeholder="What should the agent do? @ files, # issues, / skills" style="background: transparent; border: 0; outline: none; font: inherit; color: #dfe1e5; padding: 10px 12px 6px; font-size: 14px">
+<div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 0 10px 8px; font-size: 12px">
+<span class="m" style="height: 22px; padding: 0 4px 0 6px; border-radius: 6px; background: #ffffff17; display: flex; align-items: center; gap: 6px; color: #d1d3d9">ExhaustivenessTests.cs:18–20<button aria-label="Remove" style="border: 0; background: transparent; color: #73767c; padding: 0 2px">×</button></span>
+<span class="m" style="height: 22px; padding: 0 4px 0 6px; border-radius: 6px; background: #ffffff17; display: flex; align-items: center; gap: 6px; color: #6db083">#8447<span style="font-family: Inter, sans-serif; color: #9fa2a8">touched these lines</span><button aria-label="Remove" style="border: 0; background: transparent; color: #73767c; padding: 0 2px">×</button></span>
+<span style="height: 22px; padding: 0 4px 0 6px; border-radius: 6px; background: #ffffff17; display: flex; align-items: center; gap: 6px; color: #f57e84">1 failing test<button aria-label="Remove" style="border: 0; background: transparent; color: #73767c; padding: 0 2px">×</button></span>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; font-size: 12px; flex-wrap: wrap">
+<button style="height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #dfe1e5; font-weight: 500; display: flex; align-items: center; gap: 6px"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>Claude Code ▾</button>
+<span style="color: #5f6269">·</span>
+<button style="height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #8c8f95">Join #8447 · its worktree ▾</button>
+<span style="color: #5f6269">·</span>
+<button style="height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #8c8f95">Ask Before Edits ▾</button>
+<div style="flex: 1"></div>
+<button style="height: 26px; padding: 0 12px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">Start <span style="opacity: 0.8">⌘↩</span></button>
+</div>
+</div>
+
+<div style="border-top: 1px solid #33353b; padding: 8px 6px; display: flex; flex-direction: column">
+<span style="font-size: 11px; font-weight: 600; color: #8c8f95; padding: 2px 8px 4px">START FROM WHAT THE IDE SEES</span>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px; background: #2a4371"><span style="width: 16px; color: #f57e84; text-align: center">✕</span><span style="color: #dfe1e5">Fix failing test</span><span class="m" style="font-size: 12px; color: #9fa2a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Switch_without_Pending_arm_reports_CS8509</span><span style="margin-left: auto; font-size: 11px; color: #9fa2a8">Run</span></div>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span style="width: 16px; color: #d59637; text-align: center">▲</span><span>Investigate CI</span><span style="font-size: 12px; color: #9fa2a8">main · e2e (linux) failed 2h ago</span><span style="margin-left: auto; font-size: 11px; color: #73767c">GitHub</span></div>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span style="width: 16px; color: #d59637; text-align: center">!</span><span>Fix 2 problems</span><span style="font-size: 12px; color: #9fa2a8">in ExhaustivenessTests.cs</span><span style="margin-left: auto; font-size: 11px; color: #73767c">Problems</span></div>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span class="m" style="width: 16px; color: #6db083; text-align: center; font-size: 11px">#</span><span>Start #8440</span><span style="font-size: 12px; color: #9fa2a8">Agent panel docking · assigned to you</span><span style="margin-left: auto; font-size: 11px; color: #73767c">Issues</span></div>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span style="width: 16px; color: #9fa2a8; text-align: center">☐</span><span>Do a TODO</span><span class="m" style="font-size: 12px; color: #9fa2a8">// TODO: cover the Pending arm</span><span style="margin-left: auto; font-size: 11px; color: #73767c">TODO</span></div>
+</div>
+
+<div style="border-top: 1px solid #33353b; padding: 8px 6px; display: flex; flex-direction: column">
+<span style="font-size: 11px; font-weight: 600; color: #8c8f95; padding: 2px 8px 4px">WAITING ON YOU</span>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span style="width: 16px; color: #d59637; text-align: center">▲</span><span class="m" style="font-size: 12px; color: #a571e6">ENG-212</span><span>Codex asks which stack to read outputs from</span><button style="margin-left: auto; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">Answer</button></div>
+<div class="sug" style="height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px; border-radius: 4px"><span style="width: 16px; color: #6db083; text-align: center">✓</span><span class="m" style="font-size: 12px; color: #6db083">#8423</span><span>Fix the recompile check · ready</span><button style="margin-left: auto; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">Review</button></div>
+</div>
+
+<div style="border-top: 1px solid #33353b; padding: 8px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9fa2a8; flex-wrap: wrap">
+<span style="color: #73767c">Saved:</span>
+<button style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #ffffff10" class="m">/verify</button>
+<button style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #ffffff10" class="m">/pr</button>
+<button style="height: 22px; padding: 0 8px; border: 0; border-radius: 6px; background: #ffffff10">Nightly triage</button>
+<div style="flex: 1"></div>
+<span style="color: #73767c">↑↓ choose · ↩ start · ⇧⌘I opens this</span>
+</div>
+</div>
+
+<footer style="position: absolute; left: 0; right: 0; bottom: 0; height: 30px; display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: #9fa2a8">vertical-slice-template › … › ExhaustivenessTests.cs</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

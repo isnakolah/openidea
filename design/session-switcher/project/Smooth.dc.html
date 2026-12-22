@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switching worktrees in place</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+.mono{font-family:"JetBrains Mono",monospace;font-size:11px}
+.k{color:#8c8f95;font-size:11.5px}
+.win{display:flex;flex-direction:column;height:200px;background:#26282c;border:1px solid #33353b;border-radius:8px;overflow:hidden;font-size:11px}
+.bar{display:flex;align-items:center;gap:6px;height:24px;padding:0 8px;color:#8c8f95;white-space:nowrap;overflow:hidden}
+.bar .mono{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.body{display:flex;flex:1;gap:4px;padding:0 4px 4px;min-height:0}
+.tree{flex:0 0 70px;background:#191a1c;border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:5px}
+.ed{flex:1;background:#191a1c;border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.chat{flex:0 0 96px;background:#191a1c;border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:5px}
+.ln{height:5px;border-radius:3px;background:#33353b}
+.st{display:flex;align-items:center;gap:6px;height:18px;padding:0 8px;color:#8c8f95;white-space:nowrap;overflow:hidden}
+.col{display:flex;flex-direction:column;gap:6px}
+</style>
+</helmet>
+<div style="width:1040px;height:620px;box-sizing:border-box;padding:28px;font-family:Inter,system-ui,sans-serif;color:#d1d3d9;font-size:13px;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;flex-direction:column;gap:4px">
+<span style="font-size:15px;font-weight:600;color:#dfe1e5">Switching to a session in another worktree, like a branch checkout</span>
+<span class="k">Today the window closes the project and opens the worktree as a new one, so everything flashes and restarts. Proposed: the window stays and only what differs changes.</span>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+<div class="col">
+<span class="k" style="font-weight:500">0 ms · ↩ on “Plan HybridCache adoption”</span>
+<div class="win"><div class="bar"><span style="color:#dfe1e5">Harden the login endpoint</span><span style="flex:1"></span><span class="mono">agent/harden-login</span></div>
+<div class="body"><div class="tree"><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:50%"></div></div>
+<div class="ed"><span class="mono" style="color:#8c8f95">AuthController.cs</span><div class="ln" style="width:90%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:80%"></div></div>
+<div class="chat"><span style="color:#dfe1e5">Harden the login…</span><div class="ln"></div><div class="ln" style="width:70%"></div></div></div>
+<div class="st"><span style="flex:1"></span><span>main.rs 12:4</span></div></div>
+</div>
+<div class="col">
+<span class="k" style="font-weight:500">~150 ms · the window swaps in place</span>
+<div class="win"><div class="bar"><span style="color:#dfe1e5">Plan HybridCache adoption</span><span style="flex:1"></span><span class="mono">agent/hybridcache-roadmap</span></div>
+<div class="body"><div class="tree" style="opacity:.55"><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:70%"></div></div>
+<div class="ed" style="opacity:.55"><span class="mono" style="color:#8c8f95">HybridCache.cs</span><div class="ln" style="width:90%"></div><div class="ln" style="width:60%"></div></div>
+<div class="chat"><span style="color:#dfe1e5">Plan HybridCache…</span><div class="ln"></div><div class="ln" style="width:60%"></div></div></div>
+<div class="st"><span style="width:60px;height:3px;border-radius:2px;background:linear-gradient(90deg,#3871e1 55%,#33353b 55%)"></span><span>Switching to agent/hybridcache-roadmap</span></div></div>
+</div>
+<div class="col">
+<span class="k" style="font-weight:500">Done · as you left it there</span>
+<div class="win"><div class="bar"><span style="color:#dfe1e5">Plan HybridCache adoption</span><span style="flex:1"></span><span class="mono">agent/hybridcache-roadmap</span></div>
+<div class="body"><div class="tree"><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:70%"></div></div>
+<div class="ed"><span class="mono" style="color:#8c8f95">HybridCache.cs</span><div class="ln" style="width:90%"></div><div class="ln" style="width:60%"></div><div class="ln" style="width:75%"></div></div>
+<div class="chat"><span style="color:#dfe1e5">Plan HybridCache…</span><div class="ln"></div><div class="ln" style="width:60%"></div></div></div>
+<div class="st"><span style="flex:1"></span><span>HybridCache.cs 48:12</span></div></div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;line-height:1.5">
+<div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:#191a1c;border:1px solid #33353b;border-radius:8px">
+<span class="k" style="font-weight:500">Stays put</span>
+<span>The window, its layout and every tool window's size and place. The Agents list and its selection. Running agents, which keep working.</span>
+<span>Language servers already started for that worktree. Each worktree keeps its own warm, so going back is instant.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;padding:14px 16px;background:#191a1c;border:1px solid #33353b;border-radius:8px">
+<span class="k" style="font-weight:500">Changes, without a blank frame</span>
+<span>The window title and branch. The project tree, the open tabs and the caret, restored to how you left that worktree, the way a branch switch restores them.</span>
+<span>The old content stays on screen, dimmed, until the new is ready. Progress shows in the status bar, never as a full-window spinner.</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

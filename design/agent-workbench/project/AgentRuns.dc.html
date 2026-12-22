@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent builds and runs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe;text-decoration:none}
+button{font:inherit;cursor:pointer;color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.k{color:#cf8e6d}.f{color:#56a8f5}.s{color:#6aab73}
+.ln{width:44px;text-align:right;padding-right:16px;color:#4b5059;flex:none}
+.row{display:flex;height:22px;align-items:center;white-space:pre;overflow:hidden}
+@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .9s linear infinite}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column; position: relative">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><span style="width: 18px; height: 18px; border-radius: 4px; background: #3871e1; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<span style="height: 30px; padding: 0 8px; display: flex; align-items: center; gap: 8px; color: #dfe1e5"><span class="m" style="font-size: 12px; color: #6db083">#8447</span>agent/8447-exhaustiveness<span style="font-size: 12px; color: #73767c">worktree</span></span>
+<div style="flex: 1"></div>
+<button onClick="{{toggleConfigs}}" aria-haspopup="listbox" aria-expanded="{{configsOpen}}" style="height: 30px; padding: 0 8px; border: 0; border-radius: 6px; background: {{configsBg}}; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>Errors · ExhaustivenessTests<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg></button>
+<button aria-label="Run" title="Run (⌃R)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.5" aria-hidden="true"><path d="M5 3.5v9l7-4.5z"></path></svg></button>
+<button aria-label="Debug" title="Debug (⌃D)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><ellipse cx="8" cy="9" rx="3.5" ry="4.5"></ellipse><path d="M8 4.5V3M4.5 7H2.5M11.5 7h2M4.5 11h-2M11.5 11h2"></path></svg></button>
+<button aria-label="Stop" title="Stop (⌘F2)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 10px; height: 10px; border-radius: 2px; background: #f57e84"></span></button>
+<div style="display: flex; margin-left: 8px; border-radius: 6px; background: #3b2425; box-shadow: inset 0 0 0 1px #6e3a3d">
+<button title="Claude Code's test run failed: 1 of 6 (#8447)" style="height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; display: flex; align-items: center; gap: 7px; color: #dfe1e5"><span style="color: #f57e84">×</span>Tests failed<span class="m" style="font-size: 12px; color: #6db083">#8447</span></button>
+<span aria-hidden="true" style="width: 1px; background: #6e3a3d; margin: 6px 0"></span>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 30px; height: 30px; border: 0; border-radius: 0 6px 6px 0; background: transparent; color: #dfe1e5; font-size: 16px">+</button>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; min-height: 0; padding-left: 40px">
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+
+<main style="height: 300px; flex: none; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div role="tablist" aria-label="Editor tabs" style="height: 38px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid #26282c; flex: none">
+<span role="tab" aria-selected="true" style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #233558; box-shadow: inset 0 0 0 1px #2e4d89; color: #dfe1e5; white-space: nowrap"><span class="m" style="font-size: 10px; color: #6db083">C#</span>ExhaustivenessTests.cs<span style="width: 6px; height: 6px; border-radius: 3px; background: #d97757"></span></span>
+</div>
+<div class="m" style="flex: 1; padding-top: 6px; font-size: 13px; color: #bcbec4; overflow: hidden">
+<div class="row"><span class="ln">30</span>    [Fact]</div>
+<div class="row" style="background: #3b2425"><span class="ln" style="color: #f57e84">✕</span>    <span class="k">public async </span>Task <span class="f">Discard_arm_counts_as_exhaustive</span>()</div>
+<div class="row"><span class="ln">32</span>        =&gt; (<span class="k">await </span>ConsumerCompilation.<span class="f">AnalyzeExhaustiveness</span>(DiscardArm))</div>
+<div class="row" style="text-decoration: underline wavy #f57e84; text-underline-offset: 4px"><span class="ln">33</span>            .<span class="f">ShouldBeEmpty</span>();</div>
+<div class="row" style="height: 26px; font-family: Inter, sans-serif; font-size: 12px; color: #f57e84"><span class="ln"></span>    Expected empty but found CS8509 at (4,13) · from <a href="#">Claude Code's run at step 12</a></div>
+</div>
+</main>
+
+<section aria-label="Run" style="flex: 1; min-height: 0; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div role="tablist" aria-label="Run tabs" style="height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid #26282c; flex: none">
+<span style="font-weight: 500; color: #dfe1e5; padding: 0 8px 0 6px">{{toolName}}</span>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button role="tab" aria-selected="{{t.sel}}" onClick="{{t.go}}" style="height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: {{t.bg}}; box-shadow: {{t.ring}}; display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; color: #dfe1e5"><span style="color: {{t.iconColor}}">{{t.icon}}</span><span class="m" style="font-size: 11px; color: {{t.keyColor}}">{{t.key}}</span>{{t.name}}<span style="color: #d97757; font-size: 10px" aria-label="started by an agent">{{t.agent}}</span></button>
+</sc-for>
+</div>
+<div style="height: 32px; display: flex; align-items: center; gap: 4px; padding: 0 8px; border-bottom: 1px solid #26282c; font-size: 12px; flex: none">
+<button aria-label="Rerun" title="Rerun (⌘R)" style="width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: #6db083">↻</button>
+<button aria-label="Rerun Failed Tests" title="Rerun Failed Tests" style="width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: #f57e84">↻</button>
+<button aria-label="Debug" title="Debug" style="width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; color: #ced0d6">⛶</button>
+<button aria-label="Stop" title="Stop (⌘F2)" style="width: 24px; height: 24px; border: 0; border-radius: 4px; background: transparent; display: flex; align-items: center; justify-content: center"><span style="width: 9px; height: 9px; border-radius: 2px; background: {{stopColor}}"></span></button>
+<span style="width: 1px; height: 16px; background: #33353b; margin: 0 6px"></span>
+<span style="display: flex; align-items: center; gap: 6px; color: #9fa2a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>{{c.origin}}</span>
+<div style="flex: 1"></div>
+<span class="m" style="color: #73767c; white-space: nowrap">{{c.cmd}}</span>
+</div>
+<div style="flex: 1; display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 0">
+<div style="border-right: 1px solid #26282c; padding: 6px 4px; display: flex; flex-direction: column; font-size: 12px; overflow: hidden">
+<sc-for list="{{c.tree}}" as="r" hint-placeholder-count="6">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 {{r.indent}}; border-radius: 4px; background: {{r.bg}}; color: {{r.color}}"><span style="width: 12px; text-align: center; color: {{r.iconColor}}">{{r.icon}}</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span><span style="margin-left: auto; color: #73767c">{{r.meta}}</span></div>
+</sc-for>
+</div>
+<div class="m" style="padding: 8px 12px; font-size: 12px; overflow: hidden; display: flex; flex-direction: column">
+<sc-for list="{{c.out}}" as="o" hint-placeholder-count="8">
+<span style="white-space: pre; color: {{o.color}}; line-height: 19px">{{o.text}}</span>
+</sc-for>
+</div>
+</div>
+</section>
+</div>
+
+<aside aria-label="Agent" style="width: 400px; flex: none; background: #191a1c; border-radius: 10px; margin-left: 6px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 41px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-bottom: 1px solid #26282c; flex: none; color: #dfe1e5; font-weight: 500"><span class="m" style="font-size: 12px; color: #6db083">#8447</span>Exhaustiveness analyzer helper<span style="margin-left: auto; font-size: 12px; font-weight: 400; color: #9fa2a8">step 12</span></div>
+<div style="flex: 1; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow: hidden">
+<p style="margin: 0">Building first, then running the exhaustiveness tests.</p>
+<div style="display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #9fa2a8; margin-left: 10px; padding-left: 12px; border-left: 1px solid #26282c">
+<button onClick="{{goBuild}}" style="height: 26px; border: 0; background: transparent; padding: 0 4px; border-radius: 4px; display: flex; align-items: center; gap: 6px; text-align: left"><span style="color: #6db083">✓</span>Build<span class="m" style="color: #dfe1e5">Tests.Integration</span><span style="margin-left: auto; color: #73767c">in Build · 0 errors · 8.2s</span></button>
+<button onClick="{{goTests}}" style="height: 26px; border: 0; background: #ffffff10; padding: 0 4px; border-radius: 4px; display: flex; align-items: center; gap: 6px; text-align: left"><span style="color: #f57e84">×</span>Run<span style="color: #dfe1e5">Errors · ExhaustivenessTests</span><span style="margin-left: auto; color: #f57e84">5/6 · in Run</span></button>
+</div>
+<div style="border-radius: 8px; background: #212326; box-shadow: inset 0 0 0 1px #33353b; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="color: #8c8f95">The agent asked its shell for</span>
+<span class="m" style="color: #9fa2a8; text-decoration: line-through">dotnet test --filter ExhaustivenessTests</span>
+<span style="color: #dfe1e5">Ran as the saved configuration <strong style="font-weight: 600">Errors · ExhaustivenessTests</strong>, which runs the same command. The agent still got its output and exit code.</span>
+</div>
+<p style="margin: 0"><code class="m" style="font-size: 12px">Discard_arm_counts_as_exhaustive</code> fails: a discard arm should count as exhaustive. Fixing the analyzer's arm check, then I'll rerun only the failed test.</p>
+<div style="display: flex; align-items: center; gap: 8px; color: #8c8f95"><span class="spin" style="width: 12px; height: 12px; border-radius: 6px; border: 2px solid #8c8f95; border-right-color: transparent; box-sizing: border-box"></span>Editing ExhaustivenessAnalyzer.cs…</div>
+</div>
+<div style="padding: 8px 12px 12px; font-size: 12px; color: #73767c; border-top: 1px solid #26282c">You can Stop, Rerun or Debug any agent run. Claude Code is told what you did.</div>
+</aside>
+<div style="width: 6px; flex: none"></div>
+</div>
+<footer style="height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 12px; color: #9fa2a8; flex: none">
+<span class="m" style="color: #6db083">#8447</span><span>ExhaustivenessTests.cs</span><div style="flex: 1"></div><span style="color: #f57e84">1 test failed</span><span>· 2 runs by agents</span>
+</footer>
+
+<sc-if value="{{configsOpen}}" hint-placeholder-val="{{ false }}">
+<div role="listbox" aria-label="Run configurations" style="position: absolute; top: 40px; right: 250px; width: 380px; background: #26282c; border: 1px solid #33353b; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); padding: 6px; display: flex; flex-direction: column; font-size: 13px">
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #8c8f95; padding: 6px 8px 4px">RUNNING</span>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 4px; background: #2a4371"><span class="spin" style="width: 10px; height: 10px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box"></span><span class="m" style="font-size: 11px; color: #a571e6">ENG-212</span>api: dotnet watch<span style="margin-left: auto; color: #d97757; font-size: 11px">Codex</span></div>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #8c8f95; padding: 8px 8px 4px">SAVED</span>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px">Errors · ExhaustivenessTests<span style="margin-left: auto; font-size: 12px; color: #73767c">used by Claude Code</span></div>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px">infra/pulumi: go run .</div>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px">Tests.Integration: dotnet test</div>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; color: #8c8f95; padding: 8px 8px 4px">MADE BY AGENTS · NOT SAVED</span>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px"><span class="m" style="font-size: 11px; color: #6db083">#8423</span>cargo nextest run -p ide-build<button style="margin-left: auto; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">Save</button></div>
+<div style="height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px"><span class="m" style="font-size: 11px; color: #a571e6">ENG-212</span>pulumi preview --stack dev<button style="margin-left: auto; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">Save</button></div>
+<div style="border-top: 1px solid #33353b; margin-top: 6px; padding: 8px 8px 2px; color: #9fa2a8">Edit Configurations…</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 'tests', configs: false }; }
+  renderVals() {
+    const G = '#6db083', R = '#f57e84', DIM = '#8c8f95', T = '#d1d3d9';
+    const node = (name, depth, icon, iconColor, meta, extra) => ({ name, indent: (6 + depth * 14) + 'px', icon, iconColor, meta: meta || '', color: T, bg: 'transparent', ...extra });
+    const o = (text, color) => ({ text, color: color || DIM });
+    const C = {
+      tests: { tool: 'Run', origin: 'Started by Claude Code at step 12 · rerun or debug it like any run', cmd: 'dotnet test --filter ExhaustivenessTests',
+        tree: [node('ExhaustivenessTests', 0, '×', R, '5/6 · 412 ms'), node('Switch_without_Pending_arm_reports_CS8509', 1, '✓', G, '41 ms'), node('Nested_switch_reports_CS8509', 1, '✓', G, '38 ms'), node('Generic_outcome_is_checked', 1, '✓', G, '52 ms'), node('Discard_arm_counts_as_exhaustive', 1, '×', R, '63 ms', { bg: '#3b2425', color: '#dfe1e5' }), node('Exhaustive_switch_has_no_diagnostics', 1, '✓', G, '44 ms'), node('Generic_switch_has_no_diagnostics', 1, '✓', G, '47 ms')],
+        out: [o('Discard_arm_counts_as_exhaustive [63 ms]', '#dfe1e5'), o('  Shouldly.ShouldAssertException : diagnostics'), o('    should be empty but had 1 item'), o('    [CS8509 at (4,13)]', R), o('  at ExhaustivenessTests.cs:line 33', '#71a1fe'), o(''), o('Failed!  - Failed: 1, Passed: 5, Skipped: 0, Total: 6', R)] },
+      build: { tool: 'Build', origin: 'Started by Claude Code at step 11 · problems go to Build and the editor', cmd: 'dotnet build tests/Tests.Integration',
+        tree: [node('Build Tests.Integration: finished', 0, '✓', G, '8.2 s'), node('VerticalSlice.Analyzers', 1, '✓', G, '2.1 s'), node('Tests.Integration', 1, '!', '#d59637', '1 warning'), node('ConsumerCompilation.cs', 2, '!', '#d59637', ''), node('CS1998 async method lacks await', 3, '', '#d59637', '52:31', { color: '#d59637' })],
+        out: [o('Restore complete (0.6s)'), o('  VerticalSlice.Analyzers succeeded (2.1s)'), o('  Tests.Integration succeeded with 1 warning(s) (5.9s)'), o('    ConsumerCompilation.cs(52,31): warning CS1998', '#d59637'), o(''), o('Build succeeded with 1 warning(s) in 8.2s', G)] },
+      nextest: { tool: 'Run', origin: 'Started by Claude Code (#8423) · not saved · Save keeps it in run.toml', cmd: 'cargo nextest run -p ide-build',
+        tree: [node('ide-build', 0, '✓', G, '212/212 · 9.8 s'), node('cache::tests', 1, '✓', G, '41'), node('recompile::tests', 1, '✓', G, '18'), node('generated::windows_skips_mtime', 2, '✓', G, '3 ms')],
+        out: [o('    Starting 212 tests across 9 binaries'), o('        PASS [   0.003s] ide-build generated::windows_skips_mtime'), o('        PASS [   0.011s] ide-build recompile::one_file'), o('     Summary [   9.812s] 212 tests run: 212 passed, 0 skipped', G)] },
+      watch: { tool: 'Run', origin: 'Started by Codex (ENG-212) · a service: it keeps running until the session ends or you stop it', cmd: 'dotnet watch --project apps/api',
+        tree: [node('api: dotnet watch', 0, '●', '#3871e1', 'running 4m'), node('http://localhost:5080', 1, '↗', '#71a1fe', 'Open'), node('Hot reload: 3 changes applied', 1, '✓', G, '')],
+        out: [o('dotnet watch ⌚ Started'), o('info: Microsoft.Hosting.Lifetime[14]'), o('      Now listening on: http://localhost:5080', '#71a1fe'), o('dotnet watch 🔥 Hot reload of changes succeeded.'), o('info: Stack outputs loaded from "dev" (4 keys)', '#dfe1e5')] },
+    };
+    const meta = { tests: ['×', R, '#8447', G, 'Errors · ExhaustivenessTests'], build: ['✓', G, '#8447', G, 'Build Tests.Integration'], nextest: ['✓', G, '#8423', G, 'cargo nextest run -p ide-build'], watch: ['●', '#3871e1', 'ENG-212', '#a571e6', 'api: dotnet watch'] };
+    const cur = this.state.tab;
+    const tabs = Object.keys(meta).map(id => { const [icon, iconColor, key, keyColor, name] = meta[id]; const sel = id === cur;
+      return { icon, iconColor, key, keyColor, name, agent: '✱', sel: sel ? 'true' : 'false', bg: sel ? '#233558' : 'transparent', ring: sel ? 'inset 0 0 0 1px #2e4d89' : 'none', go: () => this.setState({ tab: id }) }; });
+    return { c: C[cur], tabs, toolName: C[cur].tool, stopColor: cur === 'watch' ? R : '#5f6269',
+      configsOpen: this.state.configs, configsBg: this.state.configs ? '#ffffff17' : 'transparent',
+      toggleConfigs: () => this.setState({ configs: !this.state.configs }),
+      goBuild: () => this.setState({ tab: 'build' }), goTests: () => this.setState({ tab: 'tests' }) };
+  }
+}
+</script>
+</body>
+</html>

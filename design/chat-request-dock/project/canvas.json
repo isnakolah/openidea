@@ -1,0 +1,69 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T19:37:09Z"
+ },
+ "title": "Chat request dock",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1200,
+   "h": 860,
+   "title": "Side chat",
+   "is_interactive": true
+  },
+  "Composer.dc.html": {
+   "x": 1280,
+   "y": 0,
+   "w": 1328,
+   "h": 780,
+   "title": "Message box"
+  },
+  "States.dc.html": {
+   "x": 0,
+   "y": 980,
+   "w": 1660,
+   "h": 880,
+   "title": "States"
+  },
+  "Cards.dc.html": {
+   "x": 1740,
+   "y": 980,
+   "w": 1240,
+   "h": 1040,
+   "title": "Every other card"
+  },
+  "Dark.dc.html": {
+   "x": 0,
+   "y": 2100,
+   "w": 1200,
+   "h": 860,
+   "title": "Side chat, dark",
+   "is_interactive": true
+  },
+  "Reports.dc.html": {
+   "x": 1280,
+   "y": 2100,
+   "w": 1256,
+   "h": 1320,
+   "title": "Checks, review and reports",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Composer.dc.html",
+  "Reports.dc.html",
+  "States.dc.html",
+  "Cards.dc.html",
+  "Dark.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

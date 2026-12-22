@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fixing a jump with Claude in OpenIDEA</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&amp;family=JetBrains+Mono:wght@400;700&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #3871e1;outline-offset:1px}
+.ib{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:6px;color:#ced0d6}
+.ib:hover,.row:hover{background:#ffffff17}
+.row{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;min-height:28px;padding:4px 8px;border-radius:6px;color:#9fa2a8;font-size:12px}
+.tree{display:flex;align-items:center;gap:6px;height:24px;border-radius:4px;white-space:nowrap}
+.code{display:block;white-space:pre;min-height:22px}
+input[type=range]{accent-color:#3871e1;margin:0;height:20px}
+@media (max-width:1120px){.project{display:none!important}}
+@media (max-width:820px){.stripe{display:none!important}.body{flex-direction:column}.chat{width:auto!important}.game{min-height:460px}.shell{height:auto!important}}
+</style>
+</helmet>
+<div class="shell" style="height: 100vh; min-height: 760px; display: flex; flex-direction: column; background: #26282c; color: #d1d3d9; font: 400 13px/1.4 Inter, system-ui, sans-serif; overflow: hidden">
+
+<header style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; min-height: 40px; padding: 0 9px 0 16px; background: radial-gradient(600px 300px at 0 0, #2f5a5838, #26282c00)">
+<div aria-hidden="true" style="display: flex; gap: 10px; margin-right: 22px"><span style="width: 12px; height: 12px; border-radius: 50%; background: #73767c"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #73767c"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #73767c"></span></div>
+<span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 4px; background: #2f7f78; color: #ffffff; font-weight: 600; font-size: 11px; display: flex; align-items: center; justify-content: center">S</span>
+<h1 style="margin: 0; font-size: 13px; font-weight: 400">sea-stacks</h1>
+<span style="margin-left: 14px; color: #9fa2a8">main</span>
+<span style="flex: 1"></span>
+<span style="color: #d1d3d9; margin-right: 6px">Renew: play sea-stacks</span>
+<button class="ib" type="button" aria-label="{{playLabel}}" onClick="{{togglePlay}}" style="color: #6db083">
+<sc-if value="{{playing}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 3h3v10H4zM9 3h3v10H9z" fill="currentColor"></path></svg></sc-if>
+<sc-if value="{{notPlaying}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5 13 8l-9 5.500z" fill="none" stroke="currentColor" stroke-width="1.300" stroke-linejoin="round"></path></svg></sc-if>
+</button>
+<svg width="30" height="30" viewBox="-7 -7 30 30" aria-hidden="true" fill="none" stroke="#ced0d6" stroke-width="1.300"><circle cx="7" cy="7" r="4.500"></circle><path d="m10.500 10.500 4 4"></path></svg>
+</header>
+
+<div class="body" style="flex: 1; min-height: 0; display: flex; gap: 6px; padding: 0 0">
+
+<nav class="stripe" aria-label="Tool windows" style="width: 42px; margin-right: -6px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 5px; color: #ced0d6">
+<span style="width: 30px; height: 30px; border-radius: 6px; background: #ffffff17; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 18 18" role="img" aria-label="Project" fill="none" stroke="currentColor" stroke-width="1.300"><path d="M2 4h5l2 2h7v9H2z" stroke-linejoin="round"></path></svg></span>
+<svg width="18" height="30" viewBox="0 -6 18 30" role="img" aria-label="Commit" fill="none" stroke="currentColor" stroke-width="1.300"><circle cx="9" cy="9" r="3"></circle><path d="M1 9h5M12 9h5"></path></svg>
+<svg width="18" height="30" viewBox="0 -6 18 30" role="img" aria-label="Structure" fill="none" stroke="currentColor" stroke-width="1.300"><path d="M2 2h5v5H2zM10 2h6v5h-6zM10 11h6v5h-6zM4 7v7h6"></path></svg>
+<span style="flex: 1"></span>
+<svg width="18" height="30" viewBox="0 -6 18 30" role="img" aria-label="Terminal" fill="none" stroke="currentColor" stroke-width="1.300"><path d="M2 3h14v12H2zM5 7l2.500 2L5 11M9.500 11.500H13"></path></svg>
+</nav>
+
+<aside class="project" aria-label="Project" style="width: 208px; flex: none; background: #191a1c; border-radius: 10px; padding: 0 6px; box-sizing: border-box; overflow: hidden">
+<h2 style="margin: 0; height: 40px; padding: 0 8px; display: flex; align-items: center; font-size: 13px; font-weight: 600">Project</h2>
+<div class="tree" style="padding-left: 8px"><b style="font-weight: 600">sea-stacks</b><span style="color: #8c8f95">~/dev</span></div>
+<div class="tree" style="padding-left: 24px">assets</div>
+<div class="tree" style="padding-left: 24px">runs</div>
+<div class="tree" style="padding-left: 40px">run-13.trace</div>
+<div class="tree" style="padding-left: 40px">run-14.trace</div>
+<div class="tree" style="padding-left: 24px">src</div>
+<div class="tree" style="padding-left: 40px">camera.rs</div>
+<div class="tree" style="padding-left: 40px">level.rs</div>
+<div class="tree" style="padding-left: 40px">main.rs</div>
+<div class="tree" style="padding-left: 40px; background: #2a4371; color: {{fileColor}}">player.rs</div>
+<div class="tree" style="padding-left: 24px">.mcp.json</div>
+<div class="tree" style="padding-left: 24px">AGENTS.md</div>
+<div class="tree" style="padding-left: 24px">Cargo.toml</div>
+</aside>
+
+<main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+
+<section class="game" aria-label="Game view" style="flex: 1 1 0; min-height: 0; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 40px; padding: 0 8px 0 14px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Game</h2>
+<span style="display: flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: {{driverColor}}"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 50%; background: {{driverColor}}"></span>{{driver}}</span>
+<span style="flex: 1"></span>
+<div role="group" aria-label="Which version to show" style="display: flex; padding: 2px; border-radius: 6px; background: #26282c">
+<button type="button" onClick="{{showBefore}}" aria-pressed="{{isBefore}}" style="height: 24px; padding: 0 10px; border-radius: 4px; font-size: 12px; background: {{beforeBg}}">Before</button>
+<button type="button" onClick="{{showAfter}}" aria-pressed="{{isAfter}}" style="height: 24px; padding: 0 10px; border-radius: 4px; font-size: 12px; background: {{afterBg}}">After</button>
+</div>
+</div>
+<div style="flex: 1; min-height: 180px; position: relative; background: #5b9c9f; overflow: hidden">
+<svg viewBox="0 0 740 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="{{sceneLabel}}" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block">
+<rect x="-400" y="-300" width="1540" height="700" fill="#d9e6d8"></rect>
+<circle cx="560" cy="62" r="24" fill="#fbf3cf"></circle>
+<rect x="-400" y="{{horizon}}" width="1540" height="700" fill="#5b9c9f"></rect>
+<sc-for list="{{faces}}" as="f" hint-placeholder-count="1"><path d="{{f.d}}" fill="{{f.c}}" stroke="{{f.c}}" stroke-width="0.600" fill-opacity="{{f.o}}" stroke-opacity="{{f.o}}"></path></sc-for>
+<path d="{{ghostTrail}}" fill="none" stroke="#7a2318" stroke-width="2" stroke-dasharray="3 5"></path>
+<path d="{{trail}}" fill="none" stroke="#ffffff" stroke-width="2.500" stroke-linecap="round"></path>
+<sc-for list="{{heroFaces}}" as="f" hint-placeholder-count="1"><path d="{{f.d}}" fill="{{f.c}}" stroke="{{f.c}}" stroke-width="0.600"></path></sc-for>
+</svg>
+<div style="position: absolute; left: 10px; bottom: 10px; padding: 6px 10px; border-radius: 6px; background: #191a1ce6; font-size: 12px; color: #dfe1e5">{{outcome}}</div>
+</div>
+<div style="padding: 8px 14px 10px; display: flex; flex-direction: column; gap: 4px">
+<div aria-hidden="true" style="position: relative; height: 16px; font-size: 11px; color: #9fa2a8; margin: 0 8px 0 108px">
+<sc-for list="{{marks}}" as="m" hint-placeholder-count="3"><span style="position: absolute; left: {{m.left}}; transform: translateX({{m.shift}}); white-space: nowrap; color: {{m.color}}">{{m.label}}</span></sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<button type="button" onClick="{{togglePlay}}" style="width: 44px; height: 24px; border-radius: 4px; box-shadow: inset 0 0 0 1px #40434a; text-align: center; font-size: 12px">{{playWord}}</button>
+<label for="tick" style="width: 48px; font: 400 12px 'JetBrains Mono', monospace; color: #9fa2a8">t {{tick}}</label>
+<input id="tick" type="range" min="0" max="160" value="{{tick}}" onInput="{{scrub}}" onChange="{{scrub}}" style="flex: 1; min-width: 80px">
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 20px; padding-top: 4px; font-size: 12px; color: #9fa2a8">
+<label style="flex: 1 1 220px; display: flex; align-items: center; gap: 8px">Grace after ledge<input type="range" min="0" max="12" value="{{coyote}}" onInput="{{setCoyote}}" onChange="{{setCoyote}}" style="flex: 1; min-width: 60px"><span style="width: 48px; color: #dfe1e5">{{coyote}} ticks</span></label>
+<label style="flex: 1 1 200px; display: flex; align-items: center; gap: 8px">Jump speed<input type="range" min="4" max="10" value="{{jump}}" onInput="{{setJump}}" onChange="{{setJump}}" style="flex: 1; min-width: 60px"><span style="width: 44px; color: #dfe1e5">{{jump}} m/s</span></label>
+</div>
+</div>
+</section>
+
+<section aria-label="Editor" style="flex: none; height: 268px; background: #191a1c; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; height: 38px; flex: none; padding: 0 8px; border-bottom: 1px solid #26282c; box-sizing: border-box">
+<span style="height: 28px; display: flex; align-items: center; padding: 0 12px; border-radius: 6px; background: #233558; color: {{fileColor}}">player.rs</span>
+<span style="flex: 1"></span>
+<span style="font-size: 12px; color: #9fa2a8; padding-right: 6px">{{changeNote}}</span>
+</div>
+<div style="flex: 1; overflow: auto; padding: 6px 0; font: 400 13px/22px 'JetBrains Mono', monospace; color: #bcbec4">
+<sc-for list="{{code}}" as="l" hint-placeholder-count="9"><span class="code" style="background: {{l.bg}}"><span style="display: inline-block; width: 40px; margin-right: 18px; text-align: right; color: #73767c">{{l.n}}</span><sc-for list="{{l.parts}}" as="p" hint-placeholder-count="2"><span style="color: {{p.c}}">{{p.t}}</span></sc-for></span></sc-for>
+</div>
+</section>
+</main>
+
+<section class="chat" aria-label="Claude" style="width: 384px; flex: none; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; align-items: center; gap: 8px; height: 40px; flex: none; padding: 0 8px 0 14px">
+<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" stroke="#d97757" stroke-width="1.600" stroke-linecap="round"><path d="M7 1v12M1 7h12M2.800 2.800l8.400 8.400M11.200 2.800l-8.400 8.400"></path></svg>
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Unfair ledge jumps</h2>
+<span style="flex: 1"></span>
+<button type="button" onClick="{{toggleSession}}" style="height: 24px; padding: 0 10px; border-radius: 4px; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">{{sessionWord}}</button>
+</div>
+<div style="flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 12px">
+<div style="align-self: flex-end; max-width: 300px; padding: 8px 12px; border-radius: 10px; background: #2e2f30; color: #dfe1e5">When I jump right at the edge I just fall. Feels unfair. It happened in the run I just played.</div>
+
+<sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<button type="button" class="row" onClick="{{goBefore}}"><span style="color: #dfe1e5">Replayed your run</span><span>run-14.trace</span></button>
+<button type="button" class="row" onClick="{{goPress}}"><span style="color: #dfe1e5">Looked at the frame</span><span>tick 69, jump pressed</span></button>
+</div>
+</sc-if>
+<sc-if value="{{s2}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; padding: 0 8px">You left the ledge at tick 64 and pressed jump at tick 69. That's 5 ticks late, less than a tenth of a second, and the game ignored it because you were already in the air.</p>
+</sc-if>
+<sc-if value="{{s3}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<p style="margin: 0; padding: 0 8px">I'll let a jump count for 8 ticks after you leave the ground.</p>
+<div class="row" style="background: #212326"><span style="color: #70aeff">player.rs</span><span style="flex: 1">{{editState}}</span><button type="button" onClick="{{toggleChange}}" style="height: 22px; padding: 0 8px; border-radius: 4px; color: #dfe1e5; box-shadow: inset 0 0 0 1px #40434a">{{undoWord}}</button></div>
+</div>
+</sc-if>
+<sc-if value="{{s4}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div class="row"><span style="color: #6db083">Built the game</span></div>
+<div class="row"><span style="color: #6db083">Replayed the same inputs twice</span><span>same result</span></div>
+</div>
+</sc-if>
+<sc-if value="{{s5}}" hint-placeholder-val="{{ true }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 0 8px">
+<sc-for list="{{thumbs}}" as="t" hint-placeholder-count="2">
+<button type="button" onClick="{{t.go}}" style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #9fa2a8">
+<svg viewBox="130 60 440 290" aria-hidden="true" style="width: 100%; border-radius: 6px; display: block; background: #5b9c9f"><rect x="0" y="0" width="740" height="{{horizon}}" fill="#d9e6d8"></rect><sc-for list="{{t.faces}}" as="f" hint-placeholder-count="1"><path d="{{f.d}}" fill="{{f.c}}" stroke="{{f.c}}" stroke-width="0.600"></path></sc-for></svg>
+<span>{{t.label}}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{s6}}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; padding: 0 8px">Same button presses, and now you land on the second stack at tick 118. Anything from 6 ticks up saves this run. Drag the grace slider under the game until it feels right to you.</p>
+</sc-if>
+<sc-for list="{{sent}}" as="m" hint-placeholder-count="0"><div style="align-self: flex-end; max-width: 300px; padding: 8px 12px; border-radius: 10px; background: #2e2f30; color: #dfe1e5; overflow-wrap: anywhere">{{m.text}}</div></sc-for>
+<sc-if value="{{hasSent}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 0 8px; color: #9fa2a8">This is a mock-up, so Claude can't reply here.</p></sc-if>
+</div>
+<div style="flex: none; margin: 0 10px 10px; padding: 10px; border-radius: 10px; background: #212326; box-shadow: inset 0 0 0 1px #33353b; display: flex; flex-direction: column; gap: 8px">
+<label for="ask" style="font-size: 12px; color: #9fa2a8">Sees the game at tick {{tick}} and player.rs</label>
+<textarea id="ask" rows="2" placeholder="Ask Claude to change the game" value="{{draft}}" onChange="{{type}}" style="resize: none; border: 0; background: none; color: #dfe1e5; font: inherit; padding: 0"></textarea>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #9fa2a8"><span>Claude</span><span>Asks before running new tools</span><span style="flex: 1"></span><button type="button" onClick="{{send}}" style="height: 28px; padding: 0 14px; border-radius: 4px; background: #3871e1; color: #ffffff; font-size: 13px">Send</button></div>
+</div>
+</section>
+
+<nav class="stripe" aria-label="More tool windows" style="width: 42px; margin-left: -6px; display: flex; flex-direction: column; align-items: center; gap: 10px; padding-top: 5px; color: #ced0d6">
+<svg width="18" height="30" viewBox="0 -6 18 30" role="img" aria-label="Notifications" fill="none" stroke="currentColor" stroke-width="1.300"><path d="M4 13V8a5 5 0 0 1 10 0v5l1 1H3zM7.500 16.500h3" stroke-linejoin="round"></path></svg>
+<span style="width: 30px; height: 30px; border-radius: 6px; background: #2e4d89; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 14 14" role="img" aria-label="Agents" stroke="#dfe1e5" stroke-width="1.300" stroke-linecap="round"><path d="M7 1v12M1 7h12M2.800 2.800l8.400 8.400M11.200 2.800l-8.400 8.400"></path></svg></span>
+<svg width="18" height="30" viewBox="0 -6 18 30" role="img" aria-label="Game" fill="none" stroke="currentColor" stroke-width="1.300"><path d="m9 1.500 6.500 3.700v7.600L9 16.500l-6.500-3.700V5.200zM2.500 5.200 9 9l6.500-3.800M9 9v7.500" stroke-linejoin="round"></path></svg>
+</nav>
+</div>
+
+<footer style="display: flex; align-items: center; gap: 18px; height: 32px; flex: none; padding: 0 16px; font-size: 12px; color: #9fa2a8"><span>sea-stacks</span><span>src</span><span>player.rs</span><span style="flex: 1"></span><span>renew MCP connected</span><span>rust-analyzer</span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+const W = 740, H = 400, F = 470;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const LIGHT = norm([-0.5, 0.9, 0.55]);
+
+// The same rules the code panel shows, run on the same recorded inputs.
+function simulate(grace, jump) {
+  let x = -2, y = 0, v = 0, ground = true, left = 0;
+  const ev = {}, path = [];
+  const over = (p) => p <= 4 || (p >= 8 && p <= 15);
+  for (let t = 0; t <= 160; t++) {
+    path.push([x, y]);
+    if (ev.dead != null) continue;
+    left = ground ? grace : Math.max(0, left - 1);
+    if (t === 69 && (ground || left > 0)) { v = jump; ground = false; left = 0; ev.jumped = t; }
+    if (x < 12.5) x += 6 / 64;
+    if (ground && !over(x)) { ground = false; ev.left = t; }
+    if (!ground) {
+      const was = y;
+      v -= 20 / 64; y += v / 64;
+      if (v < 0 && was >= -0.35 && y <= 0 && over(x)) { y = 0; v = 0; ground = true; ev.land = t; }
+      if (y < -6) { ev.dead = t; x = -2; y = 0; v = 0; ground = true; }
+    }
+  }
+  return { path, ev };
+}
+
+function camera(x) {
+  const eye = [x - 4.5, 3.4, 11.5], at = [x + 1.6, 0.5, 0];
+  const f = norm(sub(at, eye)), r = norm(cross(f, [0, 1, 0]));
+  return { eye, f, r, u: cross(r, f) };
+}
+const view = (c, p) => { const d = sub(p, c.eye); return [dot(d, c.r), dot(d, c.u), dot(d, c.f)]; };
+const screen = (q) => (W / 2 + F * q[0] / q[2]).toFixed(1) + ' ' + (H / 2 - F * q[1] / q[2]).toFixed(1);
+
+function shade(hex, k, fog) {
+  const sea = [190, 214, 205];
+  return '#' + [1, 3, 5].map((i, j) => {
+    const c = Math.min(255, parseInt(hex.slice(i, i + 2), 16) * k);
+    return Math.round(c + (sea[j] - c) * fog).toString(16).padStart(2, '0');
+  }).join('');
+}
+
+// A box whose top can taper: x, z centre, bottom, top, half sizes, taper, side colour, top colour.
+function box(cam, out, x, z, y0, y1, hx, hz, taper, side, top, o) {
+  const v = [];
+  [[y0, 1], [y1, taper]].forEach(([y, s]) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => v.push([x + a * hx * s, y, z + b * hz * s])));
+  const mid = [x, (y0 + y1) / 2, z];
+  [[4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]].forEach((ix, i) => {
+    const p = ix.map((k) => v[k]);
+    let n = norm(cross(sub(p[1], p[0]), sub(p[3], p[0])));
+    if (Math.hypot(...sub(p[2], p[3])) < 0.001) n = norm(cross(sub(p[1], p[0]), sub(p[2], p[0])));
+    if (dot(n, sub(p[0], mid)) < 0) n = n.map((c) => -c);
+    if (dot(n, sub(cam.eye, p[0])) <= 0) return;
+    const q = p.map((c) => view(cam, c)), clipped = [], near = 0.6;
+    q.forEach((a, k) => {
+      const b = q[(k + 1) % 4];
+      if (a[2] >= near) clipped.push(a);
+      if ((a[2] >= near) !== (b[2] >= near)) { const m = (near - a[2]) / (b[2] - a[2]); clipped.push([a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, near]); }
+    });
+    if (clipped.length < 3) return;
+    const fog = Math.min(0.62, Math.max(0, (q[0][2] - 16) / 50));
+    out.push({ d: 'M' + clipped.map(screen).join('L') + 'Z', c: shade(i === 0 ? top : side, 0.62 + 0.46 * Math.max(0, dot(n, LIGHT)), fog), o: o || 1 });
+  });
+}
+const ROCK = '#9a6b52', GRASS = '#86a84f', LEAF = '#4d7f52', WOOD = '#6b4a38';
+const tree = (c, o, x, z, s) => { box(c, o, x, z, 0, 0.6 * s, 0.09, 0.09, 1, WOOD, WOOD); box(c, o, x, z, 0.5 * s, 1.5 * s, 0.55 * s, 0.55 * s, 0.35, LEAF, LEAF); box(c, o, x, z, 1.3 * s, 2.2 * s, 0.4 * s, 0.4 * s, 0.05, LEAF, LEAF); };
+const stack = (c, o, x, z, top, hx, hz) => { box(c, o, x, z, -7, top - 0.35, hx * 1.08, hz * 1.08, 0.93, ROCK, ROCK); box(c, o, x, z, top - 0.35, top, hx, hz, 1, '#6f8f45', GRASS); };
+function hero(c, o, p) {
+  const [x, y] = p;
+  box(c, o, x, 0, y, y + 0.22, 0.17, 0.2, 1, '#3b3440', '#3b3440');
+  box(c, o, x, 0, y + 0.2, y + 0.78, 0.27, 0.27, 0.8, '#e2592f', '#e2592f');
+  box(c, o, x, 0, y + 0.74, y + 0.88, 0.27, 0.27, 1, '#f6e7c1', '#f6e7c1');
+  box(c, o, x, 0, y + 0.88, y + 1.32, 0.24, 0.24, 0.9, '#f0b48a', '#5a3426');
+}
+function world(cam, falling) {
+  const o = [];
+  [[34, -34, 4, 3, 3], [-8, -30, 2.5, 3.5, 3], [20, -24, 1, 2.6, 2.4], [6, -20, -1.5, 2, 2], [-9, -12, 0.6, 1.8, 1.8], [22, -9, 1.4, 1.8, 1.8]].forEach((s) => stack(cam, o, s[0], s[1], s[2], s[3], s[4]));
+  stack(cam, o, 11.5, 0, 0, 3.5, 1.7);
+  tree(cam, o, 14.2, -1, 1.1); tree(cam, o, 9.4, -1.15, 0.8);
+  box(cam, o, 13.4, 0, 0, 2.3, 0.05, 0.05, 1, '#f4efe0', '#f4efe0');
+  box(cam, o, 13.85, 0, 1.6, 2.25, 0.42, 0.03, 1, '#f2c14e', '#f2c14e');
+  if (falling) hero(cam, o, falling);
+  stack(cam, o, -3, 0, 0, 7, 1.7);
+  tree(cam, o, -4.6, -1, 1.2); tree(cam, o, -1.2, -1.1, 0.9);
+  box(cam, o, 1.9, -1, 0, 0.7, 0.35, 0.35, 1, '#b98a55', '#cda06a');
+  return o;
+}
+const line = (cam, path, a, b) => {
+  const pts = [];
+  for (let t = a; t <= b; t += 2) { const q = view(cam, [path[t][0], path[t][1] + 0.5, 0]); if (q[2] > 0.6) pts.push(screen(q)); }
+  return pts.length > 1 ? 'M' + pts.join('L') : 'M0 0';
+};
+const KEY = '#cf8e6d', FN = '#56a8f5', NUM = '#2aacb8', PROP = '#c77dbb', TXT = '#bcbec4';
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tick: 92, after: true, grace: 8, jump: 8, stage: 6, playing: false, session: false, draft: '', sent: [] };
+  }
+  componentWillUnmount() { this.stop(); }
+  stop() { cancelAnimationFrame(this.raf); clearTimeout(this.timer); }
+  run(from, to, done) {
+    cancelAnimationFrame(this.raf);
+    let start = null;
+    this.setState({ tick: from, playing: true });
+    const step = (now) => {
+      if (start === null) start = now;
+      const t = Math.min(to, from + Math.floor((now - start) * 0.064));
+      this.setState({ tick: t });
+      if (t < to) { this.raf = requestAnimationFrame(step); return; }
+      this.setState({ playing: false });
+      if (done) done();
+    };
+    this.raf = requestAnimationFrame(step);
+  }
+  halt(next) { this.stop(); this.setState({ playing: false, session: false, stage: 6, ...next }); }
+  session() {
+    this.stop();
+    const wait = (ms, fn) => { this.timer = setTimeout(fn, ms); };
+    this.setState({ session: true, stage: 0, after: false, grace: 0, jump: 8, tick: 0, playing: false });
+    wait(1200, () => { this.setState({ stage: 1 }); this.run(0, 112, () => wait(500, () => {
+      this.setState({ stage: 2, tick: 69 });
+      wait(3200, () => { this.setState({ stage: 3, after: true, grace: 8 });
+        wait(2600, () => { this.setState({ stage: 4 });
+          wait(1200, () => this.run(0, 160, () => { this.setState({ stage: 5, tick: 92 });
+            wait(900, () => this.setState({ stage: 6, session: false })); })); }); });
+    })); });
+  }
+  renderVals() {
+    const s = this.state;
+    const old = simulate(0, 8), now = simulate(s.grace, s.jump);
+    const cur = s.after ? now : old, ev = cur.ev, t = s.tick;
+    const lead = (k) => Math.min(12.5, -2 + k * 6 / 64);
+    const cam = camera(lead(t)), p = cur.path[t], down = p[1] < -0.05 && p[0] < 8;
+    const top = [];
+    if (!down) hero(cam, top, p);
+    const horizon = H / 2 - F * (-cam.f[1]) / Math.hypot(cam.f[0], cam.f[2]) * -1;
+    const seaLine = (H - horizon).toFixed(1);
+    const thumb = (sim, k) => { const c = camera(lead(k)), q = sim.path[k], d = q[1] < -0.05, f = world(c, d ? q : null); if (!d) hero(c, f, q); return f; };
+    if (!this.thumbs) this.thumbs = [thumb(old, 92), thumb(simulate(8, 8), 92)];
+    const end = ev.dead != null ? ev.dead : 160;
+    const mark = (k, label, color) => ({ left: (k / 160 * 100) + '%', shift: '-50%', label, color: color || '#9fa2a8' });
+    const marks = [{ ...mark(64, 'left ledge'), shift: '-100%' }, { ...mark(69, 'jump pressed', '#dfe1e5'), shift: '0' }];
+    if (ev.land != null) marks.push({ ...mark(ev.land, 'landed', '#6db083'), shift: '0' });
+    else marks.push({ ...mark(ev.dead, 'fell', '#f57e84'), shift: '0' });
+    const has = s.after && s.grace > 0;
+    const L = (parts, add) => ({ parts: parts.map((x) => Array.isArray(x) ? { t: x[0], c: x[1] } : { t: x, c: TXT }), bg: add === 1 ? '#294436' : 'transparent' });
+    const code = has ? [
+      L([['const ', KEY], ['GRACE_TICKS', PROP], ': ', ['u32', KEY], ' = ', [String(s.grace), NUM], ';'], 1),
+      L(['']),
+      L([['fn ', KEY], ['fixed_update', FN], '(&', ['mut self', KEY], ', input: &Input) {']),
+      L(['    ', ['self', KEY], '.grace = ', ['if ', KEY], ['self', KEY], '.grounded { ', ['GRACE_TICKS', PROP], ' }'], 1),
+      L(['        ', ['else', KEY], ' { ', ['self', KEY], '.grace.saturating_sub(', ['1', NUM], ') };'], 1),
+      L(['    ', ['if ', KEY], 'input.jump_pressed && ', ['self', KEY], '.grace > ', ['0', NUM], ' {'], 1),
+      L(['        ', ['self', KEY], '.velocity.y = Fixed::from_int(', [String(s.jump), NUM], ');']),
+      L(['        ', ['self', KEY], '.grace = ', ['0', NUM], ';'], 1),
+      L(['    }'])
+    ] : [
+      L([['fn ', KEY], ['fixed_update', FN], '(&', ['mut self', KEY], ', input: &Input) {']),
+      L(['    ', ['if ', KEY], 'input.jump_pressed && ', ['self', KEY], '.grounded {']),
+      L(['        ', ['self', KEY], '.velocity.y = Fixed::from_int(', [String(s.after ? s.jump : 8), NUM], ');']),
+      L(['    }'])
+    ];
+    code.forEach((l, i) => { l.n = i + (has ? 12 : 14); });
+    let outcome = ev.land != null ? 'Lands on the second stack at tick ' + ev.land : 'Falls into the sea at tick ' + ev.dead;
+    if (ev.land == null && ev.jumped != null) outcome = 'Jumps, but falls short at tick ' + ev.dead;
+    const num = (e) => Number(e.target.value);
+    const seek = (tick, after) => () => this.halt({ tick, after });
+    const driving = s.session;
+    return {
+      tick: t, coyote: s.grace, jump: s.jump, horizon: seaLine,
+      faces: world(cam, down ? p : null), heroFaces: top,
+      trail: line(cam, cur.path, 0, Math.min(t, end)),
+      ghostTrail: s.after && t > 64 ? line(cam, old.path, 64, Math.min(t, 112)) : 'M0 0',
+      sceneLabel: '3D platformer: the player runs along a sea stack toward a flag on the next one. ' + outcome,
+      outcome, marks, code,
+      driver: driving ? 'Claude is driving' : s.playing ? 'Playing run-14' : 'Paused, yours to scrub',
+      driverColor: driving ? '#e58a6b' : '#9fa2a8',
+      playing: s.playing, notPlaying: !s.playing, playWord: s.playing ? 'Pause' : 'Play', playLabel: s.playing ? 'Pause the run' : 'Play the run',
+      togglePlay: () => { if (s.playing) this.halt({}); else { this.halt({}); this.run(t >= end ? 0 : t, end); } },
+      scrub: (e) => this.halt({ tick: num(e) }),
+      setCoyote: (e) => this.halt({ grace: num(e), after: true }),
+      setJump: (e) => this.halt({ jump: num(e), after: true }),
+      showBefore: () => this.halt({ after: false }), showAfter: () => this.halt({ after: true }),
+      isBefore: !s.after ? 'true' : 'false', isAfter: s.after ? 'true' : 'false',
+      beforeBg: s.after ? 'transparent' : '#2e4d89', afterBg: s.after ? '#2e4d89' : 'transparent',
+      fileColor: has ? '#70aeff' : '#d1d3d9',
+      changeNote: has ? 'Edited by Claude' : 'No changes',
+      editState: s.grace > 0 ? 'jump grace added' : 'change undone', undoWord: s.grace > 0 ? 'Undo' : 'Redo',
+      toggleChange: () => this.halt({ grace: s.grace > 0 ? 0 : 8, after: true }),
+      s1: s.stage >= 1, s2: s.stage >= 2, s3: s.stage >= 3, s4: s.stage >= 4, s5: s.stage >= 5, s6: s.stage >= 6,
+      goBefore: () => { this.halt({ after: false }); this.run(0, 112); }, goPress: seek(69, false),
+      thumbs: [{ faces: this.thumbs[0], label: 'Before, tick 92', go: seek(92, false) }, { faces: this.thumbs[1], label: 'After, tick 92', go: () => this.halt({ tick: 92, after: true, grace: 8, jump: 8 }) }],
+      toggleSession: () => { if (s.session) this.halt({ after: true, grace: 8, tick: 92 }); else this.session(); },
+      sessionWord: s.session ? 'Skip to end' : 'Watch Claude do it',
+      draft: s.draft, type: (e) => this.setState({ draft: e.target.value }),
+      send: () => { const text = s.draft.trim(); if (text) this.setState({ draft: '', sent: s.sent.concat({ text }) }); },
+      sent: s.sent, hasSent: s.sent.length > 0
+    };
+  }
+}
+</script>
+</body>
+</html>

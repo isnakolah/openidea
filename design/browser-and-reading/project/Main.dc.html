@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser pane with Claude testing the API</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#538af9}a:hover{color:#7aa5fb}
+button{font:inherit;color:inherit;cursor:pointer}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+@keyframes ccArrive{0%,8%{transform:translate(-110px,-40px)}30%,100%{transform:translate(0,0)}}
+@keyframes ccPress{0%,36%{transform:scale(1)}40%{transform:scale(.86)}46%,100%{transform:scale(1)}}
+@keyframes ccRing{0%,38%{opacity:0;transform:scale(.3)}42%{opacity:1;transform:scale(.6)}62%,100%{opacity:0;transform:scale(1.6)}}
+.cc{position:absolute;left:50%;top:55%;width:0;height:0;pointer-events:none;z-index:3;animation:ccArrive 3.2s cubic-bezier(.3,0,.2,1) infinite}
+.cc svg{transform-origin:2px 2px;animation:ccPress 3.2s ease-out infinite}
+.cr{position:absolute;left:-14px;top:-14px;width:28px;height:28px;border-radius:14px;background:rgba(217,119,87,.25);border:2px solid #d97757;box-sizing:border-box;animation:ccRing 3.2s ease-out infinite}
+@media (prefers-reduced-motion:reduce){.cc,.cc svg{animation:none}.cr{display:none}}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;display:flex;flex-direction:column;overflow:hidden;position:relative">
+
+<div style="height:40px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 12px">
+<div style="display:flex;gap:8px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#fe5f57"></span><span style="width:12px;height:12px;border-radius:6px;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:6px;background:#28c840"></span></div>
+<div style="display:flex;align-items:center;gap:8px;margin-left:12px"><span style="width:20px;height:20px;border-radius:5px;background:#3871e1;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">VT</span><span style="font-weight:500;color:#dfe1e5">vertical-slice-template</span></div>
+<div style="display:flex;align-items:center;gap:6px;color:#9fa2a8"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="6" r="1.5"/><path d="M4 5v6M12 7.5c0 3-8 1.5-8 3.5"/></svg>chore/assertions-and-snapshots</div>
+<div style="flex:1"></div>
+<button onClick="{{toggleRun}}" aria-haspopup="dialog" aria-expanded="{{runOpen}}" title="VerticalSlice.Api: https" style="height:28px;display:flex;align-items:center;gap:8px;padding:0 10px;border:0;border-radius:6px;background:{{runBtnBg}};color:#dfe1e5">
+<span title="2 running: VerticalSlice.Api, Integration tests" style="display:flex;align-items:center"><span style="width:7px;height:7px;border-radius:4px;background:#6db083;box-shadow:0 0 0 2px {{runBtnBg}};position:relative;z-index:1"></span><span style="width:7px;height:7px;border-radius:4px;background:#d59637;margin-left:-3px"></span></span>
+<span style="font-family:'JetBrains Mono',ui-monospace,monospace;font-size:12.5px">localhost:57293</span>
+<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#538af9" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>
+<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="#9fa2a8" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+</button>
+</div>
+
+<sc-if value="{{runOpen}}" hint-placeholder-val="{{ false }}">
+<div role="dialog" aria-label="Running and configurations" style="position:absolute;top:40px;right:12px;width:380px;z-index:5;background:#26282c;border:1px solid #33353b;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:6px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;font-size:13px">
+<span style="padding:4px 10px 2px;font-size:11.5px;color:#8c8f95">Running · 2</span>
+<div style="border-radius:7px;background:#212a3d;padding:8px 6px 8px 10px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:#6db083;box-shadow:0 0 0 3px rgba(109,176,131,.18)" aria-hidden="true"></span><span style="color:#dfe1e5">VerticalSlice.Api: https</span><span style="flex:1"></span><span style="font-size:11.5px;color:#8c8f95">12 min</span>
+<button aria-label="Restart" title="Restart (⌃R)" style="width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg></button>
+<button aria-label="Stop" title="Stop (⌘F2)" style="width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:2px;background:#f57e84"></span></button></div>
+<a href="#" style="font-family:'JetBrains Mono',monospace;font-size:12px;text-decoration:none;padding-left:15px">https://localhost:57293/swagger</a>
+<div style="display:flex;flex-wrap:nowrap;gap:4px;padding-left:15px;overflow:hidden">
+<button title="Opens in the OpenIDEA browser — change" style="display:flex;align-items:center;gap:4px;height:22px;padding:0 6px;border:0;border-radius:5px;background:#212326;color:#b4b7bd;font-size:11.5px;white-space:nowrap;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>IDE browser</button>
+<button title="Launch profile https, Development — change" style="display:flex;align-items:center;gap:4px;height:22px;padding:0 6px;border:0;border-radius:5px;background:#212326;color:#b4b7bd;font-size:11.5px;white-space:nowrap;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>https</button>
+<button title="Cookies and storage are kept for this project only — manage" style="display:flex;align-items:center;gap:4px;height:22px;padding:0 6px;border:0;border-radius:5px;background:#212326;color:#b4b7bd;font-size:11.5px;white-space:nowrap;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><circle cx="6" cy="6.5" r=".8" fill="currentColor"/><circle cx="10" cy="9.5" r=".8" fill="currentColor"/><circle cx="6.5" cy="10.5" r=".8" fill="currentColor"/></svg>This project</button>
+<button aria-label="Server log" title="Server log" style="display:flex;align-items:center;gap:4px;height:22px;padding:0 6px;border:0;border-radius:5px;background:#212326;color:#b4b7bd;font-size:11.5px;white-space:nowrap;flex-shrink:0"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6"/></svg>Log</button>
+</div>
+</div>
+<div style="border-radius:7px;padding:6px 6px 6px 10px;display:flex;flex-direction:column;gap:5px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:7px;height:7px;border-radius:4px;background:#d59637" aria-hidden="true"></span><span>Integration tests</span><span style="flex:1"></span><span style="font-size:11.5px;color:#8c8f95">48 / 120 · <span style="color:#f57e84">1 failed</span></span>
+<button aria-label="Stop" title="Stop (⌘F2)" style="width:22px;height:22px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><span style="width:8px;height:8px;border-radius:2px;background:#f57e84"></span></button></div>
+<div style="height:3px;border-radius:2px;background:#33353b;margin:0 30px 0 15px"><div style="width:40%;height:3px;border-radius:2px;background:#d59637"></div></div>
+</div>
+<div style="height:1px;background:#33353b;margin:3px 6px"></div>
+<span style="padding:2px 10px;font-size:11.5px;color:#8c8f95">Configurations</span>
+<div role="menuitem" style="display:flex;align-items:center;gap:8px;height:26px;padding:0 10px;border-radius:5px"><span style="color:#6db083;font-weight:600;font-size:10.5px">C#</span>VerticalSlice.Api: http<span style="flex:1"></span><span style="color:#538af9;display:flex"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></span></div>
+<div role="menuitem" style="display:flex;align-items:center;height:26px;padding:0 10px;border-radius:5px;color:#b4b7bd">Edit Configurations…</div>
+</div>
+</sc-if>
+
+<div style="flex:1;min-height:0;display:flex;gap:4px;padding:0 4px 0 0">
+<div style="width:40px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:6px;color:#ced0d6" aria-hidden="true">
+<span style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/></svg></span>
+<span style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="2.5"/><path d="M1 8h4.5M10.5 8H15"/></svg></span>
+<span style="width:28px;height:28px;border-radius:6px;display:flex;align-items:center;justify-content:center;background:#2e4d89"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg></span>
+</div>
+
+<div style="flex:1;min-width:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid #26282c">
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;color:#9fa2a8"><span style="color:#6db083;font-size:10px;font-weight:600">C#</span>ApplicationUser.cs</div>
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:#233558;color:#dfe1e5"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#538af9" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg>Swagger UI — localhost:57293<span style="width:6px;height:6px;border-radius:3px;background:#d97757;margin-left:2px" title="Claude is using this tab"></span></div>
+</div>
+
+<div style="height:42px;flex-shrink:0;display:flex;align-items:center;gap:4px;padding:0 8px;background:{{barBg}};border-bottom:1px solid {{barLine}}">
+<button aria-label="Back" title="Back" style="width:28px;height:28px;border:0;border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M10 3 5 8l5 5"/></svg></button>
+<button aria-label="Forward" title="Forward" style="width:28px;height:28px;border:0;border-radius:6px;background:transparent;color:#5f6269;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m6 3 5 5-5 5"/></svg></button>
+<button aria-label="Reload" title="Reload (⌘R)" style="width:28px;height:28px;border:0;border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5V5h-2.5"/></svg></button>
+<sc-if value="{{driving}}" hint-placeholder-val="{{ true }}">
+<span role="status" style="display:flex;align-items:center;gap:6px;height:28px;padding:0 10px;margin-left:4px;border-radius:6px;background:#3a2a22;color:#e8c3b3;font-size:12.5px;white-space:nowrap"><svg width="12" height="12" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:600;color:#f1d9ce">Claude</b> · 5/7 · clicking Execute</span>
+</sc-if>
+<label style="flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:28px;padding:0 10px;margin:0 4px;border-radius:6px;background:#212326;border:1px solid #33353b">
+<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.5" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5 7V5a3 3 0 0 1 6 0v2"/></svg>
+<span style="position:absolute;width:1px;height:1px;overflow:hidden">Address</span>
+<input value="https://localhost:57293/swagger/index.html" style="flex:1;min-width:0;border:0;background:transparent;color:#d1d3d9;font:inherit;outline:none">
+<span style="font-size:11px;color:#8c8f95">dev cert</span>
+</label>
+<sc-if value="{{driving}}" hint-placeholder-val="{{ true }}">
+<button onClick="{{toggle}}" title="Take over (Esc), or just click or type in the page" style="height:28px;padding:0 10px;border:1px solid #5a4036;border-radius:6px;background:#2b2522;color:#f1d9ce;display:flex;align-items:center;gap:8px;white-space:nowrap">Take over<kbd style="font-family:inherit;font-size:11px;color:#b9958a">Esc</kbd></button>
+</sc-if>
+<sc-if value="{{userDriving}}" hint-placeholder-val="{{ false }}">
+<button onClick="{{toggle}}" title="Claude paused at step 5 and waits for you" style="height:28px;padding:0 10px;border:0;border-radius:6px;background:#3871e1;color:#fff;display:flex;align-items:center;gap:8px;white-space:nowrap">Hand back to Claude<kbd style="font-family:inherit;font-size:11px;opacity:.8">⌘⇧↩</kbd></button>
+</sc-if>
+<button style="height:28px;padding:0 8px;border:1px solid #33353b;border-radius:6px;background:transparent;display:flex;align-items:center;gap:6px;color:#9fa2a8;white-space:nowrap">1280 × 800<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></button>
+<button aria-label="Open Web Inspector" title="Web Inspector (⌥⌘I)" style="width:28px;height:28px;border:0;border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4"/></svg></button>
+<button aria-label="Open in Safari" title="Open in Safari" style="width:28px;height:28px;border:0;border-radius:6px;background:transparent;display:flex;align-items:center;justify-content:center"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M9 2h5v5M14 2 7.5 8.5M12 9.5V14H2V4h4.5"/></svg></button>
+</div>
+
+<div style="flex:1;min-height:0;background:#fafafa;color:#3b4151;position:relative;overflow:hidden;font-family:Inter,system-ui,sans-serif">
+<div style="height:52px;background:#1b1b1b;display:flex;align-items:center;padding:0 28px;gap:12px;color:#fff"><span style="width:22px;height:22px;border-radius:11px;background:#85ea2d"></span><b style="font-weight:600">Swagger</b><span style="flex:1"></span><span style="font-size:12px;color:#bbb">/swagger/v1/swagger.json</span></div>
+<div style="padding:18px 28px 0;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:baseline;gap:10px"><h1 style="margin:0;font-size:24px;font-weight:600;color:#3b4151">VerticalSlice.Api</h1><span style="font-size:11px;padding:2px 6px;border-radius:10px;background:#7d8492;color:#fff">v1</span></div>
+<div style="font-size:15px;font-weight:600;padding:6px 0;border-bottom:1px solid #dadde3">Auth</div>
+<div style="border:1px solid #49cc90;background:#ecfaf4;border-radius:4px">
+<div style="display:flex;align-items:center;gap:12px;padding:7px 10px"><span style="background:#49cc90;color:#fff;font-weight:600;font-size:12px;border-radius:3px;padding:4px 10px;min-width:44px;text-align:center">POST</span><code style="font-size:13px;font-weight:500">/api/v1/auth/password/forgot</code><span style="font-size:12px;color:#6b7280">Request a password-reset email</span></div>
+<div style="padding:10px 14px 14px;background:#fff;border-top:1px solid #49cc90;display:flex;flex-direction:column;gap:10px">
+<div style="font-size:12px;font-weight:600">Request body <span style="font-weight:400;color:#6b7280">application/json</span></div>
+<div class="mono" style="font-size:12px;background:#41444e;color:#fff;border-radius:4px;padding:10px 12px;outline:{{typeRing}};outline-offset:2px">{ "email": "amina.otieno@example.com" }</div>
+<div style="display:flex;align-items:center;gap:10px;position:relative">
+<span style="position:relative;display:block;background:#4990e2;color:#fff;font-weight:600;font-size:13px;border-radius:4px;padding:8px 0;width:420px;text-align:center;box-shadow:{{clickRing}}">Execute<sc-if value="{{driving}}" hint-placeholder-val="{{ true }}"><span class="cc" aria-hidden="true"><svg width="22" height="26" viewBox="0 0 22 26" style="position:absolute;left:-3px;top:-2px;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))"><path d="M3 2v19.5l5.2-4.8 3.6 7.8 3.4-1.5-3.6-7.6H19z" fill="#d97757" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg><span style="position:absolute;left:18px;top:22px;display:flex;align-items:center;gap:5px;background:#d97757;color:#fff;font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)">Claude<span style="font-weight:400;opacity:.9">{{cursorLabel}}</span></span></span></sc-if></span>
+
+</div>
+<div style="font-size:12px;font-weight:600;padding-top:4px">Responses</div>
+<div style="display:flex;gap:24px;font-size:12px"><code style="font-weight:600;color:#1f9d55">202</code><span>Accepted · same response whether or not the account exists</span><span style="color:#6b7280">48 ms</span></div>
+</div>
+</div>
+<div style="border:1px solid #49cc90;background:#ecfaf4;border-radius:4px;display:flex;align-items:center;gap:12px;padding:7px 10px"><span style="background:#49cc90;color:#fff;font-weight:600;font-size:12px;border-radius:3px;padding:4px 10px;min-width:44px;text-align:center">POST</span><code style="font-size:13px;font-weight:500">/api/v1/auth/email/confirm/resend</code></div>
+<div style="border:1px solid #49cc90;background:#ecfaf4;border-radius:4px;display:flex;align-items:center;gap:12px;padding:7px 10px"><span style="background:#49cc90;color:#fff;font-weight:600;font-size:12px;border-radius:3px;padding:4px 10px;min-width:44px;text-align:center">POST</span><code style="font-size:13px;font-weight:500">/api/v1/auth/login</code></div>
+</div>
+</div>
+
+<div style="height:200px;flex-shrink:0;border-top:1px solid #26282c;display:flex;flex-direction:column">
+<div style="height:34px;display:flex;align-items:center;gap:2px;padding:0 8px" role="tablist" aria-label="Page tools">
+<button role="tab" onClick="{{showConsole}}" style="height:26px;padding:0 10px;border:0;border-radius:6px;background:{{consoleTabBg}};color:#dfe1e5">Console <span style="color:#f2c55c">1</span></button>
+<button role="tab" onClick="{{showNetwork}}" style="height:26px;padding:0 10px;border:0;border-radius:6px;background:{{networkTabBg}};color:#dfe1e5">Network <span style="color:#8c8f95">14</span></button>
+<div style="flex:1"></div><span style="font-size:11.5px;color:#73767c">Requests to VerticalSlice.Api link to the code that handled them</span>
+</div>
+<sc-if value="{{isNetwork}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;flex-direction:column;padding:0 8px;font-size:12px">
+<div class="mono" style="display:grid;grid-template-columns:48px minmax(0,1fr) 40px 52px 230px;column-gap:12px;padding:3px 8px;color:#73767c"><span>Method</span><span>URL</span><span>Status</span><span>Time</span><span style="font-family:Inter,sans-serif">Handled by</span></div>
+<sc-for list="{{reqs}}" as="r" hint-placeholder-count="3">
+<div onClick="{{r.pick}}" style="border-radius:6px;background:{{r.bg}};cursor:pointer">
+<div class="mono" style="display:grid;grid-template-columns:48px minmax(0,1fr) 40px 52px 230px;column-gap:12px;align-items:center;height:24px;padding:0 8px;color:#bcbec4"><span>{{r.m}}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{r.url}}</span><span style="color:{{r.stColor}}">{{r.st}}</span><span>{{r.t}}</span>
+<a href="#" title="{{r.file}}" style="font-family:Inter,sans-serif;display:flex;align-items:center;gap:6px;color:{{r.codeColor}};text-decoration:none;overflow:hidden;white-space:nowrap"><span style="font-size:9.5px;font-weight:700;color:{{r.badgeColor}}">{{r.badge}}</span>{{r.code}}<span style="color:#73767c">{{r.arrow}}</span></a></div>
+<sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:8px;padding:2px 8px 8px 68px;color:#9fa2a8;flex-wrap:wrap">
+<span>Endpoint <a href="#" class="mono">{{r.ep}}</a></span><span style="color:#40434a">·</span><span>Handler <a href="#" class="mono">{{r.short}}</a></span><span style="color:#40434a">·</span><span>Trace <span class="mono" style="color:#bcbec4">4bf92f35</span></span>
+<span style="flex:1"></span>
+<button style="height:24px;padding:0 8px;border:1px solid #40434a;border-radius:5px;background:transparent">Open handler</button>
+<button style="height:24px;padding:0 8px;border:1px solid #40434a;border-radius:5px;background:transparent">Server log · {{r.logs}} lines</button>
+<button style="height:24px;padding:0 8px;border:1px solid #40434a;border-radius:5px;background:transparent">Replay in debugger</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{isConsole}}" hint-placeholder-val="{{ false }}">
+<div class="mono" style="font-size:12px;display:flex;flex-direction:column;gap:6px;padding:4px 16px;color:#bcbec4">
+<span><span style="color:#73767c">18:42:07</span>  [HMR] connected</span>
+<span style="color:#f2c55c"><span style="color:#73767c">18:42:09</span>  ⚠ Swagger UI: "deepLinking" is deprecated, use "deepLink"</span>
+<span><span style="color:#73767c">18:42:15</span>  fetch POST /api/v1/auth/password/forgot → 202</span>
+</div>
+</sc-if>
+</div>
+</div>
+
+<div style="width:420px;flex-shrink:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:42px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #26282c"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:600;color:#dfe1e5">Check forgot-password in the browser</b></div>
+<div style="flex:1;min-height:0;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+<div style="align-self:flex-end;max-width:300px;background:#2a4371;color:#dfe1e5;padding:8px 12px;border-radius:10px">Run the API and check forgot-password from Swagger. It must answer the same for a known and an unknown email.</div>
+<div style="display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:#9fa2a8">
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="color:#6db083">✓</span>Started <b style="font-weight:500;color:#d1d3d9">VerticalSlice.Api: https</b></div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="color:#6db083">✓</span>Opened <code style="color:#d1d3d9">localhost:57293/swagger</code></div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="color:#6db083">✓</span>Read page · 42 elements</div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="color:#6db083">✓</span>Clicked <b style="font-weight:500;color:#d1d3d9">Try it out</b></div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0"><span style="color:#6db083">✓</span>Typed the known email into the request body</div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 6px;margin:0 -6px;border-radius:6px;background:#212326;color:#dfe1e5"><span style="color:#d97757">●</span>{{stepLabel}}</div>
+<div style="display:flex;gap:8px;align-items:center;padding:3px 0;color:#5f6269"><span>○</span>Repeat with an unknown email, compare</div>
+</div>
+<div style="border:1px solid #26282c;border-radius:8px;overflow:hidden">
+<div style="height:96px;background:#fafafa;display:flex;flex-direction:column;gap:6px;padding:10px" aria-hidden="true"><span style="height:8px;width:40%;background:#3b4151;border-radius:2px"></span><span style="height:22px;background:#ecfaf4;border:1px solid #49cc90;border-radius:3px"></span><span style="height:14px;width:70%;background:#4990e2;border-radius:2px"></span></div>
+<div style="display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:11.5px;color:#8c8f95"><span>Screenshot · step 4</span><span style="flex:1"></span><a href="#">Open</a></div>
+</div>
+<div style="color:#d1d3d9;line-height:1.55">First run: <code>202</code> in 48 ms, no console errors. Next I'll send an unknown address and compare status and timing.</div>
+</div>
+<div style="margin:0 12px 12px;border:1px solid #33353b;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:10px">
+<span style="color:#73767c">Reply to the agent</span>
+<div style="display:flex;align-items:center;gap:10px;font-size:12px;color:#9fa2a8"><span>Opus 5.5 · High</span><span style="padding:2px 8px;border-radius:5px;border:1px solid #40434a">Browser: localhost only</span><span style="flex:1"></span><button aria-label="Stop" title="Stop" style="width:26px;height:26px;border:0;border-radius:6px;background:#33353b;display:flex;align-items:center;justify-content:center"><span style="width:9px;height:9px;background:#dfe1e5;border-radius:2px"></span></button></div>
+</div>
+</div>
+</div>
+
+<div style="height:28px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:#8c8f95">
+<span>vertical-slice-template › Browser › localhost:57293</span><span style="flex:1"></span><span>Cookies and storage: this project only</span><span>1280 × 800</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { driving: true, tab: 'network', sel: 0, run: true }; }
+  renderVals() {
+    const d = this.state.driving, net = this.state.tab === 'network';
+    return {
+      driving: d, userDriving: !d,
+      barBg: d ? '#231f1d' : 'transparent', barLine: d ? '#3a2a22' : '#26282c',
+      clickRing: 'none',
+      typeRing: 'none',
+      stepLabel: d ? 'Clicking Execute…' : 'Paused, you took over',
+      cursorLabel: 'clicking Execute',
+      runOpen: !!this.state.run, runBtnBg: this.state.run ? '#2e4d89' : '#2a4371', toggleRun: () => this.setState({ run: !this.state.run }),
+      isNetwork: net, isConsole: !net,
+      reqs: [
+        ['POST', '/api/v1/auth/password/forgot', '202', '48 ms', 'PasswordForgotCommand', 'Features.Auth/Commands/PasswordForgotCommand.cs:25', 'AuthEndpoints.cs:95', 'PasswordForgotCommand.cs:25', '3', false],
+        ['POST', '/api/v1/auth/login', '401', '31 ms', 'LoginWithEmailCommand', 'Features.Auth/Commands/LoginWithEmailCommand.cs', 'AuthEndpoints.cs:56', 'LoginWithEmailCommand.cs', '2', false],
+        ['GET', '/swagger/v1/swagger.json', '200', '21 ms', 'Swashbuckle · library', 'Not your code', '', '', '0', true]
+      ].map((r, i) => ({ m: r[0], url: r[1], st: r[2], t: r[3], code: r[4], file: r[5], ep: r[6], short: r[7], logs: r[8],
+        stColor: r[2] === '401' ? '#f57e84' : '#6db083', codeColor: r[9] ? '#73767c' : '#7aa5fb', badge: r[9] ? '' : 'C#', badgeColor: '#6db083', arrow: r[9] ? '' : '↗',
+        open: !r[9] && this.state.sel === i, bg: this.state.sel === i ? '#212a3d' : 'transparent', pick: () => this.setState({ sel: i }) })),
+      networkTabBg: net ? '#2e4d89' : 'transparent', consoleTabBg: net ? 'transparent' : '#2e4d89',
+      toggle: () => this.setState({ driving: !d }),
+      showNetwork: () => this.setState({ tab: 'network' }),
+      showConsole: () => this.setState({ tab: 'console' })
+    };
+  }
+}
+</script>
+</body>
+</html>

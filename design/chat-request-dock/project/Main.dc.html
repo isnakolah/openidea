@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Side chat with the request dock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}a{color:var(--link)}a:hover{color:var(--link);text-decoration:underline}
+.lt{--app:#fff;--elev:#f7f8f9;--frame:#e9eaee;--line:#e9eaee;--edge:#d1d3d9;--ink:#000;--ink2:#5f6269;--mut:#676b79;--acc:#3871e1;--acch:#3061c3;--link:#2f5eb9;--warn:#a56906;--ok:#2d774b;--bad:#b8404b;--hov:#00000012;--btn:#fff;--tab:#e3ebfe;--tabb:#a7c5ff;--kw:#0033b3;--sh:#0073bf;--str:#067d17;--okbg:#f5faf3;--badbg:#fff6f5;--warnbg:#fff6e9;--claude:#c15f3c;--pop:#fff;--shd:0 6px 20px #0000001f;color-scheme:light}
+.dk{--app:#191a1c;--elev:#212326;--frame:#26282c;--line:#2c2e33;--edge:#40434a;--ink:#dfe1e5;--ink2:#b0b3b9;--mut:#9fa2a8;--acc:#3871e1;--acch:#4f83e8;--link:#71a1fe;--warn:#d59637;--ok:#6db083;--bad:#f57e84;--hov:#ffffff17;--btn:#26282c;--tab:#233558;--tabb:#2e4d89;--kw:#cf8e6d;--sh:#d08a4e;--str:#6aab73;--okbg:#203b2a;--badbg:#56272b;--warnbg:#44321d;--claude:#d97757;--pop:#26282c;--shd:0 6px 20px #00000073;color-scheme:dark}
+.ui{font:400 13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.ui button,.ui input,.ui textarea{font:inherit;color:inherit}.ui p,.ui ol,.ui ul{margin:0;padding:0;list-style:none}
+.m{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12px}
+.b{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border:0;border-radius:4px;background:var(--btn);box-shadow:inset 0 0 0 1px var(--edge);cursor:pointer;white-space:nowrap;transition:background 80ms}
+.b:hover{background:color-mix(in srgb,var(--btn) 94%,var(--ink))}.ui .b.p{background:var(--acc);color:#fff;box-shadow:none}.ui .b.p:hover{background:var(--acch)}
+.ui .b.g{background:none;box-shadow:none;color:var(--ink2);padding:0 8px}.ui .b.g:hover{background:var(--hov);color:var(--ink)}
+.ui .b:disabled{background:transparent;color:var(--mut);box-shadow:inset 0 0 0 1px var(--line);cursor:default}
+.k{font:400 11px/1 -apple-system,system-ui,sans-serif;opacity:.75}
+.i{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer;flex:none}.ui .i{color:var(--mut)}.ui .i:hover{background:var(--hov);color:var(--ink)}
+.t{display:inline-flex;align-items:center;gap:7px;height:28px;min-width:0;padding:0 10px 0 8px;border:0;border-radius:6px;background:none;cursor:pointer;white-space:nowrap}.ui .t{color:var(--ink2)}.t:hover{background:var(--hov)}
+.ui .t.on{background:var(--app);box-shadow:inset 0 0 0 1px var(--edge);color:var(--ink);font-weight:600}.ui .req:focus-within .t.on{background:var(--tab);box-shadow:inset 0 0 0 1px var(--tabb)}
+.o{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:10px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}.o:hover{background:var(--hov)}.ui .o.on{background:var(--tab);box-shadow:inset 0 0 0 1px var(--tabb)}
+.r{display:flex;align-items:center;gap:8px;min-height:28px;width:100%;padding:3px 8px;box-sizing:border-box;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}.ui .r{color:var(--ink2)}.r:hover{background:var(--hov)}
+.e{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ui :is(button,input,a):focus-visible{outline:2px solid var(--acc);outline-offset:1px}.req:focus{outline:none}
+.in{animation:dk 140ms cubic-bezier(.2,0,0,1)}@keyframes dk{from{opacity:0;transform:translateX(8px)}}@media(prefers-reduced-motion:reduce){.in{animation:none}}
+.ui .f{height:28px;width:100%;min-width:0;box-sizing:border-box;padding:0 8px;border:0;border-radius:4px;background:var(--app);box-shadow:inset 0 0 0 1px var(--edge)}
+.two{display:flex;gap:8px}.two .b{flex:1;justify-content:center}.q{display:flex;flex-wrap:wrap;justify-content:space-between;margin:-4px -8px -6px}.x{min-height:28px;padding:0 10px 0 12px;border-radius:0}
+.c{display:flex;flex-direction:column;gap:10px;padding:12px;max-height:400px;overflow-y:auto}.ui strong{font-weight:600}.s{font-size:12px;color:var(--ink2)}.cmd{padding:8px 10px;border-radius:6px;background:var(--elev);line-height:1.55;overflow-wrap:anywhere}.st{display:grid;grid-template-columns:14px minmax(0,1fr);gap:8px}.ui .now{color:var(--ink);background:var(--hov)}
+.w{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 7px;border:0;border-radius:6px;background:none;cursor:pointer;white-space:nowrap;font-weight:500;transition:background 80ms}.ui .w{color:var(--ink2);font-size:12px}.ui .w:hover,.ui .w[aria-expanded=true]{background:var(--hov);color:var(--ink)}.w span{font-weight:400;color:var(--mut)}
+.ui .go{width:26px;height:26px;background:var(--acc);color:#fff}.ui .go:hover{background:var(--acch);color:#fff}.ui .hlt{width:26px;height:26px;background:var(--hov);color:var(--ink)}
+.pop{padding:4px;border-radius:10px;background:var(--pop);box-shadow:0 0 0 1px var(--edge),var(--shd)}.mi{display:flex;align-items:center;gap:8px;width:100%;min-height:28px;padding:4px 8px;box-sizing:border-box;border:0;border-radius:5px;background:none;text-align:left;cursor:pointer}.mi:hover{background:var(--hov)}.seg{display:grid;grid-template-columns:repeat(5,1fr);padding:2px;border-radius:6px;background:var(--hov)}.sg{height:24px;padding:0;border:0;border-radius:4px;background:none;font-size:12px!important;cursor:pointer}.ui .sg.on{background:var(--app);box-shadow:0 0 0 1px var(--edge);font-weight:600}
+.ui textarea:focus-visible{outline:none}.frm{border-radius:10px;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;background:var(--app)}.frm:has(textarea:focus){box-shadow:inset 0 0 0 1px var(--acc)}
+.w b{font-weight:500}
+.ft{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}.ft>.g:last-child,.ft>.sp:last-child:not(:first-child){margin-right:-8px}.sp{display:inline-flex}.sp .b:first-child{border-radius:4px 0 0 4px}.sp .b:last-child{width:24px;padding:0;justify-content:center;border-radius:0 4px 4px 0}.ui .sp .p:last-child{box-shadow:inset 1px 0 0 #ffffff4d}.sp .g:first-child{padding-right:4px!important}.lk{padding:0;border:0;background:none;cursor:pointer;font-size:12px!important}.ui .lk{color:var(--link)}.lk:hover{text-decoration:underline}
+.rp{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 6px;box-sizing:border-box;border-radius:6px;list-style:none}summary.rp{cursor:pointer}.rp::-webkit-details-marker{display:none}summary.rp:hover{background:var(--hov)}.cv{display:inline-flex;color:var(--mut);transition:transform 80ms}details[open]>.rp .cv{transform:rotate(90deg)}.ui summary:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.rb{display:flex;flex-direction:column;gap:2px;padding:0 6px 6px 30px;color:var(--ink2)}.rl{display:flex;align-items:baseline;gap:8px;min-height:22px;width:100%;padding:0;border:0;background:none;text-align:left}.ui button.rl{cursor:pointer;color:inherit}.ui button.rl:hover{color:var(--ink)}.lks{display:flex;flex-wrap:wrap;gap:4px 14px;padding-top:4px}
+.fg{flex:none;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}.ad{color:var(--ok)}.rm{color:var(--bad)}.spn{flex:none;width:9px;height:9px;margin:0 2.5px;border-radius:50%;border:1.5px solid var(--edge);border-top-color:var(--acc);animation:sp .9s linear infinite}@keyframes sp{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.spn{animation:none}}
+.shf{display:flex;align-items:center;gap:2px;height:34px;padding:0 4px;margin:1px 1px 0;border-radius:9px 9px 0 0;border-bottom:1px solid var(--line);background:var(--elev)}.bars{display:inline-flex;gap:2px}.bars i{width:8px;height:3px;border-radius:1px;background:var(--edge)}.bars .dn{background:var(--ok)}.bars .nw{background:var(--acc)}.drw{margin:0 1px;padding:6px;border-bottom:1px solid var(--line);background:var(--elev)}
+</style>
+</helmet>
+<div class="{{ rootClass }}" style="width: 1200px; height: 860px; box-sizing: border-box; padding: 6px; background: var(--frame); display: flex; gap: 6px">
+
+<main style="flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: var(--app)">
+  <div style="flex: none; display: flex; align-items: center; height: 38px; padding: 0 6px; border-bottom: 1px solid var(--line)"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px; background: var(--frame)">{{ tabName }}</span><span style="flex: 1"></span><sc-if value="{{ reviewing }}" hint-placeholder-val="{{ false }}"><span class="fg" style="padding-right: 6px">{{ seenText }}</span><button type="button" class="b g" style="height: 26px" onClick="{{ rollFile }}">Roll back file</button><button type="button" class="b p" style="height: 26px; margin-left: 4px" onClick="{{ reviewNext }}">{{ nextLabel }}</button></sc-if></div>
+  <div class="m" style="flex: 1; min-height: 0; overflow: hidden; padding: 8px 0; font-size: 13px; line-height: 22px">
+    <sc-for list="{{ code }}" as="l" hint-placeholder-count="26">
+      <div style="{{ l.style }}"><span style="flex: none; width: 48px; padding-right: 16px; text-align: right; color: var(--mut)">{{ l.n }}</span><span style="white-space: pre"><span style="color: var(--kw)">{{ l.k }}</span>{{ l.t }}</span></div>
+    </sc-for>
+  </div>
+</main>
+
+<aside aria-label="Agents" style="{{ chatStyle }}">
+<header style="flex: none; display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 8px 0 4px; border-bottom: 1px solid var(--line)">
+  <button type="button" class="i" aria-label="Back to sessions" title="Back to sessions"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M9.5 4.5L6 8l3.5 3.5"/></svg></button>
+  <h1 class="e" style="margin: 0; font-size: 13px; font-weight: 600">SHOP-636 Save draft orders</h1>
+  <span style="flex: 1"></span>
+  <span style="flex: none; color: var(--mut); font-size: 12px" aria-live="polite">{{ status }}</span>
+</header>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 12px 14px">
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+  <p style="align-self: flex-end; max-width: 88%; padding: 7px 10px; border-radius: 8px; background: var(--elev)">Let people save an order as a draft and finish it later.</p>
+  <details style="margin: 0 -6px -6px; color: var(--ink2)"><summary class="rp"><span style="flex: 1">Worked 28s</span><span class="cv"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6.5 4.5L10 8l-3.5 3.5"/></svg></span></summary><div class="rb" style="padding-left: 6px"><span>Read 5 files</span><span>Searched for OrderStatus</span><div class="lks"><button type="button" class="lk">Open trace</button></div></div></details>
+  <p style="line-height: 1.55">Orders are written in one step today, so a draft needs somewhere to live before checkout. I need a few things from you.</p>
+  <div style="display: flex; flex-direction: column; margin: 0 -8px">
+    <sc-for list="{{ rows }}" as="row" hint-placeholder-count="5">
+      <button type="button" class="r" onClick="{{ row.go }}"><span style="{{ row.markStyle }}" aria-hidden="true"></span><span class="e" style="flex: 1; color: var(--ink)">{{ row.title }}</span><span class="e" style="flex: none; max-width: 45%; font-size: 12px">{{ row.state }}</span></button>
+    </sc-for>
+  </div>
+  <sc-for list="{{ msgs }}" as="msg" hint-placeholder-count="0"><p style="align-self: flex-end; max-width: 88%; padding: 7px 10px; border-radius: 8px; background: var(--elev)">{{ msg }}</p></sc-for>
+  <sc-if value="{{ testing }}" hint-placeholder-val="{{ false }}"><details style="margin: 0 -6px"><summary class="rp"><span style="display: inline-flex; color: var(--ok)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span style="flex: 1">14 tests passed</span><span class="fg">6s</span><span class="cv"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6.5 4.5L10 8l-3.5 3.5"/></svg></span></summary><div class="rb"><span class="m">dotnet test tests/Orders.Tests</span><div class="lks"><button type="button" class="lk">Open output</button><button type="button" class="lk">Run again</button></div></div></details><p style="line-height: 1.55">I'm adding draft coverage while you go through the rest.</p></sc-if>
+</div>
+</div>
+
+<div style="flex: none; position: relative; padding: 0 8px 8px">
+<div class="frm">
+<div class="shf">
+  <button type="button" class="w" style="min-width: 0" title="Show the plan" aria-expanded="{{ planDrawer }}" onClick="{{ togglePlanDrawer }}"><i class="bars" aria-hidden="true"><i class="dn"></i><i class="nw"></i><i></i><i></i></i><b class="e">Step 2 of 4</b></button>
+  <span style="flex: 1"></span>
+  <button type="button" class="w" style="flex: none" title="Show changed files" aria-expanded="{{ filesDrawer }}" onClick="{{ toggleFiles }}">{{ filesLabel }} <span class="ad" style="color: var(--ok)">{{ added }}</span><span class="rm" style="color: var(--bad)">{{ removed }}</span></button>
+  <button type="button" class="w" style="flex: none; color: var(--link)" onClick="{{ reviewNext }}">{{ reviewLabel }}</button>
+</div>
+<sc-if value="{{ planDrawer }}" hint-placeholder-val="{{ false }}"><div class="drw"><ol>
+  <li class="rp" style="color: var(--mut)"><span style="display: inline-flex; color: var(--ok)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span>Add a Draft status to orders</li><li class="rp"><span class="spn"></span>Split save rules from checkout rules</li><li class="rp" style="color: var(--ink2)"><span style="width: 14px; text-align: center">3</span>Save, list and resume a draft</li><li class="rp" style="color: var(--ink2)"><span style="width: 14px; text-align: center">4</span>Cover all three with tests</li>
+</ol></div></sc-if>
+<sc-if value="{{ filesDrawer }}" hint-placeholder-val="{{ false }}"><div class="drw">
+  <sc-for list="{{ files }}" as="q" hint-placeholder-count="4"><button type="button" class="{{ q.cls }}" aria-current="{{ q.now }}" onClick="{{ q.open }}"><sc-if value="{{ q.seen }}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; color: var(--ok)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span></sc-if><sc-if value="{{ q.unseen }}" hint-placeholder-val="{{ true }}"><span style="flex: none; width: 6px; height: 6px; margin: 0 4px; border-radius: 50%; background: var(--acc)"></span></sc-if><span class="e" style="flex: 1; color: var(--ink)">{{ q.name }}</span><span class="fg"><span class="ad">{{ q.add }}</span> <span class="rm">{{ q.rem }}</span></span></button></sc-for>
+  <div style="display: flex; justify-content: space-between; padding: 4px 6px 2px"><span class="fg">{{ seenText }}</span><button type="button" class="lk">Roll back this turn</button></div>
+</div></sc-if>
+<section class="req" aria-label="Waiting for you" tabindex="-1" ref="{{ dock }}" onKeyDown="{{ onKey }}">
+  <sc-if value="{{ shown }}" hint-placeholder-val="{{ true }}">
+  <div style="margin: 0 1px; padding: 4px 0; background: var(--elev); border-bottom: 1px solid var(--line)">
+    <div style="display: flex; align-items: center; padding: 0 6px 0 4px">
+      <button type="button" class="b g" style="height: 26px" aria-expanded="{{ all }}" onClick="{{ toggleAll }}"><span style="color: var(--ink); font-weight: 600" aria-live="polite">{{ progress }}</span><sc-if value="{{ closed }}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></sc-if><sc-if value="{{ all }}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 9.5L8 6l3.5 3.5"/></svg></sc-if></button>
+      <span style="flex: 1"></span>
+      <button type="button" class="i" aria-label="Hide requests" title="Hide requests" onClick="{{ fold }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4 8h8"/></svg></button>
+    </div>
+    <sc-for list="{{ queue }}" as="w" hint-placeholder-count="2">
+      <button type="button" class="{{ w.cls }}" aria-current="{{ w.current }}" onClick="{{ w.go }}"><span style="{{ w.markStyle }}" aria-hidden="true"></span><span class="e" style="flex: 1">{{ w.title }}</span><span class="e" style="flex: none; max-width: 45%; font-size: 12px; color: var(--mut)">{{ w.side }}</span></button>
+    </sc-for>
+  </div>
+  </sc-if>
+  <sc-if value="{{ folded }}" hint-placeholder-val="{{ false }}">
+  <div style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 11px; background: var(--elev); margin: 0 1px; border-bottom: 1px solid var(--line)">
+    <span style="{{ topDot }}"></span><span class="e" style="flex: 1; font-weight: 600">{{ topTitle }}</span>
+    <span style="flex: none; color: var(--mut); font-size: 12px">{{ left }}</span>
+    <button type="button" class="i" aria-label="Show requests" title="Show requests" onClick="{{ unfold }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 9.5L8 6l3.5 3.5"/></svg></button>
+  </div>
+  </sc-if>
+  <sc-if value="{{ receipt }}" hint-placeholder-val="{{ false }}">
+  <div style="display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 11px; background: var(--elev); margin: 0 1px; border-bottom: 1px solid var(--line)">
+    <span style="display: inline-flex; color: var(--ok)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span class="e" style="flex: 1">{{ doneText }}</span>
+    <button type="button" class="b g" style="height: 24px" onClick="{{ review }}">Show</button>
+    <button type="button" class="i" aria-label="Dismiss" title="Dismiss" onClick="{{ clear }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vCmd }}" hint-placeholder-val="{{ true }}">
+  <div class="in c">
+    <div><strong>Run the order tests?</strong><br><span class="s" style="color: var(--warn)">Claude is paused until you answer</span></div>
+    <div class="m cmd"><span style="color: var(--sh)">dotnet</span> test tests/Orders.Tests --filter <span style="color: var(--str)">"Category=Drafts"</span></div>
+    <div class="ft"><span class="sp"><button type="button" class="b p" onClick="{{ allow }}">Allow once <span class="k">↵</span></button><button type="button" class="b p" aria-label="More ways to allow" title="More ways to allow" aria-expanded="{{ yesOpen }}" onClick="{{ toggleYes }}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button></span><span class="sp"><button type="button" class="b g" onClick="{{ decline }}">Decline</button><button type="button" class="b g" aria-label="More ways to decline" title="More ways to decline" aria-expanded="{{ noOpen }}" onClick="{{ toggleNo }}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button></span></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vStore }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <strong>Where should a draft order live?</strong>
+    <div role="group" aria-label="Where should a draft order live?" style="display: flex; flex-direction: column; gap: 1px; margin: 0 -8px">
+      <sc-for list="{{ stores }}" as="s" hint-placeholder-count="3">
+        <button type="button" class="{{ s.cls }}" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}"><span class="k" style="text-align: center">{{ s.n }}</span><span><span style="font-weight: 500">{{ s.label }}</span><sc-if value="{{ s.rec }}" hint-placeholder-val="{{ false }}"><span class="s" style="margin-left: 6px; color: var(--ok)">Recommended</span></sc-if><br><span class="s">{{ s.about }}</span></span></button>
+      </sc-for>
+    </div>
+    <input type="text" class="f" aria-label="Another answer" value="{{ other }}" onChange="{{ onOther }}" onKeyDown="{{ otherKey }}" placeholder="Or type another answer">
+    <div class="ft"><button type="button" class="b p" disabled="{{ noStore }}" onClick="{{ sendStore }}">Answer <span class="k">↵</span></button><button type="button" class="b g" onClick="{{ skip }}">Skip <span class="k">esc</span></button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vPlan }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <div style="display: flex; align-items: center"><strong style="flex: 1">Build it this way?</strong><button type="button" class="b g" style="height: 22px; margin-right: -8px">Open in editor</button></div>
+    <ol style="display: flex; flex-direction: column; gap: 6px">
+      <li class="st"><span class="s">1</span><span>Add a Draft status to orders<br><a class="m" href="#">Order.cs</a></span></li>
+      <li class="st"><span class="s">2</span><span>Split save rules from checkout rules<br><a class="m" href="#">OrderValidator.cs</a></span></li>
+      <li class="st"><span class="s">3</span><span>Save, list and resume a draft<br><a class="m" href="#">OrdersController.cs</a></span></li>
+      <li class="st"><span class="s">4</span><span>Cover all three with tests<br><a class="m" href="#">DraftTests.cs</a></span></li>
+    </ol>
+    <sc-if value="{{ planAsk }}" hint-placeholder-val="{{ true }}"><div class="ft"><button type="button" class="b p" onClick="{{ approve }}">Approve plan <span class="k">↵</span></button><button type="button" class="b g" onClick="{{ change }}">Change…</button></div></sc-if>
+    <sc-if value="{{ planEdit }}" hint-placeholder-val="{{ false }}">
+      <input type="text" class="f" aria-label="What should change" value="{{ note }}" onChange="{{ onNote }}" onKeyDown="{{ noteKey }}" ref="{{ noteRef }}" placeholder="What should change?">
+      <div class="ft"><button type="button" class="b p" disabled="{{ noNote }}" onClick="{{ sendNote }}">Send <span class="k">↵</span></button><button type="button" class="b g" onClick="{{ back }}">Back <span class="k">esc</span></button></div>
+    </sc-if>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vFind }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <strong>Which of these should Claude fix?</strong>
+    <div style="display: flex; flex-direction: column; gap: 1px; margin: 0 -8px">
+      <sc-for list="{{ finds }}" as="f" hint-placeholder-count="3">
+        <label style="display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; padding: 5px 8px; border-radius: 6px; cursor: pointer"><input type="checkbox" checked="{{ f.on }}" onChange="{{ f.toggle }}" style="margin: 3px 0 0; width: 14px; height: 14px; justify-self: center; accent-color: var(--acc)"><span>{{ f.text }}<br><span style="{{ f.sevStyle }}">{{ f.sev }}</span><span class="m" style="margin-left: 8px; color: var(--link)">{{ f.at }}</span></span></label>
+      </sc-for>
+    </div>
+    <div class="ft"><button type="button" class="b p" disabled="{{ noFinds }}" onClick="{{ fix }}">{{ fixLabel }} <span class="k">↵</span></button><button type="button" class="b g" onClick="{{ skip }}">Skip all <span class="k">esc</span></button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vRun }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <div><strong>Commands for you to run</strong><br><span class="s">In your terminal, in order</span></div>
+    <div style="border-radius: 6px; background: var(--elev); padding: 3px 4px 3px 10px">
+      <sc-for list="{{ cmds }}" as="c" hint-placeholder-count="3">
+        <div style="display: flex; align-items: center; gap: 6px; min-height: 30px"><span class="m" style="flex: 1; min-width: 0; padding: 4px 0; overflow-wrap: anywhere"><span style="color: var(--sh)">{{ c.bin }}</span> {{ c.args }}</span><span style="{{ c.noteStyle }}" aria-live="polite">{{ c.note }}</span><button type="button" class="i" aria-label="{{ c.aria }}" title="{{ c.aria }}" onClick="{{ c.run }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M5 3.5l7 4.5-7 4.5z"/></svg></button></div>
+      </sc-for>
+    </div>
+    <div class="ft"><button type="button" class="b p" disabled="{{ busy }}" onClick="{{ runMain }}">{{ runLabel }} <span class="k">↵</span></button><button type="button" class="b g" onClick="{{ skip }}">Not now <span class="k">esc</span></button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vCommit }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <div><strong>Make these 2 commits?</strong><br><span class="s">On shop-636-draft-orders</span></div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 8px"><span style="display: inline-flex; color: var(--mut)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="8" cy="8" r="2.5"/><path d="M2 8h3.5M10.5 8H14"/></svg></span><span class="e" style="flex: 1">Add a draft status to orders</span><span class="s">3 files</span></div>
+      <div style="display: flex; align-items: center; gap: 8px"><span style="display: inline-flex; color: var(--mut)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><circle cx="8" cy="8" r="2.5"/><path d="M2 8h3.5M10.5 8H14"/></svg></span><span class="e" style="flex: 1">Split order validation</span><span class="s">2 files</span></div>
+    </div>
+    <div class="ft"><span class="sp"><button type="button" class="b p" onClick="{{ commit }}">Commit <span class="k">↵</span></button><button type="button" class="b p" aria-label="More ways to commit" title="More ways to commit" aria-expanded="{{ yesOpen }}" onClick="{{ toggleYes }}"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M4.5 6.5L8 10l3.5-3.5"/></svg></button></span><button type="button" class="b g" onClick="{{ skip }}">Not now <span class="k">esc</span></button></div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ vDone }}" hint-placeholder-val="{{ false }}">
+  <div class="in c">
+    <div><strong>{{ curTitle }}</strong><br><span class="s">{{ curAnswer }}</span></div>
+    <div class="ft">
+      <sc-if value="{{ hasNext }}" hint-placeholder-val="{{ false }}"><button type="button" class="b p" onClick="{{ goNext }}">Next waiting</button></sc-if>
+      <sc-if value="{{ canChange }}" hint-placeholder-val="{{ true }}"><button type="button" class="b g" onClick="{{ reopen }}">Change answer</button></sc-if>
+      <sc-if value="{{ isFixed }}" hint-placeholder-val="{{ false }}"><span class="s">Already ran</span></sc-if>
+    </div>
+  </div>
+  </sc-if>
+</section>
+
+<div style="margin: 0 1px 1px; border-top: 1px solid var(--line)" onKeyDown="{{ composerKey }}">
+  <textarea aria-label="Message Claude" rows="1" value="{{ text }}" onChange="{{ onText }}" placeholder="Reply to Claude" style="display: block; width: 100%; height: 44px; box-sizing: border-box; padding: 12px 12px 4px; border: 0; background: none; resize: none; outline: none"></textarea>
+  <div style="display: flex; align-items: center; gap: 1px; padding: 4px 6px 6px">
+    <button type="button" class="i" style="width: 26px; height: 26px" aria-label="Add context" title="Add context" aria-expanded="{{ plusOpen }}" onClick="{{ togglePlus }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 3.5v9M3.5 8h9"/></svg></button>
+    <button type="button" class="w" style="flex: none" title="Model and effort" aria-expanded="{{ modelOpen }}" onClick="{{ toggleModel }}">{{ model }} <span>{{ effort }}</span></button>
+    <button type="button" class="w" title="What Claude can do without asking" aria-expanded="{{ modeOpen }}" style="min-width: 0" onClick="{{ toggleMode }}"><b class="e">{{ mode }}</b></button>
+    <span style="flex: 1"></span>
+    <sc-if value="{{ empty }}" hint-placeholder-val="{{ true }}"><button type="button" class="i" style="width: 26px; height: 26px; margin-right: 4px" aria-label="Dictate" title="Dictate"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.8 7.8a4.2 4.2 0 008.4 0M8 12v2"/></svg></button><button type="button" class="i hlt" aria-label="Stop Claude" title="Stop Claude"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" fill="currentColor" stroke="none"/></svg></button></sc-if>
+    <sc-if value="{{ hasText }}" hint-placeholder-val="{{ false }}"><button type="button" class="i" style="width: 26px; height: 26px; margin-right: 4px" aria-label="Improve prompt" title="Improve prompt"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M6.5 3.5l1.1 2.900 2.900 1.100-2.900 1.100-1.100 2.900-1.100-2.900-2.900-1.100 2.900-1.100zM12 9.500l.6 1.400 1.400.6-1.400.6-.6 1.400-.6-1.400-1.400-.6 1.400-.6z"/></svg></button><button type="button" class="i go" aria-label="Send" title="Send" onClick="{{ sendText }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M8 13V3.5M4 7.5l4-4 4 4"/></svg></button></sc-if>
+  </div>
+</div>
+</div>
+<sc-if value="{{ yesOpen }}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; left: 20px; bottom: 133px; width: 220px; box-sizing: border-box"><sc-for list="{{ yesItems }}" as="o" hint-placeholder-count="2"><button type="button" class="mi" onClick="{{ o.pick }}"><span style="flex: 1">{{ o.name }}</span><span class="k">{{ o.key }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ noOpen }}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; right: 20px; bottom: 133px; width: 190px; box-sizing: border-box"><sc-for list="{{ noItems }}" as="o" hint-placeholder-count="2"><button type="button" class="mi" onClick="{{ o.pick }}"><span style="flex: 1">{{ o.name }}</span><span class="k">{{ o.key }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ plusOpen }}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; left: 12px; bottom: 46px; width: 220px">
+  <button type="button" class="mi" onClick="{{ close }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12.500 7.500l-4.700 4.700a2.700 2.700 0 01-3.800-3.800l5-5a1.800 1.800 0 012.500 2.500l-4.900 4.900a.9.9 0 01-1.200-1.200l4.300-4.300"/></svg><span style="flex: 1">Reference a file</span><span class="k">@</span></button><button type="button" class="mi" onClick="{{ close }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><rect x="2.500" y="3" width="11" height="10" rx="1.500"/><circle cx="6" cy="6.500" r="1"/><path d="M3 11.500l3-2.500 2 1.500 2.500-2.500 3 2.800"/></svg> Attach image</button><button type="button" class="mi" onClick="{{ close }}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2.500 9.500h3l1 1.500h3l1-1.500h3M2.500 9.500l2-6h7l2 6v3.500h-11z"/></svg> Stash draft</button>
+</div></sc-if>
+<sc-if value="{{ modelOpen }}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; left: 12px; bottom: 46px; width: 276px; box-sizing: border-box">
+  <sc-for list="{{ models }}" as="o" hint-placeholder-count="4"><button type="button" class="mi" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}"><span style="flex: 1">{{ o.name }}</span><sc-if value="{{ o.on }}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; color: var(--acc)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span></sc-if></button></sc-for>
+  <div style="margin: 4px 0 0; padding: 8px 8px 6px; border-top: 1px solid var(--line)"><div class="s" style="margin-bottom: 6px">Effort</div><div class="seg" role="group" aria-label="Effort"><sc-for list="{{ efforts }}" as="o" hint-placeholder-count="5"><button type="button" class="{{ o.cls }}" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}">{{ o.name }}</button></sc-for></div></div>
+  <div style="padding: 4px 0 0"><label class="mi"><span style="flex: 1">Fast</span><input type="checkbox" style="margin: 0; accent-color: var(--acc)"></label><label class="mi"><span style="flex: 1">Ultracode</span><input type="checkbox" style="margin: 0; accent-color: var(--acc)"></label></div>
+</div></sc-if>
+<sc-if value="{{ modeOpen }}" hint-placeholder-val="{{ false }}"><div class="pop" style="position: absolute; left: 12px; bottom: 46px; width: 276px; box-sizing: border-box">
+  <sc-for list="{{ modes }}" as="o" hint-placeholder-count="4"><button type="button" class="mi" aria-pressed="{{ o.on }}" onClick="{{ o.pick }}"><span style="flex: 1">{{ o.name }}<br><span class="s">{{ o.about }}</span></span><sc-if value="{{ o.on }}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; color: var(--acc)"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M3.5 8.5l3 3 6-7"/></svg></span></sc-if></button></sc-for>
+</div></sc-if>
+</div>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["light","dark"],"default":"light"},"chat":{"editor":"range","min":300,"max":520,"step":10,"unit":"px","default":400},"$preview":{"width":1200,"height":860}}'>
+const ITEMS = {
+  cmd: { label: 'Run tests', title: 'Run the order tests', blocking: true },
+  store: { label: 'Draft storage', title: 'Where a draft order lives' },
+  plan: { label: 'Plan', title: 'Plan in 4 steps' },
+  find: { label: 'Findings', title: 'Review findings' },
+  run: { label: 'Commands', title: '3 commands to run' },
+  commit: { label: 'Commit', title: '2 planned commits' }
+};
+const STORES = [
+  { id: 'a', label: 'In the orders table', about: 'One migration. Resuming is just an edit.', rec: true },
+  { id: 'b', label: 'In a separate drafts table', about: 'Orders stay strict. Checkout copies the draft across.' },
+  { id: 'c', label: 'In the browser', about: 'No migration, but only on that device.' }
+];
+const FINDS = [
+  { id: 'f1', sev: 'High', tone: 'bad', text: 'A draft without a customer crashes the total', at: 'OrderService.cs:84' },
+  { id: 'f2', sev: 'Medium', tone: 'warn', text: 'The order list loads every line for each row', at: 'OrderQueries.cs:31' },
+  { id: 'f3', sev: 'Low', tone: 'ink2', text: 'Two status names differ only by case', at: 'OrderStatus.cs:12' }
+];
+const CMDS = [
+  { id: 'c1', bin: 'dotnet', args: 'ef migrations add DraftOrders' },
+  { id: 'c2', bin: 'dotnet', args: 'ef database update' },
+  { id: 'c3', bin: 'dotnet', args: 'run --project src/Shop.Api' }
+];
+const DIFFS = [
+  { name: 'OrderStatus.cs', at: 8, lines: [' public enum OrderStatus', ' {', '-    Pending = 0,', '+    Draft = 0,', '+    Pending = 1,', '     Paid = 2,', '     Shipped = 3', ' }'] },
+  { name: 'Order.cs', at: 14, lines: [' public class Order', ' {', '-    public Guid CustomerId { get; set; }', '+    public Guid? CustomerId { get; set; }', '+    public bool IsDraft => Status == OrderStatus.Draft;', '     public string Reference { get; }', '     public OrderStatus Status { get; set; }'] },
+  { name: 'OrderValidator.cs', at: 21, lines: [' public void ThrowIfInvalid(Order order)', ' {', '+    ThrowIfCannotSave(order);', '+    if (order.IsDraft) return;', '+', '     if (order.Lines.Count == 0)', '         throw new EmptyOrderException(order.Id);', ' }', '+', '+private static void ThrowIfCannotSave(Order order) =>', '+    ArgumentException.ThrowIfNullOrEmpty(order.Reference);'] },
+  { name: 'DraftTests.cs', at: 1, lines: ['+public class DraftTests', '+{', '+    [Fact]', '+    public void A_draft_needs_no_customer()', '+    {', '+        var order = new Order("A-17") { Status = OrderStatus.Draft };', '+        new OrderValidator().ThrowIfInvalid(order);', '+    }', '+}'] }
+];
+const MODES = [
+  { name: 'Default', about: 'Ask before edits and commands' },
+  { name: 'Accept edits', about: 'Edit files without asking' },
+  { name: 'Plan', about: 'Plan before making changes' },
+  { name: 'Auto', about: 'Claude decides what needs asking' },
+  { name: 'Bypass permissions', about: 'Never ask' }
+];
+const CODE = [
+  ['public async ', 'Task<Order> PlaceAsync(NewOrder input)'], ['', '{'],
+  ['    var ', 'customer = await _customers.FindAsync(input.CustomerId);'], ['    var ', 'order = new Order(input.Reference);'], ['', ''],
+  ['    foreach ', '(var line in input.Lines)'], ['', '    {'], ['        ', 'order.Add(line.ProductId, line.Quantity, line.Price);'], ['', '    }'], ['', ''],
+  ['', '    _validator.ThrowIfInvalid(order);'], ['', ''],
+  ['', '    order.Total = order.Subtotal - customer.Discount;'], ['', '    order.Status = OrderStatus.Pending;'], ['', ''],
+  ['', '    _db.Orders.Add(order);'], ['    await ', '_db.SaveChangesAsync();'], ['    return ', 'order;'], ['', '}'], ['', ''],
+  ['public ', 'Task<Order?> FindAsync(Guid id) =>'], ['', '    _db.Orders'], ['', '        .Include(o => o.Lines)'], ['', '        .FirstOrDefaultAsync(o => o.Id == id);']
+];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { list: ['cmd', 'store', 'plan', 'find', 'run'], cur: 'cmd', ans: {}, all: false, drawer: null, view: null, seen: {}, rolled: {}, menu: null, text: '', msgs: [], model: 'Opus 5.5', effort: 'High', mode: 'Auto', store: null, other: '', picks: { f1: true, f2: true }, ran: {}, min: false, gone: false, planEdit: false, note: '' };
+    this.dock = { current: null };
+    this.noteRef = { current: null };
+    this.timers = [];
+    this.lock = 0;
+  }
+  componentDidUpdate() {
+    if (this.want && this.dock.current) { this.want = false; this.dock.current.focus({ preventScroll: true }); }
+    if (this.wantNote && this.noteRef.current) { this.wantNote = false; this.noteRef.current.focus({ preventScroll: true }); }
+  }
+  componentWillUnmount() { this.timers.forEach(clearTimeout); }
+  nextOpen(from, ans, list) {
+    const i = list.indexOf(from);
+    const around = list.slice(i + 1).concat(list.slice(0, i + 1)).filter((id) => !ans[id]);
+    return around.find((id) => ITEMS[id].blocking) || around[0] || null;
+  }
+  answer(text, no, fixed) {
+    if (Date.now() < this.lock) return;
+    const { cur, list } = this.state;
+    const ans = { ...this.state.ans, [cur]: { text, no: !!no, fixed: !!fixed } };
+    this.lock = Date.now() + 300;
+    this.want = true;
+    const next = this.nextOpen(cur, ans, list);
+    this.setState({ ans, cur: next || cur, min: !next, menu: null, planEdit: false });
+    if (cur === 'cmd' && !no && !list.includes('commit')) this.timers.push(setTimeout(() => this.setState((s) => {
+      const done = s.list.every((id) => s.ans[id]);
+      return { list: s.list.concat('commit'), cur: done ? 'commit' : s.cur, min: done ? false : s.min, gone: false };
+    }), 2200));
+  }
+  go(id) { this.want = true; this.setState({ cur: id, min: false, gone: false, menu: null, planEdit: false }); }
+  runCmd(id, then) {
+    this.setState((s) => ({ ran: { ...s.ran, [id]: 'running' } }));
+    this.timers.push(setTimeout(() => { this.setState((s) => ({ ran: { ...s.ran, [id]: 'ok' } })); if (then) then(); }, 900));
+  }
+  runAll() {
+    const rest = CMDS.filter((c) => !this.state.ran[c.id]);
+    const step = (i) => { if (rest[i]) this.runCmd(rest[i].id, () => step(i + 1)); };
+    step(0);
+  }
+  renderVals() {
+    const s = this.state, cur = s.cur, a = s.ans[cur];
+    const open = s.list.filter((id) => !s.ans[id]);
+    const blocked = open.some((id) => ITEMS[id].blocking);
+    const shown = !s.min, is = (id) => shown && cur === id && !a;
+    const dot = (id) => ITEMS[id].blocking
+      ? 'flex: none; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; background: var(--warn)'
+      : 'flex: none; box-sizing: border-box; width: 8px; height: 8px; margin: 0 3px; border-radius: 50%; border: 1.5px solid var(--mut)';
+    const say = (id) => s.ans[id] ? s.ans[id].text : 'Waiting below';
+    const picked = FINDS.filter((f) => s.picks[f.id]);
+    const ranN = CMDS.filter((c) => s.ran[c.id] === 'ok').length;
+    const busy = CMDS.some((c) => s.ran[c.id] === 'running');
+    const skip = () => this.answer('Skipped', true);
+    const allow = () => this.answer('Allowed once', false, true);
+    const always = () => this.answer('Always allowed', false, true);
+    const decline = () => this.answer('Declined', true, true);
+    const stop = () => this.answer('Declined and stopped', true, true);
+    const approve = () => this.answer('Approved');
+    const change = () => { this.wantNote = true; this.setState({ planEdit: true }); };
+    const back = () => { this.want = true; this.setState({ planEdit: false }); };
+    const sendNote = () => s.note.trim() && this.answer('Asked for changes');
+    const commit = () => this.answer('Committed', false, true);
+    const commitPush = () => this.answer('Committed and pushed', false, true);
+    const store = STORES.find((x) => x.id === s.store);
+    const sendStore = () => { const t = s.other.trim() || (store && store.label); if (t) this.answer(t); };
+    const pick = (id) => this.setState({ store: id, other: '' });
+    const fix = () => picked.length && this.answer('Fix ' + picked.length + ' of ' + FINDS.length);
+    const toggle = (id) => this.setState((p) => ({ picks: { ...p.picks, [id]: !p.picks[id] } }));
+    const runMain = () => { if (busy) return; if (ranN === CMDS.length) this.answer('Output shared', false, true); else this.runAll(); };
+    const next = this.nextOpen(cur, s.ans, s.list);
+    const top = open.find((id) => ITEMS[id].blocking) || (s.ans[cur] ? next : cur) || cur;
+    const keys = { cmd: [allow, always, decline], store: STORES.map((x) => () => pick(x.id)), plan: [approve, change], find: FINDS.map((f) => () => toggle(f.id)), run: CMDS.map((c) => () => !busy && this.runCmd(c.id)), commit: [commit, commitPush] };
+    const enter = { cmd: allow, store: sendStore, plan: approve, find: fix, run: runMain, commit };
+    const move = (d) => this.go(s.list[(s.list.indexOf(cur) + d + s.list.length) % s.list.length]);
+    const onKey = (e) => {
+      const tag = e.target.tagName;
+      if (e.metaKey || e.ctrlKey || e.altKey || (tag === 'INPUT' && e.target.type === 'text')) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); move(1); return; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); return; }
+      if (e.key === 'Escape' && s.menu) { e.preventDefault(); this.setState({ menu: null }); return; }
+      if (a || s.min || Date.now() < this.lock) return;
+      const n = Number(e.key);
+      if (n >= 1 && keys[cur][n - 1]) { e.preventDefault(); keys[cur][n - 1](); }
+      else if (e.key === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); enter[cur](); }
+      else if (e.key === 'Escape') { e.preventDefault(); if (cur === 'cmd') stop(); else if (s.planEdit) back(); else if (cur !== 'plan') skip(); }
+    };
+    const files = DIFFS.filter((f) => !s.rolled[f.name]), unseen = files.filter((f) => !s.seen[f.name]), viewed = files.find((f) => f.name === s.view);
+    const count = (f, c) => f.lines.filter((l) => l[0] === c).length, total = (c) => files.reduce((n, f) => n + count(f, c), 0);
+    const openFile = (f) => this.setState({ view: f.name, seen: { ...s.seen, [f.name]: true }, drawer: 'files' });
+    const open1 = (id) => () => this.setState({ menu: s.menu === id ? null : id });
+    const sendText = () => { const t = s.text.trim(); if (t) this.setState({ msgs: s.msgs.concat(t), text: '' }); };
+    const i0 = s.list.indexOf(cur);
+    const others = s.list.slice(i0 + 1).concat(s.list.slice(0, i0)).filter((id) => !s.ans[id]).sort((x, y) => !!ITEMS[y].blocking - !!ITEMS[x].blocking);
+    const mark = (id) => s.ans[id] ? (s.ans[id].no ? 'flex: none; width: 8px; height: 2px; margin: 0 4px; background: var(--mut)' : 'flex: none; width: 8px; height: 8px; margin: 0 4px; border-radius: 50%; background: var(--ok)') : dot(id).replace('0 3px', '0 4px');
+    return {
+      rootClass: 'ui ' + ((this.props.theme ?? 'light') === 'dark' ? 'dk' : 'lt'),
+      dock: this.dock, noteRef: this.noteRef, onKey,
+      status: blocked ? 'Paused for you' : 'Working',
+      testing: !!s.ans.cmd && !s.ans.cmd.no,
+      rows: s.list.map((id) => ({ title: ITEMS[id].title, state: say(id), markStyle: mark(id), go: () => this.go(id) })),
+      progress: (s.list.length - open.length) + ' of ' + s.list.length + ' answered',
+      all: s.all, closed: !s.all, toggleAll: () => this.setState({ all: !s.all }),
+      queue: s.all
+        ? s.list.map((id) => ({ title: ITEMS[id].title, side: s.ans[id] ? s.ans[id].text : id === cur ? 'Now' : '', cls: 'r x' + (id === cur ? ' now' : ''), current: id === cur ? 'true' : undefined, markStyle: mark(id), go: () => this.go(id) }))
+        : others.slice(0, 2).map((id, i) => ({ title: ITEMS[id].title, side: i === 0 ? 'Next' : others.length > 2 ? (others.length - 2) + ' more' : '', cls: 'r x', markStyle: mark(id), go: () => this.go(id) })),
+      text: s.text, empty: !s.text.trim(), hasText: !!s.text.trim(), msgs: s.msgs, model: s.model, effort: s.effort, mode: s.mode,
+      onText: (e) => this.setState({ text: e.target.value }), sendText, close: () => this.setState({ menu: null }),
+      composerKey: (e) => { if (e.key === 'Escape' && s.menu) { e.stopPropagation(); this.setState({ menu: null }); } else if (e.key === 'Enter' && !e.shiftKey && e.target.tagName === 'TEXTAREA') { e.preventDefault(); sendText(); } },
+      yesOpen: s.menu === 'yes' && shown && !a, noOpen: s.menu === 'no' && shown && !a, toggleYes: open1('yes'), toggleNo: open1('no'),
+      yesItems: cur === 'commit' ? [{ name: 'Commit', key: '1', pick: commit }, { name: 'Commit and push', key: '2', pick: commitPush }] : [{ name: 'Allow once', key: '1', pick: allow }, { name: 'Always allow dotnet …', key: '2', pick: always }],
+      noItems: [{ name: 'Decline', key: '3', pick: decline }, { name: 'Decline and stop', key: 'esc', pick: stop }],
+      plusOpen: s.menu === 'plus', modelOpen: s.menu === 'model', modeOpen: s.menu === 'mode', togglePlus: open1('plus'), toggleModel: open1('model'), toggleMode: open1('mode'),
+      models: ['Fable 5.2', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5'].map((name) => ({ name, on: s.model === name, pick: () => this.setState({ model: name, menu: null }) })),
+      efforts: [['Low', 'Low'], ['Medium', 'Med'], ['High', 'High'], ['X-High', 'X-High'], ['Max', 'Max']].map(([id, name]) => ({ name, on: s.effort === id, cls: 'sg' + (s.effort === id ? ' on' : ''), pick: () => this.setState({ effort: id }) })),
+      modes: MODES.map((o) => ({ ...o, on: s.mode === o.name, pick: () => this.setState({ mode: o.name, menu: null }) })),
+      planDrawer: s.drawer === 'plan', filesDrawer: s.drawer === 'files', togglePlanDrawer: () => this.setState({ drawer: s.drawer === 'plan' ? null : 'plan' }), toggleFiles: () => this.setState({ drawer: s.drawer === 'files' ? null : 'files' }),
+      filesLabel: files.length + (files.length === 1 ? ' file' : ' files'), added: '+' + total('+'), removed: '−' + total('-'),
+      files: files.map((f) => ({ name: f.name, add: '+' + count(f, '+'), rem: count(f, '-') ? '−' + count(f, '-') : '', cls: 'r' + (s.view === f.name ? ' now' : ''), now: s.view === f.name ? 'true' : undefined, seen: !!s.seen[f.name], unseen: !s.seen[f.name], open: () => openFile(f) })),
+      seenText: files.length - unseen.length + ' of ' + files.length + ' reviewed', reviewing: !!viewed, tabName: viewed ? viewed.name : 'OrderService.cs',
+      reviewLabel: unseen.length ? 'Review' : 'Reviewed', nextLabel: unseen.length ? 'Next file' : 'Done',
+      reviewNext: () => unseen.length ? openFile(unseen[0]) : this.setState({ view: null, drawer: null }),
+      rollFile: () => this.setState({ rolled: { ...s.rolled, [viewed.name]: true }, view: null }),
+      code: viewed ? viewed.lines.map((l, i) => ({ n: viewed.at + i, k: l[0] === ' ' ? '  ' : l[0] + ' ', t: l.slice(1), style: 'display: flex;' + (l[0] === '+' ? ' background: var(--okbg)' : l[0] === '-' ? ' background: var(--badbg)' : '') }))
+        : CODE.map((c, i) => ({ n: 72 + i, k: c[0], t: c[1], style: 'display: flex;' + (72 + i === 84 && is('find') ? ' background: var(--badbg)' : '') })),
+      chatStyle: 'flex: none; width: ' + (this.props.chat ?? 400) + 'px; display: flex; flex-direction: column; border-radius: 10px; overflow: hidden; background: var(--app)',
+      review: () => { this.setState({ all: true }); this.go(cur); },
+      left: open.length + ' left',
+      shown, folded: s.min && open.length > 0, receipt: s.min && !open.length && !s.gone,
+      fold: () => this.setState({ min: true }), clear: () => this.setState({ gone: true }),
+      unfold: () => this.go(top),
+      topDot: dot(top), topTitle: ITEMS[top].title, topBlocks: !!ITEMS[top].blocking && !s.ans[top],
+      doneText: s.list.length + ' requests answered',
+      vCmd: is('cmd'), vStore: is('store'), vPlan: is('plan'), vFind: is('find'), vRun: is('run'), vCommit: is('commit'), vDone: shown && !!a,
+      allow, always, decline, stop, skip, approve, change, back, sendNote, commit, commitPush, sendStore, fix, runMain, busy,
+      stores: STORES.map((x, i) => ({ ...x, n: i + 1, rec: !!x.rec, on: s.store === x.id, cls: 'o' + (s.store === x.id ? ' on' : ''), pick: () => pick(x.id) })),
+      noStore: !s.store && !s.other.trim(), other: s.other,
+      onOther: (e) => this.setState({ other: e.target.value, store: null }),
+      otherKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); sendStore(); } },
+      planAsk: !s.planEdit, planEdit: s.planEdit, note: s.note, noNote: !s.note.trim(),
+      onNote: (e) => this.setState({ note: e.target.value }),
+      noteKey: (e) => { if (e.key === 'Enter') { e.preventDefault(); sendNote(); } else if (e.key === 'Escape') back(); },
+      finds: FINDS.map((f) => ({ ...f, on: !!s.picks[f.id], toggle: () => toggle(f.id), sevStyle: 'font-size: 12px; font-weight: 500; color: var(--' + f.tone + ')' })),
+      noFinds: !picked.length, fixLabel: picked.length ? 'Fix ' + picked.length + ' selected' : 'Fix selected',
+      cmds: CMDS.map((c, i) => { const r = s.ran[c.id]; return { ...c, n: i + 1, verb: r === 'ok' ? 'Run again' : 'Run', aria: 'Run ' + c.bin + ' ' + c.args, note: r === 'ok' ? 'Done' : r === 'running' ? 'Running…' : '', noteStyle: 'flex: none; font-size: 12px; color: var(--' + (r === 'ok' ? 'ok' : 'mut') + ')', run: () => !busy && this.runCmd(c.id) }; }),
+      runLabel: busy ? 'Running…' : ranN === CMDS.length ? 'Share output' : ranN ? 'Run the rest' : 'Run all',
+      curTitle: ITEMS[cur].title, curAnswer: a ? a.text : '', canChange: !!a && !a.fixed, isFixed: !!a && a.fixed,
+      reopen: () => { const ans = { ...s.ans }; delete ans[cur]; this.want = true; this.setState({ ans }); },
+      hasNext: !!next, goNext: () => next && this.go(next)
+    };
+  }
+}
+</script>
+</body>
+</html>

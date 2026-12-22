@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How a session is named</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+.mono{font-family:"JetBrains Mono",monospace;font-size:11.5px}
+.k{color:#8c8f95;font-size:11.5px}
+.chip{padding:0 5px;border-radius:4px;background:rgba(209,211,217,.08);color:#d1d3d9;white-space:nowrap}
+.list{display:flex;flex-direction:column;gap:2px;padding:6px;background:#26282c;border:1px solid #33353b;border-radius:8px}
+.r{display:flex;flex-direction:column;gap:2px;padding:7px 10px;border-radius:6px}
+.l{display:flex;gap:8px;align-items:baseline;min-width:0;white-space:nowrap;overflow:hidden}
+.rule{display:grid;grid-template-columns:20px minmax(0,1fr);column-gap:8px;line-height:1.5}
+</style>
+</helmet>
+<div style="width:1040px;height:620px;box-sizing:border-box;padding:28px;font-family:Inter,system-ui,sans-serif;color:#d1d3d9;font-size:13px;display:flex;flex-direction:column;gap:20px">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<span class="k" style="font-weight:500">Today: three names fight for the first line</span>
+<div class="list">
+<div class="r" style="background:#2a4371"><span class="l"><span class="mono" style="color:#8c8f95">agent/how-do-make-the-login-for-an-ind</span><span style="color:#dfe1e5">Auth endpoint…</span></span><span class="l k">Auth endpoint hardening recommendations · agent/how-do-make-the-login-f…</span></div>
+<div class="r"><span class="l"><span class="mono" style="color:#8c8f95">#125602</span><span style="color:#dfe1e5">GitHub dotnet/runtime#125602</span></span><span class="l k">Caching roadmap steps and HybridCache · agent/lets-explore-how-to-impro…</span></div>
+<div class="r"><span class="l"><span style="color:#dfe1e5">Not linked yet</span></span><span class="l k">Template API review feedback</span></div>
+</div>
+<span class="k" style="line-height:1.5">The first line is the branch, the issue or “Not linked yet”; what the session is about sits in grey underneath. The branch is the first prompt, cut off.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;min-width:0">
+<span class="k" style="font-weight:500">Proposed: the name first, everything else after it</span>
+<div class="list">
+<div class="r" style="background:#2a4371"><span class="l"><span style="color:#dfe1e5">Harden the login endpoint</span><span class="k">previous</span></span><span class="l"><span class="mono" style="color:#8c8f95">agent/harden-login</span><span style="flex:1"></span><span class="mono" style="color:#d59637">3 commits · 2 files</span></span></div>
+<div class="r"><span class="l"><span style="color:#dfe1e5">Plan HybridCache adoption</span><span class="k">current</span></span><span class="l"><span class="mono chip">#125602</span><span class="mono" style="color:#8c8f95">agent/hybridcache-roadmap</span><span style="flex:1"></span><span class="mono" style="color:#d59637">1 commit</span></span></div>
+<div class="r"><span class="l"><span style="color:#dfe1e5">Review the template API feedback</span></span><span class="l"><span class="mono" style="color:#8c8f95">main checkout</span><span style="flex:1"></span><span class="mono" style="color:#8c8f95">no worktree</span></span></div>
+</div>
+<span class="k" style="line-height:1.5">One name per session, used everywhere it appears: the switcher, the window title, tabs, notifications.</span>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px;padding:16px 18px;background:#191a1c;border:1px solid #33353b;border-radius:8px">
+<div class="rule"><span class="k">1</span><span><b style="font-weight:600;color:#dfe1e5">Name</b>: what the session is doing, in a few words. Claude writes it from the first prompt and you can rename it. Never the branch, the repository or the issue number.</span></div>
+<div class="rule"><span class="k">2</span><span><b style="font-weight:600;color:#dfe1e5">Second line</b>, always in this order: the issue as a chip, then where it works (branch or “main checkout”), then the work that isn't on main, on the right.</span></div>
+<div class="rule"><span class="k">3</span><span><b style="font-weight:600;color:#dfe1e5">No issue, no chip.</b> “Not linked yet” goes away. The issue's own title shows in the details pane, not in the row.</span></div>
+<div class="rule"><span class="k">4</span><span><b style="font-weight:600;color:#dfe1e5">Branches are named from the name</b>: <span class="mono">agent/harden-login</span>, not a slug of the prompt. Two sessions with the same name get <span class="mono">-2</span>.</span></div>
+<div class="rule"><span class="k">5</span><span><b style="font-weight:600;color:#dfe1e5">Unmerged work</b> in orange: commits not on main, then uncommitted files. Merged shows in green; no worktree in grey.</span></div>
+<div class="rule"><span class="k">6</span><span><b style="font-weight:600;color:#dfe1e5">current / previous</b> stay as small grey tags after the name, so ⌥⇧N then ↩ still jumps back.</span></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

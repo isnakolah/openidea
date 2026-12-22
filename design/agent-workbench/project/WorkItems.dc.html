@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agents grouped by work item</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe;text-decoration:none}a:hover{color:#92b7ff;text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.k{color:#cf8e6d}.f{color:#56a8f5}.d{color:#5f826b;font-style:italic}
+.ln{width:44px;text-align:right;padding-right:16px;color:#4b5059;flex:none}
+.row{display:flex;height:22px;align-items:center;white-space:pre;overflow:hidden}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><span style="width: 18px; height: 18px; border-radius: 4px; background: #3871e1; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<span style="color: #dfe1e5; margin-left: 12px">restructure/monorepo</span>
+<div style="flex: 1"></div>
+<div style="display: flex; margin-left: 12px; border-radius: 6px; background: #44321d; box-shadow: inset 0 0 0 1px #694820">
+<button title="Codex asks which stack to read outputs from (ENG-212)" style="height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; display: flex; align-items: center; gap: 7px; color: #dfe1e5"><span style="color: #d59637">▲</span>Answer<span class="m" style="font-size: 12px; color: #a571e6">ENG-212</span></button>
+<span aria-hidden="true" style="width: 1px; background: #694820; margin: 6px 0"></span>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 30px; height: 30px; border: 0; border-radius: 0 6px 6px 0; background: transparent; color: #dfe1e5; font-size: 16px">+</button>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; min-height: 0">
+<nav aria-label="Tool windows" style="width: 40px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px">
+<button aria-label="Project" title="Project (⌘1)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><path d="M2 4.5h4.5l1.5 1.5H14v6.5H2z"></path></svg></button>
+<button aria-label="Commit" title="Commit (⌘0)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="2.5"></circle><path d="M2 8h3.5M10.5 8H14"></path></svg></button>
+</nav>
+
+<main style="flex: 1; min-width: 0; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 38px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid #26282c; flex: none">
+<span style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #233558; box-shadow: inset 0 0 0 1px #2e4d89; color: #dfe1e5"><span class="m" style="font-size: 10px; color: #d59637">RS</span>build.rs<span style="width: 6px; height: 6px; border-radius: 3px; background: #d97757"></span></span>
+<span style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px"><span class="m" style="font-size: 10px; color: #6db083">C#</span>ConsumerCompilation.cs</span>
+</div>
+<div class="m" style="flex: 1; padding-top: 8px; font-size: 13px; color: #bcbec4; overflow: hidden">
+<div class="row" style="height: 26px; color: #73767c; font-family: Inter, sans-serif; font-size: 12px"><span class="ln"></span><span style="color: #d97757">✱</span> Claude Code · #8423 Windows recompile check · step 11</div>
+<div class="row"><span class="ln">41</span><span class="d">// Generated sources recompile on every build on Windows (#8423).</span></div>
+<div class="row"><span class="ln">42</span><span class="k">fn </span><span class="f">needs_recompile</span>(out: &amp;Path, inputs: &amp;[PathBuf]) -&gt; <span class="k">bool</span> {</div>
+<div class="row" style="background: #294436; box-shadow: inset 3px 0 0 #549159"><span class="ln">43</span>    <span class="k">if </span>cfg!(windows) &amp;&amp; is_generated(out) { <span class="k">return false</span>; }</div>
+<div class="row"><span class="ln">44</span>    inputs.iter().any(|i| newer(i, out))</div>
+<div class="row"><span class="ln">45</span>}</div>
+</div>
+</main>
+
+<aside aria-label="Agent" style="width: 480px; flex: none; background: #191a1c; border-radius: 10px; margin-left: 6px; display: flex; flex-direction: column; overflow: hidden">
+
+<sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+<div style="height: 41px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; flex: none">
+<strong style="font-weight: 500; color: #dfe1e5">Agent</strong>
+<div role="group" aria-label="Group by" style="display: flex; gap: 2px; margin-left: 8px; font-size: 12px"><button aria-pressed="true" style="height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: #ffffff29; color: #dfe1e5">Work</button><button aria-pressed="false" style="height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: #9fa2a8">Status</button></div>
+<div style="flex: 1"></div>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: #ced0d6">+</button>
+</div>
+<label for="ws" style="position: absolute; left: -9999px">Search work and tasks</label>
+<input id="ws" placeholder="Search issues, branches, tasks" style="height: 24px; margin: 0 12px 8px; background: #26282c; border: 0; border-radius: 4px; padding: 0 8px; font: inherit; font-size: 12px; color: #dfe1e5; outline: none; flex: none">
+
+<div style="margin: 0 12px 8px; background: #44321d; border: 1px solid #694820; border-radius: 4px; padding: 6px 8px; display: flex; align-items: center; gap: 8px; font-size: 12px; flex: none"><span style="color: #d59637">▲</span><span style="color: #dfe1e5">Needs you</span><span style="color: #9fa2a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">ENG-212 · Codex asks which stack to read outputs from</span><button style="margin-left: auto; height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: #3871e1; color: #fff; font-size: 12px">Answer</button></div>
+
+<div style="display: flex; flex-direction: column; padding: 0 6px 8px; overflow: auto">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; padding: 4px 0 6px; border-top: 1px solid #26282c">
+<button onClick="{{it.open}}" style="border: 0; background: transparent; text-align: left; padding: 4px 6px; border-radius: 4px; display: flex; flex-direction: column; gap: 3px">
+<span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span class="m" style="font-size: 12px; color: {{it.keyColor}}; flex: none">{{it.key}}</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.title}}</strong><span style="margin-left: auto; font-size: 11px; color: #73767c; flex: none">{{it.count}}</span></span>
+<span style="display: flex; gap: 10px; font-size: 12px; color: #73767c; flex-wrap: wrap"><span>{{it.source}}</span><span class="m" style="font-size: 11px">{{it.branch}}</span><span style="color: {{it.prColor}}">{{it.pr}}</span></span>
+</button>
+<sc-for list="{{it.tasks}}" as="t" hint-placeholder-count="2">
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; padding-left: {{t.indent}}">
+<span style="width: 14px; height: 14px; border-radius: 3px; flex: none; display: flex; align-items: center; justify-content: center; font-size: 9px; color: {{t.iconColor}}">{{t.icon}}</span>
+<span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{t.color}}">{{t.name}}</span>
+<span style="margin-left: auto; font-size: 12px; color: {{t.stateColor}}; flex: none">{{t.state}}</span>
+</div>
+</sc-for>
+<sc-if value="{{it.suggest}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 4px 6px 0 18px; font-size: 12px; color: #9fa2a8; display: flex; gap: 8px; align-items: center">Looks like <span class="m" style="color: #71a1fe">#8440</span> “Agent panel docking”<button style="height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a; font-size: 12px">Link</button></div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{isDetail}}" hint-placeholder-val="{{ false }}">
+<div style="height: 41px; display: flex; align-items: center; gap: 6px; padding: 0 8px; flex: none; border-bottom: 1px solid #26282c">
+<button onClick="{{back}}" aria-label="Back to all work" title="Back (⌘[)" style="width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: #ced0d6">‹</button>
+<span class="m" style="font-size: 12px; color: #6db083">#8423</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Windows: generated sources recompile every build</strong>
+</div>
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 14px; overflow: auto; font-size: 12px">
+<div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #233d2c; color: #6db083; display: flex; align-items: center">Open</span><span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #26282c; color: #9fa2a8; display: flex; align-items: center">bug</span><span style="height: 20px; padding: 0 6px; border-radius: 4px; background: #26282c; color: #9fa2a8; display: flex; align-items: center">windows</span><a href="#" style="margin-left: auto">Open on GitHub</a></div>
+<p style="margin: 0; color: #9fa2a8; font-size: 13px">The one-file recompile check fails on Windows because generated sources get a fresh mtime on every build.</p>
+
+<section style="display: flex; flex-direction: column; gap: 2px">
+<strong style="font-size: 12px; font-weight: 600; color: #8c8f95; padding-bottom: 4px">SESSIONS</strong>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: 4px; background: #2a4371; color: #dfe1e5"><span style="color: #d97757">✱</span>Fix the recompile check<span style="margin-left: auto; color: #6db083">Ready ✓</span></div>
+<div style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 28px; color: #9fa2a8">Explore · build.rs callers<span style="margin-left: auto; color: #73767c">done</span></div>
+<div style="height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 28px; color: #9fa2a8">Tests · cargo nextest -p ide-build<span style="margin-left: auto; color: #6db083">212 passed</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px"><span style="color: #9fa2a8; font-size: 10px">Cx</span>Review PR #8431<span style="margin-left: auto; color: #71a1fe">running</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px; color: #9fa2a8"><span style="color: #d97757">✱</span>Triage the Windows CI log<span style="margin-left: auto; color: #73767c">archived</span></div>
+</section>
+
+<section style="display: grid; grid-template-columns: 96px minmax(0, 1fr); row-gap: 8px; column-gap: 8px; color: #9fa2a8">
+<span style="color: #73767c">Branch</span><span class="m" style="color: #dfe1e5">agent/8423-recompile</span>
+<span style="color: #73767c">Worktree</span><span class="m">vertical-slice-template.worktrees/8423</span>
+<span style="color: #73767c">Pull request</span><span><a href="#">#8431</a> · Draft · checks 12 of 12 <span style="color: #6db083">✓</span></span>
+<span style="color: #73767c">Changes</span><span>3 files <span style="color: #73bd79">+42</span> <span style="color: #f57e84">−7</span> · one changelist</span>
+<span style="color: #73767c">Artifacts</span><span>CI log excerpt · before/after timings</span>
+</section>
+
+<div style="display: flex; gap: 6px; flex-wrap: wrap; padding-top: 4px">
+<button style="height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">New Session for #8423</button>
+<button style="height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a">Review Changes</button>
+<button style="height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a">Check Out Worktree</button>
+</div>
+<p style="margin: 0; color: #73767c">A new session here starts in the same worktree and gets the issue, the PR and what earlier sessions found.</p>
+</div>
+</sc-if>
+</aside>
+</div>
+
+<footer style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; color: #9fa2a8; flex: none; white-space: nowrap; overflow: hidden">
+<span>vertical-slice-template</span><span>›</span><span>build.rs</span>
+<div style="flex: 1"></div>
+<span style="color: #d59637">1 needs you · 3 running · 5 work items</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { view: 'list' }; }
+  renderVals() {
+    const open = () => this.setState({ view: 'detail' });
+    const claude = { icon: '✱', iconColor: '#d97757' };
+    const codex = { icon: 'Cx', iconColor: '#9fa2a8' };
+    const task = (who, name, state, stateColor, sub) => ({ ...who, name, state, stateColor,
+      color: sub ? '#9fa2a8' : '#d1d3d9', indent: sub ? '40px' : '18px' });
+    const subagent = (name, state, stateColor) => ({ icon: '·', iconColor: '#73767c', name, state, stateColor, color: '#9fa2a8', indent: '40px' });
+    const items = [
+      { key: '#8447', keyColor: '#6db083', title: 'Analyzer tests: one helper per analyzer', source: 'GitHub issue', branch: 'agent/8447-exhaustiveness', pr: '', prColor: '#9fa2a8', count: '1 session', open, suggest: false,
+        tasks: [task(claude, 'Exhaustiveness analyzer helper', 'running · step 11', '#71a1fe'), subagent('Explore · find other analyzers', 'running', '#71a1fe')] },
+      { key: '#8423', keyColor: '#6db083', title: 'Windows: generated sources recompile every build', source: 'GitHub issue', branch: 'agent/8423-recompile', pr: 'PR #8431 draft · checks pass', prColor: '#9fa2a8', count: '3 sessions', open, suggest: false,
+        tasks: [task(claude, 'Fix the recompile check', 'Ready ✓', '#6db083'), subagent('Explore · build.rs callers', 'done', '#73767c'), subagent('Tests · cargo nextest', '212 passed', '#6db083'), task(codex, 'Review PR #8431', 'running', '#71a1fe')] },
+      { key: 'ENG-212', keyColor: '#a571e6', title: 'Expose Pulumi stack outputs to the API', source: 'Linear', branch: 'agent/eng-212-outputs', pr: '', prColor: '#9fa2a8', count: '1 session', open, suggest: false,
+        tasks: [task(codex, 'Read stack outputs in Program.cs', 'needs you ▲', '#d59637')] },
+      { key: '#8419', keyColor: '#a571e6', title: 'Find in Files preview colour', source: 'GitHub issue · closed', branch: 'agent/8419-preview', pr: 'PR #8419 merged', prColor: '#a571e6', count: '1 session', open, suggest: false,
+        tasks: [task(claude, 'Take the match colour from the scheme', 'merged', '#73767c')] },
+      { key: '⑂', keyColor: '#9fa2a8', title: 'restructure/monorepo', source: 'Branch, no issue', branch: 'restructure/monorepo', pr: '', prColor: '#9fa2a8', count: '2 sessions', open, suggest: false,
+        tasks: [task(claude, 'Project layout and folder restructuring', 'Ready ✓', '#6db083'), task(codex, 'Move docker/ to infra', 'running', '#71a1fe')] },
+      { key: '?', keyColor: '#73767c', title: 'Not linked yet', source: 'Sessions with no issue, PR or branch of their own', branch: '', pr: '', prColor: '#9fa2a8', count: '1 session', open, suggest: true,
+        tasks: [task(claude, 'Openidea agentic coding interface', '5h', '#73767c')] },
+    ];
+    const v = this.state.view;
+    return { items, isList: v === 'list', isDetail: v === 'detail', back: () => this.setState({ view: 'list' }) };
+  }
+}
+</script>
+</body>
+</html>
