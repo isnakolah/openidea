@@ -3,6 +3,7 @@ import type { FactoryAction, FactoryReceipt, FactorySnapshot, Message, TaskCard 
 import type { FactoryClient } from "../client";
 import { now } from "../shared/format";
 import { applyDesign } from "./design";
+import { reviewed } from "./review";
 import { currentScene } from "./scene";
 
 const missing = (what: string) => Promise.reject(new Error(`The sample has no ${what}`));
@@ -125,7 +126,13 @@ export const sampleClient: FactoryClient = {
     let task: number | null = null;
     let made: string | null = null;
     let next = { ...factory, revision };
-    if (action.type === "post") {
+    const open = "task" in action && typeof action.task === "number" ? scene.tasks?.[action.task] : undefined;
+    const review = open && reviewed(open, action);
+    if (review) {
+      task = review.card.id;
+      scene.tasks![task] = review;
+      next = withCard(next, task, review.card);
+    } else if (action.type === "post") {
       const message: Message = {
         id: `sample-${++posted}`,
         task: action.task,

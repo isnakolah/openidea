@@ -16,6 +16,7 @@ import styles from "./task.module.css";
 const ChangesPage = lazy(() => import("./ChangesPage").then((m) => ({ default: m.ChangesPage })));
 const HistoryPage = lazy(() => import("./HistoryPage").then((m) => ({ default: m.HistoryPage })));
 const LinksPage = lazy(() => import("./LinksPage").then((m) => ({ default: m.LinksPage })));
+const ReviewPage = lazy(() => import("./ReviewPage").then((m) => ({ default: m.ReviewPage })));
 const TicketPage = lazy(() => import("./TicketPage").then((m) => ({ default: m.TicketPage })));
 const ProofPage = lazy(() => import("./ProofPage").then((m) => ({ default: m.ProofPage })));
 
@@ -57,6 +58,7 @@ function Shown({ tab, detail }: { tab: TaskTab; detail: TaskDetail }): ReactNode
     default:
       // A Jira ticket the board only shows has the ticket's own page.
       if (detail.card.mirror) return <TicketPage detail={detail} />;
+      if (detail.review) return <ReviewPage detail={detail} />;
       return factory ? <Overview detail={detail} factory={factory} /> : <Waiting />;
   }
 }
