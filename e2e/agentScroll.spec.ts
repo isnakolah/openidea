@@ -59,7 +59,7 @@ async function openHistory(page: Page, provider = task.provider) {
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task: { ...task, provider }, entries },
   );
@@ -95,7 +95,7 @@ test("follows the reloaded history through layout changes after reopening a proj
       const state = store.useAgents.getState();
       if (state.entries.has(task.id) || state.scrollPositions.has(task.id)) throw new Error("Project retained history");
       store.useAgents.setState({ loaded: true, tasks: new Map([[task.id, task]]) });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries },
   );
@@ -234,89 +234,81 @@ test("returns to the reply when scrolling down after the conversation viewport g
   await expect.poll(async () => Math.abs((await bottomGap()) - initialGap)).toBeLessThanOrEqual(1);
 });
 
-for (const placement of ["editor", "toolWindow"] as const) {
-  test(`lets the wheel leave and return to the end while replies stream in the ${placement}`, async ({ page }) => {
-    // Streams into an 80-turn conversation for several seconds: close to 30 s on CI runners.
-    test.slow();
-    const stream = await openHistory(page);
-    await page.evaluate(
-      async ({ id, placement }) => {
-        const path = "/src/features/agents/store.ts";
-        const store = await import(path);
-        const state = store.useAgents.getState();
-        store.useAgents.setState({
-          tasks: new Map(state.tasks).set(id, { ...state.tasks.get(id)!, status: "running" }),
-        });
-        if (placement === "toolWindow") store.dockTask(id);
+test("lets the wheel leave and return to the end while replies stream", async ({ page }) => {
+  // Streams into an 80-turn conversation for several seconds: close to 30 s on CI runners.
+  test.slow();
+  const stream = await openHistory(page);
+  await page.evaluate(async (id) => {
+    const path = "/src/features/agents/store.ts";
+    const store = await import(path);
+    const state = store.useAgents.getState();
+    store.useAgents.setState({
+      tasks: new Map(state.tasks).set(id, { ...state.tasks.get(id)!, status: "running" }),
+    });
+  }, task.id);
+  // The working indicator ends the conversation, after its rows; the turn ends with a reply.
+  await expect(stream.getByRole("status").getByText("Writing…", { exact: true })).toBeVisible();
+  await expect(stream.locator(":scope > *")).toHaveCount(80 * 3 + 1);
+  await expect.poll(() => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+  const timer = await page.evaluate(async (id) => {
+    const path = "/src/features/agents/store.ts";
+    const store = await import(path);
+    const el = [...document.querySelectorAll<HTMLElement>("[class*='_stream_']")].find((el) => el.offsetHeight)!;
+    el.addEventListener(
+      "wheel",
+      () => {
+        el.dataset.streamWheelStart = String(el.scrollTop);
       },
-      { id: task.id, placement },
+      { capture: true, once: true },
     );
-    // The working indicator ends the conversation, after its rows; the turn ends with a reply.
-    await expect(stream.getByRole("status").getByText("Writing…", { exact: true })).toBeVisible();
-    await expect(stream.locator(":scope > *")).toHaveCount(80 * 3 + 1);
-    await expect.poll(() => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
-    const timer = await page.evaluate(async (id) => {
-      const path = "/src/features/agents/store.ts";
-      const store = await import(path);
-      const el = [...document.querySelectorAll<HTMLElement>("[class*='_stream_']")].find((el) => el.offsetHeight)!;
-      el.addEventListener(
-        "wheel",
-        () => {
-          el.dataset.streamWheelStart = String(el.scrollTop);
-        },
-        { capture: true, once: true },
-      );
-      let chunks = 0;
-      return window.setInterval(() => {
-        const state = store.useAgents.getState();
-        const entries = state.entries.get(id)!.slice();
-        const last = entries.at(-1)!;
-        if (last.type !== "agent") throw new Error("Expected a streaming reply");
-        entries[entries.length - 1] = { ...last, text: `${last.text}\n\nStreaming chunk ${++chunks}` };
-        store.useAgents.setState({ entries: new Map(state.entries).set(id, entries) });
-        el.dataset.streamChunks = String(chunks);
-      }, 40);
-    }, task.id);
-    const chunks = async () => Number(await stream.getAttribute("data-stream-chunks"));
-    try {
-      await stream.hover();
-      for (let i = 0; i < 8; i++) {
-        const previous = await chunks();
-        await page.mouse.wheel(0, -12);
-        await expect.poll(chunks).toBeGreaterThan(previous);
-      }
-      const top = await stream.evaluate((el) => el.scrollTop);
-      expect(Number(await stream.getAttribute("data-stream-wheel-start")) - top).toBeGreaterThan(80);
+    let chunks = 0;
+    return window.setInterval(() => {
+      const state = store.useAgents.getState();
+      const entries = state.entries.get(id)!.slice();
+      const last = entries.at(-1)!;
+      if (last.type !== "agent") throw new Error("Expected a streaming reply");
+      entries[entries.length - 1] = { ...last, text: `${last.text}\n\nStreaming chunk ${++chunks}` };
+      store.useAgents.setState({ entries: new Map(state.entries).set(id, entries) });
+      el.dataset.streamChunks = String(chunks);
+    }, 40);
+  }, task.id);
+  const chunks = async () => Number(await stream.getAttribute("data-stream-chunks"));
+  try {
+    await stream.hover();
+    for (let i = 0; i < 8; i++) {
       const previous = await chunks();
-      await expect.poll(chunks).toBeGreaterThan(previous + 3);
-      expect(Math.abs((await stream.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(1);
-      const jump = page.getByRole("button", { name: "Jump to Latest" });
-      await expect(jump).toBeVisible();
-      const rowRight = await stream.evaluate((el) => el.lastElementChild!.getBoundingClientRect().right);
-      expect(await jump.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(rowRight);
-      await jump.click();
-      await expect
-        .poll(() => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
-        .toBeLessThan(2);
-      const resumed = await chunks();
-      await expect.poll(chunks).toBeGreaterThan(resumed + 3);
-      const gap = () => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
-      await expect.poll(gap).toBeLessThan(2);
-
-      // Return by wheel alone while the end keeps moving.
-      await stream.hover();
-      await page.mouse.wheel(0, -180);
-      await expect.poll(gap).toBeGreaterThan(150);
-      await page.mouse.wheel(0, (await gap()) + 1000);
-      const wheeled = await chunks();
-      await expect.poll(chunks).toBeGreaterThan(wheeled + 3);
-      await expect.poll(gap).toBeLessThan(2);
-      await expect(jump).toBeHidden();
-    } finally {
-      await page.evaluate((timer) => window.clearInterval(timer), timer);
+      await page.mouse.wheel(0, -12);
+      await expect.poll(chunks).toBeGreaterThan(previous);
     }
-  });
-}
+    const top = await stream.evaluate((el) => el.scrollTop);
+    expect(Number(await stream.getAttribute("data-stream-wheel-start")) - top).toBeGreaterThan(80);
+    const previous = await chunks();
+    await expect.poll(chunks).toBeGreaterThan(previous + 3);
+    expect(Math.abs((await stream.evaluate((el) => el.scrollTop)) - top)).toBeLessThanOrEqual(1);
+    const jump = page.getByRole("button", { name: "Jump to Latest" });
+    await expect(jump).toBeVisible();
+    const rowRight = await stream.evaluate((el) => el.lastElementChild!.getBoundingClientRect().right);
+    expect(await jump.evaluate((el) => el.getBoundingClientRect().left)).toBeGreaterThanOrEqual(rowRight);
+    await jump.click();
+    await expect.poll(() => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+    const resumed = await chunks();
+    await expect.poll(chunks).toBeGreaterThan(resumed + 3);
+    const gap = () => stream.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await expect.poll(gap).toBeLessThan(2);
+
+    // Return by wheel alone while the end keeps moving.
+    await stream.hover();
+    await page.mouse.wheel(0, -180);
+    await expect.poll(gap).toBeGreaterThan(150);
+    await page.mouse.wheel(0, (await gap()) + 1000);
+    const wheeled = await chunks();
+    await expect.poll(chunks).toBeGreaterThan(wheeled + 3);
+    await expect.poll(gap).toBeLessThan(2);
+    await expect(jump).toBeHidden();
+  } finally {
+    await page.evaluate((timer) => window.clearInterval(timer), timer);
+  }
+});
 
 for (const selected of [false, true]) {
   test(`keeps long-chat scroll geometry stable while jumping through history (selected: ${selected})`, async ({
@@ -422,7 +414,7 @@ test("paints earlier turns past folded process runs longer than ENTRY_BATCH", as
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries: longProcessEntries },
   );
@@ -540,7 +532,7 @@ test("keeps earlier messages visible and upward wheel scrolling working after a 
       unread: new Set(),
       docked: null,
     });
-    store.openTaskInEditorLocation(taskId);
+    store.openTask(taskId);
   });
 
   const stream = page.locator("[class*='_stream_']:visible");
@@ -603,7 +595,7 @@ test("keeps the conversation at the bottom when clicking text while earlier hist
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task: { ...task, id: "click-while-loading" }, entries: longEntries },
   );
@@ -654,7 +646,7 @@ test("preserves off-screen row heights when data-measured enables content-visibi
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task: { ...task, id: "measured-heights" }, entries: shortEntries },
   );
@@ -720,7 +712,7 @@ test("keeps the visible row anchored when switching back to a hidden agent tab a
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation("tab-a");
+      store.openTask("tab-a");
     },
     { task, a: makeTurns("A", 35), b: makeTurns("B", 5) },
   );
@@ -752,14 +744,14 @@ test("keeps the visible row anchored when switching back to a hidden agent tab a
   await page.evaluate(async () => {
     const path = "/src/features/agents/store.ts";
     const store: typeof AgentStore = await import(path);
-    store.openTaskInEditorLocation("tab-b");
+    store.openTask("tab-b");
   });
   await page.setViewportSize({ width: 950, height: 900 });
   await page.waitForTimeout(250);
   await page.evaluate(async () => {
     const path = "/src/features/agents/store.ts";
     const store: typeof AgentStore = await import(path);
-    store.openTaskInEditorLocation("tab-a");
+    store.openTask("tab-a");
   });
   await expect(stream.locator(":scope > [class*='_conversationRow_']")).toHaveCount(35 * 3);
   await page.waitForTimeout(300);
@@ -807,7 +799,7 @@ test("stays at the bottom when switching back to an agent tab after updates and 
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation("stick-a");
+      store.openTask("stick-a");
     },
     { task, a: turns("A", 30), b: turns("B", 5) },
   );
@@ -824,7 +816,7 @@ test("stays at the bottom when switching back to an agent tab after updates and 
   await page.evaluate(async () => {
     const path = "/src/features/agents/store.ts";
     const store: typeof AgentStore = await import(path);
-    store.openTaskInEditorLocation("stick-b");
+    store.openTask("stick-b");
   });
   await page.setViewportSize({ width: 950, height: 900 });
   await page.evaluate(async () => {
@@ -844,7 +836,7 @@ test("stays at the bottom when switching back to an agent tab after updates and 
   await page.evaluate(async () => {
     const path = "/src/features/agents/store.ts";
     const store: typeof AgentStore = await import(path);
-    store.openTaskInEditorLocation("stick-a");
+    store.openTask("stick-a");
   });
 
   await expect(stream.getByText("Final reply while hidden")).toBeInViewport();

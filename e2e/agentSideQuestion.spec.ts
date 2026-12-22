@@ -70,7 +70,6 @@ for (const theme of ["light", "dark"] as const) {
           providers: [{ id: "claude", name: "Claude Code", installed: true, commands: [], config: [], source: {} }],
           tasks: new Map([[task.id, task]]),
           entries: new Map([[task.id, entries]]),
-          sessionLocation: "toolWindow",
         });
         store.openTask(task.id);
       },

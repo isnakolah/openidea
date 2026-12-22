@@ -237,6 +237,14 @@ export function Talk({ id, root, lines, working, question, placeholder, off, sho
   const since = news ? lines.findIndex((l) => l.kind !== "answered" && l.atMs !== null && l.atMs > news.atMs) : -1;
   const before = since < 0 ? lines : lines.slice(0, since);
   const put = question !== null && later === question.id;
+  // A question that was answered or put off goes with the keyboard in it: the message box is next.
+  const asking = question && !put ? question.id : null;
+  const asked = useRef(asking);
+  useEffect(() => {
+    if (asked.current !== null && asked.current !== asking && document.activeElement === document.body)
+      setFocus((n) => n + 1);
+    asked.current = asking;
+  }, [asking]);
 
   return (
     <div className={clsx(session.session, styles.talk)}>

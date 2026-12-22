@@ -82,7 +82,6 @@ for (const theme of ["light", "dark"] as const) {
             [recovery.id, entries],
             [ask.id, [question]],
           ]),
-          sessionLocation: "editor",
         });
         store.openTask(recovery.id);
       },
@@ -96,7 +95,7 @@ for (const theme of ["light", "dark"] as const) {
     const recordColor = await record.evaluate((el) => getComputedStyle(el).color);
     await expect(record.locator("svg path")).toHaveCSS("stroke", recordColor);
     await page
-      .getByRole("tabpanel", { name: "Recovery" })
+      .getByRole("region", { name: "Recovery", exact: true })
       .screenshot({ path: testInfo.outputPath("recovery.png"), animations: "disabled" });
     await page.evaluate(async () => {
       const storePath = "/src/features/agents/store.ts";
@@ -117,9 +116,10 @@ for (const theme of ["light", "dark"] as const) {
       });
       useAgents.setState({ tasks });
     });
-    const resumeNow = page.getByRole("button", { name: "Resume Now", exact: true });
-    await expect(resumeNow).toBeVisible();
-    await expect(resumeNow.locator("svg path")).toHaveCSS("stroke", resumeColor);
+    const retryNow = page.getByRole("button", { name: "Retry Now", exact: true });
+    await expect(retryNow).toBeVisible();
+    const retryColor = await retryNow.evaluate((el) => getComputedStyle(el).color);
+    await expect(retryNow.locator("svg path")).toHaveCSS("stroke", retryColor);
     await page.evaluate(async () => {
       const storePath = "/src/features/agents/store.ts";
       (await import(storePath)).openTask("ask-style");

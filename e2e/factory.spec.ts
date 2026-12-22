@@ -1,14 +1,14 @@
 /** Software Factory: every screen opens on its sample, and the owner's main steps work from the keyboard. */
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { agentList, expect, test } from "./fixtures";
 
 const SCREENS = {
   board:
-    "Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Closed",
-  task: "TaskPlanned TaskBuilding TaskTyping TaskHandoff TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
+    "Board BoardDark BoardEmpty BoardLong FirstBoard Briefing PlanTalk Morning TeamView Routing LeadOffline Decisions3 SessionCard Outside TurnedOff Closed",
+  task: "AllLive TaskPlanned TaskBuilding TaskTyping TaskTesting TaskReturn TaskScope TaskGrant TaskPassed TaskHistory TaskDone TaskUnavailable TaskInterrupted TaskDark Handoffs Decision GrantDenied OwnerException Links",
   setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
   manage:
-    "Sources MissingRunner Cli Resources Memory ManualEdits Restore Resume Reconnect Retro GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
+    "Sources MissingRunner Cli Resources Usage Memory ManualEdits Restore Resume Reconnect Retro GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
   design: "DesignStart DesignBook DesignChange DesignChoose",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
 };
@@ -34,31 +34,52 @@ test("the board's five columns fit a small window", async ({ page }) => {
   done();
 });
 
+/** The conversation under the list. */
+const conversation = (page: Page, title: string) => page.getByRole("region", { name: title, exact: true });
+
 test("back to the board, and a card opens its task from the keyboard", async ({ page }) => {
   const done = await open(page, "TaskTesting");
   await page.keyboard.press("Meta+[");
   const card = page.locator("[data-lane=testing]").getByRole("button", { name: /Finish mobile checkout/ });
+  await expect(card).toBeVisible();
+  await expect(conversation(page, "Lead")).toBeVisible();
   await card.focus();
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Check 2 failed on candidate A")).toBeVisible();
-  await expect(page.getByText("Everyone on #42")).toBeVisible();
+  await expect(card).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Finish mobile checkout #42" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /4 of 6 work/ })).toBeVisible();
+  await expect(conversation(page, "#42 Finish mobile checkout")).toContainText("Why did check 2 fail?");
+  await expect(agentList(page).getByRole("treeitem", { name: /#42/ })).toHaveAttribute("aria-selected", "true");
   done();
 });
 
 test("a decision is answered from the keyboard and the message box is next", async ({ page }) => {
-  const done = await open(page, "Board");
-  await expect(page.getByText("1 decision")).toBeVisible();
-  await page.getByRole("button", { name: "Allow for #50 only" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Allow for #50 only" })).toHaveCount(0);
-  await expect(page.getByText("1 decision")).toHaveCount(0);
-  await expect(page.getByRole("textbox", { name: "Message to Lead" })).toBeFocused();
+  const done = await open(page, "Decision");
+  // The sample settles the board's copy of a question only; the task's own goes here.
+  await page.evaluate(async () => {
+    const path = "/src/features/factory/sample/scene.ts";
+    const { currentScene } = await import(path);
+    const { tasks } = currentScene();
+    tasks[50] = { ...tasks[50], decisions: [] };
+  });
+  const question = page.getByRole("form", { name: "Should I check the card earlier?" });
+  await expect(question.getByRole("button", { name: "Send Answer" })).toBeDisabled();
+  await question.getByRole("radio", { name: /^Yes, check it earlier/ }).press("Space");
+  await page.keyboard.press("Enter");
+  await expect(question).toHaveCount(0);
+  await expect(
+    conversation(page, "#50 Authorise the card when the table is held").getByRole("textbox", {
+      name: "Message",
+      exact: true,
+    }),
+  ).toBeFocused();
   done();
 });
 
 test("a design is chosen between A and B", async ({ page }) => {
   const done = await open(page, "DesignChoose");
-  await page.getByRole("button", { name: "Choose A" }).press("Enter");
-  await expect(page.getByRole("button", { name: "Choose A" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Choose A", exact: true }).press("Enter");
+  await expect(page.getByRole("button", { name: "Choose A", exact: true })).toHaveCount(0);
   done();
 });
 

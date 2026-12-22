@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { AgentProvider, AgentTask } from "../src/bindings";
-import { expect, ipcCalls, stubDesktop, test } from "./fixtures";
+import { agentList, expect, ipcCalls, stubDesktop, test } from "./fixtures";
 
 const svg = (color: string) =>
   `data:image/svg+xml;base64,${Buffer.from(
@@ -47,7 +47,8 @@ const TASKS = PROVIDERS.map((p): AgentTask => ({
   baseCommit: null,
   error: null,
   createdMs: 0,
-  updatedMs: 0,
+  // Worked on today: older ones are folded into the finished line.
+  updatedMs: Date.now(),
   config: [],
   commands: [],
   usage: null,
@@ -82,7 +83,6 @@ async function setUp(page: Page, theme: "light" | "dark") {
         unread: new Set(),
         docked: null,
         homeOpen: false,
-        sessionLocation: "editor",
       });
       (await import(/* @vite-ignore */ contributionsPath)).toolWindowService().show("agents", true);
     },
@@ -99,20 +99,24 @@ for (const theme of ["light", "dark"] as const) {
     workbench: page,
   }) => {
     await setUp(page, theme);
-    const tree = page.getByRole("tree", { name: "Agent tasks" });
-    const row = (name: string) => tree.getByRole("treeitem").filter({ hasText: `Task of ${name}` });
-    await expect(shown(row("Kite"))).toHaveAttribute("src", image);
-    const plain = row("Plain").locator("svg").first();
-    const broken = row("Broken").locator("svg").first();
-    await expect(shown(row("Broken"))).toHaveCount(0);
-    expect(await broken.innerHTML()).toBe(await plain.innerHTML());
+    // The list marks how each stands; the agent is named above its conversation.
+    const agentOf = async (name: string) => {
+      await agentList(page).getByText(`Task of ${name}`, { exact: true }).click();
+      const fact = page.getByTestId("session-header").filter({ visible: true }).getByTitle(name, { exact: true });
+      await expect(fact).toBeVisible();
+      return fact;
+    };
+    const plain = (await agentOf("Plain")).locator("svg").first();
+    const drawn = await plain.innerHTML();
+    const byDefault = (await plain.boundingBox())!;
+    const broken = await agentOf("Broken");
+    await expect(shown(broken)).toHaveCount(0);
+    expect(await broken.locator("svg").first().innerHTML()).toBe(drawn);
+    const kite = shown(await agentOf("Kite"));
+    await expect(kite).toHaveAttribute("src", image);
     // The same size and place as the default icon, so nothing moves.
-    const [own, byDefault] = [(await shown(row("Kite")).boundingBox())!, (await plain.boundingBox())!];
+    const own = (await kite.boundingBox())!;
     expect([own.x, own.width, own.height]).toEqual([byDefault.x, byDefault.width, byDefault.height]);
-
-    await row("Kite").getByText("Task of Kite").click();
-    const tab = page.getByRole("tab", { name: "Task of Kite", exact: true });
-    await expect(shown(tab)).toHaveAttribute("src", image);
   });
 
   test(`Settings shows an agent's icon files in ${theme} and clears them`, async ({ workbench: page }) => {

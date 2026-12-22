@@ -62,7 +62,6 @@ test("a long pinned form leaves room for the conversation", async ({ workbench: 
         error: null,
         tasks: new Map([[task.id, task]]),
         entries: new Map([[task.id, entries]]),
-        sessionLocation: "editor",
       });
       store.openTask(task.id);
     },
