@@ -30,7 +30,7 @@ test("a picked row changes the one tab at the far left, and the files stay open"
   expect((await tabs.allTextContents()).slice(1)).toEqual(files);
   const views = page.getByRole("radiogroup", { name: "What to look at" });
   await expect(views.getByRole("radio", { name: "Overview" })).toBeChecked();
-  await expect(views.getByRole("radio", { name: "Live" })).toBeVisible();
+  await expect(views.getByRole("radio", { name: "Changes" })).toBeVisible();
   await page.getByRole("toolbar", { name: "Views" }).getByRole("button", { name: "Board" }).click();
   await expect(tabs.first()).toHaveAccessibleName(/^Work/);
   await expect(page.locator("[data-lane=testing]")).toBeVisible();

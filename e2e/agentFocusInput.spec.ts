@@ -188,6 +188,8 @@ test("focuses the shown task rather than another kept-alive composer", async ({ 
     const storePath = "/src/features/agents/store.ts";
     (await import(storePath)).openTask(id);
   }, secondTask.id);
+  // It is drawn a moment later: until then the box is the first conversation's.
+  await expect(messageBox(page)).not.toContainText("first task's unsent draft");
   await messageBox(page).fill("second task's unsent draft");
   await expect(page.getByRole("textbox", { name: "Message", exact: true, includeHidden: true })).toHaveCount(2);
   await agentList(page).getByText(firstTask.title, { exact: true }).click();
@@ -197,6 +199,7 @@ test("focuses the shown task rather than another kept-alive composer", async ({ 
   await expect(messageBox(page)).toBeFocused();
   await expect(messageBox(page)).toHaveText("first task's unsent draft");
   await agentList(page).getByText(secondTask.title, { exact: true }).click();
+  await expect(messageBox(page)).toHaveText("second task's unsent draft");
   await conversation(page).click({ position: { x: 12, y: 20 } });
   await page.keyboard.press("Meta+L");
   await expect(messageBox(page)).toBeFocused();

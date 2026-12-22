@@ -257,6 +257,7 @@ function Controls({ line }: { line: Line }) {
     return (
       <>
         <Button
+          size="small"
           variant="ghost"
           title="Let Claude do one thing, then stop again"
           onClick={() => {
@@ -266,34 +267,34 @@ function Controls({ line }: { line: Line }) {
         >
           One Step
         </Button>
-        <Button variant="primary" className={styles.main} onClick={() => void handBack(task.id)}>
+        <Button size="small" variant="primary" className={styles.main} onClick={() => void handBack(task.id)}>
           Hand Back
         </Button>
       </>
     );
   const main =
     state === "yours" ? (
-      <Button variant="primary" className={styles.main} onClick={yours!.giveBack}>
+      <Button size="small" variant="primary" className={styles.main} onClick={yours!.giveBack}>
         Give It Back
       </Button>
     ) : state === "away" ? (
-      <Button variant="primary" className={styles.main} onClick={goBack}>
+      <Button size="small" variant="primary" className={styles.main} onClick={goBack}>
         Go Back
       </Button>
     ) : ahead === 0 && !active ? (
-      <Button className={styles.main} onClick={() => reviewChanges(task)}>
+      <Button size="small" className={styles.main} onClick={() => reviewChanges(task)}>
         Review Changes
       </Button>
     ) : pace === "manual" ? (
-      <Button variant="primary" className={styles.main} disabled={ahead === 0} onClick={() => turnStep(1)}>
+      <Button size="small" variant="primary" className={styles.main} disabled={ahead === 0} onClick={() => turnStep(1)}>
         Next Step
       </Button>
     ) : held ? (
-      <Button variant="primary" className={styles.main} onClick={continueSteps}>
+      <Button size="small" variant="primary" className={styles.main} onClick={continueSteps}>
         Continue
       </Button>
     ) : (
-      <Button className={styles.main} onClick={() => useFollow.setState({ held: true })}>
+      <Button size="small" className={styles.main} onClick={() => useFollow.setState({ held: true })}>
         Hold
       </Button>
     );
@@ -303,7 +304,7 @@ function Controls({ line }: { line: Line }) {
         {progress}
       </span>
       {state === "step" && ahead > 0 && (
-        <Button variant="ghost" className={styles.skip} onClick={skipToNow}>
+        <Button size="small" variant="ghost" className={styles.skip} onClick={skipToNow}>
           Skip to Now
         </Button>
       )}

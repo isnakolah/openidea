@@ -62,7 +62,7 @@ async function showEntry(page: Page, tool: AgentEntry) {
         entries: new Map([[task.id, entries]]),
         unread: new Set(),
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries },
   );
