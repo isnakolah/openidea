@@ -9,7 +9,7 @@ const SCREENS = {
   setup: "Welcome NewFactory Enable Rebuild Activation HostChoice QuipuLinked",
   manage:
     "Sources MissingRunner Cli Resources Usage Memory ManualEdits Restore Resume Reconnect Retro GoalMet GrantLedger Delegation SkillsView SkillUpdate KindsTwo",
-  design: "DesignStart DesignBook DesignChange DesignChoose",
+  design: "DesignStart DesignBook DesignChange DesignChoose Design DesignChosen DesignBuilt",
   game: "CoinBoard CoinTask CoinReturn CoinPin CoinRound CoinRestore",
 };
 

@@ -55,7 +55,7 @@ export function PinMark({ comment, open }: { comment: DesignComment; open: boole
   );
 }
 
-function StateWord({ comment }: { comment: DesignComment }) {
+export function StateWord({ comment }: { comment: DesignComment }) {
   const tx = useTx();
   if (comment.state === "drawing") return <Tag tone="accent">{tx("Drawing")}</Tag>;
   if (comment.state === "changed") return <Tag tone="success">{tx("Changed")}</Tag>;
@@ -90,8 +90,17 @@ export function ThreadMessages({ comment }: { comment: DesignComment }) {
   ));
 }
 
-/** What the person can do with the comment. */
-export function ThreadActions({ comment }: { comment: DesignComment }) {
+/** What a change is held against: the entry as it was in an earlier version. */
+type Before = NonNullable<ReturnType<typeof useDesign.getState>["compare"]>;
+
+/** What the person can do with the comment. `onBefore` shows the version before it elsewhere than here. */
+export function ThreadActions({
+  comment,
+  onBefore = (compare) => useDesign.setState({ compare }),
+}: {
+  comment: DesignComment;
+  onBefore?: (before: Before) => void;
+}) {
   const tx = useTx();
   const [asked, setAsked] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -143,11 +152,7 @@ export function ThreadActions({ comment }: { comment: DesignComment }) {
         </Button>
       )}
       {before && (
-        <Button
-          size="small"
-          variant="ghost"
-          onClick={() => useDesign.setState({ compare: { entry: entry!.id, version: before.number } })}
-        >
+        <Button size="small" variant="ghost" onClick={() => onBefore({ entry: entry!.id, version: before.number })}>
           Show before
         </Button>
       )}

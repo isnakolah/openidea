@@ -1,8 +1,11 @@
 import { createElement } from "react";
 import { registerActions } from "@/platform/actions";
+import { tx } from "@/platform/i18n";
+import type { FactorySnapshot } from "@/platform/ipc";
 import { useProject } from "@/platform/project";
 import { lazyComponent } from "@/ui";
 import { editorService, registerAgentSide, registerEditorKind } from "@/workbench/contributions";
+import { openWorkView, registerWorkView } from "../board/workViews";
 import { useFactory } from "../store";
 import { COMMENTS_SIDE, DESIGN_KIND, toggleComments } from "./kind";
 import { commentsOn, isOpen } from "./model";
@@ -18,8 +21,10 @@ import {
   useSideList,
   wantBook,
 } from "./state";
+import { showWorkPage, type WorkStep } from "./work";
 
 const DesignEditor = lazyComponent(() => import("./DesignEditor").then((m) => m.DesignEditor));
+const WorkDesign = lazyComponent(() => import("./WorkDesign").then((m) => m.WorkDesign));
 const CommentsPanel = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsPanel));
 const CommentsActions = lazyComponent(() => import("./CommentsPanel").then((m) => m.CommentsActions));
 
@@ -28,6 +33,19 @@ interface OpenDesignArg {
   page?: string;
   entry?: string;
   comment?: string;
+}
+
+/** A design in the Work tab: how far it is, or an earlier step of it. */
+interface OpenWorkArg {
+  page?: string;
+  step?: WorkStep;
+}
+
+/** Says on the tab that options wait for the person. */
+function waiting(factory: FactorySnapshot): string | null {
+  const count = factory.designsWaiting ?? 0;
+  if (count === 0) return null;
+  return count === 1 ? tx("One design waits for your choice") : tx`${count} designs wait for your choice`;
 }
 
 const canvas = async (run: (c: import("./Canvas").CanvasControls) => void) => {
@@ -48,6 +66,7 @@ export function activateDesign(): () => void {
       restorable: true,
       keepAlive: true,
     }),
+    registerWorkView({ id: "design", dot: waiting, render: () => createElement(WorkDesign) }),
     registerAgentSide({
       id: COMMENTS_SIDE,
       title: "Comments",
@@ -72,6 +91,19 @@ export function activateDesign(): () => void {
           if (comment) openComment(comment);
           else if (entry) openOnCanvas(entry);
           else if (page) openPage(page);
+        },
+      },
+      {
+        id: "factory.design.decide",
+        title: "Choose Designs",
+        category: "Software Factory",
+        icon: "toolwindow-documentation",
+        when: hasFactory,
+        keywords: ["options", "built", "compare"],
+        run: async ({ arg }) => {
+          const { page, step } = (arg ?? {}) as OpenWorkArg;
+          if (page) showWorkPage(page, step);
+          await openWorkView("design");
         },
       },
       {
@@ -133,7 +165,10 @@ export function activateDesign(): () => void {
     ]),
   ];
   // A project without the tab never reads a book.
-  const off = useProject.subscribe((s) => !s.project && useDesign.setState({ book: undefined }));
+  const off = useProject.subscribe((s, before) => {
+    if (!s.project) useDesign.setState({ book: undefined });
+    if (s.project?.root !== before.project?.root) showWorkPage(null);
+  });
   return () => {
     off();
     disposers.reverse().forEach((d) => d());
