@@ -395,7 +395,7 @@ impl RecentProjects {
             },
         };
         items.insert(0, entry);
-        cap(&mut items, &self.groups.lock());
+        cap(&mut items, &self.groups.lock(), self.max());
         self.persist(&items)
     }
 
