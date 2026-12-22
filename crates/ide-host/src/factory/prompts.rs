@@ -201,6 +201,8 @@ user does, and look at what the check says? One that doesn't is a failed check w
 in the project, give the command. The same tests run again on the merged result.
 - Then use the product as a person would, for a few minutes: the way in, the usual thing, empty, wrong, twice, a small window, \
 after a restart. Look at what comes out, the words too. Write no test programs for this.
+- When the task has a design, take a screenshot of the same screen at the same width with board_check, and hold it beside the \
+chosen design with design_compare before you report. A difference somebody would notice is one you name there.
 - Report once with board_result: every check with its state and the proof ids. Failed: note says what you did and what \
 happened, expected what should have, cause what is wrong. The program being absent, a port in use or a limit of this computer is \
 cause: environment, not the Builder's fault. Never pass a check you did not see pass.

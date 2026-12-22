@@ -171,6 +171,11 @@ fn a_choice_is_recorded_and_feeds_its_task() {
     let offer =
         |options| FactoryAction::DesignOffer { page: p.clone(), question: "How should staff see it?".into(), options };
     let both = || vec![option("A", "By time"), option("B", "By table")];
+    let choose = |option: &str, note: Option<&str>| FactoryAction::DesignChoose {
+        page: p.clone(),
+        option: option.into(),
+        note: note.map(Into::into),
+    };
     assert!(act(&mut s, &designer(1), offer(both())).is_err(), "nothing is drawn yet");
     for (letter, html) in [("A", "times"), ("B", "tables")] {
         let f = drawn(&mut s, &designer(1), DesignFrame { option: Some(letter.into()), ..frame(&p, letter, html) });
@@ -191,7 +196,7 @@ fn a_choice_is_recorded_and_feeds_its_task() {
         act(&mut s, &designer(1), FactoryAction::DesignEntrySave { entry, note: "First".into() }).unwrap();
     }
     act(&mut s, &designer(1), offer(both())).unwrap();
-    assert!(act(&mut s, &Actor::Person, FactoryAction::DesignChoose { page: p.clone(), option: "C".into() }).is_err());
+    assert!(act(&mut s, &Actor::Person, choose("C", None)).is_err());
 
     act(
         &mut s,
@@ -202,7 +207,7 @@ fn a_choice_is_recorded_and_feeds_its_task() {
     assert_eq!(s.design.pages[0].choice.as_ref().unwrap().state, ChoiceState::Open);
     assert_eq!(s.design.comments.len(), 1);
 
-    act(&mut s, &Actor::Person, FactoryAction::DesignChoose { page: p.clone(), option: "B".into() }).unwrap();
+    act(&mut s, &Actor::Person, choose("B", None)).unwrap();
     let choice = s.design.pages[0].choice.clone().unwrap();
     assert_eq!((choice.chosen.as_deref(), choice.by.as_deref()), (Some("B"), Some("You")));
     assert_eq!(s.tasks[&52].includes, ["Design of Staff view: B, By table"]);
@@ -213,9 +218,84 @@ fn a_choice_is_recorded_and_feeds_its_task() {
     assert!(s.design.history[0].text.contains("It goes into #52"));
 
     let lead = Actor::Member { name: "Lead".into(), role: Role::Lead };
-    assert!(act(&mut s, &lead, FactoryAction::DesignChoose { page: p.clone(), option: "A".into() }).is_err());
-    act(&mut s, &Actor::Person, FactoryAction::DesignChoose { page: p, option: "A".into() }).unwrap();
+    assert!(act(&mut s, &lead, choose("A", None)).is_err());
+    act(&mut s, &Actor::Person, choose("A", None)).unwrap();
     assert_eq!(s.tasks[&52].includes, ["Design of Staff view: A, By time"]);
+    assert_eq!(s.design.comments.len(), 1, "a choice without a note asks nothing");
+
+    act(&mut s, &Actor::Person, choose("B", Some("  Keep the button. "))).unwrap();
+    assert_eq!(s.tasks[&52].includes, ["Design of Staff view: B, By table. Change in it: Keep the button."]);
+    let asked = s.design.comments.last().unwrap();
+    let shown = s.design.frames.iter().find(|f| f.option.as_deref() == Some("B")).unwrap();
+    assert_eq!((asked.frame.as_ref(), asked.state), (Some(&shown.id), CommentState::Open));
+    assert_eq!((asked.messages[0].text.as_str(), asked.messages[0].author.as_str()), ("Keep the button.", "You"));
+}
+
+#[test]
+fn only_an_open_choice_waits() {
+    let mut s = state();
+    page(&mut s, Some(52));
+    let mut p = s.design.pages.remove(0);
+    assert!(!waits(&p));
+    let open = DesignChoice {
+        question: "Which one?".into(),
+        options: vec![option("A", "By time"), option("B", "By table")],
+        state: ChoiceState::Open,
+        chosen: None,
+        by: None,
+        mix: None,
+        at_ms: None,
+    };
+    p.choice = Some(open.clone());
+    assert!(waits(&p));
+    p.choice = Some(DesignChoice { mix: Some("A, with the list of B".into()), ..open.clone() });
+    assert!(!waits(&p), "the Designer draws the mix");
+    p.choice = Some(DesignChoice { state: ChoiceState::Chosen, ..open });
+    assert!(!waits(&p));
+}
+
+#[test]
+fn what_was_built_is_held_beside_its_design() {
+    let mut s = state();
+    let p = page(&mut s, Some(52));
+    let tester = Actor::Member { name: "Tester-1".into(), role: Role::Tester };
+    let compare = |picture: Option<&str>, differences: &[&str]| FactoryAction::DesignCompare {
+        page: p.clone(),
+        picture: picture.map(Into::into),
+        checked: Some("At 393 px wide".into()),
+        differences: differences.iter().map(|d| (*d).into()).collect(),
+    };
+    let accept = |candidate: &str| FactoryAction::DesignAccept { page: p.clone(), candidate: candidate.into() };
+    assert!(act(&mut s, &tester, compare(None, &[])).is_err(), "nothing is built yet");
+    assert!(act(&mut s, &Actor::Person, accept("A")).is_err());
+
+    s.tasks.get_mut(&52).unwrap().card.candidate = Some("A".into());
+    assert!(act(&mut s, &tester, compare(Some("made-up"), &[])).is_err(), "nobody recorded this picture");
+    act(&mut s, &tester, compare(None, &["The button is grey", " "])).unwrap();
+    let built = s.design.pages[0].built.clone().unwrap();
+    assert_eq!((built.candidate.as_str(), built.by.as_str(), built.accepted), ("A", "Tester-1", false));
+    assert_eq!(built.differences, ["The button is grey"]);
+
+    act(&mut s, &Actor::Person, accept("A")).unwrap();
+    let built = s.design.pages[0].built.clone().unwrap();
+    assert!(built.accepted && built.differences.len() == 1);
+    assert_eq!(act(&mut s, &tester, compare(None, &[])).unwrap_err().kind, ErrorKind::PermissionDenied);
+
+    s.tasks.get_mut(&52).unwrap().card.candidate = Some("B".into());
+    assert_eq!(act(&mut s, &Actor::Person, accept("A")).unwrap_err().kind, ErrorKind::OutOfSync);
+    act(&mut s, &tester, compare(None, &[])).unwrap();
+    let built = s.design.pages[0].built.clone().unwrap();
+    assert_eq!((built.candidate.as_str(), built.accepted), ("B", false));
+    assert!(s.design.history[0].text.contains("It matches"));
+}
+
+#[test]
+fn a_page_and_a_choice_written_before_still_load() {
+    let page: DesignPage =
+        serde_json::from_str(r#"{"id":"p","title":"Staff view","task":52,"inUse":true,"choice":null}"#).unwrap();
+    assert_eq!((page.task, page.built), (Some(52), None));
+    let action: FactoryAction = serde_json::from_str(r#"{"type":"designChoose","page":"p","option":"B"}"#).unwrap();
+    assert_eq!(action, FactoryAction::DesignChoose { page: "p".into(), option: "B".into(), note: None });
 }
 
 #[test]
