@@ -3243,6 +3243,8 @@ export function addReferences(targets: readonly ReferenceTarget[]): number {
   if (found) {
     if (task) openTask(task.id);
     else openHome();
+    // The window shown for it starts in its list; what is typed next belongs to the message.
+    focusComposer(key);
   }
   return found;
 }

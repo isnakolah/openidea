@@ -53,7 +53,7 @@ async function openLongChat(page: Page) {
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries },
   );

@@ -366,7 +366,6 @@ test("manages multi-level skills in Settings and per-session overrides via Compo
   ).toContainText("name: verify");
 
   // Reopen Session Skills from the composer, then jump from `Skills…` gear icon to Settings › Agents › Skills.
-  await page.getByRole("tab", { name: sampleTask.title }).click();
   await expect(composerBox).toBeVisible();
   await composerBox.click();
   await page.keyboard.type("/sk");

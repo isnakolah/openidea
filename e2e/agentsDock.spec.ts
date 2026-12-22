@@ -1,5 +1,6 @@
-/** Docking agent conversations between the editor and the Agents tool window by drag & drop. */
+/** Conversations in the Agents window, beside the files: the list, the chat and what it opens. */
 import { expect, test, type Page } from "@playwright/test";
+import { agentList } from "./fixtures";
 
 const TASK = {
   id: "t1",
@@ -14,20 +15,21 @@ const TASK = {
   baseCommit: null,
   error: null,
   createdMs: 0,
-  updatedMs: 0,
+  // Worked on today: older ones are folded into the finished line.
+  updatedMs: Date.now(),
   config: [],
   commands: [],
   usage: null,
   queue: [],
 };
 
-/** The docked conversation's title in the panel header; dragging it moves the conversation. */
-function dockedTitle(page: Page) {
-  return page.getByRole("button", { name: /^Session actions: .*Repro task$/ });
-}
+/** The conversation shown under the list. */
+const conversation = (page: Page, title = "Repro task") => page.getByRole("region", { name: title, exact: true });
 
-/** Seeds one task in the agents store (no backend in plain-browser mode) and docks it. */
-async function seedAndDock(page: Page) {
+const editorTabs = (page: Page) => page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab");
+
+/** Seeds one task in the agents store (no backend in plain-browser mode) and shows it. */
+async function seedAndOpen(page: Page) {
   await page.evaluate(async (task) => {
     // Paths go through variables: knip can't resolve these browser-absolute URLs.
     const storePath = "/src/features/agents/store.ts";
@@ -40,95 +42,53 @@ async function seedAndDock(page: Page) {
       unread: new Set(),
       docked: null,
     });
-    store.dockTask(task.id);
+    store.openTask(task.id);
   }, TASK);
-  await dockedTitle(page).waitFor();
+  await conversation(page).waitFor();
 }
 
-test("drags the docked conversation back onto the editor", async ({ page }) => {
+test("a conversation opens in the Agents window and leaves the open file in front", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree", { name: "Project" }).waitFor();
-  // An editor pane, so the session tab has a content drop target to land on.
   await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
-  await page.getByRole("tab", { name: "README.md" }).waitFor();
-  await seedAndDock(page);
+  const file = page.getByRole("tab", { name: "README.md" });
+  await file.waitFor();
+  await seedAndOpen(page);
 
-  const title = dockedTitle(page);
-  const to = await page.getByRole("tabpanel").first().boundingBox();
-  const from = await title.boundingBox();
-  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
-    steps: 10,
-  });
-  await page.mouse.up();
-
-  await expect(page.getByRole("tab", { name: "Repro task" })).toBeVisible();
-  await expect(page.getByRole("tree", { name: "Agent tasks" })).toBeVisible();
+  await expect(page.locator('[data-toolwindow="agents"]').getByRole("region", { name: "Repro task" })).toBeVisible();
+  await expect(agentList(page).getByRole("treeitem", { name: /Repro task/ })).toHaveAttribute("aria-selected", "true");
+  await expect(file).toHaveAttribute("aria-selected", "true");
+  await expect(editorTabs(page)).toHaveCount(1);
 });
 
-test("drags the docked conversation back onto the empty editor", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("tree", { name: "Project" }).waitFor();
-  // Docking closes the session tab; with no other tabs the editor is empty and
-  // must still take the drop (regression: the empty state had no drop target).
-  await seedAndDock(page);
-  await expect(page.locator("[data-editor-area] [role='tabpanel']")).toHaveCount(0);
-
-  const title = dockedTitle(page);
-  const to = await page.getByText("Drop files here to open them").boundingBox();
-  const from = await title.boundingBox();
-  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
-    steps: 10,
-  });
-  await page.mouse.up();
-
-  await expect(page.getByRole("tab", { name: "Repro task" })).toBeVisible();
-});
-
-test("docks a session tab dropped on the tool window", async ({ page }) => {
+test("a conversation left in an editor tab by an older layout moves to the Agents window", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("tree", { name: "Project" }).waitFor();
   await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
   await page.getByRole("tab", { name: "README.md" }).waitFor();
   await page.evaluate(async (task) => {
     const storePath = "/src/features/agents/store.ts";
-    const modelPath = "/src/features/agents/model.ts";
     const contributionsPath = "/src/workbench/contributions.ts";
-    const store = await import(storePath);
-    const { TOOL_WINDOW } = await import(modelPath);
-    const { toolWindowService } = await import(contributionsPath);
-    store.useAgents.setState({
+    const { useAgents } = await import(storePath);
+    const { editorService } = await import(contributionsPath);
+    useAgents.setState({
       loaded: true,
       error: null,
       providers: [],
       tasks: new Map([[task.id, task]]),
       unread: new Set(),
       docked: null,
-      // Opens as an editor tab, to be dropped on the tool window.
-      sessionLocation: "editor",
     });
-    toolWindowService().show(TOOL_WINDOW, true);
-    store.openTask(task.id);
+    await editorService().openInput({
+      kind: "agent-session",
+      key: `agent:${task.id}`,
+      data: { task: task.id, title: task.title },
+    });
   }, TASK);
-  await page.getByRole("tab", { name: "Repro task" }).waitFor();
 
-  const tab = page.getByRole("tab", { name: "Repro task" });
-  const to = await page.getByRole("tree", { name: "Agent tasks" }).boundingBox();
-  const from = await tab.boundingBox();
-  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to!.x + to!.width / 2, to!.y + to!.height / 2, {
-    steps: 10,
-  });
-  await page.mouse.up();
-
-  // Docked: the tab closes and the tool window gives itself to the conversation.
+  await expect(conversation(page)).toBeVisible();
   await expect(page.getByRole("tab", { name: "Repro task" })).toHaveCount(0);
-  await expect(page.getByRole("tree", { name: "Agent tasks" })).toHaveCount(0);
-  await expect(dockedTitle(page)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "README.md" })).toHaveAttribute("aria-selected", "true");
 });
 
 test("Delete edits the file after opening a conversation in the tool window", async ({ page }) => {
@@ -150,13 +110,13 @@ test("Delete edits the file after opening a conversation in the tool window", as
       tasks: new Map([[task.id, task]]),
       unread: new Set(),
       docked: null,
-      sessionLocation: "toolWindow",
     });
     toolWindowService().show(TOOL_WINDOW, true);
   }, TASK);
-  await page.getByRole("tree", { name: "Agent tasks" }).getByText("Repro task").click();
-  await expect(dockedTitle(page)).toBeVisible();
-  await expect(page.getByRole("tree", { name: "Agent tasks" })).toHaveCount(0);
+  await agentList(page).getByText("Repro task").click();
+  await expect(conversation(page)).toBeVisible();
+  // The row stays selected in the list, and Delete still belongs to the file.
+  await expect(agentList(page).getByRole("treeitem", { name: /Repro task/ })).toHaveAttribute("aria-selected", "true");
 
   const line = page
     .getByRole("textbox", { name: /README/ })
@@ -173,7 +133,7 @@ test("Delete edits the file after opening a conversation in the tool window", as
 async function dockSwarm(page: Page, fullRoster = false) {
   await page.goto("/");
   await page.getByRole("tree", { name: "Project" }).waitFor();
-  await seedAndDock(page);
+  await seedAndOpen(page);
   await page.evaluate(
     async ({ task, fullRoster }) => {
       const storePath = "/src/features/agents/store.ts";
@@ -292,63 +252,58 @@ async function dockSwarm(page: Page, fullRoster = false) {
   );
 }
 
-test("opens one Swarm editor from the coordinator and member while chat stays docked", async ({ page }) => {
+test("opens one Swarm page from the coordinator and a member, each chat staying in the window", async ({ page }) => {
   await dockSwarm(page);
 
   const editors = page.locator("[data-editor-area]");
   const open = page.getByRole("button", { name: "Open Swarm", exact: true });
-  const tab = editors.getByRole("tab", { name: "Swarm · Architecture" });
+  const swarm = editors.getByRole("region", { name: "Swarm", exact: true });
   await page
     .locator("[data-message]")
     .filter({ hasText: "Research is inspecting the project." })
     .getByRole("button", { name: "View Swarm · 1 member" })
     .click();
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expect(editors.getByRole("region", { name: "Swarm" })).toBeVisible();
-  await expect(page.locator("span[title='coordinator']").first()).toBeVisible();
+  await expect(swarm).toBeVisible();
+  // It is one of the coordinator's views, in the agents' tab.
+  await expect(editors.getByRole("radio", { name: "Swarm", exact: true })).toBeChecked();
+  await expect(conversation(page, "coordinator")).toBeVisible();
   await open.click();
-  await expect(tab).toHaveCount(1);
+  await expect(editorTabs(page)).toHaveCount(1);
 
-  await editors.getByRole("tab", { name: /Members/ }).click();
-  await editors.getByRole("button", { name: /research/ }).click();
-  await expect(page.locator("span[title='research']").first()).toBeVisible();
+  await swarm.getByRole("tab", { name: /Members/ }).click();
+  await swarm.getByRole("button", { name: /research/ }).click();
+  await expect(conversation(page, "research")).toBeVisible();
+  await expect(conversation(page, "coordinator")).toHaveCount(0);
   await open.click();
-  await expect(tab).toHaveCount(1);
-  await expect(tab).toHaveAttribute("aria-selected", "true");
-  await expect(editors.getByText("Unread by research", { exact: true })).toBeVisible();
+  await expect(editorTabs(page)).toHaveCount(1);
+  await expect(editorTabs(page)).toHaveAttribute("aria-selected", "true");
+  await expect(swarm.getByText("Unread by research", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Agent sessions" }).click();
-  const tree = page.getByRole("tree", { name: "Agent tasks" });
-  await expect(tree.getByText("Running", { exact: true })).toBeVisible();
-  await expect(tree.getByText("Ready to Review", { exact: true })).toHaveCount(0);
-  await page.evaluate(async () => {
-    const storePath = "/src/features/agents/store.ts";
-    const { useAgents } = await import(storePath);
-    const tasks = new Map(useAgents.getState().tasks);
-    tasks.set("t2", {
-      ...useAgents.getState().tasks.get("t2"),
-      status: "needsInput",
-    });
-    useAgents.setState({ tasks });
-  });
-  await expect(tree.getByText("Needs Input", { exact: true })).toBeVisible();
-  await page.evaluate(async () => {
-    const storePath = "/src/features/agents/store.ts";
-    const { useAgents } = await import(storePath);
-    const tasks = new Map(useAgents.getState().tasks);
-    tasks.set("t2", {
-      ...useAgents.getState().tasks.get("t2"),
-      status: "ready",
-    });
-    useAgents.setState({ tasks });
-    const swarmPath = "/src/features/agents/swarm.ts";
-    const { onSwarmEvent, useSwarms } = await import(swarmPath);
-    onSwarmEvent({
-      type: "swarm",
-      swarm: { ...useSwarms.getState().swarms.get("s1"), state: "done" },
-    });
-  });
-  await expect(tree.getByText("Ready to Review", { exact: true })).toBeVisible();
+  // The list says how the team stands, the member under its coordinator until it needs you.
+  const row = (name: string) => agentList(page).getByRole("treeitem", { name: new RegExp(name) });
+  const mark = (name: string) => row(name).locator("[data-mark]");
+  const setStatus = (status: string) =>
+    page.evaluate(async (status) => {
+      const storePath = "/src/features/agents/store.ts";
+      const { useAgents } = await import(storePath);
+      const tasks = new Map(useAgents.getState().tasks);
+      tasks.set("t2", { ...useAgents.getState().tasks.get("t2"), status });
+      useAgents.setState({ tasks });
+    }, status);
+  const order = () =>
+    agentList(page)
+      .getByRole("treeitem")
+      .evaluateAll((rows) => rows.map((r) => r.getAttribute("data-tree-key")));
+  await setStatus("running");
+  await expect(mark("research")).toHaveAttribute("data-mark", "working");
+  await expect(mark("coordinator")).toHaveAttribute("data-mark", "waiting");
+  expect(await order()).toEqual(["session:t1", "session:t2"]);
+  await setStatus("needsInput");
+  await expect(mark("research")).toHaveAttribute("data-mark", "asks");
+  await expect(row("research")).toContainText("asks you");
+  await setStatus("ready");
+  await expect(mark("research")).toHaveAttribute("data-mark", "done");
+  await expect(mark("coordinator")).toHaveAttribute("data-mark", "done");
 });
 
 for (const theme of ["light", "dark"] as const) {
@@ -563,7 +518,7 @@ for (const theme of ["light", "dark"] as const) {
           unread: new Set(),
           docked: null,
         });
-        store.dockTask(task.id);
+        store.openTask(task.id);
       },
       { task: TASK, path, theme },
     );
@@ -623,7 +578,7 @@ for (const theme of ["light", "dark"] as const) {
           unread: new Set(),
           docked: null,
         });
-        store.dockTask(task.id);
+        store.openTask(task.id);
       },
       { task: TASK, theme, path },
     );

@@ -89,7 +89,6 @@ for (const theme of ["light", "dark"] as const) {
       store.useAgents.setState({
         docked: null,
         homeOpen: false,
-        sessionLocation: "editor",
         draft: store.savedDraft({ provider: "codex", config: {} }),
       });
       store.openHome();

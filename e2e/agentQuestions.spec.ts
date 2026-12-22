@@ -101,7 +101,7 @@ for (const status of ["running", "ready"] as const) {
             ],
           ]),
         });
-        store.openTaskInEditorLocation(task.id);
+        store.openTask(task.id);
       },
       { task, status, key },
     );
@@ -160,7 +160,7 @@ for (const theme of ["dark", "light"] as const) {
                 ],
               ]),
             });
-            store.openTaskInEditorLocation(task.id);
+            store.openTask(task.id);
           },
           { task, questions: questions.slice(0, count), theme },
         );
@@ -247,7 +247,7 @@ test("a long agent form scrolls above the composer instead of being cut off", as
           ],
         ]),
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, fields },
   );
@@ -335,7 +335,7 @@ for (const theme of ["light", "dark"] as const) {
               ],
             ]),
           });
-          store.openTaskInEditorLocation(task.id);
+          store.openTask(task.id);
         },
         { task, theme, longQuestion, longChoice, shortQuestion, shortChoice, multiChoice },
       );
@@ -447,7 +447,7 @@ for (const theme of ["light", "dark"] as const) {
               ],
             ]),
           });
-          store.openTaskInEditorLocation(task.id);
+          store.openTask(task.id);
         },
         { task, theme, markdownQuestion },
       );

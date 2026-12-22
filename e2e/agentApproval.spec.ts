@@ -94,7 +94,7 @@ for (const choice of ["codex-trust-project", "codex-keep-untrusted"]) {
             ],
           ]),
         });
-        store.openTaskInEditorLocation(task.id);
+        store.openTask(task.id);
         const ipcPath = "/src/platform/ipc.ts";
         (await import(ipcPath)).commands.agentRespond = async (task: string, permission: number, option: string) => {
           (window as unknown as { trustAnswer: unknown }).trustAnswer = { task, permission, option };
@@ -140,7 +140,7 @@ for (const theme of ["dark", "light"] as const) {
             tasks: new Map([[task.id, task]]),
             entries: new Map([[task.id, entries]]),
           });
-          store.openTaskInEditorLocation(task.id);
+          store.openTask(task.id);
         },
         { task, entries, theme },
       );
@@ -174,7 +174,10 @@ for (const theme of ["dark", "light"] as const) {
           promptRadius: parseFloat(getComputedStyle(prompt).borderRadius),
           replyBackground: getComputedStyle(reply).backgroundColor,
           replyBorder: getComputedStyle(reply).borderTopWidth,
-          userOnRight: prompt.getBoundingClientRect().right > reply.getBoundingClientRect().right,
+          // In a narrow conversation both end at the same edge; only yours starts further in.
+          userOnRight:
+            prompt.getBoundingClientRect().right >= reply.getBoundingClientRect().right &&
+            prompt.getBoundingClientRect().left > reply.getBoundingClientRect().left,
           authorBeforeWork:
             transcript.querySelector('[class*="_agentAuthor_"]')?.nextElementSibling?.matches("details") ?? false,
           headAligned:

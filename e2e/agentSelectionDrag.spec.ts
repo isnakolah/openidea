@@ -113,7 +113,7 @@ test("dragging a selection across tool calls keeps off-screen rows untouched and
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task, entries },
   );

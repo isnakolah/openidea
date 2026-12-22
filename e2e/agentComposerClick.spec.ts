@@ -40,7 +40,6 @@ async function openTask(page: Page, initialTask = task) {
       unread: new Set(),
       docked: null,
       homeOpen: false,
-      sessionLocation: "editor",
     });
     store.openTask(task.id);
   }, initialTask);
@@ -73,7 +72,8 @@ for (const theme of ["light", "dark"] as const) {
     const composer = page.locator("[class*='_composer_']:visible").filter({ has: box });
     const chips = box.locator("[data-ref-path]");
     await expect(chips).toHaveCount(2);
-    await box.click();
+    // Not a click: in the narrow box its middle is a chip's Remove button.
+    await box.focus();
     await box.press("Meta+a");
     await expect(box.locator("[data-ref-path][class*='_selected_']")).toHaveCount(2);
     const layer = composer.locator(".cm-selectionLayer .cm-selectionBackground");

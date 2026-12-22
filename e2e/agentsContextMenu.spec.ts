@@ -1,5 +1,5 @@
 import type { AgentEntry, AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { agentList, expect, test } from "./fixtures";
 
 const first: AgentTask = {
   id: "context-first",
@@ -14,7 +14,8 @@ const first: AgentTask = {
   baseCommit: null,
   error: null,
   createdMs: 0,
-  updatedMs: 0,
+  // Worked on today: older ones are folded into the finished line.
+  updatedMs: Date.now(),
   config: [],
   commands: [],
   usage: null,
@@ -22,7 +23,7 @@ const first: AgentTask = {
 };
 const second: AgentTask = { ...first, id: "context-second", title: "Second conversation" };
 
-for (const active of ["conversation", "file"] as const) {
+for (const active of ["conversation's page", "file"] as const) {
   test(`an agent context menu keeps the current ${active} open`, async ({ workbench: page }) => {
     await page.getByRole("treeitem", { name: "README.md", exact: true }).dblclick();
     await expect(page.getByRole("tab", { name: "README.md", exact: true })).toBeVisible();
@@ -33,7 +34,7 @@ for (const active of ["conversation", "file"] as const) {
         const contributionsPath = "/src/workbench/contributions.ts";
         const store = await import(storePath);
         const { commands } = await import(ipcPath);
-        const { toolWindowService } = await import(contributionsPath);
+        const { agentChangesInput, editorService, toolWindowService } = await import(contributionsPath);
         commands.agentChanges = async () => ({ status: "ok", data: [] });
         const entries: AgentEntry[] = [{ type: "agent", text: "The active conversation stays here." }];
         store.useAgents.setState({
@@ -52,10 +53,10 @@ for (const active of ["conversation", "file"] as const) {
           unread: new Set(),
           docked: null,
           homeOpen: false,
-          sessionLocation: "editor",
         });
         toolWindowService().show("agents", true);
         store.openTask(first.id);
+        await editorService().openInput(agentChangesInput(first.id), { focus: false });
       },
       { first, second },
     );
@@ -64,22 +65,21 @@ for (const active of ["conversation", "file"] as const) {
     await expect(firstTab).toHaveAttribute("aria-selected", "true");
     if (active === "file") await fileTab.click();
     const current = active === "file" ? fileTab : firstTab;
-    const target = page.getByRole("tree", { name: "Agent tasks" }).getByText(second.title, { exact: true });
+    const shown = (title: string) => page.getByRole("region", { name: title, exact: true });
+    await expect(shown(first.title)).toContainText("The active conversation stays here.");
+    const target = agentList(page).getByText(second.title, { exact: true });
     await target.click({ button: "right" });
-    await expect(page.getByRole("menuitem", { name: "Rename…", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /^Rename…/ })).toBeVisible();
     await expect(current).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByRole("tab", { name: second.title, exact: true })).toHaveCount(0);
+    await expect(shown(second.title)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(current).toHaveAttribute("aria-selected", "true");
-    await expect
-      .poll(() =>
-        page.evaluate(async (id) => {
-          const storePath = "/src/features/agents/store.ts";
-          return (await import(storePath)).composerDraft(id).text;
-        }, first.id),
-      )
-      .toBe("Keep this unsent draft");
+    await expect(shown(first.title)).toBeVisible();
+    await expect(shown(first.title).getByRole("textbox", { name: "Message", exact: true })).toHaveText(
+      "Keep this unsent draft",
+    );
     await target.click();
-    await expect(page.getByRole("tab", { name: second.title, exact: true })).toHaveAttribute("aria-selected", "true");
+    await expect(shown(second.title)).toBeVisible();
+    await expect(shown(first.title)).toHaveCount(0);
   });
 }
