@@ -1699,12 +1699,18 @@ export const commands = {
 	 *  Starts the window's game out of sight, to be shown as pictures; `from` is the one it takes
 	 *  over from, which ends.
 	 */
-	gameOpen: (width: number, height: number, from: number | null, candidate: GameCandidate | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from, candidate })),
+	gameOpen: (width: number, height: number, from: number | null, candidate: {
+	task: number,
+	letter: string,
+} | null) => typedError<GameOpened, IdeError>(__TAURI_INVOKE("game_open", { width, height, from, candidate })),
 	/**
-	 *  Compiles and imports the window's game; answers whether it has C#. A build that fails is an
-	 *  error listing the compiler's errors.
+	 *  Compiles and imports the window's game, or a candidate's in a copy made for it; answers
+	 *  whether it has C#. A build that fails is an error listing the compiler's errors.
 	 */
-	gamePrepare: (candidate: GameCandidate | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare", { candidate })),
+	gamePrepare: (candidate: {
+	task: number,
+	letter: string,
+} | null) => typedError<boolean, IdeError>(__TAURI_INVOKE("game_prepare", { candidate })),
 	/**  The game's current frame, as a base64 PNG. */
 	gameScreenshot: (game: number) => typedError<string, IdeError>(__TAURI_INVOKE("game_screenshot", { game })),
 	/**  Lays the game over its placeholder (CSS pixels of the IDE's page), or hides it. */
@@ -1714,7 +1720,10 @@ export const commands = {
 	 *  until `game_set_frame` places it. `from` is the game it takes over from: its state comes along
 	 *  and it goes on showing until `game_stop`; the window's other games end.
 	 */
-	gameStart: (width: number, height: number, from: number | null, candidate: GameCandidate | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
+	gameStart: (width: number, height: number, from: number | null, candidate: {
+	task: number,
+	letter: string,
+} | null, events: Channel<GameEvent>) => typedError<GameStarted, IdeError>(__TAURI_INVOKE("game_start", { width, height, from, candidate, events })),
 	/**
 	 *  Keeps the game's current picture for a comment pinned on it; answers its digest, or `None`
 	 *  in a project without a factory.
@@ -8756,10 +8765,10 @@ days: number[]; hour: number; minute: number; timeZone: string } | { kind: "cron
 export type AutomationWorkspace = AutomationWorkspace_Serialize | AutomationWorkspace_Deserialize;
 
 /**  Where an automation runs: in a project folder (checkout or fresh worktree) or as a standalone chat. */
-export type AutomationWorkspace_Deserialize = { kind: "project"; root: IpcPath; isolation?: Isolation; base?: string | null; autoCleanWorktree?: boolean } | ({ kind: "chatOnly" }) & {  };
+export type AutomationWorkspace_Deserialize = { kind: "project"; root: IpcPath; isolation?: Isolation; base?: string | null; autoCleanWorktree?: boolean } | ({ kind: "chatOnly" }) & { autoCleanWorktree?: never; base?: never; isolation?: never; root?: never };
 
 /**  Where an automation runs: in a project folder (checkout or fresh worktree) or as a standalone chat. */
-export type AutomationWorkspace_Serialize = { kind: "project"; root: IpcPath; isolation: Isolation; base?: string | null; autoCleanWorktree: boolean } | ({ kind: "chatOnly" }) & {  };
+export type AutomationWorkspace_Serialize = { kind: "project"; root: IpcPath; isolation: Isolation; base?: string | null; autoCleanWorktree: boolean } | ({ kind: "chatOnly" }) & { autoCleanWorktree?: never; base?: never; isolation?: never; root?: never };
 
 /**  One AVD of `emulator -list-avds`. */
 export type Avd = {
@@ -10103,20 +10112,20 @@ export type CommitAnswer = CommitAnswer_Serialize | CommitAnswer_Deserialize;
 /**  A window's answer to a [`CommitRequest`]. */
 export type CommitAnswer_Deserialize = 
 /**  The window's project has no repository. */
-({ kind: "noRepository" }) & {  } | { kind: "selection"; selection: CommitSelection_Deserialize } | 
+({ kind: "noRepository" }) & { selection?: never } | { kind: "selection"; selection: CommitSelection_Deserialize } | 
 /**  The message was replaced. */
-({ kind: "done" }) & {  } | 
+({ kind: "done" }) & { selection?: never } | 
 /**  The draft is no longer at the revision. */
-({ kind: "stale" }) & {  };
+({ kind: "stale" }) & { selection?: never };
 
 /**  A window's answer to a [`CommitRequest`]. */
 export type CommitAnswer_Serialize = 
 /**  The window's project has no repository. */
-({ kind: "noRepository" }) & {  } | { kind: "selection"; selection: CommitSelection_Serialize } | 
+({ kind: "noRepository" }) & { selection?: never } | { kind: "selection"; selection: CommitSelection_Serialize } | 
 /**  The message was replaced. */
-({ kind: "done" }) & {  } | 
+({ kind: "done" }) & { selection?: never } | 
 /**  The draft is no longer at the revision. */
-({ kind: "stale" }) & {  };
+({ kind: "stale" }) & { selection?: never };
 
 export type CommitApplyKind = "cherry-pick" | "revert";
 
