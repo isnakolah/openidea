@@ -421,6 +421,7 @@ export function activate(): () => void {
         }),
       // Tabs of tasks deleted meanwhile are closed when the tasks load (`connect`).
       restorable: true,
+      listedInRecent: true,
       canNavigate: (input, open) => {
         if (open) return true;
         // Only a window of its own has conversations in tabs.

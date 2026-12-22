@@ -40,6 +40,7 @@ import { isLibraryPath } from "@/editor/api";
 import {
   EDITOR_TAB_MIME,
   acceptsEditorDrop,
+  clearProjectViewLead,
   dropOnEditor,
   editorDropAllowsSplit,
   leaveEditorDrop,
@@ -212,6 +213,7 @@ export function EditorAreaView() {
           return;
         }
         setContext("editorFocus", true);
+        clearProjectViewLead();
         if (useTabs.getState().activePane !== paneId) ctrl.focusPane(paneId);
         ctrl.publishContext();
       }),
@@ -734,6 +736,7 @@ const PaneView = memo(function PaneView({ paneId }: { paneId: string }) {
 
   const onFocus = () => {
     setContext("editorFocus", true);
+    clearProjectViewLead();
     if (!isActivePane) ctrl.focusPane(paneId);
     ctrl.publishContext();
   };
@@ -1050,6 +1053,7 @@ function EditorSurface({
       data-editor-focus={shown && !isTextInput(tab.input) ? "" : undefined}
       tabIndex={-1}
       aria-hidden={shown ? undefined : true}
+      data-kept-hidden={shown ? undefined : ""}
     >
       <EditorTabIdProvider value={tab.id}>
         <EditorShownProvider value={shown}>{children}</EditorShownProvider>

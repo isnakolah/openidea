@@ -13,12 +13,15 @@ const tokensFor = (text: string, fromLine = 0, toLine = Infinity) => {
 };
 
 const calls = vi.hoisted(() => [] as string[]);
+/** The server answers ranges only (Roslyn), or can't send this whole file. */
+let byRange = false;
 const lspSemanticTokens = vi.fn(async (_doc: number) => {
   calls.push("whole");
-  return { status: "ok" as const, data: tokensFor(currentText()) };
+  const tokens = byRange ? { ...tokensFor(""), byRange } : tokensFor(currentText());
+  return { status: "ok" as const, data: tokens };
 });
 const lspSemanticTokensRange = vi.fn(
-  async (_doc: number, range: { start: { line: number }; end: { line: number } }) => {
+  async (_request: number, _doc: number, range: { start: { line: number }; end: { line: number } }) => {
     calls.push("range");
     return { status: "ok" as const, data: tokensFor(currentText(), range.start.line, range.end.line) };
   },
@@ -45,6 +48,7 @@ const { viewShown } = await import("@/editor/api");
 
 afterEach(() => {
   calls.length = 0;
+  byRange = false;
   vi.clearAllMocks();
   vi.useRealTimers();
 });
@@ -75,6 +79,23 @@ describe("server colours after an edit", () => {
     expect(view.contentDOM.querySelector(".cm-sem-property")?.textContent).toBe("field_new");
     await vi.advanceTimersByTimeAsync(1500);
     expect(calls).toEqual(["range", "whole"]);
+    view.destroy();
+  });
+
+  it("keeps to ranges when the server answers nothing else", async () => {
+    vi.useFakeTimers();
+    byRange = true;
+    const view = open(300);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(calls).toEqual(["whole", "range"]);
+    calls.length = 0;
+    view.dispatch({ changes: { from: 0, insert: "field_new\n" } });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(calls).toEqual(["range"]);
+    expect(view.contentDOM.querySelector(".cm-sem-property")?.textContent).toBe("field_new");
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(calls).toEqual(["range", "whole", "range"]);
+    expect(view.contentDOM.querySelector(".cm-sem-property")?.textContent).toBe("field_new");
     view.destroy();
   });
 

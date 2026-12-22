@@ -112,6 +112,7 @@ pub fn register_builtin_points(
     registry.register(Arc::new(UiPoint::new(p::EDITOR_PANELS, ui.clone(), p::editor_panel)))?;
     registry.register(Arc::new(UiPoint::new(p::OVERLAYS, ui.clone(), p::overlay)))?;
     registry.register(Arc::new(UiPoint::new(p::PROGRESS_BAR, ui.clone(), p::progress_bar)))?;
+    registry.register(Arc::new(UiPoint::new(p::CARET_EFFECTS, ui.clone(), p::caret_effect)))?;
     registry.register(Arc::new(UiPoint::new(p::DIALOGS, ui.clone(), p::dialog)))?;
     registry.register(Arc::new(UiPoint::new(p::WEB_TABS, ui.clone(), p::web_tab)))?;
     registry.register(Arc::new(UiPoint::new(p::RUN_CONFIG_TYPES, ui.clone(), p::run_config_type)))?;
@@ -122,6 +123,7 @@ pub fn register_builtin_points(
     registry.register(Arc::new(UiPoint::new(p::FILE_TEMPLATES, ui.clone(), p::file_template)))?;
     registry.register(Arc::new(UiPoint::new(p::COMMIT_CHECKS, ui.clone(), p::commit_check)))?;
     registry.register(Arc::new(UiPoint::new(p::SERVER_COMMANDS, ui.clone(), p::server_command)))?;
+    registry.register(Arc::new(UiPoint::new(p::MERGE_EDITOR, ui.clone(), p::merge_editor)))?;
     registry.register(Arc::new(UiPoint::new(ide_extension::LOCALES_POINT, ui.clone(), p::locales)))?;
     Ok(())
 }

@@ -6,6 +6,7 @@ import type {
   AgentConfigOption,
   AgentEntry,
   AgentQueued,
+  AgentRecordedChange,
   AgentTask,
   SendKey,
   SessionSchedule_Serialize as SessionSchedule,
@@ -79,6 +80,7 @@ import {
   isWaitingForNetwork,
   providerLogo,
 } from "../model";
+import { deriveRecordedChangesFromEntries, uncoveredRecorded } from "../recordedChanges";
 import { readCardMessage } from "../requests/cardAnswers";
 import { clearRound } from "../requests/dockState";
 import { RequestDock } from "../requests/RequestDock";
@@ -561,6 +563,7 @@ export function SessionComposer({
   entries,
   drafts,
   changes,
+  recordedChanges,
   commits,
   onOpenChanges,
   onOpenSubagent,
@@ -573,6 +576,7 @@ export function SessionComposer({
   /** Answers being typed to the agent's questions. */
   drafts: RefObject<Map<string, QuestionAnswer[]>>;
   changes: AgentChange[] | null;
+  recordedChanges?: AgentRecordedChange[];
   commits: readonly AgentCommit[];
   onOpenChanges: () => void;
   onOpenSubagent: (id: string) => void;
@@ -580,6 +584,17 @@ export function SessionComposer({
   headerMemory?: MemoryRequest | null;
 }) {
   const entryUsage = useMemo(() => summarizeEntriesUsage(entries), [entries]);
+  const recorded = useMemo(
+    () =>
+      changes === null
+        ? undefined
+        : uncoveredRecorded(
+            recordedChanges ?? deriveRecordedChangesFromEntries(entries ?? undefined, task.cwd),
+            changes,
+            commits,
+          ),
+    [changes, recordedChanges, entries, task.cwd, commits],
+  );
   const t = useTx();
   const { sendWith, whileRunning } = useAgentSettings();
   const project = useProject((s) => s.project);
@@ -985,6 +1000,7 @@ export function SessionComposer({
           task={task}
           entries={entries}
           changes={changes ?? NO_CHANGES}
+          recorded={recorded}
           commits={commits}
           onOpenChanges={onOpenChanges}
         />

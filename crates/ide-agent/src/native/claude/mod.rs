@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 use settings::Settings;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock, Weak};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
@@ -74,7 +74,8 @@ pub(crate) fn connect(
         remote: false,
     };
     let shim = Shim::new(config, Arc::new(cli::Process), Arc::from(on_stderr));
-    Ok(super::serve(shim, client))
+    let pid = shim.pid.clone();
+    Ok(super::serve_with_pid(shim, client, pid))
 }
 
 /// [`connect`] to `claude` on another machine, started in `cwd` there by `start`.
@@ -245,6 +246,8 @@ pub(super) struct Shim {
     cli: Arc<dyn Cli>,
     on_stderr: OnStderr,
     client: OnceLock<Peer>,
+    /// Live local OS PID of the active `claude` CLI process (`0` = none / remote).
+    pid: Arc<AtomicU32>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
     /// The client shows subagents as sessions (`clientCapabilities.subagents`).
     subagents: AtomicBool,
@@ -366,6 +369,8 @@ struct Proc {
     /// Client permission requests in flight, by the CLI's request id.
     asks: Mutex<HashMap<String, CancellationToken>>,
     kill: CancellationToken,
+    pid: Option<u32>,
+    shim_pid: Arc<AtomicU32>,
     next: AtomicU64,
     gone: AtomicBool,
 }
@@ -489,6 +494,9 @@ impl Proc {
 
     fn end(&self) {
         self.gone.store(true, Ordering::Release);
+        if let Some(pid) = self.pid {
+            let _ = self.shim_pid.compare_exchange(pid, 0, Ordering::Release, Ordering::Relaxed);
+        }
         for (_, tx) in self.pending.lock().drain() {
             let _ = tx.send(Err("Claude Code exited".into()));
         }
@@ -507,6 +515,7 @@ impl Shim {
             cli,
             on_stderr,
             client: OnceLock::new(),
+            pid: Arc::new(AtomicU32::new(0)),
             sessions: Mutex::new(HashMap::new()),
             subagents: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -1140,9 +1149,14 @@ impl Session {
             pending: Mutex::new(HashMap::new()),
             asks: Mutex::new(HashMap::new()),
             kill: io.kill.clone(),
+            pid: io.pid,
+            shim_pid: shim.pid.clone(),
             next: AtomicU64::new(1),
             gone: AtomicBool::new(false),
         });
+        if let Some(pid) = io.pid {
+            shim.pid.store(pid, Ordering::Release);
+        }
         let mut guard = LaunchGuard::new(proc.clone(), io.kill.clone());
         let mut stdin = io.stdin;
         let kill = io.kill.clone();
@@ -1383,6 +1397,13 @@ impl Session {
                         let msg = json!({ "type": "assistant", "message": e.get("message"), "parent_tool_use_id": Value::Null });
                         updates.extend(st.tr.on_message(&msg));
                     }
+                    Some("system") if e.get("subtype").and_then(Value::as_str) == Some("compact_boundary") => {
+                        let n = |k: &str| e.pointer(&format!("/compactMetadata/{k}"));
+                        let msg = json!({ "type": "system", "subtype": "compact_boundary", "uuid": e.get("uuid"),
+                            "compact_metadata": { "pre_tokens": n("preTokens"), "post_tokens": n("postTokens"),
+                                "duration_ms": n("durationMs") } });
+                        updates.extend(st.tr.on_message(&msg));
+                    }
                     _ => {}
                 }
             }
@@ -1417,6 +1438,7 @@ impl Session {
             if st.cancel_at.take().is_some_and(|t| t.elapsed() < EARLY_CANCEL) {
                 return Ok(TurnEnd::Stop("cancelled"));
             }
+            st.tr.new_turn();
             let (tx, rx) = oneshot::channel();
             st.turn = Some(Turn {
                 uuids: vec![uuid],
@@ -1536,7 +1558,12 @@ impl Session {
         if proc.kill.is_cancelled() || !current {
             return;
         }
-        let updates = self.st.lock().tr.stop_children();
+        let updates = {
+            let mut st = self.st.lock();
+            let mut updates = st.tr.stop_children();
+            updates.extend(st.tr.stop_compaction());
+            updates
+        };
         let Some(shim) = self.shim() else { return };
         shim.notify(updates);
         self.fail_turn(&exit_message(&proc.output.lock()));
@@ -1615,6 +1642,8 @@ impl Session {
                         st.sends_now = capabilities.iter().any(|c| c == "interrupt_send_now_v1");
                     }
                     Some("status") => {
+                        let cancelled = st.turn.as_ref().is_some_and(|t| t.cancelled);
+                        updates.extend(st.tr.on_compact_status(&msg, cancelled));
                         if let Some(mode) = msg.get("permissionMode").and_then(Value::as_str)
                             && mode != st.settings.mode
                         {
@@ -1771,9 +1800,13 @@ impl Session {
             };
             let n = |k: &str| usage.get(k).and_then(Value::as_u64);
             let (Some(used), Some(size)) = (n("totalTokens"), n("maxTokens").filter(|m| *m > 0)) else { return };
-            let update = me.st.lock().tr.on_context_usage(used, size);
+            let updates = {
+                let mut st = me.st.lock();
+                let usage = st.tr.on_context_usage(used, size);
+                std::iter::once(usage).chain(st.tr.on_compacted_usage(used)).collect()
+            };
             if let Some(shim) = me.shim() {
-                shim.notify(vec![update]);
+                shim.notify(updates);
             }
         });
     }

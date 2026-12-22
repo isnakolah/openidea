@@ -1,4 +1,4 @@
-import type { AgentEntry, AgentImage } from "@/bindings";
+import type { AgentEntry, AgentImage, AgentTurnSummary } from "@/bindings";
 import { isApiNotice, swarmNames, swarmNotice, useSwarm, useSwarms } from "../swarm";
 import { SwarmNotice } from "./SwarmNotice";
 import { useTx } from "@/platform/i18n";
@@ -53,6 +53,8 @@ import {
 } from "../store";
 import { ReportLine } from "@/workbench/ChatCard";
 import { isHiddenPermission, type PermissionEntry } from "../permission";
+import { openTaskChanges } from "./ChangesTab";
+import { setChangesOptions } from "../changesOptions";
 import { readCardMessage } from "../requests/cardAnswers";
 import { showRequest } from "../requests/dockState";
 import { entryRequestId, type QuestionEntry } from "../requests/requests";
@@ -267,6 +269,8 @@ function EntryView({
       if (entry.chosen) return <QuestionRecord task={task} entry={entry} onDiagramDrawn={onDiagramDrawn} />;
       if (phone) return null;
       return <AskedBelow task={task.id} entry={entry} />;
+    case "notice":
+      return <NoticeEntry entry={entry} />;
     case "error":
       if (authorBase === "codex" && CODEX_APPROVED.test(entry.message)) {
         return (
@@ -300,6 +304,34 @@ function AskedBelow({ task, entry }: { task: string; entry: PermissionEntry | Qu
       icon="arrow-down"
       onShow={() => showRequest(task, entryRequestId(entry))}
     />
+  );
+}
+
+/** An agent's notice: the permission row's shape, its severity in the icon and feedback colours. */
+function NoticeEntry({ entry }: { entry: Extract<AgentEntry, { type: "notice" }> }) {
+  const tx = useTx();
+  const level = entry.severity === "warning" || entry.severity === "error" ? entry.severity : "info";
+  const label =
+    level === "error"
+      ? tx("Agent notice: error")
+      : level === "warning"
+        ? tx("Agent notice: warning")
+        : tx("Agent notice: information");
+  return (
+    <div
+      className={clsx(styles.permissionLine, styles[`notice${level[0]!.toUpperCase()}${level.slice(1)}`])}
+      role="status"
+    >
+      <Icon
+        name={level === "error" ? "error" : level === "warning" ? "warning" : "info"}
+        size={14}
+        aria-hidden="true"
+      />
+      <div className={styles.permissionBody} aria-label={label}>
+        <span className={styles.permissionTitle}>{entry.title}</span>
+        {entry.description && <span className={styles.noticeDescription}>{entry.description}</span>}
+      </div>
+    </div>
   );
 }
 
@@ -574,6 +606,9 @@ export function UserMessage({
           )}
         </div>
       )}
+      {entry.doneMs != null && entry.turnSummary != null && (
+        <TurnDiff task={task} summary={entry.turnSummary} turn={turn} turnCount={turnCount} />
+      )}
     </div>
   );
 }
@@ -604,6 +639,42 @@ function mentionFilesOf(text: string, cwd: string): FileRef[] {
     out.push({ path: resolveTyped(cwd, mention.rel), rel: mention.rel });
   }
   return out;
+}
+
+/**
+ * What the finished turn changed, as a quiet line under the message: clicking it opens the
+ * task's Changes tab on the last turn's scope. Only that turn exists there, so the button is
+ * disabled on earlier turns: their counts stay, the wrong-diff action does not.
+ */
+function TurnDiff({
+  task,
+  summary,
+  turn,
+  turnCount,
+}: {
+  task: RowTask;
+  summary: AgentTurnSummary;
+  turn: number | null;
+  turnCount: number;
+}) {
+  const tx = useTx();
+  const last = turn != null && turn === turnCount - 1;
+  return (
+    <button
+      type="button"
+      className={styles.turnDiff}
+      disabled={!last}
+      aria-label={last ? tx("Open the changes of the last turn") : undefined}
+      onClick={() => {
+        setChangesOptions({ scope: "turn" });
+        openTaskChanges(task.id);
+      }}
+    >
+      {summary.files === 1 ? tx`${summary.files} file changed` : tx`${summary.files} files changed`}
+      <span className={styles.added}>+{summary.added}</span>
+      <span className={styles.removed}>−{summary.removed}</span>
+    </button>
+  );
 }
 
 /** An earlier message edited in place using the full Composer: sending runs the conversation again from it. */
