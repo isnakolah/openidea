@@ -564,17 +564,22 @@ impl Running {
         super::spawn(&self.runtime, async move {
             if let Ok(host) = running.host() {
                 let pids = running.agent_pids();
-                let known = pids.clone();
                 let look = running.gate.look();
                 let measured = resources::measure(&host, &running.factory, &running.sampler, &running.places, pids);
-                match erase(measured).await {
-                    Ok(()) => running.gate.looked(look),
-                    Err(e) => tracing::warn!("factory: measuring: {}", e.message),
-                }
+                let looks = match erase(measured).await {
+                    Ok(looks) => {
+                        running.gate.looked(look);
+                        Some(looks)
+                    }
+                    Err(e) => {
+                        tracing::warn!("factory: measuring: {}", e.message);
+                        None
+                    }
+                };
                 if let Err(e) = erase(running.note_plans()).await {
                     tracing::warn!("factory: noting what is left of the plan: {}", e.message);
                 }
-                running.look_at_use(&host, known).await;
+                running.look_at_use(&host, looks.as_ref()).await;
             }
             running.measuring.store(false, Ordering::Release);
         });
@@ -621,11 +626,11 @@ impl Running {
     }
 
     /// What the tasks and the sessions that work on them use now.
-    async fn look_at_use(&self, host: &Arc<Host>, pids: Vec<(Option<String>, u32)>) {
+    async fn look_at_use(&self, host: &Arc<Host>, looks: Option<&resources::TaskLooks>) {
         let Ok(agents) = self.agents_now() else { return };
         let sessions = self.seats.lock().iter().map(|(name, seat)| (name.clone(), seat.session.clone())).collect();
         let look = usage::Look { host, agents: &agents, factory: &self.factory, places: &self.places, sessions };
-        if let Err(e) = erase(look.again(&self.watch, pids)).await {
+        if let Err(e) = erase(look.again(&self.watch, looks)).await {
             tracing::debug!("factory: what the tasks use: {}", e.message);
         }
     }
@@ -841,8 +846,7 @@ impl Running {
     /// reviews that are there. Only where the team's own work goes out by pull request.
     async fn watch_requests(&self) -> IdeResult<()> {
         let host = self.host()?;
-        let (looks, open) =
-            self.factory.read(|s| (review::by_pull_request(s), engine::reviewing::followed(s))).await?;
+        let (looks, open) = self.factory.read(|s| (review::by_pull_request(s), engine::reviewing::followed(s))).await?;
         for id in open {
             reviewing::refresh(&host, &self.factory, &self.places.root, id).await;
         }
@@ -1826,7 +1830,7 @@ impl Running {
         if self.factory.read(|s| engine::held(s, name)).await?
             && let Some(session) = self.holder(name)
         {
-            self.end_turns(&self.agents()?, &[session]).await;
+            self.end_turns(self.agents()?.as_ref(), &[session]).await;
         }
         Ok(EffectOutcome::Done)
     }
@@ -1838,7 +1842,8 @@ impl Running {
         };
         // Taken again, or paused: then resuming brings it back.
         if !state.paused && !engine::held(&state, name) {
-            let why = "The person had taken over what you were running and hands it back now. It may not be as you left it.";
+            let why =
+                "The person had taken over what you were running and hands it back now. It may not be as you left it.";
             erase(self.from_last_step(&state, member, why, mark)).await?;
         }
         Ok(EffectOutcome::Done)

@@ -249,6 +249,7 @@ pub async fn check(
             duration_ms: record.total_ms,
             bytes: size as f64,
             tree: tree.clone(),
+            coverage: None,
         };
         let (dir, commit, data) = (tried.dir.to_path_buf(), tried.commit.to_owned(), data.clone());
         super::blocking(move || {
@@ -599,9 +600,8 @@ pub fn of_task(root: &Path, data: &Path, detail: &TaskDetail) -> IdeResult<Vec<T
         let there = || names.into_iter().flatten().flat_map(|n| places.iter().map(move |p| (n, p.join(n))));
         let found = there().find(|(_, path)| path.is_file());
         // The same files are the same product, whichever candidate it was.
-        let same = |r: &&Record| {
-            commit.as_ref() == Some(&r.commit) || !r.tree.is_empty() && tree.as_ref() == Some(&r.tree)
-        };
+        let same =
+            |r: &&Record| commit.as_ref() == Some(&r.commit) || !r.tree.is_empty() && tree.as_ref() == Some(&r.tree);
         let now = last.filter(same);
         let (title, steps) = match now {
             Some(run) => (Some(run.title.clone()), run.steps.clone()),
@@ -677,7 +677,8 @@ mod tests {
             std::fs::write(at.join(path), text).unwrap();
         }
         git::text(at, &["add", "-A"]).unwrap();
-        git::text(at, &["-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x"]).unwrap();
+        git::text(at, &["-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "x"])
+            .unwrap();
         git::head(at).unwrap()
     }
 
@@ -816,7 +817,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("order.http");
         std::fs::write(&path, ORDER).unwrap();
-        let address = api(&[("/sessions", 200, r#"{"token":"s3cr3t-value","id":7}"#), ("/orders", 201, r#"{"id":1}"#)]).await;
+        let address =
+            api(&[("/sessions", 200, r#"{"token":"s3cr3t-value","id":7}"#), ("/orders", 201, r#"{"id":1}"#)]).await;
         let (text, result, history) =
             send(dir.path(), dir.path(), &path, &address, &CancellationToken::new()).await.unwrap();
         assert!(!result.passed && unreached(&result).is_none(), "{result:?}");
@@ -832,7 +834,9 @@ mod tests {
         assert!(kept.exchanges[2].is_none() && kept.traces.iter().all(Option::is_none));
         let said = proof_text(&json).unwrap();
         assert!(said.starts_with("The flow “Place an order” failed at step 2 of 3."), "{said}");
-        assert!(said.contains("expected 409, got 201") && said.contains("3. Clean up: DELETE {{host}}/orders/1, not sent"));
+        assert!(
+            said.contains("expected 409, got 201") && said.contains("3. Clean up: DELETE {{host}}/orders/1, not sent")
+        );
         assert_eq!(proof_text("{\"a\":1}"), None);
     }
 

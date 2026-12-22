@@ -258,7 +258,8 @@ fn item(state: &State, task: &TaskRecord, place: StandupPlace) -> StandupItem {
     let candidate = task.candidate().filter(|k| k.files > 0 && k.state != CandidateState::Returned);
     let ready = task.workspace.state == WorkspaceState::Ready && card.state != TaskState::Done;
     let folder = task.workspace.path.as_ref().filter(|_| ready).and_then(|p| {
-        p.0.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).map(str::to_owned)
+        let path = p.0.to_string_lossy();
+        path.trim_end_matches(['/', '\\']).rsplit(['/', '\\']).next().filter(|n| !n.is_empty()).map(str::to_owned)
     });
     StandupItem {
         task: card.id,
@@ -464,9 +465,8 @@ pub(crate) fn keep(state: &mut State, now: f64) {
 }
 
 fn open(state: &State, asked: &Asked) -> bool {
-    let waits = |d: &Delivery| {
-        matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::NotDelivered)
-    };
+    let waits =
+        |d: &Delivery| matches!(d.state, DeliveryState::Queued | DeliveryState::PickedUp | DeliveryState::NotDelivered);
     state.message(&asked.message).is_some_and(|m| m.deliveries.iter().any(waits))
 }
 
@@ -707,7 +707,6 @@ pub fn brief(state: &State, messages: &[&str], now: f64) -> Option<String> {
     );
     Some(out)
 }
-
 
 #[cfg(test)]
 mod tests {

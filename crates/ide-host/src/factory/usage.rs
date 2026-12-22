@@ -1,7 +1,7 @@
 //! What each member's session used, read from the agents and kept with its task
 //! ([`ide_factory::usage`]), and the MCP servers a task's agents work without.
 
-use super::resources::{self, Places};
+use super::resources::Places;
 use super::{erase, now_ms};
 use crate::Host;
 use ide_agent::{
@@ -16,20 +16,16 @@ use ide_factory::{
     CallUse, ContextPart, ContextShare, ContextUse, Factory, LoadedKind, LoadedUse, Role, State, TaskState, TokenUse,
     ToolUse, TurnUse,
 };
-use ide_workspace::memory::{self, CpuSampler, ProcessTable};
 use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Bytes of a call's result per token, about.
 const BYTES_PER_TOKEN: u64 = 4;
-const GB: f64 = (1u64 << 30) as f64;
 
 /// What is kept between two looks.
 #[derive(Default)]
 pub struct Watch {
-    /// Its own: a counter that is read twice in a row says nothing the second time.
-    cpu: Arc<Mutex<CpuSampler>>,
     /// By session: the servers that were turned off here, not by hand in its conversation.
     off: Mutex<BTreeMap<String, BTreeSet<String>>>,
 }
@@ -53,8 +49,10 @@ pub fn servers_off(state: &State, task: Option<u32>) -> BTreeMap<String, bool> {
 impl Look<'_> {
     /// Every so often: the turns that run, what the tasks take of this computer, and the servers
     /// that were turned off or on since.
-    pub async fn again(&self, watch: &Watch, pids: Vec<(Option<String>, u32)>) -> IdeResult<()> {
-        self.machine(watch, pids).await?;
+    pub async fn again(&self, watch: &Watch, looks: Option<&BTreeMap<u32, (f64, f64)>>) -> IdeResult<()> {
+        if let Some(looks) = looks {
+            self.machine(looks).await?;
+        }
         for (member, session) in &self.sessions {
             let Some(task) = self.agents.task_snapshot(session) else { continue };
             if let Some(seat) = task.factory.as_ref().and_then(|f| f.task) {
@@ -108,26 +106,12 @@ impl Look<'_> {
             .await
     }
 
-    async fn machine(&self, watch: &Watch, pids: Vec<(Option<String>, u32)>) -> IdeResult<()> {
-        let state = self.factory.read(Clone::clone).await?;
-        let (cpu, places) = (watch.cpu.clone(), self.places.clone());
-        let looks = super::blocking(move || {
-            let table = ProcessTable::snapshot();
-            let mut cpu = cpu.lock();
-            cpu.retain(&table);
-            let mut looks: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
-            for (name, pids) in resources::processes(&table, &places, &state, &pids).members {
-                let Some(task) = state.member(&name).and_then(|m| m.task) else { continue };
-                let look = looks.entry(task).or_default();
-                look.0 += pids.iter().filter_map(|p| cpu.percent(*p)).map(|p| f64::from(p) / 100.0).sum::<f64>();
-                look.1 += pids.iter().filter_map(|p| memory::footprint_bytes(*p)).sum::<u64>() as f64 / GB;
-            }
-            Ok(looks)
-        })
-        .await?;
+    /// What the tasks take of this computer, as the one look at the processes measured it
+    /// ([`resources::measure`]).
+    async fn machine(&self, looks: &BTreeMap<u32, (f64, f64)>) -> IdeResult<()> {
         self.factory
             .record(|c| {
-                usage::measured(c, &looks);
+                usage::measured(c, looks);
                 Ok(())
             })
             .await
