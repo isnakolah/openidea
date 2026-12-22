@@ -1,0 +1,276 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-08T08:10:00Z"
+ },
+ "title": "Unified Session Switcher",
+ "launch": {
+  "view": "canvas",
+  "page": "app"
+ },
+ "pages": [
+  {
+   "id": "app",
+   "name": "In the app"
+  },
+  {
+   "id": "sketches",
+   "name": "Earlier sketches"
+  }
+ ],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1040,
+   "h": 660,
+   "title": "Switch Session · ⌥⇧N",
+   "is_interactive": true,
+   "page": "sketches"
+  },
+  "Resume.dc.html": {
+   "x": 1120,
+   "y": 0,
+   "w": 1040,
+   "h": 660,
+   "title": "Worktree removed · resume the chat",
+   "page": "sketches"
+  },
+  "Naming.dc.html": {
+   "x": 0,
+   "y": 780,
+   "w": 1040,
+   "h": 620,
+   "title": "How a session is named",
+   "page": "sketches"
+  },
+  "Entry.dc.html": {
+   "x": 1120,
+   "y": 780,
+   "w": 1040,
+   "h": 620,
+   "title": "One switcher, every way in",
+   "page": "sketches"
+  },
+  "Smooth.dc.html": {
+   "x": 0,
+   "y": 1520,
+   "w": 1040,
+   "h": 620,
+   "title": "Switching worktrees in place",
+   "page": "sketches"
+  },
+  "Today.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Today: six places switch sessions",
+   "page": "app"
+  },
+  "Proposed.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Proposed: one session widget",
+   "page": "app"
+  },
+  "Switcher.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Sessions open (⇧⌘I or ⌥⇧N)",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Removed.dc.html": {
+   "x": 0,
+   "y": 1900,
+   "w": 1440,
+   "h": 900,
+   "title": "A session whose worktree was removed",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Switching.dc.html": {
+   "x": 1520,
+   "y": 1900,
+   "w": 1440,
+   "h": 900,
+   "title": "Mid-switch: the window stays",
+   "page": "app"
+  },
+  "Ide.dc.html": {
+   "x": 3040,
+   "y": 1900,
+   "w": 1440,
+   "h": 900,
+   "title": "Component · OpenIDEA window",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Finish.dc.html": {
+   "x": 0,
+   "y": 3800,
+   "w": 1440,
+   "h": 900,
+   "title": "Finish: merge back and remove the worktree",
+   "page": "app"
+  },
+  "Typing.dc.html": {
+   "x": 4560,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Sessions: typing a new task",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Running.dc.html": {
+   "x": 4560,
+   "y": 1900,
+   "w": 1440,
+   "h": 900,
+   "title": "Selecting a running session",
+   "page": "app",
+   "is_interactive": true
+  },
+  "Header.dc.html": {
+   "x": 1520,
+   "y": 3800,
+   "w": 1440,
+   "h": 900,
+   "title": "The session name in the Agents panel: this session's actions",
+   "page": "app"
+  }
+ },
+ "order": [
+  "Today.dc.html",
+  "Proposed.dc.html",
+  "Header.dc.html",
+  "Switcher.dc.html",
+  "Typing.dc.html",
+  "Running.dc.html",
+  "Removed.dc.html",
+  "Switching.dc.html",
+  "Finish.dc.html",
+  "Ide.dc.html",
+  "Main.dc.html",
+  "Resume.dc.html",
+  "Naming.dc.html",
+  "Entry.dc.html",
+  "Smooth.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "x": 0,
+   "y": -300,
+   "text": "One session switcher",
+   "kind": "title1",
+   "maxW": 2160,
+   "page": "sketches"
+  },
+  "a0": {
+   "x": 0,
+   "y": -300,
+   "text": "Switching sessions, in the app",
+   "kind": "title1",
+   "maxW": 6000,
+   "page": "app"
+  },
+  "n1": {
+   "x": 0,
+   "y": 960,
+   "w": 640,
+   "text": "Today, six ways in and four names for one session: (1) the project widget shows the worktree folder, (2) the branch widget shows a slug of the first prompt, (3) the attention chip reads “Ans… Caching roadma…”, (4) the Agents header shows the issue key and title, (5) the status bar says “1 needs input”, (6) the notification says Open.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n2": {
+   "x": 1520,
+   "y": 960,
+   "w": 640,
+   "text": "Proposed: the project widget names the repository and the branch widget stays for Git. Where the attention chip was, the session widget names the session you're in, and its name never changes for news. Colour carries it: the widget tints green with a count when another session finishes, orange when one needs you, and its icon shows the current session's own state. The Agents tool window icon keeps the same count. A system notification only when OpenIDEA isn't in front. The widget, the status bar, + and ⌥⇧N open Sessions. The name in the Agents header opens this session's actions instead (board below).",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n3": {
+   "x": 3040,
+   "y": 960,
+   "w": 640,
+   "text": "New Session and Switch Session are one popup, Sessions, opened by ⇧⌘I, ⌥⇧N, the + button or the session widget. Centred near the top like New Session today, 880px wide so questions have room. The box at the top is the new-task prompt, with the current file as context, the agent and where it runs. Below it: sessions that need you (answer right there), the rest, suggestions from the IDE, and removed worktrees. Press Play and click rows.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n4": {
+   "x": 0,
+   "y": 2860,
+   "w": 640,
+   "text": "After “collect the work back to main and dispose of worktree”, the session stays in the list under Worktree removed. Merged: Resume in Main Checkout moves the chat there. Branch kept: Restore Worktree and Resume recreates the folder from the branch, so Claude finds its chat again. Read Transcript always works.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n5": {
+   "x": 1520,
+   "y": 2860,
+   "w": 640,
+   "text": "Switching to a session in another worktree no longer reopens the project, so nothing flashes. The title, branch and chat change at once. The editor keeps the old file dimmed until that worktree's tabs are back, and progress shows in the status bar, like a branch checkout.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n6": {
+   "x": 0,
+   "y": 4760,
+   "w": 640,
+   "text": "Finishing work in a worktree is a built-in action, not a question in the chat. A Merge back card opens inside the Agents panel, where the session is, instead of a dialog over the editor. It is built around the one decision: which branch to merge into. The default is the branch your main worktree has checked out, and you can pick another. Below it are the commits, the checks (conflicts, your uncommitted files, the chat), how to merge, and whether to remove the worktree afterwards. Also in Git › Merge Back Worktree.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n7": {
+   "x": 4560,
+   "y": 960,
+   "w": 640,
+   "text": "Typing does both at once: ⌘↩ starts a new session with the text, while the list narrows to sessions matching it. When one already touched the same code, the new-session pane says so and offers Continue There Instead, so you don't start a duplicate.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n8": {
+   "x": 4560,
+   "y": 2860,
+   "w": 640,
+   "text": "Click selects a session and shows it on the right; double-click (or ↩) opens it. A running session shows what it is doing now, the steps so far, its uncommitted changes and usage, and you can chat with it right there: Queue sends after the current step, Send now interrupts. Open Session opens it at its live output and keeps following along. Stop ends it. Press Play, then double-click a row to see the window switch to it.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n9": {
+   "x": 1520,
+   "y": 4760,
+   "w": 640,
+   "text": "Two names, two jobs, no overlap. The session widget in the title bar switches between sessions: it opens Sessions. The session name in the Agents panel header acts on the session you're in: Rename, Session Info, Copy Session Link, Fork into New Session, Merge Back, Remove Worktree and Stop. It no longer opens Sessions too.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  },
+  "n10": {
+   "x": 3040,
+   "y": 2860,
+   "w": 640,
+   "text": "Questions from agents come structured, not as a paragraph: the IDE tells the agent to return a short title (the question itself), one or two sentences of context, and options that each have a label, one line on what happens, and at most one Recommended. Branches, commits and paths come marked as code, so the IDE draws branches as blue code chips and commits as grey ones. One layout everywhere: the Agents panel and the Sessions pane.",
+   "page": "app",
+   "fill": "blue",
+   "size": "m"
+  }
+ },
+ "designSystems": []
+}

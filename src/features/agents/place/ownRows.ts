@@ -164,6 +164,8 @@ const memberTitle = (task: AgentTask) =>
       : tx("Judge")
     : attemptDisplayLabel(task);
 
+const AT_WORK: ReadonlySet<AgentRow["mark"]> = new Set(["working", "waiting", "paused"]);
+
 export function ownRows(input: OwnRowsInput): AgentRow[] {
   const { byCoordinator, nested } = membersByCoordinator(input.tasks);
   const batches = new Map<string, AgentTask[]>();
@@ -203,8 +205,8 @@ export function ownRows(input: OwnRowsInput): AgentRow[] {
     }
     const row = plain(task);
     const members = byCoordinator.get(task.id) ?? [];
-    // The coordinator waits while its team works.
-    if (members.length && row.group === "finished" && members.some((m) => standing(m, input).group === "now"))
+    // The coordinator waits while its team works, also when it said something itself today.
+    if (row.mark === "done" && members.some((m) => AT_WORK.has(standing(m, input).mark)))
       Object.assign(row, { group: "now", mark: "waiting" });
     place(task, row);
     for (const member of members) under(row, member, member.swarm!.member);

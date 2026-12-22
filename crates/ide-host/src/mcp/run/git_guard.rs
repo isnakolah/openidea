@@ -809,6 +809,7 @@ mod tests {
         fn session(workbench: bool) -> ide_agent::McpCallerSession {
             ide_agent::McpCallerSession {
                 is_automation_session: false,
+                task_automation_id: None,
                 in_scheduled_turn: false,
                 active_automation_id: None,
                 task_id: "t1".into(),
@@ -817,6 +818,7 @@ mod tests {
                 branch: None,
                 cwd: Path::new("/").into(),
                 workbench,
+                factory: false,
             }
         }
 

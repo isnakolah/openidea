@@ -100,10 +100,16 @@ pub fn commit_all(dir: &Path, message: &str) -> IdeResult<bool> {
     Ok(true)
 }
 
+/// The Git tree of a commit: equal for two commits with the same files.
+pub fn tree(dir: &Path, commit: &str) -> IdeResult<String> {
+    Ok(text(dir, &["rev-parse", &format!("{commit}^{{tree}}")])?.trim().to_owned())
+}
+
 /// What the work in `worktree` changes since it left `base`. `project` is the folder of the
 /// repository the project is in: paths outside it keep their way out and are never allowed.
 pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateFacts> {
     let commit = head(worktree)?;
+    let tree = tree(worktree, "HEAD")?;
     let branch = text(worktree, &["rev-parse", "--abbrev-ref", "HEAD"])?;
     let from = text(worktree, &["merge-base", base, "HEAD"])?;
     let out = text(worktree, &["diff", "--numstat", "-z", "-M", "--no-ext-diff", &from, "HEAD"])?;
@@ -117,7 +123,7 @@ pub fn facts(worktree: &Path, base: &str, project: &str) -> IdeResult<CandidateF
         })
         .collect();
     let uncommitted = uncommitted(worktree, project)?;
-    Ok(CandidateFacts { commit, base: from, branch, files, uncommitted })
+    Ok(CandidateFacts { commit, tree, base: from, branch, files, uncommitted })
 }
 
 /// Refuses what a list of changed files doesn't show: a link that leads out of the repository, and
@@ -246,6 +252,21 @@ pub fn detached(root: &Path, path: &Path, commit: &str) -> IdeResult<()> {
         tracing::warn!("preparing the checkout {}: {e}", path.display());
     }
     Ok(())
+}
+
+/// Brings the checkout at `path` to `commit` where it is, so that who works in it can stay there.
+/// `clean` also takes away files a check left; what Git ignores stays.
+pub fn moved(root: &Path, path: &Path, commit: &str, clean: bool) -> IdeResult<()> {
+    if path.is_dir() && head(path).is_ok() {
+        let there = run(path, &["checkout", "--quiet", "--detach", "--force", commit])?;
+        if there.ok && head(path)? == commit {
+            if clean {
+                text(path, &["clean", "-fdq"])?;
+            }
+            return Ok(());
+        }
+    }
+    detached(root, path, commit)
 }
 
 /// Removes a checkout the factory made for checking. Only ever called with its own paths.

@@ -20,6 +20,7 @@ import type {
   AgentModelCatalog,
   AgentPrompt,
   AgentProvider,
+  AgentRecordedChange,
   AgentSkillMode,
   AgentTask,
   Isolation,
@@ -40,7 +41,7 @@ import { useFormFactor } from "@/platform/formFactor";
 import { isRemoteWindow, projectLocation } from "@/platform/remote";
 import { defaultTaskProject } from "./project";
 import { worksIn } from "./follow/model";
-import { call, commands, isTauri, nextRequestId } from "@/platform/ipc";
+import { call, commands, isErrorKind, isTauri, nextRequestId } from "@/platform/ipc";
 import { editorContext } from "./composerContext";
 import {
   agentLiveInput,
@@ -76,6 +77,7 @@ import {
 } from "./composerModel";
 import { highestImageNumber, prependImagePrompt, retainedImages } from "./composerImages";
 import { withQuote } from "./conversation";
+import { asksInCard } from "./permission";
 import { loadSwarms, onSwarmEvent, resetSwarms, stripSwarmCommand } from "./swarm";
 // Upstream storeOrganize.ts (pin/group/reorder actions) dropped; only load/prune/save stay here
 import {
@@ -870,6 +872,7 @@ export async function connect(resume?: AbortSignal): Promise<void> {
     pendingPrompts: new Map(),
     entryLoads: new Map(),
     changes: new Map(),
+    recordedChanges: new Map(),
     groupedChanges: new Map(),
     turnChanges: new Map(),
     // The previous list stays until the refresh below replaces it, so pickers don't flash empty.
@@ -1054,6 +1057,11 @@ function withoutTaskCache(s: AgentsState, taskId: string): Partial<AgentsState> 
     changes = new Map(s.changes);
     changes.delete(taskId);
   }
+  let recordedChanges: Map<string, AgentRecordedChange[]> | undefined;
+  if (s.recordedChanges.has(taskId)) {
+    recordedChanges = new Map(s.recordedChanges);
+    recordedChanges.delete(taskId);
+  }
   let groupedChanges: Map<string, AgentChanges> | undefined;
   if (s.groupedChanges.has(taskId)) {
     groupedChanges = new Map(s.groupedChanges);
@@ -1064,11 +1072,12 @@ function withoutTaskCache(s: AgentsState, taskId: string): Partial<AgentsState> 
     turnChanges = new Map(s.turnChanges);
     turnChanges.delete(taskId);
   }
-  if (!entries && !entryLoads && !changes && !groupedChanges && !turnChanges) return null;
+  if (!entries && !entryLoads && !changes && !recordedChanges && !groupedChanges && !turnChanges) return null;
   return {
     ...(entries ? { entries } : {}),
     ...(entryLoads ? { entryLoads } : {}),
     ...(changes ? { changes } : {}),
+    ...(recordedChanges ? { recordedChanges } : {}),
     ...(groupedChanges ? { groupedChanges } : {}),
     ...(turnChanges ? { turnChanges } : {}),
   };
@@ -1125,7 +1134,13 @@ function isTaskOpenInUi(taskId: string): boolean {
 /** Whether a background trigger should reload a task's changes: only while they are shown or still cached. */
 function wantsChanges(taskId: string): boolean {
   const s = useAgents.getState();
-  return s.changes.has(taskId) || s.groupedChanges.has(taskId) || s.turnChanges.has(taskId) || isTaskOpenInUi(taskId);
+  return (
+    s.changes.has(taskId) ||
+    s.recordedChanges.has(taskId) ||
+    s.groupedChanges.has(taskId) ||
+    s.turnChanges.has(taskId) ||
+    isTaskOpenInUi(taskId)
+  );
 }
 
 /**
@@ -1229,6 +1244,7 @@ export function disconnect() {
     pendingPrompts: new Map(),
     entryLoads: new Map(),
     changes: new Map(),
+    recordedChanges: new Map(),
     groupedChanges: new Map(),
     turnChanges: new Map(),
     modelCatalogs: new Map(),
@@ -1432,6 +1448,8 @@ function notifyAttention(taskId: string, reason: "finished" | "input" | "failed"
   if (viewing(taskId) || useAgents.getState().quietTasks.has(taskId)) return;
   if (reason === "input") flashTaskbarForRequest();
   const known = useAgents.getState().tasks.get(taskId);
+  // The Lead speaks for a software factory's team; its members' sessions say nothing by themselves.
+  if (known?.factory) return;
   const root = useProject.getState().project?.root;
   // A session in a checkout the window doesn't show works in the background: the user hears of it
   // here too, with a way to switch there.
@@ -1636,6 +1654,7 @@ export function refreshChanges(task: string): Promise<void> {
       // The session summary needs the whole task even when the pane shows just its last turn.
       await Promise.all([
         refreshTaskChanges(task, stillWanted),
+        refreshRecordedChanges(task, stillWanted),
         useChangesOptions.getState().scope === "turn" && refreshTurnChanges(task, stillWanted),
       ]);
     } finally {
@@ -1654,6 +1673,20 @@ async function refreshTurnChanges(task: string, stillWanted: () => boolean): Pro
   useAgents.setState((s) => ({
     turnChanges: new Map(s.turnChanges).set(task, changes),
   }));
+}
+
+async function refreshRecordedChanges(task: string, stillWanted: () => boolean): Promise<void> {
+  if (typeof commands.agentRecordedChanges !== "function") return;
+  try {
+    const recorded = await call(commands.agentRecordedChanges(task));
+    if (!stillWanted()) return;
+    useAgents.setState((s) => ({ recordedChanges: new Map(s.recordedChanges).set(task, recorded) }));
+  } catch (e) {
+    // Older remote servers without `agent_recorded_changes` return `protocol` (METHOD_NOT_FOUND)
+    // or `unavailable`: leave the entry unset so the UI falls back to conversation entries.
+    if (!stillWanted() || isErrorKind(e, "unavailable") || isErrorKind(e, "protocol")) return;
+    useAgents.setState((s) => ({ recordedChanges: new Map(s.recordedChanges).set(task, []) }));
+  }
 }
 
 async function refreshTaskChanges(task: string, stillWanted: () => boolean): Promise<void> {
@@ -2035,6 +2068,16 @@ function sessionChoices(options: AgentConfigOption[], serviceTier?: string): Age
   });
 }
 
+/**
+ * Agents read and edit the files on disk, so a selection or file sent with a message must not be
+ * older there than in the editor: unsaved documents are saved first, as before running a tool.
+ * Undefined without an editor service, so callers only wait when there is something to save.
+ */
+function saveDocumentsForAgent(): Promise<void> | undefined {
+  const editor = maybeEditorService();
+  return editor?.saveAll?.({ skipUntitled: true }).catch(() => undefined);
+}
+
 /** `isolation` overrides the draft's (a project without git can only use the local checkout). */
 export async function startTask(
   isolation: Isolation = useAgents.getState().draft.isolation,
@@ -2073,6 +2116,8 @@ export async function startTask(
   const swarm = canStartSwarm && ((draft.swarm ?? false) || typedSwarm !== null);
   const sent = typedSwarm !== null ? { ...composer, text: typedSwarm } : composer;
   try {
+    const saving = saveDocumentsForAgent();
+    if (saving) await saving;
     const task = await call(
       commands.agentCreate({
         projectRoot,
@@ -2212,6 +2257,8 @@ export async function startCompareTasks(
     : null;
 
   try {
+    const saving = saveDocumentsForAgent();
+    if (saving) await saving;
     const created = await call(
       commands.agentCreateBatch({
         projectRoot,
@@ -2286,6 +2333,8 @@ export async function sendComparisonPrompt(
   const started = generation;
   const prompt = outgoingPrompt(composerKey, composer);
   const clearPreviews = taskIds.map((id) => previewSubmittedPrompt(id, prompt));
+  const saving = saveDocumentsForAgent();
+  if (saving) await saving;
   const results = await Promise.allSettled(taskIds.map((id) => call(commands.agentPrompt(id, prompt, now))));
   const failures: string[] = [];
   results.forEach((res, idx) => {
@@ -2826,6 +2875,8 @@ export async function sendMessage(task: string, now: boolean): Promise<void> {
   const clearPreview = previewSubmittedPrompt(task, prompt);
   const taken = takeSubmittedComposer(task, composer);
   try {
+    const saving = saveDocumentsForAgent();
+    if (saving) await saving;
     await call(commands.agentPrompt(task, prompt, now));
   } catch (error) {
     clearPreview?.();
@@ -2930,6 +2981,8 @@ export async function rerunFrom(
   try {
     await stopForEdit(task);
     await call(commands.agentRollback(task, turn, true));
+    const saving = saveDocumentsForAgent();
+    if (saving) await saving;
     await call(commands.agentPrompt(task, { text, files, images }, false));
   } catch (e) {
     restoreComposer(task, text, images);
@@ -3192,6 +3245,8 @@ export function addReferences(targets: readonly ReferenceTarget[]): number {
   if (found) {
     if (task) openTask(task.id);
     else openHome();
+    // The window shown for it starts in its list; what is typed next belongs to the message.
+    focusComposer(key);
   }
   return found;
 }
@@ -3302,6 +3357,27 @@ export const stopBackgroundTask = (task: string, background: string) =>
   call(commands.agentStopBackground(task, background));
 export const respond = (task: string, permission: number, option: string | null) =>
   call(commands.agentRespond(task, permission, option));
+
+/**
+ * Denies the pending permission requests of `task` that aren't in `denied` yet: the first reject
+ * option of each, else a cancel. Resolves to whether something else waits for a person (a question,
+ * a form), which is left unanswered.
+ */
+export async function denyPendingPermissions(task: string, denied: Set<number>): Promise<boolean> {
+  const entries =
+    useAgents.getState().entries.get(task) ?? (await call(commands.agentEntries(task, null)).catch(() => []));
+  const pending = entries.filter(
+    (entry): entry is Extract<AgentEntry, { type: "permission" }> =>
+      entry.type === "permission" && entry.chosen === null && !denied.has(entry.id),
+  );
+  for (const entry of pending) {
+    if (asksInCard(entry)) continue;
+    denied.add(entry.id);
+    const reject = entry.options.find((o) => o.kind.startsWith("reject"))?.id ?? null;
+    respond(task, entry.id, reject).catch(() => denied.delete(entry.id));
+  }
+  return pending.some(asksInCard);
+}
 export const answerQuestion = (task: string, question: string, answer: string | null) =>
   call(commands.agentAnswerQuestion(task, question, answer));
 export const unarchiveTask = (task: string) => call(commands.agentUnarchive(task));

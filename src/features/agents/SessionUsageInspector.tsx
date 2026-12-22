@@ -946,10 +946,13 @@ function WaterfallRow({
   const row = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!focus) return;
-    // Let the editor finish activating its pane before moving focus into the trace.
-    const frame = requestAnimationFrame(() => {
-      row.current?.focus({ preventScroll: true });
-      row.current?.scrollIntoView({ block: "nearest" });
+    // Let the editor finish activating its pane before moving focus into the trace. When the trace
+    // was on screen already that takes a frame of its own, asked for after this one.
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        row.current?.focus({ preventScroll: true });
+        row.current?.scrollIntoView({ block: "nearest" });
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [focus]);

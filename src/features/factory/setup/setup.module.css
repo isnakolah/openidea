@@ -56,6 +56,11 @@
   font-weight: 600;
 }
 
+.goalLines {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
 .foot {
   display: flex;
   flex: none;
@@ -748,7 +753,7 @@ kbd.key {
 
 .assume {
   display: grid;
-  grid-template-columns: 92px 1fr 12px;
+  grid-template-columns: 92px minmax(0, 1fr) 12px;
   gap: var(--space-2);
   align-items: start;
   width: 100%;
@@ -768,6 +773,10 @@ kbd.key {
 
 button.assume:hover {
   color: var(--link);
+}
+
+.assume > :nth-child(2) {
+  overflow-wrap: anywhere;
 }
 
 .assume > :first-child {

@@ -1,5 +1,6 @@
 /** Conversation layout tokens: a theme plugin's CSS variables set the column width, message spacing and line height. */
 import { expect, test, type Page } from "@playwright/test";
+import { maximizeAgents } from "./fixtures";
 
 const TASK = {
   id: "t1",
@@ -87,10 +88,11 @@ async function openConversation(page: Page) {
         unread: new Set(),
         docked: null,
       });
-      store.openTaskInEditorLocation(task.id);
+      store.openTask(task.id);
     },
     { task: TASK, text: REPLY },
   );
+  await maximizeAgents(page);
   const stream = page.locator("[class*='_stream_']:visible").first();
   await expect(stream.locator("[data-measured]").first()).toBeAttached();
   return stream;

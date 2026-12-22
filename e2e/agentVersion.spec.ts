@@ -6,9 +6,6 @@ test.beforeEach(async ({ workbench: page }) => {
     // Load the IPC module in Vite's browser realm, not Playwright's Node process.
     const ipcPath = "/src/platform/ipc.ts";
     const { commands } = await import(ipcPath);
-    // New Task opens as an editor tab here (the default docks it in the Agents tool window).
-    const storePath = "/src/features/agents/store.ts";
-    (await import(storePath)).useAgents.setState({ sessionLocation: "editor" });
     const provider = {
       id: "omp",
       name: "OMP",
@@ -54,7 +51,6 @@ test.beforeEach(async ({ workbench: page }) => {
       },
     });
   });
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
   await openNewTaskPage(page);
   await expectVersion(page, "18.20.0");
 });
@@ -72,20 +68,17 @@ test("refreshes an upgraded agent's version on window focus without losing the d
 });
 
 test("refreshes an upgraded agent's version when New Task is reopened", async ({ workbench: page }) => {
-  await page.getByRole("button", { name: "Close Tab", exact: true }).click();
+  await page.getByRole("textbox", { name: "Message", exact: true }).press("Escape");
+  await expect(page.getByRole("region", { name: "New", exact: true })).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("test:agent-upgraded")));
   await openNewTaskPage(page);
   await expectVersion(page, "18.20.2");
 });
 
-/** Opens the New Task page from the Agents tool window's New Task button, through Sessions. */
+/** Starts a new message in the Agents window. */
 async function openNewTaskPage(page: Page) {
-  await page
-    .getByRole("region", { name: "Agents" })
-    .getByRole("button", { name: "New Agent Task", exact: true })
-    .click();
-  await page.getByRole("dialog", { name: "Sessions" }).waitFor();
   await page.keyboard.press("Meta+Shift+I");
+  await expect(page.getByRole("region", { name: "New", exact: true })).toBeVisible();
 }
 
 /** The agent picker shows its icon; its name and version are in its tooltip. */

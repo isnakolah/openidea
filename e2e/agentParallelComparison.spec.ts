@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { AgentEntry, AgentModelCatalog, AgentProvider, AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { agentList, expect, test } from "./fixtures";
 
 const modelOpt = (values: [string, string][], current: string) => ({
   id: "model",
@@ -376,7 +376,6 @@ for (const theme of ["light", "dark"] as const) {
           entries: new Map(),
           changes: new Map(),
           groupedChanges: new Map(),
-          sessionLocation: "editor",
           draft: {
             ...store.useAgents.getState().draft,
             provider: "claude",
@@ -433,9 +432,8 @@ for (const theme of ["light", "dark"] as const) {
       });
     }
 
-    // Hide the left Project pane and open the right Agents tool window so all 3 attempt tiles + sidebar tree show side by side.
+    // Hide the left Project pane; the Agents tool window is open, so all 3 attempt tiles and the list show side by side.
     await page.getByRole("region", { name: "Project" }).getByRole("button", { name: "Hide" }).click();
-    await page.getByRole("toolbar", { name: "Right tool windows" }).getByRole("button", { name: "Agents" }).click();
 
     // Open the populated 3-attempt comparison with Judge scorecard + Agents tool window.
     await page.evaluate(
@@ -535,7 +533,7 @@ for (const theme of ["light", "dark"] as const) {
       { batchId },
     );
 
-    const agentsTree = page.getByRole("tree", { name: "Agent tasks" });
+    const agentsTree = agentList(page);
     const comparisonRow = agentsTree.getByRole("treeitem", { name: batchTitle });
     await comparisonRow.click({ button: "right" });
     const renameMenuItem = page.getByRole("menuitem", { name: "Rename…" });
@@ -564,7 +562,7 @@ for (const theme of ["light", "dark"] as const) {
 
     await expect(agentsTree.getByRole("treeitem", { name: "Rate limiter benchmark" })).toBeVisible();
     await expect(page.getByTestId("comparison-header")).toContainText("Rate limiter benchmark");
-    await expect(page.getByRole("tab", { name: "Compare: Rate limiter benchmark" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Rate limiter benchmark", exact: true })).toBeVisible();
     if (screenshotDir) {
       await page.screenshot({
         path: path.join(screenshotDir, `comparison-renamed-${theme}.png`),
@@ -573,7 +571,7 @@ for (const theme of ["light", "dark"] as const) {
     }
 
     // Also rename inline from the Model Comparison editor tab context menu.
-    await page.getByRole("tab", { name: "Compare: Rate limiter benchmark" }).click({ button: "right" });
+    await page.getByRole("tab", { name: "Rate limiter benchmark", exact: true }).click({ button: "right" });
     await page.getByRole("menuitem", { name: "Rename…" }).click();
     const tabRenameInput = page.getByRole("textbox", { name: "New name" });
     await expect(tabRenameInput).toHaveValue("Rate limiter benchmark");
@@ -588,6 +586,6 @@ for (const theme of ["light", "dark"] as const) {
 
     await expect(agentsTree.getByRole("treeitem", { name: "Rate limiter v2" })).toBeVisible();
     await expect(page.getByTestId("comparison-header")).toContainText("Rate limiter v2");
-    await expect(page.getByRole("tab", { name: "Compare: Rate limiter v2" })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Rate limiter v2", exact: true })).toBeVisible();
   });
 }

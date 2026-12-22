@@ -1,8 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import type { AgentEntry, AgentTask } from "../src/bindings";
-import { expect, openFromTree, test } from "./fixtures";
-
-type Placement = "editor" | "toolWindow";
+import { agentList, expect, openFromTree, test } from "./fixtures";
 
 const firstTask: AgentTask = {
   id: "focus-first",
@@ -17,7 +15,8 @@ const firstTask: AgentTask = {
   baseCommit: null,
   error: null,
   createdMs: 0,
-  updatedMs: 0,
+  // Worked on today: older ones are folded into the finished line.
+  updatedMs: Date.now(),
   config: [],
   commands: [],
   usage: null,
@@ -42,13 +41,13 @@ const subagent: Extract<AgentEntry, { type: "subagent" }> = {
   cancellable: false,
 };
 
-async function seedTasks(page: Page, placement: Placement, status: AgentTask["status"] = "ready") {
+async function seedTasks(page: Page, status: AgentTask["status"] = "ready") {
   const entries: AgentEntry[] = Array.from({ length: 24 }, (_, turn): AgentEntry[] => [
     { type: "user", text: `Request ${turn}`, attachments: [] },
     { type: "agent", text: `Reply ${turn}` },
   ]).flat();
   await page.evaluate(
-    async ({ firstTask, secondTask, entries, subagent, placement, status }) => {
+    async ({ firstTask, secondTask, entries, subagent, status }) => {
       // These modules must load in the browser's Vite realm, not Playwright's Node process.
       const storePath = "/src/features/agents/store.ts";
       const ipcPath = "/src/platform/ipc.ts";
@@ -78,11 +77,10 @@ async function seedTasks(page: Page, placement: Placement, status: AgentTask["st
         unread: new Set(),
         docked: null,
         homeOpen: false,
-        sessionLocation: placement,
       });
       store.openTask(firstTask.id);
     },
-    { firstTask, secondTask, entries, subagent, placement, status },
+    { firstTask, secondTask, entries, subagent, status },
   );
   await expect(messageBox(page)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
@@ -152,74 +150,65 @@ async function selectDraft(box: Locator, range: boolean) {
   return expected;
 }
 
-for (const placement of ["editor", "toolWindow"] as const) {
-  for (const status of ["ready", "running"] as const) {
-    test(`${placement}: default shortcut restores ${status} task input without changing draft, selection or history`, async ({
-      workbench: page,
-    }) => {
-      await seedTasks(page, placement, status);
-      const box = messageBox(page);
-      const history = conversation(page);
-      for (const range of [false, true]) {
-        const expected = await selectDraft(box, range);
-        // Click reply text: at a fixed point of the narrow tool window a message's footer buttons can sit.
-        await history
-          .getByText(/^Reply \d+$/)
-          .last()
-          .click();
-        await expect(history).toBeFocused();
-        await history.press("Home");
+for (const status of ["ready", "running"] as const) {
+  test(`default shortcut restores ${status} task input without changing draft, selection or history`, async ({
+    workbench: page,
+  }) => {
+    await seedTasks(page, status);
+    const box = messageBox(page);
+    const history = conversation(page);
+    for (const range of [false, true]) {
+      const expected = await selectDraft(box, range);
+      // Click reply text: at a fixed point of the narrow tool window a message's footer buttons can sit.
+      await history
+        .getByText(/^Reply \d+$/)
+        .last()
+        .click();
+      await expect(history).toBeFocused();
+      await history.press("Home");
+      await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBe(0);
+      for (let repeat = 0; repeat < 3; repeat++) {
+        await page.keyboard.press("Meta+L");
+        await expect(box).toBeFocused();
+        await expect(box).toHaveText(draft);
+        await expect.poll(() => selection(box)).toEqual(expected);
         await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBe(0);
-        for (let repeat = 0; repeat < 3; repeat++) {
-          await page.keyboard.press("Meta+L");
-          await expect(box).toBeFocused();
-          await expect(box).toHaveText(draft);
-          await expect.poll(() => selection(box)).toEqual(expected);
-          await expect.poll(() => history.evaluate((element) => element.scrollTop)).toBe(0);
-        }
       }
-      await expect(page.getByRole("dialog", { name: "Go to Line:Column", exact: true })).toHaveCount(0);
-      await expect(page.locator("html")).toHaveAttribute("data-agent-prompt-count", "0");
-    });
-  }
-
-  test(`${placement}: focuses the shown task rather than another kept-alive composer`, async ({ workbench: page }) => {
-    await seedTasks(page, placement);
-    await messageBox(page).fill("first task's unsent draft");
-    await page.evaluate(async (id) => {
-      // Load the workbench store inside the browser, not the test runner.
-      const storePath = "/src/features/agents/store.ts";
-      (await import(storePath)).openTask(id);
-    }, secondTask.id);
-    await messageBox(page).fill("second task's unsent draft");
-    if (placement === "editor") {
-      await expect(page.getByRole("textbox", { name: "Message", exact: true, includeHidden: true })).toHaveCount(2);
-      await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
-    } else {
-      await page.getByRole("button", { name: "Back", exact: true }).click();
-      await page.getByRole("tree", { name: "Agent tasks" }).getByText(firstTask.title, { exact: true }).dblclick();
     }
-    await expect(messageBox(page)).toHaveText("first task's unsent draft");
-    await conversation(page).click({ position: { x: 12, y: 20 } });
-    await page.keyboard.press("Meta+L");
-    await expect(messageBox(page)).toBeFocused();
-    await expect(messageBox(page)).toHaveText("first task's unsent draft");
-    if (placement === "editor") {
-      await page.getByRole("tab", { name: secondTask.title, exact: true }).click();
-    } else {
-      await page.getByRole("button", { name: "Back", exact: true }).click();
-      await page.getByRole("tree", { name: "Agent tasks" }).getByText(secondTask.title, { exact: true }).dblclick();
-    }
-    await conversation(page).click({ position: { x: 12, y: 20 } });
-    await page.keyboard.press("Meta+L");
-    await expect(messageBox(page)).toBeFocused();
-    await expect(messageBox(page)).toHaveText("second task's unsent draft");
+    await expect(page.getByRole("dialog", { name: "Go to Line:Column", exact: true })).toHaveCount(0);
     await expect(page.locator("html")).toHaveAttribute("data-agent-prompt-count", "0");
   });
 }
 
+test("focuses the shown task rather than another kept-alive composer", async ({ workbench: page }) => {
+  await seedTasks(page);
+  await messageBox(page).fill("first task's unsent draft");
+  await page.evaluate(async (id) => {
+    // Load the workbench store inside the browser, not the test runner.
+    const storePath = "/src/features/agents/store.ts";
+    (await import(storePath)).openTask(id);
+  }, secondTask.id);
+  // It is drawn a moment later: until then the box is the first conversation's.
+  await expect(messageBox(page)).not.toContainText("first task's unsent draft");
+  await messageBox(page).fill("second task's unsent draft");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true, includeHidden: true })).toHaveCount(2);
+  await agentList(page).getByText(firstTask.title, { exact: true }).click();
+  await expect(messageBox(page)).toHaveText("first task's unsent draft");
+  await conversation(page).click({ position: { x: 12, y: 20 } });
+  await page.keyboard.press("Meta+L");
+  await expect(messageBox(page)).toBeFocused();
+  await expect(messageBox(page)).toHaveText("first task's unsent draft");
+  await agentList(page).getByText(secondTask.title, { exact: true }).click();
+  await expect(messageBox(page)).toHaveText("second task's unsent draft");
+  await conversation(page).click({ position: { x: 12, y: 20 } });
+  await page.keyboard.press("Meta+L");
+  await expect(messageBox(page)).toBeFocused();
+  await expect(messageBox(page)).toHaveText("second task's unsent draft");
+  await expect(page.locator("html")).toHaveAttribute("data-agent-prompt-count", "0");
+});
+
 test("Settings → Keymap rebinds Focus Agent Input and removes its default shortcut", async ({ workbench: page }) => {
-  await seedTasks(page, "editor");
+  await seedTasks(page);
   const box = messageBox(page);
   const expected = await selectDraft(box, true);
   await page.keyboard.press("Meta+,");
@@ -251,7 +240,7 @@ test("Settings → Keymap rebinds Focus Agent Input and removes its default shor
 });
 
 test("modals and conversation popups keep keyboard focus", async ({ workbench: page }) => {
-  await seedTasks(page, "editor");
+  await seedTasks(page);
   const box = messageBox(page);
   await box.fill(draft);
   await page.keyboard.press("Meta+,");
@@ -280,7 +269,7 @@ test("modals and conversation popups keep keyboard focus", async ({ workbench: p
 });
 
 test("archived tasks do not focus their disabled composer", async ({ workbench: page }) => {
-  await seedTasks(page, "editor", "archived");
+  await seedTasks(page, "archived");
   await expect(
     page.getByText("This task is archived. Unarchive it to continue the conversation.", { exact: true }),
   ).toBeVisible();
@@ -293,7 +282,7 @@ test("archived tasks do not focus their disabled composer", async ({ workbench: 
 });
 
 test("subagent conversations do not focus the hidden parent composer", async ({ workbench: page }) => {
-  await seedTasks(page, "editor");
+  await seedTasks(page);
   await messageBox(page).fill(draft);
   await page.getByTitle("Open the subagent's conversation", { exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Subagent", exact: true })).toBeVisible();
@@ -315,7 +304,7 @@ test("subagent conversations do not focus the hidden parent composer", async ({ 
 
 test("editor Go to Line stays available while a docked agent conversation is visible", async ({ workbench: page }) => {
   const editor = await openFromTree(page, "README.md");
-  await seedTasks(page, "toolWindow");
+  await seedTasks(page);
   await messageBox(page).fill(draft);
   const content = editor.locator(".cm-content");
   await content.click();
@@ -331,27 +320,23 @@ test("editor Go to Line stays available while a docked agent conversation is vis
   await expect(messageBox(page)).toHaveText(draft);
 });
 
-for (const placement of ["editor", "toolWindow"] as const) {
-  test(`${placement}: the shortcut jumps to the shown task's input from the project tree`, async ({
-    workbench: page,
-  }) => {
-    await openFromTree(page, "README.md");
-    await seedTasks(page, placement);
-    const box = messageBox(page);
-    await box.fill(draft);
-    await page.getByRole("treeitem", { name: "src", exact: true }).click();
-    await expect(box).toBeVisible();
-    await expect(box).not.toBeFocused();
-    await page.keyboard.press("Meta+L");
-    await expect(box).toBeFocused();
-    await expect(box).toHaveText(draft);
-    await expect(page.getByRole("dialog", { name: "Go to Line:Column", exact: true })).toHaveCount(0);
-  });
-}
+test("the shortcut jumps to the shown task's input from the project tree", async ({ workbench: page }) => {
+  await openFromTree(page, "README.md");
+  await seedTasks(page);
+  const box = messageBox(page);
+  await box.fill(draft);
+  await page.getByRole("treeitem", { name: "src", exact: true }).click();
+  await expect(box).toBeVisible();
+  await expect(box).not.toBeFocused();
+  await page.keyboard.press("Meta+L");
+  await expect(box).toBeFocused();
+  await expect(box).toHaveText(draft);
+  await expect(page.getByRole("dialog", { name: "Go to Line:Column", exact: true })).toHaveCount(0);
+});
 
 for (const preset of ["intellij-windows", "vscode-windows", "eclipse-windows"]) {
   test(`${preset} uses Ctrl+L to focus the task message`, async ({ workbench: page }) => {
-    await seedTasks(page, "editor");
+    await seedTasks(page);
     const box = messageBox(page);
     const expected = await selectDraft(box, true);
     await page.evaluate(async (preset) => {
@@ -371,7 +356,7 @@ for (const preset of ["intellij-windows", "vscode-windows", "eclipse-windows"]) 
 }
 
 test("Find Action focuses the current task input after closing its popup", async ({ workbench: page }) => {
-  await seedTasks(page, "editor");
+  await seedTasks(page);
   const box = messageBox(page);
   const expected = await selectDraft(box, true);
   await conversation(page).click({ position: { x: 12, y: 20 } });
@@ -387,11 +372,12 @@ test("Find Action focuses the current task input after closing its popup", async
   await expect.poll(() => selection(box)).toEqual(expected);
 });
 
-test("a task's changes open in a tab of their own", async ({ workbench: page }) => {
-  await seedTasks(page, "editor");
-  await seedChanges(page);
+test("a task's changes open in the agents' tab, the conversation staying in place", async ({ workbench: page }) => {
+  await openFromTree(page, "README.md");
+  await seedTasks(page);
   const box = messageBox(page);
-  await expect(box).toBeVisible();
+  await selectDraft(box, true);
+  await seedChanges(page);
   // The changed-files button lists the files, and All changes opens them together.
   const bar = page.getByTestId("activity-bar");
   const allChanges = bar.getByRole("button", { name: "All changes", exact: true });
@@ -401,26 +387,15 @@ test("a task's changes open in a tab of their own", async ({ workbench: page }) 
   await expect(changes).toBeVisible();
   await expect(changes.getByRole("tree", { name: "Changed files" }).getByText("file.ts")).toBeVisible();
   await expect(changes.locator('[data-combined-block="/dev/acme-api/file.ts"]')).toBeVisible();
-  // The conversation stays in its tab, as it was.
-  await expect(box).toBeHidden();
-  await page.getByRole("tab", { name: firstTask.title, exact: true }).click();
-  await expect(box).toBeVisible();
-
-  // Again: the same tab, not another one.
-  await allChanges.click();
-  await expect(changes).toBeVisible();
-  await expect(page.getByRole("tab", { name: `Changes: ${firstTask.title}` })).toHaveCount(1);
-});
-
-test("a docked task's changes open in the editor, the conversation staying in place", async ({ workbench: page }) => {
-  await seedTasks(page, "toolWindow");
-  const box = messageBox(page);
-  await selectDraft(box, true);
-  await seedChanges(page);
-  const bar = page.getByTestId("activity-bar");
-  await bar.getByRole("button", { name: "1 changed file", exact: true }).click();
-  await bar.getByRole("button", { name: "All changes", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Changes", exact: true })).toBeVisible();
   await expect(box).toBeVisible();
   await expect(box).toHaveText(draft);
+
+  // Again, from a file: the same tab, not another one.
+  const tabs = page.getByRole("tablist", { name: "Editor tabs" });
+  await tabs.getByRole("tab", { name: "README.md", exact: true }).click();
+  await expect(changes).toBeHidden();
+  await allChanges.click();
+  await expect(changes).toBeVisible();
+  await expect(tabs.getByRole("tab")).toHaveCount(2);
+  await expect(tabs.getByRole("tab", { name: firstTask.title })).toHaveAttribute("aria-selected", "true");
 });

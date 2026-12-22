@@ -1,0 +1,214 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-21T09:00:00Z"
+ },
+ "title": "Follow mode and handover",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Following: Code (start here)",
+   "is_interactive": true
+  },
+  "Reading.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Reading at your pace"
+  },
+  "Dark.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Following: Tests, dark",
+   "is_interactive": true
+  },
+  "PageFind.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 1440,
+   "h": 900,
+   "title": "Find in files",
+   "is_interactive": true
+  },
+  "PageDatabase.dc.html": {
+   "x": 1520,
+   "y": 1400,
+   "w": 1440,
+   "h": 900,
+   "title": "Database",
+   "is_interactive": true
+  },
+  "PageNewFile.dc.html": {
+   "x": 3040,
+   "y": 1400,
+   "w": 1440,
+   "h": 900,
+   "title": "New file",
+   "is_interactive": true
+  },
+  "PageBuild.dc.html": {
+   "x": 0,
+   "y": 2420,
+   "w": 1440,
+   "h": 900,
+   "title": "Build",
+   "is_interactive": true
+  },
+  "PageTests.dc.html": {
+   "x": 1520,
+   "y": 2420,
+   "w": 1440,
+   "h": 900,
+   "title": "Tests",
+   "is_interactive": true
+  },
+  "PageFix.dc.html": {
+   "x": 3040,
+   "y": 2420,
+   "w": 1440,
+   "h": 900,
+   "title": "Code, a changed line",
+   "is_interactive": true
+  },
+  "PageTerminal.dc.html": {
+   "x": 0,
+   "y": 3440,
+   "w": 1440,
+   "h": 900,
+   "title": "Terminal",
+   "is_interactive": true
+  },
+  "PageApi.dc.html": {
+   "x": 1520,
+   "y": 3440,
+   "w": 1440,
+   "h": 900,
+   "title": "API requests",
+   "is_interactive": true
+  },
+  "PageBrowser.dc.html": {
+   "x": 3040,
+   "y": 3440,
+   "w": 1440,
+   "h": 900,
+   "title": "Browser",
+   "is_interactive": true
+  },
+  "PageRead.dc.html": {
+   "x": 0,
+   "y": 4460,
+   "w": 1440,
+   "h": 900,
+   "title": "Page to read",
+   "is_interactive": true
+  },
+  "PageCommit.dc.html": {
+   "x": 1520,
+   "y": 4460,
+   "w": 1440,
+   "h": 900,
+   "title": "Commit",
+   "is_interactive": true
+  },
+  "PagePush.dc.html": {
+   "x": 3040,
+   "y": 4460,
+   "w": 1440,
+   "h": 900,
+   "title": "Push",
+   "is_interactive": true
+  },
+  "Handover.dc.html": {
+   "x": 0,
+   "y": 5860,
+   "w": 1440,
+   "h": 1110,
+   "title": "Handover, both ways"
+  },
+  "Surfaces.dc.html": {
+   "x": 1520,
+   "y": 5860,
+   "w": 1440,
+   "h": 1130,
+   "title": "Follow, touch and lead in each place"
+  },
+  "Switch.dc.html": {
+   "x": 3040,
+   "y": 5860,
+   "w": 1440,
+   "h": 490,
+   "title": "The marks, the frame and the keys"
+  },
+  "Options.dc.html": {
+   "x": 3040,
+   "y": 6470,
+   "w": 1440,
+   "h": 540,
+   "title": "Three ways to show who leads"
+  },
+  "Browser.dc.html": {
+   "x": 0,
+   "y": 7400,
+   "w": 1440,
+   "h": 800,
+   "title": "The browser: links and loading"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Reading.dc.html",
+  "Dark.dc.html",
+  "PageFind.dc.html",
+  "PageDatabase.dc.html",
+  "PageNewFile.dc.html",
+  "PageBuild.dc.html",
+  "PageTests.dc.html",
+  "PageFix.dc.html",
+  "PageTerminal.dc.html",
+  "PageApi.dc.html",
+  "PageBrowser.dc.html",
+  "PageRead.dc.html",
+  "PageCommit.dc.html",
+  "PagePush.dc.html",
+  "Handover.dc.html",
+  "Surfaces.dc.html",
+  "Switch.dc.html",
+  "Options.dc.html",
+  "Browser.dc.html"
+ ],
+ "notes": {
+  "places": {
+   "x": 0,
+   "y": 1140,
+   "text": "Every place you follow",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "handing": {
+   "x": 0,
+   "y": 5600,
+   "text": "Handing over",
+   "kind": "title1",
+   "maxW": 4480
+  },
+  "browser": {
+   "x": 0,
+   "y": 7140,
+   "text": "The browser",
+   "kind": "title1",
+   "maxW": 4480
+  }
+ },
+ "designSystems": []
+}

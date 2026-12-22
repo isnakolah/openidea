@@ -46,6 +46,26 @@ export const testWindows = base.extend<{ workbench: Page }>({
 
 export { expect };
 
+/** The one list of who works, in the Agents window. */
+export const agentList = (page: Page) => page.getByRole("tree", { name: "Conversations", exact: true });
+
+/** Gives the Agents window the whole workbench, for what only a wide conversation shows. */
+export async function maximizeAgents(page: Page) {
+  await page.evaluate(async () => {
+    const path = "/src/workbench/toolwindows/store.ts";
+    (await import(path)).toggleMaximizeToolWindow("agents");
+  });
+}
+
+/** Drags the Agents window to `width`, beside the editor. */
+export async function widenAgents(page: Page, width: number) {
+  await page.evaluate(async (right) => {
+    const path = "/src/workbench/toolwindows/store.ts";
+    const { useToolWindowLayout } = await import(path);
+    useToolWindowLayout.setState((s: { sizes: object }) => ({ sizes: { ...s.sizes, right } }));
+  }, width);
+}
+
 /** Single-finger gestures for Chromium's touch emulation. */
 export async function finger(page: Page) {
   const cdp = await page.context().newCDPSession(page);

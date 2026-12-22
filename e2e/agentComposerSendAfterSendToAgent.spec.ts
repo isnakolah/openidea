@@ -22,9 +22,9 @@ const task: AgentTask = {
   queue: [],
 };
 
-async function seed(page: Page, placement: "editor" | "toolWindow", preset: string) {
+async function seed(page: Page, preset: string) {
   await page.evaluate(
-    async ({ task, placement, preset }) => {
+    async ({ task, preset }) => {
       // These modules must load in the browser's Vite realm, not Playwright's Node process.
       const storePath = "/src/features/agents/store.ts";
       const ipcPath = "/src/platform/ipc.ts";
@@ -48,12 +48,11 @@ async function seed(page: Page, placement: "editor" | "toolWindow", preset: stri
         unread: new Set(),
         docked: null,
         homeOpen: false,
-        sessionLocation: placement,
       });
       store.openTask(task.id);
       (await import(keymapPath)).applyKeymapSettings(preset, {});
     },
-    { task, placement, preset },
+    { task, preset },
   );
 }
 
@@ -64,37 +63,34 @@ for (const [preset, send] of [
   ["intellij-windows", "Control+Enter"],
   ["intellij-macos", "Meta+Enter"],
 ] as const) {
-  for (const placement of ["toolWindow", "editor"] as const) {
-    test(`${preset} (${placement}): typing and ${send} right after Send to Agent send, the editor keeps its text`, async ({
-      workbench: page,
-    }) => {
-      const editor = await openFromTree(page, "README.md");
-      await seed(page, placement, preset);
-      const tab = page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab", { name: "README.md" });
-      await tab.click();
-      const content = editor.locator(".cm-content");
-      const before = await content.innerText();
-      const line = editor.locator(".cm-line").first();
-      await line.click({ clickCount: 3 });
-      await line.click({ button: "right" });
-      await page.getByRole("menuitem", { name: "Send to Agent" }).click();
+  test(`${preset}: typing and ${send} right after Send to Agent send, the editor keeps its text`, async ({
+    workbench: page,
+  }) => {
+    const editor = await openFromTree(page, "README.md");
+    await seed(page, preset);
+    const tab = page.getByRole("tablist", { name: "Editor tabs" }).getByRole("tab", { name: "README.md" });
+    await tab.click();
+    const content = editor.locator(".cm-content");
+    const before = await content.innerText();
+    const line = editor.locator(".cm-line").first();
+    await line.click({ clickCount: 3 });
+    await line.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Send to Agent" }).click();
 
-      const box = messageBox(page);
-      // Send to Agent leaves the caret in the composer, ready to type (#10656).
-      await expect(box).toBeFocused();
-      await page.keyboard.insertText(" explain this");
-      await page.keyboard.press(send);
+    const box = messageBox(page);
+    // Send to Agent leaves the caret in the composer, ready to type (#10656).
+    await expect(box).toBeFocused();
+    await page.keyboard.insertText(" explain this");
+    await page.keyboard.press(send);
 
-      await expect(page.locator("html")).toHaveAttribute("data-agent-prompt-count", "1");
-      if (placement === "editor") await tab.click();
-      expect(await content.innerText()).toBe(before);
-    });
-  }
+    await expect(page.locator("html")).toHaveAttribute("data-agent-prompt-count", "1");
+    expect(await content.innerText()).toBe(before);
+  });
 }
 
 test("open file context follows the editor and can be removed by keyboard", async ({ workbench: page }) => {
   await openFromTree(page, "README.md");
-  await seed(page, "toolWindow", "intellij-windows");
+  await seed(page, "intellij-windows");
   const remove = page.getByRole("button", { name: "Remove Open File" });
   const box = messageBox(page);
   await expect(remove).toBeVisible();

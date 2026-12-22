@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agent Workbench spec</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe;text-decoration:none}a:hover{color:#92b7ff;text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+.sp h2{font-size:22px;font-weight:600;color:#dfe1e5;margin:0;scroll-margin-top:24px}
+.sp h3{font-size:16px;font-weight:600;color:#dfe1e5;margin:8px 0 0}
+.sp p{margin:0;max-width:820px}
+.sp ul,.sp ol{margin:0;padding-left:22px;max-width:820px;display:flex;flex-direction:column;gap:6px}
+.sp table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}
+.sp th{text-align:left;color:#8c8f95;font-weight:600;font-size:12px;padding:8px 10px;border-bottom:1px solid #40434a}
+.sp td{padding:8px 10px;border-bottom:1px solid #33353b;vertical-align:top}
+.sp code{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:12px;background:#d1d3d912;border-radius:4px;padding:1px 4px}
+.sp kbd{font-family:Inter,sans-serif;font-size:12px;border:1px solid #40434a;border-bottom-width:2px;border-radius:4px;padding:0 5px;white-space:nowrap;color:#dfe1e5}
+.sp .scr{width:1440px;zoom:0.8}
+</style>
+</helmet>
+<div class="sp" style="background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 14px; line-height: 1.6; padding: 48px 20px 96px">
+<div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px">
+
+<header style="display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 12px; color: #8c8f95; letter-spacing: 0.04em">OPENIDEA · DESIGN SPEC · DRAFT · 7 DECEMBER 2026</span>
+<h1 style="margin: 0; font-size: 36px; line-height: 1.2; font-weight: 600; color: #dfe1e5">Agent Workbench: coding with Claude through the IDE</h1>
+<p style="font-size: 16px; color: #9fa2a8; max-width: 860px">Every screen and every control of the agent experience, and what happens when you use it. The agent's work happens in the IDE's own tools: its edits wait in the editor, its tests run in Run, its changes sit in a Commit changelist, and its sessions are grouped by the issue they serve. One project folder, no separate chat world.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px">
+<span style="padding: 2px 8px; border-radius: 4px; background: #191a1c; color: #9fa2a8">Builds on <code>crates/ide-agent</code> and <code>src/features/agents</code></span>
+<span style="padding: 2px 8px; border-radius: 4px; background: #191a1c; color: #9fa2a8">Agents: Claude Code, Codex and every ACP agent</span>
+<span style="padding: 2px 8px; border-radius: 4px; background: #191a1c; color: #9fa2a8">Themes: Islands Dark shown; Islands Light uses the same tokens</span>
+</div>
+<div style="background: #44321d; border: 1px solid #694820; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; max-width: 900px">
+<strong style="color: #dfe1e5; font-weight: 600">Needs a maintainer decision before it is built</strong>
+<span style="color: #d1d3d9">Three default behaviours change. Each one gets an issue labelled <code>needs-decision</code>, per CONTRIBUTING:</span>
+<ol style="color: #d1d3d9">
+<li>Conversations open in the docked Agent panel instead of editor tabs.</li>
+<li>The Agent panel groups sessions by work item rather than by status.</li>
+<li>The title-bar New Task button becomes a status widget that opens a launcher.</li>
+</ol>
+</div>
+</header>
+
+<nav aria-label="Contents" style="background: #191a1c; border-radius: 10px; padding: 20px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 6px 24px; font-size: 14px">
+<strong style="grid-column: 1 / -1; color: #dfe1e5; font-weight: 600; padding-bottom: 6px">Contents</strong>
+<a href="#principles">1 · Principles</a>
+<a href="#story">2 · The story in seven steps</a>
+<a href="#terms">3 · Terms</a>
+<a href="#surfaces">4 · Surfaces at a glance</a>
+<a href="#s-start">5 · Start work: widget and launcher</a>
+<a href="#s-panel">6 · Agent panel and conversation</a>
+<a href="#s-edit">7 · Agent edits in the editor</a>
+<a href="#s-perm">8 · Permissions and questions</a>
+<a href="#s-code">9 · Ask from the code</a>
+<a href="#s-read">10 · Reading code the agent wrote</a>
+<a href="#s-native">11 · The agent works the IDE like you do</a>
+<a href="#s-review">12 · Review, commit and roll back</a>
+<a href="#s-work">13 · Work items and grouping</a>
+<a href="#s-switch">14 · Switching between work items</a>
+<a href="#s-parallel">15 · Parallel sessions and worktrees</a>
+<a href="#s-links">16 · Deep links</a>
+<a href="#s-fail">17 · Failures, limits and edge cases</a>
+<a href="#keys">18 · Keyboard</a>
+<a href="#metrics">19 · Metrics that matter</a>
+<a href="#states">20 · States reference</a>
+<a href="#backend">21 · What the backend needs</a>
+<a href="#checks">22 · Acceptance checks</a>
+</nav>
+
+<section id="principles" style="display: flex; flex-direction: column; gap: 16px">
+<h2>1 · Principles</h2>
+<ol>
+<li><strong style="color: #dfe1e5">Autonomous by default, never blocking.</strong> Agents mostly run on their own. Nothing modal appears and nothing stops you typing. You follow the work as it happens or review it afterwards, and anything can be undone a step at a time.</li>
+<li><strong style="color: #dfe1e5">The agent works the IDE like you do.</strong> An edit opens the file and highlights what was written. A build runs in Build, a test in Run through a run configuration, a search in Find, a command in Terminal, a result is a changelist in Commit. The conversation explains; it is never the only place something happens. <a href="#s-native">§11</a></li>
+<li><strong style="color: #dfe1e5">One project, organised by work.</strong> Sessions, their subagents, branches, worktrees, PRs and artifacts gather under the issue or branch they serve, automatically.</li>
+<li><strong style="color: #dfe1e5">Trust, then verify.</strong> Edits land as the agent writes them, inside the session’s permission mode. Every step can be rejected, rolled back or forked afterwards, and the agent is told when you do.</li>
+<li><strong style="color: #dfe1e5">Same name, same place, same shortcut.</strong> Existing names stay: Allow Once, Roll Back to Here, Show changes, Rollback, Next Change, Commit. New actions borrow the closest IDE action.</li>
+<li><strong style="color: #dfe1e5">Keyboard first, focus predictable.</strong> Everything works without a mouse, and when a popup closes, focus returns to where it came from.</li>
+<li><strong style="color: #dfe1e5">Restrained.</strong> No badge, sound or notification unless something needs you or is ready for you.</li>
+</ol>
+</section>
+
+<section id="story" style="display: flex; flex-direction: column; gap: 16px">
+<h2>2 · The story in seven steps</h2>
+<p>All screens below follow one piece of work: issue <code>#8447</code>, “Analyzer tests: one helper per analyzer”, in the <code>vertical-slice-template</code> project. You stay on your branch <code>restructure/monorepo</code>; Claude Code works in the worktree <code>agent/8447-exhaustiveness</code>. Three other sessions run elsewhere; one of them, Codex on <code>ENG-212</code>, has a question, so the title bar reads <strong style="color: #d59637">▲ Answer ENG-212</strong>.</p>
+<ol>
+<li><strong style="color: #dfe1e5">Start.</strong> From a failing test you press <kbd>⇧⌘I</kbd>. The launcher already holds the selection, the failing test and the issue the lines belong to. <a href="#s-start">§5</a></li>
+<li><strong style="color: #dfe1e5">Follow.</strong> The agent works on its own. Follow mode shows it in the main window: the file it opens, the line it writes, the test it runs. <a href="#s-follow">§6</a></li>
+<li><strong style="color: #dfe1e5">Take over, or let it run.</strong> The helper lands in <code>ConsumerCompilation.cs</code> as it is written. You type in the file and Follow pauses; Resume picks the agent up wherever it is. Nothing waited for you. <a href="#s-edit">§7</a></li>
+<li><strong style="color: #dfe1e5">Steer from the code.</strong> You select a test and ask why it fails in CI with <kbd>⌥⌘I</kbd>, right in the editor. <a href="#s-code">§9</a></li>
+<li><strong style="color: #dfe1e5">Review and commit.</strong> The widget turns to ✓. The task's changelist in Commit has the diff, the agent's reason for every change, passing tests and a drafted message. <a href="#s-review">§12</a></li>
+<li><strong style="color: #dfe1e5">Find it again.</strong> Later, the session sits under <code>#8447</code> in the Agent panel with its subagents, branch and PR. <a href="#s-work">§13</a></li>
+<li><strong style="color: #dfe1e5">Move between pieces of work.</strong> Picking the <code>#8423</code> chat moves the IDE into that worktree: its files, tabs, terminal and run configuration. Picking <code>#8447</code> brings everything back. <a href="#s-switch">§14</a></li>
+</ol>
+</section>
+
+<section id="terms" style="display: flex; flex-direction: column; gap: 16px">
+<h2>3 · Terms</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 160px">Term</th><th>Meaning</th><th style="width: 280px">Today's name / source</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #dfe1e5">Follow mode</strong></td><td>The main window shows what the agent of the current work item is doing, live: files, lines, runs, terminals.</td><td>Follow Agent; extended</td></tr>
+<tr><td><strong style="color: #dfe1e5">Session</strong></td><td>One agent conversation with one agent, running in the project checkout or its own worktree.</td><td>“Task” (<code>ide-agent</code>). The UI keeps “task” in action names: New Task, Archive Task.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Subagent</strong></td><td>A child conversation a session starts. Always shown under its parent.</td><td>Subagent rows in the timeline</td></tr>
+<tr><td><strong style="color: #dfe1e5">Step</strong></td><td>One tool call or edit inside a turn, numbered within the session.</td><td>Timeline entries</td></tr>
+<tr><td><strong style="color: #dfe1e5">Checkpoint</strong></td><td>The state of the files after a step, kept as a hidden git ref, used by diffs, Reject and Roll Back.</td><td>New (§21)</td></tr>
+<tr><td><strong style="color: #dfe1e5">Pending change</strong></td><td>An edit held for approval. Only in Ask Before Edits, which you choose per session; it is not the default.</td><td>Edit permission request</td></tr>
+<tr><td><strong style="color: #dfe1e5">Work item</strong></td><td>What sessions are grouped under: an issue, a PR, or a branch with no issue.</td><td>New; uses session assets (issues, PRs) and custom groups</td></tr>
+<tr><td><strong style="color: #dfe1e5">Task changelist</strong></td><td>The Commit changelist holding one session's changes.</td><td>Changelists (<code>.openidea/changelists.json</code>)</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="surfaces" style="display: flex; flex-direction: column; gap: 16px">
+<h2>4 · Surfaces at a glance</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 190px">Surface</th><th style="width: 220px">Where</th><th>What it does</th><th style="width: 200px">Relation to today</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #dfe1e5">Agent widget</strong></td><td>Title bar, right, before Search Everywhere</td><td>Its label is the most urgent agent event (“▲ Answer ENG-212”, “✓ Review #8423”, “cargo nextest”), and clicking it does that; <strong>+</strong> starts a new task</td><td>Extends the New Task title item</td></tr>
+<tr><td><strong style="color: #dfe1e5">Launcher</strong></td><td>Popover under the widget</td><td>Prompt with automatic context, suggestions from the IDE, what waits on you, saved prompts</td><td>Default entry; the New Agent Task page stays as Open Full Page</td></tr>
+<tr><td><strong style="color: #dfe1e5">Agent panel</strong></td><td>Right tool window (the Agents tool window, renamed Agent)</td><td>Work list, Status list, one session's conversation, a work item's page</td><td>Replaces task editor tabs and the Agents list</td></tr>
+<tr><td><strong style="color: #dfe1e5">Editor</strong></td><td>Any code editor</td><td>Follow mode bar and agent caret, attribution inlay, gutter strip, tab dot; pending changes in Ask Before Edits</td><td>New</td></tr>
+<tr><td><strong style="color: #dfe1e5">Inline ask</strong></td><td>Popup under the selection</td><td>Ask about code; send to a session, start one, or answer in place</td><td>New action; Send to Agent stays</td></tr>
+<tr><td><strong style="color: #dfe1e5">Intention</strong></td><td>Alt+Enter menu</td><td>Ask {Agent} to Fix; Accept or Reject Change</td><td>New intention actions</td></tr>
+<tr><td><strong style="color: #dfe1e5">Project tree</strong></td><td>Project tool window</td><td>Agent mark on files a session changed</td><td>New decoration</td></tr>
+<tr><td><strong style="color: #dfe1e5">Commit</strong></td><td>Commit tool window</td><td>One changelist per session; agent-drafted message</td><td>Uses existing changelists</td></tr>
+<tr><td><strong style="color: #dfe1e5">Diff viewer</strong></td><td>Editor tab</td><td>Whole Task / Last Turn / Step N; Why notes on changes</td><td>Extends Show changes</td></tr>
+<tr><td><strong style="color: #dfe1e5">Agent Run</strong></td><td>Bottom tool window</td><td>Timeline of steps and subagents; links to Run and Terminal</td><td>New</td></tr>
+<tr><td><strong style="color: #dfe1e5">Switch Work Item</strong></td><td>Branch widget, panel header, <kbd>⌥⇧N</kbd></td><td>Moves the window into a work item’s worktree or branch with its tabs, terminal and run configuration</td><td>New; replaces opening worktrees as separate projects for agent work</td></tr>
+<tr><td><strong style="color: #dfe1e5">Status bar</strong></td><td>Right side</td><td>“1 needs you · 3 running”; click opens the Agent panel</td><td>New widget</td></tr>
+<tr><td><strong style="color: #dfe1e5">Deep links</strong></td><td>OS URL handler</td><td><code>openidea://</code> links to sessions, steps, work items, files</td><td>New</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-start" style="display: flex; flex-direction: column; gap: 20px">
+<h2>5 · Start work: the widget and the launcher</h2>
+<p>The button that used to only open the New Agent Task page now says the one thing that matters most and does it in one click. Starting work moves to the <strong>+</strong> beside it, and to <kbd>⇧⌘I</kbd>.</p>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div style="width: 1240px; zoom: 0.8"><dc-import name="NewTaskStates" hint-size="1240px,820px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">The label follows urgency: needs you, failed, ready, working, quiet. Right: the activity card.</figcaption></figure>
+<h3>The widget</h3>
+<p>The label is chosen by the first rule that matches. It updates live, but never more than once every 2 seconds, and a new label slides in rather than flashing.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 150px">State</th><th style="width: 230px">Label</th><th>Click does</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #d59637">▲ Needs you</strong></td><td>The request's verb and item: “Answer ENG-212”, “Allow command #8423”; “+n” when more wait</td><td>Opens that request: the question form or the command card in the Agent panel, focus on its first answer. Answering doesn't switch work item.</td></tr>
+<tr><td><strong style="color: #f57e84">× Failed</strong></td><td>“Tests failed #8447”, “CI failed main”, “Usage limit Claude Code”, “Crashed ENG-212”</td><td>Opens the failure: the failed run in Run, the CI log, or the conversation at the error.</td></tr>
+<tr><td><strong style="color: #6db083">✓ Ready</strong></td><td>“Review #8423 +42 −7”</td><td>Opens the item's changelist and diff in Commit (§12).</td></tr>
+<tr><td><strong>Working</strong></td><td>What the current item's agent is doing now: “cargo nextest”, “Editing build.rs”, with the total running count</td><td>Opens the activity card.</td></tr>
+<tr><td><strong>Quiet</strong></td><td>“New Task”, as today</td><td>Opens the launcher.</td></tr>
+</tbody></table></div>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 260px">You do</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Click <strong>+</strong>, or press <kbd>⇧⌘I</kbd> anywhere</td><td>The launcher opens under the widget with the prompt focused. <kbd>⇧⌘I</kbd> again expands it to the full New Agent Task page with the same draft.</td></tr>
+<tr><td>Click <strong>▾</strong> or hover 600 ms</td><td>The activity card: one bar for needs you / running / ready, the waiting request with its answers inline, each running session with its live step and plan progress, ready sessions with their diff size and tests, and usage and spend. <kbd>↑</kbd> <kbd>↓</kbd> <kbd>↩</kbd> work in it; <kbd>⌥↩</kbd> opens a chat without switching work item.</td></tr>
+<tr><td>Answer in the card</td><td>The answer goes to the agent and the card moves to the next waiting request, or closes when none remain.</td></tr>
+<tr><td>Window narrower than the toolbar</td><td>The label shortens: “Answer ENG-212” → “Answer” → the icon alone. The tooltip and <code>aria-label</code> always carry the full sentence.</td></tr>
+</tbody></table></div>
+
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="NewTask" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">The launcher, opened from a selection in a failing test.</figcaption></figure>
+
+<h3>The launcher, top to bottom</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 200px">Part</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #dfe1e5">Prompt</strong></td><td>“What should the agent do?” <code>@</code> files and symbols, <code>#</code> issues and PRs, <code>/</code> skills and the agent's slash commands, pasted images when the agent accepts them. The draft is kept if you close the launcher.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Context chips</strong></td><td>Added automatically from where you are: the selection or the file at the caret; the work item those lines or the current branch belong to; failing tests of the last run in this file; problems on the selected lines. Each chip has × to remove it. Context is shown, never hidden.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Agent</strong></td><td>Installed agents and <strong>More Agents…</strong> (today's ▾ menu, moved here). Defaults to the last agent used in this project.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Where it runs</strong></td><td><strong>Join #n · its worktree</strong> when a chip names a work item that has one; <strong>New worktree</strong> from a base branch you pick; <strong>Local checkout</strong>. Default: join the work item if there is one, otherwise the project's New Tasks setting.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Mode</strong></td><td>The agent's permission modes (Ask Before Edits, Accept Edits, Plan, Bypass…). Only modes the agent reports are offered; none are faked.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Start</strong> <kbd>⌘↩</kbd></td><td>Creates the session, closes the launcher and opens the Agent panel on it. Focus goes back to the editor; <kbd>⌘L</kbd> jumps to the panel's input.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Start from what the IDE sees</strong></td><td>Up to five suggestions, most specific first: failing tests (Run), failing CI on your branch or main (GitHub), problems in the current file (Problems), issues assigned to you that no session has, TODOs in the current file. <kbd>↑</kbd><kbd>↓</kbd> moves, <kbd>↩</kbd> on an empty prompt starts the suggestion with its context; typing filters them. Hidden when there are none.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Waiting on you</strong></td><td>Sessions that need input and sessions ready to review, each with its one action (Review Edit, Answer, Review). Choosing one closes the launcher and goes there.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Saved</strong></td><td>Skills marked Slash only or Auto, and automations, as one-click starts.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Closes the launcher and returns focus to where it was. The draft stays.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-panel" style="display: flex; flex-direction: column; gap: 20px">
+<h2>6 · Agent panel and conversation</h2>
+<p>The conversation docks to the right of the editor as one tool window. You read code and talk to the agent side by side; there is no separate agent tab to switch to. The panel has four views: Work (§13), Status, a session's conversation, and a work item's page. <kbd>⌘[</kbd> goes back between them while the panel has focus.</p>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="Main" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">Follow mode: Claude Code writes the all-arms test with its caret in the editor while the run fills in below. Nothing waits for you. Pause to see the taken-over state (try it).</figcaption></figure>
+
+<h3>Panel header</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 220px">Control</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Work item and session title ▾</td><td>Opens Switch Work Item <kbd>⌥⇧N</kbd>. Choosing a session in another work item switches the whole workspace to that item (§14); <kbd>⌥↩</kbd> opens only its chat. The icon after the title (▲, spinner, ✓, ×) is the session's state.</td></tr>
+<tr><td>“3 others running”</td><td>Opens the Work view.</td></tr>
+<tr><td>+</td><td>Opens the launcher (§5).</td></tr>
+<tr><td>– Hide <kbd>⇧Esc</kbd></td><td>Hides the panel. The session keeps running; the widget keeps reporting.</td></tr>
+<tr><td>Drag the left edge</td><td>Resizes the panel; width is remembered. Below 360 px the conversation uses 96% wide cards, as today.</td></tr>
+<tr><td>Drag the panel to the editor area</td><td>Opens the conversation as an editor tab, as today, for people who prefer it. Settings › Agents › “Open conversations in” keeps both.</td></tr>
+</tbody></table></div>
+
+<h3>Conversation</h3>
+<p>Rows keep today's look and behaviour from <code>Session.module.css</code>: your messages as right-aligned bubbles; the agent's replies as plain text; one fold per turn summarising “Read 3 files · Searched 2 times · Edited 1 file +6 −0”; subagent cards; plan tray; session asset pills; queued messages. What changes is what links do:</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 260px">You click</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>A file path or <code>File.cs:44</code></td><td>Opens it in the editor beside the panel at that line, from the session's worktree when it has one; the tab says “worktree agent/8447-…”.</td></tr>
+<tr><td>A symbol (<code>AnalyzeAccess</code>)</td><td>Go to Declaration. Hover shows Quick Documentation, as in the editor.</td></tr>
+<tr><td>A tool row “Edit File.cs +6”</td><td>Opens the file scrolled to the change. While the change is pending the row reads “waiting for you”.</td></tr>
+<tr><td>A tool row “Search … · Find Usages”</td><td>Opens the results in the Find tool window, the same results the agent saw.</td></tr>
+<tr><td>A run or test row</td><td>Focuses that run in Run <kbd>⌘4</kbd> with its test tree.</td></tr>
+<tr><td>A command row</td><td>Expands its output inline; “Open in Terminal” opens the session's terminal at that point.</td></tr>
+<tr><td>A subagent card</td><td>Shows the subagent's conversation in the panel with a crumb back to the parent (today's subagent bar).</td></tr>
+<tr><td>Show Step on any row</td><td>Selects that step in Agent Run and shows its diff (§12).</td></tr>
+</tbody></table></div>
+
+<h3 id="s-follow">Follow mode</h3>
+<p>Most of the time the agent works on its own. Follow mode is how you watch it: the main window becomes a live view of its work. It never asks you anything and never takes a key you press.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">The agent</th><th>The main window</th></tr></thead>
+<tbody>
+<tr><td>Reads a file</td><td>Opens it in the preview tab (italic, replaced by the next) and scrolls to the lines it read, which get a blue band for 2 s and “read by Claude Code at step 9” under them. Reads faster than 1.5 s each are batched: only the last one is shown, the others appear in the turn fold.</td></tr>
+<tr><td>Searches or finds usages</td><td>The results go to the Find tool window, which is not focused. The editor stays on the current file.</td></tr>
+<tr><td>Edits a file</td><td>The tab becomes a real tab with the agent dot. The editor scrolls so the edit is a third from the top. Lines appear as they are written, with the agent's caret and name flag at the end and the inserted-line background, which fades from bright to normal.</td></tr>
+<tr><td>Runs tests or a run configuration</td><td>Run opens at the bottom, not focused, with the test tree filling in. Its tab names the item: “#8447 Errors · ExhaustivenessTests”.</td></tr>
+<tr><td>Runs a shell command</td><td>The item's terminal tab shows it, without taking focus. Long output collapses after 200 lines.</td></tr>
+<tr><td>Starts a subagent</td><td>Follow stays with the parent. The subagent's files get the agent mark in the tree; the bar shows “+1 subagent”.</td></tr>
+<tr><td>Finishes</td><td>The bar reads “Done · 2 files +21 −9 · tests 6/6 · Review”. The editor stays where it is.</td></tr>
+</tbody></table></div>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">You</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Type, click in the editor, scroll or open another file</td><td>Follow pauses at once. The bar becomes “Paused, you're editing · Claude Code is now in ConsumerCompilation.cs:52” with Resume Following. The agent keeps working; its edits to the file you are in merge under your caret without moving it.</td></tr>
+<tr><td>Resume Following, <kbd>⌃⌥F</kbd>, or 20 s with no input</td><td>Jumps to where the agent is now. The idle resume can be turned off in Settings › Agents.</td></tr>
+<tr><td>Pause in the bar</td><td>Pauses until you resume. Tab dots and tree marks still show where the agent works.</td></tr>
+<tr><td>Switch work item (§14)</td><td>Follow moves to the session you picked in that item.</td></tr>
+<tr><td>Another item needs you</td><td>Only the widget changes. Follow doesn't jump to another item.</td></tr>
+<tr><td>Hide the Agent panel</td><td>Follow keeps working; the bar in the editor is enough to steer it.</td></tr>
+</tbody></table></div>
+<p>Follow covers the current window's work item only. Several windows can follow different items. The agent's caret uses the agent's colour (Claude Code orange, Codex white), not a selection colour, so it never looks like your own caret.</p>
+
+<h3>Composer and status line</h3>
+<p>Unchanged from today: placeholder “Reply to the agent”, “Send into the agent's turn” or “Queue a message for when the agent is done (⌘↵ sends it now)”; + Add Context; model, effort and mode chips; context meter; Send or Stop. The status line under it shows agent, branch, Worktree chip and “2 changed files +14 −9”, which opens the session's changelist (§12).</p>
+</section>
+
+<section id="s-edit" style="display: flex; flex-direction: column; gap: 20px">
+<h2>7 · Agent edits in the editor</h2>
+<p>The default is <strong>Accept Edits</strong>: edits land as they are written and you review them afterwards, by step. Ask Before Edits is for sessions where you want to approve each edit; you pick it in the launcher or the mode chip.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 200px">Mode</th><th>When the agent edits a file</th></tr></thead>
+<tbody>
+
+<tr><td><strong style="color: #dfe1e5">Accept Edits</strong> (default) / Bypass</td><td>The edit is written at once and shown live in Follow mode. The lines get the agent gutter strip and attribution inlay (§10). Nothing waits. Reject Step in the inlay, <kbd>⌥↩</kbd> › Reject Agent Change, or Rollback <kbd>⌥⌘Z</kbd> undoes it from its checkpoint and tells the agent.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Ask Before Edits</strong></td><td>The edit is held, not written. The editor shows it as a <strong>pending change</strong>: inserted lines on the diff-inserted background, removed lines struck through, a green gutter strip, an inlay “Claude Code · #8447 · step 6 · waiting for you”, and a floating bar with Accept, Reject and Show Step. The session shows ▲ and waits. Nothing modal appears: you can keep typing anywhere, and the widget shows ▲.</td></tr>
+<tr><td><strong style="color: #dfe1e5">Plan</strong></td><td>No edits. The plan appears in the conversation and the plan tray.</td></tr>
+</tbody></table></div>
+<h3>Pending change (Ask Before Edits only): every action</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 260px">You do</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td><strong>Accept</strong> (bar, card, or <kbd>⌥↩</kbd> › Accept Change)</td><td>The edit is written to the file. The bar becomes “Accepted. The agent sees it on its next step. Undo”. The session continues; the card becomes the working row (“Editing… ExhaustivenessTests.cs”). <kbd>⌘Z</kbd> in the editor also undoes it, like any edit.</td></tr>
+<tr><td><strong>Reject</strong> (bar, card, <kbd>⌥↩</kbd> › Reject Change, or Rollback <kbd>⌥⌘Z</kbd>)</td><td>Nothing is written. The agent gets “the user rejected this edit” as the tool result and decides what to do next. The editor shows “Rejected … Undo” for 10 seconds.</td></tr>
+<tr><td><strong>Accept All Edits This Session</strong></td><td>Accepts this change and switches the session to Accept Edits, the same as Allow for This Session today. The mode chip updates.</td></tr>
+<tr><td><strong>Show Step</strong></td><td>Opens Agent Run at that step and the conversation at the tool row.</td></tr>
+<tr><td>Type inside the pending lines</td><td>You edit the proposal. Accept writes your version, and the agent is told the edit was accepted with changes, plus the diff from its proposal.</td></tr>
+<tr><td>Next / Previous Change <kbd>⌃⌥⇧↓</kbd> <kbd>⌃⌥⇧↑</kbd></td><td>Moves between pending changes in the file, then across files of the session, like VCS changes.</td></tr>
+<tr><td>Close the file or switch session</td><td>The change stays pending. The tab, the Project tree mark and the widget keep showing ▲.</td></tr>
+<tr><td>Several hunks in one edit</td><td>Each hunk has its own bar. Accepting or rejecting the last open hunk answers the agent's request; a mix is sent as “accepted with changes”.</td></tr>
+<tr><td>The file has unsaved changes of yours</td><td>The proposal is shown against your buffer. If it no longer applies cleanly, the bar says “Your edits conflict with this change” and offers Show Diff (a merge view) and Reject.</td></tr>
+<tr><td>The session is stopped while a change is pending</td><td>The change is discarded and the inlay reads “Not applied: session stopped”.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-perm" style="display: flex; flex-direction: column; gap: 20px">
+<h2>8 · Permissions and questions</h2>
+<p>Today's permission card and its rules stay, including answering with <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>. Nothing is modal: a request appears in the widget, the activity card and the conversation, and it never takes focus. When it can, the agent keeps working on other steps and says what it assumed (“I left a default of dev”).</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">Request</th><th>How it is shown</th></tr></thead>
+<tbody>
+<tr><td>Edit a file (Ask Before Edits)</td><td>Pending change in the editor (§7) plus a card: “Claude Code wants to edit ConsumerCompilation.cs”: Accept, Reject, Accept All Edits This Session.</td></tr>
+<tr><td>Run tests or an app</td><td>When the agent uses the IDE's MCP tools, it asks to run an existing <strong>run configuration</strong> by name (“Errors · ExhaustivenessTests”) instead of a raw command. Allowing it runs it in Run, where you watch and stop it as usual.</td></tr>
+<tr><td>Run a shell command</td><td>Today's card: the command in a code block, Allow Once, Allow for This Session or Always Allow, Decline.</td></tr>
+<tr><td>Call an MCP tool</td><td>“Allow tool call?” with the server, tool and arguments.</td></tr>
+<tr><td>A question (choices or a form)</td><td>Today's question form in the panel. The widget shows ▲ until it is answered.</td></tr>
+</tbody></table></div>
+<h3>Where a waiting request shows up</h3>
+<ul>
+<li>The widget's ▲ count and tint; the status bar “1 needs you”.</li>
+<li>The Needs you strip at the top of the Work view, and “Waiting on you” in the launcher.</li>
+<li>The session's row: ▲ and the request in its second line.</li>
+<li>A system notification only when the IDE window is not focused, and only once per request (Settings › Agents › Notify me when an agent needs me).</li>
+</ul>
+<p>Answering in any one place clears it everywhere.</p>
+</section>
+
+<section id="s-code" style="display: flex; flex-direction: column; gap: 20px">
+<h2>9 · Ask from the code</h2>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="EditorAsk" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">Inline ask on a selected test, with the Agent panel's Work view on the right.</figcaption></figure>
+<h3>Inline ask <kbd>⌥⌘I</kbd></h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">You do</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Select code, press <kbd>⌥⌘I</kbd> (or right-click › Ask Agent About Selection)</td><td>A popup opens under the selection: “Ask about File.cs:17–23 + 1 problem, test result”. It attaches the selection, problems on those lines and the last test result for them. Without a selection it uses the caret's enclosing method.</td></tr>
+<tr><td>Send to ▾</td><td>Defaults to the session that last touched these lines, otherwise the session in the panel. The menu lists the work item's sessions, then others.</td></tr>
+<tr><td>New Task</td><td>Starts a session with this question, joined to the lines' work item.</td></tr>
+<tr><td>Answer Here</td><td>A one-off answer in the popup itself, no session. Code in the answer has Insert at Caret and Copy. Closing it discards the answer.</td></tr>
+<tr><td>Ask <kbd>⌘↩</kbd></td><td>Sends; the popup closes; the Agent panel shows the message. Focus stays in the editor.</td></tr>
+<tr><td><kbd>Esc</kbd></td><td>Closes the popup, keeps the draft for this selection.</td></tr>
+</tbody></table></div>
+<p>Send to Agent (editor and Project view context menus, no default shortcut) stays as today: it adds the selection or files as <code>@</code> references to your last draft without sending.</p>
+<h3>Fix a problem with Alt+Enter</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+<div aria-label="Intention menu example" style="width: 320px; background: #26282c; border: 1px solid #33353b; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); font-size: 13px; padding: 4px; flex: none">
+<div style="height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 4px; background: #2a4371; color: #dfe1e5"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>Ask Claude Code to Fix</div>
+<div style="height: 24px; display: flex; align-items: center; padding: 0 8px 0 28px">Introduce field 'Snippet'</div>
+<div style="height: 24px; display: flex; align-items: center; padding: 0 8px 0 28px">Suppress CS8618</div>
+</div>
+<ul style="flex: 1 1 400px">
+<li><kbd>⌥↩</kbd> on a problem lists <strong>Ask {Agent} to Fix</strong> first, then the language's own quick fixes. {Agent} is the agent of the session that last touched the file, otherwise the project default.</li>
+<li>Choosing it sends the code around the problem, the inspection's message and id, and the quick fixes on offer, to that session or to a new one if none touched the file.</li>
+<li>With the caret inside a pending change, the same menu starts with Accept Change, Reject Change, Accept All Changes in File.</li>
+</ul>
+</div>
+</section>
+
+<section id="s-read" style="display: flex; flex-direction: column; gap: 20px">
+<h2>10 · Reading code the agent wrote</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 220px">Where</th><th>What you see</th><th style="width: 300px">What clicking does</th></tr></thead>
+<tbody>
+<tr><td>Code Vision inlay</td><td>The author inlay that reads “Sam Reyes 12/06/26” reads “✱ Claude Code · #8447 · step 9” on code a session wrote and nobody has changed since. After commit it shows the commit's author as usual, with the session kept in the commit trailer.</td><td>Popup: session, step, prompt excerpt, Show Step, Show in Conversation, Show Diff</td></tr>
+<tr><td>Gutter</td><td>The change strip in the agent colour while the change is uncommitted.</td><td>The usual change popup (Rollback, Show Diff) plus Show Step</td></tr>
+<tr><td>Editor tab</td><td>An agent dot on files the agent has open or changed in the current session.</td><td>Tooltip names the session</td></tr>
+<tr><td>Project tree</td><td>The agent mark after the file name; file colours follow VCS status as today.</td><td>Context menu: Show Agent Changes, Open Session</td></tr>
+<tr><td>Agent panel footer “In this file”</td><td>Which lines of the current file each session touched or has in context.</td><td>Jumps to the lines</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-native" style="display: flex; flex-direction: column; gap: 20px">
+<h2>11 · The agent works the IDE like you do</h2>
+<p>Whatever the agent does, it does through the same tools you would use, in the same window, so you can follow it and pick up where it left off. Its run is a Run tab you can Stop, Rerun or Debug. Its edit is a highlighted change in a real editor tab. Nothing important happens only inside the agent's own shell.</p>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="AgentRuns" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">Claude Code built, then ran its tests through the saved configuration. Click the Run tabs, the two steps in the conversation, or the run configuration menu (try it).</figcaption></figure>
+<h3>Every agent action has its native place</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 210px">The agent</th><th style="width: 230px">Where it happens</th><th>What you see and can do</th></tr></thead>
+<tbody>
+<tr><td>Edits a file</td><td>A real editor tab for that file</td><td>The file opens (Follow mode) and the written lines are highlighted as they appear; see below. Undo, Local History and Rollback treat it like any edit.</td></tr>
+<tr><td>Builds</td><td>Build tool window</td><td>The build tree with errors and warnings by file; the same problems in the editor and Problems. Rebuild Last works.</td></tr>
+<tr><td>Runs tests</td><td>Run tool window, test tree</td><td>Through the matching run configuration, or a temporary one from the test's gutter, as you would. Passed and failed tests in the tree, failures marked in the gutter, Rerun Failed Tests.</td></tr>
+<tr><td>Starts the app or a server</td><td>Run tool window, as a service</td><td>The configuration you use (“api: dotnet watch”). Links like <code>localhost:5080</code> are clickable. It keeps running until the session ends or you stop it.</td></tr>
+<tr><td>Runs any other command</td><td>Terminal, the work item's tab</td><td>Commands like <code>pulumi preview</code> or <code>git rebase</code> appear in that tab with their output.</td></tr>
+<tr><td>Searches or finds usages</td><td>Find tool window</td><td>The same results it saw, as a Find tab, not focused.</td></tr>
+<tr><td>Commits, branches, pushes</td><td>Commit, Git log, branch widget</td><td>The commit appears in Log under the item's branch; a push shows the usual notification.</td></tr>
+<tr><td>Reads files, lists folders</td><td>Nowhere new</td><td>Quick reads (<code>cat</code>, <code>ls</code>, <code>grep</code>, <code>git status</code>) stay in the agent's shell, shown only in the turn fold, so Run and Terminal don't flood.</td></tr>
+</tbody></table></div>
+<h3>Highlighting what the agent wrote</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">When</th><th>What the editor shows</th></tr></thead>
+<tbody>
+<tr><td>While it writes</td><td>Inserted lines on the diff-inserted background, brighter for the line being written, with the agent's caret and name flag at the end. Changed lines on the modified background; removed lines leave a gutter triangle whose hover shows the old text, like VCS changes.</td></tr>
+<tr><td>After it moves on</td><td>The lines keep a softer tint until you have seen them: the caret enters them, or they stay in view for 1 s. Then only the agent gutter strip remains, until the change is committed or rejected.</td></tr>
+<tr><td>Hover the gutter strip</td><td>“Claude Code · #8447 · step 6” with Show Step, Reject Step and Show Diff.</td></tr>
+<tr><td>Next / Previous agent change <kbd>⌃⌥⇧↓</kbd> <kbd>⌃⌥⇧↑</kbd></td><td>Jumps through unseen changes first, across files of the session.</td></tr>
+<tr><td>Several files in one step</td><td>Follow opens each in turn; the tab of each gets the agent dot and the Project tree marks them.</td></tr>
+</tbody></table></div>
+<h3>How the agent's commands reach Run and Build</h3>
+<p>Every session already has the IDE's MCP server with <code>execute_run_configuration</code>, <code>build_project</code>, <code>run_command</code> and <code>get_project_problems</code>. The session's instructions tell the agent to use them. When the agent uses its own shell anyway, OpenIDEA routes the command:</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 290px">The agent's shell asks for</th><th>OpenIDEA runs it as</th></tr></thead>
+<tbody>
+<tr><td>A command a saved configuration runs, like <code>dotnet test --filter ExhaustivenessTests</code></td><td>That configuration, resolved in the item's worktree. The conversation row says “Ran as Errors · ExhaustivenessTests”.</td></tr>
+<tr><td>A build, test or run command with no matching configuration (<code>cargo nextest run -p ide-build</code>, <code>pnpm build</code>, <code>go test ./...</code>)</td><td>A temporary configuration of the right type, so tests get a test tree and builds get the Build tree. Listed under “Made by agents · not saved” in the run configuration menu with Save. These don't push out your own five temporary configurations.</td></tr>
+<tr><td>Anything else that changes state or runs long</td><td>A command in the item's Terminal tab.</td></tr>
+<tr><td>A quick read</td><td>Left in the agent's shell.</td></tr>
+</tbody></table></div>
+<p>In every case the agent still receives the command's output and exit code, so routing never changes what it learns. Settings › Agents › “Run builds and tests in the IDE”: On (default), or Off to leave the agent's shell alone.</p>
+<h3>You and the agent sharing runs</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 290px">Situation</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>You press Stop on an agent's run</td><td>It stops. The agent is told “stopped by the user” as the result, and the conversation row says so.</td></tr>
+<tr><td>You press Rerun or Rerun Failed Tests</td><td>It reruns. If the agent was waiting on that run, it gets the new result.</td></tr>
+<tr><td>You press Debug on an agent's run</td><td>It reruns under the debugger, for you. The agent sees the result when you finish.</td></tr>
+<tr><td>The agent wants a configuration you are already running</td><td>It never stops your run. If the configuration allows parallel runs it starts a second one; otherwise it reads your run's output and result.</td></tr>
+<tr><td>Two agents want the same service (a port)</td><td>The second gets the running one's address instead of a second copy.</td></tr>
+<tr><td>A run needs a permission</td><td>A saved configuration is allowed by the session's mode; a new command follows the command allow list (§8). Neither is modal.</td></tr>
+<tr><td>The session ends or is archived</td><td>Its services stop; its finished runs stay in Run until closed, labelled with the item key.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-review" style="display: flex; flex-direction: column; gap: 20px">
+<h2>12 · Review, commit and roll back</h2>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="Review" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">The finished session: its changelist in Commit, the step diff with the agent's reason, and Agent Run.</figcaption></figure>
+<h3>Commit tool window <kbd>⌘0</kbd></h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">Element</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>Task changelist</td><td>Each session that changes files gets a changelist named after it, with the work item key and the agent mark. Your own edits stay in Changes. In a worktree session the changelist lists the worktree's files; checking out or merging is explicit.</td></tr>
+<tr><td>Commit message</td><td>Drafted from the session's plan and diff, with “Closes #8447” when the work item is an issue. Editable; Commit <kbd>⌘K</kbd> and Commit and Push… work as usual.</td></tr>
+<tr><td>Ask for Changes</td><td>Opens the Agent panel with a reply to the session prefilled with the files you have selected.</td></tr>
+<tr><td>Accept All Changes… / Rollback All Changes…</td><td>Today's worktree actions, also on the changelist's context menu.</td></tr>
+</tbody></table></div>
+<h3>Diff viewer <kbd>⌘D</kbd></h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">Element</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>Whole Task · Last Turn · Step N</td><td>Scope of the diff. Step N appears when opened from a step; choosing another step in Agent Run changes it.</td></tr>
+<tr><td>Why note</td><td>Under each change: the agent's reason, taken from the text it wrote around that edit. “Show in conversation” jumps there. Hidden with View Options › Show Agent Notes.</td></tr>
+<tr><td>× Reject (between panes)</td><td>Reverts that change in the working copy and tells the session, if it is still running.</td></tr>
+<tr><td>✱ Ask about this change <kbd>⌥⌘I</kbd></td><td>Inline ask with the hunk as context.</td></tr>
+<tr><td><kbd>F7</kbd> / <kbd>⇧F7</kbd></td><td>Next and previous difference, as in every diff.</td></tr>
+</tbody></table></div>
+<h3>Agent Run tool window</h3>
+<ul>
+<li>Rows: the session, then each subagent and each run it started. Bars: tool calls, subagents, tests, and hatched time spent waiting for you. The total, steps, subagents and cost are in the header.</li>
+<li>Click a bar: selects the step, shows its diff in the diff viewer and its row in the conversation.</li>
+<li><strong>Roll Back to Here</strong>: today's action. Files go back to the step's checkpoint and later messages are removed, after a confirmation that lists the files.</li>
+<li><strong>Fork</strong>: today's Copy to a New Task, starting from that step's checkpoint in a new worktree, joined to the same work item.</li>
+<li>The Run and Terminal tabs beside it are the session's own runs and its worktree's terminal.</li>
+</ul>
+</section>
+
+<section id="s-work" style="display: flex; flex-direction: column; gap: 20px">
+<h2>13 · Work items and grouping</h2>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="WorkItems" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">The Work view. Click a work item's header to open its page; ‹ goes back (try it).</figcaption></figure>
+<h3>How a session finds its group (first match wins)</h3>
+<ol>
+<li>You put it there with <strong>Move to Group</strong> or by dragging it. Manual placement always wins and survives restarts.</li>
+<li>It joined a work item from the launcher, inline ask or Fork.</li>
+<li>An issue or PR among its session assets: GitHub, GitLab or Linear, created or referenced. If there are several, the one in the first prompt wins, then the one it created.</li>
+<li>Its branch name contains an issue key: <code>agent/8447-…</code>, <code>eng-212-…</code>, <code>feature/GH-31-…</code>.</li>
+<li>The branch it works on, when nothing names an issue.</li>
+<li>Otherwise <strong>Not linked yet</strong>, with “Looks like #n” when an open issue's title matches the first prompt. Link moves it.</li>
+</ol>
+<p>Subagents always sit under their parent session. Grouping is recomputed when a session's assets or branch change, but a session never moves once you have opened its group, until you reopen the panel.</p>
+<h3>Work view</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">Element</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>Work · Status</td><td>Status is today's grouping (Needs Input, Failed, Usage Limit, Running, Interrupted, Ready to Review, Automations, Archived). The choice is remembered per project.</td></tr>
+<tr><td>Needs you strip</td><td>Always on top in both views, so a request is never buried inside a group. Its button answers or reviews.</td></tr>
+<tr><td>Work item header</td><td>Key (issue number, Linear key, or ⑂ for a branch), title, source, branch, PR state and checks, session count. Click opens its page.</td></tr>
+<tr><td>Session rows</td><td>Agent icon, title, state on the right (needs you ▲, running, Ready ✓, merged, age). Click switches to its work item (§14); <kbd>⌥</kbd>-click opens the chat only. Today's row actions stay: Pin, Archive, Rename…, Open in Terminal, Copy to a New Task.</td></tr>
+<tr><td>Ordering</td><td>Work items with something waiting on you first, then running, then ready, then the rest by last activity. Closed or merged items drop below and archive with their sessions.</td></tr>
+<tr><td>Search</td><td>Matches issue keys, titles, branch names and session titles.</td></tr>
+</tbody></table></div>
+<h3>Work item page</h3>
+<ul>
+<li>Issue title, state, labels and the first paragraph of its description; Open on GitHub.</li>
+<li>Sessions with subagents nested; branch; worktree; pull request with checks; changes; artifacts.</li>
+<li><strong>New Session for #n</strong> starts in the item's worktree with the issue, the PR and a summary of what earlier sessions found. <strong>Review Changes</strong> opens the changelist. <strong>Switch to #n</strong> moves the workspace into the item (§14).</li>
+</ul>
+<p><strong style="color: #dfe1e5">One folder.</strong> Worktrees stay in <code>&lt;project&gt;.worktrees</code> next to the project and appear only inside their work item, never as separate projects in the tree or the project switcher.</p>
+</section>
+
+<section id="s-switch" style="display: flex; flex-direction: column; gap: 20px">
+<h2>14 · Switching between work items</h2>
+<p>Every chat belongs to a work item, and every work item has a place on disk: its worktree, or your checkout on its branch. Choosing a chat in another work item moves the IDE to that place, in the same window: files, tabs, branch, terminal, run configuration and changelist. It is IntelliJ's Open Task with contexts, driven by the agent's work.</p>
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 8px"><div style="overflow-x: auto; border-radius: 10px; border: 1px solid #33353b"><div class="scr"><dc-import name="Switch" hint-size="1440px,900px"></dc-import></div></div><figcaption style="font-size: 12px; color: #8c8f95">Switch Work Item. Choose another item to see the tree, tabs, code, terminal, run configuration and chat change, then Back (try it).</figcaption></figure>
+<h3>What switches and what stays</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 260px">Switches to the work item's</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Project root</td><td>The Project tree shows the item's folder (worktree or checkout). The project name stays; the path appears beside it and in the status bar.</td></tr>
+<tr><td>Branch widget</td><td>Shows the item key, branch and where: “#8423 agent/8423-recompile worktree”. Clicking it opens Switch Work Item.</td></tr>
+<tr><td>Editor tabs</td><td>Open files, splits, carets and scroll positions are saved per work item and restored. A first visit opens the files the session changed, most recent first.</td></tr>
+<tr><td>Active changelist</td><td>The item's task changelist becomes active in Commit.</td></tr>
+<tr><td>Run configuration</td><td>The one last used in this item, otherwise the one the agent last ran.</td></tr>
+<tr><td>Terminal</td><td>Each item keeps its own terminal tabs, started at its folder. Switching shows that item's tabs; others keep running hidden.</td></tr>
+<tr><td>Agent panel</td><td>Shows the chat you picked; Follow mode follows this item's session only.</td></tr>
+<tr><td>Problems, Find, Search Everywhere</td><td>Scoped to the item's folder.</td></tr>
+</tbody></table></div>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 260px">Stays as it is</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Running agents, runs and debug sessions</td><td>Keep running in their own folder. Run and Debug tabs carry the item key, so “#8423 · cargo nextest” stays visible after you leave.</td></tr>
+<tr><td>Breakpoints, bookmarks</td><td>Global, as today. A breakpoint in a file the item doesn't have is shown disabled.</td></tr>
+<tr><td>Settings, keymap, layout</td><td>Tool window layout and sizes don't change.</td></tr>
+<tr><td>Other windows</td><td>Untouched. Each window has its own current work item.</td></tr>
+</tbody></table></div>
+<h3>Every way to switch, and what happens</h3>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 300px">You do</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Pick a chat of another item: panel switcher, Work view row, launcher “Waiting on you”, widget ▲ or ✓, a notification, a deep link</td><td>Unsaved files are saved (as when the window loses focus), the context is stored, and the IDE switches. A notification says “Switched to #8423 · agent/8423-recompile. Restored 2 tabs, the worktree terminal and ide-build: cargo nextest. Back to #8447”.</td></tr>
+<tr><td><kbd>⌥⇧N</kbd> Switch Work Item</td><td>The list in the prototype: items with something waiting first, the previous item marked. Typing filters. <kbd>⌥⇧N</kbd> <kbd>↩</kbd> on the preselected previous item toggles between the last two.</td></tr>
+<tr><td><kbd>⌥↩</kbd> or <kbd>⌥</kbd>-click</td><td>Opens only the chat. The panel shows “Viewing #8423 from #8447 · Switch”. Files opened from that chat open read-only in preview tabs marked with the worktree, so nothing edits the wrong folder.</td></tr>
+<tr><td><kbd>⌘↩</kbd></td><td>Opens the item in a new window, today's Open Existing Worktree behaviour.</td></tr>
+<tr><td>Another session of the same item</td><td>No switch; the panel shows that chat.</td></tr>
+<tr><td>Item in your checkout on another branch, no uncommitted changes</td><td>Checks out the branch and switches. No dialog.</td></tr>
+<tr><td>Item in your checkout on another branch, with uncommitted changes</td><td>The dialog below. Shelve and Switch is the default; the shelf is named after the item you leave and is unshelved automatically when you come back.</td></tr>
+<tr><td>Item with no place yet (Not linked yet, or a plan without a branch)</td><td>Stays in the current folder; only the chat changes.</td></tr>
+<tr><td>A modal dialog, refactoring or commit in progress</td><td>The switch waits and runs when it finishes. Cancel is in the status bar.</td></tr>
+<tr><td>First visit to a worktree</td><td>Only files that differ from the shared index are indexed. Until done, the status bar shows “Indexing #8423 changes” and those files have basic highlighting only.</td></tr>
+<tr><td>Switching while the agent edits in the item you leave</td><td>It keeps working. Its pending changes wait; ▲ in the widget brings you back.</td></tr>
+</tbody></table></div>
+<div role="dialog" aria-label="Switch dialog example" style="width: min(480px, 100%); background: #26282c; border: 1px solid #33353b; border-radius: 10px; box-shadow: 0 10px 24px rgba(0,0,0,0.35); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<strong style="font-size: 14px; font-weight: 600; color: #dfe1e5">Switch to restructure/monorepo?</strong>
+<span style="color: #9fa2a8; font-size: 13px">You have 3 uncommitted changes on feat/hover-card. That work item uses your checkout, so they need to move out of the way.</span>
+<div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+<button style="height: 28px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a">Cancel</button>
+<button style="height: 28px; padding: 0 14px; border: 0; border-radius: 4px; background: transparent; box-shadow: inset 0 0 0 1px #40434a">Move Changes Along</button>
+<button style="height: 28px; padding: 0 14px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">Shelve and Switch</button>
+</div>
+</div>
+</section>
+
+<section id="s-parallel" style="display: flex; flex-direction: column; gap: 16px">
+<h2>15 · Parallel sessions and worktrees</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 300px">Situation</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Two sessions edit the same file in different worktrees</td><td>No conflict until merge. Both appear in the file's “In this file” list; reviewing the second shows “Also changed by #n” on the overlapping hunks.</td></tr>
+<tr><td>Two sessions in the local checkout touch the same file</td><td>The second one's pending change (or written edit) is marked “#n changed these lines 2 min ago”. In Ask Before Edits you decide; otherwise both edits land and the inlay names both.</td></tr>
+<tr><td>You open a file from the session's worktree</td><td>Tab shows “worktree agent/8447-…”; the breadcrumb starts with the work item key. Edits you make there count as yours in that worktree's changelist.</td></tr>
+<tr><td>The worktree's branch is merged</td><td>The work item shows merged; its sessions move to Archived after 7 days; Settings › Agents › Remove merged worktrees decides whether the folder is deleted.</td></tr>
+<tr><td>More sessions than your agent plan allows</td><td>New starts queue with “Starts when a session finishes”, shown in the Work view; nothing fails silently.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="s-links" style="display: flex; flex-direction: column; gap: 16px">
+<h2>16 · Deep links</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 420px">Link</th><th>Opens</th></tr></thead>
+<tbody>
+<tr><td><code>openidea://session/7f3a</code></td><td>The session in the Agent panel</td></tr>
+<tr><td><code>openidea://session/7f3a/step/9</code></td><td>That step in Agent Run with its diff</td></tr>
+<tr><td><code>openidea://work/8447</code></td><td>The work item's page</td></tr>
+<tr><td><code>openidea://open?path=src/…/File.cs&amp;line=44</code></td><td>The file at the line</td></tr>
+<tr><td><code>openidea://new?agent=claude-code&amp;prompt=…&amp;work=8447</code></td><td>The launcher with the prompt filled in and the work item joined. Never sent automatically.</td></tr>
+</tbody></table></div>
+<ul>
+<li>Copy Link is on sessions, steps, work items, the editor gutter and the Code Vision popup. A PR the agent opens links back to its session in How it was verified.</li>
+<li>A link from outside never acts on its own: it opens, shows what it will do (project, agent, where), and waits. In a project that isn't trusted, it offers Trust Project first, like agents today.</li>
+<li>Over Remote Development, links open on the host that owns the project. The OS handler needs Tauri's deep-link plugin; nothing registers <code>openidea://</code> today.</li>
+</ul>
+</section>
+
+<section id="s-fail" style="display: flex; flex-direction: column; gap: 16px">
+<h2>17 · Failures, limits and edge cases</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 300px">Case</th><th>What the user sees and can do</th></tr></thead>
+<tbody>
+<tr><td>Agent not installed or signed out</td><td>The launcher's agent menu marks it; Start becomes Install CLI or Sign In, using today's Coding Agents flow.</td></tr>
+<tr><td>Agent process crashes</td><td>Session state Failed (× in danger colour); the last error in the conversation; Retry resumes with <code>session/load</code> when the agent supports it. Pending changes are discarded and say so.</td></tr>
+<tr><td>Usage limit reached</td><td>Clock icon; “Usage limit · resets 18:00” in the status line; the widget does not count it as running. Queued messages wait.</td></tr>
+<tr><td>Offline</td><td>“Waiting for network connection…” working row; resumes on its own.</td></tr>
+<tr><td>Project not trusted</td><td>The widget, launcher, inline ask and Alt+Enter action are disabled with “Trust this project to use agents”.</td></tr>
+<tr><td>Agent without edit permission requests</td><td>Ask Before Edits is not offered for it; its edits are always written and reviewed afterwards (§12).</td></tr>
+<tr><td>Agent without checkpoints or resume</td><td>Roll Back to Here and Fork are disabled with a tooltip saying why, never faked.</td></tr>
+<tr><td>Huge diffs (over 2,000 lines in a step)</td><td>The pending change collapses to a summary bar with Open Diff; Accept and Reject still work on the whole step.</td></tr>
+<tr><td>Binary or generated files</td><td>Listed in the changelist; no inline pending view; Accept and Reject from the list.</td></tr>
+<tr><td>Remote Development</td><td>Sessions run on the project host; the UI is identical; latency shows as the usual working rows.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="keys" style="display: flex; flex-direction: column; gap: 16px">
+<h2>18 · Keyboard</h2>
+<p>macOS IntelliJ keymap shown; other keymaps map the same actions. New defaults were checked against <code>src/platform/keymaps/intellij-macos.ts</code>: <kbd>⌘L</kbd> stays Go to Line in the editor, <kbd>⌘;</kbd> stays Project Structure, <kbd>⌥↩</kbd> stays Show Intentions.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 320px">Action</th><th style="width: 200px">Shortcut</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>New Task (launcher); again: full page</td><td><kbd>⇧⌘I</kbd></td><td>Existing binding, new behaviour</td></tr>
+<tr><td>Ask Agent About Selection</td><td><kbd>⌥⌘I</kbd></td><td>New, free in all built-in keymaps (to verify per keymap)</td></tr>
+<tr><td>Switch Work Item; again + <kbd>↩</kbd>: previous item</td><td><kbd>⌥⇧N</kbd></td><td>New, free in the macOS IntelliJ keymap (IntelliJ’s Open Task key)</td></tr>
+<tr><td>Open chat only / in a new window</td><td><kbd>⌥↩</kbd> / <kbd>⌘↩</kbd> in the switcher</td><td>New</td></tr>
+<tr><td>Follow mode: Resume Following / Pause</td><td><kbd>⌃⌥F</kbd></td><td>New, free in the macOS IntelliJ keymap (<kbd>⌥⌘F</kbd> is Introduce Field)</td></tr>
+<tr><td>Focus Agent Input</td><td><kbd>⌘L</kbd> outside code editors</td><td>Existing</td></tr>
+<tr><td>Show Agent panel</td><td>none by default</td><td>Existing action <code>agents.showToolWindow</code></td></tr>
+<tr><td>Accept / Reject Change</td><td><kbd>⌥↩</kbd> on the change</td><td>New intention actions</td></tr>
+<tr><td>Reject Change</td><td><kbd>⌥⌘Z</kbd> Rollback</td><td>Existing action, extended to pending changes</td></tr>
+<tr><td>Next / Previous Change</td><td><kbd>⌃⌥⇧↓</kbd> <kbd>⌃⌥⇧↑</kbd></td><td>Existing, extended</td></tr>
+<tr><td>Answer a permission</td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>Existing</td></tr>
+<tr><td>Send / Send now / Stop</td><td><kbd>↩</kbd> / <kbd>⌘↩</kbd> / Stop button</td><td>Existing</td></tr>
+<tr><td>Cycle Agent Effort</td><td><kbd>⌥T</kbd></td><td>Existing</td></tr>
+<tr><td>Back in the Agent panel</td><td><kbd>⌘[</kbd> with panel focus</td><td>Existing Back, scoped</td></tr>
+<tr><td>Hide panel / close popups</td><td><kbd>⇧Esc</kbd> / <kbd>Esc</kbd></td><td>Existing</td></tr>
+<tr><td>Commit tool window / Run / Problems</td><td><kbd>⌘0</kbd> / <kbd>⌘4</kbd> / <kbd>⌘6</kbd></td><td>Existing</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="metrics" style="display: flex; flex-direction: column; gap: 16px">
+<h2>19 · Metrics that matter</h2>
+<p>Only numbers you act on, shown where you already look, in plain words. Each has one threshold that changes how it looks, and one action. Nothing else is counted on screen.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 190px">Metric</th><th style="width: 260px">Where</th><th style="width: 260px">Changes when</th><th>Action it leads to</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #dfe1e5">Waiting on you</strong></td><td>Widget ▲ count; panel metrics strip “▲ waiting 1m 12s”; summary card “Longest wait”</td><td>Always warning colour; the timer starts when the request arrives</td><td>Click goes to the request</td></tr>
+<tr><td><strong style="color: #dfe1e5">Running / ready</strong></td><td>Widget, status bar, summary card</td><td>Ready gets the blue unread dot until opened</td><td>Opens the Work view or the changelist</td></tr>
+<tr><td><strong style="color: #dfe1e5">Time working</strong></td><td>Panel metrics strip; Agent Run header</td><td>No colour change; pauses while waiting on you</td><td>—</td></tr>
+<tr><td><strong style="color: #dfe1e5">Context window</strong></td><td>Metrics strip; composer ring (today); session row on hover</td><td>Warning at 80%, danger at 95%, “compressed ×N” after compaction</td><td>Click: the context popover with Compact Now and what fills it (memory, tools, conversation)</td></tr>
+<tr><td><strong style="color: #dfe1e5">Usage limit</strong></td><td>Summary card, one bar per signed-in agent, with reset time; status line when reached</td><td>Warning at 80%, danger at 95%; at 100% sessions show Usage limit</td><td>New sessions offer another agent; queued ones wait for the reset</td></tr>
+<tr><td><strong style="color: #dfe1e5">Cost</strong></td><td>Metrics strip (session); summary card (today)</td><td>Optional budget per session in Settings › Agents › General; warning at the budget</td><td>At the budget the session pauses and asks Continue or Stop</td></tr>
+<tr><td><strong style="color: #dfe1e5">Changes</strong></td><td>Metrics strip and status line “2 files +14 −9”; work item header</td><td>—</td><td>Opens the task changelist</td></tr>
+<tr><td><strong style="color: #dfe1e5">Tests</strong></td><td>Metrics strip “tests 6/6 ✓” after the session's last run; work item page; changelist</td><td>Danger when any fail; “not run yet” when the session changed code and ran nothing</td><td>Opens that run in Run; “not run yet” offers Run Tests</td></tr>
+<tr><td><strong style="color: #dfe1e5">PR checks</strong></td><td>Work item header and page</td><td>Danger when a check fails</td><td>Investigate CI starts a session with the failing log</td></tr>
+</tbody></table></div>
+<p>The metrics strip sits under the Agent panel header for the session shown (see the screen in §6). Today's Settings › Agents › General toggles (context, time, usage, cost) decide which of these appear; tests, changes and waiting time are always shown.</p>
+</section>
+
+<section id="states" style="display: flex; flex-direction: column; gap: 16px">
+<h2>20 · States reference</h2>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 180px">Session state</th><th style="width: 200px">Mark</th><th>Shown in</th><th style="width: 200px">Widget counts it as</th></tr></thead>
+<tbody>
+<tr><td>Needs input</td><td><span style="color: #d59637">▲</span> warning</td><td>Row, panel header, Needs you strip, launcher, status bar, OS notification when unfocused</td><td>▲</td></tr>
+<tr><td>Running</td><td><span style="display: inline-block; width: 10px; height: 10px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box"></span> spinner</td><td>Row, panel header, working row</td><td>running</td></tr>
+<tr><td>Ready to review</td><td><span style="color: #6db083">✓</span> success, blue dot when unread</td><td>Row, launcher, widget</td><td>✓</td></tr>
+<tr><td>Failed</td><td><span style="color: #f57e84">×</span> danger</td><td>Row, conversation</td><td>not counted; row is pinned to the top of its group</td></tr>
+<tr><td>Usage limit</td><td><span style="color: #f57e84">clock</span></td><td>Row, status line</td><td>not counted</td></tr>
+<tr><td>Interrupted / offline</td><td><span style="color: #d59637">pause</span></td><td>Row, working row</td><td>not counted</td></tr>
+<tr><td>Archived / merged</td><td><span style="color: #73767c">–</span> subtle</td><td>Archived group, work item page</td><td>not counted</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="backend" style="display: flex; flex-direction: column; gap: 16px">
+<h2>21 · What the backend needs</h2>
+<p>Everything stays in <code>ide-agent</code> (Rust). T3 Code's server was considered and not adopted: it duplicates <code>ide-agent</code> in Node, its protocol is private and unversioned, and it cannot see editor buffers, inspections, run configurations or changelists. Three of its ideas are adopted below.</p>
+<div style="overflow-x: auto"><table>
+<thead><tr><th style="width: 240px">Need</th><th>Design</th><th style="width: 200px">Used by</th></tr></thead>
+<tbody>
+<tr><td><strong style="color: #dfe1e5">Per-step checkpoints</strong></td><td>After every edit step, a hidden ref <code>refs/openidea/agent/&lt;session&gt;/&lt;step&gt;</code> (idea from T3 Code). Diffs between refs give Step N, Last Turn and Whole Task.</td><td>§7, §12 diffs, Reject, Roll Back, Fork</td></tr>
+<tr><td><strong style="color: #dfe1e5">Pending-edit layer</strong></td><td>In Ask Before Edits, the edit request is held as an overlay on the editor document and written only on Accept. Answers go back to the agent as the permission result (accepted, rejected, accepted with changes plus diff).</td><td>§7</td></tr>
+<tr><td><strong style="color: #dfe1e5">Line attribution</strong></td><td>Map changed line ranges to session and step, kept in sync with edits like VCS line status; written into a commit trailer (<code>Agent-Session: 7f3a</code>).</td><td>§10 inlay, gutter, “In this file”</td></tr>
+<tr><td><strong style="color: #dfe1e5">Task changelists</strong></td><td>One changelist per session in <code>ide-vcs</code>; files move there when the session writes them.</td><td>§12</td></tr>
+<tr><td><strong style="color: #dfe1e5">Work item key</strong></td><td>Derived per session by the §13 rules from session assets and branch; only manual placements are stored.</td><td>§13, launcher chips</td></tr>
+<tr><td><strong style="color: #dfe1e5">Event log</strong></td><td>Timeline, changelists, attribution and grouping read one append-only session event log (idea from T3 Code's orchestration), so they never disagree.</td><td>All surfaces</td></tr>
+<tr><td><strong style="color: #dfe1e5">Declared capabilities</strong></td><td>Each adapter reports its permission modes, checkpoint support and resume; the UI hides or disables what is missing (idea from T3 Code).</td><td>§5 modes, §17</td></tr>
+<tr><td><strong style="color: #dfe1e5">IDE context for prompts</strong></td><td>Selection, inspections, test results and quick fixes packed as references; the built-in <code>openidea</code> MCP server already exposes most of it.</td><td>§5, §9</td></tr>
+<tr><td><strong style="color: #dfe1e5">Command routing</strong></td><td>A wrapper the agent's shell commands go through: <code>openidea run --attach -- &lt;cmd&gt;</code> asks the IDE to run the command as a run configuration or terminal command and streams output and exit code back. Claude Code: a <code>PreToolUse</code> hook on Bash rewrites the command through it. ACP agents: advertise the <code>terminal</code> capability (today <code>false</code>) and serve <code>terminal/create</code> from Run and Terminal. Codex: its command events are mirrored into a read-only Run tab when they can't be routed.</td><td>§11</td></tr>
+<tr><td><strong style="color: #dfe1e5">Command → configuration match</strong></td><td>Match a command line against the resolved command lines of saved and detected configurations (<code>ide-run</code> detectors), and pick a configuration type for unmatched build and test commands.</td><td>§11</td></tr>
+<tr><td><strong style="color: #dfe1e5">Test tools</strong></td><td>MCP tools for test results by test (<code>get_test_results</code>) and <code>rerun_failed_tests</code>, read from the Run test tree.</td><td>§11</td></tr>
+<tr><td><strong style="color: #dfe1e5">Run ownership</strong></td><td>Runs carry the session and step that started them, and user Stop or Rerun is reported back to that session.</td><td>§11</td></tr>
+<tr><td><strong style="color: #dfe1e5">In-place root switch</strong></td><td>Swap the window's project root between the checkout and its worktrees without reopening the project; today <code>openWorktree</code> opens a new project. VFS, VCS and LSP sessions are kept per folder and paused when hidden.</td><td>§14</td></tr>
+<tr><td><strong style="color: #dfe1e5">Work item contexts</strong></td><td>Per work item: open tabs and carets, active changelist, run configuration, terminal sessions, shelf name. Stored in the project's store directory.</td><td>§14</td></tr>
+<tr><td><strong style="color: #dfe1e5">Shared index</strong></td><td>Worktrees reuse the checkout's index by content hash and index only differing files.</td><td>§14 first visit</td></tr>
+<tr><td><strong style="color: #dfe1e5">URL scheme</strong></td><td><code>tauri-plugin-deep-link</code>, routed through actions.</td><td>§16</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="checks" style="display: flex; flex-direction: column; gap: 16px">
+<h2>22 · Acceptance checks</h2>
+<ul>
+<li>Every new string is in <code>en.json</code> and <code>zh.json</code>; long German and Chinese strings do not break the widget, the launcher or the Work view at the Agent panel's minimum width.</li>
+<li>Islands Light, Islands Dark and High Contrast: pending changes, the agent strip and the ▲ tint keep 3:1 against the editor background; text keeps 4.5:1.</li>
+<li>Keyboard only: start a session from a suggestion, accept and reject a pending change, answer a permission, open a work item, commit the changelist. Focus returns to the editor after each popup.</li>
+<li>Screen reader: the widget announces its counts; pending changes announce “Pending change by Claude Code, 6 lines, Accept or Reject”.</li>
+<li>e2e specs for the widget, launcher, pending change, inline ask, work grouping and changelist; <code>pnpm perf</code> shows no regression in editor typing latency with five pending changes open.</li>
+<li>An agent's <code>dotnet test</code>, <code>cargo nextest</code> or <code>pnpm build</code> appears in Run or Build with its test tree or problems, and Stop on it reaches the agent as “stopped by the user”.</li>
+<li>Switching between two warm worktree items takes under 1 s on the reference machine (<code>pnpm perf</code>), restores tabs and carets exactly, and never edits a file in the folder you left.</li>
+<li>Starting from data written by the current version, existing tasks appear in the Work view under the right items, and custom groups survive.</li>
+</ul>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":8000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

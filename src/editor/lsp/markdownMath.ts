@@ -73,20 +73,22 @@ function matchInlineDollar(src: string, protectedDollar: RegExp): { end: number;
 }
 
 /**
- * Real `\[ ... \]` math is padded with whitespace and never nests another `\[`: with
- * `strictBrackets`, others are text. Servers such as basedpyright escape the literal brackets of
- * a signature in hover Markdown (`str(x\[, encoding\])`, #7454).
+ * Real `\[ ... \]` and `\( ... \)` math is padded with whitespace and never nests another opener:
+ * with `strictBrackets`, others are text. Servers escape literal delimiters into hover Markdown
+ * prose: basedpyright the brackets of a signature (`str(x\[, encoding\])`, #7454) and the Roslyn
+ * LSP the parens of a doc summary (`\(true or false\)` around `<see langword>`, #12015).
  */
-const isPaddedBracketMath = (text: string) => /^\s/.test(text) && /\s$/.test(text) && !text.includes("\\[");
+const isPaddedMath = (text: string, opener: "\\[" | "\\(") =>
+  /^\s/.test(text) && /\s$/.test(text) && !text.includes(opener);
 
 /**
- * With `strictBrackets`, `\( ... \)` is math only when it reads as a formula. Servers such as Roslyn
- * escape every parenthesis of their prose (`\(default Paging\.Limit\)`), so a word of more than
- * one letter that isn't a TeX command, or no letter at all, makes it text.
+ * With `strictBrackets`, an unpadded `\( ... \)` is math only when it has a TeX command and otherwise
+ * reads as a formula: servers such as Roslyn escape every parenthesis of their prose
+ * (`\(default Paging\.Limit\)`), so a word of more than one letter makes it text.
  */
 const isFormula = (text: string) => {
-  const bare = text.replace(/\\[A-Za-z]+(?:\{[^{}]*\})?/g, "x");
-  return /[A-Za-z]/.test(bare) && !/[A-Za-z]{2}/.test(bare);
+  const command = /\\[A-Za-z]+(?:\{[^{}]*\})?/g;
+  return command.test(text) && !/[A-Za-z]{2}/.test(text.replace(command, "x"));
 };
 
 /** Matches inline `$$...$$`, `$...$`, `\(...\)`, or `\[...\]` starting at index 0 of `src`. */
@@ -117,7 +119,7 @@ function matchInlineMath(
     const close = findClosingDelimiter(src, 2, "\\)");
     if (close > 2) {
       const text = src.slice(2, close);
-      if (strictBrackets && !isFormula(text)) return null;
+      if (strictBrackets && !isPaddedMath(text, "\\(") && !isFormula(text)) return null;
       if (text.trim()) return { raw: src.slice(0, close + 2), text, display: false };
     }
     return null;
@@ -126,7 +128,7 @@ function matchInlineMath(
     const close = findClosingDelimiter(src, 2, "\\]");
     if (close > 2 && src[close + 2] !== "(") {
       const text = src.slice(2, close);
-      if (strictBrackets && !isPaddedBracketMath(text)) return null;
+      if (strictBrackets && !isPaddedMath(text, "\\[")) return null;
       if (text.trim()) return { raw: src.slice(0, close + 2), text, display: true };
     }
     return null;
@@ -142,7 +144,7 @@ const BLOCK_BRACKET_SINGLE = /^ {0,3}\\\[((?:\\[\s\S]|[^\\\n]|\\(?!\]))+?)\\\][ 
 function matchBlockMath(src: string, strictBrackets = false): { raw: string; text: string } | null {
   for (const re of [BLOCK_DOLLAR_MULTI, BLOCK_DOLLAR_SINGLE, BLOCK_BRACKET_MULTI, BLOCK_BRACKET_SINGLE]) {
     const m = re.exec(src);
-    if (m && m[1]!.trim() && (!strictBrackets || re !== BLOCK_BRACKET_SINGLE || isPaddedBracketMath(m[1]!)))
+    if (m && m[1]!.trim() && (!strictBrackets || re !== BLOCK_BRACKET_SINGLE || isPaddedMath(m[1]!, "\\[")))
       return { raw: m[0], text: m[1]! };
   }
   return null;
@@ -175,7 +177,7 @@ export function* inlineMathSpans(src: string, protectedDollar = PROTECTED_INLINE
   }
 }
 
-/** `strictBrackets`, for LSP hovers: escaped brackets are math only as `isPaddedBracketMath` and `isFormula` say. */
+/** `strictBrackets`, for LSP hovers: escaped brackets are math only as `isPaddedMath` and `isFormula` say. */
 export function mathExtension({
   strictBrackets = false,
   blockStarts = true,

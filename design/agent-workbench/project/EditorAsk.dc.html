@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ask from the code</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+a{color:#71a1fe;text-decoration:none}a:hover{color:#92b7ff;text-decoration:underline}
+button{font:inherit;cursor:pointer;color:inherit}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.k{color:#cf8e6d}.s{color:#6aab73}.f{color:#56a8f5}.d{color:#5f826b;font-style:italic}.p{color:#c77dbb}
+.ln{width:44px;text-align:right;padding-right:16px;color:#4b5059;flex:none}
+.row{display:flex;height:22px;align-items:center;white-space:pre;overflow:hidden}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #26282c; color: #d1d3d9; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column">
+
+<header style="height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px; flex: none">
+<div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 6px; background: #ff5f57"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #febc2e"></span><span style="width: 12px; height: 12px; border-radius: 6px; background: #28c840"></span></div>
+<span style="margin-left: 16px; display: flex; align-items: center; gap: 6px; color: #dfe1e5"><span style="width: 18px; height: 18px; border-radius: 4px; background: #3871e1; color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center">VT</span>vertical-slice-template</span>
+<span style="color: #dfe1e5; margin-left: 12px">restructure/monorepo</span>
+<div style="flex: 1"></div>
+<div style="display: flex; margin-left: 12px; border-radius: 6px; background: #44321d; box-shadow: inset 0 0 0 1px #694820">
+<button title="Codex asks which stack to read outputs from (ENG-212)" style="height: 30px; padding: 0 10px 0 8px; border: 0; border-radius: 6px 0 0 6px; background: transparent; display: flex; align-items: center; gap: 7px; color: #dfe1e5"><span style="color: #d59637">▲</span>Answer<span class="m" style="font-size: 12px; color: #a571e6">ENG-212</span></button>
+<span aria-hidden="true" style="width: 1px; background: #694820; margin: 6px 0"></span>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 30px; height: 30px; border: 0; border-radius: 0 6px 6px 0; background: transparent; color: #dfe1e5; font-size: 16px">+</button>
+</div>
+</header>
+
+<div style="flex: 1; display: flex; min-height: 0">
+<nav aria-label="Tool windows" style="width: 40px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px">
+<button aria-label="Project" title="Project (⌘1)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><path d="M2 4.5h4.5l1.5 1.5H14v6.5H2z"></path></svg></button>
+<button aria-label="Commit" title="Commit (⌘0)" style="width: 30px; height: 30px; border: 0; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#ced0d6" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="2.5"></circle><path d="M2 8h3.5M10.5 8H14"></path></svg></button>
+</nav>
+
+<main style="flex: 1; min-width: 0; background: #191a1c; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 38px; display: flex; align-items: center; gap: 2px; padding: 0 6px; border-bottom: 1px solid #26282c; flex: none">
+<span style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px"><span class="m" style="font-size: 10px; color: #6db083">C#</span>ConsumerCompilation.cs</span>
+
+<span style="height: 28px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; background: #233558; box-shadow: inset 0 0 0 1px #2e4d89; color: #dfe1e5"><span class="m" style="font-size: 10px; color: #6db083">C#</span>ExhaustivenessTests.cs</span>
+</div>
+<div class="m" style="flex: 1; padding-top: 8px; font-size: 13px; color: #bcbec4; position: relative; overflow: hidden">
+<div class="row"><span class="ln">14</span><span class="k">public sealed class </span>ExhaustivenessTests</div>
+<div class="row"><span class="ln">15</span>{</div>
+<div class="row" style="height: 26px; color: #73767c; font-family: Inter, sans-serif; font-size: 12px"><span class="ln"></span>    <span style="color: #6db083">▶</span> Run Test   Sam Reyes 12/04/26</div>
+<div class="row"><span class="ln">16</span>    [Fact]</div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">17</span>    <span class="k">public async </span>Task <span class="f">Switch_without_Pending_arm_reports_CS8509</span>()</div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">18</span>    {</div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">19</span>        <span class="k">var </span>diagnostics = <span class="k">await </span>ConsumerCompilation.<span class="f">Analyze</span>(<span class="s">"""</span></div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">20</span><span class="s">            var text = outcome switch { Ok o =&gt; "ok", Failed f =&gt; "no" };</span></div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">21</span><span class="s">            """</span>);</div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">22</span>        diagnostics.<span class="f">ShouldContain</span>(d ⇒ d.<span class="p">Id</span> == <span class="s">"CS8509"</span>);</div>
+<div class="row" style="background: #214283"><span class="ln" style="color: #9fa2a8">23</span>    }</div>
+
+<div role="dialog" aria-label="Ask about the selection" style="margin: 6px 0 6px 60px; width: min(640px, calc(100% - 80px)); background: #26282c; border: 1px solid #33353b; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.45); font-family: Inter, sans-serif; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 10px 0; font-size: 12px; color: #8c8f95"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg>Ask about <span class="m" style="color: #dfe1e5">ExhaustivenessTests.cs:17–23</span><span>+ 1 problem, test result</span><span style="margin-left: auto">⌥⌘I</span></div>
+<label for="ask" style="position: absolute; left: -9999px">Question</label>
+<input id="ask" value="This passes locally but fails in CI. Why, and fix it" style="background: transparent; border: 0; outline: none; font: inherit; color: #dfe1e5; padding: 8px 10px; font-size: 13px">
+<div style="display: flex; align-items: center; gap: 6px; padding: 0 8px 8px; font-size: 12px; flex-wrap: wrap">
+<span style="color: #73767c">Send to</span>
+<button style="height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: #ffffff17; color: #dfe1e5; display: flex; align-items: center; gap: 6px">Exhaustiveness analyzer helper<svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m4 6 4 4 4-4"></path></svg></button>
+<button style="height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #9fa2a8">New Task</button>
+<button style="height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #9fa2a8">Answer Here</button>
+<div style="flex: 1"></div>
+<button style="height: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">Ask <span style="opacity: 0.8">⌘↩</span></button>
+</div>
+</div>
+
+<div class="row"><span class="ln">24</span></div>
+<div class="row" style="height: 26px; color: #73767c; font-family: Inter, sans-serif; font-size: 12px"><span class="ln"></span>    <span style="color: #6db083">▶</span> Run Test   <span style="color: #d97757">✱</span> Claude Code · #8447 · step 9</div>
+<div class="row" style="box-shadow: inset 3px 0 0 #549159"><span class="ln">25</span>    [Fact]</div>
+<div class="row" style="box-shadow: inset 3px 0 0 #549159"><span class="ln">26</span>    <span class="k">public async </span>Task <span class="f">Exhaustive_switch_has_no_diagnostics</span>()</div>
+<div class="row" style="box-shadow: inset 3px 0 0 #375fad"><span class="ln">27</span>        =&gt; (<span class="k">await </span>ConsumerCompilation.<span class="f">AnalyzeExhaustiveness</span>(<span style="text-decoration: underline wavy #d59637">Snippet</span>)).<span class="f">ShouldBeEmpty</span>();</div>
+<div class="row"><span class="ln">28</span></div>
+
+</div>
+</main>
+
+<aside aria-label="Agents" style="width: 320px; flex: none; background: #191a1c; border-radius: 10px; margin-left: 6px; display: flex; flex-direction: column; overflow: hidden">
+<div style="height: 41px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; flex: none">
+<strong style="font-weight: 500; color: #dfe1e5">Agent</strong><div role="group" aria-label="Group by" style="display: flex; gap: 2px; margin-left: 8px; font-size: 12px"><button aria-pressed="true" style="height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: #ffffff29; color: #dfe1e5">Work</button><button aria-pressed="false" style="height: 22px; padding: 0 8px; border: 0; border-radius: 4px; background: transparent; color: #9fa2a8">Status</button></div>
+<div style="flex: 1"></div>
+<button aria-label="New Task" title="New Task (⇧⌘I)" style="width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: #ced0d6">+</button>
+<button aria-label="Agent Settings" title="Agent Settings" style="width: 24px; height: 24px; border: 0; border-radius: 6px; background: transparent; color: #ced0d6">⋯</button>
+</div>
+<label for="tasksearch" style="position: absolute; left: -9999px">Search tasks</label>
+<input id="tasksearch" placeholder="Search tasks" style="height: 24px; margin: 2px 12px 6px; background: #26282c; border: 0; border-radius: 4px; padding: 0 8px; font: inherit; font-size: 12px; color: #dfe1e5; outline: none">
+<div style="display: flex; flex-direction: column; padding: 0 6px; font-size: 13px">
+<div style="height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; margin-top: 6px"><span class="m" style="font-size: 12px; color: #6db083">#8447</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Analyzer tests: one helper per analyzer</strong></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; background: #2a4371; color: #dfe1e5; font-size: 13px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Exhaustiveness analyzer helper</span><span style="margin-left: auto; font-size: 12px; color: #71a1fe">step 11</span><span style="font-size: 12px; color: #9fa2a8">now</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 40px; border-radius: 4px; font-size: 12px; color: #9fa2a8"><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Explore · find other analyzers</span><span style="margin-left: auto; color: #73767c">18s</span></div>
+<div style="height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; margin-top: 6px"><span class="m" style="font-size: 12px; color: #6db083">#8423</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Windows: generated sources recompile</strong></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; font-size: 13px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Fix the recompile check</span><span style="margin-left: auto; color: #6db083">✓</span><span style="font-size: 12px; color: #73767c">2h</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; font-size: 13px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #40434a; font-size: 9px; display: flex; align-items: center; justify-content: center; flex: none">Cx</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Review PR #8431</span><span style="margin-left: auto; width: 10px; height: 10px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box; flex: none"></span><span style="font-size: 12px; color: #73767c">6m</span></div>
+<div style="height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; margin-top: 6px"><span class="m" style="font-size: 12px; color: #a571e6">ENG-212</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Expose Pulumi stack outputs</strong></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; font-size: 13px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #40434a; font-size: 9px; display: flex; align-items: center; justify-content: center; flex: none">Cx</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Read stack outputs in Program.cs</span><span style="margin-left: auto; width: 10px; height: 10px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box; flex: none"></span><span style="font-size: 12px; color: #73767c">4m</span></div>
+<div style="height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 6px; margin-top: 6px"><span class="m" style="font-size: 12px; color: #9fa2a8">⑂</span><strong style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">restructure/monorepo</strong></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; font-size: 13px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#d97757" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4"></path></svg><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Project layout restructuring</span><span style="margin-left: auto; color: #6db083">✓</span><span style="font-size: 12px; color: #73767c">5h</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 18px; border-radius: 4px; font-size: 13px"><span style="width: 14px; height: 14px; border-radius: 3px; background: #40434a; font-size: 9px; display: flex; align-items: center; justify-content: center; flex: none">Cx</span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Move docker/ to infra</span><span style="margin-left: auto; width: 10px; height: 10px; border-radius: 5px; border: 2px solid #3871e1; border-right-color: transparent; box-sizing: border-box; flex: none"></span><span style="font-size: 12px; color: #73767c">11m</span></div>
+<div style="height: 24px; display: flex; align-items: center; gap: 6px; padding: 0 6px; color: #9fa2a8; margin-top: 6px">▸ Not linked yet <span style="font-size: 11px; color: #73767c">1</span></div>
+</div>
+
+<div style="margin: auto 12px 12px; border-top: 1px solid #26282c; padding-top: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #9fa2a8">
+<strong style="font-weight: 600; color: #dfe1e5; font-size: 13px">In this file</strong>
+<span style="display: flex; gap: 6px"><span style="color: #d97757">✱</span>Lines 25–27: #8447, step 9</span>
+<span style="display: flex; gap: 6px"><span style="color: #d97757">✱</span>Line 19 is in Exhaustiveness analyzer helper’s context</span>
+</div>
+</aside>
+</div>
+
+<footer style="height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 12px; color: #9fa2a8; flex: none; white-space: nowrap; overflow: hidden">
+<span>vertical-slice-template</span><span>›</span><span>…</span><span>›</span><span style="color: #dfe1e5">ExhaustivenessTests.cs</span>
+<div style="flex: 1"></div>
+<span style="color: #d59637">1 needs you · 3 running</span><span style="margin-left: 12px">17:5 (7 lines)</span><span>UTF-8</span><span>Vim</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

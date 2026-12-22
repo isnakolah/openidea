@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Deep links</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2f5eb9;text-decoration:none}a:hover{color:#1f4a9c;text-decoration:underline}
+button{font:inherit;cursor:pointer}
+.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="width: 880px; height: 900px; box-sizing: border-box; background: #e9eaee; font-family: Inter, system-ui, -apple-system, sans-serif; font-size: 13px; line-height: 1.4; color: #000; padding: 6px; display: flex; flex-direction: column; gap: 6px">
+
+<section style="background: #fff; border-radius: 10px; padding: 20px 24px; display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 15px; font-weight: 600">openidea:// links</h1>
+<p style="margin: 0; color: #5f6269; max-width: 640px">Every task, step, artifact and code location gets a link. Paste one in a PR, a chat or a terminal and it opens the right window, at the right place.</p>
+<div class="mono" style="display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); font-size: 12px; border: 1px solid #e9eaee; border-radius: 8px; overflow: hidden">
+<span style="padding: 8px 12px; background: #f7f8f9; color: #5f6269; font-family: Inter, sans-serif">Link</span><span style="padding: 8px 12px; background: #f7f8f9; color: #5f6269; font-family: Inter, sans-serif">Opens</span>
+<span style="padding: 7px 12px; border-top: 1px solid #e9eaee">openidea://task/7f3a</span><span style="padding: 7px 12px; border-top: 1px solid #e9eaee; font-family: Inter, sans-serif">The task’s conversation</span>
+<span style="padding: 7px 12px; border-top: 1px solid #e9eaee">openidea://task/7f3a/step/15</span><span style="padding: 7px 12px; border-top: 1px solid #e9eaee; font-family: Inter, sans-serif">That step in the run trace</span>
+<span style="padding: 7px 12px; border-top: 1px solid #e9eaee">openidea://artifact/hover-preview</span><span style="padding: 7px 12px; border-top: 1px solid #e9eaee; font-family: Inter, sans-serif">An artifact, in a preview tab</span>
+<span style="padding: 7px 12px; border-top: 1px solid #e9eaee">openidea://open?path=src/…/HoverCard.tsx&amp;line=84</span><span style="padding: 7px 12px; border-top: 1px solid #e9eaee; font-family: Inter, sans-serif">A file at a line, in the editor</span>
+<span style="padding: 7px 12px; border-top: 1px solid #e9eaee">openidea://new-task?agent=claude-code&amp;prompt=…</span><span style="padding: 7px 12px; border-top: 1px solid #e9eaee; font-family: Inter, sans-serif">New Agent Task, prompt filled in, not sent</span>
+</div>
+</section>
+
+<div style="flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; min-height: 0">
+
+<section style="background: #fff; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Coming in: a link someone shared</h2>
+<p style="margin: 0; font-size: 12px; color: #5f6269">A link from outside never acts by itself. It opens, shows what it will do, and waits.</p>
+<div role="dialog" aria-label="Open link" style="margin-top: 4px; background: #fff; border: 1px solid #d1d3d9; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<strong style="font-weight: 600">Start a task from this link?</strong>
+<div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px">
+<span style="display: flex; gap: 8px"><span style="width: 64px; color: #5f6269">Project</span>openidea</span>
+<span style="display: flex; gap: 8px"><span style="width: 64px; color: #5f6269">Agent</span>Claude Code</span>
+<span style="display: flex; gap: 8px"><span style="width: 64px; color: #5f6269">Where</span>New worktree from main</span>
+</div>
+<div style="background: #f7f8f9; border: 1px solid #e9eaee; border-radius: 6px; padding: 8px; font-size: 12px; color: #000">Fix the flaky hover test on Windows. See CI run 8423.</div>
+<div style="display: flex; gap: 8px; justify-content: flex-end">
+<button style="height: 28px; padding: 0 16px; border: 1px solid #d1d3d9; border-radius: 4px; background: #fff">Cancel</button>
+<button style="height: 28px; padding: 0 16px; border: 0; border-radius: 4px; background: #3871e1; color: #fff">Open in New Task</button>
+</div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5f6269">In a project that isn’t trusted, the dialog offers Trust Project first, the same as agents do today.</p>
+</section>
+
+<section style="background: #fff; border-radius: 10px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 600">Going out: from the IDE to anywhere</h2>
+<p style="margin: 0; font-size: 12px; color: #5f6269">Copy Link sits on tasks, steps, artifacts and in the editor gutter. A PR the agent opens links back to its task.</p>
+<div style="border: 1px solid #e9eaee; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; font-size: 12px">
+<span style="color: #5f6269">Pull request · How it was verified</span>
+<span>Agent run: <a href="#" class="mono">openidea://task/7f3a</a></span>
+<span>Screenshots: <a href="#" class="mono">openidea://artifact/islands-dark</a></span>
+</div>
+<div style="border: 1px solid #e9eaee; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 12px; color: #5f6269">Terminal</span>
+<code class="mono" style="font-size: 12px; background: #f7f8f9; border-radius: 4px; padding: 8px">$ openidea task 7f3a<br>$ openidea new-task "add tests for …"</code>
+</div>
+<p style="margin: 0; font-size: 12px; color: #5f6269">The same links open over Remote Development. The task runs on the host that owns the project.</p>
+</section>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

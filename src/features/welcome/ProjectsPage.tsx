@@ -41,13 +41,6 @@ function HeaderButtons() {
   const primary = [
     { id: "file.newProject", label: "New Project", icon: "plus", available: canCreate, disabled: opening },
     {
-      id: "factory.setup.new",
-      label: "New Factory Project",
-      icon: "board-columns",
-      available: canFactory,
-      disabled: opening,
-    },
-    {
       id: "file.openProject",
       label: "Open",
       icon: "folder-open",
@@ -59,6 +52,12 @@ function HeaderButtons() {
     { id: "remote.connect", label: "Remote Development", icon: "remote", available: canRemote, disabled: opening },
   ];
   const secondary: MenuItem[] = [
+    ...(canFactory
+      ? ([
+          { kind: "action", action: "factory.setup.new", label: "New Factory Project", disabled: opening },
+          { kind: "separator" },
+        ] satisfies MenuItem[])
+      : []),
     { kind: "action", action: "file.newUntitled", label: "New File", disabled: opening },
     { kind: "action", action: "file.openFile", label: "Open File", disabled: opening },
     { kind: "separator" },

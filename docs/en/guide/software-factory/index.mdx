@@ -11,9 +11,12 @@ It uses the coding agents you already have in OpenIDEA. Install and sign in to t
 
 ## Until the goal is met
 
-The Lead keeps the board filled until everything in the plan is delivered. Then it has the product tried as a whole and
-closes the goal: the plan lists each part with the tasks that prove it, and says what the Lead left out for you to
-choose from. Change the plan to open it again.
+The plan says in a few lines what you will be able to do. The Lead adds tasks until each line is built. Then a Tester
+starts the product from scratch and tries every line. What doesn't work is repaired first. When it holds, you get a copy to
+try, and the goal is closed once you say it is what you wanted.
+
+A Tester also notes what else somebody would run into. If it breaks one of your lines, the goal stays open until it is
+repaired or you choose **Leave It As It Is** on the plan. Everything else is listed for you and holds nothing up.
 
 Some tasks answer a question instead of changing files, for example which library fits. A Tester checks the answer, and
 later tasks are told it.
@@ -29,8 +32,8 @@ make it forget. A lesson that doesn't help is dropped.
 | Role                          | What it does                                                                     |
 | ----------------------------- | -------------------------------------------------------------------------------- |
 | Lead                          | Plans, orders the work, answers the team, and decides inside what you delegated. |
-| Builder                       | Changes code for one task, in that task's worktree.                              |
-| Tester                        | Runs the checks on a finished candidate. A Builder can't pass its own work.      |
+| Builder                       | Changes code for one task in that task's worktree, and commits its tests.        |
+| Tester                        | Makes sure the tests show what they should, runs them, and uses the result.      |
 | Designer, Architect, Reviewer | Join when a task needs them.                                                     |
 
 ## What stays yours

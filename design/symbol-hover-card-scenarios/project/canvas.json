@@ -1,0 +1,233 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-07T12:00:00Z"
+ },
+ "title": "Agents tool window — scenarios",
+ "launch": {
+  "view": "canvas",
+  "page": "master"
+ },
+ "pages": [
+  {
+   "id": "master",
+   "name": "Master hover card"
+  }
+ ],
+ "boards": {
+  "MasterAnatomy.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1060,
+   "h": 720,
+   "title": "Anatomy",
+   "page": "master"
+  },
+  "MasterLinks.dc.html": {
+   "x": 1140,
+   "y": 0,
+   "w": 1060,
+   "h": 640,
+   "title": "Links and keyboard",
+   "page": "master"
+  },
+  "MasterCS0029.dc.html": {
+   "x": 0,
+   "y": 840,
+   "w": 780,
+   "h": 760,
+   "title": "C# type error (CS0029) — press Play",
+   "page": "master",
+   "is_interactive": true
+  },
+  "MasterMethod.dc.html": {
+   "x": 860,
+   "y": 840,
+   "w": 780,
+   "h": 640,
+   "title": "Method documentation",
+   "page": "master"
+  },
+  "MasterClass.dc.html": {
+   "x": 1720,
+   "y": 840,
+   "w": 780,
+   "h": 500,
+   "title": "Class / type",
+   "page": "master"
+  },
+  "MasterWarning.dc.html": {
+   "x": 2580,
+   "y": 840,
+   "w": 780,
+   "h": 400,
+   "title": "Warning with one quick fix",
+   "page": "master"
+  },
+  "MasterMulti.dc.html": {
+   "x": 0,
+   "y": 1720,
+   "w": 780,
+   "h": 560,
+   "title": "Several diagnostics",
+   "page": "master"
+  },
+  "MasterDeprecated.dc.html": {
+   "x": 860,
+   "y": 1720,
+   "w": 780,
+   "h": 500,
+   "title": "Deprecated API",
+   "page": "master"
+  },
+  "MasterLocal.dc.html": {
+   "x": 1720,
+   "y": 1720,
+   "w": 1360,
+   "h": 420,
+   "title": "Local variable and constant field",
+   "page": "master"
+  },
+  "MasterLanguages.dc.html": {
+   "x": 0,
+   "y": 2400,
+   "w": 1360,
+   "h": 460,
+   "title": "TypeScript and Rust",
+   "page": "master"
+  },
+  "MasterBlame.dc.html": {
+   "x": 1440,
+   "y": 2400,
+   "w": 780,
+   "h": 440,
+   "title": "Git blame on the gutter",
+   "page": "master"
+  },
+  "MasterDebugger.dc.html": {
+   "x": 2300,
+   "y": 2400,
+   "w": 780,
+   "h": 480,
+   "title": "Debugger value",
+   "page": "master"
+  },
+  "MasterAgent.dc.html": {
+   "x": 0,
+   "y": 3000,
+   "w": 780,
+   "h": 480,
+   "title": "Agent change on a line",
+   "page": "master"
+  },
+  "MasterPathUrl.dc.html": {
+   "x": 860,
+   "y": 3000,
+   "w": 1360,
+   "h": 380,
+   "title": "File path and URL",
+   "page": "master"
+  },
+  "MasterPinned.dc.html": {
+   "x": 2300,
+   "y": 3000,
+   "w": 780,
+   "h": 420,
+   "title": "Pinned and focused",
+   "page": "master"
+  },
+  "MasterLoading.dc.html": {
+   "x": 0,
+   "y": 3600,
+   "w": 1360,
+   "h": 380,
+   "title": "Loading",
+   "page": "master"
+  },
+  "MasterLong.dc.html": {
+   "x": 1440,
+   "y": 3600,
+   "w": 780,
+   "h": 680,
+   "title": "Long content",
+   "page": "master"
+  },
+  "MasterErrors.dc.html": {
+   "x": 2300,
+   "y": 3600,
+   "w": 1360,
+   "h": 340,
+   "title": "Error states",
+   "page": "master"
+  },
+  "MasterThemes.dc.html": {
+   "x": 0,
+   "y": 4400,
+   "w": 1360,
+   "h": 620,
+   "title": "Islands Light and Dark",
+   "page": "master"
+  },
+  "MasterSettings.dc.html": {
+   "x": 1440,
+   "y": 4400,
+   "w": 1280,
+   "h": 720,
+   "title": "Settings › Editor › Hover Card — press Play",
+   "page": "master",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "MasterAnatomy.dc.html",
+  "MasterLinks.dc.html",
+  "MasterCS0029.dc.html",
+  "MasterMethod.dc.html",
+  "MasterClass.dc.html",
+  "MasterWarning.dc.html",
+  "MasterMulti.dc.html",
+  "MasterDeprecated.dc.html",
+  "MasterLocal.dc.html",
+  "MasterLanguages.dc.html",
+  "MasterBlame.dc.html",
+  "MasterDebugger.dc.html",
+  "MasterAgent.dc.html",
+  "MasterPathUrl.dc.html",
+  "MasterPinned.dc.html",
+  "MasterLoading.dc.html",
+  "MasterLong.dc.html",
+  "MasterErrors.dc.html",
+  "MasterThemes.dc.html",
+  "MasterSettings.dc.html"
+ ],
+ "notes": {
+  "masterTitle": {
+   "x": 0,
+   "y": -280,
+   "text": "Master hover card — one component, every hover",
+   "kind": "title1",
+   "maxW": 3660,
+   "page": "master"
+  },
+  "masterSpec": {
+   "x": 3740,
+   "y": 0,
+   "w": 600,
+   "fill": "blue",
+   "page": "master",
+   "text": "Master hover card — spec\n\nSIZES  card text 1 px under the editor font (12 px at the default 13) · code the same size as card text, in the editor scheme · labels and meta 1 px under card text (11 px) · all three follow Settings › Editor › Hover Card · 560 px wide · 10 px corners · max 520 px tall · popup shadow and 1 px popup frame.\n\nSPACING (4 px grid)  slot padding 8 × 12; header 12 top; problems 12 top and bottom with a hairline under them; 8 between problems; 4 between meta rows; footer 32 high. An absent slot takes no space.\n\nSLOTS, in this order  1 header (kind icon, name, container path) · 2 problems (0..n, error > warning > info, each with source · code) · 3 signature · 4 documentation (the only slot that scrolls) · 5 meta (type, value, returns, throws, blame) · 6 actions (one primary fix, More actions ⌘.) · 7 footer (usages count at the bottom left, a link to Find Usages ⌥F7 · Back/Forward after a followed link · Edit Source F4 · Documentation F1 · Pin ⌘↓; contextual icons replace these in the same place).\n\nLINKS  one style: --link colour in prose; in code the syntax colour stays. Underline on hover only. 2 px --focus-ring at 1 px offset. Visited never changes the colour. External targets (URLs, rule docs) end in the ↗ glyph. Hover shows the full name. Click / Enter opens the target in the card (Back fills in); ⌘-click / ⌘Enter opens the declaration in the editor. Usages opens Find Usages; a commit opens its details; file:line opens the file.\n\nKEYBOARD  opens after the hover delay (Settings › Code Editing) or with ⌘J at the caret. Tab / ⇧Tab move through links in reading order, Enter follows, ⌥↵ applies the primary fix, ⌘. More actions, ⌘[ / ⌘] Back / Forward, ⌘↓ pins and moves focus in, Esc closes (pinned: first Esc leaves the card, second closes).\n\nMOTION (MotionSpec terms)  open: fade + y 4→0 · 120 ms ease-out · no exit animation. Content swap (link followed, Full names, skeleton → answer): crossfade 100 ms in a box that only grows downward · 160 ms ease-out. Pin: no movement, the frame gets the focus ring. Reduce Motion: opacity only, no y or height animation, skeleton bars are static.\n\nA11Y  role=dialog, aria-label = symbol + \"documentation\"/\"problem\". Problems are a group; a value tree is role=tree. Icon buttons have aria-label + a tooltip with the shortcut; Pin uses aria-pressed. Loading regions use aria-busy. Text and the miss wash keep 4.5:1.",
+   "size": "s"
+  },
+  "masterImpl": {
+   "x": 3740,
+   "y": 1720,
+   "w": 600,
+   "fill": "teal",
+   "page": "master",
+   "text": "Implementation map\n\nHoverCard.tsx today has header (kind + container), signature, Overview / Parameters / History tabs and a footer with usages + shortcuts. hoverParts.ts gives splitHover, kindOf, containerOf, parametersOf, commitsOf.\n\n• Header ← kindOf + containerOf; path segments need a location per segment (workspace/symbol or the server's definition per name).\n• Problems ← hover.ts's diagnostic rows move into the card; code link ← LSP Diagnostic.codeDescription.href, else a lookup URL per language (new key in languages/<id>.toml; TypeScript has no per-code docs).\n• Signature ← splitHover + linkSignatureTypes; short names + Full names reuse splitTopLevel.\n• Docs ← renderMarkup; params/returns/throws move from the Parameters tab into meta (needs parsing of XML-doc / JSDoc / rustdoc sections from the hover Markdown).\n• Footer usages ← countUsages (exists). Blame ← commitsOf + vcsBlame (exists; History tab today). \n• Actions ← quickFixesAt (exists in intentions.ts).\n\nNEEDS NEW DATA\n• Link targets for every name in docs and problem text (only signature types are linked today).\n• Constant values and inferred-type origin (not in hover Markdown for most servers).\n• Debugger value tree in the hover (DAP evaluate/variables into the card).\n• Agent change per line: which task/turn wrote it, its before text and the agent's reason (agent store has turns + diffs, not line ownership).\n• Git hover on the gutter annotation (blame has it; the gutter has no hover today).\n• Page titles for URLs (cache or skip).",
+   "size": "s"
+  }
+ },
+ "designSystems": []
+}

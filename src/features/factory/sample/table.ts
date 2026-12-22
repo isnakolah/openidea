@@ -501,6 +501,7 @@ export function tableForTwo(over: Partial<FactorySnapshot> = {}): FactorySnapsho
       inScope: ["Booking", "Deposit", "Confirmation"],
       later: ["Moving tables", "Loyalty points"],
       outOfScope: ["Orders at the table"],
+      defects: [],
       text: "",
       changes: [],
       approvedMs: at("09:00", -5),
@@ -670,6 +671,7 @@ export function coinRun(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
       inScope: ["Movement", "Coins and score", "Moving platforms"],
       later: ["Second level"],
       outOfScope: ["Online play"],
+      defects: [],
     },
     ...over,
   };

@@ -1,14 +1,14 @@
-//! Merges a proven candidate. It is merged in a copy, its checks and the project's own tests run
-//! there on the merged result, and only then the branch moves forward, in one step and only from
+//! Merges a proven candidate. It is merged in a copy, the project's own tests (and a game's play
+//! tests) run there on the merged result, and only then the branch moves forward, in one step and only from
 //! where the copy began. What the person has open and not committed is never touched.
 
-use super::checks::{self, Run};
+use super::checks;
 use super::resources::Places;
 use super::runner::Running;
 use super::{confine, git};
 use ide_core::{CancellationToken, IdeError, IdeResult};
 use ide_factory::state::EffectOutcome;
-use ide_factory::{Candidate, CheckState, Landing, Proof, ProofKind};
+use ide_factory::{Candidate, Landing, Proof, ProofKind};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -54,18 +54,15 @@ pub async fn integrate(
     letter: &str,
     cancel: &CancellationToken,
 ) -> IdeResult<EffectOutcome> {
-    let (title, candidate, branch, own) = running
+    let (title, candidate, branch, kind, tests, made_in) = running
         .factory
         .read(|s| {
             let record = s.tasks.get(&task)?;
             let candidate = record.candidates.iter().find(|k| k.letter == letter)?.clone();
-            let own: BTreeSet<String> = record
-                .checks
-                .iter()
-                .filter(|k| k.state == CheckState::Passed)
-                .flat_map(|k| k.proof.iter().map(|p| p.digest.clone()))
-                .collect();
-            Some((record.card.title.clone(), candidate, s.delegation.branch.clone(), own))
+            // Checks with a test in the project are run again with it.
+            let tests = record.checks.iter().filter(|k| k.test.is_some()).count() as u32;
+            let made_in = record.workspace.path.as_ref().map(|p| p.0.clone());
+            Some((record.card.title.clone(), candidate, s.delegation.branch.clone(), s.kind.clone(), tests, made_in))
         })
         .await?
         .ok_or_else(|| IdeError::not_found(format!("#{task} has no candidate {letter}")))?;
@@ -122,52 +119,21 @@ pub async fn integrate(
                 "it conflicts with what landed on {branch} meanwhile, in {}. Merge {branch} into your branch and solve it there",
                 files.join(", ")
             );
-            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof] });
+            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: true });
         }
     };
 
-    // The runs that proved its checks, again on the merged result.
-    let data = places.data.clone();
-    let recorded = super::blocking(move || checks::runs(&data, task)).await?;
-    let mut again = proving(&recorded, letter, &own);
+    // The tests that came with it are part of the project now. What its Tester ran besides says nothing
+    // about the merge that they don't.
     let project = stage.join(git_folder(&places.root).await?);
-    let old = places.worktrees.join(super::runner::check_folder(task, letter));
-    for run in &mut again {
-        run.command = run.command.take().and_then(|line| elsewhere(&line, &old, &stage));
-    }
-    let mut rechecked = BTreeSet::new();
     let mut unsteady = Vec::new();
-    for run in &again {
-        let Some(line) = &run.command else { continue };
-        let ran = run_twice(&places, &project, line, cancel, &mut unsteady).await?;
-        if !ran.passed() {
-            let proof = log(running, line, &commit, &ran).await?;
-            let reason = format!("`{line}` ended with {} on the merged result", ran.how());
-            return Ok(EffectOutcome::Rejected { reason, proof: vec![proof] });
-        }
-        rechecked.extend(run.checks.iter().cloned());
-    }
-    let (kind, left) = running
-        .factory
-        .read(|s| {
-            let checks = s.tasks.get(&task).map(|t| t.checks.clone()).unwrap_or_default();
-            let left: Vec<_> =
-                checks.into_iter().filter(|k| k.state == CheckState::Passed && !rechecked.contains(&k.id)).collect();
-            (s.kind.clone(), left)
-        })
-        .await?;
-    if kind == super::game::kind().id && !left.is_empty() {
-        for result in super::game::results(&running.factory, &project, &left, None, cancel).await? {
-            match result.state {
-                CheckState::Passed => {
-                    rechecked.insert(result.check);
-                }
-                CheckState::Failed => {
-                    let text = left.iter().find(|k| k.id == result.check).map(|k| k.text.as_str()).unwrap_or_default();
-                    let reason = format!("“{text}” fails on the merged result: {}", result.note.unwrap_or_default());
-                    return Ok(EffectOutcome::Rejected { reason, proof: result.proof });
-                }
-                _ => {}
+    let mut again = false;
+    if kind == super::game::kind().id {
+        match play(running, &places, &project, (&stage, &head, &commit), cancel, &mut unsteady).await? {
+            Plays::Held => again = true,
+            Plays::NotHere => {}
+            Plays::Broke { reason, proof } => {
+                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false });
             }
         }
     }
@@ -175,7 +141,16 @@ pub async fn integrate(
     let mut suite = None;
     let mut tested = None;
     if let Some(line) = checks::suite(&project) {
+        packages(&places, made_in, &stage, &project, cancel).await?;
         let ran = run_twice(&places, &project, &line, cancel, &mut unsteady).await?;
+        // One that never ends may be the candidate's doing: what was there before tells.
+        if checks::could_not_run(&ran) && !ran.timed_out {
+            // This computer's fault: tried again later, and nobody's work goes back for it.
+            return Ok(EffectOutcome::Failed {
+                reason: format!("the project's tests (`{line}`) could not be run here: {}", ran.how()),
+            });
+        }
+        again = true;
         let now = Suite {
             commit: commit.clone(),
             command: line.clone(),
@@ -204,7 +179,7 @@ pub async fn integrate(
                 let proof = log(running, &line, &commit, &ran).await?;
                 let count = now.counts.map(|(p, all)| format!(", {} of {all} failed", all - p)).unwrap_or_default();
                 let reason = format!("the project's tests (`{line}`) fail with it{count}");
-                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof] });
+                return Ok(EffectOutcome::Rejected { reason, proof: vec![proof], conflict: false });
             }
         }
         suite = now.counts;
@@ -226,7 +201,7 @@ pub async fn integrate(
         remember_suite(&places.data, &Suite { commit: commit.clone(), ..now });
     }
 
-    let found = Found { commit: commit.clone(), rechecked: rechecked.len() as u32, suite, unsteady };
+    let found = Found { commit: commit.clone(), rechecked: if again { tests } else { 0 }, suite, unsteady };
     let (root, copy, target, saved) = (places.root.clone(), stage, branch.clone(), found.clone());
     super::blocking(move || {
         let text = serde_json::to_vec(&saved).map_err(|e| IdeError::internal(e.to_string()))?;
@@ -256,6 +231,33 @@ pub async fn forget(running: &Arc<Running>, task: u32) {
 async fn git_folder(root: &Path) -> IdeResult<String> {
     let root = root.to_path_buf();
     super::blocking(move || git::project_folder(&root)).await
+}
+
+/// The packages the merged result needs: those of the workspace it was made in, then whatever else
+/// landed meanwhile asks for. Without them the tests say what is missing.
+async fn packages(
+    places: &Places,
+    made_in: Option<PathBuf>,
+    stage: &Path,
+    project: &Path,
+    cancel: &CancellationToken,
+) -> IdeResult<()> {
+    let Some(line) = checks::install(project) else { return Ok(()) };
+    if let Some(from) = made_in.filter(|p| p.is_dir()) {
+        let to = stage.to_path_buf();
+        let copied = super::blocking(move || match ide_vcs::Repo::discover(&from)? {
+            Some(repo) => repo.clone_dependencies(&to).map(|copy| copy.warning),
+            None => Ok(None),
+        });
+        if let Some(warning) = copied.await.unwrap_or_else(|e| Some(e.message)) {
+            tracing::warn!("packages for a landing: {warning}");
+        }
+    }
+    let ran = run_in(places, project, line, cancel).await?;
+    if !ran.passed() {
+        tracing::warn!("`{line}` for a landing: {}\n{}", ran.how(), ran.tail(10));
+    }
+    Ok(())
 }
 
 async fn run_in(places: &Places, dir: &Path, line: &str, cancel: &CancellationToken) -> IdeResult<checks::Ran> {
@@ -300,45 +302,73 @@ async fn log(running: &Arc<Running>, line: &str, commit: &str, ran: &checks::Ran
     })
 }
 
-/// Each command once that proved a check of the candidate.
-fn proving(recorded: &[Run], letter: &str, proof: &BTreeSet<String>) -> Vec<Run> {
-    let mut out: Vec<Run> = Vec::new();
-    for run in recorded.iter().filter(|r| r.candidate == letter && r.passed == Some(true) && proof.contains(&r.digest))
-    {
-        match out.iter_mut().find(|o| o.command == run.command) {
-            Some(same) => same.checks.extend(run.checks.iter().cloned()),
-            None => out.push(run.clone()),
-        }
-    }
-    out
+enum Plays {
+    Held,
+    /// This computer can't run the game.
+    NotHere,
+    Broke {
+        reason: String,
+        proof: Proof,
+    },
 }
 
-/// What a Tester writes to try something, by its ending.
-const SCRIPTS: &[&str] = &["sh", "bash", "zsh", "js", "mjs", "cjs", "ts", "mts", "py", "rb", "pl", "php", "lua"];
-
-/// A Tester's command for another copy: a path into its own folder leads to `copy` now. `None` when
-/// it needs a script of the Tester's that is gone, so that it can't say anything about the merge.
-fn elsewhere(line: &str, old: &Path, copy: &Path) -> Option<String> {
-    let mut line = line.to_owned();
-    let real = old.parent().and_then(|p| ide_core::canonicalize(p).ok()).zip(old.file_name()).map(|(p, n)| p.join(n));
-    let mut names: Vec<String> =
-        [Some(old.to_path_buf()), real].into_iter().flatten().map(|p| p.display().to_string()).collect();
-    names.extend(names.clone().iter().filter_map(|n| n.strip_prefix("/private").map(str::to_owned)));
-    names.sort_by_key(|n| std::cmp::Reverse(n.len()));
-    for name in &names {
-        line = line.replace(name.as_str(), &copy.display().to_string());
+/// Plays all of the game's play tests on the merged result. One that fails is played once more, and
+/// then on what was there before: only what this candidate broke is its fault.
+async fn play(
+    running: &Arc<Running>,
+    places: &Places,
+    project: &Path,
+    (stage, before, merged): (&Path, &str, &str),
+    cancel: &CancellationToken,
+    unsteady: &mut Vec<String>,
+) -> IdeResult<Plays> {
+    let failed = |played: &[super::game::Played]| -> Vec<(String, String)> {
+        played.iter().filter_map(|p| Some((p.name.clone(), p.wrong.clone()?))).collect()
+    };
+    let Some(first) = super::game::play_suite(project, None, cancel).await? else { return Ok(Plays::NotHere) };
+    let mut wrong = failed(&first);
+    if wrong.is_empty() {
+        return Ok(Plays::Held);
     }
-    let ends = |c: char| c.is_whitespace() || "'\"`;|&()<>=".contains(c);
-    let temporary = ["/tmp/", "/private/tmp/", "/var/folders/", "/private/var/folders/", "/var/tmp/"];
-    let gone = line.split(ends).any(|word| {
-        temporary.iter().any(|t| word.starts_with(t))
-            && Path::new(word).extension().is_some_and(|e| SCRIPTS.iter().any(|s| e == *s))
-            && !Path::new(word).starts_with(copy)
-            && !Path::new(word).exists()
-            && !line.contains(&format!(">{word}"))
-            && !line.contains(&format!("> {word}"))
-    });
-    (!gone).then_some(line)
+    let names = |wrong: &[(String, String)]| wrong.iter().map(|(name, _)| name.clone()).collect::<Vec<_>>();
+    let Some(second) = super::game::play_suite(project, Some(&names(&wrong)), cancel).await? else {
+        return Ok(Plays::NotHere);
+    };
+    let still = failed(&second);
+    let (keep, passed): (Vec<_>, Vec<_>) =
+        wrong.into_iter().partition(|(name, _)| still.iter().any(|(n, _)| n == name));
+    unsteady.extend(passed.into_iter().map(|(name, _)| name));
+    wrong = keep;
+    if wrong.is_empty() {
+        return Ok(Plays::Held);
+    }
+    let at = |commit: &str| {
+        let (root, copy, commit) = (places.root.clone(), stage.to_path_buf(), commit.to_owned());
+        super::blocking(move || git::detached(&root, &copy, &commit))
+    };
+    at(before).await?;
+    let old = super::game::play_suite(project, Some(&names(&wrong)), cancel).await;
+    at(merged).await?;
+    let old = failed(&old?.unwrap_or_default());
+    wrong.retain(|(name, _)| !old.iter().any(|(n, _)| n == name));
+    if wrong.is_empty() {
+        return Ok(Plays::Held);
+    }
+    let text = wrong.iter().map(|(name, why)| format!("{name}\n{why}\n")).collect::<Vec<_>>().join("\n");
+    let bytes = text.len() as f64;
+    let digest = running.factory.keep_proof(text.into_bytes(), "text/plain").await?;
+    let proof = Proof {
+        digest,
+        kind: ProofKind::Log,
+        title: "Play tests on the merged result".into(),
+        detail: None,
+        moment_ms: None,
+        bytes,
+        available: true,
+    };
+    let (name, why) = &wrong[0];
+    let more = if wrong.len() > 1 { format!(", and {} more", wrong.len() - 1) } else { String::new() };
+    Ok(Plays::Broke { reason: format!("“{name}” does not hold any more ({why}){more}"), proof })
 }
 
 /// Whether tests that passed before fail now. Without counts only a red suite over a green one
@@ -554,28 +584,6 @@ fn is_as_in(checkout: &Path, path: &str, commit: &str) -> IdeResult<bool> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_testers_command_is_repeated_in_the_merged_copy() {
-        let dir = tempfile::tempdir().unwrap();
-        let (old, copy) = (dir.path().join("check-2-A"), dir.path().join("land-2"));
-        let script = dir.path().join("try.mjs");
-        std::fs::write(&script, "").unwrap();
-        let (o, c, s) = (old.display(), copy.display(), script.display());
-        let there = |line: String| elsewhere(&line, &old, &copy);
-        assert_eq!(there("npm test".into()), Some("npm test".into()));
-        assert_eq!(
-            there(format!("cd {o} && node {s} '{o}/src/cli.js'")),
-            Some(format!("cd {c} && node {s} '{c}/src/cli.js'"))
-        );
-        let real = ide_core::canonicalize(dir.path()).unwrap().join("check-2-A");
-        assert_eq!(there(format!("cd {} && ls", real.display())), Some(format!("cd {c} && ls")));
-        // Its own script was cleared away: the project's tests judge the merge.
-        std::fs::remove_file(&script).unwrap();
-        assert_eq!(there(format!("node {s}")), None);
-        let made = "NOTES=/tmp/openidea-none.json node cli.js && echo ls > /tmp/openidea-none.sh";
-        assert_eq!(there(made.into()), Some(made.into()));
-    }
 
     struct Shop {
         _dir: tempfile::TempDir,

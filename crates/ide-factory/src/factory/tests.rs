@@ -294,7 +294,7 @@ async fn nobody_hands_over_by_describing_it_and_proof_is_what_was_recorded() {
     f.act(lead(), ask("r1", add("One"))).await.unwrap();
     work(&f).await;
     let s = state(&f).await;
-    let hand = || FactoryAction::Handover { task: 1, note: "Done".into() };
+    let hand = || FactoryAction::Handover { task: 1, note: "Done".into(), tests: vec![], person: None };
     assert!(f.act(member(&s, "Builder-1"), ask("r2", hand())).await.is_err());
     f.hand_over(member(&s, "Builder-1"), ask("r3", hand()), facts("c1", &["src/a.ts"])).await.unwrap();
     work(&f).await;
@@ -309,9 +309,11 @@ async fn nobody_hands_over_by_describing_it_and_proof_is_what_was_recorded() {
             note: None,
             expected: None,
             proof: vec![proof(&digest)],
+            cause: None,
         })
         .to_vec();
-    let report = FactoryAction::Report { task: 1, candidate: "A".into(), results, note: String::new() };
+    let report =
+        FactoryAction::Report { task: 1, candidate: "A".into(), results, note: String::new(), defects: vec![] };
     f.act(member(&s, "Tester-1"), ask("r4", report)).await.unwrap();
     work(&f).await;
     let s = state(&f).await;
@@ -445,7 +447,8 @@ async fn nothing_is_lost_or_done_twice_whenever_it_stops() {
                         let who = member(&before, t.holder().unwrap());
                         let id = t.card.id;
                         if t.card.state == TaskState::Building {
-                            let action = FactoryAction::Handover { task: id, note: String::new() };
+                            let action =
+                                FactoryAction::Handover { task: id, note: String::new(), tests: vec![], person: None };
                             let work = facts(&format!("commit{step}"), &["src/a.ts"]);
                             let _ = f.hand_over(who, ask(&format!("q{step}"), action), work).await;
                         } else {
@@ -459,10 +462,17 @@ async fn nothing_is_lost_or_done_twice_whenever_it_stops() {
                                     note: None,
                                     expected: None,
                                     proof: vec![proof(&run)],
+                                    cause: None,
                                 })
                                 .collect();
                             let candidate = t.candidate().unwrap().letter.clone();
-                            let action = FactoryAction::Report { task: id, candidate, results, note: String::new() };
+                            let action = FactoryAction::Report {
+                                task: id,
+                                candidate,
+                                results,
+                                note: String::new(),
+                                defects: vec![],
+                            };
                             let _ = f.act(who, ask(&format!("q{step}"), action)).await;
                         }
                     }

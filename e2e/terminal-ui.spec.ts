@@ -822,7 +822,8 @@ test("New Terminal Tab in Editor shares ⌘T with Terminal tool window and route
   // 6) Focus in another tool window (Agents): ⌘T opens a new terminal tab in the editor area.
   const agents = page.getByRole("region", { name: "Agents", exact: true });
   await expect(agents).toBeVisible();
-  await agents.click({ position: { x: 24, y: 24 } });
+  // Beside the title, which is a button that folds the list.
+  await agents.click({ position: { x: 160, y: 24 } });
   await expect(agents).toBeFocused();
   await page.keyboard.press("Meta+t");
   await expect(editorTabs.getByRole("tab")).toHaveText(["App.tsx", "Local (3)", "Local (4)", "Local (5)"]);

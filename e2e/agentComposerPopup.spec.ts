@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import type { EditorView } from "@codemirror/view";
 import type { AgentMemoryCatalog, AgentTask } from "../src/bindings";
-import { expect, test } from "./fixtures";
+import { expect, maximizeAgents, test } from "./fixtures";
 
 const task: AgentTask = {
   id: "composer-popup",
@@ -80,7 +80,6 @@ async function openTask(page: Page, delayFiles = false, home = false) {
         unread: new Set(),
         docked: null,
         homeOpen: false,
-        sessionLocation: "editor",
       });
       if (home) store.openHome();
       else store.openTask(task.id);
@@ -116,14 +115,17 @@ function geometry(list: Locator) {
 
 const fullList = { side: "above", listHeight: 300, inViewport: true, footerVisible: true };
 
-test("New Agent Task opens completion directly below the caret", async ({ workbench: page }, info) => {
+test("a new message opens completion directly at the caret", async ({ workbench: page }, info) => {
   const { editor, list } = await openTask(page, false, true);
+  // At the window's right edge the list moves aside to stay in view; with room it is at the caret.
+  await maximizeAgents(page);
   await editor.pressSequentially("First line");
   await editor.press("Shift+Enter");
   await editor.pressSequentially("Reference @a");
   await expect(list.getByText("a.ts", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("composer-completion.png"), animations: "disabled" });
-  await expect.poll(() => geometry(list)).toMatchObject({ side: "below", inViewport: true, footerVisible: true });
+  // The box is at the foot of the Agents window: the room is above it.
+  await expect.poll(() => geometry(list)).toMatchObject({ side: "above", inViewport: true, footerVisible: true });
   await expect.poll(async () => (await geometry(list)).gap).toBeLessThan(10);
   await expect.poll(async () => (await geometry(list)).horizontalGap).toBeLessThan(3);
   await expect(editor).toBeFocused();

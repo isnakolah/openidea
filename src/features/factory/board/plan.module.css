@@ -127,6 +127,40 @@
   padding-left: var(--space-4);
 }
 
+.lines,
+.extras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+.extras {
+  color: var(--fg-secondary);
+}
+
+.defect {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.defect > svg {
+  flex: none;
+  color: var(--warning);
+}
+
+.defect > p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.defect small {
+  color: var(--fg-secondary);
+}
+
 .stages {
   display: flex;
   flex-wrap: wrap;

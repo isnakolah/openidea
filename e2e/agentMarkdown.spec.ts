@@ -1,5 +1,6 @@
 /** Markdown in agent replies, in the real conversation: browser defaults don't suit a narrow chat. */
 import { expect, test, type Page } from "@playwright/test";
+import { maximizeAgents } from "./fixtures";
 
 const TASK = {
   id: "t1",
@@ -92,7 +93,7 @@ async function openReply(
         unread: new Set(),
         docked: null,
       });
-      store.dockTask(task.id);
+      store.openTask(task.id);
     },
     { task: { ...TASK, status }, text, imageData, theme },
   );
@@ -360,7 +361,8 @@ test("styles tables so a reply reads as a table", async ({ page }) => {
 });
 
 test("scrolls a wide table inside the reply", async ({ page }) => {
-  const reply = await openReply(page, REPLY);
+  const cells = (text: string) => `|${` ${text} |`.repeat(8)}`;
+  const reply = await openReply(page, [cells("Column"), cells("---"), cells("Value")].join("\n") + "\n\nAfter it.");
   const sizes = await reply.evaluate((el) => {
     const table = el.querySelector("table")!;
     return {
@@ -592,8 +594,9 @@ test("keeps chat history readable and selections free of timestamps and status l
         ],
       ]),
     });
-    store.openTaskInEditorLocation(task.id);
+    store.openTask(task.id);
   }, TASK);
+  await maximizeAgents(page);
   const stream = page.locator("[class*='_stream_']:visible");
   const replies = stream.locator("[class*='_reply_']");
   await expect(replies).toHaveCount(3);
@@ -645,11 +648,8 @@ test("keeps chat history readable and selections free of timestamps and status l
   await stream.locator("[class*='_thought_'] > summary").click();
   await expect(stream.locator("[class*='_thoughtPreview_']")).toHaveText("Requesting task context");
   await expect(stream.locator("[class*='_thoughtBody_'] strong")).toHaveText("Requesting task context");
-  await page.evaluate(async (id) => {
-    const path = "/src/features/agents/store.ts";
-    const store = await import(path);
-    store.dockTask(id);
-  }, TASK.id);
+  // Back to the width beside the editor.
+  await maximizeAgents(page);
   await expect(stream).toBeVisible();
   const narrow = await stream.evaluate((root) => ({
     width: root.clientWidth,
@@ -710,8 +710,9 @@ test("fits conversation stream, composer, question card and off-screen rows live
         ],
       ]),
     });
-    store.openTaskInEditorLocation(task.id);
+    store.openTask(task.id);
   }, TASK);
+  await maximizeAgents(page);
 
   const stream = page.locator("[class*='_stream_']:visible");
   await expect(page.getByRole("form", { name: "Choose layout" })).toBeVisible();
@@ -767,7 +768,7 @@ test("fits conversation stream, composer, question card and off-screen rows live
   expect(fitted.bubbleWidth).toBeGreaterThan(720);
   expect(Math.abs(fitted.bubbleWidth - fitted.streamInnerWidth * 0.8)).toBeLessThan(1);
   expect(Math.abs(fitted.composerWidth - fitted.conversationWidth)).toBeLessThan(1);
-  expect(Math.abs(fitted.questionWidth + 2 - fitted.streamInnerWidth)).toBeLessThan(1);
+  expect(Math.abs(fitted.questionWidth + 26 - fitted.composerWidth)).toBeLessThan(1);
   expect(fitted.offscreenRowHeight).toBeLessThan(capped.offscreenRowHeight);
   expect(fitted.scrollHeight).toBeLessThan(capped.scrollHeight);
 
@@ -1051,7 +1052,7 @@ test("Find in Conversation skips user-select:none summaries and closed <details>
         ],
       ]),
     });
-    store.openTaskInEditorLocation(task.id);
+    store.openTask(task.id);
   }, TASK);
 
   const stream = page.locator("[class*='_stream_']:visible");
@@ -1090,13 +1091,8 @@ test("keeps ordered, bulleted and task list markers unclipped inside measured ro
 }) => {
   const numbered = Array.from({ length: 10 }, (_, i) => `${i + 1}. **Item ${i + 1}**\n   - Nested bullet`).join("\n");
   await openReply(page, `## Feature Gaps\n\n${numbered}\n\n- [x] Checked task\n- [ ] Open task`);
-  await page.evaluate(async (task) => {
-    const storePath = "/src/features/agents/store.ts";
-    const store = await import(storePath);
-    store.openTaskInEditorLocation(task.id);
-  }, TASK);
 
-  const stream = page.locator("[class*='_session_']:not([class*='_docked_']) [class*='_stream_']:visible");
+  const stream = page.locator("[class*='_stream_']:visible");
   const row = stream.locator("[class*='_conversationRow_'][data-measured]", { has: page.locator("ol") });
   await expect(row).toBeVisible();
 
@@ -1193,8 +1189,9 @@ test("indents process-run thoughts and tool calls clearly and aligns output-less
         ],
       ]),
     });
-    store.openTaskInEditorLocation(task.id);
+    store.openTask(task.id);
   }, TASK);
+  await maximizeAgents(page);
 
   const stream = page.locator("[class*='_stream_']:visible");
   const summary = stream.locator("[class*='_processSummary_']").first();
@@ -1258,11 +1255,7 @@ test("aligns Mermaid diagrams in replies to their container align attribute", as
       "</div></div>",
     ].join("\n"),
   );
-  await page.evaluate(async (id) => {
-    const storePath = "/src/features/agents/store.ts";
-    const store = await import(storePath);
-    store.openTaskInEditorLocation(id);
-  }, TASK.id);
+  await maximizeAgents(page);
 
   const reply = page.locator("[class*='_stream_']:visible [class*='_markdown_']").first();
   const outputs = reply.locator("[data-mermaid-state='ok'] .mermaid-output");

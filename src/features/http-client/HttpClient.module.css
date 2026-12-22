@@ -212,6 +212,9 @@
   -webkit-user-select: text;
   user-select: text;
 }
+.pre :global(.tok-tagName) {
+  color: var(--syn-tag);
+}
 .truncated {
   color: var(--fg-muted);
 }
@@ -268,6 +271,10 @@
   border-radius: 2px;
   color: var(--fg-search-match);
   background: var(--bg-search-match);
+}
+/* The mark's text colour wins over syntax colours, which can be unreadable on it. */
+.pre .match span {
+  color: inherit;
 }
 .matchCurrent {
   background: var(--bg-search-match-current);

@@ -60,8 +60,16 @@ fn blank(kind: DecisionKind, task: Option<u32>, question: String) -> Decision {
 
 /// Puts a question to the person: once in its conversation, once as a notification.
 fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
-    let id = decision.id.clone();
     decision.asked_ms = c.now_ms;
+    let id = bring_up(c, &decision);
+    c.state.decisions.push(decision);
+    c.made = Some(id.clone());
+    id
+}
+
+/// Tells the person that a question waits for them.
+fn bring_up(c: &mut Change<'_>, decision: &Decision) -> String {
+    let id = decision.id.clone();
     c.effect(
         decision.task,
         EffectKind::Notify { title: "Needs you".into(), text: decision.question.clone(), decision: Some(id.clone()) },
@@ -70,8 +78,6 @@ fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
     if let Some(m) = c.state.message_mut(&message) {
         m.decision = Some(id.clone());
     }
-    c.state.decisions.push(decision);
-    c.made = Some(id.clone());
     id
 }
 
@@ -79,6 +85,91 @@ fn put(c: &mut Change<'_>, mut decision: Decision) -> String {
 pub(super) fn tell_person(c: &mut Change<'_>, title: &str, text: &str) {
     talk::say(c, None, MessageKind::Notice, "Factory", text);
     c.effect(None, EffectKind::Notify { title: title.into(), text: text.into(), decision: None });
+}
+
+/// Whether an answer is something to read and not an option that says all.
+pub(super) fn in_words(answer: &str) -> bool {
+    matches!(answer, OWN | CHANGES)
+}
+
+fn goal_id(version: Option<u32>) -> String {
+    format!("goal-{}", version.unwrap_or_default())
+}
+
+/// "Try it": the last question before the goal is closed.
+pub(super) fn goal(
+    c: &mut Change<'_>,
+    version: Option<u32>,
+    folder: Option<ide_core::IpcPath>,
+    closing: &super::goal::Closing,
+    judge: &[String],
+    extras: &[String],
+) {
+    let question = match version {
+        Some(_) => "It's ready to try. Is it what you wanted?",
+        None => "Everything you asked for is answered. Is it what you wanted?",
+    };
+    let mut d = blank(DecisionKind::Result, None, question.into());
+    // All of it in the message: the question itself is one line with two buttons.
+    let mut why = match closing.note.as_str() {
+        "" => "Every part of the goal was built, and I had the whole product tried from the start.".to_owned(),
+        note => note.to_owned(),
+    };
+    match (version, folder) {
+        // It runs in the app itself.
+        (Some(version), _) if c.state.kind == "game" => {
+            why.push_str(&format!("\n\nThis is Version {version}. You can play it in **Game**, beside the board."));
+        }
+        (Some(version), Some(folder)) => {
+            why.push_str(&format!("\n\nThis is Version {version}. A copy you can start is in `{}`.", folder.display()));
+        }
+        (Some(version), None) => why.push_str(&format!("\n\nThis is Version {version}.")),
+        _ => {}
+    }
+    let mut add = |title: &str, items: &[String]| {
+        if !items.is_empty() {
+            why.push_str(&format!("\n\n{title}\n"));
+            items.iter().for_each(|i| why.push_str(&format!("\n- {i}")));
+        }
+    };
+    add("Only you can judge these:", judge);
+    add("I couldn't try these here, so please look at them yourself:", &closing.unjudged);
+    add("I also noticed these. They are not part of what you asked for, so I left them:", extras);
+    d.why = Some(why);
+    d.options = vec![
+        option(KEEP, "It's what I wanted", "The goal is closed.", true),
+        option(CHANGES, "Ask for changes", "Tell me what should be different.", false),
+    ];
+    d.by = talk::lead_name(c.state).unwrap_or_else(|| "Factory".into());
+    d.id = goal_id(version);
+    let Some(at) = c.state.decisions.iter().position(|k| k.id == d.id) else {
+        put(c, d);
+        return;
+    };
+    if c.state.decisions[at].state != DecisionState::Waiting {
+        d.revision = c.state.decisions[at].revision + 1;
+        d.asked_ms = c.now_ms;
+        bring_up(c, &d);
+        c.state.decisions[at] = d;
+    }
+}
+
+/// The product has changed since the person was asked to try it.
+pub(super) fn withdraw_goal(c: &mut Change<'_>) {
+    let now = c.now_ms;
+    let open = |d: &&mut Decision| d.id.starts_with("goal-") && d.task.is_none() && d.state == DecisionState::Waiting;
+    for d in c.state.decisions.iter_mut().filter(open) {
+        d.state = DecisionState::Withdrawn;
+        d.answered_ms = Some(now);
+        d.revision += 1;
+    }
+}
+
+/// What no test can tell, as one sentence.
+fn only_you(judges: &[String]) -> String {
+    let all = judges.iter().map(|j| j.trim().trim_end_matches('.')).collect::<Vec<_>>().join("; ");
+    let end = if all.ends_with('?') { "" } else { "." };
+    format!("Only you can judge this: {all}{end}")
 }
 
 fn result_id(task: u32, candidate: &str) -> String {
@@ -135,7 +226,7 @@ pub(super) fn result(c: &mut Change<'_>, task: u32, candidate: &str) {
     d.why = Some(if judges.is_empty() {
         format!("{passed} You chose to see finished work before it lands.")
     } else {
-        format!("{passed} No check can say: {}", judges.join(" "))
+        format!("{passed} {}", only_you(&judges))
     });
     d.recommendation = Some("Keep".into());
     d.proof = t.checks.iter().flat_map(|k| k.proof.clone()).fold(Vec::new(), |mut out: Vec<Proof>, p| {
@@ -205,7 +296,7 @@ pub(super) fn pull_request(c: &mut Change<'_>, task: u32, candidate: &str) {
         blank(DecisionKind::PullRequest, Some(task), format!("{} is ready. Open its pull request?", t.card.title));
     d.why = Some(match t.person_judges.as_slice() {
         [] => format!("{passed} {branch} is pushed and a pull request opened into {target}."),
-        judged => format!("{passed} No check can say: {} {branch} is pushed into {target}.", judged.join(" ")),
+        judged => format!("{passed} {} {branch} is pushed into {target}.", only_you(judged)),
     });
     d.impact = vec![
         format!("Title: {title}"),
@@ -454,6 +545,15 @@ pub(super) fn decide(c: &mut Change<'_>, id: &str, revision: u32, chosen: &str, 
     }
     if let Some(grant) = d.id.strip_prefix("grant-") {
         return access::person_answered(c, grant, chosen == ALLOW, note.as_deref());
+    }
+    if d.task.is_none() && d.id.starts_with("goal-") {
+        if chosen == KEEP {
+            super::goal::keep(c);
+            return Ok(());
+        }
+        // The words below go to the Lead, who turns them into work.
+        c.state.book.closing = None;
+        super::goal::told(c);
     }
     match (d.kind, d.task) {
         (DecisionKind::Result, Some(task)) if d.id.starts_with("result-") => {

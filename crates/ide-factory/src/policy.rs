@@ -232,6 +232,7 @@ pub fn check(state: &State, actor: &Actor, action: &FactoryAction) -> IdeResult<
         | A::SetDelegation { .. }
         | A::SetTeam { .. }
         | A::SetPlan { .. }
+        | A::WaiveDefect { .. }
         | A::RestoreVersion { .. }
         | A::DismissRecap
         | A::DismissResumed
@@ -502,8 +503,8 @@ pub fn may_write(state: &State, member: &str, task: u32, path: &str) -> Access {
             && g.state == GrantState::Active
             && is_edit(&g.action)
             && covers(&g.target, &path)
-            // What the person allowed belongs to the task; what the Lead gave, to one member.
-            && (g.by == member || g.answered_by.as_deref() == Some("You"))
+            // What the person allowed or was given for the task belongs to it; the rest to one member.
+            && (g.by == member || g.answered_by.as_deref() == Some("You") || g.until == crate::engine::THIS_TASK)
     });
     if let Some(grant) = grant {
         return Access::Grant(grant.id.clone());
@@ -586,8 +587,14 @@ mod tests {
         let tester = member(&state, "Tester-1");
         let builder = member(&state, "Builder-1");
         let lead = lead();
-        let report = FactoryAction::Report { task: 1, candidate: "A".into(), results: vec![], note: String::new() };
-        let handover = FactoryAction::Handover { task: 1, note: String::new() };
+        let report = FactoryAction::Report {
+            task: 1,
+            candidate: "A".into(),
+            results: vec![],
+            note: String::new(),
+            defects: vec![],
+        };
+        let handover = FactoryAction::Handover { task: 1, note: String::new(), tests: vec![], person: None };
         let limits = FactoryAction::SetLimits { limits: state.limits.clone() };
         let answer = FactoryAction::AnswerAccess {
             grant: "g".into(),
@@ -619,7 +626,13 @@ mod tests {
     fn a_role_comes_from_the_roster_not_from_the_caller() {
         let mut state = state();
         let hat = Actor::Member { name: "Builder-1".into(), role: Role::Tester };
-        let report = FactoryAction::Report { task: 1, candidate: "A".into(), results: vec![], note: String::new() };
+        let report = FactoryAction::Report {
+            task: 1,
+            candidate: "A".into(),
+            results: vec![],
+            note: String::new(),
+            defects: vec![],
+        };
         assert!(check(&state, &hat, &report).is_err());
         let gone = member(&state, "Tester-1");
         state.member_mut("Tester-1").unwrap().state = MemberState::Gone;

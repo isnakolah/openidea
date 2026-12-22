@@ -680,6 +680,12 @@ impl FactoryService {
             && self.host().and_then(|host| Listed::read(&paths_of(&host, &at).data)).is_some_and(|l| !l.paused)
     }
 
+    /// Whether the factory of `root` has its members in `agents`.
+    pub fn uses(&self, root: &Path, agents: &Arc<ide_agent::AgentManager>) -> bool {
+        let at = ide_core::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
+        self.running(&at).is_some_and(|r| r.uses(agents))
+    }
+
     pub fn at_work_for(&self, root: &Path) -> bool {
         self.host().is_some_and(|host| {
             let at = ide_core::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());

@@ -3,11 +3,9 @@ import { useState } from "react";
 import { executeAction } from "@/platform/actions";
 import { tx, useTx } from "@/platform/i18n";
 import type { Limits, Plan, Role, RoleSetup, Setup } from "@/platform/ipc";
-import { useProject } from "@/platform/project";
 import { Button, Dialog, Icon, Kbd, SegmentedControl, T } from "@/ui";
 import { day, dollars } from "../shared/format";
 import { PriorityTag, SizeTag, Tag } from "../shared/ui";
-import { acceptDraft, isDraft } from "./newProject";
 import { Facts, Foot, Head, LinkButton, Section } from "./parts";
 import { acceptSetup, blockers, editSetup, planned, useSetup } from "./store";
 import styles from "./setup.module.css";
@@ -109,6 +107,18 @@ export function Review({ setup }: { setup: Setup }) {
                     {setup.plan.outcome || delegation.goal}
                   </b>,
                 ],
+                ...(setup.plan.inScope.length > 0
+                  ? ([
+                      [
+                        "What you will be able to do",
+                        <ol key="l" className={styles.goalLines}>
+                          {setup.plan.inScope.map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ol>,
+                      ],
+                    ] as const)
+                  : []),
                 ["May change", paths(delegation.mayChange)],
                 [
                   "By request",
@@ -349,8 +359,6 @@ export function Review({ setup }: { setup: Setup }) {
 }
 
 export async function start() {
-  const root = useProject.getState().project?.root;
-  if (root && useSetup.getState().setup?.idea != null && isDraft(root)) return acceptDraft(root);
   if (await acceptSetup()) await executeAction("factory.setup.started");
 }
 
@@ -400,7 +408,7 @@ function FilesDialog({ setup, onClose }: { setup: Setup; onClose: () => void }) 
 }
 
 const LINES = [
-  ["inScope", "In it"],
+  ["inScope", "What you will be able to do"],
   ["later", "Later"],
   ["outOfScope", "Not in it"],
 ] as const;

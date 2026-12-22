@@ -1,7 +1,6 @@
 //! The kinds of software a factory can build.
 //!
-//! A kind is data: its words, where the result runs, how a check is proven, the stages and the
-//! checks a first task starts from. A project adds its own as
+//! A kind is data: its words, where the result runs, how a check is proven and the stages. A project adds its own as
 //! `.openidea/factory/kinds/<id>.toml`; nothing else in the factory asks which kind it is.
 
 use crate::model::FactoryKind;
@@ -13,15 +12,6 @@ use std::path::Path;
 const SURFACES: [&str; 4] = ["browser", "http", "terminal", "game"];
 /// Ways the host can prove a check.
 const PROVERS: [&str; 4] = ["visit", "flow", "tests", "play"];
-
-/// What a new project of a kind starts from.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Defaults {
-    /// Checks every first result has to pass.
-    pub checks: Vec<String>,
-    /// How much room one member at work usually needs.
-    pub memory_gb: Option<f64>,
-}
 
 /// The kinds a project can have, and what is wrong with the ones it adds itself.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -40,8 +30,6 @@ struct BuiltIn {
     prover: &'static str,
     pins: bool,
     runners: &'static [&'static str],
-    checks: &'static [&'static str],
-    memory_gb: f64,
 }
 
 /// The first one is what a project is taken for when nothing says otherwise.
@@ -56,12 +44,6 @@ const BUILT_IN: &[BuiltIn] = &[
         prover: "visit",
         pins: true,
         runners: &["browser"],
-        checks: &[
-            "The first page opens without an error in the console",
-            "The first journey can be finished with the keyboard alone",
-            "The first journey works at 375 and at 1280 pixels",
-        ],
-        memory_gb: 3.0,
     },
     BuiltIn {
         id: "service",
@@ -73,12 +55,6 @@ const BUILT_IN: &[BuiltIn] = &[
         prover: "flow",
         pins: false,
         runners: &["http"],
-        checks: &[
-            "The service starts and answers its health request",
-            "The first request gives the agreed answer",
-            "A request that is not allowed is refused",
-        ],
-        memory_gb: 2.0,
     },
     BuiltIn {
         id: "library",
@@ -90,8 +66,6 @@ const BUILT_IN: &[BuiltIn] = &[
         prover: "tests",
         pins: false,
         runners: &["tests"],
-        checks: &["The first example in the documentation runs as written", "The test suite passes"],
-        memory_gb: 2.0,
     },
     BuiltIn {
         id: "game",
@@ -103,8 +77,6 @@ const BUILT_IN: &[BuiltIn] = &[
         prover: "play",
         pins: true,
         runners: &["godot"],
-        checks: &["The game starts without an error", "The first scene can be played from start to finish"],
-        memory_gb: 3.0,
     },
 ];
 
@@ -147,16 +119,13 @@ struct Written {
     pins: bool,
     #[serde(default)]
     runners: Vec<String>,
-    #[serde(default)]
-    checks: Vec<String>,
-    memory_gb: Option<f64>,
 }
 
 fn tester() -> String {
     "Tester".into()
 }
 
-fn read(text: &str) -> Result<(FactoryKind, Defaults), String> {
+fn read(text: &str) -> Result<FactoryKind, String> {
     let w: Written = toml::from_str(text).map_err(|e| e.message().to_owned())?;
     let plain =
         |id: &str| !id.is_empty() && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
@@ -175,8 +144,7 @@ fn read(text: &str) -> Result<(FactoryKind, Defaults), String> {
     if w.stages.is_empty() || w.title.trim().is_empty() {
         return Err("it needs a title and stages".into());
     }
-    let defaults = Defaults { checks: w.checks, memory_gb: w.memory_gb.filter(|m| *m > 0.0) };
-    let kind = FactoryKind {
+    Ok(FactoryKind {
         id: w.id,
         title: w.title,
         surface: w.surface,
@@ -187,12 +155,11 @@ fn read(text: &str) -> Result<(FactoryKind, Defaults), String> {
         prover: w.prover,
         pins: w.pins,
         runners: w.runners,
-    };
-    Ok((kind, defaults))
+    })
 }
 
 /// A kind file as it was read, or what is wrong with it.
-type Reading = Result<(FactoryKind, Defaults), String>;
+type Reading = Result<FactoryKind, String>;
 
 fn written(root: &Path) -> Vec<(String, Reading)> {
     let folder = root.join(AGREEMENT).join("kinds");
@@ -220,10 +187,10 @@ pub fn load(root: &Path) -> Kinds {
     let mut out = Kinds { kinds: built_in(), problems: Vec::new() };
     for (file, kind) in written(root) {
         match kind {
-            Ok((kind, _)) if out.kinds.iter().any(|k| k.id == kind.id) => {
+            Ok(kind) if out.kinds.iter().any(|k| k.id == kind.id) => {
                 out.problems.push(format!("kinds/{file} is not used: another file describes “{}”.", kind.id));
             }
-            Ok((kind, _)) => out.kinds.push(kind),
+            Ok(kind) => out.kinds.push(kind),
             Err(why) => out.problems.push(format!("kinds/{file} is not used: {why}.")),
         }
     }
@@ -233,14 +200,6 @@ pub fn load(root: &Path) -> Kinds {
 /// [`load`] without its problems.
 pub fn all(root: &Path) -> Vec<FactoryKind> {
     load(root).kinds
-}
-
-/// What a kind starts from; nothing for one that is not known.
-pub fn defaults(root: &Path, id: &str) -> Defaults {
-    if let Some(k) = BUILT_IN.iter().find(|k| k.id == id) {
-        return Defaults { checks: owned(k.checks), memory_gb: Some(k.memory_gb) };
-    }
-    written(root).into_iter().filter_map(|(_, k)| k.ok()).find(|(k, _)| k.id == id).map(|(_, d)| d).unwrap_or_default()
 }
 
 /// The kind of a project. When the project's own description of it is gone, only what does not
@@ -271,7 +230,6 @@ mod tests {
         for k in &kinds {
             assert!(SURFACES.contains(&k.surface.as_str()) && PROVERS.contains(&k.prover.as_str()), "{}", k.id);
             assert_eq!(k.stages.len(), 9, "{}", k.id);
-            assert!(!defaults(Path::new("/nowhere"), &k.id).checks.is_empty());
         }
     }
 
@@ -281,8 +239,7 @@ mod tests {
         let folder = dir.path().join(AGREEMENT).join("kinds");
         std::fs::create_dir_all(&folder).unwrap();
         let good = "id = \"robot\"\ntitle = \"Robot\"\nsurface = \"terminal\"\nsurface_title = \"Terminal\"\n\
-                    product_word = \"On the robot\"\nstages = [\"Idea\", \"Walks\"]\nprover = \"tests\"\n\
-                    checks = [\"It stands up\"]\n";
+                    product_word = \"On the robot\"\nstages = [\"Idea\", \"Walks\"]\nprover = \"tests\"\n";
         std::fs::write(folder.join("robot.toml"), good).unwrap();
         std::fs::write(folder.join("again.toml"), good).unwrap();
         std::fs::write(folder.join("web.toml"), good.replace("robot", "web")).unwrap();
@@ -290,7 +247,6 @@ mod tests {
         let loaded = load(dir.path());
         assert_eq!(loaded.kinds.len(), 5);
         assert_eq!(loaded.problems.len(), 3, "{:?}", loaded.problems);
-        assert_eq!(defaults(dir.path(), "robot").checks, ["It stands up"]);
         assert_eq!(find(&loaded.kinds, "gone").stages, Vec::<String>::new());
     }
 }

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Permission mode, one word</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.w{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 8px;border:0;border-radius:6px;background:none;cursor:pointer;white-space:nowrap;font:inherit;font-weight:500;font-size:12px;color:#b0b3b9}
+.w:hover{background:#2b2d31;color:#dfe1e5}
+.w:focus-visible,.mo:focus-visible{outline:2px solid #3871e1;outline-offset:1px}
+.w.plan{background:#22304a;color:#8fb2fa}.w.plan:hover{background:#28385a}
+.w.bypass{background:#3d3122;color:#e9b366}.w.bypass:hover{background:#4a3a26}
+.mo{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:6px 8px;border-radius:6px;cursor:default}
+.mo:hover{background:#33353b}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9fa2a8}
+</style>
+</helmet>
+<div style="position: relative; width: 1100px; height: 560px; box-sizing: border-box; padding: 32px 40px; background: #26282c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 13px; color: #d1d3d9; display: flex; gap: 40px">
+
+  <div style="width: 470px; flex-shrink: 0; display: flex; flex-direction: column; gap: 14px">
+    <span class="lbl">Now</span>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #191a1c">
+      <span class="w">Opus 5.5 <span style="font-weight: 400; color: #9fa2a8">High</span></span>
+      <span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 6px; background: #3d3122; box-shadow: inset 0 0 0 1px #7a5a2c; color: #e9b366; font-size: 15px">
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"></path></svg>
+        Bypass permissions
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"></path></svg>
+      </span>
+    </div>
+    <span style="font-size: 12px; line-height: 17px; color: #9fa2a8">Two words, a lock, a chevron and an outline: the loudest thing in the composer, and it takes the room the model needs.</span>
+
+    <span class="lbl" style="padding-top: 18px">After · the side chat's message box</span>
+    <div style="position: relative; border-radius: 10px; background: #191a1c; box-shadow: inset 0 0 0 1px #40434a">
+      <div style="height: 54px; padding: 12px 12px 0; box-sizing: border-box; color: #73767c">Reply to Claude</div>
+      <div style="display: flex; align-items: center; gap: 2px; padding: 0 6px 6px">
+        <button type="button" class="w" style="width: 26px; padding: 0; justify-content: center" aria-label="Add context"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></button>
+        <button type="button" class="w" aria-label="Model">Opus 5.5 <span style="font-weight: 400; color: #9fa2a8">High</span></button>
+        <button type="button" class="{{chip.cls}}" onClick="{{toggle}}" aria-haspopup="listbox" aria-expanded="{{openStr}}" aria-label="{{chip.aria}}" title="{{chip.full}} · {{chip.about}}">{{chip.word}}</button>
+        <span style="flex: 1"></span>
+        <span style="width: 26px; height: 26px; border-radius: 6px; background: #3871e1; display: inline-flex; align-items: center; justify-content: center; color: #ffffff"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></span>
+      </div>
+
+      <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+        <div role="listbox" aria-label="Permission mode" style="position: absolute; left: 120px; bottom: 40px; width: 290px; box-sizing: border-box; padding: 6px; border-radius: 10px; background: #2b2d31; border: 1px solid #40434a; box-shadow: 0 12px 28px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 1px">
+          <sc-for list="{{modes}}" as="m" hint-placeholder-count="5">
+            <button class="mo" role="option" aria-selected="{{m.sel}}" onClick="{{m.pick}}" style="background: {{m.bg}}">
+<span style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: {{m.iconBg}}; color: {{m.fg}}">
+                <sc-if value="{{m.iLock}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg></sc-if>
+                <sc-if value="{{m.iEdit}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"></path><path d="M9 4l3 3"></path></svg></sc-if>
+                <sc-if value="{{m.iPlan}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4l1.2 1.2L6 3"></path><path d="M2.5 9.5l1.2 1.2L6 8.5"></path><path d="M8.5 4.2h5M8.5 9.7h5M8.5 13h3"></path></svg></sc-if>
+                <sc-if value="{{m.iAuto}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"></path></svg></sc-if>
+                <sc-if value="{{m.iBypass}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"></path></svg></sc-if>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0"><span style="font-weight: 600; color: {{m.fg}}">{{m.word}}</span><span style="font-size: 12px; color: #9fa2a8">{{m.about}}</span></span>
+              <span style="width: 14px; display: flex; color: #dfe1e5">
+                <sc-if value="{{m.on}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+              </span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+    <span style="font-size: 12px; line-height: 17px; color: #9fa2a8">Click the mode to change it. The menu gives each mode its icon; the chip stays one word.</span>
+  </div>
+
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 14px">
+    <span class="lbl">All five, one word each</span>
+    <div style="display: flex; flex-direction: column; border-radius: 10px; background: #191a1c; overflow: hidden">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 14px; height: 46px; padding: 0 14px; border-bottom: 1px solid #2c2e33">
+          <span style="width: 26px; height: 26px; flex-shrink: 0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; background: {{r.iconBg}}; color: {{r.fg}}">
+                <sc-if value="{{r.iLock}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"></path></svg></sc-if>
+                <sc-if value="{{r.iEdit}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3-8 8H2.5v-3z"></path><path d="M9 4l3 3"></path></svg></sc-if>
+                <sc-if value="{{r.iPlan}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4l1.2 1.2L6 3"></path><path d="M2.5 9.5l1.2 1.2L6 8.5"></path><path d="M8.5 4.2h5M8.5 9.7h5M8.5 13h3"></path></svg></sc-if>
+                <sc-if value="{{r.iAuto}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 1.5L3.5 9h4l-1 5.5L12.5 7h-4z"></path></svg></sc-if>
+                <sc-if value="{{r.iBypass}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"></rect><path d="M5.5 7V5a2.5 2.5 0 0 1 4.9-.7"></path></svg></sc-if>
+              </span>
+          <span style="width: 64px; flex-shrink: 0"><span class="{{r.cls}}" style="cursor: default">{{r.word}}</span></span>
+          <span style="width: 130px; flex-shrink: 0; color: #dfe1e5">{{r.full}}</span>
+          <span style="font-size: 12px; color: #9fa2a8">{{r.about}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 17px; color: #9fa2a8; background: #212326; border: 1px dashed #40434a; border-radius: 8px; padding: 10px 12px">
+      <span style="color: #dfe1e5; font-weight: 600">How it looks</span>
+      <span>The same quiet chip as Model and Main checkout in the Sessions window: one word, no icon, no chevron, no outline. Only two modes get colour: Plan in blue, Bypass in amber, the one that never asks. Ask, Edit and Auto stay grey.</span>
+      <span>The full name and what it does are in the tooltip and the menu. Known modes get a short name from a table; another agent's mode keeps its own name.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":560}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'bypassPermissions', open: true }; }
+  renderVals() {
+    const MODES = [
+      { id: 'default', word: 'Ask', full: 'Default', about: 'Ask before edits and commands' },
+      { id: 'acceptEdits', word: 'Edit', full: 'Accept edits', about: 'Edit files without asking' },
+      { id: 'plan', word: 'Plan', full: 'Plan', about: 'Plan before making changes', cls: 'plan', fg: '#8fb2fa' },
+      { id: 'auto', word: 'Auto', full: 'Auto', about: 'Claude decides what needs asking' },
+      { id: 'bypassPermissions', word: 'Bypass', full: 'Bypass permissions', about: 'Never ask', cls: 'bypass', fg: '#e9b366' }
+    ];
+    const cur = MODES.find((m) => m.id === this.state.mode);
+    const clsOf = (m) => 'w' + (m.cls ? ' ' + m.cls : '');
+    const ICONS = { default: 'iLock', acceptEdits: 'iEdit', plan: 'iPlan', auto: 'iAuto', bypassPermissions: 'iBypass' };
+    const TINT = { plan: '#22304a', bypassPermissions: '#3d3122' };
+    const ic = (m) => ({ iLock: false, iEdit: false, iPlan: false, iAuto: false, iBypass: false, [ICONS[m.id]]: true, iconBg: TINT[m.id] || '#33353b', fg: m.fg || '#c4c6cc' });
+    return {
+      chip: { word: cur.word, full: cur.full, about: cur.about, cls: clsOf(cur), aria: 'Permission mode: ' + cur.full },
+      open: this.state.open,
+      openStr: this.state.open ? 'true' : 'false',
+      toggle: () => this.setState({ open: !this.state.open }),
+      modes: MODES.map((m) => ({ ...ic(m), word: m.word, about: m.about, fg: m.fg || '#dfe1e5',
+        on: m.id === this.state.mode, sel: m.id === this.state.mode ? 'true' : 'false',
+        bg: m.id === this.state.mode ? '#33353b' : 'transparent',
+        pick: () => this.setState({ mode: m.id, open: false }) })),
+      rows: MODES.map((m) => ({ ...ic(m), word: m.word, full: m.full, about: m.about, cls: clsOf(m) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

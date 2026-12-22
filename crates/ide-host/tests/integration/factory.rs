@@ -73,36 +73,41 @@ async function build(s, id, text) {
     if (i > 100) return;
     await new Promise((r) => setTimeout(r, 100));
   }
-  if (text.includes("came back")) {
+  if (text.includes("landed first")) {
     try { git(s, "merge", "-q", "-X", "ours", "main"); } catch {}
   }
   const bad = file.startsWith("src/twice") && !text.includes("came back");
   fs.mkdirSync(path.dirname(path.join(s.cwd, file)), { recursive: true });
   fs.writeFileSync(path.join(s.cwd, file), (bad ? "wrong" : content) + "\n");
-  await board(s, "board_built", { note: "Wrote " + file });
+  // Its test comes with it, and runs with the project's own.
+  const name = "src/" + path.basename(file) + ".test.sh";
+  fs.writeFileSync(path.join(s.cwd, name), `grep -qx ${content} ${file}\n`);
+  const checks = [...text.matchAll(/^- \[(\S+)\]/gm)].map((m) => m[1]);
+  const bare = await board(s, "board_built", { note: "Wrote " + file });
+  if (!bare.failed) throw new Error("handed over without naming its tests");
+  await board(s, "board_built", { note: "Wrote " + file, person: "The word is there.", tests: checks.map((check) => ({ check, test: name })) });
 }
 
 async function test(s, text) {
-  const file = (text.match(/#\d+ write (\S+)/) || [])[1];
-  const word = (text.match(/#\d+ write \S+ (\S+)/) || [])[1];
+  const whole = text.includes("try the whole product");
+  const [, file, word] = text.match(/#\d+ write (\S+) (\S+)/) || [];
   const checks = [...text.matchAll(/^- \[(\S+)\]/gm)].map((m) => m[1]);
-  if (!file) return;
-  const results = [];
-  for (const check of checks) {
-    // The factory's own files are nothing the work changed, on the merged result either.
-    const only = "! git diff --name-only main...HEAD | grep -q '^.openidea/'";
-    const ran = await board(s, "board_check", { checks: [check], command: `grep -qx ${word} ${file} && ${only}` });
-    const proof = [...ran.text.matchAll(/^Proof (\w+)/gm)].map((m) => m[1]);
-    const ok = ran.text.startsWith("It passed");
-    results.push({ check, state: ok ? "passed" : "failed", note: ok ? undefined : `Expected ${word} in ${file}`, proof });
-  }
-  await board(s, "board_result", { results, note: "Looked for the word" });
+  if (!file && !whole) return;
+  // The project's own tests, among them the ones the Builder committed.
+  const ran = await board(s, "board_check", { checks });
+  const proof = [...ran.text.matchAll(/^Proof (\w+)/gm)].map((m) => m[1]);
+  const ok = ran.text.startsWith("It passed");
+  const results = checks.map((check) => ({ check, state: ok ? "passed" : "failed", note: ok ? undefined : `Expected ${word} in ${file}`, proof }));
+  await board(s, "board_result", { results, note: "Looked for the word", person: "It isn't there yet. I'm fixing it." });
 }
 
 async function lead(s, text) {
   const all = await board(s, "board_read", {});
   for (const m of all.text.matchAll(/^Access asked: (\S+) \(revision (\d+)\)/gm)) {
-    await board(s, "board_lead", { action: { type: "answerAccess", grant: m[1], revision: Number(m[2]), answer: "approveUntilHandoff", note: "Needed" } });
+    await board(s, "board_lead", { action: { type: "answerAccess", grant: m[1], revision: Number(m[2]), answer: "approveForTask", note: "Needed" } });
+  }
+  if (process.env.CLOSE && fs.existsSync(process.env.CLOSE) && text.includes("Nothing is planned or being built")) {
+    await board(s, "board_lead", { action: { type: "finishGoal", items: [{ text: "1", tasks: [1] }], note: "Open the file." } });
   }
   for (const m of text.matchAll(/^Message (\S+) from/gm)) {
     await board(s, "board_note", { text: "Seen.", reply_to: m[1] });
@@ -180,6 +185,8 @@ impl Shop {
         git(&root, &["config", "user.name", "Test User"]);
         std::fs::write(root.join("README.md"), "# Shop\n").unwrap();
         std::fs::write(root.join("src/shared.txt"), "one\n").unwrap();
+        let all = "for t in src/*.test.sh; do [ ! -e \"$t\" ] || sh \"$t\" || exit 1; done\n";
+        std::fs::write(root.join("test.sh"), all).unwrap();
         git(&root, &["add", "-A"]);
         git(&root, &["commit", "-q", "-m", "initial"]);
         std::fs::write(base.join("agent.mjs"), AGENT_JS).unwrap();
@@ -188,6 +195,11 @@ impl Shop {
 
     fn hold(&self) -> PathBuf {
         self.base.join("hold")
+    }
+
+    /// While it exists the Lead closes the goal as soon as it is asked for more.
+    fn close(&self) -> PathBuf {
+        self.base.join("close")
     }
 
     fn down(&self) -> PathBuf {
@@ -208,6 +220,7 @@ impl Shop {
         let env = [
             ("TURNS".to_owned(), self.base.join("turns.log").to_string_lossy().into_owned()),
             ("HOLD".to_owned(), self.hold().to_string_lossy().into_owned()),
+            ("CLOSE".to_owned(), self.close().to_string_lossy().into_owned()),
             ("DOWN".to_owned(), self.down().to_string_lossy().into_owned()),
         ];
         let saved = project.agents.save_custom_agent(CustomAgentInput {
@@ -283,6 +296,8 @@ async fn add(factory: &Factory, title: &str) -> u32 {
         parent: None,
         from_message: None,
         findings: false,
+        person_judges: vec![],
+        fixes: vec![],
     };
     let request = FactoryRequest { id: format!("add {title}"), action: FactoryAction::AddTask { task } };
     let receipt = factory.act(Actor::Person, request).await.unwrap();
@@ -405,6 +420,66 @@ async fn work_becomes_a_version_without_the_person() {
     end(host).await;
 }
 
+/// The Lead's word closes nothing: the factory tries the product, the person tries it, and then it
+/// is met.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_goal_is_tried_and_then_given_to_the_person() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    std::fs::write(shop.close(), "").unwrap();
+    let task = add(&factory, "write src/a.txt good").await;
+    let state = until(&shop, &factory, "the question", |s| s.waiting().next().is_some()).await;
+    assert_eq!(state.tasks[&task].card.state, TaskState::Done);
+    assert_eq!(state.tasks.values().filter(|t| t.trial && t.card.state == TaskState::Done).count(), 1);
+    assert!(state.plan.met.is_none());
+
+    let asked = state.waiting().next().unwrap().clone();
+    let why = asked.why.clone().unwrap();
+    let folder = PathBuf::from(why.split('`').nth(1).expect("where to start it"));
+    assert_eq!(std::fs::read_to_string(folder.join("src/a.txt")).unwrap(), "good\n");
+    assert!(why.starts_with("Open the file."), "{why}");
+    let keep = FactoryAction::Decide {
+        decision: asked.id,
+        revision: asked.revision,
+        option: asked.options[0].id.clone(),
+        note: None,
+    };
+    factory.act(Actor::Person, FactoryRequest { id: "keep".into(), action: keep }).await.unwrap();
+    let state = factory.read(State::clone).await.unwrap();
+    assert_eq!(state.plan.met.as_ref().and_then(|m| m.version), Some(1));
+    end(host).await;
+}
+
+/// A command line opens and closes a window on the project just as the factory begins.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_window_that_closes_at_the_start_takes_no_agents_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let shop = Shop::new(dir.path());
+    std::fs::write(shop.hold(), "").unwrap();
+    let host = shop.host().await;
+    shop.activate(&host).await;
+    host.automations.start(&host);
+    let factory = host.factory.required(&host, "main").await.unwrap();
+    let agents = host.project("main").unwrap().agents.clone();
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
+    while !host.factory.uses(&shop.root, &agents) {
+        assert!(tokio::time::Instant::now() < deadline, "the factory has no agents");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    host.close_project("main");
+    assert!(!agents.is_shut(), "the factory's agents went with a window");
+    let task = add(&factory, "write src/a.txt good").await;
+    std::fs::remove_file(shop.hold()).unwrap();
+    let state = until(&shop, &factory, "the version", done(task)).await;
+    assert_eq!(state.versions.len(), 1);
+    assert!(!shop.turns().contains("seat"), "{}", shop.turns());
+    end(host).await;
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_merge_that_fails_goes_back_and_lands_later() {
     let dir = tempfile::tempdir().unwrap();
@@ -429,7 +504,7 @@ async fn a_merge_that_fails_goes_back_and_lands_later() {
     let factory = host.factory.required(&host, "main").await.unwrap();
     let state = until(&shop, &factory, "the landing", done(task)).await;
     let card = &state.tasks[&task];
-    assert_eq!((card.candidates[0].state, card.card.returns), (CandidateState::Returned, 1), "{:?}", card.candidates);
+    assert_eq!((card.candidates[0].state, card.card.returns), (CandidateState::Returned, 0), "{:?}", card.candidates);
     assert_eq!(git(&shop.root, &["show", "main:src/shared.txt"]), "good");
     assert_eq!(landings(&shop), 1);
     end(host).await;

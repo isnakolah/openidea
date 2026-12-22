@@ -16,6 +16,7 @@ import { editorsFor, registerEditorContribution } from "@/editor/api";
 import {
   editorService,
   notifications,
+  onMergeResolved,
   provideChangesViewSelection,
   registerEditorKind,
   registerMenuGroup,
@@ -57,7 +58,7 @@ import {
   useBranchesPopup,
 } from "./BranchWidget";
 import { SyncCommitsPopupHost } from "./SyncCommitsPopup";
-import { clearUnstashConflictNotices, showConflictsDialog } from "./conflictsUi";
+import { clearUnstashConflictNotices, mergeResolved, showConflictsDialog } from "./conflictsUi";
 import { registerCompareActions } from "./compare";
 import { activateDiffViewer } from "./diffViewer";
 import { installDiffEditorHost } from "./DiffWindow";
@@ -70,6 +71,7 @@ import { DIRECTORY_COMPARE_KIND, directoryCompareTitle, type DirectoryCompareDat
 import { SELECTION_HISTORY_KIND, type SelectionHistoryData } from "./selectionHistoryKind";
 import { registerLocalHistoryActions } from "./localHistoryActions";
 import { MERGE_KIND, type MergeData } from "./mergeKind";
+import { installMergeTabSync } from "./mergeSync";
 import { registerMergeActions } from "./mergeActions";
 import { baseName, stripSlash } from "./model";
 import { installCommitChecks } from "./commitChecks";
@@ -82,6 +84,7 @@ import { registerWorktreeIncludeEditor } from "./worktreeInclude";
 import { activate as activateConflictMarkers } from "./conflictMarkers";
 import { MergeRebaseWidget } from "./MergeRebaseWidget";
 import { installFileConfirmations } from "./confirmations";
+import { installIgnoredAdditions } from "./ignoredAdditions";
 import { installIncomingCheck } from "./incoming";
 import { closeLogTab, installGitLog, selectGitTab, useGitLog } from "./logStore";
 import { installSvnToolWindow } from "./svnWorkingCopies";
@@ -453,7 +456,9 @@ export function activate(): () => void {
     installSubmoduleNotice(),
     installUnavailableReposNotice(),
     clearUnstashConflictNotices,
+    onMergeResolved((path) => void mergeResolved(path)),
     installOperationNoticeExpiry(() => resolvedNoticeRepo),
+    installMergeTabSync(),
     installRootSync(),
     installGitLog(),
     installSvnToolWindow(),
@@ -482,6 +487,7 @@ export function activate(): () => void {
         .map(stripSlash);
     }),
     installFileConfirmations(),
+    installIgnoredAdditions(),
     installDiffEditorHost(),
     auxiliaryWindow() === null ? installInclusionSync(null) : () => {},
     // Settings › Git › Sign-off commit: the default of Commit Options › Sign-off Commit.

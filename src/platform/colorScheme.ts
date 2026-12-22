@@ -85,6 +85,12 @@ const py = (
   defaults: Pick<AttributeDef, "defaultBold" | "defaultItalic" | "defaultEffect"> = {},
 ): AttributeDef => ({ ...syn(id, name, ["Python"], token, defaults), language: "Python" });
 
+/** A JSON page attribute: language-scoped, so its overrides apply to JSON editors only. */
+const json = (id: string, name: string, token: string, inherit?: string): AttributeDef => ({
+  ...syn(id, name, ["JSON"], token, inherit ? { inherit } : {}),
+  language: "JSON",
+});
+
 /** IDEA-style attribute tree: General, Language Defaults, then languages. */
 const BASE_ATTRIBUTES: readonly AttributeDef[] = [
   { id: "text", name: "Default text", path: ["General", "Text"], fg: "--fg-editor", bg: "--bg-editor" },
@@ -469,6 +475,19 @@ const BASE_ATTRIBUTES: readonly AttributeDef[] = [
   syn("sql.column", "Column", ["SQL"], "sql-column", { inherit: "property" }),
   syn("sql.parameter", "Parameter", ["SQL"], "sql-parameter", { inherit: "number" }),
   syn("sql.comment", "Comment", ["SQL"], "sql-comment", { inherit: "comment" }),
+  // IntelliJ's JSON page (JsonSyntaxHighlighterFactory): punctuation and property keys have colours of
+  // their own, unset they keep the Language Defaults' punctuation and property; the rest shadow the
+  // Language Defaults token inside JSON editors only.
+  json("jsonBraces", "Braces", "json-braces", "punct"),
+  json("jsonBrackets", "Brackets", "json-brackets", "punct"),
+  json("jsonColon", "Colon", "json-colon", "punct"),
+  json("jsonComma", "Comma", "json-comma", "punct"),
+  json("jsonKeyword", "Keyword", "keyword"),
+  json("jsonNumber", "Number", "number"),
+  json("jsonPropertyKey", "Property key", "json-property-key", "property"),
+  json("jsonString", "String", "string"),
+  json("jsonValidEscape", "Valid escape sequence", "escape"),
+  json("jsonInvalidEscape", "Invalid escape sequence", "invalid"),
 ];
 
 const JS = "JavaScript and TypeScript";
@@ -484,8 +503,8 @@ const SCHEME_LANGUAGES = {
   rust: "Rust",
   sql: "SQL",
 } as const;
-/** Languages that scope their overrides into a per-language editor block; Python ships its own attributes. */
-const SCHEME_LANGUAGE_SCOPES = { ...SCHEME_LANGUAGES, python: "Python", scala: "Scala" } as const;
+/** Languages that scope their overrides into a per-language editor block; Python and JSON ship their own attributes. */
+const SCHEME_LANGUAGE_SCOPES = { ...SCHEME_LANGUAGES, json: "JSON", python: "Python", scala: "Scala" } as const;
 /** `data-language` of the editors a page styles, where they are not the page's own name. */
 const SCHEME_EDITORS: Record<string, readonly string[]> = {
   [JS]: ["JavaScript", "JSX", "TypeScript", "TSX", "Angular TypeScript", "Svelte"],
@@ -633,6 +652,13 @@ export const ATTRIBUTES: readonly AttributeDef[] = [
   )
     .filter(([id]) => !OWN_IDS.has(`sql.${id}`))
     .map(([id, name, token, inherit]) => ({ ...syn(`sql.${id}`, name, ["SQL"], token, { inherit }), language: "SQL" })),
+  {
+    ...syn("java.staticMethodCall", "Identifiers › Static method call", ["Java"], "java-static-method-call", {
+      inherit: "function-call",
+      defaultItalic: true,
+    }),
+    language: "Java",
+  },
   // IntelliJ's Java › Class Fields: unset, each keeps the Language Defaults instance / static field style.
   ...(
     [
@@ -1521,6 +1547,8 @@ const italicFromCss = (value: string | undefined): boolean | undefined => {
 export function inheritChain(attr: AttributeDef, suffix = ""): string[] {
   // A doc comment has its own colours and effects but sits inside the block comment's font.
   if (attr.token === "doc-comment" && (suffix === "-bold" || suffix === "-italic")) return ["doc-comment", "comment"];
+  // Static calls take their colour from Function call, but their italic from Static symbol.
+  if (attr.token === "java-static-method-call" && suffix === "-italic") return [attr.token, "static"];
   const chain = attr.token ? [attr.token] : [];
   for (let parent = attr.inherit; parent && !chain.includes(parent);) {
     chain.push(parent);

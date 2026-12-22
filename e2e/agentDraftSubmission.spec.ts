@@ -80,7 +80,6 @@ async function prepare(page: Page, home: boolean, failure: boolean) {
         entries: new Map([[task.id, []]]),
         composers: new Map(),
         draft: { provider: "codex", config: {}, isolation: "local", base: null },
-        sessionLocation: "editor",
       });
       if (home) store.openHome();
       else store.openTask(task.id);
@@ -107,7 +106,7 @@ for (const home of [false, true]) {
         if (edited) await box.fill("next unsent prompt");
         await page.evaluate(() => document.dispatchEvent(new Event("test:agent-ack")));
         if (home && !failure) {
-          await expect(page.getByRole("tab", { name: "Draft acknowledgement" })).toBeVisible();
+          await expect(page.getByRole("region", { name: "Draft acknowledgement", exact: true })).toBeVisible();
           await page.evaluate(async () => {
             const storePath = "/src/features/agents/store.ts";
             (await import(storePath)).openHome();
@@ -160,7 +159,7 @@ test("short prompts fit before and after a completed agent exchange", async ({ w
   await page.getByRole("button", { name: "Start", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-submitted-prompt", /Reply with OK/);
   await page.evaluate(() => document.dispatchEvent(new Event("test:agent-ack")));
-  await expect(page.getByRole("tab", { name: task.title })).toBeVisible();
+  await expect(page.getByRole("region", { name: task.title, exact: true })).toBeVisible();
   await page.evaluate(async (id) => {
     const storePath = "/src/features/agents/store.ts";
     const { useAgents } = await import(storePath);
@@ -179,13 +178,6 @@ test("short prompts fit before and after a completed agent exchange", async ({ w
   await expect(page.getByText("OK", { exact: true })).toBeVisible();
   await expect.poll(overflow).toEqual({ x: 0, y: 0 });
 
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
-  // New Agent Task opens Sessions; again while it is open, the full page.
-  await page
-    .getByRole("region", { name: "Agents" })
-    .getByRole("button", { name: "New Agent Task", exact: true })
-    .click();
-  await page.getByRole("dialog", { name: "Sessions" }).waitFor();
   await page.keyboard.press("Meta+Shift+I");
   await expect(box.locator(".cm-placeholder")).toBeVisible();
   await expect(scroller).toHaveCSS("overflow-x", "hidden");

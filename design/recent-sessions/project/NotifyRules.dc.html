@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>When news may interrupt you</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border-radius:10px;box-shadow:inset 0 0 0 1px #33353b}
+.t th,.t td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid #2c2e33;font-size:13px;line-height:18px;color:#d1d3d9}
+.t thead th{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9fa2a8;background:#212326;padding:10px 14px}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:0}
+</style>
+</helmet>
+<div style="width: 1000px; height: 620px; box-sizing: border-box; padding: 36px 40px; background: #191a1c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; color: #d1d3d9; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; flex-direction: column; gap: 6px">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 600; color: #dfe1e5">When news may interrupt you</h1>
+    <p style="margin: 0; font-size: 13px; line-height: 19px; color: #9fa2a8; max-width: 760px">Nothing floats over your code, and nothing hides: what you started shows right away, written as a sentence with its fix as a button. Everything still lands in the bell's history.</p>
+  </div>
+  <table class="t" style="width: 920px">
+    <thead><tr><th scope="col" style="width: 30%">News</th><th scope="col" style="width: 12%">Tier</th><th scope="col" style="width: 30%">Where it shows</th><th scope="col" style="width: 28%">When</th></tr></thead>
+    <tbody>
+<tr><th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #dfe1e5; font-weight: 600">Something you started failed</span><span style="color: #9fa2a8; font-weight: 400; font-size: 12px">Build, run, tests, push</span></div></th><td><span style="display: inline-block; padding: 1px 8px; border-radius: 10px; background: #3a2527; color: #f57e84; font-size: 12px; font-weight: 600">Speak</span></td><td>Tinted in the status bar; click opens the file at the line</td><td>Right away; stays until you handle or dismiss it</td></tr>
+<tr><th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #dfe1e5; font-weight: 600">Something you started finished</span><span style="color: #9fa2a8; font-weight: 400; font-size: 12px">Tests passed, push done, update installed</span></div></th><td><span style="display: inline-block; padding: 1px 8px; border-radius: 10px; background: #243429; color: #8cc79f; font-size: 12px; font-weight: 600">Mention</span></td><td>In the status bar, grey</td><td>Right away; the line fades after 10 s untouched</td></tr>
+<tr><th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #dfe1e5; font-weight: 600">Something is running</span><span style="color: #9fa2a8; font-weight: 400; font-size: 12px">Build, indexing, a long test run</span></div></th><td><span style="display: inline-block; padding: 1px 8px; border-radius: 10px; background: #22304a; color: #8fb2fa; font-size: 12px; font-weight: 600">Show</span></td><td>Progress in the status bar</td><td>While it runs; gone when done</td></tr>
+<tr><th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #dfe1e5; font-weight: 600">Worth knowing, no hurry</span><span style="color: #9fa2a8; font-weight: 400; font-size: 12px">SDK or plugin update, tip, new version</span></div></th><td><span style="display: inline-block; padding: 1px 8px; border-radius: 10px; background: #33353b; color: #c4c6cc; font-size: 12px; font-weight: 600">Keep</span></td><td>Bell only</td><td>Whenever you open it</td></tr>
+<tr><th scope="row"><div style="display: flex; flex-direction: column; gap: 2px"><span style="color: #dfe1e5; font-weight: 600">You already know</span><span style="color: #9fa2a8; font-weight: 400; font-size: 12px">Indexing started, file saved</span></div></th><td><span style="display: inline-block; padding: 1px 8px; border-radius: 10px; background: #2a2b2e; color: #9fa2a8; font-size: 12px; font-weight: 600">Drop</span></td><td>Nowhere</td><td>Never</td></tr>
+    </tbody>
+  </table>
+  <p style="margin: 0; font-size: 12px; line-height: 18px; color: #9fa2a8">News never takes keyboard focus, so a keystroke in flight still lands in the editor. Do Not Disturb (bell menu) holds Mention; Speak still shows.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":620}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
