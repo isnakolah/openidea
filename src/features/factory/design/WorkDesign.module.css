@@ -1,0 +1,564 @@
+.work {
+  display: flex;
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--fg);
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  container-type: inline-size;
+}
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 24px;
+  color: var(--fg-secondary);
+  text-align: center;
+}
+.empty > svg {
+  color: var(--fg-faint);
+}
+.empty b {
+  color: var(--fg-strong);
+  font-weight: 400;
+}
+.empty p {
+  max-width: 320px;
+  margin: 0;
+  text-wrap: pretty;
+}
+.grow {
+  flex: 1;
+}
+.dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warning);
+}
+
+/* The designs */
+
+.list {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 232px;
+  padding: 6px;
+  overflow: hidden auto;
+  border-right: 1px solid var(--border);
+}
+.list ul {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.row:hover {
+  background: var(--bg-tree-hover);
+}
+.row[aria-current] {
+  background: var(--bg-tree-selected-inactive);
+}
+.name {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 16px;
+}
+.name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name > .standing {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.name > .waiting {
+  color: var(--warning);
+}
+.ref {
+  flex: none;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-tiny);
+}
+.more {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
+  padding-top: 6px;
+}
+
+/* One design */
+
+.viewer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  min-height: 40px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--border);
+}
+.head h2 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.task {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+}
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.steps li + li::before {
+  width: 12px;
+  height: 1px;
+  background: var(--border-strong);
+  content: "";
+}
+.steps button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-toolbar-button);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  white-space: nowrap;
+}
+.steps button:hover {
+  background: var(--bg-toolbar-hover);
+}
+.steps button[aria-current] {
+  background: var(--bg-toolbar-pressed);
+  color: var(--fg-strong);
+}
+.steps button[aria-disabled] {
+  color: var(--fg-secondary);
+}
+.steps svg {
+  --icon-color: var(--success);
+
+  color: var(--success);
+}
+.rule {
+  flex: none;
+  width: 1px;
+  height: 16px;
+  margin: 0 4px;
+  background: var(--border-strong);
+}
+.zoom {
+  flex: none;
+  width: 40px;
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ask {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  margin: 0;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--border-feedback-warning);
+  background: var(--bg-feedback-warning);
+}
+.ask b {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  color: var(--fg-strong);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ask span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--fg-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The stage */
+
+.room {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-frame);
+}
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: 24px;
+  overflow: auto;
+}
+/* Centred by its margins: what is larger than the stage can be scrolled to on every side. */
+.parts {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  margin: auto;
+}
+.level {
+  align-items: flex-start;
+}
+.column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+.drawing {
+  position: relative;
+  display: block;
+  flex: none;
+}
+.paper {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-control);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+.phone {
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px var(--border-strong),
+    0 0 0 6px var(--bg-elev);
+}
+.shot {
+  inset: 0;
+  overflow: hidden auto;
+}
+.shot img {
+  display: block;
+  width: 100%;
+}
+.missing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 160px;
+  min-height: 120px;
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-control);
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+  text-align: center;
+}
+.caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+  max-width: 250px;
+  min-height: 56px;
+  text-align: center;
+  text-wrap: pretty;
+}
+.caption b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-1-5);
+  color: var(--fg-strong);
+  font-weight: 600;
+}
+.caption > span {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+}
+.good,
+.bad {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 28px;
+  color: var(--success);
+}
+.bad {
+  color: var(--warning);
+}
+.change {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+}
+.change > span {
+  flex: none;
+  color: var(--fg-secondary);
+}
+.change > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Notes */
+
+.pin {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px 10px 10px 2px;
+  background: var(--accent);
+  color: var(--fg-on-accent);
+  font: inherit;
+  font-size: var(--fs-tiny);
+  font-weight: 600;
+  line-height: 1;
+}
+.pin[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2px var(--bg-island),
+    0 0 0 4px var(--accent);
+}
+.pinDone {
+  background: var(--fg-muted);
+}
+.pinNew {
+  pointer-events: none;
+}
+.spot {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  cursor: crosshair;
+}
+.side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 280px;
+}
+.verdict {
+  width: 200px;
+}
+.verdict p {
+  margin: 0;
+  outline: none;
+}
+.verdict > span {
+  color: var(--fg-secondary);
+  font-size: var(--fs-small);
+  text-wrap: pretty;
+}
+.verdict > button {
+  align-self: flex-start;
+}
+.differences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 0 16px;
+}
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 280px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--bg-island);
+}
+.notes li[data-open] {
+  border-color: var(--accent);
+}
+.mark {
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 12px 12px 12px 3px;
+  background: none;
+  font: inherit;
+}
+.thread {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+.hint {
+  margin: 0;
+  color: var(--fg-secondary);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+.other {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: 8px;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+.other:hover {
+  background: var(--bg-toolbar-hover);
+}
+.other > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.other b {
+  font-weight: 400;
+}
+.other span span {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+.thumb {
+  position: relative;
+  display: block;
+  flex: none;
+  opacity: 0.7;
+}
+.brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: 300px;
+  color: var(--fg-secondary);
+  text-wrap: pretty;
+}
+.brief h3 {
+  margin: 0;
+  color: var(--fg-strong);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+.brief p {
+  margin: 0;
+}
+.brief ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 0 0 16px;
+}
+.from {
+  color: var(--fg-muted);
+  font-size: var(--fs-small);
+}
+
+.row:focus-visible,
+.steps button:focus-visible,
+.pin:focus-visible,
+.mark:focus-visible,
+.other:focus-visible,
+.spot:focus-visible,
+.verdict p:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Beside a wide tool window: a shorter list, and the words under the designs. */
+@container (max-width: 860px) {
+  .list {
+    width: 176px;
+  }
+  .parts {
+    flex-wrap: wrap;
+  }
+}
