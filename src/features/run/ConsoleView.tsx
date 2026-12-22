@@ -41,7 +41,7 @@ import {
 import type { ConsoleLine, ConsoleModel } from "./console";
 import { findOutputLinks, type FileTarget, type OutputLink } from "./links";
 import { debugConsoleUrl, findByName, openTarget, openUrl } from "./navigate";
-import { mergeSegmentLinks, segmentLine, type SegmentLink, type SegmentMark } from "./segments";
+import { joinLink, mergeSegmentLinks, segmentLine, type SegmentLink, type SegmentMark } from "./segments";
 import styles from "./Run.module.css";
 import { useConsoleSelection } from "@/ui/useConsoleSelection";
 import { useConsoleVirtualizer } from "@/ui/useConsoleVirtualizer";
@@ -118,7 +118,8 @@ const Line = memo(
     const spans = semantic ? colorPlainSpans(ruledSpans, sql) : ruledSpans;
     const { links: outputLinks, frame } = lineLinks(line);
     const links = line.kind === "system" ? [] : mergeSegmentLinks(outputLinks, pluginLinks);
-    const segments = segmentLine(spans, links, marks);
+    const pieces = segmentLine(spans, links, marks);
+    const segments = frame ? joinLink(pieces, (l) => l.kind === "file" && l.target === frame) : pieces;
     const activate = (e: MouseEvent, link: SegmentLink) => {
       e.preventDefault();
       if (e.currentTarget.ownerDocument.getSelection()?.toString()) return;

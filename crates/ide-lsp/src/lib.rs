@@ -5173,12 +5173,13 @@ impl LspManager {
             // Roslyn reruns its source generators only when asked; sent after the file changes, which
             // arrive first on the same connection, so the generators read the files as they are now.
             let regenerate = regenerate.filter(|_| s.name == roslyn::NAME);
+            let server = s.name.clone();
             let refresh_generators = || {
                 if let Some(force) = regenerate
                     && let Err(e) =
                         run.peer.notify(roslyn::REFRESH_SOURCE_GENERATORS, json!({ "forceRegeneration": force }))
                 {
-                    tracing::debug!("{}: refresh source generators: {e}", s.name);
+                    tracing::debug!("{server}: refresh source generators: {e}");
                 }
             };
             if changes.is_empty() {
