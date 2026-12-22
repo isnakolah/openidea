@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>News in the status bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+.nb{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;cursor:default;border-radius:6px}
+.nb:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
+.nb-ghost:hover{background:#2e2f30}
+.nb-link{all:unset;cursor:default;color:#71a1fe;border-radius:4px}
+.nb-link:hover{color:#92b7ff;text-decoration:underline}
+.nb-link:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
+.e{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.dot{all:unset;height:6px;border-radius:3px;cursor:default;transition:width .15s}.dot:focus-visible{outline:2px solid #3871e1;outline-offset:2px}
+@keyframes arrive{from{transform:translateY(6px);opacity:0}to{transform:none;opacity:1}}.arrive{animation:arrive .22s ease-out}
+@keyframes spn{to{transform:rotate(360deg)}}.spn{transform-origin:8px 8px;animation:spn .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.arrive,.spn{animation:none}.dot{transition:none}}
+</style>
+</helmet>
+<div style="width: 1000px; height: 620px; box-sizing: border-box; position: relative; overflow: hidden; background: #26282c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 13px; color: #d1d3d9; display: flex; flex-direction: column">
+  <div style="height: 44px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 14px; box-sizing: border-box">
+    <div style="display: flex; gap: 8px" aria-hidden="true"><span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span><span style="width: 12px; height: 12px; border-radius: 50%; background: #40434a"></span></div>
+    <span style="color: #dfe1e5; font-weight: 600">vertical-slice-template</span>
+    <span style="color: #9fa2a8; font-size: 12px">main</span>
+    <span style="flex-grow: 1"></span>
+    <div role="toolbar" aria-label="Sessions" style="display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 2px; border-radius: 8px; background: #191a1c; box-shadow: inset 0 0 0 1px #33353b">
+<button class="nb nb-ghost" aria-label="Formal verification implementation. Sessions" style="width: 200px; height: 28px; padding: 0 6px 0 8px; color: #dfe1e5"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="#6db083" stroke-width="1.4"></circle><path d="M5.2 8.2l2 2 3.6-3.8" stroke="#6db083" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600">Formal verification implementation</span><span style="display: flex; color: #8c8f95"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button>
+<span style="width: 1px; height: 16px; background: #40434a; margin: 0 2px" aria-hidden="true"></span>
+<button class="nb nb-ghost" aria-label="Roles: list roles task and tests. Needs you. ⌃⌥1" style="position: relative; width: 28px; height: 28px; justify-content: center; background: #3a3022"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></button>
+<button class="nb nb-ghost" aria-label="Ideas from OrdersService. Finished, unread. ⌃⌥2" style="position: relative; width: 28px; height: 28px; justify-content: center; background: transparent"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg><span style="position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #548af7; box-shadow: 0 0 0 1.5px #191a1c" aria-hidden="true"></span></button>
+<button class="nb nb-ghost" aria-label="API flows: onboarding and members. Running. ⌃⌥3" style="position: relative; width: 28px; height: 28px; justify-content: center; background: transparent"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></button>
+<button class="nb nb-ghost" aria-label="All recent sessions" style="position: relative; width: 28px; height: 28px; justify-content: center; color: #b0b3b9"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="3" cy="7" r="1.2" fill="currentColor"></circle><circle cx="7" cy="7" r="1.2" fill="currentColor"></circle><circle cx="11" cy="7" r="1.2" fill="currentColor"></circle></svg><span style="position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: #d59637; box-shadow: 0 0 0 1.5px #191a1c" aria-hidden="true"></span></button>
+<span style="width: 1px; height: 16px; background: #40434a; margin: 0 2px" aria-hidden="true"></span>
+<button class="nb nb-ghost" aria-label="New session" title="New Session ⌥⇧N" style="width: 28px; height: 28px; justify-content: center; color: #ced0d6"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></button>
+</div>
+    <span style="flex-grow: 1"></span>
+    <span style="width: 120px"></span>
+  </div>
+  <div style="flex-grow: 1; min-height: 0; display: flex; gap: 6px; padding: 0 6px">
+    <div style="width: 36px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px">
+      <span style="position: relative; width: 28px; height: 28px; border-radius: 6px; background: #33353b; display: flex; align-items: center; justify-content: center; color: #ced0d6"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h4.5l1.3 1.5H14V12.5H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></span><span style="position: relative; width: 28px; height: 28px; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center; color: #ced0d6"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><circle cx="5" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><circle cx="11" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><path d="M5 5.6v4.8M11 8.6c0 2-6 1-6 1.8" fill="none" stroke="currentColor" stroke-width="1.3"></path></svg></span>
+    </div>
+        <div style="flex-grow: 1; min-width: 0; border-radius: 10px; background: #191a1c; display: flex; flex-direction: column; overflow: hidden">
+      <div style="display: flex; align-items: stretch; border-bottom: 1px solid #26282c; font-size: 12px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><span style="display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px; color: {{t.fg}}; box-shadow: {{t.line}}"><span class="m" style="font-size: 11.5px">{{t.name}}</span><sc-if value="{{t.err}}" hint-placeholder-val="{{ false }}"><span style="width: 6px; height: 6px; border-radius: 50%; background: #f57e84" aria-hidden="true"></span></sc-if></span></sc-for></div>
+      <div aria-label="{{file}}" style="padding: 12px 0; display: flex; flex-direction: column; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 21px">
+  <sc-for list="{{lines}}" as="l" hint-placeholder-count="14">
+    <div style="display: flex; align-items: baseline; background: {{l.bg}}; box-shadow: {{l.edge}}">
+      <span style="width: 44px; flex-shrink: 0; padding-right: 14px; box-sizing: border-box; text-align: right; color: {{l.numFg}}">{{l.n}}</span>
+      <span style="white-space: pre; color: #bcbec4; text-decoration: {{l.squiggle}}; text-decoration-skip-ink: none; text-underline-offset: 3px">{{l.text}}</span>
+    </div>
+    <sc-if value="{{l.msg}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; align-items: center; gap: 10px; margin: 2px 0 4px 44px; padding: 5px 10px; width: fit-content; border-radius: 6px; background: #2d2224; box-shadow: inset 0 0 0 1px #5a3337; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 12px; line-height: 17px">
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f57e84"></circle><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#191a1c" stroke-width="1.7" stroke-linecap="round"></path></svg><span style="color: #f0b6b9">{{l.msg}}</span><button class="nb-link" onClick="{{lineFix}}" style="font-size: 12px">Fix with Claude</button>
+      </div>
+    </sc-if>
+  </sc-for>
+</div>
+    </div>
+    <div style="width: 36px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px">
+      <span style="position: relative; width: 28px; height: 28px; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center; color: #ced0d6"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12M3.8 3.8l8.4 8.4M12.2 3.8l-8.4 8.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></span><span style="position: relative; width: 28px; height: 28px; border-radius: 6px; background: transparent; display: flex; align-items: center; justify-content: center; color: #ced0d6"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 11V7a4 4 0 0 1 8 0v4l1 1.5H3z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path><path d="M6.5 14h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"></path></svg></span>
+    </div>
+  </div>
+  <div style="height: 32px; flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 10px; font-size: 12px; color: #9fa2a8">
+    <sc-if value="{{showNews}}" hint-placeholder-val="{{ true }}">
+  <div class="arrive" role="status" aria-live="polite" onWheel="{{wheel}}" onMouseEnter="{{peekOn}}" onMouseLeave="{{peekOff}}" style="display: flex; align-items: center; gap: 4px; height: 26px; min-width: 0; max-width: 700px; padding: 0 4px 0 0; border-radius: 7px; background: {{cur.bg}}; box-shadow: inset 3px 0 0 {{cur.accent}}, inset 0 0 0 1px {{cur.edge}}">
+    <button class="nb" onClick="{{cur.open}}" onFocus="{{peekOn}}" aria-label="{{cur.aria}}" style="height: 26px; min-width: 0; padding: 0 6px 0 11px; gap: 8px; color: #dfe1e5">
+      <span style="display: flex; flex-shrink: 0"><sc-if value="{{cur.err}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f57e84"></circle><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#191a1c" stroke-width="1.7" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.warn}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.run}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path class="spn" d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.ok}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if></span>
+      <span style="font-weight: 600; flex-shrink: 0; color: {{cur.headFg}}">{{cur.head}}</span>
+      <span class="e" style="color: #dfe1e5; text-decoration: {{cur.strike}}">{{cur.body}}</span>
+      <span class="m" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 4px; background: rgba(0,0,0,0.25); color: #c4c6cc; font-size: 11px"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 1.5h5.5L13 5v9.5H4z"></path><path d="M9.5 1.5V5H13"></path></svg>{{cur.where}}</span>
+    </button>
+    <sc-if value="{{multi}}" hint-placeholder-val="{{ true }}">
+      <span role="group" aria-label="{{dotsLabel}}" style="display: inline-flex; align-items: center; gap: 3px; padding: 0 4px">
+        <sc-for list="{{dots}}" as="d" hint-placeholder-count="3"><button class="dot" onClick="{{d.go}}" aria-label="{{d.label}}" aria-current="{{d.cur}}" style="width: {{d.w}}; background: {{d.c}}; opacity: {{d.op}}"></button></sc-for>
+      </span>
+    </sc-if>
+    <button class="nb nb-ghost" onClick="{{hide}}" aria-label="Hide until something new" title="Hide until something new" style="width: 20px; height: 20px; justify-content: center; color: #9fa2a8"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path></svg></button>
+  </div>
+</sc-if>
+<sc-if value="{{showCount}}" hint-placeholder-val="{{ false }}">
+  <button class="nb nb-ghost" onClick="{{unhide}}" aria-label="{{countLabel}}" style="height: 22px; padding: 0 6px; gap: 6px; color: #f57e84; font-size: 12px"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f57e84"></circle><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#191a1c" stroke-width="1.7" stroke-linecap="round"></path></svg><span>{{count}}</span></button>
+</sc-if>
+<span class="e">{{crumb}}</span>
+    <span style="flex-grow: 1"></span>
+    
+    <span>{{caret}}</span><span>LF</span><span>UTF-8</span>
+  </div>
+  <sc-if value="{{peek}}" hint-placeholder-val="{{ true }}">
+  <div role="dialog" aria-label="{{cur.aria}}" onMouseEnter="{{peekOn}}" onMouseLeave="{{peekOff}}" style="position: absolute; left: 10px; bottom: 36px; width: 520px; box-sizing: border-box; border-radius: 10px; background: #2b2d31; border: 1px solid #40434a; box-shadow: 0 -10px 30px rgba(0,0,0,0.45); overflow: hidden">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px 8px">
+      <sc-if value="{{cur.err}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f57e84"></circle><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="#191a1c" stroke-width="1.7" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.warn}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.run}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path class="spn" d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if><sc-if value="{{cur.ok}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+      <span style="font-weight: 600; color: {{cur.headFg}}">{{cur.head}}</span>
+      <span class="m" style="font-size: 11.5px; color: #9fa2a8">{{cur.path}}</span>
+      <span style="flex: 1"></span>
+      <span style="font-size: 11px; color: #9fa2a8">{{cur.ago}}</span>
+    </div>
+    <div style="margin: 0 12px; padding: 6px 0; border-radius: 6px; background: #191a1c; font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace; font-size: 12px; line-height: 20px">
+      <sc-for list="{{peekLines}}" as="l" hint-placeholder-count="3">
+        <div style="display: flex; background: {{l.bg}}; box-shadow: {{l.edge}}"><span style="width: 40px; flex-shrink: 0; padding-right: 12px; box-sizing: border-box; text-align: right; color: {{l.numFg}}">{{l.n}}</span><span style="white-space: pre; overflow: hidden; color: #bcbec4; text-decoration: {{l.squiggle}}; text-decoration-skip-ink: none; text-underline-offset: 3px">{{l.text}}</span></div>
+      </sc-for>
+    </div>
+    <div style="padding: 8px 12px 0; font-size: 12.5px; line-height: 18px; color: #f0b6b9">{{cur.body}}</div>
+    <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px 12px">
+      <button class="nb" onClick="{{cur.fix}}" style="height: 28px; padding: 0 12px; background: #3871e1; color: #ffffff; font-size: 12.5px">Fix with Claude</button>
+      <button class="nb nb-ghost" onClick="{{cur.open}}" style="height: 28px; padding: 0 10px; color: #dfe1e5; font-size: 12.5px; box-shadow: inset 0 0 0 1px #4b4e55">Open <span style="color: #9fa2a8; font-size: 11px">↵</span></button>
+      <span style="flex: 1"></span>
+      <span style="font-size: 11.5px; color: #9fa2a8">Scroll or F2 for the next</span>
+    </div>
+  </div>
+</sc-if><div style="position: absolute; right: 60px; top: 300px; width: 330px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 17px; color: #9fa2a8; background: #212326; border: 1px dashed #40434a; border-radius: 8px; padding: 10px 12px">
+  <span style="color: #dfe1e5; font-weight: 600">How it behaves</span>
+  <span>News slides into the status bar where the file path is, with a coloured edge. The dots show what is waiting, by severity; scroll over it, click a dot, or F2 / ⇧F2.</span>
+  <span>Hover shows the code around the error, so you can tell what it is without opening anything. Click opens the file at the line.</span>
+  <span>Fix with Claude turns it blue while Claude works, then green when the error is gone, and it leaves on its own.</span>
+  <button class="nb-link" onClick="{{reset}}" style="align-self: flex-start">Replay</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1000,"height":620}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { i: 0, opened: null, hidden: false, peek: false, phase: {} }; }
+  renderVals() {
+    const FILES = {
+      'ListRolesHandler.cs': { path: 'src › Features › Roles › ListRolesHandler.cs', start: 1, code: [
+        'namespace Api.Features.Roles;', '', 'public sealed class ListRolesHandler(AppDb db)', '{',
+        '    public async Task<IReadOnlyList<RoleDto>> Handle(ListRoles q, CancellationToken ct)', '    {',
+        '        return await db.Roles', '            .OrderBy(r => r.Name)', '            .Select(r => new RoleDto(r.Id, r.Name))',
+        '            .ToListAsync(ct);', '    }', '}'] },
+      'OrderValidator.cs': { path: 'src › Features › Orders › OrderValidator.cs', start: 36, code: [
+        'public sealed class OrderValidator : AbstractValidator<CreateOrder>', '{', '    public OrderValidator()', '    {',
+        '        RuleFor(o => o.Lines).NotEmpty();', '        RuleFor(o => o.Status).NotEqual(OrderStatus.Draft);', '',
+        '        RuleFor(o => o.CustomerId).NotEmpty();', '        RuleFor(o => o.Id).Must(id => id != "");', '        RuleForEach(o => o.Lines).ChildRules(line =>', '        {',
+        '            line.RuleFor(l => l.Quantity).GreaterThan(0);', '        });', '    }', '}'] },
+      'OrderTests.cs': { path: 'tests › Orders › OrderTests.cs', start: 16, code: [
+        'public class OrderTests(ApiFactory api) : IClassFixture<ApiFactory>', '{', '    [Fact]', '    public async Task Create_rejects_an_empty_order()',
+        '    {', '        var res = await api.Client.PostAsJsonAsync("/orders", new { lines = Array.Empty<object>() });',
+        '        Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);', '    }', '}'] }
+    };
+    const NEWS = [
+      { kind: 'err', head: 'Build failed', body: "'OrderStatus' has no member 'Draft'", file: 'OrderValidator.cs', line: 41, col: 52, ago: 'just now' },
+      { kind: 'err', head: 'Build failed', body: "Cannot convert 'string' to 'OrderId'", file: 'OrderValidator.cs', line: 44, col: 33, ago: 'just now' },
+      { kind: 'warn', head: 'Test failed', body: 'Create_rejects_an_empty_order: expected 400, got 500', file: 'OrderTests.cs', line: 22, col: 9, ago: '2 min ago' }
+    ];
+    const st = this.state;
+    const ph = st.phase;
+    const live = NEWS.map((x, k) => ({ ...x, k })).filter((x) => ph[x.k] !== 'gone');
+    const n = live.length;
+    const i = n ? ((st.i % n) + n) % n : 0;
+    const cur = live[i] || null;
+    const go = (j) => () => this.setState({ i: j, hidden: false });
+    const open = (k) => () => this.setState({ opened: k, peek: false });
+    const fix = (k) => () => {
+      this.setState({ phase: { ...this.state.phase, [k]: 'fixing' }, peek: false });
+      setTimeout(() => this.setState({ phase: { ...this.state.phase, [k]: 'fixed' } }), 2600);
+      setTimeout(() => this.setState({ phase: { ...this.state.phase, [k]: 'gone' } }), 4300);
+    };
+    const peekOn = () => { clearTimeout(this.pt); this.setState({ peek: true }); };
+    const peekOff = () => { clearTimeout(this.pt); this.pt = setTimeout(() => this.setState({ peek: false }), 200); };
+    const errAt = (file, num) => NEWS.some((x, k) => x.file === file && x.line === num && !ph[k]);
+    const shown = st.opened === null ? null : NEWS[st.opened];
+    const fileName = shown ? shown.file : 'ListRolesHandler.cs';
+    const f = FILES[fileName];
+    const lineOf = (file, num, target) => {
+      const ff = FILES[file]; const t = ff.code[num - ff.start] || '';
+      const bad = errAt(file, num); const hit = num === target && bad;
+      return { n: String(num), text: t || ' ', bg: hit ? 'rgba(245,126,132,0.10)' : 'transparent', edge: hit ? 'inset 2px 0 0 #f57e84' : 'none',
+        numFg: hit ? '#dfe1e5' : '#5f6269', squiggle: bad ? 'underline wavy #f57e84' : 'none' };
+    };
+    const lines = f.code.map((t, j) => {
+      const num = f.start + j; const l = lineOf(fileName, num, shown ? shown.line : -1);
+      return { ...l, msg: shown && num === shown.line && !ph[st.opened] ? shown.body : false };
+    });
+    const tone = cur ? (ph[cur.k] === 'fixing' ? 'run' : ph[cur.k] === 'fixed' ? 'ok' : cur.kind) : 'err';
+    const TONE = {
+      err: { bg: '#33232a', accent: '#f57e84', edge: '#5a3337', fg: '#ff9ea3' },
+      warn: { bg: '#332b20', accent: '#d59637', edge: '#5a4729', fg: '#f0c98a' },
+      run: { bg: '#1f2a3d', accent: '#548af7', edge: '#2e4470', fg: '#8fb2fa' },
+      ok: { bg: '#1f3025', accent: '#6db083', edge: '#33533d', fg: '#8cc79f' }
+    }[tone];
+    const DOT = { err: '#f57e84', warn: '#d59637' };
+    const head = tone === 'run' ? 'Claude is fixing' : tone === 'ok' ? 'Fixed' : cur && cur.head;
+    const tabNames = shown ? ['ListRolesHandler.cs', fileName] : ['ListRolesHandler.cs'];
+    return {
+      tabs: tabNames.map((t) => ({ name: t, fg: t === fileName ? '#dfe1e5' : '#9fa2a8',
+        line: t === fileName ? 'inset 0 -2px 0 #3871e1' : 'none', err: NEWS.some((x, k) => x.file === t && x.kind === 'err' && !ph[k]) })),
+      file: fileName, lines,
+      lineFix: shown ? fix(st.opened) : () => {},
+      caret: shown ? shown.line + ':' + shown.col : '12:34',
+      showNews: !st.hidden && !!cur,
+      showCount: st.hidden && n > 0,
+      count: String(n), countLabel: n + ' problems. Show them',
+      multi: n > 1,
+      dots: live.map((x, j) => ({ w: j === i ? '14px' : '6px', c: ph[x.k] === 'fixing' ? '#548af7' : DOT[x.kind], op: j === i ? '1' : '0.65',
+        cur: j === i ? 'true' : 'false', label: (j + 1) + ' of ' + n + ': ' + x.head + ', ' + x.file + ':' + x.line, go: go(j) })),
+      dotsLabel: n + ' waiting',
+      cur: cur ? { err: tone === 'err', warn: tone === 'warn', run: tone === 'run', ok: tone === 'ok',
+        head, headFg: TONE.fg, body: cur.body, strike: tone === 'ok' ? 'line-through' : 'none',
+        where: cur.file + ':' + cur.line, path: FILES[cur.file].path.split(' › ').slice(-2).join('/') + ':' + cur.line, ago: cur.ago,
+        bg: TONE.bg, accent: TONE.accent, edge: TONE.edge,
+        aria: head + ': ' + cur.body + ', ' + cur.file + ' line ' + cur.line + '. Open it',
+        open: open(cur.k), fix: fix(cur.k) } : false,
+      peek: st.peek && !st.hidden && !!cur && !ph[cur.k],
+      peekLines: cur ? [cur.line - 1, cur.line, cur.line + 1].map((num) => lineOf(cur.file, num, cur.line)) : [],
+      peekOn, peekOff,
+      wheel: (e) => { if (e && e.deltaY) this.setState({ i: i + (e.deltaY > 0 ? 1 : -1) }); },
+      hide: () => this.setState({ hidden: true, peek: false }),
+      unhide: () => this.setState({ hidden: false }),
+      crumb: st.hidden || !cur ? 'vertical-slice-template › ' + f.path : '',
+      reset: () => this.setState({ i: 0, opened: null, hidden: false, peek: false, phase: {} })
+    };
+  }
+}
+</script>
+</body>
+</html>

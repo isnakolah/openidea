@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Usage and context</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ib{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:26px;border-radius:6px;cursor:default;color:#b0b3b9;font-size:12px}
+.ib:hover{background:#2b2d31;color:#dfe1e5}
+.ib:focus-visible,.tg:focus-visible,.lk:focus-visible{outline:2px solid #3871e1;outline-offset:1px}
+.tg{all:unset;box-sizing:border-box;height:26px;padding:0 10px;border-radius:6px;font-size:12px;cursor:default}
+.lk{all:unset;cursor:default;color:#71a1fe;font-size:12px;border-radius:3px}.lk:hover{color:#92b7ff;text-decoration:underline}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9fa2a8}
+.m{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace}
+.num{font-variant-numeric:tabular-nums}
+</style>
+</helmet>
+<div style="position: relative; width: 1240px; height: 860px; box-sizing: border-box; padding: 28px 32px; background: #26282c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 13px; color: #d1d3d9">
+
+  <span class="lbl">Now</span>
+  <div style="margin: 8px 0 22px; width: 760px; display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 12px; box-sizing: border-box; border-radius: 10px; background: #191a1c; font-size: 14px; color: #9fa2a8" aria-hidden="true">
+    <svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" stroke="#d97757" stroke-width="1.6" stroke-linecap="round"></path></svg>
+    <span style="display: inline-flex; align-items: center; gap: 6px">≋ feature</span>
+    <span style="display: inline-flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#40434a" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 3.4 1.1" stroke="#9fa2a8" stroke-width="2" fill="none"></path></svg>27%</span>
+    <span>≡ Resources <span style="padding: 0 5px; border-radius: 5px; background: #2b2d31; color: #b0b3b9">13</span></span>
+    <span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 7px; background: #212326; box-shadow: inset 0 0 0 1px #33353b">◔ Session Usage <span style="padding: 0 5px; border-radius: 5px; background: #33353b; color: #dfe1e5">91</span></span>
+    <span style="flex: 1"></span><span>▤</span><span>⌨</span>
+  </div>
+
+  <span class="lbl">After</span>
+  <div style="position: relative; margin-top: 8px; width: 760px; height: 700px; border-radius: 10px; background: #191a1c; display: flex; flex-direction: column">
+
+    <div role="toolbar" aria-label="Session" style="height: 40px; flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; border-bottom: 1px solid #2c2e33">
+      <span style="font-weight: 600; color: #dfe1e5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">Formal verification implementation</span>
+      <span class="m" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 6px; border-radius: 5px; background: #212326; color: #b0b3b9; font-size: 11px"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="5" cy="3.5" r="1.6"></circle><circle cx="5" cy="12.5" r="1.6"></circle><circle cx="11" cy="6" r="1.6"></circle><path d="M5 5.1v5.8M11 7.6c0 2.4-6 1.6-6 3.3"></path></svg>feature/verify</span>
+      <span style="flex: 1"></span>
+
+      <button class="ib" onClick="{{toggle}}" aria-haspopup="dialog" aria-expanded="{{openStr}}" aria-label="{{meter.aria}}" title="Usage and context" style="padding: 0 8px; gap: 10px; background: {{meter.bg}}; box-shadow: {{meter.ring}}">
+        <sc-for list="{{meter.parts}}" as="p" hint-placeholder-count="2">
+          <span style="display: inline-flex; align-items: center; gap: 6px; color: {{p.fg}}">
+            <sc-if value="{{p.isRing}}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#40434a" stroke-width="2.2"></circle><circle cx="8" cy="8" r="6" fill="none" stroke="{{p.stroke}}" stroke-width="2.2" stroke-dasharray="{{p.dash}}" transform="rotate(-90 8 8)" stroke-linecap="round"></circle></svg></sc-if>
+            <sc-if value="{{p.isBar}}" hint-placeholder-val="{{ false }}"><span style="position: relative; width: 22px; height: 6px; border-radius: 3px; background: #40434a; overflow: hidden" aria-hidden="true"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{p.w}}; background: {{p.stroke}}; border-radius: 3px"></span></span></sc-if>
+            <span class="num">{{p.text}}</span>
+          </span>
+        </sc-for>
+      </button>
+      <span style="width: 1px; height: 16px; background: #33353b; margin: 0 2px" aria-hidden="true"></span>
+      <button class="ib" aria-label="13 resources: 2 pull requests, 3 websites, 8 files" title="Resources · 13" style="width: auto; padding: 0 6px; gap: 4px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M9.5 3.5l-5 5a2.1 2.1 0 0 0 3 3l5.5-5.5a3.5 3.5 0 0 0-5-5L2.5 6.5"></path></svg><span class="num" style="font-size: 11.5px">13</span></button>
+      <button class="ib" aria-label="Show Trail" title="Show Trail" style="width: 26px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M3 4h10M3 8h10M3 12h6"></path></svg></button>
+      <button class="ib" aria-label="Terminal" title="Terminal" style="width: 26px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"></rect><path d="M5 6.5l2 1.5-2 1.5M8.5 10H11"></path></svg></button>
+    </div>
+
+    <div style="flex: 1; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.55; color: #9fa2a8" aria-hidden="true">
+      <p style="margin: 0; align-self: flex-end; max-width: 70%; padding: 7px 10px; border-radius: 8px; background: #212326; color: #d1d3d9">Could we formally verify the Orders invariants?</p>
+      <p style="margin: 0; color: #d1d3d9; max-width: 92%"><strong style="color: #dfe1e5">promises.txt</strong>: the committed list of promises, which only ever grows. Three of the five invariants fit TLA+ well; the other two are better as property tests.</p>
+    </div>
+
+    <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+      <div role="dialog" aria-label="Usage and context" style="position: absolute; top: 44px; right: 80px; width: 420px; box-sizing: border-box; border-radius: 12px; background: #2b2d31; border: 1px solid #40434a; box-shadow: 0 16px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden">
+
+        <div style="display: flex; flex-direction: column; gap: 12px; padding: 14px 16px 16px">
+          <div style="display: flex; align-items: baseline; gap: 8px"><span class="lbl">Plan usage</span><span style="flex: 1"></span><span style="font-size: 11.5px; color: #9fa2a8">Claude · updated 1 min ago</span></div>
+          <sc-for list="{{limits}}" as="l" hint-placeholder-count="2">
+            <div style="display: flex; flex-direction: column; gap: 5px">
+              <div style="display: flex; align-items: baseline; gap: 8px">
+                <span style="color: #dfe1e5; font-weight: 500">{{l.name}}</span>
+                <span style="flex: 1"></span>
+                <span class="num" style="font-size: 15px; font-weight: 600; color: {{l.fg}}">{{l.left}}</span><span style="font-size: 12px; color: #9fa2a8">left</span>
+              </div>
+              <div style="position: relative; height: 8px; border-radius: 4px; background: #3a3c42" aria-hidden="true">
+                <span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{l.usedW}}; border-radius: 4px; background: {{l.bar}}"></span>
+                <span title="Where you'd be at an even pace" style="position: absolute; top: -3px; bottom: -3px; left: {{l.paceX}}; width: 2px; border-radius: 1px; background: #dfe1e5; opacity: .7"></span>
+              </div>
+              <div style="display: flex; gap: 8px; font-size: 12px; color: #9fa2a8"><span>{{l.reset}}</span><span style="flex: 1"></span><span style="color: {{l.paceFg}}">{{l.pace}}</span></div>
+              <sc-if value="{{l.warn}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 6px; background: #3a3022; color: #f0c98a; font-size: 12px; line-height: 17px">{{l.warn}}</div>
+              </sc-if>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; border-top: 1px solid #3a3c42">
+          <div style="display: flex; align-items: baseline; gap: 8px"><span class="lbl">Context</span><span style="flex: 1"></span><span class="num" style="font-size: 15px; font-weight: 600; color: {{ctx.fg}}">{{ctx.pct}}</span><span class="num" style="font-size: 12px; color: #9fa2a8">{{ctx.of}}</span></div>
+          <div style="position: relative; display: flex; height: 10px; border-radius: 5px; background: #3a3c42; overflow: visible" aria-hidden="true">
+            <sc-for list="{{ctx.segs}}" as="s" hint-placeholder-count="4"><span style="height: 10px; width: {{s.w}}; background: {{s.c}}; box-shadow: inset -1px 0 0 #2b2d31"></span></sc-for>
+            <span style="position: absolute; top: -4px; bottom: -4px; left: 80%; width: 2px; background: #e9b366; border-radius: 1px"></span>
+          </div>
+          <div style="position: relative; height: 14px; margin-top: -4px; font-size: 11px; color: #e9b366"><span style="position: absolute; left: 80%; transform: translateX(-50%); white-space: nowrap">auto-compact</span></div>
+          <div style="display: flex; flex-direction: column; gap: 5px; font-size: 12.5px">
+            <sc-for list="{{ctx.segs}}" as="s" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; gap: 8px"><span style="width: 8px; height: 8px; border-radius: 2px; background: {{s.c}}"></span><span style="flex: 1; color: #c4c6cc">{{s.name}}</span><span class="num" style="color: #9fa2a8">{{s.tok}}</span></div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 6px; background: #212326; font-size: 12px; line-height: 17px; color: #c4c6cc">
+            <span style="flex: 1">{{ctx.tip}}</span>
+            <button class="tg" style="height: 24px; color: #dfe1e5; box-shadow: inset 0 0 0 1px #4b4e55; flex-shrink: 0">{{ctx.tipAction}}</button>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-top: 1px solid #3a3c42; background: #26282c">
+          <div style="display: flex; align-items: baseline; gap: 14px; font-size: 12px; color: #9fa2a8">
+            <span class="lbl">This session</span><span style="flex: 1"></span>
+            <span><span class="num" style="color: #dfe1e5; font-weight: 600">1h 12m</span> working</span>
+            <span><span class="num" style="color: #dfe1e5; font-weight: 600">91</span> tool calls</span>
+            <span><span class="num" style="color: #dfe1e5; font-weight: 600">$1.84</span></span>
+          </div>
+          <div style="display: flex; align-items: flex-end; gap: 3px; height: 30px" aria-label="Tokens per turn: turn 7 used the most">
+            <sc-for list="{{turns}}" as="t" hint-placeholder-count="12"><span title="{{t.tip}}" style="flex: 1; height: {{t.h}}; border-radius: 2px; background: {{t.c}}"></span></sc-for>
+          </div>
+          <div style="display: flex; gap: 8px; font-size: 12px; color: #9fa2a8"><span>Turn 7 used the most: it read 14 files.</span><span style="flex: 1"></span><button class="lk">Full trace and tools ›</button></div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="position: absolute; left: 832px; top: 112px; width: 376px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <span class="lbl">Try a state</span>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap">
+        <sc-for list="{{states}}" as="s" hint-placeholder-count="3"><button class="tg" onClick="{{s.go}}" aria-pressed="{{s.on}}" style="background: {{s.bg}}; color: {{s.fg}}; box-shadow: inset 0 0 0 1px #40434a">{{s.name}}</button></sc-for>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 18px; color: #b0b3b9; background: #212326; border: 1px dashed #40434a; border-radius: 8px; padding: 12px 14px">
+      <span style="color: #dfe1e5; font-weight: 600">What changed in the header</span>
+      <span>One meter holds the two things you watch: plan usage left and context. Grey while all is well; it turns amber and moves first when one of them is running out, and says so in words: “5h · 12% left · 38m”.</span>
+      <span>Resources becomes a paperclip with its count. The Session Usage pill is gone: the meter opens usage. The branch shows only when it isn't main, in mono, so it reads as a branch.</span>
+      <span style="color: #dfe1e5; font-weight: 600; padding-top: 4px">What changed in the window</span>
+      <span>It answers your questions first, in this order: how much plan is left and when it resets; whether you'll run out before then (the white tick is where an even pace would put you); what fills the context and what you can free; then this session at a glance.</span>
+      <span>The MCP, skill and trace tables stay one click away in “Full trace and tools”.</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":860}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { s: 'calm', open: true }; }
+  renderVals() {
+    const C = 2 * Math.PI * 6;
+    const S = {
+      calm: { ctx: 27, five: { left: 62, pace: 55, reset: 'Resets 4:10 PM · in 2h 50m' }, week: { left: 71, pace: 60, reset: 'Resets Mon 9:00 AM' } },
+      low: { ctx: 27, five: { left: 12, pace: 70, reset: 'Resets 2:40 PM · in 38m' }, week: { left: 44, pace: 52, reset: 'Resets Mon 9:00 AM' } },
+      full: { ctx: 76, five: { left: 62, pace: 55, reset: 'Resets 4:10 PM · in 2h 50m' }, week: { left: 71, pace: 60, reset: 'Resets Mon 9:00 AM' } }
+    }[this.state.s];
+    const tone = (left) => left <= 10 ? 'red' : left <= 25 ? 'amber' : 'calm';
+    const FG = { calm: '#dfe1e5', amber: '#e9b366', red: '#f57e84' };
+    const BAR = { calm: '#8c8f95', amber: '#d59637', red: '#f57e84' };
+    const fiveTone = tone(S.five.left);
+    const ctxTone = S.ctx >= 70 ? 'amber' : 'calm';
+    const ring = { isRing: true, isBar: false, w: '0%', dash: (C * S.ctx / 100).toFixed(1) + ' ' + C.toFixed(1),
+      stroke: ctxTone === 'amber' ? '#d59637' : '#9fa2a8', fg: ctxTone === 'amber' ? '#e9b366' : '#b0b3b9',
+      text: ctxTone === 'amber' ? S.ctx + '% · compacts soon' : S.ctx + '%' };
+    const bar = { isRing: false, isBar: true, dash: '0 40', w: (100 - S.five.left) + '%', stroke: BAR[fiveTone],
+      fg: fiveTone === 'calm' ? '#b0b3b9' : FG[fiveTone],
+      text: fiveTone === 'calm' ? '5h ' + S.five.left + '% left' : '5h · ' + S.five.left + '% left · 38m' };
+    const urgent = fiveTone !== 'calm' ? 'five' : ctxTone !== 'calm' ? 'ctx' : null;
+    const parts = urgent === 'five' ? [bar, ring] : [ring, bar];
+    const lim = (name, w, warn) => {
+      const t = tone(w.left); const used = 100 - w.left; const ahead = used - w.pace;
+      return { name, left: w.left + '%', fg: FG[t], bar: BAR[t], usedW: used + '%', paceX: w.pace + '%', reset: w.reset,
+        pace: ahead > 5 ? 'ahead of pace' : ahead < -5 ? 'under pace' : 'on pace', paceFg: ahead > 5 ? '#e9b366' : '#9fa2a8', warn: warn || false };
+    };
+    const segsFor = (pct) => {
+      const total = 200; const used = Math.round(total * pct / 100);
+      const base = [['System and tools', 14, '#7d8087'], ['MCP servers', 9, '#548af7'], ['Memory and CLAUDE.md', 4, '#a571e6']];
+      const conv = used - 27;
+      return base.concat([['Conversation', conv, '#6db083']]).map(([name, k, c]) => ({ name, c, w: (k / total * 100).toFixed(1) + '%', tok: k + 'k' }));
+    };
+    return {
+      open: this.state.open, openStr: this.state.open ? 'true' : 'false',
+      toggle: () => this.setState({ open: !this.state.open }),
+      meter: { parts,
+        bg: urgent ? '#3a3022' : 'transparent', ring: urgent ? 'inset 0 0 0 1px #6b5330' : 'none',
+        aria: 'Usage: context ' + S.ctx + '% full, 5-hour limit ' + S.five.left + '% left. Show details' },
+      limits: [
+        lim('5-hour', S.five, fiveTone !== 'calm' ? 'At this pace it runs out in about 15 min, 23 min before it resets.' : null),
+        lim('Weekly', S.week)
+      ],
+      ctx: { pct: S.ctx + '%', of: Math.round(200 * S.ctx / 100) + 'k of 200k', fg: ctxTone === 'amber' ? '#e9b366' : '#dfe1e5',
+        segs: segsFor(S.ctx),
+        tip: ctxTone === 'amber' ? 'It compacts on its own at 80%. Compact now, between steps, to choose what it keeps.' : '6k of it is 3 MCP servers this session hasn’t used.',
+        tipAction: ctxTone === 'amber' ? 'Compact Now' : 'Turn Off' },
+      turns: [3, 5, 4, 8, 6, 9, 28, 7, 5, 11, 6, 4].map((k, i) => ({ h: Math.round(k / 28 * 30) + 'px', c: i === 6 ? '#548af7' : '#4b4e55', tip: 'Turn ' + (i + 1) + ' · ' + k + 'k tokens' })),
+      states: [['calm', 'All well'], ['low', '5-hour limit low'], ['full', 'Context filling']].map(([id, name]) => ({ name,
+        on: this.state.s === id ? 'true' : 'false', bg: this.state.s === id ? '#2a4371' : 'transparent', fg: this.state.s === id ? '#dfe1e5' : '#b0b3b9',
+        go: () => this.setState({ s: id, open: true }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

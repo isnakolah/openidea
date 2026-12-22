@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Switch Session popup</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#26282c}
+.row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:18px minmax(0,1fr) auto;column-gap:10px;row-gap:2px;width:100%;padding:7px 10px;border-radius:6px;cursor:pointer}
+.row:hover{background:#2e2f30}
+.row:focus-visible{outline:2px solid #3871e1}
+.sel{background:#2a4371}.sel:hover{background:#2a4371}
+.mono{font-family:"JetBrains Mono",monospace;font-size:11.5px}
+.chip{padding:0 5px;border-radius:4px;background:rgba(209,211,217,.08);color:#d1d3d9;white-space:nowrap}
+.k{color:#8c8f95;font-size:11.5px}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 10px;border-radius:4px;cursor:pointer;font-size:12.5px}
+</style>
+</helmet>
+<div style="width:1040px;height:660px;box-sizing:border-box;padding:28px;font-family:Inter,system-ui,sans-serif;color:#d1d3d9;font-size:13px">
+<div style="display:flex;flex-direction:column;height:100%;background:#26282c;border:1px solid #33353b;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.45);overflow:hidden">
+
+<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-bottom:1px solid #33353b">
+<span style="font-weight:600;color:#dfe1e5">Switch Session</span>
+<label style="display:flex;align-items:center;gap:8px;flex:1;height:28px;padding:0 10px;border:1px solid #3871e1;border-radius:4px;background:#191a1c">
+<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#8c8f95" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"></circle><path d="M10.5 10.5 14 14"></path></svg>
+<input aria-label="Search sessions" placeholder="Name, issue, branch or folder" style="all:unset;flex:1;color:#d1d3d9;font-size:13px">
+</label>
+<span class="k">All · Mine · Has unmerged work</span>
+</div>
+
+<div style="display:flex;flex:1;min-height:0">
+<div style="flex:0 0 560px;overflow:auto;padding:6px 8px;border-right:1px solid #33353b">
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+<div style="padding:8px 10px 4px;color:#8c8f95;font-size:11.5px;font-weight:500;display:flex;gap:8px"><span>{{g.name}}</span><span style="color:#5f6269">{{g.count}}</span></div>
+<sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+<button class="{{it.cls}}" onClick="{{it.pick}}" aria-label="{{it.title}}">
+<span style="grid-row:span 2;padding-top:2px">
+<sc-if value="{{it.waiting}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#d59637" stroke-width="1.6"></circle><circle cx="8" cy="8" r="2" fill="#d59637"></circle></svg></sc-if>
+<sc-if value="{{it.running}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#33353b" stroke-width="1.6"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#71a1fe" stroke-width="1.6"></path></svg></sc-if>
+<sc-if value="{{it.ready}}" hint-placeholder-val="{{true}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" fill="none" stroke="#6db083" stroke-width="1.6"></path></svg></sc-if>
+<sc-if value="{{it.closed}}" hint-placeholder-val="{{false}}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5" fill="none" stroke="#5f6269" stroke-width="1.4" stroke-dasharray="2 2"></circle></svg></sc-if>
+</span>
+<span style="display:flex;gap:8px;align-items:baseline;min-width:0">
+<span style="color:#dfe1e5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{it.title}}</span>
+<sc-if value="{{it.tag}}" hint-placeholder-val="{{false}}"><span class="k" style="flex:none">{{it.tag}}</span></sc-if>
+</span>
+<span class="k" style="text-align:right;white-space:nowrap">{{it.when}}</span>
+<span style="display:flex;gap:6px;align-items:center;min-width:0;grid-column:2 / span 2">
+<sc-if value="{{it.issue}}" hint-placeholder-val="{{false}}"><span class="mono chip">{{it.issue}}</span></sc-if>
+<span class="mono" style="color:#8c8f95;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">{{it.place}}</span>
+<span style="flex:1"></span>
+<span class="mono" style="flex:none;white-space:nowrap;color:{{it.workColour}}">{{it.work}}</span>
+</span>
+</button>
+</sc-for>
+</sc-for>
+</div>
+
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;padding:16px 18px;overflow:auto">
+<div style="display:flex;flex-direction:column;gap:4px">
+<span style="font-size:15px;font-weight:600;color:#dfe1e5">{{s.title}}</span>
+<span class="k">{{s.status}}</span>
+</div>
+<div style="display:grid;grid-template-columns:96px minmax(0,1fr);row-gap:8px;column-gap:12px;align-items:baseline">
+<span class="k">Issue</span><span>{{s.issueLine}}</span>
+<span class="k">Branch</span><span class="mono" style="overflow-wrap:anywhere">{{s.branch}}</span>
+<span class="k">Folder</span><span class="mono" style="overflow-wrap:anywhere">{{s.folder}}</span>
+<span class="k">Not on main</span><span style="color:{{s.workColour}}">{{s.ahead}}</span>
+<span class="k">Uncommitted</span><span>{{s.dirty}}</span>
+<span class="k">Pull request</span><span>{{s.pr}}</span>
+</div>
+<div style="padding:10px 12px;border-radius:6px;background:#191a1c;color:#8c8f95;font-size:12.5px;line-height:1.5">
+<span style="color:#d1d3d9">Last from Claude · </span>{{s.last}}</div>
+<div style="flex:1"></div>
+<div style="display:flex;gap:8px;flex-wrap:wrap">
+<button class="btn" style="background:#3871e1;color:#fff">{{s.primary}} <span style="opacity:.75">↩</span></button>
+<button class="btn" style="color:#71a1fe">Open chat only <span style="opacity:.75">⌥↩</span></button>
+</div>
+</div>
+</div>
+
+<div style="display:flex;gap:18px;padding:7px 14px;border-top:1px solid #33353b;color:#8c8f95;font-size:11.5px">
+<span>↑↓ Select</span><span>↩ Switch window to it</span><span>⌥↩ Chat only</span><span>⌘⌫ Remove worktree…</span><span style="flex:1"></span><span>Sessions from every worktree of openidea</span>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1040,"height":660}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { picked: 'auth' }; }
+  renderVals() {
+    const ORANGE = '#d59637', GREEN = '#6db083', FAINT = '#8c8f95';
+    const S = [
+      { id: 'auth', group: 'Needs you', kind: 'waiting', title: 'Harden the login endpoint', tag: 'previous', when: '4m', issue: '', place: 'agent/harden-login', work: '3 commits · 2 files', workColour: ORANGE,
+        status: 'Waiting for you · asked which rate limit to use', issueLine: 'Not linked', branch: 'agent/harden-login', folder: '~/dev/openidea-wt/harden-login', ahead: '3 commits ahead of main, 0 behind', dirty: '2 files (AuthController.cs, RateLimits.cs)', pr: 'None yet', last: 'Should failed sign-ins lock the account after 5 tries, or only slow down?', primary: 'Switch to session' },
+      { id: 'cache', group: 'Running', kind: 'running', title: 'Plan HybridCache adoption', tag: 'current', when: 'now', issue: '#125602', place: 'agent/hybridcache-roadmap', work: '1 commit', workColour: ORANGE,
+        status: 'Running · 6m · reading src/Caching', issueLine: '#125602 · dotnet/runtime · open', branch: 'agent/hybridcache-roadmap', folder: '~/dev/openidea-wt/hybridcache-roadmap', ahead: '1 commit ahead of main', dirty: 'None', pr: 'None yet', last: 'Reading the distributed cache call sites to size the migration.', primary: 'Switch to session' },
+      { id: 'tmpl', group: 'Ready', kind: 'ready', title: 'Review the template API feedback', tag: '', when: '1h', issue: '', place: 'main checkout', work: 'no worktree', workColour: FAINT,
+        status: 'Ready · finished 1h ago', issueLine: 'Not linked', branch: 'main (shared checkout)', folder: '~/dev/openidea', ahead: 'Nothing: works in the main checkout', dirty: 'None', pr: 'None', last: 'Summarised the 14 review comments into three changes to the template API.', primary: 'Switch to session' },
+      { id: 'hover', group: 'Ready', kind: 'ready', title: 'Hover card layout', tag: '', when: '3h', issue: '#8431', place: 'feat/hover-card', work: 'PR open · 5 commits', workColour: ORANGE,
+        status: 'Ready · finished 3h ago', issueLine: '#8431 · hover card designs · open', branch: 'feat/hover-card', folder: '~/dev/openidea-wt/hover-card', ahead: '5 commits ahead of main (pushed)', dirty: 'None', pr: '#8440 open · checks passing', last: 'Laid the card out per the designs and fixed the highlight wiping the miss wash.', primary: 'Switch to session' },
+      { id: 'rings', group: 'Worktree removed', kind: 'closed', title: 'Claude usage rings', tag: '', when: 'Mon', issue: '', place: 'agent/usage-rings', work: '2 commits kept', workColour: ORANGE,
+        status: 'Worktree removed Monday · branch kept', issueLine: 'Not linked', branch: 'agent/usage-rings', folder: 'removed (was ~/dev/openidea-wt/usage-rings)', ahead: '2 commits on the branch, not on main', dirty: 'Lost with the folder: none were left', pr: 'None', last: 'Rings show the 5-hour and weekly windows; credits on Enterprise.', primary: 'Restore worktree and resume' },
+      { id: 'gen', group: 'Worktree removed', kind: 'closed', title: 'Rerun Roslyn source generators', tag: '', when: 'Nov 30', issue: '#8402', place: 'merged into main', work: 'merged', workColour: GREEN,
+        status: 'Merged · worktree and branch removed', issueLine: '#8402 · stale generated file · closed', branch: 'deleted after merge', folder: 'removed', ahead: 'Nothing: all of it is on main', dirty: 'None', pr: '#8410 merged', last: 'Generators rerun when a .dll or a source outside obj/ changes.', primary: 'Resume in main checkout' },
+    ];
+    const pick = this.state.picked;
+    const items = S.map((x) => ({ ...x, waiting: x.kind === 'waiting', running: x.kind === 'running', ready: x.kind === 'ready', closed: x.kind === 'closed',
+      cls: x.id === pick ? 'row sel' : 'row', pick: () => this.setState({ picked: x.id }) }));
+    const names = ['Needs you', 'Running', 'Ready', 'Worktree removed'];
+    const groups = names.map((name) => { const its = items.filter((i) => i.group === name); return { name, count: its.length, items: its }; });
+    return { groups, s: items.find((i) => i.id === pick) };
+  }
+}
+</script>
+</body>
+</html>

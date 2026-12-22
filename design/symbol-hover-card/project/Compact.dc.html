@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quiet symbol hover</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-decoration-color:#6b6f76;text-underline-offset:3px}
+.k{color:#6c95eb}.t{color:#c191ff}.p{color:#d0d0d0}.d{color:#8b8f96}
+</style>
+</helmet>
+<div style="width:880px;height:760px;box-sizing:border-box;background:#262626;padding:48px;display:flex;flex-direction:column;gap:40px;font-family:Inter,system-ui,sans-serif;color:#c9ccd1">
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8b8f96">AT REST · APPEARS AFTER 400 MS</span>
+    <div style="width:560px;background:#2b2d30;border:1px solid #43454a;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.4);overflow:hidden">
+      <div style="padding:10px 14px 8px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:20px;color:#bdbdbd">
+        <span class="k">record</span> <a href="#def" class="t">CreateUser</a>(<span class="k">string</span><span class="d">?</span> <span class="p">Email</span>, <span class="k">string</span><span class="d">?</span> <span class="p">FirstName</span>, <span class="k">string</span><span class="d">?</span> <span class="p">LastName</span>)
+      </div>
+      <p style="margin:0;padding:0 14px 10px;font-size:12.5px;line-height:19px;color:#a9adb4">Everything CreateUser can return is declared on its handler.</p>
+      <div style="display:flex;align-items:center;gap:14px;padding:7px 14px;border-top:1px solid #393b40;font-size:12px;color:#8b8f96">
+        <a href="#ns-users">Features.Users</a>
+        <span aria-hidden="true" style="color:#4b4e54">·</span>
+        <a href="#refs">6 refs</a>
+        <span aria-hidden="true" style="color:#4b4e54">·</span>
+        <a href="#handler">CreateUserHandler</a>
+        <span style="flex:1"></span>
+        <span>hold <kbd style="font-family:Inter,sans-serif;font-size:11px;color:#c9ccd1;background:#393b40;border-radius:4px;padding:0 5px">⌥</kbd> for more</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <span style="font-size:12px;font-weight:600;letter-spacing:.06em;color:#8b8f96">HOLDING ⌥ · SAME CARD, MORE ROWS</span>
+    <div style="width:560px;background:#2b2d30;border:1px solid #5a6b8f;border-radius:8px;box-shadow:0 12px 32px rgba(0,0,0,.4);overflow:hidden">
+      <div style="padding:10px 14px 8px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:20px;color:#bdbdbd">
+        <span class="k">record</span> <a href="#def" class="t">CreateUser</a>(<span class="k">string</span><span class="d">?</span> <span class="p">Email</span>, <span class="k">string</span><span class="d">?</span> <span class="p">FirstName</span>, <span class="k">string</span><span class="d">?</span> <span class="p">LastName</span>)
+      </div>
+      <p style="margin:0;padding:0 14px 10px;font-size:12.5px;line-height:19px;color:#a9adb4">Everything CreateUser can return is declared on its handler.</p>
+      <div style="display:grid;grid-template-columns:92px minmax(0,1fr);row-gap:6px;column-gap:12px;padding:8px 14px 10px;border-top:1px solid #393b40;font-size:12px">
+        <span style="color:#8b8f96">Endpoint</span>
+        <a href="#endpoint" style="font-family:'JetBrains Mono',monospace"><span style="color:#39cc9b">POST</span> <span style="color:#c9a26d">[ROUTE]</span></a>
+        <span style="color:#8b8f96">Can fail with</span>
+        <span style="font-family:'JetBrains Mono',monospace;color:#e8b3b0"><a href="#e1">NameRequired</a>, <a href="#e2">NameTooLong</a>, <a href="#e3">EmailInvalid</a></span>
+        <span style="color:#8b8f96">Last change</span>
+        <a href="#blame" style="color:#a9adb4">Sam Reyes · 12/06/26 · [commit message]</a>
+        <span style="color:#8b8f96">Defined in</span>
+        <a href="#def" style="font-family:'JetBrains Mono',monospace;color:#a9adb4">Features/Users/CreateUser.cs:12</a>
+      </div>
+    </div>
+  </div>
+
+  <ul style="margin:0;padding:0 0 0 18px;font-size:13px;line-height:21px;color:#8b8f96;max-width:620px">
+    <li>Signature stays on one line; parameters wrap only past the card width.</li>
+    <li>No buttons until you ask: the footer text is the navigation.</li>
+    <li>The blue border tells you the card is in its expanded state.</li>
+  </ul>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":880,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

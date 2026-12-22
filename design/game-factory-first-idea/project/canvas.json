@@ -1,0 +1,128 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-21T15:40:00Z"
+ },
+ "title": "Game factory in OpenIDEA",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "title": "Game plan",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Idea.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "1. Idea",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Brief.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "2. Brief and scope",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Prototype.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "3. Prototype",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Slice.dc.html": {
+   "x": 4560,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "title": "4. First finished island",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Production.dc.html": {
+   "x": 0,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "5. Production",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Playtest.dc.html": {
+   "x": 1520,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "6. Playtest",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Bugs.dc.html": {
+   "x": 3040,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "7. Fix what testing found",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Performance.dc.html": {
+   "x": 4560,
+   "y": 2040,
+   "w": 1440,
+   "h": 900,
+   "title": "8. Performance and polish",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "Release.dc.html": {
+   "x": 0,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "9. Release",
+   "expand": "fill",
+   "is_interactive": true
+  },
+  "AfterLaunch.dc.html": {
+   "x": 1520,
+   "y": 3060,
+   "w": 1440,
+   "h": 900,
+   "title": "10. After launch",
+   "expand": "fill",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Idea.dc.html",
+  "Brief.dc.html",
+  "Prototype.dc.html",
+  "Slice.dc.html",
+  "Production.dc.html",
+  "Playtest.dc.html",
+  "Bugs.dc.html",
+  "Performance.dc.html",
+  "Release.dc.html",
+  "AfterLaunch.dc.html"
+ ],
+ "notes": {},
+ "designSystems": []
+}

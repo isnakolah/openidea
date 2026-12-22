@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Browser pane states</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#538af9}a:hover{color:#7aa5fb}
+button{font:inherit;color:inherit}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:860px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;padding:40px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px">
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">1 · A site Claude hasn't used before</h2><p style="margin:0;color:#9fa2a8">The project's own localhost runs freely. Any other site asks first, in the agent panel, with the same keys as other permission prompts.</p></div>
+<div style="height:300px;background:#191a1c;border-radius:10px;padding:16px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;gap:8px;align-items:center;color:#9fa2a8;font-size:12.5px"><span style="color:#6db083">✓</span>Read the Stripe webhook handler</div>
+<div style="border:1px solid #40434a;border-radius:10px;background:#212326;padding:14px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#538af9" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M2 8h12M8 2c2 2 2 10 0 12M8 2c-2 2-2 10 0 12"/></svg><b style="font-weight:600;color:#dfe1e5">Open docs.stripe.com in the browser?</b></div>
+<span style="color:#9fa2a8">To check the signature header format for webhook events. It reads pages only; it won't sign in or submit forms.</span>
+<div style="display:flex;flex-direction:column;gap:4px">
+<button style="display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border:0;border-radius:6px;background:#2e4d89;color:#dfe1e5;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#3871e1;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">1</kbd>Allow once</button>
+<button style="display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border:0;border-radius:6px;background:transparent;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#33353b;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">2</kbd>Always allow docs.stripe.com in this project</button>
+<button style="display:flex;align-items:center;gap:10px;height:32px;padding:0 10px;border:0;border-radius:6px;background:transparent;text-align:left"><kbd style="width:18px;height:18px;border-radius:4px;background:#33353b;font:inherit;font-size:11px;display:flex;align-items:center;justify-content:center">3</kbd>Don't allow, tell Claude why…</button>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">2 · You took over</h2><p style="margin:0;color:#9fa2a8">Any click or key in the page hands it to you. Claude's status leaves the toolbar and Hand back takes its place; nothing else moves.</p></div>
+<div style="height:300px;background:#191a1c;border-radius:10px;overflow:hidden;display:flex;flex-direction:column">
+<div style="height:40px;display:flex;align-items:center;gap:6px;padding:0 8px;border-bottom:1px solid #26282c"><span style="flex:1;min-width:0;height:26px;display:flex;align-items:center;padding:0 10px;border-radius:6px;background:#212326;border:1px solid #33353b;color:#d1d3d9;font-size:12.5px;overflow:hidden;white-space:nowrap">localhost:57293/account/sign-in</span><button title="Claude paused at step 5 and waits for you" style="height:26px;padding:0 10px;border:0;border-radius:6px;background:#3871e1;color:#fff;white-space:nowrap">Hand back to Claude</button></div>
+<div style="flex:1;background:#fafafa;color:#3b4151;padding:20px 24px;display:flex;flex-direction:column;gap:10px;position:relative">
+<span style="font-size:13px;font-weight:600">Sign in</span>
+<span style="height:30px;border:1px solid #d0d4db;border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 10px;font-size:12px">amina.otieno@example.com</span>
+<span style="height:30px;border:2px solid #4990e2;border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 10px;font-size:12px;letter-spacing:2px">••••••••|</span>
+<span style="font-size:11.5px;color:#6b7280">Passwords and verification codes are yours to type. Claude asks you instead of filling them.</span>
+</div>
+<div style="height:40px;border-top:1px solid #26282c;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12.5px;color:#9fa2a8"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg>Claude: waiting for you to finish signing in</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">3 · A popup opens over the page</h2><p style="margin:0;color:#9fa2a8">The page is a native view, so IDE popups can't draw over it. While one is open, the pane shows a still frame of the page; it goes live again when the popup closes.</p></div>
+<div style="height:300px;background:#191a1c;border-radius:10px;overflow:hidden;position:relative">
+<div style="position:absolute;inset:0;background:#fafafa;opacity:.55;display:flex;flex-direction:column;gap:10px;padding:56px 24px 0" aria-hidden="true"><span style="height:10px;width:30%;background:#3b4151;border-radius:2px"></span><span style="height:34px;background:#ecfaf4;border:1px solid #49cc90;border-radius:4px"></span><span style="height:34px;background:#eef6ff;border:1px solid #61affe;border-radius:4px"></span></div>
+<div style="position:absolute;left:12px;top:12px;font-size:11.5px;padding:3px 8px;border-radius:5px;background:#33353b;color:#d1d3d9">Still frame · live again when the popup closes</div>
+<div style="position:absolute;left:96px;right:96px;top:44px;background:#26282c;border:1px solid #33353b;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);overflow:hidden">
+<div style="height:38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid #33353b;color:#dfe1e5"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#9fa2a8" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>browser</div>
+<div style="padding:6px;display:flex;flex-direction:column;gap:2px">
+<span style="height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:5px;background:#2e4d89;color:#dfe1e5">Browser: Open URL…<span style="flex:1"></span><span style="color:#9fa2a8;font-size:12px">⌘L</span></span>
+<span style="height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:5px">Browser: Take Over from Claude<span style="flex:1"></span><span style="color:#9fa2a8;font-size:12px">Esc</span></span>
+<span style="height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:5px">Browser: Clear Site Data…</span>
+<span style="height:28px;display:flex;align-items:center;gap:10px;padding:0 8px;border-radius:5px">Browser: Open Web Inspector<span style="flex:1"></span><span style="color:#9fa2a8;font-size:12px">⌥⌘I</span></span>
+</div>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:12px;min-width:0">
+<div style="display:flex;flex-direction:column;gap:4px"><h2 style="margin:0;font-size:15px;font-weight:600;color:#dfe1e5">4 · Nothing open yet</h2><p style="margin:0;color:#9fa2a8">Starts from what the project serves: run configurations with a URL, and recent pages. Claude opens the same list with <code>browser_navigate</code>.</p></div>
+<div style="height:300px;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:42px;display:flex;align-items:center;gap:8px;padding:0 10px;border-bottom:1px solid #26282c"><label style="flex:1;height:28px;display:flex;align-items:center;padding:0 10px;border-radius:6px;background:#212326;border:1px solid #3871e1"><span style="position:absolute;width:1px;height:1px;overflow:hidden">Address</span><input placeholder="Type a URL or a localhost port" style="flex:1;border:0;background:transparent;color:#d1d3d9;font:inherit;outline:none"></label></div>
+<div style="flex:1;padding:18px 24px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11.5px;font-weight:600;color:#8c8f95;text-transform:uppercase;letter-spacing:.04em">Run configurations</span>
+<div style="display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:6px;background:#212326"><span style="color:#6db083;font-size:10px;font-weight:600">C#</span>VerticalSlice.Api: https<code style="color:#8c8f95;font-size:12px">https://localhost:57293</code><span style="flex:1"></span><span style="font-size:12px;color:#538af9">Run and open</span></div>
+<div style="display:flex;align-items:center;gap:10px;height:30px;padding:0 8px;border-radius:6px"><span style="color:#d59637;font-size:10px;font-weight:600">JS</span>web: dev<code style="color:#8c8f95;font-size:12px">http://localhost:5173</code></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:11.5px;font-weight:600;color:#8c8f95;text-transform:uppercase;letter-spacing:.04em">Recent</span>
+<div style="display:flex;align-items:center;gap:10px;height:28px;padding:0 8px">Swagger UI<code style="color:#8c8f95;font-size:12px">localhost:57293/swagger</code></div>
+<div style="display:flex;align-items:center;gap:10px;height:28px;padding:0 8px">Health<code style="color:#8c8f95;font-size:12px">localhost:57293/health</code></div>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

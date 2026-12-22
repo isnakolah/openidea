@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reading mode for an ADR</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7aa5fb}a:hover{color:#a3c1fd}
+button{font:inherit;color:inherit;cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;background:#26282c;border-radius:4px;padding:.08em .35em}
+a.sym{text-decoration:none}a.sym code{color:#a3c1fd;box-shadow:inset 0 -1px 0 rgba(122,165,251,.45)}a.sym:hover code{background:#2e3546}
+.peekl{display:block;white-space:pre;padding:0 12px}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;display:flex;flex-direction:column;overflow:hidden">
+
+<div style="height:40px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 12px">
+<div style="display:flex;gap:8px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#fe5f57"></span><span style="width:12px;height:12px;border-radius:6px;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:6px;background:#28c840"></span></div>
+<div style="display:flex;align-items:center;gap:8px;margin-left:12px"><span style="width:20px;height:20px;border-radius:5px;background:#3871e1;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">VT</span><span style="font-weight:500;color:#dfe1e5">vertical-slice-template</span><span style="color:#9fa2a8;margin-left:8px">chore/assertions-and-snapshots</span></div>
+<div style="flex:1"></div>
+<span style="color:#9fa2a8">Event system ADR</span>
+</div>
+
+<div style="flex:1;min-height:0;display:flex;gap:4px;padding:0 0 0 0">
+<div style="width:40px;flex-shrink:0"></div>
+<div style="flex:1;min-width:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden;position:relative">
+
+<div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid #26282c">
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;color:#9fa2a8">Changes: Event system ADR</div>
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:#233558;color:#dfe1e5"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#538af9" stroke-width="1.4" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M4.5 10V6l1.75 2L8 6v4M10.5 6v4m0 0-1.5-1.5M10.5 10l1.5-1.5"/></svg>0007-transactional-outbox.md</div>
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;color:#9fa2a8">README.md</div>
+<div style="flex:1"></div>
+<div role="group" aria-label="Markdown view" style="display:flex;gap:2px;padding:2px;border-radius:7px;background:#212326">
+<button aria-label="Source" title="Source" style="width:28px;height:24px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4h11M2.5 7h11M2.5 10h11M2.5 13h7"/></svg></button>
+<button aria-label="Split" title="Split" style="width:28px;height:24px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M8 2.5v11M4 6h2M4 8.5h2M10 6h2M10 8.5h2"/></svg></button>
+<button aria-label="Read" aria-pressed="true" title="Reading view (⌥⌘R)" style="width:28px;height:24px;border:0;border-radius:5px;background:#2e4d89;color:#dfe1e5;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 4.5C6.5 3.3 4.3 3 2 3.2v9.3c2.3-.2 4.5.1 6 1.3 1.5-1.2 3.7-1.5 6-1.3V3.2c-2.3-.2-4.5.1-6 1.3zM8 4.5v9.3"/></svg></button>
+</div>
+<button onClick="{{toggleToc}}" aria-label="Contents" title="Contents (⌘⇧O)" aria-pressed="{{toc}}" style="width:30px;height:28px;margin-left:6px;border:0;border-radius:6px;background:{{tocBtnBg}};display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4h1M6 4h7.5M2.5 8h1M6 8h7.5M2.5 12h1M6 12h7.5"/></svg></button>
+<button onClick="{{togglePop}}" aria-label="Reading settings" title="Reading settings" aria-pressed="{{open}}" style="height:28px;padding:0 8px;margin-right:4px;border:0;border-radius:6px;background:{{popBtnBg}};font-family:'Source Serif 4',serif;font-size:15px;font-weight:600">Aa</button>
+</div>
+
+<div style="flex:1;min-height:0;display:flex">
+<sc-if value="{{toc}}" hint-placeholder-val="{{ true }}">
+<nav aria-label="Contents" style="width:248px;flex-shrink:0;padding:28px 12px 0 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;border-right:1px solid #212326">
+<span style="font-size:11.5px;font-weight:600;color:#8c8f95;text-transform:uppercase;letter-spacing:.05em;padding:0 8px 8px">Contents</span>
+<sc-for list="{{tocItems}}" as="t" hint-placeholder-count="12">
+<a href="#" style="{{t.style}}">{{t.label}}</a>
+</sc-for>
+<div style="margin:14px 8px 0;height:3px;border-radius:2px;background:#26282c"><div style="width:9%;height:3px;border-radius:2px;background:#3871e1"></div></div>
+<span style="font-size:11.5px;color:#73767c;padding:6px 8px">Section 1 of 9</span>
+</nav>
+</sc-if>
+
+<div style="flex:1;min-width:0;overflow:hidden;display:flex;justify-content:center;padding:44px 48px 0">
+<article style="width:100%;max-width:{{maxW}};font-family:{{family}};font-size:{{size}};line-height:{{lh}};color:#cfd1d6;display:flex;flex-direction:column;gap:{{para}}">
+<h1 style="margin:0;font-size:{{h1}};line-height:1.2;font-weight:700;color:#eceef2;letter-spacing:-.01em">0007: Domain events are delivered through a transactional outbox</h1>
+<p style="margin:0;color:#9fa2a8"><b style="color:#f2c55c;font-weight:600">Status: proposed.</b> Nothing is implemented yet; the <a href="#">Open questions</a> carry the defaults this text assumes.</p>
+<p style="margin:0;display:flex;align-items:center;gap:8px;font-family:Inter,system-ui,sans-serif;font-size:12.5px;line-height:1.4;color:#8c8f95"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="#7aa5fb" stroke-width="1.5" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.8 2.8 0 0 1 4 4l-1 1M9 11.5l-1 1a2.8 2.8 0 0 1-4-4l1-1"/></svg><span>Linked to code: 5 symbols in vertical-slice-template, all found · checked when opened</span></p>
+<h2 style="margin:0;padding-top:{{para}};font-size:{{h2}};line-height:1.3;font-weight:600;color:#eceef2">Context</h2>
+<p style="margin:0">Domain events work like this today, all in the code as it stands:</p>
+<ul style="margin:0;padding-left:1.3em;display:flex;flex-direction:column;gap:{{li}}">
+<li>An entity adds an event to <a class="sym" href="#" title="VerticalSlice.Kernel/Primitives/IHasDomainEvent.cs:3 — click to open, ⌥-click to peek"><code>IHasDomainEvent.Events</code></a>. After <a class="sym" href="#" title="ApplicationDbContext.cs:90 — click to open, ⌥-click to peek"><code>base.SaveChangesAsync</code></a> commits, <span style="position:relative;display:inline-block"><a class="sym" href="#" title="Common/Persistence/ApplicationDbContext.cs:71 — click to open, ⌥-click to peek" onClick="{{togglePeek}}" aria-expanded="{{peek}}"><code>ApplicationDbContext.SaveChangesAsync</code></a><sc-if value="{{peek}}" hint-placeholder-val="{{ true }}"><span role="dialog" aria-label="Peek: ApplicationDbContext.SaveChangesAsync" style="position:absolute;left:0;top:calc(100% + 6px);z-index:4;width:560px;display:flex;flex-direction:column;background:#1e1f22;border:1px solid #393b40;border-radius:9px;box-shadow:0 14px 34px rgba(0,0,0,.5);font-family:Inter,system-ui,sans-serif;font-size:12.5px;line-height:1.5;color:#c8cad0;overflow:hidden;white-space:normal">
+<span style="display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 12px;border-bottom:1px solid #2b2d31"><span style="color:#6db083;font-weight:600;font-size:10.5px">C#</span><span style="font-family:'JetBrains Mono',monospace;font-size:12px;color:#dfe1e5">Common/Persistence/ApplicationDbContext.cs</span><span style="color:#8c8f95">:71</span><span style="flex:1"></span><button style="height:24px;padding:0 8px;border:0;border-radius:5px;background:#2e4d89;color:#dfe1e5;font-size:12px">Open</button><button onClick="{{closePeek}}" aria-label="Close" title="Close (Esc)" style="width:24px;height:24px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3l10 10M13 3 3 13"/></svg></button></span>
+<span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;line-height:1.7;padding:6px 0;color:#bcbec4"><span class="peekl" style="background:transparent;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">71</span><span style="color:#cf8e6d">public</span> <span style="color:#cf8e6d">new</span> <span style="color:#cf8e6d">async</span> Task <span style="color:#56a8f5">SaveChangesAsync</span>(CancellationToken cancellationToken = <span style="color:#cf8e6d">default</span>)</span><span class="peekl" style="color:#5f6268;font-size:10.5px;line-height:1.4"><span style="display:inline-block;width:30px"></span>⋯</span><span class="peekl" style="background:transparent;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">86</span>    StampChanges();</span><span class="peekl" style="color:#5f6268;font-size:10.5px;line-height:1.4"><span style="display:inline-block;width:30px"></span>⋯</span><span class="peekl" style="background:#2a3349;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">90</span>    <span style="color:#cf8e6d">await</span> <span style="color:#cf8e6d">base</span>.SaveChangesAsync(cancellationToken);</span><span class="peekl" style="background:transparent;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">92</span>    notifications = TakeDomainEvents();</span><span class="peekl" style="color:#5f6268;font-size:10.5px;line-height:1.4"><span style="display:inline-block;width:30px"></span>⋯</span><span class="peekl" style="background:transparent;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">99</span><span style="color:#cf8e6d">foreach</span> (INotification notification <span style="color:#cf8e6d">in</span> notifications)</span><span class="peekl" style="background:#2a3349;color:#bcbec4"><span style="display:inline-block;width:30px;color:#5f6268">101</span>    <span style="color:#cf8e6d">await</span> publisher.Publish(notification, cancellationToken);</span></span>
+<span style="display:flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-top:1px solid #2b2d31;color:#8c8f95;font-size:12px"><span style="width:6px;height:6px;border-radius:3px;background:#6db083"></span>Matches the code now · lines 90 and 101 are the two steps this sentence describes</span>
+</span></sc-if></span> takes the events and calls <a class="sym" href="#" title="VerticalSlice.Kernel/Pipeline/Events.cs:16 — click to open, ⌥-click to peek"><code>IEventPublisher.Publish</code></a> for each one.</li>
+<li>The generated <a class="sym" href="#" title="Generated code; emitted by VerticalSlice.Generator/PipelinesEmitter.cs:308 — click to open, ⌥-click to peek"><code>GeneratedEventPublisher</code></a> starts a <code>Task.Run</code> per event, opens a scope, runs every handler in parallel, catches whatever escapes and logs it, and returns at once.</li>
+</ul>
+<p style="margin:0">That design has these problems:</p>
+<ol style="margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:{{li}}">
+<li><b style="color:#eceef2">An event can be lost after its change commits.</b> The event lives only in the server's memory between the commit and the end of its <code>Task.Run</code>. A deploy, a crash or a scale-in in that window drops it.</li>
+<li><b style="color:#eceef2">A failure is never retried.</b> One SMTP timeout means a user who can't confirm their address until they ask again.</li>
+</ol>
+<div style="border:1px solid #2b2d31;border-radius:8px;overflow:hidden;font-size:.82em;line-height:1.45;font-family:Inter,system-ui,sans-serif">
+<div style="display:grid;grid-template-columns:30% 26% 44%;background:#212326;color:#9fa2a8;font-weight:600"><span style="padding:8px 12px">Column</span><span style="padding:8px 12px">Type</span><span style="padding:8px 12px">Meaning</span></div>
+<div style="display:grid;grid-template-columns:30% 26% 44%;border-top:1px solid #2b2d31"><span style="padding:8px 12px"><code>ProcessedOn</code></span><span style="padding:8px 12px"><code>datetime2?</code></span><span style="padding:8px 12px">Set when every handler has succeeded</span></div>
+<div style="display:grid;grid-template-columns:30% 26% 44%;border-top:1px solid #2b2d31"><span style="padding:8px 12px"><code>TraceParent</code></span><span style="padding:8px 12px"><code>varchar(55)?</code></span><span style="padding:8px 12px">The W3C trace context of the request that raised it</span></div>
+</div>
+</article>
+</div>
+</div>
+
+<sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+<div role="dialog" aria-label="Reading settings" style="position:absolute;top:44px;right:10px;width:316px;background:#26282c;border:1px solid #33353b;border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.5);padding:14px;box-sizing:border-box;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:baseline;justify-content:space-between"><b style="font-weight:600;color:#dfe1e5;font-size:13.5px">Reading</b><span style="font-size:11.5px;color:#8c8f95">Markdown, ADRs, agent replies</span></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9fa2a8">Typeface</span>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px">
+<sc-for list="{{fonts}}" as="f" hint-placeholder-count="3">
+<button onClick="{{f.pick}}" aria-pressed="{{f.on}}" style="{{f.style}}"><span style="font-family:{{f.css}};font-size:22px;line-height:1;color:#eceef2">Ag</span><span style="font-size:11.5px">{{f.label}}</span></button>
+</sc-for>
+</div></div>
+<div style="display:flex;align-items:center;justify-content:space-between"><span style="font-size:12px;color:#9fa2a8">Text size</span>
+<div style="display:flex;align-items:center;gap:4px"><button onClick="{{smaller}}" aria-label="Smaller text" style="width:28px;height:28px;border:1px solid #40434a;border-radius:6px;background:transparent;font-size:12px">A</button><span style="width:52px;text-align:center;color:#dfe1e5;font-variant-numeric:tabular-nums">{{sizeLabel}}</span><button onClick="{{bigger}}" aria-label="Larger text" style="width:28px;height:28px;border:1px solid #40434a;border-radius:6px;background:transparent;font-size:16px">A</button></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9fa2a8">Line spacing</span>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;background:#191a1c;border-radius:7px">
+<sc-for list="{{lhs}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+</div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;color:#9fa2a8">Page width</span>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px;background:#191a1c;border-radius:7px">
+<sc-for list="{{widths}}" as="o" hint-placeholder-count="3"><button onClick="{{o.pick}}" aria-pressed="{{o.on}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+</div></div>
+<label style="display:flex;align-items:center;justify-content:space-between;font-size:12.5px"><span>Contents sidebar</span><button onClick="{{toggleToc}}" role="switch" aria-checked="{{toc}}" aria-label="Contents sidebar" style="width:32px;height:18px;border:0;border-radius:9px;background:{{switchBg}};padding:2px;display:flex;justify-content:{{switchJustify}}"><span style="width:14px;height:14px;border-radius:7px;background:#fff"></span></button></label>
+<div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid #33353b;padding-top:10px;font-size:12px"><button onClick="{{reset}}" style="border:0;background:transparent;padding:0;color:#9fa2a8">Reset to defaults</button><a href="#">All reading settings</a></div>
+</div>
+</sc-if>
+</div>
+<div style="width:40px;flex-shrink:0"></div>
+</div>
+
+<div style="height:28px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:#8c8f95">
+<span>vertical-slice-template › docs › adr › 0007-transactional-outbox.md › Context</span><span style="flex:1"></span><span>Reading · {{statusFont}} {{sizeLabel}}</span><span>UTF-8</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { font: 'serif', size: 17, lh: 'comfortable', width: 'medium', toc: true, open: true, peek: true }; }
+  renderVals() {
+    const s = this.state;
+    const FONTS = [['sans', 'Inter', 'Inter, system-ui, sans-serif'], ['serif', 'Serif', "'Source Serif 4', Georgia, serif"], ['mono', 'Mono', "'JetBrains Mono', ui-monospace, monospace"]];
+    const LH = [['compact', 'Compact', 1.45], ['comfortable', 'Comfortable', 1.7], ['loose', 'Loose', 1.95]];
+    const W = [['narrow', 'Narrow', 600], ['medium', 'Medium', 720], ['wide', 'Wide', 900]];
+    const seg = (on) => 'height:28px;border:0;border-radius:5px;font-size:12px;background:' + (on ? '#2e4d89' : 'transparent') + ';color:' + (on ? '#dfe1e5' : '#9fa2a8');
+    const font = FONTS.find((f) => f[0] === s.font), lh = LH.find((l) => l[0] === s.lh)[2], w = W.find((x) => x[0] === s.width)[2];
+    const toc = ['Context', 'Decision', '1. Events are stored values', '2. The row commits with the change', '3. The OutboxMessage row', '4. The dispatcher', '5. Handlers return errors', 'Client-visible contract', 'Migration', 'Verification', 'Consequences', 'Open questions'];
+    const sub = (l) => /^\d\./.test(l);
+    return {
+      peek: !!s.peek, togglePeek: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ peek: !s.peek }); }, closePeek: () => this.setState({ peek: false }),
+      family: font[2], size: s.size + 'px', lh: String(lh), maxW: w + 'px',
+      h1: Math.round(s.size * 1.85) + 'px', h2: Math.round(s.size * 1.3) + 'px',
+      para: Math.round(s.size * (lh - 0.75)) + 'px', li: Math.round(s.size * (lh - 1.2)) + 'px',
+      sizeLabel: s.size + ' px', statusFont: font[1], toc: s.toc, open: s.open,
+      tocBtnBg: s.toc ? '#2e4d89' : 'transparent', popBtnBg: s.open ? '#2e4d89' : 'transparent',
+      switchBg: s.toc ? '#3871e1' : '#40434a', switchJustify: s.toc ? 'flex-end' : 'flex-start',
+      tocItems: toc.map((l, i) => ({ label: l, style: 'display:block;text-decoration:none;font-size:13px;line-height:1.35;border-radius:5px;padding:5px 8px 5px ' + (sub(l) ? 22 : 8) + 'px;color:' + (i === 0 ? '#dfe1e5' : (sub(l) ? '#8c8f95' : '#b4b7bd')) + ';background:' + (i === 0 ? '#233558' : 'transparent') + ';font-weight:' + (i === 0 ? 500 : 400) })),
+      fonts: FONTS.map((f) => ({ label: f[1], css: f[2], on: s.font === f[0], pick: () => this.setState({ font: f[0] }), style: 'height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:8px;border:1px solid ' + (s.font === f[0] ? '#3871e1' : '#40434a') + ';background:' + (s.font === f[0] ? '#233558' : 'transparent') + ';color:' + (s.font === f[0] ? '#dfe1e5' : '#9fa2a8') })),
+      lhs: LH.map((o) => ({ label: o[1], on: s.lh === o[0], pick: () => this.setState({ lh: o[0] }), style: seg(s.lh === o[0]) })),
+      widths: W.map((o) => ({ label: o[1], on: s.width === o[0], pick: () => this.setState({ width: o[0] }), style: seg(s.width === o[0]) })),
+      smaller: () => this.setState({ size: Math.max(13, s.size - 1) }), bigger: () => this.setState({ size: Math.min(24, s.size + 1) }),
+      toggleToc: () => this.setState({ toc: !s.toc }), togglePop: () => this.setState({ open: !s.open }),
+      reset: () => this.setState({ font: 'serif', size: 17, lh: 'comfortable', width: 'medium', toc: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inline references peek</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-decoration-color:#6b6f76;text-underline-offset:3px}
+.k{color:#6c95eb}.t{color:#c191ff}.p{color:#d0d0d0}.m{color:#39cc9b}.s{color:#c9a26d}
+</style>
+</helmet>
+<div style="width:1200px;height:700px;box-sizing:border-box;background:#262626;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px;line-height:28px;color:#bdbdbd;display:flex">
+  <div style="width:56px;flex-shrink:0;background:#282828;color:#6e6e6e;text-align:right;padding:20px 12px 0 0;box-sizing:border-box;display:flex;flex-direction:column">
+    <span>12</span><span style="height:364px"></span><span>13</span><span>14</span><span>15</span>
+  </div>
+  <div style="flex:1;min-width:0;padding-top:20px;display:flex;flex-direction:column">
+    <span style="padding-left:20px;white-space:pre"><span class="k">internal sealed record</span> <span class="t" style="background:#3a3350;border-radius:3px;padding:0 2px">CreateUser</span>(<span class="k">string</span>? <span class="p">Email</span>, <span class="k">string</span>? <span class="p">FirstName</span>, <span class="k">string</span>? <span class="p">LastName</span>);</span>
+
+    <!-- peek: opens between lines, like VS Code's peek / Zed's multibuffer excerpt -->
+    <div role="region" aria-label="References to CreateUser" style="height:364px;margin:4px 0;border-top:2px solid #6c95eb;border-bottom:2px solid #6c95eb;background:#1f2023;display:flex;font-family:Inter,system-ui,sans-serif;font-size:12.5px;line-height:20px">
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column">
+        <div style="display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid #34363b;color:#8b8f96">
+          <span style="color:#e6e8eb;font-weight:600">CreateUserHandler.cs</span>
+          <span>Features/Users · line 22</span>
+          <span style="flex:1"></span>
+          <a href="#open" style="color:#8fb2f0">Open file</a>
+        </div>
+        <div style="padding:10px 14px;font-family:'JetBrains Mono',monospace;font-size:13px;line-height:22px;white-space:pre;color:#bdbdbd;display:flex;flex-direction:column">
+          <span><span style="color:#5d6066">20 </span> <span class="k">internal sealed class</span> <span class="t">CreateUserHandler</span>(<span class="t">UserStore</span> users)</span>
+          <span><span style="color:#5d6066">21 </span>     : <span class="t">IRequestHandler</span>&lt;<span class="t" style="background:#3a3350;border-radius:3px">CreateUser</span>, <span class="t">Outcome</span>&lt;<span class="t">UserResponse</span>, …&gt;&gt;</span>
+          <span><span style="color:#5d6066">22 </span> {</span>
+          <span><span style="color:#5d6066">23 </span>     <span class="k">public async</span> <span class="t">Task</span>&lt;…&gt; <span class="m">Handle</span>(<span class="t" style="background:#3a3350;border-radius:3px">CreateUser</span> request, …)</span>
+          <span><span style="color:#5d6066">24 </span>     {</span>
+          <span><span style="color:#5d6066">25 </span>         <span class="k">if</span> (<span class="t">string</span>.<span class="m">IsNullOrWhiteSpace</span>(request.<span class="p">FirstName</span>))</span>
+          <span><span style="color:#5d6066">26 </span>             <span class="k">return new</span> <span class="t">UserErrors</span>.<span class="t">NameRequired</span>();</span>
+          <span><span style="color:#5d6066">27 </span>         <span style="color:#6e7279">…</span></span>
+        </div>
+      </div>
+      <nav aria-label="Reference list" style="width:320px;flex-shrink:0;border-left:1px solid #34363b;overflow:auto;padding:6px 0;color:#a9adb4">
+        <div style="padding:4px 14px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#8b8f96">HANDLER · 1</div>
+        <a href="#r1" style="display:block;padding:3px 14px;background:#2f3a52;color:#e6e8eb">CreateUserHandler.cs <span style="color:#8b8f96">:21, :23</span></a>
+        <div style="padding:10px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#8b8f96">GENERATED · 2</div>
+        <a href="#r2" style="display:block;padding:3px 14px">UsersEndpoints.cs <span style="color:#8b8f96">:[n]</span></a>
+        <a href="#r3" style="display:block;padding:3px 14px">CreateUser.Mapping.cs <span style="color:#8b8f96">:[n]</span></a>
+        <div style="padding:10px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#8b8f96">TESTS · [n]</div>
+        <a href="#r4" style="display:block;padding:3px 14px">[TestFile].cs <span style="color:#8b8f96">:[n]</span></a>
+        <a href="#r5" style="display:block;padding:3px 14px">[TestFile].cs <span style="color:#8b8f96">:[n]</span></a>
+        <div style="padding:10px 14px 4px;font-size:11px;font-weight:600;letter-spacing:.06em;color:#8b8f96">OTHER · 1</div>
+        <a href="#r6" style="display:block;padding:3px 14px">[File].cs <span style="color:#8b8f96">:[n]</span></a>
+        <div style="padding:14px 14px 0;color:#8b8f96;font-size:12px">↑↓ move · ↵ open · Esc close</div>
+      </nav>
+    </div>
+
+    <span style="padding-left:20px;white-space:pre"> </span>
+    <span style="padding-left:20px;white-space:pre;color:#85c46c;font-style:italic">// Everything CreateUser can return is declared on its handler,</span>
+    <span style="padding-left:20px;white-space:pre;color:#85c46c;font-style:italic">// and the generator writes the endpoint from it.</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

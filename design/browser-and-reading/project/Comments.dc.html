@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Comment on a Markdown file and Claude updates it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7aa5fb}a:hover{color:#a3c1fd}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;background:#26282c;border-radius:4px;padding:.08em .35em}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;display:flex;flex-direction:column;overflow:hidden">
+
+<div style="height:40px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 12px">
+<div style="display:flex;gap:8px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:6px;background:#fe5f57"></span><span style="width:12px;height:12px;border-radius:6px;background:#febc2e"></span><span style="width:12px;height:12px;border-radius:6px;background:#28c840"></span></div>
+<div style="display:flex;align-items:center;gap:8px;margin-left:12px"><span style="width:20px;height:20px;border-radius:5px;background:#3871e1;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">VT</span><span style="font-weight:500;color:#dfe1e5">vertical-slice-template</span><span style="color:#9fa2a8;margin-left:8px">chore/assertions-and-snapshots</span></div>
+<div style="flex:1"></div><span style="color:#9fa2a8">Event system ADR</span>
+</div>
+
+<div style="flex:1;min-height:0;display:flex;gap:4px;padding-right:4px">
+<div style="width:40px;flex-shrink:0"></div>
+<div style="flex:1;min-width:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 6px;border-bottom:1px solid #26282c">
+<div style="display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:6px;background:#233558;color:#dfe1e5">0007-transactional-outbox.md</div>
+<div style="flex:1"></div>
+<div role="group" aria-label="Markdown view" style="display:flex;gap:2px;padding:2px;border-radius:7px;background:#212326">
+<button aria-label="Source" title="Source" style="width:28px;height:24px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 4h11M2.5 7h11M2.5 10h11M2.5 13h7"/></svg></button>
+<button aria-label="Split" title="Split" style="width:28px;height:24px;border:0;border-radius:5px;background:transparent;color:#9fa2a8;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M8 2.5v11"/></svg></button>
+<button aria-label="Read" aria-pressed="true" title="Reading view" style="width:28px;height:24px;border:0;border-radius:5px;background:#2e4d89;color:#dfe1e5;display:flex;align-items:center;justify-content:center"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M8 4.5C6.5 3.3 4.3 3 2 3.2v9.3c2.3-.2 4.5.1 6 1.3 1.5-1.2 3.7-1.5 6-1.3V3.2c-2.3-.2-4.5.1-6 1.3zM8 4.5v9.3"/></svg></button>
+</div>
+<button aria-label="Comments" title="Comments (⌥⌘C)" aria-pressed="true" style="height:28px;margin-left:6px;padding:0 8px;border:0;border-radius:6px;background:#2e4d89;display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 3h11v8H7l-3 2.5V11H2.5z"/></svg><span style="font-size:12px">{{openCount}}</span></button>
+</div>
+
+<div style="flex:1;min-height:0;display:flex;gap:28px;padding:36px 20px 0 56px;overflow:hidden">
+<article style="width:600px;flex-shrink:0;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:1.7;color:#cfd1d6;display:flex;flex-direction:column;gap:14px">
+<h2 style="margin:0;font-size:22px;line-height:1.3;font-weight:600;color:#eceef2">4. The dispatcher</h2>
+<ul style="margin:0;padding-left:1.2em;display:flex;flex-direction:column;gap:8px">
+<li>Each message runs in its own DI scope, so handlers don't share a <code>DbContext</code>. Its handlers run one after another, in a stable order, each one skipped if <code>CompletedHandlers</code> already has it.</li>
+<li>After the handlers, one <code>UPDATE</code> records the result: <code>ProcessedOn</code> when all succeeded; otherwise <code>Attempts + 1</code>, the completed handlers, <code>LastErrorCode</code> and <code>NextAttemptOn = now + backoff</code>.</li>
+<li><b style="color:#eceef2">Backoff:</b> <span style="background:{{markBg}};border-bottom:{{markLine}};border-radius:2px">exponential from 5 seconds, doubling, capped at 30 minutes</span>, with full jitter. After <code>Outbox:MaxAttempts</code> (default 10, about 2½ hours of trying) the message is dead: <code>DeadOn</code> set, logged at error level.</li>
+</ul>
+<sc-if value="{{showTable}}" hint-placeholder-val="{{ false }}">
+<div style="background:#1b2a22;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px">
+<span style="font-family:Inter,sans-serif;font-size:11.5px;color:#6db083">Added by Claude · from your comment</span>
+<div style="font-family:Inter,sans-serif;font-size:12.5px;line-height:1.4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));row-gap:5px;column-gap:12px">
+<span style="color:#9fa2a8;font-weight:600">Attempt</span><span style="color:#9fa2a8;font-weight:600">Waits before it</span><span style="color:#9fa2a8;font-weight:600">Since the first try</span>
+<span>2</span><span>5 s</span><span>5 s</span>
+<span>3</span><span>10 s</span><span>15 s</span>
+<span>4</span><span>20 s</span><span>35 s</span>
+<span style="color:#73767c">…</span><span style="color:#73767c">…</span><span style="color:#73767c">…</span>
+<span>9</span><span>10 min 40 s</span><span>21 min 15 s</span>
+<span>10</span><span>21 min 20 s</span><span>42 min 35 s</span>
+</div>
+<span style="font-family:Inter,sans-serif;font-size:11.5px;color:#8c8f95">Before jitter; full jitter waits a random time up to each value.</span>
+</div>
+</sc-if>
+<p style="margin:0">Shutdown stops claiming, lets running handlers finish within the host's shutdown timeout and records what finished.</p>
+</article>
+
+<aside aria-label="Comments" style="width:320px;flex-shrink:0;padding-top:236px;display:flex;flex-direction:column;gap:10px">
+<sc-if value="{{isWrite}}" hint-placeholder-val="{{ true }}">
+<div style="background:#212326;border:1px solid #3871e1;border-radius:10px;padding:8px 8px 8px 10px;display:flex;align-items:flex-end;gap:8px;box-shadow:0 8px 24px rgba(0,0,0,.35)">
+<div style="flex:1;min-width:0;line-height:1.5">
+<span role="textbox" aria-label="Comment" aria-multiline="true" contenteditable="true" suppressContentEditableWarning="true" onInput="{{typed}}" style="outline:none;color:#dfe1e5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal"><span style="color:#e8a184;font-weight:500">@Claude</span> Show the retry schedule as a table: attempt, wait, time since the first try.</span>
+</div>
+<button onClick="{{submit}}" aria-label="{{sendLabel}}" title="{{sendLabel}} (↩)" style="width:28px;height:28px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#7aa5fb;display:flex;align-items:center;justify-content:center"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14L14 8L2 2V6.5L11 8L2 9.5V14Z"/></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{isThread}}" hint-placeholder-val="{{ false }}">
+<div style="background:#212326;border:1px solid #33353b;border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:8px"><span style="width:20px;height:20px;border-radius:10px;background:#3871e1;color:#fff;font-size:10px;font-weight:600;display:flex;align-items:center;justify-content:center">DN</span><b style="font-weight:500;color:#dfe1e5">You</b><span style="color:#73767c;font-size:12px">now</span></div>
+<span style="line-height:1.5"><sc-if value="{{tag}}" hint-placeholder-val="{{ true }}"><span style="color:#e8a184;font-weight:500">@Claude </span></sc-if>Show the retry schedule as a table: attempt, wait, time since the first try.</span>
+<sc-if value="{{isSent}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#d97757"><svg width="12" height="12" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg>Sent to Claude · editing the file…</div>
+</sc-if>
+<sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+<div style="border-top:1px solid #33353b;padding-top:10px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;align-items:center;gap:8px"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:500;color:#dfe1e5">Claude</b><span style="color:#73767c;font-size:12px">12 s later</span></div>
+<span style="line-height:1.45">Added the table under Backoff. The waits add up to about 43 minutes before jitter, not 2½ hours, so I left that sentence for you to decide.</span>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px"><span style="padding:2px 6px;border-radius:4px;background:#1b2a22;color:#6db083">+11 lines</span><a href="#">Show diff</a><span style="color:#40434a">·</span><a href="#">Undo</a></div>
+</div>
+<div style="display:flex;gap:8px"><button onClick="{{resolve}}" style="height:28px;padding:0 10px;border:0;border-radius:6px;background:#3871e1;color:#fff">Resolve</button><button style="height:28px;padding:0 10px;border:1px solid #40434a;border-radius:6px;background:transparent">Reply</button></div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{isResolved}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:#212326;color:#8c8f95;font-size:12.5px"><span style="color:#6db083">✓</span>Resolved · table added<span style="flex:1"></span><button onClick="{{restart}}" style="border:0;background:transparent;padding:0;color:#7aa5fb">Reopen</button></div>
+</sc-if>
+</aside>
+</div>
+</div>
+
+<div style="width:380px;flex-shrink:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:42px;display:flex;align-items:center;gap:8px;padding:0 14px;border-bottom:1px solid #26282c"><svg width="14" height="14" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg><b style="font-weight:600;color:#dfe1e5">Event system ADR</b><span style="flex:1"></span><span style="font-size:12px;color:#8c8f95">{{agentStatus}}</span></div>
+<div style="flex:1;min-height:0;padding:14px;display:flex;flex-direction:column;gap:12px;overflow:hidden">
+<div style="color:#8c8f95;font-size:12.5px;line-height:1.5">Earlier: wrote <code>docs/adr/0007-transactional-outbox.md</code> and added it to the ADR index.</div>
+<sc-if value="{{agentHasComment}}" hint-placeholder-val="{{ false }}">
+<div style="border:1px solid #33353b;border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:#212326">
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#9fa2a8"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2.5 3h11v8H7l-3 2.5V11H2.5z"/></svg>Comment · 0007 › 4. The dispatcher</div>
+<span style="font-size:12px;color:#8c8f95;font-style:italic">“exponential from 5 seconds, doubling, capped at 30 minutes”</span>
+<span style="color:#dfe1e5;line-height:1.45">Show the retry schedule as a table: attempt, wait, time since the first try.</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:#9fa2a8">
+<div style="display:flex;gap:8px;padding:3px 0"><span style="color:#6db083">✓</span>Read the comment and section 4</div>
+<div style="display:flex;gap:8px;padding:3px 0"><span style="color:{{editMarkColor}}">{{editMark}}</span>Edit <code>0007-transactional-outbox.md</code></div>
+<div style="display:flex;gap:8px;padding:3px 0"><span style="color:{{editMarkColor}}">{{replyMark}}</span>Reply in the thread</div>
+</div>
+</sc-if>
+<sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+<div style="line-height:1.55;color:#d1d3d9">Added the retry table and replied on the comment. One thing for you: the “about 2½ hours” in the same bullet doesn't match the numbers.</div>
+</sc-if>
+</div>
+<div style="margin:0 12px 12px;border:1px solid #33353b;border-radius:10px;padding:10px 12px;color:#73767c">Reply to the agent</div>
+</div>
+</div>
+
+<div style="height:28px;flex-shrink:0;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:12px;color:#8c8f95"><span>docs › adr › 0007-transactional-outbox.md › 4. The dispatcher</span><span style="flex:1"></span><span>{{openCount}} open comments</span></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 'write' }; }
+  componentDidUpdate(_, prev) {
+    if (this.state.step === 'sent' && prev.step !== 'sent') { clearTimeout(this.t); this.t = setTimeout(() => this.setState({ step: 'done' }), 2200); }
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const st = this.state.step;
+    const sent = st === 'sent', done = st === 'done', saved = st === 'saved';
+    return {
+      isWrite: st === 'write', isThread: sent || done || saved, isSent: sent, isDone: done, isResolved: st === 'resolved',
+      showTable: done || st === 'resolved', agentHasComment: sent || done,
+      markBg: st === 'write' ? '#214283' : (st === 'resolved' ? 'transparent' : 'rgba(242,197,92,.18)'),
+      markLine: st === 'resolved' ? '0' : (st === 'write' ? '0' : '2px solid #f2c55c'),
+      openCount: st === 'resolved' ? '0' : '1',
+      agentStatus: sent ? 'Working on your comment' : (done ? 'Done' : 'Idle'),
+      editMark: done ? '✓' : '●', replyMark: done ? '✓' : '○', editMarkColor: done ? '#6db083' : '#d97757',
+      tag: this.state.tag !== false, sendLabel: this.state.tag !== false ? 'Send to Claude' : 'Comment',
+      dropTag: () => this.setState({ tag: false }),
+      typed: (e) => { const on = /^\s*@claude\b/i.test(e.currentTarget.textContent || ''); if (on !== this.state.tag) this.setState({ tag: on }); },
+      submit: () => this.setState({ step: this.state.tag !== false ? 'sent' : 'saved' }),
+      resolve: () => this.setState({ step: 'resolved' }), restart: () => this.setState({ step: 'write', tag: true })
+    };
+  }
+}
+</script>
+</body>
+</html>
