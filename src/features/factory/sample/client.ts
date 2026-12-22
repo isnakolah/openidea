@@ -192,6 +192,14 @@ export const sampleClient: FactoryClient = {
       const detail = task === null ? undefined : scene.tasks?.[task];
       if (task === null) next = { ...next, leadTalk: [...next.leadTalk, message] };
       else if (detail) scene.tasks![task] = { ...detail, messages: [...detail.messages, message] };
+    } else if (action.type === "resolvePin") {
+      const detail = Object.values(scene.tasks ?? {}).find((d) => d.messages.some((m) => m.id === action.message));
+      if (!detail) return missing("comment");
+      task = detail.card.id;
+      const messages = detail.messages.map((m) =>
+        m.id === action.message && m.pin ? { ...m, pin: { ...m.pin, state: "resolved" as const } } : m,
+      );
+      scene.tasks![task] = { ...detail, messages };
     } else if (action.type === "pause") next = { ...next, paused: true, pausedReason: action.reason };
     else if (action.type === "resume") next = { ...next, paused: false, pausedReason: null };
     else if (action.type === "dismissRecap") next = { ...next, recap: null };

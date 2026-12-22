@@ -17,6 +17,7 @@ export * from "./contributions/settings";
 export * from "./contributions/menus";
 export * from "./contributions/vcs";
 export * from "./contributions/runDebug";
+export * from "./contributions/coverage";
 export * from "./contributions/tasks";
 export * from "./contributions/browserActivity";
 export * from "./contributions/stage";

@@ -20,6 +20,7 @@ import { isTauri } from "@/platform/ipc";
 import { toolWindowService } from "@/workbench/contributions";
 import { workScenes } from "./board";
 import { boardScenes } from "./scenes/board";
+import { changesScenes } from "./scenes/changes";
 import { coinScenes } from "./scenes/coin";
 import { designScenes } from "./scenes/design";
 import { manageScenes } from "./scenes/manage";
@@ -58,6 +59,7 @@ const scenes: Scenes = {
   ...workScenes,
   ...taskScenes,
   ...taskPageScenes,
+  ...changesScenes,
   ...setupScenes,
   ...manageScenes,
   ...designScenes,

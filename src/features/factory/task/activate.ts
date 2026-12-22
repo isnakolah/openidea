@@ -16,6 +16,7 @@ import { writeToLead } from "../place/Conversation";
 import { activatePlace } from "../place/source";
 import { loadTask, useFactory } from "../store";
 import { PlaceBanner, usePlaceBanner } from "./banner";
+import { activateChanges } from "./activateChanges";
 import { openMerge, moveTicket, restartTask } from "./doing";
 import { showInPlace } from "./surface";
 import { arrive, canGoBack, editThere, goBack, openTask, showMessage, showTab } from "./open";
@@ -63,6 +64,7 @@ export function activateTask(): () => void {
       restorable: true,
     }),
     activatePlace(),
+    activateChanges(),
     // Where the file path stands for a file.
     registerStatusItem({ id: "factory.taskPlace", align: "left", priority: 10, component: PlaceStatus }),
     registerEditorBanner({ id: "factory.task", order: 5, useBanner: usePlaceBanner, component: PlaceBanner }),
