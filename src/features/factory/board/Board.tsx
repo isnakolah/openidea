@@ -85,7 +85,7 @@ export function BoardEditor() {
 
 /** Cards still to come in each column, as empty shapes. */
 const GHOSTS: Readonly<Record<Column, number>> = { planned: 2, building: 2, testing: 2, review: 1, done: 0 };
-const NOBODY: ReadonlyMap<number, never> = new Map();
+const NOBODY: ReadonlyMap<number, never> = new Map<number, never>();
 const nothing = () => {};
 
 /** The board while the factory's record is read. */
@@ -446,8 +446,7 @@ export function Board({ factory }: { factory: FactorySnapshot }) {
   };
 
   const footer = (l: LaneModel): ReactNode => {
-    if (l.state === "planned")
-      return filtering ? null : <SetAside cards={factory.setAside} fixed={isFixed(factory)} />;
+    if (l.state === "planned") return filtering ? null : <SetAside cards={factory.setAside} fixed={isFixed(factory)} />;
     if (l.state === "done") {
       const earlier = finished.cards.filter(isEarlier).length;
       if (filtering || factory.external === "inspect" || earlier === 0) return null;

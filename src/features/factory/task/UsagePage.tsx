@@ -2,7 +2,7 @@
 import clsx from "clsx";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { executeAction } from "@/platform/actions";
-import { tx, useTx } from "@/platform/i18n";
+import { useTx } from "@/platform/i18n";
 import type { ContextPart, LoadedKind, SessionUse, TaskDetail, TaskUse, TurnUse } from "@/platform/ipc";
 import { Button, EmptyState, Icon, IconButton, Menu, tooltipAttrs, type MenuItem } from "@/ui";
 import { bytes, clock, duration, money, useNow } from "../shared/format";

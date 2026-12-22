@@ -78,6 +78,6 @@ export async function openAskedConsole({ sql }: { sql: string }): Promise<void> 
   if (!useApi.getState().loaded) await loadApi();
   const source = await apiSource(useApi.getState().setup?.database);
   const database = maybeDatabaseService();
-  if (!source || !database) return openSetup();
+  if (!source?.id || !database) return openSetup();
   await database.openConsoleWith(source.id, sql);
 }

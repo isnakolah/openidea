@@ -9,7 +9,6 @@ import { basename } from "@/platform/project";
 import { Icon, IconButton, Menu, tooltipAttrs } from "@/ui";
 import { notifications } from "@/workbench/contributions";
 import { isFixed, waitingDecisions } from "../board/model";
-import { asksBack } from "../place/talk";
 import { recorded } from "../shared/attachments";
 import { isChecked, refOf } from "../shared/comments";
 import { answerDecision, ticketIn, wantsTicket } from "../shared/decide";
@@ -148,6 +147,9 @@ const pictureOf = async (file: File): Promise<Image> => ({
   mimeType: file.type,
   data: toBase64(new Uint8Array(await file.arrayBuffer())),
 });
+
+/** Words typed while a question waits: a question of theirs goes to the team, all else is the answer. */
+const asksBack = (text: string): boolean => /[?？]["'”’)]*$/.test(text.trim());
 
 /** Whether the factory took it. Words for Jira and the pull request wait as a draft. */
 async function send(

@@ -134,34 +134,40 @@ function shop(over: Partial<FactorySnapshot> = {}): FactorySnapshot {
 }
 
 const detail52 = (): TaskDetail =>
-  detailOf(shop().cards.find((c) => c.id === 52)!, {
-    ticket: "CRT-733",
-    goal: "Orders placed after a shop closes are refused.",
-    decisions: [opensAt],
-    messages: [
-      say("h1", "You", "14:02", "Orders placed after a shop closes should be refused."),
-      event("h2", "14:52", "**In review**"),
-    ],
-  });
+  detailOf(
+    shop().cards.find((c) => c.id === 52)!,
+    {
+      ticket: { key: "CRT-733", title: "Late orders are accepted after closing", kind: "Bug", url: null },
+      goal: "Orders placed after a shop closes are refused.",
+      decisions: [opensAt],
+      messages: [
+        say("h1", "You", "14:02", "Orders placed after a shop closes should be refused."),
+        event("h2", "14:52", "**In review**"),
+      ],
+    },
+  );
 
 /** What the person wrote on #52 for the team of #50, as it stands there. */
 const detail50 = (handed = false): TaskDetail =>
-  detailOf(shop().cards.find((c) => c.id === 50)!, {
-    goal: "A booking for eight or more holds a deposit.",
-    decisions: [deposit],
-    messages: [
-      event("k1", "11:20", "**Building**"),
-      say("k2", "Lead", "12:44", "I asked about the payment rule. The rest goes on meanwhile.", { kind: "told" }),
-      ...(handed
-        ? [
-            say("k3", "Lead", "15:07", "@Builder-1 cash stays as it is.", {
-              through: { message: "l4", task: 52 },
-              deliveries: [delivery("Builder-1", "Builder-1", "pickedUp", "15:07")],
-            }),
-          ]
-        : []),
-    ],
-  });
+  detailOf(
+    shop().cards.find((c) => c.id === 50)!,
+    {
+      goal: "A booking for eight or more holds a deposit.",
+      decisions: [deposit],
+      messages: [
+        event("k1", "11:20", "**Building**"),
+        say("k2", "Lead", "12:44", "I asked about the payment rule. The rest goes on meanwhile.", { kind: "told" }),
+        ...(handed
+          ? [
+              say("k3", "Lead", "15:07", "@Builder-1 cash stays as it is.", {
+                through: { message: "l4", task: 52 },
+                deliveries: [delivery("Builder-1", "Builder-1", "pickedUp", "15:07")],
+              }),
+            ]
+          : []),
+      ],
+    },
+  );
 
 /** `open` shows the page the window stands beside. */
 function scene(factory: FactorySnapshot, open: () => Promise<unknown>, over: Partial<Scene> = {}): Scene {
