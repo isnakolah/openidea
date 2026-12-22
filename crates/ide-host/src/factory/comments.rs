@@ -137,7 +137,7 @@ fn of_thread(t: AdoThread, pull_request: u32, me: &str) -> Option<Found> {
     })
 }
 
-fn status_of(status: AdoThreadStatus) -> TaskThreadStatus {
+pub(super) fn status_of(status: AdoThreadStatus) -> TaskThreadStatus {
     match status {
         // A thread nobody gave a status is open.
         AdoThreadStatus::Active | AdoThreadStatus::Unknown => TaskThreadStatus::Active,
@@ -148,7 +148,7 @@ fn status_of(status: AdoThreadStatus) -> TaskThreadStatus {
     }
 }
 
-fn wire_status(status: TaskThreadStatus) -> AdoThreadStatus {
+pub(super) fn wire_status(status: TaskThreadStatus) -> AdoThreadStatus {
     match status {
         TaskThreadStatus::Active => AdoThreadStatus::Active,
         TaskThreadStatus::Pending => AdoThreadStatus::Pending,

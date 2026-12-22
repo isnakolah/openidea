@@ -73,7 +73,9 @@ function ReplyBox({ detail, comment: c, mode }: BoxProps & { mode: "reply" | "te
     setBusy(false);
   };
   const onKeyDown = useBoxKeys(() => void send(), close);
-  const who = authorOf(c, members).split(" ")[0]!;
+  // Under the person's own comment the answer is to whoever wrote last.
+  const other = c.own ? c.replies.findLast((r) => !r.own) : undefined;
+  const who = authorOf(other ?? c, members).split(" ")[0]!;
   const placeholder = team ? tx("A note for the team (optional)") : fresh ? tx("Your comment") : tx`Reply to ${who}`;
   const hint = team
     ? tx("The team does the work and drafts the reply. You confirm it here")

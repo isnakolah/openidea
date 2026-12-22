@@ -3,11 +3,12 @@
 //! the person picks, changes and sends them with their vote. Nothing reaches the pull request
 //! before that. Afterwards the card follows its threads until it is merged.
 
+use super::comments::{self, Found};
 use super::work::{self, enter};
 use super::{Change, talk};
 use crate::model::*;
 use crate::policy;
-use crate::state::{Actor, EffectKind, PullRequestReading, ReviewCheckout, State, TaskRecord};
+use crate::state::{EffectKind, PullRequestReading, ReviewCheckout, State, TaskRecord};
 use ide_core::{IdeError, IdeResult};
 
 /// A pull request whose author asked for the person's review.
@@ -60,7 +61,6 @@ pub(super) fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> 
             Ok(())
         }
         A::SendReview { task } => send(c, task),
-        A::ReviewComment { .. } | A::ReviewThreadReply { .. } | A::SetReviewThread { .. } => written(c, action),
         _ => Err(IdeError::internal("This is no action of a review")),
     }
 }
@@ -152,7 +152,7 @@ fn show(task: &mut TaskRecord) {
     let count = |n: usize| n as u32;
     let unsent = || r.findings.iter().filter(|f| f.thread.is_none());
     let is_open = |t: &&PullRequestThread| {
-        matches!(t.state, ReviewThreadState::Active | ReviewThreadState::Pending)
+        matches!(t.state, TaskThreadStatus::Active | TaskThreadStatus::Pending)
             && t.comments.first().is_some_and(|c| c.me)
     };
     let own = || r.threads.iter().filter(is_open);
@@ -170,6 +170,79 @@ fn show(task: &mut TaskRecord) {
         vote: r.sent_vote,
         state: r.state,
     });
+}
+
+/// The pull request's threads as comments of the card: the person answers and settles them as
+/// those of any task ([`comments`]). A like is kept: this reading does not say whose likes there are.
+fn as_comments(task: &TaskRecord) -> Vec<Found> {
+    let Some(review) = &task.review else { return Vec::new() };
+    let of = |thread: &PullRequestThread, k: &PullRequestComment| comments::thread_id(review.id, thread.id, k.id);
+    let found = review.threads.iter().filter_map(|t| {
+        let (first, rest) = t.comments.split_first()?;
+        let id = of(t, first);
+        let replies = rest.iter().map(|k| TaskCommentReply {
+            id: of(t, k),
+            author: if k.me { "You".into() } else { k.author.clone() },
+            role: None,
+            at_ms: k.at_ms,
+            text: k.text.clone(),
+            own: k.me,
+        });
+        Some(Found {
+            liked: task.comments.iter().any(|k| k.id == id && k.liked),
+            id,
+            author: first.author.clone(),
+            at_ms: first.at_ms,
+            text: first.text.clone(),
+            url: Some(t.url.clone()),
+            path: t.path.clone(),
+            line: t.line,
+            thread: Some(t.state),
+            replies: replies.collect(),
+            own: first.me,
+            names_you: false,
+        })
+    });
+    found.collect()
+}
+
+/// Keeps the card's comments in step with the threads that were read.
+fn follow(c: &mut Change<'_>, id: u32) -> IdeResult<()> {
+    let found = c.state.tasks.get(&id).map(as_comments).unwrap_or_default();
+    comments::sync(c, id, TaskCommentSource::PullRequest, found)
+}
+
+/// The person answered, settled, changed or deleted a comment of `thread` on the card.
+pub(super) fn wrote(task: &mut TaskRecord, thread: u32) {
+    let Some(review) = task.review.as_mut() else { return };
+    let of_thread = |k: &&TaskComment| comments::thread_of(&k.id).is_some_and(|(_, t, _)| t == thread);
+    let Some(k) = task.comments.iter().find(of_thread) else {
+        review.threads.retain(|t| t.id != thread);
+        return show(task);
+    };
+    let at = review.threads.iter().position(|t| t.id == thread);
+    let said = |id: &str, author: &str, me: bool, text: &str, at_ms: Option<f64>| {
+        let (_, _, id) = comments::thread_of(id)?;
+        let before = at.and_then(|at| review.threads[at].comments.iter().find(|c| c.id == id));
+        let author = before.map_or(author, |c| &c.author).to_owned();
+        Some(PullRequestComment { id, author, me, text: text.to_owned(), at_ms })
+    };
+    let first = said(&k.id, &k.author, k.own, &k.text, k.at_ms);
+    let replies = k.replies.iter().filter_map(|r| said(&r.id, &r.author, r.own, &r.text, r.at_ms));
+    let comments: Vec<PullRequestComment> = first.into_iter().chain(replies).collect();
+    let state = k.thread.unwrap_or(TaskThreadStatus::Active);
+    match at {
+        Some(at) => (review.threads[at].state, review.threads[at].comments) = (state, comments),
+        None => review.threads.push(PullRequestThread {
+            id: thread,
+            state,
+            path: k.path.clone(),
+            line: k.line,
+            url: k.url.clone().unwrap_or_default(),
+            comments,
+        }),
+    }
+    show(task);
 }
 
 fn show_card(c: &mut Change<'_>, id: u32) {
@@ -220,6 +293,7 @@ pub(super) fn prepared(
     task.workspace = checkout.workspace;
     let aside = task.is_aside();
     show(task);
+    follow(c, id)?;
     if !open {
         over(c, id);
     } else if aside {
@@ -448,6 +522,7 @@ pub(super) fn sent(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> 
     };
     let open = review.state == PullRequestState::Open;
     show_card(c, id);
+    follow(c, id)?;
     let text = match count {
         0 => format!("You voted {voted}."),
         n => format!("Sent {} and voted {voted}.", super::view::digits(n, "comment", "comments")),
@@ -478,6 +553,7 @@ pub fn seen(c: &mut Change<'_>, id: u32, reading: PullRequestReading) -> IdeResu
     take_in(review, reading);
     let open = review.state == PullRequestState::Open;
     show(task);
+    follow(c, id)?;
     if was_open && !open {
         over(c, id);
     }
@@ -527,66 +603,6 @@ pub(super) fn taken_back(c: &mut Change<'_>, id: u32) {
     c.touch(id);
 }
 
-/// The pull request a writing action of the person is for. The host asks before it posts, so
-/// that nothing is posted which the record then refuses.
-pub fn may_write(state: &State, action: &FactoryAction) -> IdeResult<u32> {
-    use FactoryAction as A;
-    policy::check(state, &Actor::Person, action)?;
-    let (task, thread, text) = match action {
-        A::ReviewComment { task, text } => (*task, None, Some(text)),
-        A::ReviewThreadReply { task, thread, text } => (*task, Some(*thread), Some(text)),
-        A::SetReviewThread { task, thread, .. } => (*task, Some(*thread), None),
-        _ => return Err(IdeError::internal("This writes nothing on a pull request")),
-    };
-    let review = work::get(state, task)?.review.as_ref();
-    let review = review.ok_or_else(|| IdeError::invalid(format!("#{task} is not a review of a pull request")))?;
-    if text.is_some_and(|t| t.trim().is_empty()) {
-        return Err(IdeError::invalid("The comment is empty"));
-    }
-    if let Some(thread) = thread
-        && !review.threads.iter().any(|t| t.id == thread)
-    {
-        return Err(IdeError::not_found("This thread is no longer on the pull request"));
-    }
-    Ok(review.id)
-}
-
-/// The host wrote it on the pull request; shown at once, and as the service has it with the next
-/// reading.
-fn written(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
-    use FactoryAction as A;
-    may_write(c.state, &action)?;
-    let now = c.now_ms;
-    match action {
-        A::ReviewThreadReply { task, thread, text } => {
-            let review = of(c, task)?;
-            let me = review.reviewers.iter().find(|r| r.me).map_or_else(|| "You".to_owned(), |r| r.name.clone());
-            if let Some(t) = review.threads.iter_mut().find(|t| t.id == thread) {
-                let id = t.comments.iter().map(|c| c.id).max().unwrap_or(0) + 1;
-                t.comments.push(PullRequestComment {
-                    id,
-                    author: me,
-                    me: true,
-                    text: text.trim().into(),
-                    at_ms: Some(now),
-                });
-            }
-            show_card(c, task);
-        }
-        A::SetReviewThread { task, thread, state } => {
-            if let Some(t) = of(c, task)?.threads.iter_mut().find(|t| t.id == thread) {
-                t.state = state;
-            }
-            show_card(c, task);
-        }
-        A::ReviewComment { task, .. } => {
-            of(c, task)?;
-        }
-        _ => {}
-    }
-    Ok(())
-}
-
 /// The line of its card.
 pub(super) fn line(card: &ReviewCard) -> String {
     let comments = |n: u32| super::view::digits(n as usize, "comment", "comments");
@@ -619,9 +635,11 @@ pub(super) fn line(card: &ReviewCard) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::comments::{Place, Sent};
     use crate::engine::tests::{check, member, new_task, project};
     use crate::engine::{members_of, outcome, settle};
     use crate::setup::default_team;
+    use crate::state::Actor;
     use crate::state::{Effect, EffectOutcome};
 
     /// The engine beside a host whose steps the test ends itself.
@@ -798,7 +816,7 @@ mod tests {
     fn thread(id: u32, me: bool) -> PullRequestThread {
         PullRequestThread {
             id,
-            state: ReviewThreadState::Active,
+            state: TaskThreadStatus::Active,
             path: None,
             line: None,
             url: String::new(),
@@ -848,7 +866,9 @@ mod tests {
         for name in ["Reviewer", "Lead"] {
             assert!(w.by(name, FactoryAction::SendReview { task: id }).is_err());
             assert!(w.by(name, FactoryAction::SetReviewVote { task: id, vote: ReviewVote::Approve }).is_err());
-            assert!(w.by(name, FactoryAction::ReviewComment { task: id, text: "Hi".into() }).is_err());
+            let write =
+                FactoryAction::CommentWrite { task: id, source: TaskCommentSource::PullRequest, text: "Hi".into() };
+            assert!(w.by(name, write).is_err());
         }
         w.you(edit_of(id, "f1", change(None, Some("Return an empty list."), None))).unwrap();
         w.you(edit_of(id, "f2", change(Some(false), None, None))).unwrap();
@@ -920,17 +940,64 @@ mod tests {
         let after = PullRequestReading { threads: vec![answered, thread(9, false)], ..reading() };
         w.end(is_send, EffectOutcome::ReviewSent { reading: Box::new(after.clone()) });
         assert_eq!((w.card(id).open, w.card(id).replied), (1, 1));
-        let reply = |thread, text: &str| FactoryAction::ReviewThreadReply { task: id, thread, text: text.into() };
-        assert!(may_write(&w.state, &reply(5, "Hi")).is_err(), "there is no such thread");
-        assert!(may_write(&w.state, &reply(71, " ")).is_err());
-        assert_eq!(may_write(&w.state, &reply(71, "Thanks")).unwrap(), 8790);
-        w.you(reply(71, "Thanks")).unwrap();
-        assert_eq!(w.card(id).replied, 0);
-        let state = ReviewThreadState::Resolved;
-        w.you(FactoryAction::SetReviewThread { task: id, thread: 71, state }).unwrap();
-        assert_eq!(w.card(id).open, 0);
+
+        // The threads are the card's comments: the person answers and settles them as on any task.
+        let said = |w: &World| w.state.tasks[&id].comments.clone();
+        let (mine, theirs) = ("pr:8790:71:1", "pr:8790:9:1");
+        assert_eq!(said(&w).iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), [mine, theirs]);
+        assert!(said(&w)[0].own && !said(&w)[0].replies[0].own && !said(&w)[1].own);
+        assert_eq!(said(&w)[0].state, TaskCommentState::RepliedToYou);
+        let there = |comment| Place::PullRequest { id: 8790, thread: Some((comment, 1)) };
+        assert_eq!(comments::place(&w.state, id, mine, None).unwrap(), there(71));
+        assert_eq!(comments::place(&w.state, id, theirs, None).unwrap(), there(9));
+        let reply = |comment: &str, text: &str| FactoryAction::CommentReply {
+            task: id,
+            comment: comment.into(),
+            text: text.into(),
+        };
+        assert!(w.you(reply("pr:8790:5:1", "Hi")).is_err(), "there is no such thread");
+        assert!(w.you(reply(mine, " ")).is_err());
+        w.you(reply(mine, "Thanks")).unwrap();
+        let draft = said(&w)[0].draft.clone().unwrap();
+        assert_eq!((draft.text.as_str(), draft.request), ("Thanks", None), "nobody of the team reads it first");
+        assert_eq!(w.card(id).replied, 1, "nothing is on the pull request before the person posts it");
+
+        // The host posted it and resolved the thread, and read the pull request again.
+        let mut settled = after.clone();
+        settled.threads[0].state = TaskThreadStatus::Resolved;
+        settled.threads[0].comments.push(PullRequestComment {
+            id: 3,
+            author: "Me".into(),
+            me: true,
+            text: "Thanks".into(),
+            at_ms: None,
+        });
+        let sent = Sent { id: "pr:8790:71:3".into(), url: None, resolved: true };
+        w.change(&Actor::Host, |c| comments::posted(c, id, mine, Ok(sent))).unwrap();
+        assert_eq!((w.card(id).open, w.card(id).replied), (0, 0), "the card says so before it is read again");
+        let status = |status| FactoryAction::CommentThread { task: id, comment: mine.into(), status };
+        w.you(status(TaskThreadStatus::Active)).unwrap();
+        assert_eq!((w.card(id).open, w.card(id).replied), (1, 0));
+        w.you(status(TaskThreadStatus::Resolved)).unwrap();
+        w.change(&Actor::Host, |c| seen(c, id, settled.clone())).unwrap();
+        assert_eq!((w.card(id).open, w.card(id).replied), (0, 0));
+        let now = &said(&w)[0];
+        assert_eq!((now.thread, now.replies.len(), &now.draft), (Some(TaskThreadStatus::Resolved), 2, &None));
+        assert_eq!(now.state, TaskCommentState::Closed);
+
+        // A new comment of the person's goes to the pull request that is reviewed.
+        let write = FactoryAction::CommentWrite {
+            task: id,
+            source: TaskCommentSource::PullRequest,
+            text: "One more thing".into(),
+        };
+        assert!(w.by("Reviewer", write.clone()).is_err(), "only the person writes there");
+        w.you(write).unwrap();
+        let new = said(&w).iter().find(|k| k.text.is_empty()).unwrap().id.clone();
+        assert_eq!(comments::place(&w.state, id, &new, None).unwrap(), Place::PullRequest { id: 8790, thread: None });
+
         assert_eq!(followed(&w.state), [id]);
-        let merged = PullRequestReading { state: PullRequestState::Merged, ..after };
+        let merged = PullRequestReading { state: PullRequestState::Merged, ..settled };
         w.change(&Actor::Host, |c| seen(c, id, merged)).unwrap();
         assert_eq!(w.state.tasks[&id].card.state, TaskState::Done);
         assert!(w.has(|k| *k == EffectKind::DropReview));

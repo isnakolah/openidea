@@ -13,15 +13,16 @@ import type {
   DiffViewerHost,
   DiffViewerProvider,
 } from "@/features/vcs/diffViewerProviders";
-import { tx, useTx } from "@/platform/i18n";
+import { tx } from "@/platform/i18n";
 import type { FileCoverage, LineCoverage } from "@/platform/ipc";
 import { iconMarkup } from "@/ui";
 import { useLineCoverage } from "@/workbench/contributions";
 import { defineLineInlays, type LineInlay } from "@/workbench/review/lineInlays";
-import { CommentCard } from "../shared/CommentCard";
+import { CommentThread } from "../shared/CommentThread";
+import { Named, People } from "../shared/MessageText";
 import { useFactory } from "../store";
 import { askTeamAboutLine } from "./askLine";
-import { changesThreads, type AgentLine, type ChangesThread } from "./changesThreads";
+import { changesThreads, type ChangesThread } from "./changesThreads";
 import { useChangesView } from "./changesView";
 import styles from "./changes.module.css";
 
@@ -39,30 +40,18 @@ export type ChangesContext = {
   checkout: string | null;
 };
 
-function Exchange({ lines }: { lines: readonly AgentLine[] }) {
-  const t = useTx();
+/** Reads the comment itself, so that it follows what happens to it while it stands in the editor. */
+function Thread({ task, id }: { task: number; id: string }) {
+  const detail = useFactory((s) => s.details.get(task));
+  const comment = detail?.comments?.find((c) => c.id === id);
+  if (!detail || !comment) return null;
   return (
-    <details className={styles.exchange}>
-      <summary>
-        {lines.length === 1
-          ? t("What the agents told each other, 1 line")
-          : t`What the agents told each other, ${lines.length} lines`}
-      </summary>
-      <div>
-        {lines.map((l) => (
-          <p key={l.id}>
-            <span>{l.who}</span> {l.text}
-          </p>
-        ))}
-      </div>
-    </details>
-  );
-}
-
-function Thread({ thread }: { thread: ChangesThread }) {
-  return (
-    <div className={styles.thread} data-thread={thread.view.id}>
-      <CommentCard view={thread.view}>{thread.talk.length > 0 && <Exchange lines={thread.talk} />}</CommentCard>
+    <div className={styles.thread} data-thread={id}>
+      <People.Provider value={detail.people}>
+        <Named.Provider value>
+          <CommentThread detail={detail} comment={comment} />
+        </Named.Provider>
+      </People.Provider>
     </div>
   );
 }
@@ -213,10 +202,9 @@ class ChangesDiff implements DiffViewerContribution {
 
   private threads(): ChangesThread[] {
     const { task, letter, files, path } = this.context;
-    const { details, factory } = useFactory.getState();
-    const detail = details.get(task);
+    const detail = useFactory.getState().details.get(task);
     if (!detail || !useChangesView.getState().comments) return [];
-    return changesThreads(detail, letter, files, factory?.members).filter((t) => t.path === path);
+    return changesThreads(detail, letter, files).filter((t) => t.path === path);
   }
 
   private coverage(): FileCoverage | null {
@@ -236,7 +224,10 @@ class ChangesDiff implements DiffViewerContribution {
     for (const { side, view } of host.panes()) {
       const inlays = threads
         .filter((t) => t.pane.view === view)
-        .map(({ thread, line }): LineInlay => ({ key: thread.view.id, line, content: <Thread thread={thread} /> }));
+        .map(({ thread: { comment }, line }): LineInlay => {
+          const content = <Thread task={this.context.task} id={comment.id} />;
+          return { key: comment.id, line, content };
+        });
       view.dispatch({
         effects: [
           this.inlays.set(inlays),

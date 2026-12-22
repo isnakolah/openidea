@@ -163,22 +163,25 @@ fn linked_ticket(action: &FactoryAction) -> Option<String> {
 }
 
 /// One change asked by the person at this window. A ticket it links is looked up in Jira first, and
-/// what they write on somebody else's pull request is there before the record says so.
+/// what they do with a comment in Jira or on a pull request is done there before the record says so.
 #[command(trust = trusted)]
 pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest) -> IdeResult<FactoryReceipt> {
     let factory = host.factory.required(host, window).await?;
     if crate::factory::comments::goes_outside(&request.action) {
         let root = host.factory.paths(host, window)?.root;
-        return crate::factory::comments::carry_out(host, &root, &factory, request).await;
+        let receipt = crate::factory::comments::carry_out(host, &root, &factory, request).await?;
+        // The card of a review follows the threads of its pull request.
+        if let Some(task) = receipt.task
+            && factory.read(move |s| s.tasks.get(&task).is_some_and(|t| t.is_review())).await?
+        {
+            reviewing::refresh(host, &factory, &root, task).await;
+        }
+        return Ok(receipt);
     }
     let drawn = crate::factory::is_design(&request.action);
-    let writes = reviewing::writes(&request.action);
-    if writes || matches!(request.action, FactoryAction::StartReview { .. }) {
+    if let FactoryAction::StartReview { pull_request } = &request.action {
         let root = host.factory.paths(host, window)?.root;
-        match &request.action {
-            FactoryAction::StartReview { pull_request } => reviewing::reviewable(host, &root, *pull_request).await?,
-            action => reviewing::write(host, &factory, &root, action).await?,
-        }
+        reviewing::reviewable(host, &root, *pull_request).await?;
     }
     let receipt = match linked_ticket(&request.action) {
         Some(key) => {
@@ -190,9 +193,6 @@ pub async fn factory_act(host: &Arc<Host>, window: &str, request: FactoryRequest
     };
     if drawn {
         crate::factory::design_changed(&factory, &host.factory.paths(host, window)?).await;
-    }
-    if let Some(task) = receipt.task.filter(|_| writes) {
-        reviewing::refresh(host, &factory, &host.factory.paths(host, window)?.root, task).await;
     }
     Ok(receipt)
 }

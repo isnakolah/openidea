@@ -1,14 +1,6 @@
-/** What the page of a pull request's review says: its votes and tags, what the merge waits for, and its threads as cards. */
+/** What the page of a pull request's review says: its votes and tags, and what the merge waits for. */
 import type { tx as Tx } from "@/platform/i18n";
-import type {
-  PullRequestReview,
-  PullRequestReviewer,
-  PullRequestThread,
-  ReviewTag,
-  ReviewThreadState,
-  ReviewVote,
-} from "@/platform/ipc";
-import type { CommentCardView } from "../shared/CommentCard";
+import type { PullRequestReview, PullRequestReviewer, PullRequestThread, ReviewTag, ReviewVote } from "@/platform/ipc";
 
 type Tone = "ok" | "warn" | "bad" | "info" | "muted";
 
@@ -44,16 +36,7 @@ export function votedAs(vote: ReviewVote | null): { label: string; icon: string;
   }
 }
 
-const THREAD_STATES: readonly { state: ReviewThreadState; label: string }[] = [
-  { state: "active", label: "Active" },
-  { state: "pending", label: "Pending" },
-  { state: "resolved", label: "Resolved" },
-  { state: "wontFix", label: "Won't fix" },
-  { state: "closed", label: "Closed" },
-];
-
 export const isOpenThread = (t: PullRequestThread) => t.state === "active" || t.state === "pending";
-export const isOwnThread = (t: PullRequestThread) => t.comments[0]?.me === true;
 
 /** The one line on where the review stands. */
 export function standing(review: PullRequestReview): string {
@@ -154,78 +137,6 @@ export function mergeOf(review: PullRequestReview, tx: typeof Tx): Merge {
             ? tx("No work item linked")
             : tx("Ready");
   return { ready: rows.every((r) => r.ok), headline, approvals: { given, needed }, rows };
-}
-
-// ------------------------------------------------------------------------------------- the threads
-
-/** What the cards do; the page gives it. */
-export interface ThreadDoes {
-  openFile: (path: string, line: number | null) => void;
-  openUrl: (url: string) => void;
-  copy: (text: string) => void;
-  reply: (thread: number) => void;
-  setState: (thread: number, state: ReviewThreadState) => void;
-  askLead: (label: string, text: string) => void;
-}
-
-/** A thread of the pull request as a comment card. Lines are shown from 1. */
-export function threadCard(
-  review: PullRequestReview,
-  thread: PullRequestThread,
-  does: ThreadDoes,
-  tx: typeof Tx,
-): CommentCardView {
-  const [first, ...replies] = thread.comments;
-  const own = isOwnThread(thread);
-  const open = isOpenThread(thread);
-  const waits = own && !replies.length;
-  const nameOf = (c: { me: boolean; author: string }) => (c.me ? tx("You") : c.author);
-  const who = nameOf(first!);
-  const tag = review.findings.find((f) => f.thread === thread.id)?.tag;
-  const status = tx(THREAD_STATES.find((s) => s.state === thread.state)!.label);
-  const { path } = thread;
-  const line = thread.line === null ? null : thread.line + 1;
-  const last = thread.comments.at(-1)!;
-  const url = thread.url || review.url;
-  return {
-    id: `thread-${thread.id}`,
-    source: "pullRequest",
-    author: who,
-    whenMs: first!.atMs,
-    ref: {
-      label: tx`PR ${review.id}`,
-      tip: tx("Open in Azure DevOps"),
-      open: () => does.openUrl(url),
-    },
-    file: path === null ? null : { path, line, open: () => does.openFile(path, line) },
-    tag: tag ? { label: tx(TAGS[tag].label), tone: tag === "mustFix" ? "bad" : "info" } : null,
-    thread: { status, closed: !open },
-    body: first!.text,
-    replies: replies.map((r) => ({ id: `${thread.id}-${r.id}`, author: nameOf(r), whenMs: r.atMs, body: r.text })),
-    state: !open
-      ? { label: status, tone: "ok" }
-      : !own
-        ? { label: tx("From another reviewer"), tone: "muted" }
-        : last.me
-          ? { label: tx("Waits for the author"), tone: "muted" }
-          : { label: tx("Replied to you"), tone: "info" },
-    reply: waits ? undefined : () => does.reply(thread.id),
-    askLead: waits ? undefined : () => does.askLead(tx`${who} on pull request ${review.id}`, last.text),
-    resolve: open ? () => does.setState(thread.id, "resolved") : undefined,
-    reopen: open ? undefined : () => does.setState(thread.id, "active"),
-    more: [
-      ...THREAD_STATES.map(({ state, label }) => ({
-        id: state,
-        label: tx(label),
-        checked: state === thread.state,
-        run: () => {
-          if (state !== thread.state) does.setState(thread.id, state);
-        },
-      })),
-      { id: "copy", label: tx("Copy Link"), separatorBefore: true, run: () => does.copy(url) },
-      { id: "open", label: tx("Open in Azure DevOps"), run: () => does.openUrl(url) },
-    ],
-  };
 }
 
 /** "src/Menu.cs:41" as a file and a 0-based line. */

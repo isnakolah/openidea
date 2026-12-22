@@ -64,7 +64,7 @@ pub fn thread_id(pull_request: u32, thread: u32, comment: u32) -> String {
     format!("pr:{pull_request}:{thread}:{comment}")
 }
 
-fn thread_of(id: &str) -> Option<(u32, u32, u32)> {
+pub(super) fn thread_of(id: &str) -> Option<(u32, u32, u32)> {
     let mut parts = id.strip_prefix("pr:")?.split(':').map(|p| p.parse::<u32>().ok());
     Some((parts.next()??, parts.next()??, parts.next()??))
 }
@@ -132,6 +132,10 @@ pub fn ticket_of(task: &TaskRecord) -> Option<String> {
 
 /// The pull request whose threads a task shows: its own, else the one that names its ticket.
 pub fn pull_request_of(task: &TaskRecord) -> Option<u32> {
+    // A review is of one pull request, which is somebody else's.
+    if let Some(review) = &task.review {
+        return Some(review.id);
+    }
     let named = || {
         let all = &task.card.mirror.as_ref()?.pull_requests;
         all.iter().find(|p| p.status == "active").or(all.first()).map(|p| p.id)
@@ -241,9 +245,10 @@ pub fn posted(c: &mut Change<'_>, id: u32, comment: &str, result: Result<Sent, S
         if twice {
             task.comments.retain(|o| o.id != comment);
         } else if let Some(k) = task.comments.iter_mut().find(|k| k.id == comment) {
-            (k.id, k.url, k.text, k.at_ms) = (sent.id, sent.url, text, Some(now));
+            (k.id, k.url, k.text, k.at_ms) = (sent.id.clone(), sent.url, text, Some(now));
             k.thread = (k.source == TaskCommentSource::PullRequest).then_some(TaskThreadStatus::Active);
         }
+        in_review(task, &sent.id);
         return Ok(());
     }
     if !k.replies.iter().any(|r| r.id == sent.id) {
@@ -262,7 +267,16 @@ pub fn posted(c: &mut Change<'_>, id: u32, comment: &str, result: Result<Sent, S
     }
     // Read between the post and now, it would show twice.
     task.comments.retain(|o| o.id != sent.id);
+    in_review(task, comment);
     Ok(())
+}
+
+/// The card of a review counts the threads of its pull request: they say what the person did
+/// here before the pull request is read again.
+fn in_review(task: &mut TaskRecord, comment: &str) {
+    if let Some((_, thread, _)) = thread_of(comment) {
+        super::reviewing::wrote(task, thread);
+    }
 }
 
 /// The host ended while something was being posted: nobody knows whether it is there.
@@ -542,6 +556,7 @@ pub(super) fn set_thread(c: &mut Change<'_>, task: u32, comment: &str, status: T
         return Err(IdeError::invalid("A comment in Jira has no status."));
     }
     k.thread = Some(status);
+    in_review(work::get_mut(c.state, task)?, comment);
     c.task = Some(task);
     c.touch(task);
     Ok(())
@@ -576,6 +591,7 @@ pub(super) fn edit(c: &mut Change<'_>, task: u32, comment: &str, reply: Option<&
         Some(id) => k.replies.iter_mut().filter(|r| r.id == id).for_each(|r| r.text.clone_from(&text)),
         None => k.text = text,
     }
+    in_review(work::get_mut(c.state, task)?, comment);
     c.task = Some(task);
     c.touch(task);
     Ok(())
@@ -587,6 +603,7 @@ pub(super) fn delete(c: &mut Change<'_>, task: u32, comment: &str, reply: Option
         Some(id) => find_mut(c.state, task, comment)?.replies.retain(|r| r.id != id),
         None => work::get_mut(c.state, task)?.comments.retain(|k| k.id != comment),
     }
+    in_review(work::get_mut(c.state, task)?, comment);
     c.task = Some(task);
     c.touch(task);
     Ok(())

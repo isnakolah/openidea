@@ -305,10 +305,7 @@ pub fn apply(c: &mut Change<'_>, action: FactoryAction) -> IdeResult<()> {
         | A::EditFinding { .. }
         | A::AddFinding { .. }
         | A::SetReviewVote { .. }
-        | A::SendReview { .. }
-        | A::ReviewComment { .. }
-        | A::ReviewThreadReply { .. }
-        | A::SetReviewThread { .. } => reviewing::apply(c, action),
+        | A::SendReview { .. } => reviewing::apply(c, action),
         A::HoldMember { member, hold } => team::hold(c, &member, hold),
         A::Link { task, kind, to, message, note } => work::link(c, task, kind, to, message, note),
         A::Unlink { task, link } => work::unlink(c, task, &link),

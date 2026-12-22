@@ -14,8 +14,8 @@ async function open(page: Page, screen: string) {
 const toolbar = (page: Page) => page.getByRole("toolbar", { name: "Diff", exact: true });
 const codeLine = (page: Page, text: string) => page.locator(".cm-line", { hasText: text }).last();
 /** The team's note, and the comment of the pull request. */
-const note = (page: Page) => page.locator("[data-thread=o5]");
-const comment = (page: Page) => page.locator("[data-thread^=round-2]");
+const note = (page: Page) => page.locator('[data-thread="note:now"]');
+const comment = (page: Page) => page.locator('[data-thread^="pr:8768"]');
 
 test("the change reads side by side and unified, with the same threads on their lines", async ({ page }) => {
   const done = await open(page, "Changes");

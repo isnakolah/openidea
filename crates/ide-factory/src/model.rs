@@ -380,12 +380,11 @@ ipc! {
     /// One thing that has to hold before the merge: a build by its name, a ticket by its key.
     struct MergeCheck { name: String, state: MergeCheckState }
 }
-ipc! { enum ReviewThreadState { Active, Pending, Resolved, WontFix, Closed } }
 ipc! {
     /// A thread of comments on the pull request, as the service has it.
     struct PullRequestThread {
         id: u32,
-        state: ReviewThreadState,
+        state: TaskThreadStatus,
         path: Option<String>,
         /// 0-based.
         line: Option<u32>,
@@ -2538,8 +2537,9 @@ pub enum FactoryAction {
         endpoints: Vec<TouchedEndpoint>,
         files: Vec<String>,
     },
-    // Reviewing somebody else's pull request. Only the person sends, and only the last three and
-    // `SendReview` reach the service.
+    // Reviewing somebody else's pull request. Only the person sends, and only `SendReview` reaches
+    // the service. What is written on the pull request afterwards are comments of the card, as on
+    // any task (`CommentReply`, `CommentWrite`, `CommentThread`).
     /// Puts a pull request on the board as a review; the Reviewer reads it first.
     StartReview {
         pull_request: u32,
@@ -2573,21 +2573,6 @@ pub enum FactoryAction {
     /// Posts the kept comments and the vote on the pull request, as the person.
     SendReview {
         task: u32,
-    },
-    /// Writes on the pull request itself.
-    ReviewComment {
-        task: u32,
-        text: String,
-    },
-    ReviewThreadReply {
-        task: u32,
-        thread: u32,
-        text: String,
-    },
-    SetReviewThread {
-        task: u32,
-        thread: u32,
-        state: ReviewThreadState,
     },
     /// The person takes the running product from a member that drives it (`hold`), or hands it back.
     /// The member keeps its task: it stops at its next step and goes on from there.

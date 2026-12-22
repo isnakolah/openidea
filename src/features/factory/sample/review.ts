@@ -5,9 +5,11 @@ import type {
   PullRequestThread,
   ReviewCard,
   ReviewFinding,
+  TaskComment,
   TaskDetail,
 } from "@/platform/ipc";
 import { now } from "../shared/format";
+import { comment } from "./comments";
 import { at } from "./people";
 import { card } from "./table";
 import { detailOf, event, say } from "./task-parts";
@@ -149,11 +151,80 @@ const drafted: PullRequestReview = {
   problem: null,
 };
 
+const idOf = (thread: number, comment: number) => `pr:${PR}:${thread}:${comment}`;
+
+/** The pull request's threads as the card's comments, as the factory keeps them; drafts stay. */
+function commentsOf(review: PullRequestReview, before: readonly TaskComment[]): TaskComment[] {
+  const threads = review.threads.map((t) => {
+    const [first, ...rest] = t.comments;
+    const id = idOf(t.id, first!.id);
+    const was = before.find((c) => c.id === id);
+    const own = first!.me;
+    const open = t.state === "active" || t.state === "pending";
+    const answered = rest.length > 0 && !rest.at(-1)!.me;
+    const state: TaskComment["state"] = was?.draft
+      ? "replyWaits"
+      : !open
+        ? "closed"
+        : own
+          ? answered
+            ? "repliedToYou"
+            : "posted"
+          : rest.at(-1)?.me
+            ? "answered"
+            : "new";
+    return comment(id, "pullRequest", own ? "You" : first!.author, first!.atMs, first!.text, {
+      url: t.url,
+      path: t.path,
+      line: t.line,
+      thread: t.state,
+      replies: rest.map((k) => ({
+        id: idOf(t.id, k.id),
+        author: k.me ? "You" : k.author,
+        role: null,
+        atMs: k.atMs,
+        text: k.text,
+        own: k.me,
+      })),
+      own,
+      liked: was?.liked ?? false,
+      draft: was?.draft ?? null,
+      state,
+    });
+  });
+  const waiting = before.filter((c) => c.source !== "pullRequest" || !c.text);
+  return [...threads, ...waiting];
+}
+
 const withReview = (detail: TaskDetail, review: PullRequestReview): TaskDetail => ({
   ...detail,
   card: { ...detail.card, revision: detail.card.revision + 1, review: cardOf(review) },
   review,
+  comments: commentsOf(review, detail.comments ?? []),
 });
+
+/** After the person did something with a comment of the card: the threads and the card say the same. */
+export function followed(detail: TaskDetail): TaskDetail {
+  const r = detail.review;
+  if (!r) return detail;
+  let next = 400 + r.threads.length;
+  const threads = (detail.comments ?? []).flatMap((c): PullRequestThread[] => {
+    if (c.source !== "pullRequest" || !c.text) return [];
+    const at = /^pr:\d+:(\d+):(\d+)$/.exec(c.id);
+    const id = at ? Number(at[1]) : next++;
+    const said = (n: number, k: Pick<TaskComment, "own" | "author" | "text" | "atMs">) => ({
+      id: n,
+      author: k.own ? "Sam Jansen" : k.author,
+      me: k.own,
+      text: k.text,
+      atMs: k.atMs,
+    });
+    const first = at ? Number(at[2]) : 1;
+    const comments = [said(first, c), ...c.replies.map((k, i) => said(first + i + 1, k))];
+    return [thread(id, { state: c.thread ?? "active", path: c.path, line: c.line, comments })];
+  });
+  return withReview(detail, { ...r, threads });
+}
 
 export function draftedReview(): TaskDetail {
   const made = card(REVIEW, {
@@ -178,15 +249,13 @@ export function draftedReview(): TaskDetail {
   return withReview(detail, drafted);
 }
 
-const comment = (id: number, text: string, atMs: number) => ({ id, author: "Sam Jansen", me: true, text, atMs });
+const mine = (id: number, text: string, atMs: number) => ({ id, author: "Sam Jansen", me: true, text, atMs });
 
 /** What `action` makes of the review; `null` when it is none of a review's. */
 export function reviewed(detail: TaskDetail, action: FactoryAction): TaskDetail | null {
   const r = detail.review;
   if (!r) return null;
   const change = (to: Partial<PullRequestReview>) => withReview(detail, { ...r, ...to });
-  const onThread = (id: number, to: (t: PullRequestThread) => Partial<PullRequestThread>) =>
-    change({ threads: r.threads.map((t) => (t.id === id ? { ...t, ...to(t) } : t)) });
   switch (action.type) {
     case "editFinding": {
       const { keep, text, tag } = action.change;
@@ -227,22 +296,12 @@ export function reviewed(detail: TaskDetail, action: FactoryAction): TaskDetail 
       const findings = r.findings.map((f) => {
         if (!f.keep) return f;
         const id = 310 + threads.length;
-        threads.push(thread(id, { path: f.path, line: f.line, comments: [comment(1, f.text, now())] }));
+        threads.push(thread(id, { path: f.path, line: f.line, comments: [mine(1, f.text, now())] }));
         return { ...f, thread: id };
       });
       const reviewers = r.reviewers.map((x) => (x.me ? { ...x, vote: r.vote } : x));
       return change({ stage: "sent", sentMs: now(), sentVote: r.vote, findings, threads, reviewers });
     }
-    case "reviewComment":
-      return change({
-        threads: [...r.threads, thread(400 + r.threads.length, { comments: [comment(1, action.text, now())] })],
-      });
-    case "reviewThreadReply":
-      return onThread(action.thread, (t) => ({
-        comments: [...t.comments, comment(t.comments.length + 1, action.text, now())],
-      }));
-    case "setReviewThread":
-      return onThread(action.thread, () => ({ state: action.state }));
     case "readReviewAgain":
       return change({ problem: null });
     default:

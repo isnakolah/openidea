@@ -4,6 +4,7 @@ import { useTx } from "@/platform/i18n";
 import type { Message, PullRequestReview } from "@/platform/ipc";
 import { Icon, IconButton, Menu } from "@/ui";
 import { when } from "../shared/format";
+import { postOnPullRequest } from "../shared/comments";
 import { MessageText } from "../shared/MessageText";
 import { RoleFace } from "../shared/RoleFace";
 import { personLabel } from "../shared/ui";
@@ -77,13 +78,12 @@ export function ReviewCompose({ task, review }: { task: number; review: PullRequ
     const said = text.trim();
     if (!said || sending) return;
     setSending(true);
-    const receipt = await act(
+    const sent =
       to === "reviewer"
-        ? { type: "post", task, text: `${TO_REVIEWER}${said}`, replyTo: null, proof: [], pin: null }
-        : { type: "reviewComment", task, text: said },
-    );
+        ? await act({ type: "post", task, text: `${TO_REVIEWER}${said}`, replyTo: null, proof: [], pin: null })
+        : await postOnPullRequest(task, said);
     setSending(false);
-    if (receipt) setDraft(place, "");
+    if (sent) setDraft(place, "");
     field.current?.focus();
   };
   const choose = (next: typeof picked) => () => {

@@ -16,7 +16,7 @@ import { waits } from "../design/work";
 import { keepAnswer, onComment } from "./comments";
 import { applyDesign } from "./design";
 import { applyHealth, noHealth } from "./health";
-import { reviewed } from "./review";
+import { followed, reviewed } from "./review";
 import { currentScene, type Scene } from "./scene";
 import { applyStandup, standupOf } from "./standup";
 
@@ -269,6 +269,13 @@ export const sampleClient: FactoryClient = {
     let next = { ...factory, revision };
     const commented = onComment(scene.tasks, action);
     if (commented) {
+      const after = scene.tasks?.[commented.task];
+      // The card of a review counts the threads of its pull request.
+      if (after?.review) {
+        const kept = followed(after);
+        scene.tasks![commented.task] = kept;
+        next = withCard(next, commented.task, kept.card);
+      }
       scene.factory = next;
       return { revision, ...commented, message: null, next: null, repeated: false };
     }

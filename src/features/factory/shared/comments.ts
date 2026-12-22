@@ -21,6 +21,7 @@ import { notifications } from "@/workbench/contributions";
 import { confirm } from "@/workbench/messages";
 import { askLeadAbout } from "../board/leadAsk";
 import { act, loadTask, setDraft, useFactory } from "../store";
+import { TAGS } from "../task/review";
 import { openTaskSubView } from "../task/taskViews";
 import type { CommentAction, CommentCardView, CommentMark } from "./CommentCard";
 import { calledIn } from "./mentions";
@@ -41,7 +42,14 @@ export const draftPlace = (comment: string) => `comment:${comment}`;
 
 // ------------------------------------------------------------------------------------- what the person does
 
-const said = (title: string) => notifications().notify({ level: "info", title, userInitiated: true });
+/** Says what was done. `undo` is offered with it. */
+const said = (title: string, undo?: () => void) =>
+  notifications().notify({
+    level: "info",
+    title,
+    userInitiated: true,
+    ...(undo ? { actions: [{ label: tx("Undo"), run: undo }] } : {}),
+  });
 
 /** A change of a comment. One that was refused may have left a reason on it, so the task is read again. */
 async function change(task: number, action: FactoryAction): Promise<FactoryReceipt | null> {
@@ -82,6 +90,18 @@ export async function postDraft(task: number, comment: TaskComment, resolve: boo
   return true;
 }
 
+/**
+ * A comment on the pull request the person reviews, posted at once: nobody of the team reads it
+ * first. What can't be posted waits as a draft with the reason.
+ */
+export async function postOnPullRequest(task: number, text: string): Promise<boolean> {
+  const written = await change(task, { type: "commentWrite", task, source: "pullRequest", text });
+  if (!written?.made) return false;
+  const posted = await change(task, { type: "commentPost", task, comment: written.made, resolve: false });
+  if (posted) said(tx("Posted on the pull request as you."));
+  return true;
+}
+
 export const discardDraft = (task: number, comment: TaskComment) =>
   change(task, { type: "commentDiscard", task, comment: comment.id });
 
@@ -102,16 +122,30 @@ const THREADS = Object.keys(THREAD) as TaskThreadStatus[];
 const isClosed = (status: TaskThreadStatus | null) =>
   status === "resolved" || status === "wontFix" || status === "closed";
 
-export async function setThread(task: number, comment: TaskComment, status: TaskThreadStatus): Promise<void> {
-  if (status === comment.thread) return;
+/** `undone`: it puts back what the person just changed, so it offers no Undo of its own. */
+export async function setThread(
+  task: number,
+  comment: TaskComment,
+  status: TaskThreadStatus,
+  undone = false,
+): Promise<void> {
+  const was = comment.thread;
+  if (status === was) return;
   if (!(await change(task, { type: "commentThread", task, comment: comment.id, status }))) return;
-  if (comment.source === "teamReview") return said(tx`The note is ${tx(THREAD[status])}.`);
+  // A resolved thread may have left the view it was resolved in: the way back is with what says so.
+  const back = () => {
+    const now = commentIn({ task, comment: comment.id })?.comment;
+    if (now && was) void setThread(task, now, was, true);
+  };
+  const undo = undone || !was ? undefined : back;
+  if (comment.source === "teamReview") return said(tx`The note is ${tx(THREAD[status])}.`, undo);
   said(
     status === "resolved"
       ? tx("Resolved on the pull request.")
-      : status === "active" && isClosed(comment.thread)
+      : status === "active" && isClosed(was)
         ? tx("Reopened on the pull request.")
         : tx`The thread is ${tx(THREAD[status])} on the pull request.`,
+    undo,
   );
 }
 
@@ -154,7 +188,8 @@ export function refOf(detail: TaskDetail, source: TaskComment["source"]): { labe
     return key ? { label: key, open: () => void executeAction("jira.ticket.openByKey", key) } : null;
   }
   const all = card.mirror?.pullRequests ?? [];
-  const pr = card.pullRequest ?? all.find((p) => p.status === "active") ?? all[0];
+  const reviewed = card.review && { id: card.review.pullRequest, url: card.review.url };
+  const pr = reviewed ?? card.pullRequest ?? all.find((p) => p.status === "active") ?? all[0];
   if (source !== "pullRequest" || !pr) return null;
   return { label: String(pr.id), open: () => void (pr.url && openExternalUrl(pr.url)) };
 }
@@ -198,8 +233,16 @@ export function authorOf(c: Pick<TaskComment | TaskCommentReply, "author" | "rol
   return c.role ? tx(calledIn(c.author, members)) : c.author;
 }
 
-function stateOf(c: TaskComment): CommentCardView["state"] {
+/** On somebody else's pull request the person waits for its author, and others review it too. */
+const IN_REVIEW: Partial<Record<TaskCommentState, string>> = {
+  posted: "Waits for the author",
+  new: "From another reviewer",
+};
+
+function stateOf(c: TaskComment, review: boolean): CommentCardView["state"] {
   if (c.state === "closed" && c.thread) return { label: tx(THREAD[c.thread]), tone: "ok", note: c.doing };
+  const theirs = review ? IN_REVIEW[c.state] : undefined;
+  if (theirs) return { label: tx(theirs), tone: "muted", note: null };
   const { label, tone, mark } = STATE[c.state];
   const word =
     c.state === "posted"
@@ -222,7 +265,8 @@ function whereOf(c: TaskComment): string {
   return c.source === "jira" ? tx("in Jira") : c.source === "pullRequest" ? tx("on the pull request") : tx("here");
 }
 
-function moreOf(task: number, c: TaskComment): CommentAction[] {
+function moreOf(detail: TaskDetail, c: TaskComment): CommentAction[] {
+  const task = detail.card.id;
   const out: CommentAction[] = [];
   if (c.thread)
     for (const [i, status] of THREADS.entries())
@@ -252,7 +296,9 @@ function moreOf(task: number, c: TaskComment): CommentAction[] {
     const remove = () => void deleteComment(task, c, lastOwn.id);
     rest.push({ id: "deleteReply", label: tx("Delete Your Reply"), danger: true, run: remove });
   }
-  if (c.path !== null) rest.push({ id: "line", label: tx("Open the Line in Changes"), run: () => openLine(task, c) });
+  // A review has no changes of the team's: the file on its card opens the pull request's diff.
+  if (c.path !== null && !detail.review)
+    rest.push({ id: "line", label: tx("Open the Line in Changes"), run: () => openLine(detail, c) });
   const { url } = c;
   if (url) {
     const copy = async () => {
@@ -270,13 +316,25 @@ function moreOf(task: number, c: TaskComment): CommentAction[] {
   return [...out, ...rest];
 }
 
-/** The changes view counts lines from 1, as people read them. */
-const openLine = (task: number, c: TaskComment) =>
-  void openTaskSubView(task, "changes", { path: c.path ?? undefined, line: c.line === null ? undefined : c.line + 1 });
+/** The line where it is read: the task's changes, or the diff of the pull request under review. Lines count from 1. */
+function openLine(detail: TaskDetail, c: TaskComment): void {
+  const line = c.line === null ? null : c.line + 1;
+  if (detail.review)
+    return void executeAction("azureDevOps.pullRequest.openDiff", { pr: detail.review.id, path: c.path, line });
+  void openTaskSubView(detail.card.id, "changes", { path: c.path ?? undefined, line: line ?? undefined });
+}
 
-/** Whether the Lead reads the person's words before they are posted. */
+/** Whether the Lead reads the person's words before they are posted. A review is the person's alone. */
 export const isChecked = (detail: TaskDetail, members: readonly Member[]) =>
-  !detail.card.mirror && members.some((m) => m.role === "lead" && m.state !== "gone");
+  !detail.card.mirror && !detail.card.review && members.some((m) => m.role === "lead" && m.state !== "gone");
+
+/** What the Reviewer called the comment the person sent, on a pull request under review. */
+function tagOf(detail: TaskDetail, c: TaskComment): CommentCardView["tag"] {
+  const thread = /^pr:\d+:(\d+):/.exec(c.id)?.[1];
+  const tag = thread && detail.review?.findings.find((f) => f.thread === Number(thread))?.tag;
+  if (!tag) return null;
+  return { label: tx(TAGS[tag].label), tone: tag === "mustFix" ? "bad" : "info" };
+}
 
 /** `reading`: the factory can't be reached, so the card only shows. */
 export function viewOf(
@@ -305,7 +363,7 @@ export function viewOf(
     file:
       c.path === null
         ? null
-        : { path: c.path, line: c.line === null ? null : c.line + 1, open: () => openLine(task, c) },
+        : { path: c.path, line: c.line === null ? null : c.line + 1, open: () => openLine(detail, c) },
     tag:
       c.blocking === true
         ? { label: tx("Blocking"), tone: "warn" }
@@ -313,7 +371,7 @@ export function viewOf(
           ? { label: tx("Not blocking"), tone: "info" }
           : c.namesYou && !c.own
             ? { label: tx("Mentions you"), tone: "info" }
-            : null,
+            : tagOf(detail, c),
     thread: c.thread && {
       status: tx(THREAD[c.thread]),
       closed: isClosed(c.thread),
@@ -331,7 +389,7 @@ export function viewOf(
       where: whereOf(c),
       body: r.text,
     })),
-    state: stateOf(c),
+    state: stateOf(c, detail.review != null),
     replyTip:
       c.source === "teamReview" || !isChecked(detail, members)
         ? undefined
@@ -346,7 +404,7 @@ export function viewOf(
     askLead: answers && c.text ? () => askAboutComment(detail, c, members) : undefined,
     resolve: threaded && !isClosed(c.thread) ? () => void setThread(task, c, "resolved") : undefined,
     reopen: threaded && isClosed(c.thread) ? () => void setThread(task, c, "active") : undefined,
-    more: reading || !c.text ? [] : moreOf(task, c),
+    more: reading || !c.text ? [] : moreOf(detail, c),
     openAttached: c.url === null ? undefined : () => void openExternalUrl(c.url!),
   };
 }

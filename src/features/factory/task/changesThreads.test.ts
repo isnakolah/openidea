@@ -1,18 +1,21 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { TaskDetail } from "@/platform/ipc";
+import { describe, expect, it } from "vitest";
+import type { TaskComment, TaskDetail } from "@/platform/ipc";
 import { ORDER_FLOW, ORDER_SERVICE, ORDER_TESTS, task52 } from "../sample/changes";
-import { candidate, delivery, say } from "../sample/task-parts";
+import { comment } from "../sample/comments";
+import { at } from "../sample/people";
+import { candidate } from "../sample/task-parts";
 import { changesThreads, fileNamed } from "./changesThreads";
 
-const did = vi.hoisted(() => ({ act: vi.fn(async () => ({})), lead: vi.fn(), team: vi.fn() }));
-vi.mock("../store", async (load) => ({ ...(await load<object>()), act: did.act }));
-vi.mock("../board/leadAsk", () => ({ askLeadAbout: did.lead }));
-vi.mock("./askLine", () => ({ askTeamAboutLine: did.team }));
-
 const FILES = [ORDER_SERVICE, ORDER_TESTS, ORDER_FLOW];
-const withMessages = (messages: TaskDetail["messages"]): TaskDetail => ({ ...task52(), messages, rounds: [] });
 
-beforeEach(() => vi.clearAllMocks());
+const withComments = (...comments: TaskComment[]): TaskDetail => ({ ...task52(), comments });
+
+/** A note of the Reviewer; `line` is 0-based, as the record keeps it. */
+const note = (id: string, path: string | null, line: number | null, over: Partial<TaskComment> = {}) =>
+  comment(id, "teamReview", "Reviewer", at("14:58"), "Is this inclusive?", { role: "reviewer", path, line, ...over });
+
+const ids = (detail: TaskDetail, letter = "A", files: readonly string[] = FILES) =>
+  changesThreads(detail, letter, files).map((t) => t.comment.id);
 
 describe("fileNamed", () => {
   it("finds a changed file by its path or by the end of it", () => {
@@ -29,73 +32,64 @@ describe("fileNamed", () => {
 });
 
 describe("the threads of a change", () => {
-  it("puts the Reviewer's note on its line, with the answer and what the agents told each other", () => {
-    const [note] = changesThreads(task52(), "A", FILES);
-    expect(note).toMatchObject({ path: ORDER_SERVICE, line: 57 });
-    expect(note!.view).toMatchObject({
-      source: "teamReview",
-      role: "reviewer",
-      body: "Short, and nothing here the task does not need. Is the `now` variable needed?",
-    });
-    expect(note!.view.replies.map((r) => r.author)).toEqual(["Builder 1"]);
-    expect(note!.talk.map((l) => l.who)).toEqual(["Reviewer → Builder 1", "Builder 1 → Reviewer", "Reviewer"]);
-  });
-
-  it("puts the pull request's comments on theirs", () => {
-    const thread = changesThreads(task52(), "A", FILES)[1]!;
-    expect(thread).toMatchObject({ path: ORDER_TESTS, line: 101 });
-    expect(thread.view).toMatchObject({
-      source: "pullRequest",
-      author: "Noor Bakr",
-      ref: { label: "8768" },
-      body: "Please add the minute before closing too, 21:59 should pass.",
-      state: { label: "The team is on it" },
-    });
-    expect(thread.view.resolve).toBeUndefined();
-  });
-
-  it("belongs to the candidate it was said about", () => {
+  it("are the Reviewer's note and the pull request's comment, each on its line counted from 1", () => {
     const detail = task52();
-    const next = candidate("B", 2, "77aa01f2", "Builder-1", "15:20", 3, 30, 2);
-    const later = { ...detail, candidates: [...detail.candidates, next] };
-    expect(changesThreads(later, "B", FILES)).toEqual([]);
-    expect(changesThreads(later, "A", FILES)[1]!.view.state).toMatchObject({ label: "Answered in B", tone: "ok" });
-  });
-
-  it("splits one message that names several lines", () => {
-    const text = `Two things:\n- ${ORDER_SERVICE}:58: Is this inclusive?\n- OrderServiceShould.cs:91 Good name.`;
-    const found = changesThreads(withMessages([say("r", "Reviewer", "14:58", text)]), "A", FILES);
-    expect(found.map((t) => [t.path, t.line, t.view.body])).toEqual([
-      [ORDER_SERVICE, 58, "Is this inclusive?"],
-      [ORDER_TESTS, 91, "Good name."],
+    const [reviewed, asked] = detail.comments!;
+    expect(reviewed).toMatchObject({ source: "teamReview", line: 56 });
+    expect(asked).toMatchObject({ source: "pullRequest", author: "Noor Bakr", line: 100 });
+    expect(changesThreads(detail, "A", FILES)).toEqual([
+      { path: ORDER_SERVICE, line: 57, comment: reviewed },
+      { path: ORDER_TESTS, line: 101, comment: asked },
     ]);
   });
 
-  it("keeps a note written to an agent when it is all there is, also as an answer to a request", () => {
-    const asked = say("q", "Lead", "14:52", "@Reviewer Please read the change.");
-    const note = say("r", "Reviewer", "14:58", "OrderService.cs:58 should say at or after.", {
-      replyTo: "q",
-      deliveries: [delivery("Builder-1", "Builder-1", "queued", "14:58")],
-    });
-    const found = changesThreads(withMessages([asked, note]), "A", FILES);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toMatchObject({ line: 58, view: { body: "should say at or after." }, talk: [] });
+  it("come in the order of the files and their lines", () => {
+    const detail = withComments(
+      note("flow", ORDER_FLOW, 3),
+      note("late", ORDER_SERVICE, 61),
+      note("tests", ORDER_TESTS, 0),
+      note("early", ORDER_SERVICE, 8),
+    );
+    expect(ids(detail)).toEqual(["early", "late", "tests", "flow"]);
+    expect(ids(detail, "A", [ORDER_FLOW, ORDER_SERVICE])).toEqual(["flow", "early", "late"]);
   });
 
-  it("leaves out what is settled and what is about no changed file", () => {
-    const detail = task52();
-    const messages = detail.messages.map((m) => (m.pin ? { ...m, pin: { ...m.pin, state: "resolved" as const } } : m));
-    expect(changesThreads({ ...detail, messages }, "A", FILES).map((t) => t.view.source)).toEqual(["pullRequest"]);
-    expect(changesThreads(detail, "A", [ORDER_FLOW])).toEqual([]);
+  it("name the file as the change does", () => {
+    expect(changesThreads(withComments(note("n", "OrderService.cs", 57)), "A", FILES)).toMatchObject([
+      { path: ORDER_SERVICE, line: 58 },
+    ]);
   });
 
-  it("asks the team, asks the Lead and resolves", () => {
-    const { view } = changesThreads(task52(), "A", FILES)[0]!;
-    view.reply!();
-    expect(did.team).toHaveBeenCalledWith({ task: 52, path: ORDER_SERVICE, line: 57 });
-    view.askLead!();
-    expect(did.lead).toHaveBeenCalledWith(expect.objectContaining({ label: "OrderService.cs:57", task: 52 }));
-    view.resolve!();
-    expect(did.act).toHaveBeenCalledWith({ type: "resolvePin", message: "o5" });
+  it("stay with the candidate they were written on, and the latest shows all that are open", () => {
+    const next = candidate("B", 2, "77aa01f2", "Builder-1", "15:20", 3, 30, 2);
+    const detail: TaskDetail = {
+      ...withComments(
+        note("on-a", ORDER_SERVICE, 56),
+        note("on-b", ORDER_SERVICE, 57, { atMs: at("15:30") }),
+        note("undated", ORDER_SERVICE, 58, { atMs: null }),
+        note("settled", ORDER_SERVICE, 59, { thread: "resolved" }),
+      ),
+      candidates: [...task52().candidates, next],
+    };
+    expect(ids(detail, "A")).toEqual(["on-a"]);
+    expect(ids(detail, "B")).toEqual(["on-a", "on-b", "undated"]);
+  });
+
+  it("are gone once they are closed", () => {
+    const statuses = ["active", "pending", "resolved", "wontFix", "closed"] as const;
+    const detail = withComments(...statuses.map((thread, i) => note(thread, ORDER_SERVICE, i, { thread })));
+    expect(ids(detail)).toEqual(["active", "pending"]);
+  });
+
+  it("leave out Jira, what is on no line and what is about no changed file", () => {
+    const detail = withComments(
+      comment("jira:1", "jira", "Ida Holm", at("15:02"), "When does it open again?", { path: ORDER_SERVICE, line: 1 }),
+      note("whole-change", null, null),
+      note("whole-file", ORDER_SERVICE, null),
+      note("elsewhere", "src/Shops/Shop.cs", 4),
+    );
+    expect(ids(detail)).toEqual([]);
+    expect(ids(task52(), "A", [ORDER_FLOW])).toEqual([]);
+    expect(ids({ ...task52(), comments: undefined })).toEqual([]);
   });
 });
