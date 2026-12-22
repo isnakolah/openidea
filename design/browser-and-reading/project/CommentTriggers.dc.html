@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ways to start a comment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#7aa5fb}a:hover{color:#a3c1fd}
+button,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+code{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.86em;background:#26282c;border-radius:4px;padding:.08em .35em}
+kbd{font-family:Inter,system-ui,sans-serif;font-size:11px;color:#9fa2a8}
+[data-placeholder]:empty::before{content:attr(data-placeholder);color:#73767c}
+</style>
+</helmet>
+<div style="width:1440px;height:900px;box-sizing:border-box;background:#26282c;font-family:Inter,system-ui,sans-serif;font-size:13px;color:#d1d3d9;display:flex;gap:4px;padding:4px">
+
+<div style="width:340px;flex-shrink:0;padding:28px 20px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:20px;font-weight:600;color:#eceef2">Start a comment anywhere</h1><p style="margin:0;color:#9fa2a8;line-height:1.5">Four ways in, one thread. Pick one to see it on the page.</p></div>
+<div role="tablist" aria-label="Ways to start a comment" aria-orientation="vertical" style="display:flex;flex-direction:column;gap:6px">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="4">
+<button role="tab" aria-selected="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">
+<span style="display:flex;align-items:center;gap:8px"><span style="width:20px;height:20px;border-radius:5px;background:{{m.badge}};color:#fff;font-size:11px;font-weight:600;display:flex;align-items:center;justify-content:center">{{m.n}}</span><b style="font-weight:600;color:#dfe1e5">{{m.title}}</b><sc-if value="{{m.isPinCard}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 28 28" aria-hidden="true" style="display:block;flex-shrink:0"><path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" fill="#3871e1" stroke="#fff" stroke-width="0" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></sc-if><span style="flex:1"></span><kbd>{{m.key}}</kbd></span>
+<span style="color:#9fa2a8;line-height:1.45;padding-left:28px">{{m.desc}}</span>
+</button>
+</sc-for>
+</div>
+<div style="margin-top:auto;border-top:1px solid #33353b;padding-top:14px;display:flex;flex-direction:column;gap:6px;color:#8c8f95;font-size:12px;line-height:1.5">
+<span>What a comment can point at: a word or sentence, a whole paragraph, heading, list item, table row or cell, a code line, or any spot or area on a diagram or image.</span>
+<span>Every way ends in the same box: type, then send (or ↩). With the <b style="font-weight:500;color:#e8a184">@Claude</b> tag at the start it goes to Claude; remove the tag for a plain comment.</span>
+</div>
+</div>
+
+<div style="flex:1;min-width:0;background:#191a1c;border-radius:10px;display:flex;flex-direction:column;overflow:hidden">
+<div style="height:38px;flex-shrink:0;display:flex;align-items:center;gap:6px;padding:0 6px;border-bottom:1px solid #26282c">
+<div style="padding:5px 10px;border-radius:6px;background:#233558;color:#dfe1e5">0007-transactional-outbox.md</div>
+<div style="flex:1"></div>
+<button onClick="{{toggleMode}}" aria-label="Comment mode" title="Comment mode (C)" aria-pressed="{{isPin}}" style="height:28px;padding:0 8px;border:0;border-radius:6px;background:{{pinBtnBg}};display:flex;align-items:center;gap:6px"><svg width="15" height="15" viewBox="0 0 28 28" aria-hidden="true"><path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" fill="{{tbFill}}" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span style="font-size:12px">Comment</span></button>
+</div>
+<sc-if value="{{isPin}}" hint-placeholder-val="{{ false }}">
+<div style="height:34px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 14px;background:#233558;color:#dfe1e5;font-size:12.5px">
+<svg width="16" height="16" viewBox="0 0 28 28" aria-hidden="true" style="display:block;flex-shrink:0"><path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" fill="#3871e1" stroke="#fff" stroke-width="0" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg>
+<b style="font-weight:600">Comment mode</b><span style="color:#b8c7e8">Click anywhere on the page to pin a comment, or drag to mark an area.</span><span style="flex:1"></span><kbd style="color:#b8c7e8">Esc to leave</kbd>
+</div>
+</sc-if>
+
+<div onClick="{{pinAt}}" onMouseMove="{{track}}" style="flex:1;min-height:0;position:relative;overflow:hidden;cursor:{{cursor}}">
+<sc-if value="{{isPin}}" hint-placeholder-val="{{ false }}"><div aria-hidden="true" style="position:absolute;left:0;top:0;transform:translate({{curX}}px,{{curY}}px);pointer-events:none;z-index:6;filter:drop-shadow(0 2px 4px rgba(0,0,0,.35))"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" style="display:block;flex-shrink:0"><path d="M1 27V14C1 6.8 6.8 1 14 1s13 5.8 13 13-5.8 13-13 13z" fill="#3871e1" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M14 9v10M9 14h10" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></svg></div></sc-if>
+
+<article style="width:640px;margin:0 auto;padding-top:32px;font-family:'Source Serif 4',Georgia,serif;font-size:16px;line-height:1.7;color:#cfd1d6;display:flex;flex-direction:column;gap:14px;position:relative">
+
+<div style="position:relative">
+<sc-if value="{{isHover}}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:-40px;top:4px;width:26px;height:26px;border-radius:13px;background:#33353b;color:#9fa2a8;font-family:Inter,sans-serif;font-size:16px;display:flex;align-items:center;justify-content:center;opacity:.6" aria-hidden="true">+</span></sc-if>
+<h2 style="margin:0;font-size:22px;line-height:1.3;font-weight:600;color:#eceef2">Decision</h2>
+</div>
+
+<p style="margin:0">An event raised during a save is written, in the <b style="color:#eceef2">same transaction</b> as the change, to an <code>OutboxMessage</code> table. <span style="background:{{selBg}};border-radius:2px">A background dispatcher on every server claims due messages</span>, runs their handlers in a fresh scope, and marks each message done, retries it, or dead-letters it.</p>
+
+<sc-if value="{{isSelect}}" hint-placeholder-val="{{ true }}">
+<div data-card style="position:absolute;left:120px;top:66px;width:320px;box-sizing:border-box;z-index:3;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:10px;background:#212326;border:1px solid #3871e1;box-shadow:0 10px 26px rgba(0,0,0,.45);font-family:Inter,sans-serif;font-size:12.5px">
+<sc-if value="{{selWrite}}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:flex-end;gap:6px">
+<div style="flex:1;min-width:0;line-height:1.5;max-height:140px;overflow-y:auto"><span role="textbox" aria-label="Comment" aria-multiline="true" contenteditable="true" suppressContentEditableWarning="true" onInput="{{selInput}}" style="outline:none;color:#dfe1e5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal"><span style="color:#e8a184;font-weight:500">@Claude</span> this is a text example of how it looks like. It wraps onto more lines as you keep typing, so the whole comment stays readable.</span></div>
+<button onClick="{{sendSel}}" aria-label="{{sendLabel}}" title="{{sendLabel}} (↩)" style="width:26px;height:26px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#7aa5fb;display:flex;align-items:center;justify-content:center"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14L14 8L2 2V6.5L11 8L2 9.5V14Z" fill="currentColor"/></svg></button>
+</div>
+<span style="font-size:11.5px;color:#8c8f95">{{selHint}}</span>
+</sc-if>
+<sc-if value="{{selDone}}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;flex-direction:column;gap:2px"><span style="font-size:11.5px;color:#8c8f95">You</span><span style="color:#dfe1e5"><sc-if value="{{selTag}}" hint-placeholder-val="{{ true }}"><span style="color:#e8a184;font-weight:500">@Claude </span></sc-if>this is a text example of how it looks like. It wraps onto more lines as you keep typing, so the whole comment stays readable.</span></div>
+<sc-if value="{{selWaiting}}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;color:#9fa2a8"><svg width="11" height="11" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg>Claude is reading the section…</span></sc-if>
+<sc-if value="{{selReplied}}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:2px;padding-top:6px;border-top:1px solid #2b2d31"><span style="display:flex;align-items:center;gap:5px;font-size:11.5px;color:#8c8f95"><svg width="11" height="11" viewBox="0 0 16 16" fill="#d97757" aria-hidden="true"><path d="M8 0l1.6 5.2L15 6.8l-5.2 1.6L8 14 6.4 8.4 1 6.8l5.4-1.6z"/></svg>Claude</span><span style="color:#d1d3d9;line-height:1.45">Nothing yet, the ADR doesn't say. I added a line to Decision: a claim takes a lease on the row in the same update, so other servers skip it until the lease ends.</span></div></sc-if>
+<sc-if value="{{selPlain}}" hint-placeholder-val="{{ false }}"><span style="font-size:11.5px;color:#8c8f95">Saved as a comment. Claude doesn't see it.</span></sc-if>
+<div style="display:flex;gap:6px"><button onClick="{{resetSel}}" style="height:24px;padding:0 8px;border:1px solid #40434a;border-radius:6px;background:transparent;font-size:12px">Reply</button><button onClick="{{resetSel}}" style="height:24px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#9fa2a8;font-size:12px">Resolve</button></div>
+</sc-if>
+</div>
+</sc-if>
+
+<figure style="margin:0;border:1px solid #2b2d31;border-radius:10px;padding:18px;position:relative;font-family:Inter,sans-serif;font-size:12.5px;background:{{figBg}}">
+<sc-if value="{{isHover}}" hint-placeholder-val="{{ false }}"><button aria-label="Comment on this diagram" title="Comment on this diagram" style="position:absolute;left:-40px;top:14px;width:26px;height:26px;border:0;border-radius:13px;background:#3871e1;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center">+</button></sc-if>
+<div style="display:flex;align-items:center;gap:10px">
+<span style="padding:8px 12px;border-radius:6px;border:1px solid #40434a;background:#212326">Handler</span><span style="color:#5f6269">→</span>
+<span style="padding:8px 12px;border-radius:6px;border:1px solid #40434a;background:#212326">SaveChangesAsync</span><span style="color:#5f6269">→</span>
+<span style="padding:8px 12px;border-radius:6px;border:1px solid #40434a;background:#212326">OutboxMessage row</span><span style="color:#5f6269">→</span>
+<span style="padding:8px 12px;border-radius:6px;border:1px solid #6db083;background:#1b2a22">OutboxDispatcher</span>
+</div>
+<figcaption style="margin-top:10px;color:#8c8f95">One commit holds the change and its events; every server's dispatcher claims due rows.</figcaption>
+<sc-if value="{{isPin}}" hint-placeholder-val="{{ false }}"><span style="position:absolute;left:284px;top:8px;width:150px;height:46px;border:2px dashed #f2c55c;border-radius:8px;background:rgba(242,197,92,.08)" aria-label="Marked area"></span></sc-if>
+</figure>
+
+<div style="border:1px solid #2b2d31;border-radius:8px;overflow:hidden;font-family:Inter,sans-serif;font-size:12.5px;line-height:1.4;position:relative">
+<div style="display:grid;grid-template-columns:40% 60%;background:#212326;color:#9fa2a8;font-weight:600"><span style="padding:7px 12px">Handler</span><span style="padding:7px 12px">Run twice means</span></div>
+<div style="display:grid;grid-template-columns:40% 60%;border-top:1px solid #2b2d31;background:{{rowBg}}"><span style="padding:7px 12px"><code>SendEmailWhenUserActivatedEvent</code></span><span style="padding:7px 12px">A second “activated” email</span></div>
+<div style="display:grid;grid-template-columns:40% 60%;border-top:1px solid #2b2d31"><span style="padding:7px 12px"><code>SendPasswordResetWhenRequested…</code></span><span style="padding:7px 12px">A second reset email; the newest link works</span></div>
+</div>
+<sc-if value="{{isHover}}" hint-placeholder-val="{{ false }}"><button aria-label="Comment on this row" title="Comment on this row" style="position:absolute;left:-40px;top:356px;width:26px;height:26px;border:0;border-radius:13px;background:#33353b;color:#d1d3d9;font-size:16px;display:flex;align-items:center;justify-content:center">+</button></sc-if>
+
+<p style="margin:0">Handlers must be idempotent, or tolerate running twice.</p>
+</article>
+
+<sc-if value="{{isKeys}}" hint-placeholder-val="{{ false }}">
+<div role="menu" aria-label="Context menu" style="position:absolute;left:520px;top:120px;width:300px;background:#26282c;border:1px solid #33353b;border-radius:8px;box-shadow:0 12px 28px rgba(0,0,0,.45);padding:5px;font-size:13px">
+<div role="menuitem" style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:5px">Copy<span style="flex:1"></span><kbd>⌘C</kbd></div>
+<div role="menuitem" style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:5px;background:#2e4d89;color:#dfe1e5">Comment…<span style="flex:1"></span><kbd style="color:#b8c7e8">⌥⌘M</kbd></div>
+<div style="height:1px;background:#33353b;margin:4px 6px"></div>
+<div role="menuitem" style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:5px">Next Comment<span style="flex:1"></span><kbd>⌥⌘↓</kbd></div>
+<div role="menuitem" style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:5px">Previous Comment<span style="flex:1"></span><kbd>⌥⌘↑</kbd></div>
+<div role="menuitem" style="height:28px;display:flex;align-items:center;padding:0 10px;border-radius:5px">Show All Comments</div>
+</div>
+</sc-if>
+
+<sc-for list="{{pins}}" as="p" hint-placeholder-count="0">
+<span style="{{p.style}}">{{p.n}}</span>
+</sc-for>
+
+<sc-if value="{{hasDraft}}" hint-placeholder-val="{{ false }}">
+<div onClick="{{stop}}" data-card style="{{draftStyle}}">
+<span style="font-size:12px;color:#8c8f95">{{draftLabel}}</span>
+<div style="display:flex;align-items:flex-end;gap:8px;border:1px solid #40434a;border-radius:8px;background:#191a1c;padding:5px 5px 5px 8px">
+<div style="flex:1;min-width:0;line-height:1.5;font-size:13px;max-height:140px;overflow-y:auto"><span id="pin-text" role="textbox" aria-label="Comment" aria-multiline="true" contenteditable="true" suppressContentEditableWarning="true" style="outline:none;color:#dfe1e5;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal"><span style="color:#e8a184;font-weight:500">@Claude</span> </span></div>
+<button aria-label="Send to Claude" title="Send to Claude (↩)" style="width:26px;height:26px;flex-shrink:0;border:0;border-radius:6px;background:transparent;color:#7aa5fb;display:flex;align-items:center;justify-content:center"><svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 14L14 8L2 2V6.5L11 8L2 9.5V14Z"/></svg></button>
+</div>
+</div>
+</sc-if>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { mode: 'select', pins: [], selTag: true, selStep: 'write' }; }
+  renderVals() {
+    const s = this.state, pin = s.mode === 'pin';
+    const M = [
+      ['select', '1', 'Select text', '⌥⌘M', 'Highlight words or lines and the comment box opens beside them, with @Claude already in it. Remove the tag for a plain comment.'],
+      ['hover', '2', 'Hover a block', '', 'A + appears in the margin beside any paragraph, heading, list item, table row, code block or diagram.'],
+      ['pin', '3', 'Comment mode', 'C', 'Press C or click Comment in the toolbar. The pointer becomes a comment bubble; click any spot or drag over an area. Try it on the page.'],
+      ['keys', '4', 'Menu and keys', '⌥⌘M', 'Right-click a selection, or use the keys. Jump between comments with ⌥⌘↓ and ⌥⌘↑.']
+    ];
+    const pins = s.pins.length ? s.pins : (pin ? [{ x: 748, y: 238, seed: true }] : []);
+    const last = pins[pins.length - 1];
+    // One card width everywhere (CARD_W). Opens right of the spot; flips left at the right edge; stays inside top and bottom.
+    const CARD_W = 320, CARD_H = 150, GAP = 22, EDGE = 12, W = s.areaW || 1088, H = s.areaH || 800;
+    const place = (x, y) => ({ left: Math.max(EDGE, x + GAP + CARD_W <= W - EDGE ? x + GAP : x - GAP - CARD_W), top: Math.min(Math.max(EDGE, y - 20), H - CARD_H - EDGE) });
+    const at = last ? place(last.x, last.y) : { left: 0, top: 0 };
+    return {
+      modes: M.map((m) => ({ n: m[1], title: m[2], key: m[3], desc: m[4], isPinCard: m[0] === 'pin', on: s.mode === m[0], badge: s.mode === m[0] ? '#3871e1' : '#40434a',
+        pick: () => this.setState({ mode: m[0], pins: [] }),
+        style: 'display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:10px;text-align:left;border:1px solid ' + (s.mode === m[0] ? '#3871e1' : '#33353b') + ';background:' + (s.mode === m[0] ? '#212a3d' : 'transparent') })),
+      selTag: s.selTag, selWrite: s.selStep === 'write', selDone: s.selStep !== 'write',
+      selWaiting: s.selStep === 'sent' && s.selTag, selReplied: s.selStep === 'replied' && s.selTag, selPlain: s.selStep !== 'write' && !s.selTag,
+      sendLabel: s.selTag ? 'Send to Claude' : 'Comment',
+      selHint: s.selTag ? 'Starts with @Claude, so Claude answers here in a line or two. Delete @Claude for a plain comment.' : 'No @Claude: a plain comment, saved on the text and not sent to Claude.',
+      selInput: (e) => { const on = /^\s*@claude\b/i.test(e.currentTarget.textContent || ''); if (on !== s.selTag) this.setState({ selTag: on }); },
+      sendSel: () => { this.setState({ selStep: 'sent' }); if (s.selTag) { clearTimeout(this._t); this._t = setTimeout(() => this.setState({ selStep: 'replied' }), 1600); } },
+      resetSel: () => { clearTimeout(this._t); this.setState({ selStep: 'write', selTag: true }); },
+      isSelect: s.mode === 'select', isHover: s.mode === 'hover', isPin: pin, isKeys: s.mode === 'keys',
+      selBg: (s.mode === 'select' || s.mode === 'keys') ? '#214283' : 'transparent',
+      figBg: s.mode === 'hover' ? '#1d1f22' : 'transparent', rowBg: 'transparent',
+      pinBtnBg: pin ? '#2e4d89' : 'transparent', cursor: pin ? 'none' : 'default', tbFill: pin ? '#3871e1' : 'none',
+      curX: (s.cx == null ? 560 : s.cx), curY: (s.cy == null ? 150 : s.cy) - 28,
+      track: (e) => { if (!pin) return; const el = e.currentTarget, r = el.getBoundingClientRect(), k = r.width / el.offsetWidth || 1; this.setState({ cx: Math.round((e.clientX - r.left) / k), cy: Math.round((e.clientY - r.top) / k) }); },
+      pins: pins.map((p, i) => ({ n: String(i + 1), style: 'position:absolute;left:' + (p.x - 12) + 'px;top:' + (p.y - 24) + 'px;width:24px;height:24px;border-radius:12px 12px 12px 2px;background:#f2c55c;color:#191a1c;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.4)' })),
+      hasDraft: pin && !!last,
+      draftLabel: last && last.seed ? 'Pinned on the diagram · OutboxDispatcher' : 'Pinned at this spot',
+      draftStyle: last ? 'position:absolute;z-index:5;left:' + at.left + 'px;top:' + at.top + 'px;width:' + CARD_W + 'px;background:#212326;border:1px solid #3871e1;border-radius:10px;padding:12px;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;box-shadow:0 10px 26px rgba(0,0,0,.45);cursor:default' : '',
+      toggleMode: () => this.setState({ mode: pin ? 'select' : 'pin', pins: [] }),
+      stop: (e) => e.stopPropagation(),
+      pinAt: (e) => {
+        if (!pin || (e.target.closest && e.target.closest('[data-card]'))) return;
+        const el = e.currentTarget, r = el.getBoundingClientRect(), k = r.width / el.offsetWidth || 1;
+        const x = Math.round((e.clientX - r.left) / k), y = Math.round((e.clientY - r.top) / k);
+        this.setState({ pins: [...s.pins, { x, y }], areaW: el.offsetWidth, areaH: el.offsetHeight });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

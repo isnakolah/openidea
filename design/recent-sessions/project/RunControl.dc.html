@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Run control, narrower</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.lbl{font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#9fa2a8}
+.cap{display:inline-flex;align-items:center;gap:1px;height:30px;padding:0 2px;border-radius:8px;background:#191a1c;box-shadow:inset 0 0 0 1px #33353b;position:relative;overflow:hidden}
+.ch{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 6px 0 8px;border-radius:6px;cursor:default;color:#dfe1e5;font-size:13px;font-weight:500}
+.ch:hover{background:#2b2d31}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl{all:unset;box-sizing:border-box;width:46px;height:26px;padding:0 6px;border-radius:6px;font-size:12px;display:inline-flex;align-items:center;cursor:default;white-space:nowrap;overflow:hidden}
+.sl.link{color:#71a1fe;font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:11.5px}.sl.link:hover{background:#2b2d31;text-decoration:underline}
+.ib{all:unset;box-sizing:border-box;width:26px;height:26px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;cursor:default}
+.ib:hover{background:#2b2d31}
+.ib:disabled{opacity:.38}
+.ib.stop:hover:not(:disabled){background:#3a2527}
+.ch:focus-visible,.ib:focus-visible,.sl:focus-visible,.tg:focus-visible{outline:2px solid #3871e1;outline-offset:-1px}
+.dv{width:1px;height:14px;background:#40434a;margin:0 3px;flex:none}
+.sweep{position:absolute;left:0;right:0;bottom:0;height:2px;overflow:hidden}
+.sweep::after{content:"";position:absolute;left:0;width:32%;height:2px;background:#3871e1;animation:sw 1.1s linear infinite}
+@keyframes sw{from{transform:translateX(-100%)}to{transform:translateX(320%)}}
+@keyframes pl{50%{opacity:.45}}.pl{animation:pl 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.sweep::after,.pl{animation:none}}
+.tg{all:unset;box-sizing:border-box;height:26px;padding:0 10px;border-radius:6px;font-size:12px;cursor:default;box-shadow:inset 0 0 0 1px #40434a}
+.row{display:flex;align-items:center;gap:16px}
+.cap-name{font-size:12px;color:#9fa2a8;width:150px;flex:none}
+</style>
+</helmet>
+<div style="position: relative; width: 1100px; height: 1000px; box-sizing: border-box; padding: 28px 32px; background: #26282c; font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif; font-size: 13px; color: #d1d3d9; display: flex; flex-direction: column; gap: 14px">
+
+  <span class="lbl">Now · about 380 px</span>
+  <div style="display: flex; align-items: center; gap: 2px; width: fit-content; height: 34px; padding: 0 4px; border-radius: 9px; background: #191a1c" aria-hidden="true">
+    <span style="display: inline-flex; align-items: center; gap: 10px; width: 200px; height: 28px; padding: 0 10px; box-sizing: border-box; border-radius: 7px; background: #2b2d31; color: #dfe1e5; font-weight: 500; font-size: 14px"><span style="width: 8px; height: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1px #8c8f95"></span><span class="nm" style="flex: 1">infra/pulumi: go run .</span><svg width="12" height="12" viewBox="0 0 12 12"><path d="M3 4.5l3 3 3-3" stroke="#8c8f95" stroke-width="1.3" fill="none"></path></svg></span>
+    <span style="width: 76px; padding: 0 8px; color: #9fa2a8; font-size: 14px">Go Build</span>
+    <span class="dv"></span>
+    <span class="ib" style="width: 30px"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z" fill="none" stroke="#6db083" stroke-width="1.5" stroke-linejoin="round"></path></svg></span>
+    <span class="ib" style="width: 30px"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.3"><rect x="5" y="5" width="6" height="8" rx="3"></rect><path d="M8 5V3.5M5 8H2.5M11 8h2.5M5 11l-2 1.5M11 11l2 1.5M5.5 6L3.5 4.5M10.5 6l2-1.5"></path></svg></span>
+    <span class="ib" style="width: 30px"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="1.5" fill="#4a2c2f" stroke="#a5545a" stroke-width="1.2"></rect></svg></span>
+  </div>
+
+  <div style="display: flex; align-items: baseline; gap: 12px; padding-top: 10px">
+    <span class="lbl">After · 288 px, the same in every state</span>
+    <span style="font-size: 12px; color: #9fa2a8">Every state it can be in, one per row.</span>
+  </div>
+
+  <div style="display: flex; gap: 40px; align-items: flex-start">
+    <div style="display: flex; flex-direction: column; gap: 16px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+        <div class="row">
+          <span class="cap-name">{{r.label}}</span>
+          <div class="cap" role="toolbar" aria-label="Run" style="width: 288px">
+            <button class="ch" aria-label="{{r.aria}}" title="{{r.tip}}" style="width: {{r.chW}}">
+              <span style="width: 12px; height: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center" aria-hidden="true">
+                <sc-if value="{{r.idle}}" hint-placeholder-val="{{ true }}"><span style="width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1px solid #8c8f95"></span></sc-if>
+                <sc-if value="{{r.dot}}" hint-placeholder-val="{{ false }}"><span class="{{r.dotCls}}" style="width: 7px; height: 7px; border-radius: 50%; background: {{r.dot}}; box-shadow: 0 0 0 3px {{r.halo}}"></span></sc-if>
+              </span>
+              <span class="nm" style="flex: 1; min-width: 0">{{r.name}}</span>
+              <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex: none"><path d="M3 4.5l3 3 3-3" stroke="#8c8f95" stroke-width="1.4" fill="none" stroke-linecap="round"></path></svg>
+            </button>
+            <sc-if value="{{r.slot}}" hint-placeholder-val="{{ false }}">
+              <button class="{{r.slotCls}}" title="{{r.slotTip}}" aria-label="{{r.slotTip}}" style="color: {{r.slotFg}}">{{r.slot}}</button>
+            </sc-if>
+            <span class="dv" aria-hidden="true"></span>
+            <button class="ib" aria-label="{{r.runLabel}}" title="{{r.runLabel}} ⌃R" style="color: #6db083">
+              <sc-if value="{{r.isRerun}}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6"></path><path d="M12 2v3h-3"></path></svg></sc-if>
+              <sc-if value="{{r.isResume}}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 3v10"></path><path d="M6.5 3l7 5-7 5z"></path></svg></sc-if>
+              <sc-if value="{{r.isRun}}" hint-placeholder-val="{{ true }}"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 3l8.5 5-8.5 5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg></sc-if>
+            </button>
+            <button class="ib" aria-label="Debug" title="Debug ⌃D" style="color: {{r.debugFg}}"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="6" height="8" rx="3"></rect><path d="M8 5V3.5M5 8H2.5M11 8h2.5M5 11l-2 1.5M11 11l2 1.5M5.5 6L3.5 4.5M10.5 6l2-1.5"></path></svg></button>
+            <button class="ib stop" aria-label="Stop" title="Stop ⌘F2" aria-disabled="{{r.stopAria}}" style="color: #f57e84; opacity: {{r.stopOp}}"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"></rect></svg></button>
+            <sc-if value="{{r.sweep}}" hint-placeholder-val="{{ false }}"><span class="sweep" aria-hidden="true"></span></sc-if>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 18px; color: #b0b3b9; background: #212326; border: 1px dashed #40434a; border-radius: 8px; padding: 12px 14px">
+      <span style="color: #dfe1e5; font-weight: 600">What changed</span>
+      <span>One capsule, 288 px instead of about 380, and the same width in every state: nothing moves when the run starts, fails or changes.</span>
+      <span>The chooser is flat, no box inside the box. The kind (Go Build) moves to the tooltip and the list: you picked it, you don't need to read it every time.</span>
+      <span>The state lives in the dot (ring idle, green running, amber paused, red failed, pulsing when Claude started it). Only when there is something to act on does a short slot appear, taking its room from the name: a port to open, Exit 1 to see the log, Paused to show where.</span>
+      <span>Run is the only green. Debug is grey until you point at it; Stop is red and dimmed when there is nothing to stop.</span>
+      <span>Starting shows a thin sweep along the bottom edge, as now.</span>
+    </div>
+  </div>
+
+  <div style="display: flex; align-items: baseline; gap: 12px; padding-top: 18px; border-top: 1px solid #33353b; margin-top: 6px">
+    <span class="lbl">It follows what runs</span>
+    <span style="font-size: 12px; color: #9fa2a8">Start something from elsewhere, or pick a running one in the list.</span>
+  </div>
+  <div style="display: flex; gap: 40px; align-items: flex-start">
+    <div style="position: relative; width: 520px; height: 330px">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <div class="cap" role="toolbar" aria-label="Run" style="width: 288px; box-shadow: {{cur.flash}}">
+          <button class="ch" onClick="{{toggle}}" aria-haspopup="dialog" aria-expanded="{{openStr}}" aria-label="{{cur.aria}}" title="{{cur.tip}}" style="width: {{cur.chW}}">
+            <span style="width: 12px; height: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center" aria-hidden="true">
+              <sc-if value="{{cur.idle}}" hint-placeholder-val="{{ false }}"><span style="width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1px solid #8c8f95"></span></sc-if>
+              <sc-if value="{{cur.dot}}" hint-placeholder-val="{{ true }}"><span class="{{cur.dotCls}}" style="width: 7px; height: 7px; border-radius: 50%; background: {{cur.dot}}; box-shadow: 0 0 0 3px {{cur.halo}}"></span></sc-if>
+            </span>
+            <span class="nm" style="flex: 1; min-width: 0">{{cur.name}}</span>
+            <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden="true" style="flex: none"><path d="M3 4.5l3 3 3-3" stroke="#8c8f95" stroke-width="1.4" fill="none" stroke-linecap="round"></path></svg>
+          </button>
+          <sc-if value="{{cur.slot}}" hint-placeholder-val="{{ true }}"><button class="sl link" title="Open localhost:5080 in a new tab">{{cur.slot}}</button></sc-if>
+          <span class="dv" aria-hidden="true"></span>
+          <button class="ib" aria-label="{{cur.runLabel}}" title="{{cur.runLabel}}" style="color: #6db083"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{cur.runPath}}"></path></svg></button>
+          <button class="ib" aria-label="Debug" title="Debug" style="color: #b0b3b9"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="5" y="5" width="6" height="8" rx="3"></rect><path d="M8 5V3.5M5 8H2.5M11 8h2.5M5 11l-2 1.5M11 11l2 1.5M5.5 6L3.5 4.5M10.5 6l2-1.5"></path></svg></button>
+          <button class="ib stop" onClick="{{stopCur}}" aria-label="{{cur.stopLabel}}" title="{{cur.stopLabel}}" style="color: #f57e84; opacity: {{cur.stopOp}}"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"></rect></svg></button>
+        </div>
+        <sc-if value="{{others}}" hint-placeholder-val="{{ true }}">
+          <button class="ib" onClick="{{toggle}}" aria-label="{{othersLabel}}" title="{{othersLabel}}" style="width: auto; padding: 0 7px; gap: 5px; font-size: 12px; color: #b0b3b9; box-shadow: inset 0 0 0 1px #33353b"><span style="width: 6px; height: 6px; border-radius: 50%; background: #6db083"></span>{{others}}</button>
+        </sc-if>
+      </div>
+
+      <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+        <div role="dialog" aria-label="Run configurations" style="position: absolute; top: 38px; left: 0; width: 360px; box-sizing: border-box; padding: 6px; border-radius: 10px; background: #2b2d31; border: 1px solid #40434a; box-shadow: 0 12px 28px rgba(0,0,0,0.45); display: flex; flex-direction: column; gap: 1px">
+          <sc-if value="{{hasRunning}}" hint-placeholder-val="{{ true }}"><span class="lbl" style="padding: 6px 8px 4px">Running</span></sc-if>
+          <sc-for list="{{runningRows}}" as="r" hint-placeholder-count="2">
+            <div style="display: flex; align-items: center; gap: 4px; border-radius: 6px; background: {{r.bg}}">
+              <button class="ch" onClick="{{r.pick}}" aria-current="{{r.cur}}" title="Show it in the title bar" style="flex: 1; min-width: 0; font-weight: 400; font-size: 13px">
+                <span class="{{r.dotCls}}" style="width: 7px; height: 7px; flex: none; border-radius: 50%; background: {{r.dot}}; margin: 0 3px"></span>
+                <span class="nm" style="flex: 1; min-width: 0">{{r.name}}</span>
+                <span style="font-size: 11.5px; color: #9fa2a8; flex: none">{{r.meta}}</span>
+              </button>
+              <button class="ib stop" onClick="{{r.stop}}" aria-label="Stop {{r.name}}" title="Stop" style="color: #f57e84"><svg width="11" height="11" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"></rect></svg></button>
+            </div>
+          </sc-for>
+          <span class="lbl" style="padding: 8px 8px 4px">Configurations</span>
+          <sc-for list="{{idleRows}}" as="r" hint-placeholder-count="2">
+            <button class="ch" onClick="{{r.pick}}" style="font-weight: 400; font-size: 13px; background: {{r.bg}}">
+              <span style="width: 8px; height: 8px; flex: none; border-radius: 50%; box-sizing: border-box; border: 1px solid #8c8f95; margin: 0 2px"></span>
+              <span class="nm" style="flex: 1; min-width: 0">{{r.name}}</span>
+              <span style="font-size: 11.5px; color: #9fa2a8">{{r.meta}}</span>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="flex: 1; display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <span class="lbl">Start something elsewhere</span>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap">
+          <button class="tg" onClick="{{startTests}}" style="color: #dfe1e5">Run tests from the gutter</button>
+          <button class="tg" onClick="{{startPulumi}}" style="color: #dfe1e5">Claude runs infra/pulumi</button>
+          <button class="tg" onClick="{{reset}}" style="color: #b0b3b9">Reset</button>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; line-height: 18px; color: #b0b3b9; background: #212326; border: 1px dashed #40434a; border-radius: 8px; padding: 12px 14px">
+        <span style="color: #dfe1e5; font-weight: 600">How it follows</span>
+        <span>Whatever starts running becomes the one on top, wherever you started it: the gutter, a test, Claude. The control flashes once so you see it change.</span>
+        <span>The others keep running. A small count beside the control says how many; it opens the list.</span>
+        <span>The list starts with what is running. Pick one to put it on top without restarting it; Run, Debug and Stop then act on it. Pick a configuration below to select it for the next run.</span>
+        <span>When the one on top stops, the next running one takes its place; if nothing runs, the last selected configuration comes back.</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { running: ['api'], top: 'api', open: true, flash: false }; }
+  renderVals() {
+    const CFG = {
+      api: { name: 'api: dotnet run', meta: ':5080', slot: ':5080' },
+      pulumi: { name: 'infra/pulumi: go run .', meta: 'Go Build', claude: true },
+      tests: { name: 'OrderTests', meta: 'Tests · 4 of 12' }
+    };
+    const st = this.state;
+    const start = (id) => () => { clearTimeout(this.ft); this.setState({ running: st.running.filter((x) => x !== id).concat([id]), top: id, flash: true });
+      this.ft = setTimeout(() => this.setState({ flash: false }), 700); };
+    const stop = (id) => () => { const running = st.running.filter((x) => x !== id);
+      this.setState({ running, top: st.top === id ? (running[running.length - 1] || id) : st.top }); };
+    const isRun = (id) => st.running.includes(id);
+    const t = CFG[st.top]; const tr = isRun(st.top);
+    const cur = { name: t.name, idle: !tr, dot: tr ? (t.claude ? '#d97757' : '#6db083') : false, dotCls: tr && t.claude ? 'pl' : '',
+      halo: tr ? (t.claude ? 'rgba(217,119,87,.2)' : 'rgba(109,176,131,.2)') : 'transparent',
+      slot: tr && t.slot ? t.slot : false, chW: tr && t.slot ? '147px' : '194px',
+      runLabel: tr ? 'Rerun ' + t.name : 'Run ' + t.name, runPath: tr ? 'M13 8a5 5 0 1 1-1.5-3.6M12 2v3h-3' : 'M4.5 3l8.5 5-8.5 5z',
+      stopLabel: tr ? 'Stop ' + t.name : 'Stop', stopOp: tr ? '1' : '0.38',
+      flash: st.flash ? 'inset 0 0 0 1px #33353b, 0 0 0 2px #3871e1' : 'inset 0 0 0 1px #33353b',
+      aria: t.name + (tr ? ', running' : '') + '. Run configurations', tip: t.name + (t.claude && tr ? ' · started by Claude' : '') };
+    const othersN = st.running.filter((x) => x !== st.top).length;
+    const sec = {
+      cur, open: st.open, openStr: st.open ? 'true' : 'false',
+      toggle: () => this.setState({ open: !st.open }),
+      stopCur: tr ? stop(st.top) : () => {},
+      others: othersN ? '+' + othersN : false, othersLabel: othersN + ' more running. Show them',
+      hasRunning: st.running.length > 0,
+      runningRows: st.running.slice().reverse().map((id) => ({ name: CFG[id].name, meta: CFG[id].meta, dot: CFG[id].claude ? '#d97757' : '#6db083', dotCls: CFG[id].claude ? 'pl' : '',
+        cur: id === st.top ? 'true' : 'false', bg: id === st.top ? '#33353b' : 'transparent',
+        pick: () => this.setState({ top: id }), stop: stop(id) })),
+      idleRows: Object.keys(CFG).filter((id) => !isRun(id)).map((id) => ({ name: CFG[id].name, meta: CFG[id].meta, bg: id === st.top ? '#33353b' : 'transparent', pick: () => this.setState({ top: id }) })),
+      startTests: start('tests'), startPulumi: start('pulumi'),
+      reset: () => this.setState({ running: ['api'], top: 'api', open: true, flash: false })
+    };
+    const base = { name: 'infra/pulumi: go run .', idle: false, dot: false, dotCls: '', halo: 'transparent', slot: false, slotCls: 'sl', slotFg: '#9fa2a8', slotTip: '',
+      isRun: true, isRerun: false, isResume: false, runLabel: "Run 'infra/pulumi'", debugFg: '#b0b3b9', stopOff: true, sweep: false };
+    const withSlot = '147px', noSlot = '194px';
+    const rows = [
+      { label: 'Idle', idle: true, chW: noSlot },
+      { label: 'Starting', idle: true, chW: noSlot, sweep: true, stopOff: false, tip: 'Building…' },
+      { label: 'Running', name: 'api: dotnet run', dot: '#6db083', halo: 'rgba(109,176,131,.2)', slot: ':5080', slotCls: 'sl link', slotTip: 'Open localhost:5080 in a new tab', isRun: false, isRerun: true, runLabel: "Rerun 'api'", stopOff: false },
+      { label: 'Started by Claude', name: 'api: dotnet run', dot: '#d97757', halo: 'rgba(217,119,87,.2)', dotCls: 'pl', slot: ':5080', slotCls: 'sl link', slotTip: 'Open localhost:5080 in a new tab · started by Claude', isRun: false, isRerun: true, runLabel: "Rerun 'api'", stopOff: false },
+      { label: 'Failed', dot: '#f57e84', slot: 'Exit 1', slotFg: '#f57e84', slotTip: 'Exit 1 · Show Log' },
+      { label: 'Paused in debugger', dot: '#d59637', halo: 'rgba(213,150,55,.2)', slot: 'Paused', slotFg: '#e9b366', slotTip: 'Paused · Show Execution Point', isRun: false, isResume: true, runLabel: 'Resume Program', debugFg: '#6db083', stopOff: false },
+      { label: 'Long name', name: 'integration-tests: dotnet test --filter Orders', idle: true, chW: noSlot }
+    ].map((r) => { const v = { ...base, ...r }; if (v.slot && !r.chW) v.chW = withSlot; if (!v.slot && !r.chW) v.chW = noSlot;
+      v.tip = r.tip || (v.name + ' · Go Build'); v.aria = v.name + '. Run configurations'; v.stopOp = v.stopOff ? '0.38' : '1'; v.stopAria = v.stopOff ? 'true' : 'false'; return v; });
+    return { rows, ...sec };
+  }
+}
+</script>
+</body>
+</html>

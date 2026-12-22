@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Docked side inspector</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit;text-decoration:none}
+a:hover{text-decoration:underline;text-decoration-color:#6b6f76;text-underline-offset:3px}
+.k{color:#6c95eb}.t{color:#c191ff}.p{color:#d0d0d0}.m{color:#39cc9b}
+.h{font-size:11px;font-weight:600;letter-spacing:.06em;color:#8b8f96;margin:0}
+</style>
+</helmet>
+<div style="width:1200px;height:700px;box-sizing:border-box;background:#262626;display:flex">
+  <div style="flex:1;min-width:0;display:flex;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:14px;line-height:28px;color:#bdbdbd">
+    <div style="width:48px;flex-shrink:0;background:#282828;color:#6e6e6e;text-align:right;padding:20px 10px 0 0;box-sizing:border-box;display:flex;flex-direction:column">
+      <span>12</span><span>13</span><span>14</span><span>15</span><span>16</span><span>17</span>
+    </div>
+    <div style="padding:20px 0 0 18px;display:flex;flex-direction:column;white-space:pre;position:relative">
+      <span><span class="k">internal sealed record</span> <span class="t" style="background:#3a3350;border-radius:3px;padding:0 2px;outline:1px solid #6c95eb">CreateUser</span>(<span class="k">string</span>? <span class="p">Email</span>, …);</span>
+      <span> </span>
+      <span><span class="k">internal sealed class</span> <span class="t">CreateUserHandler</span>(<span class="t">UserStore</span> users)</span>
+      <span>    : <span class="t">IRequestHandler</span>&lt;<span class="t">CreateUser</span>, <span class="t">Outcome</span>&lt;…&gt;&gt;</span>
+      <span style="position:absolute;left:250px;top:46px;font-family:Inter,sans-serif;font-size:12px;line-height:18px;background:#2b2d30;border:1px solid #43454a;border-radius:6px;padding:3px 8px;color:#c9ccd1;white-space:nowrap">record <span style="color:#c191ff">CreateUser</span> · 6 refs</span>
+    </div>
+  </div>
+
+  <aside aria-label="Symbol inspector" style="width:360px;flex-shrink:0;background:#2b2d30;border-left:1px solid #3c3f41;font-family:Inter,system-ui,sans-serif;font-size:12.5px;line-height:19px;color:#c9ccd1;display:flex;flex-direction:column">
+    <div style="display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid #393b40">
+      <span style="font-weight:600;color:#e6e8eb;flex:1">Inspector</span>
+      <span style="font-size:11px;color:#8b8f96">follows caret</span>
+      <button aria-label="Lock to this symbol" style="width:28px;height:28px;border:0;background:transparent;border-radius:6px;color:#9a9ea6;display:flex;align-items:center;justify-content:center;cursor:pointer">
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </button>
+    </div>
+    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:16px;overflow:auto">
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="h">DECLARATION</p>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:12.5px;line-height:20px;color:#bdbdbd"><span class="k">record</span> <a href="#def" class="t">CreateUser</a>(<br>&nbsp;&nbsp;<span class="k">string</span>? <span class="p">Email</span>,<br>&nbsp;&nbsp;<span class="k">string</span>? <span class="p">FirstName</span>,<br>&nbsp;&nbsp;<span class="k">string</span>? <span class="p">LastName</span>)</div>
+        <span style="color:#8b8f96"><a href="#ns">ErrorTupleSetup.Features.Users</a></span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="h">SUMMARY</p>
+        <span>Everything CreateUser can return is declared on its handler; the generator writes the endpoint from it.</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="h">WIRING</p>
+        <a href="#handler" style="color:#c191ff;font-family:'JetBrains Mono',monospace">CreateUserHandler</a>
+        <a href="#endpoint" style="font-family:'JetBrains Mono',monospace"><span style="color:#39cc9b">POST</span> <span style="color:#c9a26d">[ROUTE]</span></a>
+        <span style="font-family:'JetBrains Mono',monospace;color:#e8b3b0"><a href="#e1">NameRequired</a> · <a href="#e2">NameTooLong</a> · <a href="#e3">EmailInvalid</a></span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="h">USED BY · 6</p>
+        <a href="#r1">CreateUserHandler.cs <span style="color:#8b8f96">:21</span></a>
+        <a href="#r2">UsersEndpoints.cs <span style="color:#8b8f96">:[n]</span></a>
+        <a href="#refs" style="color:#8fb2f0">4 more</a>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <p class="h">LAST CHANGE</p>
+        <a href="#blame" style="color:#a9adb4">Sam Reyes · 12/06/26<br>[commit message]</a>
+      </div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":700}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

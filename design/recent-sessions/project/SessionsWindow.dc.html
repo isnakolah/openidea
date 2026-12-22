@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sessions window, reorganised</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#71a1fe}a:hover{color:#92b7ff}
+.dk{--app:#191a1c;--elev:#212326;--frame:#26282c;--line:#2c2e33;--edge:#40434a;--ink:#dfe1e5;--ink2:#b0b3b9;--mut:#9fa2a8;--acc:#3871e1;--acch:#4f83e8;--link:#71a1fe;--warn:#d59637;--ok:#6db083;--bad:#f57e84;--hov:#ffffff17;--btn:#26282c;--tab:#233558;--tabb:#2e4d89;--sh:#d08a4e;--str:#6aab73;color-scheme:dark;font:400 13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.dk button,.dk input,.dk textarea{font:inherit;color:inherit}.dk p,.dk ol{margin:0;padding:0;list-style:none}
+.m{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:12px}
+.e{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sw-row{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:12px;width:100%;padding:10px 12px;border-radius:8px;cursor:default}
+.sw-row:hover{box-shadow:inset 0 0 0 100px rgba(255,255,255,0.05)}
+.sw-open{position:absolute;top:7px;right:8px;display:none;align-items:center;gap:6px;height:24px;padding:0 10px;border:0;border-radius:5px;background:#3871e1;color:#fff;font:inherit;font-size:12px;cursor:pointer}.sw-open:hover{background:#4f83e8}
+.sw-item:hover .sw-open,.sw-item:focus-within .sw-open{display:inline-flex}.sw-item:hover .sw-time,.sw-item:focus-within .sw-time{visibility:hidden}
+.b{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px;border:0;border-radius:4px;background:var(--btn);box-shadow:inset 0 0 0 1px var(--edge);cursor:pointer;white-space:nowrap}.b:hover{background:#2e3034}
+.dk .b.p{background:var(--acc);color:#fff;box-shadow:none}.dk .b.p:hover{background:var(--acch)}
+.dk .b.g{background:none;box-shadow:none;color:var(--ink2);padding:0 8px}.dk .b.g:hover{background:var(--hov);color:var(--ink)}
+.k{font:400 11px/1 -apple-system,system-ui,sans-serif;opacity:.75}
+.i{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer;flex:none;color:var(--mut)}.i:hover{background:var(--hov);color:var(--ink)}
+.dk .go{background:var(--acc);color:#fff}.dk .go:hover{background:var(--acch);color:#fff}.dk .hlt{background:var(--hov);color:var(--ink)}
+.o{display:grid;grid-template-columns:18px minmax(0,1fr);column-gap:10px;align-items:baseline;width:100%;padding:6px 8px;border:0;border-radius:6px;background:none;text-align:left;cursor:pointer}.o:hover{background:var(--hov)}.dk .o.on{background:var(--tab);box-shadow:inset 0 0 0 1px var(--tabb)}
+.f{height:28px;width:100%;box-sizing:border-box;padding:0 8px;border:0;border-radius:4px;background:var(--app);box-shadow:inset 0 0 0 1px var(--edge)}
+.s{font-size:12px;color:var(--ink2)}
+.rp{display:flex;align-items:center;gap:8px;min-height:28px;padding:2px 6px;border-radius:6px;list-style:none;cursor:pointer;color:var(--ink2)}.rp::-webkit-details-marker{display:none}.rp:hover{background:var(--hov)}
+.w{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 7px;border:0;border-radius:6px;background:none;cursor:pointer;white-space:nowrap;font-weight:500;font-size:12px;color:var(--ink2)}.w:hover{background:var(--hov);color:var(--ink)}
+.bars{display:inline-flex;gap:2px}.bars i{width:8px;height:3px;border-radius:1px;background:var(--edge)}.bars .dn{background:var(--ok)}.bars .nw{background:var(--acc)}
+.frm{border-radius:10px;box-shadow:inset 0 0 0 1px var(--edge);overflow:hidden;background:var(--app)}.frm:has(textarea:focus){box-shadow:inset 0 0 0 1px var(--acc)}
+.dk :is(button,input,a,summary):focus-visible,.sw-row:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}.dk textarea:focus-visible{outline:none}
+@keyframes sw-spin{to{transform:rotate(360deg)}}.sw-spin{animation:sw-spin 1s linear infinite;transform-origin:50% 50%}
+.spn{flex:none;width:9px;height:9px;margin:0 2.5px;border-radius:50%;border:1.5px solid var(--edge);border-top-color:var(--acc);animation:sw-spin .9s linear infinite}
+@media (prefers-reduced-motion: reduce){.sw-spin,.spn{animation:none}}
+</style>
+</helmet>
+<div class="dk" style="width: 1240px; height: 800px; box-sizing: border-box; padding: 20px; background: #191a1c">
+<div role="dialog" aria-label="Sessions" style="position: relative; width: 1040px; height: 680px; min-width: 880px; min-height: 560px; max-width: 1200px; max-height: 760px; resize: both; box-sizing: border-box; display: flex; flex-direction: column; background: #26282c; border: 1px solid #33353b; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.5); overflow: hidden">
+
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 20px 14px; border-bottom: 1px solid #33353b">
+    <div style="display: flex; align-items: center; gap: 12px">
+      <span style="font-size: 15px; font-weight: 600; color: #dfe1e5">Sessions</span>
+      <span style="display: flex; gap: 8px; font-size: 12px">
+        <span style="padding: 1px 8px; border-radius: 10px; background: #3d3122; color: #e9b366">{{needCount}} need you</span>
+        <span style="padding: 1px 8px; border-radius: 10px; background: #22304a; color: #8fb2fa">{{runCount}} running</span>
+        <span style="padding: 1px 8px; border-radius: 10px; background: #243429; color: #8cc79f">1 finished, unread</span>
+      </span>
+      <span style="flex-grow: 1"></span>
+      <span style="font-size: 12px; color: #9fa2a8">⇧⌘I</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 8px 0 12px; border-radius: 8px; background: #191a1c; box-shadow: inset 0 0 0 1px #40434a">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" fill="none" stroke="#9fa2a8" stroke-width="1.4"></circle><path d="M10.5 10.5L14 14" stroke="#9fa2a8" stroke-width="1.4" stroke-linecap="round"></path></svg>
+      <input type="text" aria-label="Find a session or describe a new task" placeholder="Find a session, or describe a new task (⌘↩ starts it)" style="all: unset; flex-grow: 1; font-size: 14px; color: #dfe1e5">
+      <button type="button" class="w" aria-label="Model">Opus 5.5 <span style="font-weight: 400; color: #9fa2a8">High</span></button>
+      <button type="button" class="w" aria-label="Where it works">Main checkout</button>
+      <button type="button" class="w" style="background: #3d3122; color: #e9b366" aria-label="Permissions: bypass">Bypass</button>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-grow: 1; min-height: 0">
+
+    <div style="width: 38%; min-width: 340px; max-width: 460px; flex-shrink: 0; overflow-y: auto; padding: 8px 8px 12px; box-sizing: border-box; border-right: 1px solid #33353b; display: flex; flex-direction: column; gap: 4px">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: {{g.color}}">
+            <span>{{g.name}}</span><span style="font-weight: 400; color: #9fa2a8">{{g.count}}</span>
+          </div>
+          <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="2">
+            <div class="sw-item" style="position: relative">
+            <button class="sw-row" onClick="{{r.pick}}" style="background: {{r.bg}}">
+              <span style="width: 16px; height: 16px; flex-shrink: 0; display: flex; margin-top: 1px">
+                <sc-if value="{{r.isDone}}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#6db083"></circle><path d="M5 8.2l2 2 4-4.2" stroke="#191a1c" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+                <sc-if value="{{r.isSeen}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.3" fill="none" stroke="#6db083" stroke-width="1.4"></circle><path d="M5.2 8.2l2 2 3.6-3.8" stroke="#6db083" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg></sc-if>
+                <sc-if value="{{r.isNeeds}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d59637"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+                <sc-if value="{{r.isFailed}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#f57e84"></circle><path d="M8 4.5v4.2M8 11.2v.1" stroke="#191a1c" stroke-width="1.8" stroke-linecap="round"></path></svg></sc-if>
+                <sc-if value="{{r.isRunning}}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="#40434a" stroke-width="2" fill="none"></circle><path class="sw-spin" d="M8 2a6 6 0 0 1 6 6" stroke="#548af7" stroke-width="2" fill="none" stroke-linecap="round"></path></svg></sc-if>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex-grow: 1">
+                <span style="display: flex; align-items: flex-start; gap: 8px; min-width: 0">
+                  <span title="{{r.title}}" style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: {{r.titleColor}}; font-weight: {{r.weight}}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere">{{r.title}}</span>
+                  <span class="sw-time" style="flex-shrink: 0; display: flex; align-items: center; gap: 6px; line-height: 18px; font-size: 12px; color: #9fa2a8">
+                    <sc-if value="{{r.unread}}" hint-placeholder-val="{{ false }}"><span style="width: 7px; height: 7px; border-radius: 50%; background: #548af7" aria-label="Unread"></span></sc-if>
+                    {{r.time}}
+                  </span>
+                </span>
+                <span style="font-size: 12px; line-height: 17px; color: {{r.lineColor}}; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden">{{r.line}}</span>
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 11px; line-height: 18px; color: #9fa2a8">
+                  <sc-if value="{{r.tag}}" hint-placeholder-val="{{ false }}"><span style="padding: 0 6px; border-radius: 4px; background: #233558; color: #a9c3fb">{{r.tag}}</span></sc-if>
+                  <span style="display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 100%">
+                    <sc-if value="{{r.isWorktree}}" hint-placeholder-val="{{ false }}"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><circle cx="5" cy="4" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><circle cx="5" cy="12" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><circle cx="11" cy="7" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"></circle><path d="M5 5.6v4.8M11 8.6c0 2-6 1-6 1.8" fill="none" stroke="currentColor" stroke-width="1.3"></path></svg></sc-if>
+                    <sc-if value="{{r.isLocal}}" hint-placeholder-val="{{ true }}"><svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h4.5l1.3 1.5H14V12.5H2z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"></path></svg></sc-if>
+                    <span class="e" style="font-family: {{r.placeFont}}">{{r.place}}</span>
+                  </span>
+                  <sc-if value="{{r.changes}}" hint-placeholder-val="{{ false }}"><span style="white-space: nowrap">{{r.files}} <span style="color: #6db083">{{r.add}}</span> <span style="color: #f57e84">{{r.rem}}</span></span></sc-if>
+                  <sc-if value="{{r.issue}}" hint-placeholder-val="{{ false }}"><span class="m" style="font-size: 11px; color: #b4b7bd">{{r.issue}}</span></sc-if>
+                </span>
+              </span>
+            </button>
+            <button class="sw-open" onClick="{{r.open}}" aria-label="Open {{r.title}}" title="Open Session ⇧↩">Open <span style="font-size: 11px; opacity: .75">⇧↩</span></button>
+            </div>
+          </sc-for>
+        </div>
+      </sc-for>
+      <button class="sw-row" style="padding: 8px 12px; color: #9fa2a8; font-size: 12px; align-items: center">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 3l3 3-3 3" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round"></path></svg>
+        Older · 14 sessions
+      </button>
+    </div>
+
+    <div role="separator" aria-orientation="vertical" aria-label="Resize the list" tabindex="0" style="width: 7px; margin: 0 -4px 0 -3px; cursor: col-resize; z-index: 1; flex-shrink: 0"></div>
+    <section aria-label="Conversation" style="flex-grow: 1; min-width: 420px; display: flex; flex-direction: column; background: var(--app)">
+      <header style="flex: none; display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 10px 0 16px; border-bottom: 1px solid var(--line)">
+        <span style="display: flex; flex-direction: column; min-width: 0; flex: 1">
+          <h2 class="e" style="margin: 0; font-size: 13px; font-weight: 600">{{sel.title}}</h2>
+          <span class="e" style="font-size: 12px; color: {{sel.statusColor}}" aria-live="polite">{{sel.statusLine}}</span>
+          <sc-if value="{{opened}}" hint-placeholder-val="{{ false }}"><span class="e" style="font-size: 12px; color: #8fb2fa">Opening it: Sessions closes and the window moves to its checkout</span></sc-if>
+        </span>
+        <button type="button" class="i" aria-label="More actions" title="Rename F2 · Archive ⇧⌘E · Delete ⌘⌫"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="3" cy="7" r="1.2" fill="currentColor"></circle><circle cx="7" cy="7" r="1.2" fill="currentColor"></circle><circle cx="11" cy="7" r="1.2" fill="currentColor"></circle></svg></button>
+        <button type="button" class="b" title="Open the session and its checkout">Open Session <span class="k">⇧↩</span></button>
+      </header>
+
+      <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; padding: 14px 18px">
+        <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{sel.msgs}}" as="mm" hint-placeholder-count="4">
+            <sc-if value="{{mm.user}}" hint-placeholder-val="{{ false }}"><p style="align-self: flex-end; max-width: 82%; padding: 7px 10px; border-radius: 8px; background: var(--elev)">{{mm.text}}</p></sc-if>
+            <sc-if value="{{mm.claude}}" hint-placeholder-val="{{ true }}"><p style="line-height: 1.55">{{mm.text}}</p></sc-if>
+            <sc-if value="{{mm.worked}}" hint-placeholder-val="{{ false }}"><details style="margin: 0 -6px"><summary class="rp"><span style="flex: 1">{{mm.text}}</span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M6.5 4.5L10 8l-3.5 3.5"></path></svg></summary><div style="padding: 0 6px 6px 6px; color: var(--ink2)">{{mm.sub}}</div></details></sc-if>
+            <sc-if value="{{mm.ok}}" hint-placeholder-val="{{ false }}"><div class="rp" style="margin: 0 -6px"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#6db083" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7"></path></svg><span style="flex: 1">{{mm.text}}</span><span style="font-size: 12px; color: var(--mut)">{{mm.sub}}</span></div></sc-if>
+            <sc-if value="{{mm.stop}}" hint-placeholder-val="{{ false }}"><div class="rp" style="margin: 0 -6px; color: #f57e84"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M8 4.5v4.5M8 11.5v.1"></path></svg><span style="flex: 1">{{mm.text}}</span></div></sc-if>
+            <sc-if value="{{mm.live}}" hint-placeholder-val="{{ false }}"><div class="rp" style="margin: 0 -6px"><span class="spn"></span><span style="flex: 1">{{mm.text}}</span><span style="font-size: 12px; color: var(--mut)">{{mm.sub}}</span></div></sc-if>
+          </sc-for>
+        </div>
+      </div>
+
+      <div style="flex: none; padding: 0 10px 10px">
+        <div class="frm">
+          <sc-if value="{{sel.shelf}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; align-items: center; gap: 2px; height: 34px; padding: 0 4px; margin: 1px 1px 0; border-radius: 9px 9px 0 0; border-bottom: 1px solid var(--line); background: var(--elev)">
+              <sc-if value="{{sel.step}}" hint-placeholder-val="{{ false }}"><button type="button" class="w"><i class="bars" aria-hidden="true"><i class="dn"></i><i class="nw"></i><i></i></i><b style="font-weight: 500">{{sel.step}}</b></button></sc-if>
+              <span style="flex: 1"></span>
+              <button type="button" class="w" title="Show changed files">{{sel.files}} <span style="color: var(--ok)">{{sel.add}}</span><span style="color: var(--bad)">{{sel.rem}}</span></button>
+              <button type="button" class="w" style="color: var(--link)">Review</button>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{sel.askPlan}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--elev); margin: 0 1px; border-bottom: 1px solid var(--line)">
+              <div><strong style="font-weight: 600">Build it this way?</strong><br><span class="s" style="color: #f57e84">The session stopped while this waited for you</span></div>
+              <ol style="display: flex; flex-direction: column; gap: 4px">
+                <li class="s" style="color: var(--ink)">1 · Add an Outbox table written in the same transaction</li>
+                <li class="s" style="color: var(--ink)">2 · A dispatcher that publishes pending events</li>
+                <li class="s" style="color: var(--ink)">3 · Retry with backoff; cover all three with tests</li>
+              </ol>
+              <div style="display: flex; gap: 8px"><button type="button" class="b p" onClick="{{approve}}">Resume and approve <span class="k">↵</span></button><button type="button" class="b g" onClick="{{resumeOnly}}">Resume only</button></div>
+            </div>
+          </sc-if>
+
+          <sc-if value="{{sel.askQ}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--elev); margin: 0 1px; border-bottom: 1px solid var(--line)">
+              <strong style="font-weight: 600">Keep GET /roles for existing clients?</strong>
+              <div role="group" aria-label="Keep GET /roles for existing clients?" style="display: flex; flex-direction: column; gap: 1px; margin: 0 -8px">
+                <sc-for list="{{opts}}" as="o" hint-placeholder-count="2">
+                  <button type="button" class="{{o.cls}}" aria-pressed="{{o.on}}" onClick="{{o.pick}}"><span class="k" style="text-align: center">{{o.n}}</span><span><span style="font-weight: 500">{{o.label}}</span><br><span class="s">{{o.about}}</span></span></button>
+                </sc-for>
+              </div>
+              <div style="display: flex; gap: 8px"><button type="button" class="b p" onClick="{{answer}}">Answer <span class="k">↵</span></button><button type="button" class="b g">Skip <span class="k">esc</span></button></div>
+            </div>
+          </sc-if>
+
+          <textarea aria-label="Message Claude" rows="1" value="{{text}}" onChange="{{onText}}" placeholder="{{sel.placeholder}}" style="display: block; width: 100%; height: 44px; box-sizing: border-box; padding: 12px 12px 4px; border: 0; background: none; resize: none; outline: none"></textarea>
+          <div style="display: flex; align-items: center; gap: 2px; padding: 0 6px 6px">
+            <button type="button" class="i" aria-label="Add context" title="Add context"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"></path></svg></button>
+            <button type="button" class="w">Opus 5.5 <span style="font-weight: 400; color: var(--mut)">High</span></button>
+            <span style="flex: 1"></span>
+            <sc-if value="{{sel.running}}" hint-placeholder-val="{{ false }}"><button type="button" class="i hlt" aria-label="Stop Claude" title="Stop Claude"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="4.5" y="4.5" width="7" height="7" rx="1.2" fill="currentColor"></rect></svg></button></sc-if>
+            <button type="button" class="i go" aria-label="Send" title="Send ↵" onClick="{{send}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 13V3.5M4 7.5l4-4 4 4"></path></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 20px; padding: 8px 20px; border-top: 1px solid #33353b; font-size: 12px; color: #9fa2a8">
+    <span>↑↓ select</span>
+    <span>⇥ to the chat</span>
+    <span>↵ send or answer</span>
+    <span>⇧↩ open session</span>
+    <span>⌘↩ start new task</span>
+    <span style="flex-grow: 1"></span>
+    <span>F2 rename · ⇧⌘E archive · on ⋯</span>
+    <span style="width: 12px"></span>
+  </div>
+  <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" style="position: absolute; right: 4px; bottom: 4px; pointer-events: none"><path d="M11 4L4 11M11 8L8 11" stroke="#6b6e75" stroke-width="1.2" stroke-linecap="round"></path></svg>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":800}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { sel: 'roles', text: '', pick: 0, extra: {}, kinds: {} };
+  }
+  renderVals() {
+    const U = (text) => ({ user: true, text });
+    const C = (text) => ({ claude: true, text });
+    const W = (text, sub) => ({ worked: true, text, sub });
+    const OK = (text, sub) => ({ ok: true, text, sub });
+    const S = [
+      { id: 'outbox', kind: 'failed', title: 'Outbox for domain events (ADR 0007)', time: '15h', unread: true,
+        line: 'Interrupted while waiting for plan approval', statusLine: 'Interrupted 15h ago · main checkout', ask: 'plan',
+        msgs: [U('Implement ADR 0007: an outbox for domain events.'), W('Worked 1m 12s', 'Read ADR 0007 · Read 6 files · Searched for IDomainEvent'),
+          C('The IDE won’t let me write the plan file in plan mode, so I’m passing the plan directly with the approval request.'), { stop: true, text: 'Stopped: the app closed' }] },
+      { id: 'roles', kind: 'needs', title: 'Roles: list roles task and tests', time: '41m', unread: true,
+        line: 'Asks: keep GET /roles or remove it?', statusLine: 'Waiting for your answer · main checkout', ask: 'q',
+        files: '5 files', add: '+148', rem: '−12', step: 'Step 2 of 3',
+        msgs: [U('Add a ListRoles task with tests, like ListTodos.'), W('Worked 2m 40s', 'Read 9 files · Edited 5 files'), OK('6 tests passed', '4s'),
+          C('ListRoles is in place and covered. /roles/list now does what GET /roles did, so one thing before I tidy up.')] },
+      { id: 'flows', kind: 'running', title: 'API flows: onboarding and members', time: 'now', unread: false, worktree: 'agent/api-flows',
+        line: 'Editing MembersFlow.http · 3 min in', statusLine: 'Working · worktree agent/api-flows',
+        files: '2 files', add: '+96', rem: '−0', step: 'Step 2 of 2',
+        msgs: [U('Build API flows for onboarding and members.'), OK('Onboarding flow passes', '4 requests'),
+          C('Onboarding passes end to end. Moving on to members: invite, accept, list.'), { live: true, text: 'Editing MembersFlow.http', sub: '3m' }] },
+      { id: 'ideas', kind: 'done', title: 'Ideas from OrdersService', time: '2m', unread: true, tag: 'Previous',
+        line: 'Finished · 4 files changed, not committed', statusLine: 'Finished 2m ago · main checkout',
+        files: '4 files', add: '+61', rem: '−3',
+        msgs: [U('Look at OrdersService and bring over the ideas worth having.'), W('Worked 3m 5s', 'Read 14 files · Edited 4 files'),
+          C('I wrote the four ideas into docs/ideas.md, ranked by effort. The first two are small enough to do now.')] },
+      { id: 'formal', kind: 'seen', title: 'Formal verification implementation', time: '8m', unread: false, tag: 'This window',
+        line: 'Finished · no changes', statusLine: 'Finished 8m ago · main checkout',
+        msgs: [U('Could we formally verify the Orders invariants?'), W('Worked 52s', 'Read 7 files'),
+          C('Three of the five invariants fit TLA+ well; the other two are better as property tests.')] },
+      { id: 'docs', kind: 'seen', title: 'Documenting shared code', time: '2d', unread: false, issue: '#64345', older: true,
+        line: 'Finished · nothing left to land', statusLine: 'Finished 2d ago · main checkout',
+        msgs: [U('Document the Shared project.'), C('The shared code docs are in docs/shared.md.')] },
+      { id: 'keyset', kind: 'seen', title: 'Keyset pagination seek condition performance', time: '2d', unread: false, older: true,
+        line: 'Finished · nothing left to land', statusLine: 'Finished 2d ago · main checkout',
+        msgs: [U('Why is the seek query slow past page 100?'), C('With a composite index the seek query stays flat past page 1000.')] },
+      { id: 'tests', kind: 'seen', title: 'Test-first endpoints: reopen a completed todo and list the members of a project', time: '3d', unread: false, older: true,
+        files: '7 files', add: '+212', rem: '−18',
+        line: 'Finished · 7 files changed, committed on main, nothing left to land', statusLine: 'Finished 3d ago · main checkout',
+        msgs: [U('Write the tests first, then the endpoints: reopen todo, list members.'), OK('18 tests passed', '7s'), C('Both endpoints pass their tests; I committed them to main.')] }
+    ].map((s) => {
+      s = { ...s, mins: { outbox: 900, roles: 41, flows: 0, ideas: 2, formal: 8, docs: 2880, keyset: 2900, tests: 4320 }[s.id] };
+      const k = this.state.kinds[s.id];
+      const extra = this.state.extra[s.id] || [];
+      const msgs = k === 'running' ? s.msgs.filter((m) => !m.stop).concat(extra) : s.msgs.concat(extra);
+      return k === 'running'
+        ? { ...s, kind: 'running', ask: null, unread: false, time: 'now', mins: -1, line: 'Working on your reply', statusLine: 'Working · ' + s.statusLine.split(' · ')[1], msgs }
+        : { ...s, msgs };
+    });
+    const groupOf = (s) => s.mins < 1440 ? 'today' : 'earlier';
+    const GROUPS = [
+      { key: 'today', name: 'Today', color: '#9fa2a8' },
+      { key: 'earlier', name: 'Earlier this week', color: '#9fa2a8' }
+    ];
+    S.sort((a, b) => a.mins - b.mins);
+    const sel = S.find((s) => s.id === this.state.sel) || S[1];
+    const row = (s) => ({
+      ...s,
+      isDone: s.kind === 'done', isSeen: s.kind === 'seen', isNeeds: s.kind === 'needs', isFailed: s.kind === 'failed', isRunning: s.kind === 'running',
+      tag: s.tag || false, issue: s.issue || false, changes: !!s.files,
+      isWorktree: !!s.worktree, isLocal: !s.worktree,
+      place: s.worktree || 'Main checkout', placeFont: s.worktree ? "'JetBrains Mono', ui-monospace, Menlo, monospace" : 'inherit',
+      weight: s.unread ? 600 : 400,
+      titleColor: s.unread || s.kind === 'needs' || s.kind === 'running' || s.kind === 'failed' ? '#dfe1e5' : '#b4b7bd',
+      lineColor: s.kind === 'needs' ? '#e9b366' : s.kind === 'failed' ? '#f57e84' : '#9fa2a8',
+      bg: s.id === sel.id ? '#2a4371' : 'transparent',
+      pick: () => this.setState({ sel: s.id, text: '', pick: 0 }),
+      open: () => this.setState({ sel: s.id, text: '', pick: 0, opened: s.title })
+    });
+    const go = (id, msg) => this.setState({
+      kinds: { ...this.state.kinds, [id]: 'running' },
+      extra: { ...this.state.extra, [id]: (this.state.extra[id] || []).concat([U(msg), { live: true, text: 'Thinking', sub: 'now' }]) },
+      text: ''
+    });
+    const OPTS = [
+      { label: 'Keep it for now', about: 'Mark it obsolete; remove it in the next major version' },
+      { label: 'Remove it', about: 'No client calls it outside this repo' }
+    ];
+    const statusColor = { failed: '#f57e84', needs: '#e9b366', running: '#8fb2fa', done: '#8cc79f', seen: '#9fa2a8' }[sel.kind];
+    return {
+      groups: GROUPS.map((g) => { const rows = S.filter((s) => groupOf(s) === g.key).map(row); return { ...g, rows, count: String(rows.length) }; }).filter((g) => g.rows.length),
+      needCount: String(S.filter((s) => s.kind === 'needs' || s.kind === 'failed').length),
+      runCount: String(S.filter((s) => s.kind === 'running').length),
+      sel: {
+        ...sel, statusColor,
+        shelf: !!sel.files, step: sel.step || false,
+        askPlan: sel.ask === 'plan', askQ: sel.ask === 'q', running: sel.kind === 'running',
+        placeholder: sel.kind === 'running' ? 'Add to the queue for Claude' : sel.ask ? 'Or reply to Claude' : 'Reply to Claude'
+      },
+      opts: OPTS.map((o, i) => ({ ...o, n: String(i + 1), on: this.state.pick === i ? 'true' : 'false', cls: this.state.pick === i ? 'o on' : 'o', pick: () => this.setState({ pick: i }) })),
+      opened: this.state.opened && this.state.opened === sel.title ? this.state.opened : false,
+      text: this.state.text,
+      onText: (e) => this.setState({ text: e.target.value }),
+      send: () => { if (this.state.text.trim()) go(sel.id, this.state.text.trim()); },
+      answer: () => go(sel.id, OPTS[this.state.pick].label),
+      approve: () => go(sel.id, 'Approved the plan'),
+      resumeOnly: () => go(sel.id, 'Resume')
+    };
+  }
+}
+</script>
+</body>
+</html>

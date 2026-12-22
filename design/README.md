@@ -1,0 +1,30 @@
+# OpenIDEA designs
+
+Every design canvas made for the app, one folder per topic. In each folder,
+`project/` holds the screens (`*.dc.html`) and `canvas.json`, which places them on
+the canvas. `other-screens/` holds screens that were drawn but are not on the canvas.
+
+The screens need the Design canvas runtime to be interactive. Opened directly in a
+browser they show their layout, with placeholders such as `{{name}}` left in.
+
+| Folder | What it shows |
+| --- | --- |
+| [agent-workbench](agent-workbench) | The first agent design: spec, follow mode, launcher, work items, review and commit |
+| [api-testing](api-testing) | Sending requests, flows and tests in the Endpoints window |
+| [browser-and-reading](browser-and-reading) | Built-in browser, reading mode, comments to Claude, context menu |
+| [browser-tabs](browser-tabs) | Browser tabs per workspace, and Claude driving one of them |
+| [chat-request-dock](chat-request-dock) | Questions, approvals and reports docked above the message box |
+| [claude-live-session](claude-live-session) | Claude working inside the IDE's own windows |
+| [follow-and-handover](follow-and-handover) | Following an agent through each window, and handing work over |
+| [game-factory-first-idea](game-factory-first-idea) | The first game factory idea, from idea to after launch |
+| [recent-sessions](recent-sessions) | Quick switch, Sessions window, notifications, usage, run control |
+| [renew-driven-by-claude](renew-driven-by-claude) | Fixing a game jump with Claude beside the running game |
+| [run-toolbar](run-toolbar) | The run toolbar and all its states |
+| [session-switcher](session-switcher) | One switcher for sessions and worktrees |
+| [software-factory](software-factory) | The software factory: current screens, decisions and plan; `first-round/` has the earlier screens |
+| [symbol-hover-card](symbol-hover-card) | Options for a richer symbol hover card |
+| [symbol-hover-card-scenarios](symbol-hover-card-scenarios) | The chosen hover card in every case: errors, docs, debugger, blame |
+| [top-and-bottom-bars](top-and-bottom-bars) | Title bar and status bar, standard and compact |
+| [work-board](work-board) | The Work board, opened tasks and Jira tickets (copied 22 December 2026, still changing) |
+
+Names, tickets and projects in the screens are sample data.
