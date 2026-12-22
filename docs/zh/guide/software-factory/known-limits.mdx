@@ -3,7 +3,9 @@ title: "已知限制"
 description: "软件工厂目前还做不到的事。"
 ---
 
-- **它不是沙箱。** agent 以你的用户身份运行。参见[决定与权限](/zh/guide/software-factory/decisions)。
+- **沙箱并不覆盖一切。** 网络保持开放，Swift 项目、Copilot 和 Windows 没有沙箱。参见[决定与权限](/zh/guide/software-factory/decisions)。
+- **工厂自己写的文字是英文。** 它在对话和决定中写的内容尚未翻译。
+- **记录只增不减。** 已完成的任务、对话和证据都会保留，并且不会自动备份。
 - **限额只会推迟新的工作**，不会限制已在运行的程序。
 - **费用可能不完整。** 只统计 agent 报告的部分。
 - **读取项目**时，GitHub 需要 `gh` 命令已登录；Jira 只读取 Git 历史中提到的问题；Azure DevOps 只读取拉取请求关联的工作项。不读取其他跟踪系统。

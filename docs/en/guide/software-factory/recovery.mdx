@@ -9,13 +9,29 @@ The factory records every step before it acts. After a crash or restart it check
 board says what was resumed. If it can't tell whether a step took effect outside the project, it asks you and does not
 repeat it.
 
-A task that fails to start three times is held and comes to you with the reason.
+## When something fails
+
+The factory tries again by itself before it asks:
+
+- **An agent stops with an error**, for example because its provider is down. It is told its task again and goes on
+  after a wait that grows from 10 seconds to 30 minutes. After six failures in a row the Lead can give the task to
+  somebody else.
+- **An agent hangs.** A turn without a sign of life for 45 minutes, or 90 while a command runs, is stopped and goes on.
+- **A step fails**, such as making a worktree. It is tried up to ten times. The card says why, and the Lead hears of it
+  after the third.
+- **Work is stuck.** The Lead helps up to three times. If the work still doesn't come forward, it comes to you.
+
+A question for you, a met goal or a stopped factory shows as a notification: in the project's window, or from the system
+when no window has the project open.
 
 ## Landing
 
 A candidate is merged in a separate copy first, and its checks and the project's tests run there. Only then does the
 branch move. If something fails, the branch stays as it was and the task goes back to its Builder. Your uncommitted
 changes are not touched.
+
+A test command that fails there runs once more. If it passes the second time, the task lands, and the Lead is told that
+the test is unsteady. The Lead is also told when fewer tests ran than before.
 
 ## Go back to a version
 
@@ -32,4 +48,4 @@ Turning it off pauses and saves the work, then no agent works on the project. Yo
 `.openidea/design/` and the record stay.
 
 The board then offers **Turn On**, which goes on from that record, and **Start Over…**, which sets the record aside and
-opens a new review.
+opens a new review. Branches of the old record are renamed, not deleted.

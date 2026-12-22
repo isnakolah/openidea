@@ -27,5 +27,21 @@ Each task lists the files it may change. OpenIDEA checks every tool call of the 
 whole diff again at the handover and before landing. A change outside the task is refused there. An agent that needs more
 asks for access. The Lead can grant it for the task when it is inside the delegation, and the access ends with the task.
 
-This is not a sandbox. A shell command an agent runs has the rights of your user account. Use a separate account or a
-server when a project needs a stronger wall.
+## What holds an agent back
+
+On macOS, and on Linux with [bubblewrap](https://github.com/containers/bubblewrap) installed, a sandbox of the system
+holds each member and every check. It covers whatever a command starts, too. A member can write in its own worktree, in
+temporary folders and in the caches of build tools. It can't write in your checkout, another member's worktree or the
+factory's record, can't move your branches, and can't read your SSH, cloud and GitHub keys or browser data.
+
+The page where you choose the computer says whether the sandbox is on, and if not, why. Know its limits:
+
+- It doesn't close the network. A program can still send what it can read.
+- Projects with an Xcode project or a `Package.swift` run without it on macOS, because Swift's own build needs a sandbox
+  and macOS allows none inside another.
+- Codex uses its own sandbox. Copilot has none here.
+- A member that may use Docker can reach what Docker can reach.
+- On Windows there is none.
+
+If a tool of your project can't work in it, start OpenIDEA with `OPENIDEA_FACTORY_SANDBOX=off`. For a stronger wall, use
+a separate account or a server.
